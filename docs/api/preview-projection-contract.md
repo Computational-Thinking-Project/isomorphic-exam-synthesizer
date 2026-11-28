@@ -234,3 +234,17 @@ snapshot = ApprovedExportSnapshot(
    - 200 OK approved preview
    - Repeat GET determinism
    - Direct compatibility with `ApprovedExportSnapshot` using real session title/revision.
+
+## EXT-04 rehearsal response
+
+With `EXT04_REHEARSAL_ENABLED` and the Bank/Finalize fixtures on the test database,
+Preview includes the printable title, metadata, save action, destination
+`bank_item_id`, `bank_display_name` and an opaque `preview_revision`. Before Approve, a new destination
+has a null ID. Preview and the approved matrix expose `version_mapping` with
+`version_id` and `public_version_code`. Their displayed version codes and matrix
+keys use those public codes. Persisted internal codes still drive generation and shuffle.
+
+The revision binds the destination, proposed codes, draft metadata and the
+persisted projection and evidence. A stale verification returns
+`409 ERR_FINALIZE_PREVIEW_STALE`. Preview reads availability without reserving
+codes. The rehearsal flag defaults to false.

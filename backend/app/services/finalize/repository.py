@@ -14,8 +14,10 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from supabase import Client
 
+from app.models.exam_bank import BankPreviewContext, FinalizeReceipt
 from app.models.schemas import ReviewDomainException
 from app.services.blueprint.adapters import normalized_text
+from app.services.exam_bank import exam_bank_rpc
 from app.services.generation import mode_mapper
 from app.services.generation.job_repository import MISSING_SOURCE_SOLUTION
 from app.services.shuffler.service import generate_deterministic_seed, sync_solution_text
@@ -261,6 +263,27 @@ class FinalizeRepository:
         self.db = db
         self.provenance_db = provenance_db
         self.provenance_db_provider = provenance_db_provider
+
+    def fetch_bank_context(self, session_id: str) -> BankPreviewContext:
+        return BankPreviewContext.model_validate(
+            exam_bank_rpc(self.db, "ext04_preview_context", {"p_session_id": session_id})
+        )
+
+    def fetch_bank_receipt(self, session_id: str) -> FinalizeReceipt:
+        return FinalizeReceipt.model_validate(
+            exam_bank_rpc(self.db, "ext04_finalize_receipt", {"p_session_id": session_id})
+        )
+
+    def fetch_internal_version_codes(self, session_id: str) -> dict[str, str]:
+        rows = _get_rows(
+            self.db.table("exam_versions").select("id,version_code").eq("session_id", session_id).execute()
+        )
+        return {str(row["id"]): str(row["version_code"]) for row in rows}
+
+    def commit_bank_approval(self, session_id: str, user_id: str, revision: str) -> FinalizeReceipt:
+        return FinalizeReceipt.model_validate(exam_bank_rpc(self.db, "ext04_rehearse_approve", {
+            "p_session_id": session_id, "p_actor_id": user_id, "p_preview_revision": revision,
+        }))
 
     def _resolve_provenance_db(self) -> Optional[Client]:
         """Resolve provenance DB client lazily when empty-solution verification runs."""

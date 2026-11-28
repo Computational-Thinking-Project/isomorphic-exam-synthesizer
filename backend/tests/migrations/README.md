@@ -24,6 +24,25 @@ the real lock. When DELETE wins, the waiters are the actual generation claim,
 Review reserve and MVP Approve RPCs. This fixture has no runtime migration number.
 HTTP route and failed-clone cleanup cutover evidence is tracked in [EXT-04 M2](../../../docs/tasks/EXT-04.md).
 
+## EXT-04 Approve, snapshot and receipt rehearsal
+
+The suite loads baseline migrations and 029/029b from `dev@b19eb0c`. It applies
+the Settings, Bank and Finalize fixtures only in an isolated PostgreSQL 15
+container. It drives Preview and Approve through the backend service and real SQL
+using a test PostgREST adapter. From the repo root:
+
+```powershell
+git fetch origin dev
+$env:RUN_POSTGRES_MIGRATION_TESTS = '1'
+$env:EXT04_REHEARSAL_ARTIFACT = Join-Path $PWD '.artifacts/ext04-approve-snapshot.json'
+python -m pytest backend/tests/migrations/test_ext04_finalize_pg.py -q
+```
+
+`EXT04_REHEARSAL_ARTIFACT` is optional. Its JSON contains synthetic IDs and
+the committed snapshot, receipt, session and Bank link for consumer checks.
+The application flag `EXT04_REHEARSAL_ENABLED` defaults to false. Enable it
+only when pointing the app at a disposable database with those fixtures.
+
 ## W4-MVP-07 export snapshot
 
 `test_export_snapshot_pg.py` requires backend Python dependencies, Docker CLI

@@ -14,6 +14,8 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from supabase import Client
 
 from app.api.dependencies import assert_ownership, get_current_user, get_service_db, get_user_db
+from app.core.config import settings
+from app.models.exam_bank import BankMatrixResponse, BankPreviewResponse, FinalizeReceipt
 from app.models.schemas import (
     AnswersMatrixResponse,
     CurrentUser,
@@ -21,6 +23,7 @@ from app.models.schemas import (
     PreviewSnapshotResponse,
     ReviewDomainException,
 )
+from app.services.exam_bank import require_exam_bank_rehearsal
 from app.services.finalize.repository import FinalizeRepository
 from app.services.finalize.service import FinalizeService
 from app.services.shuffler.schemas import FinalizeShuffleResponse
@@ -89,7 +92,7 @@ async def finalize_approve_endpoint(
 
 @router.get(
     "/{session_id}/finalize/matrix",
-    response_model=AnswersMatrixResponse,
+    response_model=BankMatrixResponse | AnswersMatrixResponse,
     status_code=status.HTTP_200_OK,
     summary="Get cross-version answers matrix (TASK-305)",
     description=(
@@ -108,12 +111,14 @@ async def finalize_matrix_endpoint(
     response.headers["Cache-Control"] = "no-store"
 
     service = FinalizeService(db)
+    if settings.EXT04_REHEARSAL_ENABLED:
+        return await service.get_bank_matrix(session_id, current_user.id)
     return await service.get_answers_matrix(session_id, current_user.id)
 
 
 @router.get(
     "/{session_id}/finalize/preview",
-    response_model=PreviewSnapshotResponse,
+    response_model=BankPreviewResponse | PreviewSnapshotResponse,
     status_code=status.HTTP_200_OK,
     summary="Get post-shuffle pre-approval preview projection (W4-MVP-05)",
     description=(
@@ -140,4 +145,21 @@ async def finalize_preview_endpoint(
         return get_service_db()
 
     service = FinalizeService(db, provenance_db_provider=_get_provenance_db)
+    if settings.EXT04_REHEARSAL_ENABLED:
+        return await service.get_bank_preview(session_id, current_user.id)
     return await service.get_preview_snapshot(session_id, current_user.id)
+
+
+@router.get(
+    "/{session_id}/finalize/receipt",
+    response_model=FinalizeReceipt,
+    dependencies=[Depends(require_exam_bank_rehearsal)],
+)
+def finalize_receipt_endpoint(
+    response: Response,
+    current_user: CurrentUser = Depends(get_current_user),
+    session_id: str = Depends(validate_session_uuid),
+    db: Client = Depends(get_user_db),
+) -> FinalizeReceipt:
+    response.headers["Cache-Control"] = "private, no-store"
+    return FinalizeRepository(db).fetch_bank_receipt(session_id)

@@ -82,3 +82,26 @@ Deploy the backend reader/writer split and009 as one coordinated, feature-gated
 rollout: mixed old/new versions may reject shuffle and must fail closed. Existing
 service-role configuration is required. No deployment/production secrets, merge,
 or migration ledger was changed in this local remediation.
+
+## EXT-04 rehearsal and F-018
+
+On an isolated database, the server verifies the same Preview and R09 evidence
+before calling `ext04_rehearse_approve` as the internal writer. The RPC locks
+the session and the target Bank item, recomputes the verified revision and uses
+the existing Finalize readiness/key checks. A single transaction stores the
+status transition, Bank link, public codes, immutable snapshot and receipt.
+An exact revision replay returns the committed receipt. A different revision
+requires a fresh Preview. The rehearsal RPC reuses the old RPC internally.
+Changing the live HTTP caller, legacy grants and migration chain is part of Q05.
+
+`GET /api/sessions/{session_id}/finalize/receipt` is owner-scoped and opt-in
+for rehearsal. It returns the committed receipt for an EXT round or a verified
+backfilled MVP result with `preview_revision: null`. An unapproved round returns
+`404 ERR_FINALIZE_RECEIPT_NOT_FOUND`. A locked round without the required evidence
+returns `409 ERR_FINALIZE_RECEIPT_UNAVAILABLE`.
+
+The EXT snapshot read by G3 uses `approved_exam_snapshots(session_id,
+snapshot_revision, snapshot_payload)` with owner RLS. Rehearsal uses a
+`sha256:` digest of the locked export payload. The export revision and
+the preview revision serve different purposes. The MVP artifact identity
+continues to use its existing serialization and key.
