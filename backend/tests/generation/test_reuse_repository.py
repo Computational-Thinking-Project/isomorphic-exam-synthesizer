@@ -8,6 +8,8 @@ import pytest
 from postgrest.exceptions import APIError
 from pydantic import ValidationError
 
+from app.services.generation.config_repository import _rpc_error as config_rpc_error
+from app.services.generation.job_repository import _rpc_error as job_rpc_error
 from app.services.generation.reuse_repository import ReuseError, ReuseRequest, reuse_source
 
 SESSION = uuid4()
@@ -99,3 +101,53 @@ def test_rejects_receipt_that_does_not_match_request(damage: dict) -> None:
     with pytest.raises(ReuseError) as exc_info:
         reuse_source(client(receipt(**damage)), request())
     assert exc_info.value.status_code == 500
+
+
+BANK_ITEM = uuid4()
+
+
+def bank_receipt(**source) -> dict:
+    data = receipt()
+    data["source"].update({"bank_item_id": str(BANK_ITEM)} | source)
+    return data
+
+
+def bank_request() -> ReuseRequest:
+    return request(source_session_id=None, bank_item_id=BANK_ITEM)
+
+
+def test_bank_request_sends_item_and_no_session() -> None:
+    db = client(bank_receipt())
+    assert reuse_source(db, bank_request()).source.bank_item_id == BANK_ITEM
+    params = db.rpc.call_args.args[1]
+    assert params["p_source_session_id"] is None and params["p_bank_item_id"] == str(BANK_ITEM)
+
+
+@pytest.mark.parametrize("data", [receipt(), bank_receipt(bank_item_id=str(uuid4()))])
+def test_bank_receipt_must_name_the_requested_item(data: dict) -> None:
+    with pytest.raises(ReuseError) as error:
+        reuse_source(client(data), bank_request())
+    assert error.value.status_code == 500
+
+
+def test_request_needs_a_session_or_a_bank_item() -> None:
+    with pytest.raises(ValidationError):
+        request(source_session_id=None)
+
+
+@pytest.mark.parametrize("code,message,status_code,error_code", [
+    ("55000", "ERR_BANK_UNAVAILABLE", 503, "ERR_BANK_UNAVAILABLE"),
+    ("P0002", "ERR_BANK_ITEM_NOT_FOUND", 404, "ERR_BANK_ITEM_NOT_FOUND"),
+    ("55006", "ERR_BANK_CAPACITY_EXCEEDED", 409, "ERR_BANK_CAPACITY_EXCEEDED"),
+])
+def test_bank_errors_keep_their_codes(code: str, message: str, status_code: int, error_code: str) -> None:
+    db = client(error=APIError({"code": code, "message": message}))
+    with pytest.raises(ReuseError) as error:
+        reuse_source(db, bank_request())
+    assert (error.value.status_code, error.value.code) == (status_code, error_code)
+
+
+def test_capacity_error_is_409_for_save_config_and_claim() -> None:
+    exc = APIError({"code": "55006", "message": "ERR_BANK_CAPACITY_EXCEEDED"})
+    for error in (config_rpc_error(exc, save=True), job_rpc_error(exc)):
+        assert (error.status_code, error.code) == (409, "ERR_BANK_CAPACITY_EXCEEDED")

@@ -71,6 +71,20 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public._generation_is_clone(public.generation_job_snapshots,uuid) FROM PUBLIC,anon,authenticated,service_role;
 
+-- Early Bank capacity check (I-EXT-02). EXT-04 owns public._bank_capacity_check; until its
+-- migration is applied this is a no-op, so the order of the two rollouts does not matter.
+-- The helper reads the owner from auth.uid(), so it runs only when the caller has an owner JWT.
+CREATE OR REPLACE FUNCTION public._ext02_bank_capacity(p_session_id uuid, p_n_versions int)
+RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+  IF auth.uid() IS NULL
+     OR to_regprocedure('public._bank_capacity_check(uuid,integer)') IS NULL THEN
+    RETURN;
+  END IF;
+  EXECUTE 'SELECT public._bank_capacity_check($1,$2)' USING p_session_id, p_n_versions;
+END $$;
+REVOKE ALL ON FUNCTION public._ext02_bank_capacity(uuid,int) FROM PUBLIC,anon,authenticated,service_role;
+
 -- One added argument: drop the 5-argument signature so PostgREST sees a single function.
 -- Callers that omit p_generation_mode keep the previous behaviour (ai_generation).
 DROP FUNCTION IF EXISTS public.save_generation_config(uuid,int,jsonb,jsonb,jsonb);
@@ -137,6 +151,8 @@ BEGIN
     has_values := has_values OR (policy->'canonical_dimensions' ? 'values');
     has_context := has_context OR (policy->'canonical_dimensions' ? 'context');
   END LOOP;
+  -- ERR_BANK_CAPACITY_EXCEEDED: the append target cannot take this many new version codes.
+  PERFORM public._ext02_bank_capacity(s.id,p_n_versions);
   -- Retain both published aliases for compatibility; only one semantic dimension.
   IF has_values THEN
     modes := modes || '["NUMERICAL","parameter_variation"]'::jsonb;
@@ -193,6 +209,9 @@ BEGIN
     IF (SELECT count(*) FROM public.source_questions WHERE session_id = s.id) NOT BETWEEN 1 AND 20 THEN
       RAISE EXCEPTION 'ERR_SOURCE_NOT_READY: source must have 1-20 questions' USING ERRCODE = '22023';
     END IF;
+    IF cfg.id IS NOT NULL THEN
+      PERFORM public._ext02_bank_capacity(s.id, cfg.n_versions);
+    END IF;
     RETURN public._generation_legacy_claim(s.id, p_is_retry);
   END IF;
   IF p_is_retry IS NULL OR s.approved_at IS NOT NULL
@@ -237,6 +256,9 @@ BEGIN
       RAISE EXCEPTION 'ERR_CONFIG_CONFLICT: unknown generation mode' USING ERRCODE = '55006';
     END IF;
   END IF;
+
+  -- First claim and retry: re-check Bank capacity before any job change, quota or AI call.
+  PERFORM public._ext02_bank_capacity(s.id, cfg.n_versions);
 
   -- New claims freeze mode, per-question policy and mapping 1.2 under the session lock.
   -- Retry NEVER reads current Blueprints or recalculates its frozen decisions.

@@ -1,6 +1,6 @@
 """EXT-02 Step 7 core: reuse_session_source (migration 028c) on real PostgreSQL.
 
-Uses the opt-in disposable W2 fixture (RUN_TASK207_REAL_DB_TESTS). No EXT-04 tables yet.
+Uses the opt-in disposable W2 fixture (RUN_TASK207_REAL_DB_TESTS). Without EXT-04 tables; see test_reuse_bank_pg.py for the Bank cases.
 """
 
 import json
@@ -16,7 +16,8 @@ from tests.migrations.test_shuffle_only_confirm_pg import migrate as migrate_028
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.parametrize("db", ["w4"], indirect=True)]
 TYPES["confirm_shuffle_only_copies"] = ["uuid"]
-TYPES["reuse_session_source"] = ["uuid", "text", "uuid", "text", "text"]
+# The sixth argument (bank item) is optional; rpc() only sends as many types as arguments.
+TYPES["reuse_session_source"] = ["uuid", "text", "uuid", "text", "text", "uuid"]
 PLACEHOLDER = "Không có lời giải cho câu hỏi này."
 FIXTURE = Path(__file__).resolve().parents[3] / "docs/tasks/fixtures/I-EXT-03.json"
 

@@ -49,6 +49,11 @@ def _rpc_error(exc: APIError, *, save: bool = False) -> GenerationConfigError:
         return GenerationConfigError(400, "ERR_CONFIG_CONFLICT", "Generation configuration conflicts with the source.")
     if code == "55006" and message.startswith("ERR_CONFIG_CONFLICT"):
         return GenerationConfigError(409, "ERR_CONFIG_CONFLICT", "The session or source changed; reload before saving.")
+    if code == "55006" and message.startswith("ERR_BANK_CAPACITY_EXCEEDED"):
+        return GenerationConfigError(
+            409, "ERR_BANK_CAPACITY_EXCEEDED",
+            "The bank item has no room for this many new versions; save to a new item or use fewer.",
+        )
     if save and code in {"502", "503", "504"}:
         return GenerationConfigError(
             504, "ERR_CONFIG_OUTCOME_UNCERTAIN",

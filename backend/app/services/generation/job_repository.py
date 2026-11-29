@@ -252,6 +252,11 @@ def _rpc_error(exc: APIError) -> GenerationJobError:
         return GenerationJobError(404, "ERR_SESSION_NOT_FOUND", "Session not found.")
     if code == "42501":
         return GenerationJobError(403, "ERR_FORBIDDEN", "Access denied.")
+    if code == "55006" and message.startswith("ERR_BANK_CAPACITY_EXCEEDED"):
+        return GenerationJobError(
+            409, "ERR_BANK_CAPACITY_EXCEEDED",
+            "The bank item has no room for this many new versions.",
+        )
     if code == "55006":
         return GenerationJobError(
             409, "ERR_CONFIG_CONFLICT", "Generation state changed; reload the session."

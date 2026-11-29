@@ -99,7 +99,7 @@ Phase 1 (26/11, author self-check, not reviewed or accepted). Base `dev@b292443`
   - It enforces 1-20 questions and returns `next_step = confirm_source` (the new source is confirmed through the normal pipeline).
   - Same user + key + payload replays the same session; a different payload raises `ERR_IDEMPOTENCY_CONFLICT`; any failure rolls back.
   - Python: `services/generation/reuse_repository.py` validates the request and receipt and maps errors.
-  - TODO hook points for EXT-04: bank item lookup/ownership and `_bank_capacity_check`. The HTTP route `exam_bank_reuse.py` waits for them.
+  - Bank lookup, capacity check and HTTP route: see the 29/11 Bank wiring entry below.
 - Review retry button (28/11, Q-T01 on #111 agreed with EXT-01):
   - `frontend/src/features/stage3-review/ShuffleOnlyConfirmRetry.jsx` shows "Đã tạo đủ bản sao. Phiên chưa hoàn tất xác nhận." with "Thử xác nhận lại" only for a `shuffle_only` session in `generated` with a copy of every source in every version. The snapshot is owner-only, so this also means the owner.
   - It calls `POST /api/sessions/{id}/shuffle-only/confirm` (`stage2Service.confirmShuffleOnlyCopies`), then re-reads the session; on `reviewed` with `progress.ready` it opens Preview, otherwise it shows the backend reason. It is disabled while in flight.
@@ -111,7 +111,13 @@ Phase 1 (26/11, author self-check, not reviewed or accepted). Base `dev@b292443`
   - EXT-01 PG suites: 36 passed.
   - EXT-02 suites plus A03 checks: 63 passed. These cover the worker auto-confirm to `reviewed`, Reject/Revert/Accept blocked with `ERR_MODE_SHUFFLE_ONLY`, an AI-mode clone slot with Reject `ERR_SLOT_POLICY_CLONE_ONLY` and Accept/Revert allowed, 0/21 vs 1/20 sources, and resume.
   - One expected difference: the 028-only worker test that uses manual Accept is superseded by auto-confirm once 028b is applied. One 028b-before/after test was deselected.
-- **Not done yet:** Bank HTTP route and capacity check (wait for EXT-04 helper and bank tables), A03 on the agreed integration head.
+- **Bank wiring (29/11, Q05 request on #114):** wired against the EXT-04 rehearsal fixture at `d70e6ff`; it activates by itself when the EXT-04 migration is applied, in either rollout order.
+  - Capacity: `public._ext02_bank_capacity` (in `028`) is a no-op until `public._bank_capacity_check(uuid,integer)` exists and when there is no owner JWT. Callers: `save_generation_config` (requested version count), claim and retry (before job change, quota or AI call), legacy claim path, and Bank reuse (1 free code). `ERR_BANK_CAPACITY_EXCEEDED` is HTTP 409.
+  - Reuse: `reuse_session_source(..., p_bank_item_id uuid DEFAULT NULL)`; `original` = the item's first session, `version` = one of its coded versions. A reuse of a banked round (by item or by session) writes `exam_bank_drafts` with the item's metadata and `save_action` NULL. Errors: `ERR_BANK_UNAVAILABLE` 503 (tables absent), `ERR_BANK_ITEM_NOT_FOUND` 404.
+  - Route: `POST /api/exam-bank/{bank_item_id}/reuse` (201 new, 200 replay), body and `Idempotency-Key` as in I-EXT-03.
+  - Evidence: `backend/tests/migrations/test_reuse_bank_pg.py` (with and without the EXT-04 SQL; it reads the SQL from the checkout or from commit `d70e6ff` and skips otherwise), `backend/tests/api/test_ext02_bank_reuse_api.py`. The legacy pre-confirmation claim path guard has no PG case.
+  - Open contract questions for EXT-04: (1) `original` for a backfilled legacy round without a job snapshot is rejected with `ERR_SOURCE_NOT_READY`, while Bank detail falls back to `source_questions`; (2) a full item blocks reuse itself, so the teacher cannot pick `create_new` from that draft; (3) `next_step` is `confirm_source` (the I-EXT-03 example shows `stage2_config`).
+- **Not done yet:** check against the real EXT-04 migration and applied ledger, A03 on the agreed integration head.
 - I-EXT-03 v2 delivered on 26/11 after EXT-04 feedback; Integrated: not yet (needs the real DB projection after step 7).
 - **Accepted:** none yet.
-- **Pending:** Q05 numbering (028, 028b), A03 end to end with EXT-01, I-EXT-02 helper on an integration head, reviewer check of this head.
+- **Pending:** Q05 numbering (028, 028b, 028c), A03 end to end with EXT-01, EXT-04 migration on an integration head, reviewer check of this head.
