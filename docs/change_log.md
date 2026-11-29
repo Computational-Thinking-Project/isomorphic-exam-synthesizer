@@ -1,3 +1,11 @@
+## DEC-PDF-INGESTION-001 · Nhập PDF qua Gemini Flash-Lite
+
+Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho review, chưa rollout.
+
+- **Bối cảnh.** Giáo viên cần nạp PDF số hoặc scan/chụp và biết kết quả nếu mất phản hồi.
+- **Quyết định.** Kiểm cấu trúc bằng `pypdf`, gửi PDF nguyên bản inline cho Google và tiền kiểm bản chép trước khi lưu. Dùng revision và biên nhận giao dịch trong migration `030_pdf_ingest_receipts.sql` để xử lý kết quả về muộn.
+- **Dữ liệu.** Ghi nhận việc gửi nguyên PDF và việc xem xét thông báo hoặc xác nhận riêng với giáo viên. [Kiến trúc](architecture.md#23-ai-service-layer-gemini-api-integration) · [Contract API](api/ingestion-endpoints.md)
+
 ## EXT-01 · Q04 guard theo frozen generation policy
 
 Migration `029b` áp dụng sau ledger/recovery `029` và schema mode `028` của EXT-02 trên head ghép. Reject/Revert mới dùng frozen mode dưới session lock. Reject dùng slot policy, lưu dimensions trong reservation receipt và chuyển đến targeted prompt. Snapshot chiếu capabilities cho Review UI. Replay giữ ràng buộc đã ghi trước khi xét guard mới. [Contract API](api/review-snapshot.md#3-cấu-trúc-response-200-ok)

@@ -1,0 +1,153 @@
+import io
+import json
+from unittest.mock import AsyncMock
+
+import pytest
+from fastapi import HTTPException
+from google.genai import types
+from pypdf import PdfWriter
+
+from app.services.parser.pdf_parser import (
+    MAX_PDF_BYTES,
+    PdfFileError,
+    PdfOutputError,
+    extract_pdf,
+    inspect_pdf,
+    read_extraction,
+)
+
+
+def make_pdf(*, pages=1, password=None):
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(300, 400)
+    if password is not None:
+        writer.encrypt(password)
+    output = io.BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+def extraction(count=1):
+    return {
+        "page_count_seen": 2,
+        "question_count_seen": count,
+        "questions": [
+            {
+                "question_no": i + 1,
+                "pages": [1, 2],
+                "stem": r"Câu hỏi tiếng Việt. Tính $\frac{1}{2}$.",
+                "options": [
+                    {"label": label, "text": text}
+                    for label, text in zip("ABCD", ["0", "1", "$0{,}5$", "$-2$"], strict=True)
+                ],
+                "solution_md": None,
+            }
+            for i in range(count)
+        ] if count <= 20 else [],
+        "answer_evidence": [
+            {"question_no": i + 1, "key": "C", "kind": "answer_table", "page": 2}
+            for i in range(count)
+        ] if count <= 20 else [],
+        "issues": [],
+    }
+
+
+def provider_response(payload, finish_reason="STOP"):
+    return types.GenerateContentResponse(candidates=[types.Candidate(
+        finish_reason=finish_reason,
+        content=types.Content(role="model", parts=[types.Part.from_text(text=payload)]),
+    )])
+
+
+@pytest.mark.parametrize("password", ["", "test"])
+def test_reject_encrypted_pdf(password):
+    with pytest.raises(PdfFileError, match="PDF_FILE_ENCRYPTED"):
+        inspect_pdf(make_pdf(password=password))
+
+
+def test_inspect_structure_and_size():
+    assert inspect_pdf(make_pdf(pages=2)) == 2
+    for data, expected in [
+        (b"", "PDF_FILE_SIZE"),
+        (b"x" * (MAX_PDF_BYTES + 1), "PDF_FILE_SIZE"),
+        (b"not pdf", "PDF_FILE_INVALID"),
+        (b"%PDF-1.7\nbroken", "PDF_FILE_INVALID"),
+        (make_pdf(pages=0), "PDF_PAGE_LIMIT"),
+        (make_pdf(pages=1001), "PDF_PAGE_LIMIT"),
+    ]:
+        with pytest.raises(PdfFileError, match=expected):
+            inspect_pdf(data)
+
+
+@pytest.mark.parametrize("count", [1, 20])
+async def test_transcribe_whole_pdf_once_using_structured_output(count):
+    raw = make_pdf(pages=2)
+    gateway = AsyncMock()
+    gateway.generate_content.return_value = provider_response(json.dumps(extraction(count)))
+    rows = await extract_pdf(gateway, raw, 2)
+    gateway.generate_content.assert_awaited_once()
+    sent = gateway.generate_content.await_args.kwargs
+    assert sent["contents"].parts[1].inline_data.data == raw
+    assert sent["contents"].parts[1].inline_data.mime_type == "application/pdf"
+    assert sent["config"].response_mime_type == "application/json"
+    assert sent["config"].response_json_schema
+    assert not sent["config"].tools
+    assert len(rows) == count
+    assert rows[0].raw_content == r"Câu hỏi tiếng Việt. Tính $\frac{1}{2}$."
+    assert rows[0].correct_key == "C"
+    assert rows[0].solution_md is None
+    await sent["context"].reserve_request()
+    with pytest.raises(RuntimeError, match="REQUEST_BUDGET_EXHAUSTED"):
+        await sent["context"].reserve_request()
+
+
+@pytest.mark.parametrize(("kind", "expected"), [
+    ("missing_answer", "MISSING_ANSWER"),
+    ("conflict", "CONFLICTING_ANSWER_KEY"),
+    ("surplus", "SURPLUS_ANSWER_KEY"),
+    ("figure", "UNPARSED_IMAGE"),
+    ("missing_page", "INVALID_FORMAT"),
+    ("formula", "INVALID_FORMAT"),
+    ("formula_group", "INVALID_FORMAT"),
+    ("unsupported_export_math", "INVALID_FORMAT"),
+    ("duplicate_option", "INVALID_FORMAT"),
+    ("zero", "INVALID_FORMAT"),
+    ("overflow", "INVALID_FORMAT"),
+])
+async def test_preflight_rejects_incomplete_document(kind, expected):
+    result = extraction({"zero": 0, "overflow": 21}.get(kind, 1))
+    if kind == "missing_answer":
+        result["answer_evidence"] = []
+    elif kind in {"conflict", "surplus"}:
+        result["answer_evidence"].append({
+            "question_no": 1 if kind == "conflict" else 2, "key": "B", "kind": "inline", "page": 1,
+        })
+    elif kind in {"figure", "missing_page"}:
+        result["issues"].append({"kind": kind, "page": 2, "question_no": 1 if kind == "figure" else None})
+    elif kind == "formula":
+        result["questions"][0]["stem"] = "Lost delimiter: $2+2"
+    elif kind == "formula_group":
+        result["questions"][0]["stem"] = r"Mất dấu ngoặc $\frac{1}{2$"
+    elif kind == "unsupported_export_math":
+        result["questions"][0]["stem"] = r"Macro ngoài định dạng xuất $\unknown{2}$"
+    elif kind == "duplicate_option":
+        result["questions"][0]["options"][-1]["label"] = "A"
+    gateway = AsyncMock()
+    gateway.generate_content.return_value = provider_response(json.dumps(result))
+    with pytest.raises(HTTPException) as error:
+        await extract_pdf(gateway, make_pdf(pages=2), 2)
+    assert error.value.status_code == 422
+    assert expected in [item["error_type"] for item in error.value.detail["errors"]]
+
+
+@pytest.mark.parametrize(("text", "reason", "expected"), [
+    ("", "STOP", "PDF_EXTRACTION_INVALID_OUTPUT"),
+    ('{"question_count_seen":1,"question_count_seen":2}', "STOP", "PDF_EXTRACTION_INVALID_OUTPUT"),
+    ("{}", "STOP", "PDF_EXTRACTION_INVALID_OUTPUT"),
+    (json.dumps(extraction()), "MAX_TOKENS", "PDF_EXTRACTION_INVALID_OUTPUT"),
+    ("{}", "SAFETY", "PDF_EXTRACTION_BLOCKED"),
+])
+def test_reject_incomplete_provider_envelope(text, reason, expected):
+    with pytest.raises(PdfOutputError, match=expected):
+        read_extraction(provider_response(text, reason))

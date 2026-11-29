@@ -138,7 +138,7 @@ test('file: ba đuôi không phân biệt hoa/thường; đúng10MiB được g�
     // Transport fixtures do not claim to be valid DOCX archives or exercise the backend parser.
 });
 
-test('file: PDF/sai đuôi/rỗng/quá10MiB và object giả bị chặn trước Auth/HTTP', options, async () => {
+test('file: PDF thiếu intent, sai đuôi/rỗng/quá10MiB và object giả bị chặn trước Auth/HTTP', options, async () => {
     let calls = 0;
     auth.getSession = async () => { calls++; throw new Error('Unexpected Auth'); };
     api.defaults.adapter = async () => { calls++; throw new Error('Unexpected HTTP'); };
@@ -160,6 +160,21 @@ test('response: nhận số câu1–20, số thứ tự không liên tiếp, kh�
     assert.equal(await ingestText(sessionId, source), data);
     assert.equal(data.questions[0].has_security_warning, true);
     assert.equal(data.questions[0].solution_md, '$3x=15$, vậy $x=5$.');
+});
+
+test('PDF: gửi nguyên file với revision/key, timeout riêng và kiểm revision trả về', options, async () => {
+    const file = makeFile('exam.PDF', new Uint8Array(10 * 1024 * 1024));
+    const operationId = '10000000-0000-4000-8000-000000000002';
+    const sourceRevision = '10000000-0000-4000-8000-000000000003';
+    const data = success({ source_revision: '10000000-0000-4000-8000-000000000004' });
+    api.defaults.adapter = async (config) => {
+        assert.equal(config.timeout, 180_000);
+        assert.equal(config.headers.get('Idempotency-Key'), operationId);
+        assert.equal(config.data.get('source_revision'), sourceRevision);
+        assert.equal(config.data.get('file').size, file.size);
+        return response(config, data);
+    };
+    assert.equal(await ingestFile(sessionId, file, { pdfIntent: { operationId, sourceRevision } }), data);
 });
 
 const operations = [

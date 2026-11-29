@@ -2,6 +2,7 @@
 
 import io
 from unittest.mock import AsyncMock, MagicMock, patch
+from uuid import uuid4
 
 import docx
 import httpcore
@@ -217,8 +218,8 @@ def test_ingest_text_session_not_in_draft_returns_409(client, mock_auth_user, au
 # ---------------------------------------------------------------------------
 
 
-def test_ingest_file_unsupported_pdf_returns_400(client, mock_auth_user, auth_headers):
-    """Reject PDF upload with HTTP 400 Bad Request."""
+def test_ingest_file_unsupported_extension_returns_400(client, mock_auth_user, auth_headers):
+    """Reject an unsupported extension with HTTP 400 Bad Request."""
     mock_db = MagicMock()
     mock_ownership = MagicMock()
     mock_ownership.data = [{"user_id": "00000000-0000-0000-0000-000000000001"}]
@@ -236,11 +237,108 @@ def test_ingest_file_unsupported_pdf_returns_400(client, mock_auth_user, auth_he
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={"file": ("exam.pdf", b"%PDF-1.4...", "application/pdf")},
+            files={"file": ("exam.png", b"not a supported upload", "image/png")},
             headers=auth_headers,
         )
     assert response.status_code == 400
     assert "Unsupported file format" in response.json()["detail"]
+
+
+@pytest.mark.parametrize(("outcome", "status"), [("success", 200), ("429", 429), ("stale", 409)])
+def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, status):
+    from app.api.dependencies import get_service_db
+    from app.models.schemas import ParsedQuestionItem
+    from app.services.ai.gateway import GatewayError
+    from test_pdf_parser import make_pdf
+
+    raw = make_pdf()
+    key, revision, committed = (str(uuid4()) for _ in range(3))
+    user_id = mock_auth_user.auth.get_user.return_value.user.id
+    user_db = MagicMock()
+    user_db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+        {"user_id": user_id}
+    ]
+    worker = MagicMock()
+    question = ParsedQuestionItem(
+        question_no=1, raw_content="Nguồn $2+2$", options=dict(zip("ABCD", "1234")), correct_key="D",
+    )
+    saved = dict(question.model_dump(), id=str(uuid4()), session_id=MOCK_SESSION_ID)
+    worker.rpc.return_value.execute.side_effect = [
+        MagicMock(data={"outcome": "source_changed" if outcome == "stale" else "open"}),
+        MagicMock(data={
+            "outcome": "committed", "created": True, "source_revision": committed,
+            "total_questions": 1, "questions": [saved],
+        }),
+    ]
+    storage = AsyncMock()
+    model = AsyncMock(return_value=[question])
+    if outcome == "429":
+        model.side_effect = GatewayError("API_RATE_LIMIT")
+    client.app.dependency_overrides[get_service_db] = lambda: worker
+    try:
+        with (
+            patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
+            patch("app.api.dependencies.get_authenticated_client", return_value=user_db),
+            patch("app.api.routes.sessions.extract_pdf", model),
+            patch("app.api.routes.sessions.upload_exam_file_to_storage", storage),
+            patch.object(client.app.state, "ai_services", MagicMock(), create=True),
+        ):
+            response = client.post(
+                f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
+                files={"file": ("exam.PDF", raw, "application/octet-stream")},
+                data={"source_revision": revision},
+                headers={**auth_headers, "Idempotency-Key": key},
+            )
+    finally:
+        del client.app.dependency_overrides[get_service_db]
+
+    assert response.status_code == status, response.text
+    if outcome == "success":
+        assert response.json()["source_revision"] == committed
+        assert response.json()["questions"][0]["id"] == saved["id"]
+        assert worker.rpc.call_count == 2
+        assert worker.rpc.call_args.args[1]["p_questions"][0]["correct_key"] == "D"
+        storage.assert_awaited_once()
+        assert storage.await_args.args[2:5] == ("exam.pdf", raw, "application/pdf")
+    else:
+        assert worker.rpc.call_count == 1
+        storage.assert_not_awaited()
+    if outcome == "429":
+        assert response.json()["detail"] == {
+            "code": "PDF_PROVIDER_LIMIT", "phase": "extraction",
+            "source_write": "not_started", "operation_id": key,
+        }
+    if outcome == "stale":
+        model.assert_not_awaited()
+
+
+def test_reconcile_pdf_ingest_returns_closed_receipt(client, mock_auth_user, auth_headers):
+    from app.api.dependencies import get_service_db
+
+    key, revision = str(uuid4()), str(uuid4())
+    worker = MagicMock()
+    worker.rpc.return_value.execute.return_value.data = {"outcome": "closed_without_write"}
+    client.app.dependency_overrides[get_service_db] = lambda: worker
+    try:
+        with patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user):
+            response = client.post(
+                f"/api/sessions/{MOCK_SESSION_ID}/pdf-ingests/{key}/reconcile",
+                json={"source_revision": revision},
+                headers=auth_headers,
+            )
+    finally:
+        del client.app.dependency_overrides[get_service_db]
+
+    assert response.status_code == 200
+    assert response.json() == {"outcome": "closed_without_write"}
+    worker.rpc.assert_called_once_with("apply_pdf_ingest", {
+        "p_session_id": MOCK_SESSION_ID,
+        "p_actor_id": mock_auth_user.auth.get_user.return_value.user.id,
+        "p_operation_id": key,
+        "p_expected_revision": revision,
+        "p_file_sha256": None,
+        "p_questions": None,
+    })
 
 
 # ---------------------------------------------------------------------------
