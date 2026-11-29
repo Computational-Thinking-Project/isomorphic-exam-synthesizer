@@ -97,8 +97,14 @@ test('dispose ignores old account/session responses and aborts transport', async
 });
 test('receipt validation rejects cross-round, duplicates, missing evidence and accepts legacy null revision', () => {
   assert.equal(readReceipt({ ...receipt, preview_revision: null }, 'round').preview_revision, null);
+  for (const code of ['100', '099', 'A01', 'old_code-1']) {
+    const legacy = { ...receipt, preview_revision: null,
+      versions: [{ ...receipt.versions[0], public_version_code: code }] };
+    assert.equal(readReceipt(legacy, 'round').versions[0].public_version_code, code);
+  }
   for (const patch of [{ session_id: 'other' }, { bank_item_id: null }, { bank_item_id: 'bad-id' }, { approved_at: null },
     { versions: [{ version_id: 'bad-id', public_version_code: '105' }] },
+    ...['100', '099', '1000'].map((code) => ({ versions: [{ ...receipt.versions[0], public_version_code: code }] })),
     { preview_revision: undefined }, { versions: [receipt.versions[0], receipt.versions[0]] }]) {
     assert.throws(() => readReceipt({ ...receipt, ...patch }, 'round'));
   }

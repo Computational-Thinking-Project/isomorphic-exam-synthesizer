@@ -9,7 +9,7 @@
 
 1. Preserve opaque Preview revision, metadata, destination and proposed mapping; show them before confirmation. Preview codes are provisional.
 2. EXT caller submits `{preview_revision}` to POST finalize/approve. Read GET finalize/receipt before loading a resumed round and after every write outcome, including timeout. Never automatically replay a POST.
-3. Receipt is authoritative for committed bank/round/version mapping. A valid receipt displays “Đã duyệt và lưu”, Bank navigation and Export for the exact `session_id`. Legacy receipt revision may be null. Do not infer lifecycle from approval-time receipt status.
+3. Receipt is authoritative for committed bank/round/version mapping. A valid receipt displays “Đã duyệt và lưu”, Bank navigation and Export for the exact `session_id`. Legacy receipt revision may be null and its stored codes are preserved, including codes outside the new EXT domain `101`–`999`. Do not infer lifecycle from approval-time receipt status.
 4. Only exact 404 `ERR_FINALIZE_RECEIPT_NOT_FOUND` permits reading current session and resuming. Locked sessions without evidence, generic 404, malformed receipt and unavailable/auth failures block mutation and allow read recovery.
 5. Dispose transport and ignore results across account/session/unmount. Concurrent approval is guarded. A stale revision requires loading Preview again and another teacher confirmation.
 6. Tests: state-machine loss/recovery, access and corruption, stale reads, double confirmation; existing MVP regressions; lint/build. UI-03 authorized by Hùng: Chrome local 1440×900 with fixtures, no Supabase/Gemini, recovery/receipt/mapping/keyboard/focus.

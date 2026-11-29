@@ -1,6 +1,11 @@
 const codeOf = (error) => error?.errorCode || error?.response?.data?.error_code;
 const locked = (status) => ['approved', 'exported'].includes(status);
 const isUuid = (value) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+function validPublicCode(code, legacy) {
+  return typeof code === 'string' && (legacy
+    ? Boolean(code.trim()) // Backfill preserves existing codes; never renumber legacy rounds.
+    : /^[1-9]\d{2}$/.test(code) && Number(code) >= 101);
+}
 const rejectionMessages = {
   ERR_FINALIZE_PREVIEW_STALE: 'Bản xem trước đã thay đổi. Hãy kiểm tra lại và xác nhận lại.',
   ERR_BANK_CAPACITY_EXCEEDED: 'Bộ đề đã hết chỗ cho lượt này. Cần chọn lại đích lưu trước khi duyệt.',
@@ -27,7 +32,7 @@ export function readReceipt(raw, sessionId) {
       !(raw.preview_revision === null || (typeof raw.preview_revision === 'string' && raw.preview_revision.trim())) ||
       !Array.isArray(versions) || !versions.length || versions.some((v) =>
         !isUuid(v.version_id) ||
-        typeof v.public_version_code !== 'string' || !/^[1-9]\d{2}$/.test(v.public_version_code)) ||
+        !validPublicCode(v.public_version_code, raw.preview_revision === null)) ||
       new Set(versions.map((v) => v.version_id)).size !== versions.length ||
       new Set(versions.map((v) => v.public_version_code)).size !== versions.length) {
     throw Object.assign(new Error('Kết quả duyệt đã lưu không hợp lệ.'), {

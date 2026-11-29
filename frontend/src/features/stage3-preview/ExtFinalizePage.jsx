@@ -52,7 +52,7 @@ function RoundFinalization({ sessionId, client }) {
           <dd>{receipt.save_action === 'append_existing' ? 'Thêm vào bộ đề đã có' : 'Tạo bộ đề mới'}</dd>
         </dl>
         <ul className="flex gap-3 flex-wrap" aria-label="Mã đề chính thức">
-          {receipt.versions.map((v) => <li key={v.version_id} className="rounded-lg border border-line px-4 py-2">
+          {receipt.versions.map((v) => <li key={v.version_id} className="rounded-lg border border-line px-4 py-2 break-all">
             Mã đề {v.public_version_code}
           </li>)}
         </ul>
