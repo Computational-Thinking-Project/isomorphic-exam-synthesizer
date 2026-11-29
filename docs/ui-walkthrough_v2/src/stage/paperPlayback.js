@@ -1,0 +1,178 @@
+import { PAPER_TRANSITION_MS, PAPER_HERO_MOVE_MS, PAPER_HERO_MOTION, PAPER_FOLD_MOTION, PAPER_VIDEO_FPS, PAPER_VIDEO_FRAMES } from './paperTiming.js';
+
+// The owner retains one decoded set through S01/S02, then releases it on exit.
+export function loadPaperFrames(urls, { Image: ImageType = globalThis.Image, concurrency = 3 } = {}) {
+  const frames = new Array(urls.length);
+  let next = 0, stopped = false, cancel;
+  const cancelled = new Promise(resolve => { cancel = resolve; });
+  const pending = new Set();
+  const dispose = () => {
+    if (stopped) return;
+    stopped = true;
+    for (const frame of frames) if (frame) frame.src = '';
+    for (const resolve of pending) resolve();
+    pending.clear(); frames.length = 0; cancel(null);
+  };
+  async function worker() {
+    while (!stopped && next < urls.length) {
+      const index = next++;
+      try {
+        const image = new ImageType(); frames[index] = image; image.decoding = 'async';
+        if (typeof image.decode === 'function') {
+          image.src = urls[index]; await image.decode();
+        } else {
+          await new Promise((resolve, reject) => {
+            pending.add(resolve);
+            image.onload = () => { pending.delete(resolve); resolve(); };
+            image.onerror = () => { pending.delete(resolve); reject(Error('Alpha frame failed')); };
+            image.src = urls[index];
+          });
+          image.onload = image.onerror = null;
+        }
+      } catch { dispose(); }
+    }
+  }
+  const ready = Promise.race([Promise.all(Array.from({ length: Math.min(urls.length, concurrency) }, worker))
+    .then(() => stopped ? null : frames), cancelled]);
+  return { ready, dispose };
+}
+
+export function paintPaperFrame(canvas, frame) {
+  const ctx = canvas?.getContext('2d', { alpha: true });
+  if (!ctx) throw Error('Alpha canvas unavailable');
+  // Clear first: transparent holes must never retain the preceding paper pose.
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
+}
+
+// Paint decoded alpha frames against the navigation clock, never a decode clock.
+export function createPaperPlayback({ framesReady, drawFrame, onState, startedAt,
+  document: doc = globalThis.document,
+  setTimer = globalThis.setTimeout,
+  clearTimer = globalThis.clearTimeout,
+  now = () => globalThis.performance.now(),
+  requestFrame = callback => globalThis.requestAnimationFrame(callback),
+  cancelFrame = id => globalThis.cancelAnimationFrame(id),
+} = {}) {
+  let disposed = false, active = false, started = false, painted = false;
+  let timer, raf, deadline = 0, frames, last = -1, phase;
+  const emit = state => { if (!disposed && phase !== state) { phase = state; onState?.(state); } };
+  const stopRaf = () => { if (raf !== undefined) cancelFrame(raf); raf = undefined; };
+  const clear = () => { if (timer !== undefined) clearTimer(timer); timer = undefined; stopRaf(); };
+  const finish = reason => { if (disposed || !active) return; active = false; clear(); emit(reason); };
+  const tick = () => {
+    raf = undefined;
+    if (!active || disposed) return;
+    const elapsed = PAPER_TRANSITION_MS - (deadline - now());
+    if (elapsed >= PAPER_TRANSITION_MS) { finish(painted ? 'ended' : 'fallback'); return; }
+    if (doc?.hidden) { if (painted) emit('paused'); return; }
+    if (!frames) return;
+    const index = Math.min(frames.length - 1, Math.max(0, Math.floor(elapsed * PAPER_VIDEO_FPS / 1000)));
+    try { if (index !== last) { drawFrame(frames[index], index); last = index; painted = true; } }
+    catch { finish('fallback'); return; }
+    emit('playing'); raf = requestFrame(tick);
+  };
+  const visibility = () => { stopRaf(); tick(); };
+  doc?.addEventListener('visibilitychange', visibility);
+  return {
+    start() {
+      if (disposed || started) return;
+      started = active = true;
+      deadline = (startedAt ?? now()) + PAPER_TRANSITION_MS;
+      const remaining = deadline - now();
+      if (remaining <= 0) { finish('fallback'); return; }
+      timer = setTimer(() => finish(painted ? 'ended' : 'fallback'), remaining);
+      emit('loading');
+      Promise.resolve(framesReady).then(loaded => {
+        if (!active || disposed) return;
+        if (!loaded || loaded.length !== PAPER_VIDEO_FRAMES || loaded.filter(Boolean).length !== PAPER_VIDEO_FRAMES) { finish('fallback'); return; }
+        frames = loaded; tick();
+      }).catch(() => finish('fallback'));
+    },
+    dispose() {
+      disposed = true; active = false; clear(); frames = null;
+      doc?.removeEventListener('visibilitychange', visibility);
+    },
+  };
+}
+
+export function fitPaperRect({ x, y, width, height }) {
+  const w = Math.min(width, height * 16 / 9);
+  const h = w * 9 / 16;
+  return { x: x + (width - w) / 2, y: y + (height - h) / 2, width: w, height: h };
+}
+
+export function fitLoginPaperRect({ x, y, width, height, viewportHeight = y + height }) {
+  // Figma: visible paper x~49..765, top~474 on 1440x915, with a cropped bottom.
+  // Keep the copy-safe anchor top on short screens; only alpha padding goes off-left.
+  const leftBleed = Math.min(32, x, width * .05);
+  const top = Math.max(y, viewportHeight * 474 / 915);
+  const maxHeight = Math.max(0, viewportHeight + Math.min(120, viewportHeight * .13) - top);
+  const scale = Math.min(720 / 705, (width + leftBleed) / 705, maxHeight / 535);
+  return { x: x - leftBleed - 255 * scale,
+    y: top - 5 * scale,
+    width: 960 * scale, height: 540 * scale };
+}
+
+export function fitHeroPaperRect({ x, y, width, height }) {
+  // Match visible paper height/top/right, not the two files' different empty padding.
+  // Measured alpha>=160: old PNG 1573x1000 [423,68,1573,969], new 960x540 [255,5,960,540].
+  const oldWidth = Math.min(width, height * 1573 / 1000);
+  const oldScale = oldWidth / 1573;
+  const oldTop = y + height - oldWidth * 1000 / 1573;
+  const scale = (969 - 68) * oldScale / (540 - 5);
+  return { x: x + width - 960 * scale, y: oldTop + 68 * oldScale - 5 * scale,
+    width: 960 * scale, height: 540 * scale };
+}
+
+export function paperPresentation({ screen, screenKey, from, instant, playback }) {
+  const visible = screen === 'S00' || screen === 'S01' || screen === 'S02';
+  const requested = screen === 'S02' && from === 'S01' && !instant;
+  const phase = !requested ? 'still' : playback.key === screenKey ? playback.phase : 'loading';
+  return { visible, requested, phase, start: screen === 'S00' || screen === 'S01' || requested && !['still', 'ended', 'fallback'].includes(phase),
+    showMotion: requested && (phase === 'playing' || phase === 'paused') };
+}
+
+export function paperMoveKeyframes(previous, target, profile) {
+  return profile.map(({ progress: p, offset, easing }) => ({ offset, easing,
+    transform: p === 1 ? 'none'
+      : `translate(${(previous.x - target.x) * (1-p)}px, ${(previous.y - target.y) * (1-p)}px) scale(${1 + (previous.width / target.width - 1) * (1-p)}, ${1 + (previous.height / target.height - 1) * (1-p)})` }));
+}
+
+export function mountPaperPlacement({ stage, element, anchor, requested, previousRect, onRect,
+  kind = 'panel', duration = PAPER_TRANSITION_MS, startedAt,
+  now = () => globalThis.performance.now(),
+  Observer = globalThis.ResizeObserver, window: win = globalThis.window }) {
+  let animation, first = true, previous = previousRect;
+  const measure = () => {
+    let x = 0, y = 0;
+    for (let node = anchor; node && node !== stage; node = node.offsetParent) { x += node.offsetLeft; y += node.offsetTop; }
+    const fit = kind === 'hero' ? fitHeroPaperRect : kind === 'login' ? fitLoginPaperRect : fitPaperRect;
+    const rect = fit({ x, y, width: anchor.clientWidth, height: anchor.clientHeight,
+      viewportHeight: stage.clientHeight || y + anchor.clientHeight });
+    if (!rect.width || !rect.height) return;
+    if (previous && ['x', 'y', 'width', 'height'].every(key => Math.abs(previous[key] - rect[key]) < .1)) { first = false; return; }
+    animation?.cancel();
+    Object.assign(element.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.width}px`, height: `${rect.height}px`, visibility: 'visible' });
+    const elapsed = startedAt === undefined ? 0 : Math.max(0, now() - startedAt);
+    if (first && requested && previous && element.animate && elapsed < duration) {
+      const profile = duration === PAPER_HERO_MOVE_MS ? PAPER_HERO_MOTION : PAPER_FOLD_MOTION;
+      animation = element.animate(paperMoveKeyframes(previous, rect, profile), { duration, easing: 'linear' });
+      // Join the same navigation epoch even when layout/effect work ran late.
+      animation.currentTime = elapsed;
+    }
+    first = false; previous = rect; onRect(rect);
+  };
+  measure();
+  const observer = Observer ? new Observer(measure) : null;
+  observer?.observe(stage); observer?.observe(anchor); win?.addEventListener('resize', measure);
+  return () => {
+    // A reversed navigation starts from the visible pose, rather than the old target.
+    if (animation && animation.playState !== 'finished' && element.getBoundingClientRect && stage.getBoundingClientRect) {
+      const actual = element.getBoundingClientRect(), origin = stage.getBoundingClientRect();
+      if (actual.width && actual.height) onRect({ x: actual.left - origin.left + (stage.scrollLeft || 0),
+        y: actual.top - origin.top + (stage.scrollTop || 0), width: actual.width, height: actual.height });
+    }
+    observer?.disconnect(); win?.removeEventListener('resize', measure); animation?.cancel();
+  };
+}

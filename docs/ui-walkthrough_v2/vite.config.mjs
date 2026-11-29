@@ -1,0 +1,70 @@
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const frontendPkgUrl = new URL('../../frontend/package.json', import.meta.url);
+const requireFromFrontend = createRequire(frontendPkgUrl);
+const { defineConfig } = requireFromFrontend('vite');
+const react = requireFromFrontend('@vitejs/plugin-react');
+const tailwindcss = requireFromFrontend('tailwindcss');
+const autoprefixer = requireFromFrontend('autoprefixer');
+
+const frontendNodeModules = path.resolve(__dirname, '../../frontend/node_modules');
+
+export default defineConfig({
+  root: __dirname,
+  base: './',
+  plugins: [react()],
+  resolve: {
+    dedupe: ['react', 'react-dom'],
+    alias: [
+      { find: 'react/jsx-runtime', replacement: path.join(frontendNodeModules, 'react/jsx-runtime.js') },
+      { find: 'react/jsx-dev-runtime', replacement: path.join(frontendNodeModules, 'react/jsx-dev-runtime.js') },
+      { find: 'react-dom/client', replacement: path.join(frontendNodeModules, 'react-dom/client.js') },
+      { find: /^react$/, replacement: path.join(frontendNodeModules, 'react/index.js') },
+      { find: /^react-dom$/, replacement: path.join(frontendNodeModules, 'react-dom/index.js') },
+      { find: 'lucide-react', replacement: path.join(frontendNodeModules, 'lucide-react') },
+    ],
+  },
+  css: {
+    postcss: {
+      plugins: [
+        tailwindcss({
+          content: [
+            path.join(__dirname, 'app.html'),
+            path.join(__dirname, 'src/**/*.{js,jsx}'),
+            // The isolated mesh study has its own stylesheet and portable build.
+            `!${path.join(__dirname, 'src/studies/**/*').replace(/\\/g, '/')}`,
+          ],
+          theme: {
+            extend: {
+              fontFamily: {
+                sans: ['Plus Jakarta Sans', 'Segoe UI', 'system-ui', 'sans-serif'],
+                editorial: ['Newsreader', 'Georgia', 'serif'],
+              },
+            },
+          },
+        }),
+        autoprefixer(),
+      ],
+    },
+  },
+  build: {
+    outDir: path.join(__dirname, 'dist'),
+    emptyOutDir: true,
+    assetsInlineLimit: 15000000,
+    cssCodeSplit: false,
+    rollupOptions: {
+      input: path.join(__dirname, 'app.html'),
+      output: {
+        format: 'iife',
+        inlineDynamicImports: true,
+        entryFileNames: 'bundle.js',
+        assetFileNames: 'bundle.[ext]',
+      },
+    },
+  },
+});
