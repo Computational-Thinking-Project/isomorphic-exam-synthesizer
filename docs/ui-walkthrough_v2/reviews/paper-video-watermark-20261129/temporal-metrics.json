@@ -1,0 +1,1500 @@
+{
+  "note": "RGB change inside the repair mask, not a perceptual quality score. Zero drift on repeated inputs is enforced separately.",
+  "frames": [
+    {
+      "frame": 1,
+      "sourceRgbMad": 0.8309305373525557,
+      "cleanRgbMad": 0.5364788117081695
+    },
+    {
+      "frame": 2,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 3,
+      "sourceRgbMad": 0.7409349060725208,
+      "cleanRgbMad": 0.48077763215377894
+    },
+    {
+      "frame": 4,
+      "sourceRgbMad": 0.9331585845347313,
+      "cleanRgbMad": 0.6736566186107471
+    },
+    {
+      "frame": 5,
+      "sourceRgbMad": 0.8626037570991699,
+      "cleanRgbMad": 0.6094364351245085
+    },
+    {
+      "frame": 6,
+      "sourceRgbMad": 0.8508082131935343,
+      "cleanRgbMad": 0.5552643075578856
+    },
+    {
+      "frame": 7,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 8,
+      "sourceRgbMad": 0.9126256006989952,
+      "cleanRgbMad": 0.5915246832678025
+    },
+    {
+      "frame": 9,
+      "sourceRgbMad": 1.007645259938838,
+      "cleanRgbMad": 0.8018785495849716
+    },
+    {
+      "frame": 10,
+      "sourceRgbMad": 0.9294451725644386,
+      "cleanRgbMad": 0.63564875491481
+    },
+    {
+      "frame": 11,
+      "sourceRgbMad": 1.201834862385321,
+      "cleanRgbMad": 0.8743993010048056
+    },
+    {
+      "frame": 12,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 13,
+      "sourceRgbMad": 0.8977719528178244,
+      "cleanRgbMad": 0.5196592398427261
+    },
+    {
+      "frame": 14,
+      "sourceRgbMad": 1.0808213193534295,
+      "cleanRgbMad": 0.690694626474443
+    },
+    {
+      "frame": 15,
+      "sourceRgbMad": 1.2127566622979467,
+      "cleanRgbMad": 1.029925731760594
+    },
+    {
+      "frame": 16,
+      "sourceRgbMad": 1.0417212756662297,
+      "cleanRgbMad": 0.7044560943643512
+    },
+    {
+      "frame": 17,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 18,
+      "sourceRgbMad": 0.8252512013979904,
+      "cleanRgbMad": 0.5157273918741808
+    },
+    {
+      "frame": 19,
+      "sourceRgbMad": 0.9604630843162953,
+      "cleanRgbMad": 0.7330712101354303
+    },
+    {
+      "frame": 20,
+      "sourceRgbMad": 1.0755788553953691,
+      "cleanRgbMad": 0.9560943643512451
+    },
+    {
+      "frame": 21,
+      "sourceRgbMad": 1.1496286588029707,
+      "cleanRgbMad": 0.944080384447357
+    },
+    {
+      "frame": 22,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 23,
+      "sourceRgbMad": 1.1028833551769333,
+      "cleanRgbMad": 0.8372651813018785
+    },
+    {
+      "frame": 24,
+      "sourceRgbMad": 1.218435998252512,
+      "cleanRgbMad": 0.901485364788117
+    },
+    {
+      "frame": 25,
+      "sourceRgbMad": 1.0428134556574924,
+      "cleanRgbMad": 0.782000873743993
+    },
+    {
+      "frame": 26,
+      "sourceRgbMad": 1.1520314547837485,
+      "cleanRgbMad": 0.8383573612931411
+    },
+    {
+      "frame": 27,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 28,
+      "sourceRgbMad": 1.0039318479685453,
+      "cleanRgbMad": 0.8337702053298384
+    },
+    {
+      "frame": 29,
+      "sourceRgbMad": 1.155744866754041,
+      "cleanRgbMad": 1.017474879860201
+    },
+    {
+      "frame": 30,
+      "sourceRgbMad": 0.9397116644823067,
+      "cleanRgbMad": 0.608344255133246
+    },
+    {
+      "frame": 31,
+      "sourceRgbMad": 1.084097859327217,
+      "cleanRgbMad": 0.8538663171690695
+    },
+    {
+      "frame": 32,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 33,
+      "sourceRgbMad": 1.0596330275229358,
+      "cleanRgbMad": 0.8774574049803407
+    },
+    {
+      "frame": 34,
+      "sourceRgbMad": 1.025993883792049,
+      "cleanRgbMad": 0.744866754041066
+    },
+    {
+      "frame": 35,
+      "sourceRgbMad": 1.3171690694626474,
+      "cleanRgbMad": 1.1044124071647008
+    },
+    {
+      "frame": 36,
+      "sourceRgbMad": 1.0369156837046745,
+      "cleanRgbMad": 0.7741371778069026
+    },
+    {
+      "frame": 37,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 38,
+      "sourceRgbMad": 0.9641764962865881,
+      "cleanRgbMad": 0.772608125819135
+    },
+    {
+      "frame": 39,
+      "sourceRgbMad": 1.1841415465268676,
+      "cleanRgbMad": 0.9065093927479249
+    },
+    {
+      "frame": 40,
+      "sourceRgbMad": 1.1802096985583224,
+      "cleanRgbMad": 0.9222367846221057
+    },
+    {
+      "frame": 41,
+      "sourceRgbMad": 1.263215377894277,
+      "cleanRgbMad": 1.0683704674530363
+    },
+    {
+      "frame": 42,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 43,
+      "sourceRgbMad": 1.0764525993883791,
+      "cleanRgbMad": 0.8501529051987767
+    },
+    {
+      "frame": 44,
+      "sourceRgbMad": 0.9923547400611621,
+      "cleanRgbMad": 0.672782874617737
+    },
+    {
+      "frame": 45,
+      "sourceRgbMad": 0.9674530362603757,
+      "cleanRgbMad": 0.6743119266055045
+    },
+    {
+      "frame": 46,
+      "sourceRgbMad": 1.1769331585845346,
+      "cleanRgbMad": 0.9276976845784185
+    },
+    {
+      "frame": 47,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 48,
+      "sourceRgbMad": 0.8971166448230669,
+      "cleanRgbMad": 0.6194844910441241
+    },
+    {
+      "frame": 49,
+      "sourceRgbMad": 1.118173875054609,
+      "cleanRgbMad": 0.716251638269987
+    },
+    {
+      "frame": 50,
+      "sourceRgbMad": 1.282000873743993,
+      "cleanRgbMad": 0.9403669724770642
+    },
+    {
+      "frame": 51,
+      "sourceRgbMad": 1.1480996068152032,
+      "cleanRgbMad": 0.8387942332896461
+    },
+    {
+      "frame": 52,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 53,
+      "sourceRgbMad": 0.8940585408475317,
+      "cleanRgbMad": 0.5740498034076016
+    },
+    {
+      "frame": 54,
+      "sourceRgbMad": 0.9685452162516383,
+      "cleanRgbMad": 0.6452599388379205
+    },
+    {
+      "frame": 55,
+      "sourceRgbMad": 1.0093927479248581,
+      "cleanRgbMad": 0.6989951944080385
+    },
+    {
+      "frame": 56,
+      "sourceRgbMad": 1.2380952380952381,
+      "cleanRgbMad": 0.7688947138488423
+    },
+    {
+      "frame": 57,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 58,
+      "sourceRgbMad": 1.1426387068588904,
+      "cleanRgbMad": 0.7472695500218436
+    },
+    {
+      "frame": 59,
+      "sourceRgbMad": 1.1699432066404543,
+      "cleanRgbMad": 0.8237221494102228
+    },
+    {
+      "frame": 60,
+      "sourceRgbMad": 1.3320227173438182,
+      "cleanRgbMad": 0.9058540847531673
+    },
+    {
+      "frame": 61,
+      "sourceRgbMad": 1.1533420707732633,
+      "cleanRgbMad": 0.735037134119703
+    },
+    {
+      "frame": 62,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 63,
+      "sourceRgbMad": 1.0222804718217562,
+      "cleanRgbMad": 0.7512013979903888
+    },
+    {
+      "frame": 64,
+      "sourceRgbMad": 1.1529051987767585,
+      "cleanRgbMad": 0.8034076015727392
+    },
+    {
+      "frame": 65,
+      "sourceRgbMad": 1.1760594145915246,
+      "cleanRgbMad": 0.6308431629532547
+    },
+    {
+      "frame": 66,
+      "sourceRgbMad": 1.2114460463084316,
+      "cleanRgbMad": 0.7289209261686326
+    },
+    {
+      "frame": 67,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 68,
+      "sourceRgbMad": 0.9936653560506772,
+      "cleanRgbMad": 0.6496286588029707
+    },
+    {
+      "frame": 69,
+      "sourceRgbMad": 0.9860200961118393,
+      "cleanRgbMad": 0.6636085626911316
+    },
+    {
+      "frame": 70,
+      "sourceRgbMad": 0.9855832241153342,
+      "cleanRgbMad": 0.5565749235474006
+    },
+    {
+      "frame": 71,
+      "sourceRgbMad": 0.935124508519004,
+      "cleanRgbMad": 0.5233726518130188
+    },
+    {
+      "frame": 72,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 73,
+      "sourceRgbMad": 1.0906509392747925,
+      "cleanRgbMad": 0.7800349497597204
+    },
+    {
+      "frame": 74,
+      "sourceRgbMad": 0.9523809523809523,
+      "cleanRgbMad": 0.7204019222367847
+    },
+    {
+      "frame": 75,
+      "sourceRgbMad": 1.009829619921363,
+      "cleanRgbMad": 0.7857142857142857
+    },
+    {
+      "frame": 76,
+      "sourceRgbMad": 1.142420270860638,
+      "cleanRgbMad": 0.7924858016601136
+    },
+    {
+      "frame": 77,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 78,
+      "sourceRgbMad": 0.9045434687636522,
+      "cleanRgbMad": 0.5401922236784622
+    },
+    {
+      "frame": 79,
+      "sourceRgbMad": 0.8612931411096548,
+      "cleanRgbMad": 0.591743119266055
+    },
+    {
+      "frame": 80,
+      "sourceRgbMad": 1.2706422018348624,
+      "cleanRgbMad": 1.008519003931848
+    },
+    {
+      "frame": 81,
+      "sourceRgbMad": 1.357579729139362,
+      "cleanRgbMad": 1.101135867190913
+    },
+    {
+      "frame": 82,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 83,
+      "sourceRgbMad": 0.7944517256443862,
+      "cleanRgbMad": 0.47750109217999126
+    },
+    {
+      "frame": 84,
+      "sourceRgbMad": 0.9187418086500655,
+      "cleanRgbMad": 0.5679335954565312
+    },
+    {
+      "frame": 85,
+      "sourceRgbMad": 1.1354303189165575,
+      "cleanRgbMad": 0.7942332896461337
+    },
+    {
+      "frame": 86,
+      "sourceRgbMad": 1.339667977282656,
+      "cleanRgbMad": 0.8726518130187855
+    },
+    {
+      "frame": 87,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 88,
+      "sourceRgbMad": 1.1930974224552207,
+      "cleanRgbMad": 0.7961992136304062
+    },
+    {
+      "frame": 89,
+      "sourceRgbMad": 1.116863259065094,
+      "cleanRgbMad": 0.7103538663171691
+    },
+    {
+      "frame": 90,
+      "sourceRgbMad": 1.2343818261249453,
+      "cleanRgbMad": 0.8798602009611184
+    },
+    {
+      "frame": 91,
+      "sourceRgbMad": 1.3923110528615115,
+      "cleanRgbMad": 1.0615989515072084
+    },
+    {
+      "frame": 92,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 93,
+      "sourceRgbMad": 1.152249890782001,
+      "cleanRgbMad": 0.8735255570117956
+    },
+    {
+      "frame": 94,
+      "sourceRgbMad": 1.2540410659676715,
+      "cleanRgbMad": 0.8160768894713849
+    },
+    {
+      "frame": 95,
+      "sourceRgbMad": 1.2463958060288336,
+      "cleanRgbMad": 0.8237221494102228
+    },
+    {
+      "frame": 96,
+      "sourceRgbMad": 1.506771515945828,
+      "cleanRgbMad": 1.1162079510703364
+    },
+    {
+      "frame": 97,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 98,
+      "sourceRgbMad": 1.3846657929226736,
+      "cleanRgbMad": 0.9886413280908694
+    },
+    {
+      "frame": 99,
+      "sourceRgbMad": 1.2295762341633902,
+      "cleanRgbMad": 0.8350808213193535
+    },
+    {
+      "frame": 100,
+      "sourceRgbMad": 1.7372214941022281,
+      "cleanRgbMad": 1.4301004805591961
+    },
+    {
+      "frame": 101,
+      "sourceRgbMad": 1.0578855395369158,
+      "cleanRgbMad": 0.7138488422892093
+    },
+    {
+      "frame": 102,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 103,
+      "sourceRgbMad": 1.2114460463084316,
+      "cleanRgbMad": 0.7763215377894277
+    },
+    {
+      "frame": 104,
+      "sourceRgbMad": 1.5194408038444736,
+      "cleanRgbMad": 1.1151157710790738
+    },
+    {
+      "frame": 105,
+      "sourceRgbMad": 1.6618610747051115,
+      "cleanRgbMad": 1.5600698995194409
+    },
+    {
+      "frame": 106,
+      "sourceRgbMad": 1.4255133245958933,
+      "cleanRgbMad": 0.9770642201834863
+    },
+    {
+      "frame": 107,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 108,
+      "sourceRgbMad": 1.4554390563564876,
+      "cleanRgbMad": 1.2680209698558322
+    },
+    {
+      "frame": 109,
+      "sourceRgbMad": 1.59217999126256,
+      "cleanRgbMad": 1.181301878549585
+    },
+    {
+      "frame": 110,
+      "sourceRgbMad": 1.5257754477937964,
+      "cleanRgbMad": 1.3047182175622543
+    },
+    {
+      "frame": 111,
+      "sourceRgbMad": 1.627566622979467,
+      "cleanRgbMad": 1.266273481869812
+    },
+    {
+      "frame": 112,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 113,
+      "sourceRgbMad": 1.68348623853211,
+      "cleanRgbMad": 1.3645696810834425
+    },
+    {
+      "frame": 114,
+      "sourceRgbMad": 1.7201834862385321,
+      "cleanRgbMad": 1.5445609436435124
+    },
+    {
+      "frame": 115,
+      "sourceRgbMad": 2.242245522062036,
+      "cleanRgbMad": 2.063128003494976
+    },
+    {
+      "frame": 116,
+      "sourceRgbMad": 2.3918741808650066,
+      "cleanRgbMad": 2.2426823940585408
+    },
+    {
+      "frame": 117,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 118,
+      "sourceRgbMad": 2.5982961992136304,
+      "cleanRgbMad": 2.6622979467016163
+    },
+    {
+      "frame": 119,
+      "sourceRgbMad": 2.6192660550458715,
+      "cleanRgbMad": 2.5873743993010048
+    },
+    {
+      "frame": 120,
+      "sourceRgbMad": 3.8492791612057666,
+      "cleanRgbMad": 3.743556138051551
+    },
+    {
+      "frame": 121,
+      "sourceRgbMad": 3.2996941896024463,
+      "cleanRgbMad": 3.701397990388816
+    },
+    {
+      "frame": 122,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 123,
+      "sourceRgbMad": 4.220401922236785,
+      "cleanRgbMad": 4.62516382699869
+    },
+    {
+      "frame": 124,
+      "sourceRgbMad": 4.676933158584535,
+      "cleanRgbMad": 4.288117081695064
+    },
+    {
+      "frame": 125,
+      "sourceRgbMad": 6.708169506334644,
+      "cleanRgbMad": 6.249235474006116
+    },
+    {
+      "frame": 126,
+      "sourceRgbMad": 8.429445172564439,
+      "cleanRgbMad": 6.157273918741809
+    },
+    {
+      "frame": 127,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 128,
+      "sourceRgbMad": 10.526430755788555,
+      "cleanRgbMad": 10.348186981214504
+    },
+    {
+      "frame": 129,
+      "sourceRgbMad": 14.202927042376583,
+      "cleanRgbMad": 13.363695937090432
+    },
+    {
+      "frame": 130,
+      "sourceRgbMad": 24.083879423328966,
+      "cleanRgbMad": 24.974006116207953
+    },
+    {
+      "frame": 131,
+      "sourceRgbMad": 21.300567933595456,
+      "cleanRgbMad": 24.518130187854958
+    },
+    {
+      "frame": 132,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 133,
+      "sourceRgbMad": 14.988422892092617,
+      "cleanRgbMad": 13.99301004805592
+    },
+    {
+      "frame": 134,
+      "sourceRgbMad": 32.527304499781565,
+      "cleanRgbMad": 38.77304499781564
+    },
+    {
+      "frame": 135,
+      "sourceRgbMad": 21.56006989951944,
+      "cleanRgbMad": 24.71494102228047
+    },
+    {
+      "frame": 136,
+      "sourceRgbMad": 14.075797291393622,
+      "cleanRgbMad": 13.462210572302315
+    },
+    {
+      "frame": 137,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 138,
+      "sourceRgbMad": 44.855832241153344,
+      "cleanRgbMad": 53.391437308868504
+    },
+    {
+      "frame": 139,
+      "sourceRgbMad": 11.618173875054609,
+      "cleanRgbMad": 12.971821756225426
+    },
+    {
+      "frame": 140,
+      "sourceRgbMad": 30.88357361293141,
+      "cleanRgbMad": 35.82743556138052
+    },
+    {
+      "frame": 141,
+      "sourceRgbMad": 32.85539536915684,
+      "cleanRgbMad": 38.10594145915247
+    },
+    {
+      "frame": 142,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 143,
+      "sourceRgbMad": 13.794451725644386,
+      "cleanRgbMad": 14.720620358235037
+    },
+    {
+      "frame": 144,
+      "sourceRgbMad": 30.559851463521188,
+      "cleanRgbMad": 32.97859327217125
+    },
+    {
+      "frame": 145,
+      "sourceRgbMad": 65.55482743556138,
+      "cleanRgbMad": 82.25229357798165
+    },
+    {
+      "frame": 146,
+      "sourceRgbMad": 31.858890345128877,
+      "cleanRgbMad": 36.98995194408038
+    },
+    {
+      "frame": 147,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 148,
+      "sourceRgbMad": 14.843381389252949,
+      "cleanRgbMad": 17.52446483180428
+    },
+    {
+      "frame": 149,
+      "sourceRgbMad": 36.26190476190476,
+      "cleanRgbMad": 43.402577544779376
+    },
+    {
+      "frame": 150,
+      "sourceRgbMad": 10.850371341197029,
+      "cleanRgbMad": 10.977937964176496
+    },
+    {
+      "frame": 151,
+      "sourceRgbMad": 14.287243337702053,
+      "cleanRgbMad": 15.808650065530799
+    },
+    {
+      "frame": 152,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 153,
+      "sourceRgbMad": 37.1480996068152,
+      "cleanRgbMad": 43.56684141546527
+    },
+    {
+      "frame": 154,
+      "sourceRgbMad": 34.15727391874181,
+      "cleanRgbMad": 37.69746614242027
+    },
+    {
+      "frame": 155,
+      "sourceRgbMad": 13.679772826561818,
+      "cleanRgbMad": 15.155963302752294
+    },
+    {
+      "frame": 156,
+      "sourceRgbMad": 3.471821756225426,
+      "cleanRgbMad": 2.3162953254696372
+    },
+    {
+      "frame": 157,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 158,
+      "sourceRgbMad": 12.955220620358235,
+      "cleanRgbMad": 12.556356487549149
+    },
+    {
+      "frame": 159,
+      "sourceRgbMad": 17.574923547400612,
+      "cleanRgbMad": 18.413499344692006
+    },
+    {
+      "frame": 160,
+      "sourceRgbMad": 9.915902140672783,
+      "cleanRgbMad": 6.949978156400174
+    },
+    {
+      "frame": 161,
+      "sourceRgbMad": 3.0709916994320663,
+      "cleanRgbMad": 2.198339886413281
+    },
+    {
+      "frame": 162,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 163,
+      "sourceRgbMad": 6.238095238095238,
+      "cleanRgbMad": 6.066841415465269
+    },
+    {
+      "frame": 164,
+      "sourceRgbMad": 8.521843599825251,
+      "cleanRgbMad": 8.465050240279599
+    },
+    {
+      "frame": 165,
+      "sourceRgbMad": 7.310615989515072,
+      "cleanRgbMad": 6.875491480996068
+    },
+    {
+      "frame": 166,
+      "sourceRgbMad": 6.166448230668414,
+      "cleanRgbMad": 6.95128877238969
+    },
+    {
+      "frame": 167,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 168,
+      "sourceRgbMad": 5.41131498470948,
+      "cleanRgbMad": 5.281782437745741
+    },
+    {
+      "frame": 169,
+      "sourceRgbMad": 4.6028833551769335,
+      "cleanRgbMad": 6.095893403232853
+    },
+    {
+      "frame": 170,
+      "sourceRgbMad": 4.010048055919616,
+      "cleanRgbMad": 3.683923110528615
+    },
+    {
+      "frame": 171,
+      "sourceRgbMad": 3.914373088685015,
+      "cleanRgbMad": 4.160768894713849
+    },
+    {
+      "frame": 172,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 173,
+      "sourceRgbMad": 3.2562254259501966,
+      "cleanRgbMad": 3.217125382262997
+    },
+    {
+      "frame": 174,
+      "sourceRgbMad": 3.0799475753604195,
+      "cleanRgbMad": 3.372433377020533
+    },
+    {
+      "frame": 175,
+      "sourceRgbMad": 5.539536915683705,
+      "cleanRgbMad": 5.7728265618173875
+    },
+    {
+      "frame": 176,
+      "sourceRgbMad": 3.5329838357361294,
+      "cleanRgbMad": 4.604849279161206
+    },
+    {
+      "frame": 177,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 178,
+      "sourceRgbMad": 3.6920052424639582,
+      "cleanRgbMad": 3.2271734381826125
+    },
+    {
+      "frame": 179,
+      "sourceRgbMad": 4.117300131061599,
+      "cleanRgbMad": 5.659676714722586
+    },
+    {
+      "frame": 180,
+      "sourceRgbMad": 4.098077763215378,
+      "cleanRgbMad": 4.951944080384448
+    },
+    {
+      "frame": 181,
+      "sourceRgbMad": 3.699650502402796,
+      "cleanRgbMad": 5.1522498907820005
+    },
+    {
+      "frame": 182,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 183,
+      "sourceRgbMad": 3.9925731760594148,
+      "cleanRgbMad": 4.517474879860201
+    },
+    {
+      "frame": 184,
+      "sourceRgbMad": 2.931629532546964,
+      "cleanRgbMad": 5.348405417212756
+    },
+    {
+      "frame": 185,
+      "sourceRgbMad": 3.019222367846221,
+      "cleanRgbMad": 2.873743993010048
+    },
+    {
+      "frame": 186,
+      "sourceRgbMad": 2.8060288335517694,
+      "cleanRgbMad": 4.071428571428571
+    },
+    {
+      "frame": 187,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 188,
+      "sourceRgbMad": 2.8401048492791614,
+      "cleanRgbMad": 3.3184796854521625
+    },
+    {
+      "frame": 189,
+      "sourceRgbMad": 3.363914373088685,
+      "cleanRgbMad": 9.15923984272608
+    },
+    {
+      "frame": 190,
+      "sourceRgbMad": 5.065093927479248,
+      "cleanRgbMad": 4.149410222804718
+    },
+    {
+      "frame": 191,
+      "sourceRgbMad": 4.876583660987331,
+      "cleanRgbMad": 4.848186981214504
+    },
+    {
+      "frame": 192,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 193,
+      "sourceRgbMad": 5.074268239405854,
+      "cleanRgbMad": 5.118610747051114
+    },
+    {
+      "frame": 194,
+      "sourceRgbMad": 4.924421144604631,
+      "cleanRgbMad": 4.602009611183923
+    },
+    {
+      "frame": 195,
+      "sourceRgbMad": 4.812363477501092,
+      "cleanRgbMad": 4.817605941459153
+    },
+    {
+      "frame": 196,
+      "sourceRgbMad": 4.59480122324159,
+      "cleanRgbMad": 4.328964613368283
+    },
+    {
+      "frame": 197,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 198,
+      "sourceRgbMad": 4.558322411533421,
+      "cleanRgbMad": 3.7671472258628222
+    },
+    {
+      "frame": 199,
+      "sourceRgbMad": 3.698339886413281,
+      "cleanRgbMad": 2.9890782000873743
+    },
+    {
+      "frame": 200,
+      "sourceRgbMad": 3.5399737876802098,
+      "cleanRgbMad": 3.6743119266055047
+    },
+    {
+      "frame": 201,
+      "sourceRgbMad": 3.2118829183049367,
+      "cleanRgbMad": 2.830275229357798
+    },
+    {
+      "frame": 202,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 203,
+      "sourceRgbMad": 3.2647444298820445,
+      "cleanRgbMad": 2.1930974224552204
+    },
+    {
+      "frame": 204,
+      "sourceRgbMad": 2.3090869375273044,
+      "cleanRgbMad": 1.473569244211446
+    },
+    {
+      "frame": 205,
+      "sourceRgbMad": 4.007426823940586,
+      "cleanRgbMad": 4.445827872433377
+    },
+    {
+      "frame": 206,
+      "sourceRgbMad": 3.191131498470948,
+      "cleanRgbMad": 3.0934906072520754
+    },
+    {
+      "frame": 207,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 208,
+      "sourceRgbMad": 4.152686762778506,
+      "cleanRgbMad": 4.028833551769331
+    },
+    {
+      "frame": 209,
+      "sourceRgbMad": 4.438182612494539,
+      "cleanRgbMad": 4.159021406727828
+    },
+    {
+      "frame": 210,
+      "sourceRgbMad": 3.962865880297073,
+      "cleanRgbMad": 3.6609873307121013
+    },
+    {
+      "frame": 211,
+      "sourceRgbMad": 2.072520751419834,
+      "cleanRgbMad": 1.2348186981214504
+    },
+    {
+      "frame": 212,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 213,
+      "sourceRgbMad": 2.185015290519878,
+      "cleanRgbMad": 1.3875054608999564
+    },
+    {
+      "frame": 214,
+      "sourceRgbMad": 2.3538663171690692,
+      "cleanRgbMad": 2.2446483180428136
+    },
+    {
+      "frame": 215,
+      "sourceRgbMad": 2.4860200961118393,
+      "cleanRgbMad": 1.4785932721712538
+    },
+    {
+      "frame": 216,
+      "sourceRgbMad": 2.456094364351245,
+      "cleanRgbMad": 1.8934032328527741
+    },
+    {
+      "frame": 217,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 218,
+      "sourceRgbMad": 2,
+      "cleanRgbMad": 1.4954128440366972
+    },
+    {
+      "frame": 219,
+      "sourceRgbMad": 1.974006116207951,
+      "cleanRgbMad": 1.81564001747488
+    },
+    {
+      "frame": 220,
+      "sourceRgbMad": 2.450633464394932,
+      "cleanRgbMad": 1.7686762778505898
+    },
+    {
+      "frame": 221,
+      "sourceRgbMad": 1.7857142857142858,
+      "cleanRgbMad": 1.4694189602446484
+    },
+    {
+      "frame": 222,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 223,
+      "sourceRgbMad": 2.3103975535168195,
+      "cleanRgbMad": 1.6417649628658804
+    },
+    {
+      "frame": 224,
+      "sourceRgbMad": 2.4226736566186107,
+      "cleanRgbMad": 1.4576234163390127
+    },
+    {
+      "frame": 225,
+      "sourceRgbMad": 1.9899519440803843,
+      "cleanRgbMad": 1.3232852774137178
+    },
+    {
+      "frame": 226,
+      "sourceRgbMad": 2.036697247706422,
+      "cleanRgbMad": 1.4934469200524247
+    },
+    {
+      "frame": 227,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 228,
+      "sourceRgbMad": 1.9628658802970729,
+      "cleanRgbMad": 1.6124945391000436
+    },
+    {
+      "frame": 229,
+      "sourceRgbMad": 2.0275229357798166,
+      "cleanRgbMad": 1.2507645259938838
+    },
+    {
+      "frame": 230,
+      "sourceRgbMad": 2.41131498470948,
+      "cleanRgbMad": 1.4805591961555264
+    },
+    {
+      "frame": 231,
+      "sourceRgbMad": 2.029051987767584,
+      "cleanRgbMad": 1.0784185233726518
+    },
+    {
+      "frame": 232,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 233,
+      "sourceRgbMad": 2.164700742682394,
+      "cleanRgbMad": 1.508955875928353
+    },
+    {
+      "frame": 234,
+      "sourceRgbMad": 2.2741371778069026,
+      "cleanRgbMad": 1.9128440366972477
+    },
+    {
+      "frame": 235,
+      "sourceRgbMad": 1.982961992136304,
+      "cleanRgbMad": 1.5235910878112713
+    },
+    {
+      "frame": 236,
+      "sourceRgbMad": 2.134993446920052,
+      "cleanRgbMad": 1.1793359545653124
+    },
+    {
+      "frame": 237,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 238,
+      "sourceRgbMad": 2.036697247706422,
+      "cleanRgbMad": 1.3833551769331587
+    },
+    {
+      "frame": 239,
+      "sourceRgbMad": 2.3411970292704236,
+      "cleanRgbMad": 1.892966360856269
+    },
+    {
+      "frame": 240,
+      "sourceRgbMad": 2.2723896898208826,
+      "cleanRgbMad": 1.6819571865443426
+    },
+    {
+      "frame": 241,
+      "sourceRgbMad": 2.320445609436435,
+      "cleanRgbMad": 2.082350371341197
+    },
+    {
+      "frame": 242,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 243,
+      "sourceRgbMad": 2.426605504587156,
+      "cleanRgbMad": 2.3573612931411096
+    },
+    {
+      "frame": 244,
+      "sourceRgbMad": 1.8962429008300568,
+      "cleanRgbMad": 1.9951944080384447
+    },
+    {
+      "frame": 245,
+      "sourceRgbMad": 3.5576671035386633,
+      "cleanRgbMad": 1.5198776758409787
+    },
+    {
+      "frame": 246,
+      "sourceRgbMad": 3.5812581913499346,
+      "cleanRgbMad": 1.6052861511577108
+    },
+    {
+      "frame": 247,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 248,
+      "sourceRgbMad": 2.4065093927479246,
+      "cleanRgbMad": 1.361293141109655
+    },
+    {
+      "frame": 249,
+      "sourceRgbMad": 2.642420270860638,
+      "cleanRgbMad": 1.3294014853647882
+    },
+    {
+      "frame": 250,
+      "sourceRgbMad": 2.3765836609873308,
+      "cleanRgbMad": 1.6989951944080384
+    },
+    {
+      "frame": 251,
+      "sourceRgbMad": 2.549148099606815,
+      "cleanRgbMad": 1.745303626037571
+    },
+    {
+      "frame": 252,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 253,
+      "sourceRgbMad": 3.0428134556574924,
+      "cleanRgbMad": 1.5574486675404107
+    },
+    {
+      "frame": 254,
+      "sourceRgbMad": 3.2590650939274792,
+      "cleanRgbMad": 1.854521625163827
+    },
+    {
+      "frame": 255,
+      "sourceRgbMad": 2.5655307994757535,
+      "cleanRgbMad": 1.7140672782874617
+    },
+    {
+      "frame": 256,
+      "sourceRgbMad": 4.0408475316732195,
+      "cleanRgbMad": 1.936435124508519
+    },
+    {
+      "frame": 257,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 258,
+      "sourceRgbMad": 4.3938401048492794,
+      "cleanRgbMad": 1.8202271734381825
+    },
+    {
+      "frame": 259,
+      "sourceRgbMad": 2.789646133682831,
+      "cleanRgbMad": 1.9702927042376583
+    },
+    {
+      "frame": 260,
+      "sourceRgbMad": 2.800349497597204,
+      "cleanRgbMad": 1.5152905198776758
+    },
+    {
+      "frame": 261,
+      "sourceRgbMad": 2.2321974661424204,
+      "cleanRgbMad": 1.4065093927479249
+    },
+    {
+      "frame": 262,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 263,
+      "sourceRgbMad": 3.216251638269987,
+      "cleanRgbMad": 1.7383136740934906
+    },
+    {
+      "frame": 264,
+      "sourceRgbMad": 3.210790738313674,
+      "cleanRgbMad": 2.204019222367846
+    },
+    {
+      "frame": 265,
+      "sourceRgbMad": 3.5508955875928354,
+      "cleanRgbMad": 1.792267365661861
+    },
+    {
+      "frame": 266,
+      "sourceRgbMad": 4.60004368719965,
+      "cleanRgbMad": 1.8722149410222804
+    },
+    {
+      "frame": 267,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 268,
+      "sourceRgbMad": 5.993010048055919,
+      "cleanRgbMad": 2.1592398427260813
+    },
+    {
+      "frame": 269,
+      "sourceRgbMad": 3.548274355613805,
+      "cleanRgbMad": 2.447138488422892
+    },
+    {
+      "frame": 270,
+      "sourceRgbMad": 2.90257754477938,
+      "cleanRgbMad": 1.8879423328964613
+    },
+    {
+      "frame": 271,
+      "sourceRgbMad": 3.6730013106159896,
+      "cleanRgbMad": 1.2553516819571866
+    },
+    {
+      "frame": 272,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 273,
+      "sourceRgbMad": 2.0146352118829185,
+      "cleanRgbMad": 1.2682394058540847
+    },
+    {
+      "frame": 274,
+      "sourceRgbMad": 2.2169069462647446,
+      "cleanRgbMad": 1.290956749672346
+    },
+    {
+      "frame": 275,
+      "sourceRgbMad": 5.108781127129751,
+      "cleanRgbMad": 1.9047619047619047
+    },
+    {
+      "frame": 276,
+      "sourceRgbMad": 4.760375709916994,
+      "cleanRgbMad": 1.9635211882918304
+    },
+    {
+      "frame": 277,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 278,
+      "sourceRgbMad": 2.2903014416775886,
+      "cleanRgbMad": 1.4916994320664045
+    },
+    {
+      "frame": 279,
+      "sourceRgbMad": 2.6869812145041503,
+      "cleanRgbMad": 1.508519003931848
+    },
+    {
+      "frame": 280,
+      "sourceRgbMad": 2.998689384010485,
+      "cleanRgbMad": 1.4956312800349498
+    },
+    {
+      "frame": 281,
+      "sourceRgbMad": 3.7664919178680645,
+      "cleanRgbMad": 1.4720401922236785
+    },
+    {
+      "frame": 282,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 283,
+      "sourceRgbMad": 2.7055482743556136,
+      "cleanRgbMad": 1.3440366972477065
+    },
+    {
+      "frame": 284,
+      "sourceRgbMad": 1.772608125819135,
+      "cleanRgbMad": 1.4716033202271734
+    },
+    {
+      "frame": 285,
+      "sourceRgbMad": 3.9421144604630842,
+      "cleanRgbMad": 2.5015290519877675
+    },
+    {
+      "frame": 286,
+      "sourceRgbMad": 4.334207077326344,
+      "cleanRgbMad": 1.4628658802970729
+    },
+    {
+      "frame": 287,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 288,
+      "sourceRgbMad": 2.476627348186981,
+      "cleanRgbMad": 1.5958934032328527
+    },
+    {
+      "frame": 289,
+      "sourceRgbMad": 2.5360419397116645,
+      "cleanRgbMad": 1.8001310615989514
+    },
+    {
+      "frame": 290,
+      "sourceRgbMad": 1.9150283966797728,
+      "cleanRgbMad": 2.0766710353866316
+    },
+    {
+      "frame": 291,
+      "sourceRgbMad": 2.0893403232852776,
+      "cleanRgbMad": 1.1572739187418086
+    },
+    {
+      "frame": 292,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 293,
+      "sourceRgbMad": 2.180428134556575,
+      "cleanRgbMad": 1.5091743119266054
+    },
+    {
+      "frame": 294,
+      "sourceRgbMad": 2.0602883355176935,
+      "cleanRgbMad": 1.2260812581913498
+    },
+    {
+      "frame": 295,
+      "sourceRgbMad": 2.348186981214504,
+      "cleanRgbMad": 1.4139362166885103
+    },
+    {
+      "frame": 296,
+      "sourceRgbMad": 1.972258628221931,
+      "cleanRgbMad": 1.3278724333770204
+    },
+    {
+      "frame": 297,
+      "sourceRgbMad": 0,
+      "cleanRgbMad": 0
+    },
+    {
+      "frame": 298,
+      "sourceRgbMad": 2.1887287024901703,
+      "cleanRgbMad": 1.4130624726955001
+    },
+    {
+      "frame": 299,
+      "sourceRgbMad": 2.0045871559633026,
+      "cleanRgbMad": 1.4021406727828747
+    }
+  ]
+}

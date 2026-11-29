@@ -1,0 +1,84 @@
+{
+  "kind": "Geometry and simulated controller/WebGL lifecycle checks. Not GPU or browser QA.",
+  "vertices": 1015,
+  "triangles": 1728,
+  "maximumBound": 4.563642501831055,
+  "results": [
+    {
+      "name": "Topology and vertex buffers stay stable through 121 samples",
+      "pass": true
+    },
+    {
+      "name": "Fixed spine center and constant cross-section width",
+      "pass": true
+    },
+    {
+      "name": "Neighboring progress values deform continuously",
+      "pass": true
+    },
+    {
+      "name": "Endpoints are different, deterministic, and invalid progress clamps",
+      "pass": true
+    },
+    {
+      "name": "All sampled vertices fit the study camera at desktop aspect ratios",
+      "pass": true
+    },
+    {
+      "name": "Player reaches both endpoints and does not loop",
+      "pass": true
+    },
+    {
+      "name": "Reverse during motion starts from the current shape",
+      "pass": true
+    },
+    {
+      "name": "Pause, scrub and dispose leave no animation frame queued",
+      "pass": true
+    },
+    {
+      "name": "Reduced motion settles immediately and allows manual scrubbing",
+      "pass": true
+    },
+    {
+      "name": "Renderer updates mesh buffers without reallocating per frame and disposes resources",
+      "pass": true
+    },
+    {
+      "name": "WebGL unavailable reports failure and releases initialized resources",
+      "pass": true
+    },
+    {
+      "name": "Lost context reports failure and releases initialized resources",
+      "pass": true
+    },
+    {
+      "name": "Shader failure reports failure and releases initialized resources",
+      "pass": true
+    },
+    {
+      "name": "Link failure reports failure and releases initialized resources",
+      "pass": true
+    },
+    {
+      "name": "Study controls scrub, pause and reverse through the actual mount wiring",
+      "pass": true
+    },
+    {
+      "name": "Study hiding and bfcache pause without replaying on return",
+      "pass": true
+    },
+    {
+      "name": "Reduced motion change stops playback and preserves manual controls",
+      "pass": true
+    },
+    {
+      "name": "Context loss pauses and releases resources, restore recreates once",
+      "pass": true
+    },
+    {
+      "name": "Final page exit releases listeners, observers, GPU resources and RAF",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+
+> ui-walkthrough_v2@1.0.0 verify
+> node scripts/verify-walkthrough.mjs
+
+PASS: Embedded PNG data URIs in PREVIEW.html = 12
+PASS: PREVIEW contains no Blender runtime or embedded GLB.
+PASS: All 33 alpha frames and endpoint poses embedded with verified hashes; no opaque MP4.
+PASS: Inline PREVIEW.html JavaScript syntax verified cleanly.
+PASS: Portable paper study syntax and two embedded references verified. WebGL rendering is not tested here.
+ALL VERIFICATION CHECKS PASSED (48 local assets, original paper artwork, no Blender runtime/models, 0 middle dots, 0 functional-screen italics, 0 temporary URLs, valid PREVIEW.html).

@@ -1,0 +1,393 @@
+--- before/index.html
++++ after/index.html
+@@ -53,13 +53,13 @@
+     <main>
+       <h1>exam mirror — UI Walkthrough v2 (Paper Atelier)</h1>
+       <p>
+-        Bản thử nghiệm nối hình ảnh 3D từ Figma và hai pose giấy trung gian vào luồng tương tác S00 đến S05 trên Chrome. Mở trực tiếp từ file cục bộ, không cần server hay API thật.
++        Bản thử nghiệm dùng artwork Paper Atelier và chuyển cảnh giấy 33 frame alpha trong luồng tương tác S00 đến S05 trên Chrome. Mở trực tiếp từ file cục bộ, không cần server hay API thật.
+       </p>
+ 
+       <div class="row">
+         <a class="start" href="PREVIEW.html?screen=S00">Bắt đầu từ S00 (Luồng đầy đủ) →</a>
+         <a href="PREVIEW.html?screen=S05&amp;versions=2&amp;scenario=auto">Xem nhanh S05 chạy tự động →</a>
+-        <a href="PAPER_FOLD_STUDY.html">Xem mẫu giấy gập liên tục →</a>
++        <a href="PREVIEW.html?screen=S01&amp;view=clean">Xem chuyển cảnh giấy S01 → S02</a>
+       </div>
+ 
+       <section class="tray" aria-labelledby="checkpoints">
+--- before/README.md
++++ after/README.md
+@@ -1,157 +1,78 @@
+-# UI Walkthrough v2 — Paper Atelier (S00 đến S05)
++# UI Walkthrough v2 - Paper Atelier
+ 
+-## Trạng thái hiện tại — 29/11/2026
++## Bản hiện tại - 29/11/2026
+ 
+-Theo yêu cầu người dùng, đã gỡ thiết kế dựng bằng Blender khỏi walkthrough:
+-model, ảnh render, script Blender, renderer GLB/WebGL của S01–S02 và plugin nhúng
+-GLB. Artwork PNG gốc được giữ làm dự phòng; không đưa lại model Blender.
+-S00 và S01 dùng chung một ảnh alpha frame 0000 bản 1440×810. Ảnh được phóng theo
+-vùng giấy hero trước đó, dịch/scale liên tục 780 ms về vùng artwork S01 rồi giữ nguyên;
+-không có bước đổi ảnh/opacity sau timer. Cùng layer ở hệ tọa độ viewport giữ đúng
+-vị trí khi stage desktop được căn giữa. S02 dùng frame cuối của bộ Flow alpha.
++Prototype React/Vite độc lập với frontend sản phẩm, dùng dữ liệu mẫu Đại số
++không hình vẽ. Có S00->S01->S02->S03->S04->S05->Summary, chưa có S06-S08.
++Chưa nối Auth/parser/Gemini hoặc xuất PDF thật. Desktop-only, stage tối đa1440px,
++chiều cao tối thiểu620px; không scale toàn trang.
+ 
+-Đây là gói React/Vite thử nghiệm dùng dữ liệu mẫu, độc lập với `frontend/`.
+-Chuyển S01 → S02 dùng canvas phát 33 frame alpha 960×540 / 30 fps trong 1,1 giây,
+-trích đúng mapping 0000–0210 từ bộ matte mới. Runtime lossless WebP RGBA tổng
+-8.351.014 byte, được nhúng vào PREVIEW; không còn import MP4 hoặc poster nền đục.
+-Ảnh đầu/cuối dùng chính hai frame alpha (ảnh đầu full-resolution để hero rõ hơn).
+-Khung artwork trong suốt, không bo góc.
+-Nạp/giải mã tối đa 3 ảnh đồng thời ở S01, tái dùng qua S02; rời cặp màn thì hủy
+-queue và bỏ tham chiếu ảnh. Dữ liệu RGBA dự kiến 68.428.800 byte khi giải mã đủ,
+-không phải phép đo peak memory thực tế. Không cập nhật React state theo từng frame.
+-Placement khởi động nhẹ, tăng tốc rồi hãm bằng các đoạn Hermite liên tục vận tốc;
+-S00/S01 đi 5% ở 120 ms, 70% ở 420 ms, 96% ở 660 ms và dừng ở 780 ms.
+-S01/S02 đi 5% ở 150 ms, 70% ở 650 ms, 97% ở 950 ms và dừng ở 1.100 ms.
+-Playback và placement cùng epoch từ layout commit, deadline 1,1 giây. Decode/effect trễ nối vào đúng
+-mốc hiện tại; quá hạn/lỗi dùng ảnh cuối, không phát kéo dài. Thư viện dùng được ngay.
+-Chưa nhận matte hoặc playback đã được nghiệm thu.
++Mở [index.html](index.html) để chọn màn hoặc [PREVIEW.html](PREVIEW.html) để chạy
++gói tự chứa CSS/JS/ảnh. Không cần host server; Google Fonts cần mạng hoặc cache.
++Phím D bật/tắt công cụ mẫu, `?view=clean` ẩn công cụ. Reload khởi tạo lại fixture.
+ 
+-Bước 1-3 đã triển khai theo [bàn giao nhịp motion](reviews/paper-motion-rhythm-20261129/README.md).
+-Giữ 33 pose phát đều 30 fps; chưa retime từng pose hoặc bổ sung frame của bước 4.
+-Bounds và các mốc hội tụ/bóng chỉ là phép đọc ảnh 2D, không phải vertex 3D đã track;
+-chưa bù scale theo silhouette từng frame. S01 phóng theo visible bounds
+-[255,5,960,540], neo thấp/trái theo Figma: giấy tối đa720px, lấn trái tối đa32px
+-so anchor, top >=474/915 chiều cao stage và cách copy45-60px tối thiểu.
+-Cho tràn đáy tối đa min(120px,13vh), co uniform khi desktop thấp. Khối chữ vẫn
+-giới hạn 540px; form/anchor S02/timing reveal và màu/opacity giữ nguyên.
+-Xem [bàn giao S01 theo Figma](reviews/s01-figma-layout-20261129/README.md).
+-Kiểm mới: 38 test logic, build và verify đạt; PREVIEW 19.851.325 byte/SHA256
+-`5cbde11cd449cf551d038bd65b5762637cd4ee85f6a21f97265f82a602259879`.
+-Lượt build này đã đóng gói cả phần tăng size trước bị lỗi bộ nhớ, không sửa cấu
+-hình build. Các log thiếu bộ nhớ ở review trước là lịch sử. Chưa kiểm Chrome
+-playback/layout hoặc user nghiệm thu; geometry giả lập không thay native QA.
++## Artwork và chuyển cảnh
+ 
+-## Mở bản xem
++Bộ đang dùng là **Flow alpha ui-alpha-v001**; xem [ASSETS.md](ASSETS.md) để biết
++đúng file, màn sử dụng, fallback và nguồn tái xử lý. Không dùng Blender/GLB,
++MP4 nền đục hoặc study mesh cũ trong UI. Study cũ đã gỡ khỏi launcher và build.
+ 
+-- **Thử motion trong UI:** mở [PREVIEW.html](PREVIEW.html), từ S00 tới S01,
+-  nhấp chuột **Mở thư viện đề để xem thử** hoặc nút Google mô phỏng.
+-  S01 hiển thị frame đầu, chuyển sang S02 phát một lần rồi giữ frame cuối.
+-  Truy cập thẳng S02, quay lại từ S03, thao tác bàn phím và reduced motion dùng ảnh tĩnh.
+-  Đổi tab tạm dừng; nếu quá hạn chuyển màn thì khi trở lại giữ poster cuối.
+-  Rời màn hủy RAF/timer/queue giải mã. Lỗi decode/canvas dùng ảnh alpha cuối.
+-  Artwork trang trí không nhận chuột/focus, không khóa UI.
++- S00/S01: cùng frame0000 alpha1440x810, một img/source xuyên suốt, dịch/scale
++  780ms rồi giữ pose. S01 phóng theo visible bounds, neo thấp/trái theo Figma,
++  width tối đa720px, gap copy45-60px, crop đáy có giới hạn và co trên desktop thấp.
++- S01->S02: 33lossless WebP RGBA960x540 / 30fps / 1.100ms; canvas phát một lần
++  từ mapping nguồn0000..0210 rồi giữ frame cuối. Không crossfade các pose.
++  Nạp/giải mã tối đa3ảnh đồng thời từ S01; rời cặp màn hủy queue/tham chiếu.
++- Placement và playback dùng cùng epoch layout/deadline. Effect/decode trễ nối
++  vào mốc hiện tại, không restart hoặc kéo dài; quá hạn/lỗi chọn endpoint.
++- Direct S02/quay từ S03, keyboard và reduced motion dùng ảnh tĩnh. Tab ẩn dừng
++  paint; trở lại theo deadline, quá hạn không replay. Artwork không nhận chuột,
++  không khóa CTA hoặc lấy focus của thao tác đang dùng.
++- Runtime alpha8.351.014byte, estimate decoded RGBA68.428.800byte/65,3MiB cho33frame,
++  chưa phải peak memory đo thật. Ảnh đầu full-res và canvas/cache là phần riêng.
+ 
+-- **Duyệt bản xóa dấu Gemini v002:** [so sánh gốc / v002 và video lịch sử](reviews/paper-video-watermark-20261129/REVIEW.html).
+-  300 frame mới ở `assets/motion/s01-s02/frames-clean-v002`; clip xem thử dùng
+-  frame 0000–0210 / 8 giây, có thêm bản đủ 300 frame / 10 giây và video so vùng dấu.
+-  V002 dùng mặt nạ hẹp và giữ kết quả giống nhau cho ảnh nguồn trùng. Giữ nguyên
+-  frame gốc; [video v001](reviews/paper-video-watermark-20261128/REVIEW.html) còn trong lịch sử review.
+-  Còn có thể mềm hoặc lệch cạnh nhỏ khi phóng lớn; chưa duyệt motion hoặc tích hợp PREVIEW.
++Pose giữ nhịp đều, chưa làm bước4 retime/bổ sung frame. Matte còn có thể viền sáng,
++crop nguồn, khe hở hoặc bóng ước lượng; không nhận đã phục dựng phần mất.
+ 
+-- **Duyệt video Flow v001:** mở [trang chắt lọc frame](reviews/paper-video-curation-20261128/REVIEW.html).
+-  Có bản đủ 300 frame và đoạn thử 211 frame / 8 giây. Đây là ứng viên chưa duyệt;
+-  còn lỗi cắt mép, nền đục và dải giấy trượt khỏi khung. PREVIEW chưa tích hợp video.
+-
+-- Mở [index.html](index.html) để chọn màn hoặc [PREVIEW.html](PREVIEW.html) để chạy
+-  gói độc lập, tự nhúng CSS, JS và ảnh. Google Fonts vẫn cần mạng hoặc cache.
+-- Phím `D` bật/tắt thanh chuyển màn và dữ liệu thử. `?view=clean` ẩn thanh này.
+-- Bản thử desktop dùng khung tối đa 1440px, chiều cao tối thiểu 620px.
+-- Reduced motion và chuyển bằng bàn phím dùng các trạng thái tĩnh, không đợi
+-  renderer 3D hoặc tín hiệu hoàn tất từ model.
+-
+-## Build và kiểm tra
++## Kiểm và build
+ 
+ ```powershell
+-npm run dev
+-npm run build
+-npm run verify
+-npm run test:paper-motion
++npm.cmd run test:paper-motion
++npm.cmd run build
++npm.cmd run verify
+ ```
+ 
+-Vite/React/Tailwind dùng dependency hiện có tại `../../frontend/node_modules/`;
+-Framer Motion được khai báo trong gói này. Không thêm dependency để gỡ Blender.
+-`verify` kiểm artwork gốc được nhúng, không còn model Blender hoặc runtime GLB,
+-JavaScript portable hợp lệ, không có dấu chấm giữa hoặc URL asset Figma tạm.
+-Build giữ cả `PREVIEW.html` và study độc lập.
++Dùng dependencies local của walkthrough và `../../frontend/node_modules`, không
++thêm thư viện. Build chỉ sinh PREVIEW; không sửa bundle/dist bằng tay.
++Verify kiểm48asset, đủ33frame/hash/source provenance/full-res start, PNG fallback,
++inlineJS hợp lệ, không MP4 đục/model/study cũ, không U+00B7 hoặc URL asset tạm.
+ 
+-Runtime tại `assets/motion/s01-s02/ui-alpha-v001`; manifest ghi hash và 33 chỉ số frame nguồn.
+-Tạo lại bằng `node scripts/prepare-paper-alpha-ui.mjs <đường-dẫn-ffmpeg.exe>` khi
+-folder chưa tồn tại. Script kiểm hash nguồn alpha và từ chối ghi đè output hoàn chỉnh.
+-`src/stage/paperAssets.js` import đủ URL ảnh để nhúng portable; `verify` đối chiếu
+-hash/mapping/đủ 33 payload và kiểm không còn MP4/poster đục trong bundle.
+-Controller/placement tại `src/stage/paperPlayback.js`, component tại
+-`src/stage/FlowPaperLayer.jsx`. Test trạng thái phát, lỗi, đổi tab, rời màn,
+-replay, reduced motion và ResizeObserver bằng môi trường giả lập; không thay thế
+-kiểm canvas/decode/layout thực trên Chrome.
++Mốc trước dọn: 38tests/build/verify đạt; PREVIEW19.851.325byte/SHA256
++`5cbde11cd449cf551d038bd65b5762637cd4ee85f6a21f97265f82a602259879`.
++Kết quả dọn mới tại [bàn giao asset](reviews/asset-prune-20261129/README.md).
++Node tests dùng clock/DOM/WAAPI/Image/canvas giả lập, không thay native Chrome.
++Chưa nghiệm thu playback/layout/crop/FPS/focus/zoom hoặc user duyệt cuối.
++Không dùng server/CDP/surface khác để vượt chặn file local.
+ 
+-## Các tài nguyên được giữ
++## Nguồn và review hiện hành
+ 
+-- Artwork PNG/SVG nguồn ở `assets/brand`, `assets/s00-s02`, `assets/s03..s05`.
+-- Bố cục, typography, màu và tương tác mẫu S00–S05/Summary.
+-- [PAPER_FOLD_STUDY.html](PAPER_FOLD_STUDY.html): nghiên cứu mesh WebGL viết bằng
+-  code trước đây, không được dựng bằng Blender và không chạy trong PREVIEW.
+-  Đây vẫn là study độc lập, không phải chuyển cảnh video đã tích hợp.
++- [Danh mục asset](ASSETS.md):47binary runtime; nguồn300gốc/300clean/33alpha,
++  masks/guides/calibration/license còn dùng. Tênv001 của frame gốc là source,
++  không phải phiên bản runtime đã bỏ.
++- [Review matte](reviews/paper-alpha-20261129/REVIEW.html): so nguồn/alpha, đổi nền,
++  phát thử1,1giây. [Sheet tối](reviews/paper-alpha-20261129/alpha-sheet-dark.jpg).
++  Hash/coreRGB pass không chứng minh silhouette hoặc motion đã được nghiệm thu.
++- [Review clean v002](reviews/paper-video-watermark-20261129/REVIEW.html): nguồn
++  và xử lý hiện hành. Video ở đây là bằng chứng tái xử lý, không phải runtime UI.
++- [Curation nguồn](reviews/paper-video-curation-20261128/REVIEW.html): các frame và
++  clip nguồn dùng đối chiếu. Giữ raw source; không dùng clip này để thay alpha.
++- [S01 layout theo Figma](reviews/s01-figma-layout-20261129/README.md).
++- [Nhịp motion bước1-3](reviews/paper-motion-rhythm-20261129/README.md).
++- [Dọn asset mới](reviews/asset-prune-20261129/README.md):279file/122MB đã bỏ,
++  manifest hash và phạm vi kiểm. Review/log trước đó là lịch sử.
+ 
+-## Motion trong assets sau dọn bản cũ — 29/11/2026
+-
+-Trong `assets/motion/s01-s02/` chỉ giữ:
+-
+-| Folder | Vai trò |
+-| --- | --- |
+-| `ui-alpha-v001` | 33 frame RGBA 960×540 đang được UI import; canvas 1,1 giây |
+-| `ui-v003` | Video và poster nền đục trước khi nối alpha; giữ lịch sử, không import |
+-| `frames-clean-v002` | 300 frame đã xử lý, dùng chỉnh sửa/tái xuất |
+-| `frames-v001` | 300 frame nguồn gốc để tái xử lý |
+-| `frames-alpha-v001` | 33 frame RGBA nguồn; frame 0000 full-resolution dùng chung S00/S01 |
+-
+-Đã xóa `frames-clean-v001`, `candidate-v001`, hai pose imagegen trung gian cũ
+-và spec cũ của chúng; bỏ component bridge không còn được dùng. Metadata chọn
+-frame v001 chuyển vào review, video đối chiếu lịch sử vẫn được giữ ngoài assets.
+-Danh sách file đã dọn và hash các nguồn được giữ ở
+-`reviews/asset-cleanup-20261129/manifest.json`.
+-
+-Bản runtime 8 giây `ui-v002` đã chuyển vào
+-`reviews/paper-transition-short-20261129/before-ui-v002/` để đối chiếu, không import vào UI.
+-Xem [bàn giao rút motion về khoảng chuyển màn](reviews/paper-transition-short-20261129/README.md).
+-
+-## Bộ alpha 33 frame — 29/11/2026
+-
+-Đã xuất `assets/motion/s01-s02/frames-alpha-v001` bằng mask/FFmpeg theo lựa chọn
+-của user, không dùng RGB từ pilot imagegen. Đủ 33 frame đúng mapping ui-v003,
+-1440×810, lossless WebP RGBA; 13 guide silhouette và nội suy signed-distance cho
+-20 frame còn lại, tách bóng tiếp xúc khỏi nền kem. Tổng frame 10.490.844 byte.
+-Đã dùng bộ này làm nguồn xuất runtime alpha 960×540 và nối vào PREVIEW theo yêu
+-cầu tiếp theo. Xem [bàn giao tích hợp alpha](reviews/paper-alpha-integration-20261129/README.md).
+-
+-Mở [review so nguồn/alpha và phát thử 1,1 giây](reviews/paper-alpha-20261129/REVIEW.html),
+-hoặc [sheet nền tối](reviews/paper-alpha-20261129/alpha-sheet-dark.jpg).
+-33/33 RGB trong lõi giấy đặc giữ nguyên; 300 nguồn và 300 clean không đổi hash.
+-Viền mảnh, khe hở và độ ổn định khi phát vẫn cần duyệt, đặc biệt 0112–0138 và
+-mép nhiều lớp phía trên. Chưa kiểm playback trên Chrome hoặc nghiệm thu alpha.
+-
+-## Giới hạn
+-
+-Alpha đã nối cho S01/S02; matte còn có thể viền sáng, crop vào mép giấy hoặc sót
+-nền nhỏ và bóng ước lượng. Crop nguồn không được dựng bù. S00/S01 dùng chung ảnh
+-đầu alpha; chuyển dạng chỉ bắt đầu S01 → S02. Vùng sửa dấu còn có thể mềm/chênh sắc nhỏ. Motion được tích hợp để duyệt
+-trên UI, chưa phải nghiệm thu hình ảnh cuối. Chưa kiểm playback/layout trên Chrome
+-trong lượt tích hợp này.
+-
+-S01–S05 dùng fixture Đại số và trạng thái mô phỏng trong bộ nhớ. Không có Auth,
+-parser, Gemini sinh đề hoặc xuất PDF thật. S05 dẫn tới Summary, không nhận các
+-màn S06–S08 đã được triển khai.
+-
+-Các model, script và bằng chứng Blender đã chuyển ra ngoài walkthrough tới
+-`scratch/blender-removal-20261128/` ở gốc repo. Có manifest SHA256 và bản source
+-trước khi gỡ để khôi phục; thư mục scratch không được Git theo dõi. Các mốc
+-Blender cũ trong context là lịch sử, không còn mô tả bản đang chạy.
++Lược đồ code: `src/stage/paperAssets.js` nhập asset; `FlowPaperLayer.jsx` và
++`paperPlayback.js` xử lý playback/placement; `paperTiming.js` giữ clock/profile;
++`src/screens` là màn; `src/data` là fixture. Script tái xử lý liệt kê trongASSETS.
++Các nguồn/guide/mask hiện hành vẫn giữ để tiếp tục chỉnh pose, không xóa chỉ vì
++không được app import. Không khôi phục model hoặc thư viện renderer đã gỡ.
+--- before/scripts/make-portable.mjs
++++ after/scripts/make-portable.mjs
+@@ -2,7 +2,6 @@
+ import path from 'node:path';
+ import crypto from 'node:crypto';
+ import { execFileSync } from 'node:child_process';
+-import { buildPaperStudy } from './make-paper-study.mjs';
+ import { fileURLToPath } from 'node:url';
+ 
+ const __filename = fileURLToPath(import.meta.url);
+@@ -62,4 +61,3 @@
+ fs.rmSync(distDir, { recursive: true, force: true });
+ 
+ console.log(`BUILT PREVIEW.html: bytes=${buf.length} sha256=${sha256}`);
+-await buildPaperStudy();
+--- before/scripts/mask-paper-frames.py
++++ after/scripts/mask-paper-frames.py
+@@ -13,7 +13,7 @@
+ ROOT = Path(__file__).resolve().parents[1]
+ REVIEW = ROOT / 'reviews/paper-alpha-20261129'
+ SOURCE = ROOT / 'assets/motion/s01-s02/frames-clean-v002'
+-RUNTIME = ROOT / 'assets/motion/s01-s02/ui-v003/manifest.json'
++RUNTIME = ROOT / 'reviews/asset-prune-20261129/retired-ui-v003-manifest.json'
+ INDICES = json.loads(RUNTIME.read_text(encoding='utf8'))['sampledFrameIndices']
+ 
+ 
+--- before/scripts/review-paper-matte.py
++++ after/scripts/review-paper-matte.py
+@@ -11,7 +11,7 @@
+ sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+ manifest=json.loads((OUT/'manifest.json').read_text())
+ assert sha(ROOT/manifest['guideFile'])==manifest['guideSha256']
+-mapping=json.loads((ROOT/'assets/motion/s01-s02/ui-v003/manifest.json').read_text())['sampledFrameIndices']
++mapping=json.loads((ROOT/'reviews/asset-prune-20261129/retired-ui-v003-manifest.json').read_text())['sampledFrameIndices']
+ assert [r['sourceIndex'] for r in manifest['files']]==mapping
+ old=json.loads((ROOT/'reviews/paper-video-watermark-20261129/manifest.json').read_text())
+ for r in old['files']:
+--- before/scripts/verify-walkthrough.mjs
++++ after/scripts/verify-walkthrough.mjs
+@@ -28,6 +28,13 @@
+ ];
+ 
+ let failed = false;
++
++for (const retired of ['PAPER_FOLD_STUDY.html', 'src/studies/paper-fold',
++  'assets/motion/s01-s02/ui-v003']) {
++  if (fs.existsSync(path.join(rootDir, retired))) {
++    console.error(`FAIL: Retired element remains: ${retired}`); failed = true;
++  }
++}
+ 
+ for (const rel of REQUIRED_ASSETS) {
+   const full = path.join(rootDir, rel);
+@@ -146,11 +153,12 @@
+       media.decodedRgbaBytes !== 33 * 960 * 540 * 4) {
+     console.error('FAIL: Expected alpha frames below 9 MB, correct decoded size, and no opaque MP4.'); failed = true;
+   } else console.log('PASS: All 33 alpha frames and endpoint poses embedded with verified hashes; no opaque MP4.');
+-  for (const name of ['start.webp', 'end.webp']) {
+-    const old = fs.readFileSync(path.join(rootDir, 'assets/motion/s01-s02/ui-v003', name));
+-    if (preview.includes(old.toString('base64'))) {
+-      console.error(`FAIL: Opaque legacy poster still embedded: ${name}`); failed = true;
+-    }
++  const retired = JSON.parse(fs.readFileSync(path.join(rootDir,
++    'reviews/asset-prune-20261129/retired-ui-v003-manifest.json'), 'utf8'));
++  const retiredPosters = new Set(retired.files.filter(file => file.name.endsWith('.webp')).map(file => file.sha256));
++  for (const match of preview.matchAll(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g)) {
++    const hash = crypto.createHash('sha256').update(Buffer.from(match[1], 'base64')).digest('hex');
++    if (retiredPosters.has(hash)) { console.error('FAIL: Opaque legacy poster still embedded'); failed = true; }
+   }
+   if (/<script[^>]+src=|<script[^>]+type=["']module/i.test(preview)) {
+     console.error('FAIL: PREVIEW must not require an external/module script'); failed = true;
+@@ -171,25 +179,6 @@
+   }
+ }
+ 
+-const studyPath = path.join(rootDir, 'PAPER_FOLD_STUDY.html');
+-if (!fs.existsSync(studyPath)) {
+-  console.error('FAIL: Missing PAPER_FOLD_STUDY.html');
+-  failed = true;
+-} else {
+-  const study = fs.readFileSync(studyPath, 'utf8');
+-  const script = study.match(/<script>([\s\S]*)<\/script>/);
+-  try {
+-    if (!script) throw new Error('No inline study script');
+-    new Function(script[1]);
+-    if ((study.match(/data:image\/png;base64,/g) || []).length !== 2) throw new Error('Expected two embedded reference PNGs');
+-    if (/<script[^>]+src=|<script[^>]+type=["']module/i.test(study)) throw new Error('Study must run without a module server');
+-    console.log('PASS: Portable paper study syntax and two embedded references verified. WebGL rendering is not tested here.');
+-  } catch (error) {
+-    console.error('FAIL: Invalid portable paper study:', error.message);
+-    failed = true;
+-  }
+-}
+-
+ if (failed) {
+   process.exit(1);
+ }
+--- before/assets/motion/README.md
++++ after/assets/motion/README.md
+@@ -1,35 +1,24 @@
+ # Motion đang dùng
+ 
+-Chuyển cảnh hiện có: **S01 → S02 / canvas ui-alpha-v001 / 1,1 giây**.
++Runtime hiện tại: **Flow alpha ui-alpha-v001**, 33frame RGBA960x540 / 30fps /
++1.100ms, canvas S01->S02. S00/S01 dùng chung frame0000 RGBA1440x810 của
++frames-alpha-v001; S02 giữ frame0210 của runtime. Shared layer S00/S01 dịch/scale
++780ms, S01 neo thấp/trái theo Figma; không phát MP4 hoặc render model3D thật.
+ 
+-| Đường dẫn | Dùng cho |
++| Folder đang giữ | Vai trò |
+ | --- | --- |
+-| `s01-s02/ui-alpha-v001/` | 33 lossless WebP RGBA 960×540, dùng cho canvas và hai endpoint |
+-| `s01-s02/ui-v003/` | MP4/poster nền đục trước đó, không import vào UI |
+-| `s01-s02/frames-clean-v002/` | 300 frame xử lý mới nhất, dùng tái xuất |
+-| `s01-s02/frames-v001/` | 300 frame nguồn, giữ để chỉnh lại từ gốc |
+-| `s01-s02/frames-alpha-v001/` | 33 RGBA nguồn; frame 0000 full-resolution là ảnh chung S00/S01 |
++| `s01-s02/ui-alpha-v001` | 33 runtime frames và manifest |
++| `s01-s02/frames-alpha-v001` | 33 matte nguồn1440x810, frame đầu dùng trực tiếp |
++| `s01-s02/frames-clean-v002` | 300 frame clean hiện hành để tái xuất |
++| `s01-s02/frames-v001` | 300 frame nguồn gốc, không phải runtime cũ |
+ 
+-Code import ở `src/stage/paperAssets.js` và `FlowPaperLayer.jsx`. Manifest runtime nằm trong `ui-alpha-v001`.
+-Thời lượng dùng chung với placement/deadline tại `src/stage/paperTiming.js`.
+-Bản runtime 8 giây nằm ở `reviews/paper-transition-short-20261129/before-ui-v002`, không dùng trong app.
+-Không đặt bản chọn/review/ảnh xử lý cũ trong assets. Video đối chiếu và metadata
+-lịch sử nằm ở `reviews/`. Chất lượng hình/motion vẫn đang chờ duyệt cuối.
++UI import tại `src/stage/paperAssets.js`; playback tại `FlowPaperLayer.jsx` và
++`paperPlayback.js`. Timing780/1100ms và33pose giữ; chưa retime từng pose.
++Thư mục ui-v003/MP4/poster đục và các pilot cũ đã dọn; metadata mapping giữ tại
++`reviews/asset-prune-20261129/retired-ui-v003-manifest.json`.
+ 
+-Bộ alpha dùng mask đồng bộ, giữ RGB lõi giấy đặc và có bóng tiếp xúc bán trong suốt.
+-Xem `reviews/paper-alpha-20261129/REVIEW.html` để so nguồn/alpha, đổi nền và phát thử
+-1,1 giây. Kiểm hash/core RGB không chứng minh đường bao đã đúng hoàn toàn.
+-Handoff runtime: `reviews/paper-alpha-integration-20261129/README.md`.
+-S00/S01 hiện dùng chung ảnh đầu, phóng theo visible bounds hero rồi về anchor login
+-theo vùng giấy nhìn thấy trong 780 ms, với nhịp khởi động/tăng tốc/hãm liên tục.
+-S01 đã tăng size theo visible bounds của frame đầu, neo thấp/trái và bleed đáy
+-theo Figma, co trên desktop thấp; không đổi ảnh hoặc target S02.
+-Handoff size hiện tại: `reviews/s01-figma-layout-20261129/README.md`.
+-S01/S02 vẫn 1.100 ms,
+-placement và playback cùng epoch từ layout commit; chưa retime 33 pose.
+-Handoff mới: `reviews/paper-motion-rhythm-20261129/README.md`.
+-`reviews/paper-shared-hero-20261129/README.md` giữ lịch sử ghép chung artwork 620 ms.
+-
+-PREVIEW đã đóng gói S01 mới; build/verify và38tests đạt. Lỗi thiếu bộ nhớ của
+-candidate contain ở `reviews/s01-paper-fit-20261129` là lịch sử; không sửa config
+-để đạt build. Chưa native Chrome/user nghiệm thu.
++Xem [danh mục đầy đủ](../../ASSETS.md) và
++[bàn giao dọn asset](../../reviews/asset-prune-20261129/README.md).
++Review matte hiện hành ở `reviews/paper-alpha-20261129/REVIEW.html`; ảnh sheet
++canonical là alpha-sheet-dark/cream/checker. Matte/crop/bóng còn cần duyệt;
++chưa native Chrome hoặc user nghiệm thu cuối.

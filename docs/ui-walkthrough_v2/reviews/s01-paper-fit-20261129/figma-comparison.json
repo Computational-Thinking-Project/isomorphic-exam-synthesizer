@@ -1,0 +1,73 @@
+{
+  "date": "2026-11-29",
+  "fileKey": "nHswO8ZzqeHIOOucNBY3OO",
+  "session": "8512dfdd-3a0e-4597-ab05-01958a180144",
+  "readOnly": true,
+  "screenshotsViewed": [
+    "11:62",
+    "4:2"
+  ],
+  "referenceViewport": [
+    1440,
+    915
+  ],
+  "sharedImage": {
+    "imageHash": "9a68aa3266f9eaa1088f4b5c6e317447287c2d3b",
+    "width": 1573,
+    "height": 1000,
+    "localPngSha1": "9a68aa3266f9eaa1088f4b5c6e317447287c2d3b"
+  },
+  "hero": {
+    "nodeId": "4:3",
+    "x": 71,
+    "y": 80,
+    "width": 1439.2950439453125,
+    "height": 915,
+    "opacity": 1,
+    "scaleMode": "FILL"
+  },
+  "login": {
+    "nodeId": "11:65",
+    "x": -215,
+    "y": 432,
+    "width": 980,
+    "height": 623,
+    "opacity": 0.78,
+    "scaleMode": "FIT",
+    "frameClipsContent": true,
+    "visibleAlpha160": {
+      "left": 48.53464717101082,
+      "top": 474.36490781945326,
+      "right": 765,
+      "unclippedBottom": 1035.6999364272092,
+      "clippedBottom": 915
+    },
+    "visibleWidth": 716.4653528289891,
+    "visibleWidthRatio": 0.4975453839090202,
+    "bottomCropPx": 120.6999364272092
+  },
+  "copy": {
+    "x": 84,
+    "y": 224,
+    "width": 560,
+    "height": 203,
+    "bottom": 427
+  },
+  "loginCard": {
+    "x": 848,
+    "y": 308,
+    "width": 480,
+    "height": 311
+  },
+  "sourceBeforeFit": {
+    "maxCanvasWidthCss": 540,
+    "maxVisibleWidthCss": 396.5625,
+    "note": "CSS upper bound, not browser measurement"
+  },
+  "assessment": {
+    "figmaIntent": "large lower-left artwork cropped by screen bottom; same source across hero and login",
+    "candidateIntent": "contain visible paper in available grid row; preserve readable copy and form on fluid low-height desktop",
+    "difference": "candidate is not exact Figma crop or lower-left anchor; no additional code changes from Figma comparison",
+    "nativeBrowserChecked": false
+  }
+}

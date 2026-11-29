@@ -1,0 +1,31 @@
+{
+  "previewSha256": "e2a4ba5524f3362105bfd67c1d1b156e0a77d59af33c2b80e9c909f2bcddd8bf",
+  "head": "efed79b1662f63d1bc083eb147dc55421684ea16",
+  "files": [
+    {
+      "path": "src/stage/AtelierStage.jsx",
+      "sha256": "291a0fff9e4046b9971ba660e38fced28e66cc702f2f71be6608c04ca75b7e6c"
+    },
+    {
+      "path": "src/stage/FlowPaperLayer.jsx",
+      "sha256": "850bfc2ad1cbdc667c8fa7828af7e5be1efc24860f7ab2a286be2937589bf799"
+    },
+    {
+      "path": "src/stage/paperPlayback.js",
+      "sha256": "3815232ad48246c936dc3b3d4d08d64921777e7147e39ee51fb61d35a0e9a56f"
+    },
+    {
+      "path": "src/stage/paperAssets.js",
+      "sha256": "5d0b2524ea5ab40bc185d6881e1acaa5268fb31189311c90ba01ddbf4c01e5e1"
+    },
+    {
+      "path": "src/stage/paperTiming.js",
+      "sha256": "87de0602d01bc8afb533d40d14361810a133756a17270f5ee5e5aaddca8c9828"
+    },
+    {
+      "path": "src/styles/tokens.css",
+      "sha256": "9508b57b0fdc78711618b0910a3e27a1955e08959b859817113140a3cdc70d6b"
+    }
+  ],
+  "branch": "feat/ui-walkthrough_v2"
+}

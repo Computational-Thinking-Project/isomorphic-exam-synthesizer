@@ -1,0 +1,84 @@
+{
+  "frames": 300,
+  "originalsUnchanged": 300,
+  "previousVersionUnchanged": null,
+  "legacyFrameAssets": "removed-by-user",
+  "outsideRoiPixelIdenticalFrames": 300,
+  "outsideSupportPixelIdenticalFrames": 300,
+  "supportPixels": 1526,
+  "maxChangedPixels": 1526,
+  "uniqueSourceImages": 240,
+  "repeatedSourceGroups": 60,
+  "repeatedGroupsWithIdenticalOutputs": 60,
+  "maskSha256": "099b7c883bc423808d52508154e260de699c34b0397369064ebba9d50bfdc34d",
+  "alphaSha256": "5a43cc652b432146b201a8e379cba421c04c5b230073d64ef93560feb1734bc3",
+  "polishedFrames": 14,
+  "previewSha256": "09203c07361b76d8998b090f92f69d08af5981de9723f39e5bb78d0893220ac5",
+  "movies": [
+    {
+      "file": "candidate-clean-v002.mp4",
+      "sha256": "08a1960cf96055c87b4b10324c13fb86bd26e2e6ee3ae2ea9e0864d97cf11bc4",
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "width": 1440,
+          "height": 810,
+          "nb_read_frames": "211"
+        }
+      ],
+      "format": {
+        "duration": "8.000000"
+      }
+    },
+    {
+      "file": "full-clean-v002.mp4",
+      "sha256": "770536d4e503cade483a33356f093087ef5ba4e4b4758e773cd4a168cd366bca",
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "width": 1440,
+          "height": 810,
+          "nb_read_frames": "300"
+        }
+      ],
+      "format": {
+        "duration": "10.000000"
+      }
+    },
+    {
+      "file": "pilot-v002-0120-0170.mp4",
+      "sha256": "4f3f7169aef4d63da8e943cd89331a596c3e1c020af2ab2ff28307394fab493b",
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "width": 1440,
+          "height": 810,
+          "nb_read_frames": "51"
+        }
+      ],
+      "format": {
+        "duration": "1.700000"
+      }
+    }
+  ],
+  "comparisonVideo": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "width": 1080,
+        "height": 360,
+        "nb_read_frames": "211"
+      }
+    ],
+    "format": {
+      "duration": "8.000000"
+    }
+  },
+  "browserPlayback": "not-tested",
+  "visualStatus": "improved-review-candidate",
+  "approved": false
+}

@@ -1,0 +1,25 @@
+{
+  "sourceHashesUnchanged": 300,
+  "frameTimeRoundTrips": 692,
+  "contiguousSelection": true,
+  "approved": false,
+  "sourceFramesAltered": false,
+  "portableSyntax": "passed",
+  "browserVisualCheck": "not performed; file URL denied in the earlier browser attempt",
+  "videos": {
+    "candidate-v001.mp4": {
+      "width": 1440,
+      "height": 810,
+      "avg_frame_rate": "211/8",
+      "duration": "8.000000",
+      "nb_read_frames": "211"
+    },
+    "source-review.mp4": {
+      "width": 1440,
+      "height": 810,
+      "avg_frame_rate": "30/1",
+      "duration": "10.000000",
+      "nb_read_frames": "300"
+    }
+  }
+}

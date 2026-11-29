@@ -1,0 +1,217 @@
+{
+  "assetChecks": "passed",
+  "frames": 33,
+  "sourceFramesUnchanged": 300,
+  "cleanFramesUnchanged": 300,
+  "width": 1440,
+  "height": 810,
+  "format": "lossless WebP RGBA",
+  "corePixelRgbExactFrames": 33,
+  "totalBytes": 10490844,
+  "guideKeyCount": 13,
+  "guideSha256": "378c84897452fdd5ea367630962539ad92a4b76703c9c6ef5c9dbc38fa675a47",
+  "previewSha256": "269dc7f06c37a23fe31ea8ed7964020cbf68fe7fd8b0ddc599b81451e8ce4a93",
+  "runtimeChanged": false,
+  "browserPlayback": "not-tested",
+  "visualApproval": "pending-user-review",
+  "framesStats": [
+    {
+      "index": 0,
+      "opaqueCorePixelsExact": 331143,
+      "opaquePixels": 331183,
+      "alphaArea": 371042.08235294116
+    },
+    {
+      "index": 7,
+      "opaqueCorePixelsExact": 329380,
+      "opaquePixels": 329525,
+      "alphaArea": 369909.6039215686
+    },
+    {
+      "index": 13,
+      "opaqueCorePixelsExact": 328918,
+      "opaquePixels": 329104,
+      "alphaArea": 369321.07843137253
+    },
+    {
+      "index": 20,
+      "opaqueCorePixelsExact": 328763,
+      "opaquePixels": 328977,
+      "alphaArea": 369347.69019607845
+    },
+    {
+      "index": 26,
+      "opaqueCorePixelsExact": 328990,
+      "opaquePixels": 329295,
+      "alphaArea": 369026.0
+    },
+    {
+      "index": 33,
+      "opaqueCorePixelsExact": 329164,
+      "opaquePixels": 329470,
+      "alphaArea": 368619.98039215687
+    },
+    {
+      "index": 39,
+      "opaqueCorePixelsExact": 329221,
+      "opaquePixels": 329481,
+      "alphaArea": 369163.53725490195
+    },
+    {
+      "index": 46,
+      "opaqueCorePixelsExact": 329343,
+      "opaquePixels": 329546,
+      "alphaArea": 370406.98039215687
+    },
+    {
+      "index": 53,
+      "opaqueCorePixelsExact": 329784,
+      "opaquePixels": 329930,
+      "alphaArea": 372492.937254902
+    },
+    {
+      "index": 59,
+      "opaqueCorePixelsExact": 332515,
+      "opaquePixels": 332537,
+      "alphaArea": 375498.8
+    },
+    {
+      "index": 66,
+      "opaqueCorePixelsExact": 350121,
+      "opaquePixels": 350228,
+      "alphaArea": 390708.5568627451
+    },
+    {
+      "index": 72,
+      "opaqueCorePixelsExact": 370671,
+      "opaquePixels": 370731,
+      "alphaArea": 408437.768627451
+    },
+    {
+      "index": 79,
+      "opaqueCorePixelsExact": 416689,
+      "opaquePixels": 416719,
+      "alphaArea": 454292.8274509804
+    },
+    {
+      "index": 85,
+      "opaqueCorePixelsExact": 462909,
+      "opaquePixels": 463065,
+      "alphaArea": 500452.6392156863
+    },
+    {
+      "index": 92,
+      "opaqueCorePixelsExact": 511731,
+      "opaquePixels": 511766,
+      "alphaArea": 548021.6196078431
+    },
+    {
+      "index": 98,
+      "opaqueCorePixelsExact": 567171,
+      "opaquePixels": 567258,
+      "alphaArea": 598924.9490196079
+    },
+    {
+      "index": 105,
+      "opaqueCorePixelsExact": 613782,
+      "opaquePixels": 613837,
+      "alphaArea": 645134.7137254901
+    },
+    {
+      "index": 112,
+      "opaqueCorePixelsExact": 662285,
+      "opaquePixels": 662546,
+      "alphaArea": 691341.0
+    },
+    {
+      "index": 118,
+      "opaqueCorePixelsExact": 687106,
+      "opaquePixels": 687171,
+      "alphaArea": 716785.8470588236
+    },
+    {
+      "index": 125,
+      "opaqueCorePixelsExact": 741576,
+      "opaquePixels": 741649,
+      "alphaArea": 768932.6549019607
+    },
+    {
+      "index": 131,
+      "opaqueCorePixelsExact": 764238,
+      "opaquePixels": 764317,
+      "alphaArea": 793891.8
+    },
+    {
+      "index": 138,
+      "opaqueCorePixelsExact": 790759,
+      "opaquePixels": 790867,
+      "alphaArea": 831709.6745098039
+    },
+    {
+      "index": 144,
+      "opaqueCorePixelsExact": 817778,
+      "opaquePixels": 817857,
+      "alphaArea": 839480.4862745098
+    },
+    {
+      "index": 151,
+      "opaqueCorePixelsExact": 824438,
+      "opaquePixels": 825062,
+      "alphaArea": 845905.2392156862
+    },
+    {
+      "index": 158,
+      "opaqueCorePixelsExact": 831401,
+      "opaquePixels": 831479,
+      "alphaArea": 851994.7137254901
+    },
+    {
+      "index": 164,
+      "opaqueCorePixelsExact": 836547,
+      "opaquePixels": 836929,
+      "alphaArea": 856467.9215686275
+    },
+    {
+      "index": 171,
+      "opaqueCorePixelsExact": 838802,
+      "opaquePixels": 839118,
+      "alphaArea": 858195.9607843137
+    },
+    {
+      "index": 177,
+      "opaqueCorePixelsExact": 838895,
+      "opaquePixels": 839001,
+      "alphaArea": 858246.8705882353
+    },
+    {
+      "index": 184,
+      "opaqueCorePixelsExact": 834463,
+      "opaquePixels": 834718,
+      "alphaArea": 853418.3568627451
+    },
+    {
+      "index": 190,
+      "opaqueCorePixelsExact": 831458,
+      "opaquePixels": 831870,
+      "alphaArea": 849513.1843137254
+    },
+    {
+      "index": 197,
+      "opaqueCorePixelsExact": 827853,
+      "opaquePixels": 828228,
+      "alphaArea": 845842.6509803921
+    },
+    {
+      "index": 203,
+      "opaqueCorePixelsExact": 824090,
+      "opaquePixels": 824411,
+      "alphaArea": 841660.3098039216
+    },
+    {
+      "index": 210,
+      "opaqueCorePixelsExact": 818612,
+      "opaquePixels": 818662,
+      "alphaArea": 836367.0352941176
+    }
+  ]
+}

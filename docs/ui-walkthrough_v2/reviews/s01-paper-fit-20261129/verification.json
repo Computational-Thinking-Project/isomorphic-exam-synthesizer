@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-29",
+  "tests": {
+    "passed": 36,
+    "failed": 0,
+    "environment": "simulated Node clock/geometry/WAAPI, not native Chrome"
+  },
+  "build": {
+    "passed": false,
+    "reason": "Windows memory allocation failure in esbuild; low-memory retries and outside-sandbox attempt failed",
+    "latestOutsideError": "memory allocation of 7123840 bytes failed; vite exit 3221226505"
+  },
+  "verify": {
+    "passedForPreviousPreview": true,
+    "newSourcePackaged": false
+  },
+  "preview": {
+    "bytes": 19850996,
+    "sha256": "3477f2b7de18814a039f197dfa937ddaf5389600689b7e8fc30c7214e31a31cc",
+    "updated": false
+  },
+  "alphaFilesChecked": 68,
+  "alphaFilesChanged": [],
+  "studyUnchanged": true,
+  "figmaCompared": true,
+  "figmaChanged": false,
+  "browserTested": false,
+  "committed": false,
+  "pushed": false,
+  "changedBaselineFiles": [
+    "src/stage/paperPlayback.js",
+    "src/stage/FlowPaperLayer.jsx",
+    "src/screens/S01Login.jsx",
+    "scripts/test-paper-playback.mjs",
+    "README.md"
+  ]
+}

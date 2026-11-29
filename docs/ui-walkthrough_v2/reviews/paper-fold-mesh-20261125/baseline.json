@@ -1,0 +1,122 @@
+[
+  {
+    "path": "src\\App.jsx",
+    "bytes": 6026,
+    "sha256": "d50a7e365df24c5c0979a086a6de8094482c4d1f52ade232484e0094f7e8e832"
+  },
+  {
+    "path": "src\\main.jsx",
+    "bytes": 236,
+    "sha256": "3e643851ce35da456f12cd580b404ccb6c93e1101116dea7db0c89b405188eb2"
+  },
+  {
+    "path": "src\\data\\algebraFixtures.js",
+    "bytes": 5494,
+    "sha256": "dfaa9de4a0fae9e3b7437d59e600df3f9b2a1d533327df57ca245ebd4346ea60"
+  },
+  {
+    "path": "src\\screens\\S00Hero.jsx",
+    "bytes": 1926,
+    "sha256": "f61d95526c5054b2f3ecc76f46c5749cf7310c8a8c634d494ca79bb5ae37f8e4"
+  },
+  {
+    "path": "src\\screens\\S01Login.jsx",
+    "bytes": 8654,
+    "sha256": "fb603bc63598755d5ac310af251c03951d23c7af83bdfc434b08a23ec8165dcb"
+  },
+  {
+    "path": "src\\screens\\S02Library.jsx",
+    "bytes": 18432,
+    "sha256": "eced5a49fcd61c6a345de5c7f7b27e25bed8868a5fa2fd01a995fe1df52e5637"
+  },
+  {
+    "path": "src\\screens\\S03Source.jsx",
+    "bytes": 21900,
+    "sha256": "e88ce3843c681b4e8ab3df4f49ff929248c71cf4d324224c2b3bea26780a7d9d"
+  },
+  {
+    "path": "src\\screens\\S04Config.jsx",
+    "bytes": 14429,
+    "sha256": "3a064b4c1cb98e25ee6c3ed719253d88df85b766596cc938861a04883ca5d3d2"
+  },
+  {
+    "path": "src\\screens\\S05CompleteSummary.jsx",
+    "bytes": 4120,
+    "sha256": "d6af8f235bfcb574dfe01725a185e13c0d3a43df78e30a6a86d63ec2d267ee92"
+  },
+  {
+    "path": "src\\screens\\S05Progress.jsx",
+    "bytes": 16088,
+    "sha256": "01e2712cbcfd443067002e24b2fcddbd6420d8bc10dc1d82e76f5b8d404bbbd9"
+  },
+  {
+    "path": "src\\stage\\AtelierStage.jsx",
+    "bytes": 17312,
+    "sha256": "6946cb9dd8836bcad9eafa3573a4a21bcda4776d380ce45df1d101ea16fde0ee"
+  },
+  {
+    "path": "src\\stage\\DevJumpBar.jsx",
+    "bytes": 6320,
+    "sha256": "66fca3a7037ec8c3632cd2addd9559ecb151a5353253d567a6010454cfa0a4a6"
+  },
+  {
+    "path": "src\\stage\\LibraryPaperBridge.jsx",
+    "bytes": 6403,
+    "sha256": "4d57617f6e4021a400396fbc184693d48dc5a0c5b74ebe57dddf1cd43f3a25a0"
+  },
+  {
+    "path": "src\\stage\\StageTransitionContext.jsx",
+    "bytes": 224,
+    "sha256": "688f73e01a871613dc9b79e9d72e03be894f156474eaff077c3eb291a331e1b1"
+  },
+  {
+    "path": "src\\styles\\motionTokens.js",
+    "bytes": 4358,
+    "sha256": "35cef31bf9d680bfb8ed8adc708aaf25faf50d0ccfee471042141bafcd660e1f"
+  },
+  {
+    "path": "src\\styles\\tokens.css",
+    "bytes": 5932,
+    "sha256": "cc9550a4c3248ebdbb5907c3f833314d31d2f65dea8ba373734f24c0bb18f967"
+  },
+  {
+    "path": "PREVIEW.html",
+    "bytes": 11359698,
+    "sha256": "10ac9d292d49237168fdcd0868c0e9af565527434781e80a2feb0631397b7fcc"
+  },
+  {
+    "path": "README.md",
+    "bytes": 4440,
+    "sha256": "6d775679f6e71af8edd999cc688925ebbb0335e0aac0ff22b4aaab3a0139b2be"
+  },
+  {
+    "path": "index.html",
+    "bytes": 6026,
+    "sha256": "8c94aa50abf3877a360510a25b9b74436ecb40100700d5003c68e75211fdd8bc"
+  },
+  {
+    "path": "scripts/make-portable.mjs",
+    "bytes": 2220,
+    "sha256": "0fb3a2833e2a3f81c990c72b6f07ffdd9076a0b5a1872322221416c5df1fbcfe"
+  },
+  {
+    "path": "scripts/verify-walkthrough.mjs",
+    "bytes": 3598,
+    "sha256": "a5d59a8539b81265a707167953bb42f5d7db639e4e6e104915d6f2aadc0e5ed1"
+  },
+  {
+    "path": "package.json",
+    "bytes": 498,
+    "sha256": "b3a32a458e1b85c220f2525b7085f3457c382bd3ba538e8dad18b8e22d87ab66"
+  },
+  {
+    "path": "package-lock.json",
+    "bytes": 2074,
+    "sha256": "7f5a481ec9f9f21040ddea01648ae7a6626058a63821b906d0ba3f0767e7d7bb"
+  },
+  {
+    "path": "vite.config.mjs",
+    "bytes": 2326,
+    "sha256": "70a88537c840db4516b3557987e284fd4298f7c46a5668b51fa8debb63c0aabb"
+  }
+]

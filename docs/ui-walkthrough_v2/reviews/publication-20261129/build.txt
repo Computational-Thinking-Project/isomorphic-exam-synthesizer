@@ -1,0 +1,21 @@
+
+> ui-walkthrough_v2@1.0.0 build
+> node scripts/make-portable.mjs
+
+Building Vite bundle for ui-walkthrough_v2...
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+vite v5.4.21 building for production...
+transforming...
+✓ 1984 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/app.html         0.74 kB │ gzip:      0.43 kB
+dist/bundle.css      43.23 kB │ gzip:      8.87 kB
+dist/bundle.js   19,805.70 kB │ gzip: 14,717.68 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 11.13s
+BUILT PREVIEW.html: bytes=19851325 sha256=5cbde11cd449cf551d038bd65b5762637cd4ee85f6a21f97265f82a602259879

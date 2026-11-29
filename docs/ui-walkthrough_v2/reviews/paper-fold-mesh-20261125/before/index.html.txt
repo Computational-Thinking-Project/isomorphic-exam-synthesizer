@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>exam mirror — UI Walkthrough v2 (Paper Atelier S00 đến S05)</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: linear-gradient(110deg, #e5dccb 0%, #efe8d9 48%, #f7f3e8 100%);
+        color: #1d1813;
+        font: 1rem/1.6 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+      }
+      main { max-width: 900px; margin: 0 auto; padding: 40px 24px 64px; }
+      h1 { margin: 0 0 10px; font-size: 2rem; line-height: 1.2; letter-spacing: -0.02em; }
+      h2 { margin: 0 0 12px; font-size: 1.15rem; color: #1d1813; }
+      p { margin: 0 0 12px; color: #48443b; }
+      .tray {
+        background: #efe8d9;
+        border: 1px solid rgba(29, 24, 19, 0.1);
+        border-radius: 26px;
+        padding: 8px;
+        margin: 22px 0;
+        box-shadow: 0 14px 36px rgba(51, 41, 32, 0.12);
+      }
+      .sheet {
+        background: #fbf7ee;
+        border: 1px solid rgba(29, 24, 19, 0.07);
+        border-radius: 19px;
+        padding: 24px 28px;
+      }
+      .start {
+        display: inline-block;
+        padding: 13px 24px;
+        border-radius: 999px;
+        background: #304c9d;
+        color: #fbf7ee;
+        font-weight: 600;
+        text-decoration: none;
+        box-shadow: 0 8px 20px rgba(48, 76, 157, 0.28);
+      }
+      .start:hover { background: #263f86; }
+      ol { margin: 8px 0 0; padding-left: 20px; }
+      li { margin: 12px 0; }
+      a { color: #304c9d; font-weight: 600; text-underline-offset: 3px; }
+      small { display: block; color: #6f685b; margin-top: 2px; }
+      .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 16px; }
+      code { background: #efe8d9; padding: 2px 6px; border-radius: 6px; font-size: 0.9em; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>exam mirror — UI Walkthrough v2 (Paper Atelier)</h1>
+      <p>
+        Bản thử nghiệm nối hình ảnh 3D từ Figma và hai pose giấy trung gian vào luồng tương tác S00 đến S05 trên Chrome. Mở trực tiếp từ file cục bộ, không cần server hay API thật.
+      </p>
+
+      <div class="row">
+        <a class="start" href="PREVIEW.html?screen=S00">Bắt đầu từ S00 (Luồng đầy đủ) →</a>
+        <a href="PREVIEW.html?screen=S05&amp;versions=2&amp;scenario=auto">Xem nhanh S05 chạy tự động →</a>
+      </div>
+
+      <section class="tray" aria-labelledby="checkpoints">
+        <div class="sheet">
+          <h2 id="checkpoints">Các điểm vào kiểm tra nhanh từng màn & trạng thái</h2>
+          <ol>
+            <li>
+              <a href="PREVIEW.html?screen=S00">S00 Hero</a>
+              <small>Cuộn giấy công thức Đại số 3D lớn bên phải, bấm "Bắt đầu ‘mirroring’ nào!" trượt mượt sang S01.</small>
+            </li>
+            <li>
+              <a href="PREVIEW.html?screen=S01">S01 Đăng nhập</a>
+              <small>Cuộn giấy trượt xuống góc dưới-trái, thẻ xếp lớp double-paper, bấm thử Google hoặc "Mở thư viện đề để xem thử".</small>
+            </li>
+            <li>
+              <a href="PREVIEW.html?screen=S02">S02 Thư viện đề</a>
+              <small>Quạt giấy accordion 3D góc dưới-trái, tìm kiếm, lọc theo tab trạng thái, mở Menu Drawer và bấm "Tạo bộ đề".</small>
+            </li>
+            <li>
+              <a href="PREVIEW.html?screen=S03&amp;mode=uploaded">S03 Nạp nguồn đề (Đã trích xuất 5 câu Đại số)</a>
+              <small>Lăng kính thủy tinh Cobalt kẹp đồng và dải giấy đáy, kẹp giấy đồng 3D trên phiếu DOCX, bản đọc 5 câu nhấn khóa Đáp án.</small>
+            </li>
+            <li>
+              <a href="PREVIEW.html?screen=S04&amp;versions=2">S04 Cấu hình mã đề (Mặc định N = 2)</a>
+              <small>Khay Double-Bezel, con dấu đồng 101 trên-phải, 4 dải giấy xòe dưới-phải, chọn N từ 1 đến 4 và mở modal xác nhận.</small>
+            </li>
+            <li>
+              <a href="PREVIEW.html?screen=S05&amp;versions=2&amp;scenario=streaming">S05 Tiến độ sinh mã — 2 Mã Large (6/10)</a>
+              <small>Vòng tròn cuộn giấy 3D 280px, ruy-băng giấy trắng 3D ở đáy mang nút "Bắt đầu duyệt", dải mã đề cỡ lớn lấp cân đối vùng nền.</small>
+            </li>
+            <li>
+              <a href="PREVIEW.html?screen=S05&amp;versions=4&amp;scenario=streaming">S05 Tiến độ sinh mã — 4 Mã Compact (12/20)</a>
+              <small>Tự động thu gọn chiều cao thẻ (Compact) để 4 mã đề nằm khít trong cùng một vùng nhìn.</small>
+            </li>
+            <li>
+              <a href="PREVIEW.html?screen=S05&amp;versions=2&amp;scenario=partial">S05 Ca thiếu câu và Sinh bù (8/10)</a>
+              <small>Vòng tròn 3D góc gập dog-ear đỏ cam 80%, dải cảnh báo thiếu Câu 4 và Câu 5 của Mã 102 kèm nút "Sinh bù 2 câu thiếu".</small>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="tray" aria-labelledby="tips">
+        <div class="sheet">
+          <h2 id="tips">Mẹo kiểm nhanh & Phạm vi bản dựng</h2>
+          <p>
+            Khi đang xem <code>PREVIEW.html</code>, bấm phím <strong>D</strong> (hoặc nút góc dưới-phải) để bật thanh nhảy nhanh qua mọi màn, đổi số lượng mã đề (1 đến 4) hoặc chạy lại hiệu ứng chuyển cảnh. Thêm <code>?view=clean</code> vào cuối URL để ẩn thanh công cụ khi quay màn hình hoặc thuyết trình.
+          </p>
+          <p>
+            <a href="README.md">Xem hướng dẫn kỹ thuật & danh mục assets</a>
+          </p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

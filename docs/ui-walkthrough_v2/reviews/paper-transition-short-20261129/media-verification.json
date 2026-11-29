@@ -1,0 +1,88 @@
+{
+  "pass": true,
+  "originalFramesUnchanged": 300,
+  "cleanFramesUnchanged": 300,
+  "endpointPostersByteIdentical": true,
+  "runtime": {
+    "source": "frames-clean-v002",
+    "sourceManifest": "reviews/paper-video-watermark-20261129/manifest.json",
+    "firstFrame": 0,
+    "lastFrame": 210,
+    "sourceFrameCount": 211,
+    "sampledFrameIndices": [
+      0,
+      7,
+      13,
+      20,
+      26,
+      33,
+      39,
+      46,
+      53,
+      59,
+      66,
+      72,
+      79,
+      85,
+      92,
+      98,
+      105,
+      112,
+      118,
+      125,
+      131,
+      138,
+      144,
+      151,
+      158,
+      164,
+      171,
+      177,
+      184,
+      190,
+      197,
+      203,
+      210
+    ],
+    "frameCount": 33,
+    "fps": 30,
+    "durationSeconds": 1.1,
+    "width": 960,
+    "height": 540,
+    "encoding": "Evenly sampled original frames; H264 yuv420p; WebP endpoint stills; no audio or interpolation",
+    "visualApproval": "pending-user-review",
+    "files": [
+      {
+        "name": "start.webp",
+        "bytes": 45002,
+        "sha256": "42465936d015c5a208c00158788e8ee62f9c806a3fe742b6618e0930386977d2"
+      },
+      {
+        "name": "end.webp",
+        "bytes": 40544,
+        "sha256": "c8d4c467cb3cd93424391d6be79a1b6c66980c4d891177a872dc265047e36f6d"
+      },
+      {
+        "name": "transition.mp4",
+        "bytes": 431511,
+        "sha256": "5260e88f5894cd51db0fa97c9637efd6c77186fed2497196c457ea9f47bd94c8"
+      }
+    ]
+  },
+  "ffprobe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "width": 960,
+        "height": 540,
+        "avg_frame_rate": "30/1",
+        "nb_read_frames": "33"
+      }
+    ],
+    "format": {
+      "duration": "1.100000"
+    }
+  },
+  "browser": "not-tested"
+}

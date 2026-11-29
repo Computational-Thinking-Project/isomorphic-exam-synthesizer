@@ -1,0 +1,1298 @@
+{
+  "id": "s01-s02-candidate-v001",
+  "status": "pending-user-review",
+  "approved": false,
+  "sourceDirectory": "assets/motion/s01-s02/frames-v001",
+  "sourceFps": 30,
+  "start": 0,
+  "end": 210,
+  "count": 211,
+  "playbackDurationSeconds": 8,
+  "processing": "Contiguous temporal selection and constant-rate retiming only. No pixel edits or interpolated frames.",
+  "excluded": [
+    {
+      "start": 211,
+      "end": 222,
+      "reason": "Safety buffer before background discontinuity"
+    },
+    {
+      "start": 223,
+      "end": 299,
+      "reason": "Abrupt black background and rough cutout edge"
+    }
+  ],
+  "blockers": [
+    "Opaque background does not match transparent endpoint artwork",
+    "Paper extends beyond frame edges; missing pixels cannot be restored by reframing",
+    "Frames 0126..0159: curled ribbon leaves the right edge rather than fully becoming the fan",
+    "Formula ink changes visibility during the deformation"
+  ],
+  "frames": [
+    {
+      "index": 0,
+      "sourceIndex": 0,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0000.webp",
+      "sha256": "681cc21ef420fd12ca8cd61da44917c257ac9fb41096f8bb33f22a920217f419"
+    },
+    {
+      "index": 1,
+      "sourceIndex": 1,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0001.webp",
+      "sha256": "8cc7ce0880ca075a2a1d37813487ffe970e33179853bd4706dbe709b1a40ce06"
+    },
+    {
+      "index": 2,
+      "sourceIndex": 2,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0002.webp",
+      "sha256": "8cc7ce0880ca075a2a1d37813487ffe970e33179853bd4706dbe709b1a40ce06"
+    },
+    {
+      "index": 3,
+      "sourceIndex": 3,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0003.webp",
+      "sha256": "3241b4dc885debde12d965f1496e89c0c3f92ffc16ff2e0c465faae35c9b616c"
+    },
+    {
+      "index": 4,
+      "sourceIndex": 4,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0004.webp",
+      "sha256": "555dca09bd902a9bc53cc3ebbf7111b992bda760845dc8ebf5be5c411f1ef6f9"
+    },
+    {
+      "index": 5,
+      "sourceIndex": 5,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0005.webp",
+      "sha256": "0f0945497e493eaa24aa24035956d09a5f5a8e0f4f65080950aa5fb49949f78b"
+    },
+    {
+      "index": 6,
+      "sourceIndex": 6,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0006.webp",
+      "sha256": "0fcb844e7debcf800c80fc9b530cf488ad21222f48463215db783c89cc83eb50"
+    },
+    {
+      "index": 7,
+      "sourceIndex": 7,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0007.webp",
+      "sha256": "0fcb844e7debcf800c80fc9b530cf488ad21222f48463215db783c89cc83eb50"
+    },
+    {
+      "index": 8,
+      "sourceIndex": 8,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0008.webp",
+      "sha256": "1cbfab52795e762dd04f635c539081b30834e88c9fcd2c5f77c68947f246b31d"
+    },
+    {
+      "index": 9,
+      "sourceIndex": 9,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0009.webp",
+      "sha256": "13d75ba93005432b4f3ceba77b9dfd8dee26a0d841f758dede677a2907b155e7"
+    },
+    {
+      "index": 10,
+      "sourceIndex": 10,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0010.webp",
+      "sha256": "25c89b517a7dd05872bdffc55643921130e3903f6b0cc469a6a3ca85c8b092a3"
+    },
+    {
+      "index": 11,
+      "sourceIndex": 11,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0011.webp",
+      "sha256": "8743315c6902070c409d79634ef2040b06ad8aecacd164d4f1a2178ba58dad73"
+    },
+    {
+      "index": 12,
+      "sourceIndex": 12,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0012.webp",
+      "sha256": "8743315c6902070c409d79634ef2040b06ad8aecacd164d4f1a2178ba58dad73"
+    },
+    {
+      "index": 13,
+      "sourceIndex": 13,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0013.webp",
+      "sha256": "7c9a1318eeafd8db37f0ab10519a15213c0b94c21fd82b024424f10027fc5e58"
+    },
+    {
+      "index": 14,
+      "sourceIndex": 14,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0014.webp",
+      "sha256": "c093c50cde8dd1c8c54b8f012929ff7cc2cae03a8bbe3845dbcd55b5dc4c303e"
+    },
+    {
+      "index": 15,
+      "sourceIndex": 15,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0015.webp",
+      "sha256": "6a61b96167aa9ce8587a066842bae3476658e484b869912eaf411d82e1e13e8d"
+    },
+    {
+      "index": 16,
+      "sourceIndex": 16,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0016.webp",
+      "sha256": "594fc36513fef53b86f547d5a65145c08fb32a5ca8242735ca15483578de6558"
+    },
+    {
+      "index": 17,
+      "sourceIndex": 17,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0017.webp",
+      "sha256": "594fc36513fef53b86f547d5a65145c08fb32a5ca8242735ca15483578de6558"
+    },
+    {
+      "index": 18,
+      "sourceIndex": 18,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0018.webp",
+      "sha256": "aa72aa50db45abfb96ce0edbd83258ceb51e83a45ed08da7fb92502d47f6ff43"
+    },
+    {
+      "index": 19,
+      "sourceIndex": 19,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0019.webp",
+      "sha256": "297ff0fcd15a2d43bf314db6eaf61424acba5bc566e5b60201d8fac151b05ff6"
+    },
+    {
+      "index": 20,
+      "sourceIndex": 20,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0020.webp",
+      "sha256": "f71cce3828b3eb3301a5559a8c8d21262decb2812b1cdde68cd8e263ed364ecc"
+    },
+    {
+      "index": 21,
+      "sourceIndex": 21,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0021.webp",
+      "sha256": "3eb3fe3549f5de946e245413fe0abca5ee6168cf13025376e868bd7c6f116dbd"
+    },
+    {
+      "index": 22,
+      "sourceIndex": 22,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0022.webp",
+      "sha256": "3eb3fe3549f5de946e245413fe0abca5ee6168cf13025376e868bd7c6f116dbd"
+    },
+    {
+      "index": 23,
+      "sourceIndex": 23,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0023.webp",
+      "sha256": "3623aacd7d8a15125027fae91eab88a13806bf57368522e81207eee7207cfd6a"
+    },
+    {
+      "index": 24,
+      "sourceIndex": 24,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0024.webp",
+      "sha256": "251fa42cf6949ed1f30996b67bfe1437d5c4aa51fe1464f79b95acc4e6ca5af3"
+    },
+    {
+      "index": 25,
+      "sourceIndex": 25,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0025.webp",
+      "sha256": "02d6926a2562ff86d293a1719831e65a6cb7c2247adf5aa0ecc354b07fb32039"
+    },
+    {
+      "index": 26,
+      "sourceIndex": 26,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0026.webp",
+      "sha256": "4c35edb55d0581fa37e1432c28ceb0957c42aca3892e85624424b39e708cd932"
+    },
+    {
+      "index": 27,
+      "sourceIndex": 27,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0027.webp",
+      "sha256": "4c35edb55d0581fa37e1432c28ceb0957c42aca3892e85624424b39e708cd932"
+    },
+    {
+      "index": 28,
+      "sourceIndex": 28,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0028.webp",
+      "sha256": "07847d5d5cc36d2d48a3e76e0b0812b6f32292c9a162d7f65da39f96b00a4100"
+    },
+    {
+      "index": 29,
+      "sourceIndex": 29,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0029.webp",
+      "sha256": "8b8ce3893d631a022ebb33ca7c677fb1b2f346c8ab234f2761308f7bafac7c06"
+    },
+    {
+      "index": 30,
+      "sourceIndex": 30,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0030.webp",
+      "sha256": "328277bfb91f424f73978143b3c1c5ee4efb60c5190348b1894f8392c45d28df"
+    },
+    {
+      "index": 31,
+      "sourceIndex": 31,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0031.webp",
+      "sha256": "61bf5d5cba105030b9a666578a9f50258ed60ee199433692e19bdba5769d8ffa"
+    },
+    {
+      "index": 32,
+      "sourceIndex": 32,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0032.webp",
+      "sha256": "61bf5d5cba105030b9a666578a9f50258ed60ee199433692e19bdba5769d8ffa"
+    },
+    {
+      "index": 33,
+      "sourceIndex": 33,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0033.webp",
+      "sha256": "31b00bf3d00994efd4b897ce50473645497dec739ac1f6116c5688f57245615a"
+    },
+    {
+      "index": 34,
+      "sourceIndex": 34,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0034.webp",
+      "sha256": "cf4e5fc2a1512b254302b12464f25f0d2c0a770da04aa71ce9a73f4e51ada108"
+    },
+    {
+      "index": 35,
+      "sourceIndex": 35,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0035.webp",
+      "sha256": "eb3f8e7fac8841d80dc433719f9a4254b500dc9c54eee8f1f0e3031ad8efe9b4"
+    },
+    {
+      "index": 36,
+      "sourceIndex": 36,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0036.webp",
+      "sha256": "9b5f8288414e94dae8a7c13e5068726d50a3863dea65f8c354be54721da2fed6"
+    },
+    {
+      "index": 37,
+      "sourceIndex": 37,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0037.webp",
+      "sha256": "9b5f8288414e94dae8a7c13e5068726d50a3863dea65f8c354be54721da2fed6"
+    },
+    {
+      "index": 38,
+      "sourceIndex": 38,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0038.webp",
+      "sha256": "12bc69c69d80ebb1a46035fc43bd88d351801206373dd6e8596314022c276e6c"
+    },
+    {
+      "index": 39,
+      "sourceIndex": 39,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0039.webp",
+      "sha256": "72e6632e7bae488536e1937beb70f4db6a0bcc381bc26a7c09b68c7dc996072d"
+    },
+    {
+      "index": 40,
+      "sourceIndex": 40,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0040.webp",
+      "sha256": "dd9af1eec061b4d42e2cae46acdc8be215083aea4df8b847beb1077427fb6ec1"
+    },
+    {
+      "index": 41,
+      "sourceIndex": 41,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0041.webp",
+      "sha256": "9903f7869da17029a87dba9981010764a78d2501347a9fc84067911ee8550986"
+    },
+    {
+      "index": 42,
+      "sourceIndex": 42,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0042.webp",
+      "sha256": "9903f7869da17029a87dba9981010764a78d2501347a9fc84067911ee8550986"
+    },
+    {
+      "index": 43,
+      "sourceIndex": 43,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0043.webp",
+      "sha256": "470ca7b392221da3f79bc2f93ae165d4a9a435a276cb2a05ce5998a07ebaf9c4"
+    },
+    {
+      "index": 44,
+      "sourceIndex": 44,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0044.webp",
+      "sha256": "621ed5a3472a1dd1a3ea207e664a081b81c0e7479928a6a9a789a8d69faffad1"
+    },
+    {
+      "index": 45,
+      "sourceIndex": 45,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0045.webp",
+      "sha256": "c84501d4b8ff24cd8eec9a576ec5350deb08634dbf03e492a3f3de46fe810433"
+    },
+    {
+      "index": 46,
+      "sourceIndex": 46,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0046.webp",
+      "sha256": "00d04064db7216c28a0693dc627f75933defbe0d80480e795362859639f2e8e1"
+    },
+    {
+      "index": 47,
+      "sourceIndex": 47,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0047.webp",
+      "sha256": "00d04064db7216c28a0693dc627f75933defbe0d80480e795362859639f2e8e1"
+    },
+    {
+      "index": 48,
+      "sourceIndex": 48,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0048.webp",
+      "sha256": "1d5c55e3999ef5473bef5df3188e23cc6b59011adf3eb55228a87f7593ff921d"
+    },
+    {
+      "index": 49,
+      "sourceIndex": 49,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0049.webp",
+      "sha256": "4201f8a1df9b0d6eafe919c75d61503022331c362b95ce44b96d8b8ae8005073"
+    },
+    {
+      "index": 50,
+      "sourceIndex": 50,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0050.webp",
+      "sha256": "6287ca5abb93243346227c13605f781bcb76e74b067d921abf2e5f06c9b91ab9"
+    },
+    {
+      "index": 51,
+      "sourceIndex": 51,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0051.webp",
+      "sha256": "ad99a5e7dc4105333a3feee8c55298a5d80796ca576383188e8789f57314f862"
+    },
+    {
+      "index": 52,
+      "sourceIndex": 52,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0052.webp",
+      "sha256": "ad99a5e7dc4105333a3feee8c55298a5d80796ca576383188e8789f57314f862"
+    },
+    {
+      "index": 53,
+      "sourceIndex": 53,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0053.webp",
+      "sha256": "fae444c56aea2254fb05fdefe34be2e63c1ee648b904cad041a0e43a2b341939"
+    },
+    {
+      "index": 54,
+      "sourceIndex": 54,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0054.webp",
+      "sha256": "fb49cf9ac7c30d37678badc107bde862e898aa0d09592a7cbc818c23d556b6e0"
+    },
+    {
+      "index": 55,
+      "sourceIndex": 55,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0055.webp",
+      "sha256": "3216b4454bba88393e83a59a55f1932c36042b7077ec3a5883c32afa4216ff10"
+    },
+    {
+      "index": 56,
+      "sourceIndex": 56,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0056.webp",
+      "sha256": "edcb8638e7a8f3e996ae0be53fe4dc9450c6ce26afa2ea244ae384b4b07e12b2"
+    },
+    {
+      "index": 57,
+      "sourceIndex": 57,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0057.webp",
+      "sha256": "edcb8638e7a8f3e996ae0be53fe4dc9450c6ce26afa2ea244ae384b4b07e12b2"
+    },
+    {
+      "index": 58,
+      "sourceIndex": 58,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0058.webp",
+      "sha256": "58a42af8bbcbc489f211b8eadd3f264367bb1156bfa658bdbb796943afbc5bb8"
+    },
+    {
+      "index": 59,
+      "sourceIndex": 59,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0059.webp",
+      "sha256": "52b3bd2a9c7c42eaf3a80fcc6503ebb3315dd9a8e171f2528e9764f204042b82"
+    },
+    {
+      "index": 60,
+      "sourceIndex": 60,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0060.webp",
+      "sha256": "1a2f1198fba7157623766d92bf6be72f1011bbeb37b40cc58dec5a4959768a87"
+    },
+    {
+      "index": 61,
+      "sourceIndex": 61,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0061.webp",
+      "sha256": "35dbe2538c58cc07ad6058be4f86f4b6c73e583dd3b192ca78b1868916438c54"
+    },
+    {
+      "index": 62,
+      "sourceIndex": 62,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0062.webp",
+      "sha256": "35dbe2538c58cc07ad6058be4f86f4b6c73e583dd3b192ca78b1868916438c54"
+    },
+    {
+      "index": 63,
+      "sourceIndex": 63,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0063.webp",
+      "sha256": "21fad6ced926bc8a834680bdc48dff9a7a282a0f7702f3d693ed82a505fb7118"
+    },
+    {
+      "index": 64,
+      "sourceIndex": 64,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0064.webp",
+      "sha256": "56668e53c7807f677147afd172f6d65f96cce97a51cd501667e0e18a94330ff8"
+    },
+    {
+      "index": 65,
+      "sourceIndex": 65,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0065.webp",
+      "sha256": "e7a86d5c3880f54efa1bc6454ec2016a1aaa1fbe25bb3b663891d16cd0fb3386"
+    },
+    {
+      "index": 66,
+      "sourceIndex": 66,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0066.webp",
+      "sha256": "55913139f94fe814b8f10174b49cab5e3530ff7fa02e331f4f3beaf582f4c0dc"
+    },
+    {
+      "index": 67,
+      "sourceIndex": 67,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0067.webp",
+      "sha256": "55913139f94fe814b8f10174b49cab5e3530ff7fa02e331f4f3beaf582f4c0dc"
+    },
+    {
+      "index": 68,
+      "sourceIndex": 68,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0068.webp",
+      "sha256": "fd41d9fb516367ae798bec000a1a64e03cea033a2b7c3c307b218b7ae1c9c177"
+    },
+    {
+      "index": 69,
+      "sourceIndex": 69,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0069.webp",
+      "sha256": "88ad46171aed20faa15daee6dcbb2797794b766c2079b478e5d20916bb55630b"
+    },
+    {
+      "index": 70,
+      "sourceIndex": 70,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0070.webp",
+      "sha256": "afc9449c617733d6dc8c3cc7eba8730fb1d1c0032dd39696a3ac8971fb8ea71d"
+    },
+    {
+      "index": 71,
+      "sourceIndex": 71,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0071.webp",
+      "sha256": "ee67908b360cab5acd197eae7b06a78258770fafcfef685020328db1dce1d441"
+    },
+    {
+      "index": 72,
+      "sourceIndex": 72,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0072.webp",
+      "sha256": "ee67908b360cab5acd197eae7b06a78258770fafcfef685020328db1dce1d441"
+    },
+    {
+      "index": 73,
+      "sourceIndex": 73,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0073.webp",
+      "sha256": "487c40b69eb92745584ce2fcad8f76466ec790f51acf7616a0e057971d92b8e3"
+    },
+    {
+      "index": 74,
+      "sourceIndex": 74,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0074.webp",
+      "sha256": "dba0c8e705e915e310a46d81ec720ee2309e45b9e0d690e935b876f52754b900"
+    },
+    {
+      "index": 75,
+      "sourceIndex": 75,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0075.webp",
+      "sha256": "6b1d2243d3b926d9dff93562ca72ea516656388942ae95a1dd219ec42c531470"
+    },
+    {
+      "index": 76,
+      "sourceIndex": 76,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0076.webp",
+      "sha256": "f74ac3d3ad30e7a72f7d1d6f9c91227a7dc5a57466e7c66854237f31654f2929"
+    },
+    {
+      "index": 77,
+      "sourceIndex": 77,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0077.webp",
+      "sha256": "f74ac3d3ad30e7a72f7d1d6f9c91227a7dc5a57466e7c66854237f31654f2929"
+    },
+    {
+      "index": 78,
+      "sourceIndex": 78,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0078.webp",
+      "sha256": "fea93400ba992f9c2ce9a43608e5f5d7f39d31a3b81e76e1b234b0f5e60e3310"
+    },
+    {
+      "index": 79,
+      "sourceIndex": 79,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0079.webp",
+      "sha256": "02be3a603436288fbd9f0c2223016473ae120d2b8b9c5931a892efd416ad279b"
+    },
+    {
+      "index": 80,
+      "sourceIndex": 80,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0080.webp",
+      "sha256": "e7e035d2e5d386fc268947187d09b7b5e1e134fa1157ef045c631d0fb8bff0e2"
+    },
+    {
+      "index": 81,
+      "sourceIndex": 81,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0081.webp",
+      "sha256": "a4f1cb3674103ee9d9eab352f105dbacb7c3a45ec14634cacd2a164729ff9c1f"
+    },
+    {
+      "index": 82,
+      "sourceIndex": 82,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0082.webp",
+      "sha256": "a4f1cb3674103ee9d9eab352f105dbacb7c3a45ec14634cacd2a164729ff9c1f"
+    },
+    {
+      "index": 83,
+      "sourceIndex": 83,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0083.webp",
+      "sha256": "517ca7f7ea6c86acda7d6f98995616a3b555102c82131c57b78e5ddca70d7ff4"
+    },
+    {
+      "index": 84,
+      "sourceIndex": 84,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0084.webp",
+      "sha256": "d20559a074301d57bd1c39116308a34a6c7bc127e3335a8ef77b98a37d58fbc7"
+    },
+    {
+      "index": 85,
+      "sourceIndex": 85,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0085.webp",
+      "sha256": "7fca54d22e3c816d816a9765d17a6ae2514e40d88a2f5a2a2db9bca7eb1737f2"
+    },
+    {
+      "index": 86,
+      "sourceIndex": 86,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0086.webp",
+      "sha256": "24d245ac616ca50adc9dee48b79894d3276ada84b1be6d99c72830c21fe7fe68"
+    },
+    {
+      "index": 87,
+      "sourceIndex": 87,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0087.webp",
+      "sha256": "24d245ac616ca50adc9dee48b79894d3276ada84b1be6d99c72830c21fe7fe68"
+    },
+    {
+      "index": 88,
+      "sourceIndex": 88,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0088.webp",
+      "sha256": "3f3ff8184970980eb7fdd6635793ac853fd1a1ac55fc6836badebbece8097c6e"
+    },
+    {
+      "index": 89,
+      "sourceIndex": 89,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0089.webp",
+      "sha256": "33920334c1bc143d8ff93279d2d534b019880cd4c4fd8f462ee150c7155eee95"
+    },
+    {
+      "index": 90,
+      "sourceIndex": 90,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0090.webp",
+      "sha256": "b72b80dd3827a5553f9832c66f04256e93eccd2cacb01a91d6fc18ccf2e05160"
+    },
+    {
+      "index": 91,
+      "sourceIndex": 91,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0091.webp",
+      "sha256": "384394e8d0cf7a11a2029760c12a4c7f18ce90b15bc5118d60a9637a80ae7415"
+    },
+    {
+      "index": 92,
+      "sourceIndex": 92,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0092.webp",
+      "sha256": "384394e8d0cf7a11a2029760c12a4c7f18ce90b15bc5118d60a9637a80ae7415"
+    },
+    {
+      "index": 93,
+      "sourceIndex": 93,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0093.webp",
+      "sha256": "955bea72b9da406c85b0203b5274a4733c9cfee5d72cf68cb4d478109a48ec4b"
+    },
+    {
+      "index": 94,
+      "sourceIndex": 94,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0094.webp",
+      "sha256": "5e7155dad1a44eb4ff58a3af7f41b56017390756a982b821a12950c00f273810"
+    },
+    {
+      "index": 95,
+      "sourceIndex": 95,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0095.webp",
+      "sha256": "31acf0f510c53da0a619cfb9b3e0638975621ebac59439b5ec6c6cb657617f68"
+    },
+    {
+      "index": 96,
+      "sourceIndex": 96,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0096.webp",
+      "sha256": "0ffe55243feb2170f1d721d51bcb69807673aceb4bc269792427b69e9814e1b7"
+    },
+    {
+      "index": 97,
+      "sourceIndex": 97,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0097.webp",
+      "sha256": "0ffe55243feb2170f1d721d51bcb69807673aceb4bc269792427b69e9814e1b7"
+    },
+    {
+      "index": 98,
+      "sourceIndex": 98,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0098.webp",
+      "sha256": "8dd06cc211d46aaa6bd58a1db76de161329619f049f2aad09189028e2c918637"
+    },
+    {
+      "index": 99,
+      "sourceIndex": 99,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0099.webp",
+      "sha256": "62fdbc1df8c0cc4fe497cd8e7935b4c74d5fd3d7f1e9f043e3d29ef880512800"
+    },
+    {
+      "index": 100,
+      "sourceIndex": 100,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0100.webp",
+      "sha256": "3ebeefd45dd6cbb32dca8f3bf56ee85e415359325fdefbc98c4ae1220fc783d3"
+    },
+    {
+      "index": 101,
+      "sourceIndex": 101,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0101.webp",
+      "sha256": "204b57f0641fa851732066a543161e764ef4214ba9aadddec9b7c8136ab5e1d9"
+    },
+    {
+      "index": 102,
+      "sourceIndex": 102,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0102.webp",
+      "sha256": "204b57f0641fa851732066a543161e764ef4214ba9aadddec9b7c8136ab5e1d9"
+    },
+    {
+      "index": 103,
+      "sourceIndex": 103,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0103.webp",
+      "sha256": "26dc3fb9b5f2f8ff9b019b0c2747882ec8c8ce53e641791bbc5f87a689093e84"
+    },
+    {
+      "index": 104,
+      "sourceIndex": 104,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0104.webp",
+      "sha256": "e17e8513dbbe1c395659360be632cee99504c29f6826ed9e6147516db73094d2"
+    },
+    {
+      "index": 105,
+      "sourceIndex": 105,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0105.webp",
+      "sha256": "dfd300d68acc25ad811f09c535483af991669f12116e4101c595c6e9c38b6e4d"
+    },
+    {
+      "index": 106,
+      "sourceIndex": 106,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0106.webp",
+      "sha256": "8b73357970cfedd3ec1330f781a265075ad674f4cf62daf5b12a042f96fbd837"
+    },
+    {
+      "index": 107,
+      "sourceIndex": 107,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0107.webp",
+      "sha256": "8b73357970cfedd3ec1330f781a265075ad674f4cf62daf5b12a042f96fbd837"
+    },
+    {
+      "index": 108,
+      "sourceIndex": 108,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0108.webp",
+      "sha256": "91b71b51549ff646a61788ae95f56bb97b0660323b913087bbd4f6287e0d8b20"
+    },
+    {
+      "index": 109,
+      "sourceIndex": 109,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0109.webp",
+      "sha256": "f4b12a51488eec29972827b784bbbb47e89c163a3d587d8155fe1f1de718d7cc"
+    },
+    {
+      "index": 110,
+      "sourceIndex": 110,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0110.webp",
+      "sha256": "3483832ef9289da0d3a62d7ee04ab14a630b945ed19be14c6f5251b19d29e7ad"
+    },
+    {
+      "index": 111,
+      "sourceIndex": 111,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0111.webp",
+      "sha256": "b095b4f498abbecacfc36f78857ba10d591d5f181b173529f9aecea6b895a9db"
+    },
+    {
+      "index": 112,
+      "sourceIndex": 112,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0112.webp",
+      "sha256": "b095b4f498abbecacfc36f78857ba10d591d5f181b173529f9aecea6b895a9db"
+    },
+    {
+      "index": 113,
+      "sourceIndex": 113,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0113.webp",
+      "sha256": "14aeac568aa72bac0bf6058635186108ec2d51207ddb5a8ab6b76e150f3fe12a"
+    },
+    {
+      "index": 114,
+      "sourceIndex": 114,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0114.webp",
+      "sha256": "573ea43cefc6991fa583cefbe843d2396613f611fcfdf7e1fa4c7f1b68ef9b16"
+    },
+    {
+      "index": 115,
+      "sourceIndex": 115,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0115.webp",
+      "sha256": "261e38829632ffc45a0a6840fc2ab20c9de60438431b1d673a09724e4e3c04ef"
+    },
+    {
+      "index": 116,
+      "sourceIndex": 116,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0116.webp",
+      "sha256": "6cdb95690643ebf3de887b066060f1dee836d598fac4dfa84abc691eee413931"
+    },
+    {
+      "index": 117,
+      "sourceIndex": 117,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0117.webp",
+      "sha256": "6cdb95690643ebf3de887b066060f1dee836d598fac4dfa84abc691eee413931"
+    },
+    {
+      "index": 118,
+      "sourceIndex": 118,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0118.webp",
+      "sha256": "d4fccaf75bdecd2cd2539e9777385864c31c827c80ba43fec36ad45f88ab700d"
+    },
+    {
+      "index": 119,
+      "sourceIndex": 119,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0119.webp",
+      "sha256": "580d14ecf5087c5dafc0719b5b9e8c782e06e99bb9df5a934e2f820bfcca655e"
+    },
+    {
+      "index": 120,
+      "sourceIndex": 120,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0120.webp",
+      "sha256": "24be4c423c1b8bc59e9e0c4349e8476a27f6d7303cded5b063091a408c8ff23e"
+    },
+    {
+      "index": 121,
+      "sourceIndex": 121,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0121.webp",
+      "sha256": "4fb0870bbd2ae8c7d7f4c9ea760e68a90206382f79834568df574015dd650054"
+    },
+    {
+      "index": 122,
+      "sourceIndex": 122,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0122.webp",
+      "sha256": "4fb0870bbd2ae8c7d7f4c9ea760e68a90206382f79834568df574015dd650054"
+    },
+    {
+      "index": 123,
+      "sourceIndex": 123,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0123.webp",
+      "sha256": "3ba9632f68a604f49bef5cc9ad8d954d3b07ad019a3f9ed41e2c924ee2cbe157"
+    },
+    {
+      "index": 124,
+      "sourceIndex": 124,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0124.webp",
+      "sha256": "95b962d85328631bc9648e6e717e5232cc7daeaca26164d679af91fff3280407"
+    },
+    {
+      "index": 125,
+      "sourceIndex": 125,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0125.webp",
+      "sha256": "27165c666a2c35a40c774a5cfb0531760ae4b1d44c1c2e023c6f464cc649160b"
+    },
+    {
+      "index": 126,
+      "sourceIndex": 126,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0126.webp",
+      "sha256": "ee7f9ea2ed081be672479f8360ddf5ef656b21c4d75f92af51825ce83a056e5c"
+    },
+    {
+      "index": 127,
+      "sourceIndex": 127,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0127.webp",
+      "sha256": "ee7f9ea2ed081be672479f8360ddf5ef656b21c4d75f92af51825ce83a056e5c"
+    },
+    {
+      "index": 128,
+      "sourceIndex": 128,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0128.webp",
+      "sha256": "1578e4196810f0eece2b2870f5e5681cc59967d58feaa0101854b9051c982a9f"
+    },
+    {
+      "index": 129,
+      "sourceIndex": 129,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0129.webp",
+      "sha256": "429d60fe8f257721df46279e1fdffea86cf97b2fdd69d525375f7919264b9f6b"
+    },
+    {
+      "index": 130,
+      "sourceIndex": 130,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0130.webp",
+      "sha256": "ff5cbf15f2d4e996dee9744a2875d738cb19f7729778b4078e6eb79adb79ea58"
+    },
+    {
+      "index": 131,
+      "sourceIndex": 131,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0131.webp",
+      "sha256": "69e90a9c623343b74689fbd4c900c63a2fea379e27439ea166a3ca7a7c4314a1"
+    },
+    {
+      "index": 132,
+      "sourceIndex": 132,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0132.webp",
+      "sha256": "69e90a9c623343b74689fbd4c900c63a2fea379e27439ea166a3ca7a7c4314a1"
+    },
+    {
+      "index": 133,
+      "sourceIndex": 133,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0133.webp",
+      "sha256": "2ba9363c84fa4e6cb0d12eb6ea0176cce42e0cd3d38a00dc91ba8c58e7790503"
+    },
+    {
+      "index": 134,
+      "sourceIndex": 134,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0134.webp",
+      "sha256": "f5d8b1ae114d51b939136a7ad552d4ad2ff0b0a708a930ade6bf3f42eb08442d"
+    },
+    {
+      "index": 135,
+      "sourceIndex": 135,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0135.webp",
+      "sha256": "b8bb589372c9e2db236b07da639a5c212739cd228570301a4ff03c9236ea4cea"
+    },
+    {
+      "index": 136,
+      "sourceIndex": 136,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0136.webp",
+      "sha256": "d5ffe6f2ededb877188b280301e27f79243a3f89a036b8cd07788895ec0dba3e"
+    },
+    {
+      "index": 137,
+      "sourceIndex": 137,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0137.webp",
+      "sha256": "d5ffe6f2ededb877188b280301e27f79243a3f89a036b8cd07788895ec0dba3e"
+    },
+    {
+      "index": 138,
+      "sourceIndex": 138,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0138.webp",
+      "sha256": "8c1b1e80bdb121c7cb645bd26cf5bac54b2cb1212a68d495dcc08560d534606f"
+    },
+    {
+      "index": 139,
+      "sourceIndex": 139,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0139.webp",
+      "sha256": "141077d19917187ee7493ac391cec3341b61d4b9fb6bfe0a2cc3c1fc5242d4a0"
+    },
+    {
+      "index": 140,
+      "sourceIndex": 140,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0140.webp",
+      "sha256": "82b4f874f0c2e6b06dd5c65201eef66651777d58b54f3dd9e509cbde0fda94b6"
+    },
+    {
+      "index": 141,
+      "sourceIndex": 141,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0141.webp",
+      "sha256": "1c683272318da165b1f29827df6ed513de673c0b2a6f4177c4e58cb456e446b0"
+    },
+    {
+      "index": 142,
+      "sourceIndex": 142,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0142.webp",
+      "sha256": "1c683272318da165b1f29827df6ed513de673c0b2a6f4177c4e58cb456e446b0"
+    },
+    {
+      "index": 143,
+      "sourceIndex": 143,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0143.webp",
+      "sha256": "6f92795b3c4d44f3da7f04f3048df96964cd8f407675875983cafc3e7f8bd64b"
+    },
+    {
+      "index": 144,
+      "sourceIndex": 144,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0144.webp",
+      "sha256": "638951371aa3b606116a0587cabaa8fb17abcf089bf72e660c876f80c88b374b"
+    },
+    {
+      "index": 145,
+      "sourceIndex": 145,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0145.webp",
+      "sha256": "258cc7a76792e8c5e80292010fd49d8d9b1464b7d5c010a6f342bd0ef89aad84"
+    },
+    {
+      "index": 146,
+      "sourceIndex": 146,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0146.webp",
+      "sha256": "a54cdf783cc6def8576d821695c14f6529ac748be3713acd63686f1974cbfcac"
+    },
+    {
+      "index": 147,
+      "sourceIndex": 147,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0147.webp",
+      "sha256": "a54cdf783cc6def8576d821695c14f6529ac748be3713acd63686f1974cbfcac"
+    },
+    {
+      "index": 148,
+      "sourceIndex": 148,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0148.webp",
+      "sha256": "2806cd5bff7afcbb1150965cf56ed232b52a00c460e00fc3cc81af56df199393"
+    },
+    {
+      "index": 149,
+      "sourceIndex": 149,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0149.webp",
+      "sha256": "38ebf9bf08e7ce8898979610108ba41140d9ecbe09d40f837d2697c450c62cec"
+    },
+    {
+      "index": 150,
+      "sourceIndex": 150,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0150.webp",
+      "sha256": "4ec3cb14141319bfa7010b6c3564d60c9c372f10df1f749c5557262528bdff4c"
+    },
+    {
+      "index": 151,
+      "sourceIndex": 151,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0151.webp",
+      "sha256": "53883d53d4c68a940aaa65c20f8406776623a90a07cca081887b0a247522b907"
+    },
+    {
+      "index": 152,
+      "sourceIndex": 152,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0152.webp",
+      "sha256": "53883d53d4c68a940aaa65c20f8406776623a90a07cca081887b0a247522b907"
+    },
+    {
+      "index": 153,
+      "sourceIndex": 153,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0153.webp",
+      "sha256": "68c23b40e897509e7b66f9ef8c743e4c88f974ee72cd6eba17fec2c0b6672e22"
+    },
+    {
+      "index": 154,
+      "sourceIndex": 154,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0154.webp",
+      "sha256": "8f70ba93a11383542fefcab592a0dd23bcd60cc1e085296b98d530977f574805"
+    },
+    {
+      "index": 155,
+      "sourceIndex": 155,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0155.webp",
+      "sha256": "5be7b842c5f9b86713bee52877dead9c72eba0b5ff4e41f244b4f4539a7888aa"
+    },
+    {
+      "index": 156,
+      "sourceIndex": 156,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0156.webp",
+      "sha256": "79f927a7e425c5519afc76243373fef097a20e9db07e96fc0c6ad1923cec6edd"
+    },
+    {
+      "index": 157,
+      "sourceIndex": 157,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0157.webp",
+      "sha256": "79f927a7e425c5519afc76243373fef097a20e9db07e96fc0c6ad1923cec6edd"
+    },
+    {
+      "index": 158,
+      "sourceIndex": 158,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0158.webp",
+      "sha256": "ad9427177ca85a67add175298ed5dad927da0250d16f815e9c1b47418100de39"
+    },
+    {
+      "index": 159,
+      "sourceIndex": 159,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0159.webp",
+      "sha256": "0e65e843aa050a27bfeb8b2c08344b469fa7f84eb9bad59934ba2a5c7d6b5607"
+    },
+    {
+      "index": 160,
+      "sourceIndex": 160,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0160.webp",
+      "sha256": "f3ba19a73142ceffcec6b636a1f914effc47fb42de6af470255a2e969a18cac0"
+    },
+    {
+      "index": 161,
+      "sourceIndex": 161,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0161.webp",
+      "sha256": "0b10dbf0d6408511531755d69dd0323ffc295fdd4fb9ee62630549934d2582ba"
+    },
+    {
+      "index": 162,
+      "sourceIndex": 162,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0162.webp",
+      "sha256": "0b10dbf0d6408511531755d69dd0323ffc295fdd4fb9ee62630549934d2582ba"
+    },
+    {
+      "index": 163,
+      "sourceIndex": 163,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0163.webp",
+      "sha256": "fa50b29833434bbdd2872810a623fbdee045fe1d3344f1ac957802462f285df0"
+    },
+    {
+      "index": 164,
+      "sourceIndex": 164,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0164.webp",
+      "sha256": "55866b954d0175313096ff6af232d04147d56da4180072eb952846c53bc3a9fc"
+    },
+    {
+      "index": 165,
+      "sourceIndex": 165,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0165.webp",
+      "sha256": "e7edb12d14f472b5153b6e767a02488df9ba4b66cf8808d05a17dbe61b04c691"
+    },
+    {
+      "index": 166,
+      "sourceIndex": 166,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0166.webp",
+      "sha256": "b1cbaffc648aa74bbc9fd443980637cd32ac7c3c651f3ece0743259fb01a09ef"
+    },
+    {
+      "index": 167,
+      "sourceIndex": 167,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0167.webp",
+      "sha256": "b1cbaffc648aa74bbc9fd443980637cd32ac7c3c651f3ece0743259fb01a09ef"
+    },
+    {
+      "index": 168,
+      "sourceIndex": 168,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0168.webp",
+      "sha256": "c26c360cf80d80c199a1a51f358c83390ac0ca87b6ac176554eb821d84f3ba54"
+    },
+    {
+      "index": 169,
+      "sourceIndex": 169,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0169.webp",
+      "sha256": "240fe4b27e475f627941fcc2e49b8b2d1bdcc6d75907e48c8c99b3c9e3f35039"
+    },
+    {
+      "index": 170,
+      "sourceIndex": 170,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0170.webp",
+      "sha256": "5407c3024fbbc189d0e45ce2366e0a9309e46ba055b897e6d1384c6215a4a71e"
+    },
+    {
+      "index": 171,
+      "sourceIndex": 171,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0171.webp",
+      "sha256": "733fc4d3b645746c215a2d2dea7edb1e79a4826ffff11aaf73dbfd9e9b5f4d94"
+    },
+    {
+      "index": 172,
+      "sourceIndex": 172,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0172.webp",
+      "sha256": "733fc4d3b645746c215a2d2dea7edb1e79a4826ffff11aaf73dbfd9e9b5f4d94"
+    },
+    {
+      "index": 173,
+      "sourceIndex": 173,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0173.webp",
+      "sha256": "996c8bc48fe7b5ade838f186d972c22ca24b31d7f23e2ab02e753c3115f11101"
+    },
+    {
+      "index": 174,
+      "sourceIndex": 174,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0174.webp",
+      "sha256": "6834ad5dc5ab48f9439863b925a806b96b9602ebadf59d99579532528c5c83fb"
+    },
+    {
+      "index": 175,
+      "sourceIndex": 175,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0175.webp",
+      "sha256": "535b74b1ed47e7b112f6fcce5d8563b50489c2a81a290ce88aaa4dcd71c37cb5"
+    },
+    {
+      "index": 176,
+      "sourceIndex": 176,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0176.webp",
+      "sha256": "49f3dd5372f19f1f94255f71a4fd9b56eca2596b3f389f428076dc3f2e089d30"
+    },
+    {
+      "index": 177,
+      "sourceIndex": 177,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0177.webp",
+      "sha256": "49f3dd5372f19f1f94255f71a4fd9b56eca2596b3f389f428076dc3f2e089d30"
+    },
+    {
+      "index": 178,
+      "sourceIndex": 178,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0178.webp",
+      "sha256": "8f4891067380dcc83048428d811d89a3940494c2e2730d554b006006cac90917"
+    },
+    {
+      "index": 179,
+      "sourceIndex": 179,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0179.webp",
+      "sha256": "15da2bea87a075e0fe8c56af4cc1afdcf17c731ebc886590ba6ea4ef8bb5f2e4"
+    },
+    {
+      "index": 180,
+      "sourceIndex": 180,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0180.webp",
+      "sha256": "ec983af037dec051f4ac704f3217b503170959f6df44570c6949ba7abe29870c"
+    },
+    {
+      "index": 181,
+      "sourceIndex": 181,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0181.webp",
+      "sha256": "3f5566c71d738d9f7b19a0501d5187f5146df5cf8b4a13167147d9e3dc4d2b49"
+    },
+    {
+      "index": 182,
+      "sourceIndex": 182,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0182.webp",
+      "sha256": "3f5566c71d738d9f7b19a0501d5187f5146df5cf8b4a13167147d9e3dc4d2b49"
+    },
+    {
+      "index": 183,
+      "sourceIndex": 183,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0183.webp",
+      "sha256": "ff0cdc199019bdce8f90546b19e0ee62705f2f2cd48885d49ebe295fa26a0d8c"
+    },
+    {
+      "index": 184,
+      "sourceIndex": 184,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0184.webp",
+      "sha256": "f724b23cfb0e5a7d3c41f7db6f6a02f7222777c3d26105f9ddd863a991b18959"
+    },
+    {
+      "index": 185,
+      "sourceIndex": 185,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0185.webp",
+      "sha256": "5b1dec8e8b65f146c113a127af582de6ab343d7f963d24466b25ddb5f8917979"
+    },
+    {
+      "index": 186,
+      "sourceIndex": 186,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0186.webp",
+      "sha256": "d04041920614b2c31e126fd88627b30138bfd9dbdb86e7927b415394b8215af0"
+    },
+    {
+      "index": 187,
+      "sourceIndex": 187,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0187.webp",
+      "sha256": "d04041920614b2c31e126fd88627b30138bfd9dbdb86e7927b415394b8215af0"
+    },
+    {
+      "index": 188,
+      "sourceIndex": 188,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0188.webp",
+      "sha256": "3631a77c6e4170aca913b4bca4ce4b8a949da99da91f1ca7899fe8bd09257de4"
+    },
+    {
+      "index": 189,
+      "sourceIndex": 189,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0189.webp",
+      "sha256": "d72468b8d17b6f2ffd1ebfacfbb4edad334eccda646d8bbdb17f40ce1b3c2b53"
+    },
+    {
+      "index": 190,
+      "sourceIndex": 190,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0190.webp",
+      "sha256": "c894403823ad688203fad727451f32d9013a561b8dfeb65c456e9935544f24e3"
+    },
+    {
+      "index": 191,
+      "sourceIndex": 191,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0191.webp",
+      "sha256": "7e39046e1500ce7cac57aad52317ddf22fbb62ce4bc5cb4b12d67bfbc691b5a0"
+    },
+    {
+      "index": 192,
+      "sourceIndex": 192,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0192.webp",
+      "sha256": "7e39046e1500ce7cac57aad52317ddf22fbb62ce4bc5cb4b12d67bfbc691b5a0"
+    },
+    {
+      "index": 193,
+      "sourceIndex": 193,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0193.webp",
+      "sha256": "57be92870226723c0a1df1aaedb796d1998e04abccf8a073b10cfeba5edc5cd2"
+    },
+    {
+      "index": 194,
+      "sourceIndex": 194,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0194.webp",
+      "sha256": "6f6d0b85dcbcaaca82f43f30c9b6cb646e61e96be86ee8189cbc5dbc3ff3b992"
+    },
+    {
+      "index": 195,
+      "sourceIndex": 195,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0195.webp",
+      "sha256": "9fb48403c4c8586b9726443411610c54573882d8ac5ffbf65d6d711f0992ba26"
+    },
+    {
+      "index": 196,
+      "sourceIndex": 196,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0196.webp",
+      "sha256": "242d8d9ff39d995c2fad69133c1871067cec8cc5987c26eceeeb1241a4e09564"
+    },
+    {
+      "index": 197,
+      "sourceIndex": 197,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0197.webp",
+      "sha256": "242d8d9ff39d995c2fad69133c1871067cec8cc5987c26eceeeb1241a4e09564"
+    },
+    {
+      "index": 198,
+      "sourceIndex": 198,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0198.webp",
+      "sha256": "1b4a8abdbf6d4518464935829338b2c383ce0b516ae039254a0dca6d0f0d0e50"
+    },
+    {
+      "index": 199,
+      "sourceIndex": 199,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0199.webp",
+      "sha256": "4c618c0a8a9592cc3452e9119e68fc99090ab1914e82133f25354b3c732af68d"
+    },
+    {
+      "index": 200,
+      "sourceIndex": 200,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0200.webp",
+      "sha256": "ac43d9c590767b80ec1460f16e47cee735159f2887f08d16788f6be5da538314"
+    },
+    {
+      "index": 201,
+      "sourceIndex": 201,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0201.webp",
+      "sha256": "1706e23d89ddb0d1b55a0604d056bfdd5fe19a70d771a362a73210ab79f7d8d5"
+    },
+    {
+      "index": 202,
+      "sourceIndex": 202,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0202.webp",
+      "sha256": "1706e23d89ddb0d1b55a0604d056bfdd5fe19a70d771a362a73210ab79f7d8d5"
+    },
+    {
+      "index": 203,
+      "sourceIndex": 203,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0203.webp",
+      "sha256": "0d812f5e0a79aa41bd5e578974116d9dd1fb07931047439accc6db5fd2001e4e"
+    },
+    {
+      "index": 204,
+      "sourceIndex": 204,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0204.webp",
+      "sha256": "e16f60ffd470e4d62636abdc8368d1854412ec3c4b9bb57968bb6814a36131df"
+    },
+    {
+      "index": 205,
+      "sourceIndex": 205,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0205.webp",
+      "sha256": "6de2c1449be50324d11c7650aa4ec5213ab6cb032485ac1265107a6813983018"
+    },
+    {
+      "index": 206,
+      "sourceIndex": 206,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0206.webp",
+      "sha256": "3d257db6d184a38bfd2cc0ee1db0cb5525f88f10ae015ee3c5253e151909bdea"
+    },
+    {
+      "index": 207,
+      "sourceIndex": 207,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0207.webp",
+      "sha256": "3d257db6d184a38bfd2cc0ee1db0cb5525f88f10ae015ee3c5253e151909bdea"
+    },
+    {
+      "index": 208,
+      "sourceIndex": 208,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0208.webp",
+      "sha256": "177a9f4a52de3be98f03387960b51ff4340adcd77f3f0310f86ffec9e31026cb"
+    },
+    {
+      "index": 209,
+      "sourceIndex": 209,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0209.webp",
+      "sha256": "418401b77f1837533f3e49fd9717b4ca111e7765bfcc18bf1cdca5d70310ed85"
+    },
+    {
+      "index": 210,
+      "sourceIndex": 210,
+      "file": "assets/motion/s01-s02/frames-v001/frame-0210.webp",
+      "sha256": "a8a81dc0b0eefd0a21a53c756b49bb4f0a9b13de37cbfd5f3bfe14bdc5982260"
+    }
+  ]
+}

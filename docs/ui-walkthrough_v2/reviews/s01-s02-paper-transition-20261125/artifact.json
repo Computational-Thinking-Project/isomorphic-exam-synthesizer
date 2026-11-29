@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-25",
+  "branch": "feat/ui-walkthrough_v2",
+  "baseCommit": "efed79b",
+  "previewBytes": 11358259,
+  "previewSha256": "91334f8ce5e53c2e40aaaea76ae49ac451df382b64bd9b4d7b30eef6441c5057",
+  "build": "npm.cmd run build: pass, 1949 modules",
+  "lifecycle": "14/14 simulated hook and WAAPI checks passed",
+  "browser": "Blocked file protocol; not tested",
+  "changedBaselineFiles": [
+    "src\\App.jsx",
+    "src\\screens\\S01Login.jsx",
+    "src\\screens\\S02Library.jsx",
+    "src\\stage\\AtelierStage.jsx",
+    "src\\styles\\motionTokens.js",
+    "src\\styles\\tokens.css",
+    "PREVIEW.html",
+    "README.md",
+    "scripts\\verify-walkthrough.mjs"
+  ],
+  "preservedBaselineFiles": 21,
+  "newAssets": [
+    {
+      "path": "assets/s00-s02/s01-s02-paper-fold.png",
+      "bytes": 897771,
+      "sha256": "dab67b3d70bd3b2f6ba6826964eb5ea1d35b33cb06d8735312c0bd8532a98c1c"
+    },
+    {
+      "path": "assets/s00-s02/s01-s02-paper-opening.png",
+      "bytes": 1407187,
+      "sha256": "19951eab27ff548c9d81a16dcce4d2d0c8e3924ad92d401a61b214b58da788af"
+    }
+  ],
+  "committed": false,
+  "pushed": false,
+  "verify": "npm.cmd run verify: pass, 15 local assets, 14 inline PNGs, 0 U+00B7, 0 functional-screen italics"
+}

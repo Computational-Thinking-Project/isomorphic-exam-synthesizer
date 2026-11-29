@@ -1,0 +1,75 @@
+{
+  "date": "2026-11-29",
+  "scope": "steps 1-3 only, motion timing and common layout epoch",
+  "tests": {
+    "passed": 34,
+    "failed": 0,
+    "environment": "Node simulated clock/Image/canvas/document/WAAPI/geometry"
+  },
+  "build": {
+    "passed": true,
+    "modules": 1984
+  },
+  "verify": {
+    "passed": true,
+    "localAssets": 48
+  },
+  "preview": {
+    "bytes": 19850996,
+    "sha256": "3477f2b7de18814a039f197dfa937ddaf5389600689b7e8fc30c7214e31a31cc"
+  },
+  "alphaFilesChecked": 68,
+  "alphaFilesChanged": [],
+  "studyUnchanged": true,
+  "changedBaselineFiles": [
+    "src/stage/paperTiming.js",
+    "src/stage/paperPlayback.js",
+    "src/stage/FlowPaperLayer.jsx",
+    "scripts/test-paper-playback.mjs",
+    "README.md",
+    "assets/motion/README.md"
+  ],
+  "browserTested": false,
+  "userAccepted": false,
+  "committed": false,
+  "pushed": false,
+  "poseRetimingImplemented": false,
+  "sourceFrameCount": 33,
+  "poseRateFps": 30,
+  "durationMs": {
+    "hero": 780,
+    "fold": 1100
+  },
+  "finalFileHashes": [
+    {
+      "path": "src/stage/paperTiming.js",
+      "sha256": "e4ff17a5a75131fc019d70a527d7d4e053e971f31f9f24daabf4bac070e62c87"
+    },
+    {
+      "path": "src/stage/paperPlayback.js",
+      "sha256": "d2f2edfe4e3a6b1063785c36eca266ae542e1bd54e984e891186bc944b959bb9"
+    },
+    {
+      "path": "src/stage/FlowPaperLayer.jsx",
+      "sha256": "b4ca13f1b7059dd3fce2667fead60013318491b513d7cd1d1da6fe3af513d7a1"
+    },
+    {
+      "path": "scripts/test-paper-playback.mjs",
+      "sha256": "86e72e4400d8869d1497631a9f33676adb8ee147cd77dfecf8f969cd2f52fd10"
+    },
+    {
+      "path": "README.md",
+      "sha256": "8c3dd6f7fda628fa35d68af7b62b27d6576737f24cd17e1709ff37cc625ed85b"
+    },
+    {
+      "path": "assets/motion/README.md",
+      "sha256": "178c74903831f67df8943b40b5865588021523194539ef745a895c6ed4664f50"
+    }
+  ],
+  "documentationUpdated": [
+    "README.md",
+    "assets/motion/README.md",
+    "reviews/paper-motion-rhythm-20261129/README.md",
+    "context/HANDOFF.md (workspace)"
+  ]
+}
