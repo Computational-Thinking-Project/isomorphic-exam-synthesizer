@@ -13,6 +13,7 @@ const { default: ShuffleOnlyConfirmRetry, hasAllCopies, shouldOfferConfirmRetry 
   './ShuffleOnlyConfirmRetry.jsx'
 );
 const { stage3PreviewPath, stage3Path } = await import('../../sessionPaths.js');
+const { adaptReviewSnapshot } = await import('../../services/stage3Service.js');
 
 const SESSION_ID = 'sess-shuffle-1';
 
@@ -184,4 +185,70 @@ test('failure shows the backend reason, re-enables the button and blocks double 
   assert.equal(button(harness.container).getAttribute('disabled'), null);
   assert.equal(harness.location(), stage3Path(SESSION_ID));
   await harness.unmount();
+});
+
+/** Review snapshot in the backend shape (versions[].slots[].candidate), before adaptation. */
+function rawSnapshot(extra = {}) {
+  const sources = [1, 2].map((number) => ({
+    source_question_id: `source-${number}`, question_no: number, content: `Câu ${number}`,
+    options: ['1', '2', '3', '4'], correct_key: 'A',
+  }));
+  return {
+    session_id: SESSION_ID,
+    session_status: 'generated',
+    read_only: false,
+    sources,
+    versions: [1, 2].map((version) => ({
+      version_index: version,
+      version_code: String(100 + version),
+      slots: sources.map((source) => ({
+        source_question_id: source.source_question_id,
+        question_no: source.question_no,
+        candidate: { candidate_id: `c-${version}-${source.question_no}`, status: 'pending_review',
+          content: source.content, options: source.options, correct_key: 'A' },
+      })),
+    })),
+    ...extra,
+  };
+}
+
+test('F03: snapshot generation_mode survives the adapter, so a failing detail API cannot hide the button', async () => {
+  const calls = [];
+  const adapted = adaptReviewSnapshot(rawSnapshot({ generation_mode: 'shuffle_only' }));
+  assert.equal(adapted.generation_mode, 'shuffle_only');
+  const harness = render({
+    session: adapted,
+    confirmFn: async () => ({}),
+    loadDetail: async (id) => {
+      calls.push(id);
+      throw new Error('detail API down');
+    },
+  });
+  await harness.render();
+  await act(async () => {});
+  assert.ok(button(harness.container), 'Button must be visible from the snapshot mode');
+  assert.deepEqual(calls, [], 'Detail API is not needed when the snapshot has the mode');
+  await harness.unmount();
+});
+
+test('F03: without the snapshot field the detail API decides, and its failure keeps the button hidden', async () => {
+  for (const [detailResult, visible] of [
+    [async () => ({ generation_config: { generation_mode: 'shuffle_only' } }), true],
+    [async () => { throw new Error('detail API down'); }, false],
+  ]) {
+    const calls = [];
+    const harness = render({
+      session: adaptReviewSnapshot(rawSnapshot()),
+      confirmFn: async () => ({}),
+      loadDetail: async (id) => {
+        calls.push(id);
+        return detailResult();
+      },
+    });
+    await harness.render();
+    await act(async () => {});
+    assert.deepEqual(calls, [SESSION_ID]);
+    assert.equal(Boolean(button(harness.container)), visible);
+    await harness.unmount();
+  }
 });

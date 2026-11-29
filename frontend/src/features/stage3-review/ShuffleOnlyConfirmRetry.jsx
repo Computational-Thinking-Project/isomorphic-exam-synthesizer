@@ -44,10 +44,10 @@ export default function ShuffleOnlyConfirmRetry({
   loadDetail = getSessionDetail,
 }) {
   const navigate = useNavigate();
-  // The review snapshot carries generation_mode once EXT-01's 029b is in; fall back to the
-  // saved Stage 2 config so this works before that migration lands.
+  // Prefer the review snapshot's generation_mode (EXT-01 029b, kept by adaptReviewSnapshot).
+  // Only when the snapshot lacks it, read the saved Stage 2 config from the session detail.
   const snapshotMode = session?.generation_mode ?? null;
-  const [detailMode, setDetailMode] = useState(null);
+  const [detail, setDetail] = useState({ sessionId: null, mode: null });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [reason, setReason] = useState('');
   const inFlight = useRef(false);
@@ -58,15 +58,16 @@ export default function ShuffleOnlyConfirmRetry({
     if (snapshotMode || !sessionId || status !== 'generated' || !hasAllCopies(session)) return undefined;
     Promise.resolve()
       .then(() => loadDetail(sessionId))
-      .then((detail) => {
-        const config = detail?.generation_config || detail?.config;
-        if (active) setDetailMode(config?.generation_mode ?? null);
+      .then((data) => {
+        const config = data?.generation_config || data?.config;
+        if (active) setDetail({ sessionId, mode: config?.generation_mode ?? null });
       })
-      .catch(() => { if (active) setDetailMode(null); });
+      .catch(() => { if (active) setDetail({ sessionId, mode: null }); });
     return () => { active = false; };
   }, [snapshotMode, sessionId, status, session, loadDetail]);
 
-  const mode = snapshotMode ?? detailMode;
+  // A detail read for another session never decides this one.
+  const mode = snapshotMode ?? (detail.sessionId === sessionId ? detail.mode : null);
   if (!shouldOfferConfirmRetry(session, mode)) return null;
 
   async function handleRetry() {
