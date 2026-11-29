@@ -2,12 +2,17 @@
 
 Round kinds, from ``public.exam_bank_rounds`` read with the caller's RLS client:
 
-- no link row: a pre-backfill MVP session; the existing projection path is kept.
-- ``is_legacy = true``: an MVP round linked by the backfill; same projection path,
+- no link row: fails closed with ``409 ERR_EXPORT_SNAPSHOT_INVALID``. EXT-04
+  reconciles the backfill for every approved/exported round in scope before this
+  reader is enabled; until then the export route keeps the MVP loader.
+- ``is_legacy = true``: an MVP round linked by the backfill; the projection path,
   so revision, keys and artifacts stay byte-identical.
 - ``is_legacy = false``: an EXT round; the only accepted source is the immutable
   ``approved_exam_snapshots`` row written by Approve. A missing or malformed
   snapshot fails closed with ``409 ERR_EXPORT_SNAPSHOT_INVALID``.
+
+``snapshot_revision`` (``sha256:<64 hex>`` in the EXT-04 rehearsal) is an opaque
+token: stored and compared as written, never parsed or recomputed here.
 
 Everything here is pure: no database, no Typst. Messages name the version code or
 slot but never question content, keys or raw payload values.
@@ -50,7 +55,6 @@ QUESTION_KEYS = frozenset(
 
 
 class RoundKind(str, Enum):
-    UNLINKED = "unlinked"
     LEGACY = "legacy"
     EXT = "ext"
 
@@ -67,10 +71,14 @@ def _uuid(value: Any, what: str) -> str:
 
 
 def classify_round(session_id: str, owner_id: str, links: Sequence[Mapping[str, Any]]) -> RoundKind:
-    """Classify from the caller-visible link rows of exactly this session."""
+    """Classify from the caller-visible link rows of exactly this session.
+
+    The caller has already verified the owner and the locked status, so a missing
+    link means the backfill did not cover this approved round: fail closed.
+    """
     own = [row for row in links if str(row.get("session_id")) == session_id]
     if not own:
-        return RoundKind.UNLINKED
+        raise _invalid("Lượt đã duyệt chưa có liên kết Bank")
     if len(own) != 1:
         raise _invalid("Phiên đề có nhiều liên kết Bank")
     link = own[0]

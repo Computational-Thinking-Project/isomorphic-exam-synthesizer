@@ -62,8 +62,9 @@ def load_export_source(
 ) -> ExportSource:
     """Dispatch on the Bank link (I-EXT-02): MVP projection or EXT Approve snapshot.
 
-    Unlinked and legacy rounds reuse the MVP reader unchanged, so their revision and
-    artifacts stay identical. EXT rounds read only ``approved_exam_snapshots``.
+    Legacy rounds reuse the MVP reader unchanged, so their revision and artifacts
+    stay identical. EXT rounds read only ``approved_exam_snapshots``. A round with
+    no Bank link fails closed with 409; enable only after the backfill is reconciled.
     Empty EXT solutions fail closed until the R09 verifier (G2) supplies evidence.
     Requires the EXT-04 tables; the export route switches to this after Q05.
     """

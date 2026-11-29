@@ -114,15 +114,17 @@ def code_of(exc: pytest.ExceptionInfo) -> tuple[int, str]:
 # --- classify_round -------------------------------------------------------------
 
 
-def test_classify_unlinked_legacy_and_ext():
-    assert classify_round(SESSION_ID, OWNER_ID, []) is RoundKind.UNLINKED
+def test_classify_legacy_and_ext():
     assert classify_round(SESSION_ID, OWNER_ID, [link(True)]) is RoundKind.LEGACY
     assert classify_round(SESSION_ID, OWNER_ID, [link(False)]) is RoundKind.EXT
 
 
-def test_classify_ignores_rows_of_other_sessions():
-    other = link(True, session_id=_uuid(1, "f"))
-    assert classify_round(SESSION_ID, OWNER_ID, [other]) is RoundKind.UNLINKED
+@pytest.mark.parametrize("links", [[], [link(True, session_id=_uuid(1, "f"))]])
+def test_classify_missing_link_of_this_session_is_409(links):
+    with pytest.raises(ReviewDomainException) as exc:
+        classify_round(SESSION_ID, OWNER_ID, links)
+    assert code_of(exc) == (409, "ERR_EXPORT_SNAPSHOT_INVALID")
+    assert "Bank" in exc.value.detail
 
 
 @pytest.mark.parametrize("flag", [None, "true", 1, 0])
@@ -316,15 +318,23 @@ def mvp_tables(links):
     return to_rows(d), tables
 
 
-@pytest.mark.parametrize("links", [[], [link(True)]])
-def test_mvp_rounds_keep_projection_and_revision(links):
-    rows, tables = mvp_tables(links)
+def test_legacy_round_keeps_projection_and_revision():
+    rows, tables = mvp_tables([link(True)])
     client = Client(tables)
     source = load_export_source(client, SESSION_ID, OWNER_ID)
-    assert source.kind is (RoundKind.LEGACY if links else RoundKind.UNLINKED)
+    assert source.kind is RoundKind.LEGACY
     assert source.bank is None
     assert source.snapshot == build_approved_snapshot(rows)
     assert "approved_exam_snapshots" not in client.calls
+
+
+def test_approved_round_without_bank_link_is_409_before_content_read():
+    _, tables = mvp_tables([])
+    client = Client(tables)
+    with pytest.raises(ReviewDomainException) as exc:
+        load_export_source(client, SESSION_ID, OWNER_ID)
+    assert code_of(exc) == (409, "ERR_EXPORT_SNAPSHOT_INVALID")
+    assert client.calls == ["exam_sessions", "exam_bank_rounds", "exam_sessions"]
 
 
 def test_ext_round_reads_only_snapshot_with_caller_client():
