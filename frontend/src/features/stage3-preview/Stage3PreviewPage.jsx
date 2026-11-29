@@ -33,6 +33,8 @@ import { stage3Path, exportPath } from '../../sessionPaths.js';
 export default function Stage3PreviewPage({
   loadPreview = fetchFinalizePreview,
   loadPreferences = fetchOrderingPreferences,
+  approveSession = triggerFinalizeApprove,
+  afterApprove,
 } = {}) {
   const { sessionId } = useParams();
   const navigate = useNavigate();
@@ -305,11 +307,12 @@ export default function Stage3PreviewPage({
     setApproving(true);
     setApproveError(null);
     try {
-      await triggerFinalizeApprove(targetSessionId);
+      await approveSession(targetSessionId, { previewRevision: previewData.preview_revision });
       if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
       setIsApproveModalOpen(false);
       showToast('Đã phê duyệt và khóa đề thi thành công!', 'success');
-      navigate(exportPath(targetSessionId));
+      if (afterApprove) afterApprove();
+      else navigate(exportPath(targetSessionId));
     } catch (err) {
       if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
       setApproveError(err.message || 'Có lỗi xảy ra khi phê duyệt đề thi.');
@@ -479,6 +482,22 @@ export default function Stage3PreviewPage({
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {!loading && !error && previewData?.preview_revision && (
+          <section aria-label="Thông tin trước khi duyệt" className="mb-6 p-5 rounded-xl border border-line bg-surface space-y-3 break-words">
+            <h2 className="font-semibold text-lg">{previewData.title}</h2>
+            <p>{previewData.save_action === 'append_existing' ? 'Thêm vào bộ đề: ' : 'Tạo bộ đề mới: '}
+              <strong>{previewData.bank_display_name}</strong></p>
+            <dl className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+              {Object.entries({ school: 'Trường học', subject: 'Môn học', exam_type: 'Loại bài kiểm tra',
+                grade: 'Khối lớp', semester: 'Học kỳ', academic_year: 'Năm học',
+                exam_date: 'Ngày thi', duration_minutes: 'Thời gian làm bài (phút)' }).map(([key, label]) => (
+                <div key={key}><dt className="text-muted">{label}</dt>
+                  <dd>{previewData.metadata?.[key] ?? 'Chưa có thông tin'}</dd></div>
+              ))}
+            </dl>
+            <p className="text-sm text-accent-ink">Mã đề đang xem là dự kiến. Mã chính thức chỉ được xác nhận sau khi duyệt và lưu.</p>
+          </section>
+        )}
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center text-muted gap-4">
             <Loader2 className="w-8 h-8 animate-spin text-highlight" />
@@ -973,7 +992,9 @@ export default function Stage3PreviewPage({
                   Hành động này không thể hoàn tác!
                 </p>
                 <p>
-                  Sau khi phê duyệt, toàn bộ câu hỏi, phương án xáo trộn, đáp án và lời giải của tất cả {previewData?.n_versions || 0} mã đề sẽ được khóa để xuất đề. Bạn sẽ được chuyển sang màn hình xuất đề.
+                  Sau khi phê duyệt, toàn bộ câu hỏi, phương án xáo trộn, đáp án và lời giải của tất cả {previewData?.n_versions || 0} mã đề sẽ được khóa để xuất đề. {afterApprove
+                    ? 'Kết quả lưu và mã đề chính thức sẽ được hiển thị sau khi xác nhận.'
+                    : 'Bạn sẽ được chuyển sang màn hình xuất đề.'}
                 </p>
               </div>
             </div>

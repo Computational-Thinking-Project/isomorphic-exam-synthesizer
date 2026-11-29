@@ -1,3 +1,13 @@
+## EXT-04 Preview caller handover — 29/11/2026
+
+Hùng implemented the Preview/Finalize consumer and F-018 receipt recovery on base
+`dev@b19eb0c`. The proposed HTTP caller submits `{preview_revision}`; the provider
+write cutover is still pending at #114 `d70e6ff`. The frontend gate
+`VITE_EXT04_FINALIZE_ENABLED` defaults off and must not be enabled before that
+cutover is verified. This change does not deploy migrations or enable an EXT writer.
+See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
+[Q05 handover request](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7258020750).
+
 ## EXT-01 · Q04 guard theo frozen generation policy
 
 Migration `029b` áp dụng sau ledger/recovery `029` và schema mode `028` của EXT-02 trên head ghép. Reject/Revert mới dùng frozen mode dưới session lock. Reject dùng slot policy, lưu dimensions trong reservation receipt và chuyển đến targeted prompt. Snapshot chiếu capabilities cho Review UI. Replay giữ ràng buộc đã ghi trước khi xét guard mới. [Contract API](api/review-snapshot.md#3-cấu-trúc-response-200-ok)
