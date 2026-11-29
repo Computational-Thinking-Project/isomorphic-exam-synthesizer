@@ -9,13 +9,12 @@ from uuid import uuid4
 
 import pytest
 
-from tests.migrations.test_generation_w2 import OWNER, ROOT, TYPES, asyncpg, role, rpc
+from tests.migrations.test_generation_w2 import OWNER, TYPES, asyncpg, role, rpc
 from tests.migrations.test_generation_w2 import db as db  # noqa: F401
 from tests.migrations.test_shuffle_only_confirm_pg import generated_shuffle_only
 from tests.migrations.test_shuffle_only_confirm_pg import migrate as migrate_028b
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.parametrize("db", ["w4"], indirect=True)]
-SQL_028C = ROOT / "backend/migrations/028c_ext02_reuse_source.sql"
 TYPES["confirm_shuffle_only_copies"] = ["uuid"]
 TYPES["reuse_session_source"] = ["uuid", "text", "uuid", "text", "text"]
 PLACEHOLDER = "Không có lời giải cho câu hỏi này."
@@ -23,8 +22,7 @@ FIXTURE = Path(__file__).resolve().parents[3] / "docs/tasks/fixtures/I-EXT-03.js
 
 
 async def migrate(db):
-    await migrate_028b(db)
-    await db.admin.execute(SQL_028C.read_text(encoding="utf-8"))
+    await migrate_028b(db)  # full chain, which includes 028c
 
 
 async def approved_session(db):

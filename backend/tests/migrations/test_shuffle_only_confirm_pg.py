@@ -10,11 +10,10 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from tests.migrations.test_generation_mode_pg import migrate as migrate_028
-from tests.migrations.test_generation_mode_pg import quota, save
+from tests.migrations.test_generation_mode_pg import CHAIN, apply_chain, quota, save
+from tests.migrations.test_generation_mode_pg import migrate as migrate_chain
 from tests.migrations.test_generation_w2 import (
     OWNER,
-    ROOT,
     TYPES,
     asyncpg,
     persist,
@@ -27,15 +26,15 @@ from tests.migrations.test_per_question_generation import clone_record
 from tests.migrations.test_w4_config_guards import publish
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.parametrize("db", ["w4"], indirect=True)]
-SQL_028B = ROOT / "backend/migrations/028b_ext02_shuffle_only_confirm.sql"
 TYPES["confirm_shuffle_only_copies"] = ["uuid"]
 TYPES["review_accept_question"] = ["uuid", "uuid", "uuid"]
+TYPES["review_revert_question"] = ["uuid", "uuid", "uuid"]
+TYPES["review_reserve_regeneration"] = ["uuid", "uuid", "uuid", "jsonb"]
 
 
 async def migrate(db, *, with_028b=True):
-    await migrate_028(db)
-    if with_028b:
-        await db.admin.execute(SQL_028B.read_text(encoding="utf-8"))
+    """Full dev chain, or only up to 028 so a test can add 028b and later itself."""
+    await migrate_chain(db, upto="029b" if with_028b else "028")
 
 
 async def generated_shuffle_only(db, versions=2, *, finish=True):
@@ -179,7 +178,7 @@ async def test_manual_accept_blocked_in_shuffle_only_and_old_receipt_replays(db)
     question = await db.admin.fetchval("SELECT id::text FROM version_questions ORDER BY id LIMIT 1")
     action = str(uuid4())
     receipt = await rpc(db.owner, "review_accept_question", db.sid, question, action)
-    await db.admin.execute(SQL_028B.read_text(encoding="utf-8"))
+    await apply_chain(db, CHAIN[CHAIN.index("028b"):])
     replay = await rpc(db.owner, "review_accept_question", db.sid, question, action)
     assert replay == {**receipt, "replayed": True}
     other = await db.admin.fetchval("SELECT id::text FROM version_questions ORDER BY id OFFSET 1 LIMIT 1")
@@ -319,3 +318,27 @@ async def test_worker_confirm_writes_no_log_without_a_verified_actor(db):
     result = await rpc(db.worker, "confirm_shuffle_only_copies", db.sid)
     assert result["session_status"] == "reviewed"
     assert await logs(db) == []
+
+
+async def test_full_chain_blocks_accept_reject_and_revert_on_shuffle_only_1_2_slots(db):
+    """Regression on 028 -> 028b -> 028c -> 029 -> 029b (from the EXT-01 review suggestion)."""
+    await migrate(db)
+    job = await generated_shuffle_only(db)
+    assert job["context"]["mapping_version"] == "1.2"
+    policies = job["context"]["question_policies"].values()
+    assert {policy["result_kind"] for policy in policies} == {"ORIGINAL_CLONE"}
+    question = await db.admin.fetchval("SELECT id::text FROM version_questions LIMIT 1")
+    calls = (
+        ("review_accept_question", (question, str(uuid4()))),
+        ("review_reserve_regeneration", (question, str(uuid4()), [])),
+        ("review_revert_question", (question, str(uuid4()))),
+    )
+    for stage in ("generated", "reviewed"):
+        before = await state(db)
+        for name, args in calls:
+            with pytest.raises(asyncpg.PostgresError, match="ERR_MODE_SHUFFLE_ONLY"):
+                await rpc(db.owner, name, db.sid, *args)
+        assert await state(db) == before
+        if stage == "generated":
+            await rpc(db.owner, "confirm_shuffle_only_copies", db.sid)
+    assert await db.admin.fetchval("SELECT count(*) FROM review_operations") == 0

@@ -19,16 +19,22 @@ from tests.migrations.test_w4_config_guards import publish
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.parametrize("db", ["w4"], indirect=True)]
 SQL = ROOT / "backend/migrations/028_generation_mode.sql"
+# Rollout order on dev: EXT-02 028/028b/028c, then EXT-01 029/029b.
+CHAIN = ("027", "028", "028b", "028c", "029", "029b")
 TYPES["update_generation_ordering_preferences"] = ["uuid", "jsonb"]
 SIGNATURE = "public.save_generation_config(uuid,int,jsonb,jsonb,jsonb,text)"
 
 
-async def migrate(db, *, latest=True):
+async def apply_chain(db, numbers):
+    for number in numbers:
+        (path,) = (ROOT / "backend/migrations").glob(number + "_*.sql")
+        await db.admin.execute(path.read_text(encoding="utf-8"))
+
+
+async def migrate(db, *, latest=True, upto="029b"):
     await migrate_026(db, latest=latest)
     if latest:
-        for number in ("027", "028"):
-            (path,) = (ROOT / "backend/migrations").glob(number + "_*.sql")
-            await db.admin.execute(path.read_text(encoding="utf-8"))
+        await apply_chain(db, CHAIN[: CHAIN.index(upto) + 1])
 
 
 async def save(db, snapshot, versions=2, mode=None, ordering=None):
@@ -403,7 +409,11 @@ async def test_preferences_locked_after_permutation_is_persisted(db):
 
 
 async def test_worker_runs_shuffle_only_without_ai_or_quota(db, monkeypatch):
-    """Real job runner + repository on PostgreSQL: the clone path, never the AI batch."""
+    """Real job runner + repository on PostgreSQL: the clone path, never the AI batch.
+
+    On the full chain the worker also confirms the copies, so the session is reviewed
+    without manual Accept, which stays blocked.
+    """
     import asyncio
     from types import SimpleNamespace
     from uuid import UUID
@@ -414,11 +424,13 @@ async def test_worker_runs_shuffle_only_without_ai_or_quota(db, monkeypatch):
     from app.services.generation.jobs import GenerationJobRunner
     from app.services.generation.service import GenerationService
     from app.services.observability.runtime_registry import RuntimeRegistry
-    from tests.migrations.test_per_question_generation import assert_review_and_export
-    from tests.migrations.test_w4_generation_adapter_pg import SqlClient
+    from tests.migrations.test_w4_generation_adapter_pg import RPC_ARGS, SqlClient
 
     monkeypatch.setitem(TYPES, "finish_generation_job_with_error", ["uuid", "text", "uuid", "text"])
     monkeypatch.setitem(TYPES, "fail_stale_generation_job", ["uuid", "int"])
+    monkeypatch.setitem(TYPES, "confirm_shuffle_only_copies", ["uuid"])
+    monkeypatch.setitem(TYPES, "review_accept_question", ["uuid", "uuid", "uuid"])
+    monkeypatch.setitem(RPC_ARGS, "confirm_shuffle_only_copies", ("p_session_id",))
     await migrate(db)
     await save(db, await publish(db), versions=2, mode="shuffle_only")
     loop = asyncio.get_running_loop()
@@ -458,7 +470,67 @@ async def test_worker_runs_shuffle_only_without_ai_or_quota(db, monkeypatch):
     assert await quota(db) == 0
     loaded = await rpc(db.owner, "load_generation_completed_results", db.sid)
     assert [row["result_kind"] for row in loaded["completed"]] == ["ORIGINAL_CLONE"] * 4
-    await assert_review_and_export(db)
+    assert await db.admin.fetchval(
+        "SELECT status FROM exam_sessions WHERE id=$1::uuid", db.sid
+    ) == "reviewed"
+    question = await db.admin.fetchval("SELECT id::text FROM version_questions LIMIT 1")
+    with pytest.raises(asyncpg.PostgresError, match="ERR_MODE_SHUFFLE_ONLY"):
+        await rpc(db.owner, "review_accept_question", db.sid, question, str(uuid4()))
+    await assert_shuffle_and_export(db)
+
+
+async def assert_shuffle_and_export(db):
+    """Same downstream checks as the manual-Accept path: shuffle, approve, export."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.services.exporter.snapshot_adapter import load_approved_export_snapshot
+    from app.services.finalize.shuffle_input import prepare_shuffle
+    from tests.migrations.test_export_snapshot_pg import SqlReadClient
+    from tests.migrations.test_generation_w2 import OWNER
+
+    async def rows(table):
+        found = await db.owner.fetch(f"SELECT to_jsonb(t) FROM {table} t")
+        return [json.loads(row[0]) for row in found]
+
+    columns = {
+        "generation_configs": "id,session_id,n_versions,ordering_preferences",
+        "exam_versions": "id,session_id,version_code",
+        "source_questions": "id,session_id,question_no",
+        "version_questions": "id,version_id,source_question_id,content,canonical_question_no,"
+        "canonical_options,canonical_correct_key,canonical_solution_md,status,is_current",
+    }
+
+    def project(table, values):
+        return [{key: row[key] for key in columns[table].split(",")} for row in values]
+
+    (config,) = project("generation_configs", await rows("generation_configs"))
+    versions = project("exam_versions", await rows("exam_versions"))
+    sources = project("source_questions", await rows("source_questions"))
+    questions = project("version_questions", await rows("version_questions"))
+    shuffled = prepare_shuffle(db.sid, config, versions, sources, questions)
+    payload = {
+        "actor_id": OWNER,
+        "snapshot": {"config": config, "versions": versions, "sources": sources, "questions": questions},
+        "versions": [version.model_dump(mode="json") for version in shuffled],
+    }
+    await db.worker.fetchval(
+        "SELECT finalize_persist_shuffle($1::uuid,$2::jsonb)", db.sid, json.dumps(payload)
+    )
+    await db.owner.fetchval("SELECT finalize_approve_session($1::uuid,NULL,NULL)", db.sid)
+    loop = asyncio.get_running_loop()
+
+    def value(script):
+        query = script[script.index("SELECT"):]
+        return asyncio.run_coroutine_threadsafe(db.owner.fetchval(query), loop).result(timeout=10)
+
+    client = SqlReadClient(SimpleNamespace(value=value), actor=OWNER)
+    exported = await asyncio.to_thread(
+        lambda: asyncio.run(load_approved_export_snapshot(client, db.sid, OWNER))
+    )
+    assert exported.status == "approved"
+    assert len(exported.versions) == 2
+    assert sum(len(version.questions) for version in exported.versions) == 4
 
 
 @pytest.mark.parametrize("mode", ["ai_generation", "shuffle_only"])
