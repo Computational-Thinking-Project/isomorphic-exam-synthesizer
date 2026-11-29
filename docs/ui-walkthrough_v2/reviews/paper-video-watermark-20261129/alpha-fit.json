@@ -1,0 +1,13 @@
+{
+  "template": "bg_48_png",
+  "parameters": {
+    "sx": 54.75,
+    "sy": 52.25,
+    "x": -0.125,
+    "y": 0,
+    "gamma": 1.225,
+    "gain": 0.6
+  },
+  "loss": 0.00067305818133181,
+  "method": "Template fit to background-normalized watermark measurements on the floor, with anisotropic size and gamma."
+}

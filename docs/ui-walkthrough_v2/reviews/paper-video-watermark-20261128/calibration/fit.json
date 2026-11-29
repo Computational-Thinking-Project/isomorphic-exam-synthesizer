@@ -1,0 +1,22 @@
+{
+  "template": "bg_b_96_png.png",
+  "parameters": {
+    "size": 47,
+    "x": -2.375,
+    "y": 0.125,
+    "gain": 0.39999999999999997
+  },
+  "loss": 2645.811762807577,
+  "referenceFrames": [
+    0,
+    30,
+    60
+  ],
+  "roi": {
+    "x": 1265,
+    "y": 635,
+    "width": 80,
+    "height": 80
+  },
+  "sourceResizedAndCompressed": true
+}

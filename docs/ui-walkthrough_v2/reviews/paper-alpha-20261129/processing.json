@@ -1,0 +1,546 @@
+{
+  "source": "frames-clean-v002",
+  "mapping": "ui-v003/manifest.json sampledFrameIndices",
+  "frameCount": 33,
+  "width": 1440,
+  "height": 810,
+  "fps": 30,
+  "durationSeconds": 1.1,
+  "format": "lossless WebP RGBA",
+  "method": "Authored source-registered contours, angle-aware Hermite smoothing, signed-distance interpolation, soft contact shadow separated from beige floor. No generated RGB.",
+  "approved": false,
+  "visualStatus": "review-candidate",
+  "guideFile": "reviews/paper-alpha-20261129/applied-guides.json",
+  "guideSha256": "378c84897452fdd5ea367630962539ad92a4b76703c9c6ef5c9dbc38fa675a47",
+  "guideKeyCount": 13,
+  "files": [
+    {
+      "sequence": 0,
+      "sourceIndex": 0,
+      "name": "frame-0000.webp",
+      "sourceSha256": "d6244d8799064630278bcb3f2d008f229a2b193bc638ffdf338e058c9bdb335a",
+      "sha256": "15386f2b041f6cef2c2dcee1da6579a91eb64e9f99f1fdceadb8421ca47c15b4",
+      "bytes": 317974,
+      "matteSha256": "aaa08e2b058007c82fae9045d5adfc15c384c7a909426d3662c09b10be529916",
+      "guideFrames": [
+        0,
+        0
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 331143,
+      "transparentPixels": 703645
+    },
+    {
+      "sequence": 1,
+      "sourceIndex": 7,
+      "name": "frame-0007.webp",
+      "sourceSha256": "a465b1db6fcdb6c3e8ce62a5e3a11f2780f267e9c4d82b34d6633553f3f17f1e",
+      "sha256": "f6f641a4dbee79caf6cf216e5258e491a7adbe483981e992edfd5552ec0ef99c",
+      "bytes": 320140,
+      "matteSha256": "30a3564b3203105ae9d1a8b46413e31e84e5dcfdd7be3f0d97cd0052bfed5046",
+      "guideFrames": [
+        0,
+        59
+      ],
+      "interpolation": 0.11864406779661017,
+      "corePixelsExact": 329380,
+      "transparentPixels": 704897
+    },
+    {
+      "sequence": 2,
+      "sourceIndex": 13,
+      "name": "frame-0013.webp",
+      "sourceSha256": "a4ae905613f81a34f2e065f8bfa53dda27ab66d8d65c22702187910d45296b07",
+      "sha256": "d604a73c9c33dab7042cffd8563647ead5410f25ad3449e8b9360901183b7346",
+      "bytes": 318820,
+      "matteSha256": "098f4f74b0686e76939a06bdf0cc2b75d37c9ffcb1fda1bf4e0e838703a481cc",
+      "guideFrames": [
+        0,
+        59
+      ],
+      "interpolation": 0.22033898305084745,
+      "corePixelsExact": 328918,
+      "transparentPixels": 705231
+    },
+    {
+      "sequence": 3,
+      "sourceIndex": 20,
+      "name": "frame-0020.webp",
+      "sourceSha256": "e2e8bf8186a9bc623d974edc448b4bd666c62b9bf736f605a829db349e8026a1",
+      "sha256": "45e3cb2a97fb7d735cb0e64d06f93ac9ed4c2ec6f6611eea5dcb5b955029e4c4",
+      "bytes": 323028,
+      "matteSha256": "d7bd321c48bcf49e384d3276b71fd280faa7e193a471f390c62a626ea3f73db9",
+      "guideFrames": [
+        0,
+        59
+      ],
+      "interpolation": 0.3389830508474576,
+      "corePixelsExact": 328763,
+      "transparentPixels": 704494
+    },
+    {
+      "sequence": 4,
+      "sourceIndex": 26,
+      "name": "frame-0026.webp",
+      "sourceSha256": "cca538c7eb5c67bc5141451936b838edeccda87310e829d484357d14df2ef353",
+      "sha256": "4c5b4ab8f0ee799a65a941ceeca396035bb0337ee0c2ea138d767baa83a49b99",
+      "bytes": 321376,
+      "matteSha256": "4d3c0f815f74aa95fa1ec4e6b44fa8ff16a47636e1b9d97fe2f7e8ec4dcf7996",
+      "guideFrames": [
+        0,
+        59
+      ],
+      "interpolation": 0.4406779661016949,
+      "corePixelsExact": 328990,
+      "transparentPixels": 704615
+    },
+    {
+      "sequence": 5,
+      "sourceIndex": 33,
+      "name": "frame-0033.webp",
+      "sourceSha256": "95e5a65e98d02f2e21d2e35d3a136cc46bce67f40ef4f54f5c185bbeae937a01",
+      "sha256": "b28cad093e6c39c10964086d28131fc368fbb53fafe1205306ce168d0dc931bc",
+      "bytes": 318780,
+      "matteSha256": "98da24658c7951b937bcfa13620a79e24f1cee94698a6c337e6b686b12ef73d3",
+      "guideFrames": [
+        0,
+        59
+      ],
+      "interpolation": 0.559322033898305,
+      "corePixelsExact": 329164,
+      "transparentPixels": 706307
+    },
+    {
+      "sequence": 6,
+      "sourceIndex": 39,
+      "name": "frame-0039.webp",
+      "sourceSha256": "0d4cd05b420a1c1f7c45ac4aa7e49abee930ba51a343ec6196abfd624802bd32",
+      "sha256": "70a120eb9209d8fe66adb2d9a800cea9c63b0cb5fa7838b412b84485dc8b6a11",
+      "bytes": 313218,
+      "matteSha256": "ef407440bfeea49edb989e371b4656ed507670f7419002b0c590b87f9cae8900",
+      "guideFrames": [
+        0,
+        59
+      ],
+      "interpolation": 0.6610169491525424,
+      "corePixelsExact": 329221,
+      "transparentPixels": 706153
+    },
+    {
+      "sequence": 7,
+      "sourceIndex": 46,
+      "name": "frame-0046.webp",
+      "sourceSha256": "42fb58e0b100cdf36d71b27a570fb55acd0c965856272d2bdba2544fcb5e37d3",
+      "sha256": "a067f3535ea0f76f30f4975ff1882d799c3558b03b8a11214cf8adfbfe43f2ad",
+      "bytes": 320262,
+      "matteSha256": "7250178f042f6e55566c58b76e40a9e6015f94c2168d31e102198c2564298741",
+      "guideFrames": [
+        0,
+        59
+      ],
+      "interpolation": 0.7796610169491526,
+      "corePixelsExact": 329343,
+      "transparentPixels": 705738
+    },
+    {
+      "sequence": 8,
+      "sourceIndex": 53,
+      "name": "frame-0053.webp",
+      "sourceSha256": "6c43c1cbbe801e31b48929daade3d02d615df4a1006a6630b99ad62b221a4659",
+      "sha256": "427ecb11db4e2f07d9d0a0e953570167bd755d8be7373f361e30eb22be57ac49",
+      "bytes": 315744,
+      "matteSha256": "42125e7fd9151797c0c1664c9fe097026662c19d4b0068dbdf76512533ec8165",
+      "guideFrames": [
+        0,
+        59
+      ],
+      "interpolation": 0.8983050847457628,
+      "corePixelsExact": 329784,
+      "transparentPixels": 702812
+    },
+    {
+      "sequence": 9,
+      "sourceIndex": 59,
+      "name": "frame-0059.webp",
+      "sourceSha256": "588ee967f7b6a2b270330c90f645c9972d4961361ec6f3dad548f9dcffda22d2",
+      "sha256": "7c4610e831ff74e9601f534bb3ae818489bafbae8d4c04eb87cc208418da2513",
+      "bytes": 311912,
+      "matteSha256": "15fbbee9c63202d6d04479e7e85d8230387f8bdd7f5654a03bb3401b5e6ac820",
+      "guideFrames": [
+        59,
+        59
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 332515,
+      "transparentPixels": 700947
+    },
+    {
+      "sequence": 10,
+      "sourceIndex": 66,
+      "name": "frame-0066.webp",
+      "sourceSha256": "ddd1f32edfb873f1723b5d010a968cbb6b408afd362692bde0aec17f6fa8b4e4",
+      "sha256": "ccb55eb2a9ace7a1e1b33b89157fc6885b0b8b4d14d8d9f8811995246c8ed85d",
+      "bytes": 323856,
+      "matteSha256": "5ede17ec5f8b7b3f069816bd6c50d484487ee6527e07a24fade2c7ae3a049df6",
+      "guideFrames": [
+        59,
+        79
+      ],
+      "interpolation": 0.35,
+      "corePixelsExact": 350121,
+      "transparentPixels": 687840
+    },
+    {
+      "sequence": 11,
+      "sourceIndex": 72,
+      "name": "frame-0072.webp",
+      "sourceSha256": "4a82eedb32e9b09afeeec5a03df89b04a06d07d905517e44f293716d69e6c5fd",
+      "sha256": "c583a7c84144ed03be5f4feacb8f733d34f5d9e147c50eeab4017c96d71166f1",
+      "bytes": 333026,
+      "matteSha256": "2fa5fce85b829c28039e9821892d8edc7a01b76d9e5945de2b43bbeedc066e58",
+      "guideFrames": [
+        59,
+        79
+      ],
+      "interpolation": 0.65,
+      "corePixelsExact": 370671,
+      "transparentPixels": 675168
+    },
+    {
+      "sequence": 12,
+      "sourceIndex": 79,
+      "name": "frame-0079.webp",
+      "sourceSha256": "9724026bc6c1647281acae2cc0860729067f23275d18c9a0b6ee0a65b1339d9f",
+      "sha256": "f3fa05a89b2410df64e91339adb71dba6a75614a05a9a5574939d32a9e75ee27",
+      "bytes": 352862,
+      "matteSha256": "191e4bf3c83f5b0643440114e3fc3116bf9f03243abfb342bdca8a96ded4e48c",
+      "guideFrames": [
+        79,
+        79
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 416689,
+      "transparentPixels": 636378
+    },
+    {
+      "sequence": 13,
+      "sourceIndex": 85,
+      "name": "frame-0085.webp",
+      "sourceSha256": "7580478f8195a15714bd2582c4ebc2106f9898583fe0aaed5e5e1503ee99ea4f",
+      "sha256": "44874e941c10d3a835fea8ff6798035f8e98a1bb98cb5534fe0d209a89821258",
+      "bytes": 369764,
+      "matteSha256": "257382e9d442011c43c8447d8b759793207e061e1e9b21597131b866566ba5b9",
+      "guideFrames": [
+        79,
+        92
+      ],
+      "interpolation": 0.46153846153846156,
+      "corePixelsExact": 462909,
+      "transparentPixels": 585168
+    },
+    {
+      "sequence": 14,
+      "sourceIndex": 92,
+      "name": "frame-0092.webp",
+      "sourceSha256": "da84f12a2ef7a44dfbfb287cbf3c98adb49ae8cde52127ae32592fb62022ad62",
+      "sha256": "caba96d07bcacbf9fa48e3159137d51fb3d9959c0f0b21774db60e3b4fcfb563",
+      "bytes": 369528,
+      "matteSha256": "8c9af149923d23c355b97a369d9abf24c10d8cd23cc01dd6adb162e6c9a38467",
+      "guideFrames": [
+        92,
+        92
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 511731,
+      "transparentPixels": 541962
+    },
+    {
+      "sequence": 15,
+      "sourceIndex": 98,
+      "name": "frame-0098.webp",
+      "sourceSha256": "652a086b7c6d203dd0c764ad38283eb1786c39473eb1f692f2e9a1503d5ebef0",
+      "sha256": "4ce36199a5930a989496ab8e92b86285e5a86a32990c053501e0c9487ab5c7fa",
+      "bytes": 342070,
+      "matteSha256": "fe263c1cd40501bf4cdf73c0dffcc3f7b28c32cdb6739bfd76a7838162a68ab9",
+      "guideFrames": [
+        92,
+        105
+      ],
+      "interpolation": 0.46153846153846156,
+      "corePixelsExact": 567171,
+      "transparentPixels": 489529
+    },
+    {
+      "sequence": 16,
+      "sourceIndex": 105,
+      "name": "frame-0105.webp",
+      "sourceSha256": "3ede5197134b6ce7a906ffd1f0b6f3b57135679deece63788bb8c2178b43bf62",
+      "sha256": "8a746ae5ad1253afba341d29b085e4ce4f5bf0dda157b173c407e89e05d7eb73",
+      "bytes": 329302,
+      "matteSha256": "baf72f039f9665ed47d1cc540edeb1e4270255d943df0a2810b29452f860e795",
+      "guideFrames": [
+        105,
+        105
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 613782,
+      "transparentPixels": 441094
+    },
+    {
+      "sequence": 17,
+      "sourceIndex": 112,
+      "name": "frame-0112.webp",
+      "sourceSha256": "e5000370594b146cfd4b47cabc7d1b3587b67ff9d397413493e5d3bcc8addbd8",
+      "sha256": "6762fafa6c7d2caefb5d2082d95ea074cca65d1fd9d1c34d86f43dd22d4bfd81",
+      "bytes": 319910,
+      "matteSha256": "21869afa23c6c1f79e9ea94f14374da92c23a2d8d4a55ab078dede3c83891863",
+      "guideFrames": [
+        105,
+        118
+      ],
+      "interpolation": 0.5384615384615384,
+      "corePixelsExact": 662285,
+      "transparentPixels": 394370
+    },
+    {
+      "sequence": 18,
+      "sourceIndex": 118,
+      "name": "frame-0118.webp",
+      "sourceSha256": "db87c825ec8c7bd5a47b2286a488d42d069e0a2815ff26d18da0ddcc13630334",
+      "sha256": "a5daef6f4327829f03f473978692177fc30db95bee905a34230ceabd30cadcba",
+      "bytes": 328840,
+      "matteSha256": "55372abbd304b7756e58f9144b8555e13113ce6a91f95c532625d1f1947d4e10",
+      "guideFrames": [
+        118,
+        118
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 687106,
+      "transparentPixels": 372086
+    },
+    {
+      "sequence": 19,
+      "sourceIndex": 125,
+      "name": "frame-0125.webp",
+      "sourceSha256": "49bee0294acac9331c580463d08e7854428cae00915a45bb87a1ae9689e393b4",
+      "sha256": "2cc627f1bea729a6d6fd0222219c112f563a2ead0bdcb9fc524613486693f2b6",
+      "bytes": 334110,
+      "matteSha256": "90514dc8e9c851c2f72a84e12414a39568cae028b0eaa78a82be0d8d15fea807",
+      "guideFrames": [
+        125,
+        125
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 741576,
+      "transparentPixels": 333468
+    },
+    {
+      "sequence": 20,
+      "sourceIndex": 131,
+      "name": "frame-0131.webp",
+      "sourceSha256": "abfd9168e14eabf65a588c541e555e3e274b8510146d9b741301dc88b11cf4d0",
+      "sha256": "b18e3ced553c38529dd889cbdbe3a13b6075dd5d43ac5e03dad15ef8fe0f9c37",
+      "bytes": 313286,
+      "matteSha256": "dd53374bfafcd8536070038c23f3064fa4a00e8dfcb3f63f177a95bb50938549",
+      "guideFrames": [
+        131,
+        131
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 764238,
+      "transparentPixels": 304494
+    },
+    {
+      "sequence": 21,
+      "sourceIndex": 138,
+      "name": "frame-0138.webp",
+      "sourceSha256": "39ec04817f50e3ae67cc32c9521e8cebac6174c47e20e7de14fec9d650b1e4aa",
+      "sha256": "622697109922edfc8644da42683c26ccd4b7e6211923defc1b89866996dc3f27",
+      "bytes": 308418,
+      "matteSha256": "1e3449b962e77a947befd23a0c468ec9591cda54e1bd15a92981722dbcbea4b0",
+      "guideFrames": [
+        138,
+        138
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 790759,
+      "transparentPixels": 250519
+    },
+    {
+      "sequence": 22,
+      "sourceIndex": 144,
+      "name": "frame-0144.webp",
+      "sourceSha256": "f449e6128754e49753800014caa9fba50dff23fb717863013c7f50f390cb3854",
+      "sha256": "dd96c5940cde63a2b987e09832f7c3ab17e91f98d75eba5f6fa19fdef802cb1d",
+      "bytes": 287254,
+      "matteSha256": "95cc35a8e3f16eff833a6c222a1e138c496002d13284c721e4827721db6a2a25",
+      "guideFrames": [
+        144,
+        144
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 817778,
+      "transparentPixels": 264963
+    },
+    {
+      "sequence": 23,
+      "sourceIndex": 151,
+      "name": "frame-0151.webp",
+      "sourceSha256": "303cd2b23cd6caf050771b8fc1dacee9d3eab39c6cd7860ae692cfcc80e4cd82",
+      "sha256": "12a25cdd5c5a8116e6a1c0a2b7f0bffe4d55cc65aceedafbe35c3e57cf356d8b",
+      "bytes": 293686,
+      "matteSha256": "9d1ab2663204cfd80745923293514f226af95e3eff34c7b97570cdb2bc588fbc",
+      "guideFrames": [
+        144,
+        158
+      ],
+      "interpolation": 0.5,
+      "corePixelsExact": 824438,
+      "transparentPixels": 261140
+    },
+    {
+      "sequence": 24,
+      "sourceIndex": 158,
+      "name": "frame-0158.webp",
+      "sourceSha256": "b771598be903afc00224b75c51ba1d9b67193c297532773dcb4c38d545404ad4",
+      "sha256": "046e540c34c85af62454a650fe7664104cb49c8b558066f0a16d8d07ac7b3846",
+      "bytes": 301594,
+      "matteSha256": "24dda701e2b681c47cf20324d0211a38ebb7fd9477f8f8205d61d3d1ada656a1",
+      "guideFrames": [
+        158,
+        158
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 831401,
+      "transparentPixels": 253198
+    },
+    {
+      "sequence": 25,
+      "sourceIndex": 164,
+      "name": "frame-0164.webp",
+      "sourceSha256": "0186a642e09feedfc6b0c62f5110803160dffebd3df9613aba0beaad20df5c7c",
+      "sha256": "477a04c287c89e68a720b577476aa351454a538ac5ef5fa2d207297d0ae3ab43",
+      "bytes": 301838,
+      "matteSha256": "a506e17ce5c4a3aa45fc6d165b918b6796158588dd25c5612c538a37d484cba7",
+      "guideFrames": [
+        158,
+        177
+      ],
+      "interpolation": 0.3157894736842105,
+      "corePixelsExact": 836547,
+      "transparentPixels": 250980
+    },
+    {
+      "sequence": 26,
+      "sourceIndex": 171,
+      "name": "frame-0171.webp",
+      "sourceSha256": "759ba818dd506ad06dba52465b959a807991334653f4c901411ccc48e56f8dce",
+      "sha256": "f38ba61747b88b0cd762e8128270ea6f552635676898118ffdd57f7897062333",
+      "bytes": 310216,
+      "matteSha256": "c3cc4cb54605ee9f6597044150db5c907c95e8c169d49868a57f0a7f2fbbaaf1",
+      "guideFrames": [
+        158,
+        177
+      ],
+      "interpolation": 0.6842105263157895,
+      "corePixelsExact": 838802,
+      "transparentPixels": 254996
+    },
+    {
+      "sequence": 27,
+      "sourceIndex": 177,
+      "name": "frame-0177.webp",
+      "sourceSha256": "c85b52bd628c0c9f13e3df64afe5774ee16e23551e023a7fea2d0677777e0e04",
+      "sha256": "8377b692479cc745871fd54ef88506de83121848f05a2a472b4a85b3c3a53ed3",
+      "bytes": 307976,
+      "matteSha256": "8f3bc89986424617817dd45d3d84092c012c9f75ed962bd37cb68d2b31c5f630",
+      "guideFrames": [
+        177,
+        177
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 838895,
+      "transparentPixels": 260917
+    },
+    {
+      "sequence": 28,
+      "sourceIndex": 184,
+      "name": "frame-0184.webp",
+      "sourceSha256": "ee764eb2f3d509eabfe70e8e1c6175c741e7cbc34127ca2934225986dbec36e6",
+      "sha256": "2570ad958d154d37d00691b794b583826892b675849acad97c66e39f75dfc698",
+      "bytes": 304226,
+      "matteSha256": "b74d2c931f85d2f16d8fd1ee4d72687ce6fc0c6f1ed6b0c64641fc7d4b6d5455",
+      "guideFrames": [
+        177,
+        210
+      ],
+      "interpolation": 0.21212121212121213,
+      "corePixelsExact": 834463,
+      "transparentPixels": 272113
+    },
+    {
+      "sequence": 29,
+      "sourceIndex": 190,
+      "name": "frame-0190.webp",
+      "sourceSha256": "8aa2206eab85f1ce91377b0c95402a2feed5e272aea78a8e5123f482662206b1",
+      "sha256": "b813334609544a0f28d1332974adfd99ec9c5dd17a433957bba92c9d5e64c358",
+      "bytes": 295264,
+      "matteSha256": "a396d3878072108cb6d08b0c34dd2f9753ed5e8f89c2ce8b806c55993259adb9",
+      "guideFrames": [
+        177,
+        210
+      ],
+      "interpolation": 0.3939393939393939,
+      "corePixelsExact": 831458,
+      "transparentPixels": 280480
+    },
+    {
+      "sequence": 30,
+      "sourceIndex": 197,
+      "name": "frame-0197.webp",
+      "sourceSha256": "b1e6ec4d03eef06cb27246d16747359ec7f0cf312ac2202394800709f4bf0f92",
+      "sha256": "fab0fbee3c593f41f0e59e8bc6dcc6270312b08685b7fc46abafc1fd4d6f5de1",
+      "bytes": 293538,
+      "matteSha256": "bc37f5bd29cb6ef0eabb37f0bcbbf5c5e148a7fe4922d2d318eab1bf63dbbb35",
+      "guideFrames": [
+        177,
+        210
+      ],
+      "interpolation": 0.6060606060606061,
+      "corePixelsExact": 827853,
+      "transparentPixels": 278527
+    },
+    {
+      "sequence": 31,
+      "sourceIndex": 203,
+      "name": "frame-0203.webp",
+      "sourceSha256": "18fca4e736050cb09b4135abe3629ffb3d825bc6c1f53f0b0a656402a5615d59",
+      "sha256": "5e97d763ac012a3cc1f23da47714a91ed5ef64892914d087182de01a9d538d18",
+      "bytes": 295840,
+      "matteSha256": "aee2c52da466c4c23a149a43204ea8bb1702667e913d672c5c2c545b7099f946",
+      "guideFrames": [
+        177,
+        210
+      ],
+      "interpolation": 0.7878787878787878,
+      "corePixelsExact": 824090,
+      "transparentPixels": 286721
+    },
+    {
+      "sequence": 32,
+      "sourceIndex": 210,
+      "name": "frame-0210.webp",
+      "sourceSha256": "21b47dc291738cd73b925a8fcdfcd122e32bb8b7f0c5e84e229cefd9d42da6e2",
+      "sha256": "6090a3a39bfbaa0fbb50e8b241ad751000120c22ec5c89ea0a018b84b5513cf4",
+      "bytes": 293186,
+      "matteSha256": "5c5d99036abdfe8582fda1d252ce470fee0c51c2af899d8bc5c9aadaa97c6be7",
+      "guideFrames": [
+        210,
+        210
+      ],
+      "interpolation": 0,
+      "corePixelsExact": 818612,
+      "transparentPixels": 291841
+    }
+  ]
+}
