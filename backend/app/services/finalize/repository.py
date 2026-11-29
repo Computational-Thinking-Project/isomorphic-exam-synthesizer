@@ -12,6 +12,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
+from pydantic import ValidationError
 from supabase import Client
 
 from app.models.exam_bank import BankPreviewContext, FinalizeReceipt
@@ -270,9 +271,8 @@ class FinalizeRepository:
         )
 
     def fetch_bank_receipt(self, session_id: str) -> FinalizeReceipt:
-        return FinalizeReceipt.model_validate(
-            exam_bank_rpc(self.db, "ext04_finalize_receipt", {"p_session_id": session_id})
-        )
+        result = exam_bank_rpc(self.db, "ext04_finalize_receipt", {"p_session_id": session_id})
+        return self._parse_bank_receipt(result, session_id)
 
     def fetch_internal_version_codes(self, session_id: str) -> dict[str, str]:
         rows = _get_rows(
@@ -281,9 +281,24 @@ class FinalizeRepository:
         return {str(row["id"]): str(row["version_code"]) for row in rows}
 
     def commit_bank_approval(self, session_id: str, user_id: str, revision: str) -> FinalizeReceipt:
-        return FinalizeReceipt.model_validate(exam_bank_rpc(self.db, "ext04_rehearse_approve", {
+        result = exam_bank_rpc(self.db, "ext04_approve_session", {
             "p_session_id": session_id, "p_actor_id": user_id, "p_preview_revision": revision,
-        }))
+        })
+        return self._parse_bank_receipt(result, session_id, revision)
+
+    @staticmethod
+    def _parse_bank_receipt(
+        result: dict[str, Any], session_id: str, expected_revision: str | None = None,
+    ) -> FinalizeReceipt:
+        try:
+            receipt = FinalizeReceipt.model_validate(result)
+        except ValidationError as exc:
+            raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Bank receipt is unavailable") from exc
+        if str(receipt.session_id) != session_id.lower() or (
+            expected_revision is not None and receipt.preview_revision != expected_revision
+        ):
+            raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Bank receipt is unavailable")
+        return receipt
 
     def _resolve_provenance_db(self) -> Optional[Client]:
         """Resolve provenance DB client lazily when empty-solution verification runs."""

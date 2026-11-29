@@ -8,8 +8,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
+from unittest.mock import patch
 from uuid import uuid4
 
+from fastapi.testclient import TestClient
 from postgrest.exceptions import APIError
 from supabase import Client
 from test_export_snapshot_pg import (
@@ -21,14 +23,20 @@ from test_export_snapshot_pg import (
     identifier,
     literal,
 )
-from test_ext04_delete_session_pg import git_output
+from test_ext04_delete_session_pg import (
+    CUTOVER_SQL,
+    EXT04_SCHEMA_SQL,
+    FIXTURES,
+    provider_migration_sql,
+)
 
-from app.models.schemas import ReviewDomainException
+from app.api.dependencies import get_current_user, get_service_db, get_user_db
+from app.core.config import settings
+from app.main import app
+from app.models.exam_bank import FinalizeReceipt
+from app.models.schemas import CurrentUser, ReviewDomainException
 from app.services.finalize.repository import FinalizeRepository
 from app.services.finalize.service import FinalizeService
-
-FIXTURES = Path(__file__).parent / "fixtures"
-REVIEW = "b19eb0c1b489260eed9af42e7246699145d12c9f:backend/migrations"
 
 
 class RehearsalClient(SqlReadClient):
@@ -58,6 +66,9 @@ class RehearsalClient(SqlReadClient):
 
 
 class TestExt04Finalize(ExportSnapshotPostgresFixture):
+    def install_migrations(self):
+        self.sql(provider_migration_sql())
+
     def seed(self):
         if self._testMethodName == "test_preview_rejects_missing_solution_without_evidence":
             self.expected["versions"][0]["questions"][0]["solution_md"] = (
@@ -67,20 +78,16 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
 
     def setUp(self):
         super().setUp()
-        self.sql(
-            git_output(
-                "show",
-                f"{REVIEW}/029_ext01_review_reasons.sql",
-                f"{REVIEW}/029b_ext01_review_mode_policy.sql",
-            )
-        )
-        for name in ("ext04_exam_settings.sql", "ext04_exam_bank.sql", "ext04_finalize.sql"):
+        for name in EXT04_SCHEMA_SQL:
             self.sql((FIXTURES / name).read_text(encoding="utf-8"))
         self.owner = RehearsalClient(self)
         self.worker = RehearsalClient(self, role="service_role")
         self.service = FinalizeService(
             cast(Client, self.owner), writer_repo=FinalizeRepository(cast(Client, self.worker))
         )
+
+    def activate_cutover(self):
+        self.sql(CUTOVER_SQL.read_text(encoding="utf-8"))
 
     def preview(self):
         return asyncio.run(self.service.get_bank_preview(self.sid, OWNER))
@@ -102,6 +109,7 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
         )
 
     def test_approve_creates_snapshot_matches_preview_and_replays_after_rename(self):
+        self.activate_cutover()
         self.call(
             "ext04_patch_draft",
             p_session_id=self.sid,
@@ -113,7 +121,23 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
         )
         preview = self.preview()
         self.assertEqual(preview.bank_display_name, "Published exam")
-        first = self.commit_revision(preview.preview_revision)
+        owner = CurrentUser(id=OWNER, email="owner@example.invalid", name="Owner", access_token="fixture-token")
+        with (
+            patch.object(settings, "EXT04_REHEARSAL_ENABLED", True),
+            patch.dict(app.dependency_overrides, {
+                get_current_user: lambda: owner,
+                get_user_db: lambda: self.owner,
+                get_service_db: lambda: self.worker,
+            }),
+        ):
+            client = TestClient(app)
+            path = f"/api/sessions/{self.sid}/finalize"
+            response = client.post(f"{path}/approve", json={"preview_revision": preview.preview_revision})
+            self.assertEqual(response.status_code, 200, response.text)
+            reloaded = client.get(f"{path}/receipt")
+            self.assertEqual(reloaded.status_code, 200, reloaded.text)
+            self.assertEqual(reloaded.json(), response.json())
+        first = FinalizeReceipt.model_validate(response.json())
         snapshot = self.snapshot()
         self.assertEqual(str(first.bank_item_id), snapshot["bank_item_id"])
         self.assertEqual(snapshot["snapshot_payload"]["metadata"]["school"], "Example")
@@ -159,6 +183,7 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
             )
 
     def test_metadata_change_invalidates_preview_and_failed_write_rolls_back(self):
+        self.activate_cutover()
         revision = self.preview().preview_revision
         self.call("ext04_patch_draft", p_session_id=self.sid, p_patch={"title": "Checked again"})
         with self.assertRaisesRegex(ReviewDomainException, "Tải lại bản xem trước"):
@@ -182,13 +207,20 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
         )
 
     def test_same_revision_concurrent_approval_returns_one_receipt_and_blocks_direct_caller(self):
+        self.activate_cutover()
         revision = self.preview().preview_revision
         args = dict(p_session_id=self.sid, p_actor_id=OWNER, p_preview_revision=revision)
         with self.assertRaises(APIError):
-            self.call("ext04_rehearse_approve", **args)
+            self.call("ext04_approve_session", **args)
+        for role in ("anon", "authenticated", "service_role"):
+            with self.subTest(role=role):
+                self.assert_sql_fails(
+                    auth(role=role) + f"SELECT public.finalize_approve_session('{self.sid}', '{OWNER}', NULL);",
+                    "permission denied for function finalize_approve_session",
+                )
 
         def commit(_):
-            return self.worker.rpc("ext04_rehearse_approve", args).execute().data
+            return self.worker.rpc("ext04_approve_session", args).execute().data
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             first, second = pool.map(commit, range(2))
@@ -198,7 +230,29 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
             self.value("SELECT count(*) FROM review_logs WHERE action_type='APPROVE_ALL';"), "1"
         )
 
+    def test_approval_committed_during_preview_replays_the_same_revision(self):
+        self.activate_cutover()
+        revision = self.preview().preview_revision
+        load_projection = self.service.get_preview_snapshot
+
+        async def load_while_other_request_commits(session_id, user_id):
+            projection = await load_projection(session_id, user_id)
+            self.worker.rpc("ext04_approve_session", {
+                "p_session_id": session_id, "p_actor_id": user_id, "p_preview_revision": revision,
+            }).execute()
+            return projection
+
+        with patch.object(self.service, "get_preview_snapshot", side_effect=load_while_other_request_commits):
+            replayed = self.commit_revision(revision)
+        self.assertEqual(replayed, self.service.repo.fetch_bank_receipt(self.sid))
+        self.assertEqual(self.value("SELECT count(*) FROM finalize_approval_receipts;"), "1")
+        self.assertEqual(self.value("SELECT count(*) FROM approved_exam_snapshots;"), "1")
+        self.assertEqual(self.value("SELECT count(*) FROM exam_bank_version_codes;"), "2")
+        with self.assertRaisesRegex(ReviewDomainException, "Tải lại bản xem trước"):
+            self.commit_revision("sha256:" + "0" * 64)
+
     def test_last_codes_are_not_partially_allocated_across_rounds(self):
+        self.activate_cutover()
         first_round, other = str(uuid4()), str(uuid4())
         self.sql(f"""
             INSERT INTO exam_sessions (id,user_id,title,status,approved_at) VALUES
@@ -256,7 +310,7 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
             try:
                 return (
                     self.worker.rpc(
-                        "ext04_rehearse_approve",
+                        "ext04_approve_session",
                         dict(p_session_id=sid, p_actor_id=OWNER, p_preview_revision=revisions[sid]),
                     )
                     .execute()
@@ -283,12 +337,20 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
         self.assertEqual(matrix.version_codes, official_codes)
         self.assertTrue(all(set(row.answers) == set(official_codes) for row in matrix.matrix))
 
-    def test_legacy_receipt_uses_backfilled_code_without_inventing_revision(self):
+    def test_cutover_backfills_exported_mvp_as_approved_receipt_with_original_codes(self):
+        # This MVP round was approved after the schema phase, before cutover.
+        self.sql(f"""
+            UPDATE exam_versions SET version_code=CASE version_code WHEN '101' THEN 'A01' ELSE '099' END
+            WHERE session_id='{self.sid}';
+        """)
         self.approve()
-        self.sql((FIXTURES / "ext04_exam_bank.sql").read_text(encoding="utf-8"))
+        self.sql(f"UPDATE exam_sessions SET status='exported' WHERE id='{self.sid}';")
+        self.activate_cutover()
         receipt = self.service.repo.fetch_bank_receipt(self.sid)
         self.assertIsNone(receipt.preview_revision)
-        self.assertEqual([v.public_version_code for v in receipt.versions], ["101", "102"])
+        self.assertEqual(receipt.status, "approved")
+        self.assertEqual([v.public_version_code for v in receipt.versions], ["099", "A01"])
+        self.assertEqual(self.value(f"SELECT status FROM exam_sessions WHERE id='{self.sid}';"), "exported")
         self.assertEqual(self.value("SELECT count(*) FROM approved_exam_snapshots;"), "0")
 
     def test_preview_rejects_missing_solution_without_evidence(self):
@@ -298,6 +360,7 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
         self.assertEqual(self.value("SELECT count(*) FROM approved_exam_snapshots;"), "0")
 
     def test_draft_defaults_clone_and_owner_scoped_bank_filters(self):
+        self.activate_cutover()
         self.call("patch_my_exam_settings", p_patch={"school": "School A"})
         source = self.call("ext04_create_draft", p_title="Draft", p_subject="Toán", p_grade=12)
         self.call("patch_my_exam_settings", p_patch={"school": "School B"})

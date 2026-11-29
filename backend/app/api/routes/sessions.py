@@ -50,7 +50,7 @@ from app.models.schemas import (
     SessionListResponse,
     SessionUpdate,
 )
-from app.services.exam_bank import exam_bank_rpc, require_exam_bank_rehearsal
+from app.services.exam_bank import delete_bank_draft, exam_bank_rpc, require_exam_bank_rehearsal
 from app.services.parser import (
     assert_zero_mutation_or_raise,
     parse_docx,
@@ -446,6 +446,14 @@ async def delete_session(
     db: Client = Depends(get_user_db),
 ) -> None:
     """Delete an exam session and cascade all associated questions, blueprints, and versions."""
+    if settings.EXT04_REHEARSAL_ENABLED:
+        try:
+            session_id = str(UUID(session_id))
+        except ValueError as exc:
+            raise ReviewDomainException(400, "ERR_INVALID_SESSION_ID", "Mã phiên không hợp lệ") from exc
+        delete_bank_draft(db, session_id)
+        return
+
     assert_ownership("exam_sessions", session_id, current_user.id, db=db)
     try:
         db.table("exam_sessions").delete().eq("id", session_id).execute()

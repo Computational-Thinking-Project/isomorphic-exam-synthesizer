@@ -431,23 +431,37 @@ class FinalizeService:
     async def approve_bank_session(
         self, session_id: str, user_id: str, revision: str
     ) -> FinalizeReceipt:
-        """Exercise the EXT approval flow without enabling the HTTP write caller."""
+        """Verify the reviewed projection before letting the writer lock and commit it."""
+        previous = self._read_bank_approval_replay(session_id, revision)
+        if previous is not None:
+            return previous
+
+        try:
+            preview = await self.get_bank_preview(session_id, user_id)
+            if preview.preview_revision != revision:
+                raise self._stale_bank_preview()
+        except ReviewDomainException as exc:
+            if exc.error_code in ("ERR_FINALIZE_PREVIEW_STALE", "ERR_INVALID_SESSION_STATE"):
+                # Another request can commit between the initial receipt read and Preview.
+                previous = self._read_bank_approval_replay(session_id, revision)
+                if previous is not None:
+                    return previous
+            raise
+
+        if self.writer_repo is None:
+            raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Bank writer is not available")
+        return self.writer_repo.commit_bank_approval(session_id, user_id, revision)
+
+    def _read_bank_approval_replay(self, session_id: str, revision: str) -> FinalizeReceipt | None:
         try:
             previous = self.repo.fetch_bank_receipt(session_id)
         except ReviewDomainException as exc:
             if exc.error_code != "ERR_FINALIZE_RECEIPT_NOT_FOUND":
                 raise
-        else:
-            if previous.preview_revision != revision:
-                raise self._stale_bank_preview()
-            return previous
-
-        preview = await self.get_bank_preview(session_id, user_id)
-        if preview.preview_revision != revision:
+            return None
+        if previous.preview_revision != revision:
             raise self._stale_bank_preview()
-        if self.writer_repo is None:
-            raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Bank writer is not available")
-        return self.writer_repo.commit_bank_approval(session_id, user_id, revision)
+        return previous
 
     @staticmethod
     def _stale_bank_preview() -> ReviewDomainException:

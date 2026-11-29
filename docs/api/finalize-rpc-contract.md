@@ -83,20 +83,31 @@ rollout: mixed old/new versions may reject shuffle and must fail closed. Existin
 service-role configuration is required. No deployment/production secrets, merge,
 or migration ledger was changed in this local remediation.
 
-## EXT-04 rehearsal and F-018
+## EXT-04 Approve and F-018
 
-On an isolated database, the server verifies the same Preview and R09 evidence
-before calling `ext04_rehearse_approve` as the internal writer. The RPC locks
-the session and the target Bank item, recomputes the verified revision and uses
-the existing Finalize readiness/key checks. A single transaction stores the
-status transition, Bank link, public codes, immutable snapshot and receipt.
-An exact revision replay returns the committed receipt. A different revision
-requires a fresh Preview. The rehearsal RPC reuses the old RPC internally.
-Changing the live HTTP caller, legacy grants and migration chain is part of Q05.
+With `EXT04_REHEARSAL_ENABLED` on the isolated database, `POST /api/sessions/{session_id}/finalize/approve`
+requires `{ "preview_revision": "…" }` from Preview and returns the saved
+receipt. A missing or malformed body returns 422. A stale revision returns
+`409 ERR_FINALIZE_PREVIEW_STALE`. In the pre-cutover MVP configuration (flag
+off), a bodyless request takes the MVP path. A request with an EXT revision
+returns `503 ERR_EXT04_UNAVAILABLE` without invoking MVP Approve.
+
+The server resolves ownership with the user's DB client and verifies Preview
+and R09. Only the trusted backend client can call
+`public.ext04_approve_session(uuid, uuid, text)`, with actor ID from the verified
+user. The writer locks the session and target Bank item, recomputes the verified
+revision and uses the existing Finalize readiness/key checks. One transaction
+stores the status transition, Bank link, public codes, snapshot and receipt.
+An exact revision replay returns the committed receipt, including if the first
+request commits during the second request's Preview check (F114-01). A different
+revision requires a fresh Preview. After an uncertain write, read the receipt
+before attempting another approval.
 
 `GET /api/sessions/{session_id}/finalize/receipt` is owner-scoped and opt-in
 for rehearsal. It returns the committed receipt for an EXT round or a verified
-backfilled MVP result with `preview_revision: null`. An unapproved round returns
+backfilled MVP result with `preview_revision: null` and the original public codes.
+Receipt `status` is `approved` for both kinds, even after the session transitions
+to `exported` (F114-02). An unapproved round returns
 `404 ERR_FINALIZE_RECEIPT_NOT_FOUND`. A locked round without the required evidence
 returns `409 ERR_FINALIZE_RECEIPT_UNAVAILABLE`.
 
@@ -105,3 +116,24 @@ snapshot_revision, snapshot_payload)` with owner RLS. Rehearsal uses a
 `sha256:` digest of the locked export payload. The export revision and
 the preview revision serve different purposes. The MVP artifact identity
 continues to use its existing serialization and key.
+
+### Q05 and Q07 cutover candidate
+
+The rehearsal installs the schema and read paths first. The cutover SQL checks
+that the new Approve writer and the legacy readiness RPC share an effective
+owner, and that `delete_draft_session(uuid)` and the private Review recovery
+helper share an owner. It disables direct execution of the old approval
+signature and direct `DELETE` on `exam_sessions`, reruns the legacy backfill and
+grants the new writers under their respective roles. The legacy approval
+function remains an internal call from the trusted writer. Re-enabling legacy
+grants after EXT approval would bypass creation of the Bank link and snapshot.
+
+On the EXT path, session DELETE uses the owner's JWT. It locks the session,
+checks owner and state, recovers expired Review under the same lock and rechecks
+before deletion. It returns HTTP 204, 404 for missing or unowned sessions,
+409 for active generation/Review and 423 for locked sessions. EXT clone uses
+the atomic draft RPC and rolls back on failure.
+
+The SQL is still under test fixtures. Assign production migration numbers and
+verify target DB ownership, ACLs and PostgREST cache under Q05 before enabling
+the caller on the shared environment. [Q05 manifest](../tasks/EXT-04.md#q05-manifest-rehearsal)

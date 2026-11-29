@@ -106,12 +106,15 @@ class ExportSnapshotPostgresFixture(PostgresCase):
             GRANT USAGE ON SCHEMA public,auth TO anon,authenticated,service_role;
             GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated,service_role;
         """)
-        for migration in sorted((ROOT / "backend/migrations").glob("*.sql")):
-            self.sql(migration.read_text(encoding="utf-8"))
+        self.install_migrations()
         self.expected = json.loads(FIXTURE.read_text(encoding="utf-8"))
         self.sid = self.expected["session_id"]
         self.seed()
         self.shuffle()
+
+    def install_migrations(self):
+        for migration in sorted((ROOT / "backend/migrations").glob("*.sql")):
+            self.sql(migration.read_text(encoding="utf-8"))
 
     def seed(self):
         self.sql(f"""

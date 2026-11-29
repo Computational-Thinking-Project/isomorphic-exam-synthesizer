@@ -55,7 +55,5 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.delete_draft_session(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.delete_draft_session(uuid) TO authenticated;
-REVOKE DELETE ON TABLE public.exam_sessions FROM PUBLIC, anon, authenticated, service_role;
 
 COMMIT;

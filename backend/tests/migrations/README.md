@@ -5,11 +5,12 @@
 Both suites load the pinned `dev@b292443` schema through 027. The Bank suite
 applies the Bank fixture to populated DBs and checks backfill replay, owner
 isolation, legacy ledger preservation and the advisory capacity check. The DELETE
-suite adds 028/028b/028c from #112 and 029/029b from #111. The Git objects
+suite adds `028`/`028b`/`028c` from #112 `dbcea7f` and `029`/`029b` from
+`dev@b19eb0c`, then applies the EXT-04 rehearsal schema and write cutover. The Git objects
 must be available locally. From the repo root:
 
 ```powershell
-git fetch --no-tags origin b230f7bc10283132a197ec87212c4bb80beacd55 8fb21e6f7e50cd241d0df1543389c2749130bda3
+git fetch --no-tags origin dbcea7f372c8b9b8412adda5249c287533f388bd b19eb0c1b489260eed9af42e7246699145d12c9f
 $env:RUN_POSTGRES_MIGRATION_TESTS = '1'
 python -m pytest backend/tests/migrations/test_ext04_exam_bank_pg.py backend/tests/migrations/test_ext04_delete_session_pg.py -q
 ```
@@ -21,18 +22,21 @@ The race
 cases observe PostgreSQL blocking before allowing the other transaction to
 commit. Writers that win against DELETE use seeded session/ledger changes under
 the real lock. When DELETE wins, the waiters are the actual generation claim,
-Review reserve and MVP Approve RPCs. This fixture has no runtime migration number.
-HTTP route and failed-clone cleanup cutover evidence is tracked in [EXT-04 M2](../../../docs/tasks/EXT-04.md).
+Review reserve and EXT Approve RPCs. The suite also forces a clone failure to
+verify that the partially created draft rolls back. The SQL candidates have no
+runtime migration numbers. [EXT-04 M2](../../../docs/tasks/EXT-04.md#q05-manifest-rehearsal)
 
 ## EXT-04 Approve, snapshot and receipt rehearsal
 
-The suite loads baseline migrations and 029/029b from `dev@b19eb0c`. It applies
-the Settings, Bank and Finalize fixtures only in an isolated PostgreSQL 15
-container. It drives Preview and Approve through the backend service and real SQL
-using a test PostgREST adapter. From the repo root:
+The suite loads the same pinned provider chain on an isolated PostgreSQL 15
+container. It applies the additive schema first and then the write cutover
+fixture. It drives Preview, Approve and receipt through the backend and real
+SQL using a test PostgREST adapter. The adapter covers owner isolation and
+PostgreSQL privileges. Deployment and live PostgREST cache are part of Q05.
+From the repo root:
 
 ```powershell
-git fetch origin dev
+git fetch --no-tags origin dbcea7f372c8b9b8412adda5249c287533f388bd b19eb0c1b489260eed9af42e7246699145d12c9f
 $env:RUN_POSTGRES_MIGRATION_TESTS = '1'
 $env:EXT04_REHEARSAL_ARTIFACT = Join-Path $PWD '.artifacts/ext04-approve-snapshot.json'
 python -m pytest backend/tests/migrations/test_ext04_finalize_pg.py -q

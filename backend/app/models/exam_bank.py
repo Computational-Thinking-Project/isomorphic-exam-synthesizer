@@ -141,9 +141,15 @@ class BankMatrixResponse(AnswersMatrixResponse):
     version_mapping: list[BankVersionCode]
 
 
+class BankApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    preview_revision: str = Field(min_length=1, max_length=128, pattern=r"^\S+$")
+
+
 class FinalizeReceipt(BaseModel):
     session_id: UUID
-    status: Literal["approved", "exported"]
+    status: Literal["approved"]
     approved_at: str
     message: str
     bank_item_id: UUID

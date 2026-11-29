@@ -94,6 +94,31 @@ def test_receipt_mapped_error_and_opt_in(client, owner_db, monkeypatch):
     owner_db.rpc.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "code,http_status",
+    [
+        (None, 204),
+        ("ERR_SESSION_NOT_FOUND", 404),
+        ("ERR_SESSION_BUSY_GENERATING", 409),
+        ("ERR_REVIEW_OPERATION_ACTIVE", 409),
+        ("ERR_SESSION_LOCKED", 423),
+    ],
+)
+def test_delete_draft_uses_owner_rpc_and_maps_guard_errors(client, owner_db, code, http_status):
+    execute = owner_db.rpc.return_value.execute
+    execute.return_value.data = None
+    if code:
+        execute.side_effect = APIError({"message": code})
+    response = client.delete(f"/api/sessions/{UUID}", headers=HEADERS)
+    assert response.status_code == http_status, response.text
+    if code:
+        assert response.json()["error_code"] == code
+    else:
+        assert response.content == b""
+    owner_db.rpc.assert_called_once_with("delete_draft_session", {"p_session_id": UUID})
+    owner_db.table.assert_not_called()
+
+
 def test_new_and_cloned_sessions_use_distinct_metadata_sources(client, owner_db, test_user_id):
     owner_db.rpc.return_value.execute.return_value.data = {
         "id": UUID,

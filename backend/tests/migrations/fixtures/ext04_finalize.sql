@@ -156,7 +156,7 @@ BEGIN
         OR s.status NOT IN ('approved', 'exported')
         OR jsonb_array_length(mapping) <> (SELECT count(*) FROM public.exam_versions WHERE session_id = s.id)
     THEN RAISE EXCEPTION 'ERR_FINALIZE_RECEIPT_UNAVAILABLE' USING ERRCODE = '55006'; END IF;
-    RETURN jsonb_build_object('session_id', s.id, 'status', s.status, 'approved_at', s.approved_at,
+    RETURN jsonb_build_object('session_id', s.id, 'status', 'approved', 'approved_at', s.approved_at,
         'message', 'Đã duyệt và lưu', 'bank_item_id', r.bank_item_id, 'save_action', 'create_new',
         'preview_revision', NULL, 'versions', mapping);
 END;
@@ -164,7 +164,7 @@ $$;
 
 -- Only the backend can attest that it verified the Preview projection and R09.
 -- Recompute the bound revision under the shared session / bank locks.
-CREATE FUNCTION public.ext04_rehearse_approve(p_session_id uuid, p_actor_id uuid, p_preview_revision text)
+CREATE FUNCTION public.ext04_approve_session(p_session_id uuid, p_actor_id uuid, p_preview_revision text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE
     s public.exam_sessions;
@@ -195,8 +195,8 @@ BEGIN
         RAISE EXCEPTION 'ERR_FINALIZE_PREVIEW_STALE' USING ERRCODE = '55006';
     END IF;
     target_id := (context->>'bank_item_id')::uuid;
-    -- Reuse the existing strict readiness, finalized key and audit transaction
-    -- in this rehearsal. Its direct EXECUTE grant is a Q05 cutover concern.
+    -- Reuse the existing strict readiness, finalized key and audit transaction.
+    -- The same trusted DB owner calls this after cutover revokes direct EXECUTE.
     approval := public.finalize_approve_session(s.id, p_actor_id, s.updated_at);
     IF target_id IS NULL THEN
         INSERT INTO public.exam_bank_items (owner_id, first_session_id, display_name, metadata, tags)
@@ -238,8 +238,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public._ext04_hash(jsonb), public._ext04_finalize_context(uuid),
     public.ext04_preview_context(uuid), public.ext04_finalize_receipt(uuid),
-    public.ext04_rehearse_approve(uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+    public.ext04_approve_session(uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.ext04_preview_context(uuid), public.ext04_finalize_receipt(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.ext04_rehearse_approve(uuid, uuid, text) TO service_role;
 
 COMMIT;

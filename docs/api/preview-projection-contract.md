@@ -247,4 +247,8 @@ keys use those public codes. Persisted internal codes still drive generation and
 The revision binds the destination, proposed codes, draft metadata and the
 persisted projection and evidence. A stale verification returns
 `409 ERR_FINALIZE_PREVIEW_STALE`. Preview reads availability without reserving
-codes. The rehearsal flag defaults to false.
+codes. The caller sends the exact `preview_revision` to Approve. After an
+uncertain write, it reads the saved receipt for that `session_id`. EXT receipts
+carry the committed revision, while legacy backfilled receipts have a null
+revision and keep their original public codes. The rehearsal flag defaults to
+false. [Approve and F-018](finalize-rpc-contract.md#ext-04-approve-and-f-018)

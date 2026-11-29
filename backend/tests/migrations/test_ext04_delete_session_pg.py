@@ -11,15 +11,23 @@ from test_export_snapshot_pg import OTHER, OWNER, auth
 from test_stage3_schema import BOOTSTRAP, ROOT, PostgresCase
 
 BASE = "b29244346094811eaa038fd31fea67969f8f5b7f"
-EXT02 = "b230f7bc10283132a197ec87212c4bb80beacd55:backend/migrations"
+REVIEW = "b19eb0c1b489260eed9af42e7246699145d12c9f:backend/migrations"
+EXT02 = "dbcea7f372c8b9b8412adda5249c287533f388bd:backend/migrations"
 PROVIDER_MIGRATIONS = (
     f"{EXT02}/028_generation_mode.sql",
     f"{EXT02}/028b_ext02_shuffle_only_confirm.sql",
     f"{EXT02}/028c_ext02_reuse_source.sql",
-    "8fb21e6f7e50cd241d0df1543389c2749130bda3:backend/migrations/029_ext01_review_reasons.sql",
-    "8fb21e6f7e50cd241d0df1543389c2749130bda3:backend/migrations/029b_ext01_review_mode_policy.sql",
+    f"{REVIEW}/029_ext01_review_reasons.sql",
+    f"{REVIEW}/029b_ext01_review_mode_policy.sql",
 )
-DELETE_SCHEMA = Path(__file__).parent / "fixtures/ext04_delete_session.sql"
+FIXTURES = Path(__file__).parent / "fixtures"
+EXT04_SCHEMA_SQL = (
+    "ext04_exam_settings.sql",
+    "ext04_exam_bank.sql",
+    "ext04_finalize.sql",
+    "ext04_delete_session.sql",
+)
+CUTOVER_SQL = FIXTURES / "ext04_write_cutover.sql"
 
 
 def git_output(*args):
@@ -34,14 +42,18 @@ def git_output(*args):
     return result.stdout.replace("\ufeff", "")
 
 
+def provider_migration_sql():
+    paths = git_output("ls-tree", "-r", "--name-only", BASE, "backend/migrations").splitlines()
+    baseline = [f"{BASE}:{path}" for path in paths if path.endswith(".sql")]
+    return git_output("show", *baseline, *PROVIDER_MIGRATIONS)
+
+
 class TestExt04DeleteSession(PostgresCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.template_db = f"ext04_delete_template_{uuid4().hex}"
         cls.run_docker("exec", cls.container, "createdb", "-U", "postgres", cls.template_db)
-        baseline_paths = git_output("ls-tree", "-r", "--name-only", BASE, "backend/migrations").splitlines()
-        baseline_sql = [f"{BASE}:{path}" for path in baseline_paths if path.endswith(".sql")]
         cls.sql(
             BOOTSTRAP + git_output("show", f"{BASE}:backend/scripts/schema.sql"),
             db=cls.template_db,
@@ -50,11 +62,10 @@ class TestExt04DeleteSession(PostgresCase):
             GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
             GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
         """, db=cls.template_db)
-        cls.sql(
-            git_output("show", *baseline_sql, *PROVIDER_MIGRATIONS)
-            + DELETE_SCHEMA.read_text(encoding="utf-8"),
-            db=cls.template_db,
-        )
+        cls.sql(provider_migration_sql(), db=cls.template_db)
+        for name in EXT04_SCHEMA_SQL:
+            cls.sql((FIXTURES / name).read_text(encoding="utf-8"), db=cls.template_db)
+        cls.sql(CUTOVER_SQL.read_text(encoding="utf-8"), db=cls.template_db)
 
     def setUp(self):
         type(self).db = f"ext04_delete_{uuid4().hex}"
@@ -120,6 +131,26 @@ class TestExt04DeleteSession(PostgresCase):
         self.sql(auth() + self.call)
         self.assert_draft_deleted()
         self.assert_sql_fails(auth() + self.call, "ERR_SESSION_NOT_FOUND")
+
+    def test_clone_failure_rolls_back_new_draft_and_keeps_the_source(self):
+        self.sql("""
+            CREATE FUNCTION fail_clone_source() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'clone source insert failed'; END;
+            $$;
+            CREATE TRIGGER fail_clone_source BEFORE INSERT ON public.source_questions
+            FOR EACH ROW EXECUTE FUNCTION fail_clone_source();
+        """)
+        self.assert_sql_fails(
+            auth() + f"SELECT public.ext04_create_draft(NULL, NULL, NULL, '{self.sid}');",
+            "clone source insert failed",
+        )
+        self.assertEqual(self.value("SELECT count(*) FROM public.exam_sessions;"), "2")
+        self.assertEqual(self.value("SELECT count(*) FROM public.exam_bank_drafts;"), "0")
+        self.assertEqual(self.value("SELECT count(*) FROM public.source_questions;"), "2")
+        self.assertEqual(
+            self.value(f"SELECT id FROM public.source_questions WHERE session_id='{self.sid}';"),
+            str(self.source),
+        )
 
     def test_only_authenticated_can_call_delete_and_neither_path_exposes_recovery(self):
         self.assertEqual(self.value("""
@@ -201,7 +232,7 @@ class TestExt04DeleteSession(PostgresCase):
         self.sql(auth() + self.call)
         self.assert_draft_deleted()
 
-    def assert_waiting_call_rechecks_state(self, change, waiting_call, error):
+    def assert_waiting_call_rechecks_state(self, change, waiting_call, error, *, role="authenticated"):
         # The marker is taken after the writer locks the row. The writer commits
         # only after PostgreSQL reports that the second transaction is blocked.
         marker = 74104
@@ -237,7 +268,7 @@ class TestExt04DeleteSession(PostgresCase):
                 time.sleep(0.025)
             self.assert_sql_fails(
                 "SET application_name = 'ext04_waiter'; SET statement_timeout = '20s';"
-                + auth() + waiting_call,
+                + auth(role=role) + waiting_call,
                 error,
             )
             result.result(timeout=20)
@@ -283,8 +314,9 @@ class TestExt04DeleteSession(PostgresCase):
     def test_approve_loses_to_committed_delete(self):
         self.assert_waiting_call_rechecks_state(
             self.call_as_writer(),
-            f"SELECT public.finalize_approve_session('{self.sid}');",
+            f"SELECT public.ext04_approve_session('{self.sid}', '{OWNER}', 'sha256:' || repeat('0', 64));",
             "ERR_SESSION_NOT_FOUND",
+            role="service_role",
         )
         self.assert_draft_deleted()
 
@@ -294,23 +326,19 @@ class TestExt04DeleteSession(PostgresCase):
             UPDATE public.version_questions SET status='approved' WHERE id='{self.question}';
             UPDATE public.exam_versions SET is_finalized=true WHERE id='{self.version}';
             UPDATE public.exam_sessions SET status='approved', approved_at=now() WHERE id='{self.sid}';
+            SELECT public._backfill_legacy_exam_bank();
         """)
+        item_id = self.value(f"SELECT bank_item_id FROM public.exam_bank_rounds WHERE session_id='{self.sid}';")
         reused = json.loads(self.value(auth() + f"""
             SELECT public.reuse_session_source(
-                '{self.sid}', 'version', '{self.version}', 'shuffle_only', 'delete-reused-version'
+                NULL, 'version', '{self.version}', 'shuffle_only', 'delete-reused-version', '{item_id}'
             );
         """))
         draft_id = reused["session_id"]
         self.assertEqual(reused["status"], "draft")
         self.assertEqual(self.value(f"SELECT count(*) FROM public.source_questions WHERE session_id='{draft_id}';"), "1")
         self.assertEqual(self.value(f"SELECT count(*) FROM public.ext02_reuse_receipts WHERE new_session_id='{draft_id}';"), "1")
-        self.sql(DELETE_SCHEMA.with_name("ext04_exam_bank.sql").read_text(encoding="utf-8"))
-        self.sql(f"""
-            INSERT INTO public.exam_bank_drafts (
-                session_id, owner_id, source_type, source_bank_item_id, source_session_id, source_version_id
-            ) SELECT '{draft_id}', owner_id, 'version', bank_item_id, session_id, '{self.version}'
-            FROM public.exam_bank_rounds WHERE session_id = '{self.sid}';
-        """)
+        self.assertEqual(self.value(f"SELECT source_bank_item_id FROM public.exam_bank_drafts WHERE session_id='{draft_id}';"), item_id)
         source_version = self.value(f"SELECT to_jsonb(v) FROM public.exam_versions v WHERE id='{self.version}';")
         source_question = self.value(f"SELECT to_jsonb(q) FROM public.version_questions q WHERE id='{self.question}';")
         source_code = self.value(
