@@ -312,3 +312,45 @@ def test_confirm_api_checks_ownership_before_rpc(api: ApiHarness) -> None:
     response = confirm(api, API_OTHER_SESSION_ID)
     assert response.status_code in {403, 404}
     api.db.rpc.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_batch_per_source_path_never_requests_clone_slots(monkeypatch):
+    """#110 batches versions per source; ORIGINAL_CLONE sources must stay outside every AI request."""
+    import time
+    from types import SimpleNamespace
+
+    from app.models.generation import QuestionResult
+    from app.services.ai.gateway import RequestBudget, RequestContext
+    from app.services.blueprint.adapters import prepare_sources
+    from app.services.blueprint.service import source_fingerprint
+    from app.services.generation.mode_mapper import question_policy
+    from app.services.generation.service import GenerationService
+    from tests.generation.test_per_question_policy import fixture_sources
+
+    sources, blueprints = fixture_sources()
+    clone_id = sources[3].id
+    service = GenerationService(SimpleNamespace(model="fixture"))
+    batched, single = [], []
+
+    async def request_versions(blueprint, modes, seeds, context, **kwargs):
+        batched.append(next(key for key, value in blueprints.items() if value == blueprint))
+        return {}
+
+    async def generate(source, item, blueprint, context, seed, version, modes, **kwargs):
+        single.append(source.id)
+        return QuestionResult(
+            source_question_id=source.id, version_index=version, error_code="PROVIDER_FAILED",
+            request_fingerprint=service._request_fingerprint(item, blueprint, seed, modes), attempts=1,
+        )
+
+    monkeypatch.setattr(service, "_request_versions", request_versions)
+    monkeypatch.setattr(service, "_generate", generate)
+    modes = {key: tuple(question_policy(value)["canonical_dimensions"]) for key, value in blueprints.items()}
+    await service.generate_exam_drafts(
+        sources, blueprints, confirmed_source_hash=source_fingerprint(prepare_sources(sources)),
+        n_versions=3, context=RequestContext(time.monotonic() + 30, RequestBudget(20).reserve),
+        source_variation_modes=modes, clone_source_ids=frozenset({clone_id}),
+    )
+    assert batched == [source.id for source in sources[:3]]
+    assert clone_id not in batched and clone_id not in single
