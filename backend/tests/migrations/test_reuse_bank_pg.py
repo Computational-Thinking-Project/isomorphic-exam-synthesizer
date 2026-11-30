@@ -227,7 +227,9 @@ async def test_incomplete_mvp_source_is_not_ready(db, broken):
     session = await mvp_round(db, rows)
     if broken in ("warning", "missing_answer"):
         column = "has_security_warning" if broken == "warning" else "has_missing_answer"
+        await db.admin.execute("SET session_replication_role = replica")  # approved rows are locked
         await db.admin.execute(f"UPDATE source_questions SET {column}=true WHERE session_id=$1::uuid", session)
+        await db.admin.execute("SET session_replication_role = origin")
     count = await session_count(db)
     with pytest.raises(asyncpg.PostgresError, match="ERR_SOURCE_NOT_READY"):
         await rpc(db.owner, "reuse_session_source", session, "original", None, "shuffle_only", f"bad-{broken}")
