@@ -14,7 +14,8 @@ class TestExt04ExamSettings(PostgresCase):
         install_provider_schema(self.sql, db=self.db)
         self.sql(f"""
             GRANT USAGE ON SCHEMA auth TO authenticated;
-            INSERT INTO auth.users (id) VALUES ('{OWNER}'), ('{OTHER}');
+            INSERT INTO auth.users (id, email) VALUES
+                ('{OWNER}', 'owner@example.invalid'), ('{OTHER}', 'other@example.invalid');
         """)
         self.sql(SCHEMA_SQL.read_text(encoding="utf-8"))
 
