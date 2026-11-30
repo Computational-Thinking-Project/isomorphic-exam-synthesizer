@@ -1,0 +1,126 @@
+TAP version 13
+# Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+# Subtest: explicit pointer OAuth keeps its intent through profile_pending and replaces Login only after verification
+ok 1 - explicit pointer OAuth keeps its intent through profile_pending and replaces Login only after verification
+  ---
+  duration_ms: 214.5365
+  type: 'test'
+  ...
+# Subtest: an OAuth SDK error clears its presentation ticket and stays on Login
+ok 2 - an OAuth SDK error clears its presentation ticket and stays on Login
+  ---
+  duration_ms: 46.5986
+  type: 'test'
+  ...
+# Subtest: guest entry has real Login navigation without starting OAuth or creating a session
+ok 3 - guest entry has real Login navigation without starting OAuth or creating a session
+  ---
+  duration_ms: 29.0932
+  type: 'test'
+  ...
+# Subtest: entry waits for restored profile before reaching the library, without flashing the Hero
+ok 4 - entry waits for restored profile before reaching the library, without flashing the Hero
+  ---
+  duration_ms: 38.5244
+  type: 'test'
+  ...
+# Subtest: failed bootstrap exposes public Hero and existing retry without unlocking Auth
+ok 5 - failed bootstrap exposes public Hero and existing retry without unlocking Auth
+  ---
+  duration_ms: 25.5501
+  type: 'test'
+  ...
+# Subtest: late bootstrap result cannot undo a sign-out while entry is restoring
+ok 6 - late bootstrap result cannot undo a sign-out while entry is restoring
+  ---
+  duration_ms: 10.617
+  type: 'test'
+  ...
+# Subtest: direct Login/callback and unknown URLs do not replay entry
+    # Subtest: /login?code=fixture\#callback
+    ok 1 - /login?code=fixture\#callback
+      ---
+      duration_ms: 13.2023
+      type: 'test'
+      ...
+    # Subtest: /missing
+    ok 2 - /missing
+      ---
+      duration_ms: 13.6066
+      type: 'test'
+      ...
+    1..2
+ok 7 - direct Login/callback and unknown URLs do not replay entry
+  ---
+  duration_ms: 28.4635
+  type: 'test'
+  ...
+# Subtest: paper and logo errors fall back once and leave the CTA usable
+ok 8 - paper and logo errors fall back once and leave the CTA usable
+  ---
+  duration_ms: 24.2526
+  type: 'test'
+  ...
+# Subtest: StrictMode cleanup retains only one active Auth subscription
+ok 9 - StrictMode cleanup retains only one active Auth subscription
+  ---
+  duration_ms: 12.1928
+  type: 'test'
+  ...
+# Subtest: Login keeps the real OAuth arguments, pending guard and rejected request feedback
+ok 10 - Login keeps the real OAuth arguments, pending guard and rejected request feedback
+  ---
+  duration_ms: 25.1086
+  type: 'test'
+  ...
+# Subtest: Login profile failure can retry without bypassing verification
+ok 11 - Login profile failure can retry without bypassing verification
+  ---
+  duration_ms: 33.8449
+  type: 'test'
+  ...
+# Subtest: Login retains local sign-out and its failure feedback during profile recovery
+ok 12 - Login retains local sign-out and its failure feedback during profile recovery
+  ---
+  duration_ms: 21.6611
+  type: 'test'
+  ...
+# Subtest: entry and Login share the same paper, brand, font link and Auth owner
+ok 13 - entry and Login share the same paper, brand, font link and Auth owner
+  ---
+  duration_ms: 19.1697
+  type: 'test'
+  ...
+# Subtest: changing reduced motion during arrival cancels presentation without restarting Auth
+ok 14 - changing reduced motion during arrival cancels presentation without restarting Auth
+  ---
+  duration_ms: 18.4929
+  type: 'test'
+  ...
+# Subtest: OAuth presentation ticket is one-use, expiring, and retains keyboard modality without account data
+ok 15 - OAuth presentation ticket is one-use, expiring, and retains keyboard modality without account data
+  ---
+  duration_ms: 22.9965
+  type: 'test'
+  ...
+# Subtest: Corrupt or inaccessible storage never blocks Login and never creates an arrival
+ok 16 - Corrupt or inaccessible storage never blocks Login and never creates an arrival
+  ---
+  duration_ms: 1.7074
+  type: 'test'
+  ...
+# Subtest: Only a verified Login REPLACE for the current account and location may animate
+ok 17 - Only a verified Login REPLACE for the current account and location may animate
+  ---
+  duration_ms: 0.9712
+  type: 'test'
+  ...
+1..17
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6666.1751
