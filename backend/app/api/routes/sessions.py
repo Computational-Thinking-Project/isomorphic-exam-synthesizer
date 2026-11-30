@@ -708,7 +708,13 @@ async def _process_pdf(
         raise _pdf_error(503, "PDF_SERVICE_UNAVAILABLE", operation_id, phase="upload") from None
 
     digest = sha256(file_bytes).hexdigest()
-    result = await apply_pdf_ingest(worker, session_id, actor_id, operation_id, revision, file_sha256=digest)
+    try:
+        result = await apply_pdf_ingest(worker, session_id, actor_id, operation_id, revision, file_sha256=digest)
+    except HTTPException as exc:
+        if exc.status_code not in {503, 504}:
+            raise
+        # With a digest and no questions this RPC cannot write, even if it finishes late.
+        raise _pdf_error(503, "PDF_SERVICE_UNAVAILABLE", operation_id, phase="upload") from None
     if result.get("outcome") == "open":
         try:
             with fail_after(8):

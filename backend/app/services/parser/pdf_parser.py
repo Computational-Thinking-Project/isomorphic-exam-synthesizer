@@ -49,7 +49,8 @@ trả questions và answer_evidence rỗng cùng question_count_seen thực, tuy
 không cắt đề xuống 20 câu. Dùng issues cho mọi phần thiếu hoặc không chắc chắn.
 """.strip()
 
-_MATH_DELIMITER = re.compile(r"(?<!\\)\${1,2}")
+_MATH_DELIMITER = re.compile(r"(?<!\\)(\${1,2}|\\[()[\]])")
+_MATH_CLOSERS = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
 _UNSUPPORTED_MARKUP = re.compile(
     r"!\[[^\]]*\]|\]\(|</?[a-z][\w:-]*(?:\s|/?>)|https?://|"
     r"\[(?:unreadable|illegible|không đọc được|không rõ|hình ảnh)\]",
@@ -60,7 +61,15 @@ _UNSUPPORTED_COMMAND = re.compile(
     r"|\\begin\{(?:tikzpicture|pgfpicture)\}",
     re.IGNORECASE,
 )
-_MATH_BRACE = re.compile(r"\\[{}]|[{}]")
+_MATH_TOKEN = re.compile(r"\\(?:[A-Za-z]+|[^\n])|[^\s]")
+_TWO_ARGUMENT_COMMANDS = {r"\frac", r"\dfrac", r"\tfrac", r"\binom", r"\dbinom", r"\tbinom"}
+_ARGUMENT_BOUNDARIES = _TWO_ARGUMENT_COMMANDS | {
+    "}", "^", "_", "&", r"\\", r"\left", r"\right", r"\begin", r"\end",
+    r"\sqrt", r"\text", r"\textrm", r"\textbf", r"\operatorname",
+    r"\mathbb", r"\mathbf", r"\mathrm", r"\mathit", r"\mathcal", r"\mathsf", r"\boldsymbol",
+    r"\overline", r"\underline", r"\vec", r"\hat", r"\widehat", r"\bar", r"\dot",
+    r"\ddot", r"\tilde", r"\widetilde", r"\underbrace", r"\overbrace",
+}
 
 
 
@@ -135,36 +144,57 @@ def inspect_pdf(file_bytes: bytes) -> int:
     return count
 
 
-def _is_source_content_valid(text: str) -> bool:
+def _math_content_error(segment: str) -> str | None:
+    tokens = _MATH_TOKEN.findall(segment)
+    group_ends: dict[int, int] = {}
+    openings: list[int] = []
+    for index, token in enumerate(tokens):
+        if token == "{":
+            openings.append(index)
+        elif token == "}":
+            if not openings:
+                return "ngoặc công thức không cân bằng"
+            group_ends[openings.pop()] = index
+    if openings or not tokens:
+        return "công thức trống hoặc ngoặc không cân bằng"
+
+    for index, token in enumerate(tokens):
+        if token not in _TWO_ARGUMENT_COMMANDS:
+            continue
+        argument = index + 1
+        for _ in range(2):
+            if argument >= len(tokens) or tokens[argument] in _ARGUMENT_BOUNDARIES:
+                return f"thiếu đối số của {token}"
+            argument = group_ends.get(argument, argument) + 1
+    return None
+
+
+def _source_content_error(text: str) -> str | None:
     if "\x00" in text or _UNSUPPORTED_COMMAND.search(text):
-        return False
-    opening = None
+        return "chứa ký hiệu hoặc lệnh không được hỗ trợ"
+    closer = None
     start = 0
     for token in _MATH_DELIMITER.finditer(text):
         segment = text[start:token.start()]
-        if opening is None:
-            if _UNSUPPORTED_MARKUP.search(segment):
-                return False
-            opening = token.group()
-        elif opening == token.group():
-            depth = 0
-            for brace in _MATH_BRACE.findall(segment):
-                depth += (brace == "{") - (brace == "}")
-                if depth < 0:
-                    return False
-            if depth or not segment.strip():
-                return False
-            opening = None
+        delimiter = token.group()
+        if closer is None:
+            if _UNSUPPORTED_MARKUP.search(segment) or delimiter not in _MATH_CLOSERS:
+                return "chứa đánh dấu không hỗ trợ hoặc dấu đóng công thức lạc chỗ"
+            closer = _MATH_CLOSERS[delimiter]
+        elif closer == delimiter:
+            if error := _math_content_error(segment):
+                return error
+            closer = None
         else:
-            return False
+            return "dấu mở và đóng công thức không khớp"
         start = token.end()
-    if opening is not None or _UNSUPPORTED_MARKUP.search(text[start:]):
-        return False
+    if closer is not None or _UNSUPPORTED_MARKUP.search(text[start:]):
+        return "công thức chưa đóng hoặc có đánh dấu không được hỗ trợ"
     try:
         latex_text(text)
     except BundleBuildError:
-        return False
-    return True
+        return "chứa ký hiệu toán không được hỗ trợ khi xuất đề"
+    return None
 
 
 def read_extraction(response: types.GenerateContentResponse) -> PdfExtraction:
@@ -239,17 +269,25 @@ def validate_extraction(result: PdfExtraction, page_count: int) -> list[ParsedQu
         stem = normalize_unicode_nfc(item.stem).strip()
         options: dict[str, str] = {opt.label: normalize_unicode_nfc(opt.text).strip() for opt in item.options}
         solution = normalize_unicode_nfc(item.solution_md or "").strip() or None
-        fields = [stem, *options.values(), solution or ""]
+        fields = {
+            "Phần dẫn": stem,
+            **{f"Phương án {label}": value for label, value in options.items()},
+            "Lời giải": solution or "",
+        }
         if (
             not item.pages or any(not 1 <= page <= page_count for page in item.pages)
             or len(item.options) != len(options) or len(stem) > 12000
             or number > 2_147_483_647
-            or any(not _is_source_content_valid(value) for value in fields)
         ):
             errors.append(ParserErrorItem(
                 question_no=number, error_type="INVALID_FORMAT",
-                message="Kiểm tra vị trí, nhãn phương án, độ dài hoặc ký hiệu toán của câu.",
+                message="Kiểm tra vị trí, nhãn phương án hoặc độ dài của câu.",
             ))
+        for location, value in fields.items():
+            if error := _source_content_error(value):
+                errors.append(ParserErrorItem(
+                    question_no=number, error_type="INVALID_FORMAT", message=f"{location} {error}.",
+                ))
         keys = observed[number]
         key = next(iter(keys)) if len(keys) == 1 else ""
         if key and set(options) == set("ABCD"):
@@ -267,7 +305,7 @@ def validate_extraction(result: PdfExtraction, page_count: int) -> list[ParsedQu
             correct_key=key,
             solution_md=solution,
             has_missing_answer=not keys,
-            has_security_warning=any(check_prompt_injection(value) for value in fields),
+            has_security_warning=any(check_prompt_injection(value) for value in fields.values()),
         ))
     assert_zero_mutation_or_raise(questions, errors, answer_key_info=answer_info)
     return questions

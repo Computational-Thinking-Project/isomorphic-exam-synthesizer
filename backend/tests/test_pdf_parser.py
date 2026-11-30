@@ -9,11 +9,13 @@ from pypdf import PdfWriter
 
 from app.services.parser.pdf_parser import (
     MAX_PDF_BYTES,
+    PdfExtraction,
     PdfFileError,
     PdfOutputError,
     extract_pdf,
     inspect_pdf,
     read_extraction,
+    validate_extraction,
 )
 
 
@@ -151,3 +153,39 @@ async def test_preflight_rejects_incomplete_document(kind, expected):
 def test_reject_incomplete_provider_envelope(text, reason, expected):
     with pytest.raises(PdfOutputError, match=expected):
         read_extraction(provider_response(text, reason))
+
+
+@pytest.mark.parametrize(("field", "location"), [
+    ("stem", "Phần dẫn"), ("option", "Phương án C"), ("solution_md", "Lời giải"),
+])
+@pytest.mark.parametrize("formula", [
+    r"$\frac{1}$", r"$$\frac{1}{\frac{2}}$$", r"\(\tbinom{1}\)", r"$\frac{1}\sqrt{2}$",
+])
+def test_pdf_incomplete_two_argument_math_reports_field(field, location, formula):
+    payload = extraction()
+    question = payload["questions"][0]
+    if field == "option":
+        question["options"][2]["text"] = formula
+    else:
+        question[field] = formula
+
+    with pytest.raises(HTTPException) as error:
+        validate_extraction(PdfExtraction.model_validate(payload), 2)
+
+    assert error.value.status_code == 422
+    [item] = error.value.detail["errors"]
+    assert item["question_no"] == 1
+    assert item["error_type"] == "INVALID_FORMAT"
+    assert item["message"].startswith(f"{location} thiếu đối số")
+
+
+@pytest.mark.parametrize("formula", [
+    r"$\frac{1}{2}$", r"$\frac12$", r"$\dfrac{1}{\frac{2}{3}}$", r"\[\binom {n} {k}\]",
+])
+def test_pdf_complete_two_argument_math_preserves_transcription(formula):
+    payload = extraction()
+    payload["questions"][0]["stem"] = f"Tính {formula}"
+    [row] = validate_extraction(PdfExtraction.model_validate(payload), 2)
+    assert row.raw_content == f"Tính {formula}"
+    assert row.correct_key == "C"
+    assert row.options["C"] == "$0{,}5$"

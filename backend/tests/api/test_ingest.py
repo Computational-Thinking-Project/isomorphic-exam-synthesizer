@@ -1,6 +1,7 @@
 """Unit tests for Exam Ingestion API Endpoints (TASK-202)."""
 
 import io
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -244,14 +245,19 @@ def test_ingest_file_unsupported_extension_returns_400(client, mock_auth_user, a
     assert "Unsupported file format" in response.json()["detail"]
 
 
-@pytest.mark.parametrize(("outcome", "status"), [("success", 200), ("429", 429), ("stale", 409)])
+@pytest.mark.parametrize(("outcome", "status"), [
+    ("success", 200), ("429", 429), ("stale", 409), ("invalid_math", 422),
+    ("rpc_missing", 503), ("precheck_network", 503), ("precheck_timeout", 503),
+    ("write_timeout", 504),
+])
 def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, status):
+    from test_pdf_parser import extraction, make_pdf, provider_response
+
     from app.api.dependencies import get_service_db
     from app.models.schemas import ParsedQuestionItem
     from app.services.ai.gateway import GatewayError
-    from test_pdf_parser import make_pdf
 
-    raw = make_pdf()
+    raw = make_pdf(pages=2)
     key, revision, committed = (str(uuid4()) for _ in range(3))
     user_id = mock_auth_user.auth.get_user.return_value.user.id
     user_db = MagicMock()
@@ -263,25 +269,41 @@ def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, stat
         question_no=1, raw_content="Nguồn $2+2$", options=dict(zip("ABCD", "1234")), correct_key="D",
     )
     saved = dict(question.model_dump(), id=str(uuid4()), session_id=MOCK_SESSION_ID)
-    worker.rpc.return_value.execute.side_effect = [
+    rpc_responses = [
         MagicMock(data={"outcome": "source_changed" if outcome == "stale" else "open"}),
         MagicMock(data={
             "outcome": "committed", "created": True, "source_revision": committed,
             "total_questions": 1, "questions": [saved],
         }),
     ]
+    if outcome == "rpc_missing":
+        rpc_responses[0] = APIError({"code": "PGRST202", "message": "RPC unavailable"})
+    elif outcome == "precheck_network":
+        rpc_responses[0] = httpx.ConnectError("Database unreachable")
+    elif outcome == "precheck_timeout":
+        rpc_responses[0] = TimeoutError()
+    elif outcome == "write_timeout":
+        rpc_responses[1] = TimeoutError()
+    worker.rpc.return_value.execute.side_effect = rpc_responses
+
     storage = AsyncMock()
-    model = AsyncMock(return_value=[question])
+    model = AsyncMock()
     if outcome == "429":
         model.side_effect = GatewayError("API_RATE_LIMIT")
+    else:
+        payload = extraction(2 if outcome == "invalid_math" else 1)
+        if outcome == "invalid_math":
+            payload["questions"][1]["options"][2]["text"] = r"$\frac{1}$"
+        model.return_value = provider_response(json.dumps(payload))
+    runtime = MagicMock()
+    runtime.gateway.generate_content = model
     client.app.dependency_overrides[get_service_db] = lambda: worker
     try:
         with (
             patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
             patch("app.api.dependencies.get_authenticated_client", return_value=user_db),
-            patch("app.api.routes.sessions.extract_pdf", model),
             patch("app.api.routes.sessions.upload_exam_file_to_storage", storage),
-            patch.object(client.app.state, "ai_services", MagicMock(), create=True),
+            patch.object(client.app.state, "ai_services", runtime, create=True),
         ):
             response = client.post(
                 f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
@@ -293,23 +315,39 @@ def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, stat
         del client.app.dependency_overrides[get_service_db]
 
     assert response.status_code == status, response.text
+    assert worker.rpc.call_args_list[0].args[1]["p_questions"] is None
     if outcome == "success":
         assert response.json()["source_revision"] == committed
         assert response.json()["questions"][0]["id"] == saved["id"]
         assert worker.rpc.call_count == 2
-        assert worker.rpc.call_args.args[1]["p_questions"][0]["correct_key"] == "D"
+        assert worker.rpc.call_args.args[1]["p_questions"][0]["correct_key"] == "C"
         storage.assert_awaited_once()
         assert storage.await_args.args[2:5] == ("exam.pdf", raw, "application/pdf")
     else:
-        assert worker.rpc.call_count == 1
+        assert worker.rpc.call_count == (2 if outcome == "write_timeout" else 1)
         storage.assert_not_awaited()
     if outcome == "429":
         assert response.json()["detail"] == {
             "code": "PDF_PROVIDER_LIMIT", "phase": "extraction",
             "source_write": "not_started", "operation_id": key,
         }
-    if outcome == "stale":
+    if outcome in {"rpc_missing", "precheck_network", "precheck_timeout"}:
+        assert response.json()["detail"] == {
+            "code": "PDF_SERVICE_UNAVAILABLE", "phase": "upload",
+            "source_write": "not_started", "operation_id": key,
+        }
+    if outcome in {"stale", "rpc_missing", "precheck_network", "precheck_timeout"}:
         model.assert_not_awaited()
+    else:
+        model.assert_awaited_once()
+    if outcome == "invalid_math":
+        assert response.json()["detail"]["errors"] == [{
+            "question_no": 2, "error_type": "INVALID_FORMAT",
+            "message": r"Phương án C thiếu đối số của \frac.",
+        }]
+    if outcome == "write_timeout":
+        assert worker.rpc.call_args.args[1]["p_questions"]
+        assert response.json()["detail"] == "Could not verify PDF ingestion outcome"
 
 
 def test_reconcile_pdf_ingest_returns_closed_receipt(client, mock_auth_user, auth_headers):
