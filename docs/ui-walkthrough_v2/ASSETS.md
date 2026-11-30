@@ -1,4 +1,4 @@
-# Danh mục asset hiện hành - 29/11/2026
+# Danh mục asset hiện hành - 30/11/2026
 
 Phân biệt runtime, nguồn để chỉnh sửa/tái xuất, và bằng chứng review.
 PREVIEW dùng artwork có sẵn và frame Flow đã mask; không dùng model Blender,
@@ -11,21 +11,49 @@ GLB/WebGL mesh, MP4 nền đục hoặc ảnh pilot AI làm runtime.
 | Logo chung | `assets/brand/logo-exam-mirror.png` | 1 PNG |
 | S00 và S01 | `assets/motion/s01-s02/frames-alpha-v001/frame-0000.webp`, RGBA 1440x810 | 1 WebP |
 | S01 -> S02 | `assets/motion/s01-s02/ui-alpha-v001/frame-*.webp`, RGBA 960x540 / 33 pose / 30fps / 1.100ms | 33 WebP |
-| S02 đứng yên | Chính `ui-alpha-v001/frame-0210.webp` | Đã tính trong 33 |
+| S02 đứng yên | `assets/motion/s02-s03/ui-alpha-v004/frame-0000.webp` | Đã tính trong93 bên dưới |
+| S02 -> S03 | `assets/motion/s02-s03/ui-alpha-v004/frame-*.webp`, RGBA1440x350 /93pose /4600ms động, deadline7000ms | 93 WebP |
+| S03 đứng yên | Chính bộ mới `frame-0299.webp` | Đã tính trong93 |
 | Fallback giấy | `assets/s00-s02/s00-paper-spiral.png`, `s02-pleated-accordion-fan.png` | 2 PNG |
-| S03, S04 tái dùng | `assets/s03/s03-prism-and-ribbon.png`, `brass-paperclip-3d.svg` | 1 PNG + 1 SVG |
+| S04 artwork, S03 kẹp tệp | `assets/s03/s03-prism-and-ribbon.png`, `brass-paperclip-3d.svg` | 1 PNG + 1 SVG |
 | S04 | `assets/s04/s04-brass-101-cluster.png`, `s04-fanning-exam-ribbons.png` | 2 PNG |
 | S05 và Summary | `assets/s05/s05-brass-roller-loupe.png`, `s05-bottom-action-ribbon.png`, `dial-3d-{starter,streaming,complete,partial}.png` | 6 PNG |
 
-Tổng **47 file ảnh/SVG runtime**: 34 WebP, 12 PNG, 1 SVG. Hai PNG giấy gốc vẫn
-được `FlowPaperLayer` dùng khi ảnh endpoint lỗi, nên không phải asset chết.
+Tổng **140 binary nhúng**:127WebP,12PNG,1SVG. Hai PNG giấy gốc vẫn giữ trong
+nhánh fallback cũ của FlowPaperLayer; không còn là canonical endpoint S02.
 Frame0000 ở bản960 và1440 phục vụ hai kích thước khác nhau, không xóa như bản trùng.
 `src/stage/paperAssets.js` ánh xạ đúng33frame; `FlowPaperLayer.jsx` phát canvas.
-47binary cộng manifest runtime là48asset trong verify; full-resolution manifest
+140binary cộng2manifest runtime là142asset trong verify; full-resolution manifest
 còn được kiểm riêng để xác thực provenance. Asset được nhúng trong PREVIEW;
 Google Fonts vẫn cần mạng hoặc cache.
 
+Refine S02 size/placement không sửa asset, sampling hoặc duration; xem
+[bàn giao mới](reviews/publication-20261130/README.md). S02 dùng vùng5/7 và khe cột;
+outer placement chuyển sang S03 trong1250ms đầu cùng clock7000ms.
+S03 dùng band36vh và x=0 viewport; neo ngang tại912,5ms, xem
+[refine S03 theo finding ảnh](reviews/publication-20261130/README.md).
+
 ## Nguồn và công cụ đang giữ
+
+### Bộ S02 -> S03, đã nối runtime - visual acceptance pending
+
+`assets/motion/s02-s03/frames-v001/` chứa 300 frame RGB1440x810 do user
+chuẩn bị. `frames-alpha-v001/` giữ300alpha RGBA cùng index/canvas. Bộ runtime
+`ui-alpha-v004/` chọn93ảnh, crop chung1440x350 không resample,10.133.086byte,
+16pose trước lăn/76lăn-hãm/1endpoint. Mở1250ms, lăn chính đến2513,889ms, hãm đến4500,
+endpoint4600 và giữ2400ms tới7s. Giữ52binary/mốc cũ, thêm41crop thật cho đủ frame150..225.
+Decoded RGBA estimate187.488.000byte/~178,8MiB, không phải peak memory đo thật.
+Các runtime export v001/v002/v003 cũ không được đưa vào lượt commit này.
+Nguồn frames-v001/frames-alpha-v001 vẫn là đầu vào hiện hành, không phải runtime cũ.
+Script tái tạo matte:
+`scripts/mask-s02-s03-frames.py` giữ thuật toán/guide matte hiện hành. Các pilot,
+baseline trước sửa và exporter phụ thuộc pack cũ chỉ giữ local, không commit.
+Bàn giao và kết quả kiểm93RGBA/600hash nguồn tại `reviews/publication-20261130/`.
+Manifest v004 cùng manifest alpha nguồn giữ mapping/crop/hash để đối chiếu.
+Build chỉ cần runtime hiện hành và dependencies local, không cần export cũ. Không suy FPS nguồn từ
+số file; raw300/alpha300 không được nhúng vào PREVIEW. Không sửa byte nguồn.
+
+### Bộ S01 -> S02 hiện hành
 
 | Nguồn | Vai trò |
 | --- | --- |

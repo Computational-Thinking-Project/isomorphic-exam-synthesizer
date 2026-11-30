@@ -1,6 +1,6 @@
 # UI Walkthrough v2 - Paper Atelier
 
-## Bản hiện tại - 29/11/2026
+## Bản hiện tại - 30/11/2026
 
 Prototype React/Vite độc lập với frontend sản phẩm, dùng dữ liệu mẫu Đại số
 không hình vẽ. Có S00->S01->S02->S03->S04->S05->Summary, chưa có S06-S08.
@@ -13,7 +13,8 @@ Phím D bật/tắt công cụ mẫu, `?view=clean` ẩn công cụ. Reload kh�
 
 ## Artwork và chuyển cảnh
 
-Bộ đang dùng là **Flow alpha ui-alpha-v001**; xem [ASSETS.md](ASSETS.md) để biết
+Bộ đang dùng là **Flow alpha**: S01->S02 ui-alpha-v001, S02->S03 ui-alpha-v004;
+xem [ASSETS.md](ASSETS.md) để biết
 đúng file, màn sử dụng, fallback và nguồn tái xử lý. Không dùng Blender/GLB,
 MP4 nền đục hoặc study mesh cũ trong UI. Study cũ đã gỡ khỏi launcher và build.
 
@@ -21,18 +22,47 @@ MP4 nền đục hoặc study mesh cũ trong UI. Study cũ đã gỡ khỏi laun
   780ms rồi giữ pose. S01 phóng theo visible bounds, neo thấp/trái theo Figma,
   width tối đa720px, gap copy45-60px, crop đáy có giới hạn và co trên desktop thấp.
 - S01->S02: 33lossless WebP RGBA960x540 / 30fps / 1.100ms; canvas phát một lần
-  từ mapping nguồn0000..0210 rồi giữ frame cuối. Không crossfade các pose.
+  từ mapping nguồn0000..0210 rồi bàn giao sang poster đầu của bộ S02->S03.
+  Landing đăng ký mép trái/chiều cao/chân giấy; hai silhouette còn khác nhau,
+  chưa coi là morph khớp pixel. Không crossfade các pose.
   Nạp/giải mã tối đa3ảnh đồng thời từ S01; rời cặp màn hủy queue/tham chiếu.
+- S02 đứng yên dùng frame0000 của `s02-s03/ui-alpha-v004` theo lựa chọn user.
+  S02 chia5/7 cột để dành thêm vùng artwork; fan tràn lề trái tối đa24px,
+  chừa16px trước danh sách. Rộng khoảng540px trên1366x650,
+  568px trên1440x900/1920x1080
+  (geometry tính từ source, không phải số đo Chrome).
+  S01 landing dùng cùng số đo cột/controls; canvas cũ giữ tới khi poster mới load.
+  S02->S03 dùng93pose/7000ms với timestamp từng ảnh, không phải30fps cố định.
+  Crop chung1440x350 từ[0,428,1440,778] giữ nguyên toàn bộ RGBA của93pose.
+  Một lớp artwork dưới trái, crop chung; placement chuyển từ S02 sang vùng an
+  toàn S03 trong1250ms đầu cùng navigation epoch; chuyển động xong4600ms,
+  giữ endpoint ổn định tới deadline7000ms, không khóa controls.
+  S03 neo mép canvas dải giấy tại x=0 viewport, band mong muốn36vh (+28,6%
+  so với28vh cũ) và co theo controls. Bản đọc chừa128..238px/22vh phía đáy.
+  Neo ngang hoàn tất912,5ms trước lúc đuôi giấy nguồn chạm mép (~987ms);
+  vị trí dọc/scale hoàn tất1250ms, vẫn dùng cùng navigation epoch.
+  Lăn chính1250..2513,889ms, hãm2513,889..4500ms; endpoint4600ms, ổn định2400ms.
+  Bộ93pose phân bổ16trước lăn/76lăn-hãm/1endpoint. UI hai cột vào
+  ở120/180ms, xong400/460ms. Pose đầu giữ S02; không vẽ lại clip nguồn.
+  Không fit bbox riêng từng pose; resize chốt placement mới, không replay clip.
+  S03 dùng frame0299 khi hoàn tất hoặc mở thẳng. Các ảnh đạo cụ S03 cũ đã bỏ
+  khỏi màn này; PNG vẫn được S04 sử dụng.
+- Bộ mới10.133.086byte; estimate decoded187.488.000byte/~178,8MiB, chưa phải peak
+  memory đo thật. Chỉ preload một landing poster trong S01;93frame decode sau
+  khi bộ33frame kết thúc/được giải phóng. Rời S03/hoàn tất giải phóng bộ93frame.
 - Placement và playback dùng cùng epoch layout/deadline. Effect/decode trễ nối
   vào mốc hiện tại, không restart hoặc kéo dài; quá hạn/lỗi chọn endpoint.
-- Direct S02/quay từ S03, keyboard và reduced motion dùng ảnh tĩnh. Tab ẩn dừng
+- Direct S02/S03, quay lại, keyboard và reduced motion dùng ảnh tĩnh. Tab ẩn dừng
   paint; trở lại theo deadline, quá hạn không replay. Artwork không nhận chuột,
   không khóa CTA hoặc lấy focus của thao tác đang dùng.
-- Runtime alpha8.351.014byte, estimate decoded RGBA68.428.800byte/65,3MiB cho33frame,
+- Bộ S01 alpha8.351.014byte, estimate decoded RGBA68.428.800byte/65,3MiB cho33frame,
   chưa phải peak memory đo thật. Ảnh đầu full-res và canvas/cache là phần riêng.
 
-Pose giữ nhịp đều, chưa làm bước4 retime/bổ sung frame. Matte còn có thể viền sáng,
+Pose S01->S02 giữ nhịp đều; S02->S03 đã retime bằng timestamp. Matte còn có thể viền sáng,
 crop nguồn, khe hở hoặc bóng ước lượng; không nhận đã phục dựng phần mất.
+
+Size/placement S02 và S03: xem [bàn giao hiện hành](reviews/publication-20261130/README.md).
+Nhịp hiện hành:93pose, lăn đủ frame150..225, động4,6s và ổn định đến7s: [bàn giao/timing](reviews/publication-20261130/README.md).
 
 ## Kiểm và build
 
@@ -44,20 +74,22 @@ npm.cmd run verify
 
 Dùng dependencies local của walkthrough và `../../frontend/node_modules`, không
 thêm thư viện. Build chỉ sinh PREVIEW; không sửa bundle/dist bằng tay.
-Verify kiểm48asset, đủ33frame/hash/source provenance/full-res start, PNG fallback,
+Verify kiểm142asset, đủ33+93frame/hash/source provenance/full-res start, PNG fallback,
 inlineJS hợp lệ, không MP4 đục/model/study cũ, không U+00B7 hoặc URL asset tạm.
 
-Mốc chuẩn bị commit: 38tests/build/verify mới đều đạt; PREVIEW19.851.325byte/SHA256
-`5cbde11cd449cf551d038bd65b5762637cd4ee85f6a21f97265f82a602259879`.
-Bằng chứng kiểm mới: [gói commit](reviews/publication-20261129/README.md).
+Kiểm63test, build và verify tại
+[bàn giao nhịp lăn hiện hành](reviews/publication-20261130/README.md);
+byte/hash PREVIEW trong gói đó. Bàn giao tích hợp29/11 là checkpoint lịch sử.
+[Gói commit trước](reviews/publication-20261129/README.md) là baseline13fff69.
 Kết quả dọn tại [bàn giao asset](reviews/asset-prune-20261129/README.md).
-Node tests dùng clock/DOM/WAAPI/Image/canvas giả lập, không thay native Chrome.
+Node tests dùng clock/DOM/WAAPI/Image/canvas giả lập, thêm React SSR/element
+callbacks với motion stubs; không thay native Chrome.
 Chưa nghiệm thu playback/layout/crop/FPS/focus/zoom hoặc user duyệt cuối.
 Không dùng server/CDP/surface khác để vượt chặn file local.
 
 ## Nguồn và review hiện hành
 
-- [Danh mục asset](ASSETS.md):47binary runtime; nguồn300gốc/300clean/33alpha,
+- [Danh mục asset](ASSETS.md):140binary nhúng;93frame S02->S03 từ300alpha,
   masks/guides/calibration/license còn dùng. Tênv001 của frame gốc là source,
   không phải phiên bản runtime đã bỏ.
 - [Review matte](reviews/paper-alpha-20261129/REVIEW.html): so nguồn/alpha, đổi nền,
@@ -74,6 +106,7 @@ Không dùng server/CDP/surface khác để vượt chặn file local.
 
 Lược đồ code: `src/stage/paperAssets.js` nhập asset; `FlowPaperLayer.jsx` và
 `paperPlayback.js` xử lý playback/placement; `paperTiming.js` giữ clock/profile;
+`SourcePaperLayer.jsx`, `sourcePaperTiming/Layout/State/Assets.js` xử lý bộ S02->S03;
 `src/screens` là màn; `src/data` là fixture. Script tái xử lý liệt kê trongASSETS.
 Các nguồn/guide/mask hiện hành vẫn giữ để tiếp tục chỉnh pose, không xóa chỉ vì
 không được app import. Không khôi phục model hoặc thư viện renderer đã gỡ.
