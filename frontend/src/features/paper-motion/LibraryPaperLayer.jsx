@@ -5,7 +5,7 @@ import { mountLibraryPlacement } from './libraryPaperLayout.js';
 import { createPaperFramePack, createPaperPlayback, paintPaperFrame } from './paperPlayback.js';
 import { foldMoveKeyframes } from './paperTiming.js';
 
-export default function LibraryPaperLayer({ hostRef, transition, framesRef, onComplete }) {
+export default function LibraryPaperLayer({ hostRef, transition, framesRef, onComplete, onRect }) {
   const imageRef = useRef(null), motionRef = useRef(null), canvasRef = useRef(null);
   const painted = useRef(false);
   const [imageState, setImageState] = useState('primary');
@@ -19,8 +19,8 @@ export default function LibraryPaperLayer({ hostRef, transition, framesRef, onCo
   useLayoutEffect(() => {
     const image = imageRef.current, host = hostRef.current || image?.parentElement;
     if (!image || !host) return;
-    return mountLibraryPlacement({ host, element: image });
-  }, [hostRef, imageState]);
+    return mountLibraryPlacement({ host, element: image, onRect });
+  }, [hostRef, imageState, onRect]);
 
   useLayoutEffect(() => {
     const element = motionRef.current, host = hostRef.current || element?.parentElement;

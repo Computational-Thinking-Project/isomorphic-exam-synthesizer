@@ -1,0 +1,21 @@
+{
+  "motionSource": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004",
+  "motionSourceManifestSha256": "3e030e3a0d202c374eb50a166aa70d7d1c2bc4c702d188677887fb001c94017e",
+  "visualApproval": "pending",
+  "files": [
+    {
+      "name": "brass-paperclip-3d.svg",
+      "bytes": 881,
+      "sha256": "2a88bc86e2df822848400d9b9b7c75d67400258600099f49f91d67f4f2ca3c66",
+      "source": "docs/ui-walkthrough_v2/assets/s03/brass-paperclip-3d.svg"
+    },
+    {
+      "name": "../s02-s03/frame-0299.webp",
+      "width": 1440,
+      "height": 350,
+      "bytes": 143994,
+      "sha256": "48219a5785d3bc3e012bc8bd3e5fd08d4843c521854985ffd9b493b556d55401",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0299.webp"
+    }
+  ]
+}
