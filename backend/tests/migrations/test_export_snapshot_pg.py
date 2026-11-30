@@ -30,6 +30,12 @@ OTHER = "00000000-0000-0000-0000-000000000012"
 FIXTURE = Path(__file__).parents[1] / "fixtures/export_preview_off_off.json"
 
 
+def pre_ext04_migration_paths():
+    """Keep legacy export fixtures on the historic writer before EXT-04."""
+    return sorted(path for path in (ROOT / "backend/migrations").glob("*.sql")
+                  if path.name.split("_", 1)[0] < "030")
+
+
 def literal(value):
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -113,7 +119,7 @@ class ExportSnapshotPostgresFixture(PostgresCase):
         self.shuffle()
 
     def install_migrations(self):
-        for migration in sorted((ROOT / "backend/migrations").glob("*.sql")):
+        for migration in pre_ext04_migration_paths():
             self.sql(migration.read_text(encoding="utf-8"))
 
     def seed(self):

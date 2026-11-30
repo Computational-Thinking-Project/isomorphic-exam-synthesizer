@@ -1,4 +1,4 @@
-"""EXT-04 producer rehearsal on PostgreSQL using the real Preview and Approve services."""
+"""EXT-04 Q05 migrations on PostgreSQL with the real Preview and Approve services."""
 
 import asyncio
 import json
@@ -25,8 +25,7 @@ from test_export_snapshot_pg import (
 )
 from test_ext04_delete_session_pg import (
     CUTOVER_SQL,
-    EXT04_SCHEMA_SQL,
-    FIXTURES,
+    SCHEMA_SQL,
     provider_migration_sql,
 )
 
@@ -78,8 +77,7 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
 
     def setUp(self):
         super().setUp()
-        for name in EXT04_SCHEMA_SQL:
-            self.sql((FIXTURES / name).read_text(encoding="utf-8"))
+        self.sql(SCHEMA_SQL.read_text(encoding="utf-8"))
         self.owner = RehearsalClient(self)
         self.worker = RehearsalClient(self, role="service_role")
         self.service = FinalizeService(
@@ -339,6 +337,14 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
 
     def test_cutover_backfills_exported_mvp_as_approved_receipt_with_original_codes(self):
         # This MVP round was approved after the schema phase, before cutover.
+        self.assertEqual(self.value("""
+            SELECT has_function_privilege('authenticated',
+                'public.finalize_approve_session(uuid,uuid,timestamptz)', 'EXECUTE')
+              AND has_table_privilege('authenticated', 'public.exam_sessions', 'DELETE')
+              AND NOT has_function_privilege('service_role',
+                'public.ext04_approve_session(uuid,uuid,text)', 'EXECUTE')
+              AND NOT has_function_privilege('authenticated', 'public.delete_draft_session(uuid)', 'EXECUTE');
+        """), "t")
         self.sql(f"""
             UPDATE exam_versions SET version_code=CASE version_code WHEN '101' THEN 'A01' ELSE '099' END
             WHERE session_id='{self.sid}';
@@ -352,6 +358,20 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
         self.assertEqual([v.public_version_code for v in receipt.versions], ["099", "A01"])
         self.assertEqual(self.value(f"SELECT status FROM exam_sessions WHERE id='{self.sid}';"), "exported")
         self.assertEqual(self.value("SELECT count(*) FROM approved_exam_snapshots;"), "0")
+
+    def test_cutover_backfill_failure_restores_legacy_privileges(self):
+        self.approve()
+        self.sql(f"ALTER TABLE exam_bank_items ADD CHECK (first_session_id <> '{self.sid}');")
+        self.assert_sql_fails(CUTOVER_SQL.read_text(encoding="utf-8"), "violates check constraint")
+        self.assertEqual(self.value("""
+            SELECT has_function_privilege('authenticated',
+                'public.finalize_approve_session(uuid,uuid,timestamptz)', 'EXECUTE')
+              AND has_table_privilege('authenticated', 'public.exam_sessions', 'DELETE')
+              AND NOT has_function_privilege('service_role',
+                'public.ext04_approve_session(uuid,uuid,text)', 'EXECUTE')
+              AND NOT has_function_privilege('authenticated', 'public.delete_draft_session(uuid)', 'EXECUTE');
+        """), "t")
+        self.assertEqual(self.value("SELECT count(*) FROM exam_bank_rounds;"), "0")
 
     def test_preview_rejects_missing_solution_without_evidence(self):
         with self.assertRaises(ReviewDomainException) as exc:

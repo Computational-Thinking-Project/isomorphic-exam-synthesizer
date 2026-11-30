@@ -1,33 +1,27 @@
-"""Q07 rehearsal on PostgreSQL 15 with the pinned provider SQL."""
+"""Q07 on PostgreSQL 15 with the official EXT-04 and pinned provider migrations."""
 
 import json
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from uuid import uuid4
 
 from test_export_snapshot_pg import OTHER, OWNER, auth
 from test_stage3_schema import BOOTSTRAP, ROOT, PostgresCase
 
 BASE = "b29244346094811eaa038fd31fea67969f8f5b7f"
-REVIEW = "b19eb0c1b489260eed9af42e7246699145d12c9f:backend/migrations"
-EXT02 = "dbcea7f372c8b9b8412adda5249c287533f388bd:backend/migrations"
+REVIEW = "34604c5b9d4ffb2f6065b92f23ce57d9da979234:backend/migrations"
+EXT02 = "a11b9de4677f22c4e1550a99282616af6b33f523:backend/migrations"
 PROVIDER_MIGRATIONS = (
     f"{EXT02}/028_generation_mode.sql",
     f"{EXT02}/028b_ext02_shuffle_only_confirm.sql",
     f"{EXT02}/028c_ext02_reuse_source.sql",
     f"{REVIEW}/029_ext01_review_reasons.sql",
     f"{REVIEW}/029b_ext01_review_mode_policy.sql",
+    f"{EXT02}/029c_ext02_confirm_reuse_followup.sql",
 )
-FIXTURES = Path(__file__).parent / "fixtures"
-EXT04_SCHEMA_SQL = (
-    "ext04_exam_settings.sql",
-    "ext04_exam_bank.sql",
-    "ext04_finalize.sql",
-    "ext04_delete_session.sql",
-)
-CUTOVER_SQL = FIXTURES / "ext04_write_cutover.sql"
+SCHEMA_SQL = ROOT / "backend/migrations/030_ext04_bank_finalize_schema.sql"
+CUTOVER_SQL = ROOT / "backend/migrations/031_ext04_write_cutover.sql"
 
 
 def git_output(*args):
@@ -48,23 +42,23 @@ def provider_migration_sql():
     return git_output("show", *baseline, *PROVIDER_MIGRATIONS)
 
 
+def install_provider_schema(sql, *, db):
+    sql(BOOTSTRAP + git_output("show", f"{BASE}:backend/scripts/schema.sql"), db=db)
+    sql("""
+        GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
+        GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
+    """, db=db)
+    sql(provider_migration_sql(), db=db)
+
+
 class TestExt04DeleteSession(PostgresCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.template_db = f"ext04_delete_template_{uuid4().hex}"
         cls.run_docker("exec", cls.container, "createdb", "-U", "postgres", cls.template_db)
-        cls.sql(
-            BOOTSTRAP + git_output("show", f"{BASE}:backend/scripts/schema.sql"),
-            db=cls.template_db,
-        )
-        cls.sql("""
-            GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
-            GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
-        """, db=cls.template_db)
-        cls.sql(provider_migration_sql(), db=cls.template_db)
-        for name in EXT04_SCHEMA_SQL:
-            cls.sql((FIXTURES / name).read_text(encoding="utf-8"), db=cls.template_db)
+        install_provider_schema(cls.sql, db=cls.template_db)
+        cls.sql(SCHEMA_SQL.read_text(encoding="utf-8"), db=cls.template_db)
         cls.sql(CUTOVER_SQL.read_text(encoding="utf-8"), db=cls.template_db)
 
     def setUp(self):
@@ -336,6 +330,7 @@ class TestExt04DeleteSession(PostgresCase):
         """))
         draft_id = reused["session_id"]
         self.assertEqual(reused["status"], "draft")
+        self.assertEqual(reused["next_step"], "confirm_source")
         self.assertEqual(self.value(f"SELECT count(*) FROM public.source_questions WHERE session_id='{draft_id}';"), "1")
         self.assertEqual(self.value(f"SELECT count(*) FROM public.ext02_reuse_receipts WHERE new_session_id='{draft_id}';"), "1")
         self.assertEqual(self.value(f"SELECT source_bank_item_id FROM public.exam_bank_drafts WHERE session_id='{draft_id}';"), item_id)

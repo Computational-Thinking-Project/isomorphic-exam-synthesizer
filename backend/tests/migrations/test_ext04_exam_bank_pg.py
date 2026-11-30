@@ -1,18 +1,20 @@
-"""Rehearse the Bank schema, legacy backfill and capacity contract in PostgreSQL."""
+"""Verify the official Bank schema, backfill and Reuse capacity contract in PostgreSQL."""
 
 import json
-from pathlib import Path
 from unittest.mock import Mock
 from uuid import uuid4
 
 from test_export_snapshot_pg import OTHER, OWNER, ExportSnapshotPostgresFixture, auth
-from test_ext04_delete_session_pg import BASE, git_output
-from test_stage3_schema import BOOTSTRAP, PostgresCase
+from test_ext04_delete_session_pg import (
+    CUTOVER_SQL,
+    SCHEMA_SQL,
+    install_provider_schema,
+    provider_migration_sql,
+)
+from test_stage3_schema import PostgresCase
 
 from app.services.exporter.private_models import ExportClaim
 from app.services.exporter.private_service import PrivateExportService
-
-BANK_SCHEMA = Path(__file__).parent / "fixtures/ext04_exam_bank.sql"
 
 
 class TestExt04ExamBank(PostgresCase):
@@ -21,17 +23,7 @@ class TestExt04ExamBank(PostgresCase):
         super().setUpClass()
         cls.template_db = f"ext04_bank_template_{uuid4().hex}"
         cls.run_docker("exec", cls.container, "createdb", "-U", "postgres", cls.template_db)
-        cls.sql(
-            BOOTSTRAP + git_output("show", f"{BASE}:backend/scripts/schema.sql"),
-            db=cls.template_db,
-        )
-        cls.sql("""
-            GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
-            GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
-        """, db=cls.template_db)
-        paths = git_output("ls-tree", "-r", "--name-only", BASE, "backend/migrations").splitlines()
-        cls.sql(git_output("show", *(f"{BASE}:{path}" for path in paths if path.endswith(".sql"))),
-                db=cls.template_db)
+        install_provider_schema(cls.sql, db=cls.template_db)
 
     def setUp(self):
         type(self).db = f"ext04_bank_{uuid4().hex}"
@@ -44,7 +36,7 @@ class TestExt04ExamBank(PostgresCase):
                 ('{OWNER}', 'owner@example.invalid'), ('{OTHER}', 'other@example.invalid')
                 ON CONFLICT (id) DO NOTHING;
             INSERT INTO public.exam_sessions (id, user_id, title, status, approved_at) VALUES
-                ('{self.approved}', '{OWNER}', 'Same name', 'approved', now()),
+                ('{self.approved}', '{OWNER}', 'Same name', 'draft', NULL),
                 ('{self.exported}', '{OWNER}', 'Same name', 'draft', NULL),
                 ('{self.draft}', '{OWNER}', 'Draft', 'draft', NULL),
                 ('{self.foreign}', '{OTHER}', 'Same name (2)', 'approved', now());
@@ -53,7 +45,9 @@ class TestExt04ExamBank(PostgresCase):
                 (gen_random_uuid(), '{self.exported}', '007'),
                 (gen_random_uuid(), '{self.foreign}', '101');
             INSERT INTO public.source_questions (session_id, question_no, raw_content, options, correct_key)
-                VALUES ('{self.exported}', 1, 'Source text', '["a","b","c","d"]', 'A');
+                VALUES ('{self.approved}', 1, 'Original source', '["a","b","c","d"]', 'A'),
+                       ('{self.exported}', 1, 'Source text', '["a","b","c","d"]', 'A');
+            UPDATE public.exam_sessions SET status='approved', approved_at=now() WHERE id='{self.approved}';
             UPDATE public.exam_sessions SET status='exported', approved_at=now() WHERE id='{self.exported}';
             INSERT INTO public.private_export_ledger (
                 session_id, packaging_key, revision, packager_version, approved_at, snapshot_title,
@@ -66,7 +60,7 @@ class TestExt04ExamBank(PostgresCase):
         """)
 
     def migrate_bank(self):
-        self.sql(BANK_SCHEMA.read_text(encoding="utf-8"))
+        self.sql(SCHEMA_SQL.read_text(encoding="utf-8"))
 
     def table_rows(self, table):
         return json.loads(self.value(
@@ -84,7 +78,7 @@ class TestExt04ExamBank(PostgresCase):
     def test_fresh_bank_starts_empty(self):
         empty_db = f"ext04_empty_{uuid4().hex}"
         self.run_docker("exec", self.container, "createdb", "-U", "postgres", "-T", self.template_db, empty_db)
-        self.sql(BANK_SCHEMA.read_text(encoding="utf-8"), db=empty_db)
+        self.sql(SCHEMA_SQL.read_text(encoding="utf-8"), db=empty_db)
         self.assertEqual(
             self.sql("SELECT count(*) FROM public.exam_bank_items;", db=empty_db).stdout.strip(), "0",
         )
@@ -95,7 +89,8 @@ class TestExt04ExamBank(PostgresCase):
         self.migrate_bank()
         bank_tables = ("exam_bank_items", "exam_bank_rounds", "exam_bank_version_codes")
         first = {table: self.table_rows(table) for table in bank_tables}
-        self.migrate_bank()
+        self.sql("SELECT public._backfill_legacy_exam_bank();")
+        self.sql(CUTOVER_SQL.read_text(encoding="utf-8"))
         self.assertEqual(first, {table: self.table_rows(table) for table in bank_tables})
         self.assertEqual(original, {table: self.table_rows(table) for table in source_tables})
         self.assertEqual(
@@ -148,7 +143,7 @@ class TestExt04ExamBank(PostgresCase):
         self.sql(f"""
             CREATE FUNCTION public.test_bank_capacity(uuid, int) RETURNS void
                 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS
-                $$ SELECT public._bank_capacity_check($1, $2) $$;
+                $$ SELECT public._ext02_bank_capacity($1, $2) $$;
             REVOKE ALL ON FUNCTION public.test_bank_capacity(uuid, int) FROM PUBLIC;
             GRANT EXECUTE ON FUNCTION public.test_bank_capacity(uuid, int) TO authenticated;
 
@@ -196,9 +191,50 @@ class TestExt04ExamBank(PostgresCase):
         self.sql(call(4))
         self.assertEqual(before, self.table_rows("exam_bank_version_codes"))
 
+        self.sql(f"""
+            INSERT INTO public.source_questions (session_id, question_no, raw_content, options, correct_key)
+                VALUES ('{self.draft}', 1, 'Append source', '["a","b","c","d"]', 'A');
+            INSERT INTO public.generation_configs (session_id, n_versions) VALUES ('{self.draft}', 2);
+            UPDATE public.exam_sessions SET status='configured' WHERE id='{self.draft}';
+            UPDATE public.exam_bank_drafts SET metadata=(SELECT metadata FROM public.exam_bank_items
+                WHERE first_session_id='{self.approved}') WHERE session_id='{self.draft}';
+            WITH versions AS (
+                INSERT INTO public.exam_versions (session_id, version_code)
+                VALUES ('{self.approved}', '998'), ('{self.approved}', '999') RETURNING id, version_code
+            )
+            INSERT INTO public.exam_bank_version_codes (version_id, session_id, bank_item_id, public_version_code)
+                SELECT v.id, r.session_id, r.bank_item_id, v.version_code FROM versions v
+                JOIN public.exam_bank_rounds r ON r.session_id='{self.approved}';
+        """)
+        item = self.value(f"SELECT bank_item_id FROM public.exam_bank_rounds WHERE session_id='{self.approved}';")
+        result = json.loads(self.value(auth() + f"""
+            SELECT public.reuse_session_source(NULL, 'original', NULL, 'shuffle_only', 'full-bank', '{item}');
+        """))
+        draft_id = result["session_id"]
+        self.assertEqual(result["next_step"], "confirm_source")
+        self.assertEqual(self.value(f"SELECT raw_content FROM public.source_questions WHERE session_id='{draft_id}';"),
+                         "Original source")
+        self.assert_sql_fails(auth() + f"SELECT public.claim_generation_job('{self.draft}');",
+                              "ERR_BANK_CAPACITY_EXCEEDED")
+        self.assertEqual(self.value(f"SELECT status FROM public.exam_sessions WHERE id='{self.draft}';"), "configured")
+        saved = json.loads(self.value(auth() + f"""
+            SELECT public.ext04_patch_draft('{draft_id}', '{{"save_action":"create_new"}}');
+        """))
+        self.assertEqual(saved["save_action"], "create_new")
+
+    def test_original_reuse_rejects_missing_legacy_source(self):
+        self.migrate_bank()
+        item = self.value(f"SELECT bank_item_id FROM public.exam_bank_rounds WHERE session_id='{self.foreign}';")
+        self.assert_sql_fails(auth(OTHER) + f"""
+            SELECT public.reuse_session_source(NULL, 'original', NULL, 'shuffle_only', 'missing-source', '{item}');
+        """, "ERR_SOURCE_NOT_READY")
+
 
 class TestExt04BankLegacyExport(ExportSnapshotPostgresFixture):
-    def test_reapplying_bank_fixture_preserves_the_actual_legacy_projection_and_key(self):
+    def install_migrations(self):
+        self.sql(provider_migration_sql())
+
+    def test_official_migrations_preserve_the_legacy_projection_and_key(self):
         self.approve()
         before = self.load()
         ledger = Mock()
@@ -206,9 +242,9 @@ class TestExt04BankLegacyExport(ExportSnapshotPostgresFixture):
         export = PrivateExportService(lambda _ident, _actor: self.load(), ledger, Mock())
         export.status(self.sid, OWNER)
         identity = ledger.read.call_args.args[0]
-        sql = BANK_SCHEMA.read_text(encoding="utf-8")
-        self.sql(sql)
-        self.sql(sql)
+        self.sql(SCHEMA_SQL.read_text(encoding="utf-8"))
+        self.sql(CUTOVER_SQL.read_text(encoding="utf-8"))
+        self.sql("SELECT public._backfill_legacy_exam_bank();")
         after = self.load()
         self.assertEqual(after, before)
         export.status(self.sid, OWNER)

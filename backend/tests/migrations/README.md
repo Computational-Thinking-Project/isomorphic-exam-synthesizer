@@ -2,15 +2,14 @@
 
 ## EXT-04 Bank and guarded DELETE rehearsal
 
-Both suites load the pinned `dev@b292443` schema through 027. The Bank suite
-applies the Bank fixture to populated DBs and checks backfill replay, owner
-isolation, legacy ledger preservation and the advisory capacity check. The DELETE
-suite adds `028`/`028b`/`028c` from #112 `dbcea7f` and `029`/`029b` from
-`dev@b19eb0c`, then applies the EXT-04 rehearsal schema and write cutover. The Git objects
-must be available locally. From the repo root:
+The EXT-04 suites load the pinned schema through `027` from `b292443`, then
+`028`/`028b`/`028c` from #112 `a11b9de`, `029`/`029b` from `dev@34604c5` and
+`029c` from `a11b9de`. They use the official schema/backfill `030` and write
+cutover `031`. The Bank suite checks backfill replay, owner isolation, legacy
+ledger preservation and the advisory capacity check. From the repo root:
 
 ```powershell
-git fetch --no-tags origin dbcea7f372c8b9b8412adda5249c287533f388bd b19eb0c1b489260eed9af42e7246699145d12c9f
+git fetch --no-tags origin a11b9de4677f22c4e1550a99282616af6b33f523 34604c5b9d4ffb2f6065b92f23ce57d9da979234
 $env:RUN_POSTGRES_MIGRATION_TESTS = '1'
 python -m pytest backend/tests/migrations/test_ext04_exam_bank_pg.py backend/tests/migrations/test_ext04_delete_session_pg.py -q
 ```
@@ -23,20 +22,19 @@ cases observe PostgreSQL blocking before allowing the other transaction to
 commit. Writers that win against DELETE use seeded session/ledger changes under
 the real lock. When DELETE wins, the waiters are the actual generation claim,
 Review reserve and EXT Approve RPCs. The suite also forces a clone failure to
-verify that the partially created draft rolls back. The SQL candidates have no
-runtime migration numbers. [EXT-04 M2](../../../docs/tasks/EXT-04.md#q05-manifest-rehearsal)
+verify that the partially created draft rolls back. [EXT-04 M2](../../../docs/tasks/EXT-04.md#q05-manifest-rehearsal)
 
 ## EXT-04 Approve, snapshot and receipt rehearsal
 
 The suite loads the same pinned provider chain on an isolated PostgreSQL 15
-container. It applies the additive schema first and then the write cutover
-fixture. It drives Preview, Approve and receipt through the backend and real
+container. It applies `030` first and installs `031` separately to check both
+sets of rights and the backfill of MVP rounds approved between phases. It drives Preview, Approve and receipt through the backend and real
 SQL using a test PostgREST adapter. The adapter covers owner isolation and
 PostgreSQL privileges. Deployment and live PostgREST cache are part of Q05.
 From the repo root:
 
 ```powershell
-git fetch --no-tags origin dbcea7f372c8b9b8412adda5249c287533f388bd b19eb0c1b489260eed9af42e7246699145d12c9f
+git fetch --no-tags origin a11b9de4677f22c4e1550a99282616af6b33f523 34604c5b9d4ffb2f6065b92f23ce57d9da979234
 $env:RUN_POSTGRES_MIGRATION_TESTS = '1'
 $env:EXT04_REHEARSAL_ARTIFACT = Join-Path $PWD '.artifacts/ext04-approve-snapshot.json'
 python -m pytest backend/tests/migrations/test_ext04_finalize_pg.py -q
@@ -45,7 +43,10 @@ python -m pytest backend/tests/migrations/test_ext04_finalize_pg.py -q
 `EXT04_REHEARSAL_ARTIFACT` is optional. Its JSON contains synthetic IDs and
 the committed snapshot, receipt, session and Bank link for consumer checks.
 The application flag `EXT04_REHEARSAL_ENABLED` defaults to false. Enable it
-only when pointing the app at a disposable database with those fixtures.
+only when pointing the app at a disposable database with those migrations for
+local checks. The legacy Export suites stop before `030` so their MVP approval
+fixture retains the legacy writer. The EXT-04 Bank suite covers legacy artifact
+identity across `030` and `031`.
 
 ## W4-MVP-07 export snapshot
 

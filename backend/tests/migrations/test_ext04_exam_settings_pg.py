@@ -1,24 +1,22 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from uuid import uuid4
 
 from test_export_snapshot_pg import OTHER, OWNER, auth
-from test_stage3_schema import BOOTSTRAP, PostgresCase
-
-SETTINGS_SCHEMA = Path(__file__).parent / "fixtures/ext04_exam_settings.sql"
+from test_ext04_delete_session_pg import SCHEMA_SQL, install_provider_schema
+from test_stage3_schema import PostgresCase
 
 
 class TestExt04ExamSettings(PostgresCase):
     def setUp(self):
         type(self).db = f"ext04_settings_{uuid4().hex}"
         self.run_docker("exec", self.container, "createdb", "-U", "postgres", self.db)
-        self.sql(BOOTSTRAP)
+        install_provider_schema(self.sql, db=self.db)
         self.sql(f"""
             GRANT USAGE ON SCHEMA auth TO authenticated;
             INSERT INTO auth.users (id) VALUES ('{OWNER}'), ('{OTHER}');
         """)
-        self.sql(SETTINGS_SCHEMA.read_text(encoding="utf-8"))
+        self.sql(SCHEMA_SQL.read_text(encoding="utf-8"))
 
     def patch(self, actor, fields):
         payload = json.dumps(fields).replace("'", "''")
