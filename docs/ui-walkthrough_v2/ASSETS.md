@@ -27,6 +27,12 @@ Frame0000 ở bản960 và1440 phục vụ hai kích thước khác nhau, không
 còn được kiểm riêng để xác thực provenance. Asset được nhúng trong PREVIEW;
 Google Fonts vẫn cần mạng hoặc cache.
 
+Refine S01 full-bottom30/11 không thay byte asset: cùng frame0000, alpha logical
+y2..540 được fit giữa copy+32px và host bottom−24px. Artwork giảm scale khi
+desktop thấp; đáy khối gấp và bóng không bị viewport cắt. Dải giấy có crop sẵn
+ở cạnh file vẫn giữ, không tái tạo phần ngoài ảnh. Xem
+[packet S01](../tasks/evidence/ui-v2-s01-bottom-20261130/README.md).
+
 Refine S02 size/placement không sửa asset, sampling hoặc duration; xem
 [bàn giao mới](reviews/publication-20261130/README.md). S02 dùng vùng5/7 và khe cột;
 outer placement chuyển sang S03 trong1250ms đầu cùng clock7000ms.

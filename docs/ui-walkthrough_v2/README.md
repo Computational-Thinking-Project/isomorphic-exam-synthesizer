@@ -20,7 +20,9 @@ MP4 nền đục hoặc study mesh cũ trong UI. Study cũ đã gỡ khỏi laun
 
 - S00/S01: cùng frame0000 alpha1440x810, một img/source xuyên suốt, dịch/scale
   780ms rồi giữ pose. S01 phóng theo visible bounds, neo thấp/trái theo Figma,
-  width tối đa720px, gap copy45-60px, crop đáy có giới hạn và co trên desktop thấp.
+  width tối đa720px. S01 đo đáy copy không transform, chừa32px phía trên và24px
+  dưới artwork; co theo chiều cao còn lại để hiện đáy khối giấy và bóng trên
+  desktop thấp, thay cách crop đáy cũ. Cạnh dải giấy ngoài canvas nguồn vẫn giữ.
 - S01->S02: 33lossless WebP RGBA960x540 / 30fps / 1.100ms; canvas phát một lần
   từ mapping nguồn0000..0210 rồi bàn giao sang poster đầu của bộ S02->S03.
   Landing đăng ký mép trái/chiều cao/chân giấy; hai silhouette còn khác nhau,
@@ -65,6 +67,14 @@ Size/placement S02 và S03: xem [bàn giao hiện hành](reviews/publication-202
 Nhịp hiện hành:93pose, lăn đủ frame150..225, động4,6s và ổn định đến7s: [bàn giao/timing](reviews/publication-20261130/README.md).
 
 ## Kiểm và build
+
+Cập nhật S01 full-bottom30/11: source và PREVIEW đã build lại,64tests và142asset
+verify đạt. [Packet kết quả/giới hạn](../tasks/evidence/ui-v2-s01-bottom-20261130/README.md)
+ghi riêng native sản phẩm và phần native prototype chưa kiểm do file URL block.
+Các script hiện giữ local/ignored theo quyết định Git trước; để chạy checks ở
+checkout này đã khôi phục4script và1manifest lịch sử từ `7c1007f^`, không khôi phục
+binary cũ. Verify bỏ qua `plans/`/`reviews/` local trong quét text, vẫn kiểm hash
+runtime/provenance và không nhúng poster cũ. Không nhận clean-clone tooling đã sửa.
 
 ```powershell
 npm.cmd run test:paper-motion

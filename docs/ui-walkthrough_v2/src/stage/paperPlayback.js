@@ -116,15 +116,20 @@ export function fitPaperRect({ x, y, width, height }) {
   return { x: x + (width - w) / 2, y: y + (height - h) / 2, width: w, height: h };
 }
 
-export function fitLoginPaperRect({ x, y, width, height, viewportHeight = y + height }) {
-  // Figma: visible paper x~49..765, top~474 on 1440x915, with a cropped bottom.
-  // Keep the copy-safe anchor top on short screens; only alpha padding goes off-left.
+export function fitLoginPaperRect({ x, y, width, height, viewportHeight = y + height, copyBottom }) {
+  if (![x, y, width, viewportHeight, copyBottom].every(Number.isFinite) || width <= 0 || viewportHeight <= 0) return null;
   const leftBleed = Math.min(32, x, width * .05);
   const top = Math.max(y, viewportHeight * 474 / 915);
   const maxHeight = Math.max(0, viewportHeight + Math.min(120, viewportHeight * .13) - top);
-  const scale = Math.min(720 / 705, (width + leftBleed) / 705, maxHeight / 535);
+  const preferredScale = Math.min(720 / 705, (width + leftBleed) / 705, maxHeight / 535);
+  // Same bounded alpha fit as the product entry: y=2..540, copy32px, bottom24px.
+  const minTop = copyBottom + 32, bottom = viewportHeight - 24;
+  const scale = Math.min(preferredScale, (bottom - minTop) / 538);
+  if (scale <= 0) return null;
+  const lift = Math.min(48, viewportHeight * .05, Math.max(0, top - y + 12));
+  const alphaTop = Math.max(minTop, Math.min(top - lift - 3 * preferredScale, bottom - 538 * scale));
   return { x: x - leftBleed - 255 * scale,
-    y: top - 5 * scale,
+    y: alphaTop - 2 * scale,
     width: 960 * scale, height: 540 * scale };
 }
 
@@ -159,14 +164,26 @@ export function mountPaperPlacement({ stage, element, anchor, requested, previou
   now = () => globalThis.performance.now(),
   Observer = globalThis.ResizeObserver, window: win = globalThis.window }) {
   let animation, first = true, previous = previousRect;
+  const story = kind === 'login' ? stage.querySelector?.('[data-stage-present="true"] [data-login-paper-copy]') : null;
+  const layoutPosition = element => {
+    let x = 0, y = 0, node = element;
+    for (; node && node !== stage; node = node.offsetParent) { x += node.offsetLeft || 0; y += node.offsetTop || 0; }
+    return node === stage ? { x, y } : null;
+  };
   const measure = () => {
     let x = 0, y = 0;
     for (let node = anchor; node && node !== stage; node = node.offsetParent) { x += node.offsetLeft; y += node.offsetTop; }
     const fit = kind === 'hero' ? fitHeroPaperRect : kind === 'login' ? fitLoginPaperRect : fitPaperRect;
+    const storyPosition = layoutPosition(story);
+    const viewportHeight = win?.visualViewport?.height ?? win?.innerHeight;
+    const stageTop = stage.getBoundingClientRect?.().top ?? 0;
+    const visibleHeight = Number.isFinite(viewportHeight)
+      ? Math.min(stage.clientHeight, Math.max(0, viewportHeight - stageTop)) : stage.clientHeight;
     const rect = kind === 'landing' ? fitEntryLandingRect(readLibraryPaperLayout(stage))
       : fit({ x, y, width: anchor.clientWidth, height: anchor.clientHeight,
-        viewportHeight: stage.clientHeight || y + anchor.clientHeight });
-    if (!rect.width || !rect.height) return;
+        copyBottom: storyPosition && storyPosition.y + story.offsetHeight,
+        viewportHeight: visibleHeight || (Number.isFinite(viewportHeight) ? 0 : y + anchor.clientHeight) });
+    if (!rect?.width || !rect?.height) { animation?.cancel(); animation = null; first = false; previous = null; element.style.visibility = 'hidden'; return; }
     if (previous && ['x', 'y', 'width', 'height'].every(key => Math.abs(previous[key] - rect[key]) < .1)) { first = false; return; }
     animation?.cancel();
     Object.assign(element.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.width}px`, height: `${rect.height}px`, visibility: 'visible' });
@@ -182,6 +199,8 @@ export function mountPaperPlacement({ stage, element, anchor, requested, previou
   measure();
   const observer = Observer ? new Observer(measure) : null;
   observer?.observe(stage); observer?.observe(anchor); win?.addEventListener('resize', measure);
+  if (story) observer?.observe(story);
+  if (kind === 'login') { win?.addEventListener('scroll', measure, true); win?.visualViewport?.addEventListener('resize', measure); }
   if (kind === 'landing') for (const selector of ['[data-library-column]', '[data-library-controls]']) {
     const node = stage.querySelector?.(`[data-stage-present="true"] ${selector}`);
     if (node) observer?.observe(node);
@@ -194,5 +213,6 @@ export function mountPaperPlacement({ stage, element, anchor, requested, previou
         y: actual.top - origin.top + (stage.scrollTop || 0), width: actual.width, height: actual.height });
     }
     observer?.disconnect(); win?.removeEventListener('resize', measure); animation?.cancel();
+    if (kind === 'login') { win?.removeEventListener('scroll', measure, true); win?.visualViewport?.removeEventListener('resize', measure); }
   };
 }

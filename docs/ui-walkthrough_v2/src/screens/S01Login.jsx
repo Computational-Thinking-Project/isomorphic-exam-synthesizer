@@ -48,6 +48,7 @@ export default function S01Login({ initialState = 'default', onBack, onLoginSucc
       <div className="w-full h-full px-[clamp(36px,5.5vw,84px)] pt-[clamp(76px,11vh,108px)] pb-[clamp(24px,4vh,44px)] grid grid-cols-12 items-center gap-[clamp(24px,3.5vw,52px)]">
         <div className="col-span-7 self-stretch min-h-0 grid grid-rows-[auto_minmax(0,1fr)] gap-[clamp(45px,5.5vh,60px)] pt-[clamp(24px,4vh,40px)] z-10">
           <motion.div
+            data-login-paper-copy
             variants={sheetLeftVariants}
             exit={libraryArrival ? { opacity: 0, y: instant ? 0 : -10, transition: { duration: instant ? 0 : 0.22 } } : undefined}
             className="max-w-[540px] flex flex-col gap-[clamp(14px,2.2vh,22px)]"
