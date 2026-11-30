@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { stage1Path } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import DashboardPage from './DashboardPage.jsx';
-import { getSessionDetail, listSessions } from '../../services/sessions.js';
+import { createSession, getSessionDetail, listSessions } from '../../services/sessions.js';
 import { createSessionOpener } from './sessionDestination.js';
 import CloneSessionModal from './CloneSessionModal.jsx';
-import CreateSessionModal from './CreateSessionModal.jsx';
 import { cloneSessionForDashboard } from './cloneSessionForDashboard.js';
 import { getSupabase } from '../../services/supabase.js';
 import LibraryHeader from './LibraryHeader.jsx';
+import { createSessionEntryController } from '../stage1-ingestion/sessionEntry.js';
+import { isSourceRoutePath } from '../entry/sourceArrivalIntent.js';
 import '../../styles/library.css';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+
+const DEFAULT_DRAFT_METADATA = { title: 'Bộ đề mới', subject: 'Toán', grade: 12 };
 
 export default function DashboardRoute() {
   const accountKey = useAuthStore(
@@ -24,6 +27,8 @@ export default function DashboardRoute() {
 function DashboardContent({ accountKey }) {
   const navigate = useNavigate();
   const entry = useOutletContext();
+  const entryRef = useRef(entry);
+  entryRef.current = entry;
   const [notice, setNotice] = useState('');
   const user = useAuthStore((state) => state.user);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -34,19 +39,48 @@ function DashboardContent({ accountKey }) {
   const [page, setPage] = useState(1);
   const [activeTab, setActiveTab] = useState('all');
   const [cloningSession, setCloningSession] = useState(null);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [createCancelled, setCreateCancelled] = useState(false);
+  const createEventRef = useRef(null);
+  const openEventRef = useRef(null);
+
+  const isCurrent = useCallback(() => {
+    const auth = useAuthStore.getState();
+    return auth.status === 'authenticated'
+      && `${auth.user?.id ?? ''}:${auth.sessionVersion}` === accountKey;
+  }, [accountKey]);
+
   const [opener] = useState(() => createSessionOpener({
     load: getSessionDetail,
     navigate,
-    isCurrent: () => {
-      const auth = useAuthStore.getState();
-      return auth.status === 'authenticated'
-        && `${auth.user?.id ?? ''}:${auth.sessionVersion}` === accountKey;
-    },
+    isCurrent,
   }));
   const opening = useSyncExternalStore(opener.subscribe, opener.getSnapshot, opener.getSnapshot);
+
+  const makeCreator = useCallback(() => createSessionEntryController({
+    create: createSession,
+    load: () => Promise.resolve(null),
+    isCurrent,
+    onCreated: (newId) => {
+      const target = stage1Path(newId);
+      entryRef.current?.prepareSourceArrival?.(createEventRef.current, target);
+      navigate(target);
+    },
+  }), [isCurrent, navigate]);
+
+  const [creator, setCreator] = useState(makeCreator);
+  const creation = useSyncExternalStore(creator.subscribe, creator.getSnapshot, creator.getSnapshot);
+  const creating = !createCancelled && (creation.phase === 'creating' || creation.phase === 'created');
+
   useEffect(() => () => opener.cancel(), [opener]);
+  useEffect(() => () => creator.cancel(), [creator]);
+  useEffect(() => () => entryRef.current?.cancelSourceWarmup?.(), []);
+
+  useEffect(() => {
+    if (creation.phase === 'error') {
+      entryRef.current?.cancelSourceWarmup?.();
+    }
+  }, [creation.phase]);
 
   const totalPages = pageInfo
     ? Math.max(1, Math.ceil(pageInfo.total / pageInfo.pageSize))
@@ -110,8 +144,10 @@ function DashboardContent({ accountKey }) {
     setNotice(`Đã nhân bản thành công: ${newSession.title}.`);
   }
 
-  function handleCheckCreatedSessions() {
-    setIsCreateModalOpen(false);
+  function handleCheckSessions() {
+    creator.cancel();
+    setCreateCancelled(false);
+    setCreator(makeCreator());
     setPageInfo(null);
     setPage(1);
     setActiveTab('all');
@@ -135,6 +171,8 @@ function DashboardContent({ accountKey }) {
     if (isSigningOut) return;
 
     opener.cancel();
+    creator.cancel();
+    entryRef.current?.cancelSourceWarmup?.();
     setIsSigningOut(true);
     setSignOutError('');
     setNotice('');
@@ -152,47 +190,95 @@ function DashboardContent({ accountKey }) {
     }
   }
 
-  function handleCreate() {
+  function handleCreate(event) {
+    if (creating || creation.createUncertain) return;
     opener.cancel();
-    setIsCreateModalOpen(true);
+    setNotice('');
+    setCreateCancelled(false);
+    const snapshotEvent = event ? { detail: event.detail } : null;
+    createEventRef.current = snapshotEvent;
+    entryRef.current?.beginSourceWarmup?.(snapshotEvent);
+    void creator.submit(DEFAULT_DRAFT_METADATA);
+  }
+
+  function handleCancelCreate() {
+    creator.cancel();
+    entryRef.current?.cancelSourceWarmup?.();
+    setCreateCancelled(true);
+  }
+
+  function handleOpen(selected, event) {
+    setNotice('');
+    const snapshotEvent = event ? { detail: event.detail } : null;
+    openEventRef.current = snapshotEvent;
+    if (['draft', 'blueprinted'].includes(selected.status)) {
+      entryRef.current?.beginSourceWarmup?.(snapshotEvent);
+    } else {
+      entryRef.current?.cancelSourceWarmup?.();
+    }
+    void opener.open(selected.id, {
+      onBeforeNavigate: (path) => {
+        if (isSourceRoutePath(path)) {
+          entryRef.current?.prepareSourceArrival?.(openEventRef.current, path);
+        } else {
+          entryRef.current?.cancelSourceWarmup?.();
+        }
+      },
+      onAbortOrFail: () => entryRef.current?.cancelSourceWarmup?.(),
+    });
+  }
+
+  function handleCancelOpen() {
+    opener.cancel();
+    entryRef.current?.cancelSourceWarmup?.();
   }
 
   const pagination = isPageReady && totalPages > 1 ? <nav aria-label="Phân trang phiên đề" className="library-pagination">
-    <button type="button" disabled={page <= 1} onClick={() => { opener.cancel(); setPage((value) => value - 1); }}>
+    <button type="button" disabled={page <= 1} onClick={() => { handleCancelOpen(); setPage((value) => value - 1); }}>
       <ChevronLeft size={16} aria-hidden="true" /><span>Trước</span>
     </button>
     <p role="status">{`Trang ${page} / ${totalPages}`}<span>{`Tổng ${pageInfo.total} phiên`}</span></p>
-    <button type="button" disabled={page >= totalPages} onClick={() => { opener.cancel(); setPage((value) => value + 1); }}>
+    <button type="button" disabled={page >= totalPages} onClick={() => { handleCancelOpen(); setPage((value) => value + 1); }}>
       <span>Sau</span><ChevronRight size={16} aria-hidden="true" />
     </button>
   </nav> : null;
 
   return <div className="library-route paper-ui">
     <LibraryHeader displayName={displayName} avatarUrl={avatarUrl} avatarKey={`${user?.id}:${sessionVersion}:${avatarUrl}`}
-      onCreate={handleCreate} onSignOut={handleSignOut} isSigningOut={isSigningOut} />
+      onCreate={handleCreate} isCreating={creating || creation.createUncertain} onSignOut={handleSignOut} isSigningOut={isSigningOut} />
     <DashboardPage key={`${activeTab}:${page}:${refreshKey}`} loadSessions={loadSessions}
       activeTab={activeTab} total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
-      onTabChange={(tab) => { opener.cancel(); setPageInfo(null); setPage(1); setActiveTab(tab); }}
+      onTabChange={(tab) => { handleCancelOpen(); setPageInfo(null); setPage(1); setActiveTab(tab); }}
       openingSessionId={opening.phase === 'loading' ? opening.sessionId : null}
+      isCreating={creating || creation.createUncertain}
       onCreate={handleCreate}
-      onOpen={(selected) => { setNotice(''); void opener.open(selected.id); }}
-      onClone={(selected) => { opener.cancel(); setNotice(''); setCloningSession(selected); }}>
+      onOpen={handleOpen}
+      onClone={(selected) => { handleCancelOpen(); setNotice(''); setCloningSession(selected); }}>
       {signOutError && <p role="alert" className="library-notice library-error">{signOutError}</p>}
       {isSigningOut && <p role="status" className="library-notice">Đang đăng xuất…</p>}
       {notice && <p role="status" className="library-notice">{notice}</p>}
+      {creating && <div className="library-notice library-opening">
+        <Loader2 size={16} aria-hidden="true" /><p role="status">Đang khởi tạo phiên mới…</p>
+        <button type="button" onClick={handleCancelCreate}>Hủy</button>
+      </div>}
+      {createCancelled && <div className="library-notice library-opening">
+        <p role="status">Đã dừng chờ khởi tạo phiên mới. Hãy tải lại danh sách để kiểm tra trước khi tạo lại.</p>
+        <button type="button" onClick={handleCheckSessions}>Tải lại danh sách</button>
+      </div>}
+      {creation.phase === 'error' && creation.error && <div className="library-notice library-error library-opening">
+        <p role="alert">{creation.error}</p>
+        <button type="button" onClick={handleCheckSessions}>Tải lại danh sách</button>
+      </div>}
       {opening.phase === 'loading' && <div className="library-notice library-opening">
         <Loader2 size={16} aria-hidden="true" /><p role="status">Đang mở phiên…</p>
-        <button type="button" onClick={opener.cancel}>Hủy mở phiên</button>
+        <button type="button" onClick={handleCancelOpen}>Hủy mở phiên</button>
       </div>}
       {opening.notice && <p role="status" className="library-notice">{opening.notice}</p>}
       {opening.error && <div className="library-notice library-error"><p role="alert">{opening.error}</p>
-        <button type="button" onClick={() => void opener.open(opening.sessionId)}>Thử mở lại</button></div>}
+        <button type="button" onClick={() => handleOpen({ id: opening.sessionId, status: 'draft' }, openEventRef.current)}>Thử mở lại</button></div>}
     </DashboardPage>
-    <CreateSessionModal key={`${accountKey}:${refreshKey}`} isOpen={isCreateModalOpen}
-      onClose={() => setIsCreateModalOpen(false)} onCheckSessions={handleCheckCreatedSessions}
-      onCreated={(newId) => { setIsCreateModalOpen(false); navigate(stage1Path(newId)); }} accountKey={accountKey} />
     <CloneSessionModal isOpen={Boolean(cloningSession)} session={cloningSession}
       onClose={() => setCloningSession(null)} onSuccess={handleCloneSuccess}
-      onCheckLibrary={handleCheckCreatedSessions} cloneFn={cloneSessionForDashboard} />
+      onCheckLibrary={handleCheckSessions} cloneFn={cloneSessionForDashboard} />
   </div>;
 }

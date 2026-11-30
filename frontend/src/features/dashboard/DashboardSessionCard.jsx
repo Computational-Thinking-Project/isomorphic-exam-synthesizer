@@ -20,7 +20,7 @@ export default function DashboardSessionCard({ session, onOpen, onClone, opening
   return <article className="library-folio" data-status={session.status}>
     <div className="library-folio-copy">
       <h2><button type="button" className="library-title" title={session.title || 'Đề chưa đặt tên'}
-        disabled={!onOpen || openingSessionId !== null} onClick={() => onOpen(session)}>{session.title || 'Đề chưa đặt tên'}</button></h2>
+        disabled={!onOpen || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>{session.title || 'Đề chưa đặt tên'}</button></h2>
       <div className="library-metadata">
         <span className="library-status"><span aria-hidden="true" />{label}</span>
         <time dateTime={session.created_at}>{formatCreatedAt(session.created_at)}</time>
@@ -28,7 +28,7 @@ export default function DashboardSessionCard({ session, onOpen, onClone, opening
       </div>
     </div>
     <div className="library-row-actions">
-      <button type="button" className="library-open" disabled={!onOpen || openingSessionId !== null} onClick={() => onOpen(session)}>
+      <button type="button" className="library-open" disabled={!onOpen || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>
         {isOpening ? <><Loader2 size={15} aria-hidden="true" /><span>Đang mở…</span></> : <><span>{action}</span><ArrowRight size={15} aria-hidden="true" /></>}
       </button>
       <button type="button" className="library-copy" aria-label={`Nhân bản ${session.title || 'đề chưa đặt tên'}`} title="Nhân bản phiên này"

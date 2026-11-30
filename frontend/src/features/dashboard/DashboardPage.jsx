@@ -5,7 +5,7 @@ import DashboardSessionCard from './DashboardSessionCard.jsx';
 const tabs = [['all', 'Tất cả'], ['draft', 'Đang chuẩn bị'], ['approved', 'Đã chốt'], ['exported', 'Đã xuất']];
 
 export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, openingSessionId = null,
-  activeTab = 'all', onTabChange, total = null, pagination, children, arrival }) {
+  isCreating = false, activeTab = 'all', onTabChange, total = null, pagination, children, arrival }) {
   const [requestKey, setRequestKey] = useState(0);
   const [query, setQuery] = useState('');
   const [{ status, items, error }, setState] = useState({ status: 'loading', items: [], error: '' });
@@ -39,7 +39,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
         <div className="library-column" data-library-column>
           <div className="library-controls" data-library-controls>
             <h1 id="library-heading" tabIndex={-1}>Thư viện đề</h1>
-            <button type="button" className="library-primary library-create" disabled={!onCreate} onClick={onCreate}>
+            <button type="button" className="library-primary library-create" disabled={!onCreate || isCreating} onClick={onCreate}>
               <Plus size={18} aria-hidden="true" /><span>Tạo bộ đề</span>
             </button>
           </div>

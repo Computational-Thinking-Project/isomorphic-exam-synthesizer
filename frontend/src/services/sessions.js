@@ -156,3 +156,53 @@ export async function cloneSession(sessionId, title) {
 
     return data;
 }
+
+export async function updateSession(sessionId, updates = {}, { signal } = {}) {
+    if (
+        typeof sessionId !== 'string' || !sessionId.trim() ||
+        sessionId.trim().toLowerCase() === 'new'
+    ) {
+        throw new Error('Phiên cần cập nhật không hợp lệ.');
+    }
+    if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
+        throw new Error('Thông tin cập nhật phiên không hợp lệ.');
+    }
+
+    const payload = {};
+    if (updates.title !== undefined) {
+        const trimmedTitle = typeof updates.title === 'string' ? updates.title.trim() : '';
+        if (!trimmedTitle || [...trimmedTitle].length > 255) {
+            throw new Error('Tiêu đề phiên phải có từ 1 đến 255 ký tự.');
+        }
+        payload.title = trimmedTitle;
+    }
+    if (updates.subject !== undefined) {
+        if (typeof updates.subject !== 'string' || [...updates.subject.trim()].length > 100) {
+            throw new Error('Môn học phải là văn bản, tối đa 100 ký tự.');
+        }
+        payload.subject = updates.subject.trim();
+    }
+    if (updates.grade !== undefined) {
+        if (!Number.isInteger(updates.grade) || updates.grade < 1 || updates.grade > 12) {
+            throw new Error('Khối lớp phải là số nguyên từ 1 đến 12.');
+        }
+        payload.grade = updates.grade;
+    }
+
+    if (Object.keys(payload).length === 0) {
+        throw new Error('Không có thông tin cần cập nhật.');
+    }
+
+    const id = sessionId.trim();
+    const { data } = await api.patch(
+        `/sessions/${encodeURIComponent(id)}`,
+        payload,
+        { signal },
+    );
+
+    if (!isSessionMetadata(data) || data.id.toLowerCase() !== id.toLowerCase()) {
+        throw new Error('Phản hồi cập nhật phiên không hợp lệ. Vui lòng đọc lại phiên.');
+    }
+
+    return data;
+}

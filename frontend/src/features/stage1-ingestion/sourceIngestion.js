@@ -25,8 +25,10 @@ function errorMessage(cause) {
 export function createSourceIngestionController({ initialDetail, ingestText, ingestFile, load,
   validateText, validateFile, isCurrent = () => true, confirmSource, readArtifacts,
   retryArtifacts,
-  confirmationStore, newConfirmationKey = () => globalThis.crypto.randomUUID(), onConfirmed = () => {} }) {
+  confirmationStore, newConfirmationKey = () => globalThis.crypto.randomUUID(), onConfirmed = () => {},
+  initialMode = 'text' }) {
   const id = initialDetail.id;
+  const startMode = initialMode === 'file' ? 'file' : 'text';
   let intent = null;
   let storageBlocked = false;
   let recoveryRevision = null;
@@ -42,7 +44,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     ? 'ready'
     : null;
   let state = {
-    detail: initialDetail, text: '', mode: 'text', file: null, upload: null,
+    detail: initialDetail, text: '', mode: startMode, file: null, upload: null,
     phase: 'idle', error: '', message: '', cause: null,
     uncertain: false, requiresReload: false, unavailable: false,
     confirmationError: storageBlocked ? CONFIRM_STORAGE : recoveryRevision ? CONFIRM_RECOVERY : intent ? CONFIRM_UNCERTAIN : '',

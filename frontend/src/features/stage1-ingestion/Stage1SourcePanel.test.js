@@ -91,6 +91,7 @@ const dropFiles = (container, files) => container.querySelector('input[type="fil
 test('file picker: chỉ chọn/đổi cách nhập không POST; reset chọn lại cùng file, submit gửi đúng multipart', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Text chưa gửi'));
   await act(async () => button(app.container, 'Tải tệp').click());
   const file = new File(['### Câu 1: Giải $3x-5=10$.'], 'đại số.MD');
@@ -219,6 +220,7 @@ test('file pending: đổi route hủy và bỏ progress/response cũ, không gi
 test('sự kiện input/submit thật của React gọi service rồi đổi đồng thời nguồn/count;422 giữ nguồn cũ', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Nguồn B'));
   assert.equal(app.container.querySelector('textarea').value, 'Nguồn B');
   api.defaults.adapter = async (config) => {
@@ -249,6 +251,7 @@ test('sự kiện input/submit thật của React gọi service rồi đổi đ�
 test('timeout hiện cảnh báo, đọc lại nguồn không tự gửi hoặc mở khóa POST', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Nguồn B'));
   api.defaults.adapter = async (config) => {
     calls.push(config.method);
@@ -273,7 +276,9 @@ test('route mount/F5 đọc nguồn qua GET, preview/count/key khớp và không
     assert(app.container.textContent.includes('Nguồn qa'));
     assert(app.container.querySelector('[aria-label="Phương án B đúng"]'));
     assert(!app.container.textContent.includes('PRIVATE_BLUEPRINT'));
-    assert(app.container.querySelector('textarea'));
+    assert.equal(button(app.container, 'Tải tệp').getAttribute('aria-pressed'), 'true');
+    assert(app.container.querySelector('input[type="file"]'));
+    assert.equal(app.container.querySelector('textarea'), null);
     await app.unmount();
   }
   assert.deepEqual(calls, ['get', 'get']);
@@ -327,6 +332,7 @@ test('logout chặn Outlet và xóa nguồn đang hiển thị', async () => {
 test('đổi tài khoản xóa input/nguồn A; B bị404 phiên A rồi mở được nguồn của B', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Bản nháp riêng của A'));
   api.defaults.adapter = async (config) => {
     assert.equal(config.headers.get('Authorization'), 'Bearer fixture-token-b');
@@ -344,6 +350,7 @@ test('đổi tài khoản xóa input/nguồn A; B bị404 phiên A rồi mở đ
   assert.equal(app.container.querySelector('textarea'), null);
   await app.navigate('session-b');
   assert(app.container.textContent.includes('Nguồn qb'));
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   assert.equal(app.container.querySelector('textarea').value, '');
   await app.unmount();
 });
@@ -362,6 +369,7 @@ test('POST đang chờ khi đổi route: hủy signal, input mới rỗng, respo
     }
     return Promise.resolve(response(config, detail('session-b', [question('qb', 'session-b')])));
   };
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Nguồn A đang gửi'));
   await act(async () => submit(app.container));
   assert.notEqual(button(app.container, 'Nạp nguồn').getAttribute('disabled'), null);
@@ -370,6 +378,7 @@ test('POST đang chờ khi đổi route: hủy signal, input mới rỗng, respo
   await act(async () => resolvePost());
   assert(app.container.textContent.includes('Nguồn qb'));
   assert(!app.container.textContent.includes('late-post-A'));
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   assert.equal(app.container.querySelector('textarea').value, '');
   await app.unmount();
 });
@@ -454,6 +463,7 @@ test('204: 422 confirm không mở dialog incomplete và không làm mất nháp
   await act(async () => button(app.container, confirmLabel).click());
   assert.match(app.container.textContent, /Không thể xác nhận bản đề/);
   assert.match(app.container.textContent, /Nguồn qa/);
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Nháp chưa nạp'));
   assert.equal(app.container.querySelector('textarea').value, 'Nháp chưa nạp');
   assert.equal(dialog(app.container), null);
@@ -648,6 +658,7 @@ test('F03: invalid JSON/UUID recovery is explicit and persists the replacement f
 test('203b: text422 mở lỗi toàn đề/câu; đóng/đổi mode không POST, sửa rồi nạp thay A đúng lúc', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Nguồn B thiếu key'));
   let attempts = 0;
   api.defaults.adapter = async config => {
@@ -681,6 +692,7 @@ test('203b: text422 mở lỗi toàn đề/câu; đóng/đổi mode không POST,
 test('203b: lần nạp mới có thể mở lại cùng error object, không tự mở khi đóng hoặc rerender', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   const sameError = { response: incompleteResponse() };
   api.defaults.adapter = async config => { calls.push(config.method); sameError.config = config; throw sameError; };
   await act(async () => input(app.container, 'Nguồn sai'));
@@ -699,6 +711,7 @@ test('203b: lần nạp mới có thể mở lại cùng error object, không t�
 test('203b: chọn file từ dialog text dùng cùng picker trong click, giữ text và không tự POST', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   const picker = app.container.querySelector('input[type="file"]');
   assert.equal(picker.parentNode.getAttribute('hidden'), '');
   let pickerClicks = 0;
@@ -725,6 +738,7 @@ test('203b: chọn file từ dialog text dùng cùng picker trong click, giữ t
 test('203b: file422 → chuyển text đúng focus/giữ input; chọn lại cùng file chỉ gửi khi bấm Nạp', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Text dự phòng'));
   await act(async () => button(app.container, 'Tải tệp').click());
   const file = new File(['B thiếu key'], 'loi.md');
@@ -757,6 +771,7 @@ test('203b: file422 → chuyển text đúng focus/giữ input; chọn lại cù
 test('F01: hủy picker từ dialog giữ file/text và nguồn, không tự POST hoặc mở lại dialog', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Nháp chưa gửi'));
   await act(async () => button(app.container, 'Tải tệp').click());
   await act(async () => selectFile(app.container, [new File(['Thiếu key'], 'loi.md')]));
@@ -786,6 +801,7 @@ test('203b: các lỗi khác không mở dialog; timeout vẫn giữ uncertain/k
     api.defaults.adapter = async config => { calls.push(config.method); return response(config, detail()); };
     const app = mount();
     await app.render();
+    await act(async () => button(app.container, 'Nhập trực tiếp').click());
     await act(async () => input(app.container, 'B'));
     api.defaults.adapter = async config => { calls.push(config.method); throw { ...failure, config }; };
     await act(async () => submit(app.container));
@@ -804,6 +820,7 @@ test('203b: các lỗi khác không mở dialog; timeout vẫn giữ uncertain/k
 test('203b: lỗi GET có envelope422 không mở nhầm dialog hoặc che cảnh báo đọc lại', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'B'));
   api.defaults.adapter = async config => { calls.push(config.method); throw { config, response: incompleteResponse() }; };
   await act(async () => submit(app.container));
@@ -819,6 +836,7 @@ test('203b: lỗi GET có envelope422 không mở nhầm dialog hoặc che cản
 test('203b: đổi route bỏ incomplete trả muộn; logout khi dialog đang mở xóa cả lỗi và input', async () => {
   const app = mount();
   await app.render();
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Nguồn A đang gửi'));
   let rejectOld;
   api.defaults.adapter = config => {
@@ -831,6 +849,7 @@ test('203b: đổi route bỏ incomplete trả muộn; logout khi dialog đang m
   await act(async () => rejectOld());
   assert.equal(dialog(app.container), null);
   assert(app.container.textContent.includes('Nguồn qb'));
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   assert.equal(app.container.querySelector('textarea').value, '');
   api.defaults.adapter = async config => { throw { config, response: incompleteResponse() }; };
   await act(async () => input(app.container, 'Nguồn B sai'));
@@ -926,8 +945,12 @@ test('Issue #93: Stage 1 header step pill, text char counter, format guide, and 
   await app.render();
   assert.match(app.container.textContent, /Bước 1\/3 · Đề gốc/);
   assert.match(app.container.textContent, /Bản nháp/);
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
   assert.match(app.container.textContent, /0 \/ 100\.000 ký tự/);
   assert.match(app.container.textContent, /Gợi ý định dạng đề nguồn chuẩn/);
+  assert(app.container.textContent.includes('Đáp án:\n1. B'));
+  assert(!app.container.textContent.includes('Đáp án: B'));
+  assert.match(app.container.textContent, /cuối đề/);
 
   await act(async () => input(app.container, 'Câu 1 test'));
   assert.match(app.container.textContent, /10 \/ 100\.000 ký tự/);
@@ -1045,6 +1068,7 @@ test('Issue #55 UI: recovery marker -> submit B with failed/stale GET -> manual 
     await act(async () => button(app.container, 'Khôi phục thông tin xác nhận').click());
     assert.notEqual(button(app.container, confirmLabel).getAttribute('disabled'), null);
 
+    await act(async () => button(app.container, 'Nhập trực tiếp').click());
     await act(async () => input(app.container, 'Nội dung nguồn B'));
     await act(async () => submit(app.container));
     assert.equal(ingestCalls, 1);
@@ -1175,9 +1199,57 @@ test('Issue #93: CTA emphasis switches cleanly from Xác nhận to Nạp nguồn
     assert((button(app.container, confirmLabel).getAttribute('class') || '').includes('bg-highlight'));
     assert(!(button(app.container, 'Nạp nguồn').getAttribute('class') || '').includes('bg-highlight'));
 
+    await act(async () => button(app.container, 'Nhập trực tiếp').click());
     await act(async () => input(app.container, 'Sửa lại nội dung mới'));
     assert((button(app.container, 'Nạp nguồn').getAttribute('class') || '').includes('bg-highlight'));
     assert(!(button(app.container, confirmLabel).getAttribute('class') || '').includes('bg-highlight'));
+  } finally {
+    await app.unmount();
+  }
+});
+
+test('S03 inline edit cập nhật tên bộ đề và khối lớp qua PATCH /sessions/:id và khóa khi 423', async () => {
+  const patches = [];
+  api.defaults.adapter = async (config) => {
+    if (config.method === 'patch') {
+      const body = JSON.parse(config.data);
+      patches.push(body);
+      if (body.title === 'Khóa') {
+        throw new axios.AxiosError('Locked', 'ERR_BAD_RESPONSE', config, null, { status: 423, data: {} });
+      }
+      return response(config, { ...detail(), ...body });
+    }
+    return response(config, detail());
+  };
+  const app = mount();
+  try {
+    await app.render();
+    const editBtn = app.container.querySelector('button[aria-label="Sửa tên bộ đề"]');
+    assert.ok(editBtn);
+    await act(async () => editBtn.click());
+    const titleInput = app.container.querySelector('input[aria-label="Tên bộ đề"]');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(titleInput), 'value').set.call(titleInput, 'Đề thi thử THPT');
+      titleInput.dispatchEvent({ type: 'input', bubbles: true });
+    });
+    await act(async () => submit(app.container));
+    assert.equal(app.container.querySelector('h1').textContent, 'Đề thi thử THPT');
+
+    const gradeSelect = app.container.querySelector('select[aria-label="Khối lớp"]');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(gradeSelect), 'value').set.call(gradeSelect, '11');
+      gradeSelect.dispatchEvent({ type: 'change', bubbles: true });
+    });
+    assert.deepEqual(patches, [{ title: 'Đề thi thử THPT' }, { grade: 11 }]);
+
+    await act(async () => app.container.querySelector('button[aria-label="Sửa tên bộ đề"]').click());
+    const lockedInput = app.container.querySelector('input[aria-label="Tên bộ đề"]');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(lockedInput), 'value').set.call(lockedInput, 'Khóa');
+      lockedInput.dispatchEvent({ type: 'input', bubbles: true });
+    });
+    await act(async () => submit(app.container));
+    assert.match(app.container.textContent, /Phiên đã khóa chỉnh sửa/);
   } finally {
     await app.unmount();
   }
