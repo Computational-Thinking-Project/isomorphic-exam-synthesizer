@@ -1,5 +1,0 @@
-{
-  "checks": 808,
-  "maxProgressError": 1.4988010832439613e-15,
-  "method": "independent inversion of CSS Bezier x; compared with Hermite time evaluator; not browser/WAAPI rendering"
-}
