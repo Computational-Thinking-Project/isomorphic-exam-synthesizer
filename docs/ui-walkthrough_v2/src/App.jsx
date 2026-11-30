@@ -82,18 +82,18 @@ export default function App() {
           key={`s02-${replayNonce}`}
           initialEmpty={initial.empty}
           arrival={navigation.from === 'S01'}
-          onCreateNew={() => {
+          onCreateNew={(options) => {
             setS03Mode('direct');
-            navigate('S03');
+            navigate('S03', options);
           }}
-          onOpenExam={(exam) => {
+          onOpenExam={(exam, options) => {
             setExamMeta({
               title: exam.title,
               fileName: exam.sourceFileName,
               questionCount: exam.questionCount,
             });
             setS03Mode('uploaded');
-            navigate('S03');
+            navigate('S03', options);
           }}
           onNavigate={navigate}
         />

@@ -23,6 +23,20 @@ export const PROP_TRANSITION = {
   ease: PAPER_EASE,
 };
 
+export const steadySourcePane = {
+  enter: { opacity: 1, x: 0, y: 0, scale: 1 },
+  center: { opacity: 1, x: 0, y: 0, scale: 1, transition: { duration: 0 } },
+  exit: { opacity: 0, x: 0, y: 0, transition: { duration: 0 } },
+};
+export function sourcePaneReveal(side) {
+  return {
+    enter: { opacity: 0, x: 0, y: side === 'left' ? 10 : 16, scale: 1 },
+    center: { opacity: 1, x: 0, y: 0, scale: 1,
+      transition: { delay: side === 'left' ? .12 : .18, duration: .28, ease: PAPER_EASE } },
+    exit: { opacity: 0, x: 0, y: -6, transition: { duration: .18, ease: PAPER_EASE } },
+  };
+}
+
 export const CTA_LAYOUT_TRANSITION = {
   type: 'spring',
   stiffness: 300,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -10,14 +10,14 @@ import {
   RotateCw,
   X,
 } from 'lucide-react';
-import prismRibbonImg from '../../assets/s03/s03-prism-and-ribbon.png';
 import paperclipSvg from '../../assets/s03/brass-paperclip-3d.svg';
+import { useStageTransition } from '../stage/StageTransitionContext.jsx';
 import { ALGEBRA_QUESTIONS, SAMPLE_DIRECT_TEXT } from '../data/algebraFixtures.js';
 import {
   CTA_LAYOUT_TRANSITION,
   PAPER_EASE,
-  propBottomLeftVariants,
-  propBottomRightVariants,
+  sourcePaneReveal,
+  steadySourcePane,
   sheetLeftVariants,
   sheetRightVariants,
 } from '../styles/motionTokens.js';
@@ -29,6 +29,12 @@ export default function S03Source({
   onBackToLibrary,
   onConfirmSource,
 }) {
+  const { instant, sourceArrival, sourceComplete } = useStageTransition();
+  const headingRef = useRef(null);
+  useEffect(() => {
+    const heading = headingRef.current, view = heading?.closest('[data-source-screen]');
+    if (!document.hidden && view && !view.contains(document.activeElement)) heading.focus({ preventScroll: true });
+  }, []);
   const [title, setTitle] = useState(initialExamTitle);
   const [editingTitle, setEditingTitle] = useState(false);
   const [tab, setTab] = useState(initialMode === 'direct' ? 'direct' : 'upload');
@@ -68,34 +74,14 @@ export default function S03Source({
   }
 
   return (
-    <div className="relative w-full h-full">
-      {/* Right-Edge Paper Exit Continuation to S04 */}
-      <motion.div
-        variants={propBottomRightVariants}
-        aria-hidden="true"
-        className="pointer-events-none absolute right-0 bottom-[clamp(6px,1.2vh,18px)] w-[96px] h-[clamp(110px,16vh,164px)] overflow-hidden z-0"
-      >
-        <img
-          src={prismRibbonImg}
-          alt=""
-          className="w-full h-full max-w-none object-cover object-right-bottom"
-        />
-      </motion.div>
-
-      {/* Bottom-Left 3D Cobalt Glass Prism & Paper Ribbon */}
-      <motion.img
-        variants={propBottomLeftVariants}
-        src={prismRibbonImg}
-        alt="Lăng kính thủy tinh Cobalt và dải giấy Đại số 3D"
-        className="pointer-events-none select-none absolute left-0 bottom-[clamp(6px,1.2vh,18px)] w-[clamp(320px,34vw,500px)] max-h-[21vh] object-contain object-left-bottom z-0"
-      />
-
+    <div data-source-screen className="relative w-full h-full">
       <div className="w-full h-full px-[clamp(28px,4.5vw,64px)] py-[clamp(16px,2.6vh,28px)] grid grid-cols-12 gap-[clamp(24px,3vw,42px)] min-h-0">
         {/* Left 32% Source Ingestion Column */}
         <motion.div
-          variants={sheetLeftVariants}
-          className="col-span-4 flex flex-col gap-[clamp(12px,1.8vh,18px)] z-10 min-h-0"
+          variants={instant ? steadySourcePane : sourceArrival ? sourcePaneReveal('left') : sheetLeftVariants}
+          className="col-span-4 z-10 min-h-0"
         >
+          <div data-source-controls className="flex flex-col gap-[clamp(12px,1.8vh,18px)]">
           <div className="flex flex-col gap-[10px]">
             <button
               type="button"
@@ -121,7 +107,7 @@ export default function S03Source({
                 />
               ) : (
                 <>
-                  <h1 className="m-0 text-[clamp(26px,2.1vw,32px)] leading-[1.15] font-bold tracking-[-0.022em] text-[#1d1813]">
+                  <h1 ref={headingRef} tabIndex={-1} className="m-0 text-[clamp(26px,2.1vw,32px)] leading-[1.15] font-bold tracking-[-0.022em] text-[#1d1813] focus:outline-none">
                     {title}
                   </h1>
                   <button
@@ -306,12 +292,13 @@ export default function S03Source({
               </div>
             </div>
           )}
+          </div>
         </motion.div>
 
         {/* Right 68% Exam Manuscript Sheet */}
         <motion.div
-          variants={sheetRightVariants}
-          className="col-span-8 min-h-0 h-full rounded-[22px] bg-[#fbf7ee] shadow-[0_3px_10px_rgba(29,24,19,0.04),0_18px_42px_rgba(175,142,104,0.18)] flex flex-col overflow-hidden z-10"
+          variants={instant ? steadySourcePane : sourceArrival ? sourcePaneReveal('right') : sheetRightVariants}
+          className="source-reader col-span-8 min-h-0 rounded-[22px] bg-[#fbf7ee] shadow-[0_3px_10px_rgba(29,24,19,0.04),0_18px_42px_rgba(175,142,104,0.18)] flex flex-col overflow-hidden z-10"
         >
           <div className="h-[62px] px-[clamp(22px,2.4vw,34px)] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-[14px]">
@@ -332,7 +319,7 @@ export default function S03Source({
             </div>
 
             <motion.button
-              layoutId={canConfirm && !showIncompleteAlert ? 'atelier-cobalt-cta' : undefined}
+              layoutId={canConfirm && !showIncompleteAlert && !(sourceArrival && !sourceComplete) ? 'atelier-cobalt-cta' : undefined}
               transition={CTA_LAYOUT_TRANSITION}
               type="button"
               onClick={handleConfirmClick}

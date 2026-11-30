@@ -43,7 +43,7 @@ export default function S02Library({
   onOpenExam,
   onNavigate,
 }) {
-  const { instant, arrivalComplete } = useStageTransition();
+  const { instant, arrivalComplete, sourceArrival } = useStageTransition();
   const present = useIsPresent();
   const headingRef = useRef(null);
   const [entering, setEntering] = useState(arrival && !instant);
@@ -104,22 +104,24 @@ export default function S02Library({
       </motion.div>
 
       <div className="w-full h-full px-[clamp(28px,5vw,72px)] pt-[clamp(92px,13.5vh,128px)] pb-[clamp(18px,3vh,32px)] grid grid-cols-12 gap-[clamp(24px,3.5vw,48px)] min-h-0">
-        {/* Left 36% Column: Title, Cobalt Primary CTA & Bottom 3D Accordion Fan */}
+        {/* Five tracks give the low accordion fan enough visual height. */}
         <motion.div
           variants={arrival || instant ? steadyColumn : sheetLeftVariants}
-          className="col-span-4 flex flex-col justify-between min-h-0 z-10"
+          exit={sourceArrival ? { opacity: 1, x: 0, y: 0 } : undefined}
+          data-library-column
+          className="col-span-5 flex flex-col justify-between min-h-0 z-10"
         >
-          <motion.div variants={arrival ? libraryReveal(LIBRARY_TIMING.heading, instant) : undefined} className="pt-[clamp(8px,2.5vh,28px)] flex flex-col items-start gap-[20px]">
+          <motion.div data-library-controls variants={arrival ? libraryReveal(LIBRARY_TIMING.heading, instant) : undefined} className="pt-[clamp(8px,2.5vh,28px)] flex flex-col items-start gap-[20px]">
             <h1 ref={headingRef} tabIndex={-1} className="m-0 text-[clamp(32px,2.8vw,42px)] leading-[1.12] font-bold tracking-[-0.025em] text-[#1d1813] focus:outline-none">
               Thư viện đề
             </h1>
 
             {visibleExams.length > 0 && (
               <motion.button
-                layoutId={arrival ? undefined : 'atelier-cobalt-cta'}
+                layoutId={arrival || sourceArrival ? undefined : 'atelier-cobalt-cta'}
                 transition={CTA_LAYOUT_TRANSITION}
                 type="button"
-                onClick={onCreateNew}
+                onClick={event => onCreateNew({ instant: event.detail === 0 })}
                 className="atelier-btn-cobalt h-[48px] px-[24px] rounded-full inline-flex items-center justify-center gap-[10px] text-[15px] font-semibold border-0 cursor-pointer"
               >
                 <Plus className="w-[18px] h-[18px]" strokeWidth={2.2} />
@@ -131,10 +133,12 @@ export default function S02Library({
           <div data-library-paper-anchor aria-hidden="true" className="pointer-events-none w-[clamp(240px,28vw,410px)] max-w-full max-h-[28vh] aspect-video shrink-0" />
         </motion.div>
 
-        {/* Right 64% Column: Search, Tabs & Wide Paper Folios */}
+        {/* Seven tracks retain the search, tabs and wide paper folios. */}
         <motion.div
           variants={arrival || instant ? steadyColumn : sheetRightVariants}
-          className="col-span-8 min-h-0 h-full flex flex-col z-10"
+          exit={sourceArrival ? { opacity: 1, x: 0, y: 0, scale: 1 } : undefined}
+          data-library-list
+          className="col-span-7 min-h-0 h-full flex flex-col z-10"
         >
           <motion.div variants={arrival ? libraryReveal(LIBRARY_TIMING.toolbar, instant, 'y', 10) : undefined} className="flex items-center justify-between border-b border-[#1d1813]/10 shrink-0">
             <label className="flex items-center gap-[10px] pb-[12px] pt-[8px] flex-1 max-w-[320px]">
@@ -218,10 +222,10 @@ export default function S02Library({
                 </p>
               </div>
               <motion.button
-                layoutId={arrival ? undefined : 'atelier-cobalt-cta'}
+                layoutId={arrival || sourceArrival ? undefined : 'atelier-cobalt-cta'}
                 transition={CTA_LAYOUT_TRANSITION}
                 type="button"
-                onClick={onCreateNew}
+                onClick={event => onCreateNew({ instant: event.detail === 0 })}
                 className="atelier-btn-cobalt mt-[6px] h-[48px] rounded-full px-[24px] inline-flex items-center gap-[10px] text-[15px] font-semibold border-0 cursor-pointer"
               >
                 <Plus className="w-[17px] h-[17px]" />
@@ -244,7 +248,7 @@ export default function S02Library({
                   <div className="flex flex-col gap-[8px] min-w-0 pr-[24px]">
                     <button
                       type="button"
-                      onClick={() => onOpenExam(item)}
+                      onClick={event => onOpenExam(item, { instant: event.detail === 0 })}
                       className="text-left text-[18px] leading-[1.3] font-semibold tracking-[-0.108px] text-[#1d1813] hover:text-[#304c9d] transition-colors bg-transparent border-0 p-0 cursor-pointer truncate"
                     >
                       {item.title}
@@ -264,7 +268,7 @@ export default function S02Library({
                   <div className="flex items-center gap-[16px] shrink-0">
                     <button
                       type="button"
-                      onClick={() => onOpenExam(item)}
+                      onClick={event => onOpenExam(item, { instant: event.detail === 0 })}
                       className={`inline-flex items-center gap-[7px] px-[6px] py-[8px] text-[14px] bg-transparent border-0 cursor-pointer transition-transform group-hover:translate-x-[2px] ${
                         item.status === 'draft'
                           ? 'font-semibold text-[#1d1813]'
@@ -338,9 +342,9 @@ export default function S02Library({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={(event) => {
                       setDrawerOpen(false);
-                      onCreateNew();
+                      onCreateNew({ instant: event.detail === 0 });
                     }}
                     className="flex items-center gap-[12px] rounded-[12px] px-[14px] py-[12px] text-[14.5px] font-medium text-[#48443b] hover:bg-[#f7f3e8] bg-transparent border-0 cursor-pointer text-left"
                   >

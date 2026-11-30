@@ -9,7 +9,7 @@ export const PAPER_SAMPLE_INDICES = Object.freeze(Array.from({ length: PAPER_VID
 
 // Monotone Hermite timing: zero endpoint velocity, shared velocity at each join.
 // CSS x controls 1/3 and 2/3 make each segment linear in time, not in distance.
-function motionProfile(stops) {
+export function motionProfile(stops) {
   const slopes = stops.slice(1).map(([t, p], i) => (p - stops[i][1]) / (t - stops[i][0]));
   const points = stops.map(([at, progress], i) => {
     let velocity = 0;

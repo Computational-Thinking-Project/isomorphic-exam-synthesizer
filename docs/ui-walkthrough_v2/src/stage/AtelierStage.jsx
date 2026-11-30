@@ -1,7 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState, useCallback, useLayoutEffect } from 'react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import { StageTransitionContext, useStageTransition } from './StageTransitionContext.jsx';
 import FlowPaperLayer from './FlowPaperLayer.jsx';
+import SourcePaperLayer from './SourcePaperLayer.jsx';
+import { shouldPlaySource } from './sourcePaperState.js';
 import { ArrowLeft, Check } from 'lucide-react';
 import logoImg from '../../assets/brand/logo-exam-mirror.png';
 import {
@@ -15,13 +17,15 @@ const neutralScreen = { enter: { opacity: 1, x: 0 }, center: { opacity: 1, x: 0 
 const loginScreen = { ...stageScreenVariants,
   exit: { opacity: 0, x: 0, transition: { duration: 0.22, ease: PAPER_EASE } } };
 const instantScreen = { ...neutralScreen, exit: { opacity: 0, x: 0, transition: { duration: 0 } } };
+const sourceStage = { enter: { opacity: 1, x: 0 }, center: { opacity: 1, x: 0 },
+  exit: { opacity: 0, x: 0, transition: { duration: .12, ease: PAPER_EASE } } };
 
 function StageScreen({ children, screen, arrival, instant, ...props }) {
   const present = useIsPresent();
   const transitionState = useStageTransition();
   return <motion.div {...props}
     data-stage-view={screen} data-stage-present={present ? 'true' : 'false'}
-    variants={instant || transitionState.instant ? instantScreen : screen === 'S01' ? loginScreen : arrival ? neutralScreen : stageScreenVariants}
+    variants={instant || transitionState.instant ? instantScreen : transitionState.sourceArrival ? sourceStage : screen === 'S01' ? loginScreen : arrival ? neutralScreen : stageScreenVariants}
     inert={present ? undefined : ''} aria-hidden={present ? undefined : true}
     style={{ pointerEvents: present ? undefined : 'none' }}
     className="absolute inset-0 w-full h-full">{children}</motion.div>;
@@ -40,6 +44,21 @@ export default function AtelierStage({
   const reduced = useReducedMotion();
   const libraryArrival = screen === 'S02' && navigation.from === 'S01';
   const instant = Boolean(reduced || navigation.instant);
+  const [libraryPhase, setLibraryPhase] = useState({ key: null, phase: 'still' });
+  const [sourcePhase, setSourcePhase] = useState({ key: null, phase: 'still' });
+  const [sourceStartKey, setSourceStartKey] = useState(null);
+  const lastLibraryReady = useRef(false);
+  const onLibraryState = useCallback((key, phase) => setLibraryPhase({ key, phase }), []);
+  const onSourceState = useCallback((key, phase) => setSourcePhase({ key, phase }), []);
+  const onSourceStartReady = useCallback(key => setSourceStartKey(key), []);
+  const libraryReady = !libraryArrival || instant || libraryPhase.key === screenKey && ['ended', 'fallback'].includes(libraryPhase.phase);
+  const sourceArrival = screen === 'S03' && navigation.from === 'S02';
+  const playSource = shouldPlaySource({ screen, from: navigation.from, instant, libraryReady: lastLibraryReady.current });
+  const sourceComplete = !playSource || sourcePhase.key === screenKey && ['ended', 'fallback'].includes(sourcePhase.phase);
+  useLayoutEffect(() => {
+    if (screen === 'S02') lastLibraryReady.current = libraryReady;
+    else if (screen !== 'S03') lastLibraryReady.current = false;
+  }, [screen, screenKey, libraryReady]);
   const isWarmDesk = screen === 'S04' || screen === 'S05' || screen === 'SUMMARY';
   const showFlowHeader = screen === 'S04' || screen === 'S05' || screen === 'SUMMARY';
   const showPersistentBrand = screen === 'S00' || screen === 'S01' || screen === 'S02';
@@ -72,7 +91,7 @@ export default function AtelierStage({
   const activeStep = screen === 'SUMMARY' ? 3 : screen === 'S04' || screen === 'S05' ? 2 : 1;
 
   return (
-    <StageTransitionContext.Provider value={{ libraryArrival, instant, arrivalComplete: true }}>
+    <StageTransitionContext.Provider value={{ libraryArrival, instant, arrivalComplete: true, sourceArrival, sourceComplete }}>
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         <div
@@ -158,7 +177,11 @@ export default function AtelierStage({
           </div>
 
           <FlowPaperLayer stageRef={rootRef} screen={screen} screenKey={screenKey}
-            from={navigation.from} instant={instant} />
+            from={navigation.from} instant={instant} onLibraryState={onLibraryState}
+            landingReady={sourceStartKey === screenKey} />
+          <SourcePaperLayer stageRef={rootRef} screen={screen} screenKey={screenKey}
+            enabled={screen !== 'S02' || libraryReady} requested={playSource}
+            instant={instant} onState={onSourceState} onStartReady={onSourceStartReady} />
           {/* Fluid Centered Desktop Stage (1:1 crisp native typography) */}
           <div className="relative mx-auto w-full max-w-[1440px] h-full">
             {/* Persistent Shared Brand Logo (S00 -> S01 -> S02) */}

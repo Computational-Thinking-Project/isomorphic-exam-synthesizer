@@ -3,12 +3,15 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { PAPER_TRANSITION_MS, PAPER_VIDEO_FPS, PAPER_VIDEO_FRAMES, PAPER_SAMPLE_INDICES } from '../src/stage/paperTiming.js';
+import { SOURCE_PAPER_INDICES, SOURCE_PAPER_TIMESTAMPS, SOURCE_PAPER_CROP, SOURCE_PAPER_DURATION_MS } from '../src/stage/sourcePaperTiming.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
 const REQUIRED_ASSETS = [
+  'assets/motion/s02-s03/ui-alpha-v004/manifest.json',
+  ...SOURCE_PAPER_INDICES.map(n => `assets/motion/s02-s03/ui-alpha-v004/frame-${String(n).padStart(4, '0')}.webp`),
   'assets/motion/s01-s02/ui-alpha-v001/manifest.json',
   'assets/motion/s01-s02/frames-alpha-v001/frame-0000.webp',
   ...PAPER_SAMPLE_INDICES.map(index => `assets/motion/s01-s02/ui-alpha-v001/frame-${String(index).padStart(4, '0')}.webp`),
@@ -156,10 +159,45 @@ if (!fs.existsSync(previewPath)) {
   const retired = JSON.parse(fs.readFileSync(path.join(rootDir,
     'reviews/asset-prune-20261129/retired-ui-v003-manifest.json'), 'utf8'));
   const retiredPosters = new Set(retired.files.filter(file => file.name.endsWith('.webp')).map(file => file.sha256));
+  const inlineWebpHashes = new Set();
   for (const match of preview.matchAll(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g)) {
     const hash = crypto.createHash('sha256').update(Buffer.from(match[1], 'base64')).digest('hex');
+    inlineWebpHashes.add(hash);
     if (retiredPosters.has(hash)) { console.error('FAIL: Opaque legacy poster still embedded'); failed = true; }
   }
+  const newDir = path.join(rootDir, 'assets/motion/s02-s03/ui-alpha-v004');
+  const newSourceDir = path.join(rootDir, 'assets/motion/s02-s03/frames-alpha-v001');
+  const newManifest = JSON.parse(fs.readFileSync(path.join(newDir, 'manifest.json')));
+  const newSourceBytes = fs.readFileSync(path.join(newSourceDir, 'manifest.json'));
+  const newSource = JSON.parse(newSourceBytes);
+  const eq = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+  if (newManifest.frameCount !== SOURCE_PAPER_INDICES.length || newManifest.durationMs !== SOURCE_PAPER_DURATION_MS ||
+      newManifest.width !== 1440 || newManifest.height !== 350 || !eq(newManifest.crop, SOURCE_PAPER_CROP) ||
+      !eq(newManifest.timestamps, SOURCE_PAPER_TIMESTAMPS) ||
+      !eq(newManifest.files.map(f => f.sourceIndex), SOURCE_PAPER_INDICES) ||
+      !eq(newManifest.files.map(f => f.atMs), SOURCE_PAPER_TIMESTAMPS) ||
+      newManifest.decodedRgbaBytes !== SOURCE_PAPER_INDICES.length*1440*350*4 ||
+      // Dense rolling adds41real source crops; bounded encoded packet11MB.
+      newManifest.totalBytes > 11000000 ||
+      newManifest.totalBytes !== newManifest.files.reduce((total, file) => total + file.bytes, 0) ||
+      crypto.createHash('sha256').update(newSourceBytes).digest('hex') !== newManifest.sourceManifestSha256) {
+    console.error('FAIL: S02/S03 sequence, crop, timestamps or source manifest mismatch'); failed = true;
+  }
+  for (const frame of newManifest.files) {
+    const source = newSource.frames.find(f => f.index === frame.sourceIndex);
+    const bytes = fs.readFileSync(path.join(newDir, frame.name));
+    const sourceBytes = fs.readFileSync(path.join(newSourceDir, frame.name));
+    const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+    if (!source || source.sha256 !== frame.sourceSha256 ||
+        crypto.createHash('sha256').update(sourceBytes).digest('hex') !== frame.sourceSha256 ||
+        hash !== frame.sha256 || bytes.length !== frame.bytes || !inlineWebpHashes.has(hash)) {
+      console.error(`FAIL: S02/S03 source or embedded frame mismatch ${frame.name}`); failed = true;
+    }
+  }
+  if (newSource.frames.some(frame => inlineWebpHashes.has(frame.sha256))) {
+    console.error('FAIL: Full 300-frame S02/S03 source must not be embedded'); failed = true;
+  }
+  console.log(`Checked${SOURCE_PAPER_INDICES.length}source-registered S02/S03 frames, per-pose timestamps and${SOURCE_PAPER_DURATION_MS}ms deadline.`);
   if (/<script[^>]+src=|<script[^>]+type=["']module/i.test(preview)) {
     console.error('FAIL: PREVIEW must not require an external/module script'); failed = true;
   }

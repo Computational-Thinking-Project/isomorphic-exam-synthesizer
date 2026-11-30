@@ -1,4 +1,5 @@
 import { PAPER_TRANSITION_MS, PAPER_HERO_MOVE_MS, PAPER_HERO_MOTION, PAPER_FOLD_MOTION, PAPER_VIDEO_FPS, PAPER_VIDEO_FRAMES } from './paperTiming.js';
+import { fitEntryLandingRect, readLibraryPaperLayout } from './sourcePaperLayout.js';
 
 // The owner retains one decoded set through S01/S02, then releases it on exit.
 export function loadPaperFrames(urls, { Image: ImageType = globalThis.Image, concurrency = 3 } = {}) {
@@ -46,7 +47,15 @@ export function paintPaperFrame(canvas, frame) {
 }
 
 // Paint decoded alpha frames against the navigation clock, never a decode clock.
+export function paperFrameAt(elapsed, { timestamps, fps = PAPER_VIDEO_FPS, frameCount = PAPER_VIDEO_FRAMES } = {}) {
+  if (!timestamps) return Math.min(frameCount - 1, Math.max(0, Math.floor(elapsed * fps / 1000)));
+  let lo = 0, hi = timestamps.length;
+  while (lo < hi) { const mid = (lo + hi) >>> 1; if (timestamps[mid] <= elapsed) lo = mid + 1; else hi = mid; }
+  return Math.max(0, lo - 1);
+}
+
 export function createPaperPlayback({ framesReady, drawFrame, onState, startedAt,
+  sequence = { durationMs: PAPER_TRANSITION_MS, frameCount: PAPER_VIDEO_FRAMES, fps: PAPER_VIDEO_FPS },
   document: doc = globalThis.document,
   setTimer = globalThis.setTimeout,
   clearTimer = globalThis.clearTimeout,
@@ -54,6 +63,10 @@ export function createPaperPlayback({ framesReady, drawFrame, onState, startedAt
   requestFrame = callback => globalThis.requestAnimationFrame(callback),
   cancelFrame = id => globalThis.cancelAnimationFrame(id),
 } = {}) {
+  const { durationMs, frameCount, timestamps } = sequence;
+  const valid = Number.isFinite(durationMs) && durationMs > 0 && Number.isInteger(frameCount) && frameCount > 0 &&
+    (!timestamps || timestamps.length === frameCount && timestamps[0] === 0 &&
+      timestamps.every((t, i) => Number.isFinite(t) && t >= 0 && t < durationMs && (!i || t > timestamps[i - 1])));
   let disposed = false, active = false, started = false, painted = false;
   let timer, raf, deadline = 0, frames, last = -1, phase;
   const emit = state => { if (!disposed && phase !== state) { phase = state; onState?.(state); } };
@@ -63,11 +76,11 @@ export function createPaperPlayback({ framesReady, drawFrame, onState, startedAt
   const tick = () => {
     raf = undefined;
     if (!active || disposed) return;
-    const elapsed = PAPER_TRANSITION_MS - (deadline - now());
-    if (elapsed >= PAPER_TRANSITION_MS) { finish(painted ? 'ended' : 'fallback'); return; }
+    const elapsed = durationMs - (deadline - now());
+    if (elapsed >= durationMs) { finish(painted ? 'ended' : 'fallback'); return; }
     if (doc?.hidden) { if (painted) emit('paused'); return; }
     if (!frames) return;
-    const index = Math.min(frames.length - 1, Math.max(0, Math.floor(elapsed * PAPER_VIDEO_FPS / 1000)));
+    const index = paperFrameAt(elapsed, sequence);
     try { if (index !== last) { drawFrame(frames[index], index); last = index; painted = true; } }
     catch { finish('fallback'); return; }
     emit('playing'); raf = requestFrame(tick);
@@ -78,14 +91,15 @@ export function createPaperPlayback({ framesReady, drawFrame, onState, startedAt
     start() {
       if (disposed || started) return;
       started = active = true;
-      deadline = (startedAt ?? now()) + PAPER_TRANSITION_MS;
+      if (!valid) { finish('fallback'); return; }
+      deadline = (startedAt ?? now()) + durationMs;
       const remaining = deadline - now();
       if (remaining <= 0) { finish('fallback'); return; }
       timer = setTimer(() => finish(painted ? 'ended' : 'fallback'), remaining);
       emit('loading');
       Promise.resolve(framesReady).then(loaded => {
         if (!active || disposed) return;
-        if (!loaded || loaded.length !== PAPER_VIDEO_FRAMES || loaded.filter(Boolean).length !== PAPER_VIDEO_FRAMES) { finish('fallback'); return; }
+        if (!loaded || loaded.length !== frameCount || loaded.filter(Boolean).length !== frameCount) { finish('fallback'); return; }
         frames = loaded; tick();
       }).catch(() => finish('fallback'));
     },
@@ -125,12 +139,13 @@ export function fitHeroPaperRect({ x, y, width, height }) {
     width: 960 * scale, height: 540 * scale };
 }
 
-export function paperPresentation({ screen, screenKey, from, instant, playback }) {
+export function paperPresentation({ screen, screenKey, from, instant, playback, landingReady = true }) {
   const visible = screen === 'S00' || screen === 'S01' || screen === 'S02';
   const requested = screen === 'S02' && from === 'S01' && !instant;
   const phase = !requested ? 'still' : playback.key === screenKey ? playback.phase : 'loading';
+  const holdLanding = requested && ['ended', 'fallback'].includes(phase) && !landingReady;
   return { visible, requested, phase, start: screen === 'S00' || screen === 'S01' || requested && !['still', 'ended', 'fallback'].includes(phase),
-    showMotion: requested && (phase === 'playing' || phase === 'paused') };
+    holdLanding, showMotion: requested && (phase === 'playing' || phase === 'paused') };
 }
 
 export function paperMoveKeyframes(previous, target, profile) {
@@ -148,8 +163,9 @@ export function mountPaperPlacement({ stage, element, anchor, requested, previou
     let x = 0, y = 0;
     for (let node = anchor; node && node !== stage; node = node.offsetParent) { x += node.offsetLeft; y += node.offsetTop; }
     const fit = kind === 'hero' ? fitHeroPaperRect : kind === 'login' ? fitLoginPaperRect : fitPaperRect;
-    const rect = fit({ x, y, width: anchor.clientWidth, height: anchor.clientHeight,
-      viewportHeight: stage.clientHeight || y + anchor.clientHeight });
+    const rect = kind === 'landing' ? fitEntryLandingRect(readLibraryPaperLayout(stage))
+      : fit({ x, y, width: anchor.clientWidth, height: anchor.clientHeight,
+        viewportHeight: stage.clientHeight || y + anchor.clientHeight });
     if (!rect.width || !rect.height) return;
     if (previous && ['x', 'y', 'width', 'height'].every(key => Math.abs(previous[key] - rect[key]) < .1)) { first = false; return; }
     animation?.cancel();
@@ -166,6 +182,10 @@ export function mountPaperPlacement({ stage, element, anchor, requested, previou
   measure();
   const observer = Observer ? new Observer(measure) : null;
   observer?.observe(stage); observer?.observe(anchor); win?.addEventListener('resize', measure);
+  if (kind === 'landing') for (const selector of ['[data-library-column]', '[data-library-controls]']) {
+    const node = stage.querySelector?.(`[data-stage-present="true"] ${selector}`);
+    if (node) observer?.observe(node);
+  }
   return () => {
     // A reversed navigation starts from the visible pose, rather than the old target.
     if (animation && animation.playState !== 'finished' && element.getBoundingClientRect && stage.getBoundingClientRect) {

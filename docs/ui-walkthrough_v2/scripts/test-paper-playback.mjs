@@ -1,16 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPaperPlayback, loadPaperFrames, paintPaperFrame, fitPaperRect, fitLoginPaperRect, fitHeroPaperRect, mountPaperPlacement, paperPresentation, paperMoveKeyframes } from '../src/stage/paperPlayback.js';
+import { createPaperPlayback, loadPaperFrames, paintPaperFrame, fitPaperRect, fitLoginPaperRect, fitHeroPaperRect, mountPaperPlacement, paperPresentation, paperMoveKeyframes, paperFrameAt } from '../src/stage/paperPlayback.js';
+import { SOURCE_PAPER_SEQUENCE, SOURCE_PAPER_INDICES, SOURCE_PAPER_TIMESTAMPS, SOURCE_PAPER_PLACEMENT, SOURCE_PAPER_EDGE_PLACEMENT, SOURCE_PAPER_OPENING_TIMESTAMPS, SOURCE_PAPER_ROLL_PROFILE, SOURCE_PAPER_ROLL_START_MS } from '../src/stage/sourcePaperTiming.js';
+import { fitSourcePaperRect, fitLibraryPaperRect, readLibraryPaperLayout, fitEntryLandingRect, mountSourcePaperPlacement, sourcePlacementKeyframes } from '../src/stage/sourcePaperLayout.js';
+import { sourcePaperPresentation, shouldPlaySource, sourceCanvasVisible } from '../src/stage/sourcePaperState.js';
 import { PAPER_TRANSITION_MS, PAPER_HERO_MOVE_MS, PAPER_VIDEO_FRAMES, PAPER_HERO_MOTION, PAPER_FOLD_MOTION, paperMoveProgress } from '../src/stage/paperTiming.js';
 
 const frames = Array.from({ length: PAPER_VIDEO_FRAMES }, (_, index) => ({ index }));
 const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 function deferred() { let resolve, reject; const promise = new Promise((a,b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
-function setup({ ready = Promise.resolve(frames), draw, startedAt } = {}) {
+function setup({ ready = Promise.resolve(frames), draw, startedAt, sequence } = {}) {
   const doc = new EventTarget(); doc.hidden = false;
   let time = 0, id = 0;
   const timers = new Map(), rafs = new Map(), states = [], painted = [];
-  const controller = createPaperPlayback({ framesReady: ready, document: doc, now: () => time, startedAt,
+  const controller = createPaperPlayback({ framesReady: ready, document: doc, now: () => time, startedAt, sequence,
     onState: state => states.push(state), drawFrame: (frame, index) => { draw?.(frame,index); painted.push(index); },
     setTimer: (fn, delay) => { timers.set(++id, { fn, at: time + delay }); return id; }, clearTimer: n => timers.delete(n),
     requestFrame: fn => { rafs.set(++id, fn); return id; }, cancelFrame: n => rafs.delete(n) });
@@ -319,4 +322,280 @@ test('login placement reads the full viewport height while leaving hero and libr
   assert.deepEqual(rect,fitLoginPaperRect({x:79.2,y:374,width:726.6,height:504.4,viewportHeight:915}));stop();
   const normal=mountPaperPlacement({stage,anchor,element,requested:false,onRect:r=>{rect=r},Observer:null,window:new EventTarget()});
   assert.deepEqual(rect,fitPaperRect({x:79.2,y:374,width:726.6,height:504.4}));normal();
+});
+
+const sourceFrames = SOURCE_PAPER_INDICES.map(index => ({ index }));
+function setupSource(options = {}) {
+  return setup({ ready: Promise.resolve(sourceFrames), sequence: SOURCE_PAPER_SEQUENCE, ...options });
+}
+
+test('source sequence paints93timestamped poses through7000ms without assuming uniform30fps',async()=>{
+  const c=setupSource();c.controller.start();await flush();
+  for(const at of SOURCE_PAPER_TIMESTAMPS.slice(1))c.tickAt(at+.001);
+  assert.deepEqual(c.painted,Array.from({length:93},(_,i)=>i));
+  assert.equal(SOURCE_PAPER_TIMESTAMPS[1],185.81);
+  assert.equal(SOURCE_PAPER_INDICES[c.painted.at(-1)],299);
+  c.tickAt(6999);assert.equal(c.states.at(-1),'playing');assert.equal(c.painted.length,93);c.tickAt(7000);
+  assert.equal(c.states.at(-1),'ended');assert.equal(c.timers.size,0);assert.equal(c.rafs.size,0);c.controller.dispose();
+});
+test('source timestamps preserve pose budgets, ordered frames and the explicit stable window',()=>{
+  assert.equal(SOURCE_PAPER_TIMESTAMPS.length,93);assert.equal(new Set(SOURCE_PAPER_INDICES).size,93);
+  SOURCE_PAPER_TIMESTAMPS.slice(1).forEach((at,i)=>assert.ok(at-SOURCE_PAPER_TIMESTAMPS[i]>=17-1e-6));
+  assert.equal(paperFrameAt(185.809,SOURCE_PAPER_SEQUENCE),0);
+  assert.equal(paperFrameAt(185.81,SOURCE_PAPER_SEQUENCE),1);
+  assert.equal(paperFrameAt(1081.08,SOURCE_PAPER_SEQUENCE),SOURCE_PAPER_INDICES.indexOf(120));
+  assert.equal(paperFrameAt(SOURCE_PAPER_ROLL_START_MS,SOURCE_PAPER_SEQUENCE),SOURCE_PAPER_INDICES.indexOf(150));
+  assert.equal(paperFrameAt(6999,SOURCE_PAPER_SEQUENCE),92);
+  assert.equal(7000-SOURCE_PAPER_TIMESTAMPS.at(-1),2400);
+  assert.equal(SOURCE_PAPER_INDICES.filter(i=>i<150).length,16);
+  assert.deepEqual(SOURCE_PAPER_INDICES.filter(i=>i>=150&&i<=225),Array.from({length:76},(_,i)=>150+i));
+  assert.deepEqual(SOURCE_PAPER_TIMESTAMPS.slice(0,17),SOURCE_PAPER_OPENING_TIMESTAMPS);
+});
+test('dense rolling fills each source step within100ms and keeps stable-window paints unchanged',async()=>{
+  const times=SOURCE_PAPER_TIMESTAMPS.slice(16,-1);
+  assert.equal(times.length,76);
+  times.slice(1).forEach((at,i)=>assert.ok(at-times[i]>17&&at-times[i]<100));
+  const c=setupSource();c.controller.start();await flush();
+  c.tickAt(4600);const paints=c.painted.length;
+  for(const at of [4700,5000,6000,6999])c.tickAt(at);
+  assert.equal(c.painted.length,paints);assert.equal(c.painted.at(-1),92);
+  c.tickAt(7000);assert.equal(c.states.at(-1),'ended');c.controller.dispose();
+});
+test('source decode latency and dropped display callbacks join the timestamp clock without replay',async()=>{
+  const gate=deferred(),c=setupSource({ready:gate.promise,startedAt:-100});
+  c.controller.start();c.advance(SOURCE_PAPER_ROLL_START_MS-100+.001);gate.resolve(sourceFrames);await flush();
+  assert.deepEqual(c.painted,[SOURCE_PAPER_INDICES.indexOf(150)]);
+  c.tickAt(SOURCE_PAPER_TIMESTAMPS[SOURCE_PAPER_INDICES.indexOf(200)]-100+.001);
+  assert.equal(c.painted.at(-1),SOURCE_PAPER_INDICES.indexOf(200));
+  c.tickAt(6900);assert.equal(c.states.at(-1),'ended');assert.equal(c.timers.size,0);c.controller.dispose();
+});
+
+test('rolling tail retains its moving poses before the explicit stable endpoint window',()=>{
+  const at=index=>SOURCE_PAPER_TIMESTAMPS[SOURCE_PAPER_INDICES.indexOf(index)];
+  assert.equal(at(188),2513.889);assert.equal(at(205),3127.778);assert.equal(at(225),4500);
+  assert.ok((at(225)-at(188))/(at(225)-at(150))>=.60);
+  assert.equal(at(299)-at(225),100);
+  const tail=SOURCE_PAPER_INDICES.filter(index=>index>=188&&index<=225);
+  assert.ok(tail.length>=14);assert.ok(tail.includes(218)&&tail.includes(222));
+  let last=0;for(let t=0;t<=SOURCE_PAPER_ROLL_PROFILE.at(-1).at;t++){
+    const p=paperMoveProgress(t,SOURCE_PAPER_ROLL_PROFILE);
+    assert.ok(p>=last-1e-9&&p>=0&&p<=1);last=p;
+  }
+  assert.equal(SOURCE_PAPER_ROLL_PROFILE[0].velocity,0);
+  assert.equal(SOURCE_PAPER_ROLL_PROFILE.at(-1).velocity,0);
+});
+test('expired source, malformed timestamps and failed or incomplete packs use a static endpoint',async()=>{
+  for(const ready of [null,sourceFrames.slice(1),new Array(93),Promise.reject(Error('decode'))]){
+    const c=setupSource({ready:Promise.resolve(ready)});c.controller.start();await flush();
+    assert.equal(c.states.at(-1),'fallback');assert.equal(c.painted.length,0);c.controller.dispose();
+  }
+  const expired=setupSource({startedAt:-7100});expired.controller.start();await flush();
+  assert.deepEqual(expired.states,['fallback']);assert.equal(expired.timers.size,0);expired.controller.dispose();
+  for(const timestamps of [[0,0],[-1,100],[0,1400],[0,NaN]]){
+    const c=setupSource({sequence:{durationMs:1400,frameCount:2,timestamps}});c.controller.start();await flush();
+    assert.deepEqual(c.states,['fallback']);assert.equal(c.timers.size,0);c.controller.dispose();
+  }
+});
+test('source hidden tab and disposal never extend the deadline or paint a late navigation',async()=>{
+  const c=setupSource();c.controller.start();await flush();c.hidden(true);c.advance(900);c.hidden(false);
+  assert.equal(c.painted.at(-1),paperFrameAt(900,SOURCE_PAPER_SEQUENCE));
+  c.hidden(true);c.jumpClock(60000);c.hidden(false);assert.equal(c.states.at(-1),'ended');c.controller.dispose();
+  const gate=deferred(),d=setupSource({ready:gate.promise});d.controller.start();d.controller.dispose();
+  const count=d.states.length;gate.resolve(sourceFrames);await flush();d.tickAt(6000);
+  assert.equal(d.states.length,count);assert.equal(d.painted.length,0);assert.equal(d.timers.size,0);
+});
+test('only a ready pointer arrival fromS02 plays source motion; direct/keyboard/rapid entry stays static',()=>{
+  const base={screen:'S03',from:'S02',instant:false,libraryReady:true};
+  assert.equal(shouldPlaySource(base),true);
+  for(const patch of [{from:null},{from:'S03'},{instant:true},{libraryReady:false},{screen:'S04'}])
+    assert.equal(shouldPlaySource({...base,...patch}),false);
+});
+test('source posters and cache ownership follow canonical endpoints and ignore stale playback keys',()=>{
+  const base={screen:'S03',screenKey:'S03-2',enabled:true,requested:true,instant:false,playback:{key:'S03-1',phase:'ended'}};
+  assert.equal(sourcePaperPresentation(base).phase,'loading');assert.equal(sourcePaperPresentation(base).start,true);
+  const active=sourcePaperPresentation({...base,playback:{key:'S03-2',phase:'playing'}});
+  assert.equal(active.playing,true);assert.equal(active.wantsFrames,true);
+  for(const phase of ['ended','fallback']){
+    const p=sourcePaperPresentation({...base,playback:{key:'S03-2',phase}});
+    assert.equal(p.start,false);assert.equal(p.playing,false);assert.equal(p.wantsFrames,false);assert.equal(p.requested,false);
+  }
+  const library=sourcePaperPresentation({...base,screen:'S02',requested:false});
+  assert.equal(library.start,true);assert.equal(library.wantsFrames,true);
+  assert.equal(sourcePaperPresentation({...base,screen:'S02',enabled:false}).visible,false);
+  assert.equal(sourcePaperPresentation({...base,instant:true}).start,false);
+  assert.equal(sourcePaperPresentation({...base,instant:true}).wantsFrames,false);
+  assert.equal(sourcePaperPresentation({...base,screen:'S04'}).visible,false);
+});
+test('a painted source canvas bridges poster decode without exposing a stale canvas on the next navigation',()=>{
+  const p={playing:false,screenKey:'S03-2',paintedKey:'S03-2',posterReady:false};
+  assert.equal(sourceCanvasVisible(p),true);
+  assert.equal(sourceCanvasVisible({...p,posterReady:true}),false);
+  assert.equal(sourceCanvasVisible({...p,screenKey:'S02-3'}),false);
+  assert.equal(sourceCanvasVisible({...p,paintedKey:null}),false);
+  assert.equal(sourceCanvasVisible({...p,playing:true,posterReady:true}),true);
+});
+test('larger source strip reaches the viewport edge and respects controls and screen limits',()=>{
+  for(const [width,height]of[[1366,650],[1366,768],[1440,900],[1440,915],[1920,1080]]){
+    const r=fitSourcePaperRect({width,height}),s=r.width/1440;
+    assert.ok(Math.abs(r.height/s-350)<1e-7);assert.ok(r.y>=height*.60);
+    assert.ok(r.y+r.height<=height-14+1e-7);assert.ok(r.x+r.width<=width+1e-7);
+    assert.equal(r.x,0);
+    assert.ok(Math.abs(r.height-height*.36)<1e-7);
+    assert.ok(s<=1.15);
+    const safe=fitSourcePaperRect({width,height,safeTop:height*.76});
+    assert.ok(safe.y>=height*.76+12-1e-7);assert.ok(safe.width<=r.width);
+  }
+});
+test('entry landing registers the paper left edge, visible height and foot to the canonicalS02 pose',()=>{
+  for(const [width,height]of[[1366,650],[1440,915],[1920,1080]]){
+    const r=fitLibraryPaperRect({width,height}),s=r.width/1440,p=fitEntryLandingRect({width,height}),old=p.width/960;
+    assert.ok(Math.abs(p.x-(r.x+110*s))<1e-7);
+    assert.ok(Math.abs(p.y+16*old-(r.y+60*s))<1e-7);
+    assert.ok(Math.abs(p.y+507*old-(r.y+294*s))<1e-7);
+  }
+});
+
+test('larger library paper uses gutter space while keeping its shadow and list clear',()=>{
+  for(const [width,height] of [[1366,650],[1366,768],[1440,900],[1920,1080]]) {
+    const r=fitLibraryPaperRect({width,height}),s=r.width/1440;
+    const padding=Math.min(72,Math.max(28,width*.05)),gap=Math.min(48,Math.max(24,width*.035));
+    const column=(Math.min(width,1440)-2*padding-11*gap)*5/12+4*gap;
+    const left=Math.max(0,(width-1440)/2)+padding;
+    const listStart=left+column+gap,contentLeft=Math.max(0,(width-1440)/2);
+    const visibleLeft=r.x+110*s,visibleRight=r.x+652*s;
+    assert.ok(visibleLeft<left&&visibleLeft>=left-24-1e-7);
+    assert.ok(visibleRight<=listStart-16+1e-7);
+    // Measured alpha>=1 bbox[68,55,657,304] includes the soft shadow.
+    assert.ok(r.x+68*s>=contentLeft-1e-7);
+    assert.ok(r.x+657*s<=listStart-10);
+    assert.ok(542*s>column);
+    assert.ok(r.y+r.height<=height-14);assert.ok(Math.abs(r.width/r.height-1440/350)<1e-7);
+    if(height===650) assert.ok(542*s>=540&&542*s<=545);
+    if(width===1440) assert.ok(Math.abs(542*s-568)<1e-7);
+    // The seven-track list still has space for its bounded search plus tabs.
+    const listWidth=Math.min(width,1440)-2*padding-column-gap;
+    assert.ok(listWidth>=690);
+  }
+  const custom={width:1366,height:650,columnLeft:72,columnWidth:330,safeTop:430};
+  const limited=fitLibraryPaperRect(custom),s=limited.width/1440;
+  assert.ok(limited.y+60*s>=custom.safeTop+24-1e-7);
+  assert.ok(Math.abs(limited.x+110*s-48)<1e-7);
+});
+
+test('landing and still use the same measured column and controls, ignoring transient transforms',()=>{
+  const stage={clientWidth:1366,clientHeight:650};
+  const grid={offsetLeft:42,offsetTop:90,offsetParent:stage};
+  const column={offsetLeft:28,offsetTop:2,clientWidth:345,offsetParent:grid};
+  const controls={offsetLeft:0,offsetTop:12,offsetHeight:148,offsetParent:column};
+  const list={offsetLeft:430,offsetTop:2,clientWidth:700,offsetParent:grid};
+  stage.querySelector=selector=>selector.includes('column')?column:selector.includes('list')?list:controls;
+  const layout=readLibraryPaperLayout(stage);
+  assert.deepEqual(layout,{width:1366,height:650,columnLeft:70,columnWidth:345,safeTop:252,listLeft:472});
+  let rect;const element={style:{}};
+  const stop=mountSourcePaperPlacement({stage,element,screen:'S02',onRect:r=>rect=r,Observer:null,window:new EventTarget()});
+  assert.deepEqual(rect,fitLibraryPaperRect(layout));
+  assert.ok(rect.x+657*rect.width/1440<layout.listLeft-10);
+  const landing=fitEntryLandingRect(layout),oldScale=landing.width/960,s=rect.width/1440;
+  assert.ok(Math.abs(landing.x-(rect.x+110*s))<1e-7);
+  assert.ok(Math.abs(landing.y+507*oldScale-(rect.y+294*s))<1e-7);stop();
+});
+
+test('source placement starts at the S02 rectangle and settles by the1250ms roll entry',()=>{
+  const start=fitLibraryPaperRect({width:1366,height:650});
+  const end=fitSourcePaperRect({width:1366,height:650,safeTop:380});
+  const keys=sourcePlacementKeyframes(start,end);
+  const values=keys[0].transform.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g).map(Number);
+  assert.ok(Math.abs(end.x+values[0]-start.x)<1e-7);
+  assert.ok(Math.abs(end.y+values[1]-start.y)<1e-7);
+  assert.ok(Math.abs(end.width*values[2]-start.width)<1e-7);
+  assert.ok(Math.abs(end.height*values[2]-start.height)<1e-7);
+  assert.equal(keys.at(-1).transform,'none');assert.equal(SOURCE_PAPER_PLACEMENT.at(-1).at,1250);
+  let last=0;for(let at=0;at<=1400;at++) {
+    const p=paperMoveProgress(at,SOURCE_PAPER_PLACEMENT);
+    assert.ok(p>=last-1e-9&&p>=0&&p<=1);last=p;
+  }
+  assert.equal(paperMoveProgress(1250,SOURCE_PAPER_PLACEMENT),1);
+});
+
+test('horizontal placement reaches the viewport before the source ribbon first touches its edge',()=>{
+  const edgeAt=SOURCE_PAPER_EDGE_PLACEMENT.at(-1).at;
+  const firstPaperAt=SOURCE_PAPER_TIMESTAMPS[SOURCE_PAPER_INDICES.indexOf(105)];
+  assert.equal(edgeAt,912.5);assert.ok(edgeAt<firstPaperAt);
+  const settleAt=SOURCE_PAPER_PLACEMENT.at(-1).at;
+  for(const [width,height] of [[1366,650],[1440,900],[1920,1080]]) {
+    const start=fitLibraryPaperRect({width,height}),end=fitSourcePaperRect({width,height});
+    const keys=sourcePlacementKeyframes(start,end);
+    let previousX=start.x;
+    for(const key of keys.slice(0,-1)) {
+      const values=key.transform.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g).map(Number);
+      const x=end.x+values[0],at=key.offset*settleAt;
+      assert.ok(Math.abs(x)<=Math.abs(previousX)+1e-7);previousX=x;
+      if(at>=edgeAt-1e-7) assert.equal(x,0);
+    }
+    const edge=keys.find(key=>Math.abs(key.offset*settleAt-edgeAt)<1e-7);
+    assert.ok(edge);assert.notEqual(edge.transform,'none');
+  }
+});
+
+test('source FLIP joins the epoch; initial observer notification does not cancel it; resize settles once',()=>{
+  let callback,animation,options,plays=0,cancels=0,disconnected=false;
+  class Observer{constructor(fn){callback=fn}observe(){}disconnect(){disconnected=true}}
+  const stage={clientWidth:1366,clientHeight:650,querySelector:()=>null};
+  const element={style:{},animate(keys,opts){plays++;options=opts;animation={playState:'running',cancel(){cancels++}};return animation}};
+  const win=new EventTarget();
+  const stop=mountSourcePaperPlacement({stage,element,requested:true,
+    previousRect:fitLibraryPaperRect({width:1366,height:650}),startedAt:100,now:()=>300,Observer,window:win});
+  assert.equal(animation.currentTime,200);assert.equal(options.duration,1250);assert.equal(plays,1);
+  callback();assert.equal(cancels,0);
+  stage.clientHeight=768;callback();assert.equal(cancels,1);assert.equal(plays,1);
+  const target=fitSourcePaperRect({width:1366,height:768});
+  assert.equal(element.style.top,`${target.y}px`);stop();assert.equal(disconnected,true);
+  const prior=cancels;win.dispatchEvent(new Event('resize'));assert.equal(cancels,prior);
+});
+
+test('expired, direct and reduced source placement never start a late camera motion',()=>{
+  const stage={clientWidth:1440,clientHeight:900,querySelector:()=>null};
+  const element={style:{},animate(){assert.fail('unexpected animation')}};
+  for(const opts of [{requested:true,startedAt:0,now:()=>1500},{requested:false}]) {
+    const stop=mountSourcePaperPlacement({stage,element,previousRect:fitLibraryPaperRect({width:1440,height:900}),
+      ...opts,Observer:null,window:new EventTarget()});
+    assert.equal(element.style.width,`${fitSourcePaperRect({width:1440,height:900}).width}px`);stop();
+  }
+});
+
+test('entry keeps its endpoint until the canonical poster is ready without treating it as playing',()=>{
+  const base={screen:'S02',screenKey:'S02-new',from:'S01',instant:false,landingReady:false,
+    playback:{key:'S02-new',phase:'ended'}};
+  assert.equal(paperPresentation(base).holdLanding,true);
+  assert.equal(paperPresentation(base).showMotion,false);
+  assert.equal(paperPresentation({...base,landingReady:true}).holdLanding,false);
+  assert.equal(paperPresentation({...base,playback:{key:'S02-old',phase:'ended'}}).holdLanding,false);
+  assert.equal(paperPresentation({...base,instant:true}).holdLanding,false);
+  assert.equal(paperPresentation({...base,from:'S03'}).holdLanding,false);
+  assert.equal(paperPresentation({...base,playback:{key:'S02-new',phase:'fallback'}}).holdLanding,true);
+});
+
+test('leaving an in-flight source placement records its visible rectangle and cancels animation',()=>{
+  let snapshot,cancelled=false;
+  const stage={clientWidth:1366,clientHeight:650,querySelector:()=>null,
+    getBoundingClientRect:()=>({left:10,top:20}),scrollLeft:0,scrollTop:4};
+  const element={style:{},getBoundingClientRect:()=>({left:40,top:430,width:800,height:800*350/1440}),
+    animate(){return{playState:'running',cancel(){cancelled=true}}}};
+  const stop=mountSourcePaperPlacement({stage,element,requested:true,previousRect:fitLibraryPaperRect({width:1366,height:650}),
+    startedAt:0,now:()=>200,onRect:r=>snapshot=r,Observer:null,window:new EventTarget()});
+  stop();assert.equal(cancelled,true);assert.deepEqual(snapshot,{x:30,y:414,width:800,height:800*350/1440});
+});
+test('source placement uses untransformed layout offsets and responds to controls resizing with cleanup',()=>{
+  let callback,disconnected=false;
+  class Observer{constructor(fn){callback=fn}observe(){}disconnect(){disconnected=true}}
+  const stage={clientWidth:1366,clientHeight:650};
+  const parent={offsetTop:80,offsetParent:stage};
+  const controls={offsetTop:30,offsetHeight:350,offsetParent:parent};
+  stage.querySelector=()=>controls;
+  const element={style:{}},win=new EventTarget();
+  const stop=mountSourcePaperPlacement({stage,element,Observer,window:win});
+  let expected=fitSourcePaperRect({width:1366,height:650,safeTop:460});
+  assert.equal(element.style.top,`${expected.y}px`);assert.equal(element.style.visibility,'visible');
+  controls.offsetHeight=390;callback();expected=fitSourcePaperRect({width:1366,height:650,safeTop:500});
+  assert.equal(element.style.height,`${expected.height}px`);stop();assert.equal(disconnected,true);
 });
