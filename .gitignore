@@ -36,3 +36,6 @@ scratch/
 agents/
 .artifacts/
 outputs/blueprint/
+
+# Local walkthrough design plans
+/docs/ui-walkthrough_v2/plans/
