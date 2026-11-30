@@ -12,7 +12,9 @@
 
 ## Giai đoạn 1 — Chấm một đợt từ dữ liệu nhận diện mẫu
 
-Kết quả cần bàn giao là một luồng kiểm được từ chọn lượt đã duyệt đến xuất CSV. Đầu vào thay cho bộ nhận diện là danh sách phiếu JSON có số trang và trạng thái từng câu. Chỉ cấp dữ liệu mẫu qua test hoặc môi trường phát triển. Phần này có thể bắt đầu trước khi có mẫu in. Các API dưới đây là đề xuất cho PR triển khai.
+Hợp đồng đã triển khai và dữ liệu mẫu dùng lại trong kiểm thử nằm tại [Exam Grading API](../api/exam-grading.md).
+
+Kết quả cần bàn giao là một luồng kiểm được từ chọn lượt đã duyệt đến xuất CSV. Đầu vào thay cho bộ nhận diện là danh sách phiếu JSON có số trang và trạng thái từng câu. Chỉ cấp dữ liệu mẫu qua test hoặc môi trường phát triển. Phần này có thể bắt đầu trước khi có mẫu in.
 
 ### 1. Chốt dữ liệu mẫu và kết quả đối chiếu
 
@@ -64,4 +66,10 @@ Giai đoạn 1 có thể nghiệm thu logic chấm và luồng hiệu chỉnh b�
 - So kết quả với chấm tay trên ít nhất hai mã sau cả hai kiểu đảo. Thử lượt chưa duyệt, sai chủ sở hữu, thiếu snapshot, mã lạ, SBD trùng và số câu không khớp.
 - In mẫu thật, tô chì và scan bằng điện thoại lẫn máy scan. Thử SBD có số 0 đầu, phiếu xoay/nghiêng/cắt, tô mờ, tẩy, bỏ trống và tô nhiều. Đo độ chính xác, tỷ lệ sai không cảnh báo, tỷ lệ duyệt tay, thời gian mỗi trang và RAM đỉnh.
 - Kiểm PDF nhiều trang, thao tác hủy, sửa rồi chấm lại, CSV và đợt thứ hai trên cùng bộ đề. Xác nhận PDF và ảnh không xuất hiện trong lưu lượng mạng.
-- Draft này ghi kế hoạch và nguồn tham chiếu. Bằng chứng chạy sản phẩm và nghiệm thu bổ sung sau triển khai.
+
+## Bàn giao giai đoạn 1
+
+- Đã triển khai hàm chấm, API theo lượt và màn nhập JSON dùng trong môi trường phát triển. Mẫu JSON và cách chạy nằm trong [hợp đồng API](../api/exam-grading.md).
+- Trên Windows, `python -m pytest backend/tests/exporter -q` đạt 322 ca, bỏ qua 16 ca. HTTP test đi qua route và bộ đọc snapshot với DB giả lập. Kiểm trực tiếp điểm theo thứ tự in và quyền của chủ lượt.
+- `npm test` đạt 643 ca. Test màn duyệt chạy component React với HTTP giả lập, bao phủ SBD trùng, sửa phiếu, thử lại khi lỗi mạng, bỏ phản hồi cũ và điều kiện xuất. Ruff, mypy, frontend lint, frontend build và kiểm diff đã đạt.
+- Còn chờ kiểm trọn luồng trình duyệt với Supabase thật và snapshot EXT. Nhận diện PDF phụ thuộc bàn giao I-EXT-04.

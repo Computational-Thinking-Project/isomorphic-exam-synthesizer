@@ -1,3 +1,11 @@
+## DEC-OMR-001 · API chấm phiếu theo snapshot đã duyệt
+
+Ngày 30/11/2026. Đề xuất đã triển khai trên Draft PR #123, chờ review.
+
+- **Ngữ cảnh.** Kiểm luồng chấm, duyệt và xuất CSV trước khi EXT-03 giao PDF mẫu.
+- **Quyết định.** Thêm GET/POST grading theo session, dùng nguồn đáp án của Export. Gửi JSON phiếu, trả kết quả theo trang và lỗi cần duyệt. Màn nhập JSON dùng trong môi trường phát triển.
+- **Phạm vi.** Backend grading, màn duyệt frontend và cấu trúc dữ liệu thay thế bằng đầu ra nhận diện ở giai đoạn sau. [Hợp đồng và cách thử](api/exam-grading.md)
+
 ## PR #110 — Bounded batch retry and export request lifetime — 25/11/2026
 
 - F110-04 bổ sung recovery JSON/schema/tập version bằng prompt đầy đủ cùng feedback, giữ giới hạn ba schema failures và tổng bốn attempts. Không lưu một phần batch lỗi. Sửa mô tả fail-fast trước đó trong producer handoff; không thay contract/persistence hoặc orchestration.

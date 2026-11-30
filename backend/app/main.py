@@ -15,6 +15,7 @@ from app.api.routes import (
     generation_jobs,
     generation_snapshot,
     generation_stream,
+    grading,
     health,
     private_export,
     review,
@@ -224,3 +225,4 @@ app.include_router(source_artifacts.router, prefix="/api/sessions", tags=["Sourc
 app.include_router(review.router, prefix="/api/sessions", tags=["Review"])
 app.include_router(finalize.router, prefix="/api/sessions", tags=["Finalize"])
 app.include_router(private_export.router, prefix="/api/sessions", tags=["Export"])
+app.include_router(grading.router, prefix="/api/sessions", tags=["Grading"])
