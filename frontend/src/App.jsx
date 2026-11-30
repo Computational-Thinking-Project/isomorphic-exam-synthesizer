@@ -50,7 +50,7 @@ export function AppRoutes() {
 
 function SessionRoutes() {
   const path = useLocation().pathname;
-  const isEntry = path === '/' || path === '/login';
+  const isEntry = path === '/' || path === '/login' || path === '/dashboard';
   const [authMessage, setAuthMessage] = useState(null);
   const [authAttempt, setAuthAttempt] = useState(0);
   const setChecking = useAuthStore((state) => state.setChecking);
@@ -177,10 +177,12 @@ function SessionRoutes() {
         <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
           <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
           <Route path="/login" element={<LoginPage profileState={profileState} />} />
+          <Route element={<ProtectedRoute profileState={profileState} />}>
+            <Route path="/dashboard" element={<DashboardRoute />} />
+          </Route>
         </Route>
 
         <Route element={<ProtectedRoute profileState={profileState} />}>
-          <Route path="/dashboard" element={<DashboardRoute />} />
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path={STAGE1_ROUTE} element={<Stage1Route />} />

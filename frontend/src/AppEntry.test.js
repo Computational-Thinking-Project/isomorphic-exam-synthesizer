@@ -5,6 +5,7 @@ import { act, createElement, StrictMode } from 'react';
 import { useAuthStore } from './features/auth/authStore.js';
 import { auth } from './services/test-support/supabase.stub.js';
 import { ensureDomEnvironment } from './test-support/domHarness.js';
+import { peekLibraryLogin } from './features/entry/libraryArrivalIntent.js';
 
 ensureDomEnvironment();
 register('./test-loader.mjs', import.meta.url);
@@ -71,6 +72,60 @@ async function click(node) {
   assert.ok(node, 'Expected an interactive element');
   await act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 0, preventDefault() {} }));
 }
+
+function ticketEnvironment(t, navigation = 'navigate') {
+  const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  const navigationDescriptor = Object.getOwnPropertyDescriptor(performance, 'getEntriesByType');
+  const data = new Map();
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: (key) => data.delete(key),
+  } });
+  Object.defineProperty(performance, 'getEntriesByType', { configurable: true, value: () => [{ type: navigation }] });
+  t.after(() => {
+    if (storageDescriptor) Object.defineProperty(globalThis, 'sessionStorage', storageDescriptor);
+    else delete globalThis.sessionStorage;
+    if (navigationDescriptor) Object.defineProperty(performance, 'getEntriesByType', navigationDescriptor);
+    else delete performance.getEntriesByType;
+  });
+}
+
+test('explicit pointer OAuth keeps its intent through profile_pending and replaces Login only after verification', async (t) => {
+  ticketEnvironment(t);
+  const pendingProfile = deferred();
+  readProfile = () => pendingProfile.promise;
+  const container = await mount(t, '/login', true);
+  const host = container.querySelector('main');
+  host.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  container.querySelector('.entry-paper').getBoundingClientRect = () => ({ left: -150, top: 360, width: 960, height: 540 });
+  container.querySelector('.entry-brand').getBoundingClientRect = () => ({ left: 56, top: 16, width: 196, height: 81 });
+  await act(async () => container.querySelector('[data-entry-cta]').dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 1 }));
+  assert.equal(oauthCalls, 1);
+  assert.equal(peekLibraryLogin()?.input, 'pointer');
+  readSession = async () => ({ data: { session }, error: null });
+  await act(async () => listener('SIGNED_IN', session));
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.equal(peekLibraryLogin()?.input, 'pointer', 'pending profile must not clear a valid OAuth presentation ticket');
+  assert.equal(requests.some((request) => request.url === '/sessions'), false);
+  await act(async () => pendingProfile.resolve(profile));
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  assert.equal(host, container.querySelector('main'), 'the paper shell survives the protected route boundary');
+  assert.equal(host.getAttribute('data-entry-motion'), 'true');
+  assert.equal(peekLibraryLogin(), null);
+  assert.equal(container.querySelectorAll('main').length, 1);
+  assert.equal(container.querySelectorAll('h1').length, 1);
+  assert.equal(activeSubscriptions, 1);
+});
+
+test('an OAuth SDK error clears its presentation ticket and stays on Login', async (t) => {
+  ticketEnvironment(t);
+  auth.signInWithOAuth = async () => ({ error: new Error('OAuth fixture failed') });
+  const container = await mount(t, '/login');
+  await act(async () => container.querySelector('[data-entry-cta]').dispatchEvent({ type: 'click', bubbles: true, detail: 1 }));
+  assert.equal(peekLibraryLogin(), null);
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.match(container.textContent, /OAuth fixture failed/);
+  assert.equal(requests.length, 0);
+});
 
 test('guest entry has real Login navigation without starting OAuth or creating a session', async (t) => {
   const container = await mount(t);

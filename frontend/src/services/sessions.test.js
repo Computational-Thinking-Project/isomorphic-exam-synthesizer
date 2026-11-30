@@ -78,6 +78,20 @@ test('list mặc định đúng endpoint và giữ danh sách rỗng hợp lệ'
     assert.equal(await listSessions(), data);
 });
 
+test('Library status filter uses the existing server query and invalid filters never make a request', options, async () => {
+    let requests = 0;
+    api.defaults.adapter = async (config) => {
+        requests += 1;
+        assert.equal(api.getUri(config), '/api/sessions?page=1&page_size=20&status=approved');
+        return response(config, envelope());
+    };
+    await listSessions({ status: 'approved' });
+    for (const status of ['all', '', null, 'draft,approved', { value: 'draft' }]) {
+        await assert.rejects(listSessions({ status }), /Bộ lọc/);
+    }
+    assert.equal(requests, 1);
+});
+
 test('list dùng Bearer chung và giữ đủ metadata của trang có dữ liệu', options, async () => {
     const data = envelope({ items: [item], total: 41, page: 2, page_size: 10 });
     const initial = useAuthStore.getState();

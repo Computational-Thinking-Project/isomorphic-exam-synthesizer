@@ -83,6 +83,7 @@ export async function getSessionDetail(sessionId, { signal } = {}) {
 export async function listSessions({
     page = 1,
     pageSize = 20,
+    status,
     signal,
 } = {}) {
     if (
@@ -95,10 +96,15 @@ export async function listSessions({
         throw new Error('Trang hoặc kích thước trang không hợp lệ.');
     }
 
+    if (status !== undefined && !['draft', 'approved', 'exported'].includes(status)) {
+        throw new Error('Bộ lọc trạng thái không hợp lệ.');
+    }
+
     const { data } = await api.get('/sessions', {
         params: {
             page,
             page_size: pageSize,
+            ...(status === undefined ? {} : { status }),
         },
         signal,
     });

@@ -49,7 +49,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     });
   });
 
-  async function mountDashboard(totalItems = 25) {
+  async function mountDashboard(totalItems = 25, loadResponse) {
     const container = document.createElement('div');
     const root = createRoot(container);
 
@@ -58,6 +58,8 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
         const page = config.params?.page || 1;
         const pageSize = config.params?.page_size || 20;
         listCalls.push({ page, pageSize, config });
+
+        if (loadResponse) return loadResponse(config);
 
         const startIndex = (page - 1) * pageSize;
         const items = [];
@@ -163,7 +165,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       );
       assert.equal(createButtons.length, 1);
       assert.equal(dashboard.container.querySelector('select'), null);
-      assert.equal(dashboard.container.querySelector('input'), null);
+      assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm trong trang này');
       await dashboard.unmount();
     }
   });
@@ -213,6 +215,41 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     assert.equal(clicked, false, 'Không cho phép bấm nút Sau khi đã disabled');
     assert.equal(listCalls.length, callsBefore, 'Không gửi thêm request khi đã ở trang cuối');
 
+    await dashboard.unmount();
+  });
+
+  it('Server filter resets the page and current-page search, preserving global pagination', async () => {
+    const dashboard = await mountDashboard(25);
+    await dashboard.clickNext();
+    let input = dashboard.container.querySelector('input');
+    const props = () => input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+    await act(async () => props().onChange({ target: { value: 'KHÔNG KHỚP' } }));
+    assert.match(dashboard.container.textContent, /Không có kết quả trên trang này/);
+    assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 2 \/ 2/);
+    const tab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Đã chốt');
+    await act(async () => { tab.click(); await new Promise((resolve) => setTimeout(resolve, 60)); });
+    assert.equal(listCalls.at(-1).config.params.status, 'approved');
+    assert.equal(listCalls.at(-1).page, 1);
+    input = dashboard.container.querySelector('input');
+    assert.equal(input.value, '');
+    await act(async () => props().onChange({ target: { value: 'ĐỀ THI SỐ 1' } }));
+    assert.match(dashboard.container.textContent, /11 \/ 20 phiên trên trang/);
+    assert.match(dashboard.getPaginationElements().pageInfoText, /Tổng 25 phiên/);
+    await dashboard.unmount();
+  });
+
+  it('A late response for a previous tab cannot replace the current filtered list', async () => {
+    let release;
+    const late = new Promise((resolve) => { release = resolve; });
+    const reply = (config, title) => ({ config, status: 200, headers: {},
+      data: { items: [createSampleSession(title, title)], total: 1, page: 1, page_size: 20 } });
+    const dashboard = await mountDashboard(1, async (config) => config.params.status
+      ? reply(config, 'Bộ đã chốt') : (await late, reply(config, 'Danh sách cũ')));
+    const tab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Đã chốt');
+    await act(async () => { tab.click(); await new Promise((resolve) => setTimeout(resolve, 60)); });
+    assert.match(dashboard.container.textContent, /Bộ đã chốt/);
+    await act(async () => release());
+    assert.doesNotMatch(dashboard.container.textContent, /Danh sách cũ/);
     await dashboard.unmount();
   });
 });
