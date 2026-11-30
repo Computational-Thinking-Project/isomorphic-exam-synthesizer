@@ -1,3 +1,10 @@
+## EXT-04 — Tách schema/backfill và chuyển đường ghi theo Q05 — 30/11/2026
+
+- `030` đưa schema Settings/Bank/Finalize/DELETE và backfill ban đầu vào chuỗi migration, sau `029c` của EXT-02. `031` chuyển quyền ghi dưới một transaction sau khi drain caller cũ. Backfill bổ sung các lượt MVP đã duyệt trong khoảng giữa hai bước.
+- Q05 trên DB đích tiếp tục theo manifest và kiểm PostgREST trước khi mở UI. [M2 EXT-04](tasks/EXT-04.md#q05-manifest-rehearsal) · [Contract Finalize](api/finalize-rpc-contract.md#q05-and-q07-write-cutover)
+
+---
+
 ## EXT-04 — Approve, receipt và DELETE trên đường chạy rehearsal — 30/11/2026
 
 - POST Approve chuyển revision từ Preview vào trusted writer khi bật cờ EXT-04. Cùng revision đọc lại receipt nếu yêu cầu khác vừa commit. Receipt legacy trả `approved` và giữ mã gốc sau khi phiên chuyển `exported`.

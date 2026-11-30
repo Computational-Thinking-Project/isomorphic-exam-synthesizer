@@ -117,9 +117,13 @@ snapshot_revision, snapshot_payload)` with owner RLS. Rehearsal uses a
 the preview revision serve different purposes. The MVP artifact identity
 continues to use its existing serialization and key.
 
-### Q05 and Q07 cutover candidate
+### Q05 and Q07 write cutover
 
-The rehearsal installs the schema and read paths first. The cutover SQL checks
+[Migration 030](../../backend/migrations/030_ext04_bank_finalize_schema.sql)
+follows the deployed EXT-02 `029c` and installs the schema, read paths and
+initial backfill. Existing Approve and DELETE callers retain their permissions
+at this stage. [Migration 031](../../backend/migrations/031_ext04_write_cutover.sql)
+runs after draining those callers and checks
 that the new Approve writer and the legacy readiness RPC share an effective
 owner, and that `delete_draft_session(uuid)` and the private Review recovery
 helper share an owner. It disables direct execution of the old approval
@@ -134,6 +138,7 @@ before deletion. It returns HTTP 204, 404 for missing or unowned sessions,
 409 for active generation/Review and 423 for locked sessions. EXT clone uses
 the atomic draft RPC and rolls back on failure.
 
-The SQL is still under test fixtures. Assign production migration numbers and
-verify target DB ownership, ACLs and PostgREST cache under Q05 before enabling
-the caller on the shared environment. [Q05 manifest](../tasks/EXT-04.md#q05-manifest-rehearsal)
+After the initial backfill, reconcile legacy rounds, version codes and artifact
+identity before scheduling 031. After 031, reload the PostgREST schema cache,
+verify effective grants and smoke test the new write paths before enabling the
+UI on the shared environment. [Q05 manifest](../tasks/EXT-04.md#q05-manifest-rehearsal)
