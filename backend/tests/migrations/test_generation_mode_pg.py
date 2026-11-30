@@ -19,8 +19,9 @@ from tests.migrations.test_w4_config_guards import publish
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.parametrize("db", ["w4"], indirect=True)]
 SQL = ROOT / "backend/migrations/028_generation_mode.sql"
-# Rollout order on dev: EXT-02 028/028b/028c, then EXT-01 029/029b.
-CHAIN = ("027", "028", "028b", "028c", "029", "029b")
+# Rollout order: EXT-02 028/028b/028c, EXT-01 029/029b, then the EXT-02 follow-up 029c
+# (028b/028c are applied history on the target DB; later changes go into 029c).
+CHAIN = ("027", "028", "028b", "028c", "029", "029b", "029c")
 TYPES["update_generation_ordering_preferences"] = ["uuid", "jsonb"]
 SIGNATURE = "public.save_generation_config(uuid,int,jsonb,jsonb,jsonb,text)"
 
@@ -31,7 +32,7 @@ async def apply_chain(db, numbers):
         await db.admin.execute(path.read_text(encoding="utf-8"))
 
 
-async def migrate(db, *, latest=True, upto="029b"):
+async def migrate(db, *, latest=True, upto="029c"):
     await migrate_026(db, latest=latest)
     if latest:
         await apply_chain(db, CHAIN[: CHAIN.index(upto) + 1])

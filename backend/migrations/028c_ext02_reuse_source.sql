@@ -21,19 +21,15 @@ ALTER TABLE public.ext02_reuse_receipts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.ext02_reuse_receipts FROM PUBLIC, anon, authenticated, service_role;
 
 -- Builds the new draft source from either
---   'original': the immutable confirmed source frozen in the first round's job snapshot or,
---               for an approved MVP round that never had a job snapshot (Bank backfill), its own
---               source_questions after an integrity check (Q05 decision 1 on #114), or
+--   'original': the immutable confirmed source frozen in the first round's job snapshot, or
 --   'version' : the stored post-shuffle projection of one finalized version (display order,
 --               options, display key and solution as persisted; the old shuffle seed is not applied).
 -- The source round is named by p_source_session_id, or by p_bank_item_id (I-EXT-02), where
 -- 'original' is the item's first session and 'version' is one of the item's coded versions.
 -- When the source round belongs to a Bank item, the new draft is linked to it in
 -- exam_bank_drafts with the item's metadata, so the default save target is that item.
--- The new session is a draft whose next_step is read from its own evidence: 'confirm_source' while
--- the source needs confirmation, 'stage2_config' once it is ready (Q05 decision 3). A full Bank
--- item does not block the draft: capacity is checked with the real version count when the config
--- is saved and before claim, and again by EXT-04 Approve (Q05 decision 2). Same key + payload returns the
+-- The new session starts as an unconfirmed draft (next_step 'confirm_source'): confirmation,
+-- Blueprint and config then run through the normal pipeline. Same key + payload returns the
 -- same session; a different payload raises ERR_IDEMPOTENCY_CONFLICT; any failure rolls back.
 DROP FUNCTION IF EXISTS public.reuse_session_source(uuid, text, uuid, text, text);
 CREATE OR REPLACE FUNCTION public.reuse_session_source(
@@ -51,7 +47,7 @@ DECLARE
   v public.exam_versions;
   prior public.ext02_reuse_receipts;
   uid uuid := auth.uid();
-  fp text; questions jsonb; q jsonb; new_id uuid; n int; result jsonb; source_order jsonb; next_step text;
+  fp text; questions jsonb; q jsonb; new_id uuid; n int; result jsonb; source_order jsonb;
   has_bank boolean; bank record; source_id uuid := p_source_session_id;
   placeholder constant text := 'Không có lời giải cho câu hỏi này.';
 BEGIN
@@ -122,27 +118,7 @@ BEGIN
 
   IF p_source_type = 'original' THEN
     SELECT * INTO job FROM public.generation_job_snapshots WHERE session_id = src_session.id;
-  END IF;
-  IF p_source_type = 'original' AND job.id IS NULL THEN
-    -- MVP round without a job snapshot: copy its own source only if every row is intact.
-    IF EXISTS (SELECT 1 FROM public.source_questions s0 WHERE s0.session_id = src_session.id
-         AND (btrim(s0.raw_content) = '' OR btrim(s0.correct_key) = '' OR s0.has_security_warning OR s0.has_missing_answer
-           OR jsonb_typeof(s0.options) NOT IN ('array', 'object') OR s0.options IN ('[]', '{}')))
-       OR (SELECT count(*) <> count(DISTINCT question_no) OR min(question_no) <> 1
-             OR max(question_no) <> count(*)
-           FROM public.source_questions WHERE session_id = src_session.id) IS NOT FALSE THEN
-      RAISE EXCEPTION 'ERR_SOURCE_NOT_READY: legacy source is incomplete' USING ERRCODE = '22023';
-    END IF;
-    SELECT coalesce(jsonb_agg(jsonb_build_object(
-        'content', s0.raw_content, 'options', s0.options, 'correct_key', s0.correct_key,
-        'solution_md', CASE WHEN s0.solution_md IS NULL OR btrim(s0.solution_md) = ''
-          OR s0.solution_md = placeholder THEN NULL ELSE s0.solution_md END,
-        'from_question_no', s0.question_no) ORDER BY s0.question_no), '[]'::jsonb),
-      coalesce(jsonb_agg(s0.question_no ORDER BY s0.question_no), '[]'::jsonb)
-      INTO questions, source_order
-    FROM public.source_questions s0 WHERE s0.session_id = src_session.id;
-  ELSIF p_source_type = 'original' THEN
-    IF jsonb_typeof(job.snapshot_payload->'confirmed_sources') IS DISTINCT FROM 'array' THEN
+    IF job.id IS NULL OR jsonb_typeof(job.snapshot_payload->'confirmed_sources') IS DISTINCT FROM 'array' THEN
       RAISE EXCEPTION 'ERR_SOURCE_NOT_READY: no frozen confirmed source' USING ERRCODE = '22023';
     END IF;
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -172,7 +148,7 @@ BEGIN
     FROM public.version_questions q0 WHERE q0.version_id = v.id AND q0.is_current;
   END IF;
   n := jsonb_array_length(questions);
-  IF n IS NULL OR n NOT BETWEEN 1 AND 20 THEN
+  IF n NOT BETWEEN 1 AND 20 THEN
     RAISE EXCEPTION 'ERR_SOURCE_NOT_READY: source must have 1-20 questions' USING ERRCODE = '22023';
   END IF;
 
@@ -185,10 +161,8 @@ BEGIN
       q->>'content', q->'options', q->>'correct_key', q->>'solution_md');
   END LOOP;
 
-  next_step := CASE WHEN (public.get_generation_source_snapshot(new_id)->>'ready')::boolean IS TRUE
-    THEN 'stage2_config' ELSE 'confirm_source' END;
   result := jsonb_build_object('success', true, 'replayed', false, 'session_id', new_id,
-    'status', 'draft', 'next_step', next_step, 'generation_mode', p_generation_mode,
+    'status', 'draft', 'next_step', 'confirm_source', 'generation_mode', p_generation_mode,
     'question_count', n,
     'source', jsonb_build_object('source_type', p_source_type, 'source_session_id', src_session.id,
       'source_version_id', p_source_version_id, 'new_source_order', source_order));
@@ -206,6 +180,8 @@ BEGIN
         source_bank_item_id, source_session_id, source_version_id)
       VALUES (new_id, uid, bank.metadata, p_source_type, bank.id, src_session.id, p_source_version_id);
       result := jsonb_set(result, '{source,bank_item_id}', to_jsonb(bank.id));
+      -- At least one new version code must be free; save config and claim check the real count.
+      PERFORM public._ext02_bank_capacity(new_id, 1);
     ELSIF p_bank_item_id IS NOT NULL THEN
       RAISE EXCEPTION 'Session not found' USING ERRCODE = 'P0002';
     END IF;
