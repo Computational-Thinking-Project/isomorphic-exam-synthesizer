@@ -42,6 +42,11 @@ export default function ShuffleOnlyConfirmRetry({
   onConfirmed,
   confirmFn = confirmShuffleOnlyCopies,
   loadDetail = getSessionDetail,
+  // F06/F07: the owning page's current Review visit (session plus a counter that changes on every
+  // session switch, null once the page is gone). A confirm response is applied only while the
+  // visit that sent it is still current, so A -> B and A -> B -> A ignore it, while a reload that
+  // remounts this component on the same visit does not. Without it, this instance's own visit is used.
+  currentVisit,
 }) {
   const navigate = useNavigate();
   // Prefer the review snapshot's generation_mode (EXT-01 029b, kept by adaptReviewSnapshot).
@@ -51,17 +56,17 @@ export default function ShuffleOnlyConfirmRetry({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [reason, setReason] = useState('');
   const inFlight = useRef(false);
-  // F06: the session this component currently shows; a response for another one is ignored.
-  const currentSession = useRef(sessionId);
+  // Fallback visit for use without a page: this instance, bumped on every session change.
+  const localVisit = useRef(0);
   const status = session?.session_status || session?.status;
 
   useEffect(() => {
-    // Leaving a session (or the page) drops its pending retry state.
-    currentSession.current = sessionId;
+    // A new session drops any pending retry state of the previous one.
+    localVisit.current += 1;
     setIsSubmitting(false);
     setReason('');
     inFlight.current = false;
-    return () => { currentSession.current = null; };
+    return () => { localVisit.current += 1; };
   }, [sessionId]);
 
   useEffect(() => {
@@ -84,7 +89,9 @@ export default function ShuffleOnlyConfirmRetry({
   async function handleRetry() {
     if (inFlight.current) return;
     const requested = sessionId;
-    const stillHere = () => currentSession.current === requested;
+    const visitOf = currentVisit || (() => localVisit.current);
+    const visit = visitOf();
+    const stillHere = () => visit !== null && visitOf() === visit;
     inFlight.current = true;
     setIsSubmitting(true);
     setReason('');

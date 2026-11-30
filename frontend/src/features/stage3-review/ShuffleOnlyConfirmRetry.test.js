@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
 
 ensureDomEnvironment();
@@ -14,6 +14,7 @@ const { default: ShuffleOnlyConfirmRetry, hasAllCopies, shouldOfferConfirmRetry 
 );
 const { stage3PreviewPath, stage3Path } = await import('../../sessionPaths.js');
 const { adaptReviewSnapshot } = await import('../../services/stage3Service.js');
+const { default: Stage3ReviewPage } = await import('./Stage3ReviewPage.jsx');
 
 const SESSION_ID = 'sess-shuffle-1';
 
@@ -313,3 +314,104 @@ test('F06: a late response while still on session A keeps the success flow', asy
   assert.equal(harness.location(), stage3PreviewPath(SESSION_ID));
   await harness.unmount();
 });
+
+/** Review page with the real reload flow (Stage3ReviewPage), for F07. */
+function renderReviewPage(startId, props) {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  let navigateFn = null;
+  let location = stage3Path(startId);
+  function Capture() {
+    navigateFn = useNavigate();
+    location = useLocation().pathname;
+    return null;
+  }
+  return {
+    container,
+    location: () => location,
+    async render() {
+      await act(async () => {
+        root.render(React.createElement(
+          MemoryRouter, { initialEntries: [stage3Path(startId)] },
+          React.createElement(Capture),
+          React.createElement(Routes, null,
+            React.createElement(Route, { path: '/session/:sessionId/stage3', element: React.createElement(Stage3ReviewPage, props) }),
+            React.createElement(Route, { path: '/session/:sessionId/stage3/preview', element: React.createElement('div', null, 'Preview') }),
+          ),
+        ));
+      });
+    },
+    async go(id) {
+      await act(async () => navigateFn(stage3Path(id)));
+    },
+    async unmount() {
+      await act(async () => root.unmount());
+    },
+  };
+}
+
+function reviewedSnapshot(id) {
+  const raw = rawSnapshot({ session_id: id, generation_mode: 'shuffle_only', session_status: 'reviewed',
+    progress: { ready: true } });
+  raw.versions.forEach((version) => version.slots.forEach((slot) => { slot.candidate.status = 'approved'; }));
+  return raw;
+}
+
+/** loadSession: generated until confirmed; the reload after confirmation waits for release(). */
+function slowReload() {
+  const confirmed = new Set();
+  let releaseReload = () => {};
+  const loadSession = (id) => {
+    if (!confirmed.has(id)) return Promise.resolve(rawSnapshot({ session_id: id, generation_mode: 'shuffle_only' }));
+    return new Promise((resolve) => { releaseReload = () => resolve(reviewedSnapshot(id)); });
+  };
+  return { confirmed, loadSession, release: () => releaseReload() };
+}
+
+const OTHER_ID = 'sess-shuffle-2';
+
+test('F07: slow reload on the same session still opens Preview after a successful confirm', async () => {
+  const reload = slowReload();
+  const harness = renderReviewPage(SESSION_ID, {
+    loadSession: reload.loadSession,
+    loadSessionDetail: async () => ({}),
+    confirmShuffleOnlyFn: async (id) => {
+      reload.confirmed.add(id);
+      return { success: true, session_status: 'reviewed', progress: { ready: true } };
+    },
+  });
+  await harness.render();
+  await act(async () => {});
+  await act(async () => button(harness.container).click());
+  // The reload is pending: Review shows its loading state and the retry button is gone.
+  assert.equal(button(harness.container), null);
+  assert.equal(harness.location(), stage3Path(SESSION_ID));
+  await act(async () => reload.release());
+  await act(async () => {});
+  assert.equal(harness.location(), stage3PreviewPath(SESSION_ID));
+  await harness.unmount();
+});
+
+for (const path of [[OTHER_ID], [OTHER_ID, SESSION_ID]]) {
+  test(`F07: a late confirm response is ignored after ${['A', ...path.map((id) => (id === SESSION_ID ? 'A' : 'B'))].join(' -> ')}`, async () => {
+    let releaseConfirm = () => {};
+    const harness = renderReviewPage(SESSION_ID, {
+      loadSession: async (id) => rawSnapshot({ session_id: id, generation_mode: 'shuffle_only' }),
+      loadSessionDetail: async () => ({}),
+      confirmShuffleOnlyFn: () => new Promise((resolve) => {
+        releaseConfirm = () => resolve({ success: true, session_status: 'reviewed', progress: { ready: true } });
+      }),
+    });
+    await harness.render();
+    await act(async () => {});
+    await act(async () => button(harness.container).click());
+    for (const id of path) {
+      await harness.go(id);
+      await act(async () => {});
+    }
+    await act(async () => releaseConfirm());
+    await act(async () => {});
+    assert.equal(harness.location(), stage3Path(path[path.length - 1]));
+    await harness.unmount();
+  });
+}
