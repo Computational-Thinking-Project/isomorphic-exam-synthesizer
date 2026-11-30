@@ -252,3 +252,64 @@ test('F03: without the snapshot field the detail API decides, and its failure ke
     await harness.unmount();
   }
 });
+
+function pendingConfirm() {
+  const calls = [];
+  let release;
+  const confirmFn = (id) => {
+    calls.push(id);
+    return new Promise((resolve) => {
+      release = () => resolve({ success: true, session_status: 'reviewed', progress: { ready: true } });
+    });
+  };
+  return { calls, confirmFn, release: () => release() };
+}
+
+test('F06: a late response for session A does not leave session B', async () => {
+  const OTHER = 'sess-shuffle-2';
+  const pending = pendingConfirm();
+  const reloads = [];
+  const harness = render({
+    session: session(),
+    confirmFn: pending.confirmFn,
+    onConfirmed: async (result) => reloads.push(result.session_status),
+  });
+  await harness.render();
+  await act(async () => button(harness.container).click());
+  assert.deepEqual(pending.calls, [SESSION_ID]);
+  // The owner moves to session B (same page component, new session) before A answers.
+  await harness.render({ sessionId: OTHER, session: session({ session_id: OTHER }) });
+  assert.equal(button(harness.container).getAttribute('disabled'), null, 'B is not blocked by A');
+  await act(async () => pending.release());
+  assert.equal(harness.location(), stage3Path(SESSION_ID), 'No navigation to the Preview of A');
+  assert.deepEqual(reloads, [], 'A result is not applied to B');
+  assert.equal(harness.container.querySelector('[data-shuffle-only-confirm-error]'), null);
+  await harness.unmount();
+});
+
+test('F06: a late response after leaving the Review page does not navigate', async () => {
+  const pending = pendingConfirm();
+  const harness = render({ session: session(), confirmFn: pending.confirmFn });
+  await harness.render();
+  await act(async () => button(harness.container).click());
+  await harness.unmount();
+  await act(async () => pending.release());
+  assert.equal(harness.location(), stage3Path(SESSION_ID));
+});
+
+test('F06: a late response while still on session A keeps the success flow', async () => {
+  const pending = pendingConfirm();
+  const reloads = [];
+  const harness = render({
+    session: session(),
+    confirmFn: pending.confirmFn,
+    onConfirmed: async (result) => reloads.push(result.session_status),
+  });
+  await harness.render();
+  await act(async () => button(harness.container).click());
+  await harness.render();  // re-render for the same session while waiting
+  await act(async () => pending.release());
+  assert.deepEqual(reloads, ['reviewed']);
+  assert.equal(harness.location(), stage3PreviewPath(SESSION_ID));
+  await harness.unmount();
+});

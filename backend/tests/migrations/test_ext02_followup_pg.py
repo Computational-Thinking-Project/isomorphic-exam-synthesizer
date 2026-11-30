@@ -1,6 +1,7 @@
-"""EXT-02 forward migration 029c on real PostgreSQL: F01/F02 and the target-DB upgrade path.
+"""EXT-02 forward migrations 029c/029d on real PostgreSQL: F01/F02 and the target-DB upgrade path.
 
-The target DB applied 028 -> 028b -> 028c -> 029 -> 029b from #112 at 5c3cf44 (Q05 on #114).
+The target DB applied 028 -> 028b -> 028c -> 029 -> 029b -> 029c (Q05 on #114): 028/028b/028c from
+#112 at 5c3cf44, 029/029b from dev at 34604c5, and 029c from #112 at a11b9de.
 Uses the opt-in disposable W2 fixture (RUN_TASK207_REAL_DB_TESTS). No cloud keys or live AI.
 """
 
@@ -17,8 +18,16 @@ from tests.migrations.test_per_question_generation import migrate as migrate_026
 from tests.migrations.test_shuffle_only_confirm_pg import generated_shuffle_only
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.parametrize("db", ["w4"], indirect=True)]
-APPLIED = "5c3cf44"  # #112 commit whose 028/028b/028c the target DB applied
-APPLIED_FILES = ("028_generation_mode.sql", "028b_ext02_shuffle_only_confirm.sql", "028c_ext02_reuse_source.sql")
+# File -> commit the target DB applied it from, in rollout order.
+APPLIED = {
+    "028_generation_mode.sql": "5c3cf44",
+    "028b_ext02_shuffle_only_confirm.sql": "5c3cf44",
+    "028c_ext02_reuse_source.sql": "5c3cf44",
+    "029_ext01_review_reasons.sql": "34604c5",
+    "029b_ext01_review_mode_policy.sql": "34604c5",
+    "029c_ext02_confirm_reuse_followup.sql": "a11b9de",
+}
+APPLIED_FILES = tuple(APPLIED)
 FUNCTIONS = (
     "public.confirm_shuffle_only_copies(uuid)",
     "public.reuse_session_source(uuid,text,uuid,text,text,uuid)",
@@ -32,11 +41,11 @@ FUNCTIONS = (
 def applied_sql(name: str) -> str:
     try:
         return subprocess.run(
-            ["git", "-C", str(ROOT), "show", f"{APPLIED}:backend/migrations/{name}"],
+            ["git", "-C", str(ROOT), "show", f"{APPLIED[name]}:backend/migrations/{name}"],
             check=True, capture_output=True, encoding="utf-8",
         ).stdout
     except (OSError, subprocess.CalledProcessError):
-        pytest.skip(f"commit {APPLIED} is not available in this checkout")
+        pytest.skip(f"commit {APPLIED[name]} is not available in this checkout")
 
 
 async def full_state(db):
@@ -107,15 +116,16 @@ async def definitions(db):
 
 
 async def test_upgrade_from_the_applied_chain_matches_the_current_chain(db):
-    """Target DB path: 027, the 028/028b/028c applied at 5c3cf44, 029, 029b, then 029c (run twice)."""
+    """Target DB path: 027, the applied 028..029c from their commits, then 029d (run twice)."""
     await migrate_026(db, latest=True)
     await apply_chain(db, ("027",))
     for name in APPLIED_FILES:
         await db.admin.execute(applied_sql(name))
-    await apply_chain(db, ("029", "029b", "029c", "029c"))
+    await apply_chain(db, ("029d", "029d"))
     upgraded = await definitions(db)
     assert "frozen source missing" in upgraded["public.confirm_shuffle_only_copies(uuid)"]["body"]
-    assert "stage2_config" in upgraded["public.reuse_session_source(uuid,text,uuid,text,text,uuid)"]["body"]
+    reuse = upgraded["public.reuse_session_source(uuid,text,uuid,text,text,uuid)"]["body"]
+    assert "stage2_config" in reuse and "r.is_legacy" in reuse
     # Re-running every current file in rollout order must not change any definition.
     await apply_chain(db, CHAIN[1:])  # 027 is not re-runnable and is not part of EXT-02
     assert await definitions(db) == upgraded

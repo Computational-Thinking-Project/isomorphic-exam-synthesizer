@@ -1,6 +1,6 @@
 """EXT-02: migrations already applied on the target DB must stay byte-identical (no PostgreSQL).
 
-The target DB applied 028/028b/028c from #112 at 5c3cf44 (Q05 on #114); later changes go into 029c.
+The target DB applied 028..029c (Q05 on #114); later EXT-02 changes go into new forward migrations.
 """
 
 import pytest

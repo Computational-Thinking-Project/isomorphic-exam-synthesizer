@@ -193,9 +193,14 @@ async def mvp_round(db, rows=None):
 
 
 async def test_original_of_an_mvp_round_without_snapshot_copies_its_source(db):
-    """Q05 decision 1, without EXT-04 and through the Bank item created by the backfill."""
+    """Q05 decision 1 and F05: only a backfilled (legacy) MVP round may lack a job snapshot."""
     await migrate(db)
     session = await mvp_round(db)
+    count = await session_count(db)
+    with pytest.raises(asyncpg.PostgresError, match="ERR_SOURCE_NOT_READY"):  # no Bank, no legacy evidence
+        await rpc(db.owner, "reuse_session_source", session, "original", None, "shuffle_only", "mvp-0")
+    assert await session_count(db) == count
+    await load_ext04(db)  # the backfill links the MVP round as is_legacy
     by_session = await rpc(db.owner, "reuse_session_source", session, "original", None, "shuffle_only", "mvp-1")
     assert by_session["next_step"] == "confirm_source" and by_session["source"]["new_source_order"] == [1, 2]
     copied = await db.admin.fetch(
@@ -206,12 +211,44 @@ async def test_original_of_an_mvp_round_without_snapshot_copies_its_source(db):
         ("MVP question one", {"A": "1", "B": "2", "C": "3", "D": "4"}, "B", "Because 2."),
         ("MVP question two", ["x", "y", "z", "w"], "A", None),
     ]
-    await load_ext04(db)
     item_id = await db.admin.fetchval(
         "SELECT bank_item_id::text FROM exam_bank_rounds WHERE session_id=$1::uuid AND is_legacy", session
     )
     by_item = await bank_reuse(db, item_id, "original", None, "mvp-2")
     assert by_item["source"]["source_session_id"] == session and by_item["next_step"] == "confirm_source"
+
+
+async def test_f05_ext_round_without_snapshot_is_rejected_before_any_write(db):
+    """F05: an EXT (non-legacy) Bank round missing its job snapshot never uses source_questions."""
+    await migrate(db)
+    await load_ext04(db)
+    session = await mvp_round(db)  # created after the backfill, so it has no legacy link
+    item_id = str(uuid4())
+    await db.admin.execute("SET session_replication_role = replica")
+    await db.admin.execute(
+        "INSERT INTO exam_bank_items(id,owner_id,first_session_id,display_name)"
+        " VALUES($1::uuid,$2::uuid,$3::uuid,'EXT round')", item_id, OWNER, session,
+    )
+    await db.admin.execute(
+        "INSERT INTO exam_bank_rounds(session_id,bank_item_id,owner_id,is_legacy)"
+        " VALUES($1::uuid,$2::uuid,$3::uuid,false)", session, item_id, OWNER,
+    )
+    await db.admin.execute("SET session_replication_role = origin")
+    before = [await session_count(db)] + [
+        await db.admin.fetchval(f"SELECT count(*) FROM {table}")
+        for table in ("exam_bank_drafts", "ext02_reuse_receipts", "source_questions")
+    ]
+    for key, call in (
+        ("ext-by-item", bank_reuse(db, item_id, "original", None, "ext-by-item")),
+        ("ext-by-session", rpc(db.owner, "reuse_session_source", session, "original", None, "shuffle_only", "ext-s")),
+    ):
+        with pytest.raises(asyncpg.PostgresError, match="ERR_SOURCE_NOT_READY"):
+            await call
+    after = [await session_count(db)] + [
+        await db.admin.fetchval(f"SELECT count(*) FROM {table}")
+        for table in ("exam_bank_drafts", "ext02_reuse_receipts", "source_questions")
+    ]
+    assert after == before
 
 
 @pytest.mark.parametrize("broken", ["blank", "gap", "warning", "missing_answer", "empty_options", "none"])
@@ -225,6 +262,7 @@ async def test_incomplete_mvp_source_is_not_ready(db, broken):
         "none": [],
     }.get(broken, [good])
     session = await mvp_round(db, rows)
+    await load_ext04(db)  # legacy link present, so the integrity check itself is exercised
     if broken in ("warning", "missing_answer"):
         column = "has_security_warning" if broken == "warning" else "has_missing_answer"
         await db.admin.execute("SET session_replication_role = replica")  # approved rows are locked

@@ -51,7 +51,18 @@ export default function ShuffleOnlyConfirmRetry({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [reason, setReason] = useState('');
   const inFlight = useRef(false);
+  // F06: the session this component currently shows; a response for another one is ignored.
+  const currentSession = useRef(sessionId);
   const status = session?.session_status || session?.status;
+
+  useEffect(() => {
+    // Leaving a session (or the page) drops its pending retry state.
+    currentSession.current = sessionId;
+    setIsSubmitting(false);
+    setReason('');
+    inFlight.current = false;
+    return () => { currentSession.current = null; };
+  }, [sessionId]);
 
   useEffect(() => {
     let active = true;
@@ -72,20 +83,26 @@ export default function ShuffleOnlyConfirmRetry({
 
   async function handleRetry() {
     if (inFlight.current) return;
+    const requested = sessionId;
+    const stillHere = () => currentSession.current === requested;
     inFlight.current = true;
     setIsSubmitting(true);
     setReason('');
     try {
-      const result = await confirmFn(sessionId);
+      const result = await confirmFn(requested);
+      // A late response must not move the owner back to a session they already left.
+      if (!stillHere()) return;
       if (onConfirmed) await onConfirmed(result);
-      if (result?.session_status === 'reviewed' && result?.progress?.ready === true) {
-        navigate(stage3PreviewPath(sessionId));
+      if (stillHere() && result?.session_status === 'reviewed' && result?.progress?.ready === true) {
+        navigate(stage3PreviewPath(requested));
       }
     } catch (error) {
-      setReason(reasonFrom(error));
+      if (stillHere()) setReason(reasonFrom(error));
     } finally {
-      inFlight.current = false;
-      setIsSubmitting(false);
+      if (stillHere()) {
+        inFlight.current = false;
+        setIsSubmitting(false);
+      }
     }
   }
 
