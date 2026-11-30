@@ -9,6 +9,105 @@ and the OPS handoff remain gated. No cloud resource is configured by this code.
 Input status: [task plan](../tasks/W4-MVP-08.md).
 Depends on [snapshot 07](export-snapshot-contract.md) / PR #58.
 
+## EXT-03 — I-EXT-05 Export boundary (accepted, not implemented)
+
+Status: **accepted by both consumers, not implemented.** Đạt proposed it in
+[EXT-03 §4 at `624089a`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/624089a/docs/tasks/EXT-03.md#4-i-ext-05--contract-đề-xuất-phía-export).
+Bội Anh accepted it for the Export UI
+([28/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7238328814)).
+Hùng accepted it for Bank → Export
+([29/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7258020391)).
+Product rules come from EXT v3.1 §EXT-03.
+
+The runtime today is still the W4 boundary in the sections below: it rejects request bodies
+and has one packaging key per snapshot. This section takes effect only when EXT-03 G5
+lands. The G5 handover will pin the implementation SHA and the exact DTOs. This
+acceptance does not claim integrated Bank/Export or deployed verification.
+
+### Identifiers
+
+- `bank_item_id` is a collection, `session_id` is one approved round, `version_id`
+  is one version
+  ([Hùng's proposal](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7222799471)). Export works on one round: every route is under
+  `/api/sessions/{session_id}`. Bank and the saved-result screen open Export with
+  the exact `session_id` from the Approve receipt
+  ([F-018](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7225114873)).
+- `public_version_code` (a string, for example `"105"`) is only for display. It is never used as a lookup key.
+- Round routing follows
+  [I-EXT-02](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/112#issuecomment-7252968145):
+  `exam_bank_rounds.is_legacy = true` reads the MVP projection, `false` reads
+  `approved_exam_snapshots`. An approved round with no snapshot or no Bank link
+  returns `409 ERR_EXPORT_SNAPSHOT_INVALID`. `snapshot_revision` is an opaque token.
+
+### Package identity
+
+Export owns `packaging_key`, `identity_kind` and `effective_config`, scoped to the
+owner and the session. The client sends only a config or a key, never owner,
+revision or content.
+
+| `identity_kind` | Request | Package |
+|---|---|---|
+| `legacy_default` | MVP round, no config | Keeps the current W4 projection, revision, packager version and key formula; an existing artifact is returned with its original file and checksum |
+| `ext_default` | EXT round, no config | New identity; MVP layout and formats with the round's public codes |
+| `configured` | Any approved round with `config`, including an MVP backfill round | Separate identity from the snapshot, code mapping, packager version and normalized config |
+
+- The server normalizes the set and order of `visible_fields` and `formats` before
+  it computes the key. Equivalent configs get the same key; different output gets a
+  different key. Bank name, tags and download time do not change the identity.
+- A route without a key resolves the round's default identity. That identity is
+  derived from the round; it is never "the latest package".
+- G5 pins the exact key serialization for `ext_default` and `configured`, and
+  whether an explicit config equal to the defaults maps to `ext_default`.
+
+### Routes
+
+All responses use `Cache-Control: no-store`.
+
+| Route | Request | Response |
+|---|---|---|
+| `POST /export` | No body: default identity. Body: `{"config": {"visible_fields": [...], "answer_sheet": "none" \| "written_boxes" \| "omr_bubbles", "formats": ["pdf", "tex", "md"]}}` | `202 {state: "preparing", packaging_key, identity_kind, effective_config}` or `200 {state: "ready", packaging_key, identity_kind, effective_config, filename, sha256, size_bytes}` |
+| `GET /export?packaging_key=…` | No key: default identity | `200 {state: "idle" \| "preparing" \| "ready" \| "failed", packaging_key, identity_kind, effective_config, …}`; `failed` carries a fixed `error_code` |
+| `POST /export/download-url` | `{"packaging_key": "…"}`; no body: default identity | `200 {url, expires_at, expires_in, filename}` only when the package is ready |
+| `GET /export/files?format=…[&filename=…]` | PR #110, default package only | Gains `packaging_key` when EXT supports more than one config |
+
+- `effective_config` is the config after server normalization and defaults, so
+  the UI never has to rebuild it. It is `null` for `legacy_default`, which has no
+  configurable layout.
+- Config values follow EXT v3.1 §EXT-03: `visible_fields` is a subset of `title`,
+  the eight metadata fields and `student_name`, `student_id`, `student_class`;
+  `answer_sheet` is chosen independently; `formats` is non-empty. 1–20 questions
+  per exam.
+- Errors added: `422 ERR_EXPORT_CONFIG_INVALID` (unknown field or value, or only
+  non-PDF formats with a non-default PDF option); `422 ERR_EXPORT_OMR_UNAVAILABLE`
+  (code/question-count combination not verified under I-EXT-04; `omr_bubbles`
+  stays disabled until then); `422 ERR_EXPORT_QUESTION_LIMIT` (more than 20
+  questions); `404 ERR_EXPORT_PACKAGE_NOT_FOUND` (key not in this session or
+  account, indistinguishable from a missing key); `409 ERR_EXPORT_NOT_READY`
+  (download before ready). Existing Private Export codes are unchanged.
+
+### Separate answer key
+
+`GET /api/sessions/{session_id}/answer-key?target=version&version_id=…` or
+`?target=original`. It reads the approved snapshot (EXT) or the persisted
+projection (MVP). It does not build a package or call AI.
+
+- JSON: `{session_id, target, version_id, public_version_code, questions: [{question_no, correct_key}]}`.
+  The original exam uses canonical order and keys, with `version_id` and
+  `public_version_code` set to `null`.
+- `&format=csv`: UTF-8 attachment with BOM, columns `ma_de,cau,dap_an`, named
+  `dap-an_<public_version_code>.csv` or `dap-an_de-goc.csv`. The OMR import format
+  is decided separately after I-EXT-04.
+
+### Reload and recovery (UI)
+
+- The UI stores `{session_id, packaging_key, identity_kind, effective_config}` per
+  account and session. It never stores signed URLs or tokens.
+- Reload calls only `GET` with the stored key. On `404` or a lost key the UI asks the
+  user to choose again, or calls `POST` with the full effective config only when the
+  user clicks. It never guesses the latest package and never posts automatically.
+- A signed URL is requested only on an explicit download action and is not persisted. A late response for
+  another account, session or key causes no navigation or download.
+
 ## Current source-reuse policy — Issue #80
 
 [Issue #80](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/issues/80)
@@ -223,6 +322,7 @@ Implemented routes under `/api/sessions/{session_id}`:
 | `POST /export` | 200 ready with filename/hash/size, 202 pending only if another live claim exists; no client content/keys/owner/revision |
 | `GET /export` | 200 state idle/preparing/ready/failed; safe fixed error code on failed; no automatic build, signed URL or state mutation |
 | `POST /export/download-url` | 200 `{url, expires_at, expires_in:3600, filename}` only after authorized ready check; no-store |
+| `GET /export/files?format=pdf\|tex\|md` (PR #110) | 200 `{files: [{filename, size_bytes}]}` for the default package; with `&filename=` returns that file as an attachment, 404 `ERR_EXPORT_FILE_NOT_FOUND` if absent; no-store |
 
 Service uses `pending` internally, mapped to public `preparing` by the
 HTTP adapter. `idle` means no attempt; `failed` requires explicit retry. Default
@@ -236,7 +336,8 @@ Existing auth errors 401/403/404 and snapshot 400/409 remain. Accepted mappings:
 outcome-unknown, 409 download-not-ready. DB/Storage availability must not become
 409 invalid content. Nonempty request bodies are rejected with400
 `ERR_EXPORT_REQUEST_BODY_NOT_ALLOWED`; owner/revision/content are derived on the
-server, never from client JSON. URL/status/artifact responses use no-store.
+server, never from client JSON. This holds until EXT-03 G5 adds the `config` and
+`packaging_key` bodies described in the I-EXT-05 section above. URL/status/artifact responses use no-store.
 
 ### Runtime opt-in and IO lifecycle
 
