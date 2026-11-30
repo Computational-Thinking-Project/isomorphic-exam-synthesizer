@@ -157,19 +157,97 @@ async def test_foreign_owner_unknown_item_and_foreign_version_are_rejected(db):
     assert await session_count(db) == count
 
 
-async def test_reuse_needs_one_free_code_and_rolls_back_when_full(db):
+async def test_full_item_still_creates_the_reuse_draft(db):
+    """Q05 decision 2: a full item never blocks the draft, so the teacher can choose create_new."""
     item_id, version_id = await banked_round(db)
-    await use_codes(db, item_id, db.sid, free=1)
-    assert (await bank_reuse(db, item_id, "version", version_id, "last-code"))["replayed"] is False
     await use_codes(db, item_id, db.sid, free=0)
+    result = await bank_reuse(db, item_id, "version", version_id, "full")
+    assert result["replayed"] is False and result["source"]["bank_item_id"] == item_id
+    await db.admin.execute(
+        "UPDATE exam_bank_drafts SET save_action='create_new' WHERE session_id=$1::uuid", result["session_id"]
+    )
+    assert await db.admin.fetchval(
+        "SELECT save_action FROM exam_bank_drafts WHERE session_id=$1::uuid", result["session_id"]
+    ) == "create_new"
+
+
+async def mvp_round(db, rows=None):
+    """An approved MVP round with no job snapshot, as the Bank backfill finds it."""
+    session = str(uuid4())
+    rows = rows if rows is not None else [
+        (1, "MVP question one", '{"A":"1","B":"2","C":"3","D":"4"}', "B", "Because 2."),
+        (2, "MVP question two", '["x","y","z","w"]', "A", "Không có lời giải cho câu hỏi này."),
+    ]
+    await db.admin.execute("SET session_replication_role = replica")
+    await db.admin.execute(
+        "INSERT INTO exam_sessions(id,user_id,title,status,approved_at)"
+        " VALUES($1::uuid,$2::uuid,'MVP','approved',now())", session, OWNER,
+    )
+    for row in rows:
+        await db.admin.execute(
+            "INSERT INTO source_questions(session_id,question_no,raw_content,options,correct_key,solution_md)"
+            " VALUES($1::uuid,$2,$3,$4::jsonb,$5,$6)", session, *row,
+        )
+    await db.admin.execute("SET session_replication_role = origin")
+    return session
+
+
+async def test_original_of_an_mvp_round_without_snapshot_copies_its_source(db):
+    """Q05 decision 1, without EXT-04 and through the Bank item created by the backfill."""
+    await migrate(db)
+    session = await mvp_round(db)
+    by_session = await rpc(db.owner, "reuse_session_source", session, "original", None, "shuffle_only", "mvp-1")
+    assert by_session["next_step"] == "confirm_source" and by_session["source"]["new_source_order"] == [1, 2]
+    copied = await db.admin.fetch(
+        "SELECT raw_content, options::text AS options, correct_key, solution_md FROM source_questions"
+        " WHERE session_id=$1::uuid ORDER BY question_no", by_session["session_id"],
+    )
+    assert [(r["raw_content"], json.loads(r["options"]), r["correct_key"], r["solution_md"]) for r in copied] == [
+        ("MVP question one", {"A": "1", "B": "2", "C": "3", "D": "4"}, "B", "Because 2."),
+        ("MVP question two", ["x", "y", "z", "w"], "A", None),
+    ]
+    await load_ext04(db)
+    item_id = await db.admin.fetchval(
+        "SELECT bank_item_id::text FROM exam_bank_rounds WHERE session_id=$1::uuid AND is_legacy", session
+    )
+    by_item = await bank_reuse(db, item_id, "original", None, "mvp-2")
+    assert by_item["source"]["source_session_id"] == session and by_item["next_step"] == "confirm_source"
+
+
+@pytest.mark.parametrize("broken", ["blank", "gap", "warning", "missing_answer", "empty_options", "none"])
+async def test_incomplete_mvp_source_is_not_ready(db, broken):
+    await migrate(db)
+    good = (1, "Q", '["a","b"]', "A", None)
+    rows = {
+        "blank": [(1, "  ", '["a","b"]', "A", None)],
+        "gap": [good, (3, "Q3", '["a","b"]', "A", None)],
+        "empty_options": [(1, "Q", "[]", "A", None)],
+        "none": [],
+    }.get(broken, [good])
+    session = await mvp_round(db, rows)
+    if broken in ("warning", "missing_answer"):
+        column = "has_security_warning" if broken == "warning" else "has_missing_answer"
+        await db.admin.execute(f"UPDATE source_questions SET {column}=true WHERE session_id=$1::uuid", session)
     count = await session_count(db)
-    drafts = await db.admin.fetchval("SELECT count(*) FROM exam_bank_drafts")
-    receipts = await db.admin.fetchval("SELECT count(*) FROM ext02_reuse_receipts")
-    with pytest.raises(asyncpg.PostgresError, match="ERR_BANK_CAPACITY_EXCEEDED"):
-        await bank_reuse(db, item_id, "version", version_id, "full")
+    with pytest.raises(asyncpg.PostgresError, match="ERR_SOURCE_NOT_READY"):
+        await rpc(db.owner, "reuse_session_source", session, "original", None, "shuffle_only", f"bad-{broken}")
     assert await session_count(db) == count
-    assert await db.admin.fetchval("SELECT count(*) FROM exam_bank_drafts") == drafts
-    assert await db.admin.fetchval("SELECT count(*) FROM ext02_reuse_receipts") == receipts
+
+
+async def test_next_step_follows_the_new_drafts_evidence(db):
+    """Q05 decision 3: confirm_source while unconfirmed, stage2_config once the source is ready."""
+    await migrate(db)
+    version_id = await approved_session(db)
+    first = await rpc(db.owner, "reuse_session_source", db.sid, "version", version_id, "shuffle_only", "step-1")
+    assert first["next_step"] == "confirm_source"
+    # Model a source that is already ready (e.g. a future confirmed copy) by stubbing the reader.
+    await db.admin.execute("""
+        ALTER FUNCTION public.get_generation_source_snapshot(uuid) RENAME TO _real_source_snapshot;
+        CREATE FUNCTION public.get_generation_source_snapshot(p uuid) RETURNS jsonb
+          LANGUAGE sql AS $$ SELECT '{"ready": true}'::jsonb $$;
+    """)
+    second = await rpc(db.owner, "reuse_session_source", db.sid, "version", version_id, "shuffle_only", "step-2")
+    assert second["next_step"] == "stage2_config"
 
 
 async def test_save_config_rejects_more_versions_than_the_item_can_take(db):
