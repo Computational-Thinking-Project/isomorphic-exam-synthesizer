@@ -4,6 +4,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
 } from 'react-router-dom';
 import LoginPage from './features/auth/LoginPage.jsx';
 import ProtectedRoute from './features/auth/ProtectedRoute.jsx';
@@ -27,6 +28,8 @@ import Stage3PreviewPage from './features/stage3-preview/Stage3PreviewPage.jsx';
 import SessionExportPage from './features/export/SessionExportPage.jsx';
 import { getSupabase } from './services/supabase.js';
 import { classifyAuthError } from './services/authErrors.js';
+import LandingRoute from './features/entry/LandingRoute.jsx';
+import PublicEntryShell from './features/entry/PublicEntryShell.jsx';
 
 export default function App() {
   return (
@@ -46,6 +49,8 @@ export function AppRoutes() {
 }
 
 function SessionRoutes() {
+  const path = useLocation().pathname;
+  const isEntry = path === '/' || path === '/login';
   const [authMessage, setAuthMessage] = useState(null);
   const [authAttempt, setAuthAttempt] = useState(0);
   const setChecking = useAuthStore((state) => state.setChecking);
@@ -144,7 +149,7 @@ function SessionRoutes() {
   }, [authAttempt, setChecking, setSession]);
 
   return (
-    <>
+    <div className={isEntry ? 'entry-route-frame' : undefined}>
       {authMessage && (
         <div
           role={authMessage.kind === 'error' ? 'alert' : 'status'}
@@ -169,10 +174,10 @@ function SessionRoutes() {
       )}
 
       <Routes>
-        <Route
-          path="/login"
-          element={<LoginPage profileState={profileState} />}
-        />
+        <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
+          <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
+          <Route path="/login" element={<LoginPage profileState={profileState} />} />
+        </Route>
 
         <Route element={<ProtectedRoute profileState={profileState} />}>
           <Route path="/dashboard" element={<DashboardRoute />} />
@@ -187,6 +192,6 @@ function SessionRoutes() {
 
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
-    </>
+    </div>
   );
 }
