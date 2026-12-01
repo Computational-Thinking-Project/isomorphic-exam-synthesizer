@@ -1,5 +1,6 @@
 """Unit tests for Exam Ingestion API Endpoints (TASK-202)."""
 
+import asyncio
 import io
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -248,7 +249,7 @@ def test_ingest_file_unsupported_extension_returns_400(client, mock_auth_user, a
 @pytest.mark.parametrize(("outcome", "status"), [
     ("success", 200), ("429", 429), ("stale", 409), ("invalid_math", 422),
     ("rpc_missing", 503), ("precheck_network", 503), ("precheck_timeout", 503),
-    ("write_timeout", 504),
+    ("write_timeout", 504), ("storage_deadline", 504),
 ])
 def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, status):
     from test_pdf_parser import extraction, make_pdf, provider_response
@@ -284,9 +285,25 @@ def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, stat
         rpc_responses[0] = TimeoutError()
     elif outcome == "write_timeout":
         rpc_responses[1] = TimeoutError()
+    if outcome == "storage_deadline":
+        rpc_responses.append(rpc_responses[1])
     worker.rpc.return_value.execute.side_effect = rpc_responses
 
-    storage = AsyncMock()
+    deadline = None
+    real_timeout = asyncio.timeout
+
+    def capture_deadline(seconds):
+        nonlocal deadline
+        assert seconds == 45
+        deadline = real_timeout(seconds)
+        return deadline
+
+    async def wait_for_storage(*args, **kwargs):
+        assert deadline is not None
+        deadline.reschedule(asyncio.get_running_loop().time())
+        await asyncio.Event().wait()
+
+    storage = AsyncMock(side_effect=wait_for_storage if outcome == "storage_deadline" else None)
     model = AsyncMock()
     if outcome == "429":
         model.side_effect = GatewayError("API_RATE_LIMIT")
@@ -305,12 +322,22 @@ def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, stat
             patch("app.api.routes.sessions.upload_exam_file_to_storage", storage),
             patch.object(client.app.state, "ai_services", runtime, create=True),
         ):
-            response = client.post(
-                f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-                files={"file": ("exam.PDF", raw, "application/octet-stream")},
-                data={"source_revision": revision},
-                headers={**auth_headers, "Idempotency-Key": key},
-            )
+            with patch("app.api.routes.sessions.asyncio.timeout", side_effect=capture_deadline):
+                response = client.post(
+                    f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
+                    files={"file": ("exam.PDF", raw, "application/octet-stream")},
+                    data={"source_revision": revision},
+                    headers={**auth_headers, "Idempotency-Key": key},
+                )
+            if outcome == "storage_deadline":
+                reconciled = client.post(
+                    f"/api/sessions/{MOCK_SESSION_ID}/pdf-ingests/{key}/reconcile",
+                    json={"source_revision": revision},
+                    headers=auth_headers,
+                )
+                assert reconciled.status_code == 200, reconciled.text
+                assert reconciled.json()["outcome"] == "committed"
+                assert reconciled.json()["source_revision"] == committed
     finally:
         del client.app.dependency_overrides[get_service_db]
 
@@ -323,6 +350,13 @@ def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, stat
         assert worker.rpc.call_args.args[1]["p_questions"][0]["correct_key"] == "C"
         storage.assert_awaited_once()
         assert storage.await_args.args[2:5] == ("exam.pdf", raw, "application/pdf")
+    elif outcome == "storage_deadline":
+        storage.assert_awaited_once()
+        assert response.json()["detail"] == "Could not verify PDF ingestion outcome"
+        calls = [call.args[1] for call in worker.rpc.call_args_list]
+        assert [call["p_operation_id"] for call in calls] == [key] * 3
+        assert [call["p_questions"] is not None for call in calls] == [False, True, False]
+        assert calls[-1]["p_file_sha256"] is None
     else:
         assert worker.rpc.call_count == (2 if outcome == "write_timeout" else 1)
         storage.assert_not_awaited()

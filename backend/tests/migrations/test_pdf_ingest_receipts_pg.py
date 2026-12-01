@@ -24,7 +24,7 @@ class PdfIngestReceiptTests(PostgresCase):
             "006_stage3_review_and_shuffle.sql",
             "011_source_confirmation_revision.sql",
             "013_source_freeze_guard.sql",
-            "030_pdf_ingest_receipts.sql",
+            "032_pdf_ingest_receipts.sql",
         ):
             self.sql((ROOT / "backend/migrations" / name).read_text(encoding="utf-8"))
         self.revision = self.value("SELECT source_content_revision FROM exam_sessions;")
