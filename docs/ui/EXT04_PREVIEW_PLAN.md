@@ -1,5 +1,11 @@
 # EXT-04 Preview / Finalize caller — M2
 
+## Synchronization — 01/12/2026
+
+- Merged `dev@62231fe` into this branch at `eac8004`; retained both changelog histories. This imports the merged providers, not a deployment or API integration acceptance.
+- Docker Node 22 with network disabled: **692 tests passed**, lint/build passed (existing bundle-size warning). Independent GPT-6.1 Sol High diff review confirmed the prior auth replay fix remains intact.
+- No new browser run, hosted Supabase/Gemini check or gate enablement. Provider code on this dev head is distinct from the DB0 hosted candidate `2190c0e`.
+
 - Author: Hùng; independent reviewer: GPT-6.1 Sol High under Hùng's authorization.
 - Assignment: [EXT v3.1](../../Ke-hoach-phan-cong-EXT-v3.1-final.md), Hùng's request on 29/11/2026. Workflow v0.1 proposed + INPUT-20261109; code base `dev@b19eb0c`.
 - Branch: `codex/ext04-preview-receipt`. Settings remains separate in #119. No backend, migrations, Export UI or shared theme changes.
