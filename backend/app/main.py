@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.api.routes import (
+    exam_bank_reuse,
     finalize,
     generation_config,
     generation_jobs,
@@ -224,3 +225,4 @@ app.include_router(source_artifacts.router, prefix="/api/sessions", tags=["Sourc
 app.include_router(review.router, prefix="/api/sessions", tags=["Review"])
 app.include_router(finalize.router, prefix="/api/sessions", tags=["Finalize"])
 app.include_router(private_export.router, prefix="/api/sessions", tags=["Export"])
+app.include_router(exam_bank_reuse.router, prefix="/api/exam-bank", tags=["Exam Bank"])
