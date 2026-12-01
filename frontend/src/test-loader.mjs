@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
  * và bỏ qua các file .css trong môi trường Node runner.
  */
 export async function load(url, context, nextLoad) {
-  if (/\.(png|webp|svg)$/.test(url)) {
+  if (/\.(png|webp|svg|mp4)(\?url)?$/.test(url)) {
     return {
       format: 'module',
       shortCircuit: true,

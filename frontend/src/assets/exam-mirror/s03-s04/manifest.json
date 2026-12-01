@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "sourceCommit": "a2b72ad",
+  "sourceManifestSha256": "9ab4a65409199d424cbfc9b887400ae6ff574065b6fdbb9ed7b54abb3b46afa9",
+  "width": 1440,
+  "height": 810,
+  "fps": 30,
+  "frameCount": 300,
+  "durationMs": 10000,
+  "files": [
+    {
+      "name": "motion.mp4",
+      "role": "native-video",
+      "bytes": 4490397,
+      "sha256": "ba0bcb05ef88239f89c46920c24ef7507515b62cd6867cae3159c618d895ead1",
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "audio": false
+    },
+    {
+      "name": "pose-0000.webp",
+      "role": "poster-start",
+      "slot": 0,
+      "bytes": 27412,
+      "sha256": "346845e469a26b54c6545517e1fde730049cf6ff20b43557a0d5983767d081a9"
+    },
+    {
+      "name": "pose-0239.webp",
+      "role": "poster-end",
+      "slot": 299,
+      "bytes": 41998,
+      "sha256": "b0761018468b22864056d164b50cafb865bdfc5ef9baa2dd22a3431e6bcb5ae8"
+    }
+  ]
+}
