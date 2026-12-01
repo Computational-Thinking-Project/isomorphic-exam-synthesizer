@@ -3,13 +3,13 @@
 ## EXT-04 Bank and guarded DELETE rehearsal
 
 The EXT-04 suites load the pinned schema through `027` from `b292443`, then
-`028`/`028b`/`028c` from #112 `a11b9de`, `029`/`029b` from `dev@34604c5` and
-`029c` from `a11b9de`. They use the official schema/backfill `030` and write
+`028`/`028b`/`028c` from `dev@2190c0e` (#112), `029`/`029b` from `dev@34604c5`
+and `029c`/`029d` from `dev@2190c0e`. They use schema/backfill `030` and write
 cutover `031`. The Bank suite checks backfill replay, owner isolation, legacy
 ledger preservation and the advisory capacity check. From the repo root:
 
 ```powershell
-git fetch --no-tags origin a11b9de4677f22c4e1550a99282616af6b33f523 34604c5b9d4ffb2f6065b92f23ce57d9da979234
+git fetch --no-tags origin 2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683
 $env:RUN_POSTGRES_MIGRATION_TESTS = '1'
 python -m pytest backend/tests/migrations/test_ext04_exam_bank_pg.py backend/tests/migrations/test_ext04_delete_session_pg.py -q
 ```
@@ -34,7 +34,7 @@ PostgreSQL privileges. Deployment and live PostgREST cache are part of Q05.
 From the repo root:
 
 ```powershell
-git fetch --no-tags origin a11b9de4677f22c4e1550a99282616af6b33f523 34604c5b9d4ffb2f6065b92f23ce57d9da979234
+git fetch --no-tags origin 2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683
 $env:RUN_POSTGRES_MIGRATION_TESTS = '1'
 $env:EXT04_REHEARSAL_ARTIFACT = Join-Path $PWD '.artifacts/ext04-approve-snapshot.json'
 python -m pytest backend/tests/migrations/test_ext04_finalize_pg.py -q
@@ -47,6 +47,12 @@ only when pointing the app at a disposable database with those migrations for
 local checks. The legacy Export suites stop before `030` so their MVP approval
 fixture retains the legacy writer. The EXT-04 Bank suite covers legacy artifact
 identity across `030` and `031`.
+
+For the EXT-02 Reuse cases against the official Bank migration, use the
+[disposable TASK-207 PostgreSQL setup](#task-207-w2-generation-rpcs)
+and set `EXT04_BANK_SQL=backend/migrations/030_ext04_bank_finalize_schema.sql`
+before running `pytest backend/tests/migrations/test_reuse_bank_pg.py -q`.
+This covers the `029d` legacy guard and the capacity hooks with `030` installed.
 
 ## W4-MVP-07 export snapshot
 

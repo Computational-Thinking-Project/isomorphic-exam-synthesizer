@@ -11,7 +11,7 @@ from test_stage3_schema import BOOTSTRAP, ROOT, PostgresCase
 
 BASE = "b29244346094811eaa038fd31fea67969f8f5b7f"
 REVIEW = "34604c5b9d4ffb2f6065b92f23ce57d9da979234:backend/migrations"
-EXT02 = "a11b9de4677f22c4e1550a99282616af6b33f523:backend/migrations"
+EXT02 = "2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683:backend/migrations"
 PROVIDER_MIGRATIONS = (
     f"{EXT02}/028_generation_mode.sql",
     f"{EXT02}/028b_ext02_shuffle_only_confirm.sql",
@@ -19,6 +19,7 @@ PROVIDER_MIGRATIONS = (
     f"{REVIEW}/029_ext01_review_reasons.sql",
     f"{REVIEW}/029b_ext01_review_mode_policy.sql",
     f"{EXT02}/029c_ext02_confirm_reuse_followup.sql",
+    f"{EXT02}/029d_ext02_reuse_legacy_guard.sql",
 )
 SCHEMA_SQL = ROOT / "backend/migrations/030_ext04_bank_finalize_schema.sql"
 CUTOVER_SQL = ROOT / "backend/migrations/031_ext04_write_cutover.sql"
