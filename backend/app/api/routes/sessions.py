@@ -9,6 +9,7 @@ Provides endpoints for:
 - Cloning an existing session (deep copying source questions and blueprints)
 """
 
+import asyncio
 import logging
 from hashlib import sha256
 from typing import Any, List, Optional, cast
@@ -585,7 +586,6 @@ async def ingest_file(
     Validates ownership, SEC-04 file security, performs 100% in-memory parsing,
     raises HTTP 422 if incomplete, and executes atomic DB replacement on success.
     """
-    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db)
     filename = file.filename or "exam"
     if get_file_extension(filename) == ".pdf":
         try:
@@ -594,8 +594,15 @@ async def ingest_file(
             revision = UUID(source_revision or "")
         except ValueError:
             raise HTTPException(400, "PDF requires an Idempotency-Key and a source_revision UUID") from None
-        return await _ingest_pdf(request, file, db, session_id, current_user.id, operation_id, revision)
+        try:
+            async with asyncio.timeout(45):
+                await asyncio.to_thread(assert_ownership, "exam_sessions", session_id, current_user.id, db)
+                return await _ingest_pdf(request, file, db, session_id, current_user.id, operation_id, revision)
+        except TimeoutError:
+            # The database may already have committed. Let the client reconcile.
+            raise HTTPException(504, "Could not verify PDF ingestion outcome") from None
 
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db)
     # State precondition for legacy parsers.
     s_res = db.table("exam_sessions").select("status").eq("id", session_id).execute()
     s_rows = cast(List[dict[str, Any]], s_res.data or [])
@@ -703,7 +710,7 @@ async def _process_pdf(
     try:
         # Resolve the privileged DB only for PDFs, preserving the legacy route's dependencies.
         dependency = request.app.dependency_overrides.get(get_service_db, get_service_db)
-        worker = await run_in_threadpool(dependency)
+        worker = await asyncio.to_thread(dependency)
     except RuntimeError:
         raise _pdf_error(503, "PDF_SERVICE_UNAVAILABLE", operation_id, phase="upload") from None
 
@@ -717,7 +724,7 @@ async def _process_pdf(
         raise _pdf_error(503, "PDF_SERVICE_UNAVAILABLE", operation_id, phase="upload") from None
     if result.get("outcome") == "open":
         try:
-            with fail_after(8):
+            with fail_after(3):
                 pages = await run_in_process(inspect_pdf, file_bytes, cancellable=True)
         except PdfFileError as exc:
             raise _pdf_error(400, str(exc), operation_id, phase="upload") from None

@@ -153,7 +153,7 @@ async def apply_pdf_ingest(
     try:
         result = await asyncio.wait_for(
             asyncio.to_thread(lambda: db.rpc("apply_pdf_ingest", params).execute()),
-            timeout=12,
+            timeout=5,
         )
     except APIError as exc:
         if str(exc.code) == "P0002":

@@ -64,7 +64,7 @@ Module Ingestion nhận, bóc tách đề thi nguồn và hỗ trợ đối soá
 
 #### PDF số và PDF scan/chụp
 
-Backend kiểm cấu trúc, mã hóa và giới hạn 1–1.000 trang, rồi gửi nguyên file inline với MIME `application/pdf` tới Gemini Flash-Lite. Nguồn gồm 1–20 câu, mỗi câu đúng bốn phương án và một đáp án có bằng chứng trong tài liệu. Một câu thiếu dữ kiện, công thức, đáp án hoặc cần đến hình trả `422` cho cả lượt. Giáo viên có thể chọn PDF rõ hơn, sửa nguồn hoặc dùng định dạng khác.
+Backend kiểm cấu trúc, mã hóa và giới hạn 1–10 trang, rồi gửi nguyên file inline với MIME `application/pdf` tới Gemini Flash-Lite. Nguồn gồm 1–20 câu, mỗi câu đúng bốn phương án và một đáp án có bằng chứng trong tài liệu. Một câu hình học, đồ thị, thiếu dữ kiện, công thức, đáp án hoặc cần đến hình trả `422` cho cả lượt. Giáo viên có thể chọn PDF rõ hơn, sửa nguồn hoặc dùng định dạng khác.
 
 PDF thành công giữ shape trên, thêm `"source_revision":"<uuid-sau-commit>"` và trả ID thật cho từng câu. Chỉ ghi khi revision dự kiến vẫn khớp và phiên còn `draft`. Lưu câu, đổi revision và ghi biên nhận trong cùng transaction. Sau commit, thử lưu PDF gốc vào Supabase Storage. Tiền kiểm hay lỗi Gemini không ghi nguồn hoặc PDF gốc trong Supabase. Nếu lỗi xảy ra sau khi gọi Gemini, dữ liệu PDF đã được chuyển cho Google. [Kiến trúc](../architecture.md#23-ai-service-layer-gemini-api-integration)
 
@@ -77,7 +77,7 @@ Gọi `POST /api/sessions/{id}/pdf-ingests/{operation_id}/reconcile` với body 
 - `409` với `detail.code` thuộc `PDF_SOURCE_CHANGED`, `PDF_INGEST_KEY_CONFLICT`, `PDF_INGEST_CLOSED` trên POST nạp. Reconcile trả `PDF_INGEST_KEY_CONFLICT` nếu revision của key không khớp.
 - Lỗi xác định trước ghi có dạng `{"detail":{"code":"PDF_EXTRACTION_TIMEOUT","operation_id":"<uuid>","phase":"extraction","source_write":"not_started"}}`. `400` dùng `PDF_FILE_SIZE`, `PDF_FILE_INVALID`, `PDF_FILE_ENCRYPTED`, `PDF_PAGE_LIMIT` cho tiền kiểm file. `429 PDF_PROVIDER_LIMIT` là hạn mức Gemini. `502 PDF_EXTRACTION_INVALID_OUTPUT` hoặc `PDF_EXTRACTION_BLOCKED` là phản hồi không dùng được. `503 PDF_BUSY`, `PDF_INSPECTION_TIMEOUT` hoặc `PDF_SERVICE_UNAVAILABLE` áp dụng khi hệ thống bận, kiểm file hết thời gian hoặc dịch vụ không sẵn sàng. `504 PDF_EXTRACTION_TIMEOUT` là timeout Gemini. Lỗi kết nối hoặc timeout trong RPC tiền kiểm (chưa gửi câu hỏi) trả `503 PDF_SERVICE_UNAVAILABLE` với `phase="upload"`.
 - `source_write="not_started"` chỉ mô tả request hiện tại. Một request gửi trùng có thể dừng ở tiền kiểm khi request trước cùng mã vẫn đang chạy. Client dùng UUID mới cho lượt nạp chủ động và dùng reconcile cho mã cũ có kết quả chưa rõ. Timeout sau khi gửi RPC ghi, mất HTTP response hoặc response sai cấu trúc cần đối soát.
-- Giới hạn ban đầu là ba PDF mỗi tiến trình, một lượt gọi Gemini mỗi lần nạp, deadline trích xuất 120 giây gồm thời gian chờ gateway và timeout trình duyệt 180 giây riêng cho POST PDF. Nginx đặt `11m` cho multipart ở route này. Kiểm thêm giới hạn ingress thực tế khi triển khai.
+- Giới hạn ban đầu là ba PDF mỗi tiến trình, một lượt gọi Gemini mỗi lần nạp, kiểm cấu trúc tối đa 3 giây, Gemini tối đa 30 giây gồm thời gian chờ gateway, mỗi RPC database tối đa 5 giây. Deadline chung 45 giây từ khi vào handler PDF bao gồm kiểm quyền và lưu file. Trình duyệt chờ tối đa 50 giây riêng cho POST PDF. Nếu hết deadline chung, client đối soát bằng operation ID. Nginx đặt `11m` cho multipart ở route này. Kiểm thêm giới hạn ingress thực tế khi triển khai.
 
 ### 2.2. Ingest Qua Nhập Trực Tiếp (`POST /api/sessions/{session_id}/ingest-text`)
 

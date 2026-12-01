@@ -4,6 +4,7 @@ Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho 
 
 - **Bối cảnh.** Giáo viên cần nạp PDF số hoặc scan/chụp và biết kết quả nếu mất phản hồi.
 - **Quyết định.** Kiểm cấu trúc bằng `pypdf`, gửi PDF nguyên bản inline cho Google và tiền kiểm bản chép trước khi lưu. Dùng revision và biên nhận giao dịch trong migration `030_pdf_ingest_receipts.sql` để xử lý kết quả về muộn.
+- **Cấu hình ngày 01/12/2026.** PDF tối đa 10 trang, 10 MiB và 20 câu. Hình học và đồ thị ngoài phạm vi. Kiểm PDF 3 giây, Gemini 30 giây, mỗi RPC 5 giây, toàn handler PDF 45 giây và frontend 50 giây.
 - **Dữ liệu.** Ghi nhận việc gửi nguyên PDF và việc xem xét thông báo hoặc xác nhận riêng với giáo viên. [Kiến trúc](architecture.md#23-ai-service-layer-gemini-api-integration) · [Contract API](api/ingestion-endpoints.md)
 
 ## PR #110 — Bounded batch retry and export request lifetime — 25/11/2026

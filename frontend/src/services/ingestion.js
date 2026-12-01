@@ -118,7 +118,7 @@ export async function ingestFile(sessionId, file, { signal, onUploadProgress, pd
         }
         body.append('source_revision', pdfIntent.sourceRevision);
         config.headers = { 'Idempotency-Key': pdfIntent.operationId };
-        config.timeout = 180_000;
+        config.timeout = 50_000;
     }
     const { data } = await api.post(`${path}/ingest-file`, body, config);
     const result = readIngestResponse(data, id);

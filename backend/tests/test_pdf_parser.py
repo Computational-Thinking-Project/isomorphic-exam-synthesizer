@@ -69,14 +69,14 @@ def test_reject_encrypted_pdf(password):
 
 
 def test_inspect_structure_and_size():
-    assert inspect_pdf(make_pdf(pages=2)) == 2
+    assert inspect_pdf(make_pdf(pages=10)) == 10
     for data, expected in [
         (b"", "PDF_FILE_SIZE"),
         (b"x" * (MAX_PDF_BYTES + 1), "PDF_FILE_SIZE"),
         (b"not pdf", "PDF_FILE_INVALID"),
         (b"%PDF-1.7\nbroken", "PDF_FILE_INVALID"),
         (make_pdf(pages=0), "PDF_PAGE_LIMIT"),
-        (make_pdf(pages=1001), "PDF_PAGE_LIMIT"),
+        (make_pdf(pages=11), "PDF_PAGE_LIMIT"),
     ]:
         with pytest.raises(PdfFileError, match=expected):
             inspect_pdf(data)

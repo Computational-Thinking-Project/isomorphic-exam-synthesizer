@@ -359,7 +359,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed }) {
                       Chọn hoặc kéo thả một tệp đề nguồn
                     </label>
                     <p id={`${inputId}-file-help`} className="mt-0.5 text-xs text-muted leading-relaxed">
-                      DOCX, TeX, MD hoặc PDF, tối đa 10 MiB. Chọn tệp xong, bấm Nạp nguồn để gửi.
+                      DOCX, TeX, MD hoặc PDF, tối đa 10 MiB. PDF tối đa 10 trang, 20 câu. Chưa hỗ trợ câu hình học hoặc đồ thị trong PDF.
                     </p>
                   </div>
                 </div>

@@ -2,7 +2,7 @@ const pdfErrors = new Map([
   ['PDF_FILE_SIZE', [400, 'Chọn tệp PDF có nội dung và dung lượng tối đa 10 MiB.']],
   ['PDF_FILE_INVALID', [400, 'Tệp PDF bị hỏng hoặc không đọc được. Hãy mở và xuất lại PDF.']],
   ['PDF_FILE_ENCRYPTED', [400, 'PDF được mã hóa. Hãy xuất bản không mã hóa rồi nạp lại.']],
-  ['PDF_PAGE_LIMIT', [400, 'PDF phải có từ 1 đến 1.000 trang.']],
+  ['PDF_PAGE_LIMIT', [400, 'PDF phải có từ 1 đến 10 trang.']],
   ['PDF_INSPECTION_TIMEOUT', [503, 'Không kiểm tra được PDF kịp thời. Hãy thử lại hoặc chọn tệp khác.']],
   ['PDF_BUSY', [503, 'Hệ thống đang đọc các tệp khác. Hãy chờ rồi nạp lại PDF.']],
   ['PDF_PROVIDER_LIMIT', [429, 'Dịch vụ đọc PDF đang giới hạn số lượt xử lý. Hãy thử lại sau hoặc nhập nguồn bằng cách khác.']],

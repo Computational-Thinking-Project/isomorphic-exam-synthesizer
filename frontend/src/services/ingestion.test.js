@@ -168,7 +168,7 @@ test('PDF: gửi nguyên file với revision/key, timeout riêng và kiểm revi
     const sourceRevision = '10000000-0000-4000-8000-000000000003';
     const data = success({ source_revision: '10000000-0000-4000-8000-000000000004' });
     api.defaults.adapter = async (config) => {
-        assert.equal(config.timeout, 180_000);
+        assert.equal(config.timeout, 50_000);
         assert.equal(config.headers.get('Idempotency-Key'), operationId);
         assert.equal(config.data.get('source_revision'), sourceRevision);
         assert.equal(config.data.get('file').size, file.size);
