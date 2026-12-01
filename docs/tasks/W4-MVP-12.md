@@ -1,6 +1,62 @@
 # W4-MVP-12 — Security/negative baseline và regression tích hợp
 
-## Current integration checkpoint — 25/11/2026
+## Current integration checkpoint — 02/12/2026
+
+- Author Hùng; workflow v0.1 proposed + INPUT-20261109, docs baseline `7b7387f`.
+  Documentation-only refresh on #73 from `5980d86`; no production/test changes,
+  new runtime selection, shared DB writes or new live run in this refresh.
+- **DB0 is applied, PASS within its recorded scope, with acceptance limitations.**
+  Duy's [hosted receipt](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7315841892)
+  records candidate `dev@2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683`, repair
+  #125 at `379105bc9b26f610026cacb94137ae7a23d0720c`, applied on 01/12 around
+  21:41 ICT. Do not rerun the repair, replay 026/031 or reset the shared database.
+- Received evidence: SQL postconditions 8/8; Stage 1 confirmation, config,
+  generation (2 questions × 2 versions), review 4/4, shuffle, approve, ZIP and
+  HTTP PDF download passed. Signed HTTPS download: 200, TTL 3600s, no-store.
+  User B received 404 on seven protected endpoints; anonymous session GET 401;
+  owner draft DELETE 204; exported-session DELETE 423 with subsequent GET 200.
+  These are **provider-reported smoke results**, not Hùng's independent rerun,
+  complete TASK-12 coverage, Golden 3-question acceptance or a visual PDF check.
+  The initial answer-recognition failure noted in the receipt remains unexplained;
+  the successful retry must not be recorded as proof that its cause was fixed.
+- Đạt's [full catalog follow-up](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7316210582)
+  closes the historical baseline comparison gap: all 13 catalog groups plus
+  column ACLs compared, zero changes outside repair; all 110 hosted functions
+  match the isolated repaired reference. This does **not** prove writers stopped
+  writing data during repair; writer-freeze evidence remains UNVERIFIED.
+- No new DDL is needed for the DB0 target defects. Keep EXT-04 disabled until a
+  compatible caller/runtime cutover is separately accepted. This receipt does
+  not validate newer dev commits or #119/#122/#124. No candidate is newly frozen.
+- G0 remains pending usable stack/principal handoff, **not pending DB0 repair**.
+  Quỳnh [received the receipt for G0 preparation](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7316881751),
+  and awaits Đạt's URL or reproducible stack instructions and allowed A/B scope.
+  G1/G2 NOT RUN; #73 stays Draft. No deployment/test ETA is inferred.
+
+### Remaining execution after the handoff
+
+1. Record the actual runtime SHA/images, non-secret config, DB repair identity,
+   test URL or clean local setup, controlled A/B principals and permitted fixtures.
+   If the runtime differs from `2190c0e`, obtain owner compatibility confirmation
+   and rerun affected checks; do not borrow the old receipt for the new head.
+2. Hùng runs TASK-12 negatives against the confirmed stack: auth variants/SSE
+   ticket boundary, cross-user access and signed-link issuance, 409 conflicts,
+   423 mutation lock/replay, export before approval, duplicate export and
+   fallback/revert provenance. Execute controlled fault/recovery cases only
+   within the confirmed scope; record BLOCKED/NOT RUN for unavailable cases.
+   A received smoke result is partial evidence for its exact case, not closure
+   of the full SEC12 matrix below.
+3. Coordinate SSE/F5/resume and Golden UI-to-artifact evidence with Quỳnh's
+   TASK-13; share case/run IDs rather than duplicate or assume ownership of
+   that task. Clone/Reuse/shuffle-only remain unverified in the DB0 receipt;
+   include only the modes selected by the integration owners for this run.
+4. Publish expected/actual/status and sanitized evidence for each case; hand
+   failures to the module owner. Full PDF inspection/LaTeX recompilation remain
+   NOT RUN for the hosted artifact. Any browser inspection needs Hùng's scoped
+   approval under the current working agreement. Duy selects the frozen candidate;
+   Đạt hands off the actual deployed SHA/stack. Rerun affected security checks
+   before final acceptance.
+
+## Integration checkpoint — lịch sử 25/11/2026
 
 - Author; workflow v0.1 proposed + INPUT-20261109, docs baseline `7b7387f`.
   Đồng bộ `origin/dev@efed79b` vào TASK12 từ `95d957a`, không conflict.
@@ -250,14 +306,19 @@ Bảng này là nơi tổng hợp input TASK-12. Các ID dưới đây đã **Re
 
 | ID | Người cung cấp / nhận | Điều kiện đủ dùng | Hiện có / còn thiếu |
 |---|---|---|---|
-| I-W412-01 | Duy + Đạt → Hùng | Candidate/frozen FE/BE SHA, manifest migrations thực áp, config/runtime export và môi trường Docker local hoặc deployed được phép test | Có code và DB disposable local; chưa có manifest/config của cùng runtime đầy đủ cho integrated run. ETA TBD. Cần trước integrated run. |
-| I-W412-02 | Đạt hỗ trợ OPS, Duy auth/RPC → Hùng | Hai tài khoản kiểm soát được, session riêng của A/B; approved/unapproved/partial fixtures; private bucket và cách gây lỗi an toàn | Local có synthetic identities và DB tạm; chưa có bộ input Supabase/Storage thật được xác nhận trên cùng runtime cho run này. ETA TBD. |
-| I-W412-03 | Quỳnh SSE, Hùng consumer | Đường SSE triển khai, fixture reconnect/retry/fallback và kết quả kỳ vọng theo contract | Có tests SSE local; kiểm qua proxy/browser và producer thật còn thiếu. ETA TBD. |
+| I-W412-01 | Duy + Đạt → Hùng | Candidate/frozen FE/BE SHA, manifest migrations thực áp, config/runtime export và môi trường Docker local hoặc deployed được phép test | Đã nhận DB0 applied/runtime receipt `2190c0e` và catalog follow-up ở checkpoint 02/12. Còn URL/cách dựng đúng stack, image/config reference và quyền chạy; candidate chưa được freeze cho nghiệm thu. ETA TBD. |
+| I-W412-02 | Đạt hỗ trợ OPS, Duy auth/RPC → Hùng | Hai tài khoản kiểm soát được, session riêng của A/B; approved/unapproved/partial fixtures; private bucket và cách gây lỗi an toàn | Đã nhận smoke A/B, private bucket và signed HTTPS URL trong DB0 receipt. Chưa nhận cách cấp/truy cập controlled A/B cho lượt kiểm của Hùng, fixture IDs và phạm vi ghi/fault/budget được phép. Không gửi credential/token lên GitHub. ETA TBD. |
+| I-W412-03 | Quỳnh SSE, Hùng consumer | Đường SSE triển khai, fixture reconnect/retry/fallback và kết quả kỳ vọng theo contract | Quỳnh đã nhận DB0 để chuẩn bị G0; đang chờ stack/A–B, sau đó phối hợp Trung Anh chạy SSE/F5/Resume và Preview→Approve→ZIP trên TASK-13. Hùng phối hợp negative/recovery theo run ID; chưa có live evidence cho các ca này. ETA TBD. |
 | Q13 / Q20 (ID gốc W4_TASK_DETAIL) | Hùng + Duy + Đạt; người nghiệm thu theo phân công | Chốt nơi lưu, quyền xem, retention/consent và hình thức evidence sanitized | Q20 **Decided/Accepted** theo [Duy 16/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595): raw ở `.artifacts/<run-id>/` ignored local, commit testcase synthetic và summary sanitized; không cần shared evidence store/HTTPS để chạy Golden local. Không lưu token/link còn hạn; private bucket thật vẫn cần khi kiểm Storage. |
 
 Đầu ra: matrix + kết quả/giới hạn cho Quỳnh (13) và Đạt (21); Duy review auth/RPC. Đạt đã có [review độc lập COMMENT](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#pullrequestreview-5910075363) trên baseline cũ; đây không phải GitHub Approve hoặc xác minh head mới. Cần rerun/xác minh phạm vi thay đổi trước DoD.
 
 ## Ma trận baseline
+
+Local evidence and `BLOCKED live` entries below belong to the historical baseline;
+Hùng has not rerun this matrix on the hosted candidate in this documentation refresh.
+The received DB0 smoke covers only the exact actions listed in the current
+checkpoint above; it does not replace the remaining tests in any whole SEC12 case.
 
 `PASS local` chỉ áp dụng cho lớp được ghi. `BLOCKED live` là thiếu đầu vào để chạy tích hợp, không phải lỗi product đã tái hiện. Mỗi dòng vẫn phải rerun trên frozen head trước nghiệm thu. Test HTTP dùng TestClient/fixture; các ca PostgreSQL dùng SQL thật nhưng thay JWT/PostgREST bằng SQL transport. Không dùng số lượng test để suy ra coverage live.
 
