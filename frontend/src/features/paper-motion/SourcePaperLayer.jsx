@@ -9,7 +9,7 @@ import { SOURCE_PAPER_DURATION_MS, SOURCE_PAPER_SEQUENCE, SOURCE_PAPER_SIZE } fr
 import { createPaperPlayback, paintPaperFrame } from './paperPlayback.js';
 import { sourceCanvasVisible, sourcePaperPresentation } from './sourcePaperState.js';
 
-export default function SourcePaperLayer({ hostRef, transition, framesRef, onComplete }) {
+export default function SourcePaperLayer({ hostRef, transition, framesRef, onComplete, onRect }) {
   const imageRef = useRef(null);
   const motionRef = useRef(null);
   const canvasRef = useRef(null);
@@ -35,8 +35,8 @@ export default function SourcePaperLayer({ hostRef, transition, framesRef, onCom
     const image = imageRef.current;
     const host = hostRef.current || image?.parentElement;
     if (!image || !host || imageHidden) return;
-    return mountSourcePaperPlacement({ host, element: image, requested: false });
-  }, [hostRef, imageHidden]);
+    return mountSourcePaperPlacement({ host, element: image, requested: false, onRect });
+  }, [hostRef, imageHidden, onRect]);
 
   useLayoutEffect(() => {
     const element = motionRef.current;

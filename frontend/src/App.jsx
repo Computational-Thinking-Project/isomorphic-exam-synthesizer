@@ -31,6 +31,7 @@ import { classifyAuthError } from './services/authErrors.js';
 import LandingRoute from './features/entry/LandingRoute.jsx';
 import PublicEntryShell from './features/entry/PublicEntryShell.jsx';
 import { isSourceNewPath, isSourceRoutePath } from './features/entry/sourceArrivalIntent.js';
+import { isConfigRoutePath } from './features/entry/configArrivalIntent.js';
 
 export default function App() {
   return (
@@ -51,7 +52,7 @@ export function AppRoutes() {
 
 function SessionRoutes() {
   const path = useLocation().pathname;
-  const isEntry = path === '/' || path === '/login' || path === '/dashboard' || isSourceRoutePath(path) || isSourceNewPath(path);
+  const isEntry = path === '/' || path === '/login' || path === '/dashboard' || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
   const [authMessage, setAuthMessage] = useState(null);
   const [authAttempt, setAuthAttempt] = useState(0);
   const setChecking = useAuthStore((state) => state.setChecking);
@@ -181,13 +182,13 @@ function SessionRoutes() {
           <Route element={<ProtectedRoute profileState={profileState} />}>
             <Route path="/dashboard" element={<DashboardRoute />} />
             <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
+            <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
           </Route>
         </Route>
 
         <Route element={<ProtectedRoute profileState={profileState} />}>
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
           <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
           <Route path={STAGE3_PREVIEW_ROUTE} element={<Stage3PreviewPage />} />
           <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />

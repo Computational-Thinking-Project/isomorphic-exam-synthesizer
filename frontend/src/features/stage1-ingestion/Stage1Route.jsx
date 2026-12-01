@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -51,9 +51,12 @@ export default function Stage1Route() {
 
 function SessionEntry({ sessionId, accountKey }) {
   const navigate = useNavigate();
+  const { key: routeKey } = useLocation();
+  const { prepareConfigArrival, setConfigPreloadReady } = useOutletContext() || {};
   const isNew = sessionId === 'new';
   const headingRef = useRef(null);
   const screenRef = useRef(null);
+  const preloadOwner = useRef({});
 
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
@@ -63,8 +66,14 @@ function SessionEntry({ sessionId, accountKey }) {
     );
   }, [accountKey]);
 
+  const onConfigPreloadChange = useCallback(snapshot => {
+    if (!snapshot) { setConfigPreloadReady?.(preloadOwner.current, null); return; }
+    if (!isCurrent() || snapshot.sessionId !== sessionId) return;
+    setConfigPreloadReady?.(preloadOwner.current, { ...snapshot, accountKey, routeKey });
+  }, [setConfigPreloadReady, isCurrent, sessionId, accountKey, routeKey]);
+
   const openConfirmed = useCallback(
-    (detail) => {
+    (detail, triggerEvent) => {
       if (!detail || !isCurrent() || detail.id.toLowerCase() !== sessionId?.toLowerCase()) return;
       const { path } = sessionDestination(detail);
       if (path !== stage2Path(detail.id)) return;
@@ -74,9 +83,12 @@ function SessionEntry({ sessionId, accountKey }) {
       } catch {
         /* the server already confirmed */
       }
+      if (triggerEvent) {
+        prepareConfigArrival?.(triggerEvent, path);
+      }
       navigate(path, { replace: true });
     },
-    [isCurrent, navigate, sessionId],
+    [isCurrent, navigate, prepareConfigArrival, sessionId],
   );
 
   const [metadata, setMetadata] = useState({
@@ -424,6 +436,7 @@ function SessionEntry({ sessionId, accountKey }) {
               detail={detail}
               isCurrent={isCurrent}
               onConfirmed={openConfirmed}
+              onConfigPreloadChange={onConfigPreloadChange}
               headerSlot={sessionHeader}
             />
           ) : (

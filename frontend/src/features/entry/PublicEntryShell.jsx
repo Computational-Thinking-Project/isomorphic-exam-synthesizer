@@ -10,13 +10,17 @@ import EntryCtaBridge from './EntryCtaBridge.jsx';
 import EntryExitStory from './EntryExitStory.jsx';
 import LibraryPaperLayer from '../paper-motion/LibraryPaperLayer.jsx';
 import SourcePaperLayer from '../paper-motion/SourcePaperLayer.jsx';
+import ConfigMotionLayer from '../paper-motion/ConfigMotionLayer.jsx';
+import S04Background from '../paper-motion/S04Background.jsx';
 import useLibraryFrames from '../paper-motion/useLibraryFrames.js';
 import useSourceFrames from '../paper-motion/useSourceFrames.js';
 import { beginLibraryLogin, clearLibraryLogin, peekLibraryLogin, takeLibraryLogin, committedLibraryIntent } from './libraryArrivalIntent.js';
 import { committedSourceIntent, isSourceNewPath, isSourceRoutePath, makeSourceArrivalIntent } from './sourceArrivalIntent.js';
+import { committedConfigIntent, isConfigRoutePath, makeConfigArrivalIntent } from './configArrivalIntent.js';
 import '../../styles/entry.css';
 import '../../styles/library.css';
 import '../../styles/source.css';
+import '../../styles/config.css';
 
 const fontsUrl = 'https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@1,6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
@@ -37,15 +41,17 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const location = useLocation();
   const navigationType = useNavigationType();
   const { pathname } = location;
-  const mode = isSourceRoutePath(pathname)
-    ? 'source'
-    : isSourceNewPath(pathname)
-      ? 'source-new'
-      : pathname === '/dashboard'
-        ? 'library'
-        : pathname === '/login'
-          ? 'login'
-          : 'hero';
+  const mode = isConfigRoutePath(pathname)
+    ? 'config'
+    : isSourceRoutePath(pathname)
+      ? 'source'
+      : isSourceNewPath(pathname)
+        ? 'source-new'
+        : pathname === '/dashboard'
+          ? 'library'
+          : pathname === '/login'
+            ? 'login'
+            : 'hero';
   const status = useAuthStore((state) => state.status);
   const accountKey = useAuthStore((state) => `${state.user?.id ?? ''}:${state.sessionVersion}`);
   const restoring = mode === 'hero' && status === 'checking' && !bootstrapFailed;
@@ -56,6 +62,9 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const previousKey = useRef(location.key);
   const libraryRectRef = useRef(null);
   const lastLibraryReadyRef = useRef(false);
+  const sourceRectRef = useRef(null);
+  const lastSourceReadyRef = useRef(false);
+  const configMotionRef = useRef(null);
   const reduced = useEntryReducedMotion();
   const [paperState, setPaperState] = useState('primary');
   const [logoFailed, setLogoFailed] = useState(false);
@@ -66,6 +75,19 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const [revealFinished, setRevealFinished] = useState(null);
   const [sourceArrivalFinished, setSourceArrivalFinished] = useState(null);
   const [sourceRevealFinished, setSourceRevealFinished] = useState(null);
+  const [configSurfaceActive, setConfigSurfaceActive] = useState(true);
+  const [configPreload, setConfigPreload] = useState(null);
+  const configScope = useRef(null);
+  configScope.current = { accountKey, routeKey: location.key, mode };
+  const setConfigPreloadReady = useCallback((owner, snapshot) => {
+    const scope = configScope.current;
+    if (snapshot && (scope.mode !== 'source' || snapshot.accountKey !== scope.accountKey
+      || snapshot.routeKey !== scope.routeKey)) return;
+    setConfigPreload(previous => snapshot ? { ...snapshot, owner }
+      : previous?.owner === owner ? null : previous);
+  }, []);
+  const configPreloadReady = Boolean(configPreload?.confirmed && configPreload.accountKey === accountKey
+    && configPreload.sessionId?.toLowerCase() === pathname.split('/')[2]?.toLowerCase());
   const mountVersion = useRef({ generation: 0 });
 
   const transition = useMemo(() => {
@@ -77,21 +99,28 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       return status === 'authenticated'
         && committedSourceIntent(pending.current, previousKey.current, location, navigationType, accountKey, reduced);
     }
+    if (pending.current?.kind === 'config-arrival') {
+      return status === 'authenticated'
+        && committedConfigIntent(pending.current, previousKey.current, location, navigationType, accountKey, reduced);
+    }
     return committedEntryIntent(pending.current, previousKey.current, location, navigationType, reduced);
   }, [location, navigationType, reduced, accountKey, status]);
 
   const delay = useMemo(() => (transition ? `${-Math.max(0, performance.now() - transition.startedAt)}ms` : '0ms'), [transition]);
   const moving = Boolean(transition && !transition.instant);
-  const libraryMoving = mode === 'library' && moving && transition.kind !== 'source-arrival' && arrivalFinished !== transition.key;
-  const libraryRevealing = mode === 'library' && moving && transition.kind !== 'source-arrival' && revealFinished !== transition.key;
+  const libraryMoving = mode === 'library' && moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival' && arrivalFinished !== transition.key;
+  const libraryRevealing = mode === 'library' && moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival' && revealFinished !== transition.key;
   const sourceMoving = mode === 'source' && moving && transition.kind === 'source-arrival' && sourceArrivalFinished !== transition.key;
   const sourceRevealing = mode === 'source' && moving && transition.kind === 'source-arrival' && sourceRevealFinished !== transition.key;
+  const configMoving = mode === 'config' && moving && transition.kind === 'config-arrival' && configSurfaceActive;
 
   const framesRef = useLibraryFrames(!reduced && (mode === 'login' && warming || libraryMoving));
   const sourceFramesRef = useSourceFrames(!reduced && status === 'authenticated' && (mode === 'library' && sourceWarming || sourceMoving));
   const finishLibrary = useCallback(() => setArrivalFinished(transition?.key), [transition]);
   const finishSource = useCallback(() => setSourceArrivalFinished(transition?.key), [transition]);
   const onLibraryRect = useCallback((rect) => { libraryRectRef.current = rect; }, []);
+  const onSourceRect = useCallback((rect) => { sourceRectRef.current = rect; }, []);
+  const settleConfigMotion = useCallback(() => { configMotionRef.current?.settle(); }, []);
 
   useEffect(() => {
     if (mode !== 'library' || !moving || transition.kind === 'source-arrival') return;
@@ -146,6 +175,35 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const cancelSourceWarmup = useCallback(() => {
     setSourceWarming(false);
   }, []);
+
+  const prepareConfigArrival = useCallback((event, targetPath) => {
+    if (status !== 'authenticated' || mode !== 'source' || !isConfigRoutePath(targetPath)) {
+      pending.current = null;
+      return;
+    }
+    const sourceRect = sourceRectRef.current
+      ? configMotionRef.current?.readSourceMetrics(sourceRectRef.current)
+      : null;
+    const isPointer = Boolean(event && event.detail !== 0);
+    const instant = Boolean(
+      reduced ||
+      !lastSourceReadyRef.current ||
+      !isPointer ||
+      !sourceRect,
+    );
+    if (!instant) configMotionRef.current?.captureSource(sourceRectRef.current);
+    pending.current = makeConfigArrivalIntent({
+      fromKey: location.key,
+      accountKey,
+      targetPath,
+      sourceRect,
+      input: isPointer ? 'pointer' : 'keyboard',
+      instant,
+      reason: reduced ? 'reduced' : !isPointer ? 'keyboard' : !lastSourceReadyRef.current
+        ? 'source_not_settled' : !sourceRect ? 'invalid_geometry' : null,
+      startedAt: performance.now(),
+    });
+  }, [status, mode, reduced, location.key, accountKey]);
 
   const prepareSourceArrival = useCallback((event, targetPath) => {
     if (status !== 'authenticated' || mode !== 'library' || !isSourceRoutePath(targetPath)) {
@@ -207,6 +265,20 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const finishCtaBridge = useCallback(() => setBridgeFinished(transition?.key), [transition]);
 
   useLayoutEffect(() => {
+    if (mode !== 'config') setConfigSurfaceActive(true);
+    if (mode !== 'source' && mode !== 'config') setConfigPreload(null);
+  }, [mode]);
+
+  useLayoutEffect(() => {
+    if (mode === 'source') {
+      lastSourceReadyRef.current = status === 'authenticated' && !sourceMoving;
+    } else if (mode !== 'config') {
+      lastSourceReadyRef.current = false;
+      sourceRectRef.current = null;
+    }
+  }, [mode, status, sourceMoving]);
+
+  useLayoutEffect(() => {
     if (mode === 'library') {
       lastLibraryReadyRef.current = status === 'authenticated' && !libraryMoving;
     } else if (mode !== 'source') {
@@ -218,7 +290,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   useLayoutEffect(() => {
     const root = rootRef.current;
     const image = paperRef.current;
-    if (!root || !image || restoring || mode === 'library' || mode === 'source' || mode === 'source-new') return;
+    if (!root || !image || restoring || mode === 'library' || mode === 'source' || mode === 'source-new' || mode === 'config') return;
     return mountEntryPaper({ host: root, image, mode, transition });
   }, [mode, restoring, paperState, transition]);
 
@@ -230,7 +302,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     const rect = logo ? entryLayoutRect(logo, host) : null;
     const elapsed = transition ? Math.max(0, performance.now() - transition.startedAt) : ENTRY_LOGO_MS;
     let animation;
-    if (moving && transition.kind !== 'source-arrival' && transition.logo && rect && logo?.animate && elapsed < ENTRY_LOGO_MS) {
+    if (moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival' && transition.logo && rect && logo?.animate && elapsed < ENTRY_LOGO_MS) {
       const scale = mode === 'library' ? 0.4875 : mode === 'login' ? 0.6125 : 1;
       animation = logo.animate([
         { transform: `translate(${transition.logo.left - rect.left}px, ${transition.logo.top - rect.top}px) scale(${transition.logo.width / 320}, ${transition.logo.height / 132})` },
@@ -240,13 +312,15 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     }
     const active = document.activeElement;
     if (!active || active === document.body || !host?.contains(active)) {
-      const targetId = mode === 'source'
-        ? '#source-heading'
-        : mode === 'library'
-          ? '#library-heading'
-          : mode === 'login'
-            ? '#login-title'
-            : '#entry-title';
+      const targetId = mode === 'config'
+        ? '#config-heading'
+        : mode === 'source'
+          ? '#source-heading'
+          : mode === 'library'
+            ? '#library-heading'
+            : mode === 'login'
+              ? '#login-title'
+              : '#entry-title';
       host?.querySelector(targetId)?.focus({ preventScroll: true });
     }
     return () => animation?.cancel();
@@ -263,6 +337,11 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     cancelSourceWarmup,
     prepareSourceArrival,
     sourceArrival: sourceRevealing ? transition : null,
+    prepareConfigArrival,
+    configArrival: configMoving ? transition : null,
+    settleConfigMotion,
+    setConfigSurfaceActive,
+    setConfigPreloadReady,
   }), [
     prepareNavigation,
     finishCtaBridge,
@@ -275,16 +354,20 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     cancelSourceWarmup,
     prepareSourceArrival,
     sourceRevealing,
+    prepareConfigArrival,
+    configMoving,
+    settleConfigMotion,
+    setConfigPreloadReady,
   ]);
 
-  const showEntryPaper = !restoring && mode !== 'library' && mode !== 'source' && mode !== 'source-new' && paperState !== 'hidden';
+  const showEntryPaper = !restoring && mode !== 'library' && mode !== 'source' && mode !== 'source-new' && mode !== 'config' && paperState !== 'hidden';
   const showBrandLogo = mode === 'hero' || mode === 'login' || mode === 'library';
-  const entryMoving = moving && transition.kind !== 'source-arrival';
+  const entryMoving = moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival';
 
   return (
     <main
       ref={rootRef}
-      className={`exam-entry entry-mode-${mode}`}
+      className={`exam-entry entry-mode-${mode}${mode === 'config' && !configSurfaceActive ? ' entry-mode-config-flow' : ''}`}
       data-entry-motion={entryMoving ? 'true' : undefined}
       data-library-reveal={libraryRevealing ? 'true' : undefined}
       data-source-reveal={sourceRevealing ? 'true' : undefined}
@@ -292,12 +375,14 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       onPointerDownCapture={revealControls}
       style={{ '--entry-delay': delay, '--source-delay': mode === 'source' ? delay : '0ms' }}
       aria-labelledby={
-        restoring || (mode === 'library' || mode === 'source') && status !== 'authenticated'
+        restoring || (mode === 'library' || mode === 'source' || mode === 'config') && status !== 'authenticated'
           ? undefined
-          : mode === 'source'
-            ? 'source-heading'
-            : mode === 'source-new'
-              ? 'create-title'
+          : mode === 'config'
+            ? (configSurfaceActive ? 'config-heading' : undefined)
+            : mode === 'source'
+              ? 'source-heading'
+              : mode === 'source-new'
+                ? 'create-title'
               : mode === 'library'
                 ? 'library-heading'
                 : mode === 'login'
@@ -336,6 +421,28 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           transition={sourceMoving ? transition : null}
           framesRef={sourceFramesRef}
           onComplete={finishSource}
+          onRect={onSourceRect}
+        />
+      )}
+      {mode === 'config' && status === 'authenticated' && configSurfaceActive && (
+        <S04Background />
+      )}
+      {(mode === 'source' || (mode === 'config' && configSurfaceActive)) && status === 'authenticated' && (
+        <ConfigMotionLayer
+          key={accountKey}
+          ref={configMotionRef}
+          hostRef={rootRef}
+          mode={mode}
+          routeKey={location.key}
+          sourceComplete={mode === 'source' && !sourceMoving && configPreloadReady}
+          allowPreload={mode === 'source' && !sourceMoving && configPreloadReady && !reduced}
+          sourceScope={configPreloadReady ? `${accountKey}:${configPreload.sessionId}:${configPreload.sourceRevision}` : null}
+          requested={Boolean(configMoving)}
+          instant={Boolean(reduced || transition?.instant)}
+          reason={reduced ? 'reduced' : transition?.reason ?? 'direct'}
+          startedAt={transition?.startedAt ?? 0}
+          startRect={transition?.sourceRect ?? null}
+          active={mode !== 'config' || configSurfaceActive}
         />
       )}
       <div className="entry-stage">

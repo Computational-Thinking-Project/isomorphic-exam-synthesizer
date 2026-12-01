@@ -454,7 +454,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     });
   }
 
-  function proceedToStage2() {
+  function proceedToStage2(triggerEvent) {
     if (busy() || !state.canonicalReady || !isCurrent()) return;
     const detailWithReady = {
       ...state.detail,
@@ -464,7 +464,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         is_ready: true,
       },
     };
-    onConfirmed(detailWithReady);
+    onConfirmed(detailWithReady, triggerEvent);
   }
 
   return {
