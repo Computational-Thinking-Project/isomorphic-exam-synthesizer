@@ -11,11 +11,12 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ingestFile, ingestText, MAX_INGEST_TEXT_LENGTH, validateIngestFile, validateIngestText } from '../../services/ingestion.js';
+import { ingestFile, ingestText, isPdfIngestFile, MAX_INGEST_TEXT_LENGTH, reconcilePdfIngest, validateIngestFile, validateIngestText } from '../../services/ingestion.js';
 import { getSessionDetail } from '../../services/sessions.js';
 import { confirmSource, getSourceArtifactStatus, isSourceUuid, retrySourceArtifacts } from '../../services/sourceConfirmation.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { createConfirmationIntentStore } from './confirmationIntent.js';
+import { createPdfIngestIntentStore } from './pdfIngestIntent.js';
 import { createSourceIngestionController } from './sourceIngestion.js';
 import BlueprintStatusCard from './BlueprintStatusCard.jsx';
 import SourceQuestionPreview from './SourceQuestionPreview.jsx';
@@ -39,7 +40,8 @@ function fileExtensionBadge(filename) {
 export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed }) {
   const inputId = useId();
   const [controller] = useState(() => createSourceIngestionController({
-    initialDetail: detail, ingestText, ingestFile, load: getSessionDetail,
+    initialDetail: detail, ingestText, ingestFile, load: getSessionDetail, reconcilePdfIngest,
+    pdfIntentStore: createPdfIngestIntentStore(useAuthStore.getState().session?.user.id, detail.id),
     validateText: validateIngestText, validateFile: validateIngestFile, isCurrent,
     confirmSource, readArtifacts: getSourceArtifactStatus,
     retryArtifacts: retrySourceArtifacts,
@@ -99,12 +101,13 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed }) {
     || state.unavailable || state.confirmationPending || state.error || missingRevision;
 
   const statusText = state.phase === 'submitting' ? state.upload
-    ? state.upload.complete ? 'Đã tải tệp lên. Đang xử lý nguồn…'
+    ? state.upload.complete ? (isPdfIngestFile(state.file) ? 'Đã tải tệp lên. Đang đọc PDF…' : 'Đã tải tệp lên. Đang xử lý nguồn…')
       : `Đang tải tệp lên${uploadPercent === undefined ? '…' : `: ${uploadPercent}%…`}`
     : 'Đang gửi và xử lý nguồn…'
     : state.phase === 'reloading' ? 'Đang đọc lại nguồn đã lưu…'
       : state.phase === 'confirming' ? 'Đang xác nhận đề nguồn…'
-        : state.phase === 'reconciling' ? 'Đang kiểm tra kết quả xác nhận…'
+        : state.phase === 'reconciling_pdf' ? 'Đang đối soát lượt nạp PDF…'
+          : state.phase === 'reconciling' ? 'Đang kiểm tra kết quả xác nhận…'
           : state.phase === 'checking_status' ? 'Đang kiểm tra cấu trúc đề…'
             : state.phase === 'retrying_canonical' ? 'Đang yêu cầu chuẩn bị lại cấu trúc đề…' : state.message;
 
@@ -356,19 +359,16 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed }) {
                       Chọn hoặc kéo thả một tệp đề nguồn
                     </label>
                     <p id={`${inputId}-file-help`} className="mt-0.5 text-xs text-muted leading-relaxed">
-                      DOCX, TeX hoặc MD, tối đa 10MB. Không nhận PDF. Chọn tệp xong, bấm Nạp nguồn để gửi.
+                      DOCX, TeX, MD hoặc PDF, tối đa 10 MiB. PDF tối đa 10 trang, 20 câu. Chưa hỗ trợ câu hình học hoặc đồ thị trong PDF.
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {['DOCX', 'TEX', 'MD'].map((ext) => (
+                  {['DOCX', 'TEX', 'MD', 'PDF'].map((ext) => (
                     <span key={ext} className="rounded-md border border-support-line bg-surface px-2 py-0.5 text-[11px] font-semibold text-highlight">
                       .{ext.toLowerCase()}
                     </span>
                   ))}
-                  <span className="rounded-md border border-danger-border bg-danger-soft/60 px-2 py-0.5 text-[11px] font-medium text-danger">
-                    Không nhận .pdf
-                  </span>
                 </div>
               </div>
 
@@ -376,7 +376,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed }) {
                 ref={fileInput}
                 id={`${inputId}-file`}
                 type="file"
-                accept=".docx,.tex,.md"
+                accept=".docx,.tex,.md,.pdf"
                 disabled={inputDisabled}
                 className="w-full min-w-0 rounded-xl border border-line bg-surface p-2 text-sm text-muted file:mr-3 file:min-h-11 file:py-1.5 file:px-3.5 file:rounded-lg file:border file:border-line file:bg-rail file:text-sm file:font-semibold file:text-strong hover:file:bg-support-bg cursor-pointer"
                 aria-describedby={`${inputId}-file-help${state.error ? ` ${inputId}-error` : ''}`}
@@ -501,7 +501,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed }) {
               onClick={() => void controller.reload()}
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
+              <span>{state.pdfPending ? 'Đối soát lượt nạp PDF' : state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
             </button>
           )}
           {!readOnly && questionCount > 0 && (
