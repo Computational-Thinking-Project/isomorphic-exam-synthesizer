@@ -1,5 +1,13 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+**Plan mới02/12:** user chọn giữ MP4; [S04 mục8](UI_WALKTHROUGH_V2_S04_PLAN.md#8-plan-giữ-mp4-và-sửa-luồng-tảiphát-sau-xác-nhận-nguồn---02122026)
+lập6task sửa readiness từ panel con, cold poster/bridge và đo playback thật cho nhánh draft→confirm→pointer.
+Chỉ plan, chưa sửa runtime; ưu tiên frontend, prototype giữ làm mốc asset/visual, không chuyển frame.
+
+**Cập nhật02/12:** [S04 mục7](UI_WALKTHROUGH_V2_S04_PLAN.md) đã sửa preload/late readiness,
+18test mới đạt, full738/739 với1CRLFfail baseline, lint/build2115modules/5asset hash/Docker3000 đạt.
+Native directS04/chọnN/modal/Escape đã kiểm; playback cold/warm/FPS/RAM vẫn pending. Chưa commit/push.
+
 **Ngày:** 30/11/2026 (UTC+7). **Trạng thái:** S00/S01/S02 và transition đã commit local,687tests/lint/build cùng native một phần có evidence; chưa nghiệm thu toàn luồng, các lát Stage1 khác còn plan. **Vai trò chính:** FE Developer, dùng góc nhìn Designer để giữ Paper Atelier. **Nguồn giao việc:** user giao plan/code/commit S00/S01 rồi S02/S01→S02.
 
 - Repo/nhánh: `isomorphic-exam-synthesizer`, `feat/integrate-ui-walkthrough-v2-stage1`, HEAD source trước commit docs `a3d6da9`; lượt kiểm S02 dùng base `e1f2534`, các mục audit/plan ban đầu bên dưới dùng baseline `7c1007f` theo mốc tương ứng.
@@ -14,6 +22,7 @@
 - **Đóng gói Git theo user:** product `383b941`, prototype `b78773d`; docs/evidence đóng gói riêng sau code. Các HEAD `7c1007f` và trạng thái local/chưa commit ở snapshot/packet là baseline khi kiểm, không phải HEAD sau đóng gói. Không chạy lại checks khi source không đổi; chưa push/merge/PR. Xem [S01 mục14](UI_WALKTHROUGH_V2_S01_PLAN.md#14-đóng-gói-commit-theo-lệnh-user).
 - **Plan kế tiếp theo user:** [S02 Library và motion S01→S02](UI_WALKTHROUGH_V2_S02_PLAN.md) chi tiết Dashboard của UI2-07 và nhánh S01→S02 của UI2-06. Kế thừa frontend tại `e1f2534`, ưu tiên S02 tĩnh với paging/create/clone/open thật trước motion33pose/1100ms. API local hỗ trợ exact status nhưng chưa search toàn thư viện; plan dùng tìm trong trang và tách server count. Đề xuất ticket presentation một lần qua OAuth, chỉ phát sau verified route commit; callback thiếu intent/direct/F5/POP/keyboard/reduced vẫn tĩnh. Chưa implementation, chưa sửa Auth/runtime hoặc chạy checks S02.
 - **Implementation S02 mới nhất:** [S02 mục11](UI_WALKTHROUGH_V2_S02_PLAN.md#11-implementation-sau-lệnh-bắt-đầu-code) và [packet](evidence/ui-v2-s02-20261130/README.md): shared shell sang protected Dashboard, folio5/7/menu/account/modal/data thật, optional server status/current-page search;33pose1100ms sau verified OAuth intent, keyboard/F5/direct/reduced static.687tests/lint/build1996modules và35asset output hash đạt. Native product list/filter/form-cancel và fixture playback/3desktop đã kiểm trong phạm vi packet; live OAuth/Docker/full native matrix/performance/acceptance còn pending. Source đã commit local `fba0260`/`a992604`/`a3d6da9`, tài liệu/evidence đóng gói riêng; chưa push. Các dòng “chưa implementation/chưa commit” của lượt trước là lịch sử. Xem [đóng gói S02](UI_WALKTHROUGH_V2_S02_PLAN.md#12-đóng-gói-git-sau-implementation).
+- **Đồng bộ & Implementation S03/S04 mới nhất (02/12/2026):** [S04 Config & Transition S03→S04](UI_WALKTHROUGH_V2_S04_PLAN.md) đã hoàn tất lượt sửa MP4 (Mục 8 `MP4-01..06`, Mục 9) trên nhánh `feat/integrate-ui-walkthrough-v2-stage1` (`cf670dc` + working tree chưa commit): nối preload `draft → confirm` từ `Stage1SourcePanel` lên `PublicEntryShell`, bổ sung bridge artwork S03 (`configSourceBridge.js`), giữ một `<video>` instance (`configArrivalPlayback.js`, `ConfigMotionLayer.jsx`), giữ nguyên 5 binary assets/10s, đạt 50/50 motion/route tests, lint 0, build/Docker healthcheck pass và kiểm MP4 thật trên browser `http://127.0.0.1:3018` (`scratch/s04-mp4-ready-20261202/README.md`); S05, Auth/API, hai file W4 vẫn ngoài scope và còn chờ nghiệm thu trực quan cuối từ user/Designer.
 
 ## 1. Kết quả cần đạt
 
