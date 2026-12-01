@@ -1,0 +1,219 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import React, { act, StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { ensureDomEnvironment } from '../../test-support/domHarness.js';
+import { reuseDestination } from './reuseDestination.js';
+import { reuseAttemptStore } from './reuseAttemptStore.js';
+import { useAuthStore } from '../auth/authStore.js';
+ensureDomEnvironment();
+register('../../test-loader.mjs', import.meta.url);
+const { default: BankPage } = await import('./BankPage.jsx');
+const { default: DashboardRoute } = await import('../dashboard/DashboardRoute.jsx');
+const bank = '10000000-0000-4000-8000-000000000001';
+const other = '10000000-0000-4000-8000-000000000002';
+const session = '20000000-0000-4000-8000-000000000001';
+const nextSession = '40000000-0000-4000-8000-000000000001';
+const detail = { bank_item_id: bank, display_name: 'Bộ đã lưu', tags: [], metadata: { school: null }, created_at: '2026-12-01',
+  original: { session_id: session, questions: [{ question_no: 1, content: 'Đề gốc', options: ['Một', 'Hai'], correct_key: 'A', solution_md: null }] },
+  versions: [{ version_id: '30000000-0000-4000-8000-000000000001', session_id: session, public_version_code: 'A01', questions: [] }] };
+function memory() {
+  const map = new Map();
+  return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value), removeItem: (key) => map.delete(key) };
+}
+function Location() { return React.createElement('output', { id: 'location' }, useLocation().pathname); }
+async function mount(client, storage = memory()) {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => root.render(React.createElement(StrictMode, null,
+    React.createElement(MemoryRouter, { initialEntries: [`/dashboard?bank_item_id=${bank}`] },
+      React.createElement(BankPage, { client, storage, accountScope: 'teacher-a', makeKey: () => 'durable-key' }),
+      React.createElement(Location)))));
+  return { container, root, storage, close: () => act(async () => root.unmount()) };
+}
+const button = (container, label) => container.querySelectorAll('button').find((node) => node.textContent === label);
+const click = (node) => act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0 }));
+const defaults = () => ({ list: async () => ({ page: 1, page_size: 20, total: 0, items: [] }), detail: async () => detail });
+
+test('receipt deep link loads detail outside filters and exports the exact round', async () => {
+  const view = await mount(defaults());
+  try {
+    assert.match(view.container.textContent, /Bộ đã lưu/);
+    assert.equal(document.activeElement?.textContent, 'Bộ đã lưu');
+    assert.match(view.container.textContent, /A\. Một/);
+    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Mở Export lượt này');
+    assert.equal(link.getAttribute('href'), `/session/${session}/export`);
+  } finally { await view.close(); }
+});
+test('StrictMode reuse loss then detail reload retains key/body and navigates once', async () => {
+  const calls = [];
+  let lose = true;
+  const client = { ...defaults(), reuse: async (id, body, key) => {
+    calls.push({ id, body, key });
+    if (lose) throw new Error('response lost');
+    return { session_id: nextSession, next_step: 'confirm_source' };
+  } };
+  const view = await mount(client);
+  try {
+    await click(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
+    assert.equal(calls.length, 1);
+    await click(button(view.container, 'Đọc lại bộ đề để xác minh'));
+    assert.equal(calls.length, 1);
+    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    await view.close();
+    const resumed = await mount(client, view.storage);
+    try {
+      lose = false;
+      await click(button(resumed.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+      assert.equal(calls.length, 2); assert.deepEqual(calls[1], calls[0]);
+      assert.equal(resumed.container.querySelector('#location').textContent, `/session/${nextSession}/stage1`);
+      assert.equal(reuseAttemptStore('teacher-a', bank, view.storage).read(), null);
+    } finally { await resumed.close(); }
+  } catch (error) { try { await view.close(); } catch { /* already unmounted */ } throw error; }
+});
+test('confirmed source rejection unlocks choices without replaying a write', async () => {
+  const view = await mount({ ...defaults(), reuse: async () => {
+    throw Object.assign(new Error('source not ready'), {
+      response: { status: 422, data: { detail: { code: 'ERR_SOURCE_NOT_READY' } } },
+    });
+  } });
+  try {
+    await click(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
+    assert.ok(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
+    assert.equal(reuseAttemptStore('teacher-a', bank, view.storage).read(), null);
+    assert.match(view.container.textContent, /Nguồn chưa đủ dữ liệu/);
+  } finally { await view.close(); }
+});
+test('double click issues one reuse request and an unmounted result cannot navigate', async () => {
+  let finish; let writes = 0;
+  const pending = new Promise((resolve) => { finish = resolve; });
+  const view = await mount({ ...defaults(), reuse: async () => { writes++; return pending; } });
+  const node = button(view.container, 'Tạo lượt mới từ nguồn đã chọn');
+  await act(async () => {
+    node.dispatchEvent({ type: 'click', bubbles: true });
+    node.dispatchEvent({ type: 'click', bubbles: true });
+  });
+  assert.equal(writes, 1);
+  await view.close();
+  await act(async () => finish({ session_id: nextSession, next_step: 'stage2_config' }));
+  assert.equal(view.container.textContent, '');
+  assert.ok(reuseAttemptStore('teacher-a', bank, view.storage).read());
+});
+test('lost commit followed by forbidden retry keeps the original key and body', async () => {
+  const calls = [];
+  const view = await mount({ ...defaults(), reuse: async (id, body, key) => {
+    calls.push({ id, body, key });
+    if (calls.length === 1) throw new Error('committed response lost');
+    throw Object.assign(new Error('execute privilege temporarily missing'), {
+      response: { status: 403, data: { detail: { code: 'ERR_FORBIDDEN' } } },
+    });
+  } });
+  try {
+    await click(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
+    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    assert.equal(calls.length, 2); assert.deepEqual(calls[1], calls[0]);
+    assert.ok(reuseAttemptStore('teacher-a', bank, view.storage).read());
+    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+  } finally { await view.close(); }
+});
+test('cancelled detail read cannot replace a newly selected bank', async () => {
+  let resolveOld;
+  const pending = new Promise((resolve) => { resolveOld = resolve; });
+  const client = { ...defaults(), list: async () => ({ page: 1, page_size: 20, total: 1,
+    items: [{ ...detail, bank_item_id: other, display_name: 'Bộ khác', version_count: 1 }] }),
+  detail: async (id) => id === bank ? pending : { ...detail, bank_item_id: other, display_name: 'Bộ khác' } };
+  const view = await mount(client);
+  try {
+    await click(button(view.container, 'Bộ khác'));
+    await act(async () => resolveOld(detail));
+    assert.doesNotMatch(view.container.textContent, /Bộ đã lưu/);
+    assert.match(view.container.textContent, /Bộ khác/);
+  } finally { await view.close(); }
+});
+test('switching banks never initializes the new editor with the previous name or tags', async () => {
+  const client = { ...defaults(), list: async () => ({ page: 1, page_size: 20, total: 1,
+    items: [{ ...detail, bank_item_id: other, display_name: 'Tên bộ thứ hai', version_count: 1 }] }),
+  detail: async (id) => id === bank ? { ...detail, tags: ['A,B'] }
+    : { ...detail, bank_item_id: other, display_name: 'Tên bộ thứ hai', tags: ['Chỉ bộ hai'] } };
+  const view = await mount(client);
+  try {
+    await click(button(view.container, 'Tên bộ thứ hai'));
+    const inputs = view.container.querySelectorAll('input');
+    assert.equal(inputs.at(-2).value, 'Tên bộ thứ hai');
+    assert.equal(inputs.at(-1).value, 'Chỉ bộ hai');
+  } finally { await view.close(); }
+});
+test('reuse request storage is isolated by account and malformed state fails closed', () => {
+  const storage = memory(); const attempt = { key: 'keep', sourceSessionId: session, body: { source_type: 'original', generation_mode: 'ai_generation' } };
+  reuseAttemptStore('a', bank, storage).write(attempt);
+  assert.deepEqual(reuseAttemptStore('a', bank, storage).read(), attempt);
+  assert.equal(reuseAttemptStore('b', bank, storage).read(), null);
+  storage.setItem(`ext04:reuse:a:${bank}`, '{}');
+  assert.throws(() => reuseAttemptStore('a', bank, storage).read());
+  for (const broken of [
+    { ...attempt, sourceSessionId: 'not-a-session' },
+    { ...attempt, key: 'x'.repeat(201) },
+    { ...attempt, body: { ...attempt.body, source_type: 'version' } },
+    { ...attempt, body: { ...attempt.body, source_version_id: session } },
+    { ...attempt, body: { ...attempt.body, unexpected: true } },
+  ]) {
+    storage.setItem(`ext04:reuse:a:${bank}`, JSON.stringify(broken));
+    assert.throws(() => reuseAttemptStore('a', bank, storage).read());
+  }
+});
+test('resumed version/shuffle controls match saved request even if source vanished from detail', async () => {
+  const storage = memory();
+  const missingVersion = '30000000-0000-4000-8000-000000000099';
+  const attempt = { key: 'saved', sourceSessionId: session,
+    body: { source_type: 'version', source_version_id: missingVersion, generation_mode: 'shuffle_only' } };
+  reuseAttemptStore('teacher-a', bank, storage).write(attempt);
+  let calls = 0;
+  const view = await mount({ ...defaults(), reuse: async (id, body, key) => {
+    calls++; assert.equal(id, bank); assert.equal(key, 'saved'); assert.deepEqual(body, attempt.body);
+    return { session_id: nextSession, next_step: 'stage2_config' };
+  } }, storage);
+  try {
+    const selects = view.container.querySelectorAll('select');
+    assert.equal(selects.at(-2).options.find((option) => option.selected)?.value, missingVersion);
+    assert.equal(selects.at(-1).options.find((option) => option.selected)?.value, 'shuffle_only');
+    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    assert.equal(calls, 1);
+    assert.equal(view.container.querySelector('#location').textContent, `/session/${nextSession}/stage2`);
+  } finally { await view.close(); }
+});
+test('reuse next-step contract uses evidence rather than generation mode', () => {
+  for (const next_step of ['confirm_source', 'analysis']) assert.equal(reuseDestination({ session_id: session, next_step }), `/session/${session}/stage1`);
+  assert.equal(reuseDestination({ session_id: session, next_step: 'stage2_config' }), `/session/${session}/stage2`);
+  assert.throws(() => reuseDestination({ session_id: session, next_step: 'unknown' }));
+});
+test('denied sessionStorage getter is deferred until the guarded read', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  try {
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+    const store = reuseAttemptStore('a', bank);
+    assert.throws(() => store.read(), /SecurityError/);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'sessionStorage', descriptor);
+    else delete globalThis.sessionStorage;
+  }
+});
+test('Dashboard account boundary drops displayed Bank content on account switch', async () => {
+  const container = document.createElement('div'); const root = createRoot(container);
+  const client = { ...defaults(), detail: async () => {
+    if (useAuthStore.getState().user?.id === 'a') return detail;
+    throw new Error('not owned');
+  } };
+  try {
+    useAuthStore.getState().setUser({ id: 'a' });
+    await act(async () => root.render(React.createElement(MemoryRouter,
+      { initialEntries: [`/dashboard?bank_item_id=${bank}`] },
+      React.createElement(DashboardRoute, { bankEnabled: true, bankClient: client }))));
+    assert.match(container.textContent, /Bộ đã lưu/);
+    await act(async () => useAuthStore.getState().setUser({ id: 'b' }));
+    assert.doesNotMatch(container.textContent, /Bộ đã lưu/);
+    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Mở Export lượt này'), false);
+    assert.match(container.textContent, /Không hoàn tất được yêu cầu/);
+  } finally { await act(async () => root.unmount()); useAuthStore.getState().setUser(null); }
+});

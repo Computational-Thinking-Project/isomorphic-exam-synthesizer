@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import BankPage from '../bank/BankPage.jsx';
 import { stage1Path } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import DashboardPage from './DashboardPage.jsx';
@@ -13,11 +14,16 @@ import UserAvatar from '../auth/UserAvatar.jsx';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import { ChevronLeft, ChevronRight, Loader2, LogOut } from 'lucide-react';
 
-export default function DashboardRoute() {
+export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true', bankClient } = {}) {
+  const [params] = useSearchParams();
+  const bankAccountId = useAuthStore((state) => state.user?.id ?? '');
   const accountKey = useAuthStore(
     (state) => `${state.user?.id ?? ''}:${state.sessionVersion}`,
   );
 
+  if (bankEnabled && (params.get('view') === 'bank' || params.has('bank_item_id'))) {
+    return <BankPage key={accountKey} accountScope={bankAccountId} client={bankClient} />;
+  }
   return <DashboardContent key={accountKey} accountKey={accountKey} />;
 }
 
@@ -156,6 +162,8 @@ function DashboardContent({ accountKey }) {
               <Link to="/statistics" className="rounded-md py-2 text-sm font-semibold text-highlight hover:underline">
                 Thống kê sử dụng
               </Link>
+              {import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' && <Link
+                to="/dashboard?view=bank" className="rounded-md py-2 text-sm font-semibold text-highlight hover:underline">Bank</Link>}
             </div>
 
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
