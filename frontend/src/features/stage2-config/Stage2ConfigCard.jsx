@@ -5,6 +5,8 @@ import { configSummary, normalizeVersions } from './s04ConfigModel.js';
 
 /**
  * Stage2ConfigCard: Màn S04 cấu hình số mã đề Đại số theo chuẩn Paper Atelier.
+ * Tích hợp EXT-02: chọn "Sinh đề tương tự" (ai_generation) hoặc "Chỉ xáo trộn" (shuffle_only),
+ * gửi generation_mode và cảnh báo khi chỉ xáo trộn với N > 1 khi hai cờ xáo trộn đều tắt.
  */
 export default function Stage2ConfigCard({
   session,
@@ -35,6 +37,18 @@ export default function Stage2ConfigCard({
   const [numVersions, setNumVersions] = useState(() =>
     normalizeVersions(initialNumVersions ?? initialConfig?.n_versions ?? 2)
   );
+  // EXT-02: explicit mode; a saved draft reopens with the mode it was saved with.
+  const [generationMode, setGenerationMode] = useState(
+    initialConfig?.generation_mode === 'shuffle_only' ? 'shuffle_only' : 'ai_generation'
+  );
+  const isShuffleOnly = generationMode === 'shuffle_only';
+  // Both flags off in shuffle-only mode: every code would be an identical copy.
+  const identicalVersionsWarning =
+    isShuffleOnly &&
+    numVersions > 1 &&
+    !initialConfig?.ordering_preferences?.shuffle_questions &&
+    !initialConfig?.ordering_preferences?.shuffle_options;
+
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
@@ -81,6 +95,7 @@ export default function Stage2ConfigCard({
         await onSubmit({
           n_versions: normalizeVersions(confirmedVersions ?? summary.n),
           active_variation_modes: [],
+          generation_mode: generationMode,
           ordering_preferences: {
             shuffle_questions: Boolean(
               initialConfig?.ordering_preferences?.shuffle_questions ?? false
@@ -96,7 +111,7 @@ export default function Stage2ConfigCard({
         );
       }
     },
-    [onSubmit, summary.n, initialConfig]
+    [onSubmit, summary.n, initialConfig, generationMode]
   );
 
   return (
@@ -200,6 +215,45 @@ export default function Stage2ConfigCard({
               </div>
             )}
 
+            <fieldset
+              className="s04-mode-fieldset"
+              disabled={!isBlueprintReady || isSubmitting}
+              aria-describedby="generation-mode-hint"
+            >
+              <legend>Cách tạo mã đề</legend>
+              <div className="s04-mode-options">
+                <label className="s04-mode-option">
+                  <input
+                    type="radio"
+                    name="generation_mode"
+                    value="ai_generation"
+                    data-generation-mode="ai_generation"
+                    checked={!isShuffleOnly}
+                    disabled={!isBlueprintReady || isSubmitting}
+                    onChange={() => setGenerationMode('ai_generation')}
+                  />
+                  <span>Sinh đề tương tự</span>
+                </label>
+                <label className="s04-mode-option">
+                  <input
+                    type="radio"
+                    name="generation_mode"
+                    value="shuffle_only"
+                    data-generation-mode="shuffle_only"
+                    checked={isShuffleOnly}
+                    disabled={!isBlueprintReady || isSubmitting}
+                    onChange={() => setGenerationMode('shuffle_only')}
+                  />
+                  <span>Chỉ xáo trộn</span>
+                </label>
+              </div>
+              <p id="generation-mode-hint" className="s04-mode-hint">
+                {isShuffleOnly
+                  ? 'Mỗi mã đề giữ nguyên câu hỏi gốc, chỉ đổi thứ tự câu và phương án. Không dùng AI.'
+                  : 'AI tạo câu hỏi tương tự cho từng mã đề; bạn duyệt từng câu ở bước sau.'}
+              </p>
+            </fieldset>
+
             <fieldset className="s04-selector" disabled={!isBlueprintReady || isSubmitting}>
               <legend>Số mã đề cần tạo (1 – 4 mã)</legend>
               <div className="s04-selector-row">
@@ -252,6 +306,14 @@ export default function Stage2ConfigCard({
               )}
             </fieldset>
 
+            {identicalVersionsWarning && (
+              <div className="s04-notice is-readonly" role="note" data-identical-versions-warning>
+                <span>
+                  <strong>Các mã đề sẽ giống nhau:</strong> xáo trộn câu hỏi và xáo trộn đáp án đang tắt, nên {summary.n} mã đề có cùng thứ tự câu và phương án. Bạn có thể bật xáo trộn ở bước Rà bộ đề trước khi chốt.
+                </span>
+              </div>
+            )}
+
             {hadShuffleOptions && (
               <div className="s04-notice is-readonly" role="status">
                 <span>
@@ -302,6 +364,7 @@ export default function Stage2ConfigCard({
         <S04ConfirmDialog
           summary={summary}
           fileName={fileName}
+          isShuffleOnly={isShuffleOnly}
           restoreTarget={triggerRef.current ? triggerRef : headingRef}
           isSubmitting={isSubmitting}
           onCancel={handleCloseConfirm}
