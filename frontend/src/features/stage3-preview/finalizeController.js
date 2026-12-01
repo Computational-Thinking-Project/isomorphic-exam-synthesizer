@@ -66,7 +66,7 @@ export function createFinalizeController(client, sessionId) {
         throw new Error('Chưa đọc được kết quả duyệt của lượt này. Chỉ tải lại để khôi phục.', { cause: error });
       }
       if (session.status !== 'reviewed') {
-        emit({ phase: 'resume', receipt: null, status: session.status, error: null });
+        emit({ phase: 'resume', receipt: null, status: session.status, session, error: null });
         return;
       }
       emit({ phase: 'preview', receipt: null, error: null });

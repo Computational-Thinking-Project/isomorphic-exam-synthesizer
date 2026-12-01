@@ -12,7 +12,7 @@ test('EXT approval sends only opaque revision, with transport cancellation', asy
     api.post = async (...args) => { request = args; return { data: { ok: true } }; };
     await finalizeReceiptClient.approve('round/id', 'opaque+revision', { signal });
     assert.deepEqual(request, ['/sessions/round%2Fid/finalize/approve',
-      { preview_revision: 'opaque+revision' }, { signal }]);
+      { preview_revision: 'opaque+revision' }, { signal, authReplay: false }]);
   } finally { api.post = original; }
 });
 test('receipt uses read-only exact-session route and no-store', async () => {

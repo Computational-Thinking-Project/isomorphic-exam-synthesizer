@@ -16,6 +16,8 @@ import { auth } from './test-support/supabase.stub.js';
 // Mỗi test file được Node test runner chạy trong process riêng.
 register('./test-support/auth-loader.js', import.meta.url);
 const { api } = await import('./api.js');
+const { finalizeReceiptClient } = await import('./finalizeReceiptService.js');
+const { createFinalizeController } = await import('../features/stage3-preview/finalizeController.js');
 
 const options = { timeout: 3000 };
 const makeSession = (id = 'account-a', token = 'token-old') => ({
@@ -85,6 +87,48 @@ function rejectOldToken(config) {
         fail(config, 401);
     }
     return ok(config);
+}
+
+for (const committed of [true, false]) {
+    test(`EXT Approve 401 reconciles via GET without write replay (committed=${committed})`, options, async () => {
+        const context = fixture();
+        const sessionId = '20000000-0000-4000-8000-000000000002';
+        const receipt = { session_id: sessionId, status: 'approved', approved_at: '2026-11-28T08:30:00Z',
+            bank_item_id: '20000000-0000-4000-8000-000000000100', save_action: 'create_new',
+            preview_revision: 'opaque', versions: [{ version_id: '20000000-0000-4000-8000-000000000201', public_version_code: '105' }] };
+        const requests = [];
+        let attempted = false;
+        context.adapter((config) => {
+            requests.push([config.method, config.url, config.headers.get('Authorization')]);
+            if (config.method === 'post') {
+                attempted = true;
+                // A broken interceptor would replay successfully with a refreshed token.
+                if (config.headers.get('Authorization') === 'Bearer token-old') fail(config, 401);
+                return { ...ok(config), data: receipt };
+            }
+            if (config.url.endsWith('/receipt')) {
+                if (attempted && config.headers.get('Authorization') === 'Bearer token-old') fail(config, 401);
+                if (attempted && committed) return { ...ok(config), data: receipt };
+                throw new axios.AxiosError('missing receipt', 'ERR_BAD_RESPONSE', config, null,
+                    { status: 404, data: { error_code: 'ERR_FINALIZE_RECEIPT_NOT_FOUND' }, config });
+            }
+            return { ...ok(config), data: { id: sessionId, status: 'reviewed' } };
+        });
+        const controller = createFinalizeController(finalizeReceiptClient, sessionId);
+        try {
+            await controller.load();
+            if (committed) await controller.approve('opaque');
+            else await assert.rejects(controller.approve('opaque'));
+            const writes = requests.filter(([method]) => method === 'post');
+            assert.equal(writes.length, 1);
+            assert.equal(context.counts.refreshes, 1);
+            const afterWrite = requests.slice(requests.findIndex(([method]) => method === 'post') + 1);
+            assert.ok(afterWrite.length >= 2);
+            assert.ok(afterWrite.every(([method]) => method === 'get'));
+            assert.ok(afterWrite[0][1].endsWith('/receipt'));
+            assert.equal(controller.getSnapshot().phase, committed ? 'saved' : 'preview');
+        } finally { controller.dispose(); }
+    });
 }
 
 test('gắn token hiện tại và bỏ Authorization cũ khi không có phiên', options, async () => {

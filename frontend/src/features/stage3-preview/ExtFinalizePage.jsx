@@ -4,7 +4,8 @@ import Stage3PreviewPage from './Stage3PreviewPage.jsx';
 import { createFinalizeController } from './finalizeController.js';
 import { finalizeReceiptClient } from '../../services/finalizeReceiptService.js';
 import { useAuthStore } from '../auth/authStore.js';
-import { exportPath, stage1Path, stage2Path, stage3Path } from '../../sessionPaths.js';
+import { exportPath } from '../../sessionPaths.js';
+import { sessionDestination } from '../dashboard/sessionDestination.js';
 
 const stayHere = () => {};
 
@@ -35,9 +36,7 @@ function RoundFinalization({ sessionId, client }) {
   </>;
 
   const receipt = state.receipt;
-  const resumePath = state.status === 'draft' ? stage1Path(sessionId)
-    : ['generating', 'partial_generated'].includes(state.status) ? stage2Path(sessionId)
-      : stage3Path(sessionId);
+  const destination = state.phase === 'resume' ? sessionDestination(state.session) : null;
   return <main className="paper-ui min-h-screen bg-canvas text-strong p-8 font-sans">
     <section className="max-w-3xl mx-auto rounded-2xl bg-surface border border-line p-8 space-y-6"
       aria-busy={['loading', 'approving'].includes(state.phase)}>
@@ -65,7 +64,8 @@ function RoundFinalization({ sessionId, client }) {
         </div>
       </> : state.phase === 'resume' ? <>
         <h1 className="text-2xl font-bold">Lượt này chưa sẵn sàng duyệt</h1>
-        <Link to={resumePath} className="text-highlight underline">Tiếp tục lượt tạo đề</Link>
+        {destination.path ? <Link to={destination.path} className="text-highlight underline">Tiếp tục lượt tạo đề</Link>
+          : <p role="alert">{destination.notice}</p>}
       </> : state.phase === 'blocked' ? <>
         <h1 className="text-2xl font-bold">Chưa khôi phục được kết quả duyệt</h1>
         <p role="alert">{state.error}</p>

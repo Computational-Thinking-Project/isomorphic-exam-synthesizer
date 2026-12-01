@@ -16,7 +16,7 @@ export const finalizeReceiptClient = {
   async approve(sessionId, revision, config) {
     // Proposed HTTP caller for Q05; backend write cutover must precede enabling the UI.
     const { data } = await api.post(`/sessions/${encodeURIComponent(sessionId)}/finalize/approve`,
-      { preview_revision: revision }, config);
+      { preview_revision: revision }, { ...config, authReplay: false });
     return data;
   },
 };

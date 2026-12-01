@@ -107,6 +107,10 @@ api.interceptors.response.use(
             throw error;
         }
 
+        // Uncertain writes reconcile their outcome before another explicit action.
+        // Leave recovery GETs on the normal refresh/retry path.
+        if (config.authReplay === false) throw error;
+
         if (config._authRetried) {
             requireReauthenticationForRequest(config, config._authToken);
             throw error;
