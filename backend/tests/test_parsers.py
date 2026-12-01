@@ -505,11 +505,11 @@ def test_file_security_sanitize_filename():
 
 
 def test_file_security_unsupported_extension():
-    """Reject PDF files with HTTP 400."""
+    """Reject unsupported extensions with HTTP 400."""
     from fastapi import HTTPException
 
     with pytest.raises(HTTPException) as exc_info:
-        validate_file_security("test_exam.pdf", b"%PDF-1.4...")
+        validate_file_security("test_exam.png", b"not a supported upload")
     assert exc_info.value.status_code == 400
     assert "Unsupported file format" in exc_info.value.detail
 
