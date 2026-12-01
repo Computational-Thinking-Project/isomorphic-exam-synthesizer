@@ -1,6 +1,11 @@
 import { isSourceUuid } from '../../services/sourceConfirmation.js';
+import { isPdfIngestFile } from '../../services/ingestion.js';
+import { readPdfFailure } from './stage1Errors.js';
 
 const UNCERTAIN_MESSAGE = 'Chưa xác nhận được kết quả nạp nguồn. Đọc lại nguồn đã lưu để kiểm tra; không gửi lại khi thao tác trước chưa rõ kết quả.';
+const PDF_UNCERTAIN = 'Chưa rõ kết quả nạp PDF. Hãy đối soát lượt nạp trước khi tiếp tục.';
+const PDF_STORAGE_ERROR = 'Không lưu được mã đối soát trong tab này. Bạn có thể nhập nguồn bằng cách khác.';
+const PDF_REVISED = 'Đề nguồn đã thay đổi. Hãy xem lại bản đang hiển thị.';
 const CONFIRM_UNCERTAIN = 'Chưa rõ kết quả xác nhận. Đọc lại trạng thái phiên trước khi thử lại.';
 const CONFIRM_CHANGED = 'Đề nguồn đã thay đổi. Hãy xem và xác nhận lại bản đang hiển thị.';
 const CONFIRM_STORAGE = 'Chưa thể lưu thông tin xác nhận trong tab này. Hãy kiểm tra lại rồi thử lại.';
@@ -15,6 +20,7 @@ function errorMessage(cause) {
     case 403: return 'Bạn không có quyền truy cập phiên này.';
     case 404: return 'Không tìm thấy phiên hoặc bạn không có quyền truy cập.';
     case 409: return 'Trạng thái phiên đã thay đổi. Đọc lại phiên trước khi tiếp tục.';
+    case 413: return 'Tệp tải lên vượt giới hạn cho phép.';
     case 422: return 'Chưa đọc được đầy đủ nội dung đề. Kiểm tra câu hỏi, các phương án và đáp án rồi gửi lại.';
     case 429: return 'Bạn thao tác quá nhanh. Hãy chờ một chút rồi gửi lại.';
     default: return 'Không nạp được nguồn. Kiểm tra lại phiên trước khi gửi lại.';
@@ -25,11 +31,17 @@ function errorMessage(cause) {
 export function createSourceIngestionController({ initialDetail, ingestText, ingestFile, load,
   validateText, validateFile, isCurrent = () => true, confirmSource, readArtifacts,
   retryArtifacts,
+  pdfIntentStore, reconcilePdfIngest, newPdfOperationId = () => globalThis.crypto.randomUUID(),
   confirmationStore, newConfirmationKey = () => globalThis.crypto.randomUUID(), onConfirmed = () => {},
   initialMode = 'text' }) {
   const id = initialDetail.id;
   const startMode = initialMode === 'file' ? 'file' : 'text';
   let intent = null;
+  let pdfIntent = null;
+  let pdfStorageBlocked = false;
+  let expectedPdfRevision = null;
+  try { pdfIntent = pdfIntentStore?.read() ?? null; }
+  catch { pdfStorageBlocked = true; }
   let storageBlocked = false;
   let recoveryRevision = null;
   let confirmationConflict = false;
@@ -45,8 +57,9 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     : null;
   let state = {
     detail: initialDetail, text: '', mode: startMode, file: null, upload: null,
-    phase: 'idle', error: '', message: '', cause: null,
-    uncertain: false, requiresReload: false, unavailable: false,
+    phase: 'idle', error: pdfIntent ? PDF_UNCERTAIN : '', message: '', cause: null,
+    pdfPending: Boolean(pdfIntent),
+    uncertain: Boolean(pdfIntent), requiresReload: false, unavailable: false,
     confirmationError: storageBlocked ? CONFIRM_STORAGE : recoveryRevision ? CONFIRM_RECOVERY : intent ? CONFIRM_UNCERTAIN : '',
     confirmationPending: Boolean(intent), retryConfirmation: false,
     canonicalStatus: initialCanonicalStatus,
@@ -107,7 +120,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     listeners.forEach((listener) => listener());
   };
   const busy = () => state.phase !== 'idle';
-  const canWrite = () => !busy() && !state.uncertain && !state.requiresReload
+  const canWrite = () => !busy() && !pdfIntent && !state.uncertain && !state.requiresReload
     && !state.unavailable && state.detail.status === 'draft' && isCurrent();
   const canSubmit = () => canWrite() && !intent && !storageBlocked;
   const sameRevision = (detail) => isSourceUuid(detail.source_revision)
@@ -257,9 +270,31 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     }
   }
 
+  function clearPdfIntent() {
+    if (!pdfIntent) return;
+    pdfIntentStore.clear();
+    pdfIntent = null;
+  }
+
   async function reload() {
     if (busy() || !isCurrent()) return;
     const operation = begin();
+    let pdfOutcome;
+    if (pdfIntent) {
+      publish({ phase: 'reconciling_pdf', message: '', error: '' });
+      try {
+        pdfOutcome = await reconcilePdfIngest(id, pdfIntent, { signal: operation.signal });
+        if (!operation.current()) return;
+        expectedPdfRevision = pdfOutcome.source_revision ?? null;
+        clearPdfIntent();
+        pendingReplacedIngestion = pdfOutcome.outcome === 'committed' && Boolean(pendingSubmittedInput);
+        if (pdfOutcome.outcome === 'closed_without_write') pendingSubmittedInput = null;
+        publish({ pdfPending: false, uncertain: false, requiresReload: true });
+      } catch (cause) {
+        if (operation.current()) publish({ phase: 'idle', error: PDF_UNCERTAIN, cause });
+        return;
+      }
+    }
     if (intent || confirmationConflict) {
       publish({ phase: 'reconciling', message: '', retryConfirmation: false });
       await reconcile(operation, confirmationConflict);
@@ -282,6 +317,12 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         return;
       }
       let nextDirty = state.isInputDirty;
+      const superseded = expectedPdfRevision && detail.source_revision !== expectedPdfRevision;
+      if (superseded) {
+        pendingSubmittedInput = null;
+        pendingReplacedIngestion = false;
+      }
+      expectedPdfRevision = null;
       if (pendingReplacedIngestion) {
         if (applySavedDraftRevision(detail, pendingSubmittedInput)) {
           pendingSubmittedInput = null;
@@ -297,8 +338,10 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         cause: null,
         isInputDirty: nextDirty,
         confirmationError: storageBlocked ? CONFIRM_STORAGE : recoveryRevision ? CONFIRM_RECOVERY : '',
-        message: 'Đã đọc lại nguồn đã lưu.',
-        error: state.uncertain ? UNCERTAIN_MESSAGE : '',
+        message: pdfOutcome?.outcome === 'closed_without_write' ? 'Lượt PDF đã kết thúc mà chưa thay nguồn.'
+          : pdfOutcome?.outcome === 'committed' && !superseded
+            ? `Đã nạp ${pdfOutcome.total_questions} câu nguồn.` : 'Đã đọc lại nguồn đã lưu.',
+        error: superseded ? PDF_REVISED : state.uncertain ? UNCERTAIN_MESSAGE : '',
       });
       // A GET is a snapshot; it cannot establish that an earlier ingest POST has stopped.
     } catch (cause) {
@@ -477,7 +520,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     dispose() {
       invalidate();
       // React's development effect replay must be able to restart a read-only recovery.
-      if (['reconciling', 'checking_status'].includes(state.phase)) state = { ...state, phase: 'idle' };
+      if (['reconciling', 'reconciling_pdf', 'checking_status'].includes(state.phase)) state = { ...state, phase: 'idle' };
     },
     restoreConfirmation() {
       if (intent) return reload();
@@ -528,7 +571,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       const wasWriting = state.phase === 'submitting';
       invalidate();
       publish({ phase: 'idle', upload: null, message: '',
-        ...(wasWriting ? { uncertain: true, error: UNCERTAIN_MESSAGE }
+        ...(wasWriting ? { uncertain: true, error: pdfIntent ? PDF_UNCERTAIN : UNCERTAIN_MESSAGE }
           : { error: 'Đã dừng đọc lại phiên. Nguồn đang hiển thị là bản đã biết trước đó.' }) });
     },
     async submit() {
@@ -538,12 +581,32 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       let input;
       try { input = fileMode ? validateFile(state.file) : validateText(state.text); }
       catch (cause) { publish({ error: errorMessage(cause), cause, message: '' }); return; }
+      const pdfMode = fileMode && isPdfIngestFile(input);
+      if (pdfMode) {
+        if (!isSourceUuid(state.detail.source_revision)) {
+          publish({ requiresReload: true, error: 'Hãy đọc lại phiên trước khi nạp PDF.' });
+          return;
+        }
+        try {
+          if (pdfStorageBlocked || !pdfIntentStore || !reconcilePdfIngest) throw new Error();
+          const operationId = newPdfOperationId();
+          if (!isSourceUuid(operationId)) throw new Error();
+          const next = { operationId, sourceRevision: state.detail.source_revision };
+          pdfIntentStore.save(next);
+          pdfIntent = next;
+          pendingSubmittedInput = submittedInput;
+        } catch {
+          publish({ error: PDF_STORAGE_ERROR });
+          return;
+        }
+      }
       const operation = begin();
-      publish({ phase: 'submitting', upload: fileMode ? { complete: false, loaded: 0, total: null } : null,
+      publish({ phase: 'submitting', pdfPending: Boolean(pdfIntent), upload: fileMode ? { complete: false, loaded: 0, total: null } : null,
         error: '', message: '', cause: null });
       let count;
       try {
         const config = { signal: operation.signal };
+        if (pdfMode) config.pdfIntent = pdfIntent;
         if (fileMode) config.onUploadProgress = (event) => {
           if (!operation.current() || state.phase !== 'submitting' || state.upload.complete) return;
           const loaded = Number.isFinite(event.loaded) && event.loaded >= 0 ? event.loaded : 0;
@@ -555,15 +618,29 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         assertSameSession(result.session_id);
         if (!Array.isArray(result.questions)) throw new Error('Unexpected source response');
         count = result.questions.length;
+        if (pdfMode) {
+          expectedPdfRevision = result.source_revision;
+          clearPdfIntent();
+          publish({ pdfPending: false });
+        }
         pendingSubmittedInput = submittedInput;
         pendingReplacedIngestion = true;
       } catch (cause) {
         if (!operation.current()) return;
         const status = cause?.response?.status;
-        const uncertain = cause?.code !== 'ERR_INGEST_INPUT'
+        const pdfFailure = readPdfFailure(cause, pdfIntent?.operationId);
+        if (pdfIntent && (pdfFailure || [400, 401, 403, 404, 413, 422, 429].includes(status)
+            || cause?.code === 'ERR_INGEST_INPUT')) {
+          try {
+            clearPdfIntent();
+            pendingSubmittedInput = null;
+          } catch { /* Keep the intent pending for reconciliation. */ }
+        }
+        const uncertain = pdfMode ? Boolean(pdfIntent) : cause?.code !== 'ERR_INGEST_INPUT'
           && (cause?.outcomeUncertain === true || !status || status >= 500 || status === 408);
-        publish({ phase: 'idle', upload: null, cause, uncertain,
-          error: uncertain ? UNCERTAIN_MESSAGE : errorMessage(cause),
+        publish({ phase: 'idle', upload: null, cause, uncertain, pdfPending: Boolean(pdfIntent),
+          error: uncertain ? (pdfMode ? PDF_UNCERTAIN : UNCERTAIN_MESSAGE)
+            : pdfFailure || errorMessage(cause),
           requiresReload: status === 409,
           unavailable: isUnavailable(status) });
         return;
@@ -585,8 +662,10 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
           finishConfirmation(detail);
           return;
         }
-        const consumed = applySavedDraftRevision(detail, pendingSubmittedInput);
-        if (consumed) {
+        const superseded = expectedPdfRevision && detail.source_revision !== expectedPdfRevision;
+        expectedPdfRevision = null;
+        const consumed = !superseded && applySavedDraftRevision(detail, pendingSubmittedInput);
+        if (consumed || superseded) {
           pendingSubmittedInput = null;
           pendingReplacedIngestion = false;
         }
@@ -599,7 +678,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
           confirmationError: storageBlocked ? CONFIRM_STORAGE : recoveryRevision ? CONFIRM_RECOVERY : '',
           ...(consumed
             ? { message: `Đã nạp ${count} câu nguồn.` }
-            : { error: 'Đã nạp đề nhưng bản đọc về chưa cập nhật. Hãy đọc lại nguồn đã lưu.' }),
+            : { error: superseded ? PDF_REVISED : 'Đã nạp đề nhưng bản đọc về chưa cập nhật. Hãy đọc lại nguồn đã lưu.' }),
         });
       } catch (cause) {
         if (!operation.current()) return;

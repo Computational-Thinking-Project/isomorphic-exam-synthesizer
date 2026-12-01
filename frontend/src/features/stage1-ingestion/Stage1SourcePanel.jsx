@@ -11,12 +11,13 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ingestFile, ingestText, MAX_INGEST_TEXT_LENGTH, validateIngestFile, validateIngestText } from '../../services/ingestion.js';
+import { ingestFile, ingestText, isPdfIngestFile, MAX_INGEST_TEXT_LENGTH, reconcilePdfIngest, validateIngestFile, validateIngestText } from '../../services/ingestion.js';
 import { getSessionDetail } from '../../services/sessions.js';
 import { confirmSource, getSourceArtifactStatus, isSourceUuid, retrySourceArtifacts } from '../../services/sourceConfirmation.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { sourcePaperclip } from '../paper-motion/sourcePaperAssets.js';
 import { createConfirmationIntentStore } from './confirmationIntent.js';
+import { createPdfIngestIntentStore } from './pdfIngestIntent.js';
 import { createSourceIngestionController } from './sourceIngestion.js';
 import BlueprintStatusCard from './BlueprintStatusCard.jsx';
 import SourceQuestionPreview from './SourceQuestionPreview.jsx';
@@ -44,6 +45,8 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
     ingestText,
     ingestFile,
     load: getSessionDetail,
+    reconcilePdfIngest,
+    pdfIntentStore: createPdfIngestIntentStore(useAuthStore.getState().session?.user.id, detail.id),
     validateText: validateIngestText,
     validateFile: validateIngestFile,
     isCurrent,
@@ -113,12 +116,13 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
     || state.unavailable || state.confirmationPending || state.error || missingRevision;
 
   const statusText = state.phase === 'submitting' ? state.upload
-    ? state.upload.complete ? 'Đã tải tệp lên. Đang xử lý nguồn…'
+    ? state.upload.complete ? (isPdfIngestFile(state.file) ? 'Đã tải tệp lên. Đang đọc PDF…' : 'Đã tải tệp lên. Đang xử lý nguồn…')
       : `Đang tải tệp lên${uploadPercent === undefined ? '…' : `: ${uploadPercent}%…`}`
     : 'Đang gửi và xử lý nguồn…'
     : state.phase === 'reloading' ? 'Đang đọc lại nguồn đã lưu…'
       : state.phase === 'confirming' ? 'Đang xác nhận đề nguồn…'
-        : state.phase === 'reconciling' ? 'Đang kiểm tra kết quả xác nhận…'
+        : state.phase === 'reconciling_pdf' ? 'Đang đối soát lượt nạp PDF…'
+          : state.phase === 'reconciling' ? 'Đang kiểm tra kết quả xác nhận…'
           : state.phase === 'checking_status' ? 'Đang kiểm tra cấu trúc đề…'
             : state.phase === 'retrying_canonical' ? 'Đang yêu cầu chuẩn bị lại cấu trúc đề…' : state.message;
 
