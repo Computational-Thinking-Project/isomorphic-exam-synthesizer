@@ -17,7 +17,18 @@ const frontendNodeModules = path.resolve(__dirname, '../../frontend/node_modules
 export default defineConfig({
   root: __dirname,
   base: './',
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'config-motion-portable-tokens',
+    apply: 'build',
+    enforce: 'pre',
+    load(id) {
+      const normalized = id.replace(/\\/g, '/');
+      if(normalized.endsWith('/assets/motion/s03-s04/ui-video-v002/motion.mp4?url'))
+        return 'export default "__EM_CONFIG_VIDEO__";';
+      const match = normalized.match(/\/assets\/motion\/s03-s04\/ui-v001\/(pose-\d{4}\.webp)\?url$/);
+      if (match) return `export default "__EM_CONFIG_FRAME_${match[1]}__";`;
+    },
+  }],
   resolve: {
     dedupe: ['react', 'react-dom'],
     alias: [

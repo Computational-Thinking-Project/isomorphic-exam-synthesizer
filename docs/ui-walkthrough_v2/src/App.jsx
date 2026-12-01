@@ -6,6 +6,7 @@ import S01Login from './screens/S01Login.jsx';
 import S02Library from './screens/S02Library.jsx';
 import S03Source from './screens/S03Source.jsx';
 import S04Config from './screens/S04Config.jsx';
+import { normalizeVersions } from './screens/s04ConfigModel.js';
 import S05Progress from './screens/S05Progress.jsx';
 import S05CompleteSummary from './screens/S05CompleteSummary.jsx';
 import { getNavDirection } from './styles/motionTokens.js';
@@ -26,7 +27,7 @@ function readInitialConfig() {
   const rawScreen = (params.get('screen') || 'S00').toUpperCase();
   const validScreens = new Set(['S00', 'S01', 'S02', 'S03', 'S04', 'S05', 'SUMMARY']);
   const screen = validScreens.has(rawScreen) ? rawScreen : 'S00';
-  const versions = Math.min(4, Math.max(1, Number(params.get('versions') || 2) || 2));
+  const versions = normalizeVersions(params.get('versions') ?? 2);
   const scenario = params.get('scenario') || 'streaming';
   const mode = params.get('mode') || 'uploaded';
   const loginState = params.get('state') || 'default';
@@ -56,7 +57,7 @@ export default function App() {
   });
 
   function navigate(targetScreen, options = {}) {
-    setNavigation({ from: screen, instant: Boolean(options.instant) });
+    setNavigation({ ...options, from: screen, instant: Boolean(options.instant) });
     setDirection(getNavDirection(screen, targetScreen));
     setScreen(targetScreen);
     setReplayNonce((n) => n + 1);
@@ -107,9 +108,9 @@ export default function App() {
           initialFileName={examMeta.fileName}
           initialMode={s03Mode}
           onBackToLibrary={() => navigate('S02')}
-          onConfirmSource={({ examTitle, fileName, questionCount }) => {
+          onConfirmSource={({ examTitle, fileName, questionCount }, options) => {
             setExamMeta({ title: examTitle, fileName, questionCount });
-            navigate('S04');
+            navigate('S04', options);
           }}
         />
       );
