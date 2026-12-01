@@ -29,8 +29,10 @@ radio/modal/focus/reduced-motion/fallback và file portable offline. Xem báo c�
 motion cho giới hạn; chưa user nghiệm thu hoặc kiểm browser zoom200% thật.
 
 Phạm vi lưu Git của lượt này gồm code, hai PNG S04, bộ300frame đã polish,
-pack240payload/provenance và video runtimev002. Clip gốc, frame thô và các video
-candidate bị loại giữ local. `plans/`, `reviews/`, `scripts/` vẫn local/ignored theo
+pack240payload/provenance và video runtimev002. Clip gốc, frame thô và master trước
+polish đã chuyển ra [kho nguồn ngoài repo](../../../archive/ui-walkthrough_v2/s03-s04-20261201/README.md).
+Hai candidate lỗi `ui-video-v001`/`video-clean-v001` đã xóa theo yêu cầu user01/12;
+runtimev002 và bộ frame đã polish giữ nguyên. `plans/`, `reviews/`, `scripts/` vẫn local/ignored theo
 policy hiện hành; các link evidence và lệnh build/verify/test cần bộ local đó.
 Clone mới có thể mở trực tiếp `PREVIEW.html`; không mặc định có các script tái dựng.
 PREVIEW hiện tại:41.341.829bytes, SHA256

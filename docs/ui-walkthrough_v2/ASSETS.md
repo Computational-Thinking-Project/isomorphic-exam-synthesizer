@@ -51,7 +51,7 @@ prototype phát toàn bộ frame không đạt throughput trên máy kiểm6GB n
 `ui-video-v002` encode chính300frame polish theo thứ tự gốc, H264CRF16,30fps,
 start0/duration10s, video-only. Đây là derivative có nén mất dữ liệu, không thay master.
 Chuẩn hóa RGB24 trước khi đổi sang BT709 limited vì nguồn trộn WebP lossy/lossless;
-v001 bị lệch range ở các frame lossy nên giữ lịch sử, KHÔNG dùng runtime.
+v001 bị lệch range ở các frame lossy; đã xóa candidate theo yêu cầu user01/12, KHÔNG dùng runtime.
 `prepare-config-video.mjs` và manifest giữ tham số/source hash/ffprobe; không overwrite clip.
 
 `ConfigMotionLayer` dùng decoder video native và vẽ xuống canvas dưới DOM, giữ tỷ lệ16:9.
@@ -64,6 +64,14 @@ Build dùng token cho2poster và MP4 rồi chèn base64 sau minify để tránh 
 verifier kiểm2poster/1video nhúng đúng1lần, không nhúng238frame dư và xác thực nguồn240payload.
 Runtime dev vẫn URL
 ảnh cục bộ bình thường. Nguồn300frame và clip/master không sửa hoặc xóa.
+
+**Kho nguồn ngoài repo,01/12/2026:** clip gốc `source/`,300frame thô `frames-v001/`
+và master trước polish `video-clean-v002/` đã chuyển nguyên byte sang
+[project/archive/ui-walkthrough_v2/s03-s04-20261201](../../../archive/ui-walkthrough_v2/s03-s04-20261201/README.md).
+Hai candidate lỗi `ui-video-v001/` và `video-clean-v001/` đã xóa,5file/77.738.390bytes.
+Bộ300frame đã polish,pack240payload/video runtimev002 vẫn ở repo. Script kiểm nguồn
+local đọc kho mới, có thể đổi bằng `S03_S04_SOURCE_ARCHIVE`; manifest gốc giữ đường dẫn
+lịch sử để bảo toàn hash. Kho nguồn là dữ liệu local riêng, không nằm trong clone repo.
 
 ### Hai PNG S04 fallback giữ nguyên
 
