@@ -1,5 +1,16 @@
 # EXT-04 — Bank consumer (M2)
 
+## M5 — Bank F01/F02, 01/12/2026
+
+- Synchronized through Preview `eac8004` with `dev@62231fe` (merged #112/#114/#121). Gates remain off; no migration or hosted writes.
+- F01: after a successful Reuse receipt, persist the requested mode by account and **target** session before clearing the receipt key. Same-tab source confirmation/F5 preserves it. Stage 2 uses it only as the unsaved form default; server config and an explicit teacher choice win. Only confirmed config-save clears intent. Storage failure before navigation retains the original receipt key/body for explicit replay.
+- Bank-disabled MVP does not read mode storage. With Bank enabled, an unreadable/malformed intent requires explicit mode selection before the form; it does not silently default to paid AI or misreport a successful session GET as failed.
+- F02: edit and filter tags as independent array elements, including commas within a tag. Rename-only remains sparse; no delimiter parsing or migration of existing tags.
+- Author verification: Docker Node 22, network disabled, **715 tests passed**, lint/build passed (existing bundle-size warning). Independent GPT-6.1 Sol High verification: **102 targeted tests**; no remaining blocker in the implemented scope.
+- Open integration input for Tam/Quynh: Reuse may return `next_step=stage2_config` while the target remains `draft`. The existing Stage 2 draft/readiness guard is deliberately preserved; do not claim direct routing is integrated. Proposed resolution: return `confirm_source` until the normal source-confirmation contract establishes readiness, unless the owners define another authoritative ready-state handoff.
+- Q-BANK-01 accepted for implementation: owner-scoped unapproved drafts filter before count/pagination, stable `created_at DESC, id DESC`, optional status AND-filter; management `display_name` uses `new_display_name` then `title`, rename by ID through metadata PATCH. Printed title and append source Bank name retain their existing semantics. Owner contract/implementation handoff is still needed; this patch does not implement the next Dashboard increment.
+- UI-05 requested from Hùng, not executed until approved. Prior UI-04 findings/screenshots below are historical; they do not verify these changes. No hosted acceptance or GitHub Approve is inferred.
+
 - Author: Hùng, frontend/integration, per [EXT v3.1](../../Ke-hoach-phan-cong-EXT-v3.1-final.md). Workflow v0.1 proposed + INPUT-20261109. Independent reviewer: GPT-6.1 Sol High; human peer requested from Quỳnh.
 - Branch `codex/ext04-dashboard-bank`, based on caller fix `7f4bab2` / dev `34604c5`. Depends on #122; Settings remains #119. No backend/migration/Export packaging changes.
 - Providers: Bank #114 `905b10547c0b96982ff71ea3b956581eae031af3`, Reuse #112 `a170111b42c6335b8963f6273668afb93ca1128c`. These are source inputs, not hosted integration evidence.
@@ -26,4 +37,4 @@ Hosted JWT/RLS/PostgREST, provider HTTP integration, whole EXT flow, migrations 
 
 ## Input still needed for the next Dashboard increment
 
-Quỳnh owns the backend contract. Proposal: add a paginated draft bucket (all unapproved lifecycle states, excluding approved/exported), with server count/order and management display-name projection separate from printed title; keep the existing single-status MVP query compatible. The current list API supports only one exact status, and its SessionItem does not project the draft management name. Filtering one page or showing a mixed total would be incorrect. This Bank increment remains useful behind its gate while that contract is settled; it does not claim complete EXT-04 acceptance.
+Quỳnh owns the backend contract. Q-BANK-01 is accepted for consumer implementation as recorded in M5 above; the owner still needs to pin the canonical contract/response example and hand off the implementation. The current list API supports only one exact status, and its SessionItem does not project the draft management name. Filtering one page or showing a mixed total would be incorrect. The current Bank increment stays behind its gate and does not claim complete EXT-04 acceptance.

@@ -5,6 +5,7 @@ import { exportPath } from '../../sessionPaths.js';
 import { reuseDestination } from './reuseDestination.js';
 import MathRenderer from '../../components/MathRenderer.jsx';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
+import { reuseModeIntent } from './reuseModeIntent.js';
 
 const fields = [
   ['q', 'Tìm tên, môn, khối hoặc ngày', 'search'], ['school', 'Trường', 'text'],
@@ -16,7 +17,7 @@ const fields = [
 ];
 const inputClass = 'w-full rounded-md border border-line bg-surface p-2 text-ink';
 const buttonClass = 'rounded-md border border-line bg-surface px-3 py-2 text-highlight disabled:opacity-50';
-const splitTags = (value) => value.split(',').map((v) => v.trim()).filter(Boolean);
+const cleanTags = (values) => values.map((value) => value.trim()).filter(Boolean);
 const metadataLabels = { school: 'Trường', subject: 'Môn học', exam_type: 'Loại bài thi',
   grade: 'Khối', semester: 'Học kỳ', academic_year: 'Năm học', exam_date: 'Ngày thi', duration_minutes: 'Thời lượng (phút)' };
 
@@ -65,14 +66,13 @@ export default function BankPage({ client = examBankClient, makeKey = () => cryp
       <h1 ref={pageHeading} tabIndex={-1} className="text-3xl font-bold">Ngân hàng đề đã duyệt</h1>
       <p>Đề gốc và các mã đã lưu theo từng lượt. Tên trùng nhau được phân biệt bằng ngày, metadata và định danh.</p>
       <form className="grid grid-cols-3 gap-3 rounded-xl border border-line bg-surface p-4" onSubmit={(event) => {
-        event.preventDefault(); setFilters({ ...form, tags: splitTags(form.tags ?? ''), page: 1, page_size: 20 });
+        event.preventDefault(); setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
       }}>
         {fields.map(([key, label, type]) => <label key={key}>{label}<input className={inputClass}
           type={type} value={form[key] ?? ''} min={type === 'number' ? 1 : undefined}
           max={key === 'grade' ? 12 : key === 'semester' ? 2 : undefined}
           onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></label>)}
-        <label>Tags (phân cách bằng dấu phẩy)<input className={inputClass} value={form.tags ?? ''}
-          onChange={(event) => setForm({ ...form, tags: event.target.value })} /></label>
+        <TagFields label="Tags lọc" values={form.tags ?? []} onChange={(tags) => setForm({ ...form, tags })} />
         <label>Chế độ sinh<select className={inputClass} value={form.generation_mode ?? ''}
           onChange={(event) => setForm({ ...form, generation_mode: event.target.value })}>
           <option value="">Tất cả</option><option value="ai_generation">Sinh bằng AI</option>
@@ -110,7 +110,7 @@ export default function BankPage({ client = examBankClient, makeKey = () => cryp
 
 function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, storage }) {
   const [name, setName] = useState(detail.display_name);
-  const [tags, setTags] = useState(detail.tags.join(', '));
+  const [tags, setTags] = useState(detail.tags);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
@@ -150,7 +150,8 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       act(async (signal) => {
         const patch = {};
         if (name !== detail.display_name) patch.display_name = name;
-        if (tags !== detail.tags.join(', ')) patch.tags = splitTags(tags);
+        const updatedTags = cleanTags(tags);
+        if (JSON.stringify(updatedTags) !== JSON.stringify(detail.tags)) patch.tags = updatedTags;
         if (Object.keys(patch).length === 0) return;
         try { await client.patch(detail.bank_item_id, patch, { signal }); }
         catch (cause) { if (alive.current) setUncertain(true); throw cause; }
@@ -158,7 +159,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       });
     }}>
       <label className="flex-1">Tên quản lý<input className={inputClass} required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} disabled={busy || uncertain} /></label>
-      <label className="flex-1">Tags<input className={inputClass} value={tags} onChange={(e) => setTags(e.target.value)} disabled={busy || uncertain} /></label>
+      <TagFields label="Tags bộ đề" values={tags} onChange={setTags} disabled={busy || uncertain} />
       <button className={buttonClass} disabled={busy || uncertain}>Lưu tên/tag</button>
     </form>
     {uncertain && <p role="alert">Cần tải lại để xác minh tên/tag đã lưu trước khi sửa tiếp. <button className={buttonClass} onClick={reload}>Đọc lại bộ đề</button></p>}
@@ -204,6 +205,9 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       }
       if (alive.current) {
         const destination = reuseDestination(result);
+        // Persist before clearing the receipt key. If storage fails, replay the same
+        // request later rather than navigating with a potentially paid AI default.
+        reuseModeIntent(accountScope, result.session_id, storage).write(attempt.body.generation_mode);
         attemptStore.clear();
         navigate(destination);
       }
@@ -212,4 +216,18 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       <button className={buttonClass} disabled={busy} onClick={reload}>Đọc lại bộ đề để xác minh</button></div>}
     {error && <p role="alert">{error}</p>}
   </>;
+}
+
+function TagFields({ label, values, onChange, disabled = false }) {
+  return <fieldset className="min-w-0 flex-1 space-y-2" disabled={disabled}>
+    <legend>{label}</legend>
+    {values.map((value, index) => <div key={index} className="flex gap-2">
+      <label className="min-w-0 flex-1">Tag {index + 1}<input className={inputClass}
+        aria-label={`${label} ${index + 1}`} value={value} onChange={(event) =>
+          onChange(values.map((item, i) => i === index ? event.target.value : item))} /></label>
+      <button type="button" className={buttonClass} aria-label={`Xóa ${label} ${index + 1}`}
+        onClick={() => onChange(values.filter((_, i) => i !== index))}>Xóa</button>
+    </div>)}
+    <button type="button" className={buttonClass} onClick={() => onChange([...values, ''])}>Thêm {label.toLowerCase()}</button>
+  </fieldset>;
 }

@@ -7,6 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { reuseDestination } from './reuseDestination.js';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
+import { reuseModeIntent } from './reuseModeIntent.js';
 import { useAuthStore } from '../auth/authStore.js';
 ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
@@ -70,8 +71,50 @@ test('StrictMode reuse loss then detail reload retains key/body and navigates on
       assert.equal(calls.length, 2); assert.deepEqual(calls[1], calls[0]);
       assert.equal(resumed.container.querySelector('#location').textContent, `/session/${nextSession}/stage1`);
       assert.equal(reuseAttemptStore('teacher-a', bank, view.storage).read(), null);
+      assert.equal(reuseModeIntent('teacher-a', nextSession, view.storage).read(), 'ai_generation');
     } finally { await resumed.close(); }
   } catch (error) { try { await view.close(); } catch { /* already unmounted */ } throw error; }
+});
+
+test('tag edits and filters preserve comma-containing array elements; rename stays sparse', async () => {
+  const patches = [], filters = [];
+  const client = { ...defaults(), detail: async () => ({ ...detail, tags: ['Đề, HSG', 'Khác'] }),
+    list: async (value) => { filters.push(value); return { page: 1, page_size: 20, total: 0, items: [] }; },
+    patch: async (_id, value) => { patches.push(value); } };
+  const view = await mount(client);
+  const change = (input, value) => act(async () => {
+    input.value = value;
+    const props = Object.keys(input).find((key) => key.startsWith('__reactProps$'));
+    input[props].onChange({ target: input });
+  });
+  const submit = (form) => act(async () => form.dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
+  try {
+    const editor = view.container.querySelectorAll('form').at(-1);
+    await change(editor.querySelector('input'), 'Tên mới');
+    await submit(editor);
+    assert.deepEqual(patches[0], { display_name: 'Tên mới' });
+    await click(button(view.container, 'Thêm tags bộ đề'));
+    await change(view.container.querySelector('[aria-label="Tags bộ đề 3"]'), 'Lớp 12');
+    await submit(view.container.querySelectorAll('form').at(-1));
+    assert.deepEqual(patches[1].tags, ['Đề, HSG', 'Khác', 'Lớp 12']);
+    await click(view.container.querySelector('[aria-label="Xóa Tags bộ đề 2"]'));
+    await submit(view.container.querySelectorAll('form').at(-1));
+    assert.deepEqual(patches[2].tags, ['Đề, HSG']);
+    await click(button(view.container, 'Thêm tags lọc'));
+    await change(view.container.querySelector('[aria-label="Tags lọc 1"]'), 'A,B');
+    await submit(view.container.querySelector('form'));
+    assert.deepEqual(filters.at(-1).tags, ['A,B']);
+  } finally { await view.close(); }
+});
+
+test('reuse mode storage survives remount and is isolated by account and target session', () => {
+  const storage = memory();
+  reuseModeIntent('a', nextSession, storage).write('shuffle_only');
+  assert.equal(reuseModeIntent('a', nextSession, storage).read(), 'shuffle_only');
+  assert.equal(reuseModeIntent('b', nextSession, storage).read(), null);
+  assert.equal(reuseModeIntent('a', session, storage).read(), null);
+  storage.setItem(`ext04:reuse-mode:a:${nextSession}`, '{"generation_mode":"unexpected"}');
+  assert.throws(() => reuseModeIntent('a', nextSession, storage).read());
 });
 test('confirmed source rejection unlocks choices without replaying a write', async () => {
   const view = await mount({ ...defaults(), reuse: async () => {

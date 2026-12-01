@@ -7,11 +7,95 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, writeDefaultNumVersions } from '../settings/defaultVersionsPreference.js';
+import { reuseModeIntent } from '../bank/reuseModeIntent.js';
 
 ensureDomEnvironment();
 
 register('../../test-loader.mjs', import.meta.url);
 const { default: Stage2ConfigPage } = await import('./Stage2ConfigPage.jsx');
+
+test('Reuse mode survives source confirmation/remount; saved config wins and only explicit save clears intent', async () => {
+  const map = new Map();
+  const storage = { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value), removeItem: (key) => map.delete(key) };
+  useAuthStore.getState().setUser({ id: 'reuse-teacher' });
+  const sid = 'reuse-target';
+  const intent = reuseModeIntent('reuse-teacher', sid, storage);
+  let status = 'draft';
+  let serverConfig = null;
+  const writes = [];
+  const props = {
+    bankEnabled: true,
+    intentStorage: storage,
+    loadSession: async () => ({ id: sid, status, config: serverConfig, title: 'Nguồn tái sử dụng', source_questions: [{ id: 'q' }],
+      blueprint_summary: { is_ready: true, supported_modes: [] } }),
+    saveConfig: async (_id, payload) => { writes.push(payload); },
+    startGen: async () => { throw new Error('Test stops after config saved'); },
+    useSSEHook: () => ({ progress: null, questionStatuses: {}, warnings: [], connectionState: 'idle', isDone: false, error: null, reconnectCount: 0 }),
+  };
+  for (const mode of ['shuffle_only', 'ai_generation']) {
+    intent.write(mode);
+    const before = renderPage(sid, props);
+    await before.render();
+    assert.equal(before.container.querySelector('[name="generation_mode"]'), null);
+    assert.equal(intent.read(), mode);
+    await before.unmount();
+    status = 'analyzed'; // Source confirmation does not modify the per-session intent.
+    const after = renderPage(sid, props);
+    await after.render();
+    assert.equal(after.container.querySelector(`[data-generation-mode="${mode}"]`).checked, true);
+    assert.equal(writes.length, 0);
+    await after.unmount();
+    status = 'draft';
+  }
+  status = 'analyzed';
+  serverConfig = { generation_mode: 'ai_generation', n_versions: 1 };
+  intent.write('shuffle_only');
+  const saved = renderPage(sid, props);
+  await saved.render();
+  assert.equal(saved.container.querySelector('[data-generation-mode="ai_generation"]').checked, true);
+  await saved.unmount();
+  serverConfig = null;
+  const chosen = renderPage(sid, props);
+  await chosen.render();
+  await act(async () => {
+    const input = chosen.container.querySelector('[data-generation-mode="ai_generation"]');
+    const props = Object.keys(input).find((key) => key.startsWith('__reactProps$'));
+    input[props].onChange();
+  });
+  await act(async () => chosen.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
+  assert.equal(writes.length, 0);
+  await act(async () => chosen.container.querySelector('.flow-modal').querySelector('.button-primary').click());
+  assert.equal(writes[0].generation_mode, 'ai_generation');
+  assert.equal(intent.read(), null);
+  await chosen.unmount();
+  useAuthStore.getState().setChecking();
+});
+
+test('blocked intent storage leaves gate-off MVP untouched and asks for explicit mode with Bank enabled', async () => {
+  useAuthStore.getState().setUser({ id: 'storage-teacher' });
+  let reads = 0, writes = 0;
+  const props = {
+    intentStorage: { getItem() { reads++; throw new Error('Storage blocked'); } },
+    loadSession: async () => ({ id: 'storage-target', status: 'analyzed', config: null, title: 'Đề',
+      blueprint_summary: { is_ready: true, supported_modes: [] } }),
+    saveConfig: async () => { writes++; },
+    useSSEHook: () => ({ questionStatuses: {}, warnings: [], connectionState: 'idle' }),
+  };
+  const mvp = renderPage('storage-target', { ...props, bankEnabled: false });
+  await mvp.render();
+  assert.ok(mvp.container.querySelector('form'));
+  assert.equal(reads, 0);
+  await mvp.unmount();
+  const bank = renderPage('storage-target', { ...props, bankEnabled: true });
+  await bank.render();
+  assert.match(bank.container.textContent, /Đã tải được phiên nhưng không đọc được chế độ Reuse/);
+  assert.equal(bank.container.querySelector('form'), null);
+  await act(async () => bank.container.querySelectorAll('button').find((node) => node.textContent === 'Chỉ xáo trộn, không dùng AI').click());
+  assert.equal(bank.container.querySelector('[data-generation-mode="shuffle_only"]').checked, true);
+  assert.equal(writes, 0);
+  await bank.unmount();
+  useAuthStore.getState().setChecking();
+});
 
 function renderPage(sessionId = 'session-123', customProps = {}) {
   const container = document.createElement('div');
