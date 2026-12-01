@@ -25,7 +25,7 @@
 | 6. Kiểm producer riêng, rồi G0/G1 | Fixtures đủ để chạy offline. Runtime từng ca chờ input ở bảng dưới. G1 cần G0 `PASS` cùng candidate, config và actual ledger. | [Evidence](W4-MVP-13_EVIDENCE.md) ghi run quan sát được. Dùng phiếu chạy phía dưới cho G0/G1. | Fixture SSE, retry và fallback bàn giao I-W412-03. Khi G0 đạt, chạy Q14 OFF/OFF và đối chiếu 6 slot giữa DB, Preview và ZIP. |
 | 7. Chạy G2 và bàn giao | G1 đạt, Duy xác nhận frozen head và mốc chạy lại, OPS xác nhận môi trường. | Evidence thêm run G2 riêng. M2 dẫn Evidence và phần còn mở. Gói M3 của PR #74 dẫn đúng head và bằng chứng. | Kết quả G2 riêng, quyết định Duy và hồ sơ đã khử nhạy cảm giao Đạt/W4-MVP-21. |
 
-Bước 1–2, đối chiếu Q01 và bàn giao DB0 tại mức code/catalog đã thực hiện. [Evidence](W4-MVP-13_EVIDENCE.md) ghi các ca producer fixture. G0 `BLOCKED`, G1/G2 `NOT_RUN`. ETA `TBD` theo owner.
+Bước 1–2 đã chuẩn bị xong ở local. Q14, phiếu chạy và ma trận 6 slot nằm trong `.artifacts/w4-task13-20261201-preflight/` theo Q20. Đối chiếu Q01 và DB0 ở mức code/catalog đã được ghi trong [Evidence](W4-MVP-13_EVIDENCE.md). G0 `BLOCKED`, G1/ON/ON/G2 `NOT_RUN`. ETA `TBD` theo owner.
 
 ## Đầu vào và câu hỏi — giải đáp trên Draft PR
 
@@ -43,8 +43,10 @@ Bước 1–2, đối chiếu Q01 và bàn giao DB0 tại mức code/catalog đ�
 
 - **Nơi tổng hợp input duy nhất cho TASK13:** bảng này. Phản hồi quyết định và receipt `DB0` / `I-W412-01/02/03` theo cùng ID tại [handoff #101](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7081256058). [Comment #74](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7081260566) dẫn về handoff đó.
 - **Output giao task sau:** run IDs, ma trận 6 slot, bằng chứng sanitized, SHA/config/ledger và trạng thái G0/G1/G2 cho Duy ký, Tâm đối chiếu oracle, Đạt nhận vào W4-MVP-21. W4-MVP-17 nhận corpus/log chỉ sau attempt thực và có plan/PR riêng.
-- **Lịch khả thi:** Q14, kế hoạch A/B và fixture đủ để chuẩn bị. Runtime chờ DB repair có GO, hậu kiểm và stack có export bật. Duy đã chốt candidate/scope. ETA stack `TBD`.
+- **Lịch khả thi:** Q14, phiếu và ma trận đã sẵn sàng. A/B còn chờ Quỳnh xác nhận hai tài khoản thực tế. Phần DB/runtime của Hùng và Đạt tiến hành song song. Hậu kiểm quyền và G0 cần cả A/B đã xác minh lẫn stack tương thích. ETA stack `TBD`.
 - **Phân công nghiệm thu:** Quỳnh chạy Golden và tổng hợp bằng chứng của task 13. Các owner giao bằng chứng của module mình. Đạt xác minh môi trường/DB và hỗ trợ OPS, Tâm đối chiếu oracle, Duy điều phối và ký nghiệm thu. [Bàn giao 16/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595).
+
+**Ghim SHA cho lượt kế tiếp.** `dev` đã lên `2190c0e` sau #112. Bàn giao runtime gần nhất là `34604c5` với export tắt. Chờ Đạt xác nhận SHA thực chạy và hậu kiểm DB cho SHA đó trước G0. [Merge #112](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/commit/2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683) · [Bàn giao OPS](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7299863769)
 
 ## Kế hoạch tự kiểm
 

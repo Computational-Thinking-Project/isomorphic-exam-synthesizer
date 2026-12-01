@@ -13,6 +13,16 @@
 
 Q14 giữ bộ Markdown và oracle `69f995a`. Sáu slot chưa có giá trị quan sát. So theo `source_question_id`, provenance, nội dung phương án đúng, key và lời giải của chính phiên bản. Q20 quy định raw evidence tại `.artifacts/<run-id>/`, Git-ignored. [Q14 của Tâm](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6897717488) · [Quyết định của Duy](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595)
 
+## Preflight TASK13 ngày 01/12
+
+| Đầu vào | Kết quả kiểm thực tế | Phần còn thiếu |
+|---|---|---|
+| Q14 và hồ sơ chạy | SHA-256 của Q14 là `c046b8fd0acf6969dd024ab9c765cb797bd0ce6ee909cc121a03237f0e384bd7` trên file upload đã chuẩn bị. Đã đối chiếu log parser `34604c5` cho 3/3 câu, khóa A/C/D, 0 lỗi. Phiếu và ma trận 6 slot đã tạo ở thư mục local theo Q20. | Sáu slot để `NOT_RUN` cho tới khi có kết quả live. [Nguồn Q14](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6897717488) |
+| A/B | Duy đã duyệt phạm vi. Phiếu có alias A chủ phiên test, B là người dùng độc lập. Chưa có xác nhận hai tài khoản thực tế. | Quỳnh chuẩn bị hoặc chọn hai tài khoản, xác minh đăng nhập và quyền trên stack đã bàn giao. [Quyền A/B](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7284503747) |
+| SHA, DB và runtime | `dev` lên `2190c0e` sau merge #112. Chưa có xác nhận SHA thực chạy mới, manifest có GO, hậu kiểm hosted DB hoặc receipt export bật. | Hùng/Đạt giao manifest và kết quả kiểm cô lập cho Duy. Đạt giao hậu kiểm và stack cùng SHA/config/DB. Trung Anh phối hợp kiểm FE-H2 sau bàn giao. [Merge #112](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/commit/2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683) · [Yêu cầu GO](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7304021018) · [Bàn giao OPS](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7299863769) |
+
+Preflight hồ sơ đã chuẩn bị. G0 `BLOCKED`. Ca producer live, G1, ON/ON và G2 `NOT_RUN`.
+
 ## Đối chiếu DB0 ngày 01/12
 
 - **Candidate và phạm vi.** `dev@34604c5`, Supabase hosted, A/B, seed/cleanup test, quota hiện có và fault scope đã được Duy chốt. G2 cần freeze sau G1 PASS. [Quyết định 30/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7284503747)
