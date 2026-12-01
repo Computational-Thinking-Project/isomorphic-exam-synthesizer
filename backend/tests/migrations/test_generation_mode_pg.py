@@ -53,6 +53,23 @@ async def save(db, snapshot, versions=2, mode=None, ordering=None):
     )
 
 
+async def approve(db):
+    """Owner approval through the live path: EXT-04 ext04_approve_session (service role, owner as
+    actor, Preview revision read by the owner) once migration 031 revoked the MVP RPC; before
+    that, finalize_approve_session as the owner."""
+    if await db.admin.fetchval(
+        "SELECT to_regprocedure('public.ext04_approve_session(uuid,uuid,text)') IS NOT NULL"
+        " AND NOT has_function_privilege('authenticated',"
+        " 'public.finalize_approve_session(uuid,uuid,timestamptz)', 'EXECUTE')"
+    ):
+        preview = json.loads(await db.owner.fetchval("SELECT public.ext04_preview_context($1::uuid)", db.sid))
+        owner = await db.admin.fetchval("SELECT user_id::text FROM exam_sessions WHERE id=$1::uuid", db.sid)
+        return await db.worker.fetchval(
+            "SELECT public.ext04_approve_session($1::uuid,$2::uuid,$3)", db.sid, owner, preview["preview_revision"]
+        )
+    return await db.owner.fetchval("SELECT finalize_approve_session($1::uuid,NULL,NULL)", db.sid)
+
+
 async def quota(db):
     return await db.admin.fetchval(
         "SELECT gemini_call_count FROM exam_sessions WHERE id=$1::uuid", db.sid
@@ -518,7 +535,7 @@ async def assert_shuffle_and_export(db):
     await db.worker.fetchval(
         "SELECT finalize_persist_shuffle($1::uuid,$2::jsonb)", db.sid, json.dumps(payload)
     )
-    await db.owner.fetchval("SELECT finalize_approve_session($1::uuid,NULL,NULL)", db.sid)
+    await approve(db)
     loop = asyncio.get_running_loop()
 
     def value(script):
