@@ -3,6 +3,8 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion, useIsPresent, useRe
 import { StageTransitionContext, useStageTransition } from './StageTransitionContext.jsx';
 import FlowPaperLayer from './FlowPaperLayer.jsx';
 import SourcePaperLayer from './SourcePaperLayer.jsx';
+import S04Background from './S04Background.jsx';
+import ConfigMotionLayer from './ConfigMotionLayer.jsx';
 import { shouldPlaySource } from './sourcePaperState.js';
 import { ArrowLeft, Check } from 'lucide-react';
 import logoImg from '../../assets/brand/logo-exam-mirror.png';
@@ -25,7 +27,7 @@ function StageScreen({ children, screen, arrival, instant, ...props }) {
   const transitionState = useStageTransition();
   return <motion.div {...props}
     data-stage-view={screen} data-stage-present={present ? 'true' : 'false'}
-    variants={instant || transitionState.instant ? instantScreen : transitionState.sourceArrival ? sourceStage : screen === 'S01' ? loginScreen : arrival ? neutralScreen : stageScreenVariants}
+    variants={instant || transitionState.instant ? instantScreen : transitionState.sourceArrival || transitionState.configArrival ? sourceStage : screen === 'S01' ? loginScreen : arrival ? neutralScreen : stageScreenVariants}
     inert={present ? undefined : ''} aria-hidden={present ? undefined : true}
     style={{ pointerEvents: present ? undefined : 'none' }}
     className="absolute inset-0 w-full h-full">{children}</motion.div>;
@@ -41,6 +43,9 @@ export default function AtelierStage({
   children,
 }) {
   const rootRef = useRef(null);
+  const configMotionRef = useRef(null);
+  const prepareConfigNavigation = useCallback(() => configMotionRef.current?.prepare(), []);
+  const settleConfigMotion = useCallback(() => configMotionRef.current?.settle(), []);
   const reduced = useReducedMotion();
   const libraryArrival = screen === 'S02' && navigation.from === 'S01';
   const instant = Boolean(reduced || navigation.instant);
@@ -55,6 +60,8 @@ export default function AtelierStage({
   const sourceArrival = screen === 'S03' && navigation.from === 'S02';
   const playSource = shouldPlaySource({ screen, from: navigation.from, instant, libraryReady: lastLibraryReady.current });
   const sourceComplete = !playSource || sourcePhase.key === screenKey && ['ended', 'fallback'].includes(sourcePhase.phase);
+  const configArrival = screen === 'S04' && navigation.from === 'S03' &&
+    navigation.intent === 'confirm-source' && navigation.configReady && !instant;
   useLayoutEffect(() => {
     if (screen === 'S02') lastLibraryReady.current = libraryReady;
     else if (screen !== 'S03') lastLibraryReady.current = false;
@@ -91,19 +98,20 @@ export default function AtelierStage({
   const activeStep = screen === 'SUMMARY' ? 3 : screen === 'S04' || screen === 'S05' ? 2 : 1;
 
   return (
-    <StageTransitionContext.Provider value={{ libraryArrival, instant, arrivalComplete: true, sourceArrival, sourceComplete }}>
+    <StageTransitionContext.Provider value={{ libraryArrival, instant, arrivalComplete: true, sourceArrival, sourceComplete,
+      configArrival, prepareConfigNavigation, settleConfigMotion }}>
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         <div
           ref={rootRef}
           data-stage-screen={screen}
           className={`relative w-full h-dvh min-h-[620px] overflow-x-hidden overflow-y-auto ${
-            isWarmDesk ? 'atelier-desk-bg' : 'atelier-desk-canvas'
+            screen === 'S04' ? 's04-desk' : isWarmDesk ? 'atelier-desk-bg' : 'atelier-desk-canvas'
           } transition-colors duration-500`}
         >
           <div className="relative w-full h-full overflow-hidden">
             {/* Ambient Background Layer (Studio Lighting, Hairlines & Shared Hero Spiral) */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+          {screen !== 'S04' && <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
             <motion.div
               aria-hidden="true"
               className="pointer-events-none absolute rounded-full"
@@ -176,12 +184,16 @@ export default function AtelierStage({
               className="absolute right-[-4%] bottom-[-6%] w-[min(82vw,1260px)] h-[min(92vh,860px)] invisible" />
           </div>
 
+          }
+          {screen === 'S04' && <S04Background />}
           <FlowPaperLayer stageRef={rootRef} screen={screen} screenKey={screenKey}
             from={navigation.from} instant={instant} onLibraryState={onLibraryState}
             landingReady={sourceStartKey === screenKey} />
           <SourcePaperLayer stageRef={rootRef} screen={screen} screenKey={screenKey}
             enabled={screen !== 'S02' || libraryReady} requested={playSource}
             instant={instant} onState={onSourceState} onStartReady={onSourceStartReady} />
+          <ConfigMotionLayer ref={configMotionRef} stageRef={rootRef} screen={screen} screenKey={screenKey}
+            sourceComplete={sourceComplete} requested={configArrival} instant={instant} navigation={navigation} />
           {/* Fluid Centered Desktop Stage (1:1 crisp native typography) */}
           <div className="relative mx-auto w-full max-w-[1440px] h-full">
             {/* Persistent Shared Brand Logo (S00 -> S01 -> S02) */}
@@ -218,7 +230,7 @@ export default function AtelierStage({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -12 }}
                   transition={{ duration: 0.36, ease: PAPER_EASE }}
-                  className="absolute left-0 top-[clamp(14px,2.2vh,24px)] w-full max-w-[1060px] px-[clamp(28px,5vw,72px)] h-[36px] z-30 flex items-center justify-between"
+                  className={`absolute left-0 top-[clamp(14px,2.2vh,24px)] w-full max-w-[1060px] px-[clamp(28px,5vw,72px)] h-[36px] z-30 flex items-center justify-between ${screen === 'S04' ? 's04-flow-header' : ''}`}
                 >
                   <button
                     type="button"

@@ -53,13 +53,14 @@
     <main>
       <h1>exam mirror — UI Walkthrough v2 (Paper Atelier)</h1>
       <p>
-        Bản thử nghiệm dùng artwork Paper Atelier và chuyển cảnh giấy 33 frame alpha trong luồng tương tác S00 đến S05 trên Chrome. Mở trực tiếp từ file cục bộ, không cần server hay API thật.
+        Bản thử nghiệm dùng artwork Paper Atelier và chuyển cảnh giấy trong luồng tương tác S00 đến S05 trên Chrome. Mở trực tiếp từ file cục bộ, không cần server hay API thật.
       </p>
 
       <div class="row">
         <a class="start" href="PREVIEW.html?screen=S00">Bắt đầu từ S00 (Luồng đầy đủ) →</a>
         <a href="PREVIEW.html?screen=S05&amp;versions=2&amp;scenario=auto">Xem nhanh S05 chạy tự động →</a>
         <a href="PREVIEW.html?screen=S01&amp;view=clean">Xem chuyển cảnh giấy S01 → S02</a>
+        <a href="PREVIEW.html?screen=S03&amp;view=clean">Xem chuyển cảnh giấy S03 → S04</a>
       </div>
 
       <section class="tray" aria-labelledby="checkpoints">
@@ -80,11 +81,19 @@
             </li>
             <li>
               <a href="PREVIEW.html?screen=S03&amp;mode=uploaded">S03 Nạp nguồn đề (Đã trích xuất 5 câu Đại số)</a>
-              <small>Lăng kính thủy tinh Cobalt kẹp đồng và dải giấy đáy, kẹp giấy đồng 3D trên phiếu DOCX, bản đọc 5 câu nhấn khóa Đáp án.</small>
+              <small>Bấm "Xác nhận đề gốc" để xem giấy chuyển sang S04. Có thể chọn số mã và mở xác nhận ngay khi form xuất hiện.</small>
             </li>
             <li>
               <a href="PREVIEW.html?screen=S04&amp;versions=2">S04 Cấu hình mã đề (Mặc định N = 2)</a>
-              <small>Khay Double-Bezel, con dấu đồng 101 trên-phải, 4 dải giấy xòe dưới-phải, chọn N từ 1 đến 4 và mở modal xác nhận.</small>
+              <small>Dải giấy trái và trụ kính/quạt giấy đáy, khay Double-Bezel, chọn N từ 1 đến 4 và mở hộp xác nhận.</small>
+            </li>
+            <li>
+              <a href="PREVIEW.html?screen=S04&amp;versions=4">S04 Cấu hình mã đề (Tối đa N = 4)</a>
+              <small>Thông báo mức tối đa, khối lượng 20 biến thể từ 5 câu nguồn.</small>
+            </li>
+            <li>
+              <a href="PREVIEW.html?screen=S04&amp;versions=2&amp;modal=1">S04 Xác nhận trước khi sinh đề</a>
+              <small>Cùng nền/artwork với màn cấu hình, tóm tắt nguồn và mã đề trước khi bắt đầu.</small>
             </li>
             <li>
               <a href="PREVIEW.html?screen=S05&amp;versions=2&amp;scenario=streaming">S05 Tiến độ sinh mã — 2 Mã Large (6/10)</a>

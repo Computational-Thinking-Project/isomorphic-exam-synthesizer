@@ -29,7 +29,8 @@ export default function S03Source({
   onBackToLibrary,
   onConfirmSource,
 }) {
-  const { instant, sourceArrival, sourceComplete } = useStageTransition();
+  const { instant, sourceArrival, sourceComplete, prepareConfigNavigation, configArrival } = useStageTransition();
+  const confirmedRef = useRef(false);
   const headingRef = useRef(null);
   useEffect(() => {
     const heading = headingRef.current, view = heading?.closest('[data-source-screen]');
@@ -66,11 +67,13 @@ export default function S03Source({
       setShowIncompleteAlert(true);
       return;
     }
+    if (confirmedRef.current) return;
+    confirmedRef.current = true;
     onConfirmSource({
       examTitle: title.trim(),
       fileName: tab === 'upload' && hasFile ? fileName : 'Nhap_truc_tiep.txt',
       questionCount: ALGEBRA_QUESTIONS.length,
-    });
+    }, prepareConfigNavigation?.());
   }
 
   return (
@@ -319,7 +322,7 @@ export default function S03Source({
             </div>
 
             <motion.button
-              layoutId={canConfirm && !showIncompleteAlert && !(sourceArrival && !sourceComplete) ? 'atelier-cobalt-cta' : undefined}
+              layoutId={canConfirm && !showIncompleteAlert && !configArrival && !(sourceArrival && !sourceComplete) ? 'atelier-cobalt-cta' : undefined}
               transition={CTA_LAYOUT_TRANSITION}
               type="button"
               onClick={handleConfirmClick}
