@@ -1,8 +1,9 @@
-# Danh mục asset hiện hành - 30/11/2026
+# Danh mục asset hiện hành - 01/12/2026
 
 Phân biệt runtime, nguồn để chỉnh sửa/tái xuất, và bằng chứng review.
-PREVIEW dùng artwork có sẵn và frame Flow đã mask; không dùng model Blender,
-GLB/WebGL mesh, MP4 nền đục hoặc ảnh pilot AI làm runtime.
+PREVIEW dùng artwork có sẵn, frame Flow alpha và clean plate S03->S04.
+Không dùng model Blender, GLB/WebGL mesh hoặc ảnh pilot AI làm runtime.
+S03->S04 dùng riêng MP4v002 encode từ frame polish, dưới DOM; không import clip gốc hoặc video-clean cũ.
 
 ## Asset được UI import
 
@@ -13,19 +14,71 @@ GLB/WebGL mesh, MP4 nền đục hoặc ảnh pilot AI làm runtime.
 | S01 -> S02 | `assets/motion/s01-s02/ui-alpha-v001/frame-*.webp`, RGBA 960x540 / 33 pose / 30fps / 1.100ms | 33 WebP |
 | S02 đứng yên | `assets/motion/s02-s03/ui-alpha-v004/frame-0000.webp` | Đã tính trong93 bên dưới |
 | S02 -> S03 | `assets/motion/s02-s03/ui-alpha-v004/frame-*.webp`, RGBA1440x350 /93pose /4600ms động, deadline7000ms | 93 WebP |
-| S03 đứng yên | Chính bộ mới `frame-0299.webp` | Đã tính trong93 |
+| S03 đứng yên | Poster đầu `s03-s04/ui-v001/pose-0000.webp`; alpha S02->S03 endpoint0299 dùng trước khi poster sẵn sàng/fallback | Tính trong2poster bên dưới; fallback tính trong93 |
 | Fallback giấy | `assets/s00-s02/s00-paper-spiral.png`, `s02-pleated-accordion-fan.png` | 2 PNG |
-| S04 artwork, S03 kẹp tệp | `assets/s03/s03-prism-and-ribbon.png`, `brass-paperclip-3d.svg` | 1 PNG + 1 SVG |
-| S04 | `assets/s04/s04-brass-101-cluster.png`, `s04-fanning-exam-ribbons.png` | 2 PNG |
+| S03 kẹp tệp | `assets/s03/brass-paperclip-3d.svg` | 1 SVG |
+| S03/S04 posters | `s03-s04/ui-v001/pose-0000.webp` và `pose-0239.webp`, RGB1440×810; cuối dùng chung Default/Max/Confirm | 2 WebP |
+| S03->S04 motion | `s03-s04/ui-video-v002/motion.mp4`, H2641440×810/30fps/300frame/10s,4.490.397bytes, khôngaudio | 1 MP4 |
+| S04 fallback | `assets/s04/s04-incoming-algebra-paper.png`, `s04-roller-fanning-paper.png` | 2 PNG RGBA gốc Figma |
 | S05 và Summary | `assets/s05/s05-brass-roller-loupe.png`, `s05-bottom-action-ribbon.png`, `dial-3d-{starter,streaming,complete,partial}.png` | 6 PNG |
 
-Tổng **140 binary nhúng**:127WebP,12PNG,1SVG. Hai PNG giấy gốc vẫn giữ trong
+Tổng **142 binary nhúng**:129WebP,11PNG,1SVG,1MP4. Hai PNG giấy gốc vẫn giữ trong
 nhánh fallback cũ của FlowPaperLayer; không còn là canonical endpoint S02.
 Frame0000 ở bản960 và1440 phục vụ hai kích thước khác nhau, không xóa như bản trùng.
 `src/stage/paperAssets.js` ánh xạ đúng33frame; `FlowPaperLayer.jsx` phát canvas.
-140binary cộng2manifest runtime là142asset trong verify; full-resolution manifest
-còn được kiểm riêng để xác thực provenance. Asset được nhúng trong PREVIEW;
+Verifier kiểm385file local, gồm240payloadcopy trong ui-v001 và5manifest;
+chỉ2WebP mới được nhúng làm poster,238payload khác không nhúng. Full-resolution manifest
+còn được kiểm riêng để xác thực provenance. Runtime tự chứa trong PREVIEW;
 Google Fonts vẫn cần mạng hoặc cache.
+
+### S04 mới - 01/12/2026
+
+**Motion integration:** nền/artwork canonical của S04 nay là clean endpoint
+`s03-s04/ui-v001/pose-0239.webp`, chung camera canvas với frame cuối khi phát.
+Hai PNG gốc bên dưới giữ nguyên byte và placement để fallback; form/header/modal
+không chuyển thành ảnh. Đây là lựa chọn runtime để giải quyết endpoint không khớp
+hai slot FILL riêng, không phải Figma đã đổi hoặc user nghiệm thu layout artwork mới.
+[Bằng chứng/giới hạn](reviews/s03-s04-runtime-20261201/README.md).
+
+### Bộ S03 -> S04
+
+Nguồn `frames-clean-v002` giữ đủ300file,100frame đã vá/200byte-copy. Runtime
+`ui-v001` giữ240payload khác hash, tổng19.880.942byte, copy-byte không crop/resize/nén lại.
+Manifest giữ hash source manifest,300slot i×1000/30ms và map tới payload, deadline10s.
+`prepare-config-motion.mjs` từ chối overwrite. Bộ này giữ để đối chiếu/provenance;
+prototype phát toàn bộ frame không đạt throughput trên máy kiểm6GB nên không dùng làm player cuối.
+
+`ui-video-v002` encode chính300frame polish theo thứ tự gốc, H264CRF16,30fps,
+start0/duration10s, video-only. Đây là derivative có nén mất dữ liệu, không thay master.
+Chuẩn hóa RGB24 trước khi đổi sang BT709 limited vì nguồn trộn WebP lossy/lossless;
+v001 bị lệch range ở các frame lossy nên giữ lịch sử, KHÔNG dùng runtime.
+`prepare-config-video.mjs` và manifest giữ tham số/source hash/ffprobe; không overwrite clip.
+
+`ConfigMotionLayer` dùng decoder video native và vẽ xuống canvas dưới DOM, giữ tỷ lệ16:9.
+Camera cuối phủ viewport, crop artwork trang trí và bảo vệ header trên desktop thấp;
+không scale chữ/control. Poster cache cap2, concurrency2, ImageBitmap.close() khi bỏ;
+sau settle giữ1poster và unload video, rời cặp màn giải phóng. Chỉ chuẩn bị ở S03 ổn định;
+direct/reduced/DevJump dùng poster. Camera/palette được kiểm riêng với UI trong review.
+
+Build dùng token cho2poster và MP4 rồi chèn base64 sau minify để tránh AST lớn;
+verifier kiểm2poster/1video nhúng đúng1lần, không nhúng238frame dư và xác thực nguồn240payload.
+Runtime dev vẫn URL
+ảnh cục bộ bình thường. Nguồn300frame và clip/master không sửa hoặc xóa.
+
+### Hai PNG S04 fallback giữ nguyên
+
+Hai PNG là byte gốc của IMAGE fill, không dùng render toàn node có nền đục:
+incoming1536×864/1.838.893bytes, roller1920×640/1.221.673bytes. Cả hai RGBA với
+alpha0..254. Manifest `assets/s04/s04-assets.json` ghi node/imageHash, SHA256,
+kích thước và slot FILL. CSS dùng object-fit cover/center ở slot448×268 và1417×357;
+không sửa pixel, matte hoặc crop nguồn. Bản tích hợp motion đã kiểm fallback khi thiếu media
+trong Chrome; giới hạn lượt dựng S04 trước vẫn giữ trong review lịch sử.
+
+`s03-prism-and-ribbon.png`, `s04-brass-101-cluster.png` và
+`s04-fanning-exam-ribbons.png` vẫn giữ local/tracked làm nguồn, không import
+hoặc nhúng vào PREVIEW mới. Verifier kiểm đúng tập PNG hiện hành, hash RGBA mới
+và không nhúng ba ảnh cũ; không còn dựa ngưỡng cứng12PNG.
+[Evidence S04](reviews/s04-config-20261201/README.md) giữ kết quả và giới hạn.
 
 Refine S02 size/placement không sửa asset, sampling hoặc duration; xem
 [bàn giao mới](reviews/publication-20261130/README.md). S02 dùng vùng5/7 và khe cột;

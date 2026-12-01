@@ -1,11 +1,42 @@
 # UI Walkthrough v2 - Paper Atelier
 
-## Bản hiện tại - 30/11/2026
+## Bản hiện tại - 01/12/2026
 
 Prototype React/Vite độc lập với frontend sản phẩm, dùng dữ liệu mẫu Đại số
 không hình vẽ. Có S00->S01->S02->S03->S04->S05->Summary, chưa có S06-S08.
-Chưa nối Auth/parser/Gemini hoặc xuất PDF thật. Desktop-only, stage tối đa1440px,
+Chưa nối Auth/parser/Gemini hoặc xuất PDF thật. Desktop-only, UI tối đa1440px, nền phủ viewport,
 chiều cao tối thiểu620px; không scale toàn trang.
+
+Form S04 đã nối thiết kế mới: tray768px, lựa chọn radio1–4, note tối đa và
+modal500px/scrim46%. Metadata lấy từ
+S03; chỉ xác nhận trong modal mới sang S05 mock. Giữ các artwork cũ làm nguồn,
+hai PNG S04 làm fallback nếu bộ motion lỗi. Đã nối S03->S04 từ frames-clean-v002:
+video native1440×810/300frame/30fps/10s encode từ bộ đã polish. S03 ổn định dùng poster đầu đã sạch;
+S04 Default/Max/Confirm dùng cùng poster cuối để giữ liên tục. Chưa nối S05 Glass Mirroring.
+
+[Bàn giao motion S03->S04](reviews/s03-s04-runtime-20261201/README.md) ghi phương án
+endpoint khác plan ban đầu, kiểm và giới hạn. Lớp nền/artwork là clean plate;
+form, chữ, radio, modal và control vẫn là DOM. Chỉ xác nhận nguồn thực mới phát,
+direct/reduced-motion/DevJump dùng ảnh tĩnh. Form dùng được sớm; mở modal kết thúc
+motion, Cancel không replay. Mở từ link S03->S04 trong launcher để xem.
+
+Mở từ launcher [index.html](index.html), có ba đường S04 Default/Max/Confirm.
+[Evidence S04 trước motion](reviews/s04-config-20261201/README.md) giữ lịch sử
+triển khai form. Bản motion hiện tại:91tests,87pass/cùng4fail S01 baseline;
+build/verify và checksum PREVIEW cuối ở báo cáo motion. Verifier kiểm385asset local.
+Chrome kiểm ba viewport,
+radio/modal/focus/reduced-motion/fallback và file portable offline. Xem báo cáo
+motion cho giới hạn; chưa user nghiệm thu hoặc kiểm browser zoom200% thật.
+
+Phạm vi lưu Git của lượt này gồm code, hai PNG S04, bộ300frame đã polish,
+pack240payload/provenance và video runtimev002. Clip gốc, frame thô và các video
+candidate bị loại giữ local. `plans/`, `reviews/`, `scripts/` vẫn local/ignored theo
+policy hiện hành; các link evidence và lệnh build/verify/test cần bộ local đó.
+Clone mới có thể mở trực tiếp `PREVIEW.html`; không mặc định có các script tái dựng.
+PREVIEW hiện tại:41.341.829bytes, SHA256
+`17fdbd40d2112f7adefa1d952a720988e0db22d83ca09b97165590ab6ee010c5`.
+Kiểm lại trước commit01/12/2026: verify đạt385asset, suite87/91 với đúng4lỗi S01
+đã ghi ở trên; không thay code hoặc tái build từ bản đã kiểm browser.
 
 Mở [index.html](index.html) để chọn màn hoặc [PREVIEW.html](PREVIEW.html) để chạy
 gói tự chứa CSS/JS/ảnh. Không cần host server; Google Fonts cần mạng hoặc cache.
@@ -14,9 +45,17 @@ Phím D bật/tắt công cụ mẫu, `?view=clean` ẩn công cụ. Reload kh�
 ## Artwork và chuyển cảnh
 
 Bộ đang dùng là **Flow alpha**: S01->S02 ui-alpha-v001, S02->S03 ui-alpha-v004;
+thêm2poster RGB `s03-s04/ui-v001` và motion native `s03-s04/ui-video-v002`;
 xem [ASSETS.md](ASSETS.md) để biết
 đúng file, màn sử dụng, fallback và nguồn tái xử lý. Không dùng Blender/GLB,
-MP4 nền đục hoặc study mesh cũ trong UI. Study cũ đã gỡ khỏi launcher và build.
+hoặc study mesh cũ trong UI. MP4 nền đục S03->S04 là backdrop toànviewport riêng;
+không import clip nguồn chưa xử lý. Study cũ đã gỡ khỏi launcher và build.
+
+S03->S04 dùng video decode native vẽ vào canvas, đồng hồ navigation và uniform scale.
+Không decode cả300ảnh: cache chỉ2poster1440×810; hết motion giữ endpoint và unload video.
+Chuẩn bị sau khi S03 ổn định; chưa sẵn sàng thì sang S04 tĩnh, không khóa xác nhận nguồn.
+Portable chèn payload mới sau minify để giảm peak bộ nhớ của build. MP4CRF16 là bản nén
+runtime; sourceWebP và bộ240payload copy-byte giữ nguyên để đối chiếu, không gọi video là lossless.
 
 - S00/S01: cùng frame0000 alpha1440x810, một img/source xuyên suốt, dịch/scale
   780ms rồi giữ pose. S01 phóng theo visible bounds, neo thấp/trái theo Figma,
@@ -45,7 +84,8 @@ MP4 nền đục hoặc study mesh cũ trong UI. Study cũ đã gỡ khỏi laun
   Bộ93pose phân bổ16trước lăn/76lăn-hãm/1endpoint. UI hai cột vào
   ở120/180ms, xong400/460ms. Pose đầu giữ S02; không vẽ lại clip nguồn.
   Không fit bbox riêng từng pose; resize chốt placement mới, không replay clip.
-  S03 dùng frame0299 khi hoàn tất hoặc mở thẳng. Các ảnh đạo cụ S03 cũ đã bỏ
+  S03 dùng alpha frame0299 khi hoàn tất hoặc mở thẳng, rồi bàn giao clean poster
+  đầu S03->S04 khi nạp xong. Các ảnh đạo cụ S03 cũ đã bỏ
   khỏi màn này; PNG vẫn được S04 sử dụng.
 - Bộ mới10.133.086byte; estimate decoded187.488.000byte/~178,8MiB, chưa phải peak
   memory đo thật. Chỉ preload một landing poster trong S01;93frame decode sau
@@ -89,7 +129,7 @@ Không dùng server/CDP/surface khác để vượt chặn file local.
 
 ## Nguồn và review hiện hành
 
-- [Danh mục asset](ASSETS.md):140binary nhúng;93frame S02->S03 từ300alpha,
+- [Danh mục asset](ASSETS.md):139binary nhúng;93frame S02->S03 từ300alpha,
   masks/guides/calibration/license còn dùng. Tênv001 của frame gốc là source,
   không phải phiên bản runtime đã bỏ.
 - [Review matte](reviews/paper-alpha-20261129/REVIEW.html): so nguồn/alpha, đổi nền,
