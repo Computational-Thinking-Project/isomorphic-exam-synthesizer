@@ -305,7 +305,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       Chọn hoặc kéo thả một tệp đề nguồn
                     </label>
                     <p id={`${inputId}-file-help`} className="m-0 text-[12.5px] leading-relaxed text-[#6f685b]">
-                      Hỗ trợ .docx, .tex, .md (tối đa 10 MiB). Không nhận .pdf.
+                      DOCX, TeX, MD hoặc PDF, tối đa 10 MiB. PDF tối đa 10 trang, 20 câu. Chưa hỗ trợ câu hình học hoặc đồ thị trong PDF.
                     </p>
                   </div>
 
@@ -313,7 +313,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     ref={fileInput}
                     id={`${inputId}-file`}
                     type="file"
-                    accept=".docx,.tex,.md"
+                    accept=".docx,.tex,.md,.pdf"
                     disabled={inputDisabled}
                     className="w-full min-w-0 rounded-xl border border-[#1d1813]/12 bg-[#fbf7ee] p-1.5 text-xs text-[#6f685b] file:mr-2.5 file:min-h-9 file:py-1 file:px-3 file:rounded-full file:border-0 file:bg-[#efe8d9] file:text-xs file:font-semibold file:text-[#1d1813] hover:file:bg-[#e5dccb] cursor-pointer"
                     aria-describedby={`${inputId}-file-help${state.error ? ` ${inputId}-error` : ''}`}
@@ -377,7 +377,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       onClick={() => void controller.reload()}
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
+                      <span>{state.pdfPending ? 'Đối soát lượt nạp PDF' : state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
                     </button>
                   )}
 
@@ -404,7 +404,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   onClick={() => void controller.reload()}
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
+                  <span>{state.pdfPending ? 'Đối soát lượt nạp PDF' : state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
                 </button>
               </div>
             )}
