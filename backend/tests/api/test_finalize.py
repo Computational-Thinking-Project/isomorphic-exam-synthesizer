@@ -26,8 +26,10 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from postgrest.exceptions import APIError
 
-from app.api.dependencies import get_current_user, get_user_db
+from app.api.dependencies import get_current_user, get_service_db, get_user_db
+from app.core.config import settings
 from app.main import app
 from app.models.schemas import (
     AnswersMatrixResponse,
@@ -145,6 +147,80 @@ def test_approve_session_happy_path(
             assert data["approved_at"] == "2026-10-30T01:00:00Z"
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    "enabled,body,http_status,error_code",
+    [
+        (False, {"preview_revision": "sha256:" + "1" * 64}, 503, "ERR_EXT04_UNAVAILABLE"),
+        (True, None, 422, "ERR_FINALIZE_PREVIEW_REQUIRED"),
+        (True, {"preview_revision": " "}, 422, None),
+    ],
+)
+def test_bank_approve_rejects_mismatched_flag_and_payload_before_any_write(
+    client, mock_current_user, auth_headers, monkeypatch, enabled, body, http_status, error_code,
+):
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", enabled)
+    owner_db, writer = MagicMock(), MagicMock()
+    owner_db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+        {"user_id": MOCK_USER_ID}
+    ]
+    with patch.dict(app.dependency_overrides, {
+        get_current_user: lambda: mock_current_user,
+        get_user_db: lambda: owner_db,
+        get_service_db: writer,
+    }):
+        response = client.post(
+            f"/api/sessions/{MOCK_SESSION_ID}/finalize/approve", headers=auth_headers, json=body,
+        )
+    assert response.status_code == http_status
+    if error_code:
+        assert response.json()["error_code"] == error_code
+    owner_db.rpc.assert_not_called()
+    writer.assert_not_called()
+
+
+def test_bank_approve_calls_trusted_rpc_and_returns_version_mapping(
+    client, mock_current_user, auth_headers, monkeypatch,
+):
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", True)
+    owner_db, writer_db = MagicMock(), MagicMock()
+    owner_db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+        {"user_id": MOCK_USER_ID}
+    ]
+    owner_db.rpc.return_value.execute.side_effect = APIError({"message": "ERR_FINALIZE_RECEIPT_NOT_FOUND"})
+    revision = "sha256:" + "1" * 64
+    receipt = {
+        "session_id": MOCK_SESSION_ID,
+        "status": "approved",
+        "approved_at": "2026-11-28T08:30:00Z",
+        "message": "Đã duyệt và lưu",
+        "bank_item_id": str(uuid4()),
+        "save_action": "create_new",
+        "preview_revision": revision,
+        "versions": [{"version_id": str(uuid4()), "public_version_code": "101"}],
+    }
+    writer_db.rpc.return_value.execute.return_value.data = receipt
+
+    with (
+        patch.dict(app.dependency_overrides, {
+            get_current_user: lambda: mock_current_user,
+            get_user_db: lambda: owner_db,
+            get_service_db: lambda: writer_db,
+        }),
+        patch.object(FinalizeService, "get_bank_preview", return_value=MagicMock(preview_revision=revision)),
+    ):
+        response = client.post(
+            f"/api/sessions/{MOCK_SESSION_ID}/finalize/approve",
+            headers=auth_headers,
+            json={"preview_revision": revision},
+        )
+    assert response.status_code == 200, response.text
+    assert response.json() == receipt
+    owner_db.rpc.assert_called_once_with("ext04_finalize_receipt", {"p_session_id": MOCK_SESSION_ID})
+    writer_db.rpc.assert_called_once_with("ext04_approve_session", {
+        "p_session_id": MOCK_SESSION_ID, "p_actor_id": MOCK_USER_ID, "p_preview_revision": revision,
+    })
 
 
 def test_approve_session_idempotent(
