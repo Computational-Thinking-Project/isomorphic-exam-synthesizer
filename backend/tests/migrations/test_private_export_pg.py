@@ -21,6 +21,7 @@ from test_export_snapshot_pg import (
     SqlReadClient,
     auth,
     literal,
+    pre_ext04_migration_paths,
 )
 
 from app.models.schemas import ReviewDomainException
@@ -96,7 +97,7 @@ class PrivateExportPostgresTests(ExportSnapshotPostgresFixture):
             "GRANT USAGE ON SCHEMA public,auth TO anon,authenticated,service_role; "
             "GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated,service_role;"
         )
-        for path in sorted((ROOT / "backend/migrations").glob("*.sql")):
+        for path in pre_ext04_migration_paths():
             if path != MIGRATION:
                 self.sql(path.read_text(encoding="utf-8"))
         from test_export_snapshot_pg import FIXTURE
@@ -603,7 +604,7 @@ class PrivateExportPostgresTests(ExportSnapshotPostgresFixture):
         self.assertEqual(self.value("SELECT count(*) FROM storage.objects;"), "3")
 
     def test_fresh_chain_and_locked_content_after_export(self):
-        # Fresh initialization uses the same production chain, before any data.
+        # Fresh initialization for the legacy Export chain, before any data.
         fresh = "fresh_export_" + uuid4().hex
         self.run_docker("exec", self.container, "createdb", "-U", "postgres", fresh)
         self.sql(
@@ -616,7 +617,7 @@ class PrivateExportPostgresTests(ExportSnapshotPostgresFixture):
             "GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated,service_role;",
             db=fresh,
         )
-        for path in sorted((ROOT / "backend/migrations").glob("*.sql")):
+        for path in pre_ext04_migration_paths():
             self.sql(path.read_text(encoding="utf-8"), db=fresh)
         self.assertEqual(
             self.sql("SELECT count(*) FROM private_export_ledger;", db=fresh).stdout.strip(), "0"
