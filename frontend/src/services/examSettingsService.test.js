@@ -12,6 +12,7 @@ test('Settings uses the authenticated API path and forwards sparse PATCH, null a
   const signal = new AbortController().signal;
   api.get = async (path, options) => { assert.equal(path, '/users/me/settings'); assert.equal(options.signal, signal); return { data: empty() }; };
   api.patch = async (path, patch, options) => {
+    assert.equal(options.authReplay, false);
     assert.equal(path, '/users/me/settings'); assert.deepEqual(patch, { school: null, grade: 12 }); assert.equal(options.signal, signal);
     return { data: { ...empty(), grade: 12 } };
   };

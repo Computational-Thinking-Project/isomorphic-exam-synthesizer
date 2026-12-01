@@ -51,8 +51,8 @@ export function createMetadataController({ client, isCurrent = () => true }) {
       } catch (error) {
         if (!current(id)) return;
         const status = error?.response?.status;
-        // Known rejected requests can be edited; transport/5xx outcomes need a read.
-        const rejected = [400, 401, 403, 404, 409, 422, 429].includes(status);
+        // A 401 needs a read to refresh authentication without replaying the write.
+        const rejected = [400, 403, 404, 409, 422, 429].includes(status);
         uncertainPatch = rejected ? null : patch;
         const fieldErrors = {};
         if (status === 422 && Array.isArray(error?.response?.data?.detail)) {

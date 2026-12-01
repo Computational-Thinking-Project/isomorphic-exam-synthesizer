@@ -7,7 +7,7 @@ export const examSettingsClient = {
     return readMetadata(response.data);
   },
   async save(patch, { signal }) {
-    const response = await api.patch('/users/me/settings', patch, { signal });
+    const response = await api.patch('/users/me/settings', patch, { signal, authReplay: false });
     return readMetadata(response.data);
   },
 };

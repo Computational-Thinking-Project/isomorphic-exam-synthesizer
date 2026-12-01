@@ -1,5 +1,13 @@
 # EXT-04 frontend — kiểm kê, pilot và bàn giao
 
+## M5 — Settings F01, 01/12/2026
+
+- Synchronized with `dev@62231fe`; historical UI evidence below remains tied to its original heads.
+- Settings PATCH opts out of Axios auth replay. A 401 requires explicit GET recovery, retaining submitted edits; GET may refresh authentication but never triggers another PATCH. Saving again requires teacher confirmation.
+- Author verification: Docker Node 22, network disabled, **680 tests passed**, lint/build passed (existing bundle-size warning). Independent GPT-6.1 Sol High verification: **40 targeted tests**, including the real interceptor/service/controller recovery path.
+- F02 remains nonblocking and unresolved: backend accepts positive integers outside JavaScript's safe integer range. Request Quynh's shared duration limit and legacy-value handling; do not silently widen, round or clamp values.
+- UI-05 requested from Hùng for the new recovery path; not executed until approved. No new visual or hosted acceptance is claimed.
+
 ## M2 / phạm vi
 
 - Nguồn: [EXT v3.1 ngày 25/11](../../Ke-hoach-phan-cong-EXT-v3.1-final.md), yêu cầu trực tiếp của Hùng trong chat ngày 28/11/2026.
