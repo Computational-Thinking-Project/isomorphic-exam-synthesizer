@@ -288,6 +288,24 @@ class IngestSuccessResponse(BaseModel):
     )
 
 
+class PdfIngestSuccessResponse(IngestSuccessResponse):
+    source_revision: UUID
+
+
+class PdfIngestReconcileRequest(BaseModel):
+    source_revision: UUID
+
+
+class PdfIngestCommitted(BaseModel):
+    outcome: Literal["committed"] = "committed"
+    source_revision: UUID
+    total_questions: int = Field(ge=1, le=20)
+
+
+class PdfIngestClosed(BaseModel):
+    outcome: Literal["closed_without_write"] = "closed_without_write"
+
+
 class ConfirmSourceRequest(BaseModel):
     """Payload xác nhận đề nguồn và chuyển sang Stage 2 (TASK-205).
 

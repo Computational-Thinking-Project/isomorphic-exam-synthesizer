@@ -9,15 +9,20 @@ Provides endpoints for:
 - Cloning an existing session (deep copying source questions and blueprints)
 """
 
+import asyncio
 import logging
+from hashlib import sha256
 from typing import Any, List, Optional, cast
 from uuid import UUID
 
+from anyio import CapacityLimiter, WouldBlock, fail_after
+from anyio.to_process import run_sync as run_in_process
 from fastapi import (
     APIRouter,
     BackgroundTasks,
     Depends,
     File,
+    Form,
     Header,
     HTTPException,
     Query,
@@ -27,6 +32,7 @@ from fastapi import (
     status,
 )
 from postgrest.types import CountMethod
+from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.api.dependencies import assert_ownership, get_current_user, get_service_db, get_user_db
@@ -42,6 +48,10 @@ from app.models.schemas import (
     IngestTextRequest,
     OrderingPreferencesPayload,
     OrderingPreferencesResponse,
+    PdfIngestClosed,
+    PdfIngestCommitted,
+    PdfIngestReconcileRequest,
+    PdfIngestSuccessResponse,
     ReviewDomainException,
     SessionCloneRequest,
     SessionCreate,
@@ -50,6 +60,7 @@ from app.models.schemas import (
     SessionListResponse,
     SessionUpdate,
 )
+from app.services.ai.gateway import GatewayError
 from app.services.exam_bank import delete_bank_draft, exam_bank_rpc, require_exam_bank_rehearsal
 from app.services.parser import (
     assert_zero_mutation_or_raise,
@@ -59,7 +70,18 @@ from app.services.parser import (
     upload_exam_file_to_storage,
     validate_file_security,
 )
-from app.services.parser.ingestion_service import replace_source_questions_atomically
+from app.services.parser.file_security import get_file_extension
+from app.services.parser.ingestion_service import (
+    apply_pdf_ingest,
+    replace_source_questions_atomically,
+)
+from app.services.parser.pdf_parser import (
+    MAX_PDF_BYTES,
+    PdfFileError,
+    PdfOutputError,
+    extract_pdf,
+    inspect_pdf,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -589,9 +611,9 @@ async def clone_session(
 
 @router.post(
     "/{session_id}/ingest-file",
-    response_model=IngestSuccessResponse,
+    response_model=PdfIngestSuccessResponse | IngestSuccessResponse,
     status_code=status.HTTP_200_OK,
-    summary="Ingest exam file (.docx, .tex, .md) with safe in-memory validation",
+    summary="Ingest an exam file (.docx, .tex, .md, .pdf)",
 )
 @crud_rate_limit
 async def ingest_file(
@@ -600,17 +622,34 @@ async def ingest_file(
     response: Response,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    source_revision: str | None = Form(None),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
 ) -> IngestSuccessResponse:
-    """Ingest exam file (.docx, .tex, .md) for a session in draft status.
+    """Ingest an exam file for a session in draft status.
 
     Validates ownership, SEC-04 file security, performs 100% in-memory parsing,
     raises HTTP 422 if incomplete, and executes atomic DB replacement on success.
     """
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    filename = file.filename or "exam"
+    if get_file_extension(filename) == ".pdf":
+        try:
+            session_id = str(UUID(session_id))
+            operation_id = UUID(idempotency_key or "")
+            revision = UUID(source_revision or "")
+        except ValueError:
+            raise HTTPException(400, "PDF requires an Idempotency-Key and a source_revision UUID") from None
+        try:
+            async with asyncio.timeout(45):
+                await asyncio.to_thread(assert_ownership, "exam_sessions", session_id, current_user.id, db)
+                return await _ingest_pdf(request, file, db, session_id, current_user.id, operation_id, revision)
+        except TimeoutError:
+            # The database may already have committed. Let the client reconcile.
+            raise HTTPException(504, "Could not verify PDF ingestion outcome") from None
 
-    # State Precondition check: must be in 'draft' status
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db)
+    # State precondition for legacy parsers.
     s_res = db.table("exam_sessions").select("status").eq("id", session_id).execute()
     s_rows = cast(List[dict[str, Any]], s_res.data or [])
     if not s_rows:
@@ -622,9 +661,7 @@ async def ingest_file(
             detail=f"Cannot ingest questions: session is in '{session_status}' state (must be 'draft')",
         )
 
-    # Read uploaded file bytes in-memory
-    file_bytes = await file.read()
-    filename = file.filename or "exam"
+    file_bytes = await file.read(settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024 + 1)
 
     # SEC-04 File Security Validation (extension, size, zip bomb, magic bytes)
     ext = validate_file_security(filename, file_bytes)
@@ -670,6 +707,129 @@ async def ingest_file(
         total_questions=len(saved_questions),
         questions=saved_questions,
     )
+
+
+def _pdf_error(
+    status_code: int, code: str, operation_id: UUID, *, phase: str = "extraction"
+) -> HTTPException:
+    return HTTPException(status_code, {
+        "code": code, "operation_id": str(operation_id),
+        "phase": phase, "source_write": "not_started",
+    })
+
+
+def _pdf_conflict(outcome: str) -> HTTPException:
+    return HTTPException(409, {"code": {
+        "key_conflict": "PDF_INGEST_KEY_CONFLICT",
+        "closed_without_write": "PDF_INGEST_CLOSED",
+        "source_changed": "PDF_SOURCE_CHANGED",
+        "superseded": "PDF_SOURCE_CHANGED",
+    }[outcome]})
+
+
+async def _ingest_pdf(
+    request: Request, file: UploadFile, db: Client, session_id: str, actor_id: str,
+    operation_id: UUID, revision: UUID,
+) -> PdfIngestSuccessResponse:
+    state = request.app.state
+    limiter = getattr(state, "pdf_ingest_limiter", None)
+    if limiter is None:
+        limiter = state.pdf_ingest_limiter = CapacityLimiter(3)
+    try:
+        limiter.acquire_nowait()
+    except WouldBlock:
+        raise _pdf_error(503, "PDF_BUSY", operation_id, phase="upload") from None
+
+    try:
+        return await _process_pdf(request, file, db, session_id, actor_id, operation_id, revision)
+    finally:
+        limiter.release()
+
+
+async def _process_pdf(
+    request: Request, file: UploadFile, db: Client, session_id: str, actor_id: str,
+    operation_id: UUID, revision: UUID,
+) -> PdfIngestSuccessResponse:
+    file_bytes = await file.read(MAX_PDF_BYTES + 1)
+    if not file_bytes or len(file_bytes) > MAX_PDF_BYTES:
+        raise _pdf_error(400, "PDF_FILE_SIZE", operation_id, phase="upload")
+    try:
+        # Resolve the privileged DB only for PDFs, preserving the legacy route's dependencies.
+        dependency = request.app.dependency_overrides.get(get_service_db, get_service_db)
+        worker = await asyncio.to_thread(dependency)
+    except RuntimeError:
+        raise _pdf_error(503, "PDF_SERVICE_UNAVAILABLE", operation_id, phase="upload") from None
+
+    digest = sha256(file_bytes).hexdigest()
+    try:
+        result = await apply_pdf_ingest(worker, session_id, actor_id, operation_id, revision, file_sha256=digest)
+    except HTTPException as exc:
+        if exc.status_code not in {503, 504}:
+            raise
+        # With a digest and no questions this RPC cannot write, even if it finishes late.
+        raise _pdf_error(503, "PDF_SERVICE_UNAVAILABLE", operation_id, phase="upload") from None
+    if result.get("outcome") == "open":
+        try:
+            with fail_after(3):
+                pages = await run_in_process(inspect_pdf, file_bytes, cancellable=True)
+        except PdfFileError as exc:
+            raise _pdf_error(400, str(exc), operation_id, phase="upload") from None
+        except TimeoutError:
+            raise _pdf_error(503, "PDF_INSPECTION_TIMEOUT", operation_id, phase="upload") from None
+
+        runtime = getattr(request.app.state, "ai_services", None)
+        try:
+            if runtime is None:
+                raise GatewayError("API_KEY_MISSING")
+            questions = await extract_pdf(runtime.gateway, file_bytes, pages)
+        except PdfOutputError as exc:
+            raise _pdf_error(502, str(exc), operation_id) from None
+        except GatewayError as exc:
+            if exc.code == "API_RATE_LIMIT":
+                raise _pdf_error(429, "PDF_PROVIDER_LIMIT", operation_id) from None
+            if exc.code in {"API_TIMEOUT", "JOB_DEADLINE"}:
+                raise _pdf_error(504, "PDF_EXTRACTION_TIMEOUT", operation_id) from None
+            raise _pdf_error(503, "PDF_SERVICE_UNAVAILABLE", operation_id) from None
+        result = await apply_pdf_ingest(
+            worker, session_id, actor_id, operation_id, revision, file_sha256=digest, questions=questions,
+        )
+
+    outcome = result.get("outcome")
+    if outcome in {"key_conflict", "closed_without_write", "source_changed", "superseded"}:
+        raise _pdf_conflict(outcome)
+    if outcome != "committed":
+        raise HTTPException(503, "Could not verify PDF ingestion outcome")
+    saved = PdfIngestSuccessResponse(
+        session_id=session_id, source_revision=result["source_revision"],
+        message="Exam file ingested and validated successfully",
+        total_questions=result["total_questions"], questions=result["questions"],
+    )
+    if result.get("created") is True:
+        await upload_exam_file_to_storage(
+            db, session_id, "exam.pdf", file_bytes, "application/pdf", pdf_operation_id=operation_id,
+        )
+    return saved
+
+
+@router.post("/{session_id}/pdf-ingests/{operation_id}/reconcile")
+@crud_rate_limit
+async def reconcile_pdf_ingest(
+    session_id: UUID,
+    operation_id: UUID,
+    payload: PdfIngestReconcileRequest,
+    request: Request,
+    response: Response,
+    current_user: CurrentUser = Depends(get_current_user),
+    worker: Client = Depends(get_service_db),
+) -> PdfIngestCommitted | PdfIngestClosed:
+    result = await apply_pdf_ingest(worker, str(session_id), current_user.id, operation_id, payload.source_revision)
+    if result.get("outcome") == "committed":
+        return PdfIngestCommitted.model_validate(result)
+    if result.get("outcome") == "closed_without_write":
+        return PdfIngestClosed()
+    if result.get("outcome") == "key_conflict":
+        raise _pdf_conflict("key_conflict")
+    raise HTTPException(503, "Could not verify PDF ingestion outcome")
 
 
 @router.post(
