@@ -395,11 +395,10 @@ test('F108-06: Bấm submit/confirm chống double-submit và hiển thị lỗi
 });
 
 async function submitCard(harness, versions) {
-  const input = harness.container.querySelector('#code-count');
+  const radio = getRadioByValue(harness.container, versions);
+  assert.ok(radio, `Phải tìm thấy lựa chọn ${versions} mã đề`);
   await act(async () => {
-    input.value = String(versions);
-    input.dispatchEvent({ type: 'input', bubbles: true, target: input });
-    input.dispatchEvent({ type: 'change', bubbles: true, target: input });
+    radio.click();
   });
   const form = harness.container.querySelector('form');
   await act(async () => {
