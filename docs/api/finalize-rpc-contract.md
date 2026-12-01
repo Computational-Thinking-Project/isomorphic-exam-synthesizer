@@ -120,9 +120,13 @@ continues to use its existing serialization and key.
 ### Q05 and Q07 write cutover
 
 [Migration 030](../../backend/migrations/030_ext04_bank_finalize_schema.sql)
-follows the deployed EXT-02 `029c` and installs the schema, read paths and
-initial backfill. Existing Approve and DELETE callers retain their permissions
-at this stage. [Migration 031](../../backend/migrations/031_ext04_write_cutover.sql)
+follows the EXT-02 chain through
+[migration 029d](../../backend/migrations/029d_ext02_reuse_legacy_guard.sql)
+in the integration manifest. `029d` requires legacy Bank evidence to reuse an
+original without a job snapshot. `030` installs the schema, read paths and
+initial backfill that supplies that evidence. Existing Approve and DELETE callers
+retain their permissions at this stage.
+[Migration 031](../../backend/migrations/031_ext04_write_cutover.sql)
 runs after draining those callers and checks
 that the new Approve writer and the legacy readiness RPC share an effective
 owner, and that `delete_draft_session(uuid)` and the private Review recovery
