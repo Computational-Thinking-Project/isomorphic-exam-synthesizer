@@ -5,6 +5,7 @@ import { containS04Dialog } from './s04ModalFocus.js';
 export default function S04ConfirmDialog({
   summary,
   fileName,
+  isShuffleOnly = false,
   restoreTarget,
   isSubmitting = false,
   onCancel,
@@ -65,10 +66,16 @@ export default function S04ConfirmDialog({
               Tài liệu nguồn: <strong>{fileName}</strong> ({summary.questions} câu)
             </li>
             <li>
-              Mã sinh mới: {summary.codes.map((code) => `Mã đề ${code}`).join(', ')} (tổng{' '}
-              {summary.total} câu biến thể)
+              Mã sinh mới: {summary.codes.map((code) => `Mã đề ${code}`).join(', ')}{' '}
+              {isShuffleOnly
+                ? '(chỉ xáo trộn, không dùng AI)'
+                : `(tổng ${summary.total} câu biến thể)`}
             </li>
-            <li>Tiếp theo, theo dõi tiến trình và duyệt các câu biến thể.</li>
+            <li>
+              {isShuffleOnly
+                ? 'Tiếp theo, hệ thống tạo bản sao theo số mã đã chọn để kiểm tra trước khi xuất.'
+                : 'Tiếp theo, theo dõi tiến trình và duyệt các câu biến thể.'}
+            </li>
           </ul>
           <div className="s04-modal-actions">
             <button
