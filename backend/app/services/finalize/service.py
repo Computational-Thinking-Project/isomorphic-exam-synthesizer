@@ -15,6 +15,7 @@ from uuid import UUID
 
 from supabase import Client
 
+from app.models.exam_bank import BankMatrixResponse, BankPreviewResponse, FinalizeReceipt
 from app.models.schemas import (
     AnswersMatrixResponse,
     FinalizeApproveResponse,
@@ -380,3 +381,88 @@ class FinalizeService:
 
         raw_snapshot = await self.repo.fetch_preview_snapshot(session_id)
         return PreviewSnapshotResponse.model_validate(raw_snapshot)
+
+    async def get_bank_preview(self, session_id: str, user_id: str) -> BankPreviewResponse:
+        context = self.repo.fetch_bank_context(session_id)
+        projection = await self.get_preview_snapshot(session_id, user_id)
+        if self.repo.fetch_bank_context(session_id) != context:
+            raise self._stale_bank_preview()
+        codes_by_id = {str(item.version_id): item.public_version_code for item in context.version_mapping}
+        if set(codes_by_id) != {version.id for version in projection.versions}:
+            raise self._stale_bank_preview()
+
+        code_mapping = {version.version_code: codes_by_id[version.id] for version in projection.versions}
+        projection.versions = [
+            version.model_copy(update={"version_code": codes_by_id[version.id]})
+            for version in projection.versions
+        ]
+        projection.matrix = self._map_bank_answers(projection.matrix, code_mapping)
+        return BankPreviewResponse(**projection.model_dump(), **context.model_dump())
+
+    async def get_bank_matrix(self, session_id: str, user_id: str) -> BankMatrixResponse:
+        matrix = await self.get_answers_matrix(session_id, user_id)
+        receipt = self.repo.fetch_bank_receipt(session_id)
+        internal_codes = self.repo.fetch_internal_version_codes(session_id)
+        if set(internal_codes) != {str(item.version_id) for item in receipt.versions}:
+            raise ReviewDomainException(
+                409, "ERR_INCONSISTENT_ANSWER_KEYS", "Bank mapping does not match the round"
+            )
+        code_mapping = {
+            internal_codes[str(item.version_id)]: item.public_version_code for item in receipt.versions
+        }
+        if set(code_mapping) != set(matrix.version_codes):
+            raise ReviewDomainException(
+                409, "ERR_INCONSISTENT_ANSWER_KEYS", "Bank mapping does not match the matrix"
+            )
+        matrix.version_codes = [code_mapping[code] for code in matrix.version_codes]
+        matrix.matrix = self._map_bank_answers(matrix.matrix, code_mapping)
+        return BankMatrixResponse(**matrix.model_dump(), version_mapping=receipt.versions)
+
+    @staticmethod
+    def _map_bank_answers(matrix: list[MatrixItem], code_mapping: dict[str, str]) -> list[MatrixItem]:
+        return [
+            MatrixItem(
+                question_no=row.question_no,
+                answers={code_mapping[code]: key for code, key in row.answers.items()},
+            )
+            for row in matrix
+        ]
+
+    async def approve_bank_session(
+        self, session_id: str, user_id: str, revision: str
+    ) -> FinalizeReceipt:
+        """Verify the reviewed projection before letting the writer lock and commit it."""
+        previous = self._read_bank_approval_replay(session_id, revision)
+        if previous is not None:
+            return previous
+
+        try:
+            preview = await self.get_bank_preview(session_id, user_id)
+            if preview.preview_revision != revision:
+                raise self._stale_bank_preview()
+        except ReviewDomainException as exc:
+            if exc.error_code in ("ERR_FINALIZE_PREVIEW_STALE", "ERR_INVALID_SESSION_STATE"):
+                # Another request can commit between the initial receipt read and Preview.
+                previous = self._read_bank_approval_replay(session_id, revision)
+                if previous is not None:
+                    return previous
+            raise
+
+        if self.writer_repo is None:
+            raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Bank writer is not available")
+        return self.writer_repo.commit_bank_approval(session_id, user_id, revision)
+
+    def _read_bank_approval_replay(self, session_id: str, revision: str) -> FinalizeReceipt | None:
+        try:
+            previous = self.repo.fetch_bank_receipt(session_id)
+        except ReviewDomainException as exc:
+            if exc.error_code != "ERR_FINALIZE_RECEIPT_NOT_FOUND":
+                raise
+            return None
+        if previous.preview_revision != revision:
+            raise self._stale_bank_preview()
+        return previous
+
+    @staticmethod
+    def _stale_bank_preview() -> ReviewDomainException:
+        return ReviewDomainException(409, "ERR_FINALIZE_PREVIEW_STALE", "Tải lại bản xem trước để duyệt")

@@ -39,6 +39,7 @@ from app.api.dependencies import assert_ownership, get_current_user, get_service
 from app.api.routes.source_artifacts import confirm_source_flow, source_preview
 from app.core.config import settings
 from app.core.rate_limit import crud_rate_limit
+from app.models.exam_bank import BankSessionDetailResponse, DraftMetadataPatch, DraftMetadataState
 from app.models.schemas import (
     ConfirmSourceRequest,
     ConfirmSourceResponse,
@@ -60,6 +61,7 @@ from app.models.schemas import (
     SessionUpdate,
 )
 from app.services.ai.gateway import GatewayError
+from app.services.exam_bank import delete_bank_draft, exam_bank_rpc, require_exam_bank_rehearsal
 from app.services.parser import (
     assert_zero_mutation_or_raise,
     parse_docx,
@@ -98,6 +100,12 @@ async def create_session(
     db: Client = Depends(get_user_db),
 ) -> SessionItem:
     """Create a new exam session for the authenticated user with 'draft' status."""
+    if settings.EXT04_REHEARSAL_ENABLED:
+        return SessionItem.model_validate(exam_bank_rpc(db, "ext04_create_draft", {
+            "p_title": payload.title,
+            "p_subject": payload.subject,
+            "p_grade": payload.grade,
+        }))
     # SEC-04 / F07: Only insert client-editable columns.
     # status, gemini_call_count, retry_count, gemini_review_calls are DB-managed with defaults.
     new_session_data: dict[str, Any] = {
@@ -162,7 +170,7 @@ async def list_sessions(
 
 @router.get(
     "/{session_id}",
-    response_model=SessionDetailResponse,
+    response_model=BankSessionDetailResponse | SessionDetailResponse,
     summary="Get session details with source questions and versions",
 )
 async def get_session_detail(
@@ -271,7 +279,7 @@ async def get_session_detail(
             "supported_modes": supported_modes,
         }
 
-    return SessionDetailResponse(
+    detail = SessionDetailResponse(
         **session_record,
         source_revision=source_revision,
         source_questions=source_questions,
@@ -279,6 +287,29 @@ async def get_session_detail(
         generation_config=generation_config,
         blueprint_summary=blueprint_summary,
     )
+    if settings.EXT04_REHEARSAL_ENABLED and detail.status not in ("approved", "exported"):
+        draft = exam_bank_rpc(db, "ext04_draft_state", {"p_session_id": session_id})
+        return BankSessionDetailResponse(**detail.model_dump(), bank_draft=DraftMetadataState.model_validate(draft))
+    return detail
+
+
+@router.patch(
+    "/{session_id}/metadata",
+    response_model=DraftMetadataState,
+    dependencies=[Depends(require_exam_bank_rehearsal)],
+)
+def patch_bank_draft_metadata(
+    session_id: UUID,
+    payload: DraftMetadataPatch,
+    response: Response,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Client = Depends(get_user_db),
+) -> DraftMetadataState:
+    response.headers["Cache-Control"] = "private, no-store"
+    patch = payload.model_dump(mode="json", exclude_unset=True)
+    return DraftMetadataState.model_validate(exam_bank_rpc(db, "ext04_patch_draft", {
+        "p_session_id": str(session_id), "p_patch": patch,
+    }))
 
 
 @router.patch(
@@ -437,6 +468,14 @@ async def delete_session(
     db: Client = Depends(get_user_db),
 ) -> None:
     """Delete an exam session and cascade all associated questions, blueprints, and versions."""
+    if settings.EXT04_REHEARSAL_ENABLED:
+        try:
+            session_id = str(UUID(session_id))
+        except ValueError as exc:
+            raise ReviewDomainException(400, "ERR_INVALID_SESSION_ID", "Mã phiên không hợp lệ") from exc
+        delete_bank_draft(db, session_id)
+        return
+
     assert_ownership("exam_sessions", session_id, current_user.id, db=db)
     try:
         db.table("exam_sessions").delete().eq("id", session_id).execute()
@@ -461,6 +500,13 @@ async def clone_session(
 ) -> SessionItem:
     """Deep clone a session: creates a new session in draft status and duplicates all questions and blueprints."""
     assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    if settings.EXT04_REHEARSAL_ENABLED:
+        return SessionItem.model_validate(exam_bank_rpc(db, "ext04_create_draft", {
+            "p_title": payload.new_title if payload else None,
+            "p_subject": None,
+            "p_grade": None,
+            "p_source_id": session_id,
+        }))
 
     # 1. Fetch original session details
     orig_res = db.table("exam_sessions").select("*").eq("id", session_id).execute()
