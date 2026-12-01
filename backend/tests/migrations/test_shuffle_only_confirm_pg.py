@@ -34,7 +34,7 @@ TYPES["review_reserve_regeneration"] = ["uuid", "uuid", "uuid", "jsonb"]
 
 async def migrate(db, *, with_028b=True):
     """Full dev chain, or only up to 028 so a test can add 028b and later itself."""
-    await migrate_chain(db, upto="029d" if with_028b else "028")
+    await migrate_chain(db, upto="031" if with_028b else "028")
 
 
 async def generated_shuffle_only(db, versions=2, *, finish=True):

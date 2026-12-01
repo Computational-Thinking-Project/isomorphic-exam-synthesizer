@@ -21,7 +21,9 @@ pytestmark = [pytest.mark.asyncio, pytest.mark.parametrize("db", ["w4"], indirec
 SQL = ROOT / "backend/migrations/028_generation_mode.sql"
 # Rollout order: EXT-02 028/028b/028c, EXT-01 029/029b, then EXT-02 follow-ups 029c and 029d
 # (028..029c are applied history on the target DB; later changes go into new files).
-CHAIN = ("027", "028", "028b", "028c", "029", "029b", "029c", "029d")
+CHAIN = ("027", "028", "028b", "028c", "029", "029b", "029c", "029d", "030", "031")
+# Last EXT-02/EXT-01 file; EXT-04 030 (Bank/Finalize schema) and 031 (write cutover) follow it.
+EXT02_LAST = "029d"
 TYPES["update_generation_ordering_preferences"] = ["uuid", "jsonb"]
 SIGNATURE = "public.save_generation_config(uuid,int,jsonb,jsonb,jsonb,text)"
 
@@ -32,7 +34,7 @@ async def apply_chain(db, numbers):
         await db.admin.execute(path.read_text(encoding="utf-8"))
 
 
-async def migrate(db, *, latest=True, upto="029d"):
+async def migrate(db, *, latest=True, upto="031"):
     await migrate_026(db, latest=latest)
     if latest:
         await apply_chain(db, CHAIN[: CHAIN.index(upto) + 1])
