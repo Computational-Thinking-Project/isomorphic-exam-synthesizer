@@ -146,6 +146,13 @@ def test_metadata_has_exactly_the_eight_locked_fields():
     assert ExamMetadata(school="   ").school is None
 
 
+@pytest.mark.parametrize("field", ["school", "subject", "exam_type"])
+@pytest.mark.parametrize("value", ["T" * 256, "Trường " + "Đ" * 2000, "Lê Quý Đôn\n"])
+def test_text_metadata_keeps_any_value_approve_locked(field, value):
+    # #118 F01: EXT-04 stores these without a length cap; the reader keeps them verbatim.
+    assert getattr(ExamMetadata(**{field: value}), field) == value
+
+
 @pytest.mark.parametrize(
     "field, value",
     [

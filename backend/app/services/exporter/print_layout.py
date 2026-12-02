@@ -109,13 +109,18 @@ DEFAULT_EXPORT_CONFIG = parse_export_config({})
 
 
 class ExamMetadata(BaseModel):
-    """Eight nullable fields locked at Approve (EXT v3.1 §2); null is never printed."""
+    """Eight nullable fields locked at Approve (EXT v3.1 §2); null is never printed.
 
-    model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
+    The reader accepts the domain EXT-04 stores (migration 030 ``_ext04_metadata``):
+    text fields have no length cap and keep their exact locked value, since Approve
+    already normalized them. This model never trims or shortens what was approved.
+    """
 
-    school: str | None = Field(default=None, max_length=255)
-    subject: str | None = Field(default=None, max_length=255)
-    exam_type: str | None = Field(default=None, max_length=255)
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    school: str | None = None
+    subject: str | None = None
+    exam_type: str | None = None
     grade: int | None = Field(default=None, ge=1, le=12, strict=True)
     semester: Literal[1, 2] | None = None
     academic_year: str | None = None
@@ -125,7 +130,8 @@ class ExamMetadata(BaseModel):
     @field_validator("school", "subject", "exam_type", mode="after")
     @classmethod
     def blank_is_null(cls, value: str | None) -> str | None:
-        return value or None
+        # Blank text is never printed; any other value is kept as it was locked.
+        return value if value is not None and value.strip() else None
 
     @field_validator("academic_year")
     @classmethod
