@@ -41,6 +41,31 @@
 
 ### Local CI repair — 02/12/2026
 
+Follow-up for the eight local failures: isolated PDF boundary tests reproduced
+5 failures before any model call. Independent cold-import profiling found
+`pdf_parser` taking 3.0–4.4 seconds against a 3-second process deadline and
+validator pipeline import taking 2.8–5.5 seconds before validation work in the
+initial profile (warm runs were faster). Locked
+dependencies matched; no cgroup CPU throttling was recorded in that profile.
+The implementation moves the unchanged PDF inspector into `services/pdf_inspection.py`
+and the unchanged four-tier worker into `validator/worker.py`. Old PDF exports
+retain identity. Deadline values, cancellation, cleanup and fail-closed behavior
+are preserved. New subprocess tests guard against SDK/blueprint imports in worker
+entrypoints; existing boundary and real-process tests provide behavior coverage.
+This is internal startup isolation, not a hosted candidate change. Final checks
+and independent review are recorded in the publication comment.
+
+After the split, Docker Linux-native/network-none full backend + blueprint run:
+**2813 passed, 457 skipped**, with original deadline settings. New import tests
+were separately verified **3 passed** from repository root with `PYTHONPATH`
+unset. Backend Ruff passed; mypy passed for 137 source files. Independent review
+initially observed two batch timeouts under simultaneous diagnostic load;
+serialized follow-up and its limits are reported with the published revision.
+That independent serialized batch run passed **19/19**, with 12 real workers
+finishing in 1.39–1.88 seconds under the unchanged fixture limits. No guarantee
+of completion under arbitrary concurrent load is inferred.
+Skipped database/live tests remain unverified.
+
 - The merged CI context failed 12 auth cases: disabled EXT-04 metadata/receipt
   routes intentionally return `404 ERR_EXT04_UNAVAILABLE` before authentication.
   The baseline incorrectly expected 401 with the feature gate off. Production
