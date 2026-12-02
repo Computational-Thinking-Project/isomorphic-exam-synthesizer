@@ -1,3 +1,9 @@
+## EXT-03 — OMR chấm trên web thay TNMaker — 03/12/2026
+
+- Nhóm đổi sang chấm phiếu trực tiếp trên web theo #123. EXT-03 thiết kế phiếu A4 `ext03-omr-a4-v1` (4 điểm định vị, SBD 6 số, mã đề 3 số, tối đa 20 câu) và giao thông số JSON cho bộ đọc; `omr_bubbles` vẫn đóng tới khi có lượt in/tô/scan thật. [M2 EXT-03](tasks/EXT-03.md#9-cập-nhật-0312)
+
+---
+
 ## EXT-03 — Contract Export: legacy identity, replay và R09 — 02/12/2026
 
 - Gói của lượt MVP giữ key theo packager version đã ghi lúc migration, không tính lại theo runtime. Thiếu ánh xạ thì fail closed; phục hồi giữ đúng key đó.
