@@ -203,12 +203,14 @@ app.include_router(
     tags=["Generation configuration"],
 )
 app.include_router(
-    generation_jobs.create_generation_job_router(GenerationJobRepository, runner=generation_runner),
+    generation_jobs.create_generation_job_router(
+        GenerationJobRepository, runner=generation_runner, enable_lazy=settings.LAZY_GENERATION_ENABLED,
+    ),
     prefix="/api/sessions",
     tags=["Generation jobs"],
 )
 app.include_router(
-    generation_snapshot.create_generation_snapshot_router(generation_events),
+    generation_snapshot.create_generation_snapshot_router(generation_events, allow_lazy=True),
     prefix="/api/sessions",
     tags=["Generation jobs"],
 )

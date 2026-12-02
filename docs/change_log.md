@@ -1,3 +1,11 @@
+## Lazy generation với lookahead 3 · 02/12/2026
+
+- Draft PR #127 bổ sung focus theo thứ tự câu gốc và lease dùng chung giữa các API instance. Lần xác nhận cấu hình ưu tiên câu 1, sau đó lập lịch thêm tối đa ba câu gốc.
+- API focus dùng snapshot và revision để xử lý điều hướng nhiều tab. Review mở từ variant hợp lệ đầu tiên đã lưu và tính readiness trên toàn bộ đề.
+- Migration 033 và 034 dành cho ứng viên rollout. Cờ `LAZY_GENERATION_ENABLED` mặc định tắt. [Kế hoạch và contract](tasks/lazy-generation-lookahead.md#bản-triển-khai-trên-draft)
+
+---
+
 ## DEC-PDF-INGESTION-001 · Nhập PDF qua Gemini Flash-Lite
 
 Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho review, chưa rollout.

@@ -63,6 +63,7 @@ class GenerationPlan:
     gemini_call_count: int
     # Immutable adapter-owned source/Blueprint/config snapshot. Never serialized.
     inputs: object
+    lazy: bool = False
 
     def __post_init__(self) -> None:
         if type(self.targets) is not tuple or type(self.saved) is not frozenset:

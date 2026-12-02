@@ -14,7 +14,8 @@ const { default: Stage3ReviewPage } = await import('./Stage3ReviewPage.jsx');
 
 function renderStage3Page(
   sessionId,
-  { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn } = {},
+  { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn,
+    updateGenerationFocusFn } = {},
 ) {
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -52,6 +53,7 @@ function renderStage3Page(
                   acceptQuestionFn,
                   regenerateQuestionFn,
                   revertQuestionFn,
+                  updateGenerationFocusFn,
                 }),
               }),
               React.createElement(Route, {
@@ -83,6 +85,55 @@ function renderStage3Page(
     },
   };
 }
+
+test('lazy review can jump to missing slots and ignores earlier queued navigation', async () => {
+  const focus = {
+    snapshot_id: 'generation-snapshot', source_position: 1, revision: 0, window_end: 4, lease_active: true,
+  };
+  const calls = [];
+  const fixture = {
+    id: 'lazy-review',
+    status: 'generating',
+    generation_mode: 'ai_generation',
+    generation_focus: focus,
+    progress: { ready: false, expected_slots: 4, approved_slots: 0 },
+    source_questions: [1, 2, 3, 4].map(question_no => ({
+      id: 'source-' + question_no, question_no, raw_content: 'Source ' + question_no,
+    })),
+    exam_versions: [{
+      version_index: 1,
+      questions: [{
+        id: 'first-variant', question_no: 1, status: 'pending_review', content: 'Ready candidate',
+        correct_key: 'A', options: { A: '1', B: '2', C: '3', D: '4' }, solution_md: 'Solution',
+      }],
+      slots: ['done', 'waiting', 'generating', 'failed'].map((generation_state, index) => ({
+        question_no: index + 1, generation_state,
+      })),
+    }],
+  };
+  const harness = renderStage3Page('lazy-review', {
+    loadSession: async () => fixture,
+    updateGenerationFocusFn: async (sessionId, current, position, retry) => {
+      calls.push([sessionId, current.revision, position, retry]);
+      return { ...current, source_position: position, revision: current.revision + 1 };
+    },
+  });
+  try {
+    await harness.render();
+    assert.ok(harness.container.textContent.includes('Ready candidate'));
+    assert.ok(harness.container.querySelector('[aria-label="Câu 2: Chưa sinh"]'));
+    assert.ok(harness.container.querySelector('[aria-label="Câu 3: Đang sinh"]'));
+    await act(async () => {
+      harness.container.querySelector('[data-review-nav-q="2"]').click();
+      harness.container.querySelector('[data-review-nav-q="4"]').click();
+    });
+    assert.deepEqual(calls, [['lazy-review', 0, 4, false]]);
+    assert.equal(harness.container.querySelector('[aria-current="true"]').getAttribute('data-review-nav-q'), '4');
+    assert.ok(harness.container.textContent.includes('Thử lại câu này'));
+  } finally {
+    await harness.unmount();
+  }
+});
 
 async function confirmInspection(harness) {
   const confirm = harness.container.querySelector('[data-review-confirm]');

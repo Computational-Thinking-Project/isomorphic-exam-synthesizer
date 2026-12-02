@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     GEMINI_MAX_CONCURRENCY: int = Field(default=3, ge=1, le=3)
     GEMINI_REQUEST_TIMEOUT_SECONDS: float = Field(default=120, gt=0, allow_inf_nan=False)
     GEMINI_KEY_COOLDOWN_SECONDS: float = Field(default=30, gt=0, allow_inf_nan=False)
+    LAZY_GENERATION_ENABLED: bool = False
 
     def get_gemini_api_keys(self) -> list[str]:
         """Return distinct configured keys without exposing them in settings repr."""

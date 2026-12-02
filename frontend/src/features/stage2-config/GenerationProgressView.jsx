@@ -28,6 +28,7 @@ export default function GenerationProgressView({
   totalSourceQuestions = 10,
   progress = null,
   questionStatuses = {},
+  earlyReviewReady = null,
   warnings = [],
   connectionState = 'connected',
   isDone = false,
@@ -70,7 +71,7 @@ export default function GenerationProgressView({
 
   const isComplete = isDone && !isPartial;
   const isOffline = connectionState === 'disconnected' || connectionState === 'offline';
-  const canEarlyReview = completedCount !== null && completedCount >= 1;
+  const canEarlyReview = earlyReviewReady ?? (completedCount !== null && completedCount >= 1);
 
   // F108-05: Dựng missing slots theo từng mã × câu ở terminal partial và các câu failed/missing
   const failedSet = new Set();

@@ -21,6 +21,7 @@ import {
   retryGeneration,
   saveSessionConfig,
   startGeneration,
+  updateGenerationFocus,
 } from '../../services/stage2Service.js';
 
 /**
@@ -139,6 +140,10 @@ export default function Stage2ConfigPage({
               if (snap.progress) {
                 data.progress = snap.progress;
               }
+              if (snap.generation_focus) {
+                data.generation_focus = snap.generation_focus;
+                data.source_question_numbers = snap.source_question_numbers;
+              }
               if (snap.question_statuses && Object.keys(snap.question_statuses).length > 0) {
                 data.question_statuses = {
                   ...(data.question_statuses || {}),
@@ -254,7 +259,9 @@ export default function Stage2ConfigPage({
                   status: snapStatus || prev.status,
                   generation_error_code: isGenerated ? null : (errCode ?? prev.generation_error_code ?? null),
                   progress: data.progress,
-                  question_statuses: {
+                  generation_focus: data.generation_focus ?? prev.generation_focus,
+                  source_question_numbers: data.source_question_numbers ?? prev.source_question_numbers,
+                  question_statuses: data.generation_focus ? data.question_statuses : {
                     ...(prev.question_statuses || {}),
                     ...(data.question_statuses || {}),
                   },
@@ -292,6 +299,37 @@ export default function Stage2ConfigPage({
     },
     [fetchGenSnapshot, loadSession],
   );
+
+  const isLazyGeneration = Boolean(session?.lazy || session?.generation_focus);
+  useEffect(() => {
+    if (!isLazyGeneration || session?.status !== 'generating') return;
+    let active = true;
+    let timer;
+    let wakeAfter = 0;
+    async function refresh() {
+      try {
+        const data = await handleResyncSnapshot(sessionId);
+        const focus = data?.generation_focus;
+        if (active && data?.session_status === 'generating' && focus && !focus.lease_active) {
+          const inWindow = data.source_question_numbers?.slice(focus.source_position - 1, focus.window_end) ?? [];
+          const versions = data.progress?.totalCount / data.source_question_numbers?.length;
+          const hasWaiting = inWindow.some(number => Array.from({ length: versions }, (_, i) => i + 1)
+            .some(version => !data.question_statuses?.[`${version}-${number}`]));
+          const needsFinish = data.progress?.totalCount > 0 &&
+            data.progress.completedCount === data.progress.totalCount;
+          if ((hasWaiting || needsFinish) && Date.now() >= wakeAfter) {
+            wakeAfter = Date.now() + 6000;
+            await updateGenerationFocus(sessionId, focus, focus.source_position);
+          }
+        }
+      } catch {
+        // The next read reconciles lease expiry and a lost wake response.
+      }
+      if (active) timer = setTimeout(refresh, 2000);
+    }
+    timer = setTimeout(refresh, 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [handleResyncSnapshot, isLazyGeneration, session?.status, sessionId]);
 
   // P1 & P2 (Duy): Đối soát trạng thái chính thống khi kết nối SSE nhận lỗi
   const handleSSEError = useCallback(
@@ -588,7 +626,7 @@ export default function Stage2ConfigPage({
       setSession((prev) => prev ? { ...prev, savedNumVersions: payload.n_versions } : prev);
 
       // Kích hoạt background generation
-      await startGen(targetSessionId);
+      const accepted = await startGen(targetSessionId);
       if (
         !isMountedRef.current ||
         submitOperationRef.current !== thisOpId ||
@@ -596,7 +634,7 @@ export default function Stage2ConfigPage({
       ) {
         return;
       }
-      setSession((prev) => (prev ? { ...prev, status: 'generating' } : prev));
+      setSession((prev) => (prev ? { ...prev, status: 'generating', lazy: accepted?.lazy === true } : prev));
       setIsNewRunActive(true);
       setIsGenerating(true);
     } catch (err) {
@@ -653,6 +691,14 @@ export default function Stage2ConfigPage({
     setRetryError(null);
 
     try {
+      if (session?.generation_focus) {
+        const focus = session.generation_focus;
+        await updateGenerationFocus(targetSessionId, focus, focus.source_position, true);
+        if (isMountedRef.current && activeSessionIdRef.current === targetSessionId) {
+          await handleResyncSnapshot(targetSessionId);
+        }
+        return;
+      }
       await retryGen(targetSessionId);
       if (
         !isMountedRef.current ||
@@ -691,11 +737,22 @@ export default function Stage2ConfigPage({
         setIsRetryingGeneration(false);
       }
     }
-  }, [isPostStage2Locked, isRetryingGeneration, retryGen, sessionId, sseState]);
+  }, [handleResyncSnapshot, isPostStage2Locked, isRetryingGeneration, retryGen, session?.generation_focus, sessionId, sseState]);
 
 
   // Trích xuất số lượng mã đề thật, không võ đoán mặc định 2 khi F5/reload
   const restoredStatuses = session?.question_statuses || {};
+  const firstSourceNumber = session?.source_question_numbers?.[0] ??
+    session?.source_questions?.[0]?.question_no ?? 1;
+  const lazyFirstReady = [restoredStatuses, sseState.questionStatuses ?? {}].some(statuses =>
+    Object.entries(statuses).some(([key, value]) =>
+      Number(key.split('-')[1]) === firstSourceNumber && value.status === 'done'
+    )
+  );
+  const focusedSourceNumber = session?.source_question_numbers?.[session?.generation_focus?.source_position - 1];
+  const focusedSourceFailed = Object.entries(restoredStatuses).some(([key, value]) =>
+    Number(key.split('-')[1]) === focusedSourceNumber && value.status === 'failed'
+  );
   const isConfirmedTerminalRun = Boolean(
     session?.status &&
       ['generated', 'partial_generated', 'reviewed', 'approved', 'exported'].includes(session.status) &&
@@ -1007,7 +1064,8 @@ export default function Stage2ConfigPage({
               ? { session_status: 'partial_generated', is_partial: true }
               : null)
           }
-          questionStatuses={mergedStatuses}
+          questionStatuses={isLazyGeneration ? restoredStatuses : mergedStatuses}
+          earlyReviewReady={isLazyGeneration ? lazyFirstReady : null}
           warnings={sseState.warnings}
           connectionState={
             isConfirmedTerminalRun && session?.status === 'generated'
@@ -1023,7 +1081,7 @@ export default function Stage2ConfigPage({
           reconnectCount={sseState.reconnectCount}
           onReconnect={handleReadStatus}
           isReadingStatus={isReadingStatus}
-          onRetryGeneration={handleRetryGeneration}
+          onRetryGeneration={!isLazyGeneration || focusedSourceFailed ? handleRetryGeneration : undefined}
           isRetrying={isRetryingGeneration}
           onComplete={handleCompleteRedirect}
           onBackToDashboard={() => navigate('/dashboard')}

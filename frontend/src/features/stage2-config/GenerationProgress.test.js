@@ -29,6 +29,28 @@ function renderProgress(props) {
   };
 }
 
+test('lazy review waits for the first source rather than any completed variant', async () => {
+  const props = {
+    sessionId: 'lazy-progress',
+    numVersions: 4,
+    totalSourceQuestions: 20,
+    progress: { completedCount: 1, totalCount: 80, percent: 1.25 },
+    earlyReviewReady: false,
+    onComplete() {},
+  };
+  const harness = renderProgress(props);
+  const startButton = () => [...harness.container.querySelectorAll('button')]
+    .find(button => button.textContent.includes('Bắt đầu duyệt'));
+  try {
+    await harness.render();
+    assert.notEqual(startButton().getAttribute('disabled'), null);
+    await harness.render({ ...props, earlyReviewReady: true });
+    assert.equal(startButton().getAttribute('disabled'), null);
+  } finally {
+    await harness.unmount();
+  }
+});
+
 test('GenerationProgressView hiển thị Stepper 3 bước connected và tiêu đề S05 chuẩn', async () => {
   const harness = renderProgress({
     sessionId: 'session-prog-001',
