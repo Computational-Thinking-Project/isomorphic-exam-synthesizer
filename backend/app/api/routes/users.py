@@ -10,7 +10,7 @@ from supabase import Client
 
 from app.api.dependencies import get_current_user, get_user_db
 from app.core.rate_limit import crud_rate_limit
-from app.models.exam_metadata import ExamMetadata
+from app.models.exam_metadata import ExamMetadata, ExamSettingsPatch
 from app.models.schemas import (
     CurrentUser,
     SessionStatisticsResponse,
@@ -66,7 +66,7 @@ async def get_my_exam_settings(
 async def patch_my_exam_settings(
     request: Request,
     response: Response,
-    payload: ExamMetadata,
+    payload: ExamSettingsPatch,
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
 ) -> ExamMetadata:
