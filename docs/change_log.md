@@ -1,3 +1,207 @@
+## DEC-PDF-INGESTION-001 · Nhập PDF qua Gemini Flash-Lite
+
+Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho review, chưa rollout.
+
+- **Bối cảnh.** Giáo viên cần nạp PDF số hoặc scan/chụp và biết kết quả nếu mất phản hồi.
+- **Quyết định.** Kiểm cấu trúc bằng `pypdf`, gửi PDF nguyên bản inline cho Google và tiền kiểm bản chép trước khi lưu. Dùng revision và biên nhận giao dịch trong migration `032_pdf_ingest_receipts.sql` để xử lý kết quả về muộn.
+- **Cấu hình ngày 01/12/2026.** PDF tối đa 10 trang, 10 MiB và 20 câu. Hình học và đồ thị ngoài phạm vi. Kiểm PDF 3 giây, Gemini 30 giây, mỗi RPC 5 giây, toàn handler PDF 45 giây và frontend 50 giây.
+- **Dữ liệu.** Ghi nhận việc gửi nguyên PDF và việc xem xét thông báo hoặc xác nhận riêng với giáo viên. [Kiến trúc](architecture.md#23-ai-service-layer-gemini-api-integration) · [Contract API](api/ingestion-endpoints.md)
+
+---
+
+## EXT-04 — Tách schema/backfill và chuyển đường ghi theo Q05 — 30/11/2026
+
+- `030` đưa schema Settings/Bank/Finalize/DELETE và backfill ban đầu vào chuỗi migration, sau `029c` của EXT-02. `031` chuyển quyền ghi dưới một transaction sau khi drain caller cũ. Backfill bổ sung các lượt MVP đã duyệt trong khoảng giữa hai bước.
+- Q05 trên DB đích tiếp tục theo manifest và kiểm PostgREST trước khi mở UI. [M2 EXT-04](tasks/EXT-04.md#q05-manifest-rehearsal) · [Contract Finalize](api/finalize-rpc-contract.md#q05-and-q07-write-cutover)
+
+---
+
+## EXT-04 — Approve, receipt và DELETE trên đường chạy rehearsal — 30/11/2026
+
+- POST Approve chuyển revision từ Preview vào trusted writer khi bật cờ EXT-04. Cùng revision đọc lại receipt nếu yêu cầu khác vừa commit. Receipt legacy trả `approved` và giữ mã gốc sau khi phiên chuyển `exported`.
+- DELETE chuyển sang RPC giữ khóa phiên. Clone EXT rollback nếu thao tác giữa chừng thất bại. SQL cutover dành cho DB cô lập để kiểm thu quyền ghi cũ, quyền RPC mới và backfill. Số migration và rollout DB chung chờ đối chiếu Q05. [M2 EXT-04](tasks/EXT-04.md#q05-manifest-rehearsal) · [Contract Finalize](api/finalize-rpc-contract.md#ext-04-approve-and-f-018)
+
+---
+
+## EXT-04 — Bank, Preview R09 và DELETE/Reuse — 28/11/2026
+
+- **Thay đổi:** thêm fixture Bank, backfill MVP và helper sức chứa theo I-EXT-02. Preview xác minh cả placeholder thiếu lời giải bằng provenance, lấy policy frozen theo từng slot và nhận evidence Revert theo Q-I01-R.
+- **Trạng thái:** SQL ở phạm vi rehearsal. Chốt migration và chuyển caller sau Q05. Mapping 1.2 dùng helper từ EXT-02 trên integration head. [M2 EXT-04](tasks/EXT-04.md)
+
+---
+
+## EXT-04 — Rehearsal DELETE/Q07 và mẫu receipt F-018 — 28/11/2026
+
+- **Trạng thái:** đã kiểm SQL DELETE trên PostgreSQL cô lập với 028/029/029b ghim theo head provider.
+- **Quyết định:** DELETE kiểm owner, trạng thái và các tác vụ dưới khóa phiên. Recovery Review hết lease chạy trong cùng transaction với DELETE. Việc chuyển caller, áp migration và kiểm quyền môi trường đích chờ Q05.
+- Mẫu receipt EXT/legacy và lỗi F-018 dùng cho mock UI. [M2 EXT-04](tasks/EXT-04.md#deleteq07-và-mẫu-receipt-f-018-ngày-28112026)
+
+---
+
+## DEC-EXT04-001 — Metadata và Settings theo owner — 28/11/2026
+
+- **Người đề xuất:** Quỳnh. **Trạng thái:** đã kiểm API và PostgreSQL cô lập; Q05 còn mở cho rollout.
+- **Ngữ cảnh:** mặc định metadata cần tách khỏi thông tin vận hành `subject`/`grade` của lượt đề. Hai bản PATCH partial đồng thời cần giữ được các field riêng của từng bản.
+- **Quyết định:** `GET/PATCH /api/users/me/settings` dùng chung model tám trường nullable. PostgreSQL lưu theo owner, có RLS và RPC merge các field gửi trong một lần ghi. Schema Settings ở fixture rehearsal tới khi xác nhận chuỗi migration Q05.
+- **Phạm vi:** router Users, `ExamMetadata`, schema/test rehearsal và contract Settings để Hùng tích hợp ở EXT-04. Xem [M2 EXT-04](tasks/EXT-04.md).
+
+---
+
+## DEC-EXT02-001 — Explicit generation_mode frozen per job (proposed, 26/11/2026; Step 3 added 28/11/2026)
+
+- **Proposer / owner:** Tam (`@AI-WFox`), EXT-02, PR #112. Status: **proposed**, not yet reviewed or accepted.
+- **Context:** EXT v3.1 needs a "Chỉ xáo trộn" path with zero AI calls and zero quota, even when a Blueprint allows AI. Inferring it from an empty `active_variation_modes` or an all-clone policy is ambiguous and is forbidden by the plan.
+- **Decision:** migration `028_generation_mode.sql` (number tentative, may change with Q05 on #111) adds `generation_configs.generation_mode` (`ai_generation` default / `shuffle_only`) and a nullable frozen `generation_job_snapshots.generation_mode`; new claims write `mapping_version='1.2'` plus `snapshot_payload.generation_mode`. `public._generation_job_mode(job)` is the only reader: 1.0/1.1 resolve to `ai_generation`, 1.2 with null/unknown/inconsistent values raises `ERR_CONFIG_CONFLICT`. In `shuffle_only` every `question_policies` entry is `ORIGINAL_CLONE`; `reserve_generation_quota` raises `ERR_MODE_SHUFFLE_ONLY` and `persist_generation_result` already rejects AI results for clone slots. Retry compares the frozen mode with the config. `save_generation_config` gains `p_generation_mode text DEFAULT 'ai_generation'` (the 5-argument signature is dropped; grants unchanged; `NOTIFY pgrst`). Claim also enforces 1-20 source questions, including the legacy pre-confirmation path that did not count them. API: `POST /sessions/{id}/config` accepts optional `generation_mode`; the saved config and claim receipt return it.
+- **Step 3 addendum (28/11):** `028b_ext02_shuffle_only_confirm.sql` (tentative) adds `public.confirm_shuffle_only_copies(uuid)` (authenticated owner or service_role). It verifies a generated shuffle-only job against the ledger and the frozen source, marks the copies approved and moves the session to `reviewed`. The worker calls it automatically; `POST /api/sessions/{id}/shuffle-only/confirm` is the owner recovery path. `review_accept_question` rejects new Accept operations on shuffle-only jobs with `ERR_MODE_SHUFFLE_ONLY` and keeps receipt replay. A question policy must bind to exactly one frozen source in both modes.
+- **Step 7 core addendum (28/11):** `028c_ext02_reuse_source.sql` (tentative) adds `public.reuse_session_source(uuid,text,uuid,text,text)` (authenticated owner) and private `ext02_reuse_receipts`. Reuse of an approved round creates a draft session from the frozen confirmed source or a finalized version's stored post-shuffle projection, idempotent per user and key; bank lookup and `_bank_capacity_check` are EXT-04 hook points. Owner-triggered shuffle-only confirmation writes verified `review_logs` ACCEPT rows; the worker path writes none.
+- **Bank wiring addendum (29/11, proposed):** EXT-02 no longer waits for the EXT-04 migration. `028` adds `public._ext02_bank_capacity(uuid,int)`, which calls EXT-04's `public._bank_capacity_check` only when `to_regprocedure` finds it and the caller has an owner JWT; `save_generation_config` and the claim (first, retry and legacy path) call it, and `ERR_BANK_CAPACITY_EXCEEDED` maps to HTTP 409. `reuse_session_source` gains `p_bank_item_id uuid DEFAULT NULL`: with the Bank tables present it resolves the source round from the item, links the new draft in `exam_bank_drafts` with the item's metadata and requires one free code; without them a bank request raises `ERR_BANK_UNAVAILABLE` (503). New route `POST /api/exam-bank/{bank_item_id}/reuse` (`api/routes/exam_bank_reuse.py`). Verified only against the EXT-04 rehearsal fixture of PR #114 at `d70e6ff`, not a real EXT-04 migration.
+- **Reuse decisions addendum (30/11, from #114):** `028c` reuse of `original` from an approved MVP round without a job snapshot copies its `source_questions` only when every row is intact (else `ERR_SOURCE_NOT_READY`); reuse no longer checks Bank capacity, so a full item still gets a draft and the teacher can choose `create_new`; `next_step` is `stage2_config` when the new draft's source snapshot is ready, else `confirm_source`.
+- **Forward migration addendum (30/11):** the target DB applied `028 -> 028b -> 028c -> 029 -> 029b` from #112 at `5c3cf44` (Q05 on #114), so those files are now frozen at that content. Later EXT-02 changes go into `029c_ext02_confirm_reuse_followup.sql` (number tentative, after `029b`): the Reuse decisions above and review fixes F01 (`confirm_shuffle_only_copies` fails closed on a missing, null, non-array or out-of-range frozen source) and F02 (an already confirmed replay is read-only and keeps `exam_sessions.updated_at`). It only replaces those two functions with the same signatures and grants.
+- **Second forward migration addendum (30/11, review F05):** the target DB also applied `029c`, so it is frozen too. `029d_ext02_reuse_legacy_guard.sql` (number tentative, after `029c`) replaces only `reuse_session_source`: `original` of a round without a job snapshot is accepted only for a backfilled MVP round (`exam_bank_rounds.is_legacy`) of the caller; any other round, including an EXT round, and any database without the Bank tables get `ERR_SOURCE_NOT_READY` before a draft or receipt is written. Frontend F06: the shuffle-only confirm retry ignores a late response once the owner has moved to another session or left the page.
+- **Impact:** `backend/migrations/028_generation_mode.sql`, `backend/app/models/generation_config.py`, `backend/app/services/generation/{config_repository,job_repository,mode_mapper}.py`, Stage 2 UI/service; consumers EXT-01 (Review guard reads `_generation_job_mode`), EXT-04/EXT-03 via I-EXT-03. Historical snapshots are not rewritten. Details: [EXT-02 plan](tasks/EXT-02.md).
+
+---
+
+## PR #110 — Bounded batch retry and export request lifetime — 25/11/2026
+
+- F110-04 bổ sung recovery JSON/schema/tập version bằng prompt đầy đủ cùng feedback, giữ giới hạn ba schema failures và tổng bốn attempts. Không lưu một phần batch lỗi. Sửa mô tả fail-fast trước đó trong producer handoff; không thay contract/persistence hoặc orchestration.
+- Đạt sửa F110-01, batch retry lỗi transport/provider retryable trong deadline và budget chung; tổng batch + repair tối đa bốn attempts mỗi ô. Hết bốn lỗi retryable giữ metadata cho worker fallback; quota/auth/deadline không đủ điều kiện exhaustion.
+- Sửa F110-02, hủy listing/download khi rời export hoặc đổi phiên, guard response muộn trước khi tải file/cập nhật UI. Bổ sung regression pipeline, worker fallback và React StrictMode.
+- Producer handoff ghi rõ response/error semantics và F110-03, thứ tự question-first áp dụng các callback AI; Clone precommit/SSE hiện có được giữ; Duy đã chốt phạm vi này, Hùng cập nhật canonical contract.
+- Tích hợp `dev@b19eb0c` sau #111: `_generate` nhận cả `initial_candidate`/`initial_attempt` của batch và `teacher_feedback` của targeted regeneration. [Plan](tasks/DAT-question-batch-formats.md). Trạng thái author sửa, chưa là reviewer acceptance hoặc live acceptance.
+
+## EXT-01 · Q04 guard theo frozen generation policy
+
+Migration `029b` áp dụng sau ledger/recovery `029` và schema mode `028` của EXT-02 trên head ghép. Reject/Revert mới dùng frozen mode dưới session lock. Reject dùng slot policy, lưu dimensions trong reservation receipt và chuyển đến targeted prompt. Snapshot chiếu capabilities cho Review UI. Replay giữ ràng buộc đã ghi trước khi xét guard mới. [Contract API](api/review-snapshot.md#3-cấu-trúc-response-200-ok)
+
+## EXT-01 · Q07 recovery dưới khóa session
+
+Migration `029` cung cấp recovery private cho transaction DELETE của EXT-04 và dùng lại settlement của worker. Quyền EXECUTE của các RPC worker và response public được giữ. EXT-04 chờ nối và kiểm consumer. [Contract](api/review-rpc-contract.md#q07-private-recovery-for-ext-04-delete)
+
+## EXT-01 · Q05 migration numbering
+
+`029_ext01_review_reasons.sql` tiếp sau `028_generation_mode.sql` của EXT-02. Lượt đổi số giữ nguyên SQL. Applied ledger dùng chung chưa xác minh và rollout chờ G3. [Phương án rollout](tasks/EXT-01/02-durable-reasons.md#section-3-2-1)
+
+## DEC-EXT01-001 · Receipt bất biến và phục hồi Review theo phiên
+
+Ngày 27/11/2026. EXT-01, Duy phụ trách. Bản triển khai G0/G1 trong Draft PR #111. Rollout DB dùng chung ở trạng thái proposed.
+
+- **Bối cảnh.** Sau khi mất response, candidate hiện tại có thể đã được duyệt hoặc thay thế. Reload tab cũng có thể mất key của operation đang giữ lease.
+- **Quyết định.** Migration 028 local chiếu candidate đã commit và ràng buộc reasons vào receipt. Reject dùng cùng projection cho ba đường trả kết quả. POST recovery xác minh owner và guard, dùng DB clock, trả snapshot. Targeted regeneration nhận feedback cố định từ receipt. Stage 3 đọc lại snapshot sau thao tác và mở Preview theo readiness của server.
+- **Ảnh hưởng.** Worker và owner tiếp tục dùng hai quyền RPC riêng. Consumer có fixture Review revision 1 và mẫu tương thích. Deployment và các contract Q04–Q08 còn chờ owner. [Contract](api/review-rpc-contract.md) · [Bàn giao](tasks/EXT-01/09-inputs-handoff.md#handoff-20261127)
+
+---
+
+## PR #109 — Windows full regression passed — 25/11/2026
+
+- Sau xác nhận của Philip về khả năng phát sinh telemetry, full frontend Windows **621/621 pass**,0fail/skip/cancel/108.27s, HEAD72adb9f/source8a6f600. [Checkpoint6.25](tasks/ISSUE-95.md) thay trạng thái full bị chặn/chưa xác nhận trước đó bằng kết quả mới.
+- Source không đổi: targeted65/mutation/lint/build trước đó vẫn áp dụng. Lượt này chỉ docs; native/reviewer QA/CI/Approve trên head sau push còn mở, chưa push/resolve/merge.
+
+---
+
+## PR #109 — R1 applied on Windows and docs reconciled — 25/11/2026
+
+- Áp lại delta R1 Linux c7044d6 lên Windows parent c2b680a vì bundle/object chưa có tại máy này. Bỏ validator/gate FE tự tính, giữ BE warnings/guards và cập nhật regression; không thay backend/API.
+- [Checkpoint6.24](tasks/ISSUE-95.md) ghi SHA Windows/checks khi hoàn tất; docs Linux được hợp nhất nội dung với các plan/input Windows hiện có, không overwrite lịch sử hoặc nhận hai object gốc đã được nhập. Native/reviewer QA/CI sau push còn mở.
+- Source Windows **8a6f600**, tương ứng delta c7044d6; targeted65/mutation/lint/build đạt. Full Windows bị auto-review chặn vì telemetry Visual Studio/payload chưa rõ, không nhận full621Linux thành proof Windows hoặc rerun bằng workaround.
+
+---
+
+## PR #109 — Windows docs and cross-checkout commit status — 25/11/2026
+
+- [Checkpoint6.23](tasks/ISSUE-95.md): Windows/PR hiện9f5a04d; R1 c7044d6 và docs a1b0ddb tạo ở Linux chưa được nhập, chưa push. Commit tài liệu Windows giữ input Q01/plan và phân biệt trạng thái source ở hai checkout.
+- Targeted65/full621/lint/build là evidence lượt Linux, không phải kiểm mới trên Windows. Lượt này chỉ docs/link/diff; không đổi source, resolve finding hoặc merge. Cần đối chiếu docs Windows khi nhập bundle, không ghi đè các cập nhật đã chuẩn bị.
+
+---
+
+## PR #109 — remaining commit and verification plan — 25/11/2026
+
+- [Plan6.22](tasks/ISSUE-95.md) chốt hai commit còn lại: R1 bỏ FE business-validation gates/sửa regression theo input Q01 đã đủ; R3b ghi evidence/M5/handoff trên source cuối. R2 đã commit, không làm lại hoặc đợi API mới.
+- Ma trận checks giữ missing/read_only/lock/identity/reconciliation/approval, phân biệt warning/evidence với permission; native delta F01–F04 và navigator40câu, CI/reviewer xác minh/Approve trước merge. Chỉ plan/static/docs checks ở lượt này, chưa source/tests/commit/GitHub write.
+
+---
+
+## PR #109 — Q01 accepted for R1 implementation — 25/11/2026
+
+- [Duy7137928390](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/109#issuecomment-7137928390) xác nhận hard failure được xử lý trước persistence, warning/report là evidence và guard hiện hành điều khiển review; không thêm permission/API/validator trong PR UI.
+- [Plan6.21](tasks/ISSUE-95.md): Q01 Accepted/đủ triển khai R1, chưa Integrated. R1 chưa code, F109-R1-03 chưa được xác minh đã sửa; vẫn cần checks/re-review/CI/approval sau fix. Lượt này chỉ docs/static inspection, chưa rerun tests hoặc GitHub write.
+
+---
+
+## PR #109 — R2 UI review fixes; validation input pending — 24/11/2026
+
+- Triển khai F01–F04 trong hai file Stage3: khoảng cách sau divider, cụm dot/counter tiến độ không tách, link inspection có underline/màu, focus heading dùng outline theo theme và giữ keyboard visibility. Không đổi validator/guard/API/permission hoặc renderer toàn ứng dụng.
+- [Checkpoint6.20](tasks/ISSUE-95.md) ghi checks/audit và giới hạn native QA. R1/F109-R1-03 vẫn open vì chưa có câu trả lời contract Q01; R3 chỉ tổng hợp evidence R2, không nhận toàn vòng review đã hoàn tất. Chưa push/reply/resolve/merge.
+- Source `ebab331`: full frontend **620/620**, lint/build đạt; chưa native visual/focus sau sửa. Không thêm test mirror CSS hoặc nhận reviewer đã xác minh từ source fix.
+
+---
+
+## PR #109 — proposed commits for review findings — 24/11/2026
+
+- [Plan6.19](tasks/ISSUE-95.md) ghi F109-R1-03 bắt buộc/trong scope, Q01 contract cần làm rõ, Q02 giải trình navigator và bốn UI suggestion không chặn merge. Chia R1 validation boundary, R2 UI/focus polish, R3 verification/docs; chưa triển khai hoặc tạo commit.
+- Giữ yêu cầu user về cặp lỗi, không tự suy `has_warning`/`is_valid` thành quyền Accept, không sửa BE hoặc thêm API. R2 đủ input để làm trước; R1 cần chốt Q01 trước khi hoàn tất hard-gate delta. C4b/C4c vẫn ngoài PR.
+- Philip đã xác nhận manual QA ở854709d; Duy Request changes/Tâm Commented, chưa approval. Evidence Tâm là Chromium/API-auth mock; cần kiểm lại head sau sửa. Lượt plan chỉ kiểm docs, không chạy lại product tests hoặc gửi GitHub.
+
+---
+
+## PR #109 — UI feedback: compact header and expanding comparison — 24/11/2026
+
+- Theo ảnh/feedback user: logo header rộng180px/144px mobile, không bị flex-grow; bỏ metadata, legend/nhãn điều hướng phụ và bộ lọc trạng thái. Giữ navigator câu, tabs mã và trạng thái từng cặp; bỏ qua filter còn lưu từ bản cũ.
+- Vùng đối chiếu có chiều cao tối thiểu lớn hơn, nở theo câu dài và cuộn trang thay khung viewport/cuộn dọc riêng từng panel. Giữ hai cột desktop, xếp dọc trên màn hẹp và modal hiện có. Đây là điều chỉnh user yêu cầu so với fixed-viewport của walkthrough.
+- [Plan6.18](tasks/ISSUE-95.md) và [gói C5](ui-walkthrough/stage3-fix/README.md) ghi checks/audit và checklist cập nhật. Chưa native visual sau sửa hoặc live FE–BE–DB; không nhận Ready/merge từ checks tự động.
+- Full frontend **620/620**, lint/build đạt; focused8/8 và mutation bắt lỗi lựa chọn câu trước khi restore/checks cuối. Không đổi API, quyền hoặc dependency.
+
+---
+
+## PR #109 — C5 keyboard fix and verification handoff — 24/11/2026
+
+- Sửa vòng Tab của inspection chỉ xem để đọc được link trong lời giải Markdown; vẫn wrap/restore focus và không mở mutation. Thêm regression và hỗ trợ selector nhóm trong DOM test harness, không đổi API hoặc quyền backend.
+- Code `5e890f9`: full frontend **619/619**, lint/build đạt; mutation bắt đúng lỗi trước khi restore/checks cuối. [Gói C5](ui-walkthrough/stage3-fix/README.md) ghi cảnh báo, nguồn walkthrough, audit và checklist native QA còn mở.
+- Chưa có kết nối browser/screenshot/live FE–BE–DB; chưa nhận visual passed, C5 hoàn tất hoặc PR Ready/merged. Scope FE và follow-up BE theo [plan6.6/6.16–6.17](tasks/ISSUE-95.md); title/body GitHub còn plan-only, chưa chỉnh trong lượt này.
+
+---
+
+## PR #109 — FE acceptance scope clarified — 24/11/2026
+
+- User chốt PR này sửa FE S06 theo walkthrough và giữ tương thích API hiện hành. C4b targeted missing-slot recovery và C4c partial-write chuyển sang follow-up ngoài PR; không yêu cầu hai API mới hoặc PR110 merge để nghiệm thu/merge phần FE.
+- Giữ guard/read-only và fallback retry cấp phiên đúng phạm vi. Còn C5 native visual/browser, checks/CI và review theo workflow; không nhận đầy đủ mọi nghiệp vụ walkthrough hoặc live integration từ tests DOM. [Plan/acceptance và follow-up](tasks/ISSUE-95.md), mục6.6/6.16.
+
+---
+
+## Issue #95 — C4a feedback and review guards — 24/11/2026
+
+- Thông báo toast tối đa hai, dedupe/dismiss/tự ẩn 5s, không làm nhảy bố cục; thông tin lỗi vẫn giữ tại cặp/modal. Các lỗi rõ ràng ở report/phương án/key chặn accept và Rà bộ đề; warning không tự thành hard failure.
+- Accept đã có phản hồi nhưng snapshot chưa đối soát được thì giữ popup và khóa ghi/chuyển bước đến khi đọc lại trạng thái. Giữ read-only/lock và retry cấp phiên hiện hành; không thêm API recovery hoặc mở partial-write.
+- [Checkpoint C4a](tasks/ISSUE-95.md) ghi checks, self-review/mutation audit và giới hạn. Chưa native visual hoặc live FE–BE–DB; C4b/C4c tiếp tục chờ contract BE.
+
+---
+
+## Issue #95 — C3 inspection dialog — 24/11/2026
+
+- S06 mở một modal kiểm tra đáp án, xác nhận tạo lại/khôi phục trong cùng cửa sổ; revert là hành động phụ bên trái. Sau thay nội dung phải kiểm và duyệt chủ động. Busy khóa đóng, hỗ trợ focus/Tab/Escape; native visual chưa kiểm.
+- Sau accept và đối soát đúng candidate, đóng popup và chọn cặp tiếp theo theo câu trước/mã sau, không tự sang S07. Candidate bị thay trong refetch không thừa hưởng approval.
+- Dùng API/guard hiện hành; retry ô thiếu và partial-write vẫn chờ contract. [Plan/checks](tasks/ISSUE-95.md): 59 tests Review/service, lint/build đạt; chưa live integration.
+
+---
+
+## Issue #95 — C2 persistent source/variant workspace — 24/11/2026
+
+- S06 hiển thị một nguồn bên trái và một biến thể bên phải; tabs mã trong panel biến thể. Đổi mã giữ câu nguồn, chọn câu không tự mở lời giải. Navigator và hai vùng đọc cuộn cục bộ, layout xếp dọc dưới 1024px; key đáp án tách màu khỏi approval.
+- Thao tác “Đến câu chưa duyệt tiếp theo” đi theo câu trước/mã sau, giữ ô thiếu trong thứ tự. Auto-select sau accept và popup mới vẫn thuộc C3; commit này giữ vùng lời giải và handler mutation hiện hành.
+- Không đổi API/auth/schema/read-only; sinh bổ sung vẫn cấp phiên. Contract per-slot recovery/partial-write/revert chưa được owner xác nhận trong lượt này. [Scope, checks và giới hạn C2](tasks/ISSUE-95.md).
+- Full frontend 612/612, lint/build đạt; chưa visual browser hoặc live FE–BE–DB. Không nhận UI parity/Ready toàn nhánh từ checkpoint này.
+
+---
+
+## Issue #95 — Stage 3 comparison layout and review order — 23/11/2026
+
+- Trạng thái: **plan / đề xuất contract để review trên Draft PR**, chưa triển khai UI hoặc thay API. Nhánh `fix/stage3-ui`; [plan và input](tasks/ISSUE-95.md#6-plan-sửa-s06-trên-fixstage3-ui--23112026).
+- User chốt: nguồn chỉ đọc ở cột trái, biến thể có tabs mã ở cột phải; duyệt hết các mã của một câu rồi mới sang câu tiếp theo (Câu 1/Mã 1 → Câu 1/Mã 2 → Câu 2/Mã 1). Giữ chuẩn bố cục/màu walkthrough và các guard candidate identity/read-only/khóa phiên.
+- Contract còn mở: phục hồi đúng missing slot khi chưa có candidate ID, quyền duyệt cặp khỏe trong partial/read-only và ngoại lệ giữ revert như hành động phụ. Chưa chốt endpoint/payload hoặc nới quyền ghi; retry hiện tại vẫn cấp phiên. Chi tiết đề xuất tại mục 6.9 của plan.
+- Commit tài liệu phục vụ Draft/thống nhất đầu vào; không là kết quả visual QA, tích hợp FE–BE–DB hoặc approval của owner API.
+
+---
+
 ## DEC-97-001 — Issue #97: Teacher usage statistics — 20/11/2026
 
 - Decision owner: Issue #97 assignee. Status: proposed for review.
@@ -1102,3 +1306,7 @@ giới hạn. Các chữ ký RPC và semantics hiện hành ở [contract08](api
 - AI validation remains required. Clone/fallback/Revert use the agreed missing-solution disclosure.
 - New Revert actions restore frozen sources pending teacher review; historical receipts remain immutable.
 - Deploy with workers drained and matched backend; use forward fixes rather than replaying historical migrations.
+
+## 24/11/2026 — Proposed generation batching và xuất file riêng
+
+Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của một câu vào một request, xử lý theo câu nguồn/mã đề. UI chọn PDF/LaTeX/Markdown, thêm API tải file riêng từ artifact private hiện có. Gate xác thực, approval và checksum tiếp tục dùng logic hiện hành. Xem [plan và giới hạn](tasks/DAT-question-batch-formats.md). Chờ review và kiểm tích hợp live.

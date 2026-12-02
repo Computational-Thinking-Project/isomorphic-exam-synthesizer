@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS: int | None = Field(default=None, ge=1, le=120)
     PRIVATE_EXPORT_STORAGE_TIMEOUT_SECONDS: int | None = Field(default=None, ge=1, le=300)
 
+    # Local EXT-04 API checks require the dedicated PostgreSQL rehearsal schema.
+    EXT04_REHEARSAL_ENABLED: bool = False
+
     # Ports
     BACKEND_PORT: int = 8000
     FRONTEND_PORT: int = 3000
