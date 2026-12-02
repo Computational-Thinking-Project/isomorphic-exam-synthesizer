@@ -2,6 +2,74 @@
 
 Ngày 02/12/2026, author: Trung Anh/philip-kkk, vai trò FE Developer. Workflow v0.1 proposed + INPUT-20261109, M2/M3/M5. Đây là kết quả author tự kiểm, chưa phải reviewer xác minh hoặc GitHub Approve.
 
+## UUID case follow-up — Duy F128-02, 02/12/2026
+
+**Candidate code local: `1a55092`, parent `0196c7e`; trạng thái author `claimed_fixed`.**
+Nhánh `feat/integrate-ui-walkthrough-v2-stage1`. User giao code/commit sau plan;
+chưa push/đăng M5/resolve hoặc reviewer xác minh lại. Các phần candidate00e04db/789tests
+bên dưới là snapshot của lượt sửa đầu, không phải kết quả kiểm fix UUID này.
+
+- Giữ [thread gốc Duy F128-02](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/128#discussion_r4764805995)
+  và [follow-up UUID của Duy](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/128#discussion_r4765908905).
+  Không dùng ID trùng của Bội Anh để phản hồi. Duy verified_fixed F128-01/03 ở6cfb804,
+  còn UUID là phần partially fixed của F128-02; chưa suy việc sửa này đóng scope prototype.
+- Lỗi: route uppercase/API canonical lowercase khiến callback source status và preload
+  bỏ snapshot hợp lệ; header/live metadata guard tiếp tục dùng draft. Test đầu dùng UUID
+  toàn chữ số nên không kiểm được A–F; service case-insensitive riêng không bao phủ route.
+- Sửa trong `Stage1Route.jsx`: helper cục bộ đối chiếu hai chuỗi không rỗng bằng lowercase,
+  dùng cho status/preload/openConfirmed và ghép sourceState/metaOverride. Giữ nguyên
+  isCurrent/accountKey/routeKey/owner, key/remount, ID trong URL/payload và API contract.
+  Không thêm UUID validator, service/global helper, dependency hoặc sửa PublicEntryShell.
+- Chỉ3file code/test trong commit này: Stage1Route.jsx, Stage1SourcePanel.test.js,
+  AppConfigRoute.test.js. 86file WIP asset/test S02–S03 của công việc khác được giữ hash,
+  sau đó công việc đó commit0196c7e trước fix UUID; không đưa chúng vào commit UUID.
+
+| Kiểm của author | Kết quả |
+|---|---|
+| Red trước sửa | Metadata2/10pass,8fail; preload2/8pass,6fail. Ca numeric cũ vẫn pass. |
+| Metadata sau sửa | 10/10: numeric/lowercase/URL uppercase/URL mixed-case/API uppercase, mỗi ca pending/ready. Khóa title/grade, đóng editor, chặn stale title/grade handlers, giữ metadata hợp lệ từ PATCH draft trả muộn mà không mở khóa. |
+| Preload sau sửa | 8/8: giữ case URL khi GET; draft chưa preload, confirm bật preload từ child ngay, pending vẫn khóa Continue; ready/pointer chuyển sang canonical stage2 và giữ video instance. |
+| Ownership/negative | UUID khác thật sự, thiếu/null/non-string/empty ID bị loại; null cleanup không unlock; PATCH trả muộn và stale handler sau đổi phiên hoặc account không ghi sang phiên mới. |
+| Targeted panel/route | 74/74 PASS. |
+| Windows Node22 full cuối | `npm.cmd test -- --test-concurrency=1`:809/809 PASS,0fail/skip/cancel,134,15s. |
+| Lint/build | `npm.cmd run lint`:exit0/max-warnings0; build2119modules/24,52s, chunk-size warning còn. |
+| Docker local | Up/smoke đạt backend health/frontend HTTP/API proxy challenge;3/3file source/test UUID container khớp SHA256 host. |
+| Native/CI mới | Native browser pending; lượt này không push và chưa kiểm Actions của commit UUID mới. Không dùng CI/native cũ làm pass cho candidate mới. |
+
+Full suite đầu808/809: test preload mới phụ thuộc chờ50ms cho import URL. Bản test cuối
+kiểm tín hiệu preload ngay sau confirm (bắt lỗi UUID), rồi chờ import URL có giới hạn1s;
+đã chạy lại full809/809, không nới media deadline/runtime hoặc skip/assertion. Các phép
+kiểm dùng DOM/media harness và adapter mock; không chứng minh native playback/inert/focus.
+Computer Use trước bị policy stop vì không xác định URL Windows đủ chắc chắn; không dùng
+surface/CDP khác để vượt chặn. Không ghi dữ liệu API thật trong các test UUID.
+
+### Reviewer chạy lại UUID
+
+Từ `frontend/`, chạy tests hai file trước, sau đó lint/full suite/build:
+
+```powershell
+node --test --test-concurrency=1 src/features/stage1-ingestion/Stage1SourcePanel.test.js src/features/entry/AppConfigRoute.test.js
+npm.cmd run lint
+npm.cmd test -- --test-concurrency=1
+npm.cmd run build
+```
+
+Manual trên Docker/phiên thử riêng có UUID chứa A–F:
+
+1. Mở URL S03 với UUID uppercase hoặc mixed-case; API trả ID canonical lowercase.
+2. Mở editor title hoặc đổi grade lúc draft; xác nhận nguồn. Kiểm cả canonical pending
+   và ready trước Continue: header Đã xác nhận đề gốc, title/grade khóa, editor đóng.
+3. Trong Network không có PATCH metadata khởi tạo sau confirm; PATCH draft đã bắt đầu
+   trước confirm có thể hoàn tất nhưng không mở lại UI. Kiểm thêm đổi phiên/tài khoản.
+4. Confirm bật preload; pending chưa được Continue. Sau ready dùng pointer Continue,
+   video/canonical stage2 đúng phiên. Keyboard/reduced/direct/back giữ fallback hiện hành.
+
+Không bấm sinh lượt mới hoặc overwrite dữ liệu duyệt chỉ để kiểm UUID. Raw log local
+`scratch/s04-tail-check-20261202/uuid-*` ignored, không phải artifact chia sẻ của reviewer.
+Ghi HEAD/browser/OS/mock hay API thật và kết quả tự chạy; reviewer mới ghi verified_fixed.
+
+---
+
 ## Phiên bản cần đối chiếu
 
 - PR: [#128](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/128), base `62231fe8cb3a5cb2cddd2218cd029ab983ae440b`.

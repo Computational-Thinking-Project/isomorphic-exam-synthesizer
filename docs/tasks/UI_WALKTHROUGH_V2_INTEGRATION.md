@@ -1,5 +1,118 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## Plan sửa UUID khác hoa/thường — Duy F128-02, 02/12/2026
+
+**Trạng thái: đã triển khai và commit code local `1a55092`, author claimed_fixed.**
+User đã giao code và commit sau lượt plan; chưa push/đăng M5 hoặc reviewer xác minh lại.
+Nền plan `6cfb804`; commit asset độc lập `0196c7e` xuất hiện trong lúc triển khai và là
+parent của commit UUID. Nhánh `feat/integrate-ui-walkthrough-v2-stage1` giữ nguyên.
+86file WIP asset/test thuộc công việc khác khớp hash lúc bắt đầu và đã được công việc đó
+đóng gói ở0196c7e; không lấy vào commit UUID.
+Task/checklist nằm ngay trong mục này, không tạo folder hoặc tracker kế hoạch riêng.
+
+**Finding:** [Duy F128-02, re-review](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/128#discussion_r4765908905).
+`Stage1Route` so sánh snapshot ID với route ID bằng strict string equality tại callback
+source status và preload, trong khi service/openConfirmed chấp nhận ID khác case.
+URL UUID uppercase và API lowercase làm snapshot bị bỏ, header/live metadata guard giữ
+draft. Đã tái hiện cả canonical pending/ready bằng adapter mock: badge vẫn Bản nháp;
+probe stale handler phát3PATCH thay vì chỉ1PATCH draft bắt đầu trước confirm.
+Lượt sửa trước thiếu ca route khác case; fixture UUID toàn chữ số không kiểm được A–F.
+
+### 1. Quyết định triển khai
+
+- Dùng một helper so sánh session ID cục bộ trong `Stage1Route.jsx`: hai giá trị phải
+  là chuỗi không rỗng, so sánh lowercase. Helper chỉ so sánh identity, không thêm validator
+  UUID mới hoặc đổi phạm vi ID mà service đã chấp nhận.
+- Dùng helper tại `onSourceStateChange`, `onConfigPreloadChange` và `openConfirmed`;
+  đồng nhất thêm các phép ghép `sourceState`/`metaOverride` với detail trong cùng component.
+  Chỉ chấp nhận cùng một ID sau khi bỏ khác biệt hoa/thường; ID khác thật sự vẫn bị loại.
+- Không rewrite URL hoặc mutate ID trong payload/detail. Giữ nguyên React key/remount,
+  storage key, accountKey, routeKey, preload owner, revision và các guard `isCurrent()`.
+  Không lowercase accountKey/pathname chung hoặc bỏ guard phiên/tài khoản.
+- `PublicEntryShell` đã đối chiếu UUID không phân biệt case; giữ source shell nguyên trạng
+  và kiểm bằng integration tests. Không sửa backend/API/schema/Auth, dependency, UI copy,
+  motion MP47,5s, artwork hoặc prototype. Không xử lý Q-PR-UI2-01/CodeQL trong fix UUID.
+
+### 2. Các bước và tiêu chí đạt
+
+- [x] **U1 — Viết regression trước sửa.** Mở rộng `Stage1SourcePanel.test.js` với UUID
+  hợp lệ chứa A–F. Tách route ID khỏi canonical API ID: adapter nhận nguyên ID trong URL
+  rồi trả payload canonical như API thật; không lowercase đầu vào router để test qua.
+  Giữ ca hiện có và thêm URL uppercase/mixed-case, response lowercase cho pending/ready;
+  kiểm chiều ngược API uppercase/URL lowercase để xác nhận ghép snapshot/detail nhất quán.
+  Quan sát ca mới thất bại vì hành vi sai trên code trước sửa, không vì lỗi mock/harness.
+- [x] **U2 — Sửa identity trong S03.** Thêm helper cục bộ và đổi các phép so sánh ở mục1.
+  Sau confirm, badge đổi ngay, đóng form sửa title, không còn sửa title/grade, cả khi canonical
+  còn pending. PATCH đã bắt đầu ở draft được phép hoàn tất nhưng response draft không mở khóa.
+  Gọi lại handler title/grade đã giữ từ trước confirm không phát sinh PATCH mới.
+- [x] **U3 — Kiểm preload và ownership.** Mở rộng `AppConfigRoute.test.js` với URL có A–F
+  viết hoa, API lowercase, canonical pending/ready: draft chưa preload; confirm bật preload
+  ngay từ child state. Pending vẫn khóa Continue; khi ready và pointer Continue thì sang S04
+  theo ID canonical, giữ video instance và các nhánh lifecycle hiện hành.
+  Kiểm ID khác thật sự, tín hiệu cũ sau đổi phiên/tài khoản và cleanup null không mở khóa
+  hoặc ghi đè owner mới. Giữ các ca keyboard/reduced/direct/back và stale owner đang có.
+- [x] **U4 — Kiểm bản cuối và bàn giao.** Chạy targeted tests, lint, full frontend suite,
+  build và Docker smoke trên bản sửa. Cập nhật packet với bước mở URL uppercase có A–F,
+  kết quả thực, HEAD và giới hạn. Kiểm browser bằng phiên thử riêng nếu công cụ cho phép;
+  không dùng Node harness thay native pass, không đổi surface để vượt policy stop cũ.
+
+### 3. Ma trận bắt buộc
+
+| Nhóm | Ca kiểm | Expected |
+|---|---|---|
+| Identity | URL/API lowercase; URL uppercase hoặc mixed/API lowercase; URL lowercase/API uppercase. UUID phải có A–F. | Cùng UUID được chấp nhận ở status/preload/ghép metadata; không phụ thuộc case. |
+| Confirm | Mỗi biến thể trên với canonical pending và ready. | Header Đã xác nhận đề gốc; title/grade khóa; pending không bỏ qua readiness. |
+| Mutation | PATCH draft pending trước confirm, handler cũ sau confirm, response PATCH draft trả muộn. | Chỉ PATCH khởi tạo trước confirm tồn tại; không mở lại editor hoặc trạng thái draft. |
+| Ownership | Đổi một ký tự hex thành UUID khác; đổi phiên hoặc tài khoản khi request pending; cleanup owner cũ. | Loại cập nhật cũ/sai scope; không unlock hoặc preload cho phiên mới. |
+| Motion | Draft → confirm → pointer Continue qua shell trên URL uppercase. | Preload đúng lúc, giữ cùng video; S04 endpoint224/deadline7500ms không đổi. |
+| Negative | Snapshot null/thiếu ID hoặc ID không phải chuỗi. | Không nhận snapshot sai và không làm rơi guard; cleanup không mở lại metadata confirmed. |
+
+### 4. Kiểm chứng và checkpoint
+
+Chạy từ `frontend/`, tuần tự; tests mới phải đỏ trước U2 rồi xanh sau U2/U3:
+
+```powershell
+node --test --test-concurrency=1 src/features/stage1-ingestion/Stage1SourcePanel.test.js src/features/entry/AppConfigRoute.test.js
+npm.cmd run lint
+npm.cmd test -- --test-concurrency=1
+npm.cmd run build
+```
+
+Sau đó từ root repo chạy `.\scripts\dev.ps1 up -NoWatch` và `.\scripts\dev.ps1 smoke`.
+Kiểm source container khớp bản sửa trước khi dùng làm evidence. Manual check bằng phiên
+thử có UUID chứa A–F: mở URL uppercase, confirm pending/ready, kiểm header/Network PATCH,
+preload và Continue. Không tạo lượt sinh mới hoặc thao tác dữ liệu duyệt chỉ để kiểm UUID.
+
+- [x] Checkpoint A: regression identity/metadata đỏ trước sửa, xanh sau sửa; ownership và
+  preload tests xanh, không sửa fixture ID về lowercase trong đường đi của URL để test qua.
+- [x] Checkpoint B: lint/full tests/build và Docker smoke đạt trên candidate; native đã kiểm
+  hay pending ghi riêng. Nếu WIP asset khác làm check fail, ghi đúng phạm vi/nguyên nhân,
+  không sửa/skip test hoặc lấy WIP đó vào fix UUID.
+- [x] Checkpoint C: packet/HANDOFF cập nhật đúng; author chỉ `claimed_fixed`, Duy kiểm lại
+  trong thread F128-02 mới `verified_fixed`. Không tự resolve hoặc coi fix này giải quyết scope PR.
+
+### 5. Đóng gói theo yêu cầu code và commit
+
+| Commit | File dự kiến | Điều kiện |
+|---|---|---|
+| `1a55092` — `fix(stage1): compare source session IDs without case sensitivity` | `frontend/src/features/stage1-ingestion/Stage1Route.jsx`, `Stage1SourcePanel.test.js` cùng thư mục, `frontend/src/features/entry/AppConfigRoute.test.js` | Chứa helper, guards và regression tests; targeted/full tests, lint/build đạt. |
+| `docs(review): record PR128 UUID regression verification` | Tài liệu tích hợp này và `docs/tasks/evidence/pr128-local-review/README.md` | Ghi commit sửa, matrix UUID, kết quả thực và giới hạn; không thêm raw log lớn. |
+
+`context/HANDOFF.md` ở workspace cập nhật riêng sau mốc quan trọng, không nằm trong commit
+repo sản phẩm. Chỉ stage từng path/hunk, giữ toàn bộ WIP khác. User đã cho phép code/commit;
+chưa cho phép push, đăng M5, sửa PR body hoặc gọi merge hai nhánh.
+
+**Kiểm thực tế02/12/2026:** regression metadata trước sửa2/10pass (8fail), preload2/8pass
+(6fail); sau sửa metadata10/10 và preload8/8. Hai file route/panel74/74; full cuối809/809,
+0fail/skip/cancel,134,15s; lint0warning; build2119modules/24,52s, còn chunk-size warning.
+Full đầu808/809 vì test preload dùng chờ50ms cố định cho import URL; đã đổi test sang
+kiểm readiness ngay, chờ import có giới hạn1s rồi chạy lại toàn suite. Không nới deadline
+runtime, bỏ assertion hay skip test. Docker up/smoke đạt;3/3file source/test container khớp
+host SHA256. Native browser vẫn pending vì policy stop trước, không đổi surface để vượt chặn.
+[Packet UUID và cách reviewer chạy lại](evidence/pr128-local-review/README.md#uuid-case-follow-up--duy-f128-02-02122026).
+
+---
+
 **PR128 remediation 02/12/2026:** user giao triển khai toàn bộ feedback FE trên nền `0a1cffd`.
 [Packet local review và commit](evidence/pr128-local-review/README.md) là mốc mới cho phân trang,
 metadata sau confirm, SVG LF, copy/cảnh báo S04, portal/inert, semantic HTML, font head và CI.
