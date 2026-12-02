@@ -1,0 +1,103 @@
+name: Overleaf report import
+
+# Copies the Overleaf project into docs/report/ and opens (or updates) a pull
+# request into dev. Nothing is merged automatically: the PR goes through the
+# normal review rules (>= 1 approval + CI).
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: overleaf-sync
+  cancel-in-progress: false
+
+env:
+  OVERLEAF_PROJECT_ID: ${{ vars.OVERLEAF_PROJECT_ID || '6abb227ff8705d356f383d40' }}
+  REPORT_DIR: docs/report
+  BASE_FILE: docs/report-overleaf-base.txt
+  SYNC_BRANCH: chore/overleaf-report-import
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check token
+        id: token
+        env:
+          OVERLEAF_GIT_TOKEN: ${{ secrets.OVERLEAF_GIT_TOKEN }}
+        run: |
+          if [ -z "$OVERLEAF_GIT_TOKEN" ]; then
+            echo "::warning::OVERLEAF_GIT_TOKEN is not set; skipping Overleaf import."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.ready == 'true'
+        with:
+          ref: dev
+
+      - name: Clone Overleaf project
+        if: steps.token.outputs.ready == 'true'
+        env:
+          OVERLEAF_GIT_TOKEN: ${{ secrets.OVERLEAF_GIT_TOKEN }}
+        run: bash scripts/overleaf/clone.sh "$RUNNER_TEMP/overleaf"
+
+      - name: Copy Overleaf content into docs/report
+        id: copy
+        if: steps.token.outputs.ready == 'true'
+        run: |
+          mkdir -p "$REPORT_DIR"
+          rsync -a --delete --exclude .git "$RUNNER_TEMP/overleaf/" "$REPORT_DIR/"
+          if [ -z "$(git status --porcelain -- "$REPORT_DIR")" ]; then
+            echo "docs/report already matches Overleaf."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git -C "$RUNNER_TEMP/overleaf" rev-parse HEAD > "$BASE_FILE"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$(cat "$BASE_FILE")" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update pull request
+        id: pr
+        if: steps.copy.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: ${{ env.SYNC_BRANCH }}
+          base: dev
+          add-paths: |
+            docs/report
+            docs/report-overleaf-base.txt
+          commit-message: "docs(report): import Overleaf revision ${{ steps.copy.outputs.sha }}"
+          title: "docs(report): import latest Overleaf changes"
+          body: |
+            Automated import of the Overleaf project into `docs/report/`.
+
+            - Overleaf revision: `${{ steps.copy.outputs.sha }}`
+            - Source workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            Review the report diff and approve as usual. After merge, the
+            "Overleaf report export" workflow pushes `docs/report/` back to
+            Overleaf. See DEC-REPORT-001 in `docs/change_log.md`.
+          delete-branch: true
+
+      # Pull requests opened with GITHUB_TOKEN do not trigger pull_request
+      # workflows, so start CI on the sync branch explicitly. The resulting
+      # checks are attached to the same head commit as the PR.
+      - name: Start CI on the sync branch
+        if: steps.pr.outputs.pull-request-head-sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run ci.yml --ref "$SYNC_BRANCH"
+          gh workflow run docker-ci.yml --ref "$SYNC_BRANCH"
+          echo "PR: ${{ steps.pr.outputs.pull-request-url }}" >> "$GITHUB_STEP_SUMMARY"
