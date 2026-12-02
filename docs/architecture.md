@@ -14,7 +14,7 @@
 > *Mọi mô tả kiến trúc cũ đề cập việc trích xuất Blueprint trước confirmation, checkbox cam kết an ninh bắt buộc của người dùng, UI chọn variation modes, hoặc tự động approve khi fallback/revert đều là lịch sử/superseded bởi các quyết định trên.*
 
 > [!IMPORTANT]
-> **Ranh giới MVP vs Extension:** Tài liệu này chỉ mô tả các thành phần thuộc phạm vi MVP. Các tính năng mở rộng (PDF input, DOCX layout preservation, interactive difficulty adjustment, scoring rubrics, essay questions) được loại trừ rõ ràng khỏi phạm vi kiến trúc này.
+> **Ranh giới MVP vs Extension:** Tài liệu mô tả các thành phần MVP và luồng nhập PDF của PR #121. Bảo toàn bố cục DOCX, điều chỉnh độ khó trực tiếp, rubrics và đề tự luận nằm ngoài phạm vi này.
 
 > [!NOTE]
 > **Disclaimer về Validation:** Bộ kiểm tra tự động (VAL-01 đến VAL-03) chỉ đảm bảo tính đúng đắn về **cú pháp, logic phương án và miền xác định toán học**. Validator **KHÔNG** đảm bảo độ khó tương đương giữa các mã đề — đây là mục tiêu đánh giá thực nghiệm (empirical evaluation) thông qua phản hồi của giảng viên và khảo sát thực nghiệm.
@@ -112,7 +112,7 @@ flowchart TB
 | **FE-01** | **Auth & User State** | Đăng nhập Google OAuth qua Supabase Auth, lưu trữ/refresh JWT, điều hướng Protected Routes, hiển thị thông tin user. | UC01, UC02 |
 | **FE-02** | **Dashboard & History** | Danh sách đề thi đã lưu: ngày tạo, trạng thái (Draft → Reviewed → Exported). Cho phép xem lại, tải về hoặc **tái sử dụng phiên** (reuse session — bắt đầu phiên mới từ source đã xác nhận). | UC03 |
 | **FE-03** | **Analytics & Metrics View** | Thống kê: tổng số mã đề đã tạo, tỷ lệ duyệt lần đầu (*first-pass acceptance rate*), tần suất sinh lại câu (*regeneration frequency*). **Không** hiển thị "comparative time savings". | UC04 |
-| **FE-04** | **Stage 1: Document Ingestor** | Kéo thả upload file (`.docx`, `.tex`, `.md`) hoặc nhập text trực tiếp. **Chặn nhận file PDF** (Chỉ hỗ trợ xuất PDF, không nhận input PDF để đảm bảo độ chính xác bóc tách). Giới hạn MIME types cho phép và kích thước file tối đa. | UC05 |
+| **FE-04** | **Stage 1: Document Ingestor** | Chọn hoặc kéo thả một tệp DOCX/TeX/MD/PDF, hoặc nhập văn bản trực tiếp. Giới hạn tệp 10 MiB mặc định. PDF hỗ trợ đối soát kết quả sau khi mất kết nối. | UC05 |
 | **FE-05** | **Stage 1: Source Question Previewer & Confirmer** | Hiển thị danh sách câu hỏi và đáp án nguồn đã bóc tách bằng KaTeX ở chế độ chỉ đọc (Read-only), cho phép giảng viên kiểm tra độ chính xác của đề gốc. Toàn bộ cơ chế Blueprint được chuyển thành **hộp đen (black box)** ngầm phía sau: không hiển thị thẻ tham số/quy tắc và không có nút trích xuất lại Blueprint. Giảng viên chỉ có 1 thao tác chính: bấm **"Xác nhận đề gốc và tiếp tục"** để chuyển sang Stage 2. Cảnh báo an ninh được kiểm tra và ghi nhận âm thầm (silent audit) ở tầng server; không yêu cầu giảng viên tích checkbox acknowledgement. | UC05, UC06 |
 | **FE-06** | **Stage 2: Configurator** | Form cấu hình: chọn số lượng mã đề ($N \in \{1, 2, 3, 4\}$), hai tùy chọn xáo trộn độc lập (xáo trộn câu, xáo trộn đáp án) mặc định tắt (`false`/`false`), hỗ trợ 4 tổ hợp hợp lệ. Cơ chế biến thể (variation modes) là hộp đen do backend tự suy từ canonical Blueprint đã xác nhận, không hiển thị UI chọn modes. Validation phía client + server-side (BE-04). | UC07 |
 | **FE-07** | **Stage 3: Side-by-Side Reviewer** | Giao diện cốt lõi: so sánh song song **ánh xạ 1-1** (1-to-1 question mapping) giữa câu gốc và câu biến thể. Hiển thị **warning badges** từ `validation_report` cho các câu bị lỗi syntax/duplicate/domain. **KHÔNG** cho phép chỉnh sửa text thủ công trên câu sinh nhằm bảo toàn tính toàn vẹn của Blueprint. | UC09 |
@@ -129,7 +129,7 @@ flowchart TB
 | Mã | Tên Module | Mô tả & Trách nhiệm | Ánh xạ UC |
 | :--- | :--- | :--- | :--- |
 | **BE-01** | **API Router & Auth Middleware** | Điểm tiếp nhận request, kiểm tra JWT token (Supabase), xử lý CORS, phân quyền user. Tất cả endpoints sử dụng **async** (`async def`). | Tất cả |
-| **BE-02** | **Document Parsing Service** | Bóc tách câu hỏi, 4 phương án A/B/C/D, đáp án, và lời giải gốc (nếu có) từ file tải lên. Sử dụng `python-docx` (DOCX), regex/AST (LaTeX), parser (Markdown). **Chặn** file PDF ở tầng server (validate MIME + extension). Giới hạn kích thước file. | UC05 |
+| **BE-02** | **Document Parsing Service** | Bóc tách câu hỏi, 4 phương án A/B/C/D, đáp án, và lời giải gốc (nếu có) từ file tải lên. Sử dụng `python-docx` (DOCX), regex/AST (LaTeX), parser (Markdown). Với PDF, kiểm cấu trúc rồi gửi nguyên bytes tới Gemini Flash-Lite. Dùng chung tiền kiểm nội dung với 1–20 câu và bốn phương án A–D. | UC05 |
 | **BE-03** | **Source Confirmation & Auto-Blueprint Engine** | Vận hành động cơ Blueprint hộp đen theo ADR-0001 / Issue #44: Sau khi giảng viên kiểm tra bản xem trước và bấm xác nhận đề gốc (`POST /api/sessions/{session_id}/confirm-source`), hệ thống khóa dữ liệu đề nguồn, lưu snapshot source revision bền vững và kích hoạt AI-02 trích xuất Canonical Blueprint ngầm lưu vào `question_blueprints`. Trạng thái canonical Blueprint có thể là pending/running/ready/failed; chỉ khi canonical Blueprint sẵn sàng (ready) mới cho phép chuyển sang Stage 2 cấu hình sinh đề. Loại bỏ hoàn toàn việc trích xuất Blueprint trước confirmation và bỏ checkbox cam kết an ninh của người dùng. | UC06 |
 | **BE-04** | **Config Validator** | Kiểm tra tính hợp lệ **server-side** cho cấu hình sinh đề: $N \in \{1, 2, 3, 4\}$, hai tùy chọn xáo trộn (`shuffle_questions`, `shuffle_options`) độc lập với 4 tổ hợp hợp lệ (mặc định tắt `false`/`false`). Không lấy client-supplied variation modes làm nguồn quyết định (backend tự suy ra từ canonical Blueprint). Trả thông báo xung đột rõ ràng nếu cấu hình vi phạm ràng buộc. | UC07 |
 | **BE-05** | **Generation Orchestrator** | Điều phối luồng sinh $N \le 4$ mã đề: gửi prompt đến AI (AI-03, AI-04) → nhận kết quả → chuyển sang Validator (VAL-01..04) → kích hoạt Auto-retry nếu lỗi (1 lần ban đầu + tối đa 3 lần retry = 4 attempts). Khi hết 4 lần thử thất bại: KHÔNG trả draft AI lỗi. Hệ thống lấy đúng bản sao đề nguồn đã xác nhận (persisted confirmed source snapshot/revision) làm fallback, lưu candidate hiện hành với trạng thái `pending_review`, gán `has_warning=true`, mã `GENERATION_RETRIES_EXHAUSTED` và metadata nguồn fallback để giảng viên xem xét duyệt ở Stage 3 — KHÔNG tự động approved. Nếu nguồn thiếu đáp án hoặc lời giải bắt buộc cho downstream/export: fail-closed, chặn export. | UC08 |
@@ -142,6 +142,10 @@ flowchart TB
 ---
 
 ### 2.3. AI Service Layer (Gemini API Integration)
+
+Khi giáo viên bấm **Nạp nguồn** với PDF số hoặc scan/chụp, backend kiểm tra tệp rồi gửi toàn bộ bytes PDF qua Gemini API của Google để trích xuất câu hỏi. Model mặc định là `gemini-3.5-flash-lite` và nhận tài liệu inline. Bản gốc được lưu best effort vào bucket private của Supabase sau khi câu nguồn đã commit. Log sử dụng kết quả và mã lỗi, tránh ghi bytes, nội dung đề, tên tệp gốc và khóa API.
+
+Phiên bản đầu chưa có thông báo hoặc bước xác nhận riêng về việc gửi PDF tới Google. Ghi nhận việc xem xét bổ sung thông báo hoặc xác nhận khi dự án rà soát luồng dữ liệu người dùng trong phiên bản sau. [Contract ingestion](api/ingestion-endpoints.md)
 
 | Mã | Tên Module | Mô tả & Trách nhiệm | Ánh xạ UC |
 | :--- | :--- | :--- | :--- |
@@ -216,7 +220,7 @@ Mỗi câu hỏi được validate sẽ sinh ra một `validation_report` (JSONB
 
 | Bucket | Trách nhiệm | Chính sách |
 | :--- | :--- | :--- |
-| **`exam-raw-files`** | File gốc tải lên (`.docx`, `.tex`, `.md`). | RLS: chỉ user sở hữu session mới truy cập. **Chặn MIME PDF.** |
+| **`exam-raw-files`** | Bucket fallback cho file gốc tải lên khi thiếu `exam-sources`. | RLS theo quyền sở hữu session. Kiểm MIME và giới hạn thực tế của bucket khi triển khai PDF. |
 | **`exam-export-bundles`** | Gói PDF/ZIP thành phẩm sẵn sàng tải về. | RLS: chỉ user sở hữu session mới truy cập. **Retention policy:** tự động xóa sau **90 ngày kể từ ngày tạo file (`created_at`)** (cấu hình lifecycle rule). |
 
 #### 2.6.3. Bảo mật — Row Level Security (RLS)
@@ -423,6 +427,8 @@ isomorphic-exam-synthesizer/
 ---
 
 ## 4. Luồng dữ liệu end-to-end (Data Flow Summary)
+
+Với PDF, backend gửi toàn bộ tệp tới Google sau khi kiểm cấu trúc và nhận bản chép JSON. Nếu toàn bộ đề hợp lệ, backend thay câu nguồn và ghi biên nhận nguyên tử. Trình duyệt đọc preview theo revision. Khi mất phản hồi, giáo viên có thể đối soát để xác định commit hoặc đóng lượt cũ. Blueprint bắt đầu sau xác nhận đề nguồn.
 
 ```mermaid
 sequenceDiagram

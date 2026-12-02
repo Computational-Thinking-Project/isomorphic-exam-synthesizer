@@ -2,19 +2,20 @@
 
 Enforces:
 - Path Traversal prevention on uploaded filenames
-- Allowed extension verification (.docx, .tex, .md)
+- Allowed extension verification (.docx, .tex, .md, .pdf)
 - File size check (default <= 10MB)
 - Magic bytes and zip structure validation for DOCX
 - Anti-Zip Bomb decompression limit check (<= 50MB uncompressed)
 - Secure Supabase Storage upload with prefix {session_id}/{uuid}_{clean_name}
 """
 
+import asyncio
 import io
 import logging
 import re
 import uuid
 import zipfile
-from typing import Any, Optional, cast
+from typing import Optional
 
 from fastapi import HTTPException, status
 from supabase import Client
@@ -23,7 +24,7 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-ALLOWED_EXTENSIONS: set[str] = {".docx", ".tex", ".md"}
+ALLOWED_EXTENSIONS: set[str] = {".docx", ".tex", ".md", ".pdf"}
 DOCX_MAGIC_BYTES: bytes = b"PK\x03\x04"
 MAX_DOCX_UNCOMPRESSED_SIZE: int = 50 * 1024 * 1024  # 50MB limit against zip bombs
 DEFAULT_STORAGE_BUCKET: str = "exam-sources"
@@ -63,7 +64,7 @@ def validate_file_security(filename: str, file_bytes: bytes) -> str:
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported file format '{ext}'. Only .docx, .tex, and .md files are accepted.",
+            detail=f"Unsupported file format '{ext}'. Only .docx, .tex, .md, and .pdf files are accepted.",
         )
 
     # 2. File size check (raw upload size)
@@ -141,6 +142,9 @@ def validate_file_security(filename: str, file_bytes: bytes) -> str:
                 detail=f"Invalid {ext} file: content is not valid UTF-8 text.",
             ) from exc
 
+    if ext == ".pdf" and not file_bytes.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="Invalid PDF header.")
+
     return ext
 
 
@@ -151,6 +155,8 @@ async def upload_exam_file_to_storage(
     file_bytes: bytes,
     content_type: Optional[str] = None,
     bucket_name: str = DEFAULT_STORAGE_BUCKET,
+    *,
+    pdf_operation_id: uuid.UUID | None = None,
 ) -> Optional[str]:
     """Upload validated exam file to Supabase Storage with prefix {session_id}/{uuid}_{clean_name}.
 
@@ -164,6 +170,8 @@ async def upload_exam_file_to_storage(
 
     clean_name = sanitize_filename(filename)
     unique_key = f"{uuid.uuid4().hex[:8]}_{clean_name}"
+    if pdf_operation_id is not None:
+        unique_key = f"{pdf_operation_id}.pdf"
     storage_path = f"{clean_session_id}/{unique_key}"
 
     # Determine safe MIME type derived strictly from validated extension (FIX-17)
@@ -172,25 +180,36 @@ async def upload_exam_file_to_storage(
         ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
         ".tex": ["application/x-tex", "text/x-tex", "text/plain"],
         ".md": ["text/markdown", "text/x-markdown", "text/plain"],
+        ".pdf": ["application/pdf"],
     }
     default_mime = {
         ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         ".tex": "application/x-tex",
         ".md": "text/markdown",
+        ".pdf": "application/pdf",
     }.get(ext, "application/octet-stream")
 
     final_content_type = default_mime
     if content_type and ext in allowed_mimes and content_type.lower() in allowed_mimes[ext]:
         final_content_type = content_type.lower()
 
+    def upload(bucket: str) -> None:
+        db.storage.from_(bucket).upload(
+            path=storage_path,
+            file=file_bytes,
+            file_options={"content-type": final_content_type, "upsert": "true"},
+        )
+
+    async def upload_to(bucket: str) -> None:
+        if pdf_operation_id is not None:
+            await asyncio.to_thread(upload, bucket)
+        else:
+            upload(bucket)
+
     try:
         # Attempt upload to primary bucket (exam-sources), fallback only if bucket not found
         try:
-            db.storage.from_(bucket_name).upload(
-                path=storage_path,
-                file=file_bytes,
-                file_options={"content-type": final_content_type, "upsert": "true"},
-            )
+            await upload_to(bucket_name)
         except Exception as primary_exc:
             err_msg = str(primary_exc).lower()
             status_code = getattr(primary_exc, "status_code", getattr(primary_exc, "code", None))
@@ -210,16 +229,18 @@ async def upload_exam_file_to_storage(
             )
             if is_404 and not is_forbidden_or_timeout:
                 # Try fallback bucket only when primary bucket is missing
-                db.storage.from_("exam-raw-files").upload(
-                    path=storage_path,
-                    file=file_bytes,
-                    file_options=cast(Any, {"content-type": final_content_type, "upsert": "true"}),
-                )
+                await upload_to("exam-raw-files")
             else:
                 raise primary_exc
-        logger.info("Successfully uploaded exam file to storage: %s", storage_path)
+        if pdf_operation_id is not None:
+            logger.info("PDF source storage completed.")
+        else:
+            logger.info("Successfully uploaded exam file to storage: %s", storage_path)
         return storage_path
     except Exception as exc:
+        if pdf_operation_id is not None:
+            logger.warning("PDF source storage unavailable.")
+            return None
         logger.warning(
             "Could not upload file to Supabase storage (%s): %s. Continuing with ingestion.",
             storage_path,

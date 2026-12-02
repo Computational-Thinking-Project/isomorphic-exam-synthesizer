@@ -4,6 +4,7 @@ import asyncio
 import logging
 import re
 from typing import Any, Dict, List, Optional, cast
+from uuid import UUID
 
 import httpcore
 import httpx
@@ -129,6 +130,44 @@ def is_database_rollback_evidence(exc: BaseException) -> bool:
         cur = getattr(cur, "__cause__", None) or getattr(cur, "__context__", None)
 
     return False
+
+
+async def apply_pdf_ingest(
+    db: Client,
+    session_id: str,
+    actor_id: str,
+    operation_id: UUID,
+    revision: UUID,
+    *,
+    file_sha256: str | None = None,
+    questions: list[ParsedQuestionItem] | None = None,
+) -> dict[str, Any]:
+    params = {
+        "p_session_id": session_id,
+        "p_actor_id": actor_id,
+        "p_operation_id": str(operation_id),
+        "p_expected_revision": str(revision),
+        "p_file_sha256": file_sha256,
+        "p_questions": [q.model_dump() for q in questions] if questions is not None else None,
+    }
+    try:
+        result = await asyncio.wait_for(
+            asyncio.to_thread(lambda: db.rpc("apply_pdf_ingest", params).execute()),
+            timeout=5,
+        )
+    except APIError as exc:
+        if str(exc.code) == "P0002":
+            raise HTTPException(404, "Session not found") from None
+        logger.warning("PDF ingest RPC returned a database error.")
+        raise HTTPException(503, "Could not verify PDF ingestion outcome") from None
+    except TimeoutError:
+        raise HTTPException(504, "Could not verify PDF ingestion outcome") from None
+    except Exception:
+        logger.warning("PDF ingest RPC transport unavailable.")
+        raise HTTPException(503, "Could not verify PDF ingestion outcome") from None
+    if not isinstance(result.data, dict):
+        raise HTTPException(503, "Could not verify PDF ingestion outcome")
+    return cast(dict[str, Any], result.data)
 
 
 async def replace_source_questions_atomically(
