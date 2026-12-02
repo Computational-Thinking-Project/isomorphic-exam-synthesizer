@@ -177,9 +177,6 @@ export default function Stage2ConfigCard({
                   <span className="s04-source-count">{summary.questions} câu đã xác nhận</span>
                 </div>
               </div>
-              <p>
-                Chọn số lượng mã đề cần tạo từ bộ nguồn gồm {summary.questions} câu Đại số.
-              </p>
             </div>
 
             <div className="s04-divider" />
