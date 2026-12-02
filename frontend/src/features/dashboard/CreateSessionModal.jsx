@@ -60,6 +60,7 @@ export default function CreateSessionModal({
         clearTimeout(timer);
         controller.cancel();
         if (trigger?.isConnected) trigger.focus();
+        else document.querySelector?.('#library-heading')?.focus({ preventScroll: true });
       };
     }
     controller.cancel();

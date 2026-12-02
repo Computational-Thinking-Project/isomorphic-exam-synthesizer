@@ -1,0 +1,25 @@
+
+> ui-walkthrough_v2@1.0.0 verify
+> node scripts/verify-walkthrough.mjs
+
+FAIL: Found middle dot (U+00B7) in plans\s06-mirror-card-20261130\COMPLETION_PLAN.md
+PASS: Embedded PNG data URIs in PREVIEW.html = 12
+PASS: PREVIEW contains no Blender runtime or embedded GLB.
+PASS: All 33 alpha frames and endpoint poses embedded with verified hashes; no opaque MP4.
+node:fs:441
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: ENOENT: no such file or directory, open 'E:\HCMUS\Tu_duy_tinh_toan\project\isomorphic-exam-synthesizer\docs\ui-walkthrough_v2\reviews\asset-prune-20261129\retired-ui-v003-manifest.json'
+    at Object.readFileSync (node:fs:441:20)
+    at file:///E:/HCMUS/Tu_duy_tinh_toan/project/isomorphic-exam-synthesizer/docs/ui-walkthrough_v2/scripts/verify-walkthrough.mjs:159:33
+    at ModuleJob.run (node:internal/modules/esm/module_job:345:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:665:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\docs\\ui-walkthrough_v2\\reviews\\asset-prune-20261129\\retired-ui-v003-manifest.json'
+}
+
+Node.js v22.20.0

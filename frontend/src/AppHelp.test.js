@@ -126,6 +126,7 @@ test('an authenticated teacher can open Help from the library and return there',
   const container = await mount(t, '/dashboard');
   assert.equal(container.querySelector('h1').textContent, 'Thư viện đề');
   const before = { auth: [...authCalls], requests: [...requests] };
+  await act(async () => container.querySelector('button[aria-label="Mở menu điều hướng"]').click());
   await clickLink(container, '/help');
   assert.equal(container.querySelector('output').textContent, '/help');
   assert.equal(container.querySelector('a[href="/dashboard"]').textContent, 'Về Thư viện đề');
