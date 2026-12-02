@@ -4,7 +4,7 @@
 - **Phụ trách:** Quỳnh (`@nhatquynh1107`) backend/DB, Hùng (`@benalexx007`) frontend và tích hợp. Duy review migration Q05. Dự phòng `TBD`.
 - **Nhánh:** `feat/ext-04-bank-finalize` → `dev`. Base ghép [`2190c0e`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/commit/2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683) gồm #112. Duy đã Approve `905b105` trước khi ghép. [Review #114](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#pullrequestreview-6110580062)
 - **Workflow:** [v0.1 proposed + INPUT-20261109 tại `7b7387f`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/7b7387f/docs/review/WORKFLOW.md). M2/Draft 26/11, code từ 27/11 cho phần đủ input, báo kết quả tối 01/12/2026. ETA hoàn tất và ETA từng bàn giao chờ owner xác nhận.
-- **Trạng thái:** Đã ghép #112 và kiểm backend local với `029d`/`030`/`031`. DB/PostgREST đích và Export G5 còn chờ. Q-BANK-01 đang ở bước chốt contract Dashboard với Hùng.
+- **Trạng thái:** Đã ghép #112 và kiểm backend local với `029d`/`030`/`031`. DB/PostgREST đích và Export G5 còn chờ. Q-BANK-01 đã đủ contract để triển khai backend Dashboard riêng.
 
 ## Mình cần làm gì?
 
@@ -28,7 +28,17 @@ Bảng này là nơi tổng hợp input của EXT-04. Các producer/consumer rep
 | [F-018](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7225114873) | Quỳnh ↔ Hùng | **Integrated local tại `33b5afd` với UI #124 `d4d193b` chứa caller #122 `7f4bab2`.** Bảy ca F-018 trên Chrome/FastAPI/PostgreSQL 15 cô lập đạt, gồm reload, mất response và `401` sau commit. Fixture Auth và adapter DB. Q05 còn mở trên môi trường chung. [Bàn giao #124](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7299217804) · [Bằng chứng](#kiểm-ghép-f-018-với-122) | Kiểm UI trên môi trường đích trước khi bật cờ |
 | [Q07](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/111#issuecomment-7222276147) | Duy → Quỳnh. DB owner xác minh effective ownership | **Accepted**. DELETE route gọi RPC giữ khóa phiên, dùng `public._review_recover_expired_locked(uuid)`. Clone EXT dùng RPC tạo nháp nguyên tử. Chờ kiểm effective owner/PostgREST trên DB đích theo Q05. [Contract tại `8fb21e6`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/8fb21e6f7e50cd241d0df1543389c2749130bda3/docs/api/review-rpc-contract.md#q07-private-recovery-for-ext-04-delete) | Rollout DELETE/recovery |
 | [Q05](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7253063641) | Quỳnh, Duy, Tâm, Đạt và DB owner | Duy xác nhận DB đích đã áp tới `029c`. `029d` có trong `dev@2190c0e` và đã ghép kiểm local với `030`/`031`. Duy/DB owner còn xác nhận `029d` trên đích, đối chiếu ACL/backfill và kiểm PostgREST khi chuyển caller. [M5 của Duy](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7270506206) | Rollout EXT-04 |
-| [Q-BANK-01](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7299217804) | Quỳnh ↔ Hùng | **Đề xuất chờ xác nhận.** `GET /api/sessions?bucket=drafts` chỉ đọc lượt chưa duyệt của owner, lọc trước phân trang và trả `display_name` riêng. Đổi tên qua PATCH draft metadata hiện có. | Lượt triển khai Dashboard riêng |
+| [Q-BANK-01](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416) | Quỳnh → Hùng | **Accepted cho triển khai.** Hai bên thống nhất danh sách nháp theo owner, lọc trước đếm/phân trang, thứ tự ổn định và đổi tên theo ID bằng PATCH metadata hiện có. [Xác nhận của Hùng](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7318670030). | Backend bàn giao contract và SHA trước khi Hùng nối Dashboard. ETA chưa xác nhận. |
+
+## Q-BANK-01 · Dashboard nháp
+
+- Follow-up `feat/ext-04-dashboard-drafts` → `dev`. Baseline `d12aa18`; đối chiếu UI ở [#124 tại `847676d`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/847676dbbd0d1988be710a16318581e012da6b6c/docs/tasks/EXT04_BANK_PLAN.md). Quỳnh phụ trách backend, Hùng nhận contract và kiểm UI. Q05 và nghiệm thu hosted theo luồng hiện có.
+
+| File | Input | Mục đích | Output và cách kiểm |
+|---|---|---|---|
+| `backend/app/models/schemas.py`, `backend/app/api/routes/sessions.py` | Q-BANK-01 và cờ EXT-04 hiện có | Thêm `bucket=drafts`, lọc owner và lượt chưa duyệt trước count/range, đọc tên theo ID trên trang. | Mỗi nháp có `display_name` và fallback title. Caller bỏ `bucket` nhận shape cũ. Kiểm status, phân trang ổn định và cờ bằng API tests. |
+| `backend/app/api/routes/sessions.py`, migration `030` (dùng lại) | PATCH metadata và khóa phiên hiện có | Đổi riêng `new_display_name` theo `session_id`. | Tiêu đề in, metadata và tên bộ nguồn giữ nguyên. Kiểm PATCH, quyền owner, lượt đã duyệt, append và xóa tên riêng trên PostgreSQL cô lập. |
+| `docs/api/dashboard-drafts-contract.md`, `docs/change_log.md` | Kết quả triển khai và kiểm | Ghim mô tả, ví dụ và phạm vi bàn giao. | Bàn giao head backend và permalink contract tại thread Q-BANK-01 của #124 để Hùng kiểm mở danh sách, đổi tên và tải lại. |
 
 ## Mẫu I-EXT-02 để lập plan
 
