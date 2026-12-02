@@ -8,7 +8,7 @@
     "dev": "node ../../frontend/node_modules/vite/bin/vite.js --config vite.config.mjs --open /app.html",
     "build": "node scripts/make-portable.mjs",
     "verify": "node scripts/verify-walkthrough.mjs",
-    "test:paper-motion": "node --test scripts/test-paper-playback.mjs scripts/test-source-ui.mjs scripts/test-s04-ui.mjs scripts/test-config-motion.mjs scripts/test-config-video.mjs"
+    "test:paper-motion": "node --test scripts/test-paper-playback.mjs scripts/test-source-ui.mjs scripts/test-s04-ui.mjs scripts/test-s05-ui.mjs scripts/test-config-motion.mjs scripts/test-config-video.mjs"
   },
   "dependencies": {
     "framer-motion": "^11.18.2"

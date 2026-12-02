@@ -66,8 +66,8 @@ export default function AtelierStage({
     if (screen === 'S02') lastLibraryReady.current = libraryReady;
     else if (screen !== 'S03') lastLibraryReady.current = false;
   }, [screen, screenKey, libraryReady]);
-  const isWarmDesk = screen === 'S04' || screen === 'S05' || screen === 'SUMMARY';
-  const showFlowHeader = screen === 'S04' || screen === 'S05' || screen === 'SUMMARY';
+  const isWarmDesk = screen === 'S04' || screen === 'SUMMARY';
+  const showFlowHeader = screen === 'S04' || screen === 'SUMMARY';
   const showPersistentBrand = screen === 'S00' || screen === 'S01' || screen === 'S02';
 
   let logoAnimate = {
@@ -110,8 +110,8 @@ export default function AtelierStage({
           } transition-colors duration-500`}
         >
           <div className="relative w-full h-full overflow-hidden">
-            {/* Ambient Background Layer (Studio Lighting, Hairlines & Shared Hero Spiral) */}
-          {screen !== 'S04' && <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+          {/* Ambient Background Layer (Studio Lighting, Hairlines & Shared Hero Spiral) */}
+          {screen !== 'S04' && screen !== 'S05' && <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
             <motion.div
               aria-hidden="true"
               className="pointer-events-none absolute rounded-full"
@@ -245,9 +245,7 @@ export default function AtelierStage({
                     <span>
                       {screen === 'S04'
                         ? 'Quay lại đề gốc'
-                        : screen === 'S05'
-                          ? 'Thư viện đề'
-                          : 'Quay lại tiến độ'}
+                        : 'Quay lại S05'}
                     </span>
                   </button>
 

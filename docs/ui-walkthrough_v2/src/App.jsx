@@ -8,6 +8,10 @@ import S03Source from './screens/S03Source.jsx';
 import S04Config from './screens/S04Config.jsx';
 import { normalizeVersions } from './screens/s04ConfigModel.js';
 import S05Progress from './screens/S05Progress.jsx';
+import {
+  createMockReadinessPayload,
+  normalizeS05Scenario,
+} from './screens/s05MirroringModel.js';
 import S05CompleteSummary from './screens/S05CompleteSummary.jsx';
 import { getNavDirection } from './styles/motionTokens.js';
 
@@ -16,7 +20,7 @@ function readInitialConfig() {
     return {
       screen: 'S00',
       versions: 2,
-      scenario: 'streaming',
+      scenario: 'script',
       mode: 'uploaded',
       loginState: 'default',
       empty: false,
@@ -28,7 +32,7 @@ function readInitialConfig() {
   const validScreens = new Set(['S00', 'S01', 'S02', 'S03', 'S04', 'S05', 'SUMMARY']);
   const screen = validScreens.has(rawScreen) ? rawScreen : 'S00';
   const versions = normalizeVersions(params.get('versions') ?? 2);
-  const scenario = params.get('scenario') || 'streaming';
+  const scenario = normalizeS05Scenario(params.get('scenario') || 'script');
   const mode = params.get('mode') || 'uploaded';
   const loginState = params.get('state') || 'default';
   const empty = params.get('empty') === '1';
@@ -45,6 +49,7 @@ export default function App() {
   const [replayNonce, setReplayNonce] = useState(0);
   const [numVersions, setNumVersions] = useState(initial.versions);
   const [s05Scenario, setS05Scenario] = useState(initial.scenario);
+  const [s05Readiness, setS05Readiness] = useState({ isReady: false });
   const [s03Mode, setS03Mode] = useState(initial.mode);
   const [examMeta, setExamMeta] = useState({
     title: 'Ôn tập Đại số',
@@ -52,13 +57,15 @@ export default function App() {
     questionCount: 5,
   });
   const [reviewSummary, setReviewSummary] = useState({
-    doneCount: initial.versions <= 2 ? 6 : 12,
+    readyPerVersion: 3,
+    doneCount: initial.versions * 3,
     totalCount: initial.versions * 5,
   });
 
   function navigate(targetScreen, options = {}) {
     setNavigation({ ...options, from: screen, instant: Boolean(options.instant) });
     setDirection(getNavDirection(screen, targetScreen));
+    setS05Readiness({ isReady: false });
     setScreen(targetScreen);
     setReplayNonce((n) => n + 1);
   }
@@ -127,7 +134,8 @@ export default function App() {
           onBackToLibrary={() => navigate('S02')}
           onStartGeneration={(n) => {
             setNumVersions(n);
-            setS05Scenario('auto');
+            setS05Scenario('script');
+            setS05Readiness({ isReady: false });
             navigate('S05');
           }}
         />
@@ -138,10 +146,12 @@ export default function App() {
         <S05Progress
           key={`s05-${replayNonce}`}
           numVersions={numVersions}
+          questionCount={examMeta.questionCount}
           scenario={s05Scenario}
+          readiness={s05Readiness}
           onBackToLibrary={() => navigate('S02')}
-          onStartReview={({ doneCount, totalCount }) => {
-            setReviewSummary({ doneCount, totalCount });
+          onReadyForReview={({ readyPerVersion, doneCount, totalCount }) => {
+            setReviewSummary({ readyPerVersion, doneCount, totalCount });
             navigate('SUMMARY');
           }}
         />
@@ -152,6 +162,7 @@ export default function App() {
         key={`summary-${replayNonce}`}
         examTitle={examMeta.title}
         numVersions={numVersions}
+        readyPerVersion={reviewSummary.readyPerVersion}
         doneCount={reviewSummary.doneCount}
         totalCount={reviewSummary.totalCount}
         onBackToProgress={() => navigate('S05')}
@@ -179,8 +190,17 @@ export default function App() {
         s05Scenario={s05Scenario}
         onNavigate={navigate}
         onSelectVersions={(n) => setNumVersions(n)}
-        onSelectScenario={(sc) => setS05Scenario(sc)}
-        onReplay={() => setReplayNonce((n) => n + 1)}
+        onSelectScenario={(sc) => {
+          setS05Readiness({ isReady: false });
+          setS05Scenario(normalizeS05Scenario(sc));
+        }}
+        onTriggerS05Ready={() =>
+          setS05Readiness(createMockReadinessPayload(numVersions, examMeta.questionCount))
+        }
+        onReplay={() => {
+          setS05Readiness({ isReady: false });
+          setReplayNonce((n) => n + 1);
+        }}
       />
     </>
   );

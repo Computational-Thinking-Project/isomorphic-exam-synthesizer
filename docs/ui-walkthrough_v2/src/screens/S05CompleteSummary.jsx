@@ -1,16 +1,12 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, CheckCircle2, FolderOpen } from 'lucide-react';
-import rollerLoupeImg from '../../assets/s05/s05-brass-roller-loupe.png';
-import {
-  bezelSettleVariants,
-  CTA_LAYOUT_TRANSITION,
-  propTopRightVariants,
-} from '../styles/motionTokens.js';
+import { bezelSettleVariants, CTA_LAYOUT_TRANSITION } from '../styles/motionTokens.js';
 
 export default function S05CompleteSummary({
   examTitle = 'Ôn tập Đại số',
   numVersions = 2,
+  readyPerVersion = 3,
   doneCount = 6,
   totalCount = 10,
   onBackToProgress,
@@ -20,14 +16,6 @@ export default function S05CompleteSummary({
 
   return (
     <div className="relative w-full h-full flex items-center justify-center px-[24px] pt-[56px] pb-[24px]">
-      <motion.img
-        variants={propTopRightVariants}
-        src={rollerLoupeImg}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none select-none absolute right-[clamp(12px,1.8vw,28px)] top-[clamp(8px,1.2vh,16px)] w-[clamp(176px,17.5vw,264px)] max-h-[24vh] object-contain z-0 opacity-90"
-      />
-
       <motion.div
         variants={bezelSettleVariants}
         className="w-full max-w-[640px] rounded-[28px] bg-[#efe8d9] border border-[#1d1813]/10 p-[8px] shadow-[0_6px_18px_rgba(138,110,78,0.12),0_24px_56px_rgba(51,41,32,0.14)] z-10"
@@ -42,13 +30,16 @@ export default function S05CompleteSummary({
                 SẴN SÀNG CHUYỂN SANG DUYỆT ĐỀ (S06)
               </span>
               <h1 className="mt-[4px] mb-0 text-[clamp(24px,2vw,28px)] leading-[1.2] font-bold text-[#1d1813]">
-                Hoàn tất thử nghiệm luồng S00 đến S05
+                Hoàn tất chờ chuẩn bị trên S05 Glass Mirroring
               </h1>
             </div>
           </div>
 
           <p className="m-0 text-[15px] leading-[1.6] text-[#48443b]">
-            Bộ đề <strong>{examTitle}</strong> đã ghi nhận <strong>{doneCount}/{totalCount}</strong> câu biến thể qua {numVersions} mã đề (<strong>{codes.join(', ')}</strong>). Màn hình Đối chiếu và Duyệt cặp câu (S06) đang chờ ghép giao diện mới ở đợt tiếp theo.
+            Bộ đề <strong>{examTitle}</strong> đã nhận tín hiệu giả lập đủ{' '}
+            <strong>{readyPerVersion} câu đầu mỗi mã</strong> ({doneCount}/{totalCount} biến thể
+            qua {numVersions} mã đề: <strong>{codes.join(', ')}</strong>). Màn hình Đối chiếu và
+            Duyệt cặp câu (S06) đang chờ ghép giao diện tiếp theo.
           </p>
 
           <div className="rounded-[14px] bg-[#f7f3e8] border border-[#1d1813]/10 p-[16px] flex flex-wrap gap-[10px]">
@@ -71,7 +62,7 @@ export default function S05CompleteSummary({
               className="rounded-full bg-[#efe8d9] hover:bg-[#e5dccb] px-[20px] py-[11px] inline-flex items-center gap-[8px] text-[14px] font-semibold text-[#1d1813] border-0 cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-[15px] h-[15px]" />
-              <span>Quay lại S05 Tiến độ</span>
+              <span>Quay lại S05 Glass Mirroring</span>
             </button>
 
             <motion.button

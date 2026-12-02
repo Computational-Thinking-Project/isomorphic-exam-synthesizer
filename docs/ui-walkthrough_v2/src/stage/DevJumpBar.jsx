@@ -7,8 +7,8 @@ const SCREEN_LIST = [
   { id: 'S02', label: 'S02 Library' },
   { id: 'S03', label: 'S03 Source' },
   { id: 'S04', label: 'S04 Config' },
-  { id: 'S05', label: 'S05 Progress' },
-  { id: 'SUMMARY', label: 'Đích S05' },
+  { id: 'S05', label: 'S05 Mirroring' },
+  { id: 'SUMMARY', label: 'Đích S06' },
 ];
 
 export default function DevJumpBar({
@@ -18,6 +18,7 @@ export default function DevJumpBar({
   onNavigate,
   onSelectVersions,
   onSelectScenario,
+  onTriggerS05Ready,
   onReplay,
 }) {
   const [open, setOpen] = useState(false);
@@ -112,31 +113,49 @@ export default function DevJumpBar({
             </div>
 
             {screen === 'S05' && (
-              <div className="flex items-center justify-between gap-[6px]">
-                <span className="text-[12px] font-medium text-[#5c5346]">Kịch bản S05:</span>
-                <div className="flex flex-wrap gap-[4px] justify-end">
-                  {[
-                    { id: 'auto', label: 'Chạy tự động' },
-                    { id: 'starter', label: '0/10' },
-                    { id: 'streaming', label: 'Đang sinh' },
-                    { id: 'partial', label: 'Thiếu câu' },
-                    { id: 'complete', label: '100%' },
-                  ].map((sc) => (
-                    <button
-                      key={sc.id}
-                      type="button"
-                      onClick={() => onSelectScenario(sc.id)}
-                      className={`rounded-[7px] px-[8px] py-[4px] text-[12px] font-semibold border cursor-pointer ${
-                        s05Scenario === sc.id
-                          ? 'bg-[#9a5b25] text-[#fbf7ee] border-[#9a5b25]'
-                          : 'bg-[#f7f3e8] text-[#48443b] border-[#1d1813]/10 hover:bg-[#efe8d9]'
-                      }`}
-                    >
-                      {sc.label}
-                    </button>
-                  ))}
+              <>
+                <div className="flex items-center justify-between gap-[6px]">
+                  <span className="text-[12px] font-medium text-[#5c5346]">Kịch bản S05:</span>
+                  <div className="flex flex-wrap gap-[4px] justify-end">
+                    {[
+                      { id: 'script', label: 'Kịch bản chạy' },
+                      { id: 'running', label: 'Running' },
+                      { id: 'step-complete', label: 'Hoàn tất bước' },
+                      { id: 'waiting-long', label: 'Chờ lâu' },
+                      { id: 'error', label: 'Mẫu lỗi' },
+                    ].map((sc) => (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        onClick={() => onSelectScenario(sc.id)}
+                        className={`rounded-[7px] px-[8px] py-[4px] text-[12px] font-semibold border cursor-pointer ${
+                          s05Scenario === sc.id
+                            ? 'bg-[#9a5b25] text-[#fbf7ee] border-[#9a5b25]'
+                            : 'bg-[#f7f3e8] text-[#48443b] border-[#1d1813]/10 hover:bg-[#efe8d9]'
+                        }`}
+                      >
+                        {sc.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+
+                <div className="flex items-center justify-between gap-[6px] border-t border-[#1d1813]/10 pt-[8px]">
+                  <span className="text-[12px] font-medium text-[#5c5346]">Dữ liệu S06 (tách riêng):</span>
+                  <button
+                    type="button"
+                    disabled={s05Scenario === 'error'}
+                    onClick={() => onTriggerS05Ready?.()}
+                    className={`rounded-[7px] px-[9px] py-[5px] text-[12px] font-semibold border transition-colors ${
+                      s05Scenario === 'error'
+                        ? 'bg-[#efe8d9] text-[#6f685b] border-[#1d1813]/10 cursor-not-allowed opacity-70'
+                        : 'bg-[#304c9d] text-[#fbf7ee] border-[#304c9d] hover:bg-[#263f86] cursor-pointer'
+                    }`}
+                  >
+                    Giả lập đủ 2–3 câu đầu → S06
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>

@@ -20,9 +20,9 @@ S03->S04 dùng riêng MP4v002 encode từ frame polish, dưới DOM; không impo
 | S03/S04 posters | `s03-s04/ui-v001/pose-0000.webp` và `pose-0224.webp`, RGB1440×810; cuối dùng chung Default/Max/Confirm | 2 WebP |
 | S03->S04 motion | `s03-s04/ui-video-v002/motion.mp4`, H2641440×810/30fps/225frame/7,5s,3.135.298bytes, khôngaudio | 1 MP4 |
 | S04 fallback | `assets/s04/s04-incoming-algebra-paper.png`, `s04-roller-fanning-paper.png` | 2 PNG RGBA gốc Figma |
-| S05 và Summary | `assets/s05/s05-brass-roller-loupe.png`, `s05-bottom-action-ribbon.png`, `dial-3d-{starter,streaming,complete,partial}.png` | 6 PNG |
+| S05 Glass Mirroring | `assets/s05/s05-paper-through-glass.png`, `s05-assets.json` | 1 PNG RGBA tĩnh + 1 manifest |
 
-Tổng **142 binary nhúng**:129WebP,11PNG,1SVG,1MP4. Hai PNG giấy gốc vẫn giữ trong
+Tổng **137 binary nhúng**: 129 WebP, 6 PNG, 1 SVG, 1 MP4 (cộng các manifest JSON). Hai PNG giấy gốc vẫn giữ trong
 nhánh fallback cũ của FlowPaperLayer; không còn là canonical endpoint S02.
 Frame0000 ở bản960 và1440 phục vụ hai kích thước khác nhau, không xóa như bản trùng.
 `src/stage/paperAssets.js` ánh xạ đúng33frame; `FlowPaperLayer.jsx` phát canvas.
@@ -142,7 +142,8 @@ Pipeline đang giữ: `refine-paper-alpha-v002.mjs`, `retouch-paper-watermark-v0
 
 ## Đã loại bỏ (cập nhật 02/12/2026)
 
-- **Đợt 02/12/2026 (S00-S04 runtime-only):** xóa toàn bộ các thư mục nguồn trung gian, frame dư và bản backup cho S00-S04 để chỉ giữ đúng 142 binary runtime mà code đang dùng (cùng manifest tương ứng) và giữ nguyên `assets/s05/`, `assets/brand/`:
+- **Đợt S05 Glass Mirroring (02/12/2026):** thay 6 PNG S05 tiến độ cũ (`dial-3d-{starter,streaming,complete,partial}.png`, `s05-brass-roller-loupe.png`, `s05-bottom-action-ribbon.png`) bằng 1 poster RGBA tĩnh `assets/s05/s05-paper-through-glass.png` (`1848×851`, `1.348.909` bytes, `SHA256: ab875346ce88c2237a6fc97cfe328ff383c62817bfe1bc9513dc1a2f7a5e8c2a`) và manifest [s05-assets.json](assets/s05/s05-assets.json) đối chiếu node Figma `242:857`. Chưa có loop giấy xuyên gương thật.
+- **Đợt 02/12/2026 (S00-S04 runtime-only):** xóa toàn bộ các thư mục nguồn trung gian, frame dư và bản backup cho S00-S04 để chỉ giữ đúng runtime assets hiện hành (cùng manifest tương ứng) và giữ lại phần asset S05, brand:
   - Đã xóa: `s01-s02/frames-v001/` (300 file), `s01-s02/frames-clean-v002/` (300 file), 33 file nguồn dư trong `s01-s02/frames-alpha-v001/` (chỉ giữ `frame-0000.webp`), `s02-s03/frames-v001/` (300 file), `s02-s03/frames-alpha-v001/` (301 file), `s02-s03/ui-alpha-v004-with-wm/` (94 file backup), `s03-s04/frames-clean-v002/` (301 file), 238 frame không nhúng trong `s03-s04/ui-v001/` (chỉ giữ `pose-0000.webp`, `pose-0239.webp` và `manifest.json`), và 3 PNG nguồn cũ (`s03-prism-and-ribbon.png`, `s04-brass-101-cluster.png`, `s04-fanning-exam-ribbons.png`).
   - Đã xóa cục bộ thư mục `reviews/` (nằm ngoài tracked repo).
 

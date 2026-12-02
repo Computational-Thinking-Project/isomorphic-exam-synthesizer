@@ -14,7 +14,9 @@ hai PNG S04 làm fallback nếu bộ motion lỗi. Đã nối S03->S04 từ fram
 video native1440×810/225frame/30fps/7,5s. Đã cắt trực tiếp frame225–299 gây rung cuộn giấy
 góc trái trên; poster cuối `pose-0224.webp` lấy từ frame224 của clip đã cắt.
 S03 ổn định dùng poster đầu đã sạch;
-S04 Default/Max/Confirm dùng cùng poster cuối để giữ liên tục. Chưa nối S05 Glass Mirroring.
+S04 Default/Max/Confirm dùng cùng poster cuối để giữ liên tục.
+
+**Cập nhật S05 Glass Mirroring (02/12/2026):** S05 đã chuyển từ màn tiến độ cũ sang layout Glass Mirroring bám Figma (`242:895` 1440×915 và `242:910` 1366×650): nền kem thoáng `#F7F3E8`, logo góc trái trên, poster RGBA tĩnh tờ giấy đi qua gương bạc ấm giữa màn (không giả motion trên ảnh tĩnh), nhãn `Mirroring...`, một dòng trạng thái duy nhất màu nâu chạy `.` → `..` → `...` / màu xám kèm tick khi hoàn tất bước / chờ lâu trung tính / mẫu lỗi đỏ, và nút `"Quay về Thư viện đề"` góc trái dưới. Kịch bản thông điệp chạy độc lập, chỉ chuyển sang đích S06 khi nhận tín hiệu readiness tách riêng (nút giả lập đủ 2–3 câu đầu mỗi mã trong `DevJumpBar [D]`). Chưa dựng vòng lặp video/sequence giấy xuyên gương M4, chưa nối API thật và chưa user nghiệm thu S05.
 
 [Bàn giao motion S03->S04](reviews/s03-s04-runtime-20261201/README.md) ghi phương án
 endpoint khác plan ban đầu, kiểm và giới hạn. Lớp nền/artwork là clean plate;
