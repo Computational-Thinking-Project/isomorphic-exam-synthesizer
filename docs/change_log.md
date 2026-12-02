@@ -1,3 +1,9 @@
+## PR128 CI frontend và SVG runtime LF - 02/12/2026
+
+- Căn cứ: feedback Duy F128-03 và Bội Anh F128-01 trên PR #128. Job frontend trước đây chỉ build, dù tên có Lint; kết quả xanh không xác minh frontend tests.
+- Bổ sung lint và full frontend suite trên Linux; thêm job Windows Node 22 kiểm byte/hash runtime assets với `core.autocrlf=true`. Rule LF chỉ áp cho SVG runtime dưới `frontend/src/assets/exam-mirror/`; không nới integrity assertions hoặc đổi manifest.
+- Đây là thay đổi cấu hình CI trên nhánh PR, chưa có kết quả Actions cho bản bổ sung trước khi push. Không thay điều kiện approval/merge hoặc quy trình review chung.
+
 ## UI v2 S02 Library và motion S01→S02 - 30/11/2026
 
 - Source commit local `fba0260`/`a992604`, fixture `a3d6da9` trên `feat/integrate-ui-walkthrough-v2-stage1`, kiểm từ base `e1f2534`: đưa protected `/dashboard` vào shared Paper Atelier shell, bố cục5/7, folio/menu/account và palette modal. Giữ create/clone/open/detail destination/account guards thật; Statistics/Settings/Help nằm trong drawer.
