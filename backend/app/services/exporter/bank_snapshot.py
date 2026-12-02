@@ -160,11 +160,14 @@ def build_bank_snapshot(
     session: Mapping[str, Any],
     snapshot_rows: Sequence[Mapping[str, Any]],
     *,
+    bank_item_id: str,
     verified_empty_ids: frozenset[str] = frozenset(),
 ) -> BankExportSnapshot:
     """Validate one EXT round's Approve snapshot into the export boundary model.
 
     ``session`` is the locked ``exam_sessions`` row already authorized by the reader.
+    ``bank_item_id`` comes from the verified Bank link; the snapshot row and its
+    payload must name the same Bank item, or the round fails closed.
     ``verified_empty_ids`` comes only from the server-side R09 verifier.
     """
     session_id = _uuid(session.get("id"), "Mã phiên")
@@ -185,7 +188,11 @@ def build_bank_snapshot(
     payload = _keys(row.get("snapshot_payload"), PAYLOAD_KEYS, "snapshot_payload")
     if _uuid(payload["session_id"], "snapshot_payload.session_id") != session_id:
         raise _invalid("Snapshot thuộc phiên khác")
-    bank_item_id = _uuid(payload["bank_item_id"], "snapshot_payload.bank_item_id")
+    linked_item = _uuid(bank_item_id, "Mã bộ đề")
+    if _uuid(row.get("bank_item_id"), "Mã bộ đề của snapshot") != linked_item:
+        raise _invalid("Snapshot thuộc bộ đề khác liên kết Bank")
+    if _uuid(payload["bank_item_id"], "snapshot_payload.bank_item_id") != linked_item:
+        raise _invalid("snapshot_payload thuộc bộ đề khác liên kết Bank")
     title = payload["title"]
     if not isinstance(title, str) or not title.strip():
         raise _invalid("Snapshot thiếu tiêu đề đã khóa")
@@ -245,7 +252,7 @@ def build_bank_snapshot(
         raise _invalid(f"Snapshot không nhất quán ({', '.join(names)})") from None
     return BankExportSnapshot(
         snapshot=snapshot,
-        bank_item_id=bank_item_id,
+        bank_item_id=linked_item,
         metadata=metadata,
         version_ids=dict(sorted(version_ids.items(), key=lambda kv: int(kv[0]))),
         source_question_ids=sources,

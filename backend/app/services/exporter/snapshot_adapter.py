@@ -72,7 +72,11 @@ def load_export_source(
     bank_rows = reader.load_bank_round(session_id, user_id)
     kind = classify_round(str(bank_rows.session["id"]), user_id, bank_rows.links)
     if kind is RoundKind.EXT:
-        bank = build_bank_snapshot(bank_rows.session, bank_rows.snapshots)
+        session_id = str(bank_rows.session["id"])
+        (link,) = [row for row in bank_rows.links if str(row.get("session_id")) == session_id]
+        bank = build_bank_snapshot(
+            bank_rows.session, bank_rows.snapshots, bank_item_id=str(link["bank_item_id"])
+        )
         return ExportSource(kind=kind, snapshot=bank.snapshot, bank=bank)
     snapshot = build_approved_snapshot(reader.load_rows(session_id, user_id))
     return ExportSource(kind=kind, snapshot=snapshot)

@@ -26,7 +26,7 @@ from app.services.exporter.snapshot_rows import BankRoundRows, RawSnapshotRows
 
 SESSION_COLUMNS = "id, user_id, title, status, approved_at, updated_at"
 BANK_ROUND_COLUMNS = "session_id, bank_item_id, owner_id, is_legacy"
-BANK_SNAPSHOT_COLUMNS = "session_id, snapshot_revision, snapshot_payload"
+BANK_SNAPSHOT_COLUMNS = "session_id, bank_item_id, snapshot_revision, snapshot_payload"
 LOCK_FIELDS = ("user_id", "status", "approved_at", "updated_at")
 
 

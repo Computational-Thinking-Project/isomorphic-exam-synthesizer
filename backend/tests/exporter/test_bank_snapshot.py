@@ -13,11 +13,8 @@ import pytest
 from snapshot_fixtures import OWNER_ID, SESSION_ID, golden_rows, to_rows
 
 from app.models.schemas import ReviewDomainException
-from app.services.exporter.bank_snapshot import (
-    RoundKind,
-    build_bank_snapshot,
-    classify_round,
-)
+from app.services.exporter.bank_snapshot import RoundKind, classify_round
+from app.services.exporter.bank_snapshot import build_bank_snapshot as _build
 from app.services.exporter.bundle_models import revalidate_snapshot
 from app.services.exporter.export_pipeline import build_compiled_bundle
 from app.services.exporter.print_layout import parse_export_config
@@ -86,9 +83,15 @@ def payload(codes=("102", "101"), n=3, **over):
     return data
 
 
+def build_bank_snapshot(session, rows, **kwargs):
+    """The reader passes the verified Bank link's item; tests default to BANK_ID."""
+    return _build(session, rows, **{"bank_item_id": BANK_ID, **kwargs})
+
+
 def snap_row(data=None, **over):
     row = {
         "session_id": SESSION_ID,
+        "bank_item_id": BANK_ID,
         "snapshot_revision": "sha256:" + "a" * 64,
         "snapshot_payload": payload() if data is None else data,
     }
@@ -250,6 +253,49 @@ def test_placeholder_text_is_not_empty_here():
     data = payload()
     data["versions"][0]["questions"][0]["solution_md"] = "Không có lời giải cho câu hỏi này."
     build_bank_snapshot(session_row(), [snap_row(data)])
+
+
+OTHER_BANK = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+
+
+@pytest.mark.parametrize(
+    "linked, row_item, payload_item",
+    [
+        (OTHER_BANK, BANK_ID, BANK_ID),  # link names another Bank item
+        (BANK_ID, OTHER_BANK, BANK_ID),  # snapshot row column disagrees
+        (BANK_ID, BANK_ID, OTHER_BANK),  # payload disagrees with link and row
+        (BANK_ID, None, BANK_ID),  # row column missing
+    ],
+)
+def test_snapshot_of_another_bank_item_is_rejected(linked, row_item, payload_item):
+    row = snap_row(payload(bank_item_id=payload_item), bank_item_id=row_item)
+    with pytest.raises(ReviewDomainException) as exc:
+        build_bank_snapshot(session_row(), [row], bank_item_id=linked)
+    assert code_of(exc) == (409, "ERR_EXPORT_SNAPSHOT_INVALID")
+
+
+def test_dispatcher_rejects_snapshot_not_matching_the_bank_link():
+    client = Client(
+        {
+            "exam_sessions": [session_row()],
+            "exam_bank_rounds": [link(False, bank_item_id=OTHER_BANK)],
+            "approved_exam_snapshots": [snap_row()],
+        }
+    )
+    with pytest.raises(ReviewDomainException) as exc:
+        load_export_source(client, SESSION_ID, OWNER_ID)
+    assert code_of(exc) == (409, "ERR_EXPORT_SNAPSHOT_INVALID")
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [("school", "T" * 256), ("subject", "M" * 2048), ("exam_type", "Giữa kỳ\n")],
+)
+def test_metadata_approve_locked_without_length_cap_is_kept(field, value):
+    data = payload()
+    data["metadata"][field] = value
+    bank = build_bank_snapshot(session_row(), [snap_row(data)])
+    assert getattr(bank.metadata, field) == value
 
 
 def test_ext_snapshot_feeds_configured_markdown_bundle():
