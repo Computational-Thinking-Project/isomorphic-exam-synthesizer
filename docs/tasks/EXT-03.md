@@ -4,7 +4,7 @@
 - Workflow: v0.1 proposed + INPUT-20261109; [M2](../review/TEMPLATES.md#m2), [quy trình](../review/WORKFLOW.md).
 - Nhánh: `docs/ext-03-export-omr-plan` → `dev`. Base đã đối chiếu: `dev@4f7e64b` (sau #114 và #126); bản đầu đối chiếu `b292443`, sau Stage 3 #109.
 - Nguồn giao việc: [`Ke-hoach-phan-cong-EXT-v3.1-final.md` tại #111 `8fb21e6`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/8fb21e6/Ke-hoach-phan-cong-EXT-v3.1-final.md), EXT v3.1 ngày 25/11/2026: §1 (phân công, I-EXT-01…05), §EXT-03, §6 (A02, A10, A13–A18, A20). Plan tham chiếu thêm [EXT-01/07 provenance](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/350f6d8/docs/tasks/EXT-01/07-preview-export-provenance.md), [EXT-02 tại 68ed813](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/68ed813/docs/tasks/EXT-02.md) và [EXT-04 tại 38aa8df](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/38aa8df5d19a525080cab9bec39e8b52e45bec49/docs/tasks/EXT-04.md).
-- Trạng thái (02/12): **plan proposed theo EXT v3.1**, đang sửa theo re-review M5 của Duy (F113-01/02 còn một phần; F113-03…05 đã xác minh). Code EXT-03 chưa vào dev: #117 G4 Ready; #115 G1, #118 G3 và #132 G2 (xếp trên #115) đang Draft. #125 (DB0 forward repair) đã merge. #112 (EXT-02, `2190c0e`) và #114 (EXT-04, `8b427bd`) đã merge vào dev. PR #110 đã merge tại `34604c5` ngày 30/11.
+- Trạng thái (02/12): **plan proposed theo EXT v3.1**, đang sửa theo re-review M5 của Duy (F113-01/02 còn một phần; F113-03…05 đã xác minh). Code EXT-03 chưa vào dev: #115 G1 (test hồi quy) và #125 (DB0 forward repair) đã merge; #117 G4 Ready; #118 G3 và #132 G2 đang Draft. #112 (EXT-02, `2190c0e`) và #114 (EXT-04, `8b427bd`) đã merge vào dev. PR #110 đã merge tại `34604c5` ngày 30/11.
 - Lịch đợt: M2/Draft 26/11, code từ 27/11, báo kết quả tối 01/12/2026. Hạn báo kết quả không thay ETA hoàn tất task. ETA tổng EXT-03 **TBD**: phụ thuộc I-EXT-02 (snapshot thật), #112 vào dev và mẫu OMR.
 
 ## 1. Phạm vi EXT-03 phía Đạt (EXT v3.1)
@@ -61,7 +61,7 @@ Thứ tự tích hợp: EXT-01/02 → EXT-04 → EXT-03. G0/G1/mẫu PDF có th�
 - So với bản đề xuất có hai thay đổi:
   - `effective_config` có trong cả response `preparing`, theo yêu cầu của Hùng. Lượt `legacy_default` trả `null`.
   - `configured` áp dụng cho cả lượt MVP backfill, theo EXT v3.1.
-- Khi bàn giao G5 sẽ chốt: cách serialize key của `ext_default`/`configured`, và cấu hình gửi lên trùng mặc định thì có tính là `ext_default` không. Cùng lúc đó dẫn SHA và DTO `preparing`/`ready` cho Hùng và Quỳnh.
+- Đã chốt trong contract: request có `config` luôn là `configured`, kể cả khi trùng layout mặc định. Khi bàn giao G5 sẽ chốt cách serialize byte của key `ext_default`/`configured`, và cùng lúc đó dẫn SHA và DTO `preparing`/`ready` cho Hùng và Quỳnh.
 
 ## 5. Nơi tổng hợp input duy nhất
 

@@ -235,7 +235,7 @@ and match Finalize (`app/services/finalize/repository.py`).
   `ORIGINAL_CLONE`); frozen source bound by `source_question_id` and
   `canonical_question_no` with a really empty frozen solution; one ledger row of
   the same job, or a verified revert per Q-I01-R. Unknown mapping version,
-  regenerated rows and AI slots carrying the placeholder are rejected.
+  regenerated rows and `AI_RESULT` rows carrying the placeholder are rejected.
 - **AI-capable slot: AI result versus verified fallback.** The slot's frozen
   policy says what the slot may produce; the ledger row says what it did produce.
   On a slot whose frozen policy is `AI_RESULT`:
