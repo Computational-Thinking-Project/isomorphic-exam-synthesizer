@@ -118,6 +118,25 @@ function SessionEntry({ sessionId, accountKey }) {
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaError, setMetaError] = useState('');
   const titleInputRef = useRef(null);
+  const [sourceState, setSourceState] = useState(null);
+  const sourceStateRef = useRef(null);
+  const metadataActiveRef = useRef(true);
+
+  const onSourceStateChange = useCallback(snapshot => {
+    // Cleanup must not briefly unlock confirmed metadata. Session/account remounts reset ownership.
+    if (!snapshot || !isCurrent() || snapshot.sessionId !== sessionId) return;
+    sourceStateRef.current = snapshot;
+    setSourceState(snapshot);
+    if (snapshot.status !== 'draft') {
+      setEditingTitle(false);
+      setMetaError('');
+    }
+  }, [isCurrent, sessionId]);
+
+  useEffect(() => {
+    metadataActiveRef.current = true;
+    return () => { metadataActiveRef.current = false; };
+  }, []);
 
   useEffect(() => {
     if (!isNew) void controller.load(sessionId);
@@ -145,13 +164,14 @@ function SessionEntry({ sessionId, accountKey }) {
     ? (metaOverride && metaOverride.id === state.detail.id ? { ...state.detail, ...metaOverride } : state.detail)
     : null;
 
-  const canEditMeta = detail?.status === 'draft';
+  const sourceStatus = sourceState && sourceState.sessionId === detail?.id ? sourceState.status : detail?.status;
+  const canEditMeta = sourceStatus === 'draft';
   const creating = state.phase === 'creating' || state.phase === 'created';
   const update = (field, value) =>
     setMetadata((previous) => ({ ...previous, [field]: value }));
 
   const badge = detail
-    ? (SESSION_BADGE[detail.status] ?? {
+    ? (SESSION_BADGE[sourceStatus] ?? {
         label: 'Chỉ đọc',
         dotClass: 'bg-[#6f685b]',
         pillClass: 'border-[#1d1813]/15 bg-[#efe8d9] text-[#48443b]',
@@ -159,12 +179,13 @@ function SessionEntry({ sessionId, accountKey }) {
     : null;
 
   async function saveMetaUpdate(patch) {
-    if (!detail || !canEditMeta || savingMeta) return false;
+    const liveStatus = sourceStateRef.current?.status ?? controller.getSnapshot().detail?.status;
+    if (!metadataActiveRef.current || !isCurrent() || !detail || liveStatus !== 'draft' || savingMeta) return false;
     setSavingMeta(true);
     setMetaError('');
     try {
       const updated = await updateSession(detail.id, patch);
-      if (!isCurrent()) return false;
+      if (!metadataActiveRef.current || !isCurrent()) return false;
       setMetaOverride({
         id: updated.id,
         title: updated.title,
@@ -173,7 +194,7 @@ function SessionEntry({ sessionId, accountKey }) {
       });
       return true;
     } catch (cause) {
-      if (!isCurrent()) return false;
+      if (!metadataActiveRef.current || !isCurrent()) return false;
       if (cause?.response?.status === 423) {
         setMetaError('Phiên đã khóa chỉnh sửa thông tin.');
       } else {
@@ -181,7 +202,7 @@ function SessionEntry({ sessionId, accountKey }) {
       }
       return false;
     } finally {
-      if (isCurrent()) setSavingMeta(false);
+      if (metadataActiveRef.current && isCurrent()) setSavingMeta(false);
     }
   }
 
@@ -437,6 +458,7 @@ function SessionEntry({ sessionId, accountKey }) {
               isCurrent={isCurrent}
               onConfirmed={openConfirmed}
               onConfigPreloadChange={onConfigPreloadChange}
+              onSourceStateChange={onSourceStateChange}
               headerSlot={sessionHeader}
             />
           ) : (

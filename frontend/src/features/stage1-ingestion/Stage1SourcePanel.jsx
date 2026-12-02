@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -38,7 +38,7 @@ function fileExtensionBadge(filename) {
   return dot >= 0 ? filename.slice(dot + 1).toUpperCase() || 'FILE' : 'FILE';
 }
 
-export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onConfigPreloadChange, headerSlot = null }) {
+export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onConfigPreloadChange, onSourceStateChange, headerSlot = null }) {
   const inputId = useId();
   const [controller] = useState(() => createSourceIngestionController({
     initialDetail: detail,
@@ -58,6 +58,11 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
     initialMode: 'file',
   }));
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
+  useLayoutEffect(() => {
+    onSourceStateChange?.({ sessionId: state.detail.id, sourceRevision: state.detail.source_revision,
+      status: state.detail.status });
+    return () => onSourceStateChange?.(null);
+  }, [onSourceStateChange, state.detail.id, state.detail.source_revision, state.detail.status]);
   useEffect(() => {
     onConfigPreloadChange?.({ sessionId: state.detail.id, sourceRevision: state.detail.source_revision,
       confirmed: state.detail.status === 'blueprinted' });

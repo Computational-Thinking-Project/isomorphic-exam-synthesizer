@@ -625,6 +625,9 @@ for (const canonicalStatus of ['ready', 'pending']) {
     });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
     assert.ok(video.src, 'confirmed child must warm MP4 even though route parent still holds draft');
+    assert.match(container.textContent, /Đã xác nhận đề gốc/);
+    assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
+    assert.equal(container.querySelector('select[aria-label="Khối lớp"]'), null);
     if (canonicalStatus === 'pending') {
       const pendingProceed = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Tiếp tục cấu hình'));
       assert.notEqual(pendingProceed.getAttribute('disabled'), null, 'media preload cannot bypass canonical readiness');

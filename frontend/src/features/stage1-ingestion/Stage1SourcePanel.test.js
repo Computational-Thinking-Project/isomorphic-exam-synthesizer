@@ -1255,6 +1255,53 @@ test('S03 inline edit cập nhật tên bộ đề và khối lớp qua PATCH /s
   }
 });
 
+for (const canonicalStatus of ['pending', 'ready']) {
+  test(`Duy F128-02: confirmation ${canonicalStatus} locks metadata and rejects stale controls and late PATCH status`, async () => {
+    let resolvePatch;
+    const patchResponse = new Promise(resolve => { resolvePatch = resolve; });
+    const patches = [];
+    api.defaults.adapter = async config => {
+      if (config.method === 'patch') {
+        patches.push(JSON.parse(config.data));
+        await patchResponse;
+        return response(config, { ...confirmDetail(), grade: 11 });
+      }
+      if (config.url.endsWith('/source-artifacts')) return response(config, {
+        session_id: confirmSessionId, ready: canonicalStatus === 'ready', canonical_status: canonicalStatus,
+        supported_modes: canonicalStatus === 'ready' ? [] : null,
+      });
+      if (config.method === 'post') return response(config, { session_id: confirmSessionId,
+        confirmation_id: config.headers.get('Idempotency-Key'), status: 'blueprinted', canonical_status: canonicalStatus });
+      return response(config, confirmDetail());
+    };
+    const app = mount(confirmSessionId);
+    try {
+      await app.render();
+      const grade = app.container.querySelector('select[aria-label="Khối lớp"]');
+      const staleChange = grade[Object.keys(grade).find(key => key.startsWith('__reactProps$'))].onChange;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(grade), 'value').set.call(grade, '11');
+        grade.dispatchEvent({ type: 'change', bubbles: true });
+      });
+      await act(async () => button(app.container, confirmLabel).click());
+      assert.match(app.container.textContent, /Đã xác nhận đề gốc/);
+      assert.doesNotMatch(app.container.textContent, /Bản nháp/);
+      assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
+      const currentGrade = app.container.querySelector('select[aria-label="Khối lớp"]');
+      assert.ok(!currentGrade || currentGrade.getAttribute('disabled') !== null);
+      await act(async () => staleChange({ target: { value: '10' } }));
+      await act(async () => resolvePatch());
+      await act(async () => staleChange({ target: { value: '9' } }));
+      assert.equal(patches.length, 1, 'Only the draft PATCH started before confirmation is permitted');
+      assert.match(app.container.textContent, /Đã xác nhận đề gốc/);
+      assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
+    } finally {
+      resolvePatch();
+      await app.unmount();
+    }
+  });
+}
+
 test('S03 ẩn note xác nhận dưới thẻ bên phải khi chưa tải tài liệu lên và hiện khi đã có câu nguồn', async () => {
   const emptyApp = mount();
   api.defaults.adapter = async (config) => response(config, detail('session-a', []));
