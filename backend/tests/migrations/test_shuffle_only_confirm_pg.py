@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from tests.migrations.test_generation_mode_pg import CHAIN, apply_chain, quota, save
+from tests.migrations.test_generation_mode_pg import CHAIN, apply_chain, approve, quota, save
 from tests.migrations.test_generation_mode_pg import migrate as migrate_chain
 from tests.migrations.test_generation_w2 import (
     OWNER,
@@ -34,7 +34,7 @@ TYPES["review_reserve_regeneration"] = ["uuid", "uuid", "uuid", "jsonb"]
 
 async def migrate(db, *, with_028b=True):
     """Full dev chain, or only up to 028 so a test can add 028b and later itself."""
-    await migrate_chain(db, upto="029d" if with_028b else "028")
+    await migrate_chain(db, upto="031" if with_028b else "028")
 
 
 async def generated_shuffle_only(db, versions=2, *, finish=True):
@@ -280,7 +280,7 @@ async def test_worker_confirms_shuffle_only_without_ai_then_shuffle_and_export(d
         "versions": [version.model_dump(mode="json") for version in shuffled],
     }
     await db.worker.fetchval("SELECT finalize_persist_shuffle($1::uuid,$2::jsonb)", db.sid, json.dumps(payload))
-    await db.owner.fetchval("SELECT finalize_approve_session($1::uuid,NULL,NULL)", db.sid)
+    await approve(db)
 
     def value(script):
         query = script[script.index("SELECT"):]

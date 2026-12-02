@@ -161,6 +161,126 @@ function confirmationFixture(overrides = {}, memory = { intent: null }) {
   return { ...result, confirms, navigations, memory };
 }
 
+for (const committed of [true, false]) {
+  test(`PDF timeout sau khi gửi ghi: F5 giữ intent và đối soát ${committed ? 'đã ghi' : 'đã đóng'}`, async () => {
+    let stored = null;
+    const store = {
+      read: () => stored,
+      save: (value) => { stored = value; },
+      clear: () => { stored = null; },
+    };
+    const file = { name: 'đề.PDF' };
+    const first = confirmationFixture({
+      pdfIntentStore: store,
+      newPdfOperationId: () => firstKey,
+      reconcilePdfIngest: async () => assert.fail('No automatic reconcile'),
+      ingestFile: async (_id, sent, config) => {
+        assert.equal(sent, file);
+        assert.deepEqual(config.pdfIntent, { operationId: firstKey, sourceRevision: revA });
+        throw httpError(504);
+      },
+    });
+    first.controller.setMode('file');
+    first.controller.selectFiles([file]);
+    await first.controller.submit();
+    assert(!first.controller.canSubmit());
+    assert(!first.controller.canConfirm());
+    const second = confirmationFixture({
+      pdfIntentStore: store,
+      reconcilePdfIngest: async (_id, intent) => {
+        assert.deepEqual(intent, stored);
+        return committed
+          ? { outcome: 'committed', source_revision: revB, total_questions: 1 }
+          : { outcome: 'closed_without_write' };
+      },
+      load: async () => detail({ source_questions: committed ? b : a, source_revision: committed ? revB : revA }),
+    });
+    assert(!second.controller.canSubmit());
+    await second.controller.reload();
+    assert.equal(stored, null);
+    assert.equal(second.controller.getSnapshot().detail.source_revision, committed ? revB : revA);
+    assert.equal(second.controller.getSnapshot().detail.source_questions, committed ? b : a);
+    assert(second.controller.canSubmit());
+    assert(second.controller.canConfirm());
+  });
+}
+
+test('PDF mất phản hồi: đối soát thành công trong cùng tab mở xác nhận bản vừa nạp', async () => {
+  const { controller } = confirmationFixture({
+    pdfIntentStore: { read: () => null, save() {}, clear() {} },
+    newPdfOperationId: () => firstKey,
+    reconcilePdfIngest: async () => ({ outcome: 'committed', source_revision: revB, total_questions: 1 }),
+    ingestFile: async () => { throw new Error('Response lost'); },
+    load: async () => detail({ source_questions: b, source_revision: revB }),
+  });
+  controller.setMode('file');
+  controller.selectFiles([{ name: 'đề.pdf' }]);
+  await controller.submit();
+  assert(!controller.canConfirm());
+  await controller.reload();
+  assert(controller.canConfirm());
+  assert.equal(controller.getSnapshot().detail.source_revision, revB);
+});
+
+test('PDF timeout trước ghi được báo rõ và cho thử lại chủ động', async () => {
+  let stored = null;
+  const { controller } = confirmationFixture({
+    pdfIntentStore: {
+      read: () => stored,
+      save: (value) => { stored = value; },
+      clear: () => { stored = null; },
+    },
+    newPdfOperationId: () => firstKey,
+    reconcilePdfIngest: async () => assert.fail('Known prewrite failure'),
+    ingestFile: async () => {
+      throw { response: { status: 504, data: { detail: {
+        code: 'PDF_EXTRACTION_TIMEOUT', operation_id: firstKey, phase: 'extraction', source_write: 'not_started',
+      } } } };
+    },
+  });
+  controller.setMode('file');
+  controller.selectFiles([{ name: 'đề.pdf' }]);
+  await controller.submit();
+  assert.equal(stored, null);
+  assert(controller.canSubmit());
+  assert.equal(controller.getSnapshot().detail.source_questions, a);
+  assert.match(controller.getSnapshot().error, /Quá thời gian đọc PDF/);
+});
+
+for (const operationId of [firstKey, secondKey]) {
+  const matches = operationId === firstKey;
+  test(`PDF lỗi tiền kiểm DB với mã ${matches ? 'đúng mở nhập văn bản' : 'khác giữ yêu cầu đối soát'}`, async () => {
+    let stored = null;
+    const { controller, writes } = confirmationFixture({
+      pdfIntentStore: {
+        read: () => stored,
+        save: (value) => { stored = value; },
+        clear: () => { stored = null; },
+      },
+      newPdfOperationId: () => firstKey,
+      reconcilePdfIngest: async () => assert.fail('No automatic reconciliation'),
+      ingestFile: async () => {
+        throw { response: { status: 503, data: { detail: {
+          code: 'PDF_SERVICE_UNAVAILABLE', operation_id: operationId, phase: 'upload',
+          source_write: 'not_started',
+        } } } };
+      },
+      load: async () => detail({ source_questions: b, source_revision: revB }),
+    });
+    controller.setMode('file');
+    controller.selectFiles([{ name: 'đề.pdf' }]);
+    await controller.submit();
+    assert.equal(controller.getSnapshot().detail.source_questions, a);
+    assert.equal(controller.getSnapshot().detail.source_revision, revA);
+    assert.equal(stored?.operationId ?? null, matches ? null : firstKey);
+    controller.setMode('text');
+    controller.setText('Đề thay thế');
+    await controller.submit();
+    assert.equal(writes.length, matches ? 1 : 0);
+    assert.equal(controller.getSnapshot().detail.source_revision, matches ? revB : revA);
+  });
+}
+
 test('sau nạp chỉ thay câu và revision khi GET hợp lệ; GET lỗi giữ A và khóa confirm', async () => {
   let read = async () => { throw new Error('Offline'); };
   const { controller, writes } = confirmationFixture({ load: () => read() });

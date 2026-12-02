@@ -1,3 +1,25 @@
+const pdfErrors = new Map([
+  ['PDF_FILE_SIZE', [400, 'Chọn tệp PDF có nội dung và dung lượng tối đa 10 MiB.']],
+  ['PDF_FILE_INVALID', [400, 'Tệp PDF bị hỏng hoặc không đọc được. Hãy mở và xuất lại PDF.']],
+  ['PDF_FILE_ENCRYPTED', [400, 'PDF được mã hóa. Hãy xuất bản không mã hóa rồi nạp lại.']],
+  ['PDF_PAGE_LIMIT', [400, 'PDF phải có từ 1 đến 10 trang.']],
+  ['PDF_INSPECTION_TIMEOUT', [503, 'Không kiểm tra được PDF kịp thời. Hãy thử lại hoặc chọn tệp khác.']],
+  ['PDF_BUSY', [503, 'Hệ thống đang đọc các tệp khác. Hãy chờ rồi nạp lại PDF.']],
+  ['PDF_PROVIDER_LIMIT', [429, 'Dịch vụ đọc PDF đang giới hạn số lượt xử lý. Hãy thử lại sau hoặc nhập nguồn bằng cách khác.']],
+  ['PDF_SERVICE_UNAVAILABLE', [503, 'Dịch vụ đọc PDF tạm thời không sẵn sàng. Hãy thử lại sau hoặc nhập nguồn bằng cách khác.']],
+  ['PDF_EXTRACTION_TIMEOUT', [504, 'Quá thời gian đọc PDF. Hãy thử lại hoặc nhập nguồn bằng cách khác.']],
+  ['PDF_EXTRACTION_INVALID_OUTPUT', [502, 'Dịch vụ trả về bản đọc PDF không đầy đủ. Hãy thử lại hoặc nhập nguồn bằng cách khác.']],
+  ['PDF_EXTRACTION_BLOCKED', [502, 'Dịch vụ không thể đọc PDF này. Hãy dùng tệp khác hoặc nhập nguồn bằng cách khác.']],
+]);
+
+export function readPdfFailure(cause, operationId) {
+  const detail = cause?.response?.data?.detail;
+  if (!operationId || detail?.operation_id !== operationId || detail.source_write !== 'not_started'
+    || !['upload', 'extraction'].includes(detail.phase)) return null;
+  const item = pdfErrors.get(detail.code);
+  return item?.[0] === cause.response.status ? item[1] : null;
+}
+
 const descriptions = new Map([
   ['MISSING_ANSWER', ['Thiếu đáp án đúng', 'Xác định đáp án đúng (A/B/C/D) cho câu hỏi, hoặc bổ sung đáp án tương ứng vào bảng đáp án cuối đề.']],
   ['UNPARSED_OMML', ['Chưa đọc được công thức Word', 'Chuyển công thức bị lỗi sang văn bản hoặc LaTeX phù hợp rồi nạp lại nguồn.']],

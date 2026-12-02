@@ -1,5 +1,60 @@
 # TASK-302 PostgreSQL schema and RPC tests
 
+## EXT-04 Bank and guarded DELETE rehearsal
+
+The EXT-04 suites load the pinned schema through `027` from `b292443`, then
+`028`/`028b`/`028c` from `dev@2190c0e` (#112), `029`/`029b` from `dev@34604c5`
+and `029c`/`029d` from `dev@2190c0e`. They use schema/backfill `030` and write
+cutover `031`. The Bank suite checks backfill replay, owner isolation, legacy
+ledger preservation and the advisory capacity check. From the repo root:
+
+```powershell
+git fetch --no-tags origin 2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683
+$env:RUN_POSTGRES_MIGRATION_TESTS = '1'
+python -m pytest backend/tests/migrations/test_ext04_exam_bank_pg.py backend/tests/migrations/test_ext04_delete_session_pg.py -q
+```
+
+The disposable PostgreSQL database tests authorization, cascades, live Review
+leases, and rollback of expired-lease recovery when deletion fails. It also
+checks DELETE after the real Reuse RPC creates a draft from a stored version.
+The race
+cases observe PostgreSQL blocking before allowing the other transaction to
+commit. Writers that win against DELETE use seeded session/ledger changes under
+the real lock. When DELETE wins, the waiters are the actual generation claim,
+Review reserve and EXT Approve RPCs. The suite also forces a clone failure to
+verify that the partially created draft rolls back. [EXT-04 M2](../../../docs/tasks/EXT-04.md#q05-manifest-rehearsal)
+
+## EXT-04 Approve, snapshot and receipt rehearsal
+
+The suite loads the same pinned provider chain on an isolated PostgreSQL 15
+container. It applies `030` first and installs `031` separately to check both
+sets of rights and the backfill of MVP rounds approved between phases. It drives Preview, Approve and receipt through the backend and real
+SQL using a test PostgREST adapter. The adapter covers owner isolation and
+PostgreSQL privileges. Deployment and live PostgREST cache are part of Q05.
+From the repo root:
+
+```powershell
+git fetch --no-tags origin 2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683
+$env:RUN_POSTGRES_MIGRATION_TESTS = '1'
+$env:EXT04_REHEARSAL_ARTIFACT = Join-Path $PWD '.artifacts/ext04-approve-snapshot.json'
+python -m pytest backend/tests/migrations/test_ext04_finalize_pg.py -q
+```
+
+`EXT04_REHEARSAL_ARTIFACT` is optional. Its JSON contains synthetic IDs and
+the committed snapshot, receipt, session and Bank link for consumer checks.
+The application flag `EXT04_REHEARSAL_ENABLED` defaults to false. Enable it
+only when pointing the app at a disposable database with those migrations for
+local checks. The legacy Export suites stop before `030` so their MVP approval
+fixture retains the legacy writer. The EXT-04 Bank suite covers legacy artifact
+identity across `030` and `031`.
+
+The EXT-02 suites use the [disposable TASK-207 PostgreSQL setup](#task-207-w2-generation-rpcs)
+and the full chain through `031`, so approvals take the EXT-04 path
+(`ext04_approve_session`). `test_reuse_bank_pg.py` stops at `029d` and applies
+the official `030` and `031` inside each case that needs the Bank. This covers
+the `029d` legacy guard and the capacity hooks. `EXT04_BANK_SQL` can point it
+at other SQL.
+
 ## W4-MVP-07 export snapshot
 
 `test_export_snapshot_pg.py` requires backend Python dependencies, Docker CLI

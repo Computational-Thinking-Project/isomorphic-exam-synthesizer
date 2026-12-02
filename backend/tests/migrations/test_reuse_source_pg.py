@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 
+from tests.migrations.test_generation_mode_pg import approve
 from tests.migrations.test_generation_w2 import OWNER, TYPES, asyncpg, role, rpc
 from tests.migrations.test_generation_w2 import db as db  # noqa: F401
 from tests.migrations.test_shuffle_only_confirm_pg import generated_shuffle_only
@@ -61,7 +62,7 @@ async def approved_session(db):
         "versions": [version.model_dump(mode="json") for version in shuffled],
     }
     await db.worker.fetchval("SELECT finalize_persist_shuffle($1::uuid,$2::jsonb)", db.sid, json.dumps(payload))
-    await db.owner.fetchval("SELECT finalize_approve_session($1::uuid,NULL,NULL)", db.sid)
+    await approve(db)
     return await db.admin.fetchval(
         "SELECT id::text FROM exam_versions WHERE session_id=$1::uuid AND version_code='101'", db.sid
     )
