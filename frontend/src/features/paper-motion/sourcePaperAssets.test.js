@@ -30,7 +30,7 @@ test('Source runtime assets match tracked manifests, 93 frames, and library-fan 
     assert.equal(hash(bytes), file.sha256, file.name);
     total += bytes.length;
   }
-  assert.equal(total, 10133086);
+  assert.equal(total, 9863498);
   assert.equal(total, motion.totalBytes);
 
   const fan = libraryAssets.files.find((f) => f.name === 'library-fan.webp');
