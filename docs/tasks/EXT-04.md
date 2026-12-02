@@ -32,13 +32,15 @@ Bảng này là nơi tổng hợp input của EXT-04. Các producer/consumer rep
 
 ## Q-BANK-01 · Dashboard nháp
 
-- Follow-up `feat/ext-04-dashboard-drafts` → `dev`. Baseline `d12aa18`; đối chiếu UI ở [#124 tại `847676d`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/847676dbbd0d1988be710a16318581e012da6b6c/docs/tasks/EXT04_BANK_PLAN.md). Quỳnh phụ trách backend, Hùng nhận contract và kiểm UI. Q05 và nghiệm thu hosted theo luồng hiện có.
+- Follow-up `feat/ext-04-dashboard-draft` → `dev`. Baseline `d12aa18`. Quỳnh phụ trách backend, Hùng nhận contract và kiểm UI. Q05 và nghiệm thu hosted theo luồng hiện có. [Plan #124 tại `847676d`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/847676dbbd0d1988be710a16318581e012da6b6c/docs/tasks/EXT04_BANK_PLAN.md)
 
 | File | Input | Mục đích | Output và cách kiểm |
 |---|---|---|---|
 | `backend/app/models/schemas.py`, `backend/app/api/routes/sessions.py` | Q-BANK-01 và cờ EXT-04 hiện có | Thêm `bucket=drafts`, lọc owner và lượt chưa duyệt trước count/range, đọc tên theo ID trên trang. | Mỗi nháp có `display_name` và fallback title. Caller bỏ `bucket` nhận shape cũ. Kiểm status, phân trang ổn định và cờ bằng API tests. |
 | `backend/app/api/routes/sessions.py`, migration `030` (dùng lại) | PATCH metadata và khóa phiên hiện có | Đổi riêng `new_display_name` theo `session_id`. | Tiêu đề in, metadata và tên bộ nguồn giữ nguyên. Kiểm PATCH, quyền owner, lượt đã duyệt, append và xóa tên riêng trên PostgreSQL cô lập. |
 | `docs/api/dashboard-drafts-contract.md`, `docs/change_log.md` | Kết quả triển khai và kiểm | Ghim mô tả, ví dụ và phạm vi bàn giao. | Bàn giao head backend và permalink contract tại thread Q-BANK-01 của #124 để Hùng kiểm mở danh sách, đổi tên và tải lại. |
+
+Bàn giao backend dùng [contract Dashboard](../api/dashboard-drafts-contract.md). Kết quả kiểm của head triển khai ghi trong M3. Hùng xác nhận tích hợp UI tại [thread Q-BANK-01](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416).
 
 ## Mẫu I-EXT-02 để lập plan
 

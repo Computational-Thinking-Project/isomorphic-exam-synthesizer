@@ -419,3 +419,64 @@ class TestExt04Finalize(ExportSnapshotPostgresFixture):
             .data["total"],
             0,
         )
+
+    def test_dashboard_draft_rename_preserves_print_title_metadata_and_append_source(self):
+        self.activate_cutover()
+        self.call(
+            "ext04_patch_draft",
+            p_session_id=self.sid,
+            p_patch={"metadata": {"school": "School A"}, "new_display_name": "Source Bank"},
+        )
+        self.commit_revision(self.preview().preview_revision)
+        self.call("patch_my_exam_settings", p_patch={"school": "School A"})
+        draft = self.call(
+            "ext04_create_draft", p_title="Title for print", p_subject="Toán", p_grade=12,
+        )
+        draft_id = draft["id"]
+        self.sql(f"""
+            UPDATE exam_bank_drafts AS d
+            SET source_type='original', source_bank_item_id=r.bank_item_id,
+                source_session_id=r.session_id, save_action='append_existing'
+            FROM exam_bank_rounds AS r
+            JOIN exam_bank_items AS b ON b.id=r.bank_item_id
+            WHERE d.session_id='{draft_id}' AND r.session_id='{self.sid}'
+                AND d.metadata=b.metadata;
+        """)
+        before = self.call("ext04_draft_state", p_session_id=draft_id)
+        self.assertEqual(before["save_action"], "append_existing")
+
+        actor = CurrentUser(id=OWNER, email="owner@example.invalid", name="Owner", access_token="fixture-token")
+        db = self.owner
+        with (
+            TestClient(app) as client,
+            patch.object(settings, "EXT04_REHEARSAL_ENABLED", True),
+            patch.dict(app.dependency_overrides, {
+                get_current_user: lambda: actor,
+                get_user_db: lambda: db,
+            }),
+        ):
+            path = f"/api/sessions/{draft_id}/metadata"
+            renamed = client.patch(path, json={"new_display_name": "  Tên nháp  "})
+            self.assertEqual(renamed.status_code, 200, renamed.text)
+            self.assertEqual(renamed.json(), {**before, "new_display_name": "Tên nháp"})
+            projection = "SELECT new_display_name FROM exam_bank_drafts WHERE session_id="
+            self.assertEqual(self.value(auth() + projection + f"'{draft_id}';"), "Tên nháp")
+            self.assertEqual(self.value(auth(OTHER) + projection + f"'{draft_id}';"), "")
+
+            actor = actor.model_copy(update={"id": OTHER})
+            db = RehearsalClient(self, OTHER)
+            forbidden = client.patch(path, json={"new_display_name": "Other owner"})
+            self.assertEqual(forbidden.status_code, 404, forbidden.text)
+            actor = actor.model_copy(update={"id": OWNER})
+            db = self.owner
+
+            cleared = client.patch(path, json={"new_display_name": None})
+            self.assertEqual(cleared.status_code, 200, cleared.text)
+            self.assertEqual(cleared.json(), before)
+            locked = client.patch(
+                f"/api/sessions/{self.sid}/metadata", json={"new_display_name": "Locked"},
+            )
+            self.assertEqual(locked.status_code, 423, locked.text)
+
+        self.assertEqual(self.value(f"SELECT title FROM exam_sessions WHERE id='{draft_id}';"), "Title for print")
+        self.assertEqual(self.value("SELECT display_name FROM exam_bank_items;"), "Source Bank")

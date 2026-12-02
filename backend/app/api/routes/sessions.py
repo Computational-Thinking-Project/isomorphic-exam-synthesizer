@@ -12,7 +12,7 @@ Provides endpoints for:
 import asyncio
 import logging
 from hashlib import sha256
-from typing import Any, List, Optional, cast
+from typing import Any, List, Literal, Optional, cast
 from uuid import UUID
 
 from anyio import CapacityLimiter, WouldBlock, fail_after
@@ -44,6 +44,8 @@ from app.models.schemas import (
     ConfirmSourceRequest,
     ConfirmSourceResponse,
     CurrentUser,
+    DashboardDraftItem,
+    DashboardDraftListResponse,
     IngestSuccessResponse,
     IngestTextRequest,
     OrderingPreferencesPayload,
@@ -128,10 +130,11 @@ async def create_session(
 
 @router.get(
     "",
-    response_model=SessionListResponse,
+    response_model=DashboardDraftListResponse | SessionListResponse,
     summary="List exam sessions for current user",
 )
 async def list_sessions(
+    response: Response,
     page: int = Query(1, ge=1, description="Page number (1-indexed)"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
     status_filter: Optional[str] = Query(
@@ -139,13 +142,21 @@ async def list_sessions(
     ),
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
-) -> SessionListResponse:
-    """Retrieve paginated list of sessions owned by the current user, ordered by created_at DESC."""
+    bucket: Literal["drafts"] | None = Query(
+        None, description="List unapproved rounds with their Dashboard display names"
+    ),
+) -> DashboardDraftListResponse | SessionListResponse:
+    """List sessions for the current owner, optionally limited to Dashboard drafts."""
+    if bucket == "drafts":
+        require_exam_bank_rehearsal()
+
     query = (
         db.table("exam_sessions")
         .select("*", count=CountMethod.exact)
         .eq("user_id", current_user.id)
     )
+    if bucket == "drafts":
+        query = query.not_.in_("status", ["approved", "exported"]).is_("approved_at", "null")
 
     if status_filter:
         query = query.eq("status", status_filter)
@@ -153,16 +164,42 @@ async def list_sessions(
     start = (page - 1) * page_size
     end = start + page_size - 1
 
-    query = query.order("created_at", desc=True).range(start, end)
-    response = query.execute()
+    query = query.order("created_at", desc=True)
+    if bucket == "drafts":
+        query = query.order("id", desc=True)
+    result = query.range(start, end).execute()
 
-    rows = cast(List[dict[str, Any]], response.data or [])
-    total_count: int = response.count if response.count is not None else len(rows)
+    rows = cast(List[dict[str, Any]], result.data or [])
+
+    if bucket == "drafts":
+        response.headers["Cache-Control"] = "private, no-store"
+        if result.count is None:
+            raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Draft count is unavailable")
+        display_names: dict[str, str | None] = {}
+        if rows:
+            draft_response = (
+                db.table("exam_bank_drafts")
+                .select("session_id,new_display_name")
+                .eq("owner_id", current_user.id)
+                .in_("session_id", [row["id"] for row in rows])
+                .execute()
+            )
+            drafts = cast(list[dict[str, Any]], draft_response.data)
+            display_names = {draft["session_id"]: draft["new_display_name"] for draft in drafts}
+        return DashboardDraftListResponse(
+            items=[
+                DashboardDraftItem(**row, display_name=display_names.get(row["id"]) or row["title"])
+                for row in rows
+            ],
+            total=result.count,
+            page=page,
+            page_size=page_size,
+        )
 
     items = [SessionItem(**r) for r in rows]
     return SessionListResponse(
         items=items,
-        total=total_count,
+        total=result.count if result.count is not None else len(rows),
         page=page,
         page_size=page_size,
     )

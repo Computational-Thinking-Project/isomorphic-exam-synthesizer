@@ -3,7 +3,11 @@
 import json
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
+from postgrest import SyncPostgrestClient
+
+from app.core.config import settings
 
 SOURCE_REVISION = "11111111-2222-4333-8444-555555555555"
 
@@ -100,8 +104,10 @@ def test_create_session_success(client, mock_auth_user, test_user_id, auth_heade
     assert data["user_id"] == test_user_id
 
 
-def test_list_sessions_success(client, mock_auth_user, test_user_id, auth_headers):
+@pytest.mark.parametrize("ext_enabled", [False, True])
+def test_list_sessions_success(client, mock_auth_user, test_user_id, auth_headers, monkeypatch, ext_enabled):
     """GET /api/sessions returns paginated session list for current user."""
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", ext_enabled)
     mock_db = MagicMock()
     mock_db.rpc.return_value.execute.return_value.data = {"ready": False, "reason": "NO_CONFIRMATION"}
     mock_exec = MagicMock()
@@ -154,6 +160,9 @@ def test_list_sessions_success(client, mock_auth_user, test_user_id, auth_header
     assert len(data["items"]) == 2
     assert data["items"][0]["id"] == "session-1"
     assert data["items"][1]["id"] == "session-2"
+    assert all("display_name" not in row for row in data["items"])
+    mock_db.table.assert_called_once_with("exam_sessions")
+    mock_query.order.assert_called_once_with("created_at", desc=True)
 
 
 def test_list_sessions_empty(client, mock_auth_user, auth_headers):
@@ -180,6 +189,114 @@ def test_list_sessions_empty(client, mock_auth_user, auth_headers):
     data = response.json()
     assert data["total"] == 0
     assert data["items"] == []
+
+
+@pytest.mark.parametrize(
+    "page,status_filter,expected_ids,expected_names,total",
+    [
+        (1, None, ["draft-4", "draft-3"], ["Tên trùng", "Tên trùng"], 4),
+        (2, None, ["draft-2", "draft-1"], ["Đề draft-2", "Đề draft-1"], 4),
+        (1, "reviewed", ["draft-4"], ["Tên trùng"], 1),
+        (1, "approved", [], [], 0),
+        (1, "exported", [], [], 0),
+        (1, None, [], [], None),
+    ],
+)
+def test_list_dashboard_drafts(
+    client, mock_auth_user, test_user_id, auth_headers, monkeypatch,
+    page, status_filter, expected_ids, expected_names, total,
+):
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", True)
+    timestamp = "2026-10-18T10:00:00Z"
+    offsets = (page - 1) * 2
+    drafts = [
+        {
+            "id": session_id,
+            "user_id": test_user_id,
+            "title": f"Đề {session_id}",
+            "subject": "Toán",
+            "grade": 12,
+            "status": "reviewed" if session_id == "draft-4" else "draft",
+            "created_at": timestamp,
+            "updated_at": timestamp,
+        }
+        for session_id in expected_ids
+    ]
+    names = {"draft-4": "Tên trùng", "draft-3": "Tên trùng", "draft-2": None}
+    requests = []
+
+    def handle(request):
+        table = request.url.path.rsplit("/", 1)[-1]
+        requests.append(table)
+        params = request.url.params
+        if table == "exam_sessions":
+            assert params["user_id"] == f"eq.{test_user_id}"
+            assert params["approved_at"] == "is.null"
+            expected_status_filters = ["not.in.(approved,exported)"]
+            if status_filter is not None:
+                expected_status_filters.append(f"eq.{status_filter}")
+            assert params.get_list("status") == expected_status_filters
+            assert params["order"] == "created_at.desc,id.desc"
+            assert (params["offset"], params["limit"]) == (str(offsets), "2")
+            assert request.headers["Prefer"] == "count=exact"
+            content_range = f"{offsets}-{offsets + len(drafts) - 1}" if drafts else "*"
+            headers = {"Content-Range": f"{content_range}/{total}"} if total is not None else {}
+            return httpx.Response(200, json=drafts, headers=headers)
+        assert table == "exam_bank_drafts"
+        assert params["owner_id"] == f"eq.{test_user_id}"
+        assert params["session_id"] == f"in.({','.join(expected_ids)})"
+        assert params["select"] == "session_id,new_display_name"
+        return httpx.Response(200, json=[
+            {"session_id": session_id, "new_display_name": names[session_id]}
+            for session_id in expected_ids if session_id in names
+        ])
+
+    params = {"bucket": "drafts", "page": page, "page_size": 2}
+    if status_filter is not None:
+        params["status"] = status_filter
+    with (
+        httpx.Client(transport=httpx.MockTransport(handle)) as transport,
+        patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
+    ):
+        db = SyncPostgrestClient("http://postgrest.test", http_client=transport)
+        with patch("app.api.dependencies.get_authenticated_client", return_value=db):
+            response = client.get("/api/sessions", params=params, headers=auth_headers)
+
+    if total is None:
+        assert response.status_code == 503, response.text
+        assert response.json()["error_code"] == "ERR_EXT04_UNAVAILABLE"
+        assert requests == ["exam_sessions"]
+        return
+
+    assert response.status_code == 200, response.text
+    assert response.headers["Cache-Control"] == "private, no-store"
+    data = response.json()
+    assert (data["total"], data["page"], data["page_size"]) == (total, page, 2)
+    assert [item["id"] for item in data["items"]] == expected_ids
+    assert [item["display_name"] for item in data["items"]] == expected_names
+    assert [item["title"] for item in data["items"]] == [f"Đề {sid}" for sid in expected_ids]
+    assert requests == (["exam_sessions", "exam_bank_drafts"] if drafts else ["exam_sessions"])
+
+
+def test_dashboard_drafts_requires_authentication(client):
+    assert client.get("/api/sessions?bucket=drafts").status_code == 401
+
+
+def test_dashboard_drafts_gate_and_bucket_validation(client, mock_auth_user, auth_headers, monkeypatch):
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", False)
+    db = MagicMock()
+    with (
+        patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
+        patch("app.api.dependencies.get_authenticated_client", return_value=db),
+    ):
+        gated = client.get("/api/sessions?bucket=drafts", headers=auth_headers)
+        invalid = client.get("/api/sessions?bucket=other", headers=auth_headers)
+
+    assert gated.status_code == 404
+    assert gated.json()["error_code"] == "ERR_EXT04_UNAVAILABLE"
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"][0]["loc"] == ["query", "bucket"]
+    db.table.assert_not_called()
 
 
 def test_get_session_detail_success(client, mock_auth_user, test_user_id, auth_headers):
