@@ -17,7 +17,10 @@ from app.services.exporter.exceptions import (
     TypstNotFoundError,
     TypstTimeoutError,
 )
-from app.services.exporter.snapshot_provenance import MISSING_SOLUTION_LABEL
+from app.services.exporter.snapshot_provenance import (
+    MISSING_SOLUTION_LABEL,
+    is_missing_solution,
+)
 from app.services.exporter.typst_converter import convert_markdown_to_typst, escape_typst_text
 
 # PDF File Header Magic Bytes
@@ -404,7 +407,7 @@ class TypstCompiler:
             )
             sol_typst = (
                 convert_markdown_to_typst(raw_sol)
-                if raw_sol.strip()
+                if not is_missing_solution(raw_sol)
                 else f'#text(style: "italic")[{MISSING_SOLUTION_LABEL}]'
             )
 

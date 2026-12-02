@@ -191,6 +191,12 @@ def test_regenerated_candidate_without_solution_is_rejected():
     _rejected(_with_first(rows, regenerated_from_id="99999999-9999-4999-8999-999999999999"))
 
 
+def _missing(snapshot) -> bool:
+    """Accepted as a verified missing solution; a placeholder stays verbatim."""
+    value = _first(snapshot).solution_md
+    return value in {"", PLACEHOLDER}
+
+
 # --- per-slot frozen policy (G2) --------------------------------------------------
 
 
@@ -198,7 +204,7 @@ def test_regenerated_candidate_without_solution_is_rejected():
 @pytest.mark.parametrize("solution", [None, "", PLACEHOLDER])
 def test_mixed_policy_clone_without_solution_is_accepted(mapping_version, solution):
     rows = _rows(solution=solution, mapping_version=mapping_version)
-    assert _first(build_approved_snapshot(rows)).solution_md == ""
+    assert _missing(build_approved_snapshot(rows))
 
 
 def test_shuffle_only_job_accepts_a_clone_even_on_an_ai_capable_source():
@@ -209,7 +215,7 @@ def test_shuffle_only_job_accepts_a_clone_even_on_an_ai_capable_source():
         ledger_kind="ORIGINAL_CLONE",
         generation_mode="shuffle_only",
     )
-    assert _first(build_approved_snapshot(rows)).solution_md == ""
+    assert _missing(build_approved_snapshot(rows))
 
 
 @pytest.mark.parametrize("mapping_version", ["1.1", "1.2"])
@@ -269,7 +275,7 @@ def test_unknown_mapping_version_fails_closed(version):
 
 def test_placeholder_on_verified_clone_is_treated_as_missing_solution():
     rows = _rows(solution=PLACEHOLDER, mapping_version="1.0")
-    assert _first(build_approved_snapshot(rows)).solution_md == ""
+    assert _missing(build_approved_snapshot(rows))
 
 
 @pytest.mark.parametrize("mapping_version", ["1.0", "1.1"])
@@ -309,7 +315,7 @@ def _fallback_rows(*, clone_slot_kind="AI_RESULT", report_overrides=None):
 
 
 def test_fallback_on_an_ai_slot_is_accepted():
-    assert _first(build_approved_snapshot(_fallback_rows())).solution_md == ""
+    assert _missing(build_approved_snapshot(_fallback_rows()))
 
 
 def test_fallback_on_a_frozen_clone_slot_is_rejected():
@@ -351,7 +357,7 @@ def _revert_rows(*, source_solution=None, report_overrides=None, frozen_source_i
 @pytest.mark.parametrize("source_solution", [None, "", "   "])
 def test_revert_placeholder_with_missing_frozen_solution_is_accepted(source_solution):
     rows = _revert_rows(source_solution=source_solution)
-    assert _first(build_approved_snapshot(rows)).solution_md == ""
+    assert _missing(build_approved_snapshot(rows))
 
 
 def test_revert_placeholder_when_frozen_source_has_a_solution_is_rejected():
@@ -394,3 +400,40 @@ def test_missing_solution_prints_the_label_in_every_format():
     assert '#text(style: "italic")[Chưa có lời giải]' in typst
     # The placeholder is a label, not content: it never reaches any rendered file.
     assert PLACEHOLDER not in render_markdown(snapshot, version) + typst
+
+
+# --- identity: persisted content is not rewritten (F113-01/03) ----------------------
+
+
+def test_placeholder_stays_verbatim_so_revision_matches_w4():
+    from app.services.exporter.snapshot_revision import snapshot_revision
+
+    snapshot = build_approved_snapshot(_rows(solution=PLACEHOLDER, mapping_version="1.0"))
+    assert _first(snapshot).solution_md == PLACEHOLDER
+    # W4 hashed the stored string as-is (it was a non-empty solution there), so the
+    # revision, and with it the legacy package key, must be the one over the placeholder.
+    meta = {"id": str(snapshot.session_id), "title": snapshot.title}
+    dumped = [v.model_dump(mode="json") for v in snapshot.versions]
+    assert snapshot.revision == snapshot_revision(meta, dumped)
+    dumped[0]["questions"][0]["solution_md"] = ""
+    assert snapshot.revision != snapshot_revision(meta, dumped)
+
+
+def test_forged_placeholder_without_verified_capability_is_rejected():
+    from pydantic import ValidationError
+
+    from app.services.exporter.bundle_models import revalidate_snapshot
+
+    snapshot = build_approved_snapshot(_rows(solution="Lời giải thật.", mapping_version="1.0"))
+    first = snapshot.versions[0]
+    forged = first.questions[0].model_copy(update={"solution_md": PLACEHOLDER})
+    invalid = snapshot.model_copy(
+        update={
+            "versions": (
+                first.model_copy(update={"questions": (forged, *first.questions[1:])}),
+                *snapshot.versions[1:],
+            )
+        }
+    )
+    with pytest.raises(ValidationError):
+        revalidate_snapshot(invalid)

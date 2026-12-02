@@ -165,7 +165,10 @@ def _display_question(
         allow_empty = verified_empty_solution(rows, question)
         if not allow_empty:
             raise _invalid(f"Lời giải câu {number} của mã đề {code} thiếu provenance hợp lệ")
-        solution = ""
+        # Keep the persisted placeholder verbatim so the W4 revision and package
+        # identity do not change; only renderers swap it for the display label.
+        if not isinstance(solution, str) or not solution.strip():
+            solution = ""
     try:
         return DisplayQuestion.model_validate(
             {

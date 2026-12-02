@@ -7,7 +7,7 @@ from importlib.resources import files
 from jinja2 import Environment, StrictUndefined
 
 from .bundle_models import ApprovedExportSnapshot, BundleBuildError, DisplayVersion
-from .snapshot_provenance import MISSING_SOLUTION_LABEL
+from .snapshot_provenance import MISSING_SOLUTION_LABEL, is_missing_solution
 
 _ESCAPE = {
     "\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$",
@@ -103,11 +103,11 @@ def markdown_text(value: str) -> str:
 
 def _tex_solution(solution: str) -> str:
     # A verified missing solution is empty in the snapshot; print the label instead.
-    return latex_text(solution) if solution else r"\textit{" + latex_text(MISSING_SOLUTION_LABEL) + "}"
+    return latex_text(solution) if not is_missing_solution(solution) else r"\textit{" + latex_text(MISSING_SOLUTION_LABEL) + "}"
 
 
 def _markdown_solution(solution: str) -> str:
-    return markdown_text(solution) if solution else f"_{MISSING_SOLUTION_LABEL}_"
+    return markdown_text(solution) if not is_missing_solution(solution) else f"_{MISSING_SOLUTION_LABEL}_"
 
 
 def render_tex(snapshot: ApprovedExportSnapshot, version: DisplayVersion) -> str:
