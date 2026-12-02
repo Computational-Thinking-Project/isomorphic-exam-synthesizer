@@ -248,7 +248,10 @@ function DashboardContent({ accountKey }) {
       onCreate={handleCreate} isCreating={creating || creation.createUncertain} onSignOut={handleSignOut} isSigningOut={isSigningOut} />
     <DashboardPage key={`${activeTab}:${page}:${refreshKey}`} loadSessions={loadSessions}
       activeTab={activeTab} total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
-      onTabChange={(tab) => { handleCancelOpen(); setPageInfo(null); setPage(1); setActiveTab(tab); }}
+      onTabChange={(tab) => {
+        if (tab === activeTab && page === 1) return;
+        handleCancelOpen(); setPageInfo(null); setPage(1); setActiveTab(tab);
+      }}
       openingSessionId={opening.phase === 'loading' ? opening.sessionId : null}
       isCreating={creating || creation.createUncertain}
       onCreate={handleCreate}

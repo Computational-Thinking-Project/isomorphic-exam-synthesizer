@@ -238,6 +238,28 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     await dashboard.unmount();
   });
 
+  it('Duy F128-01: selecting the active tab preserves page-one totals and can still navigate', async () => {
+    for (const label of ['Tất cả', 'Đã chốt']) {
+      const dashboard = await mountDashboard(25);
+      try {
+        const selectTab = () => dashboard.container.querySelectorAll('button').find(button => button.textContent === label).click();
+        if (label !== 'Tất cả') await act(async () => selectTab());
+        const requests = listCalls.length;
+        await act(async () => selectTab());
+        assert.equal(listCalls.length, requests, 'Reselecting page one is a no-op');
+        assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 2/);
+        assert.match(dashboard.getPaginationElements().pageInfoText, /Tổng 25 phiên/);
+        await dashboard.clickNext();
+        assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 2 \/ 2/);
+        await act(async () => selectTab());
+        assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 2/);
+        assert.equal(listCalls.at(-1).page, 1);
+      } finally {
+        await dashboard.unmount();
+      }
+    }
+  });
+
   it('A late response for a previous tab cannot replace the current filtered list', async () => {
     let release;
     const late = new Promise((resolve) => { release = resolve; });
