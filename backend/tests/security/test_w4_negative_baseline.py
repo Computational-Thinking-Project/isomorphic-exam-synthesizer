@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import dependencies
+from app.core.config import settings
 from app.main import app
 
 SYNTHETIC_ID = "11111111-1111-4111-8111-111111111111"
@@ -19,7 +20,7 @@ TICKET_STREAM = "/api/sessions/{session_id}/events"
 PROTECTED = [
     (method.upper(), path)
     for path, operations in app.openapi()["paths"].items()
-    if path.startswith(("/api/sessions", "/api/users")) and path != TICKET_STREAM
+    if path.startswith(("/api/sessions", "/api/users", "/api/exam-bank")) and path != TICKET_STREAM
     for method in operations
     if method in {"get", "post", "patch", "delete", "put"}
 ]
@@ -29,6 +30,8 @@ PROTECTED.append(("PATCH", "/api/sessions/{session_id}/preferences"))
 
 @pytest.fixture
 def boundary(monkeypatch):
+    # Exercise authentication on reachable EXT routes, not the default-off gate.
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", True)
     # Keep actual auth dependency and middleware; fail on any downstream DB use.
     assert dependencies.get_current_user not in app.dependency_overrides
     overrides = app.dependency_overrides.copy()
@@ -74,6 +77,23 @@ def test_w4_registered_routes_fail_closed_before_database(boundary, method, path
         auth.assert_called_once_with("test-only-invalid-token")
     else:
         factory.assert_not_called()
+
+
+@pytest.mark.parametrize("method,path", [
+    ("PATCH", "/api/sessions/{session_id}/metadata"),
+    ("GET", "/api/sessions/{session_id}/finalize/receipt"),
+])
+@pytest.mark.parametrize("authorization", [None, "Bearer test-only-invalid-token"])
+def test_disabled_ext_routes_hide_before_auth_and_database(boundary, monkeypatch, method, path, authorization):
+    client, factory, auth = boundary
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", False)
+    headers = {} if authorization is None else {"Authorization": authorization}
+    response = client.request(method, path.format(session_id=SYNTHETIC_ID), headers=headers)
+    assert response.status_code == 404
+    assert response.json()["error_code"] == "ERR_EXT04_UNAVAILABLE"
+    assert SYNTHETIC_ID not in response.text
+    factory.assert_not_called()
+    auth.assert_not_called()
 
 
 def test_w4_auth_inventory_includes_export_and_stream_ticket_issuance():

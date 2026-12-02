@@ -3,8 +3,9 @@
 ## Current integration checkpoint — 02/12/2026
 
 - Author Hùng; workflow v0.1 proposed + INPUT-20261109, docs baseline `7b7387f`.
-  Documentation-only refresh on #73 from `5980d86`; no production/test changes,
-  new runtime selection, shared DB writes or new live run in this refresh.
+  Latest local test revision follows merge `deea384` of `dev@4f7e64b` into
+  #73. This changes the local regression context, not the hosted candidate.
+  No shared DB writes or new live run were performed.
 - **DB0 is applied, PASS within its recorded scope, with acceptance limitations.**
   Duy's [hosted receipt](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7315841892)
   records candidate `dev@2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683`, repair
@@ -27,10 +28,40 @@
 - No new DDL is needed for the DB0 target defects. Keep EXT-04 disabled until a
   compatible caller/runtime cutover is separately accepted. This receipt does
   not validate newer dev commits or #119/#122/#124. No candidate is newly frozen.
-- G0 remains pending usable stack/principal handoff, **not pending DB0 repair**.
+- Đạt's [stack handoff](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7330439862)
+  supplies clean-archive Docker build instructions for `2190c0e`, single-process
+  worker, image references and export configuration. Accepted for preparation;
+  controlled A/B access and Duy's confirmation of the proposed own-session
+  writes, API-only faults and AI budget remain pending. No credentials were
+  delivered through this document. G0 is **not pending DB0 repair**.
   Quỳnh [received the receipt for G0 preparation](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7316881751),
-  and awaits Đạt's URL or reproducible stack instructions and allowed A/B scope.
+  The stack instructions have now been received; access and allowed A/B scope
+  must be confirmed before execution.
   G1/G2 NOT RUN; #73 stays Draft. No deployment/test ETA is inferred.
+
+### Local CI repair — 02/12/2026
+
+- The merged CI context failed 12 auth cases: disabled EXT-04 metadata/receipt
+  routes intentionally return `404 ERR_EXT04_UNAVAILABLE` before authentication.
+  The baseline incorrectly expected 401 with the feature gate off. Production
+  dependency ordering and the default-off gate remain unchanged.
+- The auth inventory now includes `/api/exam-bank`; its fixture enables the
+  rehearsal gate to reach the real auth boundary. Separate disabled-gate tests
+  require 404 for anonymous/invalid-token calls and verify no auth/DB transport.
+- Docker, network disabled, actual merged source with locked `pypdf==7.2.0`:
+  security suite plus `api/test_exam_bank.py`: **348 passed**. Independent
+  GPT-6.1 Sol High run: **286 passed** for the changed baseline plus Bank API
+  suite. Ruff for the changed test passed after import ordering correction.
+  Broad backend/blueprint run on the read-only Windows bind mount: **2801
+  passed, 457 skipped, 12 failed**, with PDF inspection/validator process
+  deadlines (not auth failures). A Linux-native source rerun is recorded in
+  the publication comment. These results do not establish a code root cause
+  for the timing failures; no production timeout was changed to mask them.
+- These are local tests with controlled substitutes at external boundaries;
+  they do not validate hosted JWT/PostgREST or complete G0/G1/G2.
+- Duy's [test-data cleanup](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7337444746)
+  removed prior sessions/artifacts. Create fresh owner-controlled fixtures in
+  the approved scope; historical fixture IDs are not usable acceptance inputs.
 
 ### Remaining execution after the handoff
 
@@ -306,9 +337,9 @@ Bảng này là nơi tổng hợp input TASK-12. Các ID dưới đây đã **Re
 
 | ID | Người cung cấp / nhận | Điều kiện đủ dùng | Hiện có / còn thiếu |
 |---|---|---|---|
-| I-W412-01 | Duy + Đạt → Hùng | Candidate/frozen FE/BE SHA, manifest migrations thực áp, config/runtime export và môi trường Docker local hoặc deployed được phép test | Đã nhận DB0 applied/runtime receipt `2190c0e` và catalog follow-up ở checkpoint 02/12. Còn URL/cách dựng đúng stack, image/config reference và quyền chạy; candidate chưa được freeze cho nghiệm thu. ETA TBD. |
+| I-W412-01 | Duy + Đạt → Hùng | Candidate/frozen FE/BE SHA, manifest migrations thực áp, config/runtime export và môi trường Docker local hoặc deployed được phép test | Đã nhận DB0 receipt/catalog và stack handoff của Đạt tại checkpoint 02/12: Docker clean archive `2190c0e`, image/config references, worker topology. Accepted cho preparation; còn access và Duy xác nhận phạm vi ghi/fault/budget. Không chọn dev mới thay candidate. ETA chạy TBD. |
 | I-W412-02 | Đạt hỗ trợ OPS, Duy auth/RPC → Hùng | Hai tài khoản kiểm soát được, session riêng của A/B; approved/unapproved/partial fixtures; private bucket và cách gây lỗi an toàn | Đã nhận smoke A/B, private bucket và signed HTTPS URL trong DB0 receipt. Chưa nhận cách cấp/truy cập controlled A/B cho lượt kiểm của Hùng, fixture IDs và phạm vi ghi/fault/budget được phép. Không gửi credential/token lên GitHub. ETA TBD. |
-| I-W412-03 | Quỳnh SSE, Hùng consumer | Đường SSE triển khai, fixture reconnect/retry/fallback và kết quả kỳ vọng theo contract | Quỳnh đã nhận DB0 để chuẩn bị G0; đang chờ stack/A–B, sau đó phối hợp Trung Anh chạy SSE/F5/Resume và Preview→Approve→ZIP trên TASK-13. Hùng phối hợp negative/recovery theo run ID; chưa có live evidence cho các ca này. ETA TBD. |
+| I-W412-03 | Quỳnh SSE, Hùng consumer | Đường SSE triển khai, fixture reconnect/retry/fallback và kết quả kỳ vọng theo contract | Quỳnh đã nhận DB0 để chuẩn bị G0; stack instructions đã nhận, còn controlled A/B access và scope/budget. Sau đó phối hợp Trung Anh chạy SSE/F5/Resume và Preview→Approve→ZIP trên TASK-13. Hùng phối hợp negative/recovery theo run ID; chưa có live evidence cho các ca này. ETA TBD. |
 | Q13 / Q20 (ID gốc W4_TASK_DETAIL) | Hùng + Duy + Đạt; người nghiệm thu theo phân công | Chốt nơi lưu, quyền xem, retention/consent và hình thức evidence sanitized | Q20 **Decided/Accepted** theo [Duy 16/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595): raw ở `.artifacts/<run-id>/` ignored local, commit testcase synthetic và summary sanitized; không cần shared evidence store/HTTPS để chạy Golden local. Không lưu token/link còn hạn; private bucket thật vẫn cần khi kiểm Storage. |
 
 Đầu ra: matrix + kết quả/giới hạn cho Quỳnh (13) và Đạt (21); Duy review auth/RPC. Đạt đã có [review độc lập COMMENT](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#pullrequestreview-5910075363) trên baseline cũ; đây không phải GitHub Approve hoặc xác minh head mới. Cần rerun/xác minh phạm vi thay đổi trước DoD.
