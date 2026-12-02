@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { isSourceUuid } from './sourceConfirmation.js';
 
 export const MAX_INGEST_TEXT_LENGTH = 100_000;
 export const MAX_INGEST_FILE_BYTES = 10 * 1024 * 1024;
@@ -49,16 +50,20 @@ export function validateIngestText(rawText) {
     return text;
 }
 
+export function isPdfIngestFile(file) {
+    return typeof file?.name === 'string' && file.name.toLowerCase().endsWith('.pdf');
+}
+
 export function validateIngestFile(file) {
     if (!(file instanceof Blob) || typeof file.name !== 'string') {
         throw new IngestionInputError('Vui lòng chọn một tệp đề nguồn.');
     }
     const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-    if (!['.docx', '.tex', '.md'].includes(extension)) {
-        throw new IngestionInputError('Chỉ nhận DOCX, TeX hoặc MD; không hỗ trợ PDF đầu vào.');
+    if (!['.docx', '.tex', '.md', '.pdf'].includes(extension)) {
+        throw new IngestionInputError('Chỉ nhận DOCX, TeX, MD hoặc PDF.');
     }
     if (file.size === 0 || file.size > MAX_INGEST_FILE_BYTES) {
-        throw new IngestionInputError('Tệp phải có nội dung và không vượt quá 10MB.');
+        throw new IngestionInputError('Tệp phải có nội dung và không vượt quá 10 MiB.');
     }
     return file;
 }
@@ -100,12 +105,40 @@ export async function ingestText(sessionId, rawText, { signal } = {}) {
     return readIngestResponse(data, id);
 }
 
-export async function ingestFile(sessionId, file, { signal, onUploadProgress } = {}) {
+export async function ingestFile(sessionId, file, { signal, onUploadProgress, pdfIntent } = {}) {
     const { id, path } = sessionPath(sessionId);
     validateIngestFile(file);
     const body = new FormData();
     body.append('file', file, file.name);
     // The browser sets the multipart boundary; upload completion is not parser completion.
-    const { data } = await api.post(`${path}/ingest-file`, body, { signal, onUploadProgress });
-    return readIngestResponse(data, id);
+    const config = { signal, onUploadProgress };
+    if (isPdfIngestFile(file)) {
+        if (!isSourceUuid(pdfIntent?.operationId) || !isSourceUuid(pdfIntent.sourceRevision)) {
+            throw new IngestionInputError('Hãy đọc lại phiên trước khi nạp PDF.');
+        }
+        body.append('source_revision', pdfIntent.sourceRevision);
+        config.headers = { 'Idempotency-Key': pdfIntent.operationId };
+        config.timeout = 50_000;
+    }
+    const { data } = await api.post(`${path}/ingest-file`, body, config);
+    const result = readIngestResponse(data, id);
+    if (pdfIntent && !isSourceUuid(result.source_revision)) throw new IngestionResponseError();
+    return result;
+}
+
+export async function reconcilePdfIngest(sessionId, intent, { signal } = {}) {
+    const { path } = sessionPath(sessionId);
+    if (!isSourceUuid(intent?.operationId) || !isSourceUuid(intent.sourceRevision)) {
+        throw new IngestionResponseError();
+    }
+    const { data } = await api.post(
+        `${path}/pdf-ingests/${intent.operationId}/reconcile`,
+        { source_revision: intent.sourceRevision },
+        { signal },
+    );
+    if (data?.outcome === 'closed_without_write') return data;
+    if (data?.outcome === 'committed' && isSourceUuid(data.source_revision)
+        && Number.isInteger(data.total_questions) && data.total_questions >= 1
+        && data.total_questions <= 20) return data;
+    throw new IngestionResponseError();
 }
