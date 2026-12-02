@@ -1,3 +1,11 @@
+## EXT-03 — Contract Export: legacy identity, replay và R09 — 02/12/2026
+
+- Gói của lượt MVP giữ key theo packager version đã ghi lúc migration, không tính lại theo runtime. Thiếu ánh xạ thì fail closed; phục hồi giữ đúng key đó.
+- Request có `config` luôn là identity `configured`. Replay gói mặc định gửi không body; gói có cấu hình gửi lại `effective_config` đã lưu.
+- Tách hành vi W4 hiện tại (placeholder in nguyên văn) với chính sách G2 (#132): placeholder là thiếu lời giải, cần provenance R09, in nhãn `Chưa có lời giải`; nội dung lưu và revision không đổi. Chưa triển khai. [Contract](api/private-export-contract.md#legacy-identity-across-packager-versions-f113-01) · [M2 EXT-03](tasks/EXT-03.md#8-cập-nhật-0212)
+
+---
+
 ## DEC-PDF-INGESTION-001 · Nhập PDF qua Gemini Flash-Lite
 
 Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho review, chưa rollout.

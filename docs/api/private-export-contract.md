@@ -56,8 +56,48 @@ revision or content.
   different key. Bank name, tags and download time do not change the identity.
 - A route without a key resolves the round's default identity. That identity is
   derived from the round; it is never "the latest package".
-- G5 pins the exact key serialization for `ext_default` and `configured`, and
-  whether an explicit config equal to the defaults maps to `ext_default`.
+- **Explicit config is always `configured`** (decided for G3, F113-02). A request
+  with a `config` body never resolves to `legacy_default` or `ext_default`, even
+  when the normalized config equals the default layout. The default identities are
+  reached only by a request without a body or by their own stored key.
+- Key inputs, with a domain tag per kind so two kinds never share a key:
+  `ext_default` covers the tag, packager version, `snapshot_revision` and the
+  round's public code mapping; `configured` adds the canonical JSON of the
+  normalized config (sorted keys, no whitespace). Title and metadata that change
+  the file are already inside `snapshot_revision`. G5 pins the exact byte
+  serialization; it may not drop any of these inputs.
+
+#### Legacy identity across packager versions (F113-01)
+
+EXT v3.1 §EXT-03: an MVP round keeps the identity it had before migration, even
+after the runtime packager version changes.
+
+- `legacy_default` keeps the W4 formula
+  `packaging_key = sha256("<packager_version>\n<revision>")` and the W4 projection.
+  The `packager_version` in that formula is the one **persisted** for the round,
+  not the runtime constant. The [`4c8a0dfc` case](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7331963265)
+  showed why: a `w4-export-v1` artifact with a correct checksum read back as `idle`
+  because a `w4-export-v2` runtime recomputed the key.
+- **Persisted mapping.** The EXT-03 migration (number after Q05) records, for each
+  approved MVP round, `(owner, session_id, revision) → (packager_version,
+  packaging_key)` from its existing `private_export_ledger` row. A round with no
+  ledger row is recorded with the packager version current at migration time. MVP
+  rounds that the 031 cutover backfill adds are recorded the same way.
+  Backfill (`exam_bank_rounds`) never takes part in the key. The mapping is
+  append-only; a later packager change never rewrites it.
+- **Resolve.** A `legacy_default` request reads the mapping. It never recomputes the
+  key from the runtime `PACKAGER_VERSION`. If the mapping is missing for an approved
+  MVP round, the request fails closed with `409 ERR_EXPORT_SNAPSHOT_INVALID`; it
+  does not mint a new key.
+- **Artifact present.** The original file is returned with its original filename,
+  `sha256` and size.
+- **Recovery.** A missing, expired or failed artifact uses the existing Private
+  Export recovery for **that same key** (claim, fencing, receipt). A rebuild that
+  cannot reproduce the recorded packager version returns the existing Private
+  Export failure code for that key; it never switches the round to a new identity.
+- The 02/12 hosted cleanup removed the historical rows used as evidence; it does not
+  remove this requirement. G3 implements the mapping and G5 tests v1 → v2 with a
+  fixture ledger row.
 
 ### Routes
 
@@ -103,12 +143,26 @@ projection (MVP). It does not build a package or call AI.
 - The UI stores `{session_id, packaging_key, identity_kind, effective_config}` per
   account and session. It never stores signed URLs or tokens.
 - Reload calls only `GET` with the stored key. On `404` or a lost key the UI asks the
-  user to choose again, or calls `POST` with the full effective config only when the
-  user clicks. It never guesses the latest package and never posts automatically.
+  user to choose again. It never guesses the latest package and never posts automatically.
+- Replay keeps the stored identity (F113-02). On a user click:
+
+  | Stored `identity_kind` | Replay request | Result |
+  |---|---|---|
+  | `legacy_default` | `POST` without a body | Same persisted legacy key (see above) |
+  | `ext_default` | `POST` without a body | Same `ext_default` key for the round |
+  | `configured` | `POST` with the stored `effective_config` | Same key, because normalization is idempotent |
+
+  The UI never replays a default identity by posting its effective config: that
+  request is `configured` and makes a different key.
 - A signed URL is requested only on an explicit download action and is not persisted. A late response for
   another account, session or key causes no navigation or download.
 
 ## Current source-reuse policy — Issue #80
+
+> **Scope (F113-03).** This section and the verified-empty capability below describe
+> the W4 runtime on `dev` today. The EXT-03 G2 change (R09) is in
+> [#132](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/132)
+> and is not merged; its rules are in [R09 display policy (G2, planned)](#r09-display-policy-g2-planned).
 
 [Issue #80](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/issues/80)
 supersedes the earlier blanket source-solution prerequisite. New confirmed-source
@@ -126,6 +180,32 @@ Producer implementation/migration024 merged through PR #81 (`dev@26af798`).
 The task08 integration tests apply that migration in disposable PostgreSQL;
 this does not certify its shared deployment. Full producer-to-export compatibility still needs
 verification on a common candidate, including real PDF/private Storage/download.
+
+### R09 display policy (G2, planned)
+
+Takes effect when #132 merges. Rules follow [EXT-03 plan §R09](../tasks/EXT-03.md#r09-điều-kiện-không-được-làm-mất)
+and match Finalize (`app/services/finalize/repository.py`).
+
+| | W4 runtime (today) | G2 (planned) |
+|---|---|---|
+| Placeholder `Không có lời giải cho câu hỏi này.` | Ordinary non-empty solution, printed verbatim | Counts as a missing solution; needs R09 provenance |
+| Null/blank solution | Accepted only with verified fallback/clone provenance | Same, with the per-slot frozen policy below |
+| Printed text | Placeholder verbatim; blank prints nothing | Label `Chưa có lời giải` under the solution heading in PDF, LaTeX and Markdown |
+| No valid provenance | Blank → `409 ERR_EXPORT_SNAPSHOT_INVALID` | Blank or placeholder → `409 ERR_EXPORT_SNAPSHOT_INVALID` |
+
+- **Persisted content is unchanged.** G2 never rewrites the DB string, canonical
+  content, fingerprints or hashes. The snapshot keeps the placeholder verbatim, so
+  `snapshot_revision` and every `legacy_default` key stay identical to W4. Only
+  the renderers swap the placeholder for the label.
+- **Provenance (fail closed).** Exactly one frozen job for the session; slot kind
+  from `mode_mapper.slot_result_kind` (1.0 legacy rule, 1.1/1.2 per-slot frozen
+  policy equal to `question_policy(canonical_blueprint)`, `shuffle_only` always
+  `ORIGINAL_CLONE`); frozen source bound by `source_question_id` and
+  `canonical_question_no` with a really empty frozen solution; one ledger row of
+  the same job, or a verified revert per Q-I01-R. Unknown mapping version,
+  regenerated rows and AI slots carrying the placeholder are rejected.
+- The label is display only. It grants no exception to AI-generated or
+  regenerated questions without a solution.
 
 The original database synchronization incident #75 has reported production
 acceptance evidence. That does not certify migration020 or this export runtime:

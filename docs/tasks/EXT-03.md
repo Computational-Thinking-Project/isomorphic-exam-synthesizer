@@ -2,9 +2,9 @@
 
 - Author: Đạt (`@Thanhdat3010`, backend); Bội Anh (`@htbaax`, giao diện, mẫu và đối soát bản in) theo EXT v3.1 §1. Reviewer đề xuất: Quỳnh (receipt/ledger/Finalize), Hùng (canonical contract), Duy (Review integration); chưa thay phân công reviewer của leader.
 - Workflow: v0.1 proposed + INPUT-20261109; [M2](../review/TEMPLATES.md#m2), [quy trình](../review/WORKFLOW.md).
-- Nhánh: `docs/ext-03-export-omr-plan` → `dev`. Base đã đối chiếu: `b29244346094811eaa038fd31fea67969f8f5b7f`, sau Stage 3 #109.
+- Nhánh: `docs/ext-03-export-omr-plan` → `dev`. Base đã đối chiếu: `dev@4f7e64b` (sau #114 và #126); bản đầu đối chiếu `b292443`, sau Stage 3 #109.
 - Nguồn giao việc: [`Ke-hoach-phan-cong-EXT-v3.1-final.md` tại #111 `8fb21e6`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/8fb21e6/Ke-hoach-phan-cong-EXT-v3.1-final.md), EXT v3.1 ngày 25/11/2026: §1 (phân công, I-EXT-01…05), §EXT-03, §6 (A02, A10, A13–A18, A20). Plan tham chiếu thêm [EXT-01/07 provenance](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/350f6d8/docs/tasks/EXT-01/07-preview-export-provenance.md), [EXT-02 tại 68ed813](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/68ed813/docs/tasks/EXT-02.md) và [EXT-04 tại 38aa8df](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/38aa8df5d19a525080cab9bec39e8b52e45bec49/docs/tasks/EXT-04.md).
-- Trạng thái: **plan proposed theo EXT v3.1**. Code EXT-03 đang ở Draft PR riêng (#115 G1, #117 G4, #118 G3), chưa vào dev. PR #110 (batching/files, gói mặc định) đã merge vào dev tại `34604c5` ngày 30/11.
+- Trạng thái (02/12): **plan proposed theo EXT v3.1**, đang sửa theo review M4 của Duy (F113-01…05). Code EXT-03 chưa vào dev: #117 G4 Ready; #115 G1, #118 G3 và #132 G2 (xếp trên #115) đang Draft. #112 (EXT-02, `2190c0e`) và #114 (EXT-04, `8b427bd`) đã merge vào dev. PR #110 đã merge tại `34604c5` ngày 30/11.
 - Lịch đợt: M2/Draft 26/11, code từ 27/11, báo kết quả tối 01/12/2026. Hạn báo kết quả không thay ETA hoàn tất task. ETA tổng EXT-03 **TBD**: phụ thuộc I-EXT-02 (snapshot thật), #112 vào dev và mẫu OMR.
 
 ## 1. Phạm vi EXT-03 phía Đạt (EXT v3.1)
@@ -100,4 +100,12 @@ ETA triển khai/tích hợp/review/sửa ước lượng lại theo thời đi�
 - I-EXT-02 liên kết backfill (`exam_bank_rounds.is_legacy`) và mã thiếu snapshot Decided 28/11; G3 reader bắt đầu bằng fixture. G4 ở #117 chờ Bội Anh xem bố cục.
 - 29/11: I-EXT-02 Accepted `snapshot_revision` opaque và quy tắc thiếu Bank link → 409; #118 `3791f7f` đọc đúng mẫu Approve rehearsal của #114. Khi G5 nối route trên head ghép Q05 sẽ dẫn SHA và ba ca kiểm (EXT, MVP, thiếu link).
 - 30/11: #110 merge vào dev (`34604c5`). Hùng Accepted I-EXT-05; contract chuyển vào `docs/api/private-export-contract.md`, chưa triển khai.
-- Còn cần: mẫu OMR (Đạt/Bội Anh), #112 và #114 vào dev, G5 trên head ghép, Approve thật trên DB tích hợp cho A14/A15.
+- Còn cần: mẫu OMR (Đạt/Bội Anh), G5 trên head ghép, Approve thật trên DB tích hợp cho A14/A15.
+
+## 8. Cập nhật 02/12
+
+- #112 và #114 đã vào dev. Mục "#112 và #114 vào dev" ở trên không còn chặn.
+- **Q05 sau cleanup.** Duy dọn toàn bộ dữ liệu test trên DB nhóm; Quỳnh và Đạt đồng ý bỏ backfill `09c67330` và gói v1 `4c8a0dfc` khỏi nghiệm thu đợt này. Yêu cầu tương thích gói giữa các packager version vẫn giữ (contract §Legacy identity). Candidate cutover EXT-04 đề xuất `4f7e64b`; `2190c0e` chỉ là mốc đối chiếu MVP vì có trước #114, G0/G1/G2 cần chạy lại ([đính chính](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7340676458)). Q05 vẫn NO-GO.
+- **Review M4 của Duy (F113).** Contract bổ sung: legacy identity qua packager version (F113-01); explicit config luôn là `configured` và bảng replay theo `identity_kind` (F113-02, chốt cho G3); tách hành vi W4 hiện tại với chính sách hiển thị R09 của G2 (F113-03). [Contract](../api/private-export-contract.md#legacy-identity-across-packager-versions-f113-01)
+- **G2 (#132).** Placeholder giữ nguyên trong snapshot nên `snapshot_revision` và key `legacy_default` không đổi; chỉ renderer in nhãn `Chưa có lời giải`.
+- **G3 (#118).** Sửa F01/F02 của Quỳnh (metadata đã Approve không bị cắt; snapshot phải cùng `bank_item_id` với Bank link), chờ Quỳnh xác minh.
