@@ -1,3 +1,22 @@
+## PR128 CI frontend và SVG runtime LF - 02/12/2026
+
+- Căn cứ: feedback Duy F128-03 và Bội Anh F128-01 trên PR #128. Job frontend trước đây chỉ build, dù tên có Lint; kết quả xanh không xác minh frontend tests.
+- Bổ sung lint và full frontend suite trên Linux; thêm job Windows Node 22 kiểm byte/hash runtime assets với `core.autocrlf=true`. Rule LF chỉ áp cho SVG runtime dưới `frontend/src/assets/exam-mirror/`; không nới integrity assertions hoặc đổi manifest.
+- Đây là thay đổi cấu hình CI trên nhánh PR, chưa có kết quả Actions cho bản bổ sung trước khi push. Không thay điều kiện approval/merge hoặc quy trình review chung.
+
+## UI v2 S02 Library và motion S01→S02 - 30/11/2026
+
+- Source commit local `fba0260`/`a992604`, fixture `a3d6da9` trên `feat/integrate-ui-walkthrough-v2-stage1`, kiểm từ base `e1f2534`: đưa protected `/dashboard` vào shared Paper Atelier shell, bố cục5/7, folio/menu/account và palette modal. Giữ create/clone/open/detail destination/account guards thật; Statistics/Settings/Help nằm trong drawer.
+- Client dùng query `status` exact đã có trên server. Search có nhãn rõ chỉ tìm trong trang; count/paging theo server, reset All/page1/search sau create/clone/recovery. Không thêm backend hoặc đổi contract mutation/Auth policy.
+- S01→S02 dùng33RGBApose/1100ms, placement/reveal theo epoch và ticket presentation một lần qua OAuth; chỉ verified profile mới redirect. Lazy runtime assets35file9.112.856byte, decode3đồng thời và cleanup/fallback; direct/F5/POP/keyboard/reduced static. Không thêm dependency,93pose hoặc thay source/PREVIEW prototype.
+- [Evidence](tasks/evidence/ui-v2-s02-20261130/README.md):687tests/lint/build1996modules và35asset output hash đạt; native product list/filter/form-cancel và fixture playback/desktop có phạm vi rõ. Live Google/new mutations, Docker, native zoom200/reduced/hidden/full focus/performance và user/Designer acceptance còn pending. Đã commit local theo user, chưa push/merge hoặc GitHub approval.
+
+## UI v2 entry và S01 hiện đáy artwork - 30/11/2026
+
+- `383b941` đưa Paper Atelier S00 vào exact `/`, nối S01 thật ở `/login` qua public shell giữ chung paper/logo. Giữ bootstrap, Google OAuth callback, profile/retry/sign-out và protected routes; verified user vào Dashboard, guest CTA tới Login, Help dùng route hiện có.
+- `b78773d` đồng bộ fit artwork S01 với prototype: chừa32px dưới copy và24px trên đáy host, giảm scale trên desktop thấp để hiện đáy khối giấy và bóng; PREVIEW sinh lại từ source. Không thêm dependency hoặc đổi Auth/backend/asset bytes.
+- [Packet checks và giới hạn](tasks/evidence/ui-v2-s01-bottom-20261130/README.md):660product tests/lint/build,64prototype tests/build/verify142assets đạt; native product3desktop đã kiểm. Native prototype/zoom/live Auth và finding crop nguồn S01-EDGE-01 còn mở; chưa Designer/user acceptance hoặc GitHub approval.
+- [Plan tích hợp](tasks/UI_WALKTHROUGH_V2_INTEGRATION.md) giữ snapshot nhánh, phạm vi và roadmap. Prototype scripts/reviews/plans tiếp tục ignored/local theo quyết định trước; clean-clone tooling chưa được giải quyết trong đợt này. Chỉ commit local, chưa push/merge.
 ## DEC-REPORT-001 · Sync the Overleaf report with `docs/report/` (proposed, 02/12/2026)
 
 - **Proposed by:** Tâm (AI-WFox). **Status:** proposed for review; the workflows run only after `OVERLEAF_GIT_TOKEN` is added as a repository secret.

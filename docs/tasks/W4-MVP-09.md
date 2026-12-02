@@ -1,5 +1,26 @@
 # W4-MVP-09 · M2 Kế hoạch màn hình xuất đề và tải ZIP (Export Download FE)
 
+## Checkpoint hiện hành — 01/12/2026
+
+- **Phụ trách:** Trung Anh (`philip-kkk`). **Trạng thái:** implementation FE đã bàn giao; FE-H2 browser smoke `BLOCKED` chờ runtime tương thích và export bật. ETA chạy/bàn giao mới `TBD`, xác nhận sau receipt stack của OPS. Các SHA, kết quả kiểm và mục chờ merge trong kế hoạch bên dưới là checkpoint lịch sử.
+- **Đã giao:** Export FE qua PR #69 và route/resume qua PR #66 đã merge. [Handoff FE ngày17/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6936631568) ghi candidate `1ff345c`, frontend478/478, lint/build PASS ở mức mock/JSDOM. Kết quả này chưa được chạy lại ngày01/12.
+- **Task còn lại:** giao browser smoke Preview → Approval → Export/ZIP → F5/Resume cho Quỳnh/TASK13 và Đạt/TASK21, giữ ID `I-W4MVP13-FLOW` tại [thread PR74 hiện hữu](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6936631568). Nơi tổng hợp input Golden giữ tại M2 của PR74 và thread DB0/OPS được dẫn từ đó.
+- **Candidate được chọn:** `dev@34604c5b9d4ffb2f6065b92f23ce57d9da979234`, Supabase hosted chung theo [Duy ngày30/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7284503747). Nếu OPS bàn giao candidate mới sau tích hợp, ghi SHA/image thực chạy trong report.
+- **Input còn thiếu:** Đạt/OPS bàn giao URL, FE/BE/worker SHA hoặc image provenance, DB receipt tương thích, `PRIVATE_EXPORT_ENABLED=true`, private Storage và scope tài khoản/session test. Quỳnh phối hợp session Q14 `N=2`, OFF/OFF. Theo [receipt OPS01/12](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7299860864), runtime34604c5 smoke8/8 nhưng export tắt; DB thiếu helper026 và 031 đã thu quyền legacy Approve. [Catalog refresh](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7300007767) tiếp tục ghi DB/candidate lệch, chưa có ledger/backup-restore đủ dùng. Hùng/Đạt xử lý forward delta, Duy/owners chốt hướng theo #75; ETA stack hiện TBD.
+
+### Browser smoke và đầu ra phải giao
+
+| Bước | Điều kiện đạt / quan sát cần ghi |
+|---|---|
+| Preview | Đúng session, đủ câu/mã và flags thực tế; ghi trạng thái trước duyệt. |
+| Approval | Thao tác UI thành công, trạng thái approved được đọc lại; nội dung khóa đúng contract. |
+| Export | Tạo gói qua UI, quan sát pending/ready theo thực tế, ghi HTTP status đã khử nhạy cảm. |
+| ZIP | Tải file thật, mở archive được; ghi filename, size và checksum nếu đối chiếu được. |
+| F5 / Resume | F5 tại Export khôi phục trạng thái; về Dashboard mở lại đúng session/màn; kiểm không tự POST tạo gói khi reload. Chi tiết route checklist tại [W4-MVP-10](W4-MVP-10.md). |
+
+- **Evidence:** run ID, thời gian UTC+7, candidate và image/SHA thực chạy, DB/config receipt, session alias, expected/observed từng bước, PASS/FAIL/BLOCKED và screenshots/ZIP observation. Giữ raw evidence local ignored theo Q20; summary loại token, thông tin cá nhân và signed URL còn hạn.
+- **Điều kiện hoàn tất FE-H2:** có kết quả browser trên stack export-enabled đúng candidate và bàn giao cùng ID cho consumer. Kết quả hiện tại vẫn BLOCKED; lượt cập nhật tài liệu này chưa chạy browser hoặc nghiệp vụ trên shared DB.
+
 - Phụ trách: Trung Anh (`philip-kkk`, TV1/FE1). Reviewer đề xuất: Hùng (contract Export/Storage), Bội Anh (`htbaax`) hoặc Duy (`johannguyen015`) cho frontend/state.
 - Nguồn phân công: [W4_ASSIGNMENT](W4_ASSIGNMENT.md) và [W4_TASK_DETAIL](W4_TASK_DETAIL.md) mục W4-MVP-09.
 - Workflow v0.1 proposed, bản tài liệu `7b7387f` có cập nhật INPUT-20261109. [Mẫu M2](../review/TEMPLATES.md#m2).
