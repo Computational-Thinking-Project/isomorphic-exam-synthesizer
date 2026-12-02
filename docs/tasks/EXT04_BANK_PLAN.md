@@ -1,15 +1,22 @@
 # EXT-04 — Bank consumer (M2)
 
-## M5 — Bank F01/F02, 01/12/2026
+## Provider clarification and UI-05 — 02/12/2026
+
+- Tâm's [RPC/readiness proof](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7335374859) resolves the previously suspected direct-Stage2 case: actual Reuse creates a draft without a source-confirmation record; its snapshot is `NO_CONFIRMATION`, so the real destination is `confirm_source`. The `draft` + ready combination came from a stubbed provider test, not the actual flow. Preserve the Stage2 guard; no provider fix is requested for that hypothetical case.
+- Hùng approved UI-05: Chrome local 1440×900, fixture only. Add/remove/filter preserve comma-containing tags as single array elements. Both `shuffle_only` and `ai_generation` survive Bank → fixture source confirmation → actual Stage2 form, including reload before/after confirmation; radio, confirmation text and config-save payload match the requested mode. Captures show no horizontal overflow or external resources. Keyboard supplement verifies Tab to a tag-remove button with visible 2px outline and Enter removing only that array element.
+- Limits: Stage1 confirmation/readiness and backend calls are fixtures; config-save is recorded and generation intentionally stops. No actual Stage1 API, DB commit, Gemini or hosted integration is verified. The original one-Tab capture does not prove keyboard/modal-focus coverage; only the named tag control is verified here. Local harness/screenshots stay ignored. Independent GPT-6.1 Sol High inspected all 16 original captures; this documentation update does not change production code.
+- Q-BANK-01 remains accepted, awaiting the canonical owner contract/implementation handoff before the next Dashboard increment.
+
+## M5 — Bank F01/F02, 01/12/2026 (historical)
 
 - Synchronized through Preview `eac8004` with `dev@62231fe` (merged #112/#114/#121). Gates remain off; no migration or hosted writes.
 - F01: after a successful Reuse receipt, persist the requested mode by account and **target** session before clearing the receipt key. Same-tab source confirmation/F5 preserves it. Stage 2 uses it only as the unsaved form default; server config and an explicit teacher choice win. Only confirmed config-save clears intent. Storage failure before navigation retains the original receipt key/body for explicit replay.
 - Bank-disabled MVP does not read mode storage. With Bank enabled, an unreadable/malformed intent requires explicit mode selection before the form; it does not silently default to paid AI or misreport a successful session GET as failed.
 - F02: edit and filter tags as independent array elements, including commas within a tag. Rename-only remains sparse; no delimiter parsing or migration of existing tags.
 - Author verification: Docker Node 22, network disabled, **715 tests passed**, lint/build passed (existing bundle-size warning). Independent GPT-6.1 Sol High verification: **102 targeted tests**; no remaining blocker in the implemented scope.
-- Open integration input for Tam/Quynh: Reuse may return `next_step=stage2_config` while the target remains `draft`. The existing Stage 2 draft/readiness guard is deliberately preserved; do not claim direct routing is integrated. Proposed resolution: return `confirm_source` until the normal source-confirmation contract establishes readiness, unless the owners define another authoritative ready-state handoff.
+- At this checkpoint the direct-Stage2 readiness question was open. Provider proof above resolves it as an unreachable stub combination; no change to the existing guard is required.
 - Q-BANK-01 accepted for implementation: owner-scoped unapproved drafts filter before count/pagination, stable `created_at DESC, id DESC`, optional status AND-filter; management `display_name` uses `new_display_name` then `title`, rename by ID through metadata PATCH. Printed title and append source Bank name retain their existing semantics. Owner contract/implementation handoff is still needed; this patch does not implement the next Dashboard increment.
-- UI-05 requested from Hùng, not executed until approved. Prior UI-04 findings/screenshots below are historical; they do not verify these changes. No hosted acceptance or GitHub Approve is inferred.
+- UI-05 was pending at this checkpoint; the actual approved run is recorded above. Prior UI-04 evidence below remains historical. No hosted acceptance or GitHub Approve is inferred.
 
 - Author: Hùng, frontend/integration, per [EXT v3.1](../../Ke-hoach-phan-cong-EXT-v3.1-final.md). Workflow v0.1 proposed + INPUT-20261109. Independent reviewer: GPT-6.1 Sol High; human peer requested from Quỳnh.
 - Branch `codex/ext04-dashboard-bank`, based on caller fix `7f4bab2` / dev `34604c5`. Depends on #122; Settings remains #119. No backend/migration/Export packaging changes.
