@@ -1,4 +1,4 @@
-import { CONFIG_DURATION_MS, configFrameAt } from './configMotionLayout.js';
+import { CONFIG_DURATION_MS, CONFIG_END_FRAME, configFrameAt } from './configMotionLayout.js';
 import { createConfigVideoPlayback } from './configVideoPlayback.js';
 
 export const CONFIG_MEDIA_WAIT_MS = 1250;
@@ -25,9 +25,9 @@ export function createConfigArrivalPlayback({ cache, video, startedAt, requested
   };
   const endpoint = () => {
     if (disposed) return;
-    const end = cache.get(299);
+    const end = cache.get(CONFIG_END_FRAME);
     if (!end || doc?.hidden) { hide(); return; }
-    try { draw(end, 299, CONFIG_DURATION_MS); }
+    try { draw(end, CONFIG_END_FRAME, CONFIG_DURATION_MS); }
     catch { hide(); }
   };
   const finish = why => {
@@ -38,7 +38,7 @@ export function createConfigArrivalPlayback({ cache, video, startedAt, requested
     for (const name of events) video?.removeEventListener?.(name, notify);
     emit(why === 'ended' || why === 'modal_settled' ? 'ended' : 'still', why);
     releaseVideo();
-    cache.retain([299]);
+    cache.retain([CONFIG_END_FRAME]);
     endpoint();
   };
   const opening = () => {

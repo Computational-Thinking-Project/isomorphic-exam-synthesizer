@@ -51,12 +51,12 @@ function createFakeVideo({ rejectPlay = false } = {}) {
 
 test('config cache evicts a pending start poster at terminal and ignores its late completion', async () => {
   const pending = new Map(), closed = [], stats = [];
-  const cache = createConfigCache({ 0: 'start', 299: 'end' }, {
+  const cache = createConfigCache({ 0: 'start', 224: 'end' }, {
     decodeFrame: url => new Promise(resolve => pending.set(url, resolve)),
     onStats: value => stats.push(value),
   });
-  cache.retain([0, 299]); await Promise.resolve();
-  cache.retain([299]);
+  cache.retain([0, 224]); await Promise.resolve();
+  cache.retain([224]);
   assert.equal(cache.size, 1);
   assert.equal(stats.at(-1).pending, 1);
   cache.dispose();
@@ -70,7 +70,7 @@ test('config cache evicts a pending start poster at terminal and ignores its lat
 
 test('createConfigCache enforces cap 2 and closes released bitmaps cleanly', async () => {
   const closed = [];
-  const urls = Array.from({ length: 300 }, (_, i) => (i === 0 || i === 299 ? `/frame-${i}.webp` : undefined));
+  const urls = Array.from({ length: 225 }, (_, i) => (i === 0 || i === 224 ? `/frame-${i}.webp` : undefined));
   const statsLog = [];
 
   const cache = createConfigCache(urls, {
@@ -84,18 +84,18 @@ test('createConfigCache enforces cap 2 and closes released bitmaps cleanly', asy
     onStats: (s) => statsLog.push(s),
   });
 
-  cache.retain([0, 299]);
+  cache.retain([0, 224]);
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(cache.size, 2);
   assert.equal(cache.get(0).url, '/frame-0.webp');
-  assert.equal(cache.get(299).url, '/frame-299.webp');
+  assert.equal(cache.get(224).url, '/frame-224.webp');
 
-  cache.retain([299]);
+  cache.retain([224]);
   assert.deepEqual(closed, ['/frame-0.webp']);
   assert.equal(cache.size, 1);
 
   cache.dispose();
-  assert.deepEqual(closed, ['/frame-0.webp', '/frame-299.webp']);
+  assert.deepEqual(closed, ['/frame-0.webp', '/frame-224.webp']);
   assert.equal(cache.size, 0);
 });
 
@@ -145,7 +145,7 @@ test('createConfigVideoPlayback tracks clock, visibility pause/resume, settle an
   assert.equal(drawn[0].slot, 15);
   assert.deepEqual(states, ['playing']);
 
-  // Hide tab pauses video; restore seeks and resumes if within 10s
+  // Hide tab pauses video; restore seeks and resumes if within 7.5s
   doc.hidden = true;
   doc.emit('visibilitychange');
   assert.equal(video.paused, true);
@@ -188,7 +188,7 @@ test('createConfigVideoPlayback triggers fallback on rejected play or visibility
   await Promise.resolve();
   assert.equal(states.at(-1), 'fallback');
 
-  // Return past 10s deadline settles cleanly
+  // Return past 7.5s deadline settles cleanly
   const videoLate = createFakeVideo();
   let time = 0;
   let endedCount = 0;

@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef }
 import { configMotionFrames, loadConfigMotionVideo } from './configPaperAssets.js';
 import { createConfigCache } from './configMotionPlayback.js';
 import { createConfigArrivalPlayback } from './configArrivalPlayback.js';
-import { CONFIG_DURATION_MS, configCamera, createConfigPainter, sourceConfigRect } from './configMotionLayout.js';
+import { CONFIG_DURATION_MS, CONFIG_END_FRAME, configCamera, createConfigPainter, sourceConfigRect } from './configMotionLayout.js';
 import { captureConfigSourceBridge } from './configSourceBridge.js';
 
 function releaseVideo(video) {
@@ -47,7 +47,7 @@ export default forwardRef(function ConfigMotionLayer({
   const draw = useCallback((frame, slot, elapsed) => {
     const root = stage(), canvas = canvasRef.current;
     if (!root || !canvas || !root.clientWidth || !root.clientHeight) throw Error('Config stage not measured');
-    const start = slot === 299 && elapsed >= CONFIG_DURATION_MS ? null : current.current.startRect;
+    const start = slot === CONFIG_END_FRAME && elapsed >= CONFIG_DURATION_MS ? null : current.current.startRect;
     const rect = configCamera(root.clientWidth, root.clientHeight, elapsed, start);
     painterRef.current ??= createConfigPainter(canvas);
     painterRef.current(frame, rect, root.clientWidth, root.clientHeight);
@@ -71,7 +71,7 @@ export default forwardRef(function ConfigMotionLayer({
       return { ...mapped, viewportWidth: root.clientWidth, viewportHeight: root.clientHeight };
     },
     isVideoReady() {
-      return Boolean(sourceComplete && cacheRef.current?.get(0) && cacheRef.current?.get(299)
+      return Boolean(sourceComplete && cacheRef.current?.get(0) && cacheRef.current?.get(CONFIG_END_FRAME)
         && videoRef.current?.readyState >= 2);
     },
   }), [stage, sourceComplete, releaseBridge]);
@@ -85,7 +85,7 @@ export default forwardRef(function ConfigMotionLayer({
     });
     cacheRef.current = cache;
     if (current.current.mode === 'source') report({ phase: 'preloading', reason: '' });
-    cache.retain(current.current.mode === 'source' || current.current.requested && !current.current.instant ? [0, 299] : [299]);
+    cache.retain(current.current.mode === 'source' || current.current.requested && !current.current.instant ? [0, CONFIG_END_FRAME] : [CONFIG_END_FRAME]);
     return () => {
       driverRef.current?.dispose();
       driverRef.current = null;

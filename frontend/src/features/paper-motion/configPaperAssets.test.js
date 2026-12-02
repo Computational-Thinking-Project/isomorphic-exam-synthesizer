@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 register('../../test-loader.mjs', import.meta.url);
+const { CONFIG_DURATION_MS, CONFIG_FRAME_COUNT, CONFIG_END_FRAME } = await import('./configMotionLayout.js');
 
 const {
   configMotionStart,
@@ -31,8 +32,12 @@ test('S03-S04 and S04 runtime assets exist and match manifests verbatim without 
     fs.readFileSync(path.join(assetsRoot, 's04/s04-assets.json'), 'utf8'),
   );
 
-  assert.equal(motionManifest.frameCount, 300);
-  assert.equal(motionManifest.durationMs, 10000);
+  assert.equal(motionManifest.frameCount, 225);
+  assert.equal(motionManifest.durationMs, 7500);
+  assert.equal(motionManifest.frameCount, CONFIG_FRAME_COUNT);
+  assert.equal(motionManifest.durationMs, CONFIG_DURATION_MS);
+  assert.equal(motionManifest.files.find(item => item.role === 'poster-end').slot, CONFIG_END_FRAME);
+  assert.equal(configMotionFrames.length, CONFIG_FRAME_COUNT);
   assert.equal(motionManifest.files.length, 3);
   assert.equal(s04Manifest.files.length, 2);
 
@@ -52,13 +57,20 @@ test('S03-S04 and S04 runtime assets exist and match manifests verbatim without 
   assert.equal(fs.readdirSync(path.join(assetsRoot, 's04')).length, 3);
 
   assert.ok(configMotionStart.endsWith('/pose-0000.webp'));
-  assert.ok(configMotionEnd.endsWith('/pose-0239.webp'));
+  assert.ok(configMotionEnd.endsWith('/pose-0224.webp'));
   assert.ok(configFallbackIncoming.endsWith('/s04-incoming-algebra-paper.png'));
   assert.ok(configFallbackRoller.endsWith('/s04-roller-fanning-paper.png'));
   assert.equal(configMotionFrames[0], configMotionStart);
-  assert.equal(configMotionFrames[299], configMotionEnd);
+  assert.equal(configMotionFrames[224], configMotionEnd);
   assert.equal(configMotionFrames[150], undefined);
 
   const videoUrl = await loadConfigMotionVideo();
   assert.ok(videoUrl.endsWith('/motion.mp4'));
+});
+
+test('trimmed runtime retains source frames 0..224 and removes the retired endpoint', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(assetsRoot, 's03-s04/manifest.json')));
+  assert.deepEqual(manifest.trim.retainedSourceFrames, [0, 224]);
+  assert.deepEqual(manifest.trim.discardedSourceFrames, [225, 299]);
+  assert.equal(fs.existsSync(path.join(assetsRoot, 's03-s04/pose-0239.webp')), false);
 });

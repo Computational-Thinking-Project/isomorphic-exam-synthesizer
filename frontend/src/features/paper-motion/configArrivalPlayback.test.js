@@ -14,7 +14,7 @@ function events(target = {}) {
 function fixture(options = {}) {
   let time = 0, id = 0;
   const rafs = new Map(), timers = new Map(), paints = [], reports = [], retained = [];
-  const frames = new Map([[0, { slot: 0 }], [299, { slot: 299 }]]);
+  const frames = new Map([[0, { slot: 0 }], [224, { slot: 224 }]]);
   const cache = { failed: false, get: slot => frames.get(slot), retain: slots => retained.push(slots) };
   const doc = events({ hidden: false });
   const video = events({ readyState: 1, currentTime: 0, seeking: false, plays: 0,
@@ -37,7 +37,7 @@ function fixture(options = {}) {
     get releases() { return releases; }, get hides() { return hides; } };
 }
 
-test('cold media keeps first pose, joins once at elapsed time, and finishes on original 10s deadline', () => {
+test('cold media keeps first pose, joins once at elapsed time, and finishes on original 7.5s deadline', () => {
   const f = fixture(); f.ctrl.start();
   assert.equal(f.reports.at(-1).phase, 'waiting-media'); assert.equal(f.paints.at(-1).slot, 0);
   f.tick(400); f.video.readyState = 2; f.video.emit('loadeddata');
@@ -46,11 +46,37 @@ test('cold media keeps first pose, joins once at elapsed time, and finishes on o
   f.tick(416);
   assert.equal(f.video.plays, 1); assert.equal(f.reports.at(-1).phase, 'playing');
   assert.equal(f.paints.at(-1).elapsed, 416);
-  f.tick(10000);
-  assert.equal(f.releases, 1); assert.equal(f.paints.at(-1).slot, 299);
-  assert.deepEqual(f.retained.at(-1), [299]); assert.equal(f.timers.size, 0);
+  f.tick(7500);
+  assert.equal(f.releases, 1); assert.equal(f.paints.at(-1).slot, 224);
+  assert.deepEqual(f.retained.at(-1), [224]); assert.equal(f.timers.size, 0);
   assert.equal(f.video.listeners(), 0); assert.equal(f.doc.listeners(), 0);
 });
+test('trimmed scene stops at 7.5s, keeps frame 224 and cannot replay the discarded tail', () => {
+  const f = fixture(); f.video.readyState = 2; f.ctrl.start(); f.tick(16);
+  f.video.currentTime = 7.499; f.tick(7499);
+  assert.equal(f.ctrl.terminal, false);
+  assert.equal(f.paints.at(-1).slot, 224);
+  f.tick(7500);
+  assert.equal(f.ctrl.terminal, true);
+  assert.equal(f.paints.at(-1).slot, 224);
+  assert.equal(f.paints.at(-1).elapsed, 7500);
+  assert.equal(f.releases, 1);
+  f.video.emit('ended'); f.ctrl.notify(); f.ctrl.resize(); f.tick(10000);
+  assert.equal(f.video.plays, 1);
+  assert.equal(f.releases, 1);
+  assert.ok(f.paints.every(paint => paint.slot <= 224));
+});
+
+test('returning from a hidden tab after 7.5s settles instead of resuming the removed tail', () => {
+  const f = fixture(); f.video.readyState = 2; f.ctrl.start(); f.tick(16);
+  f.doc.hidden = true; f.doc.emit('visibilitychange'); f.tick(7600);
+  f.doc.hidden = false; f.doc.emit('visibilitychange');
+  assert.equal(f.ctrl.terminal, true);
+  assert.equal(f.video.plays, 1);
+  assert.equal(f.paints.at(-1).slot, 224);
+  assert.equal(f.video.listeners(), 0);
+});
+
 test('seeking frames are never painted as video before seek completion', () => {
   const f = fixture(); f.ctrl.start(); f.tick(500);
   f.video.readyState = 2; f.video.seeking = true; f.video.emit('canplay'); f.tick(600);
@@ -61,21 +87,21 @@ test('seeking frames are never painted as video before seek completion', () => {
 });
 test('grace expiration is terminal even when late readiness or modal settle arrives', () => {
   const f = fixture(); f.ctrl.start(); f.tick(CONFIG_MEDIA_WAIT_MS);
-  assert.equal(f.ctrl.reason, 'media_wait_timeout'); assert.equal(f.paints.at(-1).slot, 299);
+  assert.equal(f.ctrl.reason, 'media_wait_timeout'); assert.equal(f.paints.at(-1).slot, 224);
   f.video.readyState = 4; f.video.emit('canplay'); f.ctrl.notify(); f.ctrl.settle();
-  assert.equal(f.video.plays, 0); assert.equal(f.paints.at(-1).slot, 299);
+  assert.equal(f.video.plays, 0); assert.equal(f.paints.at(-1).slot, 224);
   assert.equal(f.releases, 1);
 });
 test('video ready but seek still pending at grace selects endpoint', () => {
   const f = fixture(); f.video.readyState = 2; f.video.seeking = true; f.ctrl.start();
   f.tick(CONFIG_MEDIA_WAIT_MS);
-  assert.equal(f.ctrl.reason, 'media_wait_timeout'); assert.equal(f.paints.at(-1).slot, 299);
+  assert.equal(f.ctrl.reason, 'media_wait_timeout'); assert.equal(f.paints.at(-1).slot, 224);
 });
 test('missing first poster commits static and later decode cannot rewind the route', () => {
   const f = fixture(); f.frames.delete(0); f.ctrl.start();
   assert.equal(f.ctrl.reason, 'start_poster_missing');
   f.frames.set(0, { slot: 0 }); f.video.readyState = 4; f.ctrl.notify();
-  assert.ok(f.paints.every(paint => paint.slot === 299)); assert.equal(f.video.plays, 0);
+  assert.ok(f.paints.every(paint => paint.slot === 224)); assert.equal(f.video.plays, 0);
 });
 test('cold posters wait on the captured source bridge then join the same video epoch', () => {
   let bridges = 0;
@@ -97,9 +123,9 @@ test('a decoded video can start without either poster or a source bridge', () =>
 });
 test('endpoint decode is optional for playback and cannot restart an already playing video', () => {
   for (const readyAt of [300, 1600]) {
-    const f = fixture(); f.frames.delete(299); f.video.readyState = 2; f.ctrl.start();
+    const f = fixture(); f.frames.delete(224); f.video.readyState = 2; f.ctrl.start();
     f.tick(16); assert.equal(f.video.plays, 1);
-    f.tick(readyAt); f.frames.set(299, { slot: 299 }); f.ctrl.notify(); f.tick(readyAt + 16);
+    f.tick(readyAt); f.frames.set(224, { slot: 224 }); f.ctrl.notify(); f.tick(readyAt + 16);
     assert.equal(f.video.plays, 1); assert.equal(f.reports.at(-1).phase, 'playing');
     f.ctrl.dispose();
   }
@@ -108,7 +134,7 @@ test('modal settle while waiting stays terminal after asynchronous media events'
   const f = fixture(); f.ctrl.start(); f.ctrl.settle();
   f.video.readyState = 4; f.video.emit('loadeddata'); f.ctrl.notify();
   assert.equal(f.ctrl.reason, 'modal_settled'); assert.equal(f.video.plays, 0);
-  assert.equal(f.paints.at(-1).slot, 299);
+  assert.equal(f.paints.at(-1).slot, 224);
 });
 test('cancelled route/account owner never paints after cache/media completion', () => {
   const f = fixture(); f.ctrl.start(); f.ctrl.dispose();
@@ -122,7 +148,7 @@ test('hidden waiting route expires without paint or renewed deadline on return',
   const before = f.paints.length; f.tick(2000);
   assert.equal(f.paints.length, before); assert.equal(f.ctrl.reason, 'media_wait_timeout');
   f.doc.hidden = false; f.video.readyState = 4; f.doc.emit('visibilitychange'); f.ctrl.notify();
-  assert.equal(f.video.plays, 0); assert.equal(f.paints.at(-1).slot, 299);
+  assert.equal(f.video.plays, 0); assert.equal(f.paints.at(-1).slot, 224);
 });
 test('playing scene pauses while hidden and seeks current epoch when returned', () => {
   const f = fixture(); f.video.readyState = 2; f.ctrl.start(); f.tick(16);
@@ -160,7 +186,7 @@ test('cold source bridge expires once and late media cannot resurrect it after m
 test('static branches never play and use a reason independent of previous navigation', () => {
   for (const reason of ['keyboard','direct','reduced','source_not_settled','invalid_geometry']) {
     const f = fixture({ requested: false, reason }); f.video.readyState = 4; f.ctrl.start();
-    assert.equal(f.video.plays, 0); assert.equal(f.ctrl.reason, reason); assert.equal(f.paints.at(-1).slot, 299);
+    assert.equal(f.video.plays, 0); assert.equal(f.ctrl.reason, reason); assert.equal(f.paints.at(-1).slot, 224);
   }
 });
 test('expired navigation cannot start a late scene and a stall does not extend duration', () => {
@@ -170,6 +196,6 @@ test('expired navigation cannot start a late scene and a stall does not extend d
   stalled.video.emit('stalled');
   assert.equal(stalled.reports.at(-1).phase, 'buffering');
   stalled.video.readyState = 1; stalled.tick(1000);
-  assert.equal(stalled.reports.at(-1).phase, 'buffering'); stalled.tick(10000);
-  assert.equal(stalled.ctrl.terminal, true); assert.equal(stalled.paints.at(-1).slot, 299);
+  assert.equal(stalled.reports.at(-1).phase, 'buffering'); stalled.tick(7500);
+  assert.equal(stalled.ctrl.terminal, true); assert.equal(stalled.paints.at(-1).slot, 224);
 });

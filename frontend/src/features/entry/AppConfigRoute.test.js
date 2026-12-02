@@ -468,7 +468,7 @@ test('S03 -> S04 pointer proceed with decoded posters and buffered video paints 
     );
   }
 
-  // Settle via confirm modal open -> paints final pose-0239 cleanly and keeps data-config-artwork='canvas'
+  // Settle via confirm modal open -> paints final pose-0224 cleanly and keeps data-config-artwork='canvas'
   const form = container.querySelector('form');
   await act(async () => {
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} });
@@ -669,7 +669,7 @@ test('cold config posters use a captured source band while real route media join
   const layer = host.querySelector('[data-config-motion]'), video = host.querySelector('video');
   assert.equal(layer.getAttribute('data-config-phase'), 'waiting-assets');
   assert.equal(layer.getAttribute('data-config-bridge'), 'true');
-  assert.notEqual(layer.getAttribute('data-config-slot'), '299');
+  assert.notEqual(layer.getAttribute('data-config-slot'), '224');
   video.readyState = 2; video.videoWidth = 1440; video.videoHeight = 810;
   video.seeking = false; video.currentTime = 0; video.play = async () => {}; video.pause = () => {};
   await act(async () => { video.dispatchEvent({ type: 'canplay' }); tick(); });

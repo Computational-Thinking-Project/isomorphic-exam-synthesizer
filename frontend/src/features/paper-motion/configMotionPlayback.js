@@ -1,3 +1,5 @@
+import { CONFIG_END_FRAME } from './configMotionLayout.js';
+
 async function decodeBitmap(url, signal, { poster } = {}) {
   const response = await fetch(url, { signal });
   if (!response.ok) throw Error('Config frame request failed');
@@ -86,7 +88,7 @@ export function createConfigCache(
         const abort = new AbortController();
         entry.cancel = () => abort.abort();
         loaded = Promise.resolve().then(() =>
-          decodeFrame(url, abort.signal, { poster: url === urls[0] || url === urls[299] }),
+          decodeFrame(url, abort.signal, { poster: url === urls[0] || url === urls[CONFIG_END_FRAME] }),
         );
       } else if (typeof ImageType === 'function') {
         const image = new ImageType();

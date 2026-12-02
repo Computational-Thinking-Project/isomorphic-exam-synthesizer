@@ -10,13 +10,15 @@ import {
 } from './configMotionLayout.js';
 import { fitSourcePaperRect } from './sourcePaperLayout.js';
 
-test('configFrameAt clamps elapsed time across 300 timeline slots', () => {
-  assert.equal(CONFIG_DURATION_MS, 10000);
+test('configFrameAt clamps elapsed time across 225 timeline slots', () => {
+  assert.equal(CONFIG_DURATION_MS, 7500);
   assert.equal(configFrameAt(-50), 0);
   assert.equal(configFrameAt(0), 0);
   assert.equal(configFrameAt(5000), 150);
-  assert.equal(configFrameAt(9967), 299);
-  assert.equal(configFrameAt(15000), 299);
+  assert.equal(configFrameAt(7467), 224);
+  assert.equal(configFrameAt(7499), 224);
+  assert.equal(configFrameAt(7500), 224);
+  assert.equal(configFrameAt(15000), 224);
 });
 
 test('sourceConfigRect registers both {x,y} and fitSourcePaperRect {left,top} to 1440x810 frame and rejects invalid rects', () => {
@@ -68,7 +70,7 @@ test('configCamera smoothly interpolates start placement into configEndRect and 
   // Malformed start rect (e.g. undefined/NaN x or y) must fall back to configEndRect instead of propagating NaN
   const corrupted = { x: undefined, y: Number.NaN, width: 1440, height: 810, viewportWidth: 1440, viewportHeight: 915 };
   assert.deepEqual(configCamera(1440, 915, 0, corrupted), end);
-  assert.deepEqual(configCamera(1440, 915, 10000, corrupted), end);
+  assert.deepEqual(configCamera(1440, 915, 7500, corrupted), end);
 });
 
 test('createConfigPainter draws gutters without reading back GPU pixels and rejects NaN geometry before resizing canvas', () => {
