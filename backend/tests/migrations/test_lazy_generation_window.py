@@ -35,6 +35,7 @@ from app.services.finalize.shuffle_input import prepare_shuffle
 from app.services.generation.ai_batch_adapter import AIBatchAdapter
 from app.services.generation.ai_mapping import prepare_question_result
 from app.services.generation.events import GenerationEventBroker
+from app.services.generation.job_contracts import GenerationJobError
 from app.services.generation.job_repository import GenerationJobRepository, _rpc_error
 from app.services.generation.jobs import GenerationJobRunner
 from app.services.generation.service import GenerationService
@@ -150,6 +151,9 @@ async def test_focus_revision_and_fenced_worker_claim(db):
     assert new_token != token
     with pytest.raises(asyncpg.PostgresError, match="Fencing token"):
         await db.worker.fetchval(reserve, db.sid, token, db.rows[1]["id"], [1, 2, 3, 4])
+    with pytest.raises(GenerationJobError) as fenced:
+        await store.save_result(plan, prepare_question_result(raw, plan))
+    assert fenced.value.code == "ERR_CONFIG_CONFLICT"
     assert await db.worker.fetchval("SELECT next_lazy_generation_source($1,$2)", db.sid, new_token) is None
     assert await db.admin.fetchval(
         "SELECT status::text FROM exam_sessions WHERE id=$1::uuid", db.sid
@@ -327,6 +331,8 @@ async def test_http_generate_starts_review_while_the_runner_is_sending_next_sour
     registry.start()
     events = GenerationEventBroker()
     runner = GenerationJobRunner(None, events, registry, batch=ai_case.adapter)
+    wake = AsyncMock(wraps=runner.run_lazy)
+    monkeypatch.setattr(runner, "run_lazy", wake)
     app = FastAPI()
     limiter = create_limiter()
     register_rate_limiter(app, limiter_instance=limiter)
@@ -348,6 +354,13 @@ async def test_http_generate_starts_review_while_the_runner_is_sending_next_sour
             assert review["session_status"] == "generating"
             assert review["progress"]["current_slots"] == 1
             assert not review["progress"]["ready"]
+            focus = review["generation_focus"]
+            moving = await client.put(f"/{db.sid}/generation-focus", json={
+                "snapshot_id": focus["snapshot_id"], "source_position": 2, "expected_revision": focus["revision"],
+            })
+            assert moving.status_code == 200 and moving.json()["lease_active"]
+            assert moving.json()["source_position"] == 2
+            assert wake.await_count == 1
             candidate = review["versions"][0]["slots"][0]["candidate"]["candidate_id"]
             await db.owner.fetchval("SELECT review_accept_question($1,$2,$3)", db.sid, candidate, uuid4())
             assert review["versions"][0]["slots"][1]["generation_state"] == "generating"
@@ -474,7 +487,7 @@ async def run_generation_benchmark(db, adapter, lazy, stop_at):
                     session_id, UUID(focus["snapshot_id"]), position, focus["revision"], retry=False,
                 )
                 assert not focus["conflict"]
-                if not focus.get("generation_complete"):
+                if not focus.get("generation_complete") and not focus["lease_active"]:
                     workers.append(asyncio.create_task(runner.run_lazy(session_id, store)))
             candidate = await wait_for_candidate(position)
             if position == 1:

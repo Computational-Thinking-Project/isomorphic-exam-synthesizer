@@ -101,3 +101,33 @@ Migrations `033_lazy_generation_window.sql` và `034_review_during_lazy_generati
 `PUT /sessions/{id}/generation-focus` kiểm `snapshot_id`, `source_position` tính từ 1 và `expected_revision`. Request có `retry: true` chỉ áp dụng cho vị trí hiện tại. Server tăng revision khi chấp nhận retry để request cũ không mở lại lần gọi đã chạy. `409 ERR_GENERATION_FOCUS_CONFLICT` trả focus hiện hành trong `detail.focus`. Client đọc lại focus rồi chờ thao tác mới. Snapshot Stage 2 trả `focus`, thứ tự số câu nguồn và trạng thái biến thể. Snapshot Review trả `generation_focus` cùng `generation_state` của từng slot khi phiên đang sinh.
 
 Stage 2 giữ SSE để nhận tiến độ. Hai trang đọc snapshot định kỳ khi phiên lazy còn hoạt động để khôi phục sau gián đoạn, kể cả khi hai API instance khác SSE epoch. Khoảng đọc hiện tại là 2 giây và có giới hạn đánh thức lại mỗi 6 giây. Review khôi phục câu theo focus đã lưu, giữ tab người dùng chọn nếu có candidate và mở tab đầu tiên có candidate khi vào Review. Sau khi accept, người dùng chủ động đổi câu.
+
+## Bằng chứng kiểm thử
+
+| Tiêu chí | Bằng chứng |
+|---|---|
+| AC-01 đến AC-03, AC-08 | Fixture PostgreSQL tập 20 câu kiểm Q1–4, mở thêm Q5, dừng ở Q8 khi focus là 5, nhảy đến Q19–20. Cùng ca chạy với 1 và 4 mã đề. Kiểm HTTP giữ transport câu 2 lại rồi đọc và Accept câu 1. |
+| AC-04 đến AC-07 | Hai kết nối gửi cùng revision chỉ có một lần ghi. Đổi cửa sổ trước reserve không tính quota. Sau khi một trong bốn variant đã lưu, hết lease giữ variant đó và chỉ cho explicit retry ba slot chưa rõ. Kiểm scanner cũ bỏ qua phiên lazy, tab khôi phục có thể hoàn tất phiên sau crash cuối. UI giữ selection khi điều hướng nhanh. |
+| AC-09 | PostgreSQL từ chối trực tiếp Shuffle, Preview, Approve và export khi mới một câu sẵn sàng. Khi đủ slot và quyết định, chạy Shuffle, Approve EXT-04, đọc snapshot export, tạo ZIP và kiểm PDF bằng Typst trong Docker. Nội dung Markdown khớp câu, đáp án và lời giải trong snapshot đã duyệt. |
+| AC-10 | Review SQL giữ trạng thái generating qua Accept, targeted regeneration và Revert. Gateway nhường capacity kế tiếp cho targeted regeneration khi đang chờ. Hồi quy EXT-02 chạy cả đường shuffle-only dùng zero AI/quota và đường AI có policy theo câu. |
+| AC-11 | PostgreSQL từ chối tài khoản khác đọc hoặc đổi focus, owner gọi RPC worker và worker ghi bằng token cũ. API kiểm thứ tự từ snapshot và payload chỉ nhận vị trí, revision và lựa chọn retry. |
+
+Các ca PostgreSQL, Typst và benchmark dùng DB disposable cùng đề tổng hợp. Dùng `RUN_TASK207_REAL_DB_TESTS=1` và `TASK207_TEST_DSN` theo fixture. Các ca benchmark trong `backend/tests/migrations/test_lazy_generation_window.py` cần thêm `RUN_LAZY_MOCK_BENCHMARK=1` hoặc `RUN_LAZY_REAL_BENCHMARK=1`. Benchmark thật chọn một credential backend qua `LAZY_BENCHMARK_KEY_INDEX` tính từ 1, giới hạn số outbound và chỉ ghi metric. Migrations 033 và 034 đã được kiểm trong DB thử nghiệm.
+
+## Kết quả benchmark
+
+Đề tổng hợp 20 câu, một mã đề, một lượt cho mỗi kịch bản. Harness chạy hai đường full batch và lookahead qua runner của ứng viên triển khai. TTFR tính từ lúc bắt đầu yêu cầu sinh đến lúc API Review trả candidate câu 1. Chuyển câu được đo từ lúc đặt focus đến lúc có candidate. Thời gian kịch bản gồm các lượt Accept và chờ runner xử lý nốt cửa sổ. Harness đọc lại snapshot mỗi 25 ms khi chờ và chuyển câu sau 60 ms.
+
+| Môi trường | Kịch bản | TTFR | Chờ mỗi lần chuyển câu | Thời gian kịch bản | Lượt gọi AI |
+|---|---|---:|---:|---:|---:|
+| Giả lập | Full batch, duyệt đủ | 4,09 s | 0,20 s | 9,39 s | 20 |
+| Giả lập | Lookahead, duyệt đủ | 0,92 s | 0,28 s | 7,92 s | 20 |
+| Giả lập | Full batch, dừng tại câu 5 | 4,18 s | 0,21 s | 5,38 s | 20 |
+| Giả lập | Lookahead, dừng tại câu 5 | 0,90 s | 0,23 s | 2,63 s | 8 |
+| Gemini | Full batch, duyệt đủ | 82,34 s | 0,24 s | 88,58 s | 20 |
+| Gemini | Lookahead, duyệt đủ | 5,58 s | 4,42 s | 92,55 s | 20 |
+| Gemini | Lookahead, dừng tại câu 5 | 4,93 s | 4,66 s | 36,72 s | 8 |
+
+Giả lập dùng transport cố định 50 ms và validator giả lập. Lượt thật dùng `gemini-3.5-flash-lite`, concurrency cấu hình 3 và validator hiện hành. Lượt thật chạy trước tối ưu tái sử dụng snapshot trong cùng lease và chỉ đánh thức worker khi lease rảnh. Lượt giả lập trong bảng chạy sau hai thay đổi đó. Full batch đã gọi cả 20 lượt khi Review câu đầu mở, nên benchmark thật không cần chạy thêm một phiên full batch để đếm số lượt gọi nếu dừng tại câu 5.
+
+Các kịch bản hoàn tất đều ghi nhận 0 prompt lặp và 0 slot lỗi hoặc fallback. Một lần thử credential trước benchmark bị từ chối `API_AUTH`, dữ liệu so sánh dùng cùng một credential hoạt động. Trong lượt thật đã đo, Review bắt đầu sớm hơn, chuyển câu ngay lập tức có thời gian chờ và tổng thời gian duyệt đủ tăng khoảng 4 giây. Kết quả thuộc fixture và lịch thao tác trên.

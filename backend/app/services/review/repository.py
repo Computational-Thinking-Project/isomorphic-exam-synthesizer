@@ -13,7 +13,6 @@ from typing import Any, Dict, List, Optional, Union, cast
 from uuid import UUID, uuid4
 
 from postgrest.exceptions import APIError
-from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.models.schemas import (
@@ -206,7 +205,7 @@ class ReviewRepository:
 
     async def is_lazy_generation(self, session_id: str) -> bool:
         try:
-            result = await run_in_threadpool(
+            result = await asyncio.to_thread(
                 lambda: self.db.rpc("get_generation_focus", {"p_session_id": session_id}).execute().data
             )
         except APIError as exc:

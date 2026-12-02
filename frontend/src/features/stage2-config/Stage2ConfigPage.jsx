@@ -1055,8 +1055,10 @@ export default function Stage2ConfigPage({
           sessionId={sessionId}
           sessionTitle={session?.title}
           numVersions={derivedNumVersions}
+          sourceQuestionNumbers={session?.source_question_numbers}
           totalSourceQuestions={
-            session?.source_questions?.length || session?.blueprint_summary?.total_questions || 10
+            session?.source_question_numbers?.length || session?.source_questions?.length ||
+            session?.blueprint_summary?.total_questions || 10
           }
           progress={
             mergedProgress ||

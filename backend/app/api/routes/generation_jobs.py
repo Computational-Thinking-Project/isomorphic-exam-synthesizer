@@ -127,7 +127,7 @@ def create_generation_job_router(
             raise HTTPException(exc.status_code, {"code": exc.code, "message": exc.message}) from exc
         if focus.pop("conflict", None) is not False:
             raise HTTPException(409, {"code": "ERR_GENERATION_FOCUS_CONFLICT", "focus": focus})
-        if focus.get("generation_complete") is not True:
+        if focus.get("generation_complete") is not True and focus.get("lease_active") is not True:
             background_tasks.add_task(runner.run_lazy, session_id, store)
         return focus
 

@@ -26,6 +26,7 @@ export default function GenerationProgressView({
   sessionTitle = '',
   numVersions = null,
   totalSourceQuestions = 10,
+  sourceQuestionNumbers = null,
   progress = null,
   questionStatuses = {},
   earlyReviewReady = null,
@@ -72,6 +73,8 @@ export default function GenerationProgressView({
   const isComplete = isDone && !isPartial;
   const isOffline = connectionState === 'disconnected' || connectionState === 'offline';
   const canEarlyReview = earlyReviewReady ?? (completedCount !== null && completedCount >= 1);
+  const questionNumbers = sourceQuestionNumbers ??
+    Array.from({ length: totalSourceQuestions }, (_, index) => index + 1);
 
   // F108-05: Dựng missing slots theo từng mã × câu ở terminal partial và các câu failed/missing
   const failedSet = new Set();
@@ -89,7 +92,7 @@ export default function GenerationProgressView({
   // 1. Quét theo lưới chuẩn version × question
   if (effectiveNumVersions > 0 && totalSourceQuestions > 0) {
     for (let v = 1; v <= effectiveNumVersions; v++) {
-      for (let q = 1; q <= totalSourceQuestions; q++) {
+      for (const q of questionNumbers) {
         const item = questionStatuses?.[`${v}-${q}`];
         if (
           item?.status === 'failed' ||
@@ -126,7 +129,7 @@ export default function GenerationProgressView({
     let vFailed = 0;
     let vActive = 0;
 
-    for (let q = 1; q <= totalSourceQuestions; q++) {
+    for (const q of questionNumbers) {
       const item = questionStatuses[`${v}-${q}`];
       if (item?.status === 'done' || (!item && isDone && !isPartial)) {
         vCompleted++;
