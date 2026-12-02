@@ -340,6 +340,8 @@ test('Stage2ConfigPage xử lý lỗi Axios 400 có ERR_CONFIG_CONFLICT: đọc 
   });
 
   const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  assert.match(harness.container.querySelector('.flow-modal').textContent,
+    /Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại\./);
   if (confirmBtn) {
     await act(async () => {
       confirmBtn.click();

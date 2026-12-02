@@ -508,7 +508,7 @@
   transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
 }
 
-.s04-mode-option:hover {
+.s04-mode-option:hover:not(:has(input:disabled)) {
   border-color: #af8e6899;
 }
 
@@ -526,6 +526,16 @@
 
 .s04-mode-option input:disabled {
   cursor: not-allowed;
+}
+
+.s04-mode-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent-cobalt);
+  outline-offset: 3px;
+}
+
+.s04-mode-option:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .s04-mode-hint {

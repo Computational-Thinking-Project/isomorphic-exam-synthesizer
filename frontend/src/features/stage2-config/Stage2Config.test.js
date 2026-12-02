@@ -411,6 +411,31 @@ async function submitCard(harness, versions) {
   });
 }
 
+for (const generationMode of ['ai_generation', 'shuffle_only']) {
+  for (const n of [1, 4]) {
+    test(`PR128 copy: ${generationMode}, N=${n} names workload and warns before replacing a run`, async () => {
+      const harness = renderCard({ session: { ...sampleSession, status: 'generated' },
+        initialConfig: { generation_mode: generationMode, n_versions: n } });
+      try {
+        await harness.render();
+        const workload = harness.container.querySelector('.s04-workload').textContent;
+        if (generationMode === 'shuffle_only') {
+          assert.match(workload, /Khối lượng tạo bản sao/);
+          assert.doesNotMatch(workload, /biến thể|sinh tự động/);
+          assert.match(harness.container.querySelector('#generation-mode-hint').textContent, /tùy chọn xáo trộn đã lưu/);
+        } else assert.match(workload, /biến thể/);
+        await act(async () => harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true }));
+        const modal = harness.container.querySelector('.flow-modal');
+        assert.match(modal.textContent, /Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại\./);
+        if (generationMode === 'shuffle_only') {
+          assert.match(modal.querySelector('.button-primary').textContent, /Tạo bản sao/);
+          assert.doesNotMatch(modal.textContent, /sinh đề|câu biến thể/);
+        }
+      } finally { await harness.unmount(); }
+    });
+  }
+}
+
 function modeRadio(harness, mode) {
   return harness.container.querySelector(`[data-generation-mode=${mode}]`);
 }

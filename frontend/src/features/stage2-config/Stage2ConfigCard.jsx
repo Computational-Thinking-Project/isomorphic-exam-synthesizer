@@ -246,7 +246,7 @@ export default function Stage2ConfigCard({
               </div>
               <p id="generation-mode-hint" className="s04-mode-hint">
                 {isShuffleOnly
-                  ? 'Mỗi mã đề giữ nguyên câu hỏi gốc, chỉ đổi thứ tự câu và phương án. Không dùng AI.'
+                  ? 'Mỗi mã đề giữ nguyên câu hỏi gốc; thứ tự theo tùy chọn xáo trộn đã lưu. Không dùng AI.'
                   : 'AI tạo câu hỏi tương tự cho từng mã đề; bạn duyệt từng câu ở bước sau.'}
               </p>
             </fieldset>
@@ -321,14 +321,14 @@ export default function Stage2ConfigCard({
 
             <div className="s04-workload">
               <div className="s04-workload-label">
-                <span>Khối lượng sinh tự động</span>
-                <small>Tổng số câu biến thể dự kiến</small>
+                <span>{isShuffleOnly ? 'Khối lượng tạo bản sao' : 'Khối lượng sinh tự động'}</span>
+                <small>{isShuffleOnly ? 'Giữ nguyên câu hỏi gốc, không dùng AI' : 'Tổng số câu biến thể dự kiến'}</small>
               </div>
               <p>
                 <span>
                   {summary.questions} câu gốc × {summary.n} mã đề =
                 </span>
-                <strong>{summary.total} biến thể</strong>
+                <strong>{summary.total} {isShuffleOnly ? 'câu trong các bản sao' : 'biến thể'}</strong>
               </p>
             </div>
 
