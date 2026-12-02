@@ -7,7 +7,9 @@ Làm theo [yêu cầu của Duy trên #73](https://github.com/Computational-Thin
 - sửa các sai lệch RPC/ACL có ảnh hưởng tới hệ thống;
 - test cô lập trước, rồi gửi manifest và kết quả để Duy GO.
 
-Tài liệu này **không** chứng minh repair đã được áp lên DB nhóm. Hiện chưa có lệnh DDL nào chạy trên Supabase nhóm.
+> **Trạng thái: đã áp, lưu làm hồ sơ lịch sử.** Duy áp file này lên `luorfxpmvczsuvulkfcx` ngày 01/12/2026 khoảng 21:41 ICT, từ #125 @ `379105bc`, sha256 khớp. Receipt và hậu kiểm hosted: [receipt của Duy](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7315841892). So catalog với baseline 03:39:51Z (13 nhóm, ngoài phạm vi: 0): [so sánh của Đạt](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7316210582).
+>
+> **Không chạy lại.** Đây là repair riêng cho candidate `2190c0e` trước cutover EXT-04. Phần B cấp lại EXECUTE của Approve cũ và DELETE trên `exam_sessions`, đúng hai quyền migration 031 cố ý thu hồi. Chạy lại sau cutover 031 sẽ mở lại đường ghi MVP và phá cutover. Việc #114 đã merge vào dev không cho phép cutover hosted hay thay candidate tích hợp đã thống nhất.
 
 ## 1. Đầu vào
 
@@ -130,7 +132,9 @@ Trước khi áp repair, so bằng query của Hùng: hàm, quyền bảng và p
 - `POST /export/download-url` trả 503, vì code yêu cầu signed URL dùng `https` mà stack local chỉ có `http`. Hosted dùng https, nhưng phải kiểm lại bước này sau khi áp.
 - Chưa test SSE/F5/resume, retry/fallback, Clone, Reuse/Shuffle-only và recovery job treo. Các ca này thuộc G0/G1 của Quỳnh.
 
-## 4. Các bước khi Duy GO
+## 4. Các bước khi Duy GO (đã thực hiện 01/12)
+
+Mục này giữ nguyên quy trình đã dùng khi áp; không dùng lại cho lần chạy mới.
 
 1. Chạy lại `db0_ext_catalog.sql` ở chế độ read-only. Nếu kết quả khác lần đọc lúc `2026-12-01T03:39:51Z` thì dừng lại và đối chiếu.
 2. Áp đúng file có sha256 ghi ở mục 1, trong một transaction, bằng `supabase db query --remote -f` (không thêm `--read-only`). Không replay chain, không reset.
@@ -140,4 +144,10 @@ Trước khi áp repair, so bằng query của Hùng: hàm, quyền bảng và p
    - chạy một lượt Stage 1 → Export và `download-url` bằng tài khoản test.
 4. Gửi receipt lên #73, gồm thời điểm áp, sha256, catalog trước và sau, kết quả hậu kiểm.
 
-Rollback: không có backup, Duy đã chấp nhận điều này. Nếu hậu kiểm hỏng, khôi phục từng hàm từ catalog đã lưu trước khi áp. Định nghĩa đầy đủ nằm trong output `02_functions` của query Hùng.
+Rollback: không có backup, Duy đã chấp nhận điều này. Nếu hậu kiểm hỏng, phải hoàn tác đủ ba loại thay đổi, không chỉ thân hàm:
+
+- **Định nghĩa hàm.** Khôi phục 5 hàm bị thay (thân, `SECURITY DEFINER`, `proconfig`) từ output `02_functions` của query Hùng lúc 03:39:51Z.
+- **Object mới tạo.** `DROP FUNCTION public._generation_question_policy(jsonb)`, vì hàm này không có trước repair.
+- **ACL hàm và bảng.** Thu lại các quyền phần A/B/C đã cấp: EXECUTE của `finalize_approve_session(uuid,uuid,timestamptz)` và `is_valid_variation_modes(jsonb)`, DELETE của `authenticated` và SELECT của `service_role` trên `exam_sessions`; ACL của các hàm thay thế phải về đúng giá trị trong catalog trước khi áp.
+
+Sau rollback, chạy lại catalog read-only và so với baseline 03:39:51Z; mọi nhóm phải khớp.
