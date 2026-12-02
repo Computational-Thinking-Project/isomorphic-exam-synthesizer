@@ -255,6 +255,25 @@ def test_placeholder_text_is_not_empty_here():
     build_bank_snapshot(session_row(), [snap_row(data)])
 
 
+def test_canonical_source_labels_above_twenty_are_kept():
+    # F03: gapped source labels (21, 28, 39) with display positions 1–3.
+    data = payload()
+    for version in data["versions"]:
+        for question, label in zip(version["questions"], (21, 28, 39)):
+            question["canonical_question_no"] = label
+    bank = build_bank_snapshot(session_row(), [snap_row(data)])
+    assert [q.question_no for q in bank.snapshot.versions[0].questions] == [1, 2, 3]
+
+
+@pytest.mark.parametrize("label", [0, -1, True, 1.0, "21"])
+def test_canonical_source_label_must_be_a_positive_integer(label):
+    data = payload()
+    data["versions"][0]["questions"][0]["canonical_question_no"] = label
+    with pytest.raises(ReviewDomainException) as exc:
+        build_bank_snapshot(session_row(), [snap_row(data)])
+    assert code_of(exc) == (409, "ERR_EXPORT_SNAPSHOT_INVALID")
+
+
 OTHER_BANK = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 
 

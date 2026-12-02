@@ -123,7 +123,9 @@ def _question(
     qid = _uuid(q["version_question_id"], f"{where}: version_question_id")
     source_id = _uuid(q["source_question_id"], f"{where}: source_question_id")
     canonical = q["canonical_question_no"]
-    if type(canonical) is not int or not 1 <= canonical <= 20:
+    # A source label, not a display position: gapped labels above 20 are valid.
+    # The 1–20 limit is on the question count, checked per version.
+    if type(canonical) is not int or canonical < 1:
         raise _invalid(f"{where}: canonical_question_no không hợp lệ")
     options = q["options"]
     if not isinstance(options, list) or len(options) != 4:
