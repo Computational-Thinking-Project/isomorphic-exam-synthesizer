@@ -6,6 +6,53 @@ import { createMetadataController } from './metadataController.js';
 const empty = () => Object.fromEntries(Object.keys(emptyDraft()).map((key) => [key, null]));
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 
+test('duration accepts MAX_SAFE, rejects overflow edits and preserves untouched legacy on sparse saves', async () => {
+  const huge = { ...empty(), ...JSON.parse('{"duration_minutes":1e400}') };
+  assert.deepEqual(changedFields(toDraft(readMetadata(huge)), readMetadata(huge)).patch, {});
+  let server = { ...empty(), duration_minutes: 9007199254740992 };
+  const sent = [];
+  const controller = createMetadataController({ client: {
+    load: async () => server,
+    save: async (patch) => { sent.push(patch); server = { ...server, ...patch }; return server; },
+  } });
+  await controller.load();
+  assert.equal(controller.getSnapshot().phase, 'ready');
+  assert.equal(controller.getSnapshot().draft.duration_minutes, '');
+  await controller.save(); assert.equal(sent.length, 0);
+  controller.edit('school', 'Trường A'); await controller.save();
+  assert.deepEqual(sent[0], { school: 'Trường A' });
+  assert.equal(server.duration_minutes, 9007199254740992);
+  controller.edit('duration_minutes', '9007199254740992'); await controller.save();
+  assert.equal(sent.length, 1);
+  assert.ok(controller.getSnapshot().errors.duration_minutes);
+  controller.edit('duration_minutes', '9007199254740991'); await controller.save();
+  assert.deepEqual(sent[1], { duration_minutes: Number.MAX_SAFE_INTEGER });
+  server.duration_minutes = 9007199254740992;
+  await controller.load();
+  controller.edit('duration_minutes', ''); await controller.save();
+  assert.deepEqual(sent[2], { duration_minutes: null });
+  assert.equal(server.duration_minutes, null);
+});
+
+test('legacy duration remains omitted during lost-response recovery; explicit clear stays explicit', async () => {
+  let server = { ...empty(), duration_minutes: 1e30 };
+  const sent = [];
+  const controller = createMetadataController({ client: {
+    load: async () => server,
+    save: async (patch) => { sent.push(patch); throw new Error('Lost'); },
+  } });
+  await controller.load(); controller.edit('subject', 'Toán'); await controller.save();
+  server.school = 'Mới từ server';
+  await controller.load();
+  assert.equal(controller.getSnapshot().draft.subject, 'Toán');
+  assert.equal(controller.getSnapshot().draft.school, 'Mới từ server');
+  await controller.save(); assert.deepEqual(sent[1], { subject: 'Toán' });
+  await controller.load();
+  controller.edit('duration_minutes', ''); await controller.save();
+  await controller.load(); await controller.save();
+  assert.deepEqual(sent.at(-1), { subject: 'Toán', duration_minutes: null });
+});
+
 test('metadata rejects invalid types, dates, academic years and incomplete responses', () => {
   for (const [key, value] of [['grade', '12x'], ['grade', '13'], ['semester', '3'], ['duration_minutes', '1.5'], ['exam_date', '2026-02-29'], ['academic_year', '2026-2028'], ['academic_year', '0000-0001']]) {
     assert.ok(parseDraft({ ...emptyDraft(), [key]: value }).errors[key]);

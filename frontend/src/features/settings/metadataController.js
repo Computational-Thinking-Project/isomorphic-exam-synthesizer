@@ -2,7 +2,7 @@ import { changedFields, emptyDraft, readMetadata, toDraft } from './examMetadata
 
 // Keep uncertain writes separate from failed reads: refetch must preserve the draft.
 export function createMetadataController({ client, isCurrent = () => true }) {
-  let state = { phase: 'loading', baseline: null, draft: emptyDraft(), errors: {}, message: '', failed: false };
+  let state = { phase: 'loading', baseline: null, draft: emptyDraft(), editedFields: [], errors: {}, message: '', failed: false };
   let generation = 0, abort, uncertainPatch = null;
   const listeners = new Set();
   const publish = (patch) => { state = { ...state, ...patch }; listeners.forEach((fn) => fn()); };
@@ -14,7 +14,7 @@ export function createMetadataController({ client, isCurrent = () => true }) {
     cancel() { generation++; abort?.abort(); },
     edit(key, value) {
       if (state.phase !== 'ready' || !Object.hasOwn(state.draft, key) || !isCurrent()) return;
-      publish({ draft: { ...state.draft, [key]: value }, errors: {}, message: '', failed: false });
+      publish({ draft: { ...state.draft, [key]: value }, editedFields: [...new Set([...state.editedFields, key])], errors: {}, message: '', failed: false });
     },
     async load() {
       if (!isCurrent() || state.phase === 'saving') return;
@@ -30,9 +30,10 @@ export function createMetadataController({ client, isCurrent = () => true }) {
           ...toDraft(baseline),
           ...Object.fromEntries(Object.keys(uncertainPatch).map((key) => [key, draft[key]])),
         } : toDraft(baseline);
-        const difference = changedFields(draftAfter, baseline);
+        const editedFields = recovering ? Object.keys(uncertainPatch) : [];
+        const difference = changedFields(draftAfter, baseline, editedFields);
         uncertainPatch = null;
-        publish({ phase: 'ready', baseline, draft: draftAfter, errors: {}, message: recovering
+        publish({ phase: 'ready', baseline, draft: draftAfter, editedFields, errors: {}, message: recovering
           ? (Object.keys(difference.patch).length ? 'Đã đọc lại dữ liệu server. Bản chỉnh sửa được giữ lại; kiểm tra trước khi lưu tiếp.' : 'Dữ liệu server đã khớp với bản chỉnh sửa.') : '' });
       } catch {
         if (current(id)) publish({ phase: recovering ? 'uncertain' : 'error', failed: true, message: 'Chưa đọc được thông tin đề mặc định. Hãy thử lại.' });
@@ -40,14 +41,14 @@ export function createMetadataController({ client, isCurrent = () => true }) {
     },
     async save() {
       if (state.phase !== 'ready' || !state.baseline || !isCurrent()) return;
-      const { patch, errors } = changedFields(state.draft, state.baseline);
+      const { patch, errors } = changedFields(state.draft, state.baseline, state.editedFields);
       if (Object.keys(errors).length) { publish({ errors, failed: true, message: 'Kiểm tra các trường được đánh dấu.' }); return; }
       if (!Object.keys(patch).length) return;
       const id = begin();
       publish({ phase: 'saving', errors: {}, message: '', failed: false });
       try {
         const baseline = readMetadata(await client.save(patch, { signal: abort.signal }));
-        if (current(id)) publish({ phase: 'ready', baseline, draft: toDraft(baseline), message: 'Đã lưu thông tin đề mặc định trên tài khoản.' });
+        if (current(id)) publish({ phase: 'ready', baseline, draft: toDraft(baseline), editedFields: [], message: 'Đã lưu thông tin đề mặc định trên tài khoản.' });
       } catch (error) {
         if (!current(id)) return;
         const status = error?.response?.status;

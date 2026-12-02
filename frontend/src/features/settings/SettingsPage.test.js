@@ -112,6 +112,27 @@ test('guest and a profile awaiting verification cannot reach Settings', async (t
   assert.equal(container.textContent, 'Đăng nhập');
 });
 
+test('legacy duration warns locally while unrelated edits and explicit clear remain usable', async (t) => {
+  let server = { school: 'Trường A', subject: 'Toán', exam_type: null, grade: 12, semester: null, academic_year: null, exam_date: null, duration_minutes: 9007199254740992 };
+  const sent = [];
+  const container = await renderSettings(t, { status: 'authenticated', user: { id: 'legacy-teacher' }, session: null }, undefined, {
+    load: async () => server,
+    save: async (patch) => { sent.push(patch); server = { ...server, ...patch }; return server; },
+  });
+  const duration = container.querySelector('#metadata-duration_minutes');
+  assert.equal(duration.value, '');
+  assert.equal(duration.getAttribute('aria-describedby'), 'metadata-duration-legacy');
+  assert.match(container.querySelector('#metadata-duration-legacy').textContent, /giá trị trên server được giữ/);
+  const submit = () => act(async () => container.querySelector('#settings-exam-metadata').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
+  const school = container.querySelector('#metadata-school');
+  const props = Object.keys(school).find((key) => key.startsWith('__reactProps$'));
+  await act(async () => school[props].onChange({ target: { value: 'Trường B' } }));
+  await submit(); assert.deepEqual(sent[0], { school: 'Trường B' });
+  await act(async () => container.querySelectorAll('button').find((node) => node.textContent === 'Xóa thời lượng cũ khi lưu').click());
+  await submit(); assert.deepEqual(sent[1], { duration_minutes: null });
+  assert.equal(container.querySelector('#metadata-duration-legacy'), null);
+});
+
 test('metadata form wires edits to sparse PATCH and stays separate from local preference', async (t) => {
   const baseline = { school: 'Trường A', subject: 'Toán', exam_type: null, grade: 12, semester: null, academic_year: null, exam_date: '2026-12-01', duration_minutes: 45 };
   let sent;

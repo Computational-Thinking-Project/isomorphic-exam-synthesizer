@@ -1,12 +1,20 @@
 # EXT-04 frontend — kiểm kê, pilot và bàn giao
 
-## M5 — Settings F01, 01/12/2026
+## M5 — Settings F02 và UI-05, 02/12/2026
+
+- Quỳnh [chốt duration contract](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/119#discussion_r4758130311): new writes integer `1..9007199254740991`, omit retains, null clears. Legacy GET values above this range remain stored; unrelated sparse PATCH stays usable. Backend validation/contract remains Quỳnh's output.
+- Implemented the safe upper bound and legacy warning. The legacy duration input is blank rather than showing a rounded number; blank alone does not clear it. Editing another field omits duration. Explicit replacement or the clear button is required to send a new value/null, including recovery after an uncertain response. JSON numeric overflow to positive Infinity is treated as the same legacy marker, never serialized back.
+- Docker Node 22, network disabled: full frontend **683 tests passed**, lint/build passed (existing chunk-size warning). Independent GPT-6.1 Sol High: **43 targeted tests passed** and source review found no remaining blocker in this change.
+- Hùng approved UI-05 in chat. Chrome local 1440×900 fixtures verified legacy warning/blank, school-only PATCH, explicit null clear and 401 → explicit GET → explicit save with no automatic second PATCH. No horizontal overflow or external resource requests in these captures. Keyboard supplement verified Tab focus with visible 2px outline on legacy clear/Save, and Enter clearing/saving exactly one null PATCH.
+- Limits: the browser 401 fixture bypasses Axios interceptors; real interceptor recovery is covered by unit tests, not this browser run. No Supabase/Gemini, hosted auth or whole-flow acceptance. The original one-Tab capture did not establish focus coverage; the supplement above covers only the named controls. Local harness/screenshots stay ignored.
+
+## M5 — Settings F01, 01/12/2026 (historical)
 
 - Synchronized with `dev@62231fe`; historical UI evidence below remains tied to its original heads.
 - Settings PATCH opts out of Axios auth replay. A 401 requires explicit GET recovery, retaining submitted edits; GET may refresh authentication but never triggers another PATCH. Saving again requires teacher confirmation.
 - Author verification: Docker Node 22, network disabled, **680 tests passed**, lint/build passed (existing bundle-size warning). Independent GPT-6.1 Sol High verification: **40 targeted tests**, including the real interceptor/service/controller recovery path.
-- F02 remains nonblocking and unresolved: backend accepts positive integers outside JavaScript's safe integer range. Request Quynh's shared duration limit and legacy-value handling; do not silently widen, round or clamp values.
-- UI-05 requested from Hùng for the new recovery path; not executed until approved. No new visual or hosted acceptance is claimed.
+- F02 was awaiting Quỳnh's duration limit and legacy handling at this checkpoint; the decision and implementation are recorded above.
+- UI-05 was pending approval at this checkpoint; the actual run and its limits are recorded above. No hosted acceptance is claimed.
 
 ## M2 / phạm vi
 

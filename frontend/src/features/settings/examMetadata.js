@@ -6,11 +6,13 @@ export const METADATA_FIELDS = [
   { key: 'semester', label: 'Học kỳ', type: 'number', min: 1, max: 2 },
   { key: 'academic_year', label: 'Năm học', placeholder: '2026-2027' },
   { key: 'exam_date', label: 'Ngày thi', type: 'date' },
-  { key: 'duration_minutes', label: 'Thời gian làm bài (phút)', type: 'number', min: 1 },
+  { key: 'duration_minutes', label: 'Thời gian làm bài (phút)', type: 'number', min: 1, max: Number.MAX_SAFE_INTEGER },
 ];
 
 export const emptyDraft = () => Object.fromEntries(METADATA_FIELDS.map(({ key }) => [key, '']));
-export const toDraft = (data) => Object.fromEntries(METADATA_FIELDS.map(({ key }) => [key, data[key] === null ? '' : String(data[key])]));
+export const hasLegacyDuration = (data) => typeof data?.duration_minutes === 'number' && data.duration_minutes > Number.MAX_SAFE_INTEGER;
+export const toDraft = (data) => Object.fromEntries(METADATA_FIELDS.map(({ key }) => [key,
+  data[key] === null || (key === 'duration_minutes' && hasLegacyDuration(data)) ? '' : String(data[key])]));
 
 export function parseDraft(draft) {
   const data = {}, errors = {};
@@ -38,14 +40,19 @@ export function readMetadata(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid settings response');
   for (const field of METADATA_FIELDS) {
     const value = data[field.key];
+    if (field.key === 'duration_minutes' && hasLegacyDuration(data)) continue;
     if (value !== null && (field.type === 'number' ? !Number.isSafeInteger(value) : typeof value !== 'string')) throw new Error('Invalid settings response');
   }
   const parsed = parseDraft(toDraft(data));
   if (Object.keys(parsed.errors).length) throw new Error('Invalid settings response');
-  return parsed.data;
+  // Keep the legacy value only as a marker; never present it as an exact editable number.
+  return hasLegacyDuration(data) ? { ...parsed.data, duration_minutes: data.duration_minutes } : parsed.data;
 }
 
-export function changedFields(draft, baseline) {
+export function changedFields(draft, baseline, editedFields = []) {
   const { data, errors } = parseDraft(draft);
+  if (hasLegacyDuration(baseline) && draft.duration_minutes === '' && !editedFields.includes('duration_minutes')) {
+    data.duration_minutes = baseline.duration_minutes;
+  }
   return { errors, patch: Object.fromEntries(METADATA_FIELDS.filter(({ key }) => data[key] !== baseline[key]).map(({ key }) => [key, data[key]])) };
 }
