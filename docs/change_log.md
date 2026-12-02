@@ -1,3 +1,10 @@
+## DEC-EXT04-002 — Giới hạn thời lượng ghi qua Settings — 02/12/2026
+
+- **Quyết định F02.** Đầu vào Settings PATCH nhận số nguyên từ `1` đến `9007199254740991` hoặc `null`. Trường vắng giữ giá trị cũ.
+- **Tương thích.** GET và response PATCH giữ được thời lượng legacy vượt trần. Phạm vi thay đổi giới hạn ở validation của API Settings. [Contract API](api/exam-settings-contract.md) · [Quyết định trên #119](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/119#discussion_r4758130311)
+
+---
+
 ## DEC-PDF-INGESTION-001 · Nhập PDF qua Gemini Flash-Lite
 
 Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho review, chưa rollout.

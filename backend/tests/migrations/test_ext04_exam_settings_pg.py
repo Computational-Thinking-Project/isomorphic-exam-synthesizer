@@ -30,6 +30,21 @@ class TestExt04ExamSettings(PostgresCase):
             original | {"grade": None, "academic_year": "2026-2027"}
         )
 
+    def test_sparse_patch_preserves_exact_legacy_duration(self):
+        legacy_duration = 9_007_199_254_740_993
+        self.sql(f"""
+            INSERT INTO public.user_exam_settings (user_id, duration_minutes)
+            VALUES ('{OWNER}', {legacy_duration});
+        """)
+
+        updated = self.patch(OWNER, {"subject": "Physics"})
+
+        assert updated["subject"] == "Physics"
+        assert updated["duration_minutes"] == legacy_duration
+        assert self.value(
+            auth(OWNER) + "SELECT duration_minutes::text FROM public.user_exam_settings;"
+        ) == str(legacy_duration)
+
     def test_read_and_write_are_scoped_to_the_current_owner(self):
         self.patch(OWNER, {"school": "School A"})
         assert self.patch(OTHER, {"school": "School B"})["school"] == "School B"
