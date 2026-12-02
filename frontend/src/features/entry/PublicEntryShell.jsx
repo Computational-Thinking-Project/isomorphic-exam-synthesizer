@@ -22,7 +22,6 @@ import '../../styles/library.css';
 import '../../styles/source.css';
 import '../../styles/config.css';
 
-const fontsUrl = 'https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@1,6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
 function useEntryReducedMotion() {
   const [reduced, setReduced] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
@@ -390,7 +389,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
                   : 'entry-title'
       }
     >
-      <link rel="stylesheet" href={fontsUrl} />
       <div className="entry-ambient" aria-hidden="true" />
       {showEntryPaper && (
         <img
