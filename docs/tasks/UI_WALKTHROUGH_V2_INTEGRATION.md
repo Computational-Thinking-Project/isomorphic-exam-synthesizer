@@ -1,5 +1,13 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+**PR128 remediation 02/12/2026:** user giao triển khai toàn bộ feedback FE trên nền `0a1cffd`.
+[Packet local review và commit](evidence/pr128-local-review/README.md) là mốc mới cho phân trang,
+metadata sau confirm, SVG LF, copy/cảnh báo S04, portal/inert, semantic HTML, font head và CI.
+Candidate source/CI `00e04db`: Windows và Linux 789/789, lint/build 2119 modules và Docker health đạt.
+Native candidate còn pending vì Computer Use dừng do không xác định được URL Chrome đủ chắc chắn;
+không mang native evidence lịch sử sang nghiệm thu bản này. Chưa push/đăng phản hồi hoặc reviewer verified.
+Các banner bên dưới là checkpoint lịch sử, không ghi đè packet hiện hành.
+
 **Plan mới02/12:** user chọn giữ MP4; [S04 mục8](UI_WALKTHROUGH_V2_S04_PLAN.md#8-plan-giữ-mp4-và-sửa-luồng-tảiphát-sau-xác-nhận-nguồn---02122026)
 lập6task sửa readiness từ panel con, cold poster/bridge và đo playback thật cho nhánh draft→confirm→pointer.
 Chỉ plan, chưa sửa runtime; ưu tiên frontend, prototype giữ làm mốc asset/visual, không chuyển frame.
