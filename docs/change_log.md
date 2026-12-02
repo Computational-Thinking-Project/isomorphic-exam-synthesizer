@@ -2,6 +2,7 @@
 
 - Gói của lượt MVP giữ key theo packager version đã ghi lúc migration, không tính lại theo runtime. Thiếu ánh xạ thì fail closed; phục hồi giữ đúng key đó.
 - Request có `config` luôn là identity `configured`. Replay gói mặc định gửi không body; gói có cấu hình gửi lại `effective_config` đã lưu.
+- Nhiều dòng ledger cho cùng một revision: ánh xạ legacy chọn đúng một dòng theo thứ tự cố định; không chọn được thì fail closed. Phục hồi gói cũ dùng key đã lưu; `POST` lại là request mới và chỉ ra cùng key khi input identity không đổi.
 - Tách hành vi W4 hiện tại (placeholder in nguyên văn) với chính sách G2 (#132): placeholder là thiếu lời giải, cần provenance R09, in nhãn `Chưa có lời giải`; nội dung lưu và revision không đổi. Chưa triển khai. [Contract](api/private-export-contract.md#legacy-identity-across-packager-versions-f113-01) · [M2 EXT-03](tasks/EXT-03.md#8-cập-nhật-0212)
 
 ---

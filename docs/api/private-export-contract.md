@@ -85,6 +85,20 @@ after the runtime packager version changes.
   rounds that the 031 cutover backfill adds are recorded the same way.
   Backfill (`exam_bank_rounds`) never takes part in the key. The mapping is
   append-only; a later packager change never rewrites it.
+- **Several ledger rows for one revision.** Migration 020 keys the ledger by
+  `(session_id, packaging_key)`, so one `(session_id, revision)` can have rows from
+  several packager versions. The mapping holds exactly one row per
+  `(owner, session_id, revision)`, chosen in this order:
+  1. the row whose key equals `sha256("<runtime packager_version>\n<revision>")` at
+     migration time: this is the package the W4 default request resolved to just
+     before the migration;
+  2. otherwise, if exactly one row is `ready`, that row;
+  3. otherwise no mapping is recorded. The round then fails closed with `409` (see
+     Resolve), and the migration lists it in its report for a manual decision.
+  The rows not chosen stay in the ledger unchanged. The default request never
+  selects them, and no rule picks the newest row or the one with the highest
+  version. This is a case the schema allows; it is not a claim that such rows exist
+  on the hosted DB.
 - **Resolve.** A `legacy_default` request reads the mapping. It never recomputes the
   key from the runtime `PACKAGER_VERSION`. If the mapping is missing for an approved
   MVP round, the request fails closed with `409 ERR_EXPORT_SNAPSHOT_INVALID`; it
@@ -98,6 +112,11 @@ after the runtime packager version changes.
 - The 02/12 hosted cleanup removed the historical rows used as evidence; it does not
   remove this requirement. G3 implements the mapping and G5 tests v1 → v2 with a
   fixture ledger row.
+- **Acceptance (G3/G5).** Fixture cases: one row (v1 only); two rows for one
+  revision where rule 1 applies (v1 `ready`, v2 key equal to the runtime key);
+  two rows where only rule 2 applies; two `ready` rows that match neither rule
+  (no mapping, `409`, listed in the report). Each case also checks that rows not
+  chosen are unchanged.
 
 ### Routes
 
@@ -149,11 +168,24 @@ projection (MVP). It does not build a package or call AI.
   | Stored `identity_kind` | Replay request | Result |
   |---|---|---|
   | `legacy_default` | `POST` without a body | Same persisted legacy key (see above) |
-  | `ext_default` | `POST` without a body | Same `ext_default` key for the round |
-  | `configured` | `POST` with the stored `effective_config` | Same key, because normalization is idempotent |
+  | `ext_default` | `POST` without a body | Key from the current identity inputs |
+  | `configured` | `POST` with the stored `effective_config` | Key from the current identity inputs |
 
   The UI never replays a default identity by posting its effective config: that
   request is `configured` and makes a different key.
+- **Recovery and a new request are different operations.** Recovery acts on an
+  existing package through its stored `packaging_key`: `GET ?packaging_key=…` reads
+  its state, `download-url` with that key signs it, and an interrupted build of
+  that key resumes through the ledger's own claim, fencing and receipt. Recovery
+  never recomputes the key. A replay
+  `POST` is a new export request: for `ext_default` and `configured` the server
+  computes the key from the current identity inputs (packager version,
+  `snapshot_revision`, code mapping and, for `configured`, the normalized config).
+  It returns the stored key only while those inputs are unchanged. After a packager
+  version change the same config gives a new key and a new package. The UI shows
+  it as a new export, not as recovery of the old one, and the old key stays
+  readable through `GET`. Only `legacy_default` keeps one key across packager
+  versions, through the persisted mapping.
 - A signed URL is requested only on an explicit download action and is not persisted. A late response for
   another account, session or key causes no navigation or download.
 
@@ -204,6 +236,20 @@ and match Finalize (`app/services/finalize/repository.py`).
   `canonical_question_no` with a really empty frozen solution; one ledger row of
   the same job, or a verified revert per Q-I01-R. Unknown mapping version,
   regenerated rows and AI slots carrying the placeholder are rejected.
+- **AI-capable slot: AI result versus verified fallback.** The slot's frozen
+  policy says what the slot may produce; the ledger row says what it did produce.
+  On a slot whose frozen policy is `AI_RESULT`:
+  - a ledger row `AI_RESULT` with a missing solution (null, blank or placeholder)
+    is rejected with `409`. An AI question must carry its own solution;
+  - a ledger row `CONFIRMED_SOURCE_FALLBACK` with a missing solution is accepted
+    only when `validation_report` is the fallback report (`fallback_source`,
+    `GENERATION_RETRIES_EXHAUSTED`) and its source revision, source fingerprint and
+    confirmed source hash match the frozen source of that slot. The question is
+    the confirmed source itself, so it is missing a solution only because the
+    source was;
+  - an `ORIGINAL_CLONE` ledger row is rejected: it contradicts the frozen policy.
+  On a frozen clone slot only `ORIGINAL_CLONE` is accepted, and a fallback row is
+  rejected.
 - The label is display only. It grants no exception to AI-generated or
   regenerated questions without a solution.
 
