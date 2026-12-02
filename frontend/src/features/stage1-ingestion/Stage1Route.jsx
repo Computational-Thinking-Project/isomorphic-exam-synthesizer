@@ -35,6 +35,12 @@ const SESSION_BADGE = {
 
 const GRADES = Array.from({ length: 12 }, (_, index) => index + 1);
 
+function sameSessionId(actual, expected) {
+  return typeof actual === 'string' && actual.length > 0
+    && typeof expected === 'string' && expected.length > 0
+    && actual.toLowerCase() === expected.toLowerCase();
+}
+
 export default function Stage1Route() {
   const { sessionId } = useParams();
   const accountKey = useAuthStore(
@@ -68,13 +74,13 @@ function SessionEntry({ sessionId, accountKey }) {
 
   const onConfigPreloadChange = useCallback(snapshot => {
     if (!snapshot) { setConfigPreloadReady?.(preloadOwner.current, null); return; }
-    if (!isCurrent() || snapshot.sessionId !== sessionId) return;
+    if (!isCurrent() || !sameSessionId(snapshot.sessionId, sessionId)) return;
     setConfigPreloadReady?.(preloadOwner.current, { ...snapshot, accountKey, routeKey });
   }, [setConfigPreloadReady, isCurrent, sessionId, accountKey, routeKey]);
 
   const openConfirmed = useCallback(
     (detail, triggerEvent) => {
-      if (!detail || !isCurrent() || detail.id.toLowerCase() !== sessionId?.toLowerCase()) return;
+      if (!detail || !isCurrent() || !sameSessionId(detail.id, sessionId)) return;
       const { path } = sessionDestination(detail);
       if (path !== stage2Path(detail.id)) return;
       const accountId = useAuthStore.getState().session?.user.id;
@@ -124,7 +130,7 @@ function SessionEntry({ sessionId, accountKey }) {
 
   const onSourceStateChange = useCallback(snapshot => {
     // Cleanup must not briefly unlock confirmed metadata. Session/account remounts reset ownership.
-    if (!snapshot || !isCurrent() || snapshot.sessionId !== sessionId) return;
+    if (!snapshot || !isCurrent() || !sameSessionId(snapshot.sessionId, sessionId)) return;
     sourceStateRef.current = snapshot;
     setSourceState(snapshot);
     if (snapshot.status !== 'draft') {
@@ -161,10 +167,10 @@ function SessionEntry({ sessionId, accountKey }) {
   }, [editingTitle]);
 
   const detail = state.detail
-    ? (metaOverride && metaOverride.id === state.detail.id ? { ...state.detail, ...metaOverride } : state.detail)
+    ? (metaOverride && sameSessionId(metaOverride.id, state.detail.id) ? { ...state.detail, ...metaOverride } : state.detail)
     : null;
 
-  const sourceStatus = sourceState && sourceState.sessionId === detail?.id ? sourceState.status : detail?.status;
+  const sourceStatus = sourceState && sameSessionId(sourceState.sessionId, detail?.id) ? sourceState.status : detail?.status;
   const canEditMeta = sourceStatus === 'draft';
   const creating = state.phase === 'creating' || state.phase === 'created';
   const update = (field, value) =>

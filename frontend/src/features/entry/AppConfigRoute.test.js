@@ -597,63 +597,77 @@ test('StrictMode shell keyboard entry into S03 still preloads and the next point
   assert.equal(plays, 1, 'StrictMode and media events cannot double-start the controller');
 });
 
-for (const canonicalStatus of ['ready', 'pending']) {
-  test(`draft confirmation ${canonicalStatus} warms MP4 from child state before pointer proceed`, async t => {
-    const tick = installConfigMedia(t);
-    const id = '10000000-0000-4000-8000-000000000066';
-    sessionPayloads[id] = { id, user_id: profile.id, status: 'draft', title: 'Fresh draft source',
-      subject: 'Toán', grade: 10, source_revision: '20000000-0000-4000-8000-000000000066',
-      created_at: '2026-12-02T00:00:00Z', updated_at: '2026-12-02T00:00:00Z', exam_versions: [],
-      source_questions: [{ id: 'q1', session_id: id, question_no: 1, raw_content: '2x = 4',
-        options: { A: '1', B: '2', C: '3', D: '4' }, correct_key: 'B' }],
-      blueprint_summary: { is_ready: false } };
-    const adapter = api.defaults.adapter;
-    api.defaults.adapter = async config => {
-      if (config.url === `/sessions/${id}/confirm-source`) {
-        sessionPayloads[id] = { ...sessionPayloads[id], status: 'blueprinted' };
-        return { config, status: 200, headers: {}, data: { session_id: id,
-          confirmation_id: config.headers.get('Idempotency-Key'), status: 'blueprinted', canonical_status: canonicalStatus } };
+const configUuid = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
+const configConfirmationCases = [
+  { name: 'numeric ID', id: '10000000-0000-4000-8000-000000000066', routeId: '10000000-0000-4000-8000-000000000066' },
+  { name: 'uppercase route', id: configUuid, routeId: configUuid.toUpperCase() },
+  { name: 'mixed-case route', id: configUuid, routeId: 'AbCdEfAb-aBcD-4AbC-8aBc-AbCdEfAbCdEf' },
+  { name: 'uppercase API', id: configUuid.toUpperCase(), routeId: configUuid },
+];
+for (const { name, id, routeId } of configConfirmationCases) {
+  for (const canonicalStatus of ['ready', 'pending']) {
+    test(`draft confirmation ${canonicalStatus}, ${name} warms MP4 from child state before pointer proceed`, async t => {
+      const tick = installConfigMedia(t);
+      sessionPayloads[id] = { id, user_id: profile.id, status: 'draft', title: 'Fresh draft source',
+        subject: 'Toán', grade: 10, source_revision: '20000000-0000-4000-8000-000000000066',
+        created_at: '2026-12-02T00:00:00Z', updated_at: '2026-12-02T00:00:00Z', exam_versions: [],
+        source_questions: [{ id: 'q1', session_id: id, question_no: 1, raw_content: '2x = 4',
+          options: { A: '1', B: '2', C: '3', D: '4' }, correct_key: 'B' }],
+        blueprint_summary: { is_ready: false } };
+      const adapter = api.defaults.adapter;
+      api.defaults.adapter = async config => {
+        if (config.url === `/sessions/${routeId}`) return { config, status: 200, headers: {}, data: sessionPayloads[id] };
+        if (config.url === `/sessions/${id}/confirm-source`) {
+          sessionPayloads[id] = { ...sessionPayloads[id], status: 'blueprinted' };
+          return { config, status: 200, headers: {}, data: { session_id: id,
+            confirmation_id: config.headers.get('Idempotency-Key'), status: 'blueprinted', canonical_status: canonicalStatus } };
+        }
+        return adapter(config);
+      };
+      const container = await mountRoute(t, `/session/${routeId}/stage1`);
+      assert.equal(container.querySelector('output').textContent, `/session/${routeId}/stage1`, 'the router retains the supplied UUID case');
+      const main = container.querySelector('main');
+      main.clientWidth = 1440; main.clientHeight = 915;
+      main.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1440, height: 915 });
+      await act(async () => { window.dispatchEvent({ type: 'resize' }); });
+      const video = container.querySelector('video');
+      assert.ok(!video.src, 'an unconfirmed draft cannot preload config video');
+      const confirm = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Xác nhận đề gốc và tiếp tục'));
+      assert.ok(confirm && !confirm.disabled);
+      await act(async () => {
+        confirm.dispatchEvent({ type: 'click', bubbles: true, detail: 1, preventDefault() {} });
+      });
+      assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'true',
+        'the confirmed source immediately publishes readiness regardless of UUID case');
+      // Asset import is asynchronous; UUID correctness does not impose a 50ms I/O deadline.
+      for (let attempt = 0; !video.src && attempt < 100; attempt++) {
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
       }
-      return adapter(config);
-    };
-    const container = await mountRoute(t, `/session/${id}/stage1`);
-    const main = container.querySelector('main');
-    main.clientWidth = 1440; main.clientHeight = 915;
-    main.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1440, height: 915 });
-    await act(async () => { window.dispatchEvent({ type: 'resize' }); });
-    const video = container.querySelector('video');
-    assert.ok(!video.src, 'an unconfirmed draft cannot preload config video');
-    const confirm = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Xác nhận đề gốc và tiếp tục'));
-    assert.ok(confirm && !confirm.disabled);
-    await act(async () => {
-      confirm.dispatchEvent({ type: 'click', bubbles: true, detail: 1, preventDefault() {} });
-      await new Promise(resolve => setTimeout(resolve, 30));
+      assert.ok(video.src, 'confirmed child must warm MP4 even though route parent still holds draft');
+      assert.match(container.textContent, /Đã xác nhận đề gốc/);
+      assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
+      assert.equal(container.querySelector('select[aria-label="Khối lớp"]'), null);
+      if (canonicalStatus === 'pending') {
+        const pendingProceed = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Tiếp tục cấu hình'));
+        assert.notEqual(pendingProceed.getAttribute('disabled'), null, 'media preload cannot bypass canonical readiness');
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 2100)); });
+      }
+      video.readyState = 2; video.seeking = false; video.currentTime = 0;
+      video.videoWidth = 1440; video.videoHeight = 810;
+      let plays = 0; video.play = async () => { plays++; }; video.pause = () => {};
+      const proceed = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Tiếp tục cấu hình'));
+      assert.ok(proceed && proceed.getAttribute('disabled') === null);
+      await act(async () => { proceed.dispatchEvent({ type: 'click', bubbles: true, detail: 1, preventDefault() {} }); });
+      await act(async () => { tick(); });
+      assert.equal(container.querySelector('output').textContent, `/session/${id}/stage2`);
+      assert.equal(container.querySelector('video'), video, 'route must preserve the preload video instance');
+      const layer = container.querySelector('[data-config-motion]');
+      assert.equal(layer.getAttribute('data-config-phase'), 'playing', JSON.stringify({ plays,
+        readyState: video.readyState, pending: layer.getAttribute('data-config-pending'), cache: layer.getAttribute('data-config-cache'),
+        reason: layer.getAttribute('data-config-reason') }));
+      assert.equal(plays, 1);
     });
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-    assert.ok(video.src, 'confirmed child must warm MP4 even though route parent still holds draft');
-    assert.match(container.textContent, /Đã xác nhận đề gốc/);
-    assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
-    assert.equal(container.querySelector('select[aria-label="Khối lớp"]'), null);
-    if (canonicalStatus === 'pending') {
-      const pendingProceed = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Tiếp tục cấu hình'));
-      assert.notEqual(pendingProceed.getAttribute('disabled'), null, 'media preload cannot bypass canonical readiness');
-      await act(async () => { await new Promise(resolve => setTimeout(resolve, 2100)); });
-    }
-    video.readyState = 2; video.seeking = false; video.currentTime = 0;
-    video.videoWidth = 1440; video.videoHeight = 810;
-    let plays = 0; video.play = async () => { plays++; }; video.pause = () => {};
-    const proceed = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Tiếp tục cấu hình'));
-    assert.ok(proceed && proceed.getAttribute('disabled') === null);
-    await act(async () => { proceed.dispatchEvent({ type: 'click', bubbles: true, detail: 1, preventDefault() {} }); });
-    await act(async () => { tick(); });
-    assert.equal(container.querySelector('output').textContent, `/session/${id}/stage2`);
-    assert.equal(container.querySelector('video'), video, 'route must preserve the preload video instance');
-    const layer = container.querySelector('[data-config-motion]');
-    assert.equal(layer.getAttribute('data-config-phase'), 'playing', JSON.stringify({ plays,
-      readyState: video.readyState, pending: layer.getAttribute('data-config-pending'), cache: layer.getAttribute('data-config-cache'),
-      reason: layer.getAttribute('data-config-reason') }));
-    assert.equal(plays, 1);
-  });
+  }
 }
 
 test('cold config posters use a captured source band while real route media joins before decode', async t => {
@@ -704,5 +718,47 @@ test('old route signals and cleanup cannot revoke a newer source preload owner',
   await act(async () => { publish(oldOwner, null); publish(oldOwner, snapshot); });
   assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'true');
   await act(async () => { publish(nextOwner, { ...snapshot, sessionId: 'two', routeKey, confirmed: false }); });
+  assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'false');
+});
+
+test('S03 UUID identity rejects invalid or different session signals and null cleanup cannot unlock metadata', async t => {
+  installConfigMedia(t);
+  const id = configUuid, routeId = id.toUpperCase();
+  sessionPayloads[id] = { id, user_id: profile.id, status: 'draft', title: 'UUID guard source',
+    subject: 'Toán', grade: 10, source_revision: '20000000-0000-4000-8000-000000000066',
+    created_at: '2026-12-02T00:00:00Z', updated_at: '2026-12-02T00:00:00Z',
+    exam_versions: [], source_questions: [{ id: 'q1', session_id: id, question_no: 1, raw_content: '2x = 4',
+      options: { A: '1', B: '2', C: '3', D: '4' }, correct_key: 'B' }] };
+  const adapter = api.defaults.adapter;
+  api.defaults.adapter = async config => config.url === `/sessions/${routeId}`
+    ? { config, status: 200, headers: {}, data: sessionPayloads[id] } : adapter(config);
+  const container = await mountRoute(t, `/session/${routeId}/stage1`);
+  // Read the real component boundary through the DOM harness, without a replacement controller.
+  const button = [...container.querySelectorAll('button')].find(node => node.textContent.includes('Xác nhận đề gốc và tiếp tục'));
+  assert.ok(button, 'source confirmation is rendered');
+  let fiber = button[Object.keys(button).find(key => key.startsWith('__reactFiber$'))];
+  while (fiber && typeof fiber.memoizedProps?.onSourceStateChange !== 'function') fiber = fiber.return;
+  assert.ok(fiber, 'Source panel callbacks are mounted in the route');
+  const signals = fiber.memoizedProps;
+  const snapshot = { sessionId: id, sourceRevision: sessionPayloads[id].source_revision, status: 'blueprinted', confirmed: true };
+  for (const sessionId of ['abcdefab-abcd-4abc-8abc-abcdefabcdee', undefined, null, 42, '']) {
+    await act(async () => {
+      signals.onSourceStateChange({ ...snapshot, sessionId });
+      signals.onConfigPreloadChange({ ...snapshot, sessionId });
+    });
+    assert.ok(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), 'wrong identity cannot lock a different source');
+    assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'false');
+  }
+  await act(async () => signals.onConfirmed({ ...sessionPayloads[id], id: 'abcdefab-abcd-4abc-8abc-abcdefabcdee',
+    status: 'blueprinted', blueprint_summary: { is_ready: true } }));
+  assert.equal(container.querySelector('output').textContent, `/session/${routeId}/stage1`);
+  await act(async () => {
+    signals.onSourceStateChange(snapshot);
+    signals.onConfigPreloadChange(snapshot);
+  });
+  assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
+  assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'true');
+  await act(async () => { signals.onSourceStateChange(null); signals.onConfigPreloadChange(null); });
+  assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null, 'null status cleanup does not unlock confirmed metadata');
   assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'false');
 });

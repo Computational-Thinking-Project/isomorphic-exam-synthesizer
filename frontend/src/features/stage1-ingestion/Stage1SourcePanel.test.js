@@ -1255,46 +1255,113 @@ test('S03 inline edit cập nhật tên bộ đề và khối lớp qua PATCH /s
   }
 });
 
-for (const canonicalStatus of ['pending', 'ready']) {
-  test(`Duy F128-02: confirmation ${canonicalStatus} locks metadata and rejects stale controls and late PATCH status`, async () => {
-    let resolvePatch;
-    const patchResponse = new Promise(resolve => { resolvePatch = resolve; });
+const alphabeticSessionId = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
+const confirmationIdCases = [
+  { name: 'numeric ID', routeId: confirmSessionId, apiId: confirmSessionId },
+  { name: 'lowercase ID', routeId: alphabeticSessionId, apiId: alphabeticSessionId },
+  { name: 'uppercase route', routeId: alphabeticSessionId.toUpperCase(), apiId: alphabeticSessionId },
+  { name: 'mixed-case route', routeId: 'AbCdEfAb-aBcD-4AbC-8aBc-AbCdEfAbCdEf', apiId: alphabeticSessionId },
+  { name: 'uppercase API', routeId: alphabeticSessionId, apiId: alphabeticSessionId.toUpperCase() },
+];
+for (const { name, routeId, apiId } of confirmationIdCases) {
+  for (const canonicalStatus of ['pending', 'ready']) {
+    test(`Duy F128-02: ${name}, confirmation ${canonicalStatus} locks metadata and rejects stale controls and late PATCH status`, async () => {
+      const sourceDetail = () => ({ ...confirmDetail(), id: apiId, source_questions: [question('qa', apiId)] });
+      let resolvePatch;
+      const patchResponse = new Promise(resolve => { resolvePatch = resolve; });
+      const patches = [];
+      api.defaults.adapter = async config => {
+        if (config.method === 'patch') {
+          patches.push(JSON.parse(config.data));
+          await patchResponse;
+          return response(config, { ...sourceDetail(), id: apiId.toUpperCase(), grade: 11 });
+        }
+        if (config.url.endsWith('/source-artifacts')) return response(config, {
+          session_id: apiId, ready: canonicalStatus === 'ready', canonical_status: canonicalStatus,
+          supported_modes: canonicalStatus === 'ready' ? [] : null,
+        });
+        if (config.method === 'post') return response(config, { session_id: apiId,
+          confirmation_id: config.headers.get('Idempotency-Key'), status: 'blueprinted', canonical_status: canonicalStatus });
+        assert.equal(config.url, `/sessions/${routeId}`, 'GET must retain the case in the route');
+        return response(config, sourceDetail());
+      };
+      const app = mount(routeId);
+      try {
+        await app.render();
+        const grade = app.container.querySelector('select[aria-label="Khối lớp"]');
+        const staleChange = grade[Object.keys(grade).find(key => key.startsWith('__reactProps$'))].onChange;
+        await act(async () => app.container.querySelector('button[aria-label="Sửa tên bộ đề"]').click());
+        const title = app.container.querySelector('input[aria-label="Tên bộ đề"]');
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(title), 'value').set.call(title, 'Draft title edit');
+          title.dispatchEvent({ type: 'input', bubbles: true });
+        });
+        const titleForm = title.parentNode;
+        const staleSubmit = titleForm[Object.keys(titleForm).find(key => key.startsWith('__reactProps$'))].onSubmit;
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(grade), 'value').set.call(grade, '11');
+          grade.dispatchEvent({ type: 'change', bubbles: true });
+        });
+        await act(async () => button(app.container, confirmLabel).click());
+        assert.match(app.container.textContent, /Đã xác nhận đề gốc/);
+        assert.doesNotMatch(app.container.textContent, /Bản nháp/);
+        assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
+        assert.equal(app.container.querySelector('input[aria-label="Tên bộ đề"]'), null, 'confirmation closes an open title editor');
+        const currentGrade = app.container.querySelector('select[aria-label="Khối lớp"]');
+        assert.ok(!currentGrade || currentGrade.getAttribute('disabled') !== null);
+        await act(async () => staleChange({ target: { value: '10' } }));
+        await act(async () => resolvePatch());
+        await act(async () => staleChange({ target: { value: '9' } }));
+        await act(async () => staleSubmit({ preventDefault() {} }));
+        assert.equal(patches.length, 1, 'Only the draft PATCH started before confirmation is permitted');
+        assert.match(app.container.textContent, /Khối 11/, 'late PATCH metadata with a differently cased ID is still applied');
+        assert.match(app.container.textContent, /Đã xác nhận đề gốc/);
+        assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
+      } finally {
+        resolvePatch();
+        await app.unmount();
+      }
+    });
+  }
+}
+
+for (const change of ['session', 'account']) {
+  test(`Duy F128-02: ${change} change ignores a late metadata PATCH and stale handler from an uppercase route`, async () => {
+    const nextId = 'abcdefab-abcd-4abc-8abc-abcdefabcdee';
     const patches = [];
+    let resolvePatch;
+    const pendingPatch = new Promise(resolve => { resolvePatch = resolve; });
     api.defaults.adapter = async config => {
       if (config.method === 'patch') {
-        patches.push(JSON.parse(config.data));
-        await patchResponse;
-        return response(config, { ...confirmDetail(), grade: 11 });
+        patches.push(config.url);
+        await pendingPatch;
+        return response(config, { ...detail(alphabeticSessionId), title: 'Late A metadata' });
       }
-      if (config.url.endsWith('/source-artifacts')) return response(config, {
-        session_id: confirmSessionId, ready: canonicalStatus === 'ready', canonical_status: canonicalStatus,
-        supported_modes: canonicalStatus === 'ready' ? [] : null,
-      });
-      if (config.method === 'post') return response(config, { session_id: confirmSessionId,
-        confirmation_id: config.headers.get('Idempotency-Key'), status: 'blueprinted', canonical_status: canonicalStatus });
-      return response(config, confirmDetail());
+      const id = config.url.split('/').at(-1).toLowerCase();
+      const userId = useAuthStore.getState().user.id;
+      if (id === alphabeticSessionId && userId !== 'account-a') throw { config, response: { status: 404, data: {} } };
+      return response(config, { ...detail(id), user_id: userId, title: id === nextId ? 'Current B title' : 'Original A title' });
     };
-    const app = mount(confirmSessionId);
+    const app = mount(alphabeticSessionId.toUpperCase());
     try {
       await app.render();
       const grade = app.container.querySelector('select[aria-label="Khối lớp"]');
       const staleChange = grade[Object.keys(grade).find(key => key.startsWith('__reactProps$'))].onChange;
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(grade), 'value').set.call(grade, '11');
-        grade.dispatchEvent({ type: 'change', bubbles: true });
+      await act(async () => staleChange({ target: { value: '11' } }));
+      assert.equal(patches.length, 1);
+      if (change === 'account') await act(async () => {
+        useAuthStore.getState().setSession({ user: { id: 'account-b' }, access_token: 'fixture-token-b' });
+        useAuthStore.getState().setProfile({ id: 'account-b', email: 'teacher-b@example.test' }, useAuthStore.getState().sessionVersion);
       });
-      await act(async () => button(app.container, confirmLabel).click());
-      assert.match(app.container.textContent, /Đã xác nhận đề gốc/);
-      assert.doesNotMatch(app.container.textContent, /Bản nháp/);
-      assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
-      const currentGrade = app.container.querySelector('select[aria-label="Khối lớp"]');
-      assert.ok(!currentGrade || currentGrade.getAttribute('disabled') !== null);
-      await act(async () => staleChange({ target: { value: '10' } }));
+      await app.navigate(nextId.toUpperCase());
       await act(async () => resolvePatch());
       await act(async () => staleChange({ target: { value: '9' } }));
-      assert.equal(patches.length, 1, 'Only the draft PATCH started before confirmation is permitted');
-      assert.match(app.container.textContent, /Đã xác nhận đề gốc/);
-      assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
+      assert.equal(patches.length, 1, 'the previous route/account cannot PATCH again');
+      assert.equal(app.container.querySelector('h1').textContent, 'Current B title');
+      assert.doesNotMatch(app.container.textContent, /Late A metadata/);
+      const currentGrade = app.container.querySelector('select[aria-label="Khối lớp"]');
+      const gradeProps = currentGrade[Object.keys(currentGrade).find(key => key.startsWith('__reactProps$'))];
+      assert.equal(gradeProps.value, 12);
     } finally {
       resolvePatch();
       await app.unmount();
