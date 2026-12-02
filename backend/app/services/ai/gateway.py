@@ -126,7 +126,7 @@ class GeminiGateway:
             await asyncio.sleep(delay)
 
     async def generate_content(
-        self, *, contents: str, config: types.GenerateContentConfig, context: RequestContext
+        self, *, contents: types.ContentListUnion, config: types.GenerateContentConfig, context: RequestContext
     ) -> types.GenerateContentResponse:
         if self._closed:
             raise GatewayError("GATEWAY_CLOSED")
@@ -181,7 +181,7 @@ class GeminiGateway:
                     logger.warning("Gemini attempt observer could not finish.")
 
     async def _send(
-        self, entry: _Credential, contents: str, config: types.GenerateContentConfig
+        self, entry: _Credential, contents: types.ContentListUnion, config: types.GenerateContentConfig
     ) -> types.GenerateContentResponse:
         try:
             async with asyncio.timeout(self._timeout):

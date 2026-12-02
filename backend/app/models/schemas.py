@@ -1,3 +1,4 @@
+from collections.abc import Iterable, Mapping
 from enum import Enum, StrEnum
 from typing import Annotated, Any, Dict, List, Literal, Optional
 from uuid import UUID
@@ -287,6 +288,24 @@ class IngestSuccessResponse(BaseModel):
     )
 
 
+class PdfIngestSuccessResponse(IngestSuccessResponse):
+    source_revision: UUID
+
+
+class PdfIngestReconcileRequest(BaseModel):
+    source_revision: UUID
+
+
+class PdfIngestCommitted(BaseModel):
+    outcome: Literal["committed"] = "committed"
+    source_revision: UUID
+    total_questions: int = Field(ge=1, le=20)
+
+
+class PdfIngestClosed(BaseModel):
+    outcome: Literal["closed_without_write"] = "closed_without_write"
+
+
 class ConfirmSourceRequest(BaseModel):
     """Payload xác nhận đề nguồn và chuyển sang Stage 2 (TASK-205).
 
@@ -377,6 +396,53 @@ class RollbackErrorCode(StrEnum):
     CLIENT_CANCELLED = "CLIENT_CANCELLED"
     SOURCE_NOT_CONFIRMED = "SOURCE_NOT_CONFIRMED"
     AMBIGUOUS_STATE = "AMBIGUOUS_STATE"
+
+
+class ReviewReasonCode(StrEnum):
+    """Canonical rejection reason codes for Stage 3 targeted regeneration (EXT-01 Q01)."""
+
+    INCORRECT_ANSWER = "INCORRECT_ANSWER"
+    NO_CORRECT_ANSWER = "NO_CORRECT_ANSWER"
+    MULTIPLE_CORRECT_ANSWERS = "MULTIPLE_CORRECT_ANSWERS"
+    EQUIVALENT_OPTIONS = "EQUIVALENT_OPTIONS"
+    INVALID_QUESTION = "INVALID_QUESTION"
+    ISOMORPHISM_MISMATCH = "ISOMORPHISM_MISMATCH"
+    DIFFICULTY_MISMATCH = "DIFFICULTY_MISMATCH"
+    INCORRECT_SOLUTION = "INCORRECT_SOLUTION"
+
+
+def canonicalize_review_reasons(
+    reasons: Optional[Iterable[ReviewReasonCode | str]],
+) -> list[ReviewReasonCode]:
+    """Return deduplicated, lexicographically sorted canonical review reason codes."""
+    if reasons is None:
+        return []
+    if isinstance(reasons, (str, bytes, Mapping)):
+        raise TypeError("reasons must be an iterable of ReviewReasonCode, not a string or mapping")
+    normalized: set[ReviewReasonCode] = set()
+    for reason in reasons:
+        if isinstance(reason, ReviewReasonCode):
+            normalized.add(reason)
+        elif isinstance(reason, str):
+            normalized.add(ReviewReasonCode(reason))
+        else:
+            raise TypeError(
+                f"reason must be ReviewReasonCode or exact str, got {type(reason).__name__}"
+            )
+    return sorted(normalized)
+
+
+class RejectQuestionRequest(BaseModel):
+    """Optional request payload for Stage 3 reject & regenerate (EXT-01 Q01)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reasons: list[ReviewReasonCode] = Field(default_factory=list)
+
+    @field_validator("reasons", mode="after")
+    @classmethod
+    def _canonicalize_reasons(cls, value: list[ReviewReasonCode]) -> list[ReviewReasonCode]:
+        return canonicalize_review_reasons(value)
 
 
 class ReviewActionResponse(BaseModel):
@@ -704,6 +770,7 @@ class ReviewSnapshotSlot(BaseModel):
 
     source_question_id: UUID = Field(..., description="Mã câu nguồn đối chiếu")
     question_no: int = Field(..., ge=1, description="Số thứ tự câu hỏi đối chiếu")
+    result_kind: Literal["AI_RESULT", "ORIGINAL_CLONE"] | None = None
     candidate: Optional[ReviewSnapshotCandidate] = Field(
         None, description="Ứng viên hiện hành duy nhất hoặc null nếu slot còn thiếu"
     )
@@ -737,6 +804,7 @@ class ReviewSnapshotResponse(BaseModel):
 
     session_id: UUID = Field(..., description="Mã phiên làm việc")
     session_status: str = Field(..., description="Trạng thái phiên làm việc")
+    generation_mode: Literal["ai_generation", "shuffle_only"] | None = None
     read_only: bool = Field(..., description="Cờ giao diện chỉ đọc")
     confirmation_id: UUID = Field(..., description="Mã xác nhận nguồn")
     job_snapshot_id: UUID = Field(..., description="Mã snapshot công việc sinh")
@@ -749,6 +817,23 @@ class ReviewSnapshotResponse(BaseModel):
     versions: List[ReviewSnapshotVersion] = Field(
         ..., description="Ma trận các phiên bản đề và slot ứng viên"
     )
+
+    @model_validator(mode="after")
+    def complete_policy_projection(self) -> "ReviewSnapshotResponse":
+        if self.generation_mode is not None:
+            for version in self.versions:
+                for slot in version.slots:
+                    if slot.result_kind is None or (
+                        self.generation_mode == "shuffle_only" and slot.result_kind != "ORIGINAL_CLONE"
+                    ):
+                        raise ValueError("Review snapshot contains an inconsistent slot policy")
+        return self
+
+
+class ReviewRecoveryResponse(BaseModel):
+    recovered_count: int = Field(ge=0)
+    has_active_operation: bool
+    snapshot: ReviewSnapshotResponse
 
 
 # Re-export validator schemas for convenient consumption across services and routes
@@ -778,6 +863,9 @@ __all__ = [
     "ReserveResult",
     "ReviewErrorCode",
     "RollbackErrorCode",
+    "ReviewReasonCode",
+    "canonicalize_review_reasons",
+    "RejectQuestionRequest",
     "ReviewActionResponse",
     "RegeneratedQuestionResponse",
     "ReviewProgressResponse",
@@ -800,4 +888,5 @@ __all__ = [
     "ReviewSnapshotVersion",
     "ReviewSnapshotProgress",
     "ReviewSnapshotResponse",
+    "ReviewRecoveryResponse",
 ]
