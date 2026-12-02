@@ -23,7 +23,10 @@ from app.services.exporter.snapshot_common import (
     code_order,
     valid_timestamp,
 )
-from app.services.exporter.snapshot_provenance import is_empty, verified_empty_solution
+from app.services.exporter.snapshot_provenance import (
+    is_missing_solution,
+    verified_empty_solution,
+)
 from app.services.exporter.snapshot_revision import snapshot_revision
 from app.services.exporter.snapshot_rows import RawSnapshotRows
 
@@ -158,7 +161,7 @@ def _display_question(
         raise _invalid(f"Phương án câu {number} của mã đề {code} không hợp lệ")
     solution = question.get("solution_md")
     allow_empty = False
-    if is_empty(solution):
+    if is_missing_solution(solution):
         allow_empty = verified_empty_solution(rows, question)
         if not allow_empty:
             raise _invalid(f"Lời giải câu {number} của mã đề {code} thiếu provenance hợp lệ")
