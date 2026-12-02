@@ -1,7 +1,8 @@
 """EXT-03 G4: print options (EXT v3.1 §EXT-03 ``visible_fields``/``answer_sheet``/``formats``).
 
 Covers A17 at the source level: null metadata and hidden fields are omitted, code and
-question count always print, ``written_boxes`` has one row per question, non-PDF with
+question count always print, ``written_boxes`` is a ten-column grid with one answer box
+per question, non-PDF with
 PDF-only options is rejected, OMR stays closed, and ``config=None`` keeps the MVP bundle.
 Page layout itself is checked on a real PDF when Typst is installed.
 """
@@ -219,16 +220,30 @@ def test_metadata_text_is_escaped_for_typst():
     assert r"Đề \`x\` \= 1" in raw
 
 
-@pytest.mark.parametrize("count", [1, 5, 7, 20])
-def test_written_boxes_has_one_row_of_a_to_d_boxes_per_question(count):
+def test_student_box_widths_favour_the_name_and_even_out_id_and_class():
+    config = parse_export_config({"visible_fields": list(VISIBLE_FIELDS)})
+    raw = _exam_part(_render(config), raw=True)
+    assert "#grid(columns: (2.1fr, 1.1fr, 0.6fr), gutter: 12pt" in raw
+    only_id_class = parse_export_config({"visible_fields": ["student_id", "student_class"]})
+    assert "#grid(columns: (1.1fr, 0.6fr), gutter: 12pt" in _exam_part(
+        _render(only_id_class), raw=True
+    )
+
+
+@pytest.mark.parametrize("count, tiers", [(1, 1), (5, 1), (10, 1), (11, 2), (20, 2)])
+def test_written_boxes_is_a_ten_column_grid_numbered_left_to_right(count, tiers):
     config = parse_export_config({"answer_sheet": "written_boxes"})
-    exam = _exam_part(_render(config, count=count))
-    sheet = exam[exam.index("PHIẾU TRẢ LỜI") : exam.index("*Câu 1:*")]
-    for n in range(1, count + 1):
-        assert sheet.count(f"[*{n}.*]") == 1
-    assert f"[*{count + 1}.*]" not in sheet
-    assert sheet.count("box(width: 9pt") == 4 * count
+    raw = _exam_part(_render(config, count=count), raw=True)
+    sheet = raw[raw.index("PHIẾU TRẢ LỜI") : raw.index("Câu 1:")]
+    assert "Ghi chữ cái in hoa A, B, C hoặc D" in sheet
+    assert "#table(columns: (" + ", ".join(["1fr"] * 10) + ")" in sheet
+    numbers = [int(n) for n in re.findall(r"luma\(240\)\)\[\*(\d{2})\*\]", sheet)]
+    assert numbers == list(range(1, count + 1))
+    # One empty answer box under each number; unused cells in the last tier are blank.
+    assert sheet.count("table.cell(inset: (y: 9.5pt))[]") == count
+    assert sheet.count("table.cell(stroke: none)[]") == 2 * (10 * tiers - count)
     # The sheet sits above the questions, below the student box.
+    exam = _exam_part(_render(config, count=count))
     assert exam.index("Họ và tên") < exam.index("PHIẾU TRẢ LỜI") < exam.index("*Câu 1:*")
 
 

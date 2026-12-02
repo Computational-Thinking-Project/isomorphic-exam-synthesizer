@@ -144,6 +144,10 @@ _STUDENT_LABELS = {
     "student_id": "Số báo danh",
     "student_class": "Lớp",
 }
+# Column weights offset the label lengths: the name gets about half the width for
+# handwriting, and the blank lines after "Số báo danh" and "Lớp" come out equal.
+_STUDENT_WIDTHS = {"student_name": "2.1fr", "student_id": "1.1fr", "student_class": "0.6fr"}
+_SHEET_COLUMNS = 10
 
 
 def _metadata_lines(
@@ -179,32 +183,35 @@ def _metadata_lines(
 
 
 def _written_boxes(question_count: int) -> str:
-    """One row per question: number then four empty boxes labelled A–D, in up to 4 columns."""
-    columns = min(4, question_count)
-    rows = -(-question_count // columns)
-    box = "box(width: 9pt, height: 9pt, stroke: 0.6pt, baseline: 1pt)"
-    cells = []
-    for col in range(columns):
-        for row in range(rows):
-            number = col * rows + row + 1
-            if number > question_count:
-                cells.append("[]")
-                continue
-            # Letter then its box, with a wider gap before the next letter, so each box
-            # visibly belongs to one option. The whole row sits in one unbreakable box
-            # (no justification or wrapping) behind a fixed-width question number.
-            options = "#h(5pt)".join(f"{label}#h(1.5pt)#{box}" for label in "ABCD")
-            cells.append(f"[#box[#box(width: 17pt)[*{number}.*]{options}]]")
-    # Typst fills row by row, so reorder column-major cells into reading order.
-    ordered = [cells[col * rows + row] for row in range(rows) for col in range(columns)]
+    """Answer grid across the full width: tiers of ten, a numbered row above an empty row.
+
+    The candidate writes one capital letter A–D in the box under each number, read
+    left to right (tier 1: 01–10, tier 2: 11–20). Cells past the last question in the
+    final tier are left without borders, so the grid keeps the same box size.
+    """
+    tiers = -(-question_count // _SHEET_COLUMNS)
+    rows: list[str] = []
+    for tier in range(tiers):
+        numbers = range(tier * _SHEET_COLUMNS + 1, (tier + 1) * _SHEET_COLUMNS + 1)
+        rows.append(", ".join(
+            f"table.cell(fill: luma(240))[*{n:02d}*]" if n <= question_count
+            else "table.cell(stroke: none)[]"
+            for n in numbers
+        ))
+        rows.append(", ".join(
+            "table.cell(inset: (y: 9.5pt))[]" if n <= question_count
+            else "table.cell(stroke: none)[]"
+            for n in numbers
+        ))
     return (
-        "#block(width: 100%, stroke: 0.5pt + luma(150), inset: 8pt, radius: 3pt)[\n"
+        "#align(center)[\n"
         '  #text(weight: "bold")[PHIẾU TRẢ LỜI] '
-        '#text(size: 9pt, style: "italic")[(đánh dấu X vào một ô cho mỗi câu)]\n'
-        "  #v(4pt)\n"
-        f"  #grid(columns: ({', '.join(['1fr'] * columns)}), column-gutter: 6pt, "
-        f"row-gutter: 7pt, {', '.join(ordered)})\n"
-        "]\n#v(8pt)"
+        '#text(size: 9pt, style: "italic")[(Ghi chữ cái in hoa A, B, C hoặc D vào ô trả lời)]\n'
+        "]\n#v(3pt)\n"
+        f"#table(columns: ({', '.join(['1fr'] * _SHEET_COLUMNS)}), "
+        "align: center + horizon, stroke: 0.5pt,\n  "
+        + ",\n  ".join(rows)
+        + "\n)\n#v(8pt)"
     )
 
 
@@ -240,7 +247,8 @@ def render_exam_header(
         cells = ", ".join(f"[{_STUDENT_LABELS[name]}: {_LINE}]" for name in students)
         parts.append(
             "#block(width: 100%, stroke: 0.5pt + luma(150), inset: 8pt, radius: 3pt)[\n"
-            f"  #grid(columns: ({', '.join(['1fr'] * len(students))}), gutter: 12pt, {cells})\n"
+            f"  #grid(columns: ({', '.join(_STUDENT_WIDTHS[name] for name in students)}), "
+            f"gutter: 12pt, {cells})\n"
             "]\n#v(8pt)"
         )
     if config.answer_sheet == "written_boxes":
