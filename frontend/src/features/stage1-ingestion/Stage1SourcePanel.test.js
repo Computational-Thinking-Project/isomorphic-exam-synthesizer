@@ -1254,3 +1254,32 @@ test('S03 inline edit cập nhật tên bộ đề và khối lớp qua PATCH /s
     await app.unmount();
   }
 });
+
+test('S03 ẩn note xác nhận dưới thẻ bên phải khi chưa tải tài liệu lên và hiện khi đã có câu nguồn', async () => {
+  const emptyApp = mount();
+  api.defaults.adapter = async (config) => response(config, detail('session-a', []));
+  try {
+    await emptyApp.render();
+    assert.doesNotMatch(
+      emptyApp.container.textContent,
+      /Xác nhận bản đề đang hiển thị\. Nếu đã sửa nội dung nhập, hãy nạp lại trước khi xác nhận\./,
+    );
+  } finally {
+    await emptyApp.unmount();
+  }
+
+  const loadedApp = mount();
+  api.defaults.adapter = async (config) => response(config, {
+    ...detail('session-a'),
+    source_revision: '11111111-1111-4111-8111-111111111111',
+  });
+  try {
+    await loadedApp.render();
+    assert.match(
+      loadedApp.container.textContent,
+      /Xác nhận bản đề đang hiển thị\. Nếu đã sửa nội dung nhập, hãy nạp lại trước khi xác nhận\./,
+    );
+  } finally {
+    await loadedApp.unmount();
+  }
+});
