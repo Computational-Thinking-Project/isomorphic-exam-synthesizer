@@ -380,6 +380,8 @@ async def test_http_generate_starts_review_while_the_runner_is_sending_next_sour
     assert response.status_code == 202 and response.json()["lazy"] is True
     final = json.loads(await db.owner.fetchval("SELECT get_review_current_snapshot($1)", db.sid))
     assert final["session_status"] == "generated" and final["progress"]["approved_slots"] == 1
+    assert final["generation_focus"]["source_position"] == 2
+    assert "generation_state" not in final["versions"][0]["slots"][0]
     assert len(ai_case.calls) == 2
     assert await db.admin.fetchval("SELECT gemini_call_count FROM exam_sessions WHERE id=$1", UUID(db.sid)) == 2
 

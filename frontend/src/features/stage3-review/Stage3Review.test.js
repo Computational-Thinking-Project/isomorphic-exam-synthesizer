@@ -141,6 +141,31 @@ async function confirmInspection(harness) {
   await act(async () => confirm.click());
 }
 
+test('accept keeps the selected source when lazy generation finishes during the action', async () => {
+  const data = comparisonSession('lazy-final-slot');
+  data.status = 'generating';
+  data.generation_focus = {
+    snapshot_id: 'generation-snapshot', source_position: 1, revision: 0, window_end: 2, lease_active: true,
+  };
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async () => {
+      data.status = 'generated';
+      data.generation_focus.lease_active = false;
+      data.exam_versions[0].questions[0].status = 'approved';
+      return { question_id: 'candidate-1-1' };
+    },
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.equal(data.exam_versions[0].questions[0].status, 'approved');
+  } finally {
+    await harness.unmount();
+  }
+});
+
 test('Stage3ReviewPage cảnh báo partial_generated, khóa xuất bản và phục hồi câu thiếu qua retry cấp phiên', async () => {
   const retryCalls = [];
   const mockLoadSession = async (sId) => ({

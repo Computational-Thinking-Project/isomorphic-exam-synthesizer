@@ -773,16 +773,15 @@ BEGIN
   SELECT * INTO STRICT job FROM public.generation_job_snapshots
     WHERE session_id = p_session_id AND id = (snapshot->>'job_snapshot_id')::uuid;
   mode := public._review_job_mode(job);
-  IF snapshot->>'session_status' = 'generating' THEN
-    SELECT * INTO focus FROM public.generation_focus WHERE snapshot_id = job.id;
-  END IF;
+  SELECT * INTO focus FROM public.generation_focus WHERE snapshot_id = job.id;
   SELECT jsonb_object_agg(source->>'source_question_id',
     public._review_slot_policy(job, (source->>'source_question_id')::uuid)->'result_kind')
   INTO policies FROM jsonb_array_elements(snapshot->'sources') AS src(source);
 
   SELECT jsonb_agg(version || jsonb_build_object('slots', (
     SELECT jsonb_agg(slot || jsonb_build_object('result_kind', policies->(slot->>'source_question_id')) ||
-      CASE WHEN focus.snapshot_id IS NULL THEN '{}'::jsonb ELSE jsonb_build_object(
+      CASE WHEN focus.snapshot_id IS NULL OR snapshot->>'session_status' <> 'generating'
+        THEN '{}'::jsonb ELSE jsonb_build_object(
         'generation_state', CASE
           WHEN slot->'candidate' <> 'null'::jsonb THEN 'done'
           WHEN focus.lease_until > statement_timestamp()

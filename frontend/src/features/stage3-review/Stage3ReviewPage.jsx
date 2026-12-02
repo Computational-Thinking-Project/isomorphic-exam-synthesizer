@@ -570,7 +570,7 @@ export default function Stage3ReviewPage({
   const sourceNumbers = useMemo(() => (session?.source_questions ?? []).map(
     (source, index) => source.question_no ?? source.number ?? index + 1
   ), [session?.source_questions]);
-  const generationFocus = session?.generation_focus;
+  const generationFocus = session?.status === 'generating' ? session.generation_focus : null;
   const totalLoadedVariants = countTotalLoadedVariants(session);
   const isPartial = session?.status === 'partial_generated';
   const hasLoadedAnyVariants = totalLoadedVariants > 0 || Boolean(session?.raw_snapshot?.versions);
@@ -694,7 +694,7 @@ export default function Stage3ReviewPage({
   };
   const goToNextUnreviewed = () => {
     ++navigationEpoch.current;
-    if (generationFocus) {
+    if (session?.generation_focus) {
       const next = sourceNumbers[sourceNumbers.indexOf(currentQuestionNo) + 1];
       if (next !== undefined) handleSelectNavigatorQuestion(next);
       return;
@@ -723,7 +723,7 @@ export default function Stage3ReviewPage({
     try {
       const saved = JSON.parse(sessionStorage.getItem(`review-view:${sessionId}`) || 'null');
       if (Number.isInteger(saved?.version) && saved.version >= 1 && saved.version <= numVersions) setActiveVersionTab(saved.version);
-      if (session.generation_focus) {
+      if (session.status === 'generating' && session.generation_focus) {
         const number = sourceNumbers[session.generation_focus.source_position - 1];
         if (number !== undefined) {
           setSelectedQuestionNo(number);
