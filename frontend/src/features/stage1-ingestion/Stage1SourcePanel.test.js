@@ -97,7 +97,7 @@ test('file picker: chỉ chọn/đổi cách nhập không POST; reset chọn l�
   let picker;
   await act(async () => { picker = selectFile(app.container, [file]); });
   assert.equal(picker.value, '');
-  assert.equal(picker.getAttribute('accept'), '.docx,.tex,.md');
+  assert.equal(picker.getAttribute('accept'), '.docx,.tex,.md,.pdf');
   assert(app.container.textContent.includes('Đã chọn: đại số.MD'));
   assert(app.container.textContent.includes(`(${file.size.toLocaleString('vi-VN')} byte)`));
   await act(async () => selectFile(app.container, [file]));
@@ -123,11 +123,11 @@ test('file picker: chỉ chọn/đổi cách nhập không POST; reset chọn l�
   await app.unmount();
 });
 
-test('drop/file validation:PDF/đuôi khác/0byte/quá10MiB/nhiều file chặn POST, sát giới hạn và bỏ chọn được', async () => {
+test('drop/file validation:đuôi khác/0byte/quá10MiB/nhiều file chặn POST, sát giới hạn và bỏ chọn được', async () => {
   const app = mount();
   await app.render();
   await act(async () => button(app.container, 'Tải tệp').click());
-  for (const files of [[], [new File(['x'], 'de.pdf')], [new File(['x'], 'de.txt')],
+  for (const files of [[], [new File(['x'], 'de.txt')],
     [new File([], 'de.md')], [new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'de.md')],
     [new File(['x'], 'a.md'), new File(['y'], 'b.tex')]]) {
     await act(async () => dropFiles(app.container, files));
@@ -137,7 +137,7 @@ test('drop/file validation:PDF/đuôi khác/0byte/quá10MiB/nhiều file chặn 
     assert.deepEqual(calls, ['get']);
     assert(app.container.textContent.includes('Nguồn qa'));
   }
-  for (const file of [new File([new Uint8Array(10 * 1024 * 1024)], 'giới hạn.DOCX'), new File(['x'], 'đề.TeX')]) {
+  for (const file of [new File([new Uint8Array(10 * 1024 * 1024)], 'giới hạn.DOCX'), new File(['x'], 'đề.TeX'), new File(['x'], 'de.PDF')]) {
     await act(async () => dropFiles(app.container, [file]));
     assert.equal(app.container.querySelector('[role="alert"]'), null);
     assert(app.container.textContent.includes(`Đã chọn: ${file.name}`));

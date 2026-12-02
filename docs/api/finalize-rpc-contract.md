@@ -82,3 +82,67 @@ Deploy the backend reader/writer split and009 as one coordinated, feature-gated
 rollout: mixed old/new versions may reject shuffle and must fail closed. Existing
 service-role configuration is required. No deployment/production secrets, merge,
 or migration ledger was changed in this local remediation.
+
+## EXT-04 Approve and F-018
+
+With `EXT04_REHEARSAL_ENABLED` on the isolated database, `POST /api/sessions/{session_id}/finalize/approve`
+requires `{ "preview_revision": "…" }` from Preview and returns the saved
+receipt. A missing or malformed body returns 422. A stale revision returns
+`409 ERR_FINALIZE_PREVIEW_STALE`. In the pre-cutover MVP configuration (flag
+off), a bodyless request takes the MVP path. A request with an EXT revision
+returns `503 ERR_EXT04_UNAVAILABLE` without invoking MVP Approve.
+
+The server resolves ownership with the user's DB client and verifies Preview
+and R09. Only the trusted backend client can call
+`public.ext04_approve_session(uuid, uuid, text)`, with actor ID from the verified
+user. The writer locks the session and target Bank item, recomputes the verified
+revision and uses the existing Finalize readiness/key checks. One transaction
+stores the status transition, Bank link, public codes, snapshot and receipt.
+An exact revision replay returns the committed receipt, including if the first
+request commits during the second request's Preview check (F114-01). A different
+revision requires a fresh Preview. After an uncertain write, read the receipt
+before attempting another approval.
+
+`GET /api/sessions/{session_id}/finalize/receipt` is owner-scoped and opt-in
+for rehearsal. It returns the committed receipt for an EXT round or a verified
+backfilled MVP result with `preview_revision: null` and the original public codes.
+Receipt `status` is `approved` for both kinds, even after the session transitions
+to `exported` (F114-02). An unapproved round returns
+`404 ERR_FINALIZE_RECEIPT_NOT_FOUND`. A locked round without the required evidence
+returns `409 ERR_FINALIZE_RECEIPT_UNAVAILABLE`.
+
+The EXT snapshot read by G3 uses `approved_exam_snapshots(session_id,
+snapshot_revision, snapshot_payload)` with owner RLS. Rehearsal uses a
+`sha256:` digest of the locked export payload. The export revision and
+the preview revision serve different purposes. The MVP artifact identity
+continues to use its existing serialization and key.
+
+### Q05 and Q07 write cutover
+
+[Migration 030](../../backend/migrations/030_ext04_bank_finalize_schema.sql)
+follows the EXT-02 chain through
+[migration 029d](../../backend/migrations/029d_ext02_reuse_legacy_guard.sql)
+in the integration manifest. `029d` requires legacy Bank evidence to reuse an
+original without a job snapshot. `030` installs the schema, read paths and
+initial backfill that supplies that evidence. Existing Approve and DELETE callers
+retain their permissions at this stage.
+[Migration 031](../../backend/migrations/031_ext04_write_cutover.sql)
+runs after draining those callers and checks
+that the new Approve writer and the legacy readiness RPC share an effective
+owner, and that `delete_draft_session(uuid)` and the private Review recovery
+helper share an owner. It disables direct execution of the old approval
+signature and direct `DELETE` on `exam_sessions`, reruns the legacy backfill and
+grants the new writers under their respective roles. The legacy approval
+function remains an internal call from the trusted writer. Re-enabling legacy
+grants after EXT approval would bypass creation of the Bank link and snapshot.
+
+On the EXT path, session DELETE uses the owner's JWT. It locks the session,
+checks owner and state, recovers expired Review under the same lock and rechecks
+before deletion. It returns HTTP 204, 404 for missing or unowned sessions,
+409 for active generation/Review and 423 for locked sessions. EXT clone uses
+the atomic draft RPC and rolls back on failure.
+
+After the initial backfill, reconcile legacy rounds, version codes and artifact
+identity before scheduling 031. After 031, reload the PostgREST schema cache,
+verify effective grants and smoke test the new write paths before enabling the
+UI on the shared environment. [Q05 manifest](../tasks/EXT-04.md#q05-manifest-rehearsal)
