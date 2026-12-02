@@ -174,7 +174,7 @@ export default function GenerationProgressView({
 
   return (
     <div className="stage2-flow">
-      <main className="flow-main" role="region" aria-label="Tiến độ tạo biến thể">
+      <section className="flow-main" role="region" aria-label="Tiến độ tạo biến thể">
         {/* Stepper chuẩn 3 bước kết nối đặt trước tiến trình */}
         <ol className="flow-stepper connected" aria-label="Các bước thực hiện">
           <li className="completed">
@@ -506,7 +506,7 @@ export default function GenerationProgressView({
             </button>
           </div>
         </footer>
-      </main>
+      </section>
     </div>
   );
 }

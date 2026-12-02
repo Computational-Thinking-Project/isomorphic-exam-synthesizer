@@ -71,6 +71,14 @@ Các đường dẫn `api/`, `models/` và `services/` tính từ `backend/app/`
 - `backend/tests/migrations/fixtures/ext04_exam_settings.sql` là schema rehearsal. Sau Q05, đặt SQL vào chuỗi migration EXT-04 trước bàn giao Settings; mẫu hiện tại cần DB test áp fixture để thử. Create/clone lấy defaults, Bank và Approve/receipt tiếp tục theo các lượt triển khai ở trên.
 - Kiểm trên Windows với Python 3.12: API Settings/Statistics/Sessions/Finalize/Preview đạt **232 pass** với các dependency API được mock. PostgreSQL Docker cô lập đạt **3 pass** cho PATCH, cách ly owner và hai PATCH đồng thời. Ruff và mypy đạt. Chưa có bằng chứng nối frontend hoặc chạy trên DB ghép.
 
+### F02 — Giới hạn thời lượng ghi qua Settings
+
+- **Nguồn và đầu vào.** A09 của EXT v3.1 và [quyết định F02 trên #119](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/119#discussion_r4758130311). Quỳnh phụ trách backend. Bản frontend được đối chiếu tại `bd723bd`. Đầu vào đủ để triển khai từ `dev@4f7e64b` trên nhánh `fix/ext-04-settings-duration-limit`.
+- **Phạm vi và đầu ra.** Tách DTO đầu vào của Settings PATCH trong `exam_metadata.py` và nối tại `users.py`. Số nguyên ghi mới phải thuộc miền `1`–`9007199254740991`. Response GET và PATCH vẫn đọc được giá trị legacy. Trường vắng giữ nguyên và `null` xóa.
+- **Cách kiểm.** Suite HTTP Settings kiểm biên, vị trí lỗi `422`, payload thưa và response legacy. Suite Settings PostgreSQL cô lập kiểm giá trị legacy lưu nguyên sau khi đổi trường khác.
+- **Tự kiểm.** Trên Windows/Python 3.12, baseline trả `200` khi gửi quá trần. Sau sửa, 21 ca HTTP Settings và 226 ca hồi quy Sessions/Finalize đạt với Auth và DB giả lập. Suite Settings PostgreSQL 15 cô lập đạt 4 ca, gồm giữ nguyên `9007199254740993` ở cả response RPC và giá trị lưu. Ruff và mypy đạt.
+- **Bàn giao.** Bản sửa đi qua PR backend riêng. [Contract Settings](../api/exam-settings-contract.md) là tài liệu API cho Hùng. Kết quả xác minh F02 tiếp tục ghi trong [thread gốc trên #119](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/119#discussion_r4750934006). Q05 theo luồng rollout riêng.
+
 ### DELETE/Q07 và mẫu receipt F-018 ngày 28/11/2026
 
 - [SQL rehearsal](../../backend/tests/migrations/fixtures/ext04_delete_session.sql) khóa phiên theo owner, chặn approved/exported hoặc có `approved_at`, kiểm job generation, gọi recovery Review rồi kiểm lại điều kiện và xóa trong một transaction. Quyền DELETE trực tiếp trên bảng phiên được thu hồi trong fixture.
