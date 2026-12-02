@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.api.dependencies import assert_ownership, get_current_user, get_user_db
-from app.core.rate_limit import generation_rate_limit
+from app.core.rate_limit import generation_focus_rate_limit, generation_rate_limit
 from app.core.rate_limit import limiter as default_limiter
 from app.models.schemas import CurrentUser
 from app.services.generation.job_contracts import GenerationJobError, GenerationJobStore
@@ -43,6 +43,7 @@ def create_generation_job_router(
 ) -> APIRouter:
     router = APIRouter()
     limit_generate = partial(generation_rate_limit, limiter_instance=limiter_instance)
+    limit_focus = partial(generation_focus_rate_limit, limiter_instance=limiter_instance)
 
     async def start(
         session_id: UUID,
@@ -107,8 +108,11 @@ def create_generation_job_router(
         return await start(session_id, user, db, background_tasks, retry=True)
 
     @router.put("/{session_id}/generation-focus")
+    @limit_focus
     async def set_generation_focus(
         session_id: UUID,
+        request: Request,
+        response: Response,
         body: GenerationFocusRequest,
         background_tasks: BackgroundTasks,
         user: CurrentUser = Depends(get_current_user),

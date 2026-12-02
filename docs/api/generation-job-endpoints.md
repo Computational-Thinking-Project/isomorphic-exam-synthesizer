@@ -299,3 +299,32 @@ Source inputs, revisions, hashes and historical committed receipts are immutable
 New Revert actions restore the confirmed frozen source as `pending_review`, with
 warning/provenance and mandatory teacher reapproval. Accept remains `approved`.
 Historical action receipts replay unchanged. Approved/exported sessions stay locked.
+
+## Lazy generation and focus
+
+When `LAZY_GENERATION_ENABLED=true`, `POST /api/sessions/{session_id}/generate` can create a lazy job for a new confirmed AI-generation session. Its HTTP 202 response includes `lazy: true` alongside `session_id` and `status`. The server schedules the current source position and up to three subsequent positions from the frozen source order. Each position covers all versions.
+
+### Update focus or retry the focused source
+
+`PUT /api/sessions/{session_id}/generation-focus` requires the authenticated session owner.
+
+| Request field | Meaning |
+|---|---|
+| `snapshot_id` | UUID of the frozen generation snapshot. |
+| `source_position` | Integer, one-based position in the frozen source order, within the actual source count (1–20). |
+| `expected_revision` | Nonnegative integer from the latest focus receipt or snapshot. |
+| `retry` | Optional boolean, default `false`. With `true`, rearm eligible failed or uncertain slots at the current focus. |
+
+HTTP 200 returns `snapshot_id`, `source_position`, `revision`, inclusive `window_end` and `lease_active`. A completed job returns the stored focus with `generation_complete: true` and schedules no work. Repeating the current position and revision can wake an idle job. A live lease picks up the updated focus before its next dispatch.
+
+- HTTP 409 `ERR_GENERATION_FOCUS_CONFLICT` returns the current focus under `detail.focus`. Refresh the focus before another navigation request. HTTP 409 `ERR_CONFIG_CONFLICT` indicates a snapshot or session-state mismatch.
+- HTTP 422 covers invalid fields or a position outside the frozen source order.
+- HTTP 429 returns `{"detail":"Rate limit exceeded"}` and `Retry-After` in seconds. The focus route allows 30 requests per minute per verified user across all sessions on one API instance (IP fallback matching the app limiter). This budget is independent of the start/retry generation budget. An over-limit request reaches neither the focus RPC nor the worker.
+
+### Read progress and RPC privileges
+
+`GET /api/sessions/{session_id}/generation-snapshot` adds `focus` with the five receipt fields above and `source_question_numbers` in frozen source order for a lazy job. Map `source_position` to the corresponding element at index `source_position - 1`. Slot keys in `question_statuses` still use the actual question number and version.
+
+Migration 033 exposes `set_generation_focus(uuid, uuid, integer, integer, boolean)` to authenticated owners. `get_generation_focus(uuid)` and `load_lazy_generation(uuid, uuid)` are available to authenticated owners and the service role. Supplying a lease token to the load RPC requires the service role. Starting a lazy job, acquiring or releasing leases, dispatching sources, reserving quota and persisting results use service-role RPCs. The rate limit applies at the HTTP boundary.
+
+Keep `LAZY_GENERATION_ENABLED=false` until migrations 033 and 034 are present on the target database. Existing lazy jobs keep their focus endpoint when the creation flag is turned off. See the [Review snapshot contract](review-snapshot.md#6-lazy-generation).
