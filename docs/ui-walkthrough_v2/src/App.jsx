@@ -12,6 +12,8 @@ import {
   createMockReadinessPayload,
   normalizeS05Scenario,
 } from './screens/s05MirroringModel.js';
+import S06Review from './screens/S06Review.jsx';
+import { normalizeS06Scenario } from './screens/s06ReviewModel.js';
 import S05CompleteSummary from './screens/S05CompleteSummary.jsx';
 import { getNavDirection } from './styles/motionTokens.js';
 
@@ -21,6 +23,7 @@ function readInitialConfig() {
       screen: 'S00',
       versions: 2,
       scenario: 'script',
+      s06Scenario: 'default',
       mode: 'uploaded',
       loginState: 'default',
       empty: false,
@@ -29,15 +32,18 @@ function readInitialConfig() {
   }
   const params = new URLSearchParams(window.location.search);
   const rawScreen = (params.get('screen') || 'S00').toUpperCase();
-  const validScreens = new Set(['S00', 'S01', 'S02', 'S03', 'S04', 'S05', 'SUMMARY']);
+  const validScreens = new Set(['S00', 'S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'SUMMARY']);
   const screen = validScreens.has(rawScreen) ? rawScreen : 'S00';
   const versions = normalizeVersions(params.get('versions') ?? 2);
   const scenario = normalizeS05Scenario(params.get('scenario') || 'script');
+  const s06Scenario = normalizeS06Scenario(
+    params.get('s06') || (screen === 'S06' ? params.get('scenario') : 'default'),
+  );
   const mode = params.get('mode') || 'uploaded';
   const loginState = params.get('state') || 'default';
   const empty = params.get('empty') === '1';
   const modal = params.get('modal') === '1';
-  return { screen, versions, scenario, mode, loginState, empty, modal };
+  return { screen, versions, scenario, s06Scenario, mode, loginState, empty, modal };
 }
 
 export default function App() {
@@ -49,6 +55,7 @@ export default function App() {
   const [replayNonce, setReplayNonce] = useState(0);
   const [numVersions, setNumVersions] = useState(initial.versions);
   const [s05Scenario, setS05Scenario] = useState(initial.scenario);
+  const [s06Scenario, setS06Scenario] = useState(initial.s06Scenario);
   const [s05Readiness, setS05Readiness] = useState({ isReady: false });
   const [s03Mode, setS03Mode] = useState(initial.mode);
   const [examMeta, setExamMeta] = useState({
@@ -152,6 +159,21 @@ export default function App() {
           onBackToLibrary={() => navigate('S02')}
           onReadyForReview={({ readyPerVersion, doneCount, totalCount }) => {
             setReviewSummary({ readyPerVersion, doneCount, totalCount });
+            setS06Scenario('default');
+            navigate('S06');
+          }}
+        />
+      );
+    }
+    if (screen === 'S06') {
+      return (
+        <S06Review
+          key={`s06-${replayNonce}`}
+          numVersions={numVersions}
+          scenario={s06Scenario}
+          onBackToLibrary={() => navigate('S02')}
+          onProceedToPreview={({ approvedCount, totalSlots }) => {
+            setReviewSummary({ readyPerVersion: 5, doneCount: approvedCount, totalCount: totalSlots });
             navigate('SUMMARY');
           }}
         />
@@ -165,7 +187,7 @@ export default function App() {
         readyPerVersion={reviewSummary.readyPerVersion}
         doneCount={reviewSummary.doneCount}
         totalCount={reviewSummary.totalCount}
-        onBackToProgress={() => navigate('S05')}
+        onBackToProgress={() => navigate('S06')}
         onBackToLibrary={() => navigate('S02')}
       />
     );
@@ -188,12 +210,14 @@ export default function App() {
         screen={screen}
         numVersions={numVersions}
         s05Scenario={s05Scenario}
+        s06Scenario={s06Scenario}
         onNavigate={navigate}
         onSelectVersions={(n) => setNumVersions(n)}
         onSelectScenario={(sc) => {
           setS05Readiness({ isReady: false });
           setS05Scenario(normalizeS05Scenario(sc));
         }}
+        onSelectS06Scenario={(sc) => setS06Scenario(normalizeS06Scenario(sc))}
         onTriggerS05Ready={() =>
           setS05Readiness(createMockReadinessPayload(numVersions, examMeta.questionCount))
         }

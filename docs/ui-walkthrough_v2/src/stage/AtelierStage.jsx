@@ -66,8 +66,8 @@ export default function AtelierStage({
     if (screen === 'S02') lastLibraryReady.current = libraryReady;
     else if (screen !== 'S03') lastLibraryReady.current = false;
   }, [screen, screenKey, libraryReady]);
-  const isWarmDesk = screen === 'S04' || screen === 'SUMMARY';
-  const showFlowHeader = screen === 'S04' || screen === 'SUMMARY';
+  const isWarmDesk = screen === 'S04' || screen === 'S06' || screen === 'SUMMARY';
+  const showFlowHeader = screen === 'S04' || screen === 'S06' || screen === 'SUMMARY';
   const showPersistentBrand = screen === 'S00' || screen === 'S01' || screen === 'S02';
 
   let logoAnimate = {
@@ -95,7 +95,7 @@ export default function AtelierStage({
     };
   }
 
-  const activeStep = screen === 'SUMMARY' ? 3 : screen === 'S04' || screen === 'S05' ? 2 : 1;
+  const activeStep = screen === 'S06' || screen === 'SUMMARY' ? 3 : screen === 'S04' || screen === 'S05' ? 2 : 1;
 
   return (
     <StageTransitionContext.Provider value={{ libraryArrival, instant, arrivalComplete: true, sourceArrival, sourceComplete,
@@ -230,22 +230,28 @@ export default function AtelierStage({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -12 }}
                   transition={{ duration: 0.36, ease: PAPER_EASE }}
-                  className={`absolute left-0 top-[clamp(14px,2.2vh,24px)] w-full max-w-[1060px] px-[clamp(28px,5vw,72px)] h-[36px] z-30 flex items-center justify-between ${screen === 'S04' ? 's04-flow-header' : ''}`}
+                  className={`absolute left-0 top-[clamp(14px,2.2vh,24px)] w-full max-w-[1060px] px-[clamp(28px,5vw,72px)] h-[36px] z-30 flex items-center justify-between ${screen === 'S04' ? 's04-flow-header' : screen === 'S06' ? 's06-flow-header' : ''}`}
                 >
                   <button
                     type="button"
                     onClick={() => {
                       if (screen === 'S04') onNavigate('S03');
-                      else if (screen === 'S05') onNavigate('S02');
-                      else onNavigate('S05');
+                      else if (screen === 'S06') onNavigate('S02');
+                      else onNavigate('S06');
                     }}
-                    className="flex items-center gap-[8px] text-[14px] font-medium text-[#48443b] hover:text-[#1d1813] transition-colors cursor-pointer bg-transparent border-0 p-0"
+                    className={
+                      screen === 'S06'
+                        ? 's06-library-pill'
+                        : 'flex items-center gap-[8px] text-[14px] font-medium text-[#48443b] hover:text-[#1d1813] transition-colors cursor-pointer bg-transparent border-0 p-0'
+                    }
                   >
-                    <ArrowLeft className="w-[15px] h-[15px]" strokeWidth={1.8} />
+                    <ArrowLeft className={screen === 'S06' ? 'w-[14px] h-[14px]' : 'w-[15px] h-[15px]'} strokeWidth={1.8} />
                     <span>
                       {screen === 'S04'
                         ? 'Quay lại đề gốc'
-                        : 'Quay lại S05'}
+                        : screen === 'S06'
+                          ? 'Thư viện đề'
+                          : 'Quay lại S06'}
                     </span>
                   </button>
 

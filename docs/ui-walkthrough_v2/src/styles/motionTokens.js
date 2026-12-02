@@ -44,7 +44,7 @@ export const CTA_LAYOUT_TRANSITION = {
   mass: 0.9,
 };
 
-export const SCREEN_ORDER = ['S00', 'S01', 'S02', 'S03', 'S04', 'S05', 'SUMMARY'];
+export const SCREEN_ORDER = ['S00', 'S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'SUMMARY'];
 
 export function getNavDirection(fromScreen, toScreen) {
   const fromIdx = SCREEN_ORDER.indexOf(fromScreen);

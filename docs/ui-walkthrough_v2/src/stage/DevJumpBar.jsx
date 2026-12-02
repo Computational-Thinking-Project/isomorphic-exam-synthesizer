@@ -8,16 +8,19 @@ const SCREEN_LIST = [
   { id: 'S03', label: 'S03 Source' },
   { id: 'S04', label: 'S04 Config' },
   { id: 'S05', label: 'S05 Mirroring' },
-  { id: 'SUMMARY', label: 'Đích S06' },
+  { id: 'S06', label: 'S06 Review' },
+  { id: 'SUMMARY', label: 'Đích S07' },
 ];
 
 export default function DevJumpBar({
   screen,
   numVersions,
   s05Scenario,
+  s06Scenario,
   onNavigate,
   onSelectVersions,
   onSelectScenario,
+  onSelectS06Scenario,
   onTriggerS05Ready,
   onReplay,
 }) {
@@ -93,7 +96,7 @@ export default function DevJumpBar({
 
           <div className="border-t border-[#1d1813]/10 pt-[10px] flex flex-col gap-[8px]">
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-medium text-[#5c5346]">Số mã đề (S04 / S05):</span>
+              <span className="text-[12px] font-medium text-[#5c5346]">Số mã đề (S04 / S05 / S06):</span>
               <div className="flex gap-[5px]">
                 {[1, 2, 3, 4].map((n) => (
                   <button
@@ -156,6 +159,35 @@ export default function DevJumpBar({
                   </button>
                 </div>
               </>
+            )}
+
+            {screen === 'S06' && (
+              <div className="flex items-center justify-between gap-[6px]">
+                <span className="text-[12px] font-medium text-[#5c5346]">Kịch bản S06:</span>
+                <div className="flex flex-wrap gap-[4px] justify-end">
+                  {[
+                    { id: 'default', label: 'Mặc định' },
+                    { id: 'approved', label: 'Đã duyệt' },
+                    { id: 'regenerating', label: 'Đang tạo lại' },
+                    { id: 'error', label: 'Lỗi tạo lại' },
+                    { id: 'long', label: 'Đề dài cuộn' },
+                    { id: 'all-approved', label: 'Duyệt đủ (mở S07)' },
+                  ].map((sc) => (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      onClick={() => onSelectS06Scenario?.(sc.id)}
+                      className={`rounded-[7px] px-[8px] py-[4px] text-[12px] font-semibold border cursor-pointer ${
+                        s06Scenario === sc.id
+                          ? 'bg-[#8c5828] text-[#fbf7ee] border-[#8c5828]'
+                          : 'bg-[#f7f3e8] text-[#48443b] border-[#1d1813]/10 hover:bg-[#efe8d9]'
+                      }`}
+                    >
+                      {sc.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         </div>

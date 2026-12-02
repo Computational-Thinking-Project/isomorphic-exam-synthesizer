@@ -27,19 +27,18 @@ export default function S05CompleteSummary({
             </span>
             <div>
               <span className="text-[12px] font-bold tracking-[1px] text-[#2f5d46]">
-                SẴN SÀNG CHUYỂN SANG DUYỆT ĐỀ (S06)
+                SẴN SÀNG XEM TRƯỚC BẢN CUỐI (S07)
               </span>
               <h1 className="mt-[4px] mb-0 text-[clamp(24px,2vw,28px)] leading-[1.2] font-bold text-[#1d1813]">
-                Hoàn tất chờ chuẩn bị trên S05 Glass Mirroring
+                Hoàn tất đối chiếu & duyệt cặp câu trên S06
               </h1>
             </div>
           </div>
 
           <p className="m-0 text-[15px] leading-[1.6] text-[#48443b]">
-            Bộ đề <strong>{examTitle}</strong> đã nhận tín hiệu giả lập đủ{' '}
-            <strong>{readyPerVersion} câu đầu mỗi mã</strong> ({doneCount}/{totalCount} biến thể
-            qua {numVersions} mã đề: <strong>{codes.join(', ')}</strong>). Màn hình Đối chiếu và
-            Duyệt cặp câu (S06) đang chờ ghép giao diện tiếp theo.
+            Bộ đề <strong>{examTitle}</strong> đã ghi nhận duyệt <strong>{doneCount}/{totalCount}</strong> cặp
+            biến thể qua {numVersions} mã đề (<strong>{codes.join(', ')}</strong>). Màn hình
+            Xem trước bản cuối và Xuất đề (S07–S08) đang chờ ghép giao diện tiếp theo.
           </p>
 
           <div className="rounded-[14px] bg-[#f7f3e8] border border-[#1d1813]/10 p-[16px] flex flex-wrap gap-[10px]">
@@ -62,7 +61,7 @@ export default function S05CompleteSummary({
               className="rounded-full bg-[#efe8d9] hover:bg-[#e5dccb] px-[20px] py-[11px] inline-flex items-center gap-[8px] text-[14px] font-semibold text-[#1d1813] border-0 cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-[15px] h-[15px]" />
-              <span>Quay lại S05 Glass Mirroring</span>
+              <span>Quay lại S06 Đối chiếu</span>
             </button>
 
             <motion.button
