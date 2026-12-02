@@ -1,4 +1,4 @@
-# W4-MVP-13 — Bằng chứng kiểm chuẩn bị
+# W4-MVP-13 — Bằng chứng kiểm thử Golden E2E
 
 [Plan M2](W4-MVP-13.md) · [Draft PR #74](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74) · [Bàn giao DB0 / I-W412-01–03](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7081256058)
 
@@ -6,12 +6,38 @@
 
 | Gate | Kết quả | Đầu ra mở bước tiếp |
 |---|---|---|
-| G0 integrated smoke | `BLOCKED` | Candidate `dev@34604c5`, Supabase hosted. Hùng/Đạt giao forward repair đã kiểm cô lập để Duy xác nhận GO. Sau apply và hậu kiểm, Đạt/Hùng xác nhận stack với private export và quota. [DB0 01/12](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7299860864) · [Điều kiện GO](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7304021018) |
-| G1 Golden OFF/OFF | `NOT_RUN` | G0 `PASS` trên cùng candidate, config và DB mở phiên Q14 riêng với ba câu, `N=2`. Quỳnh đối chiếu 6/6 slot giữa DB, Preview và ZIP rồi kiểm F5/Resume. |
+| G0 integrated smoke | `PASS` (`LIVE`) | Q14 `3×1`, OFF/OFF trên `2190c0e` với DB hosted sau repair #125. Đã tải và mở ZIP, đối chiếu đáp án mã 101 và kiểm F5/Resume. [Receipt G0](#g0-live-20261202) |
+| G1 Golden OFF/OFF | `NOT_RUN` | G0 đã đạt. Hùng còn giao kết quả baseline an toàn TASK-12 trên cùng candidate, config và DB. Sau khi nhận baseline, Quỳnh mở phiên Q14 riêng `3×2`, đối chiếu 6/6 slot giữa DB, Preview và ZIP rồi kiểm F5/Resume. [Bàn giao TASK-12](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7338630100) |
 | ON/ON | `NOT_RUN` | Runtime đã duyệt và phiên test riêng mở kiểm question/option permutation, key và vị trí lời giải. |
 | G2 demo | `NOT_RUN` | G1 đạt và Duy xác nhận frozen head/config/DB mở một run riêng. Quỳnh ghi run ID mới, ZIP tải thật, Resume và bằng chứng để Duy nghiệm thu. |
 
-Q14 giữ bộ Markdown và oracle `69f995a`. Sáu slot chưa có giá trị quan sát. So theo `source_question_id`, provenance, nội dung phương án đúng, key và lời giải của chính phiên bản. Q20 quy định raw evidence tại `.artifacts/<run-id>/`, Git-ignored. [Q14 của Tâm](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6897717488) · [Quyết định của Duy](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595)
+Q14 giữ bộ Markdown và oracle `69f995a`. Sáu slot của G1 chưa chạy. Khi chạy, so theo `source_question_id`, provenance, nội dung phương án đúng, key và lời giải của chính phiên bản. Q20 quy định lưu raw evidence tại `.artifacts/<run-id>/`, Git-ignored. [Q14 của Tâm](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6897717488) · [Quyết định của Duy](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595)
+
+<a id="g0-live-20261202"></a>
+
+## G0 integrated smoke ngày 02/12/2026
+
+- **Run** `w4-task13-20261202-g0-2190c0e-01`, Quỳnh thao tác. API ghi tạo phiên lúc 18:58:55, phê duyệt cuối lúc 19:14:06, tạo gói xuất lúc 19:15:46 và cấp quyền tải ZIP lúc 19:31:46 (UTC+7).
+- **Runtime** Docker local từ Git archive `2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683`. FE image `427b2b05c76e`, BE image `74f5ad839748`, một worker cùng tiến trình BE. PostgreSQL hosted 17.11 dùng receipt repair #125 tại `379105bc` và hậu kiểm catalog. Preflight health/FE/anonymous proxy `200/200/401`. [Candidate](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7316011730) · [Receipt DB0](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7315841892) · [Hậu kiểm catalog](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7316210582)
+- **Cấu hình** Q14 3 câu, `N=1`, `ai_generation`, readback `shuffle_questions=false` và `shuffle_options=false`. Model bàn giao `gemini-3.5-flash-lite`, Typst `0.11.1`, packager `w4-export-v2`, private export bật, timeout RPC `15s` và Storage `60s`. Readback ghi `gemini_call_count=3` và `retry_count=0` cho lượt sinh đề. Revision prompt cụ thể của run chưa xác nhận. [Bàn giao runtime](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7330439862) · [Phạm vi live TASK-13](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7344363277)
+
+| Bước | Kết quả quan sát |
+|---|---|
+| Import / confirm | Import 3/3, key nguồn A/C/D. Nguồn Q14 không có lời giải. Blueprint lần đầu dừng ở 2/3 và log ghi `ToolError`. Một yêu cầu retry `202` trên cùng phiên đưa Blueprint về `ready` 3/3. |
+| Config / generate / SSE | Lưu config `200`, tạo job `202`, mở SSE `200`. UI báo đủ 3/3 biến thể mã 101 với ba cảnh báo thẩm định. |
+| Review / Preview / approve | Quỳnh kiểm ba lời giải trên Review, duyệt từng câu rồi phê duyệt và khóa mã 101. Preview bản đã khóa trả 1 mã, 3 câu, `is_finalized=true` và ma trận B/B/C, khớp ZIP. |
+| Export / download | A chuẩn bị export và xin tải ZIP, cả hai request trả `200`. ZIP thực tải mở được, đủ 6 mục và khớp 5/5 checksum manifest. PDF trong ZIP khớp byte với bản tải riêng. PDF, TeX và Markdown cùng mã 101, thứ tự 1–3, key B/B/C và lời giải khớp Review. |
+| F5 / Resume / A/B | A F5 và mở lại từ Thư viện đề, phiên vẫn `exported` và PDF vẫn sẵn sàng. Log phiên có một `POST /generate` và một `POST /export`. Thư viện của B không liệt kê phiên A. B mở trực tiếp trang xuất đề của A bị từ chối, API chi tiết phiên trả `404`. |
+
+| Câu mã 101 | Key và phương án đúng khớp ma trận / ZIP |
+|---|---|
+| 1 | B, `x = -2` |
+| 2 | B, `I = 3` |
+| 3 | C, `R = 4` |
+
+**Artifact.** ZIP SHA-256 `29f2427a73baff9a4a72fc8912375065489fbb2ab7932ef5068ce3bb6bbf25eb`. Đã xem đủ ba trang PDF. Dòng ghi số trang ở đầu trang đề còn thiếu con số. TeX và Markdown được kiểm nội dung trong ZIP. Phiếu, ma trận, ảnh và file tải lưu local theo Q20.
+
+**Giới hạn.** Readback đầy đủ lời giải và provenance theo từng `source_question_id`, yêu cầu cấp link ZIP trực tiếp từ B, SSE disconnect/reconnect lúc job đang chạy, partial/retry-generation và fallback live vẫn `NOT_RUN`. Lượt retry đã quan sát thuộc Blueprint Stage 1. G1 cần ma trận DB–Preview–ZIP đủ 6 slot trên phiên mới. [Bàn giao I-W412-03](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7081256058)
 
 ## Preflight TASK13 ngày 01/12
 
@@ -21,7 +47,7 @@ Q14 giữ bộ Markdown và oracle `69f995a`. Sáu slot chưa có giá trị qua
 | A/B | Duy đã duyệt phạm vi. Phiếu có alias A chủ phiên test, B là người dùng độc lập. Chưa có xác nhận hai tài khoản thực tế. | Quỳnh chuẩn bị hoặc chọn hai tài khoản, xác minh đăng nhập và quyền trên stack đã bàn giao. [Quyền A/B](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7284503747) |
 | SHA, DB và runtime | `dev` lên `2190c0e` sau merge #112. Chưa có xác nhận SHA thực chạy mới, manifest có GO, hậu kiểm hosted DB hoặc receipt export bật. | Hùng/Đạt giao manifest và kết quả kiểm cô lập cho Duy. Đạt giao hậu kiểm và stack cùng SHA/config/DB. Trung Anh phối hợp kiểm FE-H2 sau bàn giao. [Merge #112](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/commit/2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683) · [Yêu cầu GO](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7304021018) · [Bàn giao OPS](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7299863769) |
 
-Preflight hồ sơ đã chuẩn bị. G0 `BLOCKED`. Ca producer live, G1, ON/ON và G2 `NOT_RUN`.
+Tại mốc preflight 01/12, G0 còn `BLOCKED`. Receipt G0 ngày 02/12 ở trên ghi kết quả sau khi DB đã repair và stack đã bật private export.
 
 ## Đối chiếu DB0 ngày 01/12
 
@@ -60,7 +86,7 @@ Preflight hồ sơ đã chuẩn bị. G0 `BLOCKED`. Ca producer live, G1, ON/ON 
 | Partial / retry-generation | **FIXTURE PASS.** Worker giữ slot và quota đã ghi, retry chỉ sinh slot thiếu. Stream retry bỏ terminal cũ. Lỗi quota/storage giữ số slot thực sự commit theo fixture. | Đạt giao runtime/DB. Duy xác nhận phiên partial hoặc cách tạo lỗi an toàn, quyền và budget/model. Quỳnh kiểm persisted snapshot trước khi retry nếu mất response. |
 | Confirmed-source fallback | **FIXTURE PASS cho kích hoạt và đọc receipt giả.** Bốn provider attempts đủ điều kiện đặt cờ để worker fallback. Vòng thứ tư thiếu quota không kích hoạt. Retry bỏ fallback đã commit, không dùng receipt lịch sử thay row hiện hành. | Duy xác nhận fault scope, session riêng và budget. Đạt giao worker/DB khớp 026. Quỳnh ghi frozen source revision, stem/options/key, warning, pending review, lời giải theo #80 và read-back/idempotency. |
 
-Các ca runtime trên đều `NOT_RUN`. Hùng đã nhận kế hoạch và có thể nhận evidence từng ca trước G1 khi đủ quyền, runtime và dữ liệu của ca đó. Gửi cập nhật theo ID `I-W412-03` tại [thread gốc #101](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7081256058), tham chiếu [phản hồi của Quỳnh](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7081748500) và [Hùng xác nhận nhận kế hoạch](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7096240742).
+G0 ngày 02/12 có bằng chứng SSE đến terminal và F5/Resume sau export. Các ca fault riêng vẫn `NOT_RUN`. Hùng có thể nhận [receipt G0 theo phạm vi](#g0-live-20261202) qua [thread #73](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7319015816), dẫn đúng ID `I-W412-03` về [thread gốc #101](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7081256058).
 
 ## I-W412-03 / Q01 — Fallback trên PostgreSQL cô lập
 
