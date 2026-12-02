@@ -17,6 +17,7 @@ from app.services.exporter.exceptions import (
     TypstNotFoundError,
     TypstTimeoutError,
 )
+from app.services.exporter.omr_sheet import render_omr_sheet
 from app.services.exporter.print_layout import ExamMetadata, ExportConfig, render_exam_header
 from app.services.exporter.typst_converter import convert_markdown_to_typst, escape_typst_text
 
@@ -383,6 +384,9 @@ class TypstCompiler:
   #text(weight: "bold")[-------------------- HẾT --------------------]
 ]
 """
+        if config.answer_sheet == "omr_bubbles":
+            # One sheet per page, after the questions and before the teacher part.
+            exam += render_omr_sheet(title=exam_title, question_count=len(questions))
         return (
             exam
             + "\n#pagebreak()\n"
