@@ -360,7 +360,7 @@ function SessionEntry({ sessionId, accountKey }) {
   return (
     <div className="source-route paper-ui">
       {isNew ? (
-        <main className="min-h-full flex flex-col items-center justify-center px-4 py-8">
+        <section className="min-h-full flex flex-col items-center justify-center px-4 py-8">
           <div className="w-full max-w-xl">
             <Link
               to="/dashboard"
@@ -444,7 +444,7 @@ function SessionEntry({ sessionId, accountKey }) {
               </form>
             </section>
           </div>
-        </main>
+        </section>
       ) : (
         <section
           ref={screenRef}

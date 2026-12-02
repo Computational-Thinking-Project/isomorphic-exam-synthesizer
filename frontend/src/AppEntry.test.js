@@ -73,6 +73,22 @@ async function click(node) {
   await act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 0, preventDefault() {} }));
 }
 
+test('PR128: create route has one main landmark and library drawer closes via explicit button or Escape', async t => {
+  readSession = async () => ({ data: { session }, error: null });
+  const create = await mount(t, '/session/new/stage1');
+  assert.equal(create.querySelectorAll('main').length, 1, 'Create form must not nest a main inside the shell');
+  const library = await mount(t, '/dashboard');
+  const menu = library.querySelector('button[aria-label="Mở menu điều hướng"]');
+  await click(menu);
+  const scrim = library.querySelector('.library-drawer-scrim');
+  assert.equal(scrim.getAttribute('type'), 'button');
+  await click(scrim);
+  assert.equal(library.querySelector('.library-drawer'), null);
+  await click(menu);
+  await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault() {} }));
+  assert.equal(library.querySelector('.library-drawer'), null);
+});
+
 function ticketEnvironment(t, navigation = 'navigate') {
   const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
   const navigationDescriptor = Object.getOwnPropertyDescriptor(performance, 'getEntriesByType');

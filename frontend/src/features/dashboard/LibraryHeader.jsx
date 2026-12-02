@@ -29,7 +29,7 @@ function LibraryDrawer({ onClose, onCreate, isCreating, onSignOut, isSigningOut 
     };
   }, [onClose]);
   return <div className="library-drawer-overlay" role="presentation">
-    <button className="library-drawer-scrim" tabIndex={-1} aria-label="Đóng menu" onClick={onClose} />
+    <button type="button" className="library-drawer-scrim" tabIndex={-1} aria-label="Đóng menu" onClick={onClose} />
     <aside ref={panelRef} className="library-drawer" role="dialog" aria-modal="true" aria-labelledby="library-menu-title">
       <div className="library-drawer-title"><h2 id="library-menu-title">Exam Mirror</h2>
         <button type="button" aria-label="Đóng menu điều hướng" onClick={onClose}><X size={18} aria-hidden="true" /></button></div>

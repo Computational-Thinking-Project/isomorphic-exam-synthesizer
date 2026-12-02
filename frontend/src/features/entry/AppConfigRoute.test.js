@@ -320,6 +320,7 @@ test('Stage2ConfigPage generating status switches PublicEntryShell to entry-mode
   const s05Container = await mountRoute(t, '/session/s05-route-1/stage2');
   const mainS05 = s05Container.querySelector('main');
   assert.ok(mainS05);
+  assert.equal(s05Container.querySelectorAll('main').length, 1, 'S05 must not nest main landmarks');
   assert.ok(
     String(mainS05.getAttribute('class') || '').includes('entry-mode-config-flow'),
     'Khi chuyển sang S05 generating phải bật entry-mode-config-flow'
