@@ -2,19 +2,19 @@
   "source": "frames-clean-v002",
   "sourceManifestSha256": "9ab4a65409199d424cbfc9b887400ae6ff574065b6fdbb9ed7b54abb3b46afa9",
   "file": "motion.mp4",
-  "sha256": "ba0bcb05ef88239f89c46920c24ef7507515b62cd6867cae3159c618d895ead1",
-  "bytes": 4490397,
+  "sha256": "4bacbb8e40e0604500fe80a9ec44da7b2e330263ed412a0ce2cfb080ae6a585d",
+  "bytes": 3135298,
   "width": 1440,
   "height": 810,
-  "frameCount": 300,
+  "frameCount": 225,
   "fps": 30,
-  "durationMs": 10000,
+  "durationMs": 7500,
   "audio": false,
   "codec": "h264",
   "pixelFormat": "yuv420p",
-  "encoding": "All mixed WebP source formats normalize to RGB24 first; libx264 CRF16 medium, BT709 limited, sRGB transfer; lossy runtime derivative; source untouched",
-  "inputPattern": "frames-clean-v002/frame-%04d.webp",
-  "inputOrder": "0000..0299",
+  "encoding": "Trim existing runtime MP4 to decoded frames 0..224; libx264 CRF16 medium, BT709 limited, sRGB transfer; no audio; endpoint WebP decoded from the result",
+  "inputPattern": "ui-video-v002/motion.mp4 before in-place trim",
+  "inputOrder": "0000..0224",
   "probe": {
     "streams": [
       {
@@ -45,12 +45,12 @@
         "time_base": "1/15360",
         "start_pts": 0,
         "start_time": "0.000000",
-        "duration_ts": 153600,
-        "duration": "10.000000",
-        "bit_rate": "3588736",
+        "duration_ts": 115200,
+        "duration": "7.500000",
+        "bit_rate": "3340528",
         "bits_per_raw_sample": "8",
-        "nb_frames": "300",
-        "nb_read_frames": "300",
+        "nb_frames": "225",
+        "nb_read_frames": "225",
         "extradata_size": 49,
         "disposition": {
           "default": 1,
@@ -82,16 +82,16 @@
       }
     ],
     "format": {
-      "filename": "E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\docs\\ui-walkthrough_v2\\assets\\motion\\s03-s04\\ui-video-v002\\motion.mp4",
+      "filename": "docs/ui-walkthrough_v2/assets/motion/s03-s04/ui-video-v002/motion.mp4",
       "nb_streams": 1,
       "nb_programs": 0,
       "nb_stream_groups": 0,
       "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
       "format_long_name": "QuickTime / MOV",
       "start_time": "0.000000",
-      "duration": "10.000000",
-      "size": "4490397",
-      "bit_rate": "3592317",
+      "duration": "7.500000",
+      "size": "3135298",
+      "bit_rate": "3344317",
       "probe_score": 100,
       "tags": {
         "major_brand": "isom",
@@ -100,5 +100,19 @@
         "encoder": "Lavf62.3.100"
       }
     }
-  }
+  },
+  "trim": {
+    "retainedSourceFrames": [
+      0,
+      224
+    ],
+    "discardedSourceFrames": [
+      225,
+      299
+    ],
+    "sourceVideoSha256": "ba0bcb05ef88239f89c46920c24ef7507515b62cd6867cae3159c618d895ead1",
+    "reason": "Remove upper-left paper jitter in the final 2.5 seconds"
+  },
+  "endpointFrame": 224,
+  "endpointSha256": "15b1f785e54645f2d273ce391cb858b814ef3abb8ac566310169a6e028938e9e"
 }

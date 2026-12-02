@@ -1,4 +1,4 @@
-# Danh mục asset hiện hành - 01/12/2026
+# Danh mục asset hiện hành - 02/12/2026
 
 Phân biệt runtime, nguồn để chỉnh sửa/tái xuất, và bằng chứng review.
 PREVIEW dùng artwork có sẵn, frame Flow alpha và clean plate S03->S04.
@@ -17,8 +17,8 @@ S03->S04 dùng riêng MP4v002 encode từ frame polish, dưới DOM; không impo
 | S03 đứng yên | Poster đầu `s03-s04/ui-v001/pose-0000.webp`; alpha S02->S03 endpoint0299 dùng trước khi poster sẵn sàng/fallback | Tính trong2poster bên dưới; fallback tính trong93 |
 | Fallback giấy | `assets/s00-s02/s00-paper-spiral.png`, `s02-pleated-accordion-fan.png` | 2 PNG |
 | S03 kẹp tệp | `assets/s03/brass-paperclip-3d.svg` | 1 SVG |
-| S03/S04 posters | `s03-s04/ui-v001/pose-0000.webp` và `pose-0239.webp`, RGB1440×810; cuối dùng chung Default/Max/Confirm | 2 WebP |
-| S03->S04 motion | `s03-s04/ui-video-v002/motion.mp4`, H2641440×810/30fps/300frame/10s,4.490.397bytes, khôngaudio | 1 MP4 |
+| S03/S04 posters | `s03-s04/ui-v001/pose-0000.webp` và `pose-0224.webp`, RGB1440×810; cuối dùng chung Default/Max/Confirm | 2 WebP |
+| S03->S04 motion | `s03-s04/ui-video-v002/motion.mp4`, H2641440×810/30fps/225frame/7,5s,3.135.298bytes, khôngaudio | 1 MP4 |
 | S04 fallback | `assets/s04/s04-incoming-algebra-paper.png`, `s04-roller-fanning-paper.png` | 2 PNG RGBA gốc Figma |
 | S05 và Summary | `assets/s05/s05-brass-roller-loupe.png`, `s05-bottom-action-ribbon.png`, `dial-3d-{starter,streaming,complete,partial}.png` | 6 PNG |
 
@@ -26,9 +26,9 @@ Tổng **142 binary nhúng**:129WebP,11PNG,1SVG,1MP4. Hai PNG giấy gốc vẫn
 nhánh fallback cũ của FlowPaperLayer; không còn là canonical endpoint S02.
 Frame0000 ở bản960 và1440 phục vụ hai kích thước khác nhau, không xóa như bản trùng.
 `src/stage/paperAssets.js` ánh xạ đúng33frame; `FlowPaperLayer.jsx` phát canvas.
-Verifier kiểm385file local, gồm240payloadcopy trong ui-v001 và5manifest;
-chỉ2WebP mới được nhúng làm poster,238payload khác không nhúng. Full-resolution manifest
-còn được kiểm riêng để xác thực provenance. Runtime tự chứa trong PREVIEW;
+Sau dọn nguồn7cca811, ui-v001 chỉ còn2poster và manifest225slot/180payload provenance;
+các payload trung gian không còn trong repo và không được nhúng. Verifier kiểm riêng
+hash/timing của manifest,2poster và MP4. Runtime tự chứa trong PREVIEW;
 Google Fonts vẫn cần mạng hoặc cache.
 
 Refine S01 full-bottom30/11 không thay byte asset: cùng frame0000, alpha logical
@@ -40,7 +40,7 @@ desktop thấp; đáy khối gấp và bóng không bị viewport cắt. Dải g
 ### S04 mới - 01/12/2026
 
 **Motion integration:** nền/artwork canonical của S04 nay là clean endpoint
-`s03-s04/ui-v001/pose-0239.webp`, chung camera canvas với frame cuối khi phát.
+`s03-s04/ui-v001/pose-0224.webp`, chung camera canvas với frame cuối khi phát.
 Hai PNG gốc bên dưới giữ nguyên byte và placement để fallback; form/header/modal
 không chuyển thành ảnh. Đây là lựa chọn runtime để giải quyết endpoint không khớp
 hai slot FILL riêng, không phải Figma đã đổi hoặc user nghiệm thu layout artwork mới.
@@ -48,17 +48,17 @@ hai slot FILL riêng, không phải Figma đã đổi hoặc user nghiệm thu l
 
 ### Bộ S03 -> S04
 
-Nguồn `frames-clean-v002` giữ đủ300file,100frame đã vá/200byte-copy. Runtime
-`ui-v001` giữ240payload khác hash, tổng19.880.942byte, copy-byte không crop/resize/nén lại.
-Manifest giữ hash source manifest,300slot i×1000/30ms và map tới payload, deadline10s.
-`prepare-config-motion.mjs` từ chối overwrite. Bộ này giữ để đối chiếu/provenance;
-prototype phát toàn bộ frame không đạt throughput trên máy kiểm6GB nên không dùng làm player cuối.
+`ui-video-v002` đã cắt trực tiếp còn225frame đầu, H264CRF16/30fps/start0/7,5s/video-only.
+Frame225–299 (2,5s cuối) đã bỏ khỏi cả MP4 walkthrough lẫn frontend để loại rung cuộn giấy
+góc trái trên. Poster `pose-0239.webp` cũ đã xóa ở cả hai nơi; thay bằng `pose-0224.webp`
+lossless RGB lấy từ frame224 của MP4 mới, để video và ảnh kết thúc cùng tư thế.
+Không tạo folder/version asset mới. Video encode lại từ runtime cũ, có nén mất dữ liệu.
+Manifest ghi hash clip đầu vào, phạm vi frame giữ/bỏ, hash đầu ra và ffprobe225frame/7,5s.
 
-`ui-video-v002` encode chính300frame polish theo thứ tự gốc, H264CRF16,30fps,
-start0/duration10s, video-only. Đây là derivative có nén mất dữ liệu, không thay master.
-Chuẩn hóa RGB24 trước khi đổi sang BT709 limited vì nguồn trộn WebP lossy/lossless;
-v001 bị lệch range ở các frame lossy; đã xóa candidate theo yêu cầu user01/12, KHÔNG dùng runtime.
-`prepare-config-video.mjs` và manifest giữ tham số/source hash/ffprobe; không overwrite clip.
+`ui-v001/manifest.json` rút còn225slot i×1000/30ms,180payload provenance. Ngoài poster
+cuối đã thay, metadata nguồn giữ hash lịch sử của bộ polish; không nhận các file nguồn
+trung gian vẫn còn trên disk sau dọn7cca811. Các exporter frame01/12 là lịch sử,
+không dùng để tái sinh clip10s hoặc khôi phục đuôi đã bỏ.
 
 `ConfigMotionLayer` dùng decoder video native và vẽ xuống canvas dưới DOM, giữ tỷ lệ16:9.
 Camera cuối phủ viewport, crop artwork trang trí và bảo vệ header trên desktop thấp;
@@ -67,16 +67,16 @@ sau settle giữ1poster và unload video, rời cặp màn giải phóng. Chỉ 
 direct/reduced/DevJump dùng poster. Camera/palette được kiểm riêng với UI trong review.
 
 Build dùng token cho2poster và MP4 rồi chèn base64 sau minify để tránh AST lớn;
-verifier kiểm2poster/1video nhúng đúng1lần, không nhúng238frame dư và xác thực nguồn240payload.
+verifier kiểm2poster/1video nhúng đúng1lần và225slot/180payload provenance.
 Runtime dev vẫn URL
-ảnh cục bộ bình thường. Nguồn300frame và clip/master không sửa hoặc xóa.
+ảnh cục bộ bình thường. Bản cắt7,5s chưa được kiểm native browser.
 
 **Kho nguồn ngoài repo,01/12/2026:** clip gốc `source/`,300frame thô `frames-v001/`
 và master trước polish `video-clean-v002/` đã chuyển nguyên byte sang
 [project/archive/ui-walkthrough_v2/s03-s04-20261201](../../../archive/ui-walkthrough_v2/s03-s04-20261201/README.md).
 Hai candidate lỗi `ui-video-v001/` và `video-clean-v001/` đã xóa,5file/77.738.390bytes.
-Bộ300frame đã polish,pack240payload/video runtimev002 vẫn ở repo. Script kiểm nguồn
-local đọc kho mới, có thể đổi bằng `S03_S04_SOURCE_ARCHIVE`; manifest gốc giữ đường dẫn
+Các frame trung gian trong repo đã dọn ở7cca811; chỉ2poster/video runtime còn được dùng.
+Script kiểm nguồn local đọc kho mới, có thể đổi bằng `S03_S04_SOURCE_ARCHIVE`; manifest gốc giữ đường dẫn
 lịch sử để bảo toàn hash. Kho nguồn là dữ liệu local riêng, không nằm trong clone repo.
 
 ### Hai PNG S04 fallback giữ nguyên

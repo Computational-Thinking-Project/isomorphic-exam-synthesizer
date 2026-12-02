@@ -2,7 +2,7 @@ import React, { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 
 import { configMotionFrames, configMotionVideo } from './configMotionAssets.js';
 import { createConfigCache } from './configMotionPlayback.js';
 import { createConfigVideoPlayback } from './configVideoPlayback.js';
-import { configCamera, createConfigPainter, sourceConfigRect } from './configMotionLayout.js';
+import { CONFIG_DURATION_MS, CONFIG_END_FRAME, configCamera, createConfigPainter, sourceConfigRect } from './configMotionLayout.js';
 
 export default forwardRef(function ConfigMotionLayer({ stageRef, screen, screenKey,
   sourceComplete, requested, instant, navigation }, apiRef) {
@@ -42,13 +42,13 @@ export default forwardRef(function ConfigMotionLayer({ stageRef, screen, screenK
   const still=()=>{
     const state=current.current,cache=cacheRef.current;
     if(!cache||controllerRef.current)return;
-    const slot=state.screen==='S03'?0:299,frame=cache.get(slot);
+    const slot=state.screen==='S03'?0:CONFIG_END_FRAME,frame=cache.get(slot);
     if(!frame&&cache.failed){hide();phase('fallback');return;}
-    if(frame)try{draw(frame,slot,state.screen==='S03'?0:10000);phase('still');}catch{hide();phase('fallback');}
+    if(frame)try{draw(frame,slot,state.screen==='S03'?0:CONFIG_DURATION_MS);phase('still');}catch{hide();phase('fallback');}
   };
   useImperativeHandle(apiRef,()=>({
     prepare(){return {intent:'confirm-source',startedAt:performance.now(),configStart:readSource(),
-      configReady:current.current.sourceComplete&&Boolean(cacheRef.current?.get(0)&&cacheRef.current?.get(299))&&videoRef.current?.readyState>=2};},
+      configReady:current.current.sourceComplete&&Boolean(cacheRef.current?.get(0)&&cacheRef.current?.get(CONFIG_END_FRAME))&&videoRef.current?.readyState>=2};},
     settle(){if(controllerRef.current)controllerRef.current.settle();else still();},
   }));
 
@@ -66,24 +66,24 @@ export default forwardRef(function ConfigMotionLayer({ stageRef, screen, screenK
     });
     cacheRef.current=cache;
     if(current.current.screen==='S04')stage().dataset.configArtwork='preparing';
-    cache.retain(current.current.screen==='S03'?[0,299]:[299]);
+    cache.retain(current.current.screen==='S03'?[0,CONFIG_END_FRAME]:[CONFIG_END_FRAME]);
     return ()=>{cache.dispose();cacheRef.current=null;painterRef.current=null;lastPaint.current=null;hide();};
   },[canPrepare]);
 
   useLayoutEffect(()=>{
     const cache=cacheRef.current;
     if(!cache)return;
-    if(screen==='S04'&&requested&&!instant&&cache.get(0)&&cache.get(299)) {
+    if(screen==='S04'&&requested&&!instant&&cache.get(0)&&cache.get(CONFIG_END_FRAME)) {
       const controller=createConfigVideoPlayback({video:videoRef.current,startedAt:navigation.startedAt,draw,
         onFinish:()=>{const quality=videoRef.current.getVideoPlaybackQuality?.();
           if(quality){layerRef.current.dataset.configVideoFrames=String(quality.totalVideoFrames);
             layerRef.current.dataset.configVideoDropped=String(quality.droppedVideoFrames);}
-          try{const end=cache.get(299);if(!end)throw Error('Missing endpoint');draw(end,299,10000);cache.retain([299]);}
+          try{const end=cache.get(CONFIG_END_FRAME);if(!end)throw Error('Missing endpoint');draw(end,CONFIG_END_FRAME,CONFIG_DURATION_MS);cache.retain([CONFIG_END_FRAME]);}
           catch{hide();cache.dispose();}finally{releaseVideo();}},
         onState:value=>phase(value)});
       controllerRef.current=controller;
       controller.start();
-    } else {cache.retain(screen==='S03'?[0,299]:[299]);still();
+    } else {cache.retain(screen==='S03'?[0,CONFIG_END_FRAME]:[CONFIG_END_FRAME]);still();
       if(screen==='S03'&&!instant&&!videoRef.current.getAttribute('src')){videoRef.current.src=configMotionVideo;videoRef.current.load();}}
     return ()=>{controllerRef.current?.dispose();controllerRef.current=null;};
   },[screenKey,canPrepare,requested,instant]);

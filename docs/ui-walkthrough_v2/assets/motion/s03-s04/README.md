@@ -1,5 +1,18 @@
 # S03 → S04 — nguồn motion
 
+## Runtime đã cắt tại chỗ - 02/12/2026
+
+`ui-video-v002/motion.mp4` hiện còn225frame/30fps/7,5s,1440×810/H264/noaudio,
+3.135.298bytes. Bỏ frame225–299 gây rung cuộn giấy góc trái trên; không tạo folder mới.
+Hai bản MP4 frontend/walkthrough cùng SHA256
+`4bacbb8e40e0604500fe80a9ec44da7b2e330263ed412a0ce2cfb080ae6a585d`.
+`ui-v001/pose-0239.webp` đã xóa; poster cuối mới `pose-0224.webp` là WebP lossless
+decoded từ frame224 của clip đã cắt,223.514bytes, hash
+`15b1f785e54645f2d273ce391cb858b814ef3abb8ac566310169a6e028938e9e`.
+Manifest ui-v001 giữ225slot/180payload provenance, chỉ2poster có trên disk sau dọn7cca811.
+Poster đầu, camera, hai PNG fallback và các nhánh keyboard/reduced/direct/back giữ nguyên.
+Chưa kiểm native browser bản cắt; các số300frame/10s bên dưới là lịch sử01/12.
+
 **Đã nối runtime01/12/2026:** `ui-video-v002/motion.mp4` encode từ300frame polish,
 1440×810/30fps/10s/noaudio, native decoder. `ui-v001/` giữ240payloadcopy/provenance;
 UI chỉ import2poster đầu/cuối. S03 đứng yên dùng poster đầu, S04 Default/Max/Confirm

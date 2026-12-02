@@ -1,4 +1,4 @@
-import { configFrameAt, CONFIG_DURATION_MS } from './configMotionLayout.js';
+import { configFrameAt, CONFIG_DURATION_MS, CONFIG_END_FRAME, CONFIG_FRAME_COUNT } from './configMotionLayout.js';
 
 async function decodeBitmap(url, signal, { poster }={}) {
   const response=await fetch(url,{signal});
@@ -37,7 +37,7 @@ export function createConfigCache(urls, { capacity=11, concurrency=2,
       let loaded;
       if(decodeFrame){
         const abort=new AbortController();entry.cancel=()=>abort.abort();
-        loaded=Promise.resolve().then(()=>decodeFrame(url,abort.signal,{poster:url===urls[0]||url===urls[299]}));
+        loaded=Promise.resolve().then(()=>decodeFrame(url,abort.signal,{poster:url===urls[0]||url===urls[CONFIG_END_FRAME]}));
       }else{
         const image=new ImageType();entry.image=image;image.decoding='async';
         loaded=typeof image.decode==='function'
@@ -64,8 +64,8 @@ export function createConfigCache(urls, { capacity=11, concurrency=2,
   return {
     retain(indices){if(stopped)return;wanted=[...new Set(indices.map(i=>urls[i]))].slice(0,capacity);pump();},
     window(slot){
-      const indices=[slot,299];
-      for(let n=1;n<=8;n++)if(slot+n<300)indices.push(slot+n);
+      const indices=[slot,CONFIG_END_FRAME];
+      for(let n=1;n<=8;n++)if(slot+n<CONFIG_FRAME_COUNT)indices.push(slot+n);
       for(let n=1;n<=2;n++)if(slot-n>=0)indices.push(slot-n);
       this.retain(indices);
     },
@@ -86,14 +86,14 @@ export function createConfigPlayback({ cache, draw, startedAt, onState=()=>{},
   const settle=(reason='ended',detail='')=>{
     if(disposed||!active)return;active=false;stop();
     doc?.removeEventListener('visibilitychange',visibility);
-    try {const end=cache.get(299);if(!end)throw Error('Endpoint not ready');draw(end,299,durationMs);cache.retain([299]);onState(reason,detail);}
+    try {const end=cache.get(CONFIG_END_FRAME);if(!end)throw Error('Endpoint not ready');draw(end,CONFIG_END_FRAME,durationMs);cache.retain([CONFIG_END_FRAME]);onState(reason,detail);}
     catch(error) {cache.dispose();onState('fallback',error.message);}
   };
   const tick=()=>{
     raf=undefined;if(!active||disposed)return;
     const elapsed=Math.max(0,now()-startedAt);
     if(elapsed>=durationMs){settle();return;}
-    if(doc?.hidden){cache.retain([299]);onState('paused');return;}
+    if(doc?.hidden){cache.retain([CONFIG_END_FRAME]);onState('paused');return;}
     const slot=configFrameAt(elapsed);cache.window(slot);
     if(cache.failed){settle('fallback','decode-error');return;}
     const frame=cache.get(slot);

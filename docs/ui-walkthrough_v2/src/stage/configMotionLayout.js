@@ -1,6 +1,9 @@
-export const CONFIG_DURATION_MS = 10000;
+export const CONFIG_FPS = 30;
+export const CONFIG_FRAME_COUNT = 225;
+export const CONFIG_END_FRAME = CONFIG_FRAME_COUNT - 1;
+export const CONFIG_DURATION_MS = CONFIG_FRAME_COUNT * 1000 / CONFIG_FPS;
 export function configFrameAt(elapsed) {
-  return Math.max(0, Math.min(299, Math.floor(elapsed * 30 / 1000)));
+  return Math.max(0, Math.min(CONFIG_END_FRAME, Math.floor(elapsed * CONFIG_FPS / 1000)));
 }
 export function sourceConfigRect(rect) {
   const scale = rect.width / 1440;

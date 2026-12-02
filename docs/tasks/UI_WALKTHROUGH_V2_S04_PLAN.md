@@ -1,5 +1,15 @@
 # S04 Config và Transition S03→S04 — Báo cáo tích hợp frontend
 
+> Cập nhật02/12/2026 sau baseline7cca811: user giao cắt trực tiếp đoạn cuối motion,
+> không tạo folder/version asset mới. Cả frontend và walkthrough hiện dùng MP4
+> 225frame/30fps/7,5s (3.135.298bytes), poster cuối `pose-0224.webp` từ frame224.
+> Frame225–299 đã bỏ khỏi MP4; `pose-0239.webp` cũ đã xóa. Clock/cache/fallback
+> dùng endpoint224 và deadline7500ms. Poster đầu/camera/hai PNG fallback không đổi.
+> Các số300frame/10s, hash và browser evidence bên dưới thuộc các mốc lịch sử;
+> chưa nghiệm thu native browser cho bản cắt. Manifest runtime và HANDOFF giữ
+> hash/kết quả kiểm mới. Frontend đã đóng gói local ở `39d0d27`; walkthrough được
+> đóng gói riêng theo yêu cầu commit mới. Không sửa backend/API/Auth/S05, chưa push.
+
 **Ngày:** 01/12/2026 (UTC+7).
 **Vai trò chính:** FE Developer (giữ góc nhìn Designer theo chuẩn Paper Atelier).
 **Nhánh / commit nền:** `feat/integrate-ui-walkthrough-v2-stage1`, merge commit đồng bộ `cf670dc` (`merge: sync S04 and S03-S04 motion from feat/ui-walkthrough_v2` từ `feat/ui-walkthrough_v2@a2b72ad` trên nền `f151e4b`).

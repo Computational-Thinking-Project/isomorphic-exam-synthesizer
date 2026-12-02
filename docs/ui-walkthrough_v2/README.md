@@ -1,6 +1,6 @@
 # UI Walkthrough v2 - Paper Atelier
 
-## Bản hiện tại - 01/12/2026
+## Bản hiện tại - 02/12/2026
 
 Prototype React/Vite độc lập với frontend sản phẩm, dùng dữ liệu mẫu Đại số
 không hình vẽ. Có S00->S01->S02->S03->S04->S05->Summary, chưa có S06-S08.
@@ -11,7 +11,9 @@ Form S04 đã nối thiết kế mới: tray768px, lựa chọn radio1–4, note
 modal500px/scrim46%. Metadata lấy từ
 S03; chỉ xác nhận trong modal mới sang S05 mock. Giữ các artwork cũ làm nguồn,
 hai PNG S04 làm fallback nếu bộ motion lỗi. Đã nối S03->S04 từ frames-clean-v002:
-video native1440×810/300frame/30fps/10s encode từ bộ đã polish. S03 ổn định dùng poster đầu đã sạch;
+video native1440×810/225frame/30fps/7,5s. Đã cắt trực tiếp frame225–299 gây rung cuộn giấy
+góc trái trên; poster cuối `pose-0224.webp` lấy từ frame224 của clip đã cắt.
+S03 ổn định dùng poster đầu đã sạch;
 S04 Default/Max/Confirm dùng cùng poster cuối để giữ liên tục. Chưa nối S05 Glass Mirroring.
 
 [Bàn giao motion S03->S04](reviews/s03-s04-runtime-20261201/README.md) ghi phương án
@@ -22,23 +24,21 @@ motion, Cancel không replay. Mở từ link S03->S04 trong launcher để xem.
 
 Mở từ launcher [index.html](index.html), có ba đường S04 Default/Max/Confirm.
 [Evidence S04 trước motion](reviews/s04-config-20261201/README.md) giữ lịch sử
-triển khai form. Bản motion hiện tại:91tests,87pass/cùng4fail S01 baseline;
-build/verify và checksum PREVIEW cuối ở báo cáo motion. Verifier kiểm385asset local.
-Chrome kiểm ba viewport,
+triển khai form. Sau cắt đuôi02/12:92/92 tests paper-motion đạt;
+kiểm browser trước đó thuộc bản10s, chưa nghiệm thu bản7,5s. Chrome từng kiểm ba viewport,
 radio/modal/focus/reduced-motion/fallback và file portable offline. Xem báo cáo
 motion cho giới hạn; chưa user nghiệm thu hoặc kiểm browser zoom200% thật.
 
-Phạm vi lưu Git của lượt này gồm code, hai PNG S04, bộ300frame đã polish,
-pack240payload/provenance và video runtimev002. Clip gốc, frame thô và master trước
-polish đã chuyển ra [kho nguồn ngoài repo](../../../archive/ui-walkthrough_v2/s03-s04-20261201/README.md).
+Sau lượt dọn asset ở7cca811, runtime S03–S04 chỉ còn2poster, video và các manifest;
+không còn thư mục frame trung gian trong repo. Manifest ui-v001 giữ225slot/180payload
+provenance; UI chỉ nạp2poster. Clip gốc, frame thô và master trước polish nằm ở
+[kho nguồn ngoài repo](../../../archive/ui-walkthrough_v2/s03-s04-20261201/README.md).
 Hai candidate lỗi `ui-video-v001`/`video-clean-v001` đã xóa theo yêu cầu user01/12;
-runtimev002 và bộ frame đã polish giữ nguyên. `plans/`, `reviews/`, `scripts/` vẫn local/ignored theo
+Runtimev002 đã cắt tại chỗ02/12, không tạo folder phiên bản mới. `plans/`, `reviews/`, `scripts/` vẫn local/ignored theo
 policy hiện hành; các link evidence và lệnh build/verify/test cần bộ local đó.
 Clone mới có thể mở trực tiếp `PREVIEW.html`; không mặc định có các script tái dựng.
-PREVIEW hiện tại:41.341.829bytes, SHA256
-`17fdbd40d2112f7adefa1d952a720988e0db22d83ca09b97165590ab6ee010c5`.
-Kiểm lại trước commit01/12/2026: verify đạt385asset, suite87/91 với đúng4lỗi S01
-đã ghi ở trên; không thay code hoặc tái build từ bản đã kiểm browser.
+PREVIEW được sinh lại từ source sau khi cắt đuôi. Hash và kết quả kiểm mới ghi ở
+mục FE Developer của workspace `context/HANDOFF.md`; các báo cáo01/12 là lịch sử.
 
 Mở [index.html](index.html) để chọn màn hoặc [PREVIEW.html](PREVIEW.html) để chạy
 gói tự chứa CSS/JS/ảnh. Không cần host server; Google Fonts cần mạng hoặc cache.
@@ -54,10 +54,11 @@ hoặc study mesh cũ trong UI. MP4 nền đục S03->S04 là backdrop toànview
 không import clip nguồn chưa xử lý. Study cũ đã gỡ khỏi launcher và build.
 
 S03->S04 dùng video decode native vẽ vào canvas, đồng hồ navigation và uniform scale.
-Không decode cả300ảnh: cache chỉ2poster1440×810; hết motion giữ endpoint và unload video.
+Không decode cả225ảnh: cache chỉ2poster1440×810; hết motion giữ endpoint và unload video.
 Chuẩn bị sau khi S03 ổn định; chưa sẵn sàng thì sang S04 tĩnh, không khóa xác nhận nguồn.
 Portable chèn payload mới sau minify để giảm peak bộ nhớ của build. MP4CRF16 là bản nén
-runtime; sourceWebP và bộ240payload copy-byte giữ nguyên để đối chiếu, không gọi video là lossless.
+runtime; video được encode lại khi cắt, poster cuối là WebP lossless từ chính clip mới,
+không gọi MP4 là lossless. Poster đầu và hai PNG fallback không đổi.
 
 - S00/S01: cùng frame0000 alpha1440x810, một img/source xuyên suốt, dịch/scale
   780ms rồi giữ pose. S01 phóng theo visible bounds, neo thấp/trái theo Figma,
