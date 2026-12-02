@@ -5,6 +5,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
+import { attachS04TestRoot } from '../../test-support/s04DialogHarness.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, writeDefaultNumVersions } from '../settings/defaultVersionsPreference.js';
 
@@ -15,6 +16,7 @@ const { default: Stage2ConfigPage } = await import('./Stage2ConfigPage.jsx');
 
 function renderPage(sessionId = 'session-123', customProps = {}) {
   const container = document.createElement('div');
+  const detach = attachS04TestRoot(container);
   const root = createRoot(container);
   let navigateFn = null;
   let currentLocation = `/session/${sessionId}/stage2`;
@@ -78,6 +80,7 @@ function renderPage(sessionId = 'session-123', customProps = {}) {
     async unmount() {
       await act(async () => {
         root.unmount();
+        detach();
       });
     },
   };
@@ -339,8 +342,8 @@ test('Stage2ConfigPage xử lý lỗi Axios 400 có ERR_CONFIG_CONFLICT: đọc 
     });
   });
 
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
-  assert.match(harness.container.querySelector('.flow-modal').textContent,
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
+  assert.match(document.body.querySelector('.flow-modal').textContent,
     /Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại\./);
   if (confirmBtn) {
     await act(async () => {
@@ -511,7 +514,7 @@ test('Stage2ConfigPage cô lập submit: chuyển A đang lưu sang B thì form 
       preventDefault: () => {},
     });
   });
-  const confirmBtnA = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtnA = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   if (confirmBtnA) {
     await act(async () => {
       confirmBtnA.click();
@@ -676,7 +679,7 @@ test('Stage 2 seeds only new forms from Settings and keeps persisted, edited, an
   await act(async () => form.dispatchEvent({
     type: 'submit', bubbles: true, cancelable: true, preventDefault() {},
   }));
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   if (confirmBtn) {
     await act(async () => confirmBtn.click());
   }
@@ -1983,7 +1986,7 @@ test('Issue 80: saved config survives startup error with backend details', async
     harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true,
       cancelable: true, preventDefault() {} });
   });
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   if (confirmBtn) {
     await act(async () => confirmBtn.click());
   }

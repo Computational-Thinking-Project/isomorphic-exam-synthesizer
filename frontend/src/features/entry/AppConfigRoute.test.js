@@ -5,6 +5,7 @@ import { act, createElement, StrictMode, useState } from 'react';
 import { useAuthStore } from '../auth/authStore.js';
 import { auth } from '../../services/test-support/supabase.stub.js';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
+import { attachS04TestRoot } from '../../test-support/s04DialogHarness.js';
 
 ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
@@ -120,8 +121,9 @@ afterEach(() => {
 
 async function mountRoute(t, path) {
   const container = document.createElement('div');
+  const detach = attachS04TestRoot(container);
   const root = createRoot(container);
-  t.after(() => act(() => root.unmount()));
+  t.after(() => act(() => { root.unmount(); detach(); }));
   await act(async () => {
     root.render(
       createElement(
@@ -256,8 +258,9 @@ test('Stage2ConfigPage wires Outlet configArrival -> data-config-reveal and sett
   }
 
   const container = document.createElement('div');
+  const detach = attachS04TestRoot(container);
   const root = createRoot(container);
-  t.after(() => act(() => root.unmount()));
+  t.after(() => act(() => { root.unmount(); detach(); }));
 
   await act(async () => {
     root.render(
@@ -296,7 +299,7 @@ test('Stage2ConfigPage wires Outlet configArrival -> data-config-reveal and sett
   });
 
   assert.equal(settleCalls, 1, 'Mở modal xác nhận phải gọi settleConfigMotion');
-  assert.ok(container.querySelector('.flow-modal'), 'Modal xác nhận phải mở');
+  assert.ok(document.body.querySelector('.flow-modal'), 'Modal xác nhận phải mở');
   assert.equal(
     container.querySelector('.s04-tray').getAttribute('data-config-reveal'),
     'false',
@@ -469,7 +472,7 @@ test('S03 -> S04 pointer proceed with decoded posters and buffered video paints 
   await act(async () => {
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} });
   });
-  assert.ok(container.querySelector('.flow-modal'));
+  assert.ok(document.body.querySelector('.flow-modal'));
   assert.equal(main.getAttribute('data-config-artwork'), 'canvas');
   assert.notEqual(canvas.style.opacity, '0');
 });
@@ -495,6 +498,7 @@ function installConfigMedia(t) {
 async function mountConfigLayer(t, extra = {}) {
   const host = document.createElement('main');
   host.clientWidth = 1440; host.clientHeight = 915;
+  const detach = attachS04TestRoot(host);
   const root = createRoot(host);
   const ref = { current: host }, apiRef = { current: null };
   let props = { hostRef: ref, ref: apiRef, mode: 'source', routeKey: 'source-key',
@@ -503,7 +507,7 @@ async function mountConfigLayer(t, extra = {}) {
     props = { ...props, ...patch };
     await act(async () => { root.render(createElement(ConfigMotionLayer, props)); await new Promise(resolve => setTimeout(resolve, 10)); });
   };
-  t.after(() => act(() => root.unmount()));
+  t.after(() => act(() => { root.unmount(); detach(); }));
   await render({});
   return { host, render, apiRef };
 }
@@ -555,8 +559,9 @@ test('StrictMode shell keyboard entry into S03 still preloads and the next point
       navigate(target);
     } }, 'keyboard source');
   }
-  const container = document.createElement('div'), root = createRoot(container);
-  t.after(() => act(() => root.unmount()));
+  const container = document.createElement('div');
+  const detach = attachS04TestRoot(container), root = createRoot(container);
+  t.after(() => act(() => { root.unmount(); detach(); }));
   await act(async () => {
     root.render(createElement(StrictMode, null,
       createElement(MemoryRouter, { initialEntries: ['/dashboard'],
@@ -682,8 +687,9 @@ test('old route signals and cleanup cannot revoke a newer source preload owner',
     publish = useOutletContext().setConfigPreloadReady; navigate = useNavigate(); routeKey = useLocation().key;
     return null;
   }
-  const container = document.createElement('div'), root = createRoot(container);
-  t.after(() => act(() => root.unmount()));
+  const container = document.createElement('div');
+  const detach = attachS04TestRoot(container), root = createRoot(container);
+  t.after(() => act(() => { root.unmount(); detach(); }));
   await act(async () => { root.render(createElement(MemoryRouter, { initialEntries: ['/session/one/stage1'],
     future: { v7_startTransition: true, v7_relativeSplatPath: true } },
     createElement(Routes, null, createElement(Route, { element: createElement(PublicEntryShell) },

@@ -4,6 +4,7 @@ import { register } from 'node:module';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
+import { attachS04TestRoot } from '../../test-support/s04DialogHarness.js';
 
 ensureDomEnvironment();
 
@@ -40,6 +41,7 @@ const sampleSession = {
 
 function renderCard(props) {
   const container = document.createElement('div');
+  const detach = attachS04TestRoot(container);
   const root = createRoot(container);
 
   return {
@@ -52,6 +54,7 @@ function renderCard(props) {
     async unmount() {
       await act(async () => {
         root.unmount();
+        detach();
       });
     },
   };
@@ -177,7 +180,7 @@ test('Stage2ConfigCard gửi đúng payload chuẩn: n_versions, active_variatio
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
 
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   assert.ok(confirmBtn, 'Phải mở modal xác nhận và có nút Bắt đầu sinh đề');
   await act(async () => {
     confirmBtn.click();
@@ -227,7 +230,7 @@ test('Stage2ConfigCard hiển thị thông báo chỉ đọc khi phiên cũ có 
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
 
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   assert.ok(confirmBtn, 'Phải mở modal xác nhận');
   await act(async () => {
     confirmBtn.click();
@@ -323,7 +326,7 @@ test('F108-06: Mở modal gọi onOpenConfirmModal, bấm Điều chỉnh lại 
   });
 
   assert.equal(settleCalls, 1, 'Phải gọi onOpenConfirmModal để settle motion trước khi mở modal');
-  const modal = harness.container.querySelector('.flow-modal');
+  const modal = document.body.querySelector('.flow-modal');
   assert.ok(modal, 'Modal xác nhận phải xuất hiện');
   assert.equal(submitted, false, 'Chưa được gọi onSubmit khi chưa xác nhận trong modal');
 
@@ -335,18 +338,18 @@ test('F108-06: Mở modal gọi onOpenConfirmModal, bấm Điều chỉnh lại 
     cancelBtn.click();
   });
 
-  assert.equal(harness.container.querySelector('.flow-modal'), null, 'Modal phải đóng sau khi bấm Điều chỉnh lại');
+  assert.equal(document.body.querySelector('.flow-modal'), null, 'Modal phải đóng sau khi bấm Điều chỉnh lại');
   assert.equal(submitted, false, 'onSubmit tuyệt đối không được gọi');
 
   // Mở lại rồi nhấn Escape
   await act(async () => {
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
-  assert.ok(harness.container.querySelector('.flow-modal'));
+  assert.ok(document.body.querySelector('.flow-modal'));
   await act(async () => {
     document.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault() {}, stopPropagation() {} });
   });
-  assert.equal(harness.container.querySelector('.flow-modal'), null, 'Nhấn Escape phải đóng modal');
+  assert.equal(document.body.querySelector('.flow-modal'), null, 'Nhấn Escape phải đóng modal');
   assert.equal(submitted, false);
 
   await harness.unmount();
@@ -369,7 +372,7 @@ test('F108-06: Bấm submit/confirm chống double-submit và hiển thị lỗi
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
 
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   assert.ok(confirmBtn, 'Phải có nút Bắt đầu sinh đề trong modal');
 
   await act(async () => {
@@ -377,7 +380,7 @@ test('F108-06: Bấm submit/confirm chống double-submit và hiển thị lỗi
     confirmBtn.click();
   });
   assert.equal(submitCount, 1, 'Chống double-submit: chỉ gọi onSubmit đúng 1 lần');
-  assert.equal(harness.container.querySelector('.flow-modal'), null, 'Modal đóng lại khi submit để lộ lỗi');
+  assert.equal(document.body.querySelector('.flow-modal'), null, 'Modal đóng lại khi submit để lộ lỗi');
   assert.ok(harness.container.querySelector('[role="alert"]')?.textContent.includes('Máy chủ tạm bận'));
 
   await harness.render({
@@ -404,12 +407,48 @@ async function submitCard(harness, versions) {
   await act(async () => {
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   assert.ok(confirmBtn, 'Phải mở modal xác nhận');
   await act(async () => {
     confirmBtn.click();
   });
 }
+
+test('Bội Anh F128-03: portal makes the real root inert and restores focus and scroll on close/unmount', async () => {
+  const harness = renderCard({ session: sampleSession });
+  try {
+    await harness.render();
+    const trigger = harness.container.querySelector('button[type="submit"]');
+    trigger.focus();
+    document.body.style.overflow = 'auto';
+    const open = () => act(async () => harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true }));
+    await open();
+    let modal = document.body.querySelector('.flow-modal');
+    assert.ok(modal);
+    assert.equal(harness.container.contains(modal), false);
+    assert.equal(harness.container.inert, true);
+    assert.equal(document.body.style.overflow, 'hidden');
+    const [cancel, confirm] = modal.querySelectorAll('button');
+    assert.equal(document.activeElement, cancel);
+    await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Tab', shiftKey: true, preventDefault() {} }));
+    assert.equal(document.activeElement, confirm);
+    await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Tab', preventDefault() {} }));
+    assert.equal(document.activeElement, cancel);
+    await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault() {} }));
+    assert.equal(document.body.querySelector('.flow-modal'), null);
+    assert.equal(harness.container.inert, false);
+    assert.equal(document.body.style.overflow, 'auto');
+    assert.equal(document.activeElement, trigger);
+    await open();
+    modal = document.body.querySelector('.flow-modal');
+    await act(async () => modal.parentElement.click());
+    assert.equal(document.body.querySelector('.flow-modal'), null);
+    await open();
+  } finally { await harness.unmount(); }
+  assert.equal(document.body.querySelector('.flow-modal'), null);
+  assert.equal(harness.container.inert, false);
+  assert.equal(document.body.style.overflow, 'auto');
+});
 
 for (const generationMode of ['ai_generation', 'shuffle_only']) {
   for (const n of [1, 4]) {
@@ -425,7 +464,7 @@ for (const generationMode of ['ai_generation', 'shuffle_only']) {
           assert.match(harness.container.querySelector('#generation-mode-hint').textContent, /tùy chọn xáo trộn đã lưu/);
         } else assert.match(workload, /biến thể/);
         await act(async () => harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true }));
-        const modal = harness.container.querySelector('.flow-modal');
+        const modal = document.body.querySelector('.flow-modal');
         assert.match(modal.textContent, /Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại\./);
         if (generationMode === 'shuffle_only') {
           assert.match(modal.querySelector('.button-primary').textContent, /Tạo bản sao/);

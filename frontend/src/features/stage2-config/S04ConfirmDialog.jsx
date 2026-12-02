@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight } from 'lucide-react';
 import { containS04Dialog } from './s04ModalFocus.js';
 
@@ -40,7 +41,8 @@ export default function S04ConfirmDialog({
     onConfirm?.(summary.n);
   };
 
-  return (
+  const portalTarget = typeof document === 'undefined' ? null : document.body;
+  return portalTarget ? createPortal(
     <div
       className="s04-modal-backdrop"
       onClick={(event) => {
@@ -102,6 +104,7 @@ export default function S04ConfirmDialog({
           </div>
         </div>
       </div>
-    </div>
-  );
+    </div>,
+    portalTarget
+  ) : null;
 }

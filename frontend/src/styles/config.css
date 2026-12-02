@@ -1,5 +1,6 @@
 /* Paper Atelier S04 Configuration surface & S03 -> S04 video layer */
-.exam-entry.entry-mode-config {
+.exam-entry.entry-mode-config,
+.s04-modal-backdrop {
   --bg-sand: #e5dccb;
   --bg-paper-mid: #efe8d9;
   --bg-canvas: #f7f3e8;
@@ -17,6 +18,9 @@
   --accent-amber-gold: #f2b872;
   --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-press: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.exam-entry.entry-mode-config {
   background: var(--bg-sand);
   min-height: 620px;
 }
@@ -878,6 +882,8 @@
 
 /* S04 Confirm Dialog */
 .s04-modal-backdrop {
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -888,6 +894,11 @@
   padding: 64px 24px 101px;
   background: #1d181375;
   animation: s04ModalBackdropIn 180ms ease both;
+}
+
+.s04-modal-backdrop,
+.s04-modal-backdrop * {
+  box-sizing: border-box;
 }
 
 @keyframes s04ModalBackdropIn {
