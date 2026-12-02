@@ -21,6 +21,7 @@ S03->S04 dùng riêng MP4v002 encode từ frame polish, dưới DOM; không impo
 | S03->S04 motion | `s03-s04/ui-video-v002/motion.mp4`, H2641440×810/30fps/225frame/7,5s,3.135.298bytes, khôngaudio | 1 MP4 |
 | S04 fallback | `assets/s04/s04-incoming-algebra-paper.png`, `s04-roller-fanning-paper.png` | 2 PNG RGBA gốc Figma |
 | S05 Glass Mirroring | `assets/s05/s05-paper-through-glass.png`, `s05-assets.json` | 1 PNG RGBA tĩnh + 1 manifest |
+| S06 Paper-Mirror | 100% CSS + DOM semantic (`s06.css`, 5 lớp bạc ấm & veil kem) | 0 asset raster mới |
 
 Tổng **137 binary nhúng**: 129 WebP, 6 PNG, 1 SVG, 1 MP4 (cộng các manifest JSON). Hai PNG giấy gốc vẫn giữ trong
 nhánh fallback cũ của FlowPaperLayer; không còn là canonical endpoint S02.

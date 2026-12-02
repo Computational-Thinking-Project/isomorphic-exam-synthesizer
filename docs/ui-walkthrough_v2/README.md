@@ -3,7 +3,7 @@
 ## Bản hiện tại - 02/12/2026
 
 Prototype React/Vite độc lập với frontend sản phẩm, dùng dữ liệu mẫu Đại số
-không hình vẽ. Có S00->S01->S02->S03->S04->S05->Summary, chưa có S06-S08.
+không hình vẽ. Có S00->S01->S02->S03->S04->S05->S06->Summary, chưa có S07-S08.
 Chưa nối Auth/parser/Gemini hoặc xuất PDF thật. Desktop-only, UI tối đa1440px, nền phủ viewport,
 chiều cao tối thiểu620px; không scale toàn trang.
 
@@ -17,6 +17,8 @@ S03 ổn định dùng poster đầu đã sạch;
 S04 Default/Max/Confirm dùng cùng poster cuối để giữ liên tục.
 
 **Cập nhật S05 Glass Mirroring (02/12/2026):** S05 đã chuyển từ màn tiến độ cũ sang layout Glass Mirroring bám Figma (`242:895` 1440×915 và `242:910` 1366×650): nền kem thoáng `#F7F3E8`, logo góc trái trên, poster RGBA tĩnh tờ giấy đi qua gương bạc ấm giữa màn (không giả motion trên ảnh tĩnh), nhãn `Mirroring...`, một dòng trạng thái duy nhất màu nâu chạy `.` → `..` → `...` / màu xám kèm tick khi hoàn tất bước / chờ lâu trung tính / mẫu lỗi đỏ, và nút `"Quay về Thư viện đề"` góc trái dưới. Kịch bản thông điệp chạy độc lập, chỉ chuyển sang đích S06 khi nhận tín hiệu readiness tách riêng (nút giả lập đủ 2–3 câu đầu mỗi mã trong `DevJumpBar [D]`). Chưa dựng vòng lặp video/sequence giấy xuyên gương M4, chưa nối API thật và chưa user nghiệm thu S05.
+
+**Cập nhật S06 Paper-Mirror Inward Depth (02/12/2026):** Đã đưa S06 (`187:1331`) vào luồng sau khi S05 nhận tín hiệu đủ 2–3 câu đầu: nền ấm mặt bàn, nút pill nâu `Thư viện đề`, Flow Stepper `03 Duyệt và sử dụng`, thanh câu nguồn cuộn ngang 1 hàng có vạch Cobalt, cảnh 3D `perspective: 1400px` với giấy trái `rotateY(+8deg)` và gương bạc ấm 5 lớp phải `rotateY(-8deg)` + `ReadingVeil` kem 64%. Hỗ trợ đủ 4 state (`Pending`, `Approved`, `Regenerating`, `Error`), tạo lại tăng `revision` độc lập từng cặp, luồng duyệt câu-trước/mã-sau, `ReaderViewport` cuộn dọc riêng và thanh đáy `"Rà bộ đề"` chỉ bật khi duyệt hết toàn bộ cặp. Vẫn dùng fixture Đại số mẫu, chưa nối API thật của `Stage3ReviewPage`.
 
 [Bàn giao motion S03->S04](reviews/s03-s04-runtime-20261201/README.md) ghi phương án
 endpoint khác plan ban đầu, kiểm và giới hạn. Lớp nền/artwork là clean plate;
