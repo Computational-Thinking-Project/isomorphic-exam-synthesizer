@@ -6,6 +6,18 @@
 
 ---
 
+## DEC-REPORT-001 · Sync the Overleaf report with `docs/report/` (proposed, 02/12/2026)
+
+- **Proposed by:** Tâm (AI-WFox). **Status:** proposed for review; the workflows run only after `OVERLEAF_GIT_TOKEN` is added as a repository secret.
+- **Context.** The course report is written in the Overleaf project "Computational Thinking Project". Overleaf's GitHub Sync would push the whole code base to Overleaf and push directly to `dev`, which the `protect-branch` ruleset (PR + 1 approval) blocks. The team still wants the report versioned next to the code.
+- **Decision.** The report lives in `docs/report/`, with the last imported Overleaf commit in `docs/report-overleaf-base.txt`. Two GitHub Actions workflows use Overleaf's Git integration with a token stored only in the `OVERLEAF_GIT_TOKEN` secret:
+  - `overleaf-pull.yml` (hourly and on demand) copies Overleaf into `docs/report/` and opens or updates the PR `chore/overleaf-report-import` into `dev`. Because PRs opened with `GITHUB_TOKEN` do not trigger `pull_request` workflows, it starts `ci.yml` (now also `workflow_dispatch`) and `docker-ci.yml` on that branch. Nothing is merged automatically.
+  - `overleaf-push.yml` runs when a change to `docs/report/**` lands on `dev`. It applies the repo version on top of the recorded Overleaf base and merges it into Overleaf `master`, so Overleaf edits made in the meantime are kept. On a conflict it fails without pushing; run the import, resolve in its PR, then merge. When content already matches, it pushes nothing, so the two workflows do not loop.
+- **Rules kept.** Every report change still reaches `dev` through a reviewed PR with CI. Only `docs/report/` is sent to Overleaf. The import PR replaces `docs/report/` with the Overleaf version, so edit the report either in Overleaf or through a repo PR, and merge one sync PR at a time.
+- **Impact.** `.github/workflows/overleaf-pull.yml`, `.github/workflows/overleaf-push.yml`, `.github/workflows/ci.yml` (adds `workflow_dispatch`), `scripts/overleaf/clone.sh`, `docs/report/`. Optional repo variable `OVERLEAF_PROJECT_ID` overrides the default project id.
+
+---
+
 ## DEC-PDF-INGESTION-001 · Nhập PDF qua Gemini Flash-Lite
 
 Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho review, chưa rollout.
