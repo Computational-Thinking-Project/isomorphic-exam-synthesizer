@@ -140,21 +140,15 @@ Pipeline đang giữ: `refine-paper-alpha-v002.mjs`, `retouch-paper-watermark-v0
 `prepare-paper-alpha-ui.mjs`, `check-paper-alpha-runtime.py` trong `scripts/`.
 Đọc guard/output và manifest trước khi tái tạo; nhiều script từ chối ghi đè.
 
-## Đã loại bỏ
+## Đã loại bỏ (cập nhật 02/12/2026)
 
-279 file/121.994.403 byte: runtime MP4/poster nền đục ui-v003, runtime8giây ui-v002
+- **Đợt 02/12/2026 (S00-S04 runtime-only):** xóa toàn bộ các thư mục nguồn trung gian, frame dư và bản backup cho S00-S04 để chỉ giữ đúng 142 binary runtime mà code đang dùng (cùng manifest tương ứng) và giữ nguyên `assets/s05/`, `assets/brand/`:
+  - Đã xóa: `s01-s02/frames-v001/` (300 file), `s01-s02/frames-clean-v002/` (300 file), 33 file nguồn dư trong `s01-s02/frames-alpha-v001/` (chỉ giữ `frame-0000.webp`), `s02-s03/frames-v001/` (300 file), `s02-s03/frames-alpha-v001/` (301 file), `s02-s03/ui-alpha-v004-with-wm/` (94 file backup), `s03-s04/frames-clean-v002/` (301 file), 238 frame không nhúng trong `s03-s04/ui-v001/` (chỉ giữ `pose-0000.webp`, `pose-0239.webp` và `manifest.json`), và 3 PNG nguồn cũ (`s03-prism-and-ribbon.png`, `s04-brass-101-cluster.png`, `s04-fanning-exam-ribbons.png`).
+  - Đã xóa cục bộ thư mục `reviews/` (nằm ngoài tracked repo).
+
+- **Đợt 29/11/2026:** 279 file/121.994.403 byte: runtime MP4/poster nền đục ui-v003, runtime8giây ui-v002
 trong review, study mesh giấy cũ và generator/link, các script xử lý v001 đã hết
 sử dụng, rejected pilots/debug/samples, ảnh trước polish/refine và bản alpha-final
 trùng byte với alpha-sheet. Không thay thế bằng bản sao media ở folder khác.
 
-Metadata ui-v003 giữ nguyên byte tại
-`reviews/asset-prune-20261129/retired-ui-v003-manifest.json` để bảo toàn mapping
-0000..0210/provenance và nhận diện hash poster cũ; generator matte/verifier đọc
-metadata này, không cần file MP4/WebP cũ. Chuỗi `ui-v003/manifest.json` trong
-manifest alpha cũ là căn cứ lịch sử, được chuyển tới vị trí metadata lưu trữ này.
-Không sửa manifest alpha hiện hành làm lệch sourceManifestSha256.
-
-Giữ review cuối, source audit và giấy phép; các mô tả/JSON cũ ghi nhận lịch sử,
-không chứng minh asset đã xóa còn tồn tại hoặc UI đang dùng phiên bản đó.
-Danh sách từng file đã bỏ và hash681asset được giữ:
-[manifest dọn dẹp](reviews/asset-prune-20261129/manifest.json).
+Metadata/manifest còn giữ chỉ phản ánh lịch sử provenance; không chứng minh asset nguồn đã xóa còn tồn tại trên cây làm việc.
