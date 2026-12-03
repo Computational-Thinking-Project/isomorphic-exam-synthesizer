@@ -1,5 +1,17 @@
 # Dashboard UI — TASK-103
 
+### UI v2 S02 integration — 30/11/2026
+
+Local commits `fba0260`/`a992604` on `feat/integrate-ui-walkthrough-v2-stage1`, checked from base `e1f2534`, present `/dashboard` as Paper Atelier S02:5/7 columns, warm folios, persistent entry paper/logo shell, real account/menu and existing create/clone/open controllers. Statistics, Settings and Help are in the navigation drawer. The historical checkpoints below describe earlier implementations.
+
+All ten product statuses remain visible under All. The three status tabs use the existing server's exact `status` filter; the search field explicitly searches the current page only. Pagination uses server totals. Changing tab/page clears search; create/clone/check-library recovery resets All/page1 and refreshes. Opening still reads fresh detail and resolves its destination from the server response.
+
+An explicit pointer Google login can carry a one-use presentation ticket through a provider navigation. Only verified Auth/profile may prepare a `/dashboard` REPLACE arrival; the ticket grants no access. Paper playback uses33RGBA poses/1100ms, a shared epoch, bounded decode and cleanup; direct/F5/POP/keyboard/reduced use a static poster. Other routes retain their existing UI; this does not port S02→S03 or Bank/reuse.
+
+[Current plan](../../../../docs/tasks/UI_WALKTHROUGH_V2_S02_PLAN.md) and [evidence/limits](../../../../docs/tasks/evidence/ui-v2-s02-20261130/README.md):687frontend tests, lint and build1996modules pass,35assets match output. Native product list/filter/form-cancel and separate fixture playback/layout were checked. Live OAuth/new mutations, Docker rebuild, native zoom200/reduced/hidden matrix, performance and user/Designer acceptance remain separate pending evidence. Source and fixture are committed locally; not pushed.
+
+The isolated [native fixture](../../../tests/browser/library/README.md) is read-only and excluded from the product build. Normal product development continues through the regular Vite/Docker setup.
+
 ### Accepted W1 boundary — 27/10/2026
 
 TV1 explicitly confirmed authority to decide and accepted W1 scope: real Dashboard/session APIs, creation and opening of drafts/clones, with clear unavailable notices for statuses whose screens arrive in later weeks. Those later screens remain integration backlog; their absence does not block W1 acceptance under this decision. Testing, peer review and merge still require evidence. Clone reuses the whole session's source questions and Blueprints into an independent draft, rather than a selected generated version; TV1 reported a different session ID with the relevant information preserved. W2 starts only after all part1/W1 branches have merged into dev; that gate has not been verified by this documentation update.

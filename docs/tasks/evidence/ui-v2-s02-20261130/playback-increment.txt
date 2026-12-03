@@ -1,0 +1,106 @@
+TAP version 13
+# Subtest: paints all 33 alpha frames in order and stops at the 1100 ms navigation deadline
+ok 1 - paints all 33 alpha frames in order and stops at the 1100 ms navigation deadline
+  ---
+  duration_ms: 8.1527
+  type: 'test'
+  ...
+# Subtest: slow display callbacks skip to clock time instead of extending or replaying missed frames
+ok 2 - slow display callbacks skip to clock time instead of extending or replaying missed frames
+  ---
+  duration_ms: 1.3966
+  type: 'test'
+  ...
+# Subtest: late decode joins the current navigation pose without restarting from frame zero
+ok 3 - late decode joins the current navigation pose without restarting from frame zero
+  ---
+  duration_ms: 0.8356
+  type: 'test'
+  ...
+# Subtest: decode completing after the transition cannot paint or schedule a late animation
+ok 4 - decode completing after the transition cannot paint or schedule a late animation
+  ---
+  duration_ms: 0.6086
+  type: 'test'
+  ...
+# Subtest: failed, incomplete or sparse decoded sets use the endpoint without painting
+ok 5 - failed, incomplete or sparse decoded sets use the endpoint without painting
+  ---
+  duration_ms: 2.8881
+  type: 'test'
+  ...
+# Subtest: canvas/context errors switch to the still and clean up animation work
+ok 6 - canvas/context errors switch to the still and clean up animation work
+  ---
+  duration_ms: 0.9278
+  type: 'test'
+  ...
+# Subtest: a hidden tab pauses drawing, resumes at current pose, and does not renew the deadline
+ok 7 - a hidden tab pauses drawing, resumes at current pose, and does not renew the deadline
+  ---
+  duration_ms: 0.6605
+  type: 'test'
+  ...
+# Subtest: starting hidden and becoming ready never paints until visible
+ok 8 - starting hidden and becoming ready never paints until visible
+  ---
+  duration_ms: 0.3378
+  type: 'test'
+  ...
+# Subtest: a throttled hidden-tab timer cannot resume an expired transition
+ok 9 - a throttled hidden-tab timer cannot resume an expired transition
+  ---
+  duration_ms: 1.8519
+  type: 'test'
+  ...
+# Subtest: dispose suppresses pending decode completion and old document events after navigation
+ok 10 - dispose suppresses pending decode completion and old document events after navigation
+  ---
+  duration_ms: 0.6488
+  type: 'test'
+  ...
+# Subtest: repeat start is idempotent and replay uses a fresh controller with frame zero
+ok 11 - repeat start is idempotent and replay uses a fresh controller with frame zero
+  ---
+  duration_ms: 0.7288
+  type: 'test'
+  ...
+# Subtest: preloading bounds concurrent decode to three and preserves ordered image mapping
+ok 12 - preloading bounds concurrent decode to three and preserves ordered image mapping
+  ---
+  duration_ms: 2.2839
+  type: 'test'
+  ...
+# Subtest: leaving S01/S02 cancels queued decodes and resolves readiness without waiting for them
+ok 13 - leaving S01/S02 cancels queued decodes and resolves readiness without waiting for them
+  ---
+  duration_ms: 1.5685
+  type: 'test'
+  ...
+# Subtest: one failed frame releases the set and cannot start more queued decodes
+ok 14 - one failed frame releases the set and cannot start more queued decodes
+  ---
+  duration_ms: 1.5107
+  type: 'test'
+  ...
+# Subtest: browsers without Image.decode still use load/error readiness and cancellation
+ok 15 - browsers without Image.decode still use load/error readiness and cancellation
+  ---
+  duration_ms: 0.8831
+  type: 'test'
+  ...
+# Subtest: transparent canvas clears every preceding pose before drawing the next one
+ok 16 - transparent canvas clears every preceding pose before drawing the next one
+  ---
+  duration_ms: 0.9844
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 368.2092

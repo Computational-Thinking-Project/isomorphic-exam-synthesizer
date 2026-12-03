@@ -1,0 +1,21 @@
+{
+  "files": [
+    {
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0000.webp",
+      "width": 1440,
+      "name": "library-fan.webp",
+      "height": 350,
+      "bytes": 96098,
+      "sha256": "9306c37ddeb9e3be163426338060e17e4cd3a41de6e8866a08c93978736beb6e"
+    },
+    {
+      "sha256": "1df257da233229f08a13fb40a6067fe7d3eece9bd43f82cb0b7de20aa641d89c",
+      "name": "library-fan-fallback.png",
+      "bytes": 665744,
+      "source": "docs/ui-walkthrough_v2/assets/s00-s02/s02-pleated-accordion-fan.png"
+    }
+  ],
+  "motionSource": "docs/ui-walkthrough_v2/assets/motion/s01-s02/ui-alpha-v001",
+  "visualApproval": "pending",
+  "motionSourceManifestSha256": "d23aa5e1e8d84532c37e7ed33aa748066f52b46603db1ba848587e71363e95e4"
+}

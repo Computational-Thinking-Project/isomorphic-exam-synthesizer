@@ -87,7 +87,9 @@ export default function CloneSessionModal({
     isSubmittingRef.current = false;
     isOpenRef.current = false;
 
-    if (triggerElementRef.current && typeof triggerElementRef.current.focus === 'function') {
+    if (triggerElementRef.current?.isConnected === false) {
+      document.querySelector?.('#library-heading')?.focus({ preventScroll: true });
+    } else if (triggerElementRef.current && typeof triggerElementRef.current.focus === 'function') {
       try {
         triggerElementRef.current.focus();
       } catch {
@@ -109,6 +111,7 @@ export default function CloneSessionModal({
       setIsSubmitting(false);
       setErrorMessage('');
       setIsOutcomeUncertain(false);
+      if (triggerElementRef.current?.isConnected === false) document.querySelector?.('#library-heading')?.focus({ preventScroll: true });
     }
   }, [isOpen]);
 

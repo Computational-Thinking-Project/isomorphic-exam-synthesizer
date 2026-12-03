@@ -4,6 +4,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
 } from 'react-router-dom';
 import LoginPage from './features/auth/LoginPage.jsx';
 import ProtectedRoute from './features/auth/ProtectedRoute.jsx';
@@ -27,6 +28,10 @@ import Stage3PreviewPage from './features/stage3-preview/Stage3PreviewPage.jsx';
 import SessionExportPage from './features/export/SessionExportPage.jsx';
 import { getSupabase } from './services/supabase.js';
 import { classifyAuthError } from './services/authErrors.js';
+import LandingRoute from './features/entry/LandingRoute.jsx';
+import PublicEntryShell from './features/entry/PublicEntryShell.jsx';
+import { isSourceNewPath, isSourceRoutePath } from './features/entry/sourceArrivalIntent.js';
+import { isConfigRoutePath } from './features/entry/configArrivalIntent.js';
 
 export default function App() {
   return (
@@ -46,6 +51,8 @@ export function AppRoutes() {
 }
 
 function SessionRoutes() {
+  const path = useLocation().pathname;
+  const isEntry = path === '/' || path === '/login' || path === '/dashboard' || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
   const [authMessage, setAuthMessage] = useState(null);
   const [authAttempt, setAuthAttempt] = useState(0);
   const setChecking = useAuthStore((state) => state.setChecking);
@@ -144,7 +151,7 @@ function SessionRoutes() {
   }, [authAttempt, setChecking, setSession]);
 
   return (
-    <>
+    <div className={isEntry ? 'entry-route-frame' : undefined}>
       {authMessage && (
         <div
           role={authMessage.kind === 'error' ? 'alert' : 'status'}
@@ -169,17 +176,19 @@ function SessionRoutes() {
       )}
 
       <Routes>
-        <Route
-          path="/login"
-          element={<LoginPage profileState={profileState} />}
-        />
+        <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
+          <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
+          <Route path="/login" element={<LoginPage profileState={profileState} />} />
+          <Route element={<ProtectedRoute profileState={profileState} />}>
+            <Route path="/dashboard" element={<DashboardRoute />} />
+            <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
+            <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
+          </Route>
+        </Route>
 
         <Route element={<ProtectedRoute profileState={profileState} />}>
-          <Route path="/dashboard" element={<DashboardRoute />} />
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
-          <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
           <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
           <Route path={STAGE3_PREVIEW_ROUTE} element={<Stage3PreviewPage />} />
           <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
@@ -187,6 +196,6 @@ function SessionRoutes() {
 
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
-    </>
+    </div>
   );
 }

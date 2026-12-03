@@ -61,12 +61,70 @@ def test_patch_normalizes_metadata_and_distinguishes_omitted_and_null(client, au
         {"semester": 3},
         {"academic_year": "2026-2028"},
         {"exam_date": "2026-02-29"},
-        {"duration_minutes": 0},
     ],
 )
 def test_invalid_patch_does_not_write(client, authenticated_db, payload):
     assert client.patch(PATH, headers=HEADERS, json=payload).status_code == 422
     authenticated_db.rpc.assert_not_called()
+
+
+@pytest.mark.parametrize("duration", [1, 9_007_199_254_740_991, None])
+def test_patch_accepts_duration_boundaries_and_explicit_null(client, authenticated_db, duration):
+    patch_result = authenticated_db.rpc.return_value.execute.return_value
+    patch_result.data = dict.fromkeys(ExamMetadata.model_fields) | {"duration_minutes": duration}
+
+    response = client.patch(PATH, headers=HEADERS, json={"duration_minutes": duration})
+
+    assert response.status_code == 200
+    assert response.json() == patch_result.data
+    authenticated_db.rpc.assert_called_once_with(
+        "patch_my_exam_settings", {"p_patch": {"duration_minutes": duration}}
+    )
+
+
+@pytest.mark.parametrize("duration", [9_007_199_254_740_992, 0, -1, 1.0, "45", True])
+def test_invalid_duration_reports_field_error_before_writing(client, authenticated_db, duration):
+    authenticated_db.rpc.return_value.execute.return_value.data = dict.fromkeys(
+        ExamMetadata.model_fields
+    )
+
+    response = client.patch(PATH, headers=HEADERS, json={"duration_minutes": duration})
+
+    assert response.status_code == 422
+    assert [error["loc"] for error in response.json()["detail"]] == [["body", "duration_minutes"]]
+    authenticated_db.rpc.assert_not_called()
+
+
+def test_read_and_sparse_patch_return_exact_legacy_duration(client, authenticated_db):
+    legacy_duration = 9_007_199_254_740_993
+    query = authenticated_db.table.return_value.select.return_value
+    read_result = query.eq.return_value.limit.return_value.execute.return_value
+    initial = dict.fromkeys(ExamMetadata.model_fields) | {
+        "subject": "Toán",
+        "duration_minutes": legacy_duration,
+    }
+    read_result.data = [initial]
+
+    response = client.get(PATH, headers=HEADERS)
+
+    assert response.status_code == 200
+    assert response.json() == initial
+
+    updated = initial | {"subject": "Vật lý"}
+    authenticated_db.rpc.return_value.execute.return_value.data = updated
+    response = client.patch(PATH, headers=HEADERS, json={"subject": "Vật lý"})
+
+    assert response.status_code == 200
+    assert response.json() == updated
+    authenticated_db.rpc.assert_called_once_with(
+        "patch_my_exam_settings", {"p_patch": {"subject": "Vật lý"}}
+    )
+
+    read_result.data = [updated]
+    response = client.get(PATH, headers=HEADERS)
+
+    assert response.status_code == 200
+    assert response.json() == updated
 
 
 def test_empty_patch_only_reads(client, authenticated_db):
