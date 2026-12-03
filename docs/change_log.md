@@ -1,5 +1,11 @@
 ## EXT-04 Dashboard draft consumer — 03/12/2026
 
+F03 follow-up: rename request/reconciliation state belongs to the account-scoped
+Dashboard and session ID, so hiding/remounting a card cannot permit a second write.
+A successful same-session GET begun after settlement is required to reconcile;
+in-flight or stale reads do not unlock editing. Source sync now includes #133 at
+`dev@7d3c674`; hosted Q05 acceptance and activation remain pending.
+
 Hùng consumes Q-BANK-01 from #133 `804b171` behind the existing default-off Bank
 gate: owner-scoped draft pagination, server-projected management names and sparse
 rename by session ID. F133-01 uses one bounded page correction; uncertain rename
@@ -17,6 +23,17 @@ write cutover is still pending at #114 `d70e6ff`. The frontend gate
 cutover is verified. This change does not deploy migrations or enable an EXT writer.
 See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
 [Q05 handover request](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7258020750).
+## Q-BANK-01 — Danh sách nháp và đổi tên Dashboard — 02/12/2026
+
+- Dashboard đọc danh sách nháp theo owner qua `GET /api/sessions?bucket=drafts`, lọc trước đếm và phân trang theo `created_at DESC, id DESC`. Tên quản lý lấy theo lượt, mặc định là title.
+- Đổi tên dùng PATCH metadata hiện có và giữ tiêu đề in, metadata và tên bộ nguồn. Bucket nháp dùng cờ EXT-04 hiện có. [Contract API](api/dashboard-drafts-contract.md) · [Quyết định trên #124](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416)
+- F133-01 bổ sung response trang rỗng với tổng chính xác cho bucket nháp khi lượt cuối của trang vừa bị xóa hoặc duyệt. [Contract phân trang](api/dashboard-drafts-contract.md#khi-trang-nháp-vượt-phạm-vi)
+## EXT-03 — OMR chấm trên web thay TNMaker — 03/12/2026
+
+- Nhóm đổi sang chấm phiếu trực tiếp trên web theo #123. EXT-03 thiết kế phiếu A4 `ext03-omr-a4-v2` (#135; 4 điểm định vị, 1 thanh định hướng, SBD 6 số, mã đề 3 số, tối đa 20 câu) và giao thông số JSON cho bộ đọc; `omr_bubbles` vẫn đóng tới khi có lượt in/tô/scan thật. [M2 EXT-03](tasks/EXT-03.md#9-cập-nhật-0312)
+
+---
+
 ## EXT-03 — Contract Export: legacy identity, replay và R09 — 02/12/2026
 
 - Gói của lượt MVP giữ key theo packager version đã ghi lúc migration, không tính lại theo runtime. Thiếu ánh xạ thì fail closed; phục hồi giữ đúng key đó.
@@ -25,7 +42,6 @@ See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
 - Tách hành vi W4 hiện tại (placeholder in nguyên văn) với chính sách G2 (#132): placeholder là thiếu lời giải, cần provenance R09, in nhãn `Chưa có lời giải`; nội dung lưu và revision không đổi. Chưa triển khai. [Contract](api/private-export-contract.md#legacy-identity-across-packager-versions-f113-01) · [M2 EXT-03](tasks/EXT-03.md#8-cập-nhật-0212)
 
 ---
-
 ## DEC-EXT04-002 — Giới hạn thời lượng ghi qua Settings — 02/12/2026
 
 - **Quyết định F02.** Đầu vào Settings PATCH nhận số nguyên từ `1` đến `9007199254740991` hoặc `null`. Trường vắng giữ giá trị cũ.

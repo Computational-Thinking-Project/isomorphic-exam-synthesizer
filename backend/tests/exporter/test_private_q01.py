@@ -46,7 +46,7 @@ def test_empty_solution_http_build_replay_download_preserves_section(http, workf
         assert archive.testzip() is None
         solutions = next(n for n in archive.namelist() if n.endswith("markdown/exam_101.md"))
         text = archive.read(solutions).decode()
-        assert "## Câu 1 — Đáp án A\n\n\n\n## Câu 2" in text
+        assert "## Câu 1 — Đáp án A\n\n_Chưa có lời giải_\n\n## Câu 2" in text
         assert any(n.endswith("manifest.json") for n in archive.namelist())
     assert not any(
         t in {"generation_target_results", "generation_job_snapshots"} for t in user.calls

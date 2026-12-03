@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import BankPage from '../bank/BankPage.jsx';
+import { createDraftRenameStore } from './draftRenameStore.js';
 import { stage1Path } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import DashboardPage from './DashboardPage.jsx';
@@ -63,6 +64,10 @@ function DashboardContent({ accountKey, bankEnabled }) {
     isCurrent,
   }));
   const opening = useSyncExternalStore(opener.subscribe, opener.getSnapshot, opener.getSnapshot);
+  const [renameStore] = useState(() => createDraftRenameStore({
+    onSaved: () => { opener.cancel(); setRefreshKey((value) => value + 1); },
+  }));
+  useEffect(() => { renameStore.activate(); return () => renameStore.dispose(); }, [renameStore]);
 
   const makeCreator = useCallback(() => createSessionEntryController({
     create: createSession,
@@ -99,6 +104,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     setPageInfo(null);
 
     try {
+      const readRevision = renameStore.beginRead();
       const result = await listSessions({
         page,
         pageSize: 20,
@@ -108,6 +114,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
       });
 
       signal?.throwIfAborted();
+      renameStore.reconcile(result.items, readRevision);
 
       const lastPage = Math.max(
         1,
@@ -147,7 +154,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
         { cause },
       );
     }
-  }, [page, activeTab, bankEnabled]);
+  }, [page, activeTab, bankEnabled, renameStore]);
 
   function handleCloneSuccess(newSession) {
     setCloningSession(null);
@@ -261,7 +268,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     <LibraryHeader displayName={displayName} avatarUrl={avatarUrl} avatarKey={`${user?.id}:${sessionVersion}:${avatarUrl}`}
       onCreate={handleCreate} isCreating={creating || creation.createUncertain} onSignOut={handleSignOut} isSigningOut={isSigningOut} bankEnabled={bankEnabled} />
     <DashboardPage key={`${activeTab}:${page}:${refreshKey}`} loadSessions={loadSessions}
-      draftsOnly={bankEnabled} onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
+      draftsOnly={bankEnabled} renameStore={renameStore} onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
       activeTab={activeTab} total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
       onTabChange={(tab) => {
         if (tab === activeTab && page === 1) return;

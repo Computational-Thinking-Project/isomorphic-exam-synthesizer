@@ -1,11 +1,38 @@
 # EXT-04 — Bank consumer (M2)
 
+## M5 — F03 rename lifetime — 03/12/2026
+
+- F03 from [Quỳnh's review](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#discussion_r4785036800)
+  is accepted: a searchable card must not own an uncertain write's lifetime.
+  The account-scoped Dashboard now owns per-session rename controllers across
+  search, tab and page remounts. Pending and uncertain writes keep their submitted
+  name and block another PATCH. Account teardown aborts transport and fences late
+  completion; StrictMode cleanup/setup preserves those guards.
+- Only a successful list read for the same session, begun after the write settled,
+  reconciles it. Reads begun during the write, other pages without that session,
+  failed reads and local search never clear uncertainty. No automatic PATCH replay.
+- Synced with `dev@7d3c674`, including merged provider #133. Change-log conflict
+  retains both histories. Provider source is available; hosted compatibility/Q05
+  and gate activation remain separate, unverified steps.
+- Hùng approved UI-07: Chrome local 1440×900, fixture only. Pending/lost-response
+  search hide/show kept one PATCH and no extra GET. Pending page/filter round trips
+  remained locked; after the response was lost, explicit GET restored editing
+  without a second PATCH. Initial and reconciled views had no horizontal overflow.
+  Five recorded result steps/two captures stay local. This does not prove real
+  Supabase/JWT/PostgREST, full entry-layout integration or persistence across F5.
+- Author full frontend run: **869 passed**. Independent GPT-6.1 Sol High:
+  **20 focused cases passed**, including three separate probes for concurrent IDs,
+  settlement ordering and old-lifetime completion. The reviewer inspected both
+  UI-07 captures and five result steps and found no remaining scoped blocker.
+  Lint/build and final-head CI are reported in the delivery comment.
+
 ## Q-BANK-01 consumer — 03/12/2026
 
 - Canonical provider handoff received: #133 at `804b171f15e3be6ce35640c654e800c434537ad4`,
   [Dashboard contract](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/804b171f15e3be6ce35640c654e800c434537ad4/docs/api/dashboard-drafts-contract.md).
-  Accepted for implementation, not hosted integration. #133 remains a dependency
-  until merged/deployed as required by Q05; no provider code is copied into this PR.
+  Accepted for implementation, not hosted integration. #133 has since merged into
+  `dev@7d3c674`; compatible deployment still requires Q05. No provider code is
+  copied separately into this PR.
 - Integrates `dev@68d9f31`, retaining Paper Atelier layout and session-entry
   transitions. With Bank enabled, Dashboard requests `bucket=drafts` and optional
   status as an AND-filter; total/pagination are server-owned. Cards/search use

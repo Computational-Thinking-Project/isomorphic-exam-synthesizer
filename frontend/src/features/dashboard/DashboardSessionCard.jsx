@@ -13,7 +13,7 @@ function formatCreatedAt(value) {
   return Number.isNaN(date.getTime()) ? 'Chưa có ngày tạo' : date.toLocaleDateString('vi-VN');
 }
 
-export default function DashboardSessionCard({ session, onOpen, onClone, openingSessionId = null, draftsOnly = false, onRefresh }) {
+export default function DashboardSessionCard({ session, onOpen, onClone, openingSessionId = null, draftsOnly = false, onRefresh, renameController }) {
   const name = draftsOnly ? session.display_name : session.title;
   const isReadOnly = ['approved', 'exported'].includes(session.status);
   const isOpening = openingSessionId === session.id;
@@ -23,7 +23,7 @@ export default function DashboardSessionCard({ session, onOpen, onClone, opening
     <div className="library-folio-copy">
       <h2><button type="button" className="library-title" title={name || 'Đề chưa đặt tên'}
         disabled={!onOpen || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>{name || 'Đề chưa đặt tên'}</button></h2>
-      {draftsOnly && <DraftNameEditor session={session} onRefresh={onRefresh} />}
+      {draftsOnly && <DraftNameEditor session={session} onRefresh={onRefresh} controller={renameController} />}
       <div className="library-metadata">
         <span className="library-status"><span aria-hidden="true" />{label}</span>
         <time dateTime={session.created_at}>{formatCreatedAt(session.created_at)}</time>
