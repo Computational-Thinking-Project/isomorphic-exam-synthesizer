@@ -2,6 +2,7 @@
 
 - Dashboard đọc danh sách nháp theo owner qua `GET /api/sessions?bucket=drafts`, lọc trước đếm và phân trang theo `created_at DESC, id DESC`. Tên quản lý lấy theo lượt, mặc định là title.
 - Đổi tên dùng PATCH metadata hiện có và giữ tiêu đề in, metadata và tên bộ nguồn. Bucket nháp dùng cờ EXT-04 hiện có. [Contract API](api/dashboard-drafts-contract.md) · [Quyết định trên #124](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416)
+- F133-01 bổ sung response trang rỗng với tổng chính xác cho bucket nháp khi lượt cuối của trang vừa bị xóa hoặc duyệt. [Contract phân trang](api/dashboard-drafts-contract.md#khi-trang-nháp-vượt-phạm-vi)
 
 ## EXT-03 — Contract Export: legacy identity, replay và R09 — 02/12/2026
 

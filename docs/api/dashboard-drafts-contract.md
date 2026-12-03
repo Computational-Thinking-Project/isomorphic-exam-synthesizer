@@ -15,6 +15,12 @@ API tính `total` sau khi áp các bộ lọc và trước phân trang. Thứ t�
 
 Bỏ `bucket` giữ bộ lọc, thứ tự và response của list hiện tại. `bucket` sai trả `422`. Khi `EXT04_REHEARSAL_ENABLED` tắt, bucket nháp trả `404 ERR_EXT04_UNAVAILABLE`. Khi dữ liệu đếm chính xác không có, bucket nháp trả `503 ERR_EXT04_UNAVAILABLE`. Response thành công của bucket nháp dùng `Cache-Control: private, no-store`.
 
+### Khi trang nháp vượt phạm vi
+
+Nếu PostgREST trả `416 PGRST103`, API đếm lại với cùng owner và bộ lọc, rồi trả `200` với `items: []`, tổng mới và số trang ban đầu. Ví dụ giáo viên đang ở trang 2 của 21 lượt, mỗi trang 20 lượt, rồi xóa hoặc duyệt lượt duy nhất ở trang 2. Khi tải lại trang 2, API trả `{"items":[],"total":20,"page":2,"page_size":20}`.
+
+Đề xuất cho Dashboard là tải lại một lần ở trang cuối hợp lệ khi trang hiện tại vượt phạm vi. Nếu `total=0`, UI hiển thị trạng thái rỗng. Hành vi UI chờ Hùng xác nhận tại [Q-BANK-01 trên #124](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416). [F133-01](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/133#discussion_r4778132515)
+
 ## Đổi tên và đọc lại
 
 Gửi riêng trường đổi tên bằng `PATCH /api/sessions/{session_id}/metadata`.

@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 from postgrest import SyncPostgrestClient
+from postgrest.exceptions import APIError
 
 from app.core.config import settings
 
@@ -276,6 +277,78 @@ def test_list_dashboard_drafts(
     assert [item["display_name"] for item in data["items"]] == expected_names
     assert [item["title"] for item in data["items"]] == [f"Đề {sid}" for sid in expected_ids]
     assert requests == (["exam_sessions", "exam_bank_drafts"] if drafts else ["exam_sessions"])
+
+
+@pytest.mark.parametrize(
+    "bucket,status_filter,error_code,total,expected_status",
+    [
+        pytest.param("drafts", "reviewed", "PGRST103", 20, 200, id="last-draft-removed"),
+        pytest.param("drafts", None, "PGRST103", 0, 200, id="all-drafts-removed"),
+        pytest.param("drafts", None, "PGRST103", None, 503, id="count-unavailable"),
+        pytest.param("drafts", None, "PGRST100", None, None, id="other-postgrest-error"),
+        pytest.param(None, "reviewed", "PGRST103", None, None, id="legacy-list"),
+    ],
+)
+def test_dashboard_draft_page_out_of_range(
+    client, mock_auth_user, test_user_id, auth_headers, monkeypatch,
+    bucket, status_filter, error_code, total, expected_status,
+):
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", True)
+    methods = []
+
+    def handle(request):
+        methods.append(request.method)
+        assert request.url.path == "/exam_sessions"
+        assert request.headers["Prefer"] == "count=exact"
+        params = request.url.params
+        assert params["user_id"] == f"eq.{test_user_id}"
+        status_filters = []
+        if bucket == "drafts":
+            assert params["approved_at"] == "is.null"
+            status_filters.append("not.in.(approved,exported)")
+        else:
+            assert "approved_at" not in params
+        if status_filter:
+            status_filters.append(f"eq.{status_filter}")
+        assert params.get_list("status") == status_filters
+        if request.method == "GET":
+            assert (params["offset"], params["limit"]) == ("20", "20")
+            return httpx.Response(
+                416 if error_code == "PGRST103" else 400,
+                json={"code": error_code, "message": "Query rejected", "details": None, "hint": None},
+            )
+        assert request.method == "HEAD"
+        assert params["select"] == "id"
+        assert not {"offset", "limit", "order"}.intersection(params)
+        headers = {"Content-Range": f"*/{total}"} if total is not None else {}
+        return httpx.Response(200, headers=headers)
+
+    params = {"page": 2, "page_size": 20}
+    if bucket:
+        params["bucket"] = bucket
+    if status_filter:
+        params["status"] = status_filter
+    with (
+        httpx.Client(transport=httpx.MockTransport(handle)) as transport,
+        patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
+    ):
+        db = SyncPostgrestClient("http://postgrest.test", http_client=transport)
+        with patch("app.api.dependencies.get_authenticated_client", return_value=db):
+            if expected_status is None:
+                with pytest.raises(APIError) as exc:
+                    client.get("/api/sessions", params=params, headers=auth_headers)
+                assert exc.value.code == error_code
+                assert methods == ["GET"]
+                return
+            response = client.get("/api/sessions", params=params, headers=auth_headers)
+
+    assert methods == ["GET", "HEAD"]
+    assert response.status_code == expected_status, response.text
+    if total is None:
+        assert response.json()["error_code"] == "ERR_EXT04_UNAVAILABLE"
+    else:
+        assert response.headers["Cache-Control"] == "private, no-store"
+        assert response.json() == {"items": [], "total": total, "page": 2, "page_size": 20}
 
 
 def test_dashboard_drafts_requires_authentication(client):

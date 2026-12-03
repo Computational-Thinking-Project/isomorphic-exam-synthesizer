@@ -31,6 +31,8 @@ from fastapi import (
     UploadFile,
     status,
 )
+from postgrest import SyncSelectRequestBuilder
+from postgrest.exceptions import APIError
 from postgrest.types import CountMethod
 from starlette.concurrency import run_in_threadpool
 from supabase import Client
@@ -128,6 +130,26 @@ async def create_session(
     return SessionItem(**rows[0])
 
 
+def _session_list_query(
+    db: Client,
+    owner_id: str,
+    status_filter: str | None,
+    *,
+    drafts_only: bool,
+    count_only: bool = False,
+) -> SyncSelectRequestBuilder:
+    query = (
+        db.table("exam_sessions")
+        .select("id" if count_only else "*", count=CountMethod.exact, head=count_only)
+        .eq("user_id", owner_id)
+    )
+    if drafts_only:
+        query = query.not_.in_("status", ["approved", "exported"]).is_("approved_at", "null")
+    if status_filter:
+        query = query.eq("status", status_filter)
+    return query
+
+
 @router.get(
     "",
     response_model=DashboardDraftListResponse | SessionListResponse,
@@ -147,31 +169,32 @@ async def list_sessions(
     ),
 ) -> DashboardDraftListResponse | SessionListResponse:
     """List sessions for the current owner, optionally limited to Dashboard drafts."""
-    if bucket == "drafts":
+    drafts_only = bucket == "drafts"
+    if drafts_only:
         require_exam_bank_rehearsal()
-
-    query = (
-        db.table("exam_sessions")
-        .select("*", count=CountMethod.exact)
-        .eq("user_id", current_user.id)
-    )
-    if bucket == "drafts":
-        query = query.not_.in_("status", ["approved", "exported"]).is_("approved_at", "null")
-
-    if status_filter:
-        query = query.eq("status", status_filter)
 
     start = (page - 1) * page_size
     end = start + page_size - 1
 
-    query = query.order("created_at", desc=True)
-    if bucket == "drafts":
+    query = _session_list_query(
+        db, current_user.id, status_filter, drafts_only=drafts_only,
+    ).order("created_at", desc=True)
+    if drafts_only:
         query = query.order("id", desc=True)
-    result = query.range(start, end).execute()
+    try:
+        result = query.range(start, end).execute()
+    except APIError as exc:
+        if not drafts_only or exc.code != "PGRST103":
+            raise
+        # A removed draft can make the requested page disappear. Recount the same
+        # filtered set without the invalid range so the Dashboard can recover.
+        result = _session_list_query(
+            db, current_user.id, status_filter, drafts_only=True, count_only=True,
+        ).execute()
 
     rows = cast(List[dict[str, Any]], result.data or [])
 
-    if bucket == "drafts":
+    if drafts_only:
         response.headers["Cache-Control"] = "private, no-store"
         if result.count is None:
             raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Draft count is unavailable")
