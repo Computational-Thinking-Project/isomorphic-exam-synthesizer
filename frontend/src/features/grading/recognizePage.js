@@ -82,41 +82,52 @@ export function recognizePage(cv, pixels, template, page) {
     if (!found) return null;
     const scale = 6;
     const [width, height] = template.page_mm.map((mm) => mm * scale);
-    const target = own(cv.matFromArray(4, 1, cv.CV_32FC2,
-      corners.flatMap((corner) => template.markers.centers_mm[corner].map((mm) => mm * scale))));
-    const normalized = own(new cv.Mat());
     const [ox, oy] = template.orientation_marker.center_mm.map((mm) => mm * scale);
     const orientationRadius = template.orientation_marker.width_mm * scale * 0.37;
+    const end = Math.round(template.orientation_marker.height_mm * scale * 0.38);
+    const reach = Math.round(orientationRadius * 1.85);
+    const markerWidth = reach * 2 + 1;
+    const marker = own(new cv.Mat());
+    function targetAt(left, top) {
+      const points = corners.flatMap((corner) => {
+        const [x, y] = template.markers.centers_mm[corner];
+        return [x * scale - left, y * scale - top];
+      });
+      return own(cv.matFromArray(4, 1, cv.CV_32FC2, points));
+    }
+    const markerTarget = targetAt(ox - reach, oy - end);
     const validRotations = [];
-    function warp(rotation) {
+    function warp(rotation, target, output, size) {
       const source = cv.matFromArray(4, 1, cv.CV_32FC2,
         corners.flatMap((_, i) => found[(rotation + i) % 4]));
       let transform;
       try {
         transform = cv.getPerspectiveTransform(source, target);
-        cv.warpPerspective(gray, normalized, transform, new cv.Size(width, height),
+        cv.warpPerspective(gray, output, transform, size,
           cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(255));
       } finally {
         transform?.delete();
         source.delete();
       }
     }
+    // Try each rotation on the orientation bar crop, then normalize the full sheet once.
+    const markerSize = new cv.Size(markerWidth, end * 2 + 1);
     for (let rotation = 0; rotation < 4; rotation++) {
-      warp(rotation);
+      warp(rotation, markerTarget, marker, markerSize);
       // Require a dark bar with paper on both sides of its short axis.
-      const mid = normalized.data[oy * width + ox];
-      const end = Math.round(template.orientation_marker.height_mm * scale * 0.38);
-      const reach = Math.round(orientationRadius * 1.85);
-      const upper = normalized.data[(oy - end) * width + ox];
-      const lower = normalized.data[(oy + end) * width + ox];
-      const left = normalized.data[oy * width + ox - reach];
-      const right = normalized.data[oy * width + ox + reach];
+      const middleRow = end * markerWidth;
+      const mid = marker.data[middleRow + reach];
+      const upper = marker.data[reach];
+      const lower = marker.data[2 * middleRow + reach];
+      const left = marker.data[middleRow];
+      const right = marker.data[middleRow + markerWidth - 1];
       if (Math.max(mid, upper, lower) < 90 && Math.min(left, right) > 150) {
         validRotations.push(rotation);
       }
     }
     if (validRotations.length !== 1) return null;
-    warp(validRotations[0]);
+    const normalized = own(new cv.Mat());
+    warp(validRotations[0], targetAt(0, 0), normalized, new cv.Size(width, height));
     const printedRadius = template.bubble_radius_mm * scale;
     function visibleRow(row) {
       return Object.values(row.bubbles).filter(([xMm, yMm]) => {
