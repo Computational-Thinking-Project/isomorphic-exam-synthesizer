@@ -259,4 +259,9 @@ def render_exam_header(
         )
     if config.answer_sheet == "written_boxes":
         parts.append(_written_boxes(question_count))
+    elif config.answer_sheet == "omr_bubbles":
+        parts.append(
+            '#align(center)[#text(style: "italic")[Thí sinh tô đáp án vào '
+            "phiếu trả lời trắc nghiệm phát kèm đề.]]\n#v(6pt)"
+        )
     return "\n".join(parts) + "\n#v(6pt)\n"
