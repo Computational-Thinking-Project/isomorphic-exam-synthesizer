@@ -87,10 +87,10 @@ BANK = [
         r"Theo Vi-ét, $x_1 + x_2 = 5$.",
     ),
     (
-        r"Hàm số $y = 2x + 1$ đồng biến trên",
-        r"$\mathbb{R}$",
-        (r"$(0; +\infty)$", r"$(-\infty; 0)$", "Không có khoảng nào"),
-        r"Hệ số góc $2 > 0$.",
+        r"Hệ số góc của đường thẳng $y = 2x + 1$ là",
+        r"$2$",
+        (r"$1$", r"$-2$", r"$rac{1}{2}$"),
+        r"Đường thẳng $y = ax + b$ có hệ số góc $a = 2$.",
     ),
     (r"Thể tích khối lập phương cạnh $2$ là", r"$8$", (r"$4$", r"$6$", r"$12$"), r"$V = a^3 = 8$."),
     (

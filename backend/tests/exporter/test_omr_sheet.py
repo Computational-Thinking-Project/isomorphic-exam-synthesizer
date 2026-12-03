@@ -69,6 +69,27 @@ def test_bubbles_do_not_overlap_and_stay_inside_the_markers():
     assert template["page_mm"] == list(PAGE_MM)
 
 
+def _box(center, width, height):
+    (x, y) = center
+    return x - width / 2, y - height / 2, x + width / 2, y + height / 2
+
+
+def test_orientation_marker_is_under_the_top_right_marker_and_clear_of_bubbles():
+    template = omr_template(20)
+    bar = template["orientation_marker"]
+    assert bar == {"center_mm": [196.0, 30.0], "width_mm": 8.0, "height_mm": 12.0}
+    x0, y0, x1, y1 = _box(bar["center_mm"], bar["width_mm"], bar["height_mm"])
+    mx0, my0, mx1, my1 = _box(template["markers"]["centers_mm"]["top_right"], MARKER_MM, MARKER_MM)
+    assert (x0, x1) == (mx0, mx1) and y0 - my1 == 6.0  # same column, 6 mm gap
+    assert x1 <= PAGE_MM[0] - 5 and y1 <= PAGE_MM[1]
+    # Not a square, so it cannot be mistaken for a corner marker.
+    assert bar["height_mm"] / bar["width_mm"] >= 1.5
+    for _, (x, y) in iter_bubbles(template):
+        gap_x = max(x0 - x, x - x1, 0)
+        gap_y = max(y0 - y, y - y1, 0)
+        assert math.hypot(gap_x, gap_y) >= BUBBLE_RADIUS_MM + 3
+
+
 @pytest.mark.parametrize("count", [0, 21, True, 2.0])
 def test_question_count_is_bounded(count):
     with pytest.raises(ValueError):
@@ -173,6 +194,14 @@ def _ink(image: np.ndarray, center_mm, radius_mm: float) -> float:
     return float(1 - image[disc].mean() / 255)
 
 
+def _rect_ink(image: np.ndarray, x0: float, y0: float, x1: float, y1: float) -> float:
+    """Mean darkness in a rectangle given in mm."""
+    scale = PPI / 25.4
+    box = image[round(y0 * scale) : round(y1 * scale), round(x0 * scale) : round(x1 * scale)]
+    assert box.size > 0
+    return float(1 - box.mean() / 255)
+
+
 def _ink_centroid_mm(image: np.ndarray, center_mm, radius_mm: float) -> tuple[float, float]:
     """Ink-weighted centre (darker pixels weigh more) in a disc around a point, in mm.
 
@@ -208,6 +237,23 @@ def test_rendered_page_matches_the_template(tmp_path):
 
     for center in template["markers"]["centers_mm"].values():
         assert _ink(image, center, MARKER_MM / 2 - 1) > 0.95
+
+    # Orientation bar: solid inside, white around it, and nothing like it at the three
+    # places it would appear if the page were mirrored or turned 180°.
+    bar = template["orientation_marker"]
+    (bx, by), bw, bh = bar["center_mm"], bar["width_mm"], bar["height_mm"]
+    x0, y0, x1, y1 = _box((bx, by), bw, bh)
+    assert _rect_ink(image, x0 + 0.7, y0 + 0.7, x1 - 0.7, y1 - 0.7) > 0.95
+    for strip in (
+        (x0 - 1.5, y0, x0 - 0.5, y1),
+        (x1 + 0.5, y0, x1 + 1.5, y1),
+        (x0, y0 - 1.5, x1, y0 - 0.5),
+        (x0, y1 + 0.5, x1, y1 + 1.5),
+    ):
+        assert _rect_ink(image, *strip) < 0.05, strip
+    width, height = PAGE_MM
+    for cx, cy in ((width - bx, by), (bx, height - by), (width - bx, height - by)):
+        assert _rect_ink(image, *_box((cx, cy), bw, bh)) < 0.05, (cx, cy)
 
     expected = {f"student_id:{i}:{d}" for i, d in enumerate(FILLS["student_id"])}
     expected |= {f"exam_code:{i}:{d}" for i, d in enumerate(FILLS["exam_code"])}

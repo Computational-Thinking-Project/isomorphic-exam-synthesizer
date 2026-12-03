@@ -1,6 +1,6 @@
 # Phiếu trả lời trắc nghiệm cho chấm trên web (EXT-03 → #123)
 
-Trạng thái: **đề xuất**, mẫu `ext03-omr-a4-v1`. Đây là đầu vào I-EXT-04 cho bộ đọc phiếu trên web ở [#123](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/123). Nhóm đã đổi từ TNMaker sang chấm trực tiếp trên web, nên phiếu do EXT-03 thiết kế và giao kèm thông số.
+Trạng thái: **đề xuất**, mẫu `ext03-omr-a4-v2`. Đây là đầu vào I-EXT-04 cho bộ đọc phiếu trên web ở [#123](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/123). Nhóm đã đổi từ TNMaker sang chấm trực tiếp trên web, nên phiếu do EXT-03 thiết kế và giao kèm thông số.
 
 `omr_bubbles` vẫn đóng cho request (`422 ERR_EXPORT_OMR_UNAVAILABLE`) cho tới khi có lượt in, tô, scan và đọc thật, đối chiếu với đáp án.
 
@@ -10,6 +10,7 @@ Trạng thái: **đề xuất**, mẫu `ext03-omr-a4-v1`. Đây là đầu vào 
 - Phiếu không in sẵn mã đề. Thí sinh tô mã đề, nên một mẫu dùng chung cho mọi mã đề có cùng số câu.
 - Thành phần:
   - 4 ô vuông đen 8 mm ở 4 góc để định vị;
+  - 1 thanh đen 8 × 12 mm ngay dưới ô góc trên phải, cách 6 mm, để xác định chiều phiếu. Bốn ô vuông đối xứng nên tự chúng không phân biệt được phiếu bị xoay 180°;
   - số báo danh 6 chữ số: mỗi chữ số một cột, mỗi cột 10 ô `0`–`9`, phía trên có ô để viết số;
   - mã đề 3 chữ số, khớp miền `101`–`999`;
   - câu `01`–`10` ở cột trái, `11`–`20` ở cột phải, mỗi câu 4 ô `A B C D`. Chỉ in đúng số câu của đề.
@@ -22,6 +23,7 @@ Code: [`backend/app/services/exporter/omr_sheet.py`](../../backend/app/services/
 - Đơn vị mm, gốc ở góc trên trái, trục y hướng xuống. Mỗi ô được cho bằng tọa độ tâm.
 - `page_mm`: `[210, 297]`.
 - `markers.centers_mm`: `top_left [14, 14]`, `top_right [196, 14]`, `bottom_left [14, 283]`, `bottom_right [196, 283]`; `markers.size_mm` = 8.
+- `orientation_marker`: `center_mm [196, 30]`, `width_mm` 8, `height_mm` 12. Chỉ có ở góc trên phải; ba vị trí đối xứng của nó trên trang để trắng.
 - `bubble_radius_mm`: 2.4.
 - `student_id.columns` và `exam_code.columns`: danh sách cột đọc từ trái sang phải. Mỗi cột là 10 mục `{value: "0"…"9", center_mm}`, mỗi cột tô một ô.
 - `answers`: `{question_no, bubbles: {A, B, C, D: center_mm}}` theo số câu in trên đề, đúng `question_no` mà API chấm của #123 nhận.
@@ -30,11 +32,12 @@ Ví dụ rút gọn (20 câu):
 
 ```json
 {
-  "template_version": "ext03-omr-a4-v1",
+  "template_version": "ext03-omr-a4-v2",
   "units": "mm",
   "origin": "top_left",
   "page_mm": [210.0, 297.0],
   "markers": {"size_mm": 8.0, "centers_mm": {"top_left": [14.0, 14.0], "top_right": [196.0, 14.0], "bottom_left": [14.0, 283.0], "bottom_right": [196.0, 283.0]}},
+  "orientation_marker": {"center_mm": [196.0, 30.0], "width_mm": 8.0, "height_mm": 12.0},
   "bubble_radius_mm": 2.4,
   "question_count": 20,
   "student_id": {"digits": 6, "columns": [[{"value": "0", "center_mm": [32.0, 76.0]}, "…"], "…"]},
@@ -46,6 +49,7 @@ Ví dụ rút gọn (20 câu):
 ## Cách bộ đọc dùng (gợi ý cho #123)
 
 1. Tìm 4 ô định vị trên ảnh trang, rồi tính phép biến đổi phối cảnh từ `markers.centers_mm` sang tọa độ ảnh.
+   Thử 4 chiều 0/90/180/270° và chỉ nhận chiều đặt thanh định hướng đúng `orientation_marker` (vùng đậm) và ba vị trí đối xứng còn lại trắng. Không chiều nào hoặc nhiều hơn một chiều khớp thì không chấm trang đó và báo để giáo viên xử lý.
 2. Với mỗi ô, đo độ đậm trong vòng tròn bán kính khoảng `bubble_radius_mm − 0.5` quanh tâm đã biến đổi.
 3. Ánh xạ sang trạng thái của API chấm: một ô đậm rõ là `SINGLE_MARK`; không ô nào là `BLANK`; nhiều ô đậm là `MULTIPLE_MARKS`; ô ở mức lưng chừng (tô mờ, tẩy) là `AMBIGUOUS`. Với SBD và mã đề, cột thiếu hoặc thừa ô tô thì trả `null` để giáo viên sửa. Ngưỡng cụ thể chốt sau lượt scan thật.
 
@@ -57,6 +61,7 @@ Ví dụ rút gọn (20 câu):
   - `omr_bubbles` vẫn bị chặn với request; phiếu nằm sau phần đề, trước phần giáo viên.
 - Test chạy Typst: render một phiếu tô sẵn ra PNG ở 100 ppi, đo pixel tại tọa độ trong JSON.
   - Ô định vị và ô đã tô phải đậm; ô trống phải nhạt.
+  - Thanh định hướng đậm bên trong, có viền trắng quanh nó, và ba vị trí đối xứng của nó (lật ngang, lật dọc, xoay 180°) đều trắng.
   - Tâm mực của từng ô phải lệch dưới 0,3 mm so với JSON.
   - Đã thử dịch các ô trên trang in 0,4 mm thì test fail.
 
@@ -65,3 +70,4 @@ Ví dụ rút gọn (20 câu):
 - In thật, tô bút chì, scan bằng điện thoại và máy scan; xoay, nghiêng; tô mờ, tẩy; tỷ lệ in khác 100%.
 - Bộ đọc trên web: #123 chưa có phần này.
 - Tổ hợp mã đề và số câu ghi vào I-EXT-04 sau lượt thử.
+- Kích thước và vị trí thanh định hướng là đề xuất, chưa thử trên giấy thật.

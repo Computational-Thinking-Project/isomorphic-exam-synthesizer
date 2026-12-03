@@ -1,7 +1,7 @@
 """EXT-03 I-EXT-04: the bubble answer sheet and its geometry for web grading (#123).
 
 The group grades on the web: the browser renders each scanned page, finds the four
-corner markers and reads the bubbles, then posts the marks to the grading API
+corner markers and the orientation bar, and reads the bubbles, then posts the marks to the grading API
 (``docs/api/exam-grading.md``). This module owns the sheet. One set of numbers
 (:func:`omr_template`) drives both the printed Typst page and the JSON template
 the reader uses, so the two cannot drift apart.
@@ -16,7 +16,7 @@ printed, filled and scanned sheet is recorded under I-EXT-04.
 
 from typing import Any, Iterable, Mapping
 
-OMR_TEMPLATE_VERSION = "ext03-omr-a4-v1"
+OMR_TEMPLATE_VERSION = "ext03-omr-a4-v2"
 PAGE_MM = (210.0, 297.0)
 MARKER_MM = 8.0
 MARKERS = {
@@ -25,6 +25,10 @@ MARKERS = {
     "bottom_left": (14.0, 283.0),
     "bottom_right": (196.0, 283.0),
 }
+# The four square markers are symmetric, so on their own a sheet scanned upside down
+# looks the same. One solid bar under the top-right marker (6 mm gap) fixes the
+# orientation: the reader accepts the rotation that puts it there and nowhere else.
+ORIENTATION_MARKER = {"center_mm": (196.0, 30.0), "width_mm": 8.0, "height_mm": 12.0}
 BUBBLE_RADIUS_MM = 2.4
 STUDENT_ID_DIGITS = 6
 EXAM_CODE_DIGITS = 3
@@ -74,6 +78,11 @@ def omr_template(question_count: int) -> dict[str, Any]:
         "markers": {
             "size_mm": MARKER_MM,
             "centers_mm": {name: list(center) for name, center in MARKERS.items()},
+        },
+        "orientation_marker": {
+            "center_mm": list(ORIENTATION_MARKER["center_mm"]),
+            "width_mm": ORIENTATION_MARKER["width_mm"],
+            "height_mm": ORIENTATION_MARKER["height_mm"],
         },
         "bubble_radius_mm": BUBBLE_RADIUS_MM,
         "question_count": question_count,
@@ -147,6 +156,9 @@ def render_omr_sheet(
                 f"rect(width: {MARKER_MM}mm, height: {MARKER_MM}mm, fill: black)",
             )
         )
+    orientation = template["orientation_marker"]
+    (ox, oy), ow, oh = orientation["center_mm"], orientation["width_mm"], orientation["height_mm"]
+    parts.append(_at(ox - ow / 2, oy - oh / 2, f"rect(width: {ow}mm, height: {oh}mm, fill: black)"))
 
     parts.append(
         _label(
