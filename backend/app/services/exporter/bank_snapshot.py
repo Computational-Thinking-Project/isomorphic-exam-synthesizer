@@ -34,7 +34,7 @@ from app.services.exporter.bundle_models import (
 )
 from app.services.exporter.print_layout import ExamMetadata
 from app.services.exporter.snapshot_common import LOCKED_STATUSES, valid_timestamp
-from app.services.exporter.snapshot_provenance import is_empty
+from app.services.exporter.snapshot_provenance import is_empty, is_missing_solution
 
 PUBLIC_CODE = re.compile(r"^[0-9]{3}$")
 PUBLIC_CODE_MIN, PUBLIC_CODE_MAX = 101, 999
@@ -133,12 +133,15 @@ def _question(
     solution = q["solution_md"]
     if solution is not None and not isinstance(solution, str):
         raise _invalid(f"{where}: lời giải không hợp lệ")
-    if is_empty(solution):
-        # Empty solutions need R09 evidence from the internal verifier (G2);
-        # a flag inside the payload is never trusted.
+    missing = is_missing_solution(solution)
+    if missing:
+        # A blank or the Q06 placeholder needs R09 evidence from the internal
+        # verifier (G2); a flag inside the payload is never trusted. The
+        # placeholder is kept verbatim, like the G2 builder; only blanks become "".
         if qid not in verified_empty:
             raise _invalid(f"{where}: thiếu lời giải chưa có bằng chứng R09")
-        solution = ""
+        if is_empty(solution):
+            solution = ""
     try:
         question = DisplayQuestion.model_validate(
             {
@@ -150,7 +153,7 @@ def _question(
                 "solution_md": solution,
                 "status": "approved",
             },
-            context={"verified_empty_solution_ids": {UUID(qid)} if not solution else set()},
+            context={"verified_empty_solution_ids": {UUID(qid)} if missing else set()},
         )
     except ValidationError as exc:
         names = sorted({str(err["loc"][0]) if err["loc"] else "?" for err in exc.errors()})

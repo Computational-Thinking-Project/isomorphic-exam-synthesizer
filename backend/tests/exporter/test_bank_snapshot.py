@@ -20,6 +20,7 @@ from app.services.exporter.export_pipeline import build_compiled_bundle
 from app.services.exporter.print_layout import parse_export_config
 from app.services.exporter.snapshot_adapter import load_export_source
 from app.services.exporter.snapshot_builder import build_approved_snapshot
+from app.services.exporter.snapshot_provenance import SOLUTION_PLACEHOLDER
 
 BANK_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 OTHER_USER = "77777777-7777-4777-8777-777777777777"
@@ -248,10 +249,25 @@ def test_empty_solution_needs_r09_evidence(solution):
     revalidate_snapshot(bank.snapshot)  # verified-empty capability survives
 
 
-def test_placeholder_text_is_not_empty_here():
-    # Placeholder detection belongs to the R09 verifier (G2); the builder keeps text.
+def test_placeholder_needs_r09_evidence_and_is_kept_verbatim():
+    # G2 contract: the Q06 placeholder counts as a missing solution, needs the
+    # verified capability and stays verbatim so snapshot identity does not change.
     data = payload()
-    data["versions"][0]["questions"][0]["solution_md"] = "Không có lời giải cho câu hỏi này."
+    question = data["versions"][0]["questions"][0]
+    question["solution_md"] = SOLUTION_PLACEHOLDER
+    with pytest.raises(ReviewDomainException) as exc:
+        build_bank_snapshot(session_row(), [snap_row(data)])
+    assert code_of(exc) == (409, "ERR_EXPORT_SNAPSHOT_INVALID")
+    qid = question["version_question_id"]
+    bank = build_bank_snapshot(session_row(), [snap_row(data)], verified_empty_ids=frozenset({qid}))
+    kept = next(x for v in bank.snapshot.versions for x in v.questions if str(x.id) == qid)
+    assert kept.solution_md == SOLUTION_PLACEHOLDER
+    revalidate_snapshot(bank.snapshot)
+
+
+def test_ordinary_text_mentioning_no_solution_is_a_solution():
+    data = payload()
+    data["versions"][0]["questions"][0]["solution_md"] = "Không có lời giải ngắn; xem SGK."
     build_bank_snapshot(session_row(), [snap_row(data)])
 
 
