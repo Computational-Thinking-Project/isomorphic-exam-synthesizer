@@ -1,3 +1,13 @@
+## EXT-04 Dashboard draft consumer — 03/12/2026
+
+Hùng consumes Q-BANK-01 from #133 `804b171` behind the existing default-off Bank
+gate: owner-scoped draft pagination, server-projected management names and sparse
+rename by session ID. F133-01 uses one bounded page correction; uncertain rename
+requires an explicit reread without automatic PATCH replay. Printed title and
+append destination retain their existing meanings. The Paper Atelier integration
+preserves the gate-off MVP flow. No migration, deployment or gate activation.
+See [consumer plan and evidence limits](tasks/EXT04_BANK_PLAN.md).
+
 ## EXT-04 Preview caller handover — 29/11/2026
 
 Hùng implemented the Preview/Finalize consumer and F-018 receipt recovery on base
@@ -7,6 +17,50 @@ write cutover is still pending at #114 `d70e6ff`. The frontend gate
 cutover is verified. This change does not deploy migrations or enable an EXT writer.
 See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
 [Q05 handover request](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7258020750).
+## EXT-03 — Contract Export: legacy identity, replay và R09 — 02/12/2026
+
+- Gói của lượt MVP giữ key theo packager version đã ghi lúc migration, không tính lại theo runtime. Thiếu ánh xạ thì fail closed; phục hồi giữ đúng key đó.
+- Request có `config` luôn là identity `configured`. Replay gói mặc định gửi không body; gói có cấu hình gửi lại `effective_config` đã lưu.
+- Nhiều dòng ledger cho cùng một revision: ánh xạ legacy chọn đúng một dòng theo thứ tự cố định; không chọn được thì fail closed. Phục hồi gói cũ dùng key đã lưu; `POST` lại là request mới và chỉ ra cùng key khi input identity không đổi.
+- Tách hành vi W4 hiện tại (placeholder in nguyên văn) với chính sách G2 (#132): placeholder là thiếu lời giải, cần provenance R09, in nhãn `Chưa có lời giải`; nội dung lưu và revision không đổi. Chưa triển khai. [Contract](api/private-export-contract.md#legacy-identity-across-packager-versions-f113-01) · [M2 EXT-03](tasks/EXT-03.md#8-cập-nhật-0212)
+
+---
+
+## DEC-EXT04-002 — Giới hạn thời lượng ghi qua Settings — 02/12/2026
+
+- **Quyết định F02.** Đầu vào Settings PATCH nhận số nguyên từ `1` đến `9007199254740991` hoặc `null`. Trường vắng giữ giá trị cũ.
+- **Tương thích.** GET và response PATCH giữ được thời lượng legacy vượt trần. Phạm vi thay đổi giới hạn ở validation của API Settings. [Contract API](api/exam-settings-contract.md) · [Quyết định trên #119](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/119#discussion_r4758130311)
+## PR128 CI frontend và SVG runtime LF - 02/12/2026
+
+- Căn cứ: feedback Duy F128-03 và Bội Anh F128-01 trên PR #128. Job frontend trước đây chỉ build, dù tên có Lint; kết quả xanh không xác minh frontend tests.
+- Bổ sung lint và full frontend suite trên Linux; thêm job Windows Node 22 kiểm byte/hash runtime assets với `core.autocrlf=true`. Rule LF chỉ áp cho SVG runtime dưới `frontend/src/assets/exam-mirror/`; không nới integrity assertions hoặc đổi manifest.
+- Đây là thay đổi cấu hình CI trên nhánh PR, chưa có kết quả Actions cho bản bổ sung trước khi push. Không thay điều kiện approval/merge hoặc quy trình review chung.
+
+## UI v2 S02 Library và motion S01→S02 - 30/11/2026
+
+- Source commit local `fba0260`/`a992604`, fixture `a3d6da9` trên `feat/integrate-ui-walkthrough-v2-stage1`, kiểm từ base `e1f2534`: đưa protected `/dashboard` vào shared Paper Atelier shell, bố cục5/7, folio/menu/account và palette modal. Giữ create/clone/open/detail destination/account guards thật; Statistics/Settings/Help nằm trong drawer.
+- Client dùng query `status` exact đã có trên server. Search có nhãn rõ chỉ tìm trong trang; count/paging theo server, reset All/page1/search sau create/clone/recovery. Không thêm backend hoặc đổi contract mutation/Auth policy.
+- S01→S02 dùng33RGBApose/1100ms, placement/reveal theo epoch và ticket presentation một lần qua OAuth; chỉ verified profile mới redirect. Lazy runtime assets35file9.112.856byte, decode3đồng thời và cleanup/fallback; direct/F5/POP/keyboard/reduced static. Không thêm dependency,93pose hoặc thay source/PREVIEW prototype.
+- [Evidence](tasks/evidence/ui-v2-s02-20261130/README.md):687tests/lint/build1996modules và35asset output hash đạt; native product list/filter/form-cancel và fixture playback/desktop có phạm vi rõ. Live Google/new mutations, Docker, native zoom200/reduced/hidden/full focus/performance và user/Designer acceptance còn pending. Đã commit local theo user, chưa push/merge hoặc GitHub approval.
+
+## UI v2 entry và S01 hiện đáy artwork - 30/11/2026
+
+- `383b941` đưa Paper Atelier S00 vào exact `/`, nối S01 thật ở `/login` qua public shell giữ chung paper/logo. Giữ bootstrap, Google OAuth callback, profile/retry/sign-out và protected routes; verified user vào Dashboard, guest CTA tới Login, Help dùng route hiện có.
+- `b78773d` đồng bộ fit artwork S01 với prototype: chừa32px dưới copy và24px trên đáy host, giảm scale trên desktop thấp để hiện đáy khối giấy và bóng; PREVIEW sinh lại từ source. Không thêm dependency hoặc đổi Auth/backend/asset bytes.
+- [Packet checks và giới hạn](tasks/evidence/ui-v2-s01-bottom-20261130/README.md):660product tests/lint/build,64prototype tests/build/verify142assets đạt; native product3desktop đã kiểm. Native prototype/zoom/live Auth và finding crop nguồn S01-EDGE-01 còn mở; chưa Designer/user acceptance hoặc GitHub approval.
+- [Plan tích hợp](tasks/UI_WALKTHROUGH_V2_INTEGRATION.md) giữ snapshot nhánh, phạm vi và roadmap. Prototype scripts/reviews/plans tiếp tục ignored/local theo quyết định trước; clean-clone tooling chưa được giải quyết trong đợt này. Chỉ commit local, chưa push/merge.
+## DEC-REPORT-001 · Sync the Overleaf report with `docs/report/` (proposed, 02/12/2026)
+
+- **Proposed by:** Tâm (AI-WFox). **Status:** proposed for review; the workflows run only after `OVERLEAF_GIT_TOKEN` is added as a repository secret.
+- **Context.** The course report is written in the Overleaf project "Computational Thinking Project". Overleaf's GitHub Sync would push the whole code base to Overleaf and push directly to `dev`, which the `protect-branch` ruleset (PR + 1 approval) blocks. The team still wants the report versioned next to the code.
+- **Decision.** The report lives in `docs/report/`, with the last imported Overleaf commit in `docs/report-overleaf-base.txt`. Two GitHub Actions workflows use Overleaf's Git integration with a token stored only in the `OVERLEAF_GIT_TOKEN` secret:
+  - `overleaf-pull.yml` (hourly and on demand) copies Overleaf into `docs/report/` and opens or updates the PR `chore/overleaf-report-import` into `dev`. Because PRs opened with `GITHUB_TOKEN` do not trigger `pull_request` workflows, it starts `ci.yml` (now also `workflow_dispatch`) and `docker-ci.yml` on that branch. Nothing is merged automatically.
+  - `overleaf-push.yml` runs when a change to `docs/report/**` lands on `dev`. It applies the repo version on top of the recorded Overleaf base and merges it into Overleaf `master`, so Overleaf edits made in the meantime are kept. On a conflict it fails without pushing; run the import, resolve in its PR, then merge. When content already matches, it pushes nothing, so the two workflows do not loop.
+- **Rules kept.** Every report change still reaches `dev` through a reviewed PR with CI. Only `docs/report/` is sent to Overleaf. The import PR replaces `docs/report/` with the Overleaf version, so edit the report either in Overleaf or through a repo PR, and merge one sync PR at a time.
+- **Impact.** `.github/workflows/overleaf-pull.yml`, `.github/workflows/overleaf-push.yml`, `.github/workflows/ci.yml` (adds `workflow_dispatch`), `scripts/overleaf/clone.sh`, `docs/report/`. Optional repo variable `OVERLEAF_PROJECT_ID` overrides the default project id.
+
+---
+
 ## DEC-PDF-INGESTION-001 · Nhập PDF qua Gemini Flash-Lite
 
 Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho review, chưa rollout.

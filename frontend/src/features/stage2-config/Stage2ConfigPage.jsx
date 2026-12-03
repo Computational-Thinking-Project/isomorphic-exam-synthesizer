@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, SYSTEM_DEFAULT_NUM_VERSIONS } from '../settings/defaultVersionsPreference.js';
@@ -61,6 +61,11 @@ export default function Stage2ConfigPage({
   const params = useParams();
   const sessionId = params.sessionId || params.id;
   const navigate = useNavigate();
+  const {
+    configArrival = false,
+    settleConfigMotion = null,
+    setConfigSurfaceActive = null,
+  } = useOutletContext() || {};
   const userId = useAuthStore((state) => state.user?.id);
 
   const [session, setSession] = useState(null);
@@ -565,6 +570,19 @@ export default function Stage2ConfigPage({
 
   const isPostStage2Locked = ['reviewed', 'approved', 'exported'].includes(session?.status);
   const isFinalExportLocked = ['approved', 'exported'].includes(session?.status);
+  const isS04Surface = Boolean(
+    !isGenerating &&
+      !sessionError &&
+      session?.status !== 'draft' &&
+      !(session?.status === 'failed' && !isGenerating && !isNewRunActive) &&
+      !isPostStage2Locked &&
+      !(['generated', 'partial_generated'].includes(session?.status) && !isNewRunActive)
+  );
+
+  useEffect(() => {
+    setConfigSurfaceActive?.(isS04Surface);
+    return () => setConfigSurfaceActive?.(true);
+  }, [setConfigSurfaceActive, isS04Surface]);
 
   // Xử lý nộp form cấu hình
   async function handleConfigSubmit(payload) {
@@ -790,11 +808,15 @@ export default function Stage2ConfigPage({
   // Giao diện khi đang tải phiên
   if (isLoadingSession) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
-        <Loader2 className="h-10 w-10 animate-spin text-highlight" />
-        <p className="mt-4 text-sm font-medium text-ink">
-          Đang tải thông tin đề thi và cấu trúc Blueprint...
-        </p>
+      <div className="s04-screen" data-config-screen="true">
+        <div className="s04-content">
+          <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
+            <Loader2 className="h-10 w-10 animate-spin text-ink" />
+            <p className="mt-4 text-sm font-medium text-ink">
+              Đang tải thông tin đề thi và cấu trúc Blueprint...
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
@@ -990,6 +1012,24 @@ export default function Stage2ConfigPage({
     ? initialConfig?.n_versions ?? initialConfig?.num_versions
     : session.savedNumVersions;
 
+  if (isS04Surface) {
+    return (
+      <Stage2ConfigCard
+        key={sessionId}
+        session={session}
+        initialConfig={initialConfig}
+        initialNumVersions={savedNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS}
+        onSubmit={handleConfigSubmit}
+        isSubmitting={isSubmittingConfig}
+        error={configError}
+        onBack={() => navigate('/dashboard')}
+        onReturnToStage1={() => navigate(stage1Path(sessionId))}
+        configArrival={Boolean(configArrival)}
+        onOpenConfirmModal={settleConfigMotion}
+      />
+    );
+  }
+
   return (
     <div className="paper-ui min-h-screen bg-canvas text-ink px-4 py-8 sm:px-6 lg:px-8">
       {/* Nút điều hướng phụ trên cùng */}
@@ -1018,7 +1058,7 @@ export default function Stage2ConfigPage({
           <button type="button" onClick={handleCompleteRedirect} className="mt-5 rounded-xl bg-highlight px-4 py-3 font-semibold text-white">Quay lại duyệt câu hỏi</button>
         </section>
       )}
-      {isGenerating ? (
+      {isGenerating && (
         <GenerationProgressView
           sessionId={sessionId}
           sessionTitle={session?.title}
@@ -1052,18 +1092,6 @@ export default function Stage2ConfigPage({
           isRetrying={isRetryingGeneration}
           onComplete={handleCompleteRedirect}
           onBackToDashboard={() => navigate('/dashboard')}
-        />
-      ) : (
-        <Stage2ConfigCard
-          key={sessionId}
-          session={session}
-          initialConfig={initialConfig}
-          initialNumVersions={savedNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS}
-          onSubmit={handleConfigSubmit}
-          isSubmitting={isSubmittingConfig}
-          error={configError}
-          onBack={() => navigate('/dashboard')}
-          onReturnToStage1={() => navigate(stage1Path(sessionId))}
         />
       )}
     </div>

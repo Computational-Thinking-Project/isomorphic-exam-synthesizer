@@ -57,7 +57,11 @@ export class DOMElement extends DOMNode {
   constructor(tagName) {
     super(1, tagName.toUpperCase());
     this.tagName = tagName.toUpperCase();
-    this.style = {};
+    this.style = {
+      setProperty(name, value) { this[name] = String(value); },
+      getPropertyValue(name) { return this[name] ?? ''; },
+      removeProperty(name) { const previous = this[name] ?? ''; delete this[name]; return previous; },
+    };
     this.attributes = {};
     this.listeners = {};
     this._value = '';

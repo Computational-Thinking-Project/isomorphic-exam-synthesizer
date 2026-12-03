@@ -83,7 +83,9 @@ export async function getSessionDetail(sessionId, { signal } = {}) {
 export async function listSessions({
     page = 1,
     pageSize = 20,
+    status,
     signal,
+    bucket,
 } = {}) {
     if (
         !Number.isInteger(page) ||
@@ -95,10 +97,18 @@ export async function listSessions({
         throw new Error('Trang hoặc kích thước trang không hợp lệ.');
     }
 
+    const allowedStatuses = bucket === 'drafts' ? ['draft', 'reviewed'] : ['draft', 'approved', 'exported'];
+    if (status !== undefined && !allowedStatuses.includes(status)) {
+        throw new Error('Bộ lọc trạng thái không hợp lệ.');
+    }
+
+    if (bucket !== undefined && bucket !== 'drafts') throw new Error('Nhóm phiên không hợp lệ.');
     const { data } = await api.get('/sessions', {
         params: {
             page,
             page_size: pageSize,
+            ...(bucket === undefined ? {} : { bucket }),
+            ...(status === undefined ? {} : { status }),
         },
         signal,
     });
@@ -107,6 +117,9 @@ export async function listSessions({
         !data ||
         !Array.isArray(data.items) ||
         !data.items.every(isSessionItem) ||
+        (bucket === 'drafts' && !data.items.every((item) =>
+            typeof item.display_name === 'string' && item.display_name.trim() !== ''
+            && !['approved', 'exported'].includes(item.status) && !item.approved_at)) ||
         !Number.isInteger(data.total) ||
         data.total < 0 ||
         data.page !== page ||
@@ -118,6 +131,16 @@ export async function listSessions({
     }
 
     return data;
+}
+
+export async function renameDraft(sessionId, name, { signal } = {}) {
+    if (typeof sessionId !== 'string' || !sessionId.trim()) throw new Error('Phiên không hợp lệ.');
+    const value = name === null ? null : typeof name === 'string' ? name.trim().normalize('NFC') : '';
+    if (value !== null && (!value || [...value].length > 255)) throw new Error('Tên quản lý phải có từ 1 đến 255 ký tự.');
+    // The PATCH response is DraftMetadataState, not SessionItem. Reread the list
+    // to obtain the authoritative management name; never rewrite printed title.
+    await api.patch(`/sessions/${encodeURIComponent(sessionId.trim())}/metadata`,
+        { new_display_name: value }, { signal, authReplay: false });
 }
 
 export async function cloneSession(sessionId, title) {
@@ -146,6 +169,56 @@ export async function cloneSession(sessionId, title) {
             'Phản hồi nhân bản không hợp lệ. '
             + 'Hãy kiểm tra lại danh sách trước khi thử lại.',
         );
+    }
+
+    return data;
+}
+
+export async function updateSession(sessionId, updates = {}, { signal } = {}) {
+    if (
+        typeof sessionId !== 'string' || !sessionId.trim() ||
+        sessionId.trim().toLowerCase() === 'new'
+    ) {
+        throw new Error('Phiên cần cập nhật không hợp lệ.');
+    }
+    if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
+        throw new Error('Thông tin cập nhật phiên không hợp lệ.');
+    }
+
+    const payload = {};
+    if (updates.title !== undefined) {
+        const trimmedTitle = typeof updates.title === 'string' ? updates.title.trim() : '';
+        if (!trimmedTitle || [...trimmedTitle].length > 255) {
+            throw new Error('Tiêu đề phiên phải có từ 1 đến 255 ký tự.');
+        }
+        payload.title = trimmedTitle;
+    }
+    if (updates.subject !== undefined) {
+        if (typeof updates.subject !== 'string' || [...updates.subject.trim()].length > 100) {
+            throw new Error('Môn học phải là văn bản, tối đa 100 ký tự.');
+        }
+        payload.subject = updates.subject.trim();
+    }
+    if (updates.grade !== undefined) {
+        if (!Number.isInteger(updates.grade) || updates.grade < 1 || updates.grade > 12) {
+            throw new Error('Khối lớp phải là số nguyên từ 1 đến 12.');
+        }
+        payload.grade = updates.grade;
+    }
+
+    if (Object.keys(payload).length === 0) {
+        throw new Error('Không có thông tin cần cập nhật.');
+    }
+
+    const id = sessionId.trim();
+    const { data } = await api.patch(
+        `/sessions/${encodeURIComponent(id)}`,
+        payload,
+        { signal },
+    );
+
+    if (!isSessionMetadata(data) || data.id.toLowerCase() !== id.toLowerCase()) {
+        throw new Error('Phản hồi cập nhật phiên không hợp lệ. Vui lòng đọc lại phiên.');
     }
 
     return data;

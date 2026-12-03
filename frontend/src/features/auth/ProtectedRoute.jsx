@@ -1,10 +1,11 @@
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { useAuthStore } from './authStore.js';
 
 export default function ProtectedRoute({ profileState }) {
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
   const location = useLocation();
+  const parentContext = useOutletContext();
 
   if (status === 'checking') {
     return (
@@ -49,5 +50,5 @@ export default function ProtectedRoute({ profileState }) {
     );
   }
 
-  return <Outlet />;
+  return <Outlet context={parentContext} />;
 }

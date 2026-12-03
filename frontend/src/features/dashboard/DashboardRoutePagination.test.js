@@ -49,7 +49,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     });
   });
 
-  async function mountDashboard(totalItems = 25) {
+  async function mountDashboard(totalItems = 25, loadResponse, bankEnabled = false) {
     const container = document.createElement('div');
     const root = createRoot(container);
 
@@ -58,6 +58,8 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
         const page = config.params?.page || 1;
         const pageSize = config.params?.page_size || 20;
         listCalls.push({ page, pageSize, config });
+
+        if (loadResponse) return loadResponse(config);
 
         const startIndex = (page - 1) * pageSize;
         const items = [];
@@ -85,7 +87,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
         React.createElement(
           MemoryRouter,
           { initialEntries: ['/dashboard'] },
-          React.createElement(DashboardRoute),
+          React.createElement(DashboardRoute, { bankEnabled }),
         ),
       );
       // Wait for initial session loading
@@ -163,9 +165,66 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       );
       assert.equal(createButtons.length, 1);
       assert.equal(dashboard.container.querySelector('select'), null);
-      assert.equal(dashboard.container.querySelector('input'), null);
+      assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm trong trang này');
       await dashboard.unmount();
     }
+  });
+
+  it('Q-BANK-01 uses server draft bucket and management names, not printed titles', async () => {
+    const dashboard = await mountDashboard(2, (config) => ({ status: 200, headers: {}, config,
+      data: { items: [createSampleSession('a', 'Tiêu đề in A'), createSampleSession('b', 'Tiêu đề in B')]
+        .map((row) => ({ ...row, display_name: 'Tên quản lý trùng' })), total: 2, page: 1, page_size: 20 },
+    }), true);
+    assert.equal(listCalls[0].config.params.bucket, 'drafts');
+    assert.equal(dashboard.container.querySelectorAll('.library-title').length, 2);
+    assert.equal(dashboard.container.querySelectorAll('.library-title')[0].textContent, 'Tên quản lý trùng');
+    assert.ok(!dashboard.container.textContent.includes('Đã chốt'));
+    await dashboard.unmount();
+  });
+
+  it('F133-01 corrects a positive-total out-of-range page once', async () => {
+    const dashboard = await mountDashboard(61, (config) => {
+      const page = config.params.page;
+      const total = page === 1 ? 61 : page === 2 ? 1 : 0;
+      return { status: 200, headers: {}, config, data: {
+        items: page === 1 ? [{ ...createSampleSession('a', 'In'), display_name: 'Nháp' }] : [],
+        total, page, page_size: 20,
+      } };
+    }, true);
+    await dashboard.clickNext();
+    await act(async () => { await new Promise((done) => setTimeout(done, 60)); });
+    assert.deepEqual(listCalls.map((call) => call.page), [1, 2, 1]);
+    await dashboard.unmount();
+  });
+
+  it('F133-01 stops when the list shrinks again during automatic recovery', async () => {
+    let shrinking = false;
+    const dashboard = await mountDashboard(61, (config) => {
+      const page = config.params.page;
+      if (page === 4) shrinking = true;
+      const total = !shrinking ? 61 : page === 4 ? 41 : 21;
+      return { status: 200, headers: {}, config, data: { items: [], total, page, page_size: 20 } };
+    }, true);
+    await dashboard.clickNext();
+    await dashboard.clickNext();
+    await dashboard.clickNext();
+    await act(async () => { await new Promise((done) => setTimeout(done, 60)); });
+    assert.deepEqual(listCalls.map((call) => call.page), [1, 2, 3, 4, 3]);
+    assert.ok(dashboard.container.querySelector('[role="alert"]'));
+    await dashboard.unmount();
+  });
+
+  it('F133-01 total zero shows empty state without automatic page-one fetch', async () => {
+    const dashboard = await mountDashboard(21, (config) => {
+      const page = config.params.page;
+      return { status: 200, headers: {}, config, data: { items: page === 1
+        ? [{ ...createSampleSession('a', 'In'), display_name: 'Nháp' }] : [],
+      total: page === 1 ? 21 : 0, page, page_size: 20 } };
+    }, true);
+    await dashboard.clickNext();
+    assert.deepEqual(listCalls.map((call) => call.page), [1, 2]);
+    assert.equal(dashboard.getPaginationElements().nav, null);
+    await dashboard.unmount();
   });
 
   it('F01: Có 2 trang — Trang 1 bấm Sau chuyển sang Trang 2; Trang 2 bấm Trước quay về Trang 1', async () => {
@@ -213,6 +272,63 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     assert.equal(clicked, false, 'Không cho phép bấm nút Sau khi đã disabled');
     assert.equal(listCalls.length, callsBefore, 'Không gửi thêm request khi đã ở trang cuối');
 
+    await dashboard.unmount();
+  });
+
+  it('Server filter resets the page and current-page search, preserving global pagination', async () => {
+    const dashboard = await mountDashboard(25);
+    await dashboard.clickNext();
+    let input = dashboard.container.querySelector('input');
+    const props = () => input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+    await act(async () => props().onChange({ target: { value: 'KHÔNG KHỚP' } }));
+    assert.match(dashboard.container.textContent, /Không có kết quả trên trang này/);
+    assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 2 \/ 2/);
+    const tab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Đã chốt');
+    await act(async () => { tab.click(); await new Promise((resolve) => setTimeout(resolve, 60)); });
+    assert.equal(listCalls.at(-1).config.params.status, 'approved');
+    assert.equal(listCalls.at(-1).page, 1);
+    input = dashboard.container.querySelector('input');
+    assert.equal(input.value, '');
+    await act(async () => props().onChange({ target: { value: 'ĐỀ THI SỐ 1' } }));
+    assert.match(dashboard.container.textContent, /11 \/ 20 phiên trên trang/);
+    assert.match(dashboard.getPaginationElements().pageInfoText, /Tổng 25 phiên/);
+    await dashboard.unmount();
+  });
+
+  it('Duy F128-01: selecting the active tab preserves page-one totals and can still navigate', async () => {
+    for (const label of ['Tất cả', 'Đã chốt']) {
+      const dashboard = await mountDashboard(25);
+      try {
+        const selectTab = () => dashboard.container.querySelectorAll('button').find(button => button.textContent === label).click();
+        if (label !== 'Tất cả') await act(async () => selectTab());
+        const requests = listCalls.length;
+        await act(async () => selectTab());
+        assert.equal(listCalls.length, requests, 'Reselecting page one is a no-op');
+        assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 2/);
+        assert.match(dashboard.getPaginationElements().pageInfoText, /Tổng 25 phiên/);
+        await dashboard.clickNext();
+        assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 2 \/ 2/);
+        await act(async () => selectTab());
+        assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 2/);
+        assert.equal(listCalls.at(-1).page, 1);
+      } finally {
+        await dashboard.unmount();
+      }
+    }
+  });
+
+  it('A late response for a previous tab cannot replace the current filtered list', async () => {
+    let release;
+    const late = new Promise((resolve) => { release = resolve; });
+    const reply = (config, title) => ({ config, status: 200, headers: {},
+      data: { items: [createSampleSession(title, title)], total: 1, page: 1, page_size: 20 } });
+    const dashboard = await mountDashboard(1, async (config) => config.params.status
+      ? reply(config, 'Bộ đã chốt') : (await late, reply(config, 'Danh sách cũ')));
+    const tab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Đã chốt');
+    await act(async () => { tab.click(); await new Promise((resolve) => setTimeout(resolve, 60)); });
+    assert.match(dashboard.container.textContent, /Bộ đã chốt/);
+    await act(async () => release());
+    assert.doesNotMatch(dashboard.container.textContent, /Danh sách cũ/);
     await dashboard.unmount();
   });
 });

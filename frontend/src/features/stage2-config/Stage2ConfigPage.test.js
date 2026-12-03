@@ -5,6 +5,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
+import { attachS04TestRoot } from '../../test-support/s04DialogHarness.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, writeDefaultNumVersions } from '../settings/defaultVersionsPreference.js';
 import { reuseModeIntent } from '../bank/reuseModeIntent.js';
@@ -64,7 +65,7 @@ test('Reuse mode survives source confirmation/remount; saved config wins and onl
   });
   await act(async () => chosen.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
   assert.equal(writes.length, 0);
-  await act(async () => chosen.container.querySelector('.flow-modal').querySelector('.button-primary').click());
+  await act(async () => document.body.querySelector('.flow-modal').querySelector('.button-primary').click());
   assert.equal(writes[0].generation_mode, 'ai_generation');
   assert.equal(intent.read(), null);
   await chosen.unmount();
@@ -99,6 +100,7 @@ test('blocked intent storage leaves gate-off MVP untouched and asks for explicit
 
 function renderPage(sessionId = 'session-123', customProps = {}) {
   const container = document.createElement('div');
+  const detach = attachS04TestRoot(container);
   const root = createRoot(container);
   let navigateFn = null;
   let currentLocation = `/session/${sessionId}/stage2`;
@@ -162,6 +164,7 @@ function renderPage(sessionId = 'session-123', customProps = {}) {
     async unmount() {
       await act(async () => {
         root.unmount();
+        detach();
       });
     },
   };
@@ -265,8 +268,8 @@ test('Phillip F02: Khi Blueprint đã ready, footer hiển thị nút Quay về 
   await harness.render();
 
   const buttons = Array.from(harness.container.querySelectorAll('button'));
-  const footerBackBtn = buttons.find((b) => b.textContent.includes('Quay về Dashboard'));
-  assert.ok(footerBackBtn, 'Phải có nút Quay về Dashboard ở footer (Phillip F02)');
+  const footerBackBtn = buttons.find((b) => b.textContent.includes('Quay về Thư viện đề'));
+  assert.ok(footerBackBtn, 'Phải có nút Quay về Thư viện đề ở footer (Phillip F02)');
   assert.equal(footerBackBtn.getAttribute('disabled'), null);
 
   await act(async () => {
@@ -370,8 +373,8 @@ test('Stage2ConfigPage tải thành công và hiển thị form Stage2ConfigCard
 
   const text = harness.container.textContent;
   assert.ok(text.includes('Đề thi chuẩn hóa'));
-  assert.ok(text.includes('2 câu hỏi'));
-  assert.ok(text.includes('Bắt đầu sinh đề'));
+  assert.ok(text.includes('2 câu đã xác nhận'));
+  assert.ok(text.includes('Tạo 2 mã đề'));
 
   await harness.unmount();
 });
@@ -423,7 +426,9 @@ test('Stage2ConfigPage xử lý lỗi Axios 400 có ERR_CONFIG_CONFLICT: đọc 
     });
   });
 
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
+  assert.match(document.body.querySelector('.flow-modal').textContent,
+    /Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại\./);
   if (confirmBtn) {
     await act(async () => {
       confirmBtn.click();
@@ -490,7 +495,7 @@ test('Stage2ConfigPage cô lập trạng thái: chuyển từ phiên A đang gen
   await harness.navigate('session-B');
   text = harness.container.textContent;
   assert.ok(text.includes('Đề B mới duyệt'), 'Phải hiển thị tiêu đề đề B');
-  assert.ok(text.includes('Bắt đầu sinh đề'), 'Phải hiển thị nút Bắt đầu sinh đề của form, không kẹt lại màn tiến độ A');
+  assert.ok(text.includes('Tạo 2 mã đề'), 'Phải hiển thị nút Tạo 2 mã đề của form, không kẹt lại màn tiến độ A');
 
   await harness.unmount();
 });
@@ -593,7 +598,7 @@ test('Stage2ConfigPage cô lập submit: chuyển A đang lưu sang B thì form 
       preventDefault: () => {},
     });
   });
-  const confirmBtnA = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtnA = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   if (confirmBtnA) {
     await act(async () => {
       confirmBtnA.click();
@@ -607,7 +612,7 @@ test('Stage2ConfigPage cô lập submit: chuyển A đang lưu sang B thì form 
   const submitBtnB = harness.container.querySelector('button[type="submit"]');
   assert.ok(submitBtnB, 'Phải có nút submit trên form B');
   assert.equal(submitBtnB.getAttribute('disabled') === null, true, 'Nút submit của B không được bị khoá');
-  assert.ok(submitBtnB.textContent.includes('Bắt đầu sinh đề'));
+  assert.ok(submitBtnB.textContent.includes('Tạo 2 mã đề'));
 
   // Phản hồi saveConfig của A trả về muộn
   await act(async () => {
@@ -721,16 +726,27 @@ test('Stage 2 seeds only new forms from Settings and keeps persisted, edited, an
     useAuthStore.setState(originalAuth);
     delete window.localStorage;
   });
-  const getCountInput = () => harness.container.querySelector('#code-count');
+  const getRadios = () =>
+    Array.from(harness.container.querySelectorAll('input')).filter(
+      (input) =>
+        (input.type || input.getAttribute?.('type')) === 'radio' &&
+        (input.name || input.getAttribute?.('name')) === 's04-versions'
+    );
+  const getCountInput = () =>
+    getRadios().find((input) => Boolean(input.checked)) || null;
+  const getRadioByValue = (value) =>
+    getRadios().find(
+      (input) => String(input.value ?? input.getAttribute?.('value')) === String(value)
+    ) || null;
   await harness.render();
-  assert.equal(getCountInput().value, '2');
+  assert.equal(getCountInput()?.value, '2');
 
   writeDefaultNumVersions('teacher-stage2', 4);
   await harness.navigate('unconfigured-with-preference');
-  assert.equal(getCountInput().value, '4');
+  assert.equal(getCountInput()?.value, '4');
 
   await harness.navigate('saved');
-  assert.equal(getCountInput().value, '1');
+  assert.equal(getCountInput()?.value, '1');
 
   await harness.navigate('locked');
   assert.equal(getCountInput(), null);
@@ -738,18 +754,16 @@ test('Stage 2 seeds only new forms from Settings and keeps persisted, edited, an
   assert.equal(startGen.mock.callCount(), 0);
 
   await harness.navigate('unconfigured-with-preference');
-  assert.equal(getCountInput().value, '4');
-  const input = getCountInput();
+  assert.equal(getCountInput()?.value, '4');
+  const radio3 = getRadioByValue(3);
   await act(async () => {
-    input.value = '3';
-    input.dispatchEvent({ type: 'input', bubbles: true, target: input });
-    input.dispatchEvent({ type: 'change', bubbles: true, target: input });
+    radio3.click();
   });
   const form = harness.container.querySelector('form');
   await act(async () => form.dispatchEvent({
     type: 'submit', bubbles: true, cancelable: true, preventDefault() {},
   }));
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   if (confirmBtn) {
     await act(async () => confirmBtn.click());
   }
@@ -2056,7 +2070,7 @@ test('Issue 80: saved config survives startup error with backend details', async
     harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true,
       cancelable: true, preventDefault() {} });
   });
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   if (confirmBtn) {
     await act(async () => confirmBtn.click());
   }

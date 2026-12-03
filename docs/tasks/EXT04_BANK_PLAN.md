@@ -1,11 +1,46 @@
 # EXT-04 — Bank consumer (M2)
 
+## Q-BANK-01 consumer — 03/12/2026
+
+- Canonical provider handoff received: #133 at `804b171f15e3be6ce35640c654e800c434537ad4`,
+  [Dashboard contract](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/804b171f15e3be6ce35640c654e800c434537ad4/docs/api/dashboard-drafts-contract.md).
+  Accepted for implementation, not hosted integration. #133 remains a dependency
+  until merged/deployed as required by Q05; no provider code is copied into this PR.
+- Integrates `dev@68d9f31`, retaining Paper Atelier layout and session-entry
+  transitions. With Bank enabled, Dashboard requests `bucket=drafts` and optional
+  status as an AND-filter; total/pagination are server-owned. Cards/search use
+  `display_name`; duplicate names remain distinct by session ID. The gate-off MVP
+  list/filter/pagination path is preserved. Bank stays available from the new menu.
+- F133-01 accepted in the [provider thread](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7372005262):
+  positive-total out-of-range pages reload once at the last valid page; zero total
+  displays empty without another fetch. A second shrink stops with explicit retry.
+  List/account lifetimes cancel stale results.
+- Rename sends only `new_display_name` to the exact session metadata endpoint;
+  printed title, metadata and append destination are untouched. Successful writes
+  reread the list. Uncertain failures, including 401, do not automatically replay
+  the PATCH; editing is blocked until an explicit reread. Cancel discards unsaved
+  text, and unmount aborts/ignores late completion.
+- Checks so far: author focused suite **57 passed**; independent GPT-6.1 Sol High
+  focused suite **60 passed**, including three added editor recovery regressions.
+  Product lint/build passed (existing bundle-size warning). Final full frontend
+  **865 passed**. The first full run had one Reuse test using a pre-Paper-Atelier
+  dialog selector; it now locates the existing body portal, with unchanged save/
+  intent assertions. Final independent disposition is recorded in the delivery comment.
+- UI-06 approved by Hùng: local Chrome 1440×900, fixture only, seven scenarios
+  covering duplicate names, sparse rename, lost response and explicit reread,
+  shrinking/empty pagination, error/retry plus reviewed filter, and Bank navigation.
+  Observed Tab from name input to Save with visible 2px outline; no page overflow
+  in the initial view or external resources on Bank navigation. Local screenshots
+  and harness remain ignored. Fixture auth transport bypasses Supabase; Bank list
+  is a fixture. This is not full entry-layout integration, hosted JWT/PostgREST,
+  real provider PATCH, Gemini, complete keyboard coverage or Q05 acceptance.
+
 ## Provider clarification and UI-05 — 02/12/2026
 
 - Tâm's [RPC/readiness proof](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7335374859) resolves the previously suspected direct-Stage2 case: actual Reuse creates a draft without a source-confirmation record; its snapshot is `NO_CONFIRMATION`, so the real destination is `confirm_source`. The `draft` + ready combination came from a stubbed provider test, not the actual flow. Preserve the Stage2 guard; no provider fix is requested for that hypothetical case.
 - Hùng approved UI-05: Chrome local 1440×900, fixture only. Add/remove/filter preserve comma-containing tags as single array elements. Both `shuffle_only` and `ai_generation` survive Bank → fixture source confirmation → actual Stage2 form, including reload before/after confirmation; radio, confirmation text and config-save payload match the requested mode. Captures show no horizontal overflow or external resources. Keyboard supplement verifies Tab to a tag-remove button with visible 2px outline and Enter removing only that array element.
 - Limits: Stage1 confirmation/readiness and backend calls are fixtures; config-save is recorded and generation intentionally stops. No actual Stage1 API, DB commit, Gemini or hosted integration is verified. The original one-Tab capture does not prove keyboard/modal-focus coverage; only the named tag control is verified here. Local harness/screenshots stay ignored. Independent GPT-6.1 Sol High inspected all 16 original captures; this documentation update does not change production code.
-- Q-BANK-01 remains accepted, awaiting the canonical owner contract/implementation handoff before the next Dashboard increment.
+- Q-BANK-01 was awaiting the canonical handoff at this historical UI-05 checkpoint; the 03/12 consumer update above supersedes that input status.
 
 ## M5 — Bank F01/F02, 01/12/2026 (historical)
 
@@ -28,7 +63,7 @@
 2. Server-side AND filters, repeated `tags` query keys, stable server pagination, explicit empty/error/retry states. Metadata nulls are displayed, not replaced with Settings defaults. Duplicate names retain IDs/date/metadata. List/detail stale responses are discarded and transports cancelled on lifetime change.
 3. Read original and public-code variants, correct answers/solutions, group Export by exact `session_id`. Display legacy public codes unchanged. Edit only Bank name/tags; never mutate title/metadata/questions or existing exports. An uncertain patch requires reread before further editing.
 4. Reuse sends source type, exact version ID when needed, generation mode and one idempotency key. Explicit retry preserves key/body/source-session identity after uncertain outcomes in account+Bank-scoped sessionStorage, including rereads/F5 in the same tab; no automatic POST replay. Restored controls match the saved request even when a version disappears. Malformed or inaccessible storage blocks a new write. An explicit read-only reread can refresh auth without replaying the POST. Confirmed transactional business rejections release the pending request so the teacher can change source; uncertainty, auth failures and idempotency conflicts keep it. `confirm_source` and `analysis` open Stage1, `stage2_config` opens Stage2. These destinations follow provider evidence, not inferred mode. No shuffle/config action is triggered from Bank. Another tab after an uncertain result requires checking Dashboard for the created round.
-5. Gate remains off until compatible provider/runtime/DB cutover is verified. This phase does not replace the existing MVP session listing. Draft-only global pagination and independent draft management-name editing need Quỳnh's list/read-write contract; do not pretend that filtering one mixed page client-side implements those requirements.
+5. Gate remains off until compatible provider/runtime/DB cutover is verified. Gate-off preserves the MVP session listing; the gated Dashboard increment consumes Quỳnh's canonical draft list/read-write contract above. Filtering one mixed page client-side never substitutes for the server-owned bucket/count.
 
 ## Verification and remaining acceptance
 
@@ -42,6 +77,9 @@ Hosted JWT/RLS/PostgREST, provider HTTP integration, whole EXT flow, migrations 
 - UI-04 local Chrome/Playwright MCP, 13 recorded scenarios: duplicate names/null metadata, server-pagination fixture, selected detail outside page/empty filters, name-only sparse PATCH, tag edit, public/legacy codes and exact-round Export links, version/shuffle Reuse to Stage2, lost-response/F5/read-only reread/explicit same-key+body retry to Stage1. Opening a Bank item focuses its detail heading and scrolls it into view; Tab continues to the management-name input. Screenshots/read-only DOM checks found no horizontal page overflow at 1440×900 and no external resources; the fixture does not establish real database commit/replay or cross-user authorization. No mobile/layout-matrix claim.
 - UI-04 found a real cross-bank editor initialization bug caused by mounting old detail under the next bank key before effects; corrected with a bank-ID + refresh-generation envelope and regression test. Independent review also drove options-array support, sparse edits preserving untouched comma tags, storage validation and restored-control consistency. Independent final disposition is recorded with the delivered PR head, not inferred from these checks.
 
-## Input still needed for the next Dashboard increment
+## Integration input still needed
 
-Quỳnh owns the backend contract. Q-BANK-01 is accepted for consumer implementation as recorded in M5 above; the owner still needs to pin the canonical contract/response example and hand off the implementation. The current list API supports only one exact status, and its SessionItem does not project the draft management name. Filtering one page or showing a mixed total would be incorrect. The current Bank increment stays behind its gate and does not claim complete EXT-04 acceptance.
+Quỳnh's #133 contract/implementation handoff is received at the pinned head above.
+Compatible deployed provider/runtime/DB and Q05 evidence remain necessary before
+gate activation. This consumer implementation stays behind the gate and does not
+claim complete EXT-04 acceptance or substitute fixture tests for deployed evidence.
