@@ -1,0 +1,499 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Packages ---
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{geometry}
+\geometry{a4paper, margin=1in}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{mdframed}
+\usepackage{cite}
+
+% --- Colors and Styling ---
+\definecolor{primaryblue}{RGB}{24, 76, 120}
+\definecolor{secondarygray}{RGB}{90, 100, 110}
+\definecolor{lightgraybg}{RGB}{248, 249, 250}
+\definecolor{bordergray}{RGB}{220, 224, 230}
+\definecolor{codeblue}{RGB}{13, 110, 253}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    citecolor=primaryblue,
+    urlcolor=primaryblue
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\textcolor{secondarygray}{\small ContribAssist --- MVP Specification}}
+\lhead{\textcolor{secondarygray}{\small Computational Thinking Project}}
+\cfoot{\thepage}
+
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{primaryblue}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{secondarygray}}{\thesubsubsection}{1em}{}
+
+% --- Code / Box Listings ---
+\lstset{
+    basicstyle=\small\ttfamily,
+    backgroundcolor=\color{lightgraybg},
+    frame=single,
+    rulecolor=\color{bordergray},
+    breaklines=true,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{secondarygray}\itshape,
+    stringstyle=\color{primaryblue}
+}
+
+\newmdenv[
+    backgroundcolor=lightgraybg,
+    linecolor=primaryblue,
+    linewidth=1.5pt,
+    topline=false,
+    rightline=false,
+    bottomline=false,
+    innertopmargin=8pt,
+    innerbottommargin=8pt,
+    innerleftmargin=12pt,
+    innerrightmargin=12pt
+]{calloutbox}
+
+% --- Document Metadata ---
+\title{\textbf{\LARGE ContribAssist: An Evidence-Based AI Assistant for Fair Contribution Assessment in Software Projects}\\[0.4em]
+\large Minimum Viable Product (MVP) Specification \& Technical Feasibility Document}
+\author{\textbf{Computational Thinking Course Project} \\
+Faculty of Information Technology, University of Science, VNU-HCM}
+\date{October 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Fair and transparent evaluation of individual contributions in collaborative software engineering projects represents a chronic challenge in higher computing education. Conventional evaluation methods typically suffer from binary extremes: subjective peer surveys prone to interpersonal bias, or naive quantitative Git metrics (e.g., commit counts and lines of code) that penalize non-coding engineering contributions such as automated testing, software architecture design, and code review. This document specifies the Minimum Viable Product (MVP) for \textbf{ContribAssist}, an evidence-based virtual assistant designed to operate within a 7-week development sprint. ContribAssist ingests public GitHub repository metadata, structured task assignments (WBS), and supplementary documentation artifacts (e.g., test reports, architecture diagrams in PDF/link format). By coupling Google Gemini's multimodal semantic analysis with a deterministic backend scoring engine, the system generates traceable contribution percentages governed by an explicit rubric. To guarantee zero-crash robustness and adhere to strict zero-cost infrastructure limits, the architecture incorporates a Multi-Key API Rotation Pool with exponential backoff and a persistent database snapshot fallback mode.
+\end{abstract}
+
+\vspace{1em}
+\noindent\textbf{Keywords:} Software Engineering Education, Contribution Assessment, Virtual Assistant, Large Language Models, Multi-Key Rotation, Deterministic Scoring, GitHub API.
+
+\vspace{1em}
+
+% =========================================================================
+\section{Executive Summary \& Project Identity}
+% =========================================================================
+
+\subsection{Project Overview}
+\textbf{ContribAssist} is an interactive, web-based virtual assistant engineered to assist student development teams, team leaders, and course instructors in synthesizing, cross-referencing, and evaluating individual contributions in academic software projects. 
+
+Rather than treating Large Language Models (LLMs) as unconstrained arbitriers of grades, ContribAssist enforces a strict division of responsibilities:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Generative AI (Gemini Developer API):} Operates strictly as a \textit{Semantic Extractor and Synthesizer}. It parses commit messages, merged Pull Requests, closed Issues, and submitted project documentation to link activities to predefined tasks and assign traceable \texttt{Evidence IDs}.
+    \item \textbf{Deterministic Backend (FastAPI):} Serves as the \textit{Mathematical Evaluation Engine}. It computes normalized contribution shares based on an explicit 3-pillar rubric, ensuring mathematically reproducible outputs ($\sum \text{Contribution}_i = 100\%$).
+    \item \textbf{Interactive Assistant (Dialog Interface):} Provides an explainable interface where users query the rationale behind their assessments, identify missing evidence, clarify joint work, and audit score adjustments before final sign-off.
+\end{itemize}
+
+\subsection{Alignment with Course Directives}
+This MVP is strictly designed to satisfy the four non-negotiable criteria established by the course syllabus:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Available (Data \& Users):} Leverages public GitHub repositories and open student project deliverables. Target testing users are immediately available within the class cohort.
+    \item \textbf{Legal (Compliance):} Strictly ingests public repositories through official GitHub REST API endpoints and user-consented project artifacts, without scraping copyrighted course textbooks.
+    \item \textbf{Verifiable (Empirical Validation):} Establishes measurable validation metrics including evidence citation accuracy, response latency, API failure rates, and a 5-point Likert user satisfaction survey.
+    \item \textbf{Risk Management (7-Week Execution):} Implements a tightly scoped backlog (F01--F08) with primary and backup team roles to prevent single-point-of-failure delays.
+\end{enumerate}
+
+% =========================================================================
+\section{Theoretical Grounding \& Empirical Literature}
+% =========================================================================
+
+The architectural and methodological design of ContribAssist is grounded in empirical findings from recent computing education and mining software repositories literature.
+
+\subsection{Lessons from Empirical Studies}
+\subsubsection{Combining Objective and Subjective Data (Hundhausen et al., ACM TOCE 2023)}
+Hundhausen et al. investigated 23 undergraduate software teams ($n=117$) across two universities to examine relationships between objective repository data, chat metrics, and CATME peer ratings~\cite{paper034}. Key takeaways integrated into ContribAssist include:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Correlation of Relative Shares:} Objective contributions (commits, line changes, and completed stories/issues) correlate moderately to strongly with peer evaluations ($r_p \in [0.27, 0.51]$). We adopt Buffardi's \textbf{Relative Share metric} ($R$) as a foundational baseline indicator of team equality.
+    \item \textbf{Pitfalls of External Chat Mining:} The authors noted that official chat channels (Slack/MS Teams) failed to correlate with contribution equality because student communication fragmented across unmonitored platforms (Discord, WhatsApp, in-person). \textbf{Design Decision:} ContribAssist explicitly excludes third-party chat crawling, focusing instead on verifiable GitHub activity and submitted task-linked documentation.
+\end{itemize}
+
+\subsubsection{LLM-Based Contribution Summarization (Ferr\~{a}o et al., Insper 2025)}
+Ferr\~{a}o et al. deployed an LLM-driven tool over two semesters ($n=65$) to summarize student code contributions from Git blame and commit data~\cite{arxiv2505}. Their findings directly inform our defense mechanisms:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{The Hallucination Trap of Raw Git Dumps:} Directly feeding massive raw Git blame logs to LLMs triggers severe hallucinations and context-window exhaustion. ContribAssist enforces upstream preprocessing, structured aggregation, and artifact filtering.
+    \item \textbf{Trivial Task Inflation:} LLMs exhibited a tendency to overvalue low-effort artifacts (e.g., auto-generated template scaffolds, minor README tweaks, formatting commits). ContribAssist introduces heuristic hygiene filters (ignoring lockfiles, minified bundles, and vendor trees).
+    \item \textbf{Vulnerability to "Comment Injection":} Ferr\~{a}o et al. identified instances where students injected misleading self-attributing comments in source code, tricking the LLM into crediting them for work they did not author. \textbf{Design Decision:} ContribAssist ignores in-code comments for attribution and relies solely on cryptographic Git author metadata verified against GitHub's commit log and merged PR reviews.
+    \item \textbf{Negative Impact of Role Labels:} Attempting zero-shot classification of students into corporate tiers (e.g., "Junior Documenter" vs. "Senior Backend") caused team friction and demotivation. ContribAssist completely avoids role labeling, reporting only verified tasks and objective rubric scores.
+\end{itemize}
+
+\subsection{Core Hypotheses to Validate}
+The 7-week MVP is structured as a scientific learning contract to validate three core hypotheses:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Hypothesis 1 ($H_1$ --- Evidence Groundedness):} Linking AI-generated performance summaries to verifiable \texttt{Evidence IDs} (direct URLs to commits, PRs, and uploaded PDF test reports) will yield a student/instructor acceptance rate of $\ge 90\%$, eliminating perceived AI hallucinations.
+    \item \textbf{Hypothesis 2 ($H_2$ --- Conflict Mitigation):} Presenting a deterministic, rubric-based score breakdown reduces end-of-term contribution disputes compared to traditional subjective peer voting.
+    \item \textbf{Hypothesis 3 ($H_3$ --- Operational Resilience):} A Multi-Key API Rotation Pool combined with snapshot caching can achieve a $0\%$ fatal crash rate under free-tier quota constraints during live project evaluations.
+\end{itemize}
+
+% =========================================================================
+\section{Target Personas \& Use Cases}
+% =========================================================================
+
+\begin{table}[h]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{l p{3.2cm} X}
+\toprule
+\textbf{Role} & \textbf{User Persona} & \textbf{Primary Jobs-To-Be-Done (JTBD)} \\
+\midrule
+\textbf{Evaluator} & \textbf{Team Leader / Scrum Master} & Needs an objective summary of sprint activities, seeks to reconcile assigned tasks against actual Git commits and deliverables, and desires a defensible, evidence-backed percentage proposal. \\
+\textbf{Contributor} & \textbf{Team Member (Developer/QA)} & Wants non-coding work (test cases, architecture specs, QA reports) recognized, needs to inspect why their proposed share is at a certain level, and requires a channel to clarify pair-programming or co-authorship. \\
+\textbf{Auditor} & \textbf{Course Instructor / TA} & Requires an auditable trail of how the group arrived at their final contribution numbers, quick access to supporting evidence, and exportable grade multipliers without manual Git digging. \\
+\bottomrule
+\end{tabularx}
+\caption{Target user personas and their operational needs within ContribAssist.}
+\label{tab:personas}
+\end{table}
+
+% =========================================================================
+\section{MVP Scope Boundaries (MoSCoW Matrix \& DoD)}
+% =========================================================================
+
+To ensure delivery within the rigorous 7-week development window, the project boundaries are strictly categorized using the MoSCoW framework.
+
+\subsection{In-Scope: Must-Have Features (F01--F08)}
+\begin{enumerate}[label=\textbf{F\arabic*}, leftmargin=2.5em]
+    \item \textbf{Authentication \& Access Control:} User registration and login powered by Supabase Auth. Users can only access and evaluate projects they create or are explicitly invited to.
+    \item \textbf{Member Registration \& Identity Mapping:} Project roster declaration with multi-identity resolution, enabling multiple Git author emails and usernames to map to a single student.
+    \item \textbf{GitHub Repository Data Ingestion:} Asynchronous collection of commit logs, merged Pull Requests, closed Issues, and modified file lists from a single public GitHub repository and branch over a user-defined timeframe.
+    \item \textbf{Task Assignment \& Supplementary Evidence Upload:} Web-based form and CSV import for Work Breakdown Structure (WBS) with task weights; direct drag-and-drop upload for supplementary PDF documentation (e.g., test reports, architecture diagrams) stored in Supabase Storage.
+    \item \textbf{Semantic Evidence Summarization:} Gemini AI pipeline that analyzes ingested Git metadata and PDF summaries to produce role-objective activity summaries anchored to persistent \texttt{Evidence IDs}.
+    \item \textbf{Deterministic Rubric Scoring Engine:} Backend mathematical calculation of member scores ($S_i$) across three rubric dimensions, normalized to guarantee a total contribution of exactly $100\%$.
+    \item \textbf{Interactive Virtual Assistant (Conversational Explainer):} Embedded chat drawer enabling users to query the rationale behind individual scores, flag missing evidence, and declare co-authorship.
+    \item \textbf{Review, Audit Trail \& CSV Export:} Mechanism for the team leader to confirm or adjust scores with mandatory justification notes, storing an immutable audit version and exporting the final assessment as a standardized CSV report.
+\end{enumerate}
+
+\subsection{Definition of Done (DoD) for MVP Features}
+A feature is considered \textbf{Done} only when:
+\begin{itemize}[leftmargin=1.5em]
+    \item Its end-to-end user flow operates without unhandled HTTP $500$ or runtime UI crashes.
+    \item Edge-case guardrails (empty inputs, rate limits, invalid formats) provide human-readable warnings.
+    \item All state mutations are persisted to Supabase PostgreSQL.
+    \item Execution latency and API error events are logged to the analytics table.
+\end{itemize}
+
+\subsection{Explicit Out-of-Scope (Non-Goals)}
+To eliminate scope creep and protect the 7-week delivery timeline, the following capabilities are explicitly deferred:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Private Repositories:} Avoids the architectural overhead of managing GitHub OAuth app permissions and organizational access tokens.
+    \item \textbf{Third-Party Chat Crawling:} No native bots for Discord, Slack, or Microsoft Teams (as justified by findings in Hundhausen et al.~\cite{paper034}).
+    \item \textbf{Automated Binary Code Decompilation:} No static analysis of binary builds or compiled packages.
+    \item \textbf{Subjective Personality Profiling:} No corporate role labeling ("Junior/Senior") or psychological profiling.
+\end{itemize}
+
+% =========================================================================
+\section{End-to-End Ingestion, AI \& Scoring Pipeline}
+% =========================================================================
+
+Figure~\ref{fig:pipeline_flow} illustrates the sequential dataflow through the ContribAssist system, bridging inputs, backend processing, AI summarization, and final outputs.
+
+\begin{figure}[h]
+\centering
+\begin{calloutbox}
+\textbf{High-Level Data Pipeline Flow:}
+\begin{enumerate}[leftmargin=1.2em]
+    \item \textbf{[Input Stage]} User submits Public Repo URL + Branch + Date Range + Member Git Aliases + Task WBS (Weights) + Supplementary PDFs.
+    \item \textbf{[Filtering \& Hygiene]} Backend fetches Git metadata via REST API; prunes auto-generated boilerplate, lockfiles, and binaries; extracts text from uploaded PDFs.
+    \item \textbf{[Semantic Linking]} Google Gemini API (orchestrated via Multi-Key Pool) inspects commit messages, PR bodies, and PDF extracts $\rightarrow$ Maps artifacts to assigned tasks $\rightarrow$ Generates unique \texttt{Evidence IDs}.
+    \item \textbf{[Deterministic Math Engine]} FastAPI backend calculates component scores across the 3 rubric pillars $\rightarrow$ Computes Relative Share $R_i$ $\rightarrow$ Normalizes percentage share ($\sum = 100\%$).
+    \item \textbf{[Persistence \& Output]} Assessment snapshot saved to Supabase DB $\rightarrow$ Rendered on React Dashboard $\rightarrow$ Explored via Interactive Chat $\rightarrow$ Exported to CSV.
+\end{enumerate}
+\end{calloutbox}
+\caption{Architectural dataflow diagram of the ContribAssist processing pipeline.}
+\label{fig:pipeline_flow}
+\end{figure}
+
+\subsection{Input Specifications}
+The system ingests four primary categories of input data:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Repository Coordinates:} Public GitHub repository URL (e.g., \texttt{github.com/org/repo}), target branch (defaulting to \texttt{main}), and inclusive evaluation window $[t_{\text{start}}, t_{\text{end}}]$.
+    \item \textbf{Author Identity Table:} A mapping table associating each student with their primary name, student ID, GitHub username, and all registered Git commit emails (resolving fragmented identities).
+    \item \textbf{Work Breakdown Structure (WBS):} A list of defined team tasks $T = \{t_1, t_2, \dots, t_m\}$, each configured with a percentage weight $w_k$ ($\sum w_k = 1.0$), assigned member(s), and completion criteria.
+    \item \textbf{Supplementary Documentation Artifacts (PDF / Links):} Non-code engineering contributions submitted directly through the web interface:
+    \begin{itemize}
+        \item \textit{Quality Assurance:} Automated test execution reports, manual QA test plans.
+        \item \textit{Architecture \& Requirements:} Software Requirement Specifications (SRS), system architecture diagrams, database schemas.
+        \item \textit{Collaboration Records:} Meeting minutes, pair-programming logs, sprint review summaries.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Data Hygiene \& Preprocessing Engine}
+To prevent LLM hallucination and eliminate trivial task inflation, the backend ingestion module enforces strict filtering:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{File Path Exclusion:} Automatically drops path patterns matching vendor dependencies and compiled assets (\texttt{node\_modules/}, \texttt{venv/}, \texttt{dist/}, \texttt{build/}, \texttt{*.min.js}, \texttt{package-lock.json}, \texttt{yarn.lock}, \texttt{poetry.lock}).
+    \item \textbf{Merge Commit Filtering:} Pure branch-merge commits without source modification are decoupled from functional code changes.
+    \item \textbf{Document Preprocessing:} Uploaded PDF artifacts are parsed using lightweight server-side extraction (\texttt{pypdf}) or passed to Gemini's native multimodal file interface, enforcing a strict 15-page limit per artifact.
+\end{itemize}
+
+% =========================================================================
+\section{Deterministic Scoring Engine \& Mathematical Model}
+% =========================================================================
+
+\subsection{The 3-Pillar Rubric}
+ContribAssist strictly decouples AI semantic comprehension from arithmetic scoring. The system evaluates members against an explicit 3-pillar rubric:
+
+\begin{table}[h]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{l c X}
+\toprule
+\textbf{Dimension} & \textbf{Default Weight} & \textbf{Objective Evidentiary Basis} \\
+\midrule
+\textbf{1. Task Completion ($C_{\text{task}}$)} & $50\%$ & Proportion of assigned WBS tasks verified as completed through merged PRs, closed issues, and confirmed documentation deliverables. \\
+\textbf{2. Quality \& Validation ($C_{\text{qual}}$)} & $30\%$ & Tangible evidence of testing (unit/integration test suites, verified test reports), bug fixes, documentation clarity, and architectural soundness. \\
+\textbf{3. Collaboration \& Review ($C_{\text{collab}}$)} & $20\%$ & Substantive PR code reviews, issue discussions, pair-programming logs, and confirmed co-authored commits. \\
+\bottomrule
+\end{tabularx}
+\caption{Default 3-pillar evaluation rubric used by ContribAssist's scoring engine.}
+\label{tab:rubric}
+\end{table}
+
+\subsection{Mathematical Formulation}
+For each member $i \in \{1, \dots, N\}$, the backend computes an unnormalized raw score $S_i$:
+\begin{equation}
+S_i = w_{\text{task}} \cdot C_{\text{task}, i} + w_{\text{qual}} \cdot C_{\text{qual}, i} + w_{\text{collab}} \cdot C_{\text{collab}, i}
+\end{equation}
+where $w_{\text{task}} = 0.50$, $w_{\text{qual}} = 0.30$, $w_{\text{collab}} = 0.20$, and each component score $C_{k, i} \in [0, 100]$.
+
+When at least one member has non-zero verified activity ($\sum_{j=1}^N S_j > 0$), the final recommended contribution percentage $\text{Contribution}_i$ is computed via linear normalization:
+\begin{equation}
+\text{Contribution}_i (\%) = \frac{100 \cdot S_i}{\sum_{j=1}^N S_j}
+\end{equation}
+The engine applies standard largest-remainder rounding to guarantee that the sum of all percentages is identically $100\%$:
+\begin{equation}
+\sum_{i=1}^N \text{Contribution}_i = 100.0\%
+\end{equation}
+
+\subsection{Buffardi Relative Share ($R$) Indicator}
+To provide immediate visual insight into workload distribution (derived from Hundhausen et al.~\cite{paper034}), the system computes Buffardi's Relative Share index $R_i$:
+\begin{equation}
+R_i = \frac{S_i}{\frac{1}{N} \sum_{j=1}^N S_j}
+\end{equation}
+An $R_i \approx 1.0$ designates that member $i$ performed exactly their expected fair share. An $R_i \ge 1.25$ indicates significant surplus effort ("carrying"), while $R_i \le 0.75$ triggers an automatic diagnostic alert highlighting potential under-contribution or missing evidentiary data.
+
+% =========================================================================
+\section{Resilience Architecture \& Multi-Key Management}
+% =========================================================================
+
+\subsection{The Rate-Limit Problem in Educational Deployments}
+Under the free tiers of commercial AI and developer APIs, live evaluations face strict throughput barriers:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Google Gemini API:} Free-tier quotas impose a ceiling of 15 Requests Per Minute (RPM) and a daily cap.
+    \item \textbf{GitHub REST API:} Unauthenticated queries are restricted to 60 requests/hour; personal access tokens permit 5,000 requests/hour.
+\end{itemize}
+In an academic demonstration with multiple groups evaluating repositories simultaneously, hitting an HTTP $429$ (Too Many Requests) error would induce fatal application crashes, violating the instructor's core grading criteria on software stability.
+
+\subsection{Multi-Key API Rotation Pool}
+To provide absolute operational resilience at zero financial cost, ContribAssist implements an asynchronous \textbf{Multi-Key Rotation Pool} within the FastAPI backend:
+
+\begin{figure}[h]
+\centering
+\begin{calloutbox}
+\textbf{Multi-Key Pool Architecture:}
+\begin{itemize}
+    \item \textbf{Key Registry:} The backend maintains a thread-safe registry of $K$ distinct developer keys contributed by team members: $\mathcal{K} = \{k_1, k_2, \dots, k_K\}$.
+    \item \textbf{Round-Robin Dispatch:} Outgoing requests to Gemini API are distributed cyclically across active keys.
+    \item \textbf{Dynamic Failover on HTTP 429:} When key $k_m$ encounters an HTTP 429 or quota exhaustion event, the key is temporarily quarantined for an exponential cooldown duration $\tau_{\text{cool}}$, and the dispatch immediately switches to $k_{m+1}$ without propagating an exception to the user.
+    \item \textbf{Exponential Backoff with Jitter:} Transient network connection errors trigger retries with exponential backoff: $t_{\text{wait}} = 2^a + \text{rand}(0, 1)$ seconds.
+\end{itemize}
+\end{calloutbox}
+\caption{Mechanics of the Multi-Key Rotation Pool and transient failure handling.}
+\label{fig:multikey}
+\end{figure}
+
+\subsection{Graceful Degradation: Database Snapshot Fallback Mode}
+To ensure the application never crashes during live presentation or evaluation, ContribAssist implements an immutable \textbf{Snapshot Caching System}:
+\begin{enumerate}[leftmargin=1.5em]
+    \item Every completed repository analysis run is serialized as a full JSON snapshot and saved to Supabase PostgreSQL, linked to the repository commit SHA and timestamp.
+    \item In the catastrophic scenario where all $K$ API keys are exhausted or external network connectivity drops entirely, the backend intercepts the failure and activates \textbf{Fallback Mode}.
+    \item The frontend displays the cached assessment data accompanied by a clear, non-blocking visual banner:
+    \begin{quote}
+    \textit{"Notice: Upstream AI rate limits reached. Displaying verified assessment snapshot from [YYYY-MM-DD HH:MM:SS]. Live recalculation queued."}
+    \end{quote}
+    \item The user can continue inspecting scores, reading past evidence summaries, and querying pre-generated explanations without encountering an HTTP $500$ error.
+\end{enumerate}
+
+% =========================================================================
+\section{Interactive Virtual Assistant \& User Journey}
+% =========================================================================
+
+\subsection{The Role of the Conversational Assistant}
+ContribAssist transcends static dashboard visualization by embedding a conversational agent. The assistant contextualizes raw numbers, resolves student anxieties, and guides the fair submission of missing evidence.
+
+\subsection{Representative Multi-Turn Dialog Walkthrough}
+The following realistic transcript illustrates how ContribAssist manages common project evaluation dilemmas during an active session:
+
+\begin{calloutbox}
+\textbf{User (Binh):} ``Why is my proposed contribution only $28\%$ when I have 42 commits, whereas An has only 18 commits but gets $42\%$?''
+
+\vspace{0.4em}
+\textbf{Assistant:} ``Under the project's 3-pillar rubric, commit volume does not directly determine contribution share. An was assigned the Backend Core Authentication module (WBS Task \#1, weight 30\%) and successfully merged PR \#12 and PR \#15, which fully closed Issues \#4 and \#7 [\texttt{Evidence\_01}, \texttt{Evidence\_02}]. 
+
+Your 42 commits were in Frontend Views (Task \#2, weight 25\%). While your UI code is merged, the Quality pillar shows zero submitted test cases or QA execution records for your views. An, conversely, achieved 95\% unit test coverage documented in the backend test suite [\texttt{Evidence\_03}]. This yields 84 points for An vs. 62 points for you before normalization.''
+
+\vspace{0.6em}
+\textbf{User (Binh):} ``Wait, Chi and I pair-programmed the authentication middleware on PR \#12, but An was the one who clicked merge!''
+
+\vspace{0.4em}
+\textbf{Assistant:} ``I have recorded your claim regarding co-authorship on PR \#12. To incorporate this, please submit the co-authoring note or ask your Team Leader to adjust the task allocation slider for Task \#1. Once the Leader approves the co-assignment, I will recalculate the rubric scores and record the rationale in the permanent audit trail.''
+
+\vspace{0.6em}
+\textbf{User (Team Leader):} ``I confirm Binh assisted on PR \#12. Splitting Task \#1 credit: 70\% An, 30\% Binh.''
+
+\vspace{0.4em}
+\textbf{Assistant:} ``Adjustment confirmed. Updated contributions: An: $38.5\%$, Binh: $32.5\%$, Chi: $29.0\%$. Total: $100.0\%$. Revision logged with reason: 'Reallocated PR \#12 pair-programming credit to Binh'.''
+\end{calloutbox}
+
+% =========================================================================
+\section{Robustness, Edge-Case Defense \& Software Stability}
+% =========================================================================
+
+In strict compliance with the grading criterion on \textbf{Completeness (Stability over Accuracy)}, the MVP enforces dedicated guardrails against common runtime failure modes:
+
+\begin{table}[h]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{p{3.5cm} p{4.5cm} X}
+\toprule
+\textbf{Edge-Case Scenario} & \textbf{Vulnerability / Risk} & \textbf{ContribAssist Defense Mechanism} \\
+\midrule
+\textbf{Comment Injection Attack} & Student embeds bogus code comments (e.g., \texttt{// Written 100\% by Alex}) to trick LLM attribution. & System strips in-code comments from author attribution logic. Credit is granted strictly based on Git commit author metadata and merged PR reviews~\cite{arxiv2505}. \\
+\addlinespace
+\textbf{Excessive Text / Buffer Overflow} & User pastes a 100-page document or 50,000-word prompt into the chat window. & Frontend enforces a 2,000-character input limit; backend token counter truncates payloads exceeding 4,000 tokens and issues a polite warning without crashing. \\
+\addlinespace
+\textbf{Zero-Commit / Empty Repo} & Project has no commits in the target date range, causing division-by-zero errors. & Scoring engine checks $\sum S_j$. If zero, returns status \texttt{Insufficient\_Activity\_Data} with an explanatory prompt; refuses to generate fake percentages. \\
+\addlinespace
+\textbf{Transient Upstream Outages} & Gemini API or GitHub REST API experiences service downtime during grading. & Circuit breaker triggers Graceful Fallback Mode, rendering stored Supabase snapshot data seamlessly. \\
+\bottomrule
+\end{tabularx}
+\caption{Systematic edge-case handling and anti-crash guardrails in ContribAssist.}
+\label{tab:edge_cases}
+\end{table}
+
+% =========================================================================
+\section{7-Week Implementation Roadmap \& Resource Allocation}
+% =========================================================================
+
+\subsection{Sprint Milestones}
+The 7-week development schedule is organized into five disciplined milestones tailored for a 4--5 student team:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Week 1--2 (Sprint 1 --- Foundation \& Scoping):} Finalize system proposal, establish Supabase PostgreSQL schemas, implement Supabase Auth, and construct the Multi-Key Rotation Pool test harness.
+    \item \textbf{Week 3 (Sprint 2 --- GitHub \& Ingestion Pipeline):} Implement asynchronous GitHub REST API collector, commit/PR parsers, hygiene file filters, and the PDF document upload endpoint.
+    \item \textbf{Week 4 (Sprint 3 --- AI Semantic Extraction):} Develop prompt templates for Gemini, implement batch processing of repository activities, and anchor generated summaries to persistent \texttt{Evidence IDs}.
+    \item \textbf{Week 5 (Sprint 4 --- Deterministic Scoring \& React UI):} Implement backend mathematical rubric engine, build React dashboard (Score Table, Relative Share indicators, Task form), and link frontend to FastAPI endpoints.
+    \item \textbf{Week 6 (Sprint 5 --- Conversational Agent \& Hardening):} Integrate chat drawer assistant, connect conversation history to Supabase, implement long-input guardrails, and conduct chaos testing (simulating API 429 limits).
+    \item \textbf{Week 7 (Sprint 6 --- Empirical Testing \& Final Deliverables):} Run pilot evaluation on 2 volunteer student teams, collect latency and failure-rate metrics, administer user feedback survey, finalize CSV export, and rehearse the 30-minute English presentation.
+\end{itemize}
+
+\subsection{Team Role Allocation with Redundancy}
+To honor the mandatory course requirement on \textbf{Risk Management} (preventing project paralysis if a single developer becomes overloaded), every technical module is assigned a primary engineer and an explicit backup engineer:
+
+\begin{table}[h]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Engineering Domain} & \textbf{Primary Responsible} & \textbf{Backup Engineer} \\
+\midrule
+Frontend Web Application (ReactJS) & Lead Frontend Dev & Fullstack Backup \\
+Backend REST APIs \& Ingestion (FastAPI) & Lead Backend Dev & Database Lead \\
+Database, Auth \& Storage (Supabase) & Database Lead & Lead Backend Dev \\
+AI Pipeline, Prompts \& Multi-Key Pool & AI / LLM Engineer & Lead Backend Dev \\
+QA, Robustness Testing \& Documentation & QA \& Evaluation Lead & All Team Members \\
+\bottomrule
+\end{tabularx}
+\caption{Primary and backup engineering responsibilities for the project team.}
+\label{tab:roles}
+\end{table}
+
+% =========================================================================
+\section{Verification, Metrics \& Measurement Plan}
+% =========================================================================
+
+In alignment with course grading standards, the final report will present quantified performance and quality metrics gathered during the Week 7 pilot evaluation:
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Evidence Precision (\%):}
+    \begin{equation}
+    \text{Precision}_{\text{evidence}} = \frac{\text{Verified Correct Evidence Links}}{\text{Total Evidence Citations Generated by LLM}} \times 100\%
+    \end{equation}
+    Target threshold: $\ge 95\%$.
+    \item \textbf{System Response Latency:} Measuring Median ($P_{50}$) and 95th Percentile ($P_{95}$) response times for:
+    \begin{itemize}
+        \item GitHub repository ingestion and file parsing ($< 15$ seconds for repos $\le 500$ commits).
+        \item Conversational assistant query-response cycle ($< 3.5$ seconds).
+    \end{itemize}
+    \item \textbf{API Failure \& Recovery Rate:} Tracking the total number of HTTP 429 rate-limit events intercepted and the percentage successfully resolved via the Multi-Key Rotation Pool without user disruption (Target: $100\%$).
+    \item \textbf{User Evaluation Survey:} A standardized post-trial questionnaire administered to pilot student cohorts using a 5-point Likert scale (1 = Strongly Disagree, 5 = Strongly Agree) assessing:
+    \begin{itemize}
+        \item \textit{Fairness Perception:} Does the rubric-based percentage reflect true effort better than raw commit counts?
+        \item \textit{Transparency \& Trust:} Did \texttt{Evidence IDs} make the assessment verifiable?
+        \item \textit{UI Ergonomics:} Was the interactive chat helpful in understanding the evaluation?
+    \end{itemize}
+\end{enumerate}
+
+% =========================================================================
+\section{Conclusion}
+% =========================================================================
+
+\textbf{ContribAssist} establishes a grounded, technically rigorous approach to individual contribution assessment in computing education. By synthesizing lessons from Hundhausen et al.~\cite{paper034} and Ferr\~{a}o et al.~\cite{arxiv2505}, the system mitigates both the bias of subjective peer surveys and the distortions of naive Git commit counting. Through a modular architecture that pairs semantic LLM summarization with deterministic backend scoring, supported by a fault-tolerant Multi-Key Rotation Pool, ContribAssist achieves maximum operational completeness, zero runtime crashes, and verifiable transparency within the required 7-week development timeframe.
+
+% =========================================================================
+% References
+% =========================================================================
+\begin{thebibliography}{99}
+
+\bibitem{arxiv2505}
+R.~C.~Ferr\~{a}o, F.~de~Miranda, and D.~P.~Soler,
+``LLM Contribution Summarization in Software Projects,''
+\textit{arXiv preprint arXiv:2505.17710 [cs.SE]}, May 2025.
+
+\bibitem{paper034}
+C.~Hundhausen, P.~Conrad, O.~Adesope, and A.~Tariq,
+``Combining GitHub, Chat, and Peer Evaluation Data to Assess Individual Contributions to Team Software Development Projects,''
+\textit{ACM Transactions on Computing Education (TOCE)}, vol.~23, no.~3, article~33, pp.~1--23, July 2023.
+
+\bibitem{buffardi2020}
+K.~Buffardi,
+``Assessing Individual Contributions to Software Engineering Projects with Git Logs and User Stories,''
+in \textit{Proceedings of the 51st ACM Technical Symposium on Computer Science Education (SIGCSE '20)}, 2020, pp.~650--656.
+
+\bibitem{catme2012}
+M.~W.~Ohland, M.~L.~Loughry, D.~J.~Woehr, L.~G.~Bullard, R.~M.~Felder, C.~J.~Finelli, R.~A.~Layton, H.~R.~Pomeranz, and D.~G.~Schmucker,
+``The Comprehensive Assessment of Team Member Effectiveness: Development of a Behaviorally Anchored Rating Scale for Self- and Peer Evaluation,''
+\textit{Academy of Management Learning \& Education}, vol.~11, no.~4, pp.~609--630, 2012.
+
+\bibitem{lin2018}
+J.-W.~Lin,
+``Effects of an online team project-based learning environment with group awareness and peer evaluation on socially shared regulation of learning and self-regulated learning,''
+\textit{Behaviour \& Information Technology}, vol.~37, no.~5, pp.~445--461, 2018.
+
+\bibitem{spadini2018}
+D.~Spadini, M.~Aniche, and A.~Bacchelli,
+``PyDriller: Python framework for mining software repositories,''
+in \textit{Proceedings of the 2018 26th ACM Joint Meeting on European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE '18)}, 2018, pp.~908--911.
+
+\end{thebibliography}
+
+\end{document}

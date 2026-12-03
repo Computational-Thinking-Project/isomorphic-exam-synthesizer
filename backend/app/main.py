@@ -10,6 +10,8 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.api.routes import (
+    exam_bank,
+    exam_bank_reuse,
     finalize,
     generation_config,
     generation_jobs,
@@ -195,6 +197,7 @@ async def review_domain_exception_handler(
 app.include_router(health.router)
 app.include_router(users.router, prefix="/api/users", tags=["Users"])
 app.include_router(sessions.router, prefix="/api/sessions", tags=["Sessions"])
+app.include_router(exam_bank.router, prefix="/api/exam-bank", tags=["Exam Bank"])
 app.include_router(
     generation_config.create_generation_config_router(GenerationConfigRepository),
     prefix="/api/sessions",
@@ -226,3 +229,4 @@ app.include_router(review.router, prefix="/api/sessions", tags=["Review"])
 app.include_router(finalize.router, prefix="/api/sessions", tags=["Finalize"])
 app.include_router(private_export.router, prefix="/api/sessions", tags=["Export"])
 app.include_router(grading.router, prefix="/api/sessions", tags=["Grading"])
+app.include_router(exam_bank_reuse.router, prefix="/api/exam-bank", tags=["Exam Bank"])

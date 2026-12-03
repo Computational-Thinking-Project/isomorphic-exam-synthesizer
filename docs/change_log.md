@@ -6,6 +6,122 @@ Ngày 30/11/2026. Đề xuất đã triển khai trên Draft PR #123, chờ revi
 - **Quyết định.** Thêm GET/POST grading theo session, dùng nguồn đáp án của Export. Gửi JSON phiếu, trả kết quả theo trang và lỗi cần duyệt. Màn nhập JSON dùng trong môi trường phát triển.
 - **Phạm vi.** Backend grading, màn duyệt frontend và cấu trúc dữ liệu thay thế bằng đầu ra nhận diện ở giai đoạn sau. [Hợp đồng và cách thử](api/exam-grading.md)
 
+---
+
+## EXT-03 — OMR chấm trên web thay TNMaker — 03/12/2026
+
+- Nhóm đổi sang chấm phiếu trực tiếp trên web theo #123. EXT-03 thiết kế phiếu A4 `ext03-omr-a4-v2` (#135; 4 điểm định vị, 1 thanh định hướng, SBD 6 số, mã đề 3 số, tối đa 20 câu) và giao thông số JSON cho bộ đọc; `omr_bubbles` vẫn đóng tới khi có lượt in/tô/scan thật. [M2 EXT-03](tasks/EXT-03.md#9-cập-nhật-0312)
+
+---
+
+## EXT-03 — Contract Export: legacy identity, replay và R09 — 02/12/2026
+
+- Gói của lượt MVP giữ key theo packager version đã ghi lúc migration, không tính lại theo runtime. Thiếu ánh xạ thì fail closed; phục hồi giữ đúng key đó.
+- Request có `config` luôn là identity `configured`. Replay gói mặc định gửi không body; gói có cấu hình gửi lại `effective_config` đã lưu.
+- Nhiều dòng ledger cho cùng một revision: ánh xạ legacy chọn đúng một dòng theo thứ tự cố định; không chọn được thì fail closed. Phục hồi gói cũ dùng key đã lưu; `POST` lại là request mới và chỉ ra cùng key khi input identity không đổi.
+- Tách hành vi W4 hiện tại (placeholder in nguyên văn) với chính sách G2 (#132): placeholder là thiếu lời giải, cần provenance R09, in nhãn `Chưa có lời giải`; nội dung lưu và revision không đổi. Chưa triển khai. [Contract](api/private-export-contract.md#legacy-identity-across-packager-versions-f113-01) · [M2 EXT-03](tasks/EXT-03.md#8-cập-nhật-0212)
+
+---
+
+## DEC-EXT04-002 — Giới hạn thời lượng ghi qua Settings — 02/12/2026
+
+- **Quyết định F02.** Đầu vào Settings PATCH nhận số nguyên từ `1` đến `9007199254740991` hoặc `null`. Trường vắng giữ giá trị cũ.
+- **Tương thích.** GET và response PATCH giữ được thời lượng legacy vượt trần. Phạm vi thay đổi giới hạn ở validation của API Settings. [Contract API](api/exam-settings-contract.md) · [Quyết định trên #119](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/119#discussion_r4758130311)
+## PR128 CI frontend và SVG runtime LF - 02/12/2026
+
+- Căn cứ: feedback Duy F128-03 và Bội Anh F128-01 trên PR #128. Job frontend trước đây chỉ build, dù tên có Lint; kết quả xanh không xác minh frontend tests.
+- Bổ sung lint và full frontend suite trên Linux; thêm job Windows Node 22 kiểm byte/hash runtime assets với `core.autocrlf=true`. Rule LF chỉ áp cho SVG runtime dưới `frontend/src/assets/exam-mirror/`; không nới integrity assertions hoặc đổi manifest.
+- Đây là thay đổi cấu hình CI trên nhánh PR, chưa có kết quả Actions cho bản bổ sung trước khi push. Không thay điều kiện approval/merge hoặc quy trình review chung.
+
+## UI v2 S02 Library và motion S01→S02 - 30/11/2026
+
+- Source commit local `fba0260`/`a992604`, fixture `a3d6da9` trên `feat/integrate-ui-walkthrough-v2-stage1`, kiểm từ base `e1f2534`: đưa protected `/dashboard` vào shared Paper Atelier shell, bố cục5/7, folio/menu/account và palette modal. Giữ create/clone/open/detail destination/account guards thật; Statistics/Settings/Help nằm trong drawer.
+- Client dùng query `status` exact đã có trên server. Search có nhãn rõ chỉ tìm trong trang; count/paging theo server, reset All/page1/search sau create/clone/recovery. Không thêm backend hoặc đổi contract mutation/Auth policy.
+- S01→S02 dùng33RGBApose/1100ms, placement/reveal theo epoch và ticket presentation một lần qua OAuth; chỉ verified profile mới redirect. Lazy runtime assets35file9.112.856byte, decode3đồng thời và cleanup/fallback; direct/F5/POP/keyboard/reduced static. Không thêm dependency,93pose hoặc thay source/PREVIEW prototype.
+- [Evidence](tasks/evidence/ui-v2-s02-20261130/README.md):687tests/lint/build1996modules và35asset output hash đạt; native product list/filter/form-cancel và fixture playback/desktop có phạm vi rõ. Live Google/new mutations, Docker, native zoom200/reduced/hidden/full focus/performance và user/Designer acceptance còn pending. Đã commit local theo user, chưa push/merge hoặc GitHub approval.
+
+## UI v2 entry và S01 hiện đáy artwork - 30/11/2026
+
+- `383b941` đưa Paper Atelier S00 vào exact `/`, nối S01 thật ở `/login` qua public shell giữ chung paper/logo. Giữ bootstrap, Google OAuth callback, profile/retry/sign-out và protected routes; verified user vào Dashboard, guest CTA tới Login, Help dùng route hiện có.
+- `b78773d` đồng bộ fit artwork S01 với prototype: chừa32px dưới copy và24px trên đáy host, giảm scale trên desktop thấp để hiện đáy khối giấy và bóng; PREVIEW sinh lại từ source. Không thêm dependency hoặc đổi Auth/backend/asset bytes.
+- [Packet checks và giới hạn](tasks/evidence/ui-v2-s01-bottom-20261130/README.md):660product tests/lint/build,64prototype tests/build/verify142assets đạt; native product3desktop đã kiểm. Native prototype/zoom/live Auth và finding crop nguồn S01-EDGE-01 còn mở; chưa Designer/user acceptance hoặc GitHub approval.
+- [Plan tích hợp](tasks/UI_WALKTHROUGH_V2_INTEGRATION.md) giữ snapshot nhánh, phạm vi và roadmap. Prototype scripts/reviews/plans tiếp tục ignored/local theo quyết định trước; clean-clone tooling chưa được giải quyết trong đợt này. Chỉ commit local, chưa push/merge.
+## DEC-REPORT-001 · Sync the Overleaf report with `docs/report/` (proposed, 02/12/2026)
+
+- **Proposed by:** Tâm (AI-WFox). **Status:** proposed for review; the workflows run only after `OVERLEAF_GIT_TOKEN` is added as a repository secret.
+- **Context.** The course report is written in the Overleaf project "Computational Thinking Project". Overleaf's GitHub Sync would push the whole code base to Overleaf and push directly to `dev`, which the `protect-branch` ruleset (PR + 1 approval) blocks. The team still wants the report versioned next to the code.
+- **Decision.** The report lives in `docs/report/`, with the last imported Overleaf commit in `docs/report-overleaf-base.txt`. Two GitHub Actions workflows use Overleaf's Git integration with a token stored only in the `OVERLEAF_GIT_TOKEN` secret:
+  - `overleaf-pull.yml` (hourly and on demand) copies Overleaf into `docs/report/` and opens or updates the PR `chore/overleaf-report-import` into `dev`. Because PRs opened with `GITHUB_TOKEN` do not trigger `pull_request` workflows, it starts `ci.yml` (now also `workflow_dispatch`) and `docker-ci.yml` on that branch. Nothing is merged automatically.
+  - `overleaf-push.yml` runs when a change to `docs/report/**` lands on `dev`. It applies the repo version on top of the recorded Overleaf base and merges it into Overleaf `master`, so Overleaf edits made in the meantime are kept. On a conflict it fails without pushing; run the import, resolve in its PR, then merge. When content already matches, it pushes nothing, so the two workflows do not loop.
+- **Rules kept.** Every report change still reaches `dev` through a reviewed PR with CI. Only `docs/report/` is sent to Overleaf. The import PR replaces `docs/report/` with the Overleaf version, so edit the report either in Overleaf or through a repo PR, and merge one sync PR at a time.
+- **Impact.** `.github/workflows/overleaf-pull.yml`, `.github/workflows/overleaf-push.yml`, `.github/workflows/ci.yml` (adds `workflow_dispatch`), `scripts/overleaf/clone.sh`, `docs/report/`. Optional repo variable `OVERLEAF_PROJECT_ID` overrides the default project id.
+
+---
+
+## DEC-PDF-INGESTION-001 · Nhập PDF qua Gemini Flash-Lite
+
+Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho review, chưa rollout.
+
+- **Bối cảnh.** Giáo viên cần nạp PDF số hoặc scan/chụp và biết kết quả nếu mất phản hồi.
+- **Quyết định.** Kiểm cấu trúc bằng `pypdf`, gửi PDF nguyên bản inline cho Google và tiền kiểm bản chép trước khi lưu. Dùng revision và biên nhận giao dịch trong migration `032_pdf_ingest_receipts.sql` để xử lý kết quả về muộn.
+- **Cấu hình ngày 01/12/2026.** PDF tối đa 10 trang, 10 MiB và 20 câu. Hình học và đồ thị ngoài phạm vi. Kiểm PDF 3 giây, Gemini 30 giây, mỗi RPC 5 giây, toàn handler PDF 45 giây và frontend 50 giây.
+- **Dữ liệu.** Ghi nhận việc gửi nguyên PDF và việc xem xét thông báo hoặc xác nhận riêng với giáo viên. [Kiến trúc](architecture.md#23-ai-service-layer-gemini-api-integration) · [Contract API](api/ingestion-endpoints.md)
+
+---
+
+## EXT-04 — Tách schema/backfill và chuyển đường ghi theo Q05 — 30/11/2026
+
+- `030` đưa schema Settings/Bank/Finalize/DELETE và backfill ban đầu vào chuỗi migration, sau `029c` của EXT-02. `031` chuyển quyền ghi dưới một transaction sau khi drain caller cũ. Backfill bổ sung các lượt MVP đã duyệt trong khoảng giữa hai bước.
+- Q05 trên DB đích tiếp tục theo manifest và kiểm PostgREST trước khi mở UI. [M2 EXT-04](tasks/EXT-04.md#q05-manifest-rehearsal) · [Contract Finalize](api/finalize-rpc-contract.md#q05-and-q07-write-cutover)
+
+---
+
+## EXT-04 — Approve, receipt và DELETE trên đường chạy rehearsal — 30/11/2026
+
+- POST Approve chuyển revision từ Preview vào trusted writer khi bật cờ EXT-04. Cùng revision đọc lại receipt nếu yêu cầu khác vừa commit. Receipt legacy trả `approved` và giữ mã gốc sau khi phiên chuyển `exported`.
+- DELETE chuyển sang RPC giữ khóa phiên. Clone EXT rollback nếu thao tác giữa chừng thất bại. SQL cutover dành cho DB cô lập để kiểm thu quyền ghi cũ, quyền RPC mới và backfill. Số migration và rollout DB chung chờ đối chiếu Q05. [M2 EXT-04](tasks/EXT-04.md#q05-manifest-rehearsal) · [Contract Finalize](api/finalize-rpc-contract.md#ext-04-approve-and-f-018)
+
+---
+
+## EXT-04 — Bank, Preview R09 và DELETE/Reuse — 28/11/2026
+
+- **Thay đổi:** thêm fixture Bank, backfill MVP và helper sức chứa theo I-EXT-02. Preview xác minh cả placeholder thiếu lời giải bằng provenance, lấy policy frozen theo từng slot và nhận evidence Revert theo Q-I01-R.
+- **Trạng thái:** SQL ở phạm vi rehearsal. Chốt migration và chuyển caller sau Q05. Mapping 1.2 dùng helper từ EXT-02 trên integration head. [M2 EXT-04](tasks/EXT-04.md)
+
+---
+
+## EXT-04 — Rehearsal DELETE/Q07 và mẫu receipt F-018 — 28/11/2026
+
+- **Trạng thái:** đã kiểm SQL DELETE trên PostgreSQL cô lập với 028/029/029b ghim theo head provider.
+- **Quyết định:** DELETE kiểm owner, trạng thái và các tác vụ dưới khóa phiên. Recovery Review hết lease chạy trong cùng transaction với DELETE. Việc chuyển caller, áp migration và kiểm quyền môi trường đích chờ Q05.
+- Mẫu receipt EXT/legacy và lỗi F-018 dùng cho mock UI. [M2 EXT-04](tasks/EXT-04.md#deleteq07-và-mẫu-receipt-f-018-ngày-28112026)
+
+---
+
+## DEC-EXT04-001 — Metadata và Settings theo owner — 28/11/2026
+
+- **Người đề xuất:** Quỳnh. **Trạng thái:** đã kiểm API và PostgreSQL cô lập; Q05 còn mở cho rollout.
+- **Ngữ cảnh:** mặc định metadata cần tách khỏi thông tin vận hành `subject`/`grade` của lượt đề. Hai bản PATCH partial đồng thời cần giữ được các field riêng của từng bản.
+- **Quyết định:** `GET/PATCH /api/users/me/settings` dùng chung model tám trường nullable. PostgreSQL lưu theo owner, có RLS và RPC merge các field gửi trong một lần ghi. Schema Settings ở fixture rehearsal tới khi xác nhận chuỗi migration Q05.
+- **Phạm vi:** router Users, `ExamMetadata`, schema/test rehearsal và contract Settings để Hùng tích hợp ở EXT-04. Xem [M2 EXT-04](tasks/EXT-04.md).
+
+---
+
+## DEC-EXT02-001 — Explicit generation_mode frozen per job (proposed, 26/11/2026; Step 3 added 28/11/2026)
+
+- **Proposer / owner:** Tam (`@AI-WFox`), EXT-02, PR #112. Status: **proposed**, not yet reviewed or accepted.
+- **Context:** EXT v3.1 needs a "Chỉ xáo trộn" path with zero AI calls and zero quota, even when a Blueprint allows AI. Inferring it from an empty `active_variation_modes` or an all-clone policy is ambiguous and is forbidden by the plan.
+- **Decision:** migration `028_generation_mode.sql` (number tentative, may change with Q05 on #111) adds `generation_configs.generation_mode` (`ai_generation` default / `shuffle_only`) and a nullable frozen `generation_job_snapshots.generation_mode`; new claims write `mapping_version='1.2'` plus `snapshot_payload.generation_mode`. `public._generation_job_mode(job)` is the only reader: 1.0/1.1 resolve to `ai_generation`, 1.2 with null/unknown/inconsistent values raises `ERR_CONFIG_CONFLICT`. In `shuffle_only` every `question_policies` entry is `ORIGINAL_CLONE`; `reserve_generation_quota` raises `ERR_MODE_SHUFFLE_ONLY` and `persist_generation_result` already rejects AI results for clone slots. Retry compares the frozen mode with the config. `save_generation_config` gains `p_generation_mode text DEFAULT 'ai_generation'` (the 5-argument signature is dropped; grants unchanged; `NOTIFY pgrst`). Claim also enforces 1-20 source questions, including the legacy pre-confirmation path that did not count them. API: `POST /sessions/{id}/config` accepts optional `generation_mode`; the saved config and claim receipt return it.
+- **Step 3 addendum (28/11):** `028b_ext02_shuffle_only_confirm.sql` (tentative) adds `public.confirm_shuffle_only_copies(uuid)` (authenticated owner or service_role). It verifies a generated shuffle-only job against the ledger and the frozen source, marks the copies approved and moves the session to `reviewed`. The worker calls it automatically; `POST /api/sessions/{id}/shuffle-only/confirm` is the owner recovery path. `review_accept_question` rejects new Accept operations on shuffle-only jobs with `ERR_MODE_SHUFFLE_ONLY` and keeps receipt replay. A question policy must bind to exactly one frozen source in both modes.
+- **Step 7 core addendum (28/11):** `028c_ext02_reuse_source.sql` (tentative) adds `public.reuse_session_source(uuid,text,uuid,text,text)` (authenticated owner) and private `ext02_reuse_receipts`. Reuse of an approved round creates a draft session from the frozen confirmed source or a finalized version's stored post-shuffle projection, idempotent per user and key; bank lookup and `_bank_capacity_check` are EXT-04 hook points. Owner-triggered shuffle-only confirmation writes verified `review_logs` ACCEPT rows; the worker path writes none.
+- **Bank wiring addendum (29/11, proposed):** EXT-02 no longer waits for the EXT-04 migration. `028` adds `public._ext02_bank_capacity(uuid,int)`, which calls EXT-04's `public._bank_capacity_check` only when `to_regprocedure` finds it and the caller has an owner JWT; `save_generation_config` and the claim (first, retry and legacy path) call it, and `ERR_BANK_CAPACITY_EXCEEDED` maps to HTTP 409. `reuse_session_source` gains `p_bank_item_id uuid DEFAULT NULL`: with the Bank tables present it resolves the source round from the item, links the new draft in `exam_bank_drafts` with the item's metadata and requires one free code; without them a bank request raises `ERR_BANK_UNAVAILABLE` (503). New route `POST /api/exam-bank/{bank_item_id}/reuse` (`api/routes/exam_bank_reuse.py`). Verified only against the EXT-04 rehearsal fixture of PR #114 at `d70e6ff`, not a real EXT-04 migration.
+- **Reuse decisions addendum (30/11, from #114):** `028c` reuse of `original` from an approved MVP round without a job snapshot copies its `source_questions` only when every row is intact (else `ERR_SOURCE_NOT_READY`); reuse no longer checks Bank capacity, so a full item still gets a draft and the teacher can choose `create_new`; `next_step` is `stage2_config` when the new draft's source snapshot is ready, else `confirm_source`.
+- **Forward migration addendum (30/11):** the target DB applied `028 -> 028b -> 028c -> 029 -> 029b` from #112 at `5c3cf44` (Q05 on #114), so those files are now frozen at that content. Later EXT-02 changes go into `029c_ext02_confirm_reuse_followup.sql` (number tentative, after `029b`): the Reuse decisions above and review fixes F01 (`confirm_shuffle_only_copies` fails closed on a missing, null, non-array or out-of-range frozen source) and F02 (an already confirmed replay is read-only and keeps `exam_sessions.updated_at`). It only replaces those two functions with the same signatures and grants.
+- **Second forward migration addendum (30/11, review F05):** the target DB also applied `029c`, so it is frozen too. `029d_ext02_reuse_legacy_guard.sql` (number tentative, after `029c`) replaces only `reuse_session_source`: `original` of a round without a job snapshot is accepted only for a backfilled MVP round (`exam_bank_rounds.is_legacy`) of the caller; any other round, including an EXT round, and any database without the Bank tables get `ERR_SOURCE_NOT_READY` before a draft or receipt is written. Frontend F06: the shuffle-only confirm retry ignores a late response once the owner has moved to another session or left the page.
+- **Impact:** `backend/migrations/028_generation_mode.sql`, `backend/app/models/generation_config.py`, `backend/app/services/generation/{config_repository,job_repository,mode_mapper}.py`, Stage 2 UI/service; consumers EXT-01 (Review guard reads `_generation_job_mode`), EXT-04/EXT-03 via I-EXT-03. Historical snapshots are not rewritten. Details: [EXT-02 plan](tasks/EXT-02.md).
+
+---
+
 ## PR #110 — Bounded batch retry and export request lifetime — 25/11/2026
 
 - F110-04 bổ sung recovery JSON/schema/tập version bằng prompt đầy đủ cùng feedback, giữ giới hạn ba schema failures và tổng bốn attempts. Không lưu một phần batch lỗi. Sửa mô tả fail-fast trước đó trong producer handoff; không thay contract/persistence hoặc orchestration.

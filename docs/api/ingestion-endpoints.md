@@ -2,18 +2,18 @@
 
 > **Người phụ trách:** BE1 (`johannguyen015` / Nguyễn Bá Duy)  
 > **Người phối hợp chính:** FE1 (`philip-kkk` / TASK-201, TASK-203b, TASK-204)  
-> **Phiên bản:** 1.0 (Tuần 2 — W2)  
+> **Phiên bản:** 1.1 (đề xuất cho PR #121)
 > **Base URL:** `/api/sessions/{session_id}`
 
 ---
 
 ## 1. Tổng Quan
 
-Module Ingestion cung cấp 2 endpoints nhận và bóc tách đề thi nguồn, bảo đảm:
+Module Ingestion nhận, bóc tách đề thi nguồn và hỗ trợ đối soát lượt nạp PDF.
 - **Bảo mật tệp (SEC-04):** Chống Path Traversal, chống Zip Bomb ($\le 50\text{MB}$ uncompressed), kiểm tra Magic Bytes `PK\x03\x04` và cấu trúc DOCX XML.
 - **Tiền kiểm tra 100% In-Memory (ADR-002):** Nếu phát hiện lỗi cấu trúc / dữ liệu (thiếu đáp án, lỗi công thức OMML, số câu ngoài khoảng $[1, 20]$), hệ thống trả về ngay mã **HTTP 422 Unprocessable Entity** và giữ nguyên vẹn 100% CSDL và Storage ("Zero Cloud Mutation").
 - **Ghi đè Nguyên tử (Atomic Replace):** Sử dụng PostgreSQL Stored Procedure `replace_source_questions` để xóa dữ liệu cũ và chèn dữ liệu mới trong một transaction ACID duy nhất.
-- **Kích hoạt ngầm Blueprint (AI-02):** Tự động khởi chạy pipeline trích xuất Blueprint nội bộ qua background task (`asyncio.Semaphore(3)`).
+- **Blueprint sau xác nhận (AI-02).** Chỉ `confirm-source` lên lịch chuẩn bị canonical Blueprint. PDF dùng một lượt gọi Gemini riêng để chép đề trước khi lưu nguồn.
 
 ---
 
@@ -21,7 +21,7 @@ Module Ingestion cung cấp 2 endpoints nhận và bóc tách đề thi nguồn,
 
 ### 2.1. Ingest Qua Tải Tệp (`POST /api/sessions/{session_id}/ingest-file`)
 
-* **Mô tả:** Nhận file upload (`.docx`, `.tex`, `.md`), kiểm tra an toàn và bóc tách câu hỏi.
+* Nhận `.docx`, `.tex`, `.md` hoặc `.pdf`, kiểm tra an toàn và bóc tách câu hỏi.
 * **Content-Type:** `multipart/form-data`
 * **Headers:**
   ```http
@@ -30,8 +30,8 @@ Module Ingestion cung cấp 2 endpoints nhận và bóc tách đề thi nguồn,
 * **Parameters:**
   * `session_id` (Path, UUID): Mã phiên làm việc (phải thuộc quyền sở hữu của user và ở trạng thái `draft`).
 * **Request Body (Form Data):**
-  * `file`: Tệp tin đề thi (`.docx`, `.tex`, `.md`), dung lượng tối đa 10MB.
-  * *Lưu ý:* Chặn tuyệt đối `.pdf` (trả về HTTP 400).
+  * `file` là một tệp đề thi, tối đa 10 MiB với cấu hình mặc định. Giới hạn PDF là 10.485.760 bytes.
+  * Riêng `.pdf`, gửi thêm form field `source_revision` từ GET chi tiết phiên và header `Idempotency-Key` do client sinh. Cả hai là UUID.
 
 #### Phản Hồi Thành Công (HTTP 200 OK):
 ```json
@@ -61,6 +61,23 @@ Module Ingestion cung cấp 2 endpoints nhận và bóc tách đề thi nguồn,
 ```
 
 ---
+
+#### PDF số và PDF scan/chụp
+
+Backend kiểm cấu trúc, mã hóa và giới hạn 1–10 trang, rồi gửi nguyên file inline với MIME `application/pdf` tới Gemini Flash-Lite. Nguồn gồm 1–20 câu, mỗi câu đúng bốn phương án và một đáp án có bằng chứng trong tài liệu. Một câu hình học, đồ thị, thiếu dữ kiện, công thức, đáp án hoặc cần đến hình trả `422` cho cả lượt. Giáo viên có thể chọn PDF rõ hơn, sửa nguồn hoặc dùng định dạng khác.
+
+PDF thành công giữ shape trên, thêm `"source_revision":"<uuid-sau-commit>"` và trả ID thật cho từng câu. Chỉ ghi khi revision dự kiến vẫn khớp và phiên còn `draft`. Lưu câu, đổi revision và ghi biên nhận trong cùng transaction. Sau commit, thử lưu PDF gốc vào Supabase Storage. Tiền kiểm hay lỗi Gemini không ghi nguồn hoặc PDF gốc trong Supabase. Nếu lỗi xảy ra sau khi gọi Gemini, dữ liệu PDF đã được chuyển cho Google. [Kiến trúc](../architecture.md#23-ai-service-layer-gemini-api-integration)
+
+#### Đối soát PDF khi mất phản hồi
+
+Gọi `POST /api/sessions/{id}/pdf-ingests/{operation_id}/reconcile` với body `{"source_revision":"<revision-lúc-gửi>"}`. `operation_id` là UUID trong `Idempotency-Key`. Endpoint yêu cầu xác thực và quyền sở hữu. Lặp lại cùng key/revision trả cùng quyết định.
+
+- `{"outcome":"committed","source_revision":"<revision-đã-ghi>","total_questions":1}` nếu commit đã xảy ra. GET chi tiết phiên cho biết revision đang hiển thị.
+- `{"outcome":"closed_without_write"}` nếu lượt chưa ghi. Thao tác đóng quyền ghi của key dưới cùng khóa phiên, kể cả khi POST upload cũ tới muộn. Lượt mới dùng key mới và revision từ GET.
+- `409` với `detail.code` thuộc `PDF_SOURCE_CHANGED`, `PDF_INGEST_KEY_CONFLICT`, `PDF_INGEST_CLOSED` trên POST nạp. Reconcile trả `PDF_INGEST_KEY_CONFLICT` nếu revision của key không khớp.
+- Lỗi xác định trước ghi có dạng `{"detail":{"code":"PDF_EXTRACTION_TIMEOUT","operation_id":"<uuid>","phase":"extraction","source_write":"not_started"}}`. `400` dùng `PDF_FILE_SIZE`, `PDF_FILE_INVALID`, `PDF_FILE_ENCRYPTED`, `PDF_PAGE_LIMIT` cho tiền kiểm file. `429 PDF_PROVIDER_LIMIT` là hạn mức Gemini. `502 PDF_EXTRACTION_INVALID_OUTPUT` hoặc `PDF_EXTRACTION_BLOCKED` là phản hồi không dùng được. `503 PDF_BUSY`, `PDF_INSPECTION_TIMEOUT` hoặc `PDF_SERVICE_UNAVAILABLE` áp dụng khi hệ thống bận, kiểm file hết thời gian hoặc dịch vụ không sẵn sàng. `504 PDF_EXTRACTION_TIMEOUT` là timeout Gemini. Lỗi kết nối hoặc timeout trong RPC tiền kiểm (chưa gửi câu hỏi) trả `503 PDF_SERVICE_UNAVAILABLE` với `phase="upload"`.
+- `source_write="not_started"` chỉ mô tả request hiện tại. Một request gửi trùng có thể dừng ở tiền kiểm khi request trước cùng mã vẫn đang chạy. Nếu giáo viên F5 và đối soát khi Gemini còn xử lý, đối soát có thể đóng biên nhận trước khi ghi. Request cũ sẽ nhận `409 PDF_INGEST_CLOSED` khi cố ghi. Nguồn hiện có được giữ, dù lượt Gemini đã bắt đầu vẫn có thể tốn quota. Nếu database đã commit trước, đối soát trả `committed`. Client dùng UUID mới cho lượt nạp chủ động và dùng reconcile cho mã cũ có kết quả chưa rõ. Timeout sau khi gửi RPC ghi, mất HTTP response hoặc response sai cấu trúc cần đối soát.
+- Giới hạn ban đầu là ba PDF mỗi tiến trình, một lượt gọi Gemini mỗi lần nạp, kiểm cấu trúc tối đa 3 giây, Gemini tối đa 30 giây gồm thời gian chờ gateway, mỗi RPC database tối đa 5 giây. Deadline chung 45 giây từ khi vào handler PDF bao gồm kiểm quyền và lưu file. Trình duyệt chờ tối đa 50 giây riêng cho POST PDF. Nếu hết deadline chung, client đối soát bằng operation ID. Nginx đặt `11m` cho multipart ở route này. Kiểm thêm giới hạn ingress thực tế khi triển khai.
 
 ### 2.2. Ingest Qua Nhập Trực Tiếp (`POST /api/sessions/{session_id}/ingest-text`)
 
@@ -133,7 +150,7 @@ Chỉ cho phép nạp đề khi phiên ở trạng thái `draft`. Nếu phiên �
 
 ### 3.3. HTTP 400 Bad Request (Lỗi an toàn tệp tin SEC-04)
 * File vượt quá 10MB: `"File size exceeds maximum allowed limit of 10MB."`
-* Đuôi file không được hỗ trợ (ví dụ `.pdf`): `"Unsupported file format '.pdf'. Only .docx, .tex, and .md files are accepted."`
+* Đuôi file không được hỗ trợ, ví dụ `.png`, trả `Unsupported file format`.
 * File zip rỗng hoặc cấu trúc DOCX hỏng: `"Invalid DOCX package structure: missing required XML entries."`
 * Phát hiện Zip Bomb: `"File decompression size exceeds 50MB limit (potential Zip Bomb)."`
 

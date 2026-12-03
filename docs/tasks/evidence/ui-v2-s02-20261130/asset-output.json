@@ -1,0 +1,221 @@
+{
+  "result": "PASS",
+  "runtimeFiles": 35,
+  "runtimeBytes": 9112856,
+  "lazyChunk": "frontend/dist/assets/paperAssets-HmHHQH9K.js",
+  "initialJs": "assets/index-BEVXTwnU.js",
+  "motionUrlsExcludedFromInitialJs": true,
+  "fixtureExcludedFromInitialJs": true,
+  "files": [
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0000.webp",
+      "output": "frontend/dist/assets/frame-0000-BIZg3ia7.webp",
+      "sha256": "17a36288d87bc08655e687ab0e99996b74dd5dd87475e606515754ebb29fbc99",
+      "bytes": 235120
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0007.webp",
+      "output": "frontend/dist/assets/frame-0007-Cq6GVGmf.webp",
+      "sha256": "f9c2d2a28c5948332d97be6d13fb9122b9539ce989cd78f84bf693d8f4d1cc83",
+      "bytes": 234994
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0013.webp",
+      "output": "frontend/dist/assets/frame-0013-DUdbQLbN.webp",
+      "sha256": "509b827a45c41378e361eb863356b06a1a869f49123b5cfe6be22071e8b9903b",
+      "bytes": 232768
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0020.webp",
+      "output": "frontend/dist/assets/frame-0020-Bp8jTMMd.webp",
+      "sha256": "ecca7bac69649d858a07eee2cdbb5a9b3853818905eaafc61c8e9c456a3545cd",
+      "bytes": 234654
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0026.webp",
+      "output": "frontend/dist/assets/frame-0026-DO5TON8i.webp",
+      "sha256": "bb2db270063b5744e3362f518c08153abe3bed06ea27b8fa3e504b4078c21ee9",
+      "bytes": 230718
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0033.webp",
+      "output": "frontend/dist/assets/frame-0033-CvTWRpLW.webp",
+      "sha256": "3ab8a60abc157856bb7109a5cc3a0e8253b5b44da0bc320ebfaa7fbe0916bc2e",
+      "bytes": 230776
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0039.webp",
+      "output": "frontend/dist/assets/frame-0039-DgvwBwS_.webp",
+      "sha256": "ddd6d9c44c68d79a7402b5bca9df35c228d7f04243f444ef431884a38db82bff",
+      "bytes": 231880
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0046.webp",
+      "output": "frontend/dist/assets/frame-0046-C2dXXBYq.webp",
+      "sha256": "bc7e44174d974076597a3952c81a740a9b25965d4bc3f49c908dd1daeded6ede",
+      "bytes": 233682
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0053.webp",
+      "output": "frontend/dist/assets/frame-0053-Dr14wXmy.webp",
+      "sha256": "d67d13e2216f83578235988a51b5b6942fa994c6bdbb7143531312acb341f588",
+      "bytes": 232336
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0059.webp",
+      "output": "frontend/dist/assets/frame-0059-CjWwyglb.webp",
+      "sha256": "cd07843d75485702ec91a8f0994eb09b3c56f2e0a835b05d20b6abf9aad53085",
+      "bytes": 231976
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0066.webp",
+      "output": "frontend/dist/assets/frame-0066-CkjQUZLC.webp",
+      "sha256": "67f8658b522a47e91279c4a5d78094b39b720dc12ee03369aa9233e3831f4907",
+      "bytes": 244666
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0072.webp",
+      "output": "frontend/dist/assets/frame-0072-DcnHUrLO.webp",
+      "sha256": "4ded4d2f31e552d88cca8ad792c50e457ab76058738864f5b4b277948ab7142d",
+      "bytes": 248274
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0079.webp",
+      "output": "frontend/dist/assets/frame-0079-CVG2reDr.webp",
+      "sha256": "be32c3d2402e71633d67f494b37cdec35900ef512cdf851cefc1cb7e7c4ee91a",
+      "bytes": 264634
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0085.webp",
+      "output": "frontend/dist/assets/frame-0085-BXxVe7yd.webp",
+      "sha256": "3c83cdf9926a8f82370f07c746a49941c21634f56b4cd8c583818efb2f9811ea",
+      "bytes": 279346
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0092.webp",
+      "output": "frontend/dist/assets/frame-0092-DKDK9_yQ.webp",
+      "sha256": "53ac0e074dbd1d4e58fedd98fcc662a634b25d542322a11819e1c419f40d5950",
+      "bytes": 283338
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0098.webp",
+      "output": "frontend/dist/assets/frame-0098-C94aMSVa.webp",
+      "sha256": "b053169513610447c5cc32ce608f5b9ac8da78381da261e7f9181b5045822d09",
+      "bytes": 275790
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0105.webp",
+      "output": "frontend/dist/assets/frame-0105-KgfjEUNf.webp",
+      "sha256": "a79273269c3fcfbb49f0418730ea1f37fbbf26166dbb2e77de96e59c6babdc43",
+      "bytes": 267114
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0112.webp",
+      "output": "frontend/dist/assets/frame-0112-8-wlmiq_.webp",
+      "sha256": "dd4d4d38af353f8175cf994daf6f467bd78b5151ed2d6b2d96bcb2c53b741b58",
+      "bytes": 264916
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0118.webp",
+      "output": "frontend/dist/assets/frame-0118-Dba-HSGV.webp",
+      "sha256": "f59cfdd958fcae1f738d6b38ea26c593f34eab220ec8aec43df72b07676c3c52",
+      "bytes": 271682
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0125.webp",
+      "output": "frontend/dist/assets/frame-0125-CD4pe6PB.webp",
+      "sha256": "21fabb5cffbe2ef17f060ab7138c8a258fb1e782621f15d9f82dd7c24d279e89",
+      "bytes": 276422
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0131.webp",
+      "output": "frontend/dist/assets/frame-0131-DacgG1Qy.webp",
+      "sha256": "20caa64f64fdb094d4247affb9228907f57e560df2ae0963b29b3c696225493e",
+      "bytes": 268370
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0138.webp",
+      "output": "frontend/dist/assets/frame-0138-DRI27B96.webp",
+      "sha256": "d39c677c7abef88067a9b1bd828dc67929ab34085551ea3202cfa8a2c05089c2",
+      "bytes": 267324
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0144.webp",
+      "output": "frontend/dist/assets/frame-0144-Ca5e5AzH.webp",
+      "sha256": "1e50f2edbd54d8c296e4284658af5989e3edcecc930daca392a7b127d5ce5ea3",
+      "bytes": 253294
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0151.webp",
+      "output": "frontend/dist/assets/frame-0151-B8hseZQr.webp",
+      "sha256": "c4a9cc1e616a4c4627e4758be42b5e4af41cb7a142ca511c0b7353b55f9c30e3",
+      "bytes": 255846
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0158.webp",
+      "output": "frontend/dist/assets/frame-0158-DA77bAiw.webp",
+      "sha256": "441dfc2b3f31d20239219660ddaf3909c90e4e93a5aafd6b1d03ee2d70b4c55a",
+      "bytes": 260282
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0164.webp",
+      "output": "frontend/dist/assets/frame-0164-CkyhTLkM.webp",
+      "sha256": "1a3044f9485036940929c9219c44c670aa01a6692ad10ab5b1d87d8c66442eda",
+      "bytes": 264080
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0171.webp",
+      "output": "frontend/dist/assets/frame-0171-Cv9tI7V0.webp",
+      "sha256": "963d447c86ca630e4dba439ad47c2c24d0dd85c3f04a73de24dbb26ee0dac9d2",
+      "bytes": 268548
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0177.webp",
+      "output": "frontend/dist/assets/frame-0177-CLSxFUW0.webp",
+      "sha256": "895ea223534dd46ba5e3d75126d10e404f65b83b14aac3560b51c91d0b06d5b7",
+      "bytes": 263904
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0184.webp",
+      "output": "frontend/dist/assets/frame-0184-CZ7OiArS.webp",
+      "sha256": "ef2fee53105ffe514a7b1255a971d267fc34f9bf8f23d579720752d28e76ddf3",
+      "bytes": 256646
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0190.webp",
+      "output": "frontend/dist/assets/frame-0190-BdT4gl0d.webp",
+      "sha256": "064ff7c5f30a380ea603c09231df9e4b2354d08fd4b63c5fc33f8ea5e66d97df",
+      "bytes": 248254
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0197.webp",
+      "output": "frontend/dist/assets/frame-0197-B7urMLtI.webp",
+      "sha256": "a33d50e030bad280dff5600f2415b3399041c35ef6aff978dbb82c7d845e658e",
+      "bytes": 247038
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0203.webp",
+      "output": "frontend/dist/assets/frame-0203-B4Z2tVDZ.webp",
+      "sha256": "3d568042300473fa2de97929454efb7d8c7a3934a12381299ab9651f580b7443",
+      "bytes": 247486
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/s01-s02/frame-0210.webp",
+      "output": "frontend/dist/assets/frame-0210-C03X030g.webp",
+      "sha256": "392846d4efa95a9fa8b500454debb2c63d71cb8878496211121798ef492839aa",
+      "bytes": 244856
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/library/library-fan.webp",
+      "output": "frontend/dist/assets/library-fan-CZuNHtAe.webp",
+      "sha256": "9306c37ddeb9e3be163426338060e17e4cd3a41de6e8866a08c93978736beb6e",
+      "bytes": 96098
+    },
+    {
+      "source": "frontend/src/assets/exam-mirror/library/library-fan-fallback.png",
+      "output": "frontend/dist/assets/library-fan-fallback-hCaZ50yo.png",
+      "sha256": "1df257da233229f08a13fb40a6067fe7d3eece9bd43f82cb0b7de20aa641d89c",
+      "bytes": 665744
+    }
+  ]
+}

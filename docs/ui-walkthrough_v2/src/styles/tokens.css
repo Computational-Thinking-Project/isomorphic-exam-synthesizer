@@ -1,0 +1,301 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-sand: #e5dccb;
+  --bg-paper-mid: #efe8d9;
+  --bg-canvas: #f7f3e8;
+  --bg-paper: #fbf7ee;
+  --bg-biscuit: #dbcdb6;
+  --surface-cocoa: #332920;
+  --surface-espresso: #221d18;
+  --text-primary: #1d1813;
+  --text-secondary: #48443b;
+  --text-muted: #6f685b;
+  --border-soft: rgba(29, 24, 19, 0.07);
+  --border-alpha: rgba(29, 24, 19, 0.1);
+  --fold-deep: #af8e68;
+  --accent-cobalt: #304c9d;
+  --accent-cobalt-hover: #263f86;
+  --accent-ochre: #aa6627;
+  --accent-amber-ink: #8c5828;
+  --accent-amber-gold: #f2b872;
+  --status-approved-bg: #ebf3ee;
+  --status-approved-ink: #2f5d46;
+  --status-partial-bg: #f8e5e0;
+  --status-partial-ink: #b43c2e;
+  --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --radius-card: 24px;
+  --radius-pill: 999px;
+  /* Modular 8-Step Type Scale (1:1 crisp desktop rendering) */
+  --type-hero: clamp(46px, 4.3vw, 64px);
+  --type-persuade: clamp(36px, 3.4vw, 48px);
+  --type-hub: clamp(32px, 2.8vw, 42px);
+  --type-task: clamp(26px, 2.1vw, 32px);
+  --type-card-title: 18px;
+  --type-read: 16px;
+  --type-ui: 14px;
+  --type-meta: 13px;
+  --type-micro: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+.atelier-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(175, 142, 104, 0.45) transparent;
+}
+
+.atelier-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.atelier-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.atelier-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(175, 142, 104, 0.45);
+  border-radius: 999px;
+}
+
+.atelier-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(170, 102, 39, 0.7);
+}
+
+/* Editorial Stage Canvas */
+.atelier-desk-bg {
+  background: linear-gradient(110deg, #e5dccb 0%, #efe8d9 48%, #f7f3e8 100%);
+}
+
+.atelier-desk-canvas {
+  background: #f7f3e8;
+}
+
+.flow-paper-layer {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  transform-origin: top left;
+  background: transparent;
+  transition: opacity 180ms ease;
+}
+
+.flow-paper-still,
+.flow-paper-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.flow-paper-canvas { position: absolute; inset: 0; }
+
+/* Shared source crop; S03 registers its canvas edge to the viewport, not a bbox. */
+.source-paper-layer {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  user-select: none;
+  background: transparent;
+}
+.source-paper-still, .source-paper-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.source-paper-canvas { position: absolute; inset: 0; }
+
+/* Clean plates own only the desk/artwork. All product UI stays above them. */
+.config-motion-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; user-select: none; overflow: hidden; }
+.config-motion-canvas { display: block; width: 100%; height: 100%; }
+[data-config-artwork="canvas"] .source-paper-layer,
+[data-config-artwork="canvas"] .s04-background { visibility: hidden !important; }
+[data-config-artwork="preparing"] .s04-background { visibility: hidden; }
+.source-reader { height: calc(100% - clamp(128px, 22vh, 238px)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-paper-layer { transition: none; }
+}
+
+/* Tactile 60fps Paper Motion Curves */
+@keyframes paperSheetEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, 10px, 0) scale(0.986);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes paperSheetEnterLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-24px, 8px, 0) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes paperBezelSettle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes propFloatInFromRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(56px, 24px, 0) rotate(2.5deg) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes propFloatInFromBottomLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-44px, 32px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes propFloatInFromTopRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(40px, -28px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ribbonUnfurlMask {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 36px, 0) scaleX(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+}
+
+@keyframes dialScaleIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) rotate(-14deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.anim-sheet-enter {
+  animation: paperSheetEnter 500ms var(--ease-paper) both;
+}
+
+.anim-sheet-enter-delay-1 {
+  animation: paperSheetEnter 520ms var(--ease-paper) 70ms both;
+}
+
+.anim-sheet-enter-delay-2 {
+  animation: paperSheetEnter 540ms var(--ease-paper) 140ms both;
+}
+
+.anim-left-enter {
+  animation: paperSheetEnterLeft 480ms var(--ease-paper) both;
+}
+
+.anim-bezel-settle {
+  animation: paperBezelSettle 520ms var(--ease-paper) both;
+}
+
+.anim-prop-right {
+  animation: propFloatInFromRight 620ms var(--ease-paper) both;
+}
+
+.anim-prop-bottom-left {
+  animation: propFloatInFromBottomLeft 580ms var(--ease-paper) both;
+}
+
+.anim-prop-top-right {
+  animation: propFloatInFromTopRight 580ms var(--ease-paper) 60ms both;
+}
+
+.anim-ribbon-unfurl {
+  animation: ribbonUnfurlMask 560ms var(--ease-paper) 80ms both;
+}
+
+.anim-dial-in {
+  animation: dialScaleIn 620ms var(--ease-paper) 40ms both;
+}
+
+.atelier-btn-cobalt {
+  background: var(--accent-cobalt);
+  color: var(--bg-paper);
+  box-shadow: 0 3px 8px rgba(29, 24, 19, 0.14), 0 10px 22px rgba(48, 76, 157, 0.28);
+  transition: transform 200ms var(--ease-press), background-color 200ms ease, box-shadow 200ms ease;
+}
+
+.atelier-btn-cobalt:hover:not(:disabled) {
+  background: var(--accent-cobalt-hover);
+  transform: translate3d(0, -1px, 0);
+  box-shadow: 0 5px 12px rgba(29, 24, 19, 0.16), 0 14px 26px rgba(48, 76, 157, 0.34);
+}
+
+.atelier-btn-cobalt:active:not(:disabled) {
+  transform: translate3d(0, 0, 0) scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-sheet-enter,
+  .anim-sheet-enter-delay-1,
+  .anim-sheet-enter-delay-2,
+  .anim-left-enter,
+  .anim-bezel-settle,
+  .anim-prop-right,
+  .anim-prop-bottom-left,
+  .anim-prop-top-right,
+  .anim-ribbon-unfurl,
+  .anim-dial-in {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

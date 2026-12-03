@@ -1,0 +1,24 @@
+{
+  "sourceCommit": "7c1007fbc27429f6b6e53ef664c665848901d2d5",
+  "provenance": "Existing group-supplied Exam Mirror artwork; copied without pixel changes. No new license is asserted.",
+  "files": [
+    {
+      "file": "logo-exam-mirror.png",
+      "source": "docs/ui-walkthrough_v2/assets/brand/logo-exam-mirror.png",
+      "bytes": 64687,
+      "sha256": "2fb21ef3d00036d603664126e15cb63031299d3df5482a3d1025dc5b6d27dc9c"
+    },
+    {
+      "file": "frame-0000.webp",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s01-s02/frames-alpha-v001/frame-0000.webp",
+      "bytes": 317974,
+      "sha256": "15386f2b041f6cef2c2dcee1da6579a91eb64e9f99f1fdceadb8421ca47c15b4"
+    },
+    {
+      "file": "s00-paper-spiral.png",
+      "source": "docs/ui-walkthrough_v2/assets/s00-s02/s00-paper-spiral.png",
+      "bytes": 1022690,
+      "sha256": "9a8f287778b0c0221f7dede7e65180b3b9acb5bee82b94396b0f3362172ab9a9"
+    }
+  ]
+}

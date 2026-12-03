@@ -19,6 +19,7 @@ import Stage3InspectionDialog from './Stage3InspectionDialog.jsx';
 import Stage3ReviewNotifications from './Stage3ReviewNotifications.jsx';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import Stage3Comparison, { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
+import ShuffleOnlyConfirmRetry from './ShuffleOnlyConfirmRetry.jsx';
 import './stage3Review.css';
 import { getSessionDetail } from '../../services/sessions.js';
 import { retryGeneration } from '../../services/stage2Service.js';
@@ -221,6 +222,7 @@ export default function Stage3ReviewPage({
   acceptQuestionFn = acceptQuestion,
   regenerateQuestionFn = rejectAndRegenerateQuestion,
   revertQuestionFn = revertQuestion,
+  confirmShuffleOnlyFn = undefined,
 }) {
   const params = useParams();
   const sessionId = params.sessionId || params.id;
@@ -253,6 +255,11 @@ export default function Stage3ReviewPage({
   const mutationOperationRef = useRef(0);
   const isMountedRef = useRef(true);
   const activeSessionIdRef = useRef(sessionId);
+  // EXT-02 F06/F07: changes on every session switch (A -> B -> A included), not on reloads.
+  const reviewVisitRef = useRef({ sessionId: null, id: 0 });
+  const currentReviewVisit = useCallback(() => (
+    isMountedRef.current ? `${reviewVisitRef.current.sessionId}:${reviewVisitRef.current.id}` : null
+  ), []);
   const navigationTimerRef = useRef(null);
   const navigationEpoch = useRef(0);
   const pendingRef = useRef(new Map());
@@ -379,6 +386,9 @@ export default function Stage3ReviewPage({
   useEffect(() => {
     isMountedRef.current = true;
     activeSessionIdRef.current = sessionId;
+    if (reviewVisitRef.current.sessionId !== sessionId) {
+      reviewVisitRef.current = { sessionId, id: reviewVisitRef.current.id + 1 };
+    }
     loadOperationRef.current += 1;
     mutationOperationRef.current += 1;
     retryOperationRef.current += 1;
@@ -792,6 +802,8 @@ export default function Stage3ReviewPage({
       </header>
 
       <Stage3ReviewNotifications key={sessionId} message={actionMessage} />
+      <ShuffleOnlyConfirmRetry session={session} sessionId={sessionId} onConfirmed={loadData} loadDetail={loadSessionDetail}
+        confirmFn={confirmShuffleOnlyFn} currentVisit={currentReviewVisit} />
       {activeRecovery && <div role="status">Đang tạo lại câu hỏi. <button type="button"
         onClick={() => void loadData()}>Kiểm tra lại</button></div>}
       {reviewSyncRequired && <div role="alert" className="stage3-session-notice">
