@@ -1,0 +1,669 @@
+{
+  "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004",
+  "durationMs": 7000,
+  "frameCount": 93,
+  "width": 1440,
+  "height": 350,
+  "crop": [
+    0,
+    428,
+    1440,
+    778
+  ],
+  "totalBytes": 9863498,
+  "visualApproval": "pending",
+  "sourceManifestSha256": "3e030e3a0d202c374eb50a166aa70d7d1c2bc4c702d188677887fb001c94017e",
+  "files": [
+    {
+      "name": "frame-0000.webp",
+      "sourceIndex": 0,
+      "bytes": 96098,
+      "sha256": "9306c37ddeb9e3be163426338060e17e4cd3a41de6e8866a08c93978736beb6e",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0000.webp"
+    },
+    {
+      "name": "frame-0015.webp",
+      "sourceIndex": 15,
+      "bytes": 94824,
+      "sha256": "2a36f67da80e763b2bc5bb3d59c3fef580044bd385d5db18a3eeb89e790bf50e",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0015.webp"
+    },
+    {
+      "name": "frame-0023.webp",
+      "sourceIndex": 23,
+      "bytes": 101180,
+      "sha256": "53a8a61554d86884487f8e1fbd636c56fcec4078038854563db8d9178162e268",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0023.webp"
+    },
+    {
+      "name": "frame-0029.webp",
+      "sourceIndex": 29,
+      "bytes": 107758,
+      "sha256": "b8ece5e172d22142d719ceb16d8a221f662120d2a3f077a8f7558d03d8950e16",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0029.webp"
+    },
+    {
+      "name": "frame-0038.webp",
+      "sourceIndex": 38,
+      "bytes": 113446,
+      "sha256": "dac95532fccd9721843a48e8a11624878fa53eecfc40568f1ce147662fc95546",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0038.webp"
+    },
+    {
+      "name": "frame-0045.webp",
+      "sourceIndex": 45,
+      "bytes": 118980,
+      "sha256": "99adb65818d5bf16f6da8569e5186e3521b26e97e7495fc179217304607c7414",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0045.webp"
+    },
+    {
+      "name": "frame-0060.webp",
+      "sourceIndex": 60,
+      "bytes": 125376,
+      "sha256": "3e3dd29a7e3ebe630f23ad7b57d73778777c18d94e9077c8d47c7fd58398e24f",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0060.webp"
+    },
+    {
+      "name": "frame-0073.webp",
+      "sourceIndex": 73,
+      "bytes": 113410,
+      "sha256": "c8d9857abde095b0060a16ebf490ed0af5c49a99151440aa54bd0cfc77d29fb6",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0073.webp"
+    },
+    {
+      "name": "frame-0083.webp",
+      "sourceIndex": 83,
+      "bytes": 93550,
+      "sha256": "2217f54d426bae0448e9dd813a06ddeff309c3ecaed44b68bbac4b92c4de0188",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0083.webp"
+    },
+    {
+      "name": "frame-0094.webp",
+      "sourceIndex": 94,
+      "bytes": 75960,
+      "sha256": "c9d6f327670a361eba175eb6371c5076e23dd4d2564576cbb27457ac407ea6de",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0094.webp"
+    },
+    {
+      "name": "frame-0100.webp",
+      "sourceIndex": 100,
+      "bytes": 80196,
+      "sha256": "253264d26ad3811bceea091d50dc192001054bc62a8cde66964f0b653f50b242",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0100.webp"
+    },
+    {
+      "name": "frame-0105.webp",
+      "sourceIndex": 105,
+      "bytes": 83794,
+      "sha256": "00e42679f0c3b2935334136eee44ff365fd2dc7c4adbb4906619edf1d37c3e42",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0105.webp"
+    },
+    {
+      "name": "frame-0111.webp",
+      "sourceIndex": 111,
+      "bytes": 70256,
+      "sha256": "47d69df2295341ea032e17182f321de70ec534c1d8abdb6adaa302e7cffa979f",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0111.webp"
+    },
+    {
+      "name": "frame-0120.webp",
+      "sourceIndex": 120,
+      "bytes": 56018,
+      "sha256": "361a42779307927dddfc5d16c089eeb7d3955d7e23c07df8e32c8a44545716fb",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0120.webp"
+    },
+    {
+      "name": "frame-0128.webp",
+      "sourceIndex": 128,
+      "bytes": 48706,
+      "sha256": "1d98a51e01af68be9d589b7b5daf7eb1c753ba1dc7e522b18632dfcd37ab7eb6",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0128.webp"
+    },
+    {
+      "name": "frame-0138.webp",
+      "sourceIndex": 138,
+      "bytes": 41286,
+      "sha256": "d3769b2aee3e9d7c4c81b34294bc080df9a2e3e2cfbcef2d354c92a69decf992",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0138.webp"
+    },
+    {
+      "name": "frame-0150.webp",
+      "sourceIndex": 150,
+      "bytes": 45224,
+      "sha256": "0def688a536b5c843ed04859351506720e0cdedfd9339fcdede3e0b5d1ad25e8",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0150.webp"
+    },
+    {
+      "name": "frame-0151.webp",
+      "sourceIndex": 151,
+      "bytes": 47142,
+      "sha256": "8236592627f3ff57274dfaace66f23b94fb5a395939247eca7fad3761a863221",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0151.webp"
+    },
+    {
+      "name": "frame-0152.webp",
+      "sourceIndex": 152,
+      "bytes": 47142,
+      "sha256": "8236592627f3ff57274dfaace66f23b94fb5a395939247eca7fad3761a863221",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0152.webp"
+    },
+    {
+      "name": "frame-0153.webp",
+      "sourceIndex": 153,
+      "bytes": 52160,
+      "sha256": "a8d5d314507ef183c4c37bbff958da33c3f3132d7cd26a01af0b5318c88b4a72",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0153.webp"
+    },
+    {
+      "name": "frame-0154.webp",
+      "sourceIndex": 154,
+      "bytes": 55660,
+      "sha256": "e4d535effd38ada9d455a6e5108bd5d1a431b46ef2e1da23abd6d3c5be23378c",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0154.webp"
+    },
+    {
+      "name": "frame-0155.webp",
+      "sourceIndex": 155,
+      "bytes": 59108,
+      "sha256": "cfe0b34c748342f35514aa7c248a061d2ce6916bcca81cbcd2c73fb52a31ac98",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0155.webp"
+    },
+    {
+      "name": "frame-0156.webp",
+      "sourceIndex": 156,
+      "bytes": 61206,
+      "sha256": "ab5bd933fec67e85d295b055a336f9b19cd5023ed248a810a6b60941938db65b",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0156.webp"
+    },
+    {
+      "name": "frame-0157.webp",
+      "sourceIndex": 157,
+      "bytes": 61206,
+      "sha256": "ab5bd933fec67e85d295b055a336f9b19cd5023ed248a810a6b60941938db65b",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0157.webp"
+    },
+    {
+      "name": "frame-0158.webp",
+      "sourceIndex": 158,
+      "bytes": 67640,
+      "sha256": "af1a0c1ffde3ced08c70bcef9484a4fc05770e720b27dfd1d28362a97c45a718",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0158.webp"
+    },
+    {
+      "name": "frame-0159.webp",
+      "sourceIndex": 159,
+      "bytes": 70190,
+      "sha256": "7dc8726ade05f42e671b65e1134b5d3b68393dd6f082c7ac90fbf93cc3dacb04",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0159.webp"
+    },
+    {
+      "name": "frame-0160.webp",
+      "sourceIndex": 160,
+      "bytes": 71792,
+      "sha256": "12f7d0eb500766ca2d64c2bc6e5345d24816b5ebcc6ceb3e3a7d9aebfd3cc550",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0160.webp"
+    },
+    {
+      "name": "frame-0161.webp",
+      "sourceIndex": 161,
+      "bytes": 73884,
+      "sha256": "aab1b5a8d5770f6b9e4d444ca59ee958dfae2b6c9ddde0eb461ffa295a260c54",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0161.webp"
+    },
+    {
+      "name": "frame-0162.webp",
+      "sourceIndex": 162,
+      "bytes": 73884,
+      "sha256": "aab1b5a8d5770f6b9e4d444ca59ee958dfae2b6c9ddde0eb461ffa295a260c54",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0162.webp"
+    },
+    {
+      "name": "frame-0163.webp",
+      "sourceIndex": 163,
+      "bytes": 77462,
+      "sha256": "e19583dfa15dda7be33881cb60c75c6aa2315ab382a911eba059e2ee742ad314",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0163.webp"
+    },
+    {
+      "name": "frame-0164.webp",
+      "sourceIndex": 164,
+      "bytes": 78500,
+      "sha256": "edabc3567cdd1a4fd4b39c9676f75d8b94528483d1269181e6f2c446a6fa03ef",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0164.webp"
+    },
+    {
+      "name": "frame-0165.webp",
+      "sourceIndex": 165,
+      "bytes": 80944,
+      "sha256": "03935fbbebd5f727706bc8f9c26ccd1aec1817d81ece077d822a4c2b81bbb346",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0165.webp"
+    },
+    {
+      "name": "frame-0166.webp",
+      "sourceIndex": 166,
+      "bytes": 82742,
+      "sha256": "520b8119e808442bc34516e4356de515adc2d136e786cd6e0100220b40eda13b",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0166.webp"
+    },
+    {
+      "name": "frame-0167.webp",
+      "sourceIndex": 167,
+      "bytes": 82742,
+      "sha256": "520b8119e808442bc34516e4356de515adc2d136e786cd6e0100220b40eda13b",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0167.webp"
+    },
+    {
+      "name": "frame-0168.webp",
+      "sourceIndex": 168,
+      "bytes": 88510,
+      "sha256": "dfd23d23349d95734b2c8da43add70cb49b7f12f45fdb2e4323de6d3d5c1e75c",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0168.webp"
+    },
+    {
+      "name": "frame-0169.webp",
+      "sourceIndex": 169,
+      "bytes": 91738,
+      "sha256": "19a619601aa55435d8e4afce3dd862f9b32013ec88dc69ce4a63b5e6256adea7",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0169.webp"
+    },
+    {
+      "name": "frame-0170.webp",
+      "sourceIndex": 170,
+      "bytes": 92570,
+      "sha256": "dfebaf614f84c4a40011550189aedafaa39a51018d7d1bdf8d19bc71493803ef",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0170.webp"
+    },
+    {
+      "name": "frame-0171.webp",
+      "sourceIndex": 171,
+      "bytes": 95806,
+      "sha256": "23d0e6892fdd7731429410f7a6c0daa3dcca9cc0dab70106c0723996095d9c79",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0171.webp"
+    },
+    {
+      "name": "frame-0172.webp",
+      "sourceIndex": 172,
+      "bytes": 95806,
+      "sha256": "23d0e6892fdd7731429410f7a6c0daa3dcca9cc0dab70106c0723996095d9c79",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0172.webp"
+    },
+    {
+      "name": "frame-0173.webp",
+      "sourceIndex": 173,
+      "bytes": 103442,
+      "sha256": "2807d9f99c1206994fcce03d6315a9655141ce20d6ac9591d24dad937d344c10",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0173.webp"
+    },
+    {
+      "name": "frame-0174.webp",
+      "sourceIndex": 174,
+      "bytes": 109122,
+      "sha256": "56280f9e4d62f8a457be09a47a51bb9c1704ad4565c5313870a756e5264dd3d4",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0174.webp"
+    },
+    {
+      "name": "frame-0175.webp",
+      "sourceIndex": 175,
+      "bytes": 107026,
+      "sha256": "6942e779b5b16092d4bc2e66dc5286c62c63256cc91c426c9fecf5bf8f287c71",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0175.webp"
+    },
+    {
+      "name": "frame-0176.webp",
+      "sourceIndex": 176,
+      "bytes": 108270,
+      "sha256": "3b35480144a4cf867fd0e479455c99b16d934831960b610779f6d48f29926970",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0176.webp"
+    },
+    {
+      "name": "frame-0177.webp",
+      "sourceIndex": 177,
+      "bytes": 108270,
+      "sha256": "3b35480144a4cf867fd0e479455c99b16d934831960b610779f6d48f29926970",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0177.webp"
+    },
+    {
+      "name": "frame-0178.webp",
+      "sourceIndex": 178,
+      "bytes": 111504,
+      "sha256": "b144a43892693340c680a147dded481f0f679776f1a64b3ae0e66b27ef40a15f",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0178.webp"
+    },
+    {
+      "name": "frame-0179.webp",
+      "sourceIndex": 179,
+      "bytes": 110034,
+      "sha256": "182185de290a4006ce64f0cb4844f35849ed97826e77ac7f2756592e8a5f368b",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0179.webp"
+    },
+    {
+      "name": "frame-0180.webp",
+      "sourceIndex": 180,
+      "bytes": 113628,
+      "sha256": "ec983ef014744ee01c305989353decef270a02e6ed6ea1363234d1e140aae12c",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0180.webp"
+    },
+    {
+      "name": "frame-0181.webp",
+      "sourceIndex": 181,
+      "bytes": 118588,
+      "sha256": "c30638ed64ea811c6395213de9c98c51838f49e8e37d8fecf5c0e0943fa64349",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0181.webp"
+    },
+    {
+      "name": "frame-0182.webp",
+      "sourceIndex": 182,
+      "bytes": 118588,
+      "sha256": "c30638ed64ea811c6395213de9c98c51838f49e8e37d8fecf5c0e0943fa64349",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0182.webp"
+    },
+    {
+      "name": "frame-0183.webp",
+      "sourceIndex": 183,
+      "bytes": 124142,
+      "sha256": "5bce2924ccda23cadfa099187003cff143aa6bd54fb1da0af314ec2e5c715f21",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0183.webp"
+    },
+    {
+      "name": "frame-0184.webp",
+      "sourceIndex": 184,
+      "bytes": 123458,
+      "sha256": "0690e061bd42b101981e20175ebbc2525e4d9907b7bd84c715e940f5385d8e11",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0184.webp"
+    },
+    {
+      "name": "frame-0185.webp",
+      "sourceIndex": 185,
+      "bytes": 123392,
+      "sha256": "e5a060a26c3cbc4b7be46a62277692e5045cf24308752038bc26fcb8c95b771c",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0185.webp"
+    },
+    {
+      "name": "frame-0186.webp",
+      "sourceIndex": 186,
+      "bytes": 121868,
+      "sha256": "9f4b40e6cbb06f1175df264c1d2a350545d445a9349fa2853984ad4ef4b7093f",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0186.webp"
+    },
+    {
+      "name": "frame-0187.webp",
+      "sourceIndex": 187,
+      "bytes": 121868,
+      "sha256": "9f4b40e6cbb06f1175df264c1d2a350545d445a9349fa2853984ad4ef4b7093f",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0187.webp"
+    },
+    {
+      "name": "frame-0188.webp",
+      "sourceIndex": 188,
+      "bytes": 122598,
+      "sha256": "9438a9541dacdb9316c7336f646da892d3c530e9590f648899d37c20fd001366",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0188.webp"
+    },
+    {
+      "name": "frame-0189.webp",
+      "sourceIndex": 189,
+      "bytes": 125452,
+      "sha256": "014442684f997b9bd91b47f5c9b73355909ee3b96e37c2fe25a773eaa050f723",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0189.webp"
+    },
+    {
+      "name": "frame-0190.webp",
+      "sourceIndex": 190,
+      "bytes": 124826,
+      "sha256": "4447f9eb2e619573cb7d592482f8189e1d2952b90cb47e86e6d2ddedf50a0d4f",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0190.webp"
+    },
+    {
+      "name": "frame-0191.webp",
+      "sourceIndex": 191,
+      "bytes": 125098,
+      "sha256": "9510a79770bf34669c8210d2b912bc3b85a8a62b44ebbc905e02abbf43d2f672",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0191.webp"
+    },
+    {
+      "name": "frame-0192.webp",
+      "sourceIndex": 192,
+      "bytes": 125098,
+      "sha256": "9510a79770bf34669c8210d2b912bc3b85a8a62b44ebbc905e02abbf43d2f672",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0192.webp"
+    },
+    {
+      "name": "frame-0193.webp",
+      "sourceIndex": 193,
+      "bytes": 123322,
+      "sha256": "821cabfe42922151b3f459ecbcaa3e23d92d7a90b94f0baa3cd071ef8cb9bbe7",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0193.webp"
+    },
+    {
+      "name": "frame-0194.webp",
+      "sourceIndex": 194,
+      "bytes": 123474,
+      "sha256": "320a0910b30f01ad5f493cf5503a7351af1c36a5e242b9412a403fbccc26c13f",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0194.webp"
+    },
+    {
+      "name": "frame-0195.webp",
+      "sourceIndex": 195,
+      "bytes": 124194,
+      "sha256": "019a997ecd40f2914842d8b9e84d9ae92371625ed6b1db280acc2f46b305536d",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0195.webp"
+    },
+    {
+      "name": "frame-0196.webp",
+      "sourceIndex": 196,
+      "bytes": 124162,
+      "sha256": "b2a8c93ba7bdc77d0c2bc57f24cd7a0532aeafa0b646b6bdf1f3e12602dc8feb",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0196.webp"
+    },
+    {
+      "name": "frame-0197.webp",
+      "sourceIndex": 197,
+      "bytes": 124162,
+      "sha256": "b2a8c93ba7bdc77d0c2bc57f24cd7a0532aeafa0b646b6bdf1f3e12602dc8feb",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0197.webp"
+    },
+    {
+      "name": "frame-0198.webp",
+      "sourceIndex": 198,
+      "bytes": 127018,
+      "sha256": "79c5c492cc3defa09ac5ff3907ee7d28ebb8a955e20c9128ded4da1c044a9030",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0198.webp"
+    },
+    {
+      "name": "frame-0199.webp",
+      "sourceIndex": 199,
+      "bytes": 128424,
+      "sha256": "4ed77ba5ff64c66779ff8218449df895eb64f408c53554ba2c52e47609f9d713",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0199.webp"
+    },
+    {
+      "name": "frame-0200.webp",
+      "sourceIndex": 200,
+      "bytes": 125680,
+      "sha256": "8f18f606f004e10f95b34c9851d843efd8732dc3a7176ef67970f4f7cfcc3e28",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0200.webp"
+    },
+    {
+      "name": "frame-0201.webp",
+      "sourceIndex": 201,
+      "bytes": 125026,
+      "sha256": "687c3c62d8ce488a0346dc62ed923c0aabec2135f2d69426363e9dd2376f8164",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0201.webp"
+    },
+    {
+      "name": "frame-0202.webp",
+      "sourceIndex": 202,
+      "bytes": 125026,
+      "sha256": "687c3c62d8ce488a0346dc62ed923c0aabec2135f2d69426363e9dd2376f8164",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0202.webp"
+    },
+    {
+      "name": "frame-0203.webp",
+      "sourceIndex": 203,
+      "bytes": 124310,
+      "sha256": "687fa56de7ad87926484df6fa03082bcd2f3178e748fcb5b985d77e960630151",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0203.webp"
+    },
+    {
+      "name": "frame-0204.webp",
+      "sourceIndex": 204,
+      "bytes": 124328,
+      "sha256": "8ed2b86b845f24263c6130ae91d8cd8b1491217a46ef07259c209dacf88ea988",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0204.webp"
+    },
+    {
+      "name": "frame-0205.webp",
+      "sourceIndex": 205,
+      "bytes": 125278,
+      "sha256": "063c75f829b743a4a88420cc0a2a314df321c17610fb2a36e9dd4d698a4b3dc4",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0205.webp"
+    },
+    {
+      "name": "frame-0206.webp",
+      "sourceIndex": 206,
+      "bytes": 126350,
+      "sha256": "70ffd6f251a2504d387375f15f7a84933071bb6e434d219594edb71e87574c43",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0206.webp"
+    },
+    {
+      "name": "frame-0207.webp",
+      "sourceIndex": 207,
+      "bytes": 126350,
+      "sha256": "70ffd6f251a2504d387375f15f7a84933071bb6e434d219594edb71e87574c43",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0207.webp"
+    },
+    {
+      "name": "frame-0208.webp",
+      "sourceIndex": 208,
+      "bytes": 127344,
+      "sha256": "277e570f80f9fd6180c598c702856bfc12ad724e3887a158896239db2d6c6ba4",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0208.webp"
+    },
+    {
+      "name": "frame-0209.webp",
+      "sourceIndex": 209,
+      "bytes": 131792,
+      "sha256": "a11647f884df2463f91be70846cbf7e8cf5d56736b21dddc652670c89b84da8b",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0209.webp"
+    },
+    {
+      "name": "frame-0210.webp",
+      "sourceIndex": 210,
+      "bytes": 131242,
+      "sha256": "0edf5989d7aa710e87c8c4602b782b4f56c7a0d027e84aa1f5dd7ed1b0a3ce4a",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0210.webp"
+    },
+    {
+      "name": "frame-0211.webp",
+      "sourceIndex": 211,
+      "bytes": 131950,
+      "sha256": "f8fbf37ce40c225d3fb7d20a09d54a214b4ae53536a4d77a81d87da0e3e6c774",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0211.webp"
+    },
+    {
+      "name": "frame-0212.webp",
+      "sourceIndex": 212,
+      "bytes": 131950,
+      "sha256": "f8fbf37ce40c225d3fb7d20a09d54a214b4ae53536a4d77a81d87da0e3e6c774",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0212.webp"
+    },
+    {
+      "name": "frame-0213.webp",
+      "sourceIndex": 213,
+      "bytes": 132008,
+      "sha256": "1e562fcbffeaff0a6a6e296d35823e573c0a5f45d163f8ae1aff00abe8f002c2",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0213.webp"
+    },
+    {
+      "name": "frame-0214.webp",
+      "sourceIndex": 214,
+      "bytes": 133192,
+      "sha256": "e6b5d627a05631eded6f6b853017fb1e2f004bb8942b47aa0d2304748477fe38",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0214.webp"
+    },
+    {
+      "name": "frame-0215.webp",
+      "sourceIndex": 215,
+      "bytes": 133180,
+      "sha256": "60be7e3be324f2ce4c715661506ae686934d46afa670c7c3dac8530ccc2dd2ec",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0215.webp"
+    },
+    {
+      "name": "frame-0216.webp",
+      "sourceIndex": 216,
+      "bytes": 135758,
+      "sha256": "b482e73b37652dc8a7e0146a6d48f0eb96ea16af8063830ef64319ad113b5304",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0216.webp"
+    },
+    {
+      "name": "frame-0217.webp",
+      "sourceIndex": 217,
+      "bytes": 135758,
+      "sha256": "b482e73b37652dc8a7e0146a6d48f0eb96ea16af8063830ef64319ad113b5304",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0217.webp"
+    },
+    {
+      "name": "frame-0218.webp",
+      "sourceIndex": 218,
+      "bytes": 137680,
+      "sha256": "1f6ca07ce56ece9ebc9e5dd788a44bbc0d1d19a4c640acb3b03df68820d9f93f",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0218.webp"
+    },
+    {
+      "name": "frame-0219.webp",
+      "sourceIndex": 219,
+      "bytes": 137832,
+      "sha256": "fddd462372794a667530c7fa1da5e0c8b125d39ec5463a32b9cf87c456776394",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0219.webp"
+    },
+    {
+      "name": "frame-0220.webp",
+      "sourceIndex": 220,
+      "bytes": 136606,
+      "sha256": "cf27e3399340a4fa042c47cbaef7f05db95f641ecd8cf51183dcddf6f7cd439b",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0220.webp"
+    },
+    {
+      "name": "frame-0221.webp",
+      "sourceIndex": 221,
+      "bytes": 138784,
+      "sha256": "84d9274ff69e40bf816494c127a9b1a902bf1b9eba700bb0d051310d74293b9c",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0221.webp"
+    },
+    {
+      "name": "frame-0222.webp",
+      "sourceIndex": 222,
+      "bytes": 138784,
+      "sha256": "84d9274ff69e40bf816494c127a9b1a902bf1b9eba700bb0d051310d74293b9c",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0222.webp"
+    },
+    {
+      "name": "frame-0223.webp",
+      "sourceIndex": 223,
+      "bytes": 137376,
+      "sha256": "145103919b4f6e34ca30a40240119212dfd1e24c0f45c7d9e8e1d84685321f30",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0223.webp"
+    },
+    {
+      "name": "frame-0224.webp",
+      "sourceIndex": 224,
+      "bytes": 138526,
+      "sha256": "33a38ba1772d46428533e08c6164ef3191973275d52da7ba87552e43cb988a75",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0224.webp"
+    },
+    {
+      "name": "frame-0225.webp",
+      "sourceIndex": 225,
+      "bytes": 136408,
+      "sha256": "94972fd13714e86d8fc7d3fb3a85fabe7a9b34436f3acb4f6a9206ecc3ffb7ef",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0225.webp"
+    },
+    {
+      "name": "frame-0299.webp",
+      "sourceIndex": 299,
+      "bytes": 140056,
+      "sha256": "2dbfb6326a959398d6d99d5f66bf4714731104a5e08184a90582b65be9f527bd",
+      "source": "docs/ui-walkthrough_v2/assets/motion/s02-s03/ui-alpha-v004/frame-0299.webp"
+    }
+  ]
+}

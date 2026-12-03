@@ -19,9 +19,10 @@ def build_compiled_bundle(
     asyncio.to_thread. The caller owns authorization and the locked DB snapshot.
     Compiler/bundler errors propagate; no partial archive is returned or uploaded.
 
-    ``config=None`` is the MVP/default packager. With a config (EXT-03), only the
-    chosen formats are built and PDF uses the configured header when it differs
-    from the default; ``metadata`` is the set locked at Approve (null fields omitted).
+    ``config=None`` is the MVP packager. With a config (EXT-03), only the chosen
+    formats are built and PDF always uses the configured header, even when the config
+    equals the default, so only the chosen fields print; ``metadata`` is the set
+    locked at Approve (null fields omitted).
     """
     snapshot = revalidate_snapshot(snapshot)
     compiler = compiler if compiler is not None else TypstCompiler()
@@ -32,7 +33,7 @@ def build_compiled_bundle(
         # Only validated display fields enter the compiler, never canonical fallbacks.
         questions = [question.model_dump(mode="json") for question in version.questions]
         exam_name = generate_pdf_filename("exam", version.code)
-        if config is not None and config.uses_pdf_template:
+        if config is not None:
             source = compiler.render_configured_document(
                 version.code,
                 questions,

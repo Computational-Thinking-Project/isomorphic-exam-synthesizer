@@ -1,0 +1,398 @@
+
+> ui-walkthrough_v2@1.0.0 test:paper-motion
+> node --test scripts/test-paper-playback.mjs scripts/test-source-ui.mjs
+
+TAP version 13
+# Subtest: paints all 33 alpha frames in order and stops at the 1100 ms navigation deadline
+ok 1 - paints all 33 alpha frames in order and stops at the 1100 ms navigation deadline
+  ---
+  duration_ms: 9.0252
+  type: 'test'
+  ...
+# Subtest: slow display callbacks skip to clock time instead of extending or replaying missed frames
+ok 2 - slow display callbacks skip to clock time instead of extending or replaying missed frames
+  ---
+  duration_ms: 1.0112
+  type: 'test'
+  ...
+# Subtest: late decode joins the current navigation pose without restarting from frame zero
+ok 3 - late decode joins the current navigation pose without restarting from frame zero
+  ---
+  duration_ms: 0.8831
+  type: 'test'
+  ...
+# Subtest: decode completing after the transition cannot paint or schedule a late animation
+ok 4 - decode completing after the transition cannot paint or schedule a late animation
+  ---
+  duration_ms: 1.0171
+  type: 'test'
+  ...
+# Subtest: failed, incomplete or sparse decoded sets use the endpoint without painting
+ok 5 - failed, incomplete or sparse decoded sets use the endpoint without painting
+  ---
+  duration_ms: 4.2046
+  type: 'test'
+  ...
+# Subtest: canvas/context errors switch to the still and clean up animation work
+ok 6 - canvas/context errors switch to the still and clean up animation work
+  ---
+  duration_ms: 0.7118
+  type: 'test'
+  ...
+# Subtest: a hidden tab pauses drawing, resumes at current pose, and does not renew the deadline
+ok 7 - a hidden tab pauses drawing, resumes at current pose, and does not renew the deadline
+  ---
+  duration_ms: 1.226
+  type: 'test'
+  ...
+# Subtest: starting hidden and becoming ready never paints until visible
+ok 8 - starting hidden and becoming ready never paints until visible
+  ---
+  duration_ms: 0.5633
+  type: 'test'
+  ...
+# Subtest: a throttled hidden-tab timer cannot resume an expired transition
+ok 9 - a throttled hidden-tab timer cannot resume an expired transition
+  ---
+  duration_ms: 1.1846
+  type: 'test'
+  ...
+# Subtest: dispose suppresses pending decode completion and old document events after navigation
+ok 10 - dispose suppresses pending decode completion and old document events after navigation
+  ---
+  duration_ms: 0.8916
+  type: 'test'
+  ...
+# Subtest: repeat start is idempotent and replay uses a fresh controller with frame zero
+ok 11 - repeat start is idempotent and replay uses a fresh controller with frame zero
+  ---
+  duration_ms: 0.782
+  type: 'test'
+  ...
+# Subtest: preloading bounds concurrent decode to three and preserves ordered image mapping
+ok 12 - preloading bounds concurrent decode to three and preserves ordered image mapping
+  ---
+  duration_ms: 2.121
+  type: 'test'
+  ...
+# Subtest: leaving S01/S02 cancels queued decodes and resolves readiness without waiting for them
+ok 13 - leaving S01/S02 cancels queued decodes and resolves readiness without waiting for them
+  ---
+  duration_ms: 0.9568
+  type: 'test'
+  ...
+# Subtest: one failed frame releases the set and cannot start more queued decodes
+ok 14 - one failed frame releases the set and cannot start more queued decodes
+  ---
+  duration_ms: 0.6329
+  type: 'test'
+  ...
+# Subtest: browsers without Image.decode still use load/error readiness and cancellation
+ok 15 - browsers without Image.decode still use load/error readiness and cancellation
+  ---
+  duration_ms: 0.7504
+  type: 'test'
+  ...
+# Subtest: transparent canvas clears every preceding pose before drawing the next one
+ok 16 - transparent canvas clears every preceding pose before drawing the next one
+  ---
+  duration_ms: 1.5306
+  type: 'test'
+  ...
+# Subtest: paper rectangles contain full 16:9 artwork in 16 small and large anchors
+ok 17 - paper rectangles contain full 16:9 artwork in 16 small and large anchors
+  ---
+  duration_ms: 1.204
+  type: 'test'
+  ...
+# Subtest: reduced motion and keyboard toggles during playback immediately select the endpoint still
+ok 18 - reduced motion and keyboard toggles during playback immediately select the endpoint still
+  ---
+  duration_ms: 0.9027
+  type: 'test'
+  ...
+# Subtest: only login arrival plays; replay ignores stale phase; direct and returning S02 stay static
+ok 19 - only login arrival plays; replay ignores stale phase; direct and returning S02 stay static
+  ---
+  duration_ms: 0.7206
+  type: 'test'
+  ...
+# Subtest: initial ResizeObserver delivery does not cancel FLIP; resize and disposal clean up
+ok 20 - initial ResizeObserver delivery does not cancel FLIP; resize and disposal clean up
+  ---
+  duration_ms: 2.5108
+  type: 'test'
+  ...
+# Subtest: direct entry places the still without a prior paper rectangle
+ok 21 - direct entry places the still without a prior paper rectangle
+  ---
+  duration_ms: 0.5733
+  type: 'test'
+  ...
+# Subtest: shared hero fits visible paper bounds of the old hero at nine desktop sizes without stretching
+ok 22 - shared hero fits visible paper bounds of the old hero at nine desktop sizes without stretching
+  ---
+  duration_ms: 3.4222
+  type: 'test'
+  ...
+# Subtest: S00 and S01 retain the same first pose and never request the fold
+ok 23 - S00 and S01 retain the same first pose and never request the fold
+  ---
+  duration_ms: 0.707
+  type: 'test'
+  ...
+# Subtest: hero-to-login moves the same rectangle for 780 ms and retains the login target afterwards
+ok 24 - hero-to-login moves the same rectangle for 780 ms and retains the login target afterwards
+  ---
+  duration_ms: 0.9865
+  type: 'test'
+  ...
+# Subtest: interrupted movement hands the current visible rectangle to the next navigation before cancelling
+ok 25 - interrupted movement hands the current visible rectangle to the next navigation before cancelling
+  ---
+  duration_ms: 1.5024
+  type: 'test'
+  ...
+# Subtest: instant navigation places the same shared paper immediately without starting WAAPI
+ok 26 - instant navigation places the same shared paper immediately without starting WAAPI
+  ---
+  duration_ms: 0.6519
+  type: 'test'
+  ...
+# Subtest: viewport paper coordinates include the centered desktop stage offset on wide screens
+ok 27 - viewport paper coordinates include the centered desktop stage offset on wide screens
+  ---
+  duration_ms: 0.6032
+  type: 'test'
+  ...
+# Subtest: hero movement reaches the approved milestones with a slower start and a gentle stop
+ok 28 - hero movement reaches the approved milestones with a slower start and a gentle stop
+  ---
+  duration_ms: 0.3843
+  type: 'test'
+  ...
+# Subtest: both movement profiles are monotone without overshoot or a velocity break at phase joins
+ok 29 - both movement profiles are monotone without overshoot or a velocity break at phase joins
+  ---
+  duration_ms: 5.1318
+  type: 'test'
+  ...
+# Subtest: FLIP keyframes preserve the visible first-pose pivot, aspect and exact target at every milestone
+ok 30 - FLIP keyframes preserve the visible first-pose pivot, aspect and exact target at every milestone
+  ---
+  duration_ms: 0.8907
+  type: 'test'
+  ...
+# Subtest: a controller attached after layout joins its epoch and finishes at the shared deadline
+ok 31 - a controller attached after layout joins its epoch and finishes at the shared deadline
+  ---
+  duration_ms: 0.6727
+  type: 'test'
+  ...
+# Subtest: decode latency is added to layout latency without restarting the pose or extending motion
+ok 32 - decode latency is added to layout latency without restarting the pose or extending motion
+  ---
+  duration_ms: 0.8403
+  type: 'test'
+  ...
+# Subtest: an effect attaching after the navigation deadline stays static without timers or drawing
+ok 33 - an effect attaching after the navigation deadline stays static without timers or drawing
+  ---
+  duration_ms: 0.5217
+  type: 'test'
+  ...
+# Subtest: placement and canvas join the same epoch, and expired placement never starts a late FLIP
+ok 34 - placement and canvas join the same epoch, and expired placement never starts a late FLIP
+  ---
+  duration_ms: 1.5046
+  type: 'test'
+  ...
+# Subtest: login paper keeps the alpha bottom inside the viewport and leaves32px below copy
+ok 35 - login paper keeps the alpha bottom inside the viewport and leaves32px below copy
+  ---
+  duration_ms: 1.9988
+  type: 'test'
+  ...
+# Subtest: login direct entry and fold use the same bounded rectangle
+ok 36 - login direct entry and fold use the same bounded rectangle
+  ---
+  duration_ms: 1.2413
+  type: 'test'
+  ...
+# Subtest: reference desktop exposes the bottom and shadow instead of cropping the paper
+ok 37 - reference desktop exposes the bottom and shadow instead of cropping the paper
+  ---
+  duration_ms: 0.4261
+  type: 'test'
+  ...
+# Subtest: login placement reads the full viewport height while leaving hero and library fitting unchanged
+ok 38 - login placement reads the full viewport height while leaving hero and library fitting unchanged
+  ---
+  duration_ms: 0.8484
+  type: 'test'
+  ...
+# Subtest: login copy reflow and clipped host refit the endpoint without replay or stale invalid layout
+ok 39 - login copy reflow and clipped host refit the endpoint without replay or stale invalid layout
+  ---
+  duration_ms: 1.1724
+  type: 'test'
+  ...
+# Subtest: source sequence paints93timestamped poses through7000ms without assuming uniform30fps
+ok 40 - source sequence paints93timestamped poses through7000ms without assuming uniform30fps
+  ---
+  duration_ms: 1.5408
+  type: 'test'
+  ...
+# Subtest: source timestamps preserve pose budgets, ordered frames and the explicit stable window
+ok 41 - source timestamps preserve pose budgets, ordered frames and the explicit stable window
+  ---
+  duration_ms: 0.952
+  type: 'test'
+  ...
+# Subtest: dense rolling fills each source step within100ms and keeps stable-window paints unchanged
+ok 42 - dense rolling fills each source step within100ms and keeps stable-window paints unchanged
+  ---
+  duration_ms: 0.8887
+  type: 'test'
+  ...
+# Subtest: source decode latency and dropped display callbacks join the timestamp clock without replay
+ok 43 - source decode latency and dropped display callbacks join the timestamp clock without replay
+  ---
+  duration_ms: 0.7046
+  type: 'test'
+  ...
+# Subtest: rolling tail retains its moving poses before the explicit stable endpoint window
+ok 44 - rolling tail retains its moving poses before the explicit stable endpoint window
+  ---
+  duration_ms: 4.5261
+  type: 'test'
+  ...
+# Subtest: expired source, malformed timestamps and failed or incomplete packs use a static endpoint
+ok 45 - expired source, malformed timestamps and failed or incomplete packs use a static endpoint
+  ---
+  duration_ms: 1.3178
+  type: 'test'
+  ...
+# Subtest: source hidden tab and disposal never extend the deadline or paint a late navigation
+ok 46 - source hidden tab and disposal never extend the deadline or paint a late navigation
+  ---
+  duration_ms: 1.3743
+  type: 'test'
+  ...
+# Subtest: only a ready pointer arrival fromS02 plays source motion; direct/keyboard/rapid entry stays static
+ok 47 - only a ready pointer arrival fromS02 plays source motion; direct/keyboard/rapid entry stays static
+  ---
+  duration_ms: 0.7194
+  type: 'test'
+  ...
+# Subtest: source posters and cache ownership follow canonical endpoints and ignore stale playback keys
+ok 48 - source posters and cache ownership follow canonical endpoints and ignore stale playback keys
+  ---
+  duration_ms: 1.0691
+  type: 'test'
+  ...
+# Subtest: a painted source canvas bridges poster decode without exposing a stale canvas on the next navigation
+ok 49 - a painted source canvas bridges poster decode without exposing a stale canvas on the next navigation
+  ---
+  duration_ms: 0.5774
+  type: 'test'
+  ...
+# Subtest: larger source strip reaches the viewport edge and respects controls and screen limits
+ok 50 - larger source strip reaches the viewport edge and respects controls and screen limits
+  ---
+  duration_ms: 0.9338
+  type: 'test'
+  ...
+# Subtest: entry landing registers the paper left edge, visible height and foot to the canonicalS02 pose
+ok 51 - entry landing registers the paper left edge, visible height and foot to the canonicalS02 pose
+  ---
+  duration_ms: 0.9942
+  type: 'test'
+  ...
+# Subtest: larger library paper uses gutter space while keeping its shadow and list clear
+ok 52 - larger library paper uses gutter space while keeping its shadow and list clear
+  ---
+  duration_ms: 1.9348
+  type: 'test'
+  ...
+# Subtest: landing and still use the same measured column and controls, ignoring transient transforms
+ok 53 - landing and still use the same measured column and controls, ignoring transient transforms
+  ---
+  duration_ms: 1.7773
+  type: 'test'
+  ...
+# Subtest: source placement starts at the S02 rectangle and settles by the1250ms roll entry
+ok 54 - source placement starts at the S02 rectangle and settles by the1250ms roll entry
+  ---
+  duration_ms: 2.7419
+  type: 'test'
+  ...
+# Subtest: horizontal placement reaches the viewport before the source ribbon first touches its edge
+ok 55 - horizontal placement reaches the viewport before the source ribbon first touches its edge
+  ---
+  duration_ms: 3.9929
+  type: 'test'
+  ...
+# Subtest: source FLIP joins the epoch; initial observer notification does not cancel it; resize settles once
+ok 56 - source FLIP joins the epoch; initial observer notification does not cancel it; resize settles once
+  ---
+  duration_ms: 1.5409
+  type: 'test'
+  ...
+# Subtest: expired, direct and reduced source placement never start a late camera motion
+ok 57 - expired, direct and reduced source placement never start a late camera motion
+  ---
+  duration_ms: 0.8965
+  type: 'test'
+  ...
+# Subtest: entry keeps its endpoint until the canonical poster is ready without treating it as playing
+ok 58 - entry keeps its endpoint until the canonical poster is ready without treating it as playing
+  ---
+  duration_ms: 0.5445
+  type: 'test'
+  ...
+# Subtest: leaving an in-flight source placement records its visible rectangle and cancels animation
+ok 59 - leaving an in-flight source placement records its visible rectangle and cancels animation
+  ---
+  duration_ms: 1.6024
+  type: 'test'
+  ...
+# Subtest: source placement uses untransformed layout offsets and responds to controls resizing with cleanup
+ok 60 - source placement uses untransformed layout offsets and responds to controls resizing with cleanup
+  ---
+  duration_ms: 0.7409
+  type: 'test'
+  ...
+# Subtest: S03 uploaded branch retains five algebra questions, controls and a single paperclip; old artwork is absent
+ok 61 - S03 uploaded branch retains five algebra questions, controls and a single paperclip; old artwork is absent
+  ---
+  duration_ms: 23.8973
+  type: 'test'
+  ...
+# Subtest: S03 create-new branch stays direct and empty instead of manufacturing an uploaded source
+ok 62 - S03 create-new branch stays direct and empty instead of manufacturing an uploaded source
+  ---
+  duration_ms: 4.1246
+  type: 'test'
+  ...
+# Subtest: source arrival reveals columns separately and suppresses CTA flight until completion
+ok 63 - source arrival reveals columns separately and suppresses CTA flight until completion
+  ---
+  duration_ms: 19.4492
+  type: 'test'
+  ...
+# Subtest: actual S02 click callbacks preserve selected exam metadata and distinguish keyboard from pointer
+ok 64 - actual S02 click callbacks preserve selected exam metadata and distinguish keyboard from pointer
+  ---
+  duration_ms: 20.374
+  type: 'test'
+  ...
+1..64
+# tests 64
+# suites 0
+# pass 64
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 862.429

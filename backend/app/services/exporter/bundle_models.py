@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from app.services.blueprint.adapters import normalized_text
+from app.services.exporter.snapshot_provenance import is_missing_solution
 
 Text = Annotated[str, Field(min_length=1, max_length=16000)]
 
@@ -36,7 +37,8 @@ class DisplayQuestion(BaseModel):
     def verified_empty_solution(cls, value: str, info: ValidationInfo) -> str:
         # This is an internal construction capability, not a JSON field. Only
         # the DB builder supplies it after checking the generation provenance.
-        if not value and info.data.get("id") not in (info.context or {}).get(
+        # A blank or the Q06 placeholder both count as a missing solution.
+        if is_missing_solution(value) and info.data.get("id") not in (info.context or {}).get(
             "verified_empty_solution_ids", ()
         ):
             raise ValueError("Empty solution requires verified fallback/clone provenance")
@@ -45,7 +47,7 @@ class DisplayQuestion(BaseModel):
     def model_post_init(self, context: object) -> None:
         # Preserve the internal authorization through downstream revalidation,
         # without serializing provenance or altering the canonical hash payload.
-        if not self.solution_md:
+        if is_missing_solution(self.solution_md):
             self._empty_solution_id = self.id
 
     @field_validator("options")

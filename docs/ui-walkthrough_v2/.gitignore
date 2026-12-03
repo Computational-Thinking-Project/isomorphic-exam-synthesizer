@@ -1,0 +1,8 @@
+# Local process diagnostics and historical failed-build stack dumps.
+reviews/asset-prune-20261129/Find-FolderUsers.ps1
+reviews/asset-prune-20261129/folder-users.json
+reviews/asset-prune-20261129/build-first-failure.txt
+reviews/asset-prune-20261129/build.txt
+reviews/s01-paper-fit-20261129/build-first-memory-failure.txt
+reviews/s01-paper-fit-20261129/build-second-memory-failure.txt
+reviews/s01-paper-fit-20261129/build.txt

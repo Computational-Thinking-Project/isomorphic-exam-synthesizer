@@ -657,7 +657,12 @@ def test_source_notice_survives_shuffle_and_export_boundary(canonical_key, displ
     from app.services.shuffler.service import sync_solution_text
     text = sync_solution_text(MISSING_SOURCE_SOLUTION, canonical_key, display_key)
     assert text == MISSING_SOURCE_SOLUTION
-    question = DisplayQuestion(id=uuid4(), question_no=1, content="Question",
+    fields = dict(id=uuid4(), question_no=1, content="Question",
         options=("one", "two", "three", "four"), correct_key=display_key,
         solution_md=text, status="approved")
+    # R09: the placeholder is a missing solution, so export needs verified provenance.
+    question = DisplayQuestion.model_validate(
+        fields, context={"verified_empty_solution_ids": {fields["id"]}})
     assert question.solution_md == MISSING_SOURCE_SOLUTION
+    with pytest.raises(ValueError, match="verified fallback/clone provenance"):
+        DisplayQuestion(**fields)

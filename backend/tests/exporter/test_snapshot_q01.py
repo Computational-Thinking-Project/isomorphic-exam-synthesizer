@@ -62,6 +62,8 @@ def q01_rows(kind="CONFIRMED_SOURCE_FALLBACK", empty=None):
             {
                 "id": SNAPSHOT_ID,
                 "session_id": SESSION_ID,
+                # Column is NOT NULL; MVP-era jobs freeze mapping 1.0.
+                "mapping_version": "1.0",
                 "public_modes": [],
                 "canonical_dimensions": [],
             },
@@ -267,20 +269,22 @@ def test_empty_capability_survives_pipeline_revalidation_but_not_json_or_ai_copy
         revalidate_snapshot(invalid)
 
 
-def test_all_output_formats_keep_blank_solution_at_its_display_slot():
+def test_all_output_formats_label_the_missing_solution_at_its_display_slot():
     snapshot = build_approved_snapshot(q01_rows())
     compiler = Mock(wraps=TypstCompiler())
     compiler.compile_document.side_effect = lambda source, name: b"%PDF-1.4\n%%EOF\n"
     artifact = build_compiled_bundle(snapshot, compiler=compiler)
     source = compiler.compile_document.call_args_list[0].args[0]
     assert "Câu 1 (Đáp án A):" in source and "Lời giải chi tiết:" in source
-    assert "  \n]\n" in source  # heading stays, the solution body is blank
+    # Heading stays; the body is the R09 label, not blank and not the DB placeholder.
+    assert '#text(style: "italic")[Chưa có lời giải]\n]\n' in source
     with ZipFile(BytesIO(artifact.data)) as archive:
         root = f"exam_bundle_{snapshot.session_id}"
         markdown = archive.read(f"{root}/markdown/exam_101.md").decode()
         latex = archive.read(f"{root}/latex/exam_101.tex").decode()
-        assert "## Câu 1 — Đáp án A\n\n\n\n## Câu 2" in markdown
+        assert "## Câu 1 — Đáp án A\n\n_Chưa có lời giải_\n\n## Câu 2" in markdown
         assert "Câu 1 — Đáp án A" in latex and "Câu 2 — Đáp án B" in latex
+        assert r"\textit{Chưa có lời giải}" in latex
         assert snapshot.versions[0].questions[1].solution_md in markdown
         assert archive.testzip() is None
 

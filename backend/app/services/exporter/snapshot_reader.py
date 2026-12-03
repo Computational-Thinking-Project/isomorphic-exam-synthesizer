@@ -21,12 +21,16 @@ from supabase import Client
 
 from app.models.schemas import ReviewDomainException
 from app.services.exporter.snapshot_common import LOCKED_STATUSES, valid_timestamp
-from app.services.exporter.snapshot_provenance import is_empty
+from app.services.exporter.snapshot_provenance import is_missing_solution
 from app.services.exporter.snapshot_rows import BankRoundRows, RawSnapshotRows
 
 SESSION_COLUMNS = "id, user_id, title, status, approved_at, updated_at"
 BANK_ROUND_COLUMNS = "session_id, bank_item_id, owner_id, is_legacy"
 BANK_SNAPSHOT_COLUMNS = "session_id, bank_item_id, snapshot_revision, snapshot_payload"
+JOB_SNAPSHOT_COLUMNS = (
+    "id, session_id, mapping_version, generation_mode, public_modes, canonical_dimensions, "
+    "confirmed_source_hash, snapshot_payload"
+)
 LOCK_FIELDS = ("user_id", "status", "approved_at", "updated_at")
 
 
@@ -138,7 +142,8 @@ class ExportSnapshotReader:
                 .select(
                     "id, version_id, source_question_id, question_no, canonical_question_no, "
                     "content, options, correct_key, solution_md, status, is_current, "
-                    "canonical_solution_md, has_warning, regenerated_from_id, validation_report"
+                    "canonical_solution_md, has_warning, regenerated_from_id, validation_report, "
+                    "is_reverted"
                 )
                 .in_("version_id", version_ids)
                 .eq("is_current", True)
@@ -160,7 +165,9 @@ class ExportSnapshotReader:
         results: List[Dict[str, Any]] = []
         snapshots: List[Dict[str, Any]] = []
         empty_ids = [
-            str(q["id"]) for q in questions if q.get("id") and is_empty(q.get("solution_md"))
+            str(q["id"])
+            for q in questions
+            if q.get("id") and is_missing_solution(q.get("solution_md"))
         ]
         if empty_ids and self.provenance_db is not None:
             results = _rows(
@@ -173,21 +180,14 @@ class ExportSnapshotReader:
                 .in_("version_question_id", empty_ids)
                 .execute()
             )
-            snapshot_ids = sorted(
-                {
-                    str(r["snapshot_id"])
-                    for r in results
-                    if r.get("result_kind") == "ORIGINAL_CLONE" and r.get("snapshot_id")
-                }
+            # The session's one frozen job: clones, fallbacks and Reverts are all
+            # checked against its mapping version, slot policies and frozen sources.
+            snapshots = _rows(
+                self.provenance_db.table("generation_job_snapshots")
+                .select(JOB_SNAPSHOT_COLUMNS)
+                .eq("session_id", canonical_id)
+                .execute()
             )
-            if snapshot_ids:
-                snapshots = _rows(
-                    self.provenance_db.table("generation_job_snapshots")
-                    .select("id, session_id, public_modes, canonical_dimensions")
-                    .eq("session_id", canonical_id)
-                    .in_("id", snapshot_ids)
-                    .execute()
-                )
         self._require_unchanged(canonical_id, first)
 
         n_versions = configs[0].get("n_versions") if len(configs) == 1 else None

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "sourceCommit": "a2b72ad",
+  "figmaFileKey": "nHswO8ZzqeHIOOucNBY3OO",
+  "referenceSize": [1440, 915],
+  "states": ["42:275", "42:362", "42:452"],
+  "files": [
+    {
+      "name": "s04-incoming-algebra-paper.png",
+      "nodeId": "249:871",
+      "imageHash": "71f44e9101fed907d1826f5d7280ac5908be5a26",
+      "width": 1536,
+      "height": 864,
+      "bytes": 1838893,
+      "sha256": "67fb8907ffb5fe279e277a852f9e05f986d199582911ad0f6419e1b0dbf4ff17",
+      "referenceSlot": [-44, 84, 448, 268]
+    },
+    {
+      "name": "s04-roller-fanning-paper.png",
+      "nodeId": "249:875",
+      "imageHash": "de1c1ead2f89cb0ea0a546a9e19a80c541123afa",
+      "width": 1920,
+      "height": 640,
+      "bytes": 1221673,
+      "sha256": "ff57ad6c5d861d445068e1cf5314ea7d647a44678c3b65d1b1161ab95699cfe4",
+      "referenceSlot": [-2, 549, 1417, 357]
+    }
+  ]
+}

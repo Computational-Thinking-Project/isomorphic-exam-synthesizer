@@ -1,5 +1,13 @@
 # Frontend — thiết lập local và checkpoint TASK-101/103
 
+## PR128 Paper Atelier — local review hiện hành 02/12/2026
+
+Đọc [packet sửa feedback, commit và ma trận local review](../docs/tasks/evidence/pr128-local-review/README.md)
+trước khi kiểm S00–S04 trên nhánh tích hợp. Candidate source/CI `00e04db`: Windows và Linux 789/789,
+lint/build và Docker health đạt; native browser và GitHub Actions mới còn pending.
+Packet có các ca bấm lại tab, draft→confirm→metadata, shuffle-only, overwrite warning,
+portal/inert/focus, font và MP4. Các checkpoint TASK bên dưới là lịch sử.
+
 ## TASK-203b — trạng thái sau re-review04/11/2026
 
 **Checkpoint công bố tại re-review 04/11/2026,14:16:47UTC (21:16:47 giờ Việt Nam):** code head đã công bố **b9bbd5ac2d2b9b65b34a6c9bd8cb3a74f2cf1e5c**, PR31 Open/Ready, target dev **ac18e724**; chưa Approve/merge. [Re-review của Duy](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/31#pullrequestreview-5769824230) là review submission **CHANGES_REQUESTED**, không phải chỉ đề nghị trong Conversation. Reviewer đã đọc code và log CI: CI Pipeline/Docker success, merge ref **6cba8c2** của b9bbd5a vào ac18e724 có **311/311 frontend tests,0fail/skip, lint/build đạt**. Đây là kết quả được reviewer xác minh từ log, không phải native browser coverage. Checkpoint này gắn với head đã được re-review; lần bổ sung regression tiếp theo phải có kết quả/head riêng trước yêu cầu kiểm lại.

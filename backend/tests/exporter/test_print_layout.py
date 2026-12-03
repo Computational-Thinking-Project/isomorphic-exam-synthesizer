@@ -282,12 +282,35 @@ def test_config_none_keeps_the_mvp_bundle_byte_for_byte(snapshot):
     assert "Gói có cấu hình" not in readme
 
 
-def test_default_config_uses_the_mvp_pdf_renderer(snapshot):
-    _, compiler, names, readme = _bundle(snapshot, config=DEFAULT_EXPORT_CONFIG)
-    assert compiler.render_combined_document.call_count == 1
-    assert compiler.render_configured_document.call_count == 0
-    assert {"pdf/exam_101.pdf", "latex/exam_101.tex", "markdown/exam_101.md"} <= names
+def test_explicit_default_config_still_uses_the_configured_pdf(snapshot):
+    """F117-01: a config equal to the default is still a config; only ``None`` is MVP."""
+    config = parse_export_config(
+        {
+            "visible_fields": ["title", "student_name", "student_id", "student_class"],
+            "answer_sheet": "none",
+            "formats": ["pdf"],
+        }
+    )
+    assert config == DEFAULT_EXPORT_CONFIG.model_copy(update={"formats": ("pdf",)})
+    _, compiler, names, readme = _bundle(snapshot, config=config)
+    assert compiler.render_configured_document.call_count == len(snapshot.versions)
+    assert compiler.render_combined_document.call_count == 0
+    assert names >= {"pdf/exam_101.pdf"}
+    exam = _exam_part(compiler.compile_document.call_args_list[0].args[0])
+    # Hidden fields and the MVP placeholders do not print; code and count always do.
+    for text in ("TRƯỜNG THPT CHUYÊN", "Toán học", "Phòng thi", "Môn:"):
+        assert text not in exam, text
+    count = len(snapshot.versions[0].questions)
+    assert "MÃ ĐỀ THI: 101" in exam and f"Số câu: {count}" in exam
+    assert "Họ và tên" in exam and "Số báo danh" in exam and "Lớp" in exam
     assert "chỉ áp dụng cho PDF" in readme
+
+
+def test_default_config_with_every_format_uses_the_configured_pdf(snapshot):
+    _, compiler, names, _ = _bundle(snapshot, config=DEFAULT_EXPORT_CONFIG)
+    assert compiler.render_combined_document.call_count == 0
+    assert compiler.render_configured_document.call_count == len(snapshot.versions)
+    assert {"pdf/exam_101.pdf", "latex/exam_101.tex", "markdown/exam_101.md"} <= names
 
 
 def test_configured_pdf_uses_metadata_and_keeps_tex_md_on_the_mvp_layout(snapshot):
