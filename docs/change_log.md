@@ -15,6 +15,7 @@ Ngày 03/12/2026. Triển khai pilot cục bộ theo M2 của author, chờ revi
 - PDF.js 4.10.38 dựng ảnh từng trang. OpenCV.js 4.11.0 đọc geometry `ext03-omr-a4-v2` trong worker trình duyệt. Xem ảnh và hiệu chỉnh tại chỗ. API chấm chỉ nhận JSON theo hợp đồng hiện hành.
 - Pilot được bật trong Vite dev. Bản build chỉ mở màn PDF khi có `VITE_PDF_GRADING_PILOT=true`. Backend chỉ chấm lượt legacy có Bank link hợp lệ trong lúc chờ G3/G5.
 - Áp dụng cho màn chấm và điểm vào từ Export. Theo dõi bằng chứng và điều kiện I-EXT-04 trong M2. [Hợp đồng pilot](api/exam-grading.md#pilot-pdf-theo-mẫu-ext-03-v2) · [M2](tasks/automated-exam-grading.md)
+- Trên dev đã đồng bộ, bộ đọc chỉ warp vùng thanh định hướng khi thử bốn góc quay, sau đó warp toàn trang một lần nếu tìm được đúng một hướng. Đã tạo bộ 24 phiếu in từ renderer đã merge. Phát hành tiếp tục chờ nghiệm thu giấy và snapshot G3/G5. [Checkpoint M2](tasks/automated-exam-grading.md#bàn-giao-bộ-phiếu-in-từ-dev-đã-đồng-bộ)
 
 ---
 

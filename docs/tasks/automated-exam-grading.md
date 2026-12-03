@@ -228,3 +228,41 @@ Ba lần chạy liên tiếp đợt sáu trang mất 1,24 s, 2,20 s và 8,12 s. 
 1. Lấy bốn file `sheet-01-blank.pdf`, `sheet-10-blank.pdf`, `sheet-11-blank.pdf` và `sheet-20-blank.pdf` trong corpus local. Có thể dựng lại bằng `render_omr_document(title=..., question_count=n)` của renderer tại `64d3e3a` và Typst. Dùng bản trắng để tô tay. Khi in A4 100%, tắt Fit to page và kiểm bốn ô định vị 8 mm.
 2. In 24 tờ khác nhau theo D, gồm các mã 101 và 999, SBD tổng hợp sáu chữ số và các trường hợp tô sạch, nhạt, tẩy, nhiều dấu, bỏ trống. Hai người ghi manifest trước khi chạy. Scan mỗi tờ bằng scanner và điện thoại. Giữ một tờ mỗi trang PDF, ghi thiết bị, xoay/crop/ánh sáng, hash và nhóm calibration/holdout theo tờ.
 3. Mở đúng lượt đã duyệt khớp số câu và mã đề, đối chiếu từng trường và tải CSV sau duyệt. So với chấm tay. Báo tỷ lệ tự đọc đúng, số tự chấp nhận sai, tỷ lệ cần duyệt, p50/p95 thời gian và RAM đỉnh theo thiết bị. Giao bằng chứng cho đầu mối I-EXT-04 trước khi mở `omr_bubbles`.
+
+## Bàn giao bộ phiếu in từ dev đã đồng bộ
+
+Author đồng bộ `origin/dev@7d3c6749c2ab8e8851af5edcbc019a8c2e5c9e44` vào #123 tại `c61588315208392f2750f21d84d040a157b90243`. Renderer đã merge có revision `a41597bd082a3cb1e30510642b7bbcf7f4f27d9e`. Dùng Typst 0.11.1 để tạo 24 mẫu riêng có mã phiếu trên tiêu đề. Geometry khớp asset 1–20 câu. PDF in và manifest nằm ở `.artifacts/pr123-omr/physical/` trong worktree, có SHA-256 trong `manifest.json`.
+
+1. In một bản `print-all-24.pdf` hoặc sáu trang từ mỗi file `blank-01-questions.pdf`, `blank-10-questions.pdf`, `blank-11-questions.pdf`, `blank-20-questions.pdf`. Chọn A4, 100%, tắt Fit to page và in một mặt. Đo ô định vị 8 mm trên vài tờ trước khi tô toàn bộ.
+2. Tô theo `marking-cards.csv`, giữ mã phiếu `Qnn-Snn` và SBD tổng hợp. Mỗi cột dùng chữ số được ghi, dấu `-` là để trống. `AD` ở câu hỏi và `01` ở cột số là tô cả hai ô. Ghi nét mờ, dấu tẩy và dấu ngoài dự kiến trong `actual-captures.csv` trước khi chạy reader. Hai người đối chiếu dấu nhìn thấy. Cột `expected_marks` dùng A–D, `-` cho trống, `MULTI` cho nhiều dấu và `?` cho ca cần duyệt. Để trống ID/mã kỳ vọng khi cột số không xác định.
+3. Scan phẳng bằng scanner, đề xuất 200–300 dpi, và chụp lại mỗi tờ bằng điện thoại. Giữ đầy đủ góc, ánh sáng đều và nét rõ ở mẫu đối chứng. Xoay theo thẻ. Với mỗi phiếu `S06`, thêm một bản chụp lệch nhẹ/có bóng và một bản crop mất hoàn toàn một marker. Giữ bản đầy đủ để đối chiếu. Tối thiểu có 48 trang cho hai thiết bị, thêm tám trang lỗi chụp nếu chạy đủ bộ.
+4. Nhóm PDF theo số câu, một tờ mỗi trang. Điền chính xác tên file, thứ tự trang, mã phiếu, thiết bị, chế độ scan/chụp và nhận xét. Giữ nhóm calibration/holdout trong `manifest.json` theo phiếu. Mọi bản chụp lại của một tờ ở cùng nhóm. Giữ PDF, manifest đã duyệt và CSV cục bộ.
+5. Chạy bộ đọc trên từng PDF với số câu tương ứng. So từng ID/mã/ô, số lần tự nhận sai, số trang cần duyệt và các ca mất marker. Chỉ sau khi đối chiếu, sửa bằng UI và chấm trên lượt có khóa đáp án chính thức khớp, rồi kiểm CSV. Các khóa minh họa trong manifest dùng cho bài tổng hợp, không thể dùng làm khóa cho một lượt đã duyệt bất kỳ.
+
+Lệnh đọc và đối chiếu local, chạy tại root worktree sau khi build frontend. `python` dùng interpreter đã có của môi trường. Để kiểm CSV, thêm đường dẫn CSV vào cuối lệnh Python sau khi điền `adjudicated_id` và `correct_count` bằng khóa của lượt đã duyệt.
+
+```powershell
+$packet = Join-Path $PWD '.artifacts/pr123-omr'
+$edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+node "$packet/read-capture.mjs" $packet frontend/dist $edge 'C:/path/scanner-n10.pdf' 10 "$packet/scanner-n10.reader.json"
+python "$packet/compare-capture.py" "$packet/scanner-n10.reader.json" "$packet/physical/actual-captures.csv" 'scanner-n10.pdf'
+```
+
+Tại lần kiểm GitHub này #114, #117, #132, #135, #136 đã merge. #118 vẫn mở, đã Approve, head `3296cc1edd3702c610c7204fba0d722ca11ee06e`. Adapter ở #118 chưa xuất hiện trong dev, và nhánh EXT của adapter hiện vẫn gọi builder mà chưa truyền bằng chứng R09. G5 chưa có đường runtime dùng adapter cho gói và khóa đáp án chính thức trên dev. Do đó chưa đối chiếu được khóa Export và grading cho cùng snapshot EXT. Tiếp tục trả `ERR_GRADING_SNAPSHOT_UNSUPPORTED`.
+
+### Benchmark Edge trên batch JPEG lớn
+
+Chạy bản build cục bộ bằng Edge `158.0.4370.45` trên Windows, Intel i5-12500H, 16 luồng. Các PDF tổng hợp có 20 câu, JPEG riêng mỗi trang, 200 dpi, bốn góc xoay và mã 101/999. Dung lượng tương ứng 3,75/9,37/18,74 MiB. So chính xác SBD, mã và trạng thái từng câu với manifest tạo trước khi chạy. Đo thời gian từ gọi reader đến render, nhận diện và thu hồi worker. P50/p95 tính từ các mốc tiến độ từng trang. Bộ nhớ là tổng tiến trình Edge do CDP trả về, lấy mẫu Windows mỗi 750 ms cộng thời gian truy vấn. Working set có thể đếm lại vùng chia sẻ. Private bytes đo bộ nhớ riêng đã cấp phát và các đỉnh giữa hai mẫu có thể cao hơn.
+
+| Trang | Tổng baseline → crop | P50/P95 crop | Đỉnh working set/private crop | Private sau cleanup crop |
+| --- | --- | --- | --- | --- |
+| 20 | 9,78 → 9,38 s | 458 / 777 ms | 1.836 / 1.346 MiB | 891 MiB |
+| 50 | 28,04 → 37,81 s | 738 / 838 ms | 1.442 / 942 MiB | 383 MiB |
+| 100 | 54,51 → 75,77 s | 750 / 843 ms | 1.192 / 893 MiB | 382 MiB |
+| 100 sau lần hủy | 60,89 → 74,41 s | 736 / 827 ms | 1.076 / 758 MiB | 378 MiB |
+
+Mỗi build nhận đúng 270/270 trang hoàn tất. Hủy sau khi gửi trang 12 vào worker giữ 11 mốc hoàn tất, thu hồi cả hai worker trong khoảng 0,9 ms baseline và 1,7 ms crop tính tới khi promise kết thúc. Ở mọi lượt, hai worker được tạo và hai worker được terminate. Private bytes sau hai lần 100 trang của bản crop lần lượt 382 và 378 MiB. Số liệu thô ở `.artifacts/pr123-omr/{baseline,optimized}.json`.
+
+Trong phép thử xen kẽ dùng cùng OpenCV và cùng bốn ảnh raster, trung vị giảm từ 199,1 xuống 66,6 ms sau 24 lượt mỗi build. Kết quả từng ô trùng nhau ở cả bốn hướng. Hai batch 100 của build crop chậm hơn baseline trong lần đo riêng. Khi chạy ABBA 20 trang trong một phiên Edge, baseline mất 11,80 và 22,39 s, bản crop mất 15,89 và 15,47 s. Cả bốn lần khớp 20/20 trang. Số liệu ở `.artifacts/pr123-omr/paired.json`. Giữ thay đổi giảm số pixel warp, chưa kết luận nhanh hơn toàn luồng. Xác minh tiếp trên scan/điện thoại và máy đích trước khi chốt ngưỡng phát hành.
+
+**Hồi quy sau đồng bộ.** `python -m pytest backend/tests/exporter backend/tests/api/test_sessions.py -q` đạt 593, skip 19. Suite PostgreSQL `test_export_snapshot_pg.py`, `test_ext04_finalize_pg.py`, `test_ext04_exam_bank_pg.py` đạt 27 test và 15 subtest, skip 0. `npm test -- --test-reporter=tap` đạt 819, skip 0. Ruff, mypy, frontend lint/build và `git diff --check` đạt. Chạy lại log probe với FastAPI từ branch đã đồng bộ và dedicated Supabase thật. Ba POST 200/422/404 không ghi token, SBD hoặc payload marker. Đã đối chiếu SHA-256, số trang và khổ A4 của bộ in. Quy trình đọc và so manifest chạy đúng trên cả 24 mẫu vector trắng, gồm 252 câu trống và 24 trang cần duyệt vì chưa tô ID/mã. Đây là thử quy trình trên PDF số. Dịch vụ test tạm và stack Supabase test đã dừng.
