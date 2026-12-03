@@ -5,7 +5,7 @@ import React, { act } from 'react';
 import { DOMElement, ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { auth } from '../../services/test-support/supabase.stub.js';
-import { gradingCsv, parseGradingBatch } from './gradingBatch.js';
+import { gradingCsv, parseGradingBatch, pdfPageIssues } from './gradingBatch.js';
 
 ensureDomEnvironment();
 document.oninput = null;
@@ -38,6 +38,27 @@ test('grading CSV preserves leading zeroes, sorts SBDs and blocks incomplete bat
   assert.equal(gradingCsv(pages.toReversed(), result), 'student_id,correct_count\r\n001001,2\r\n001002,0\r\n');
   assert.equal(gradingCsv(pages, { ...result, can_export: false }), null);
   assert.equal(gradingCsv(pages, { ...result, pages: result.pages.slice(1) }), null);
+});
+
+test('PDF pages report each field that prevents grading', () => {
+  const page = parseGradingBatch(fixture).pages[0];
+  const versions = [{ code: '101' }, { code: '102' }];
+  for (const student_id of ['00100', '0010000', '00100A']) {
+    assert.deepEqual(pdfPageIssues({ ...page, student_id }, versions), [
+      'Số báo danh phải gồm đúng 6 chữ số.',
+    ]);
+  }
+  assert.deepEqual(pdfPageIssues({ ...page, exam_code: '103' }, versions), [
+    'Mã đề phải thuộc lượt này.',
+  ]);
+  assert.deepEqual(pdfPageIssues({
+    ...page, student_id: null, exam_code: null, answers: [{ status: 'AMBIGUOUS' }],
+  }, versions), [
+    'Số báo danh phải gồm đúng 6 chữ số.',
+    'Mã đề phải thuộc lượt này.',
+    'Đối chiếu ảnh để sửa ô chưa rõ hoặc scan lại.',
+  ]);
+  assert.deepEqual(pdfPageIssues(page, versions), []);
 });
 
 test('grading screen reviews duplicate SBDs, retries a correction and discards an old response', async () => {

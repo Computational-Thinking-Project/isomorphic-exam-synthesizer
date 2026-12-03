@@ -4,7 +4,7 @@ import { useAuthStore } from '../auth/authStore.js';
 import { exportPath } from '../../sessionPaths.js';
 import { api } from '../../services/api.js';
 import { pdfGradingEnabled, templateVersion } from './gradingConfig.js';
-import { choices, gradingCsv, markStatuses, maxBatchBytes, parseGradingBatch } from './gradingBatch.js';
+import { choices, gradingCsv, markStatuses, maxBatchBytes, parseGradingBatch, pdfPageIssues } from './gradingBatch.js';
 
 const fieldClass = 'rounded-lg border border-line bg-surface px-2 py-1 text-ink';
 const buttonClass = 'rounded-lg border border-line px-3 py-2 font-semibold disabled:opacity-50';
@@ -169,10 +169,15 @@ function GradingView({ sessionId }) {
     }));
   }
 
-  const pdfReady = !source || (confirmed && supportsPdf && source.revision === session?.revision &&
-    batch?.pages.every(({ student_id, exam_code, answers }) => /^[0-9]{6}$/.test(student_id ?? '') &&
-      session.versions.some(({ code }) => code === exam_code) &&
-      answers.every(({ status }) => status !== 'INVALID' && status !== 'AMBIGUOUS')));
+  const pdfIssues = new Map();
+  if (source && batch && session) {
+    for (const page of batch.pages) {
+      const issues = pdfPageIssues(page, session.versions);
+      if (issues.length) pdfIssues.set(page.page, issues);
+    }
+  }
+  const pdfReady = !source || (batch && confirmed && supportsPdf &&
+    source.revision === session?.revision && pdfIssues.size === 0);
 
   async function grade() {
     if (!batch || !session || !pdfReady || gradingRequest.current) return;
@@ -269,12 +274,12 @@ function GradingView({ sessionId }) {
               {' · '}{graded?.correct_count != null
                 ? `${graded.correct_count} câu đúng`
                 : graded ? 'Cần kiểm tra' : 'Chờ chấm'}
+              {pdfIssues.get(page.page)?.map((issue) => (
+                <span key={issue} className="block text-danger">{issue}</span>
+              ))}
             </summary>
             {source && <button className={buttonClass} onClick={() => showPreview(page.page)}>Xem trang scan</button>}
             {preview?.page === page.page && <img src={preview.url} alt={`Ảnh scan trang ${page.page}`} />}
-            {source && (!page.student_id || !page.exam_code || page.answers.some(({ status }) =>
-              status === 'INVALID' || status === 'AMBIGUOUS')) &&
-              <p className="text-danger">Trang cần đối chiếu ảnh, sửa các ô chưa rõ hoặc scan lại.</p>}
             {graded?.issues.length > 0 && (
               <ul className="mt-2 list-disc pl-5 text-danger">
                 {graded.issues.map(({ code, question_no }, index) => (

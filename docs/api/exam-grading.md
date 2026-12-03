@@ -1,6 +1,6 @@
 # Exam Grading · Hợp đồng giai đoạn 1
 
-Đã triển khai trên Draft PR #123, chờ review. Backend dùng snapshot theo thứ tự in từ bộ đọc Export trên base hiện tại. Đường đọc snapshot EXT-03 và khả năng nhận diện mẫu in cần kiểm tích hợp khi có đầu vào tương ứng.
+PR #123 triển khai chấm JSON và pilot PDF cho lượt legacy đã backfill. Backend dùng snapshot theo thứ tự in từ bộ đọc Export. Pilot PDF tắt mặc định trong build production. Nghiệm thu phiếu in/scan thật và tích hợp snapshot EXT còn chờ.
 
 ## API
 

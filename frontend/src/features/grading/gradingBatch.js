@@ -7,6 +7,20 @@ export const markStatuses = {
   INVALID: 'Không đọc được',
 };
 
+export function pdfPageIssues(page, versions) {
+  const issues = [];
+  if (!/^[0-9]{6}$/.test(page.student_id ?? '')) {
+    issues.push('Số báo danh phải gồm đúng 6 chữ số.');
+  }
+  if (!versions.some(({ code }) => code === page.exam_code)) {
+    issues.push('Mã đề phải thuộc lượt này.');
+  }
+  if (page.answers.some(({ status }) => status === 'INVALID' || status === 'AMBIGUOUS')) {
+    issues.push('Đối chiếu ảnh để sửa ô chưa rõ hoặc scan lại.');
+  }
+  return issues;
+}
+
 export function parseGradingBatch(text) {
   const batch = JSON.parse(text);
   const validPage = (page) =>
