@@ -262,6 +262,6 @@ def render_exam_header(
     elif config.answer_sheet == "omr_bubbles":
         parts.append(
             '#align(center)[#text(style: "italic")[Thí sinh tô đáp án vào '
-            "phiếu trả lời trắc nghiệm ở trang sau phần đề.]]\n#v(6pt)"
+            "phiếu trả lời trắc nghiệm phát kèm đề.]]\n#v(6pt)"
         )
     return "\n".join(parts) + "\n#v(6pt)\n"

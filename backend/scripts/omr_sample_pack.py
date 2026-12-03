@@ -1,10 +1,12 @@
-"""I-EXT-04 trial pack for web grading (#123): exams with the bubble sheet, template, keys.
+"""I-EXT-04 trial pack for web grading (#123): exams, one shared sheet, template, keys.
 
 Builds an approved snapshot with three exam codes (101-103) of 20 shuffled
 questions and renders each exam through the real export pipeline with
-``answer_sheet="omr_bubbles"``, so every PDF ends its student part with the sheet.
-Also writes the sheet template (``omr_template.json``) for the web reader, the answer
-key CSV (``ma_de,cau,dap_an``) and a key table for manual checking.
+``answer_sheet="omr_bubbles"``: the exam PDFs only say the answers go on the sheet.
+The sheet itself is one standalone ``omr_sheet.pdf`` shared by every code, since the
+candidate fills the exam code in. Also writes the sheet template
+(``omr_template.json``) for the web reader, the answer key CSV (``ma_de,cau,dap_an``)
+and a key table for manual checking.
 
     python scripts/omr_sample_pack.py OUT_DIR
 
@@ -27,14 +29,16 @@ from app.services.exporter.bundle_models import (
     DisplayVersion,
 )
 from app.services.exporter.export_pipeline import build_compiled_bundle
-from app.services.exporter.omr_sheet import omr_template
+from app.services.exporter.omr_sheet import omr_template, render_omr_document
 from app.services.exporter.print_layout import ExamMetadata, ExportConfig
+from app.services.exporter.typst_compiler import TypstCompiler
 
 NAMESPACE = UUID("6f1c2b1e-3c55-4b8a-9a35-0d1f7e2a9b10")
 SEED = 20261203
 CODES = ("101", "102", "103")
+# With OMR the candidate writes name and ID on the sheet, so the exam repeats neither.
 CONFIG = ExportConfig(
-    visible_fields=("title", "subject", "duration_minutes", "student_name", "student_id"),
+    visible_fields=("title", "subject", "duration_minutes"),
     answer_sheet="omr_bubbles",
     formats=("pdf",),
 )
@@ -89,7 +93,7 @@ BANK = [
     (
         r"Hệ số góc của đường thẳng $y = 2x + 1$ là",
         r"$2$",
-        (r"$1$", r"$-2$", r"$rac{1}{2}$"),
+        (r"$1$", r"$-2$", r"$\frac{1}{2}$"),
         r"Đường thẳng $y = ax + b$ có hệ số góc $a = 2$.",
     ),
     (r"Thể tích khối lập phương cạnh $2$ là", r"$8$", (r"$4$", r"$6$", r"$12$"), r"$V = a^3 = 8$."),
@@ -187,6 +191,8 @@ def main(out_dir: Path) -> None:
             if name.endswith(".pdf"):
                 (out_dir / Path(name).name).write_bytes(archive.read(name))
     count = len(BANK)
+    sheet = render_omr_document(title=snapshot.title, question_count=count)
+    (out_dir / "omr_sheet.pdf").write_bytes(TypstCompiler().compile_document(sheet, "omr_sheet.pdf"))
     (out_dir / "omr_template.json").write_text(
         json.dumps(omr_template(count), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )

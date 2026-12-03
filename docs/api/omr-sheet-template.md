@@ -6,7 +6,7 @@ Trạng thái: **đề xuất**, mẫu `ext03-omr-a4-v2`. Đây là đầu vào 
 
 ## Phiếu
 
-- Một phiếu chiếm trọn một trang A4. Phiếu nằm ngay sau phần đề của mỗi mã đề và trước phần dành cho giáo viên. #123 v1 đọc mỗi trang scan là một phiếu.
+- Phiếu là một tài liệu riêng (`omr_sheet.pdf`) đúng một trang A4, dùng chung cho mọi mã đề cùng số câu và cùng mẫu. PDF đề không chứa phiếu, chỉ có dòng nhắc thí sinh tô vào phiếu phát kèm. #123 v1 đọc mỗi trang scan là một phiếu.
 - Phiếu không in sẵn mã đề. Thí sinh tô mã đề, nên một mẫu dùng chung cho mọi mã đề có cùng số câu.
 - Thành phần:
   - 4 ô vuông đen 8 mm ở 4 góc để định vị;
@@ -58,7 +58,7 @@ Ví dụ rút gọn (20 câu):
 - `tests/exporter/test_omr_sheet.py`:
   - mỗi ô có một khóa duy nhất; các ô không chồng nhau và nằm trong vùng 4 ô định vị;
   - giới hạn số câu từ 1 đến 20; tiêu đề được in nguyên văn;
-  - `omr_bubbles` vẫn bị chặn với request; phiếu nằm sau phần đề, trước phần giáo viên.
+  - `omr_bubbles` vẫn bị chặn với request; PDF đề không chứa phiếu; tài liệu phiếu riêng có đúng một phiếu và không in mã đề.
 - Test chạy Typst: render một phiếu tô sẵn ra PNG ở 100 ppi, đo pixel tại tọa độ trong JSON.
   - Ô định vị và ô đã tô phải đậm; ô trống phải nhạt.
   - Thanh định hướng đậm bên trong, có viền trắng quanh nó, và ba vị trí đối xứng của nó (lật ngang, lật dọc, xoay 180°) đều trắng.

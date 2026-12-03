@@ -24,6 +24,7 @@ from app.services.exporter.omr_sheet import (
     PAGE_MM,
     iter_bubbles,
     omr_template,
+    render_omr_document,
     render_omr_sheet,
 )
 from app.services.exporter.print_layout import (
@@ -121,15 +122,25 @@ def _questions(count):
     ]
 
 
-def test_configured_document_puts_the_sheet_before_the_teacher_part():
+def test_exam_pdf_does_not_contain_the_sheet():
+    """F135-06: the sheet is a separate document shared by every exam code."""
     config = ExportConfig(visible_fields=("title",), answer_sheet="omr_bubbles", formats=("pdf",))
     source = TypstCompiler().render_configured_document(
         "101", _questions(4), exam_title="Đề", metadata=ExamMetadata(), config=config
     )
-    sheet = source.index("PHIẾU TRẢ LỜI TRẮC NGHIỆM")
-    assert source.index("HẾT") < sheet < source.index("#pagebreak()", sheet)
-    assert "phiếu trả lời trắc nghiệm ở trang sau" in source
+    assert "PHIẾU TRẢ LỜI TRẮC NGHIỆM" not in source
+    assert OMR_TEMPLATE_VERSION not in source and "#page(paper" not in source
+    assert "phiếu trả lời trắc nghiệm phát kèm đề" in source
+
+
+def test_standalone_document_is_one_sheet_without_an_exam_code():
+    source = render_omr_document(title='Đề "thử"', question_count=20)
+    assert source.count("#page(") == 1
+    assert source.count("PHIẾU TRẢ LỜI TRẮC NGHIỆM") == 1
     assert OMR_TEMPLATE_VERSION in source
+    assert '#set document(title: "Đề \\"thử\\""' in source
+    # The candidate fills the code in, so no code is printed: one sheet fits every code.
+    assert "MÃ ĐỀ THI" not in source
 
 
 def _read_png(data: bytes) -> np.ndarray:
@@ -222,16 +233,17 @@ def _ink_centroid_mm(image: np.ndarray, center_mm, radius_mm: float) -> tuple[fl
 
 @pytest.mark.skipif(shutil.which("typst") is None, reason="Typst executable unavailable")
 def test_rendered_page_matches_the_template(tmp_path):
-    source = '#set text(font: ("Liberation Serif", "DejaVu Serif"), lang: "vi")\n'
-    source += render_omr_sheet(title="Đề thử", question_count=20, fills=FILLS)
+    source = render_omr_document(title="Đề thử", question_count=20, fills=FILLS)
     (tmp_path / "sheet.typ").write_text(source, encoding="utf-8")
     subprocess.run(
-        ["typst", "compile", "--ppi", str(PPI), "sheet.typ", "sheet.png"],
+        ["typst", "compile", "--ppi", str(PPI), "sheet.typ", "sheet-{n}.png"],
         cwd=tmp_path,
         check=True,
         capture_output=True,
     )
-    image = _read_png((tmp_path / "sheet.png").read_bytes())
+    pages = sorted(tmp_path.glob("sheet-*.png"))
+    assert [p.name for p in pages] == ["sheet-1.png"]  # exactly one page
+    image = _read_png(pages[0].read_bytes())
     template = omr_template(20)
     assert image.shape == (round(297 / 25.4 * PPI), round(210 / 25.4 * PPI))
 

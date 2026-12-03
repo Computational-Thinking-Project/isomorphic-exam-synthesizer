@@ -10,6 +10,10 @@ Units are millimetres on an A4 page, origin top-left, y downwards. A bubble's
 position is its centre. The template is versioned: any change to a coordinate
 needs a new ``OMR_TEMPLATE_VERSION``.
 
+The sheet is its own document (:func:`render_omr_document`), never a page of an
+exam PDF: every exam code with the same question count shares one sheet, because
+the candidate fills in the exam code.
+
 ``omr_bubbles`` stays closed in :func:`print_layout.parse_export_config` until a
 printed, filled and scanned sheet is recorded under I-EXT-04.
 """
@@ -243,6 +247,21 @@ def render_omr_sheet(
     )
     body = "\n  ".join(parts)
     return f'#page(paper: "a4", margin: 0pt, header: none, footer: none)[\n  {body}\n]\n'
+
+
+def render_omr_document(
+    *,
+    title: str,
+    question_count: int,
+    fills: Mapping[str, Any] | None = None,
+) -> str:
+    """Standalone Typst document of exactly one sheet, shared by every exam code."""
+    string = title.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+    return (
+        f'#set document(title: "{string}", author: "Isomorphic Exam Synthesizer")\n'
+        '#set text(font: ("Liberation Serif", "Times New Roman", "DejaVu Serif"), lang: "vi")\n'
+        + render_omr_sheet(title=title, question_count=question_count, fills=fills)
+    )
 
 
 def iter_bubbles(template: Mapping[str, Any]) -> Iterable[tuple[str, tuple[float, float]]]:
