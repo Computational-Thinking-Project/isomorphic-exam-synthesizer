@@ -12,7 +12,7 @@ Provides endpoints for:
 import asyncio
 import logging
 from hashlib import sha256
-from typing import Any, List, Optional, cast
+from typing import Any, List, Literal, Optional, cast
 from uuid import UUID
 
 from anyio import CapacityLimiter, WouldBlock, fail_after
@@ -31,6 +31,8 @@ from fastapi import (
     UploadFile,
     status,
 )
+from postgrest import SyncSelectRequestBuilder
+from postgrest.exceptions import APIError
 from postgrest.types import CountMethod
 from starlette.concurrency import run_in_threadpool
 from supabase import Client
@@ -44,6 +46,8 @@ from app.models.schemas import (
     ConfirmSourceRequest,
     ConfirmSourceResponse,
     CurrentUser,
+    DashboardDraftItem,
+    DashboardDraftListResponse,
     IngestSuccessResponse,
     IngestTextRequest,
     OrderingPreferencesPayload,
@@ -126,12 +130,33 @@ async def create_session(
     return SessionItem(**rows[0])
 
 
+def _session_list_query(
+    db: Client,
+    owner_id: str,
+    status_filter: str | None,
+    *,
+    drafts_only: bool,
+    count_only: bool = False,
+) -> SyncSelectRequestBuilder:
+    query = (
+        db.table("exam_sessions")
+        .select("id" if count_only else "*", count=CountMethod.exact, head=count_only)
+        .eq("user_id", owner_id)
+    )
+    if drafts_only:
+        query = query.not_.in_("status", ["approved", "exported"]).is_("approved_at", "null")
+    if status_filter:
+        query = query.eq("status", status_filter)
+    return query
+
+
 @router.get(
     "",
-    response_model=SessionListResponse,
+    response_model=DashboardDraftListResponse | SessionListResponse,
     summary="List exam sessions for current user",
 )
 async def list_sessions(
+    response: Response,
     page: int = Query(1, ge=1, description="Page number (1-indexed)"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
     status_filter: Optional[str] = Query(
@@ -139,30 +164,65 @@ async def list_sessions(
     ),
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
-) -> SessionListResponse:
-    """Retrieve paginated list of sessions owned by the current user, ordered by created_at DESC."""
-    query = (
-        db.table("exam_sessions")
-        .select("*", count=CountMethod.exact)
-        .eq("user_id", current_user.id)
-    )
-
-    if status_filter:
-        query = query.eq("status", status_filter)
+    bucket: Literal["drafts"] | None = Query(
+        None, description="List unapproved rounds with their Dashboard display names"
+    ),
+) -> DashboardDraftListResponse | SessionListResponse:
+    """List sessions for the current owner, optionally limited to Dashboard drafts."""
+    drafts_only = bucket == "drafts"
+    if drafts_only:
+        require_exam_bank_rehearsal()
 
     start = (page - 1) * page_size
     end = start + page_size - 1
 
-    query = query.order("created_at", desc=True).range(start, end)
-    response = query.execute()
+    query = _session_list_query(
+        db, current_user.id, status_filter, drafts_only=drafts_only,
+    ).order("created_at", desc=True)
+    if drafts_only:
+        query = query.order("id", desc=True)
+    try:
+        result = query.range(start, end).execute()
+    except APIError as exc:
+        if not drafts_only or exc.code != "PGRST103":
+            raise
+        # A removed draft can make the requested page disappear. Recount the same
+        # filtered set without the invalid range so the Dashboard can recover.
+        result = _session_list_query(
+            db, current_user.id, status_filter, drafts_only=True, count_only=True,
+        ).execute()
 
-    rows = cast(List[dict[str, Any]], response.data or [])
-    total_count: int = response.count if response.count is not None else len(rows)
+    rows = cast(List[dict[str, Any]], result.data or [])
+
+    if drafts_only:
+        response.headers["Cache-Control"] = "private, no-store"
+        if result.count is None:
+            raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Draft count is unavailable")
+        display_names: dict[str, str | None] = {}
+        if rows:
+            draft_response = (
+                db.table("exam_bank_drafts")
+                .select("session_id,new_display_name")
+                .eq("owner_id", current_user.id)
+                .in_("session_id", [row["id"] for row in rows])
+                .execute()
+            )
+            drafts = cast(list[dict[str, Any]], draft_response.data)
+            display_names = {draft["session_id"]: draft["new_display_name"] for draft in drafts}
+        return DashboardDraftListResponse(
+            items=[
+                DashboardDraftItem(**row, display_name=display_names.get(row["id"]) or row["title"])
+                for row in rows
+            ],
+            total=result.count,
+            page=page,
+            page_size=page_size,
+        )
 
     items = [SessionItem(**r) for r in rows]
     return SessionListResponse(
         items=items,
-        total=total_count,
+        total=result.count if result.count is not None else len(rows),
         page=page,
         page_size=page_size,
     )
