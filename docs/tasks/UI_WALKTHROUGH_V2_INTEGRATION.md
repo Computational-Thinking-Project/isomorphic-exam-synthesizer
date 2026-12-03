@@ -6,7 +6,10 @@
 integration `2ab90af` ahead59/behind43 so dev đã fetch `54ac517`. Bảy merge-tree
 mô phỏng không conflict, giữ nguyên tree frontend và walkthrough vẫn untracked.
 Backend/export/API có thay code cũ; tác động và files từng lượt được báo riêng
-trong plan. Chưa merge/commit/push hoặc chạy tests trên candidate từ lượt lập plan.
+trong plan. Đã merge7lượt local tới `c208025`, dev target behind0, frontend giữ nguyên.
+[Packet kiểm](evidence/ui-v2-dev-sync-20261204/README.md): frontend815pass/lint/build,
+Ruff/Mypy và smoke PASS; full backend2752pass/2PDFtimeout/458skip, hai lỗi tái hiện
+trên baseline trước merge. Chưa push chuỗi merge hoặc xác nhận full suite xanh.
 
 ## Quản lý nguồn prototype local-only — 03/12/2026
 

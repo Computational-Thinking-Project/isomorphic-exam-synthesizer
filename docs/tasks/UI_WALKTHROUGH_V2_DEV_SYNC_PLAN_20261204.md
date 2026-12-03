@@ -2,7 +2,10 @@
 
 Ngày 04/12/2026. FE Developer, author; workflow v0.1 proposed / INPUT-20261109.
 User yêu cầu lập plan lấy cập nhật dev, bảo toàn code hiện có và báo phần thay đổi.
-Lượt này fetch/đọc diff và dựng merge-tree; chưa merge, commit hoặc push plan này.
+Plan đã commit `5fe57c1`; user đã giao triển khai. Bảy merge commit local hoàn tất
+tới `c208025`, không conflict, tree frontend giữ nguyên. Full backend còn hai lỗi
+PDF inspection timeout tái hiện được trên baseline trước merge. Chưa push chuỗi merge.
+[Packet kết quả và giới hạn](evidence/ui-v2-dev-sync-20261204/README.md).
 
 ## 1. Baseline và kết luận
 
@@ -225,8 +228,10 @@ Sau mỗi merge, trước commit:
 | Fetch và xác nhận behind43/ahead59 | Đã kiểm |
 | Đọc diff, phân loại code cũ bị thay và ảnh hưởng FE | Đã phân tích code/contract |
 | Bảy tree mô phỏng với HEAD baseline và từng prefix dev | 7/7 exit0, FE diff0, walkthrough tracked0 |
-| Merge tuần tự trong worktree, runtime/backend/frontend tests | Chưa thực hiện |
-| Commit/push merge và native/Docker/API smoke | Chưa thực hiện |
+| Merge tuần tự trong worktree | Đã commit7lượt tới c208025, FE tree giữ nguyên, dev target behind0 |
+| Frontend tests/lint/build, Ruff/Mypy, checkpoint tests | PASS; chi tiết tại packet |
+| Full backend/Blueprint | 2752pass/2fail/458skip; hai PDF timeout tái hiện trên baseline |
+| Push merge và native/live API | Chưa push/native/live API; Docker HTTP smoke cách ly PASS |
 
 Mô phỏng dùng `git merge-tree --write-tree HEAD <target>` riêng cho từng prefix,
 không phải đã tạo bảy merge commit liên tiếp hoặc chạy runtime. Chỉ tạo Git objects
