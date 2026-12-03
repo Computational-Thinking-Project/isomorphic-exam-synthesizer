@@ -21,13 +21,36 @@ const loginScreen = { ...stageScreenVariants,
 const instantScreen = { ...neutralScreen, exit: { opacity: 0, x: 0, transition: { duration: 0 } } };
 const sourceStage = { enter: { opacity: 1, x: 0 }, center: { opacity: 1, x: 0 },
   exit: { opacity: 0, x: 0, transition: { duration: .12, ease: PAPER_EASE } } };
+const s05StageScreen = {
+  enter: { opacity: 0, y: 12 },
+  center: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.36, ease: PAPER_EASE } },
+  exit: { opacity: 0, y: -10, scale: 0.985, transition: { duration: 0.36, ease: PAPER_EASE } },
+};
+const s06ArrivalScreen = {
+  enter: { opacity: 0, y: 16, scale: 0.992 },
+  center: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.44, delay: 0.08, ease: PAPER_EASE } },
+  exit: { opacity: 0, x: -20, transition: { duration: 0.24, ease: PAPER_EASE } },
+};
 
 function StageScreen({ children, screen, arrival, instant, ...props }) {
   const present = useIsPresent();
   const transitionState = useStageTransition();
+  const screenVariants = instant || transitionState.instant
+    ? instantScreen
+    : transitionState.sourceArrival || transitionState.configArrival
+      ? sourceStage
+      : screen === 'S05'
+        ? s05StageScreen
+        : screen === 'S06' && transitionState.reviewArrival
+          ? s06ArrivalScreen
+          : screen === 'S01'
+            ? loginScreen
+            : arrival
+              ? neutralScreen
+              : stageScreenVariants;
   return <motion.div {...props}
     data-stage-view={screen} data-stage-present={present ? 'true' : 'false'}
-    variants={instant || transitionState.instant ? instantScreen : transitionState.sourceArrival || transitionState.configArrival ? sourceStage : screen === 'S01' ? loginScreen : arrival ? neutralScreen : stageScreenVariants}
+    variants={screenVariants}
     inert={present ? undefined : ''} aria-hidden={present ? undefined : true}
     style={{ pointerEvents: present ? undefined : 'none' }}
     className="absolute inset-0 w-full h-full">{children}</motion.div>;
@@ -62,6 +85,7 @@ export default function AtelierStage({
   const sourceComplete = !playSource || sourcePhase.key === screenKey && ['ended', 'fallback'].includes(sourcePhase.phase);
   const configArrival = screen === 'S04' && navigation.from === 'S03' &&
     navigation.intent === 'confirm-source' && navigation.configReady && !instant;
+  const reviewArrival = screen === 'S06' && navigation.from === 'S05' && !instant;
   useLayoutEffect(() => {
     if (screen === 'S02') lastLibraryReady.current = libraryReady;
     else if (screen !== 'S03') lastLibraryReady.current = false;
@@ -99,7 +123,7 @@ export default function AtelierStage({
 
   return (
     <StageTransitionContext.Provider value={{ libraryArrival, instant, arrivalComplete: true, sourceArrival, sourceComplete,
-      configArrival, prepareConfigNavigation, settleConfigMotion }}>
+      configArrival, reviewArrival, prepareConfigNavigation, settleConfigMotion }}>
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         <div

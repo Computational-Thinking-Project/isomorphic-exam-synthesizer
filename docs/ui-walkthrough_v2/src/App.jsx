@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import AtelierStage from './stage/AtelierStage.jsx';
 import DevJumpBar from './stage/DevJumpBar.jsx';
 import S00Hero from './screens/S00Hero.jsx';
@@ -11,6 +11,7 @@ import S05Progress from './screens/S05Progress.jsx';
 import {
   createMockReadinessPayload,
   normalizeS05Scenario,
+  parseS05ReadyDelayMs,
 } from './screens/s05MirroringModel.js';
 import S06Review from './screens/S06Review.jsx';
 import { normalizeS06Scenario } from './screens/s06ReviewModel.js';
@@ -28,6 +29,7 @@ function readInitialConfig() {
       loginState: 'default',
       empty: false,
       modal: false,
+      readyDelayMs: parseS05ReadyDelayMs(null),
     };
   }
   const params = new URLSearchParams(window.location.search);
@@ -43,7 +45,8 @@ function readInitialConfig() {
   const loginState = params.get('state') || 'default';
   const empty = params.get('empty') === '1';
   const modal = params.get('modal') === '1';
-  return { screen, versions, scenario, s06Scenario, mode, loginState, empty, modal };
+  const readyDelayMs = parseS05ReadyDelayMs(params.get('readyMs'));
+  return { screen, versions, scenario, s06Scenario, mode, loginState, empty, modal, readyDelayMs };
 }
 
 export default function App() {
@@ -76,6 +79,16 @@ export default function App() {
     setScreen(targetScreen);
     setReplayNonce((n) => n + 1);
   }
+
+  useEffect(() => {
+    if (screen !== 'S05' || s05Scenario !== 'script' || initial.readyDelayMs === null) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setS05Readiness(createMockReadinessPayload(numVersions, examMeta.questionCount));
+    }, initial.readyDelayMs);
+    return () => window.clearTimeout(timer);
+  }, [screen, s05Scenario, replayNonce, numVersions, examMeta.questionCount, initial.readyDelayMs]);
 
   function renderScreen() {
     if (screen === 'S00') {

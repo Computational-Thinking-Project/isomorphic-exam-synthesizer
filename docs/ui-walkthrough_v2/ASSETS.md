@@ -20,10 +20,10 @@ S03->S04 dùng riêng MP4v002 encode từ frame polish, dưới DOM; không impo
 | S03/S04 posters | `s03-s04/ui-v001/pose-0000.webp` và `pose-0224.webp`, RGB1440×810; cuối dùng chung Default/Max/Confirm | 2 WebP |
 | S03->S04 motion | `s03-s04/ui-video-v002/motion.mp4`, H2641440×810/30fps/225frame/7,5s,3.135.298bytes, khôngaudio | 1 MP4 |
 | S04 fallback | `assets/s04/s04-incoming-algebra-paper.png`, `s04-roller-fanning-paper.png` | 2 PNG RGBA gốc Figma |
-| S05 Glass Mirroring | `assets/s05/s05-paper-through-glass.png`, `s05-assets.json` | 1 PNG RGBA tĩnh + 1 manifest |
+| S05 Glass Mirroring | `assets/motion/s05-s06/ui-video-v001/`: `motion.mp4`, `poster-start.webp`, `poster-still.webp`, `manifest.json` | 1 MP4 + 2 WebP + 1 manifest |
 | S06 Paper-Mirror | 100% CSS + DOM semantic (`s06.css`, 5 lớp bạc ấm & veil kem) | 0 asset raster mới |
 
-Tổng **137 binary nhúng**: 129 WebP, 6 PNG, 1 SVG, 1 MP4 (cộng các manifest JSON). Hai PNG giấy gốc vẫn giữ trong
+Tổng **139 binary nhúng**: 131 WebP, 5 PNG, 1 SVG, 2 MP4 (cộng các manifest JSON). Hai PNG giấy gốc vẫn giữ trong
 nhánh fallback cũ của FlowPaperLayer; không còn là canonical endpoint S02.
 Frame0000 ở bản960 và1440 phục vụ hai kích thước khác nhau, không xóa như bản trùng.
 `src/stage/paperAssets.js` ánh xạ đúng33frame; `FlowPaperLayer.jsx` phát canvas.
@@ -31,6 +31,19 @@ Sau dọn nguồn7cca811, ui-v001 chỉ còn2poster và manifest225slot/180paylo
 các payload trung gian không còn trong repo và không được nhúng. Verifier kiểm riêng
 hash/timing của manifest,2poster và MP4. Runtime tự chứa trong PREVIEW;
 Google Fonts vẫn cần mạng hoặc cache.
+
+### S05 loop hiện hành - 02/12/2026
+
+Video H2641280×720/24fps/190frame/7,916667s, không audio,2.084.357bytes;
+hai WebP lossless1280×720 từ frame0/96 có tổng321.918bytes. Nền chuẩn hóa về
+canvas#F7F3E8, bảo vệ gương/giấy/mực và giữ tương phản bóng; không thay camera,
+pose hoặc timing. Rìa giấy mờ được hiệu chỉnh background spill liên tục, không
+cắt bằng mask nhị phân. Runtime feather biên10–12CSSpx, không alpha trong MP4.
+Source/master clean và poster RGBA cũ `assets/s05/` vẫn giữ nguyên làm nguồn;
+không nhúng các nguồn đó hoặc190frame vào PREVIEW. SHA và phương pháp xem
+[manifest](assets/motion/s05-s06/ui-video-v001/manifest.json),
+[media index](assets/motion/s05-s06/README.md),
+[kiểm chứng/giới hạn](reviews/s05-loop-background-layout-20261202/README.md).
 
 Refine S01 full-bottom30/11 không thay byte asset: cùng frame0000, alpha logical
 y2..540 được fit giữa copy+32px và host bottom−24px. Artwork giảm scale khi
