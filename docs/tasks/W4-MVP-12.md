@@ -1,6 +1,55 @@
 # W4-MVP-12 — Security/negative baseline và regression tích hợp
 
-## Current integration checkpoint — 02/12/2026
+## Current integration checkpoint — 03/12/2026
+
+- **Controlled live scope and AI budget are approved.** Duy's
+  [scope confirmation](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#pullrequestreview-6146794600),
+  reaffirmed in the [worker review](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#pullrequestreview-6153044122),
+  permits only controlled accounts' own sessions, API-only retry/faults,
+  no direct DB changes, DDL, 031/032, cutover or EXT-04 activation.
+  Limit: **2 questions × 2 versions per generation, 10 generation runs per
+  person for TASK-12**. Retain candidate `2190c0e`; TASK-13's separate Golden
+  budget is not borrowed. Do not ask for this scope/budget again.
+- **I-W412-03 received in part:** Quỳnh's
+  [G0 handoff](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#issuecomment-7346643442)
+  and [receipt](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/a3897b50d4441e4f0af133b2bbee5c0e5af62ce7/docs/tasks/W4-MVP-13_EVIDENCE.md#g0-live-20261202)
+  identify run `w4-task13-20261202-g0-2190c0e-01`: SSE 200, final progress 3/3,
+  F5/Resume after export, one generate POST and one export POST. Accepted as
+  provider evidence for those observations only. Its Stage 1 Blueprint retry
+  is not a generation retry. Disconnect/reconnect during generation,
+  partial/retry-generation, fallback live and B's direct ZIP-link issuance
+  remain NOT RUN. G1 waits for TASK-12 baseline on the same candidate/runtime/DB.
+- **Execution input still missing:** independently usable controlled A/B access
+  and verification of the actual runtime against the agreed candidate.
+  Hùng requested that environment files not be read; neither `.env` nor
+  `abcd.env` is an authorized input to this preparation. Do not start Compose
+  or an app that would implicitly load them. Keep credentials, tokens and
+  signed URLs out of evidence, GitHub and generated artifacts.
+
+### Next live run sequence (prepared, NOT RUN)
+
+1. Confirm the supplied runtime is candidate `2190c0e`, its DB is the repaired
+   DB0 target and EXT-04 remains off. Reuse Đạt's clean-archive instructions;
+   do not apply the repair again or substitute current dev. Obtain controlled
+   A/B sessions through an explicitly authorized private login/config path.
+2. Start a case-level receipt with candidate/runtime/DB references, expected,
+   actual, PASS/FAIL/BLOCKED/NOT RUN and generation-run count (initially zero).
+   Record anonymous/invalid-token auth and owner-vs-other-user API reads first.
+3. Create fresh permitted A-owned fixtures through APIs. Reuse at most a
+   2-question × 2-version round for generation/review/shuffle/approve/export
+   checks; record pre-approval rejection, lock/conflict behavior, duplicate
+   requests and B's denial at the direct link-issuance endpoint. Do not use
+   historical session IDs after the cleanup or expose a signed URL.
+4. Run only authorized API-level interruption/retry cases; distinguish a
+   lost response from a confirmed rejection and account for uncertain AI
+   attempts within the 10-run ceiling. If the outcome cannot be reconciled,
+   stop that write path and mark it BLOCKED instead of blindly generating again.
+   Any visual/browser run still needs its own scoped UI approval.
+5. Publish sanitized per-case results and remaining gaps on #73, link accepted
+   I-W412-03 evidence, and hand the baseline to Quỳnh for G1. Do not mark the
+   complete baseline, G1/G2 or PR Ready from preparation or partial G0 evidence.
+
+### Earlier checkpoint — 02/12/2026 (historical)
 
 - Author Hùng; workflow v0.1 proposed + INPUT-20261109, docs baseline `7b7387f`.
   Latest local test revision follows merge `deea384` of `dev@4f7e64b` into
