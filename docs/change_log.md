@@ -3,6 +3,11 @@
 - Dashboard đọc danh sách nháp theo owner qua `GET /api/sessions?bucket=drafts`, lọc trước đếm và phân trang theo `created_at DESC, id DESC`. Tên quản lý lấy theo lượt, mặc định là title.
 - Đổi tên dùng PATCH metadata hiện có và giữ tiêu đề in, metadata và tên bộ nguồn. Bucket nháp dùng cờ EXT-04 hiện có. [Contract API](api/dashboard-drafts-contract.md) · [Quyết định trên #124](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416)
 - F133-01 bổ sung response trang rỗng với tổng chính xác cho bucket nháp khi lượt cuối của trang vừa bị xóa hoặc duyệt. [Contract phân trang](api/dashboard-drafts-contract.md#khi-trang-nháp-vượt-phạm-vi)
+## EXT-03 — OMR chấm trên web thay TNMaker — 03/12/2026
+
+- Nhóm đổi sang chấm phiếu trực tiếp trên web theo #123. EXT-03 thiết kế phiếu A4 `ext03-omr-a4-v2` (#135; 4 điểm định vị, 1 thanh định hướng, SBD 6 số, mã đề 3 số, tối đa 20 câu) và giao thông số JSON cho bộ đọc; `omr_bubbles` vẫn đóng tới khi có lượt in/tô/scan thật. [M2 EXT-03](tasks/EXT-03.md#9-cập-nhật-0312)
+
+---
 
 ## EXT-03 — Contract Export: legacy identity, replay và R09 — 02/12/2026
 
