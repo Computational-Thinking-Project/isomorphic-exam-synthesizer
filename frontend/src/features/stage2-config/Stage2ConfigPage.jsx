@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, SYSTEM_DEFAULT_NUM_VERSIONS } from '../settings/defaultVersionsPreference.js';
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import Stage2ConfigCard from './Stage2ConfigCard.jsx';
 import GenerationProgressView from './GenerationProgressView.jsx';
+import { prepareS05ReviewArrival } from './s05ReviewArrival.js';
 import { useSSE } from '../../hooks/useSSE.js';
 import {
   fetchGenerationSnapshot,
@@ -58,6 +59,14 @@ export default function Stage2ConfigPage({
   const params = useParams();
   const sessionId = params.sessionId || params.id;
   const navigate = useNavigate();
+  const location = useLocation();
+  const accountKey = useAuthStore(state => `${state.user?.id ?? ''}:${state.sessionVersion}`);
+  const currentAccountRef = useRef(accountKey);
+  currentAccountRef.current = accountKey;
+  const [automaticReview, setAutomaticReview] = useState(false);
+  const [runNonce, setRunNonce] = useState(0);
+  const [completionError, setCompletionError] = useState(null);
+  const doneChecked = useRef(false);
   const {
     configArrival = false,
     settleConfigMotion = null,
@@ -104,6 +113,9 @@ export default function Stage2ConfigPage({
 
     // Reset sạch sẽ trạng thái của container theo sessionId hiện tại
     setSession(null);
+    setAutomaticReview(false);
+    setCompletionError(null);
+    doneChecked.current = false;
     setIsGenerating(false);
     setIsNewRunActive(false);
     setActiveConfig(null);
@@ -178,6 +190,7 @@ export default function Stage2ConfigPage({
         }
 
         setSession(data);
+        setAutomaticReview(data.status === 'generating');
 
         // F07: Nếu session đã ở trạng thái generating, generated hoặc hoàn thành một phần (partial_generated)
         if (
@@ -213,7 +226,7 @@ export default function Stage2ConfigPage({
       setIsSubmittingConfig(false);
       setIsRetryingGeneration(false);
     };
-  }, [sessionId, loadSession, fetchGenSnapshot]);
+  }, [sessionId, accountKey, loadSession, fetchGenSnapshot]);
 
   // F04 / F06 / P2: Callback tải lại snapshot phiên khi mất lịch sử SSE / nhận tín hiệu resync
   const handleResyncSnapshot = useCallback(
@@ -542,18 +555,37 @@ export default function Stage2ConfigPage({
   // F108-08: "Đọc lại trạng thái" tải snapshot có thẩm quyền từ backend và kết nối lại SSE
   const handleReadStatus = useCallback(async () => {
     if (isReadingStatus) return;
+    const operation = sessionOpRef.current;
+    const isCurrent = () => isMountedRef.current && sessionOpRef.current === operation && currentAccountRef.current === accountKey;
     setIsReadingStatus(true);
     try {
       await handleResyncSnapshot(sessionId);
+      if (!isCurrent()) return;
+      setCompletionError(null);
       if (sseState.reconnect) {
         sseState.reconnect();
       }
+    } catch {
+      if (isCurrent()) setCompletionError('Chưa đọc được trạng thái hoàn tất. Vui lòng đọc lại trạng thái.');
     } finally {
-      if (isMountedRef.current) {
+      if (isCurrent()) {
         setIsReadingStatus(false);
       }
     }
-  }, [handleResyncSnapshot, sessionId, sseState, isReadingStatus]);
+  }, [handleResyncSnapshot, sessionId, sseState, isReadingStatus, accountKey]);
+
+  useEffect(() => {
+    if (!sseState.isDone) { doneChecked.current = false; return; }
+    if (session?.status !== 'generating' || doneChecked.current) return;
+    doneChecked.current = true;
+    let active = true;
+    void handleResyncSnapshot(sessionId).then(() => {
+      if (active) setCompletionError(null);
+    }).catch(() => {
+      if (active) setCompletionError('Chưa xác nhận được bộ đề đã hoàn tất. Vui lòng đọc lại trạng thái.');
+    });
+    return () => { active = false; };
+  }, [sseState.isDone, session?.status, sessionId, handleResyncSnapshot]);
 
   const isPostStage2Locked = ['reviewed', 'approved', 'exported'].includes(session?.status);
   const isFinalExportLocked = ['approved', 'exported'].includes(session?.status);
@@ -616,6 +648,9 @@ export default function Stage2ConfigPage({
       }
       setSession((prev) => (prev ? { ...prev, status: 'generating' } : prev));
       setIsNewRunActive(true);
+      setAutomaticReview(true);
+      setRunNonce(value => value + 1);
+      setCompletionError(null);
       setIsGenerating(true);
     } catch (err) {
       if (
@@ -657,9 +692,17 @@ export default function Stage2ConfigPage({
     }
   }
 
-  const handleCompleteRedirect = useCallback(() => {
-    navigate(stage3Path(sessionId));
-  }, [navigate, sessionId]);
+  const sessionVisit = sessionOpRef.current;
+  const handleCompleteRedirect = useCallback((options) => {
+    if (activeSessionIdRef.current !== sessionId || currentAccountRef.current !== accountKey
+      || sessionOpRef.current !== sessionVisit
+      || !['generated', 'partial_generated'].includes(session?.status)) return;
+    if (options?.automatic && session.status !== 'generated') return;
+    // Reduced motion skips CSS animation but still transfers focus through the intent.
+    const state = options?.automatic
+      ? prepareS05ReviewArrival(sessionId, accountKey, location.key) : null;
+    navigate(stage3Path(sessionId), { replace: Boolean(options?.automatic), state });
+  }, [navigate, sessionId, session?.status, accountKey, location.key, sessionVisit]);
 
   const handleRetryGeneration = useCallback(async () => {
     if (isRetryingGeneration || isPostStage2Locked) return;
@@ -689,6 +732,9 @@ export default function Stage2ConfigPage({
           : prev,
       );
       setIsNewRunActive(true);
+      setAutomaticReview(true);
+      setRunNonce(value => value + 1);
+      setCompletionError(null);
       setIsGenerating(true);
       sseState.reconnect();
     } catch (err) {
@@ -756,39 +802,6 @@ export default function Stage2ConfigPage({
       : (sseState.progress?.percent > 0 || sseState.progress?.completedCount > 0 || sseState.isDone)
         ? sseState.progress
         : session?.progress || (sseState.progress?.hasData ? sseState.progress : null);
-
-  // F03 / F07 / F09: Tách trạng thái kết thúc lượt sinh khỏi trạng thái kết nối SSE.
-  // F09: Chỉ hoàn tất chuyển Stage 3 khi backend xác nhận 'generated' qua snapshot/detail HOẶC sự kiện kết thúc 'done' từ stream SSE.
-  // Khi tiến độ 100% nhưng backend vẫn báo 'generating' (hoặc chưa có done), TUYỆT ĐỐI TIẾP TỤC THEO DÕI, không chuyển Stage 3!
-  const currentSnapshotStatus =
-    session?.status ||
-    session?.progress?.session_status ||
-    session?.progress?.status ||
-    mergedProgress?.session_status ||
-    mergedProgress?.status;
-
-  const normalizedSnapshotStatus = String(currentSnapshotStatus || '').trim().toLowerCase();
-  const isGeneratingStatus =
-    normalizedSnapshotStatus === 'generating' ||
-    String(session?.status || '').trim().toLowerCase() === 'generating';
-
-  const isBackendGenerated =
-    !isGeneratingStatus &&
-    (normalizedSnapshotStatus === 'generated' ||
-      String(session?.status || '').trim().toLowerCase() === 'generated');
-
-  const isSnapshotFinished = Boolean(
-    !isGeneratingStatus &&
-    (isBackendGenerated ||
-      normalizedSnapshotStatus === 'partial_generated' ||
-      String(session?.status || '').trim().toLowerCase() === 'partial_generated' ||
-      (Boolean(session?.progress?.isDone) && !isGeneratingStatus) ||
-      (Boolean(mergedProgress?.isDone) && !isGeneratingStatus))
-  );
-
-  const effectiveIsDone = isNewRunActive
-    ? sseState.isDone
-    : (isSnapshotFinished || sseState.isDone);
 
   // Giao diện khi đang tải phiên
   if (isLoadingSession) {
@@ -879,67 +892,6 @@ export default function Stage2ConfigPage({
     );
   }
 
-  // Kiểm tra trạng thái phiên: nếu phiên sinh đề bị thất bại (failed)
-  if (session?.status === 'failed' && !isGenerating && !isNewRunActive) {
-    const errorCode =
-      session?.generation_error_code ||
-      session?.error_code ||
-      session?.progress?.generation_error_code ||
-      session?.progress?.error_code;
-
-    return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink p-6">
-        <div className="mx-auto max-w-2xl">
-          <div
-            role="alert"
-            className="rounded-2xl border border-danger-border bg-danger-soft p-8 text-center shadow-paper"
-          >
-            <AlertCircle className="mx-auto h-12 w-12 text-danger" />
-            <h2 className="mt-4 text-xl font-bold text-strong">
-              Tiến trình sinh đề thi bị gián đoạn hoặc thất bại
-            </h2>
-            <p className="mt-2 text-sm text-ink">
-              Phiên sinh đề gặp sự cố trong quá trình xử lý. Bạn có thể kích hoạt thử lại để tiếp tục tiến trình sinh đề mà không mất cấu hình đã thiết lập.
-            </p>
-            {errorCode && (
-              <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-danger-border bg-danger-soft px-3.5 py-1.5 text-xs font-mono font-medium text-danger">
-                <span>Mã lỗi:</span>
-                <strong className="text-strong">{errorCode}</strong>
-              </div>
-            )}
-            {retryError && (
-              <div className="mt-3 text-xs text-danger" role="status">
-                {retryError}
-              </div>
-            )}
-            <div className="mt-6 flex justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleRetryGeneration}
-                disabled={isRetryingGeneration}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-danger px-5 py-2.5 text-xs font-semibold text-white shadow-soft  hover:bg-danger disabled:opacity-50"
-              >
-                {isRetryingGeneration ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                )}
-                {isRetryingGeneration ? 'Đang kích hoạt lại…' : 'Thử lại tiến trình sinh đề'}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
-              >
-                Về Dashboard
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // Khóa deep-link Stage 2 khi phiên đã sang Rà soát cuối hoặc đã phê duyệt/xuất bản
   if (isPostStage2Locked && !isGenerating && !isNewRunActive) {
     return (
@@ -1005,70 +957,18 @@ export default function Stage2ConfigPage({
     );
   }
 
-  return (
-    <div className="paper-ui min-h-screen bg-canvas text-ink px-4 py-8 sm:px-6 lg:px-8">
-      {/* Nút điều hướng phụ trên cùng */}
-      <div className="mx-auto mb-6 max-w-5xl">
-        <button
-          type="button"
-          onClick={() => navigate('/dashboard')}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-strong"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Quay lại Bảng điều khiển (Dashboard)
-        </button>
-      </div>
-
-      {['generated', 'partial_generated'].includes(session?.status) && !isNewRunActive && (
-        <section className="mx-auto mb-6 max-w-5xl rounded-2xl border border-line bg-surface p-6">
-          <h1 className="text-xl font-bold text-strong">Thông tin lần sinh</h1>
-          <p className="mt-2 text-sm text-muted">Cấu hình đã dùng cho bộ đề hiện tại · Chỉ đọc</p>
-          <dl className="mt-4 flex flex-wrap gap-6 text-sm">
-            <div><dt>Số mã đề</dt><dd className="font-semibold">{derivedNumVersions}</dd></div>
-            <div><dt>Cách tạo</dt><dd className="font-semibold">{session?.config?.generation_mode === 'shuffle_only' ? 'Chỉ xáo trộn' : 'Sinh đề tương tự'}</dd></div>
-            <div><dt>Số câu mỗi đề</dt><dd className="font-semibold">{session?.source_questions?.length ?? 'Chưa có dữ liệu'}</dd></div>
-            <div><dt>Xáo trộn câu hỏi</dt><dd>{session?.config?.ordering_preferences?.shuffle_questions ? 'Bật' : 'Tắt'}</dd></div>
-            <div><dt>Xáo trộn đáp án</dt><dd>{session?.config?.ordering_preferences?.shuffle_options ? 'Bật' : 'Tắt'}</dd></div>
-          </dl>
-          <button type="button" onClick={handleCompleteRedirect} className="mt-5 rounded-xl bg-highlight px-4 py-3 font-semibold text-white">Quay lại duyệt câu hỏi</button>
-        </section>
-      )}
-      {isGenerating && (
-        <GenerationProgressView
-          sessionId={sessionId}
-          sessionTitle={session?.title}
-          numVersions={derivedNumVersions}
-          totalSourceQuestions={
-            session?.source_questions?.length || session?.blueprint_summary?.total_questions || 10
-          }
-          progress={
-            mergedProgress ||
-            (session?.status === 'partial_generated'
-              ? { session_status: 'partial_generated', is_partial: true }
-              : null)
-          }
-          questionStatuses={mergedStatuses}
-          warnings={sseState.warnings}
-          connectionState={
-            isConfirmedTerminalRun && session?.status === 'generated'
-              ? 'completed'
-              : sseState.connectionState
-          }
-          isDone={effectiveIsDone}
-          error={
-            isConfirmedTerminalRun && session?.status === 'generated'
-              ? null
-              : retryError || sseState.error
-          }
-          reconnectCount={sseState.reconnectCount}
-          onReconnect={handleReadStatus}
-          isReadingStatus={isReadingStatus}
-          onRetryGeneration={handleRetryGeneration}
-          isRetrying={isRetryingGeneration}
-          onComplete={handleCompleteRedirect}
-          onBackToDashboard={() => navigate('/dashboard')}
-        />
-      )}
-    </div>
-  );
+  return <GenerationProgressView
+    key={sessionId + ':' + accountKey}
+    sessionId={sessionId} sessionTitle={session?.title} numVersions={derivedNumVersions}
+    totalSourceQuestions={session?.source_questions?.length || session?.blueprint_summary?.total_questions || null}
+    progress={mergedProgress} questionStatuses={mergedStatuses} serverStatus={session?.status}
+    generationMode={initialConfig?.generation_mode} config={initialConfig} automatic={automaticReview}
+    runKey={accountKey + ':' + sessionId + ':' + sessionOpRef.current + ':' + runNonce}
+    warnings={sseState.warnings}
+    connectionState={isConfirmedTerminalRun && session?.status === 'generated' ? 'completed' : sseState.connectionState}
+    error={session?.status === 'generated' ? null : completionError || retryError || sseState.error || session?.generation_error_code || null}
+    reconnectCount={sseState.reconnectCount} onReconnect={handleReadStatus} isReadingStatus={isReadingStatus}
+    onRetryGeneration={handleRetryGeneration} isRetrying={isRetryingGeneration}
+    onComplete={handleCompleteRedirect} onBackToDashboard={() => navigate('/dashboard')}
+  />;
 }

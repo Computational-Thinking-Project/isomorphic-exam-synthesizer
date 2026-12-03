@@ -22,7 +22,7 @@ const STATUS_META = {
   ready: {
     badge: 'Sẵn sàng',
     heading: 'Cấu trúc đề đã sẵn sàng',
-    guidance: 'Cấu trúc đề đã hoàn tất. Bạn có thể bấm Tiếp tục cấu hình để sang Bước 2 (Tạo mã đề).',
+    guidance: null,
     cardClass: 'border-[#2a5e4b]/25 bg-[#ebf3ee]/85',
     iconBoxClass: 'bg-[#fbf7ee] border border-[#2a5e4b]/25 text-[#2a5e4b]',
     badgeClass: 'border-[#2a5e4b]/25 bg-[#fbf7ee] text-[#2a5e4b]',
@@ -70,6 +70,10 @@ export default function BlueprintStatusCard({
 }) {
   const retryInProgress = Boolean(retryAccepted || retryOutcomeUnknown);
   const meta = STATUS_META[status] ?? UNKNOWN_META;
+  const guidanceText =
+    status === 'failed' && retryInProgress
+      ? 'Đã gửi yêu cầu tạo lại. Hệ thống đang chờ tiến trình mới khởi chạy.'
+      : meta.guidance;
   const measuredProgress =
     Number.isInteger(progress?.completed) &&
     Number.isInteger(progress?.total) &&
@@ -101,11 +105,11 @@ export default function BlueprintStatusCard({
             <p className="mt-0.5 text-base font-bold text-[#1d1813]" data-testid="canonical-status-text">
               {status ? meta.heading : ''}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#48443b]">
-              {status === 'failed' && retryInProgress
-                ? 'Đã gửi yêu cầu tạo lại. Hệ thống đang chờ tiến trình mới khởi chạy.'
-                : meta.guidance}
-            </p>
+            {guidanceText && (
+              <p className="mt-1 text-xs leading-relaxed text-[#48443b]">
+                {guidanceText}
+              </p>
+            )}
             {retryInProgress && (
               <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#304c9d]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

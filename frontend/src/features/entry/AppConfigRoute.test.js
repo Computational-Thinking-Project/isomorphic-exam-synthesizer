@@ -326,6 +326,9 @@ test('Stage2ConfigPage generating status switches PublicEntryShell to entry-mode
     'Khi chuyển sang S05 generating phải bật entry-mode-config-flow'
   );
   assert.equal(s05Container.querySelector('.s04-background'), null, 'S05 phải gỡ S04Background');
+  assert.ok(s05Container.querySelector('[data-s05-screen="glass-mirroring"]'));
+  assert.equal(s05Container.querySelector('.generation-table'), null);
+  assert.ok(s05Container.textContent.includes('Chi tiết tiến độ'));
 
   const helpContainer = await mountRoute(t, '/help');
   assert.equal(helpContainer.querySelector('output').textContent, '/help');

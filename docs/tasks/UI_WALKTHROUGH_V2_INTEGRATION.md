@@ -1,5 +1,36 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## S05 Glass Mirroring — implementation local 03/12/2026
+
+User giao triển khai plan C1–C8. [Plan/checklist S05](UI_WALKTHROUGH_V2_S05_PLAN.md) và
+[packet kết quả](evidence/ui-v2-s05/README.md): video/poster nguyên byte, script12360ms độc lập
+API, Chi tiết native dialog, giữ Stage2 controller/recovery và generated-only auto handoff sang S06.
+Bỏ UI tiến trình/stylesheet cũ; không backend/Auth/dependency/prototype. WIP S06 giữ nguyên,
+hai file runtime S06 dùng chung chỉ thêm arrival. Full cuối813/813PASS; các checks còn lại và
+native giới hạn xem packet. Chưa stage/commit/push. Các mốc bên dưới giữ như lịch sử từng đợt.
+
+
+## Plan S06 Paper-Mirror — 02/12/2026
+
+**Implementation local sau lệnh bắt đầu code:** đã nối Paper-Mirror vào route Stage3
+với controller/API thật hiện có, 16 file frontend (6 sửa/10 mới), không thay review order hoặc
+readiness. [Packet S06](evidence/ui-v2-s06/README.md) ghi targeted Stage 3 145/145, full suite 813/813,
+lint/build (23,41s), Docker smoke cuối PASS tại `http://127.0.0.1:3000` và native Chrome fixture một phần;
+zoom 200%/live API/user nghiệm thu còn pending. Chưa commit/push. Phần “chỉ lập plan” bên dưới là checkpoint trước implementation.
+
+[Plan S06 chi tiết và checklist](UI_WALKTHROUGH_V2_S06_PLAN.md) đối chiếu walkthrough
+`b44e207` với frontend cùng cây, không khác frontend tại remote-tracking local
+`origin/dev@8d8aae5`. S06 mới đã có trong prototype, thay trạng thái “chưa có S06”
+của checkpoint 30/11. Đợt này chỉ lập plan, không sửa runtime hoặc kiểm browser mới.
+
+Phạm vi đề xuất: 19 file frontend (9 sửa, 10 mới), controller/service review hiện có
+điều phối giấy–gương CSS/DOM, giữ Accept/reasons/Revert/recovery/read-only/shuffle-only
+và gate Preview từ server. Giữ thứ tự duyệt trong mã hiện tại; câu-trước/mã-sau của
+demo là delta I-UI2-ORDER cần quyết định riêng. Không lấy readiness mock/timer S05
+làm tín hiệu API: contract hiện `generating → 409`, `partial_generated → read_only`.
+Port S06 không cần chép video S05 hoặc thêm Framer Motion; S05/early streaming
+và S07/S08 redesign ngoài phạm vi này. Giữ WIP S05/video chưa commit.
+
 ## Plan sửa UUID khác hoa/thường — Duy F128-02, 02/12/2026
 
 **Trạng thái: đã triển khai và commit code local `1a55092`, author claimed_fixed.**
@@ -181,7 +212,7 @@ Tiêu chí xuyên suốt:
 | S03 Source | `/session/new/stage1`, `/session/:sessionId/stage1`; `Stage1Route.jsx`, `Stage1SourcePanel.jsx`, `SourceQuestionPreview.jsx`, `BlueprintStatusCard.jsx`, `IncompleteContentDialog.jsx` | New không tự tạo session trên mount/F5; create rõ ràng rồi thay URL. Các câu/options/key lấy API/MathRenderer. Nạp, confirm-source, canonical readiness và retry là các trạng thái thật, không có nút luôn-success |
 | S04 Config | `Stage2ConfigPage.jsx`, Stage2 URL hiện hành | N/mode/policy/ordering từ API; #112 thêm `generation_mode` và shuffle-only. Chưa port trong lượt Stage1 |
 | S05 + Summary | Progress/job state trong Stage2, sau đó destination thật | SSE/poll/retry/readiness từ server; không timer fake hoặc suy số slot xong từ fixture |
-| S06 Review | `Stage3ReviewPage.jsx`, EXT-01 đã merge | Walkthrough chưa có S06. Dùng Designer handoff sau và giữ candidate/reasons/revert/recovery; cần xử lý delta review order trước khi redesign |
+| S06 Review | `Stage3ReviewPage.jsx`, EXT-01 đã merge | S06 Paper-Mirror đã có tại19b14a6/b44e207; [plan mới02/12](UI_WALKTHROUGH_V2_S06_PLAN.md) giữ candidate/reasons/revert/recovery và product review order, chưa port vào frontend |
 | S07 Finalize / Bank | `Stage3PreviewPage.jsx`, #122 `ExtFinalizePage.jsx`, backend #114 | Revision opaque, confirmation và GET receipt recovery; cờ EXT-04 giữ theo Q05, không tự bật |
 | S08 Export | `SessionExportPage.jsx`, service/controller; #110/#116/#117/#118 | Version ID khác public code, session/packaging key identity/reload. G5/OMR còn pending; không dựng success/PDF giả |
 
@@ -284,8 +315,8 @@ Không tự tạo nhánh/agent, phân công hoặc deadline cho các đợt này
 | I-UI2-BASE | Owner tích hợp/user → FE | Trước UI2-00/code; head dev và cách đồng bộ nhánh giữ WIP | Đã kiểm remote `34604c5`, local HEAD `7c1007f`; chưa thao tác ghép | Đồng bộ khi được giao implementation/Git; ETA TBD |
 | I-UI2-PDF | Duy/#121 → FE | Trước thay controller/panel dùng PDF; head được ghim, receipt/reconcile DTO và trạng thái migration030 | Code/contract **Delivered cho đọc plan**, chưa consumer runtime Accepted/Integrated. Body PR chậm hơn code | Chọn dev-only trước hoặc head PDF ghép được review; giữ key/revision/reconcile. Không yêu cầu lại toàn bộ contract; hỏi phần head/rollout còn thiếu. ETA TBD |
 | I-UI2-BANK | Hùng + Quỳnh/#114/#119/#122, Tâm/#112 → FE | Trước thay draft/Bank/reuse navigation/metadata/Settings; consumer boundary và next_step | Contract EXT v3.1, thread Reuse mới30/11 đã đọc; Q05 DB đích pending; Dashboard/Bank consumer còn thiếu | Dẫn I-EXT-02/03/05 và Q05 hiện có, không mở tracking quyết định trùng. ETA từ owner TBD |
-| I-UI2-VISUAL | User/Designer → FE | Trước visual acceptance từng màn; candidate/source và state/viewport rõ | Paper Atelier source7c1007f đã có; native motion/user nghiệm thu chưa có. S06 local plan ngoài scope sửa | Chốt S00 entry, scope từng màn và review ảnh/runtime sau từng checkpoint. Không chờ những phần này để làm baseline/asset/staticS03 |
-| I-UI2-ORDER | Owner EXT-01/Designer/user → FE Stage3 | Trước code S06; thứ tự review theo product merged hay đổi theo yêu cầu mới | Code EXT-01 ưu tiên mã hiện tại khác context cũ theo câu; chưa có quyết định mới trong chat | Ghi delta, không sửa product hoặc SHARED_CONTEXT từ audit; không chặn Stage1. ETA TBD |
+| I-UI2-VISUAL | User/Designer → FE | Trước visual acceptance từng màn; candidate/source và state/viewport rõ | S06 master Inward Depth user duyệt về hình thức30/11; prototype source19b14a6/b44e207 đã có, code đọc02/12. Chưa nghiệm thu product S06 mới | [Plan S06](UI_WALKTHROUGH_V2_S06_PLAN.md) port visual và bổ sung states product; browser/reviewer đúng candidate sau implementation. Không dùng source approval thay nghiệm thu runtime |
+| I-UI2-ORDER | Owner EXT-01/Designer/user → FE Stage3 | Trước thay đổi thứ tự duyệt S06 | Product ưu tiên mã hiện tại; prototype câu-trước/mã-sau. Plan02/12 đề xuất giữ product order để port UI, chưa có quyết định đổi nghiệp vụ mới | Không đổi next helper từ việc port visual; nếu user chọn thứ tự prototype phải chốt và sửa tests riêng. Không chặn port giữ nguyên order; ETA TBD |
 | I-UI2-RUNTIME | Owner tooling/FE → CI/FE | Trước nhận clone/build tái lập | Prototype scripts/reviews ignored; một số entry scripts/publication không còn local | Tạo test/asset contract sản phẩm tracked ở UI2-01. Không tự undo ignore hoặc khôi phục folder. ETA cùng UI2-01, chưa cam kết giờ |
 
 Output của FE: source UI theo lát cắt, bảng route/state/input/output có head, asset packet tối thiểu, checks và ảnh/runtime thực; bàn giao cho owner backend/Designer/reviewer ở đúng phạm vi. Thiếu input cuối luồng không chặn phần shell/static/contract đã rõ.

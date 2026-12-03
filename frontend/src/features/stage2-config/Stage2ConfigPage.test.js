@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { installS05Clock } from '../../test-support/s05Clock.js';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import React, { act } from 'react';
@@ -20,16 +21,23 @@ function renderPage(sessionId = 'session-123', customProps = {}) {
   const root = createRoot(container);
   let navigateFn = null;
   let currentLocation = `/session/${sessionId}/stage2`;
+  let currentState = null;
 
   function NavigationCapture() {
     navigateFn = useNavigate();
     const loc = useLocation();
     currentLocation = loc.pathname;
+    currentState = loc.state;
     return null;
   }
 
   return {
     container,
+    async openDetails() {
+      const button = [...container.querySelectorAll('button')].find(node => node.textContent === 'Chi tiết tiến độ');
+      if (button && !container.querySelector('dialog')) await act(async () => button.click());
+    },
+    getState() { return currentState; },
     getLocation() {
       return currentLocation;
     },
@@ -405,7 +413,7 @@ test('Stage2ConfigPage cô lập trạng thái: chuyển từ phiên A đang gen
   // 1. Tải phiên A: trạng thái generating có config -> hiển thị màn tiến độ
   await harness.render();
   let text = harness.container.textContent;
-  assert.ok(text.includes('Đang tạo mã đề') || text.includes('Đang tạo các biến thể đề thi'));
+  assert.ok(text.includes('Mirroring'));
 
   // 2. Chuyển sang phiên B: trạng thái blueprinted -> phải lập tức reset isGenerating và hiển thị lại form
   await harness.navigate('session-B');
@@ -726,7 +734,7 @@ test('Stage2ConfigPage phiên generating thiếu config: SSE báo lỗi hiển t
   assert.ok(text.includes('Hết hạn quota Gemini API'), 'Lỗi SSE phải được hiển thị ngay cả khi thiếu config');
 
   const reconnectBtn = Array.from(harness.container.querySelectorAll('button')).find((b) =>
-    b.textContent.includes('Kết nối lại'),
+    b.textContent.includes('Đọc lại trạng thái'),
   );
   assert.ok(reconnectBtn, 'Phải có nút Kết nối lại');
   await act(async () => {
@@ -805,7 +813,7 @@ test('F108-08: Bấm Đọc lại trạng thái khi offline gọi fetchGenSnapsh
   await harness.unmount();
 });
 
-test('Stage2ConfigPage phiên generating thiếu config: SSE báo done kết thúc trạng thái chờ và chuyển hướng Stage3', async () => {
+test('SSE done without authoritative generated keeps Stage 2 for reconciliation', async () => {
   const mockLoadSession = async () => ({
     id: 'session-gen-done-no-config',
     title: 'Đề generating thiếu config hoàn thành',
@@ -838,14 +846,14 @@ test('Stage2ConfigPage phiên generating thiếu config: SSE báo done kết th�
   await harness.render();
 
   const text = harness.container.textContent;
-  assert.ok(text.includes('Đã sinh xong tất cả các mã đề thi đẳng cấu!'), 'Phải hiển thị thông báo hoàn tất');
+  assert.ok(text.includes('Mirroring'), 'Done alone cannot claim generation complete');
 
   // Đợi timer auto-redirect chạy
   await new Promise((r) => setTimeout(r, 1600));
   assert.equal(
     harness.getLocation(),
     '/session/session-gen-done-no-config/stage2',
-    'Phải tự động điều hướng sang Stage 3',
+    'Không chuyển khi máy chủ chưa xác nhận generated',
   );
 
   await harness.unmount();
@@ -886,12 +894,13 @@ test('Stage2ConfigPage phiên partial_generated: SSE báo done nhưng isPartial 
 
   const harness = renderPage('session-partial-gen', {
     loadSession: mockLoadSession,
+    fetchGenSnapshot: async () => ({ session_status: 'partial_generated', progress: mockUseSSE().progress }),
     useSSEHook: mockUseSSE,
   });
   await harness.render();
 
   const text = harness.container.textContent;
-  assert.ok(text.includes('partial_generated'), 'Phải hiển thị nhãn partial_generated');
+  assert.ok(text.includes('Một số câu chưa tạo được'), 'Phải hiển thị nhãn partial_generated');
   assert.ok(text.includes('Còn thiếu 2 câu'), 'Phải tính và hiển thị đúng số câu còn thiếu');
 
   // Đợi timer 1600ms để kiểm tra xem có redirect nhầm hay không
@@ -955,6 +964,7 @@ test('Stage2ConfigPage xử lý lỗi 409 sinh bù dạng object detail: {code, 
 
   const harness = renderPage('session-retry-error-test', {
     loadSession: mockLoadSession,
+    fetchGenSnapshot: async () => ({ session_status: 'partial_generated', progress: mockUseSSE().progress }),
     useSSEHook: mockUseSSE,
     retryGen: mockRetryGen,
   });
@@ -1062,6 +1072,7 @@ test('F02 Ca còn lỗi: F5/mở lại phiên partial_generated khi generation-s
 
   assert.equal(fetchGenSnapshotCalled, true, 'fetchGenSnapshot phải được gọi chủ động khi mở phiên partial_generated');
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   // TIÊU CHÍ ĐẠT: FE đọc snapshot và hiển thị đúng 75%, 3/4 cùng lưới câu đã lưu
   assert.ok(text.includes('75%'), 'Phải hiển thị tiến độ 75%');
@@ -1139,7 +1150,8 @@ test('F06 Ca còn lỗi: Điều hướng A -> B -> A, snapshot của lượt A 
     await new Promise((r) => setTimeout(r, 50));
   });
 
-  // Kiểm tra lượt A thứ hai đang hiển thị 25%
+  // Kiểm tra lượt A thứ hai trong Chi tiết tiến độ
+  await harness.openDetails();
   let text = harness.container.textContent;
   assert.ok(text.includes('25%'), 'Lượt A thứ hai phải hiển thị tiến độ 25%');
 
@@ -1160,7 +1172,7 @@ test('F06 Ca còn lỗi: Điều hướng A -> B -> A, snapshot của lượt A 
   await harness.unmount();
 });
 
-test('F07: Khi GET detail trả generating nhưng snapshot báo generated (100%, 4/4), trang hoàn tất và điều hướng Stage 3 mà không cần chờ done từ stream', async () => {
+test('F07: initial generated snapshot restores completion and opens review manually without replaying S05', async () => {
   const mockLoadSession = async (sessionId) => ({
     id: sessionId,
     title: 'Đề Toán hoàn thành nền',
@@ -1197,20 +1209,15 @@ test('F07: Khi GET detail trả generating nhưng snapshot báo generated (100%,
   });
   await harness.render();
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   assert.ok(text.includes('100%'), 'Phải hiển thị tiến độ 100%');
   assert.ok(text.includes('Đã hoàn tất'), 'Phải hiển thị trạng thái Đã hoàn tất');
 
-  // Chờ timer 1.5s tự động chuyển sang Stage 3
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 1600));
-  });
-
-  assert.equal(
-    harness.getLocation(),
-    '/session/session-f07-done-without-stream/stage2',
-    'Phải tự động điều hướng sang Stage 3 khi snapshot đã hoàn tất',
-  );
+  await act(async () => [...harness.container.querySelectorAll('button')].find(node => node.textContent === 'Đóng chi tiết').click());
+  await act(async () => [...harness.container.querySelectorAll('button')].find(node => node.textContent === 'Bắt đầu duyệt').click());
+  assert.equal(harness.getLocation(), '/session/session-f07-done-without-stream/stage3');
+  assert.ok(harness.container.textContent.includes('Trang Stage 3 Đã Chuyển Hướng'));
 
   await harness.unmount();
 });
@@ -1251,6 +1258,7 @@ test('F08: Một lần F5/mở trang chỉ gọi endpoint snapshot đúng 1 lầ
   // TIÊU CHÍ ĐẠT: Khi loadSession đã có snapshot (từ fetchSessionDetail), Stage2ConfigPage không gọi lặp endpoint
   assert.equal(fetchGenSnapshotCalls, 0, 'Tuyệt đối không gọi lặp lại generation-snapshot khi đã có sẵn snapshot');
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   assert.ok(text.includes('75%'), 'Vẫn hiển thị đầy đủ tiến độ 75%');
   assert.ok(text.includes('3 / 4'), 'Vẫn hiển thị 3 / 4');
@@ -1353,7 +1361,7 @@ test('F06: Callback handleResyncSnapshot của lượt A đầu tiên trả về
   await harness.unmount();
 });
 
-test('F09 Ca 1: Stream báo tiến độ 100% (4/4 câu) nhưng chưa có done (status: generating) -> KHÔNG chuyển Stage 3, tiếp tục theo dõi; chỉ chuyển Stage 3 khi sự kiện done xuất hiện', async () => {
+test('F09: 100% and a done hint cannot override an authoritative generating response', async () => {
   let sseStateSetter = null;
   const mockLoadSession = async (sessionId) => ({
     id: sessionId,
@@ -1400,6 +1408,7 @@ test('F09 Ca 1: Stream báo tiến độ 100% (4/4 câu) nhưng chưa có done (
   });
   await harness.render();
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   assert.ok(text.includes('100%'), 'Phải hiển thị 100%');
   assert.equal(
@@ -1432,16 +1441,16 @@ test('F09 Ca 1: Stream báo tiến độ 100% (4/4 câu) nhưng chưa có done (
     }));
   });
 
-  // Đợi timer 1.5s auto-redirect
+  // Kiểm không chuyển nhầm trong khi đối soát chưa xác nhận generated
   await act(async () => {
     await new Promise((r) => setTimeout(r, 1600));
   });
 
-  // Sau khi có done, phải chuyển sang Stage 3 thành công
+  // Done vẫn phải đối soát; máy chủ của ca này tiếp tục trả generating.
   assert.equal(
     harness.getLocation(),
     '/session/session-f09-stream-100-no-done/stage2',
-    'Sau khi có sự kiện done xác nhận, phải chuyển sang Stage 3',
+    'Done không được ghi đè trạng thái generating có thẩm quyền',
   );
 
   await harness.unmount();
@@ -1485,6 +1494,7 @@ test('F09 Ca 2: Snapshot phục hồi báo 100% nhưng session_status vẫn là 
   });
   await harness.render();
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   assert.ok(text.includes('100%'), 'Phải hiển thị tiến độ 100%');
   assert.equal(
@@ -1523,7 +1533,7 @@ test('Stage2ConfigPage: hiển thị Recovery View và mã lỗi generation_erro
 
   const text = harness.container.textContent;
   assert.ok(
-    text.includes('Tiến trình sinh đề thi bị gián đoạn hoặc thất bại'),
+    text.includes('Chưa thể tiếp tục tạo đề'),
     'Phải hiển thị tiêu đề Recovery View khi phiên bị failed',
   );
   assert.ok(
@@ -1637,7 +1647,7 @@ test('F03: Stage2ConfigPage đọc generation_error_code từ fetchGenSnapshot k
 
   const text = harness.container.textContent;
   assert.ok(
-    text.includes('Tiến trình sinh đề thi bị gián đoạn hoặc thất bại'),
+    text.includes('Chưa thể tiếp tục tạo đề'),
     'Phải hiển thị Recovery View khi snapshot báo failed',
   );
   assert.ok(
@@ -1706,11 +1716,11 @@ test('P2: generating → SSE onResync(failed) → recovery view with error code 
   await harness.render();
   let text = harness.container.textContent;
   assert.ok(
-    text.includes('Đang tạo mã đề') || text.includes('Đang tạo các biến thể đề thi'),
+    text.includes('Mirroring'),
     'Giao diện ban đầu phải hiển thị màn hình tiến độ sinh đề',
   );
   assert.equal(
-    text.includes('Tiến trình sinh đề thi bị gián đoạn hoặc thất bại'),
+    text.includes('Chưa thể tiếp tục tạo đề'),
     false,
     'Chưa được hiển thị Recovery View trước khi resync',
   );
@@ -1724,7 +1734,7 @@ test('P2: generating → SSE onResync(failed) → recovery view with error code 
   // 3. Verify that Recovery View is now displayed with error code and progress UI is dismissed
   text = harness.container.textContent;
   assert.ok(
-    text.includes('Tiến trình sinh đề thi bị gián đoạn hoặc thất bại'),
+    text.includes('Chưa thể tiếp tục tạo đề'),
     'Phải hiển thị Recovery View sau khi SSE onResync nhận kết quả failed',
   );
   assert.ok(
@@ -1815,7 +1825,7 @@ test('P1: stale SSE error của session A resolve muộn sau khi chuyển sang s
   // 1. Tải phiên A đang sinh
   await harness.render();
   let text = harness.container.textContent;
-  assert.ok(text.includes('Đang tạo mã đề') || text.includes('Đang tạo các biến thể đề thi'));
+  assert.ok(text.includes('Mirroring'));
   assert.ok(typeof capturedErrorA === 'function', 'Phải nhận được onError của phiên A');
 
   // 2. Kích hoạt onError của A nhưng promise fetch snapshot của A chưa resolve
@@ -1844,7 +1854,7 @@ test('P1: stale SSE error của session A resolve muộn sau khi chuyển sang s
   // 5. Xác minh: Phiên B tuyệt đối không bị callback của A biến thành failed hoặc mở Recovery View
   text = harness.container.textContent;
   assert.equal(
-    text.includes('Tiến trình sinh đề thi bị gián đoạn hoặc thất bại'),
+    text.includes('Chưa thể tiếp tục tạo đề'),
     false,
     'Phiên B tuyệt đối không bị ảnh hưởng bởi lỗi trả muộn của phiên A',
   );
@@ -1902,7 +1912,7 @@ test('P2: lỗi kết nối SSE transport khi snapshot vẫn generating không �
   await harness.render();
   let text = harness.container.textContent;
   assert.ok(
-    text.includes('Đang tạo mã đề') || text.includes('Đang tạo các biến thể đề thi'),
+    text.includes('Mirroring'),
     'Giao diện ban đầu hiển thị tiến độ',
   );
   assert.ok(typeof capturedError === 'function', 'Phải nhận được callback onError');
@@ -1919,12 +1929,12 @@ test('P2: lỗi kết nối SSE transport khi snapshot vẫn generating không �
   // giao diện KHÔNG ĐƯỢC biến thành failed, KHÔNG mở Recovery View sai
   text = harness.container.textContent;
   assert.equal(
-    text.includes('Tiến trình sinh đề thi bị gián đoạn hoặc thất bại'),
+    text.includes('Chưa thể tiếp tục tạo đề'),
     false,
     'Tuyệt đối không mở Recovery View khi lỗi chỉ là transport và snapshot vẫn generating',
   );
   assert.ok(
-    text.includes('Đang tạo mã đề') || text.includes('Đang tạo các biến thể đề thi'),
+    text.includes('Mirroring'),
     'Vẫn tiếp tục duy trì giao diện theo dõi tiến độ để người dùng kết nối lại',
   );
 
@@ -2041,7 +2051,7 @@ test('PR #78 D2 TC01 — SSE failure + snapshot generating: UI retains running s
   });
 
   const text = harness.container.textContent;
-  assert.equal(text.includes('Tiến trình sinh đề thi bị gián đoạn hoặc thất bại'), false);
+  assert.equal(text.includes('Chưa thể tiếp tục tạo đề'), false);
   assert.equal(harness.container.querySelector('[role="alert"]'), null);
   await harness.unmount();
 });
@@ -2102,11 +2112,12 @@ test('PR #78 D2 TC02 — SSE failure + snapshot generated: UI recovers 100% comp
     await capturedErrorCb(new Error('503 Service Unavailable'));
   });
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   assert.match(text, /100%/);
   assert.match(text, /5 \/ 5/);
-  assert.equal(text.includes('partial_generated'), false);
-  assert.ok(text.includes('Xem đề ngay') || text.includes('Quay lại duyệt câu hỏi'));
+  assert.equal(text.includes('Một số câu chưa tạo được'), false);
+  assert.equal(harness.container.querySelector('[data-s05-ready]').getAttribute('data-s05-ready'), 'true');
   assert.equal(harness.getLocation(), '/session/session-tc02/stage2');
   await harness.unmount();
 });
@@ -2165,6 +2176,7 @@ test('PR #78 D2 TC03 — SSE failure + snapshot partial_generated: UI displays p
     await capturedErrorCb(new Error('503 Service Unavailable'));
   });
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   assert.match(text, /3 \/ 5/);
   assert.equal(text.includes('100%'), false);
@@ -2215,7 +2227,7 @@ test('PR #78 D2 TC04 — Snapshot failed: UI renders failed screen and error cod
   });
 
   const text = harness.container.textContent;
-  assert.match(text, /Tiến trình sinh đề thi bị gián đoạn hoặc thất bại/);
+  assert.match(text, /Chưa thể tiếp tục tạo đề/);
   assert.match(text, /ERR_WORKER_CRASHED/);
   await harness.unmount();
 });
@@ -2273,6 +2285,7 @@ test('PR #78 D2 TC05 — Snapshot GET fails, detail GET fallback succeeds with g
     await capturedErrorCb(new Error('503 Service Unavailable'));
   });
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   assert.match(text, /100%/);
   assert.match(text, /5 \/ 5/);
@@ -2324,9 +2337,10 @@ test('PR #78 D2 TC06 — Snapshot and detail both fail on SSE error: retains con
     await capturedErrorCb(new Error('Transport disconnected'));
   });
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   // Không suy ra hoàn tất và không chuyển session thành failed
-  assert.equal(text.includes('Tiến trình sinh đề thi bị gián đoạn hoặc thất bại'), false);
+  assert.equal(text.includes('Chưa thể tiếp tục tạo đề'), false);
   assert.equal(text.includes('100%'), false);
   // Giữ lỗi kết nối từ SSE
   assert.match(text, /Mất kết nối với máy chủ/);
@@ -2388,6 +2402,7 @@ test('PR #78 D2 TC07 — Stale SSE 60% does not overwrite durable terminal snaps
     await capturedErrorCb(new Error('503 Stream authorization unavailable'));
   });
 
+  await harness.openDetails();
   const text = harness.container.textContent;
   assert.match(text, /100%/);
   assert.match(text, /5 \/ 5/);
@@ -2563,12 +2578,13 @@ test('PR #78 D2 TC10 — F5 / initial load after generated: recovers completion 
   });
 
   await harness.render();
+  await harness.openDetails();
   const text = harness.container.textContent;
   assert.match(text, /100%/);
   assert.match(text, /5 \/ 5/);
   assert.equal(startGenCalls, 0, 'Tuyệt đối không được gọi startGen khi mở phiên đã generated');
   assert.equal(sseEnabled, false, 'SSE không được bật khi mở phiên đã generated');
-  assert.ok(text.includes('Xem đề ngay') || text.includes('Quay lại duyệt câu hỏi'));
+  assert.equal(harness.container.querySelector('[data-s05-ready]').getAttribute('data-s05-ready'), 'true');
   await harness.unmount();
 });
 
@@ -2604,3 +2620,48 @@ test('PR #78 D2 TC11 — 100% progress but backend status is generating: UI cont
   await harness.unmount();
 });
 
+
+
+test('S05 controller: 100% generating waits, done resyncs once, dialog postpones a real Stage3 replace', async t => {
+  const clock = installS05Clock();
+  const stream = { connectionState: 'connected', isDone: false, progress: { hasData: true, percent: 100, completedCount: 2, totalCount: 2 }, questionStatuses: {}, warnings: [] };
+  let reads = 0;
+  const harness = renderPage('s05-real-route', {
+    loadSession: async id => ({ id, status: 'generating', title: 'Đại số', config: { n_versions: 1 },
+      source_questions: [{ question_no: 1 }, { question_no: 2 }], progress: stream.progress }),
+    useSSEHook: () => stream,
+    fetchGenSnapshot: async () => { reads++; return { session_status: 'generated', progress: { ...stream.progress, session_status: 'generated' } }; },
+  });
+  t.after(async () => { await harness.unmount(); clock.restore(); });
+  await harness.render();
+  await clock.advance(20000);
+  assert.equal(harness.getLocation(), '/session/s05-real-route/stage2');
+  assert.equal(reads, 0);
+  await harness.openDetails();
+  stream.isDone = true;
+  await harness.render();
+  assert.equal(reads, 1);
+  await clock.advance(1000);
+  assert.equal(harness.getLocation(), '/session/s05-real-route/stage2');
+  await act(async () => [...harness.container.querySelectorAll('button')].find(node => node.textContent === 'Đóng chi tiết').click());
+  await clock.advance(360);
+  assert.equal(harness.getLocation(), '/session/s05-real-route/stage3');
+  assert.ok(harness.container.textContent.includes('Trang Stage 3 Đã Chuyển Hướng'));
+});
+
+
+test('S05 reduced motion skips the wait but keeps a one-use focus handoff after server confirmation', async t => {
+  const clock = installS05Clock(), oldMedia = window.matchMedia;
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  const progress = { hasData: true, completedCount: 1, totalCount: 1, percent: 100 };
+  const h = renderPage('s05-reduced', {
+    loadSession: async id => ({ id, status: 'generating', progress, config: { n_versions: 1 }, source_questions: [{ question_no: 1 }] }),
+    fetchGenSnapshot: async () => ({ session_status: 'generated', progress }),
+    useSSEHook: () => ({ progress, isDone: true, questionStatuses: {}, warnings: [], connectionState: 'completed' }),
+  });
+  t.after(async () => { await h.unmount(); clock.restore(); window.matchMedia = oldMedia; });
+  await h.render();
+  await clock.advance(0);
+  assert.equal(h.getLocation(), '/session/s05-reduced/stage3');
+  assert.ok(h.getState().s05ReviewArrival, 'Instant handoff must still carry the focus intent');
+});

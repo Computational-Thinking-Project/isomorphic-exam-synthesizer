@@ -1,4 +1,30 @@
+## S05 Glass Mirroring — triển khai local 03/12/2026
+
+S05 đã thay tiến trình cũ bằng video loop và các dòng trạng thái tích lũy. Tiến độ thật/cấu hình
+nằm trong native dialog Chi tiết. Chỉ máy chủ xác nhận generated và đủ nhịp trình diễn mới tự sang
+S06; partial/failed giữ phục hồi, mở lại generated dùng CTA thủ công. Không đổi API/Auth/backend.
+[Plan S05](../docs/tasks/UI_WALKTHROUGH_V2_S05_PLAN.md),
+[packet kết quả/giới hạn](../docs/tasks/evidence/ui-v2-s05/README.md),
+[fixture S04–S06 và lệnh chạy](tests/browser/generation/README.md).
+Native đã kiểm ba cỡ desktop, dialog và handoff trên fixture; live API, zoom200% và các mục
+native còn thiếu được ghi riêng trong packet. Chưa commit/push hoặc nhận nghiệm thu toàn bộ.
+
 # Frontend — thiết lập local và checkpoint TASK-101/103
+
+## S06 Paper-Mirror — implementation local 02/12/2026
+
+Route `/session/:sessionId/stage3` đã dùng giấy nguồn/gương bạc ấm theo walkthrough v2,
+vẫn chạy controller/service review hiện hành: Accept/refetch, reasons/Tạo lại, Khôi phục
+đề gốc, partial/recovery/read-only/shuffle-only và gate Preview từ server. Lời giải nguồn
+có thể mở trong giấy; Markdown/KaTeX giữ nguyên renderer. Không thay Auth/API, thứ tự
+duyệt trong mã hiện tại hoặc port kịch bản/video S05 vào product.
+
+[Plan và phạm vi từng file](../docs/tasks/UI_WALKTHROUGH_V2_S06_PLAN.md),
+[packet kiểm S06 và giới hạn](../docs/tasks/evidence/ui-v2-s06/README.md),
+[lệnh chạy fixture browser](tests/browser/review/README.md).
+Fixture không gọi API/DB thật. Native Chrome fixture đã kiểm một phần desktop, focus,
+dialog và gate; zoom200%, live Auth/API và user/Designer nghiệm thu vẫn cần kiểm riêng.
+Chưa commit/push từ lượt implementation này.
 
 ## PR128 Paper Atelier — local review hiện hành 02/12/2026
 

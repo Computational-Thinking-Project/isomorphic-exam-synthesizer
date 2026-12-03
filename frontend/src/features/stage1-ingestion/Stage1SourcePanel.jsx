@@ -142,7 +142,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
         : questionCount > 0
           ? 'Xác nhận bản đề đang hiển thị. Nếu đã sửa nội dung nhập, hãy nạp lại trước khi xác nhận.'
           : null;
-  const showPanelFooter = (!readOnly && Boolean(confirmHelpText)) || readOnly || controller.canRecoverStorage();
+  const showPanelFooter = (!readOnly && Boolean(confirmHelpText)) || controller.canRecoverStorage();
 
   return (
     <section aria-label="Nhập nguồn đề" className="flex h-full min-h-0 flex-1 flex-col gap-3">
@@ -572,23 +572,19 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
             {showPanelFooter && (
               <footer className="shrink-0 border-t border-[#1d1813]/[0.07] bg-[#f7f3e8]/65 px-[clamp(20px,2.4vw,34px)] py-3 flex flex-wrap items-center justify-between gap-2">
-                {!readOnly ? (
-                  confirmHelpText && (
-                    <p
-                      id={`${inputId}-confirm-help`}
-                      className={`m-0 text-xs leading-relaxed ${
-                        state.isInputDirty || state.retryConfirmation || missingRevision
-                          ? 'font-medium text-[#8c5828]'
-                          : canConfirmReady
-                            ? 'font-medium text-[#2a5e4b]'
-                            : 'text-[#6f685b]'
-                      }`}
-                    >
-                      {confirmHelpText}
-                    </p>
-                  )
-                ) : (
-                  <span className="text-xs text-[#6f685b]">Chế độ chỉ đọc theo trạng thái phiên hiện tại.</span>
+                {!readOnly && confirmHelpText && (
+                  <p
+                    id={`${inputId}-confirm-help`}
+                    className={`m-0 text-xs leading-relaxed ${
+                      state.isInputDirty || state.retryConfirmation || missingRevision
+                        ? 'font-medium text-[#8c5828]'
+                        : canConfirmReady
+                          ? 'font-medium text-[#2a5e4b]'
+                          : 'text-[#6f685b]'
+                    }`}
+                  >
+                    {confirmHelpText}
+                  </p>
                 )}
 
                 {controller.canRecoverStorage() && (

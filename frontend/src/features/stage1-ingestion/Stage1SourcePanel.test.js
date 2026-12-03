@@ -1397,3 +1397,45 @@ test('S03 ẩn note xác nhận dưới thẻ bên phải khi chưa tải tài l
     await loadedApp.unmount();
   }
 });
+
+test('S03 ẩn 4 nhãn phụ đã bỏ ở trạng thái sẵn sàng và khi đề nguồn chưa kèm lời giải', async () => {
+  const readyApp = mount(confirmSessionId);
+  const sourceWithoutSolution = {
+    ...question('qa', confirmSessionId),
+    solution_md: '',
+  };
+  let artifact = {
+    session_id: confirmSessionId,
+    ready: false,
+    canonical_status: 'pending',
+    supported_modes: null,
+  };
+  api.defaults.adapter = async (config) => {
+    if (config.url.endsWith('/source-artifacts')) return response(config, artifact);
+    if (config.method === 'post') return confirmedResponse(config);
+    return response(config, {
+      ...confirmDetail(),
+      source_questions: [sourceWithoutSolution],
+    });
+  };
+  try {
+    await readyApp.render();
+    await act(async () => button(readyApp.container, confirmLabel).click());
+    artifact = {
+      session_id: confirmSessionId,
+      ready: true,
+      canonical_status: 'ready',
+      supported_modes: [],
+    };
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 2100)));
+    assert.match(readyApp.container.textContent, /Cấu trúc đề đã sẵn sàng/);
+    assert.match(readyApp.container.textContent, /Tiếp tục cấu hình/);
+    assert.doesNotMatch(readyApp.container.textContent, /Cấu trúc đề đã hoàn tất/);
+    assert.doesNotMatch(readyApp.container.textContent, /Đề gốc chưa kèm lời giải/);
+    assert.doesNotMatch(readyApp.container.textContent, /Chế độ chỉ đọc theo trạng thái phiên hiện tại/);
+    const badgeLabels = [...readyApp.container.querySelectorAll('span')].map((el) => el.textContent.trim());
+    assert.equal(badgeLabels.includes('Đề gốc'), false);
+  } finally {
+    await readyApp.unmount();
+  }
+});

@@ -2683,7 +2683,7 @@ test('ISSUE-95 Review UX: chọn câu trên navigator giữ trạng thái rõ v�
 
   try {
     await harness.render();
-    assert.match(harness.container.textContent, /Bước 3\/3 · Duyệt câu hỏi/);
+    assert.match(harness.container.querySelector('[aria-current="step"]').textContent, /03Duyệt và sử dụng/);
 
     const nav1 = harness.container.querySelector('[data-review-nav-q="1"]');
     const nav2 = harness.container.querySelector('[data-review-nav-q="2"]');
@@ -2740,7 +2740,8 @@ test('C2: nguồn luôn hiện, đổi mã giữ câu và chỉ render một bi�
     assert.match(variant.textContent, /Biến thể riêng 1\/1/);
     assert.equal(harness.container.textContent.includes('Biến thể riêng 2/1'), false);
     assert.equal(harness.container.querySelector('[aria-label="Lời giải và thao tác duyệt"]'), null);
-    assert.equal(variant.querySelector('[data-review-inspect]'), null, 'CTA ở ngoài vùng đọc cuộn');
+    assert.equal(variant.querySelector('[role="tabpanel"]').querySelector('[data-review-inspect]'), null, 'CTA ở ngoài vùng đọc cuộn');
+    assert.ok(variant.querySelector('.stage3-mirror-actions').querySelector('[data-review-inspect]'), 'CTA trên footer gương cố định');
 
     await act(async () => harness.container.querySelector('[data-review-version="2"]').click());
     assert.match(source.textContent, /Nguồn riêng 1/);
@@ -2868,7 +2869,7 @@ test('C3: xác nhận tạo lại không gọi API khi hủy, busy khóa đóng,
   } finally { await harness.unmount(); }
 });
 
-test('C3: accept đúng candidate đóng popup, đi câu trước mã sau và không tự chuyển S07', async () => {
+test('C3: accept đúng candidate đóng popup, duyệt trong mã hiện tại và không tự chuyển S07', async () => {
   const data = comparisonSession('dialog-next');
   data.source_questions.push({ id: 'source-3', question_no: 3, content: 'Nguồn riêng 3' });
   for (const version of data.exam_versions) version.questions.push({
@@ -2896,6 +2897,61 @@ test('C3: accept đúng candidate đóng popup, đi câu trước mã sau và kh
     assert.deepEqual(calls, ['candidate-1-1','candidate-1-2','candidate-1-3','candidate-2-1','candidate-2-2','candidate-2-3']);
     assert.equal(harness.getLocation(), '/session/dialog-next/stage3');
     assert.equal(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+  } finally { await harness.unmount(); }
+});
+
+test('S06: source navigation moves real focus through 40 questions and retains the selected code', async () => {
+  const data = comparisonSession('s06-long-nav');
+  data.source_questions = Array.from({ length: 40 }, (_, i) => ({ id: `source-${i + 1}`, question_no: i + 1, content: `Nguồn ${i + 1}` }));
+  data.exam_versions[1].version_code = 'ALG-B';
+  const harness = renderStage3Page(data.id, { loadSession: async () => data });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-version="2"]').click());
+    const first = harness.container.querySelector('[data-review-nav-q="1"]');
+    await act(async () => first.dispatchEvent({ type: 'keydown', key: 'End', bubbles: true, preventDefault() {} }));
+    const last = harness.container.querySelector('[data-review-nav-q="40"]');
+    assert.ok(document.activeElement === last);
+    assert.equal(last.getAttribute('aria-current'), 'true');
+    assert.match(harness.container.querySelector('[data-review-source]').textContent, /Nguồn 40/);
+    assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+    assert.match(harness.container.querySelector('[data-review-version="2"]').textContent, /ALG-B/);
+    assert.equal(harness.container.querySelector('[role="dialog"]'), null);
+    await act(async () => last.dispatchEvent({ type: 'keydown', key: 'ArrowRight', bubbles: true, preventDefault() {} }));
+    assert.ok(document.activeElement === first);
+    assert.equal(first.getAttribute('aria-current'), 'true');
+    assert.equal(harness.container.querySelectorAll('main').length, 1);
+  } finally { await harness.unmount(); }
+});
+
+test('S06: mirror actions confirm regeneration with reasons and expose revert without bypassing confirmation', async () => {
+  const data = comparisonSession('s06-direct-actions');
+  data.confirmation_id = 'confirmed'; data.job_snapshot_id = 'job';
+  const calls = [];
+  const harness = renderStage3Page(data.id, { loadSession: async () => structuredClone(data),
+    regenerateQuestionFn: async (session, candidate, key, options) => {
+      calls.push({ session, candidate, key, options });
+      data.exam_versions[0].questions[0].id = 'replacement';
+      return { question_id: 'replacement' };
+    }, revertQuestionFn: async () => { throw new Error('Cancel must not write'); },
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-card-revert]').click());
+    assert.match(harness.container.querySelector('[role="dialog"]').textContent, /Xác nhận khôi phục đề gốc/);
+    await act(async () => Array.from(harness.container.querySelector('[role="dialog"]').querySelectorAll('button')).find(b => b.textContent === 'Hủy khôi phục').click());
+    await act(async () => harness.container.querySelector('[aria-label="Đóng kiểm tra đáp án"]').click());
+    await act(async () => harness.container.querySelector('[data-review-card-regenerate]').click());
+    assert.match(harness.container.querySelector('[role="dialog"]').textContent, /Xác nhận tạo lại/);
+    assert.equal(calls.length, 0);
+    await act(async () => harness.container.querySelector('[role="dialog"]').querySelector('input').click());
+    await confirmInspection(harness);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].candidate, 'candidate-1-1');
+    assert.deepEqual(calls[0].options.reasons, ['INCORRECT_ANSWER']);
+    assert.ok(calls[0].key);
+    assert.equal(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
+    assert.equal(harness.container.querySelector('[data-review-source]').querySelectorAll('[data-answer-key]').length, 1);
   } finally { await harness.unmount(); }
 });
 
@@ -3386,5 +3442,21 @@ test('Q04 AI-mode clone slot permits Accept and Revert without offering Reject',
     await act(async () => harness.container.querySelector('[data-review-inspect]').click());
     assert.ok(harness.container.querySelector('[data-review-revert]'));
     assert.equal(harness.container.querySelector('[data-review-regenerate]'), null);
+  } finally { await harness.unmount(); }
+});
+
+
+test('S06 không hiển thị badge Chỉ đọc trên card nguồn và nút Xem thông tin lần sinh ở footer', async () => {
+  const url = new URL('../../../../backend/tests/fixtures/ext01_review_transitions.json', import.meta.url);
+  const { snapshots } = JSON.parse(readFileSync(url, 'utf8'));
+  const snapshot = structuredClone(snapshots.clone);
+  snapshot.generation_mode = 'ai_generation';
+  const harness = renderStage3Page(snapshot.session_id, { loadSession: async () => snapshot });
+  try {
+    await harness.render();
+    assert.equal(harness.container.querySelector('.stage3-readonly-badge'), null);
+    assert.doesNotMatch(harness.container.textContent, /Chỉ đọc/);
+    assert.doesNotMatch(harness.container.textContent, /Xem thông tin lần sinh/);
+    assert.match(harness.container.textContent, /Thư viện đề/);
   } finally { await harness.unmount(); }
 });

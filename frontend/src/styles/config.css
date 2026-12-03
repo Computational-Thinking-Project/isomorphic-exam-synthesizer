@@ -43,7 +43,7 @@
 .exam-entry.entry-mode-config.entry-mode-config-flow {
   overflow-y: auto;
   overflow-x: hidden;
-  background: var(--canvas, #fafafa);
+  background: #f7f3e8;
 }
 
 .exam-entry.entry-mode-config.entry-mode-config-flow .entry-stage {

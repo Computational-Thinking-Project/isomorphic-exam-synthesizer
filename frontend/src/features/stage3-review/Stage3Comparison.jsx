@@ -1,5 +1,7 @@
 import MathRenderer from '../../components/MathRenderer.jsx';
 import { normalizeOptions } from '../../services/stage3Service.js';
+import Stage3PaperCard from './Stage3PaperCard.jsx';
+import Stage3VariantMirrorCard from './Stage3VariantMirrorCard.jsx';
 
 export function ReviewSolution({ question }) {
   const solution = question?.solution_md?.trim();
@@ -32,25 +34,15 @@ export function ReviewQuestionContent({ question }) {
   );
 }
 
-export default function Stage3Comparison({ source, questionNo, versionIndex, tabs, children }) {
+export default function Stage3Comparison({ source, questionNo, versionIndex, tabs, actions, children, contentKey }) {
   return (
     <div className="stage3-comparison">
-      <section data-review-source className="stage3-read-panel" aria-label="Câu gốc chỉ đọc">
-        <header className="stage3-panel-heading">
-          <h2>Câu gốc · Câu {questionNo ?? '—'}</h2>
-          <span className="stage3-readonly-badge">Chỉ đọc</span>
-        </header>
-        <div className="stage3-panel-body" tabIndex={0} key={questionNo}>
-          {source ? <><ReviewQuestionContent question={source} /><ReviewSolution question={source} /></> : <p>Chưa có câu nguồn để đối chiếu.</p>}
-        </div>
-      </section>
-      <section data-review-variant className="stage3-read-panel stage3-variant-panel" aria-label="Biến thể đang đối chiếu">
-        <div role="tablist" aria-label="Chọn mã đề" className="stage3-version-tabs">{tabs}</div>
-        <div role="tabpanel" id="stage3-variant-panel" aria-labelledby={`stage3-version-${versionIndex}`}
-          tabIndex={0} className="stage3-panel-body" key={`${questionNo}-${versionIndex}`}>
-          {children}
-        </div>
-      </section>
+      <Stage3PaperCard source={source} questionNo={questionNo}>
+        <ReviewQuestionContent question={source} />
+        <details className="stage3-source-solution"><summary>Lời giải đề gốc</summary><ReviewSolution question={source} /></details>
+      </Stage3PaperCard>
+      <Stage3VariantMirrorCard questionNo={questionNo} versionIndex={versionIndex} tabs={tabs}
+        actions={actions} contentKey={contentKey}>{children}</Stage3VariantMirrorCard>
     </div>
   );
 }
