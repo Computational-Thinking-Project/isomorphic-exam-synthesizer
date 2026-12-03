@@ -19,6 +19,10 @@ from app.services.exporter.exceptions import (
 )
 from app.services.exporter.omr_sheet import render_omr_sheet
 from app.services.exporter.print_layout import ExamMetadata, ExportConfig, render_exam_header
+from app.services.exporter.snapshot_provenance import (
+    MISSING_SOLUTION_LABEL,
+    is_missing_solution,
+)
 from app.services.exporter.typst_converter import convert_markdown_to_typst, escape_typst_text
 
 # PDF File Header Magic Bytes
@@ -460,7 +464,11 @@ class TypstCompiler:
             raw_sol = (
                 q.get("solution_md") or q.get("canonical_solution_md") or q.get("solution") or ""
             )
-            sol_typst = convert_markdown_to_typst(raw_sol)
+            sol_typst = (
+                convert_markdown_to_typst(raw_sol)
+                if not is_missing_solution(raw_sol)
+                else f'#text(style: "italic")[{MISSING_SOLUTION_LABEL}]'
+            )
 
             sol_block = (
                 f"#block(breakable: false)[\n"

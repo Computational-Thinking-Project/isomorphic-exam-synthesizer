@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "sourceCommit": "7cca811",
+  "sourceManifestSha256": "9ab4a65409199d424cbfc9b887400ae6ff574065b6fdbb9ed7b54abb3b46afa9",
+  "width": 1440,
+  "height": 810,
+  "fps": 30,
+  "frameCount": 225,
+  "durationMs": 7500,
+  "files": [
+    {
+      "name": "motion.mp4",
+      "role": "native-video",
+      "bytes": 3135298,
+      "sha256": "4bacbb8e40e0604500fe80a9ec44da7b2e330263ed412a0ce2cfb080ae6a585d",
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "audio": false
+    },
+    {
+      "name": "pose-0000.webp",
+      "role": "poster-start",
+      "slot": 0,
+      "bytes": 27412,
+      "sha256": "346845e469a26b54c6545517e1fde730049cf6ff20b43557a0d5983767d081a9"
+    },
+    {
+      "name": "pose-0224.webp",
+      "role": "poster-end",
+      "slot": 224,
+      "bytes": 223514,
+      "sha256": "15b1f785e54645f2d273ce391cb858b814ef3abb8ac566310169a6e028938e9e"
+    }
+  ],
+  "trim": {
+    "retainedSourceFrames": [
+      0,
+      224
+    ],
+    "discardedSourceFrames": [
+      225,
+      299
+    ],
+    "sourceVideoSha256": "ba0bcb05ef88239f89c46920c24ef7507515b62cd6867cae3159c618d895ead1",
+    "reason": "Remove upper-left paper jitter in the final 2.5 seconds"
+  },
+  "runtimeManifestSha256": "e9e3cfa778900509d7be2f2c58b43c7656a33069d320594d9c3868092c87934c"
+}

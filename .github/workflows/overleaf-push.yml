@@ -1,0 +1,84 @@
+name: Overleaf report export
+
+# After a reviewed change to docs/report/ lands on dev, push it to Overleaf.
+# Edits made in Overleaf since the last import are kept through a git merge;
+# on a real conflict the job fails and Overleaf is left unchanged.
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "docs/report/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: overleaf-sync
+  cancel-in-progress: false
+
+env:
+  OVERLEAF_PROJECT_ID: ${{ vars.OVERLEAF_PROJECT_ID || '6abb227ff8705d356f383d40' }}
+  REPORT_DIR: docs/report
+  BASE_FILE: docs/report-overleaf-base.txt
+
+jobs:
+  export:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone Overleaf project
+        env:
+          OVERLEAF_GIT_TOKEN: ${{ secrets.OVERLEAF_GIT_TOKEN }}
+        run: |
+          if [ -z "$OVERLEAF_GIT_TOKEN" ]; then
+            echo "::error::OVERLEAF_GIT_TOKEN is not set."
+            exit 1
+          fi
+          if [ ! -d "$REPORT_DIR" ]; then
+            echo "::error::$REPORT_DIR does not exist on dev; refusing to empty Overleaf."
+            exit 1
+          fi
+          bash scripts/overleaf/clone.sh "$RUNNER_TEMP/overleaf"
+
+      - name: Merge repo report into Overleaf history
+        id: merge
+        run: |
+          cd "$RUNNER_TEMP/overleaf"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="$(git rev-parse --abbrev-ref HEAD)"
+          base="$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/$BASE_FILE" 2>/dev/null || true)"
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git checkout -q --detach "$base"
+          fi
+          rsync -a --delete --exclude .git "$GITHUB_WORKSPACE/$REPORT_DIR/" ./
+          git add -A
+          if git diff --cached --quiet; then
+            git checkout -q "$branch"
+            echo "No repo changes relative to the imported Overleaf revision."
+            echo "push=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -q -m "Sync from GitHub ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}"
+          repo_commit="$(git rev-parse HEAD)"
+          git checkout -q "$branch"
+          if ! git merge --no-edit -m "Merge GitHub ${GITHUB_SHA::7}" "$repo_commit"; then
+            echo "::error::Overleaf has conflicting edits. Run 'Overleaf report import', resolve in the PR, then merge."
+            exit 1
+          fi
+          if git diff --quiet "origin/$branch" HEAD; then
+            echo "Overleaf already has this content."
+            echo "push=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "push=true" >> "$GITHUB_OUTPUT"
+            echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push to Overleaf
+        if: steps.merge.outputs.push == 'true'
+        run: git -C "$RUNNER_TEMP/overleaf" push origin "HEAD:${{ steps.merge.outputs.branch }}"

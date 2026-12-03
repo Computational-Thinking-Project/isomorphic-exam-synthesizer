@@ -1,0 +1,330 @@
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { afterEach, beforeEach, test } from 'node:test';
+import { act, createElement, StrictMode } from 'react';
+import { useAuthStore } from './features/auth/authStore.js';
+import { auth } from './services/test-support/supabase.stub.js';
+import { ensureDomEnvironment } from './test-support/domHarness.js';
+import { peekLibraryLogin } from './features/entry/libraryArrivalIntent.js';
+
+ensureDomEnvironment();
+register('./test-loader.mjs', import.meta.url);
+register('./services/test-support/auth-loader.js', import.meta.url);
+const { createRoot } = await import('react-dom/client');
+const { MemoryRouter, useLocation } = await import('react-router-dom');
+const { AppRoutes } = await import('./App.jsx');
+const { api } = await import('./services/api.js');
+
+const originalAdapter = api.defaults.adapter;
+const originalAuth = { ...auth };
+const profile = { id: 'entry-teacher', email: 'teacher@example.test', name: 'Giáo viên' };
+const session = { user: { id: profile.id }, access_token: 'fixture-token' };
+let readSession, readProfile, listener, sessionCalls, activeSubscriptions, requests, oauthCalls;
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+beforeEach(() => {
+  sessionCalls = 0; activeSubscriptions = 0; requests = []; oauthCalls = 0;
+  readSession = async () => ({ data: { session: null }, error: null });
+  readProfile = async () => profile;
+  useAuthStore.getState().setSession(null);
+  auth.getSession = () => { sessionCalls += 1; return readSession(); };
+  auth.onAuthStateChange = (callback) => {
+    listener = callback;
+    activeSubscriptions += 1;
+    return { data: { subscription: { unsubscribe() { activeSubscriptions -= 1; } } } };
+  };
+  auth.signInWithOAuth = async () => { oauthCalls += 1; return { error: null }; };
+  api.defaults.adapter = async (config) => {
+    requests.push({ url: config.url, method: config.method });
+    const data = config.url === '/users/me' ? await readProfile() : { items: [], total: 0, page: 1, page_size: 20 };
+    return { config, data, status: 200, headers: {} };
+  };
+});
+
+afterEach(() => {
+  api.defaults.adapter = originalAdapter;
+  for (const key of Object.keys(auth)) if (!(key in originalAuth)) delete auth[key];
+  Object.assign(auth, originalAuth);
+});
+
+function LocationProbe() {
+  const location = useLocation();
+  return createElement('output', null, location.pathname + location.search + location.hash);
+}
+
+async function mount(t, path = '/', strict = false) {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  t.after(() => act(() => root.unmount()));
+  const children = createElement(MemoryRouter, {
+    initialEntries: [path], future: { v7_startTransition: true, v7_relativeSplatPath: true },
+  }, createElement(AppRoutes), createElement(LocationProbe));
+  await act(async () => root.render(strict ? createElement(StrictMode, null, children) : children));
+  return container;
+}
+
+async function click(node) {
+  assert.ok(node, 'Expected an interactive element');
+  await act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 0, preventDefault() {} }));
+}
+
+test('PR128: create route has one main landmark and library drawer closes via explicit button or Escape', async t => {
+  readSession = async () => ({ data: { session }, error: null });
+  const create = await mount(t, '/session/new/stage1');
+  assert.equal(create.querySelectorAll('main').length, 1, 'Create form must not nest a main inside the shell');
+  const library = await mount(t, '/dashboard');
+  const menu = library.querySelector('button[aria-label="Mở menu điều hướng"]');
+  await click(menu);
+  const scrim = library.querySelector('.library-drawer-scrim');
+  assert.equal(scrim.getAttribute('type'), 'button');
+  await click(scrim);
+  assert.equal(library.querySelector('.library-drawer'), null);
+  await click(menu);
+  await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault() {} }));
+  assert.equal(library.querySelector('.library-drawer'), null);
+});
+
+function ticketEnvironment(t, navigation = 'navigate') {
+  const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  const navigationDescriptor = Object.getOwnPropertyDescriptor(performance, 'getEntriesByType');
+  const data = new Map();
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: (key) => data.delete(key),
+  } });
+  Object.defineProperty(performance, 'getEntriesByType', { configurable: true, value: () => [{ type: navigation }] });
+  t.after(() => {
+    if (storageDescriptor) Object.defineProperty(globalThis, 'sessionStorage', storageDescriptor);
+    else delete globalThis.sessionStorage;
+    if (navigationDescriptor) Object.defineProperty(performance, 'getEntriesByType', navigationDescriptor);
+    else delete performance.getEntriesByType;
+  });
+}
+
+test('explicit pointer OAuth keeps its intent through profile_pending and replaces Login only after verification', async (t) => {
+  ticketEnvironment(t);
+  const pendingProfile = deferred();
+  readProfile = () => pendingProfile.promise;
+  const container = await mount(t, '/login', true);
+  const host = container.querySelector('main');
+  host.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  container.querySelector('.entry-paper').getBoundingClientRect = () => ({ left: -150, top: 360, width: 960, height: 540 });
+  container.querySelector('.entry-brand').getBoundingClientRect = () => ({ left: 56, top: 16, width: 196, height: 81 });
+  await act(async () => container.querySelector('[data-entry-cta]').dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 1 }));
+  assert.equal(oauthCalls, 1);
+  assert.equal(peekLibraryLogin()?.input, 'pointer');
+  readSession = async () => ({ data: { session }, error: null });
+  await act(async () => listener('SIGNED_IN', session));
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.equal(peekLibraryLogin()?.input, 'pointer', 'pending profile must not clear a valid OAuth presentation ticket');
+  assert.equal(requests.some((request) => request.url === '/sessions'), false);
+  await act(async () => pendingProfile.resolve(profile));
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  assert.equal(host, container.querySelector('main'), 'the paper shell survives the protected route boundary');
+  assert.equal(host.getAttribute('data-entry-motion'), 'true');
+  assert.equal(peekLibraryLogin(), null);
+  assert.equal(container.querySelectorAll('main').length, 1);
+  assert.equal(container.querySelectorAll('h1').length, 1);
+  assert.equal(activeSubscriptions, 1);
+});
+
+test('an OAuth SDK error clears its presentation ticket and stays on Login', async (t) => {
+  ticketEnvironment(t);
+  auth.signInWithOAuth = async () => ({ error: new Error('OAuth fixture failed') });
+  const container = await mount(t, '/login');
+  await act(async () => container.querySelector('[data-entry-cta]').dispatchEvent({ type: 'click', bubbles: true, detail: 1 }));
+  assert.equal(peekLibraryLogin(), null);
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.match(container.textContent, /OAuth fixture failed/);
+  assert.equal(requests.length, 0);
+});
+
+test('guest entry has real Login navigation without starting OAuth or creating a session', async (t) => {
+  const container = await mount(t);
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.match(container.querySelector('h1').textContent, /Thêm nhiều mã đềtừ một đề gốc/);
+  assert.equal(container.querySelectorAll('h1').length, 1);
+  assert.equal(container.querySelector('a[href="/login"]').textContent, 'Bắt đầu ‘mirroring’ nào!');
+  assert.deepEqual(requests, []);
+  assert.equal(oauthCalls, 0);
+  assert.equal(sessionCalls, 1);
+  await click(container.querySelector('a[href="/login"]'));
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.match(container.textContent, /Đăng nhập bằng Google/);
+  assert.equal(sessionCalls, 1, 'entry → Login keeps the existing Auth bootstrap');
+  assert.equal(activeSubscriptions, 1);
+  assert.equal(oauthCalls, 0);
+  assert.deepEqual(requests, []);
+});
+
+test('entry waits for restored profile before reaching the library, without flashing the Hero', async (t) => {
+  const bootstrap = deferred(), profileRead = deferred();
+  readSession = () => bootstrap.promise;
+  readProfile = () => profileRead.promise;
+  const container = await mount(t);
+  assert.match(container.textContent, /Đang khôi phục phiên/);
+  assert.equal(container.querySelector('h1'), null);
+  await act(async () => bootstrap.resolve({ data: { session }, error: null }));
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.equal(container.querySelector('.entry-copy'), null);
+  assert.equal(useAuthStore.getState().status, 'profile_pending');
+  await act(async () => profileRead.resolve(profile));
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  assert.equal(container.querySelector('h1').textContent, 'Thư viện đề');
+  assert.equal(activeSubscriptions, 1);
+});
+
+test('failed bootstrap exposes public Hero and existing retry without unlocking Auth', async (t) => {
+  readSession = async () => { throw new Error('Fixture unavailable'); };
+  const container = await mount(t);
+  assert.ok(container.querySelector('.entry-copy'));
+  assert.ok(container.querySelector('[role="alert"]'));
+  assert.equal(useAuthStore.getState().status, 'checking');
+  readSession = async () => ({ data: { session: null }, error: null });
+  await click(container.querySelector('button'));
+  assert.equal(useAuthStore.getState().status, 'unauthenticated');
+  assert.equal(container.querySelector('[role="alert"]'), null);
+  assert.ok(container.querySelector('a[href="/login"]'));
+  assert.equal(activeSubscriptions, 1);
+});
+
+test('late bootstrap result cannot undo a sign-out while entry is restoring', async (t) => {
+  const bootstrap = deferred();
+  readSession = () => bootstrap.promise;
+  const container = await mount(t);
+  await act(async () => listener('SIGNED_OUT', null));
+  assert.ok(container.querySelector('.entry-copy'));
+  await act(async () => bootstrap.resolve({ data: { session }, error: null }));
+  assert.equal(useAuthStore.getState().status, 'unauthenticated');
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.deepEqual(requests, []);
+});
+
+test('direct Login/callback and unknown URLs do not replay entry', async (t) => {
+  for (const [path, expected] of [['/login?code=fixture#callback', '/login?code=fixture#callback'], ['/missing', '/login']]) {
+    await t.test(path, async (context) => {
+      const container = await mount(context, path);
+      assert.equal(container.querySelector('output').textContent, expected);
+      assert.equal(container.querySelector('.entry-copy'), null);
+      assert.match(container.textContent, /Đăng nhập bằng Google/);
+    });
+  }
+});
+
+test('paper and logo errors fall back once and leave the CTA usable', async (t) => {
+  const container = await mount(t);
+  const paper = container.querySelector('.entry-paper');
+  const primary = paper.getAttribute('src');
+  await act(async () => paper.dispatchEvent({ type: 'error', bubbles: false }));
+  assert.notEqual(paper.getAttribute('src'), primary);
+  assert.match(paper.getAttribute('src'), /s00-paper-spiral\.png$/);
+  await act(async () => paper.dispatchEvent({ type: 'error', bubbles: false }));
+  assert.equal(container.querySelector('.entry-paper'), null);
+  const logo = container.querySelector('.entry-brand').querySelector('img');
+  await act(async () => logo.dispatchEvent({ type: 'error', bubbles: false }));
+  assert.equal(container.querySelector('.entry-brand').textContent, 'Exam Mirror');
+  await click(container.querySelector('a[href="/login"]'));
+  assert.equal(container.querySelector('output').textContent, '/login');
+});
+
+test('StrictMode cleanup retains only one active Auth subscription', async (t) => {
+  const container = await mount(t, '/', true);
+  assert.ok(container.querySelector('.entry-copy'));
+  assert.equal(activeSubscriptions, 1);
+  assert.deepEqual(requests, []);
+});
+
+test('Login keeps the real OAuth arguments, pending guard and rejected request feedback', async (t) => {
+  const pending = deferred();
+  const calls = [];
+  auth.signInWithOAuth = (options) => { calls.push(options); return pending.promise; };
+  const container = await mount(t, '/login');
+  const google = container.querySelectorAll('button').find((button) => button.textContent.includes('Đăng nhập bằng Google'));
+  await click(google);
+  await click(google);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], { provider: 'google', options: { redirectTo: 'http://localhost/login' } });
+  assert.ok(google.getAttribute('disabled') !== null);
+  await act(async () => pending.resolve({ error: new Error('OAuth fixture rejected') }));
+  assert.match(container.textContent, /OAuth fixture rejected/);
+  assert.equal(google.getAttribute('disabled'), null);
+  assert.equal(container.querySelector('output').textContent, '/login');
+});
+
+test('Login profile failure can retry without bypassing verification', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  readProfile = async () => { throw new Error('Profile fixture unavailable'); };
+  const container = await mount(t, '/login');
+  assert.equal(useAuthStore.getState().status, 'profile_pending');
+  assert.match(container.textContent, /Chưa thể tải hồ sơ/);
+  readProfile = async () => profile;
+  await click(container.querySelectorAll('button').find((button) => button.textContent.includes('Thử lại tải hồ sơ')));
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  assert.equal(activeSubscriptions, 1);
+});
+
+test('Login retains local sign-out and its failure feedback during profile recovery', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  readProfile = () => deferred().promise;
+  const calls = [];
+  auth.signOut = async (options) => { calls.push(options); return { error: new Error('Sign-out fixture rejected') }; };
+  const container = await mount(t, '/login');
+  await click(container.querySelectorAll('button').find((button) => button.textContent.includes('Đăng xuất tài khoản hiện tại')));
+  assert.deepEqual(calls, [{ scope: 'local' }]);
+  assert.match(container.textContent, /Sign-out fixture rejected/);
+  assert.equal(useAuthStore.getState().status, 'profile_pending');
+  assert.equal(container.querySelector('output').textContent, '/login');
+});
+
+test('entry and Login share the same paper, brand, font link and Auth owner', async (t) => {
+  const originalError = console.error;
+  const duplicateKeys = [];
+  console.error = (...args) => {
+    if (String(args[0]).includes('same key')) duplicateKeys.push(args);
+    else originalError(...args);
+  };
+  t.after(() => { console.error = originalError; });
+  const container = await mount(t);
+  const paper = container.querySelector('.entry-paper'), brand = container.querySelector('.entry-brand');
+  const shell = container.querySelector('main'), font = container.querySelector('link[rel="stylesheet"]');
+  await act(async () => container.querySelector('a[href="/login"]').dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {} }));
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.equal(container.querySelector('.entry-paper'), paper);
+  assert.equal(container.querySelector('.entry-brand'), brand);
+  assert.equal(container.querySelector('main'), shell);
+  assert.equal(container.querySelector('link[rel="stylesheet"]'), font);
+  assert.equal(shell.getAttribute('data-entry-motion'), 'true');
+  assert.equal(container.querySelectorAll('h1').length, 1);
+  assert.equal(sessionCalls, 1);
+  assert.equal(activeSubscriptions, 1);
+  assert.equal(oauthCalls, 0);
+  assert.equal(container.querySelector('a[href="/help"]').textContent, 'Trung tâm trợ giúp');
+  assert.ok(!container.textContent.includes('Mở thư viện đề để xem thử'));
+  assert.ok(!container.textContent.includes(String.fromCharCode(183)));
+  await click(container.querySelector('.login-back'));
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(container.querySelector('.entry-paper'), paper);
+  assert.equal(shell.getAttribute('data-entry-motion'), null, 'keyboard Back link goes directly to the static pose');
+  assert.deepEqual(duplicateKeys, [], 'outgoing story and CTA bridge must have independent identities');
+});
+
+test('changing reduced motion during arrival cancels presentation without restarting Auth', async (t) => {
+  const originalMatchMedia = window.matchMedia;
+  let reduced = false;
+  const listeners = new Set();
+  window.matchMedia = () => ({ get matches() { return reduced; },
+    addEventListener(type, fn) { listeners.add(fn); }, removeEventListener(type, fn) { listeners.delete(fn); } });
+  t.after(() => { window.matchMedia = originalMatchMedia; });
+  const container = await mount(t);
+  await act(async () => container.querySelector('a[href="/login"]').dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {} }));
+  assert.equal(container.querySelector('main').getAttribute('data-entry-motion'), 'true');
+  await act(async () => { reduced = true; for (const listener of listeners) listener(); });
+  assert.equal(container.querySelector('main').getAttribute('data-entry-motion'), null);
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.equal(sessionCalls, 1);
+  assert.equal(oauthCalls, 0);
+});

@@ -1,0 +1,4208 @@
+
+> isomorphic-exam-synthesizer-frontend@1.0.0 test
+> node --test --test-concurrency=1
+
+TAP version 13
+# Subtest: normalStatisticsFixture satisfies contract invariants
+ok 1 - normalStatisticsFixture satisfies contract invariants
+  ---
+  duration_ms: 1.7601
+  type: 'test'
+  ...
+# Subtest: emptyStatisticsFixture has all zero values
+ok 2 - emptyStatisticsFixture has all zero values
+  ---
+  duration_ms: 0.3737
+  type: 'test'
+  ...
+# Subtest: createStatisticsMockMiddleware ignores other endpoints and methods
+ok 3 - createStatisticsMockMiddleware ignores other endpoints and methods
+  ---
+  duration_ms: 1.6671
+  type: 'test'
+  ...
+# Subtest: createStatisticsMockMiddleware returns normal fixture on GET /api/users/me/statistics
+ok 4 - createStatisticsMockMiddleware returns normal fixture on GET /api/users/me/statistics
+  ---
+  duration_ms: 11.3163
+  type: 'test'
+  ...
+# Subtest: createStatisticsMockMiddleware returns error state on error scenario
+ok 5 - createStatisticsMockMiddleware returns error state on error scenario
+  ---
+  duration_ms: 15.1871
+  type: 'test'
+  ...
+# Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+# Subtest: explicit pointer OAuth keeps its intent through profile_pending and replaces Login only after verification
+ok 6 - explicit pointer OAuth keeps its intent through profile_pending and replaces Login only after verification
+  ---
+  duration_ms: 203.0959
+  type: 'test'
+  ...
+# Subtest: an OAuth SDK error clears its presentation ticket and stays on Login
+ok 7 - an OAuth SDK error clears its presentation ticket and stays on Login
+  ---
+  duration_ms: 29.2197
+  type: 'test'
+  ...
+# Subtest: guest entry has real Login navigation without starting OAuth or creating a session
+ok 8 - guest entry has real Login navigation without starting OAuth or creating a session
+  ---
+  duration_ms: 28.262
+  type: 'test'
+  ...
+# Subtest: entry waits for restored profile before reaching the library, without flashing the Hero
+ok 9 - entry waits for restored profile before reaching the library, without flashing the Hero
+  ---
+  duration_ms: 45.8958
+  type: 'test'
+  ...
+# Subtest: failed bootstrap exposes public Hero and existing retry without unlocking Auth
+ok 10 - failed bootstrap exposes public Hero and existing retry without unlocking Auth
+  ---
+  duration_ms: 33.8917
+  type: 'test'
+  ...
+# Subtest: late bootstrap result cannot undo a sign-out while entry is restoring
+ok 11 - late bootstrap result cannot undo a sign-out while entry is restoring
+  ---
+  duration_ms: 21.4789
+  type: 'test'
+  ...
+# Subtest: direct Login/callback and unknown URLs do not replay entry
+    # Subtest: /login?code=fixture\#callback
+    ok 1 - /login?code=fixture\#callback
+      ---
+      duration_ms: 20.5278
+      type: 'test'
+      ...
+    # Subtest: /missing
+    ok 2 - /missing
+      ---
+      duration_ms: 26.6798
+      type: 'test'
+      ...
+    1..2
+ok 12 - direct Login/callback and unknown URLs do not replay entry
+  ---
+  duration_ms: 49.6952
+  type: 'test'
+  ...
+# Subtest: paper and logo errors fall back once and leave the CTA usable
+ok 13 - paper and logo errors fall back once and leave the CTA usable
+  ---
+  duration_ms: 33.2377
+  type: 'test'
+  ...
+# Subtest: StrictMode cleanup retains only one active Auth subscription
+ok 14 - StrictMode cleanup retains only one active Auth subscription
+  ---
+  duration_ms: 16.3627
+  type: 'test'
+  ...
+# Subtest: Login keeps the real OAuth arguments, pending guard and rejected request feedback
+ok 15 - Login keeps the real OAuth arguments, pending guard and rejected request feedback
+  ---
+  duration_ms: 24.8915
+  type: 'test'
+  ...
+# Subtest: Login profile failure can retry without bypassing verification
+ok 16 - Login profile failure can retry without bypassing verification
+  ---
+  duration_ms: 59.2657
+  type: 'test'
+  ...
+# Subtest: Login retains local sign-out and its failure feedback during profile recovery
+ok 17 - Login retains local sign-out and its failure feedback during profile recovery
+  ---
+  duration_ms: 27.9038
+  type: 'test'
+  ...
+# Subtest: entry and Login share the same paper, brand, font link and Auth owner
+ok 18 - entry and Login share the same paper, brand, font link and Auth owner
+  ---
+  duration_ms: 25.2167
+  type: 'test'
+  ...
+# Subtest: changing reduced motion during arrival cancels presentation without restarting Auth
+ok 19 - changing reduced motion during arrival cancels presentation without restarting Auth
+  ---
+  duration_ms: 21.4328
+  type: 'test'
+  ...
+# Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+# Subtest: public Help renders the guidance and anchors without starting auth
+ok 20 - public Help renders the guidance and anchors without starting auth
+  ---
+  duration_ms: 59.898
+  type: 'test'
+  ...
+# Subtest: public Help also bypasses session and profile reads for signed-in states
+    # Subtest: checking
+    ok 1 - checking
+      ---
+      duration_ms: 15.2154
+      type: 'test'
+      ...
+    # Subtest: profile_pending
+    ok 2 - profile_pending
+      ---
+      duration_ms: 12.313
+      type: 'test'
+      ...
+    # Subtest: authenticated
+    ok 3 - authenticated
+      ---
+      duration_ms: 11.7747
+      type: 'test'
+      ...
+    1..3
+ok 21 - public Help also bypasses session and profile reads for signed-in states
+  ---
+  duration_ms: 41.5494
+  type: 'test'
+  ...
+# Subtest: a guest can open Help from Login and return to Login
+ok 22 - a guest can open Help from Login and return to Login
+  ---
+  duration_ms: 63.2763
+  type: 'test'
+  ...
+# Subtest: an authenticated teacher can open Help from the library and return there
+ok 23 - an authenticated teacher can open Help from the library and return there
+  ---
+  duration_ms: 79.6517
+  type: 'test'
+  ...
+# Subtest: a guest is still redirected away from protected routes
+    # Subtest: /dashboard
+    ok 1 - /dashboard
+      ---
+      duration_ms: 14.407
+      type: 'test'
+      ...
+    # Subtest: /session/fixture/stage1
+    ok 2 - /session/fixture/stage1
+      ---
+      duration_ms: 16.8672
+      type: 'test'
+      ...
+    1..2
+ok 24 - a guest is still redirected away from protected routes
+  ---
+  duration_ms: 33.2012
+  type: 'test'
+  ...
+# Subtest: render đúng công thức toán học nội dòng ($...$) với KaTeX
+ok 25 - render đúng công thức toán học nội dòng ($...$) với KaTeX
+  ---
+  duration_ms: 65.9445
+  type: 'test'
+  ...
+# Subtest: render đúng công thức toán dạng khối ($$...$$)
+ok 26 - render đúng công thức toán dạng khối ($$...$$)
+  ---
+  duration_ms: 31.2824
+  type: 'test'
+  ...
+# Subtest: xử lý công thức LaTeX lỗi cú pháp an toàn, không làm sập ứng dụng
+ok 27 - xử lý công thức LaTeX lỗi cú pháp an toàn, không làm sập ứng dụng
+  ---
+  duration_ms: 9.3332
+  type: 'test'
+  ...
+# Subtest: ngăn chặn thực thi mã HTML thô và script (chống XSS)
+ok 28 - ngăn chặn thực thi mã HTML thô và script (chống XSS)
+  ---
+  duration_ms: 4.4911
+  type: 'test'
+  ...
+# Subtest: hỗ trợ tiếng Việt UTF-8 và danh sách ol, ul có class Tailwind chuẩn (không bị Preflight xóa số)
+ok 29 - hỗ trợ tiếng Việt UTF-8 và danh sách ol, ul có class Tailwind chuẩn (không bị Preflight xóa số)
+  ---
+  duration_ms: 9.6397
+  type: 'test'
+  ...
+# Subtest: hỗ trợ danh sách lồng nhau (nested list)
+ok 30 - hỗ trợ danh sách lồng nhau (nested list)
+  ---
+  duration_ms: 13.0239
+  type: 'test'
+  ...
+# Subtest: chế độ inline không tạo thẻ khối p
+ok 31 - chế độ inline không tạo thẻ khối p
+  ---
+  duration_ms: 6.3036
+  type: 'test'
+  ...
+# Subtest: MathRenderer component render wrapper div và class Tailwind tùy biến
+ok 32 - MathRenderer component render wrapper div và class Tailwind tùy biến
+  ---
+  duration_ms: 7.51
+  type: 'test'
+  ...
+# Subtest: MathRenderer ở chế độ inline=true sử dụng wrapper span
+ok 33 - MathRenderer ở chế độ inline=true sử dụng wrapper span
+  ---
+  duration_ms: 9.3295
+  type: 'test'
+  ...
+# Subtest: MathRenderer trả về null khi content rỗng hoặc chỉ có khoảng trắng
+ok 34 - MathRenderer trả về null khi content rỗng hoặc chỉ có khoảng trắng
+  ---
+  duration_ms: 1.2649
+  type: 'test'
+  ...
+# Subtest: MathErrorBoundary.getDerivedStateFromProps tự động reset hasError về false khi content thay đổi
+ok 35 - MathErrorBoundary.getDerivedStateFromProps tự động reset hasError về false khi content thay đổi
+  ---
+  duration_ms: 2.9616
+  type: 'test'
+  ...
+# Subtest: MathErrorBoundary render fallback span khi hasError = true
+ok 36 - MathErrorBoundary render fallback span khi hasError = true
+  ---
+  duration_ms: 0.8797
+  type: 'test'
+  ...
+# Subtest: nhận người dùng và xóa người dùng khi đăng xuất
+ok 37 - nhận người dùng và xóa người dùng khi đăng xuất
+  ---
+  duration_ms: 3.3774
+  type: 'test'
+  ...
+# Subtest: xóa người dùng cũ khi kiểm tra lại phiên
+ok 38 - xóa người dùng cũ khi kiểm tra lại phiên
+  ---
+  duration_ms: 0.3836
+  type: 'test'
+  ...
+# Subtest: không giữ trạng thái đăng nhập khi người dùng thiếu ID
+ok 39 - không giữ trạng thái đăng nhập khi người dùng thiếu ID
+  ---
+  duration_ms: 0.4284
+  type: 'test'
+  ...
+# Subtest: có phiên vẫn phải chờ profile và mất phiên phải xóa dữ liệu
+ok 40 - có phiên vẫn phải chờ profile và mất phiên phải xóa dữ liệu
+  ---
+  duration_ms: 0.6521
+  type: 'test'
+  ...
+# Subtest: phân biệt đổi tài khoản với refresh token cùng tài khoản
+ok 41 - phân biệt đổi tài khoản với refresh token cùng tài khoản
+  ---
+  duration_ms: 1.2559
+  type: 'test'
+  ...
+# Subtest: nhận profile đúng tài khoản và giữ nguyên phiên đăng nhập
+ok 42 - nhận profile đúng tài khoản và giữ nguyên phiên đăng nhập
+  ---
+  duration_ms: 1.0409
+  type: 'test'
+  ...
+# Subtest: profile sai tài khoản, thiếu email hoặc sai lượt không mở quyền truy cập
+ok 43 - profile sai tài khoản, thiếu email hoặc sai lượt không mở quyền truy cập
+  ---
+  duration_ms: 0.8315
+  type: 'test'
+  ...
+# Subtest: profile cũ không khôi phục tài khoản sau logout hoặc đăng nhập lại cùng user
+ok 44 - profile cũ không khôi phục tài khoản sau logout hoặc đăng nhập lại cùng user
+  ---
+  duration_ms: 0.5045
+  type: 'test'
+  ...
+# Subtest: kiểm tra lại phiên bỏ profile cũ đang trả về
+ok 45 - kiểm tra lại phiên bỏ profile cũ đang trả về
+  ---
+  duration_ms: 0.6723
+  type: 'test'
+  ...
+# Subtest: đổi A sang B xóa profile A và không nhận kết quả A đến trễ
+ok 46 - đổi A sang B xóa profile A và không nhận kết quả A đến trễ
+  ---
+  duration_ms: 0.7156
+  type: 'test'
+  ...
+# Subtest: refresh cùng tài khoản giữ profile và quyền truy cập đã xác nhận
+ok 47 - refresh cùng tài khoản giữ profile và quyền truy cập đã xác nhận
+  ---
+  duration_ms: 0.416
+  type: 'test'
+  ...
+# Subtest: refresh khi đang chờ profile giữ phiên mới khi nhận kết quả đúng lượt
+ok 48 - refresh khi đang chờ profile giữ phiên mới khi nhận kết quả đúng lượt
+  ---
+  duration_ms: 0.3028
+  type: 'test'
+  ...
+# Subtest: reauth chặn profile cũ và token bị từ chối; token mới vẫn cần profile mới
+ok 49 - reauth chặn profile cũ và token bị từ chối; token mới vẫn cần profile mới
+  ---
+  duration_ms: 1.847
+  type: 'test'
+  ...
+# Subtest: CloneSessionModal không render gì khi isOpen = false
+ok 50 - CloneSessionModal không render gì khi isOpen = false
+  ---
+  duration_ms: 78.4017
+  type: 'test'
+  ...
+# Subtest: CloneSessionModal không render gì khi session = null
+ok 51 - CloneSessionModal không render gì khi session = null
+  ---
+  duration_ms: 7.0655
+  type: 'test'
+  ...
+# Subtest: CloneSessionModal render đầy đủ dialog, aria attributes và tiêu đề gợi ý
+ok 52 - CloneSessionModal render đầy đủ dialog, aria attributes và tiêu đề gợi ý
+  ---
+  duration_ms: 30.093
+  type: 'test'
+  ...
+# Subtest: Tab và Shift+Tab giữ focus trong modal qua modalBoxRef thật; đóng trả focus về nút mở
+ok 53 - Tab và Shift+Tab giữ focus trong modal qua modalBoxRef thật; đóng trả focus về nút mở
+  ---
+  duration_ms: 78.6497
+  type: 'test'
+  ...
+# Subtest: Bấm phím ESC đóng modal khi rảnh, nhưng bị chặn khi đang nhân bản
+ok 54 - Bấm phím ESC đóng modal khi rảnh, nhưng bị chặn khi đang nhân bản
+  ---
+  duration_ms: 77.4402
+  type: 'test'
+  ...
+# Subtest: Bấm nút Hủy khi rảnh gọi onClose đóng modal
+ok 55 - Bấm nút Hủy khi rảnh gọi onClose đóng modal
+  ---
+  duration_ms: 32.5118
+  type: 'test'
+  ...
+# Subtest: Thực hiện gửi form trên modal thật thành công gọi onSuccess và onClose
+ok 56 - Thực hiện gửi form trên modal thật thành công gọi onSuccess và onClose
+  ---
+  duration_ms: 29.4404
+  type: 'test'
+  ...
+# Subtest: Chống gửi liên tiếp (double-submit) khi form đang trong quá trình nhân bản
+ok 57 - Chống gửi liên tiếp (double-submit) khi form đang trong quá trình nhân bản
+  ---
+  duration_ms: 94.462
+  type: 'test'
+  ...
+# Subtest: Trang cha đặt isOpen=false (ẩn hộp thoại) khi đang chờ nhân bản: Bỏ qua kết quả thành công trả về muộn
+ok 58 - Trang cha đặt isOpen=false (ẩn hộp thoại) khi đang chờ nhân bản: Bỏ qua kết quả thành công trả về muộn
+  ---
+  duration_ms: 60.9941
+  type: 'test'
+  ...
+# Subtest: Trang cha đặt isOpen=false (ẩn hộp thoại) khi đang chờ nhân bản: Bỏ qua lỗi máy chủ trả về muộn
+ok 59 - Trang cha đặt isOpen=false (ẩn hộp thoại) khi đang chờ nhân bản: Bỏ qua lỗi máy chủ trả về muộn
+  ---
+  duration_ms: 61.6687
+  type: 'test'
+  ...
+# Subtest: Trang cha gỡ bỏ (unmount) component khi đang chờ nhân bản: Bỏ qua kết quả trả về muộn
+ok 60 - Trang cha gỡ bỏ (unmount) component khi đang chờ nhân bản: Bỏ qua kết quả trả về muộn
+  ---
+  duration_ms: 62.2161
+  type: 'test'
+  ...
+# Subtest: Lỗi nhân bản khi modal vẫn mở: giữ nguyên modal, hiện thông báo lỗi và cho thử lại
+ok 61 - Lỗi nhân bản khi modal vẫn mở: giữ nguyên modal, hiện thông báo lỗi và cho thử lại
+  ---
+  duration_ms: 37.5074
+  type: 'test'
+  ...
+# Subtest: Cùng một modal chuyển A -> B: A trả về THÀNH CÔNG khi B đang gửi không làm mở khóa và không đóng B
+ok 62 - Cùng một modal chuyển A -> B: A trả về THÀNH CÔNG khi B đang gửi không làm mở khóa và không đóng B
+  ---
+  duration_ms: 121.3852
+  type: 'test'
+  ...
+# Subtest: Cùng một modal chuyển A -> B: A trả về LỖI khi B đang gửi không làm mở khóa và không hiện lỗi A
+ok 63 - Cùng một modal chuyển A -> B: A trả về LỖI khi B đang gửi không làm mở khóa và không hiện lỗi A
+  ---
+  duration_ms: 136.9927
+  type: 'test'
+  ...
+# Subtest: CreateSessionModal (F02 & F03)
+    # Subtest: Shared metadata: all grades are available and selecting grade 1 sends Mathematics metadata
+    ok 1 - Shared metadata: all grades are available and selecting grade 1 sends Mathematics metadata
+      ---
+      duration_ms: 242.515
+      type: 'test'
+      ...
+    # Subtest: F02: HTTP 500 hiển thị nút "Kiểm tra danh sách phiên" và disable nút tạo
+    ok 2 - F02: HTTP 500 hiển thị nút "Kiểm tra danh sách phiên" và disable nút tạo
+      ---
+      duration_ms: 258.5044
+      type: 'test'
+      ...
+    # Subtest: F02: Remount modal với key mới sau khi refresh cho phép submit lại bình thường
+    ok 3 - F02: Remount modal với key mới sau khi refresh cho phép submit lại bình thường
+      ---
+      duration_ms: 345.6209
+      type: 'test'
+      ...
+    # Subtest: F03: Request pending rồi unmount -> signal bị abort và callback onCreated không được gọi
+    ok 4 - F03: Request pending rồi unmount -> signal bị abort và callback onCreated không được gọi
+      ---
+      duration_ms: 183.7249
+      type: 'test'
+      ...
+    # Subtest: Tạo phiên thành công bình thường -> onCreated nhận đúng session ID
+    ok 5 - Tạo phiên thành công bình thường -> onCreated nhận đúng session ID
+      ---
+      duration_ms: 173.5736
+      type: 'test'
+      ...
+    1..5
+ok 64 - CreateSessionModal (F02 & F03)
+  ---
+  duration_ms: 1208.2113
+  type: 'suite'
+  ...
+# ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_starttransition.
+# ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_relativesplatpath.
+# Subtest: DashboardRoute Pagination (F01 Regression Tests)
+    # Subtest: Ẩn phân trang cho danh sách rỗng và một trang; chỉ có một CTA tạo bộ đề
+    ok 1 - Ẩn phân trang cho danh sách rỗng và một trang; chỉ có một CTA tạo bộ đề
+      ---
+      duration_ms: 341.8768
+      type: 'test'
+      ...
+    # Subtest: F01: Có 2 trang — Trang 1 bấm Sau chuyển sang Trang 2; Trang 2 bấm Trước quay về Trang 1
+    ok 2 - F01: Có 2 trang — Trang 1 bấm Sau chuyển sang Trang 2; Trang 2 bấm Trước quay về Trang 1
+      ---
+      duration_ms: 283.4974
+      type: 'test'
+      ...
+    # Subtest: Ở trang cuối cùng (2/2), bấm Sau không chuyển trang vượt quá giới hạn
+    ok 3 - Ở trang cuối cùng (2/2), bấm Sau không chuyển trang vượt quá giới hạn
+      ---
+      duration_ms: 177.9617
+      type: 'test'
+      ...
+    # Subtest: Server filter resets the page and current-page search, preserving global pagination
+    ok 4 - Server filter resets the page and current-page search, preserving global pagination
+      ---
+      duration_ms: 259.2952
+      type: 'test'
+      ...
+    # Subtest: A late response for a previous tab cannot replace the current filtered list
+    ok 5 - A late response for a previous tab cannot replace the current filtered list
+      ---
+      duration_ms: 153.3078
+      type: 'test'
+      ...
+    1..5
+ok 65 - DashboardRoute Pagination (F01 Regression Tests)
+  ---
+  duration_ms: 1218.4725
+  type: 'suite'
+  ...
+# Subtest: adapter Dashboard dùng service/client chung, trả nguyên phiên mới
+ok 66 - adapter Dashboard dùng service/client chung, trả nguyên phiên mới
+  ---
+  duration_ms: 9.5263
+  type: 'test'
+  ...
+# Subtest: adapter giữ thông báo kiểm input, không gửi HTTP
+ok 67 - adapter giữ thông báo kiểm input, không gửi HTTP
+  ---
+  duration_ms: 2.9793
+  type: 'test'
+  ...
+# Subtest: 403/404/422/429 và HTTP khác được chuyển lời nhắn an toàn, không retry/logout
+ok 68 - 403/404/422/429 và HTTP khác được chuyển lời nhắn an toàn, không retry/logout
+  ---
+  duration_ms: 6.3312
+  type: 'test'
+  ...
+# Subtest: 500/503/mạng/timeout nhắc kiểm danh sách trước gửi lại, chỉ một POST
+ok 69 - 500/503/mạng/timeout nhắc kiểm danh sách trước gửi lại, chỉ một POST
+  ---
+  duration_ms: 6.7797
+  type: 'test'
+  ...
+# Subtest: phản hồi201 sai giữ cảnh báo kiểm danh sách của service, không gửi lại
+ok 70 - phản hồi201 sai giữ cảnh báo kiểm danh sách của service, không gửi lại
+  ---
+  duration_ms: 2.7836
+  type: 'test'
+  ...
+# Subtest: đổi tài khoản trong lúc clone giữ CanceledError, không biến thành lỗi của B
+ok 71 - đổi tài khoản trong lúc clone giữ CanceledError, không biến thành lỗi của B
+  ---
+  duration_ms: 1.24
+  type: 'test'
+  ...
+# Subtest: 401 vẫn do client refresh/retry tối đa một lần rồi yêu cầu đăng nhập lại
+ok 72 - 401 vẫn do client refresh/retry tối đa một lần rồi yêu cầu đăng nhập lại
+  ---
+  duration_ms: 2.3138
+  type: 'test'
+  ...
+# Subtest: lỗi SDK Auth có lời nhắn phù hợp, không gửi POST (expired: false)
+ok 73 - lỗi SDK Auth có lời nhắn phù hợp, không gửi POST (expired: false)
+  ---
+  duration_ms: 1.1479
+  type: 'test'
+  ...
+# Subtest: lỗi SDK Auth có lời nhắn phù hợp, không gửi POST (expired: true)
+ok 74 - lỗi SDK Auth có lời nhắn phù hợp, không gửi POST (expired: true)
+  ---
+  duration_ms: 1.2555
+  type: 'test'
+  ...
+# Subtest: sessionPaths encode sessionId đúng một lần cho tất cả route Stage 1-3, Preview và Export
+ok 75 - sessionPaths encode sessionId đúng một lần cho tất cả route Stage 1-3, Preview và Export
+  ---
+  duration_ms: 1.9241
+  type: 'test'
+  ...
+# Subtest: resolver nối đủ 10 trạng thái phiên tới đúng màn và chỉ chặn trạng thái chưa hỗ trợ
+ok 76 - resolver nối đủ 10 trạng thái phiên tới đúng màn và chỉ chặn trạng thái chưa hỗ trợ
+  ---
+  duration_ms: 2.0364
+  type: 'test'
+  ...
+# Subtest: chỉ đọc detail khi bấm mở, lấy trạng thái mới thay vì badge list
+ok 77 - chỉ đọc detail khi bấm mở, lấy trạng thái mới thay vì badge list
+  ---
+  duration_ms: 0.749
+  type: 'test'
+  ...
+# Subtest: pending chặn click lặp; hủy mở abort request và bỏ kết quả về muộn
+ok 78 - pending chặn click lặp; hủy mở abort request và bỏ kết quả về muộn
+  ---
+  duration_ms: 0.3755
+  type: 'test'
+  ...
+# Subtest: đổi ID bỏ response cũ cả khi adapter không tôn trọng abort
+ok 79 - đổi ID bỏ response cũ cả khi adapter không tôn trọng abort
+  ---
+  duration_ms: 0.4293
+  type: 'test'
+  ...
+# Subtest: đổi account/logout bỏ detail cũ và không điều hướng
+ok 80 - đổi account/logout bỏ detail cũ và không điều hướng
+  ---
+  duration_ms: 0.4055
+  type: 'test'
+  ...
+# Subtest: đổi account/logout bỏ lỗi cũ và không điều hướng
+ok 81 - đổi account/logout bỏ lỗi cũ và không điều hướng
+  ---
+  duration_ms: 0.2059
+  type: 'test'
+  ...
+# Subtest: lỗi chỉ hiện thông báo an toàn; không tự retry, thử lại chủ động đọc detail mới
+ok 82 - lỗi chỉ hiện thông báo an toàn; không tự retry, thử lại chủ động đọc detail mới
+  ---
+  duration_ms: 1.4657
+  type: 'test'
+  ...
+# Subtest: rời trang rồi mở mới không để lỗi request cũ ghi đè
+ok 83 - rời trang rồi mở mới không để lỗi request cũ ghi đè
+  ---
+  duration_ms: 0.6511
+  type: 'test'
+  ...
+# Subtest: entry runtime retains exact hashes without requiring prototype files to build
+ok 84 - entry runtime retains exact hashes without requiring prototype files to build
+  ---
+  duration_ms: 9.7489
+  type: 'test'
+  ...
+# Subtest: hero registration preserves visible source bounds at desktop sizes
+ok 85 - hero registration preserves visible source bounds at desktop sizes
+  ---
+  duration_ms: 0.4925
+  type: 'test'
+  ...
+# Subtest: only committed entry-pair PUSH intents animate; keyboard/reduced are instant
+ok 86 - only committed entry-pair PUSH intents animate; keyboard/reduced are instant
+  ---
+  duration_ms: 1.5723
+  type: 'test'
+  ...
+# Subtest: paper has the source timing stops; Login preserves alpha registration and safe copy gap
+ok 87 - paper has the source timing stops; Login preserves alpha registration and safe copy gap
+  ---
+  duration_ms: 2.5608
+  type: 'test'
+  ...
+# Subtest: Login refits below changing copy and a visible host clipped by a banner without replay
+ok 88 - Login refits below changing copy and a visible host clipped by a banner without replay
+  ---
+  duration_ms: 1.7754
+  type: 'test'
+  ...
+# Subtest: late placement joins the existing deadline, resize snaps without replay, cleanup owns listeners
+ok 89 - late placement joins the existing deadline, resize snaps without replay, cleanup owns listeners
+  ---
+  duration_ms: 1.0417
+  type: 'test'
+  ...
+# Subtest: hidden tab pauses paper then resolves to endpoint after the navigation deadline
+ok 90 - hidden tab pauses paper then resolves to endpoint after the navigation deadline
+  ---
+  duration_ms: 0.4608
+  type: 'test'
+  ...
+# Subtest: CTA target measurement ignores parent transforms and includes layout ancestor offsets
+ok 91 - CTA target measurement ignores parent transforms and includes layout ancestor offsets
+  ---
+  duration_ms: 0.3404
+  type: 'test'
+  ...
+# Subtest: OAuth presentation ticket is one-use, expiring, and retains keyboard modality without account data
+ok 92 - OAuth presentation ticket is one-use, expiring, and retains keyboard modality without account data
+  ---
+  duration_ms: 7.102
+  type: 'test'
+  ...
+# Subtest: Corrupt or inaccessible storage never blocks Login and never creates an arrival
+ok 93 - Corrupt or inaccessible storage never blocks Login and never creates an arrival
+  ---
+  duration_ms: 0.6686
+  type: 'test'
+  ...
+# Subtest: Only a verified Login REPLACE for the current account and location may animate
+ok 94 - Only a verified Login REPLACE for the current account and location may animate
+  ---
+  duration_ms: 0.7343
+  type: 'test'
+  ...
+# ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_starttransition.
+# ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_relativesplatpath.
+# Subtest: SessionExportPage hiển thị trạng thái unwired khi chưa truyền Q10 API adapters
+ok 95 - SessionExportPage hiển thị trạng thái unwired khi chưa truyền Q10 API adapters
+  ---
+  duration_ms: 82.8364
+  type: 'test'
+  ...
+# Subtest: SessionExportPage chặn phiên chưa approved/exported
+ok 96 - SessionExportPage chặn phiên chưa approved/exported
+  ---
+  duration_ms: 10.2457
+  type: 'test'
+  ...
+# Subtest: SessionExportPage cho phép tạo gói ZIP và tải xuống khi đã nối adapter
+ok 97 - SessionExportPage cho phép tạo gói ZIP và tải xuống khi đã nối adapter
+  ---
+  duration_ms: 23.3116
+  type: 'test'
+  ...
+# Subtest: SessionExportPage chạy trọn luồng qua exportService mặc định với api adapter Q10
+ok 98 - SessionExportPage chạy trọn luồng qua exportService mặc định với api adapter Q10
+  ---
+  duration_ms: 75.0557
+  type: 'test'
+  ...
+# Subtest: SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, hộp cấu trúc w4-export-v2, dung lượng ZIP và không rò rỉ signed URL
+ok 99 - SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, hộp cấu trúc w4-export-v2, dung lượng ZIP và không rò rỉ signed URL
+  ---
+  duration_ms: 32.8274
+  type: 'test'
+  ...
+# Subtest: SessionExportPage: pha failed cho phép Thử đóng gói lại và chuyển sang sẵn sàng tải khi retry thành công
+ok 100 - SessionExportPage: pha failed cho phép Thử đóng gói lại và chuyển sang sẵn sàng tải khi retry thành công
+  ---
+  duration_ms: 29.0352
+  type: 'test'
+  ...
+# Subtest: load chặn phiên chưa approved/exported và không gọi status hoặc triggerExport
+ok 101 - load chặn phiên chưa approved/exported và không gọi status hoặc triggerExport
+  ---
+  duration_ms: 2.733
+  type: 'test'
+  ...
+# Subtest: load vào unwired khi chưa nối Q10 adapters và không đoán API
+ok 102 - load vào unwired khi chưa nối Q10 adapters và không đoán API
+  ---
+  duration_ms: 0.3352
+  type: 'test'
+  ...
+# Subtest: F5/load với session approved/exported chỉ gọi getStatus, không tự triggerExport
+ok 103 - F5/load với session approved/exported chỉ gọi getStatus, không tự triggerExport
+  ---
+  duration_ms: 0.7097
+  type: 'test'
+  ...
+# Subtest: chống double-click startExport và download khi request đang pending
+ok 104 - chống double-click startExport và download khi request đang pending
+  ---
+  duration_ms: 1.5582
+  type: 'test'
+  ...
+# Subtest: bounded polling dừng sau maxPollDurationMs và chuyển sang poll_timeout
+ok 105 - bounded polling dừng sau maxPollDurationMs và chuyển sang poll_timeout
+  ---
+  duration_ms: 1.5775
+  type: 'test'
+  ...
+# Subtest: signed URL hết hạn tự gọi issueDownloadUrl cấp lại URL mới
+ok 106 - signed URL hết hạn tự gọi issueDownloadUrl cấp lại URL mới
+  ---
+  duration_ms: 0.8418
+  type: 'test'
+  ...
+# Subtest: ready refresh discards a still-valid URL for the previous packager artifact
+ok 107 - ready refresh discards a still-valid URL for the previous packager artifact
+  ---
+  duration_ms: 0.9882
+  type: 'test'
+  ...
+# Subtest: cancel hoặc đổi account hủy timer, abort request và bỏ kết quả về muộn
+ok 108 - cancel hoặc đổi account hủy timer, abort request và bỏ kết quả về muộn
+  ---
+  duration_ms: 0.4739
+  type: 'test'
+  ...
+# Subtest: mapping lỗi 401/403/404/409/422/423/503/504 an toàn không lộ raw message
+ok 109 - mapping lỗi 401/403/404/409/422/423/503/504 an toàn không lộ raw message
+  ---
+  duration_ms: 3.2366
+  type: 'test'
+  ...
+# Subtest: đọc đúng payload Q10 với state, sha256 và size_bytes
+ok 110 - đọc đúng payload Q10 với state, sha256 và size_bytes
+  ---
+  duration_ms: 1.6302
+  type: 'test'
+  ...
+# Subtest: chặn startExport khi đang ở phase error cho tới khi refreshStatus reconcile xong
+ok 111 - chặn startExport khi đang ở phase error cho tới khi refreshStatus reconcile xong
+  ---
+  duration_ms: 0.7012
+  type: 'test'
+  ...
+# Subtest: Library poster fits below controls and before the list; landing registers its left edge and paper foot
+ok 112 - Library poster fits below controls and before the list; landing registers its left edge and paper foot
+  ---
+  duration_ms: 3.5862
+  type: 'test'
+  ...
+# Subtest: Layout uses the visible host after a banner, ignores unchanged observer delivery, and never replays on resize
+ok 113 - Layout uses the visible host after a banner, ignores unchanged observer delivery, and never replays on resize
+  ---
+  duration_ms: 1.5255
+  type: 'test'
+  ...
+# Subtest: Library posters and all 33 runtime frames match the tracked product manifests
+ok 114 - Library posters and all 33 runtime frames match the tracked product manifests
+  ---
+  duration_ms: 60.981
+  type: 'test'
+  ...
+# Subtest: paints all 33 alpha frames in order and stops at the 1100 ms navigation deadline
+ok 115 - paints all 33 alpha frames in order and stops at the 1100 ms navigation deadline
+  ---
+  duration_ms: 6.2245
+  type: 'test'
+  ...
+# Subtest: slow display callbacks skip to clock time instead of extending or replaying missed frames
+ok 116 - slow display callbacks skip to clock time instead of extending or replaying missed frames
+  ---
+  duration_ms: 0.4246
+  type: 'test'
+  ...
+# Subtest: late decode joins the current navigation pose without restarting from frame zero
+ok 117 - late decode joins the current navigation pose without restarting from frame zero
+  ---
+  duration_ms: 0.3397
+  type: 'test'
+  ...
+# Subtest: decode completing after the transition cannot paint or schedule a late animation
+ok 118 - decode completing after the transition cannot paint or schedule a late animation
+  ---
+  duration_ms: 0.2835
+  type: 'test'
+  ...
+# Subtest: failed, incomplete or sparse decoded sets use the endpoint without painting
+ok 119 - failed, incomplete or sparse decoded sets use the endpoint without painting
+  ---
+  duration_ms: 1.027
+  type: 'test'
+  ...
+# Subtest: canvas/context errors switch to the still and clean up animation work
+ok 120 - canvas/context errors switch to the still and clean up animation work
+  ---
+  duration_ms: 0.3254
+  type: 'test'
+  ...
+# Subtest: a hidden tab pauses drawing, resumes at current pose, and does not renew the deadline
+ok 121 - a hidden tab pauses drawing, resumes at current pose, and does not renew the deadline
+  ---
+  duration_ms: 0.5275
+  type: 'test'
+  ...
+# Subtest: starting hidden and becoming ready never paints until visible
+ok 122 - starting hidden and becoming ready never paints until visible
+  ---
+  duration_ms: 0.2833
+  type: 'test'
+  ...
+# Subtest: a throttled hidden-tab timer cannot resume an expired transition
+ok 123 - a throttled hidden-tab timer cannot resume an expired transition
+  ---
+  duration_ms: 1.4891
+  type: 'test'
+  ...
+# Subtest: dispose suppresses pending decode completion and old document events after navigation
+ok 124 - dispose suppresses pending decode completion and old document events after navigation
+  ---
+  duration_ms: 0.6058
+  type: 'test'
+  ...
+# Subtest: repeat start is idempotent and replay uses a fresh controller with frame zero
+ok 125 - repeat start is idempotent and replay uses a fresh controller with frame zero
+  ---
+  duration_ms: 0.274
+  type: 'test'
+  ...
+# Subtest: preloading bounds concurrent decode to three and preserves ordered image mapping
+ok 126 - preloading bounds concurrent decode to three and preserves ordered image mapping
+  ---
+  duration_ms: 0.956
+  type: 'test'
+  ...
+# Subtest: leaving S01/S02 cancels queued decodes and resolves readiness without waiting for them
+ok 127 - leaving S01/S02 cancels queued decodes and resolves readiness without waiting for them
+  ---
+  duration_ms: 0.4294
+  type: 'test'
+  ...
+# Subtest: one failed frame releases the set and cannot start more queued decodes
+ok 128 - one failed frame releases the set and cannot start more queued decodes
+  ---
+  duration_ms: 0.294
+  type: 'test'
+  ...
+# Subtest: browsers without Image.decode still use load/error readiness and cancellation
+ok 129 - browsers without Image.decode still use load/error readiness and cancellation
+  ---
+  duration_ms: 0.4263
+  type: 'test'
+  ...
+# Subtest: transparent canvas clears every preceding pose before drawing the next one
+ok 130 - transparent canvas clears every preceding pose before drawing the next one
+  ---
+  duration_ms: 0.5126
+  type: 'test'
+  ...
+# Subtest: Settings keeps edits local until save and shows failures without discarding them
+ok 131 - Settings keeps edits local until save and shows failures without discarding them
+  ---
+  duration_ms: 58.1028
+  type: 'test'
+  ...
+# Subtest: guest and a profile awaiting verification cannot reach Settings
+ok 132 - guest and a profile awaiting verification cannot reach Settings
+  ---
+  duration_ms: 8.1682
+  type: 'test'
+  ...
+# Subtest: version preferences round-trip 1–4 separately for each account
+ok 133 - version preferences round-trip 1–4 separately for each account
+  ---
+  duration_ms: 2.3047
+  type: 'test'
+  ...
+# Subtest: unavailable storage and invalid stored values leave the preference unset
+ok 134 - unavailable storage and invalid stored values leave the preference unset
+  ---
+  duration_ms: 3.1125
+  type: 'test'
+  ...
+# Subtest: dialog đóng hoặc không có lỗi không render và không lấy focus
+ok 135 - dialog đóng hoặc không có lỗi không render và không lấy focus
+  ---
+  duration_ms: 25.802
+  type: 'test'
+  ...
+# Subtest: F01: mở bằng native modal API đúng một lần, cleanup khi đóng hoặc unmount
+ok 136 - F01: mở bằng native modal API đúng một lần, cleanup khi đóng hoặc unmount
+  ---
+  duration_ms: 22.9047
+  type: 'test'
+  ...
+# Subtest: render lỗi dài/markup như text, có nhãn dialog/list và đúng hướng sửa
+ok 137 - render lỗi dài/markup như text, có nhãn dialog/list và đúng hướng sửa
+  ---
+  duration_ms: 7.3361
+  type: 'test'
+  ...
+# Subtest: focus ban đầu/Tab/Shift+Tab giữ trong dialog, rerender không giật focus
+ok 138 - focus ban đầu/Tab/Shift+Tab giữ trong dialog, rerender không giật focus
+  ---
+  duration_ms: 11.2049
+  type: 'test'
+  ...
+# Subtest: Escape/Đóng gọi callback và trả focus; reopen lấy lại focus đúng một lần
+ok 139 - Escape/Đóng gọi callback và trả focus; reopen lấy lại focus đúng một lần
+  ---
+  duration_ms: 10.8968
+  type: 'test'
+  ...
+# Subtest: F01: hai hành động đóng modal trước callback, không tự gọi onClose hoặc chạy hai lần
+ok 140 - F01: hai hành động đóng modal trước callback, không tự gọi onClose hoặc chạy hai lần
+  ---
+  duration_ms: 13.2281
+  type: 'test'
+  ...
+# Subtest: F01: native cancel đóng đúng một lần, cleanup không đóng lại hoặc gọi thêm callback
+ok 141 - F01: native cancel đóng đúng một lần, cleanup không đóng lại hoặc gọi thêm callback
+  ---
+  duration_ms: 4.2476
+  type: 'test'
+  ...
+# Subtest: backdrop đóng, click trong nội dung không đóng
+ok 142 - backdrop đóng, click trong nội dung không đóng
+  ---
+  duration_ms: 4.278
+  type: 'test'
+  ...
+# Subtest: không trả focus vào trigger đã rời DOM hoặc disabled
+ok 143 - không trả focus vào trigger đã rời DOM hoặc disabled
+  ---
+  duration_ms: 7.4881
+  type: 'test'
+  ...
+# Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+# ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_starttransition.
+# ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_relativesplatpath.
+# Subtest: file picker: chỉ chọn/đổi cách nhập không POST; reset chọn lại cùng file, submit gửi đúng multipart
+ok 144 - file picker: chỉ chọn/đổi cách nhập không POST; reset chọn lại cùng file, submit gửi đúng multipart
+  ---
+  duration_ms: 473.472
+  type: 'test'
+  ...
+# Subtest: drop/file validation:PDF/đuôi khác/0byte/quá10MiB/nhiều file chặn POST, sát giới hạn và bỏ chọn được
+ok 145 - drop/file validation:PDF/đuôi khác/0byte/quá10MiB/nhiều file chặn POST, sát giới hạn và bỏ chọn được
+  ---
+  duration_ms: 476.0784
+  type: 'test'
+  ...
+# Subtest: file progress: không total không phần trăm;100% chỉ đang xử lý,422 giữ nguồn/file để chọn lại
+ok 146 - file progress: không total không phần trăm;100% chỉ đang xử lý,422 giữ nguồn/file để chọn lại
+  ---
+  duration_ms: 161.3331
+  type: 'test'
+  ...
+# Subtest: file pending: đổi route hủy và bỏ progress/response cũ, không giữ file ở phiên mới
+ok 147 - file pending: đổi route hủy và bỏ progress/response cũ, không giữ file ở phiên mới
+  ---
+  duration_ms: 112.0308
+  type: 'test'
+  ...
+# Subtest: sự kiện input/submit thật của React gọi service rồi đổi đồng thời nguồn/count;422 giữ nguồn cũ
+ok 148 - sự kiện input/submit thật của React gọi service rồi đổi đồng thời nguồn/count;422 giữ nguồn cũ
+  ---
+  duration_ms: 184.1556
+  type: 'test'
+  ...
+# Subtest: timeout hiện cảnh báo, đọc lại nguồn không tự gửi hoặc mở khóa POST
+ok 149 - timeout hiện cảnh báo, đọc lại nguồn không tự gửi hoặc mở khóa POST
+  ---
+  duration_ms: 96.6829
+  type: 'test'
+  ...
+# Subtest: route mount/F5 đọc nguồn qua GET, preview/count/key khớp và không có POST
+ok 150 - route mount/F5 đọc nguồn qua GET, preview/count/key khớp và không có POST
+  ---
+  duration_ms: 47.5996
+  type: 'test'
+  ...
+# Subtest: đọc lại cập nhật preview nháp; lần đọc thấy confirmed bàn giao Stage 2
+ok 151 - đọc lại cập nhật preview nháp; lần đọc thấy confirmed bàn giao Stage 2
+  ---
+  duration_ms: 112.0495
+  type: 'test'
+  ...
+# Subtest: đổi route bỏ GET cũ trả muộn, không lộ nguồn phiên trước
+ok 152 - đổi route bỏ GET cũ trả muộn, không lộ nguồn phiên trước
+  ---
+  duration_ms: 28.5731
+  type: 'test'
+  ...
+# Subtest: logout chặn Outlet và xóa nguồn đang hiển thị
+ok 153 - logout chặn Outlet và xóa nguồn đang hiển thị
+  ---
+  duration_ms: 26.1142
+  type: 'test'
+  ...
+# Subtest: đổi tài khoản xóa input/nguồn A; B bị404 phiên A rồi mở được nguồn của B
+ok 154 - đổi tài khoản xóa input/nguồn A; B bị404 phiên A rồi mở được nguồn của B
+  ---
+  duration_ms: 61.0022
+  type: 'test'
+  ...
+# Subtest: POST đang chờ khi đổi route: hủy signal, input mới rỗng, response cũ không ghi đè nguồn B
+ok 155 - POST đang chờ khi đổi route: hủy signal, input mới rỗng, response cũ không ghi đè nguồn B
+  ---
+  duration_ms: 79.5414
+  type: 'test'
+  ...
+# Subtest: new chỉ hiện metadata, không GET detail/POST hoặc mount input nguồn
+ok 156 - new chỉ hiện metadata, không GET detail/POST hoặc mount input nguồn
+  ---
+  duration_ms: 6.3027
+  type: 'test'
+  ...
+# Subtest: direct creation uses the shared Mathematics fields and preserves the selected grade in its POST
+ok 157 - direct creation uses the shared Mathematics fields and preserves the selected grade in its POST
+  ---
+  duration_ms: 37.918
+  type: 'test'
+  ...
+# Subtest: preview read-only dùng MathRenderer cho stem/options, giữ điều kiện/key và ẩn Blueprint
+ok 158 - preview read-only dùng MathRenderer cho stem/options, giữ điều kiện/key và ẩn Blueprint
+  ---
+  duration_ms: 21.0228
+  type: 'test'
+  ...
+# Subtest: 204: 422 confirm không mở dialog incomplete và không làm mất nháp
+ok 159 - 204: 422 confirm không mở dialog incomplete và không làm mất nháp
+  ---
+  duration_ms: 77.0187
+  type: 'test'
+  ...
+# Subtest: 204: confirm pending ở lại Stage 1, sau khi ready bấm tiếp tục mới sang Stage 2
+ok 160 - 204: confirm pending ở lại Stage 1, sau khi ready bấm tiếp tục mới sang Stage 2
+  ---
+  duration_ms: 2175.3106
+  type: 'test'
+  ...
+# Subtest: 204: F5 sau POST mất response đã commit, GET chuyển Stage 2 và dọn đúng key khi ready
+ok 161 - 204: F5 sau POST mất response đã commit, GET chuyển Stage 2 và dọn đúng key khi ready
+  ---
+  duration_ms: 72.9825
+  type: 'test'
+  ...
+# Subtest: 204: F5 còn nháp, chỉ thao tác retry mới POST với đúng key cũ
+ok 162 - 204: F5 còn nháp, chỉ thao tác retry mới POST với đúng key cũ
+  ---
+  duration_ms: 123.7409
+  type: 'test'
+  ...
+# Subtest: 204: GET khi mở lại chỉ chuyển Stage 2 cho các trạng thái Dashboard đã hỗ trợ
+ok 163 - 204: GET khi mở lại chỉ chuyển Stage 2 cho các trạng thái Dashboard đã hỗ trợ
+  ---
+  duration_ms: 37.9214
+  type: 'test'
+  ...
+# Subtest: Issue 44: F5 với session blueprinted chưa ready ở lại Stage 1 read-only
+ok 164 - Issue 44: F5 với session blueprinted chưa ready ở lại Stage 1 read-only
+  ---
+  duration_ms: 48.4088
+  type: 'test'
+  ...
+# Subtest: Issue 44: canonical failed hiển thị nút thử lại, bấm thử lại gọi POST retry rồi GET
+ok 165 - Issue 44: canonical failed hiển thị nút thử lại, bấm thử lại gọi POST retry rồi GET
+  ---
+  duration_ms: 69.1941
+  type: 'test'
+  ...
+# Subtest: F02: reload after another tab confirmed navigates without POST
+ok 166 - F02: reload after another tab confirmed navigates without POST
+  ---
+  duration_ms: 51.6537
+  type: 'test'
+  ...
+# Subtest: F03: invalid JSON/UUID recovery is explicit and persists the replacement fence across F5
+ok 167 - F03: invalid JSON/UUID recovery is explicit and persists the replacement fence across F5
+  ---
+  duration_ms: 195.9129
+  type: 'test'
+  ...
+# Subtest: 203b: text422 mở lỗi toàn đề/câu; đóng/đổi mode không POST, sửa rồi nạp thay A đúng lúc
+ok 168 - 203b: text422 mở lỗi toàn đề/câu; đóng/đổi mode không POST, sửa rồi nạp thay A đúng lúc
+  ---
+  duration_ms: 262.8917
+  type: 'test'
+  ...
+# Subtest: 203b: lần nạp mới có thể mở lại cùng error object, không tự mở khi đóng hoặc rerender
+ok 169 - 203b: lần nạp mới có thể mở lại cùng error object, không tự mở khi đóng hoặc rerender
+  ---
+  duration_ms: 212.2046
+  type: 'test'
+  ...
+# Subtest: 203b: chọn file từ dialog text dùng cùng picker trong click, giữ text và không tự POST
+ok 170 - 203b: chọn file từ dialog text dùng cùng picker trong click, giữ text và không tự POST
+  ---
+  duration_ms: 182.7519
+  type: 'test'
+  ...
+# Subtest: 203b: file422 → chuyển text đúng focus/giữ input; chọn lại cùng file chỉ gửi khi bấm Nạp
+ok 171 - 203b: file422 → chuyển text đúng focus/giữ input; chọn lại cùng file chỉ gửi khi bấm Nạp
+  ---
+  duration_ms: 220.9526
+  type: 'test'
+  ...
+# Subtest: F01: hủy picker từ dialog giữ file/text và nguồn, không tự POST hoặc mở lại dialog
+ok 172 - F01: hủy picker từ dialog giữ file/text và nguồn, không tự POST hoặc mở lại dialog
+  ---
+  duration_ms: 148.8551
+  type: 'test'
+  ...
+# Subtest: 203b: các lỗi khác không mở dialog; timeout vẫn giữ uncertain/khóa gửi
+ok 173 - 203b: các lỗi khác không mở dialog; timeout vẫn giữ uncertain/khóa gửi
+  ---
+  duration_ms: 490.924
+  type: 'test'
+  ...
+# Subtest: 203b: lỗi GET có envelope422 không mở nhầm dialog hoặc che cảnh báo đọc lại
+ok 174 - 203b: lỗi GET có envelope422 không mở nhầm dialog hoặc che cảnh báo đọc lại
+  ---
+  duration_ms: 96.6584
+  type: 'test'
+  ...
+# (node:30780) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 203b: đổi route bỏ incomplete trả muộn; logout khi dialog đang mở xóa cả lỗi và input
+ok 175 - 203b: đổi route bỏ incomplete trả muộn; logout khi dialog đang mở xóa cả lỗi và input
+  ---
+  duration_ms: 106.5646
+  type: 'test'
+  ...
+# Subtest: F91-R06: Stage 1 keeps polling stale failed status before restoring Retry
+ok 176 - F91-R06: Stage 1 keeps polling stale failed status before restoring Retry
+  ---
+  duration_ms: 216.5606
+  type: 'test'
+  ...
+# Subtest: W4-MVP-10: Deep-link Stage 1 khi phiên ở trạng thái reviewed/approved/exported khóa sửa và hiện link tới bước hiện tại
+ok 177 - W4-MVP-10: Deep-link Stage 1 khi phiên ở trạng thái reviewed/approved/exported khóa sửa và hiện link tới bước hiện tại
+  ---
+  duration_ms: 13.5158
+  type: 'test'
+  ...
+# Subtest: Issue \#93: Stage 1 header step pill, text char counter, format guide, and create uncertain link
+ok 178 - Issue \#93: Stage 1 header step pill, text char counter, format guide, and create uncertain link
+  ---
+  duration_ms: 43.3005
+  type: 'test'
+  ...
+# Subtest: Issue \#93: SourceQuestionPreview empty checklist, missing key badge, long formula container, and BlueprintStatusCard 4 states
+ok 179 - Issue \#93: SourceQuestionPreview empty checklist, missing key badge, long formula container, and BlueprintStatusCard 4 states
+  ---
+  duration_ms: 200.6649
+  type: 'test'
+  ...
+# Subtest: Issue \#55 UI: recovery marker -> submit B with failed/stale GET -> manual reload unlocks confirm without duplicate ingest
+ok 180 - Issue \#55 UI: recovery marker -> submit B with failed/stale GET -> manual reload unlocks confirm without duplicate ingest
+  ---
+  duration_ms: 180.116
+  type: 'test'
+  ...
+# Subtest: Issue \#93: React StrictMode effect replay does not deadlock blueprinted status polling
+ok 181 - Issue \#93: React StrictMode effect replay does not deadlock blueprinted status polling
+  ---
+  duration_ms: 65.1009
+  type: 'test'
+  ...
+# Subtest: Issue \#87: canonical status pending (expired lease) displays retry button and clicking it calls retry
+ok 182 - Issue \#87: canonical status pending (expired lease) displays retry button and clicking it calls retry
+  ---
+  duration_ms: 87.699
+  type: 'test'
+  ...
+# Subtest: Issue \#93 + PR \#91: BlueprintStatusCard renders retryOutcomeUnknown status and hides Retry after timed-out retry
+ok 183 - Issue \#93 + PR \#91: BlueprintStatusCard renders retryOutcomeUnknown status and hides Retry after timed-out retry
+  ---
+  duration_ms: 90.046
+  type: 'test'
+  ...
+# Subtest: Issue \#93: CTA emphasis switches cleanly from Xác nhận to Nạp nguồn when input becomes dirty
+ok 184 - Issue \#93: CTA emphasis switches cleanly from Xác nhận to Nạp nguồn when input becomes dirty
+  ---
+  duration_ms: 46.55
+  type: 'test'
+  ...
+# Subtest: entry khởi tạo không tự tạo/đọc phiên; chỉ submit mới POST metadata đã trim
+ok 185 - entry khởi tạo không tự tạo/đọc phiên; chỉ submit mới POST metadata đã trim
+  ---
+  duration_ms: 4.779
+  type: 'test'
+  ...
+# Subtest: input không hợp lệ không gửi request hoặc điều hướng; chấp nhận môn/lớp ngoài default
+ok 186 - input không hợp lệ không gửi request hoặc điều hướng; chấp nhận môn/lớp ngoài default
+  ---
+  duration_ms: 0.3813
+  type: 'test'
+  ...
+# Subtest: submit liên tiếp khi pending chỉ tạo đúng một phiên
+ok 187 - submit liên tiếp khi pending chỉ tạo đúng một phiên
+  ---
+  duration_ms: 0.3396
+  type: 'test'
+  ...
+# Subtest: mở/F5 phiên chỉ đọc detail, không POST; trạng thái mới được giữ nguyên
+ok 188 - mở/F5 phiên chỉ đọc detail, không POST; trạng thái mới được giữ nguyên
+  ---
+  duration_ms: 0.6455
+  type: 'test'
+  ...
+# Subtest: literal new không được gửi tới API detail
+ok 189 - literal new không được gửi tới API detail
+  ---
+  duration_ms: 0.2722
+  type: 'test'
+  ...
+# Subtest: đổi ID loại bỏ detail cũ ngay; phản hồi ID cũ về muộn không thay phiên mới
+ok 190 - đổi ID loại bỏ detail cũ ngay; phản hồi ID cũ về muộn không thay phiên mới
+  ---
+  duration_ms: 0.5278
+  type: 'test'
+  ...
+# Subtest: create: rời trang hủy signal, không áp kết quả hoặc điều hướng muộn
+ok 191 - create: rời trang hủy signal, không áp kết quả hoặc điều hướng muộn
+  ---
+  duration_ms: 0.4422
+  type: 'test'
+  ...
+# Subtest: create: đổi tài khoản/logout khi pending không áp dữ liệu hoặc điều hướng
+ok 192 - create: đổi tài khoản/logout khi pending không áp dữ liệu hoặc điều hướng
+  ---
+  duration_ms: 0.3762
+  type: 'test'
+  ...
+# Subtest: load: rời trang hủy signal, không áp kết quả hoặc điều hướng muộn
+ok 193 - load: rời trang hủy signal, không áp kết quả hoặc điều hướng muộn
+  ---
+  duration_ms: 0.5429
+  type: 'test'
+  ...
+# Subtest: load: đổi tài khoản/logout khi pending không áp dữ liệu hoặc điều hướng
+ok 194 - load: đổi tài khoản/logout khi pending không áp dữ liệu hoặc điều hướng
+  ---
+  duration_ms: 0.5209
+  type: 'test'
+  ...
+# Subtest: GET lỗi hiện thông báo an toàn, retry đọc lại thành công và không tự lặp
+ok 195 - GET lỗi hiện thông báo an toàn, retry đọc lại thành công và không tự lặp
+  ---
+  duration_ms: 0.8831
+  type: 'test'
+  ...
+# Subtest: POST timeout/5xx/phản hồi không hợp lệ khóa gửi lại và yêu cầu kiểm Dashboard
+ok 196 - POST timeout/5xx/phản hồi không hợp lệ khóa gửi lại và yêu cầu kiểm Dashboard
+  ---
+  duration_ms: 2.4187
+  type: 'test'
+  ...
+# Subtest: POST bị từ chối rõ ràng không tự retry, cho phép sửa và gửi lại chủ động
+ok 197 - POST bị từ chối rõ ràng không tự retry, cho phép sửa và gửi lại chủ động
+  ---
+  duration_ms: 1.4708
+  type: 'test'
+  ...
+# Subtest: F03: corrupt storage recovery requires explicit fresh ingestion before a new confirmation
+ok 198 - F03: corrupt storage recovery requires explicit fresh ingestion before a new confirmation
+  ---
+  duration_ms: 5.518
+  type: 'test'
+  ...
+# Subtest: F03: inaccessible storage remains safely blocked, then restores the original key when readable
+ok 199 - F03: inaccessible storage remains safely blocked, then restores the original key when readable
+  ---
+  duration_ms: 1.2538
+  type: 'test'
+  ...
+# Subtest: F03: storage read failure still hands off an authoritative configured GET without POST
+ok 200 - F03: storage read failure still hands off an authoritative configured GET without POST
+  ---
+  duration_ms: 1.1634
+  type: 'test'
+  ...
+# Subtest: F01: uncertain request then F5 retry 400/422 releases intent for source repair
+ok 201 - F01: uncertain request then F5 retry 400/422 releases intent for source repair
+  ---
+  duration_ms: 1.8094
+  type: 'test'
+  ...
+# Subtest: F02: ordinary reload hands off confirmed states without POST, blueprinted stays in Stage 1 until ready
+ok 202 - F02: ordinary reload hands off confirmed states without POST, blueprinted stays in Stage 1 until ready
+  ---
+  duration_ms: 0.8711
+  type: 'test'
+  ...
+# Subtest: F03: replacement fence persists across F5 and same-revision GET cannot unlock confirm
+ok 203 - F03: replacement fence persists across F5 and same-revision GET cannot unlock confirm
+  ---
+  duration_ms: 0.5691
+  type: 'test'
+  ...
+# Subtest: F02/F03: late recovery GET after account switch cannot hand off or clear storage
+ok 204 - F02/F03: late recovery GET after account switch cannot hand off or clear storage
+  ---
+  duration_ms: 0.5491
+  type: 'test'
+  ...
+# Subtest: sau nạp chỉ thay câu và revision khi GET hợp lệ; GET lỗi giữ A và khóa confirm
+ok 205 - sau nạp chỉ thay câu và revision khi GET hợp lệ; GET lỗi giữ A và khóa confirm
+  ---
+  duration_ms: 0.6695
+  type: 'test'
+  ...
+# Subtest: hai nút ghi loại trừ nhau trước cả khi React render lại
+ok 206 - hai nút ghi loại trừ nhau trước cả khi React render lại
+  ---
+  duration_ms: 0.6109
+  type: 'test'
+  ...
+# Subtest: mất response, F5 đọc trạng thái và chỉ retry cùng key khi người dùng bấm
+ok 207 - mất response, F5 đọc trạng thái và chỉ retry cùng key khi người dùng bấm
+  ---
+  duration_ms: 0.8721
+  type: 'test'
+  ...
+# Subtest: artifact xuất hiện giữa hai lần đọc, chỉ ghi nhận blueprinted và xóa intent khi GET phiên xác nhận đã commit
+ok 208 - artifact xuất hiện giữa hai lần đọc, chỉ ghi nhận blueprinted và xóa intent khi GET phiên xác nhận đã commit
+  ---
+  duration_ms: 0.6822
+  type: 'test'
+  ...
+# Subtest: 409 tải lại bản B, cần click mới và dùng key mới; 422 confirm giữ preview/nháp
+ok 209 - 409 tải lại bản B, cần click mới và dùng key mới; 422 confirm giữ preview/nháp
+  ---
+  duration_ms: 0.986
+  type: 'test'
+  ...
+# Subtest: storage lỗi không POST; phản hồi muộn sau đổi tài khoản không điều hướng
+ok 210 - storage lỗi không POST; phản hồi muộn sau đổi tài khoản không điều hướng
+  ---
+  duration_ms: 0.6312
+  type: 'test'
+  ...
+# Subtest: GET sau 409 lỗi không mở nút ghi; đọc lại rồi cần một xác nhận mới
+ok 211 - GET sau 409 lỗi không mở nút ghi; đọc lại rồi cần một xác nhận mới
+  ---
+  duration_ms: 0.7842
+  type: 'test'
+  ...
+# Subtest: khởi tạo/sửa input không gọi API hoặc xóa nguồn; success thay cùng snapshot nguồn
+ok 212 - khởi tạo/sửa input không gọi API hoặc xóa nguồn; success thay cùng snapshot nguồn
+  ---
+  duration_ms: 0.4511
+  type: 'test'
+  ...
+# Subtest: validation trước POST, giữ cause và cho sửa input
+ok 213 - validation trước POST, giữ cause và cho sửa input
+  ---
+  duration_ms: 0.3049
+  type: 'test'
+  ...
+# Subtest: khóa đồng bộ hai POST, sửa input/GET khi đang gửi; không xóa A trong pending
+ok 214 - khóa đồng bộ hai POST, sửa input/GET khi đang gửi; không xóa A trong pending
+  ---
+  duration_ms: 0.41
+  type: 'test'
+  ...
+# Subtest: HTTP400 giữ nguồn A/input/cause, chỉ gửi lại khi người dùng chủ động
+ok 215 - HTTP400 giữ nguồn A/input/cause, chỉ gửi lại khi người dùng chủ động
+  ---
+  duration_ms: 0.415
+  type: 'test'
+  ...
+# Subtest: HTTP422 giữ nguồn A/input/cause, chỉ gửi lại khi người dùng chủ động
+ok 216 - HTTP422 giữ nguồn A/input/cause, chỉ gửi lại khi người dùng chủ động
+  ---
+  duration_ms: 0.3886
+  type: 'test'
+  ...
+# Subtest: HTTP429 giữ nguồn A/input/cause, chỉ gửi lại khi người dùng chủ động
+ok 217 - HTTP429 giữ nguồn A/input/cause, chỉ gửi lại khi người dùng chủ động
+  ---
+  duration_ms: 0.1872
+  type: 'test'
+  ...
+# Subtest: 409 khóa gửi tới khi GET xác nhận lại draft; non-draft chỉ đọc, không navigate
+ok 218 - 409 khóa gửi tới khi GET xác nhận lại draft; non-draft chỉ đọc, không navigate
+  ---
+  duration_ms: 0.4495
+  type: 'test'
+  ...
+# Subtest: HTTP401 khóa nhập/ẩn nguồn tới khi đọc lại hợp lệ
+ok 219 - HTTP401 khóa nhập/ẩn nguồn tới khi đọc lại hợp lệ
+  ---
+  duration_ms: 0.4686
+  type: 'test'
+  ...
+# Subtest: HTTP403 khóa nhập/ẩn nguồn tới khi đọc lại hợp lệ
+ok 220 - HTTP403 khóa nhập/ẩn nguồn tới khi đọc lại hợp lệ
+  ---
+  duration_ms: 0.2021
+  type: 'test'
+  ...
+# Subtest: HTTP404 khóa nhập/ẩn nguồn tới khi đọc lại hợp lệ
+ok 221 - HTTP404 khóa nhập/ẩn nguồn tới khi đọc lại hợp lệ
+  ---
+  duration_ms: 0.1668
+  type: 'test'
+  ...
+# Subtest: kết quả chưa rõ (network): GET không chứng minh POST đã dừng
+ok 222 - kết quả chưa rõ (network): GET không chứng minh POST đã dừng
+  ---
+  duration_ms: 0.3551
+  type: 'test'
+  ...
+# Subtest: kết quả chưa rõ (408): GET không chứng minh POST đã dừng
+ok 223 - kết quả chưa rõ (408): GET không chứng minh POST đã dừng
+  ---
+  duration_ms: 0.1834
+  type: 'test'
+  ...
+# Subtest: kết quả chưa rõ (500): GET không chứng minh POST đã dừng
+ok 224 - kết quả chưa rõ (500): GET không chứng minh POST đã dừng
+  ---
+  duration_ms: 0.1568
+  type: 'test'
+  ...
+# Subtest: kết quả chưa rõ (504): GET không chứng minh POST đã dừng
+ok 225 - kết quả chưa rõ (504): GET không chứng minh POST đã dừng
+  ---
+  duration_ms: 0.1502
+  type: 'test'
+  ...
+# Subtest: kết quả chưa rõ (ERR_INGEST_RESPONSE): GET không chứng minh POST đã dừng
+ok 226 - kết quả chưa rõ (ERR_INGEST_RESPONSE): GET không chứng minh POST đã dừng
+  ---
+  duration_ms: 0.1554
+  type: 'test'
+  ...
+# Subtest: GET sai phiên/lỗi không ghi đè A hoặc mở khóa gửi; retry chủ động lấy B
+ok 227 - GET sai phiên/lỗi không ghi đè A hoặc mở khóa gửi; retry chủ động lấy B
+  ---
+  duration_ms: 0.3642
+  type: 'test'
+  ...
+# Subtest: response POST sai phiên cũng là uncertain, không đưa nguồn khác vào preview
+ok 228 - response POST sai phiên cũng là uncertain, không đưa nguồn khác vào preview
+  ---
+  duration_ms: 0.2492
+  type: 'test'
+  ...
+# Subtest: hủy POST giữ A và khóa gửi lại, phản hồi muộn không đổi state
+ok 229 - hủy POST giữ A và khóa gửi lại, phản hồi muộn không đổi state
+  ---
+  duration_ms: 0.3877
+  type: 'test'
+  ...
+# Subtest: GET cũ bị hủy không ghi đè POST mới, GET pending cũng chặn gửi
+ok 230 - GET cũ bị hủy không ghi đè POST mới, GET pending cũng chặn gửi
+  ---
+  duration_ms: 0.3688
+  type: 'test'
+  ...
+# Subtest: load: dispose/account đổi bỏ kết quả cũ và chặn tác vụ tiếp
+ok 231 - load: dispose/account đổi bỏ kết quả cũ và chặn tác vụ tiếp
+  ---
+  duration_ms: 0.616
+  type: 'test'
+  ...
+# Subtest: ingestText: dispose/account đổi bỏ kết quả cũ và chặn tác vụ tiếp
+ok 232 - ingestText: dispose/account đổi bỏ kết quả cũ và chặn tác vụ tiếp
+  ---
+  duration_ms: 0.404
+  type: 'test'
+  ...
+# Subtest: nguồn non-draft ban đầu không gửi POST
+ok 233 - nguồn non-draft ban đầu không gửi POST
+  ---
+  duration_ms: 0.2556
+  type: 'test'
+  ...
+# Subtest: file: chọn/đổi cách nhập không POST, giữ text và nguồn; chỉ submit mới gửi file
+ok 234 - file: chọn/đổi cách nhập không POST, giữ text và nguồn; chỉ submit mới gửi file
+  ---
+  duration_ms: 0.5745
+  type: 'test'
+  ...
+# Subtest: file: thiếu/chọn nhiều file chặn gửi, bỏ file cũ; chọn lại cùng file và bỏ chọn được
+ok 235 - file: thiếu/chọn nhiều file chặn gửi, bỏ file cũ; chọn lại cùng file và bỏ chọn được
+  ---
+  duration_ms: 0.4135
+  type: 'test'
+  ...
+# Subtest: file: tiến độ không total/total0 là chưa xác định;100% vẫn pending, không thay nguồn hoặc cho gửi tiếp
+ok 236 - file: tiến độ không total/total0 là chưa xác định;100% vẫn pending, không thay nguồn hoặc cho gửi tiếp
+  ---
+  duration_ms: 0.8183
+  type: 'test'
+  ...
+# Subtest: file:422 giữ file/text/nguồn A và raw cause, sửa file rồi chủ động nạp lại
+ok 237 - file:422 giữ file/text/nguồn A và raw cause, sửa file rồi chủ động nạp lại
+  ---
+  duration_ms: 0.5687
+  type: 'test'
+  ...
+# Subtest: file: cancel sau upload khóa uncertain; chọn file/đổi cách nhập/GET không xóa cảnh báo hay mở khóa
+ok 238 - file: cancel sau upload khóa uncertain; chọn file/đổi cách nhập/GET không xóa cảnh báo hay mở khóa
+  ---
+  duration_ms: 0.5133
+  type: 'test'
+  ...
+# Subtest: file: dispose bỏ cả progress và response muộn
+ok 239 - file: dispose bỏ cả progress và response muộn
+  ---
+  duration_ms: 0.3737
+  type: 'test'
+  ...
+# Subtest: file: account bỏ cả progress và response muộn
+ok 240 - file: account bỏ cả progress và response muộn
+  ---
+  duration_ms: 0.1702
+  type: 'test'
+  ...
+# Subtest: Issue 44: Confirm thành công với canonical_status=pending → vẫn ở Stage 1, không tự chuyển Stage 2
+ok 241 - Issue 44: Confirm thành công với canonical_status=pending → vẫn ở Stage 1, không tự chuyển Stage 2
+  ---
+  duration_ms: 0.3278
+  type: 'test'
+  ...
+# Subtest: Issue 44: checkCanonicalStatus cập nhật running/ready và chỉ cho phép tiếp tục khi ready=true
+ok 242 - Issue 44: checkCanonicalStatus cập nhật running/ready và chỉ cho phép tiếp tục khi ready=true
+  ---
+  duration_ms: 0.6776
+  type: 'test'
+  ...
+# Subtest: Issue 44: failed hiển thị lỗi và retryCanonical gọi retry rồi đọc lại trạng thái
+ok 243 - Issue 44: failed hiển thị lỗi và retryCanonical gọi retry rồi đọc lại trạng thái
+  ---
+  duration_ms: 0.6462
+  type: 'test'
+  ...
+# Subtest: Issue 44: F5 với session đã confirm nhưng chưa ready trở về Stage 1 read-only
+ok 244 - Issue 44: F5 với session đã confirm nhưng chưa ready trở về Stage 1 read-only
+  ---
+  duration_ms: 0.2793
+  type: 'test'
+  ...
+# Subtest: Issue 44: Đổi account khi request confirm còn pending không được điều hướng
+ok 245 - Issue 44: Đổi account khi request confirm còn pending không được điều hướng
+  ---
+  duration_ms: 0.3013
+  type: 'test'
+  ...
+# Subtest: Phillip F03: recoverConfirmationStorage with failed status gets authoritative status and never labels pending
+ok 246 - Phillip F03: recoverConfirmationStorage with failed status gets authoritative status and never labels pending
+  ---
+  duration_ms: 0.5004
+  type: 'test'
+  ...
+# Subtest: Phillip F03: submit after ingest returns blueprinted with failed status reads authoritative canonical status
+ok 247 - Phillip F03: submit after ingest returns blueprinted with failed status reads authoritative canonical status
+  ---
+  duration_ms: 0.3906
+  type: 'test'
+  ...
+# Subtest: Phillip F03: recoverConfirmationStorage with running status displays running, not pending
+ok 248 - Phillip F03: recoverConfirmationStorage with running status displays running, not pending
+  ---
+  duration_ms: 0.4007
+  type: 'test'
+  ...
+# Subtest: Phillip F03: recovery when canonical GET fails shows uncertainty error, not pending or false readiness
+ok 249 - Phillip F03: recovery when canonical GET fails shows uncertainty error, not pending or false readiness
+  ---
+  duration_ms: 0.425
+  type: 'test'
+  ...
+# Subtest: F91-R06: accepted retry survives stale failed polls before running and ready
+ok 250 - F91-R06: accepted retry survives stale failed polls before running and ready
+  ---
+  duration_ms: 0.7197
+  type: 'test'
+  ...
+# Subtest: F91-R06: retryAccepted expires on the sixth unresolved poll
+ok 251 - F91-R06: retryAccepted expires on the sixth unresolved poll
+  ---
+  duration_ms: 0.8641
+  type: 'test'
+  ...
+# Subtest: F91-R06: retryOutcomeUnknown expires on the sixth unresolved poll
+ok 252 - F91-R06: retryOutcomeUnknown expires on the sixth unresolved poll
+  ---
+  duration_ms: 0.4609
+  type: 'test'
+  ...
+# Subtest: INT-03: POST retry succeeds but subsequent GET throws 503 -> preserves accepted state and reports status check error
+ok 253 - INT-03: POST retry succeeds but subsequent GET throws 503 -> preserves accepted state and reports status check error
+  ---
+  duration_ms: 0.6947
+  type: 'test'
+  ...
+# Subtest: F91-R01: HTTP rejection leaves retry available without outcome-unknown polling
+ok 254 - F91-R01: HTTP rejection leaves retry available without outcome-unknown polling
+  ---
+  duration_ms: 0.7558
+  type: 'test'
+  ...
+# Subtest: F91-03 / S87-E: POST retry gặp network error nhưng server-side đã running -> tự động phục hồi qua read-only GET
+ok 255 - F91-03 / S87-E: POST retry gặp network error nhưng server-side đã running -> tự động phục hồi qua read-only GET
+  ---
+  duration_ms: 0.6059
+  type: 'test'
+  ...
+# Subtest: F91-R01: timed-out retry stays hidden through pending polls, then running and ready reconcile
+ok 256 - F91-R01: timed-out retry stays hidden through pending polls, then running and ready reconcile
+  ---
+  duration_ms: 1.0323
+  type: 'test'
+  ...
+# Subtest: F91-R01: timed-out retry becomes available on the sixth pending poll
+ok 257 - F91-R01: timed-out retry becomes available on the sixth pending poll
+  ---
+  duration_ms: 1.3889
+  type: 'test'
+  ...
+# Subtest: F91-03 / S87-A: Retry khi pending -> 3-5 lần GET tiếp vẫn pending: retryAccepted vẫn giữ true, không reset về false ngay
+ok 258 - F91-03 / S87-A: Retry khi pending -> 3-5 lần GET tiếp vẫn pending: retryAccepted vẫn giữ true, không reset về false ngay
+  ---
+  duration_ms: 0.6118
+  type: 'test'
+  ...
+# Subtest: F91-03 / S87-B: Sau retry, polling GET running -> ready: retryAccepted false, canonicalReady true
+ok 259 - F91-03 / S87-B: Sau retry, polling GET running -> ready: retryAccepted false, canonicalReady true
+  ---
+  duration_ms: 0.6629
+  type: 'test'
+  ...
+# Subtest: F91-03 / S87-C: Pending kéo dài quá 5 chu kỳ polling: retryAccepted reset về false
+ok 260 - F91-03 / S87-C: Pending kéo dài quá 5 chu kỳ polling: retryAccepted reset về false
+  ---
+  duration_ms: 0.4467
+  type: 'test'
+  ...
+# Subtest: INT-03: Double click retry while pending triggers only one POST
+ok 261 - INT-03: Double click retry while pending triggers only one POST
+  ---
+  duration_ms: 0.2571
+  type: 'test'
+  ...
+# Subtest: Phillip F04: proceedToStage2 is guarded against busy states
+ok 262 - Phillip F04: proceedToStage2 is guarded against busy states
+  ---
+  duration_ms: 0.2554
+  type: 'test'
+  ...
+# Subtest: UX-14: Sửa input sau ingest đánh dấu isInputDirty và khóa canConfirm; nạp lại mở khóa
+ok 263 - UX-14: Sửa input sau ingest đánh dấu isInputDirty và khóa canConfirm; nạp lại mở khóa
+  ---
+  duration_ms: 0.3497
+  type: 'test'
+  ...
+# Subtest: F84-02-A: Reload với nguồn đã lưu — sửa text đánh dấu dirty và chặn confirm
+ok 264 - F84-02-A: Reload với nguồn đã lưu — sửa text đánh dấu dirty và chặn confirm
+  ---
+  duration_ms: 0.1597
+  type: 'test'
+  ...
+# Subtest: F84-02-B: File replacement — chọn file khác cùng tên/kích thước vẫn nhận diện dirty
+ok 265 - F84-02-B: File replacement — chọn file khác cùng tên/kích thước vẫn nhận diện dirty
+  ---
+  duration_ms: 0.3585
+  type: 'test'
+  ...
+# Subtest: F84-02-C: Retry confirmation không được vượt qua dirty guard khi input đã sửa
+ok 266 - F84-02-C: Retry confirmation không được vượt qua dirty guard khi input đã sửa
+  ---
+  duration_ms: 0.4289
+  type: 'test'
+  ...
+# Subtest: F84-02-D: Re-ingest thành công sau dirty cập nhật baseline và mở khóa confirm
+ok 267 - F84-02-D: Re-ingest thành công sau dirty cập nhật baseline và mở khóa confirm
+  ---
+  duration_ms: 0.2858
+  type: 'test'
+  ...
+# Subtest: Issue \#55: corrupt intent -> recovery A -> POST ingest B OK, GET fails -> reload retrieves B unlocks confirm without second POST
+ok 268 - Issue \#55: corrupt intent -> recovery A -> POST ingest B OK, GET fails -> reload retrieves B unlocks confirm without second POST
+  ---
+  duration_ms: 0.8237
+  type: 'test'
+  ...
+# Subtest: Issue \#55 guards: stale revA reload, unsubmitted reload, uncertain POST reload, and post-ingest dirty edits stay locked
+ok 269 - Issue \#55 guards: stale revA reload, unsubmitted reload, uncertain POST reload, and post-ingest dirty edits stay locked
+  ---
+  duration_ms: 1.4687
+  type: 'test'
+  ...
+# Subtest: F99-R01: immediate GET returning stale A inside submit() preserves receipt until GET B, and keeps dirty guard after stale read
+ok 270 - F99-R01: immediate GET returning stale A inside submit() preserves receipt until GET B, and keeps dirty guard after stale read
+  ---
+  duration_ms: 0.8398
+  type: 'test'
+  ...
+# Subtest: incomplete: nhãn toàn đề/câu và hướng sửa key, không đoán hoặc đổi thứ tự câu
+ok 271 - incomplete: nhãn toàn đề/câu và hướng sửa key, không đoán hoặc đổi thứ tự câu
+  ---
+  duration_ms: 3.6871
+  type: 'test'
+  ...
+# Subtest: công thức/hình: hướng sửa nguồn rõ ràng, không hứa OCR hoặc sửa câu đã parse
+ok 272 - công thức/hình: hướng sửa nguồn rõ ràng, không hứa OCR hoặc sửa câu đã parse
+  ---
+  duration_ms: 0.2645
+  type: 'test'
+  ...
+# Subtest: các lỗi cấu trúc/key/số câu có hướng sửa đầu vào phù hợp
+ok 273 - các lỗi cấu trúc/key/số câu có hướng sửa đầu vào phù hợp
+  ---
+  duration_ms: 0.4901
+  type: 'test'
+  ...
+# Subtest: vị trí sai không hiển thị Câu0, Câuâm hoặc ép string thành số
+ok 274 - vị trí sai không hiển thị Câu0, Câuâm hoặc ép string thành số
+  ---
+  duration_ms: 0.4892
+  type: 'test'
+  ...
+# Subtest: mã mới và tên trùng prototype vẫn có fallback, message thiếu không làm crash
+ok 275 - mã mới và tên trùng prototype vẫn có fallback, message thiếu không làm crash
+  ---
+  duration_ms: 0.4645
+  type: 'test'
+  ...
+# Subtest: trộn item malformed giữ vị trí và fallback từng item, không mất lỗi còn dùng được
+ok 276 - trộn item malformed giữ vị trí và fallback từng item, không mất lỗi còn dùng được
+  ---
+  duration_ms: 0.2209
+  type: 'test'
+  ...
+# Subtest: envelope không có item hữu ích giữ fallback chung, không mở dialog rỗng
+ok 277 - envelope không có item hữu ích giữ fallback chung, không mở dialog rỗng
+  ---
+  duration_ms: 0.3086
+  type: 'test'
+  ...
+# Subtest: không nhầm FastAPI/confirm422 hoặc status khác thành incomplete ingestion
+ok 278 - không nhầm FastAPI/confirm422 hoặc status khác thành incomplete ingestion
+  ---
+  duration_ms: 0.4734
+  type: 'test'
+  ...
+# Subtest: model mới, raw cause không bị sửa; giữ công thức/markup/text dài dưới dạng string
+ok 279 - model mới, raw cause không bị sửa; giữ công thức/markup/text dài dưới dạng string
+  ---
+  duration_ms: 0.7752
+  type: 'test'
+  ...
+# Subtest: GenerationProgressView hiển thị Stepper 3 bước connected và tiêu đề S05 chuẩn
+ok 280 - GenerationProgressView hiển thị Stepper 3 bước connected và tiêu đề S05 chuẩn
+  ---
+  duration_ms: 29.2842
+  type: 'test'
+  ...
+# Subtest: GenerationProgressView hiển thị bảng tiến độ từng mã đề với badge hình chữ nhật bo góc 4px
+ok 281 - GenerationProgressView hiển thị bảng tiến độ từng mã đề với badge hình chữ nhật bo góc 4px
+  ---
+  duration_ms: 7.3033
+  type: 'test'
+  ...
+# Subtest: GenerationProgressView hiển thị badge Có thể duyệt câu đã nhận và bật nút Bắt đầu duyệt khi có >= 1 câu
+ok 282 - GenerationProgressView hiển thị badge Có thể duyệt câu đã nhận và bật nút Bắt đầu duyệt khi có >= 1 câu
+  ---
+  duration_ms: 8.3489
+  type: 'test'
+  ...
+# Subtest: GenerationProgressView khi offline: hiển thị banner đỏ và nút Đọc lại trạng thái
+ok 283 - GenerationProgressView khi offline: hiển thị banner đỏ và nút Đọc lại trạng thái
+  ---
+  duration_ms: 7.4867
+  type: 'test'
+  ...
+# Subtest: GenerationProgressView khi có câu lỗi: hiển thị thông báo lỗi và nút Thử lại phần lỗi
+ok 284 - GenerationProgressView khi có câu lỗi: hiển thị thông báo lỗi và nút Thử lại phần lỗi
+  ---
+  duration_ms: 5.6703
+  type: 'test'
+  ...
+# Subtest: GenerationProgressView khi hoàn tất cho phép bấm Bắt đầu duyệt để gọi onComplete, không tự động chuyển màn
+ok 285 - GenerationProgressView khi hoàn tất cho phép bấm Bắt đầu duyệt để gọi onComplete, không tự động chuyển màn
+  ---
+  duration_ms: 1609.0051
+  type: 'test'
+  ...
+# Subtest: F02: GenerationProgressView hiển thị Chưa có dữ liệu tiến độ khi thiếu snapshot, KHÔNG hiển thị 0/4
+ok 286 - F02: GenerationProgressView hiển thị Chưa có dữ liệu tiến độ khi thiếu snapshot, KHÔNG hiển thị 0/4
+  ---
+  duration_ms: 4.2232
+  type: 'test'
+  ...
+# Subtest: F02: GenerationProgressView CHỈ hiển thị 0 / 4 khi backend xác nhận rõ ràng đã lưu 0 câu hỏi (hasData: true, completedCount: 0)
+ok 287 - F02: GenerationProgressView CHỈ hiển thị 0 / 4 khi backend xác nhận rõ ràng đã lưu 0 câu hỏi (hasData: true, completedCount: 0)
+  ---
+  duration_ms: 5.8541
+  type: 'test'
+  ...
+# Subtest: F108-01 & F108-03: Cấu trúc generation-row và thanh tiến trình tổng đáp ứng responsive mobile
+ok 288 - F108-01 & F108-03: Cấu trúc generation-row và thanh tiến trình tổng đáp ứng responsive mobile
+  ---
+  duration_ms: 6.2213
+  type: 'test'
+  ...
+# Subtest: F108-04: Không suy diễn tiến độ từng mã đề khi questionStatuses trống, hiển thị Chưa có dữ liệu tiến độ từng mã
+ok 289 - F108-04: Không suy diễn tiến độ từng mã đề khi questionStatuses trống, hiển thị Chưa có dữ liệu tiến độ từng mã
+  ---
+  duration_ms: 5.9153
+  type: 'test'
+  ...
+# Subtest: F108-05: Missing slots trong terminal partial_generated được phát hiện và đưa đầy đủ vào failedList
+ok 290 - F108-05: Missing slots trong terminal partial_generated được phát hiện và đưa đầy đủ vào failedList
+  ---
+  duration_ms: 6.5198
+  type: 'test'
+  ...
+# Subtest: F108-08: Nút Đọc lại trạng thái khi offline gọi onReconnect và hiển thị trạng thái đang đọc
+ok 291 - F108-08: Nút Đọc lại trạng thái khi offline gọi onReconnect và hiển thị trạng thái đang đọc
+  ---
+  duration_ms: 7.7469
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigCard hiển thị đúng Stepper 3 bước chuẩn và thông tin đề gốc đã xác nhận
+ok 292 - Stage2ConfigCard hiển thị đúng Stepper 3 bước chuẩn và thông tin đề gốc đã xác nhận
+  ---
+  duration_ms: 60.792
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigCard hiển thị ô nhập duy nhất với nhãn Số mã đề (N ∈ [1, 4]) * và thẻ Workload
+ok 293 - Stage2ConfigCard hiển thị ô nhập duy nhất với nhãn Số mã đề (N ∈ [1, 4]) * và thẻ Workload
+  ---
+  duration_ms: 6.7412
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigCard TUYỆT ĐỐI KHÔNG có checkbox shuffle hay variation mode selector trên UI (Issue \#94)
+ok 294 - Stage2ConfigCard TUYỆT ĐỐI KHÔNG có checkbox shuffle hay variation mode selector trên UI (Issue \#94)
+  ---
+  duration_ms: 4.6347
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigCard gửi đúng payload chuẩn: n_versions, active_variation_modes: [], ordering_preferences
+ok 295 - Stage2ConfigCard gửi đúng payload chuẩn: n_versions, active_variation_modes: [], ordering_preferences
+  ---
+  duration_ms: 19.0259
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigCard hiển thị thông báo chỉ đọc khi phiên cũ có shuffle_options = true và bảo toàn trong payload
+ok 296 - Stage2ConfigCard hiển thị thông báo chỉ đọc khi phiên cũ có shuffle_options = true và bảo toàn trong payload
+  ---
+  duration_ms: 9.0554
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigCard báo lỗi inline khi nhập số ngoài khoảng [1, 4] hoặc không phải số
+ok 297 - Stage2ConfigCard báo lỗi inline khi nhập số ngoài khoảng [1, 4] hoặc không phải số
+  ---
+  duration_ms: 5.6529
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigCard hỗ trợ fallback initialNumVersions từ Cài đặt cá nhân (PR \#106)
+ok 298 - Stage2ConfigCard hỗ trợ fallback initialNumVersions từ Cài đặt cá nhân (PR \#106)
+  ---
+  duration_ms: 4.2258
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigCard khóa submit và hiển thị cảnh báo khi Blueprint chưa sẵn sàng
+ok 299 - Stage2ConfigCard khóa submit và hiển thị cảnh báo khi Blueprint chưa sẵn sàng
+  ---
+  duration_ms: 4.6818
+  type: 'test'
+  ...
+# Subtest: F108-06: Mọi submit hợp lệ đều mở confirmation modal, bấm Hủy đóng modal và không submit
+ok 300 - F108-06: Mọi submit hợp lệ đều mở confirmation modal, bấm Hủy đóng modal và không submit
+  ---
+  duration_ms: 9.9933
+  type: 'test'
+  ...
+# Subtest: F108-06: Nhấn Enter trong ô nhập hoặc bấm submit đều mở modal, và chống double-submit khi isSubmitting
+ok 301 - F108-06: Nhấn Enter trong ô nhập hoặc bấm submit đều mở modal, và chống double-submit khi isSubmitting
+  ---
+  duration_ms: 8.7175
+  type: 'test'
+  ...
+# ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_starttransition.
+# ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_relativesplatpath.
+# Subtest: Stage2ConfigPage hiển thị cảnh báo khi phiên đang ở trạng thái draft chưa duyệt Stage 1
+ok 302 - Stage2ConfigPage hiển thị cảnh báo khi phiên đang ở trạng thái draft chưa duyệt Stage 1
+  ---
+  duration_ms: 87.7113
+  type: 'test'
+  ...
+# Subtest: Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hiệu hoá, hiển thị quay về Stage 1 và không gọi save config hay start generation
+ok 303 - Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hiệu hoá, hiển thị quay về Stage 1 và không gọi save config hay start generation
+  ---
+  duration_ms: 60.6044
+  type: 'test'
+  ...
+# Subtest: Phillip F02: Khi Blueprint đã ready, footer hiển thị nút Quay về Dashboard và điều hướng đúng
+ok 304 - Phillip F02: Khi Blueprint đã ready, footer hiển thị nút Quay về Dashboard và điều hướng đúng
+  ---
+  duration_ms: 13.0876
+  type: 'test'
+  ...
+# Subtest: INT-02: Strict canonical readiness gating in Stage2ConfigPage (matrix)
+ok 305 - INT-02: Strict canonical readiness gating in Stage2ConfigPage (matrix)
+  ---
+  duration_ms: 43.1555
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage hiển thị lỗi khi loadSession thất bại
+ok 306 - Stage2ConfigPage hiển thị lỗi khi loadSession thất bại
+  ---
+  duration_ms: 5.035
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage tải thành công và hiển thị form Stage2ConfigCard khi status là blueprinted
+ok 307 - Stage2ConfigPage tải thành công và hiển thị form Stage2ConfigCard khi status là blueprinted
+  ---
+  duration_ms: 4.4449
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage xử lý lỗi Axios 400 có ERR_CONFIG_CONFLICT: đọc response.data.code và hiển thị tiếng Việt rõ ràng
+ok 308 - Stage2ConfigPage xử lý lỗi Axios 400 có ERR_CONFIG_CONFLICT: đọc response.data.code và hiển thị tiếng Việt rõ ràng
+  ---
+  duration_ms: 13.9379
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage cô lập trạng thái: chuyển từ phiên A đang generating sang phiên B blueprinted hiển thị lại form cấu hình
+ok 309 - Stage2ConfigPage cô lập trạng thái: chuyển từ phiên A đang generating sang phiên B blueprinted hiển thị lại form cấu hình
+  ---
+  duration_ms: 15.7606
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage hiển thị trạng thái đồng bộ và không tự đoán 2 mã khi mở lại phiên generating thiếu config
+ok 310 - Stage2ConfigPage hiển thị trạng thái đồng bộ và không tự đoán 2 mã khi mở lại phiên generating thiếu config
+  ---
+  duration_ms: 5.057
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage cô lập submit: chuyển A đang lưu sang B thì form B không bị khoá và A không kích hoạt sinh đề
+ok 311 - Stage2ConfigPage cô lập submit: chuyển A đang lưu sang B thì form B không bị khoá và A không kích hoạt sinh đề
+  ---
+  duration_ms: 12.9014
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage truyền và hiển thị cảnh báo SSE tới giao diện tiến trình
+ok 312 - Stage2ConfigPage truyền và hiển thị cảnh báo SSE tới giao diện tiến trình
+  ---
+  duration_ms: 7.8129
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage nạp cấu hình đã lưu (initialConfig n_versions: 4) khi mở lại phiên
+ok 313 - Stage2ConfigPage nạp cấu hình đã lưu (initialConfig n_versions: 4) khi mở lại phiên
+  ---
+  duration_ms: 6.6232
+  type: 'test'
+  ...
+# Subtest: Stage 2 seeds only new forms from Settings and keeps persisted, edited, and locked sessions separate
+ok 314 - Stage 2 seeds only new forms from Settings and keeps persisted, edited, and locked sessions separate
+  ---
+  duration_ms: 28.5705
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage phiên generating thiếu config: SSE báo lỗi hiển thị rõ ràng và có nút kết nối lại
+ok 315 - Stage2ConfigPage phiên generating thiếu config: SSE báo lỗi hiển thị rõ ràng và có nút kết nối lại
+  ---
+  duration_ms: 14.3555
+  type: 'test'
+  ...
+# Subtest: F108-08: Bấm Đọc lại trạng thái khi offline gọi fetchGenSnapshot tải snapshot mới và kích hoạt sseState.reconnect
+ok 316 - F108-08: Bấm Đọc lại trạng thái khi offline gọi fetchGenSnapshot tải snapshot mới và kích hoạt sseState.reconnect
+  ---
+  duration_ms: 15.1315
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage phiên generating thiếu config: SSE báo done kết thúc trạng thái chờ và chuyển hướng Stage3
+ok 317 - Stage2ConfigPage phiên generating thiếu config: SSE báo done kết thúc trạng thái chờ và chuyển hướng Stage3
+  ---
+  duration_ms: 1615.8499
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage phiên partial_generated: SSE báo done nhưng isPartial = true không tự động điều hướng sang Stage 3 và hiển thị cảnh báo sinh một phần
+ok 318 - Stage2ConfigPage phiên partial_generated: SSE báo done nhưng isPartial = true không tự động điều hướng sang Stage 3 và hiển thị cảnh báo sinh một phần
+  ---
+  duration_ms: 1613.2908
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage xử lý lỗi 409 sinh bù dạng object detail: {code, message} an toàn, không làm crash React child
+ok 319 - Stage2ConfigPage xử lý lỗi 409 sinh bù dạng object detail: {code, message} an toàn, không làm crash React child
+  ---
+  duration_ms: 21.6038
+  type: 'test'
+  ...
+# Subtest: F02: Stage2ConfigPage mở phiên partial_generated với response chỉ có metadata mã đề (PR32) hiển thị Chưa có dữ liệu tiến độ, không hiển thị 0/4 và vẫn có nút Sinh bù
+ok 320 - F02: Stage2ConfigPage mở phiên partial_generated với response chỉ có metadata mã đề (PR32) hiển thị Chưa có dữ liệu tiến độ, không hiển thị 0/4 và vẫn có nút Sinh bù
+  ---
+  duration_ms: 10.675
+  type: 'test'
+  ...
+# Subtest: F02 Ca còn lỗi: F5/mở lại phiên partial_generated khi generation-snapshot có kết quả 3/4 thì đọc snapshot và hiển thị đúng 75%, 3/4 và lưới câu đã lưu
+ok 321 - F02 Ca còn lỗi: F5/mở lại phiên partial_generated khi generation-snapshot có kết quả 3/4 thì đọc snapshot và hiển thị đúng 75%, 3/4 và lưới câu đã lưu
+  ---
+  duration_ms: 8.6512
+  type: 'test'
+  ...
+# Subtest: F06 Ca còn lỗi: Điều hướng A -> B -> A, snapshot của lượt A đầu tiên trả về muộn không được ghi đè lên lượt A thứ hai trên trang
+ok 322 - F06 Ca còn lỗi: Điều hướng A -> B -> A, snapshot của lượt A đầu tiên trả về muộn không được ghi đè lên lượt A thứ hai trên trang
+  ---
+  duration_ms: 255.5757
+  type: 'test'
+  ...
+# Subtest: F07: Khi GET detail trả generating nhưng snapshot báo generated (100%, 4/4), trang hoàn tất và điều hướng Stage 3 mà không cần chờ done từ stream
+ok 323 - F07: Khi GET detail trả generating nhưng snapshot báo generated (100%, 4/4), trang hoàn tất và điều hướng Stage 3 mà không cần chờ done từ stream
+  ---
+  duration_ms: 1618.8307
+  type: 'test'
+  ...
+# Subtest: F08: Một lần F5/mở trang chỉ gọi endpoint snapshot đúng 1 lần khi loadSession đã có sẵn snapshot
+ok 324 - F08: Một lần F5/mở trang chỉ gọi endpoint snapshot đúng 1 lần khi loadSession đã có sẵn snapshot
+  ---
+  duration_ms: 7.3133
+  type: 'test'
+  ...
+# Subtest: F06: Callback handleResyncSnapshot của lượt A đầu tiên trả về muộn sau khi chuyển A -> B -> A không được ghi đè vào lượt A thứ hai
+ok 325 - F06: Callback handleResyncSnapshot của lượt A đầu tiên trả về muộn sau khi chuyển A -> B -> A không được ghi đè vào lượt A thứ hai
+  ---
+  duration_ms: 242.672
+  type: 'test'
+  ...
+# Subtest: F09 Ca 1: Stream báo tiến độ 100% (4/4 câu) nhưng chưa có done (status: generating) -> KHÔNG chuyển Stage 3, tiếp tục theo dõi; chỉ chuyển Stage 3 khi sự kiện done xuất hiện
+ok 326 - F09 Ca 1: Stream báo tiến độ 100% (4/4 câu) nhưng chưa có done (status: generating) -> KHÔNG chuyển Stage 3, tiếp tục theo dõi; chỉ chuyển Stage 3 khi sự kiện done xuất hiện
+  ---
+  duration_ms: 3221.3977
+  type: 'test'
+  ...
+# Subtest: F09 Ca 2: Snapshot phục hồi báo 100% nhưng session_status vẫn là generating -> KHÔNG chuyển Stage 3, tiếp tục theo dõi
+ok 327 - F09 Ca 2: Snapshot phục hồi báo 100% nhưng session_status vẫn là generating -> KHÔNG chuyển Stage 3, tiếp tục theo dõi
+  ---
+  duration_ms: 1629.5347
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage: hiển thị Recovery View và mã lỗi generation_error_code khi phiên ở trạng thái failed
+ok 328 - Stage2ConfigPage: hiển thị Recovery View và mã lỗi generation_error_code khi phiên ở trạng thái failed
+  ---
+  duration_ms: 3.7527
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage: bấm Thử lại tiến trình sinh đề khi phiên failed gọi retryGeneration thành công
+ok 329 - Stage2ConfigPage: bấm Thử lại tiến trình sinh đề khi phiên failed gọi retryGeneration thành công
+  ---
+  duration_ms: 9.1961
+  type: 'test'
+  ...
+# Subtest: Stage2ConfigPage: bấm Thử lại tiến trình sinh đề khi máy chủ báo lỗi hiển thị thông báo lỗi
+ok 330 - Stage2ConfigPage: bấm Thử lại tiến trình sinh đề khi máy chủ báo lỗi hiển thị thông báo lỗi
+  ---
+  duration_ms: 5.8173
+  type: 'test'
+  ...
+# Subtest: F03: Stage2ConfigPage đọc generation_error_code từ fetchGenSnapshot khi session đang generating chuyển sang failed
+ok 331 - F03: Stage2ConfigPage đọc generation_error_code từ fetchGenSnapshot khi session đang generating chuyển sang failed
+  ---
+  duration_ms: 4.0673
+  type: 'test'
+  ...
+# Subtest: P2: generating → SSE onResync(failed) → recovery view with error code and retry action
+ok 332 - P2: generating → SSE onResync(failed) → recovery view with error code and retry action
+  ---
+  duration_ms: 12.8945
+  type: 'test'
+  ...
+# Subtest: P1: stale SSE error của session A resolve muộn sau khi chuyển sang session B không làm hỏng trạng thái session B
+ok 333 - P1: stale SSE error của session A resolve muộn sau khi chuyển sang session B không làm hỏng trạng thái session B
+  ---
+  duration_ms: 70.0614
+  type: 'test'
+  ...
+# Subtest: P2: lỗi kết nối SSE transport khi snapshot vẫn generating không được chuyển nhầm sang Recovery View failed
+ok 334 - P2: lỗi kết nối SSE transport khi snapshot vẫn generating không được chuyển nhầm sang Recovery View failed
+  ---
+  duration_ms: 5.3866
+  type: 'test'
+  ...
+# Subtest: W4-MVP-10: Deep-link Stage 2 khi phiên ở trạng thái reviewed/approved/exported khóa cấu hình và chuyển đúng đích
+ok 335 - W4-MVP-10: Deep-link Stage 2 khi phiên ở trạng thái reviewed/approved/exported khóa cấu hình và chuyển đúng đích
+  ---
+  duration_ms: 13.0635
+  type: 'test'
+  ...
+# Subtest: Issue 80: saved config survives startup error with backend details
+ok 336 - Issue 80: saved config survives startup error with backend details
+  ---
+  duration_ms: 10.8335
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC01 — SSE failure + snapshot generating: UI retains running state without error collapse
+ok 337 - PR \#78 D2 TC01 — SSE failure + snapshot generating: UI retains running state without error collapse
+  ---
+  duration_ms: 4.304
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC02 — SSE failure + snapshot generated: UI recovers 100% completion with Stage 3 button
+ok 338 - PR \#78 D2 TC02 — SSE failure + snapshot generated: UI recovers 100% completion with Stage 3 button
+  ---
+  duration_ms: 8.7887
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC03 — SSE failure + snapshot partial_generated: UI displays partial count and retains retry button
+ok 339 - PR \#78 D2 TC03 — SSE failure + snapshot partial_generated: UI displays partial count and retains retry button
+  ---
+  duration_ms: 12.5016
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC04 — Snapshot failed: UI renders failed screen and error code
+ok 340 - PR \#78 D2 TC04 — Snapshot failed: UI renders failed screen and error code
+  ---
+  duration_ms: 9.0562
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC05 — Snapshot GET fails, detail GET fallback succeeds with generated
+ok 341 - PR \#78 D2 TC05 — Snapshot GET fails, detail GET fallback succeeds with generated
+  ---
+  duration_ms: 19.6648
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC06 — Snapshot and detail both fail on SSE error: retains connection error without false failure
+ok 342 - PR \#78 D2 TC06 — Snapshot and detail both fail on SSE error: retains connection error without false failure
+  ---
+  duration_ms: 13.1898
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC07 — Stale SSE 60% does not overwrite durable terminal snapshot 100%
+ok 343 - PR \#78 D2 TC07 — Stale SSE 60% does not overwrite durable terminal snapshot 100%
+  ---
+  duration_ms: 6.7934
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC08 — Late snapshot from session A does not overwrite session B
+ok 344 - PR \#78 D2 TC08 — Late snapshot from session A does not overwrite session B
+  ---
+  duration_ms: 127.9732
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC09 — Retry after partial generation: re-enables SSE and clears terminal lock
+ok 345 - PR \#78 D2 TC09 — Retry after partial generation: re-enables SSE and clears terminal lock
+  ---
+  duration_ms: 8.1164
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC10 — F5 / initial load after generated: recovers completion without calling startGen or SSE
+ok 346 - PR \#78 D2 TC10 — F5 / initial load after generated: recovers completion without calling startGen or SSE
+  ---
+  duration_ms: 4.3987
+  type: 'test'
+  ...
+# Subtest: PR \#78 D2 TC11 — 100% progress but backend status is generating: UI continues monitoring and does not mark completed
+ok 347 - PR \#78 D2 TC11 — 100% progress but backend status is generating: UI continues monitoring and does not mark completed
+  ---
+  duration_ms: 5.2908
+  type: 'test'
+  ...
+# Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+# ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_starttransition.
+# ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_relativesplatpath.
+# Subtest: Stage3PreviewPage: Hiển thị trạng thái chờ khi đang tải dữ liệu
+ok 348 - Stage3PreviewPage: Hiển thị trạng thái chờ khi đang tải dữ liệu
+  ---
+  duration_ms: 58.871
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Xử lý lỗi 409 ERR_SHUFFLE_REQUIRED hiển thị thẻ Chờ chốt thứ tự, chỉ có 1 điều khiển shuffle_questions mặc định OFF và nút "Áp dụng & Xem trước"
+ok 349 - Stage3PreviewPage: Xử lý lỗi 409 ERR_SHUFFLE_REQUIRED hiển thị thẻ Chờ chốt thứ tự, chỉ có 1 điều khiển shuffle_questions mặc định OFF và nút "Áp dụng & Xem trước"
+  ---
+  duration_ms: 13.6711
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Tổ hợp 1 (OFF/OFF) - Bấm "Áp dụng & Xem trước" với mặc định false/false gửi PATCH false/false và POST shuffle, sau đó nạp lại bản xem trước (Golden Baseline)
+ok 350 - Stage3PreviewPage: Tổ hợp 1 (OFF/OFF) - Bấm "Áp dụng & Xem trước" với mặc định false/false gửi PATCH false/false và POST shuffle, sau đó nạp lại bản xem trước (Golden Baseline)
+  ---
+  duration_ms: 137.1094
+  type: 'test'
+  ...
+# Subtest: ISSUE-95: Phiên cũ có shuffle_options: true hiển thị thông báo chỉ đọc, không có checkbox đáp án và bảo toàn true khi bật shuffle_questions
+ok 351 - ISSUE-95: Phiên cũ có shuffle_options: true hiển thị thông báo chỉ đọc, không có checkbox đáp án và bảo toàn true khi bật shuffle_questions
+  ---
+  duration_ms: 95.3618
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Tổ hợp 2 (ON/OFF) - Chỉ bật checkbox câu hỏi rồi bấm "Áp dụng & Xem trước" gửi PATCH true/false và POST shuffle
+ok 352 - Stage3PreviewPage: Tổ hợp 2 (ON/OFF) - Chỉ bật checkbox câu hỏi rồi bấm "Áp dụng & Xem trước" gửi PATCH true/false và POST shuffle
+  ---
+  duration_ms: 91.2808
+  type: 'test'
+  ...
+# Subtest: ISSUE-95: Không đọc được shuffle_options đáng tin cậy phải khóa thao tác ghi và yêu cầu đối soát lại trước
+ok 353 - ISSUE-95: Không đọc được shuffle_options đáng tin cậy phải khóa thao tác ghi và yêu cầu đối soát lại trước
+  ---
+  duration_ms: 12.985
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Khôi phục cấu hình ordering_preferences đã lưu ở backend (ví dụ ON/OFF)
+ok 354 - Stage3PreviewPage: Khôi phục cấu hình ordering_preferences đã lưu ở backend (ví dụ ON/OFF)
+  ---
+  duration_ms: 67.0618
+  type: 'test'
+  ...
+# Subtest: ISSUE-95: Sửa shuffle_questions trên phiên cũ không làm ghi đè shuffle_options: true đã lưu
+ok 355 - ISSUE-95: Sửa shuffle_questions trên phiên cũ không làm ghi đè shuffle_options: true đã lưu
+  ---
+  duration_ms: 54.1
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Khi phiên bị khóa (approved/exported), các tùy chọn xáo trộn và nút áp dụng đều bị vô hiệu hóa (disabled)
+ok 356 - Stage3PreviewPage: Khi phiên bị khóa (approved/exported), các tùy chọn xáo trộn và nút áp dụng đều bị vô hiệu hóa (disabled)
+  ---
+  duration_ms: 8.6431
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Bấm nút "Quay lại duyệt từng câu" điều hướng về /session/:id/stage3
+ok 357 - Stage3PreviewPage: Bấm nút "Quay lại duyệt từng câu" điều hướng về /session/:id/stage3
+  ---
+  duration_ms: 51.9116
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Hiển thị đầy đủ danh sách mã đề, câu hỏi, phương án, đáp án đúng và lời giải
+ok 358 - Stage3PreviewPage: Hiển thị đầy đủ danh sách mã đề, câu hỏi, phương án, đáp án đúng và lời giải
+  ---
+  duration_ms: 130.8694
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Chuyển đổi giữa các Tab mã đề hiển thị đúng nội dung của mã đề tương ứng
+ok 359 - Stage3PreviewPage: Chuyển đổi giữa các Tab mã đề hiển thị đúng nội dung của mã đề tương ứng
+  ---
+  duration_ms: 106.3511
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Bấm Tab "Ma trận đáp án đối soát" hiển thị bảng ma trận chính xác
+ok 360 - Stage3PreviewPage: Bấm Tab "Ma trận đáp án đối soát" hiển thị bảng ma trận chính xác
+  ---
+  duration_ms: 140.6758
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Bấm "Phê duyệt & Khóa đề" mở modal xác nhận với cảnh báo Kiểm tra kỹ trước khi xác nhận.
+ok 361 - Stage3PreviewPage: Bấm "Phê duyệt & Khóa đề" mở modal xác nhận với cảnh báo Kiểm tra kỹ trước khi xác nhận.
+  ---
+  duration_ms: 181.3952
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Xác nhận phê duyệt trong modal gọi POST /finalize/approve và điều hướng sang /session/:id/export
+ok 362 - Stage3PreviewPage: Xác nhận phê duyệt trong modal gọi POST /finalize/approve và điều hướng sang /session/:id/export
+  ---
+  duration_ms: 142.9805
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Khi tải phiên đã ở trạng thái approved hiển thị badge khóa, banner và mở khóa các nút tới Export
+ok 363 - Stage3PreviewPage: Khi tải phiên đã ở trạng thái approved hiển thị badge khóa, banner và mở khóa các nút tới Export
+  ---
+  duration_ms: 119.152
+  type: 'test'
+  ...
+# Subtest: Stage3PreviewPage: Hiển thị thông báo lỗi mạng và nút "Thử lại"
+ok 364 - Stage3PreviewPage: Hiển thị thông báo lỗi mạng và nút "Thử lại"
+  ---
+  duration_ms: 55.8203
+  type: 'test'
+  ...
+# Subtest: F01 & F02: Không render nút "Xáo trộn lại" và chỉ cho phép approve khi preview đã tải thành công
+ok 365 - F01 & F02: Không render nút "Xáo trộn lại" và chỉ cho phép approve khi preview đã tải thành công
+  ---
+  duration_ms: 56.888
+  type: 'test'
+  ...
+# Subtest: F02: Khi GET preview lỗi (ví dụ lỗi mạng), nút approve không được hiển thị
+ok 366 - F02: Khi GET preview lỗi (ví dụ lỗi mạng), nút approve không được hiển thị
+  ---
+  duration_ms: 4.9199
+  type: 'test'
+  ...
+# Subtest: F03: Khi GET preview trả HTTP 409 khác mã ERR_SHUFFLE_REQUIRED, không kích hoạt needsShuffle
+ok 367 - F03: Khi GET preview trả HTTP 409 khác mã ERR_SHUFFLE_REQUIRED, không kích hoạt needsShuffle
+  ---
+  duration_ms: 5.2248
+  type: 'test'
+  ...
+# Subtest: F04: Chuyển đổi giữa các tab không gọi lại API GET preview
+ok 368 - F04: Chuyển đổi giữa các tab không gọi lại API GET preview
+  ---
+  duration_ms: 215.5726
+  type: 'test'
+  ...
+# Subtest: F05: Đổi sessionId từ A sang B, response trả về muộn của A không ghi đè dữ liệu của B
+ok 369 - F05: Đổi sessionId từ A sang B, response trả về muộn của A không ghi đè dữ liệu của B
+  ---
+  duration_ms: 21.1108
+  type: 'test'
+  ...
+# Subtest: R1: Đổi sessionId từ A sang B khi modal phê duyệt đang mở, modal phải tự động đóng và không cho phép approve nhầm B
+ok 370 - R1: Đổi sessionId từ A sang B khi modal phê duyệt đang mở, modal phải tự động đóng và không cho phép approve nhầm B
+  ---
+  duration_ms: 173.5458
+  type: 'test'
+  ...
+# Subtest: F02: Khi handleShuffle hoặc handleApprove của session A đang chạy dở, chuyển sang session B thì kết quả của A không tác động lên B
+ok 371 - F02: Khi handleShuffle hoặc handleApprove của session A đang chạy dở, chuyển sang session B thì kết quả của A không tác động lên B
+  ---
+  duration_ms: 12.3186
+  type: 'test'
+  ...
+# Subtest: R78-01: HTTP 500 preference failure blocks writes; retry restores ON/OFF
+ok 372 - R78-01: HTTP 500 preference failure blocks writes; retry restores ON/OFF
+  ---
+  duration_ms: 45.3528
+  type: 'test'
+  ...
+# Subtest: R78-01: network preference failure blocks writes; retry restores ON/OFF
+ok 373 - R78-01: network preference failure blocks writes; retry restores ON/OFF
+  ---
+  duration_ms: 40.3125
+  type: 'test'
+  ...
+# Subtest: R78-01: late preference response from A cannot change B
+ok 374 - R78-01: late preference response from A cannot change B
+  ---
+  duration_ms: 38.8269
+  type: 'test'
+  ...
+# Subtest: R78-01: late preference rejection from A cannot change B
+ok 375 - R78-01: late preference rejection from A cannot change B
+  ---
+  duration_ms: 38.8294
+  type: 'test'
+  ...
+# Subtest: R78-01: authoritative preferences in shuffle-required response avoid another GET
+ok 376 - R78-01: authoritative preferences in shuffle-required response avoid another GET
+  ---
+  duration_ms: 4.1267
+  type: 'test'
+  ...
+# Subtest: R78-01: preference rejection after unmount is ignored
+ok 377 - R78-01: preference rejection after unmount is ignored
+  ---
+  duration_ms: 2.6581
+  type: 'test'
+  ...
+# Subtest: F84-04-A: Approval commit nhưng response mất -> GET trả approved -> Kiểm tra trạng thái điều hướng tới Export và không POST lại
+ok 378 - F84-04-A: Approval commit nhưng response mất -> GET trả approved -> Kiểm tra trạng thái điều hướng tới Export và không POST lại
+  ---
+  duration_ms: 142.8191
+  type: 'test'
+  ...
+# Subtest: F84-04-B: Approval chưa thành công (GET trả reviewed) -> không điều hướng tới Export
+ok 379 - F84-04-B: Approval chưa thành công (GET trả reviewed) -> không điều hướng tới Export
+  ---
+  duration_ms: 174.1081
+  type: 'test'
+  ...
+# Subtest: F84-04-C: GET tiếp tục thất bại -> không làm mất trạng thái lỗi, cho phép thử lại
+ok 380 - F84-04-C: GET tiếp tục thất bại -> không làm mất trạng thái lỗi, cho phép thử lại
+  ---
+  duration_ms: 138.0064
+  type: 'test'
+  ...
+# Warning: An update to Stage3PreviewPage inside a test was not wrapped in act(...).
+# When testing, code that causes React state updates should be wrapped into act(...):
+# act(() => {
+#   /* fire events that update state */
+# });
+# /* assert on the output */
+# This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+#     at Stage3PreviewPage (file:///E:/HCMUS/Tu_duy_tinh_toan/project/isomorphic-exam-synthesizer/frontend/src/features/stage3-preview/Stage3PreviewPage.jsx:37:25)
+#     at RenderedRoute (E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\node_modules\\react-router\\dist\\umd\\react-router.development.js:535:7)
+#     at Routes (E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\node_modules\\react-router\\dist\\umd\\react-router.development.js:1269:7)
+#     at Router (E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\node_modules\\react-router\\dist\\umd\\react-router.development.js:1203:17)
+#     at MemoryRouter (E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\node_modules\\react-router\\dist\\umd\\react-router.development.js:1097:7)
+# Warning: An update to Stage3PreviewPage inside a test was not wrapped in act(...).
+# When testing, code that causes React state updates should be wrapped into act(...):
+# act(() => {
+#   /* fire events that update state */
+# });
+# /* assert on the output */
+# This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+#     at Stage3PreviewPage (file:///E:/HCMUS/Tu_duy_tinh_toan/project/isomorphic-exam-synthesizer/frontend/src/features/stage3-preview/Stage3PreviewPage.jsx:37:25)
+#     at RenderedRoute (E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\node_modules\\react-router\\dist\\umd\\react-router.development.js:535:7)
+#     at Routes (E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\node_modules\\react-router\\dist\\umd\\react-router.development.js:1269:7)
+#     at Router (E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\node_modules\\react-router\\dist\\umd\\react-router.development.js:1203:17)
+#     at MemoryRouter (E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\node_modules\\react-router\\dist\\umd\\react-router.development.js:1097:7)
+# Subtest: F84-04-D: Session switching bỏ qua response cũ khi đối soát
+ok 381 - F84-04-D: Session switching bỏ qua response cũ khi đối soát
+  ---
+  duration_ms: 175.2162
+  type: 'test'
+  ...
+# Subtest: F84-05: Student Mode DOM isolation — không có badge-correct, lời giải hoặc bảng đáp án trong DOM
+ok 382 - F84-05: Student Mode DOM isolation — không có badge-correct, lời giải hoặc bảng đáp án trong DOM
+  ---
+  duration_ms: 136.9573
+  type: 'test'
+  ...
+# Subtest: F91-04 / S86-A: GET ban đầu 409 ERR_SHUFFLE_REQUIRED; PATCH thành công; POST đã commit nhưng response timeout; GET đối soát trả 200 is_finalized=true => UI chuyển preview finalized; 1 PATCH, 1 POST, không lặp mutation
+ok 383 - F91-04 / S86-A: GET ban đầu 409 ERR_SHUFFLE_REQUIRED; PATCH thành công; POST đã commit nhưng response timeout; GET đối soát trả 200 is_finalized=true => UI chuyển preview finalized; 1 PATCH, 1 POST, không lặp mutation
+  ---
+  duration_ms: 37.4314
+  type: 'test'
+  ...
+# Subtest: F91-04 / S86-B: POST timeout và GET đối soát cũng 503 => UI hiển thị chưa xác định kết quả, có nút Kiểm tra trạng thái, không cho bấm PATCH/POST
+ok 384 - F91-04 / S86-B: POST timeout và GET đối soát cũng 503 => UI hiển thị chưa xác định kết quả, có nút Kiểm tra trạng thái, không cho bấm PATCH/POST
+  ---
+  duration_ms: 38.2519
+  type: 'test'
+  ...
+# Subtest: F91-04 / S86-C: POST trả lỗi, GET đối soát xác nhận 409 ERR_SHUFFLE_REQUIRED => cho phép retry, giữ đúng 2 flags, số mutations đúng
+ok 385 - F91-04 / S86-C: POST trả lỗi, GET đối soát xác nhận 409 ERR_SHUFFLE_REQUIRED => cho phép retry, giữ đúng 2 flags, số mutations đúng
+  ---
+  duration_ms: 42.4863
+  type: 'test'
+  ...
+# Subtest: F91-R04: successful shuffle keeps recovery read-only until reviewed preview loads
+ok 386 - F91-R04: successful shuffle keeps recovery read-only until reviewed preview loads
+  ---
+  duration_ms: 47.0175
+  type: 'test'
+  ...
+# Subtest: F91-R04: successful shuffle keeps recovery read-only until approved preview loads
+ok 387 - F91-R04: successful shuffle keeps recovery read-only until approved preview loads
+  ---
+  duration_ms: 47.9907
+  type: 'test'
+  ...
+# Subtest: F91-R04: late preview recovery for session A leaves session B unchanged
+ok 388 - F91-R04: late preview recovery for session A leaves session B unchanged
+  ---
+  duration_ms: 16.0232
+  type: 'test'
+  ...
+# Subtest: F91-04 / S86-D: late shuffle POST for session A leaves session B unchanged
+ok 389 - F91-04 / S86-D: late shuffle POST for session A leaves session B unchanged
+  ---
+  duration_ms: 8.9949
+  type: 'test'
+  ...
+# Subtest: F105-01: Cold-load / F5 phiên đã finalized (status reviewed, is_finalized=true) không có ordering_preferences trong preview snapshot vẫn gọi GET /sessions/:id và hiển thị readonly-shuffle-options-notice, không gửi PATCH/POST
+ok 390 - F105-01: Cold-load / F5 phiên đã finalized (status reviewed, is_finalized=true) không có ordering_preferences trong preview snapshot vẫn gọi GET /sessions/:id và hiển thị readonly-shuffle-options-notice, không gửi PATCH/POST
+  ---
+  duration_ms: 31.2686
+  type: 'test'
+  ...
+# Subtest: F105-01: Cold-load phiên đã approved (locked) với shuffle_options=true khôi phục readonly-shuffle-options-notice và khi GET /sessions/:id lỗi vẫn hiển thị preview an toàn, 0 PATCH/POST
+ok 391 - F105-01: Cold-load phiên đã approved (locked) với shuffle_options=true khôi phục readonly-shuffle-options-notice và khi GET /sessions/:id lỗi vẫn hiển thị preview an toàn, 0 PATCH/POST
+  ---
+  duration_ms: 76.8966
+  type: 'test'
+  ...
+# Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+# ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_starttransition.
+# ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_relativesplatpath.
+# Subtest: Stage3ReviewPage cảnh báo partial_generated, khóa xuất bản và phục hồi câu thiếu qua retry cấp phiên
+ok 392 - Stage3ReviewPage cảnh báo partial_generated, khóa xuất bản và phục hồi câu thiếu qua retry cấp phiên
+  ---
+  duration_ms: 183.7103
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage hiển thị đúng badge Cần thẩm định (Có cảnh báo) khi câu hỏi mang has_warning: true
+ok 393 - Stage3ReviewPage hiển thị đúng badge Cần thẩm định (Có cảnh báo) khi câu hỏi mang has_warning: true
+  ---
+  duration_ms: 16.3329
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage hiển thị trạng thái chờ đồng bộ khi phiên chưa có dữ liệu biến thể thay vì báo sai câu thiếu
+ok 394 - Stage3ReviewPage hiển thị trạng thái chờ đồng bộ khi phiên chưa có dữ liệu biến thể thay vì báo sai câu thiếu
+  ---
+  duration_ms: 8.0302
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage đối với phiên partial_generated nhưng API chưa nạp mảng variants: hiển thị trạng thái chờ đồng bộ, không kết luận câu đã lưu là chưa sinh
+ok 395 - Stage3ReviewPage đối với phiên partial_generated nhưng API chưa nạp mảng variants: hiển thị trạng thái chờ đồng bộ, không kết luận câu đã lưu là chưa sinh
+  ---
+  duration_ms: 6.847
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage nút Phê duyệt & Xuất bản đề bị khóa khi phiên hoàn tất, hiển thị rõ đang chờ tích hợp Stage 3
+ok 396 - Stage3ReviewPage nút Phê duyệt & Xuất bản đề bị khóa khi phiên hoàn tất, hiển thị rõ đang chờ tích hợp Stage 3
+  ---
+  duration_ms: 10.2443
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage chuyển phiên A -> B: phản hồi A về muộn không được ghi đè phiên B
+ok 397 - Stage3ReviewPage chuyển phiên A -> B: phản hồi A về muộn không được ghi đè phiên B
+  ---
+  duration_ms: 8.0803
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage hủy bỏ phản hồi khi unmount trong lúc tải
+ok 398 - Stage3ReviewPage hủy bỏ phản hồi khi unmount trong lúc tải
+  ---
+  duration_ms: 4.739
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: retry A thành công rồi chuyển B trước khi hết timer 1.2s phải giữ nguyên B, không kéo về A/stage2
+ok 399 - Stage3ReviewPage: retry A thành công rồi chuyển B trước khi hết timer 1.2s phải giữ nguyên B, không kéo về A/stage2
+  ---
+  duration_ms: 1494.7894
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: retry A thành công rồi chuyển A -> B -> A trước khi timer chạy, thao tác cũ của A không được điều hướng
+ok 400 - Stage3ReviewPage: retry A thành công rồi chuyển A -> B -> A trước khi timer chạy, thao tác cũ của A không được điều hướng
+  ---
+  duration_ms: 1560.8518
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: retry A thành công rồi unmount trước khi timer chạy không gây lỗi và không điều hướng
+ok 401 - Stage3ReviewPage: retry A thành công rồi unmount trước khi timer chạy không gây lỗi và không điều hướng
+  ---
+  duration_ms: 1427.5327
+  type: 'test'
+  ...
+# Warning: An update to MemoryRouter inside a test was not wrapped in act(...).
+# When testing, code that causes React state updates should be wrapped into act(...):
+# act(() => {
+#   /* fire events that update state */
+# });
+# /* assert on the output */
+# This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+#     at MemoryRouter (E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\node_modules\\react-router\\dist\\umd\\react-router.development.js:1097:7)
+# Subtest: Stage3ReviewPage: retry thông thường ở A không đổi phiên sẽ tự động điều hướng về /session/A/stage2 sau 1.2s
+ok 402 - Stage3ReviewPage: retry thông thường ở A không đổi phiên sẽ tự động điều hướng về /session/A/stage2 sau 1.2s
+  ---
+  duration_ms: 1453.4015
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: Bấm "Kiểm tra đáp án" mở SolutionDialog hiển thị 2 cột, đúng key, lời giải KaTeX và đúng 2 nút
+ok 403 - Stage3ReviewPage: Bấm "Kiểm tra đáp án" mở SolutionDialog hiển thị 2 cột, đúng key, lời giải KaTeX và đúng 2 nút
+  ---
+  duration_ms: 854.1723
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: Bấm "Duyệt biến thể" gọi accept API, chuyển sang "Đã duyệt" và tăng tiến độ ở thanh dưới cùng
+ok 404 - Stage3ReviewPage: Bấm "Duyệt biến thể" gọi accept API, chuyển sang "Đã duyệt" và tăng tiến độ ở thanh dưới cùng
+  ---
+  duration_ms: 294.5607
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: Bấm "Tạo lại" gọi reject API, giữ nguyên modal mở và hiển thị nội dung câu mới tạo
+ok 405 - Stage3ReviewPage: Bấm "Tạo lại" gọi reject API, giữ nguyên modal mở và hiển thị nội dung câu mới tạo
+  ---
+  duration_ms: 336.6912
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: Hiển thị đúng badge fallback "Không tạo được biến thể hợp lệ; đã giữ nguyên câu hỏi gốc"
+ok 406 - Stage3ReviewPage: Hiển thị đúng badge fallback "Không tạo được biến thể hợp lệ; đã giữ nguyên câu hỏi gốc"
+  ---
+  duration_ms: 60.3498
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: Bấm "Xem trước bộ đề" khi duyệt đủ 100% điều hướng tới /session/:id/stage3/preview
+ok 407 - Stage3ReviewPage: Bấm "Xem trước bộ đề" khi duyệt đủ 100% điều hướng tới /session/:id/stage3/preview
+  ---
+  duration_ms: 20.6342
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: Candidate bị fallback sau khi tạo lại thành công không còn hiển thị badge fallback
+ok 408 - Stage3ReviewPage: Candidate bị fallback sau khi tạo lại thành công không còn hiển thị badge fallback
+  ---
+  duration_ms: 133.624
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: Idempotency-Key được sinh và giữ nguyên khi retry accept/reject
+ok 409 - Stage3ReviewPage: Idempotency-Key được sinh và giữ nguyên khi retry accept/reject
+  ---
+  duration_ms: 144.8743
+  type: 'test'
+  ...
+# Subtest: Stage3ReviewPage: Chặn stale response của phiên cũ khi chuyển sang phiên mới
+ok 410 - Stage3ReviewPage: Chặn stale response của phiên cũ khi chuyển sang phiên mới
+  ---
+  duration_ms: 36.6355
+  type: 'test'
+  ...
+# Subtest: F01: Stage3ReviewPage tự động reset activeVersionTab về 1 khi chuyển sang phiên có ít mã đề hơn
+ok 411 - F01: Stage3ReviewPage tự động reset activeVersionTab về 1 khi chuyển sang phiên có ít mã đề hơn
+  ---
+  duration_ms: 18.8689
+  type: 'test'
+  ...
+# Subtest: F02: Khi API rejectAndRegenerate trả solution_md null, biến thể mới không được kế thừa solution_md của câu cũ bị từ chối
+ok 412 - F02: Khi API rejectAndRegenerate trả solution_md null, biến thể mới không được kế thừa solution_md của câu cũ bị từ chối
+  ---
+  duration_ms: 43.3814
+  type: 'test'
+  ...
+# Subtest: PR \#54 Contract: Initial load dựng đúng ma trận câu hỏi và ứng viên từ GET /review/snapshot
+ok 413 - PR \#54 Contract: Initial load dựng đúng ma trận câu hỏi và ứng viên từ GET /review/snapshot
+  ---
+  duration_ms: 85.2012
+  type: 'test'
+  ...
+# Subtest: PR \#54 Contract: Approved state hiển thị đúng trạng thái đã duyệt và gọi acceptQuestion với candidate.candidate_id
+ok 414 - PR \#54 Contract: Approved state hiển thị đúng trạng thái đã duyệt và gọi acceptQuestion với candidate.candidate_id
+  ---
+  duration_ms: 75.657
+  type: 'test'
+  ...
+# Subtest: PR \#54 Contract: Replacement sau khi regenerate gọi reject với candidate.candidate_id và refetch snapshot
+ok 415 - PR \#54 Contract: Replacement sau khi regenerate gọi reject với candidate.candidate_id và refetch snapshot
+  ---
+  duration_ms: 71.1163
+  type: 'test'
+  ...
+# Subtest: PR \#54 Contract: Missing slot (candidate: null) hiển thị trạng thái chưa sinh, không tính vào approvedCount
+ok 416 - PR \#54 Contract: Missing slot (candidate: null) hiển thị trạng thái chưa sinh, không tính vào approvedCount
+  ---
+  duration_ms: 26.359
+  type: 'test'
+  ...
+# Subtest: W4-MVP-10: Deep-link Stage 3 khi phiên ở trạng thái approved/exported khóa thao tác duyệt/tạo lại và điều hướng tới Export
+ok 417 - W4-MVP-10: Deep-link Stage 3 khi phiên ở trạng thái approved/exported khóa thao tác duyệt/tạo lại và điều hướng tới Export
+  ---
+  duration_ms: 87.9447
+  type: 'test'
+  ...
+# Subtest: F01: Deep-link Stage 3 nhận HTTP 423 ERR_SESSION_LOCKED xác nhận qua getSessionDetail và mở đường tới Export cho approved/exported
+ok 418 - F01: Deep-link Stage 3 nhận HTTP 423 ERR_SESSION_LOCKED xác nhận qua getSessionDetail và mở đường tới Export cho approved/exported
+  ---
+  duration_ms: 14.0651
+  type: 'test'
+  ...
+# Subtest: F01: Khi review/snapshot trả 423 nhưng getSessionDetail lỗi hoặc không phải approved/exported thì fallback về màn lỗi an toàn
+ok 419 - F01: Khi review/snapshot trả 423 nhưng getSessionDetail lỗi hoặc không phải approved/exported thì fallback về màn lỗi an toàn
+  ---
+  duration_ms: 9.8487
+  type: 'test'
+  ...
+# Subtest: F01: Response 423/getSessionDetail chậm của phiên A không ghi đè trạng thái khóa lên phiên B
+ok 420 - F01: Response 423/getSessionDetail chậm của phiên A không ghi đè trạng thái khóa lên phiên B
+  ---
+  duration_ms: 22.0019
+  type: 'test'
+  ...
+# Subtest: R78-02: warning indicators and all question positions stay reachable across versions
+ok 421 - R78-02: warning indicators and all question positions stay reachable across versions
+  ---
+  duration_ms: 146.4791
+  type: 'test'
+  ...
+# Subtest: R78-02: accept reconciled closes inspection and keeps the approved pair readable
+ok 422 - R78-02: accept reconciled closes inspection and keeps the approved pair readable
+  ---
+  duration_ms: 50.3254
+  type: 'test'
+  ...
+# Subtest: UX-08 & Identity: Revert button requires confirmation_id and job_snapshot_id, and mutation is blocked without authoritative ID
+ok 423 - UX-08 & Identity: Revert button requires confirmation_id and job_snapshot_id, and mutation is blocked without authoritative ID
+  ---
+  duration_ms: 45.1279
+  type: 'test'
+  ...
+# Subtest: UX-10: Deep link Stage 3 nhận HTTP 409 ERR_SHUFFLE_REQUIRED hiển thị nút chuyển sang Xem trước & Phê duyệt
+ok 424 - UX-10: Deep link Stage 3 nhận HTTP 409 ERR_SHUFFLE_REQUIRED hiển thị nút chuyển sang Xem trước & Phê duyệt
+  ---
+  duration_ms: 8.1779
+  type: 'test'
+  ...
+# Subtest: F84-01-A: partial_generated with read_only: true permits retry, blocks mutations, disables finalize, and hides export CTA
+ok 425 - F84-01-A: partial_generated with read_only: true permits retry, blocks mutations, disables finalize, and hides export CTA
+  ---
+  duration_ms: 43.5397
+  type: 'test'
+  ...
+# Subtest: F84-01-B: failed session with read_only: true is view-only, does not show export CTA or locked banner, and blocks mutations
+ok 426 - F84-01-B: failed session with read_only: true is view-only, does not show export CTA or locked banner, and blocks mutations
+  ---
+  duration_ms: 30.615
+  type: 'test'
+  ...
+# Subtest: F84-01-C: permanent lock for approved/exported sessions blocks all mutations and shows export CTA
+ok 427 - F84-01-C: permanent lock for approved/exported sessions blocks all mutations and shows export CTA
+  ---
+  duration_ms: 16.8168
+  type: 'test'
+  ...
+# Subtest: F84-03-B: 409 ERR_REVIEW_STATE_CONFLICT does NOT show Final Preview button with shuffled message
+ok 428 - F84-03-B: 409 ERR_REVIEW_STATE_CONFLICT does NOT show Final Preview button with shuffled message
+  ---
+  duration_ms: 5.0117
+  type: 'test'
+  ...
+# Subtest: F84-03-C: HTTP 409 with unknown error code is handled safely as general conflict
+ok 429 - F84-03-C: HTTP 409 with unknown error code is handled safely as general conflict
+  ---
+  duration_ms: 4.9176
+  type: 'test'
+  ...
+# Subtest: F84-03-D: HTTP 423 with approved/exported status routes to export
+ok 430 - F84-03-D: HTTP 423 with approved/exported status routes to export
+  ---
+  duration_ms: 5.9225
+  type: 'test'
+  ...
+# Subtest: Issue \#85: accept candidate A succeeds but refetch returns replacement candidate B pending => B remains pending, not approved
+ok 431 - Issue \#85: accept candidate A succeeds but refetch returns replacement candidate B pending => B remains pending, not approved
+  ---
+  duration_ms: 114.9038
+  type: 'test'
+  ...
+# Subtest: Task T3 / Issue \#85: Canonical review snapshot (versions[].slots[].candidate) tracks candidate identity accurately on refetch
+ok 432 - Task T3 / Issue \#85: Canonical review snapshot (versions[].slots[].candidate) tracks candidate identity accurately on refetch
+  ---
+  duration_ms: 143.7519
+  type: 'test'
+  ...
+# Subtest: ISSUE-95 Review UX: chọn câu trên navigator giữ trạng thái rõ và không tự mở lời giải
+ok 433 - ISSUE-95 Review UX: chọn câu trên navigator giữ trạng thái rõ và không tự mở lời giải
+  ---
+  duration_ms: 45.4989
+  type: 'test'
+  ...
+# Subtest: C2: nguồn luôn hiện, đổi mã giữ câu và chỉ render một biến thể, chọn câu không mở inspection
+ok 434 - C2: nguồn luôn hiện, đổi mã giữ câu và chỉ render một biến thể, chọn câu không mở inspection
+  ---
+  duration_ms: 59.4823
+  type: 'test'
+  ...
+# Subtest: C2: đổi mã giữ câu nguồn khi trạng thái cảnh báo khác nhau, không còn bộ lọc và note phụ
+ok 435 - C2: đổi mã giữ câu nguồn khi trạng thái cảnh báo khác nhau, không còn bộ lọc và note phụ
+  ---
+  duration_ms: 75.1055
+  type: 'test'
+  ...
+# Subtest: C2: tabs mã điều hướng bằng phím và giữ câu, không mở lời giải
+ok 436 - C2: tabs mã điều hướng bằng phím và giữ câu, không mở lời giải
+  ---
+  duration_ms: 55.6297
+  type: 'test'
+  ...
+# Subtest: UI109: khôi phục câu và mã đã chọn, bỏ qua filter lưu từ phiên bản cũ
+ok 437 - UI109: khôi phục câu và mã đã chọn, bỏ qua filter lưu từ phiên bản cũ
+  ---
+  duration_ms: 32.9113
+  type: 'test'
+  ...
+# Subtest: C2: thao tác đến cặp chưa duyệt tiếp theo ưu tiên cùng mã và bỏ qua ô thiếu
+ok 438 - C2: thao tác đến cặp chưa duyệt tiếp theo ưu tiên cùng mã và bỏ qua ô thiếu
+  ---
+  duration_ms: 50.6593
+  type: 'test'
+  ...
+# Subtest: C3: xác nhận tạo lại không gọi API khi hủy, busy khóa đóng, kết quả mới chưa duyệt
+ok 439 - C3: xác nhận tạo lại không gọi API khi hủy, busy khóa đóng, kết quả mới chưa duyệt
+  ---
+  duration_ms: 75.5261
+  type: 'test'
+  ...
+# Subtest: C3: accept đúng candidate đóng popup, đi câu trước mã sau và không tự chuyển S07
+ok 440 - C3: accept đúng candidate đóng popup, đi câu trước mã sau và không tự chuyển S07
+  ---
+  duration_ms: 247.1491
+  type: 'test'
+  ...
+# Subtest: C3: focus giữ trong popup, Escape trả focus về nút mở
+ok 441 - C3: focus giữ trong popup, Escape trả focus về nút mở
+  ---
+  duration_ms: 28.6645
+  type: 'test'
+  ...
+# Subtest: C5: popup chỉ xem giữ liên kết Markdown trong thứ tự Tab
+ok 442 - C5: popup chỉ xem giữ liên kết Markdown trong thứ tự Tab
+  ---
+  duration_ms: 36.5044
+  type: 'test'
+  ...
+# Subtest: R1: evidence và provenance không tự cấm Accept, warning vẫn hiển thị
+ok 443 - R1: evidence và provenance không tự cấm Accept, warning vẫn hiển thị
+  ---
+  duration_ms: 467.1725
+  type: 'test'
+  ...
+# Subtest: R1: đủ approval và snapshot editable thì warning/report không khóa Rà bộ đề
+ok 444 - R1: đủ approval và snapshot editable thì warning/report không khóa Rà bộ đề
+  ---
+  duration_ms: 22.1862
+  type: 'test'
+  ...
+# Subtest: C4a: accept thành công nhưng snapshot thất lạc thì giữ modal và khóa ghi đến khi đọc lại
+ok 445 - C4a: accept thành công nhưng snapshot thất lạc thì giữ modal và khóa ghi đến khi đọc lại
+  ---
+  duration_ms: 95.2794
+  type: 'test'
+  ...
+# (node:26348) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: C4a: toast giới hạn hai, chống trùng, dismiss và tự ẩn sau 5s
+ok 446 - C4a: toast giới hạn hai, chống trùng, dismiss và tự ẩn sau 5s
+  ---
+  duration_ms: 12.8244
+  type: 'test'
+  ...
+# Subtest: C2: chọn ô thiếu vẫn đọc được nguồn, key marker tách biệt với approval
+ok 447 - C2: chọn ô thiếu vẫn đọc được nguồn, key marker tách biệt với approval
+  ---
+  duration_ms: 31.0014
+  type: 'test'
+  ...
+# Subtest: Pending inline accept respects manual navigation, return=false
+ok 448 - Pending inline accept respects manual navigation, return=false
+  ---
+  duration_ms: 44.6013
+  type: 'test'
+  ...
+# Subtest: Pending inline accept respects manual navigation, return=true
+ok 449 - Pending inline accept respects manual navigation, return=true
+  ---
+  duration_ms: 56.145
+  type: 'test'
+  ...
+# Subtest: Reload reconciles regenerating once and rechecks on demand
+ok 450 - Reload reconciles regenerating once and rechecks on demand
+  ---
+  duration_ms: 23.4323
+  type: 'test'
+  ...
+# Subtest: A01-02/12 wraps within a version and skips missing slots at 4 × 20
+ok 451 - A01-02/12 wraps within a version and skips missing slots at 4 × 20
+  ---
+  duration_ms: 36.0284
+  type: 'test'
+  ...
+# Subtest: A01-14 lost accept response shows committed server state without moving
+ok 452 - A01-14 lost accept response shows committed server state without moving
+  ---
+  duration_ms: 24.7036
+  type: 'test'
+  ...
+# Subtest: F02 allows editing reasons and uses a new key after a pre-reservation failure
+ok 453 - F02 allows editing reasons and uses a new key after a pre-reservation failure
+  ---
+  duration_ms: 93.1717
+  type: 'test'
+  ...
+# Subtest: F05 keeps the original binding after a timeout and a pre-reservation retry failure
+ok 454 - F05 keeps the original binding after a timeout and a pre-reservation retry failure
+  ---
+  duration_ms: 150.9405
+  type: 'test'
+  ...
+# Subtest: A02-13 reject keeps key and reasons after timeout and retires terminal keys
+ok 455 - A02-13 reject keeps key and reasons after timeout and retires terminal keys
+  ---
+  duration_ms: 102.058
+  type: 'test'
+  ...
+# Subtest: A02-13 reject keeps key and reasons after lost response and retires terminal keys
+ok 456 - A02-13 reject keeps key and reasons after lost response and retires terminal keys
+  ---
+  duration_ms: 134.1116
+  type: 'test'
+  ...
+# Subtest: A02-13 reject keeps key and reasons after reservation uncertain and retires terminal keys
+ok 457 - A02-13 reject keeps key and reasons after reservation uncertain and retires terminal keys
+  ---
+  duration_ms: 131.8129
+  type: 'test'
+  ...
+# Subtest: A02-13 reject keeps key and reasons after active operation and retires terminal keys
+ok 458 - A02-13 reject keeps key and reasons after active operation and retires terminal keys
+  ---
+  duration_ms: 90.8789
+  type: 'test'
+  ...
+# Subtest: A01-13 older same-session read cannot undo a later confirmed accept
+ok 459 - A01-13 older same-session read cannot undo a later confirmed accept
+  ---
+  duration_ms: 56.6513
+  type: 'test'
+  ...
+# Subtest: A01-08 all slots approved still requires server readiness
+ok 460 - A01-08 all slots approved still requires server readiness
+  ---
+  duration_ms: 9.9861
+  type: 'test'
+  ...
+# Subtest: A01-07 refresh reads the current accepted, regenerated or reverted slot
+ok 461 - A01-07 refresh reads the current accepted, regenerated or reverted slot
+  ---
+  duration_ms: 45.2694
+  type: 'test'
+  ...
+# Subtest: A01-13 first visit cannot overwrite a new read after A to B to A
+ok 462 - A01-13 first visit cannot overwrite a new read after A to B to A
+  ---
+  duration_ms: 41.8542
+  type: 'test'
+  ...
+# Subtest: Q04 shuffle-only Review is read-only and keeps server-ready Preview available
+ok 463 - Q04 shuffle-only Review is read-only and keeps server-ready Preview available
+  ---
+  duration_ms: 44.8872
+  type: 'test'
+  ...
+# Subtest: Q04 AI-mode clone slot permits Accept and Revert without offering Reject
+ok 464 - Q04 AI-mode clone slot permits Accept and Revert without offering Reject
+  ---
+  duration_ms: 25.7867
+  type: 'test'
+  ...
+# ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_starttransition.
+# ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future\#v7_relativesplatpath.
+# Subtest: renders the private overview, chart values, fallback, and return link
+ok 465 - renders the private overview, chart values, fallback, and return link
+  ---
+  duration_ms: 57.5186
+  type: 'test'
+  ...
+# Subtest: reports loading, retries a failure, and shows real zeros for an empty account
+ok 466 - reports loading, retries a failure, and shows real zeros for an empty account
+  ---
+  duration_ms: 14.8734
+  type: 'test'
+  ...
+# Subtest: aborts stale account data and renders the new account
+ok 467 - aborts stale account data and renders the new account
+  ---
+  duration_ms: 12.7974
+  type: 'test'
+  ...
+# Subtest: offers a Dashboard entry and gates direct signed-out visits
+ok 468 - offers a Dashboard entry and gates direct signed-out visits
+  ---
+  duration_ms: 27.9957
+  type: 'test'
+  ...
+# Subtest: dynamically renders 10 status rows when unknown === 0, and omits incident banner when no errors
+ok 469 - dynamically renders 10 status rows when unknown === 0, and omits incident banner when no errors
+  ---
+  duration_ms: 8.0284
+  type: 'test'
+  ...
+# Subtest: satisfies a11y tap targets, renders static freshness label, and verifies no realtime indicators
+ok 470 - satisfies a11y tap targets, renders static freshness label, and verifies no realtime indicators
+  ---
+  duration_ms: 9.776
+  type: 'test'
+  ...
+# Subtest: empty account provides onboarding guidance and accessible dashboard link
+ok 471 - empty account provides onboarding guidance and accessible dashboard link
+  ---
+  duration_ms: 6.9752
+  type: 'test'
+  ...
+# Subtest: accurately displays 4 KPIs and full status distribution for 6-session fixture without misleading funnel (F102-01 regression)
+ok 472 - accurately displays 4 KPIs and full status distribution for 6-session fixture without misleading funnel (F102-01 regression)
+  ---
+  duration_ms: 11.3518
+  type: 'test'
+  ...
+# Subtest: handles large volume numbers with Vietnamese locale formatting and 4% bar clamp
+ok 473 - handles large volume numbers with Vietnamese locale formatting and 4% bar clamp
+  ---
+  duration_ms: 15.3676
+  type: 'test'
+  ...
+# Subtest: preserves WCAG semantic landmarks, headings, and accessible descriptions
+ok 474 - preserves WCAG semantic landmarks, headings, and accessible descriptions
+  ---
+  duration_ms: 13.089
+  type: 'test'
+  ...
+# Subtest: handles boundary condition: 100% of sessions in a single status bucket
+ok 475 - handles boundary condition: 100% of sessions in a single status bucket
+  ---
+  duration_ms: 11.3911
+  type: 'test'
+  ...
+# Subtest: handles incident alert when only unknown status sessions exist
+ok 476 - handles incident alert when only unknown status sessions exist
+  ---
+  duration_ms: 10.9047
+  type: 'test'
+  ...
+# Subtest: handles incident alert when only failed status sessions exist
+ok 477 - handles incident alert when only failed status sessions exist
+  ---
+  duration_ms: 15.3896
+  type: 'test'
+  ...
+# Subtest: useSSE thực hiện ticket handshake và khởi tạo kết nối EventSource an toàn
+ok 478 - useSSE thực hiện ticket handshake và khởi tạo kết nối EventSource an toàn
+  ---
+  duration_ms: 33.2039
+  type: 'test'
+  ...
+# Subtest: useSSE cập nhật tiến trình progress và trạng thái câu hỏi thời gian thực
+ok 479 - useSSE cập nhật tiến trình progress và trạng thái câu hỏi thời gian thực
+  ---
+  duration_ms: 18.9022
+  type: 'test'
+  ...
+# Subtest: useSSE xử lý sự kiện done: chuyển trạng thái completed, 100% và đóng kết nối
+ok 480 - useSSE xử lý sự kiện done: chuyển trạng thái completed, 100% và đóng kết nối
+  ---
+  duration_ms: 3.9625
+  type: 'test'
+  ...
+# Subtest: useSSE tự động xin ticket mới và mang theo last_event_id khi tái kết nối (P1.6)
+ok 481 - useSSE tự động xin ticket mới và mang theo last_event_id khi tái kết nối (P1.6)
+  ---
+  duration_ms: 1118.0319
+  type: 'test'
+  ...
+# Subtest: useSSE dọn dẹp tài nguyên khi unmount hoặc khi enabled = false
+ok 482 - useSSE dọn dẹp tài nguyên khi unmount hoặc khi enabled = false
+  ---
+  duration_ms: 3.4968
+  type: 'test'
+  ...
+# Subtest: useSSE hỗ trợ percent_complete và cập nhật trạng thái câu hỏi trực tiếp trong progress (TASK-207b)
+ok 483 - useSSE hỗ trợ percent_complete và cập nhật trạng thái câu hỏi trực tiếp trong progress (TASK-207b)
+  ---
+  duration_ms: 3.534
+  type: 'test'
+  ...
+# Subtest: useSSE phân biệt lỗi job (server error) với lỗi mạng: dừng kết nối và không reconnect vô tận
+ok 484 - useSSE phân biệt lỗi job (server error) với lỗi mạng: dừng kết nối và không reconnect vô tận
+  ---
+  duration_ms: 1218.2731
+  type: 'test'
+  ...
+# Subtest: useSSE cô lập phiên làm việc: huỷ kết nối và bỏ qua ticket trả muộn của phiên cũ khi đổi sang phiên mới
+ok 485 - useSSE cô lập phiên làm việc: huỷ kết nối và bỏ qua ticket trả muộn của phiên cũ khi đổi sang phiên mới
+  ---
+  duration_ms: 5.1784
+  type: 'test'
+  ...
+# Subtest: useSSE reset sạch sẽ trạng thái (progress, done, questionStatuses) khi đổi session
+ok 486 - useSSE reset sạch sẽ trạng thái (progress, done, questionStatuses) khi đổi session
+  ---
+  duration_ms: 7.5551
+  type: 'test'
+  ...
+# Subtest: useSSE đọc trường error_message từ payload sự kiện error theo đúng schema BE2
+ok 487 - useSSE đọc trường error_message từ payload sự kiện error theo đúng schema BE2
+  ---
+  duration_ms: 6.4189
+  type: 'test'
+  ...
+# Subtest: useSSE nhận diện session_status === partial_generated từ event done, giữ nguyên phần trăm thực tế và không ép lên 100%
+ok 488 - useSSE nhận diện session_status === partial_generated từ event done, giữ nguyên phần trăm thực tế và không ép lên 100%
+  ---
+  duration_ms: 4.968
+  type: 'test'
+  ...
+# Subtest: useSSE thông thường khi done với session_status === generated thì isPartial = false và percent = 100%
+ok 489 - useSSE thông thường khi done với session_status === generated thì isPartial = false và percent = 100%
+  ---
+  duration_ms: 4.6508
+  type: 'test'
+  ...
+# Subtest: useSSE manualReconnect giữ nguyên last_event_id khi kết nối lại hoặc sinh bù cùng phiên (kể cả khi lịch sử vượt 50 sự kiện)
+ok 490 - useSSE manualReconnect giữ nguyên last_event_id khi kết nối lại hoặc sinh bù cùng phiên (kể cả khi lịch sử vượt 50 sự kiện)
+  ---
+  duration_ms: 7.2419
+  type: 'test'
+  ...
+# Subtest: F04: useSSE xóa cursor và gọi onResync trước khi mở stream mới khi nhận ERR_EVENT_HISTORY_LOST trong stream
+ok 491 - F04: useSSE xóa cursor và gọi onResync trước khi mở stream mới khi nhận ERR_EVENT_HISTORY_LOST trong stream
+  ---
+  duration_ms: 706.808
+  type: 'test'
+  ...
+# Subtest: F04: useSSE xóa cursor và gọi onResync khi xin ticket gặp lỗi HTTP 409
+ok 492 - F04: useSSE xóa cursor và gọi onResync khi xin ticket gặp lỗi HTTP 409
+  ---
+  duration_ms: 1216.2597
+  type: 'test'
+  ...
+# Subtest: F04 Ca còn lỗi 2: EventSource báo lỗi chung trước onopen và ticket API vẫn hợp lệ thì FE thử nối lại từ mốc cũ, KHÔNG tải lại snapshot
+ok 493 - F04 Ca còn lỗi 2: EventSource báo lỗi chung trước onopen và ticket API vẫn hợp lệ thì FE thử nối lại từ mốc cũ, KHÔNG tải lại snapshot
+  ---
+  duration_ms: 3422.7948
+  type: 'test'
+  ...
+# Subtest: F04 Ca còn lỗi 2: Khi backend báo mất lịch sử (HTTP 409 / ERR_EVENT_HISTORY_LOST) trong ticket request, tải snapshot 1 lần và dùng mốc mới cho cả ticket và stream
+ok 494 - F04 Ca còn lỗi 2: Khi backend báo mất lịch sử (HTTP 409 / ERR_EVENT_HISTORY_LOST) trong ticket request, tải snapshot 1 lần và dùng mốc mới cho cả ticket và stream
+  ---
+  duration_ms: 2009.5932
+  type: 'test'
+  ...
+# Subtest: F04 Ca còn lỗi 1: Khi snapshot trả resume_after_event_id=72 và stream_epoch=epoch-2, hook bảo tồn cả hai mốc cho cả ticket và stream mới, không xóa về null
+ok 495 - F04 Ca còn lỗi 1: Khi snapshot trả resume_after_event_id=72 và stream_epoch=epoch-2, hook bảo tồn cả hai mốc cho cả ticket và stream mới, không xóa về null
+  ---
+  duration_ms: 4.8162
+  type: 'test'
+  ...
+# Subtest: F04: useSSE đảm bảo 1 sự kiện mất lịch sử có payload (ERR_EVENT_HISTORY_LOST) chỉ gọi onResync đúng 1 lần (Single-Flight)
+ok 496 - F04: useSSE đảm bảo 1 sự kiện mất lịch sử có payload (ERR_EVENT_HISTORY_LOST) chỉ gọi onResync đúng 1 lần (Single-Flight)
+  ---
+  duration_ms: 805.9006
+  type: 'test'
+  ...
+# Subtest: F06: Snapshot trả về muộn của phiên A khi đã chuyển sang phiên B bị hủy bỏ, không ghi đè tiến độ của phiên B
+ok 497 - F06: Snapshot trả về muộn của phiên A khi đã chuyển sang phiên B bị hủy bỏ, không ghi đè tiến độ của phiên B
+  ---
+  duration_ms: 108.6971
+  type: 'test'
+  ...
+# Subtest: F06 Ca còn lỗi: Bắt đầu tải snapshot ở A, chuyển A -> B -> A, snapshot của lượt A đầu tiên trả về muộn không được ghi đè vào lượt A thứ hai
+ok 498 - F06 Ca còn lỗi: Bắt đầu tải snapshot ở A, chuyển A -> B -> A, snapshot của lượt A đầu tiên trả về muộn không được ghi đè vào lượt A thứ hai
+  ---
+  duration_ms: 106.9499
+  type: 'test'
+  ...
+# Subtest: F07: Khi snapshot trả về status generated (100%), useSSE chuyển ngay sang completed và isDone mà không cần nối lại SSE
+ok 499 - F07: Khi snapshot trả về status generated (100%), useSSE chuyển ngay sang completed và isDone mà không cần nối lại SSE
+  ---
+  duration_ms: 203.4918
+  type: 'test'
+  ...
+# Subtest: F09: Khi snapshot trong triggerRecovery báo 100% nhưng session_status vẫn là generating -> KHÔNG đánh dấu completed/isDone, tiếp tục thử nối lại SSE
+ok 500 - F09: Khi snapshot trong triggerRecovery báo 100% nhưng session_status vẫn là generating -> KHÔNG đánh dấu completed/isDone, tiếp tục thử nối lại SSE
+  ---
+  duration_ms: 933.5329
+  type: 'test'
+  ...
+# Subtest: P2: useSSE triggerRecovery nhận snapshot failed thì chuyển ngay sang failed, gọi onError và không reconnect vô tận
+ok 501 - P2: useSSE triggerRecovery nhận snapshot failed thì chuyển ngay sang failed, gọi onError và không reconnect vô tận
+  ---
+  duration_ms: 932.4344
+  type: 'test'
+  ...
+# Subtest: PR \#78 C5: Ticket request trả về muộn sau khi enabled chuyển sang false không được mở EventSource
+ok 502 - PR \#78 C5: Ticket request trả về muộn sau khi enabled chuyển sang false không được mở EventSource
+  ---
+  duration_ms: 60.6949
+  type: 'test'
+  ...
+# Subtest: gắn token hiện tại và bỏ Authorization cũ khi không có phiên
+ok 503 - gắn token hiện tại và bỏ Authorization cũ khi không có phiên
+  ---
+  duration_ms: 6.7464
+  type: 'test'
+  ...
+# Subtest: reauth_required chặn request mới trước khi đọc SDK hoặc gửi HTTP
+ok 504 - reauth_required chặn request mới trước khi đọc SDK hoặc gửi HTTP
+  ---
+  duration_ms: 2.0467
+  type: 'test'
+  ...
+# Subtest: 401 refresh và retry bằng token mới
+ok 505 - 401 refresh và retry bằng token mới
+  ---
+  duration_ms: 1.8141
+  type: 'test'
+  ...
+# Subtest: 401 lần hai dừng, không tạo vòng lặp
+ok 506 - 401 lần hai dừng, không tạo vòng lặp
+  ---
+  duration_ms: 1.4232
+  type: 'test'
+  ...
+# Subtest: 401 khi chưa đăng nhập không refresh
+ok 507 - 401 khi chưa đăng nhập không refresh
+  ---
+  duration_ms: 0.7725
+  type: 'test'
+  ...
+# Subtest: 403 không refresh hoặc thay đổi phiên
+ok 508 - 403 không refresh hoặc thay đổi phiên
+  ---
+  duration_ms: 1.1297
+  type: 'test'
+  ...
+# Subtest: 500 không refresh hoặc thay đổi phiên
+ok 509 - 500 không refresh hoặc thay đổi phiên
+  ---
+  duration_ms: 1.0207
+  type: 'test'
+  ...
+# Subtest: lỗi mạng không refresh hoặc thay đổi phiên
+ok 510 - lỗi mạng không refresh hoặc thay đổi phiên
+  ---
+  duration_ms: 0.8778
+  type: 'test'
+  ...
+# Subtest: refresh lỗi không retry, lần sau vẫn có thể refresh lại
+ok 511 - refresh lỗi không retry, lần sau vẫn có thể refresh lại
+  ---
+  duration_ms: 2.2896
+  type: 'test'
+  ...
+# Subtest: refresh trả null session không retry
+ok 512 - refresh trả null session không retry
+  ---
+  duration_ms: 1.3471
+  type: 'test'
+  ...
+# Subtest: getSession trả hoặc throw lỗi hết phiên đều chặn trước HTTP
+ok 513 - getSession trả hoặc throw lỗi hết phiên đều chặn trước HTTP
+  ---
+  duration_ms: 1.278
+  type: 'test'
+  ...
+# Subtest: getSession lỗi tạm thời giữ phiên và không gửi HTTP
+ok 514 - getSession lỗi tạm thời giữ phiên và không gửi HTTP
+  ---
+  duration_ms: 1.3495
+  type: 'test'
+  ...
+# Subtest: refresh token bị thu hồi tự yêu cầu đăng nhập lại và chặn token lặp
+ok 515 - refresh token bị thu hồi tự yêu cầu đăng nhập lại và chặn token lặp
+  ---
+  duration_ms: 2.1533
+  type: 'test'
+  ...
+# Subtest: refresh lỗi dịch vụ tạm thời giữ nguyên phiên và version
+ok 516 - refresh lỗi dịch vụ tạm thời giữ nguyên phiên và version
+  ---
+  duration_ms: 1.3144
+  type: 'test'
+  ...
+# Subtest: lỗi getSession của token cũ không khóa token mới cùng tài khoản
+ok 517 - lỗi getSession của token cũ không khóa token mới cùng tài khoản
+  ---
+  duration_ms: 1.1417
+  type: 'test'
+  ...
+# Subtest: lỗi refresh hết phiên đến trễ không tác động sau new-token
+ok 518 - lỗi refresh hết phiên đến trễ không tác động sau new-token
+  ---
+  duration_ms: 0.9983
+  type: 'test'
+  ...
+# Subtest: lỗi refresh hết phiên đến trễ không tác động sau switch
+ok 519 - lỗi refresh hết phiên đến trễ không tác động sau switch
+  ---
+  duration_ms: 0.5422
+  type: 'test'
+  ...
+# Subtest: lỗi refresh hết phiên đến trễ không tác động sau logout
+ok 520 - lỗi refresh hết phiên đến trễ không tác động sau logout
+  ---
+  duration_ms: 0.7207
+  type: 'test'
+  ...
+# Subtest: 401 ở retry cũ không khóa token vừa được cập nhật
+ok 521 - 401 ở retry cũ không khóa token vừa được cập nhật
+  ---
+  duration_ms: 1.0669
+  type: 'test'
+  ...
+# Subtest: hai 401 đồng thời dùng chung một lần refresh
+ok 522 - hai 401 đồng thời dùng chung một lần refresh
+  ---
+  duration_ms: 23.1194
+  type: 'test'
+  ...
+# Subtest: bỏ response 200 cũ sau switch
+ok 523 - bỏ response 200 cũ sau switch
+  ---
+  duration_ms: 0.8753
+  type: 'test'
+  ...
+# Subtest: bỏ response 200 cũ sau logout
+ok 524 - bỏ response 200 cũ sau logout
+  ---
+  duration_ms: 0.4618
+  type: 'test'
+  ...
+# Subtest: bỏ response 401 cũ sau switch
+ok 525 - bỏ response 401 cũ sau switch
+  ---
+  duration_ms: 0.7132
+  type: 'test'
+  ...
+# Subtest: bỏ response 401 cũ sau logout
+ok 526 - bỏ response 401 cũ sau logout
+  ---
+  duration_ms: 0.5716
+  type: 'test'
+  ...
+# Subtest: 401 trễ dùng token đã refresh sẵn, không refresh thêm
+ok 527 - 401 trễ dùng token đã refresh sẵn, không refresh thêm
+  ---
+  duration_ms: 0.8795
+  type: 'test'
+  ...
+# Subtest: đổi tài khoản khi đang refresh không replay request của A bằng token B
+ok 528 - đổi tài khoản khi đang refresh không replay request của A bằng token B
+  ---
+  duration_ms: 0.8639
+  type: 'test'
+  ...
+# Subtest: nhận diện các mã lỗi phiên không còn hợp lệ
+ok 529 - nhận diện các mã lỗi phiên không còn hợp lệ
+  ---
+  duration_ms: 1.3104
+  type: 'test'
+  ...
+# Subtest: thiếu phiên Auth được nhận diện là expired
+ok 530 - thiếu phiên Auth được nhận diện là expired
+  ---
+  duration_ms: 0.347
+  type: 'test'
+  ...
+# Subtest: lỗi kết nối hoặc dịch vụ có thể thử lại là temporary
+ok 531 - lỗi kết nối hoặc dịch vụ có thể thử lại là temporary
+  ---
+  duration_ms: 0.3752
+  type: 'test'
+  ...
+# Subtest: HTTP 401 hoặc 403 từ backend không tự bị coi là hết phiên
+ok 532 - HTTP 401 hoặc 403 từ backend không tự bị coi là hết phiên
+  ---
+  duration_ms: 0.3547
+  type: 'test'
+  ...
+# Subtest: lỗi chưa xác định không tự bị coi là hết phiên
+ok 533 - lỗi chưa xác định không tự bị coi là hết phiên
+  ---
+  duration_ms: 0.3671
+  type: 'test'
+  ...
+# Subtest: object chỉ có code không được coi là lỗi Supabase Auth
+ok 534 - object chỉ có code không được coi là lỗi Supabase Auth
+  ---
+  duration_ms: 0.1562
+  type: 'test'
+  ...
+# Subtest: từ chối sessionId rỗng hoặc new trước khi gọi Auth/HTTP
+ok 535 - từ chối sessionId rỗng hoặc new trước khi gọi Auth/HTTP
+  ---
+  duration_ms: 4.1056
+  type: 'test'
+  ...
+# Subtest: getExportStatus mã hóa sessionId và đọc đúng state/metadata Q10
+ok 536 - getExportStatus mã hóa sessionId và đọc đúng state/metadata Q10
+  ---
+  duration_ms: 4.899
+  type: 'test'
+  ...
+# Subtest: getExportStatus hỗ trợ các trạng thái idle, preparing, failed
+ok 537 - getExportStatus hỗ trợ các trạng thái idle, preparing, failed
+  ---
+  duration_ms: 2.1711
+  type: 'test'
+  ...
+# Subtest: getExportStatus bác bỏ response thiếu trường hoặc metadata ready sai
+ok 538 - getExportStatus bác bỏ response thiếu trường hoặc metadata ready sai
+  ---
+  duration_ms: 3.8218
+  type: 'test'
+  ...
+# Subtest: triggerExport gửi empty body (undefined), dùng timeout 120s và nhận cả 200 ready / 202 preparing
+ok 539 - triggerExport gửi empty body (undefined), dùng timeout 120s và nhận cả 200 ready / 202 preparing
+  ---
+  duration_ms: 1.7554
+  type: 'test'
+  ...
+# Subtest: issueDownloadUrl gửi empty body, xác thực URL HTTPS + expires_at + expires_in
+ok 540 - issueDownloadUrl gửi empty body, xác thực URL HTTPS + expires_at + expires_in
+  ---
+  duration_ms: 4.3878
+  type: 'test'
+  ...
+# Subtest: AbortSignal và đổi account hủy request Export đang chờ
+ok 541 - AbortSignal và đổi account hủy request Export đang chờ
+  ---
+  duration_ms: 2.1651
+  type: 'test'
+  ...
+# Subtest: 401 trên exportService dùng refresh/retry chung tối đa một lần
+ok 542 - 401 trên exportService dùng refresh/retry chung tối đa một lần
+  ---
+  duration_ms: 1.7485
+  type: 'test'
+  ...
+# Subtest: text: đúng endpoint/Bearer/raw_text, giữ công thức và không đổi Auth/timeout
+ok 543 - text: đúng endpoint/Bearer/raw_text, giữ công thức và không đổi Auth/timeout
+  ---
+  duration_ms: 8.5265
+  type: 'test'
+  ...
+# Subtest: ID có ký tự đặc biệt được encode, không trở thành query/fragment
+ok 544 - ID có ký tự đặc biệt được encode, không trở thành query/fragment
+  ---
+  duration_ms: 1.5893
+  type: 'test'
+  ...
+# Subtest: text: biên100k Unicode codepoints sau Python strip, không JS.length hoặc normalize công thức
+ok 545 - text: biên100k Unicode codepoints sau Python strip, không JS.length hoặc normalize công thức
+  ---
+  duration_ms: 39.3358
+  type: 'test'
+  ...
+# Subtest: ID/text không hợp lệ bị chặn trước Auth/HTTP
+ok 546 - ID/text không hợp lệ bị chặn trước Auth/HTTP
+  ---
+  duration_ms: 9.4812
+  type: 'test'
+  ...
+# Subtest: file: multipart chỉ có file, giữ tên/bytes và chuyển tiếp signal/progress
+ok 547 - file: multipart chỉ có file, giữ tên/bytes và chuyển tiếp signal/progress
+  ---
+  duration_ms: 3.5926
+  type: 'test'
+  ...
+# Subtest: file: ba đuôi không phân biệt hoa/thường; đúng10MiB được gửi
+ok 548 - file: ba đuôi không phân biệt hoa/thường; đúng10MiB được gửi
+  ---
+  duration_ms: 10.4883
+  type: 'test'
+  ...
+# Subtest: file: PDF/sai đuôi/rỗng/quá10MiB và object giả bị chặn trước Auth/HTTP
+ok 549 - file: PDF/sai đuôi/rỗng/quá10MiB và object giả bị chặn trước Auth/HTTP
+  ---
+  duration_ms: 9.1241
+  type: 'test'
+  ...
+# Subtest: response: nhận số câu1–20, số thứ tự không liên tiếp, không sửa cảnh báo/solution
+ok 550 - response: nhận số câu1–20, số thứ tự không liên tiếp, không sửa cảnh báo/solution
+  ---
+  duration_ms: 1.1624
+  type: 'test'
+  ...
+# Subtest: text: response sai phiên/count/shape/ID/key không thành success và cần đối chiếu
+ok 551 - text: response sai phiên/count/shape/ID/key không thành success và cần đối chiếu
+  ---
+  duration_ms: 13.9729
+  type: 'test'
+  ...
+# Subtest: text: HTTP/network/timeout giữ nguyên cause/payload, không retry/logout
+ok 552 - text: HTTP/network/timeout giữ nguyên cause/payload, không retry/logout
+  ---
+  duration_ms: 10.4795
+  type: 'test'
+  ...
+# Subtest: text: signal hủy trước gửi hoặc trong request, không nhận kết quả muộn
+ok 553 - text: signal hủy trước gửi hoặc trong request, không nhận kết quả muộn
+  ---
+  duration_ms: 2.0914
+  type: 'test'
+  ...
+# Subtest: text: client bỏ response A khi account-b
+ok 554 - text: client bỏ response A khi account-b
+  ---
+  duration_ms: 1.3361
+  type: 'test'
+  ...
+# Subtest: text: client bỏ response A khi logout
+ok 555 - text: client bỏ response A khi logout
+  ---
+  duration_ms: 1.3546
+  type: 'test'
+  ...
+# Subtest: text: chỉ refresh/retry401 chung một lần, thất bại lại=false
+ok 556 - text: chỉ refresh/retry401 chung một lần, thất bại lại=false
+  ---
+  duration_ms: 2.6206
+  type: 'test'
+  ...
+# Subtest: text: chỉ refresh/retry401 chung một lần, thất bại lại=true
+ok 557 - text: chỉ refresh/retry401 chung một lần, thất bại lại=true
+  ---
+  duration_ms: 1.4077
+  type: 'test'
+  ...
+# Subtest: file: response sai phiên/count/shape/ID/key không thành success và cần đối chiếu
+ok 558 - file: response sai phiên/count/shape/ID/key không thành success và cần đối chiếu
+  ---
+  duration_ms: 28.5535
+  type: 'test'
+  ...
+# Subtest: file: HTTP/network/timeout giữ nguyên cause/payload, không retry/logout
+ok 559 - file: HTTP/network/timeout giữ nguyên cause/payload, không retry/logout
+  ---
+  duration_ms: 10.5666
+  type: 'test'
+  ...
+# Subtest: file: signal hủy trước gửi hoặc trong request, không nhận kết quả muộn
+ok 560 - file: signal hủy trước gửi hoặc trong request, không nhận kết quả muộn
+  ---
+  duration_ms: 1.4135
+  type: 'test'
+  ...
+# Subtest: file: client bỏ response A khi account-b
+ok 561 - file: client bỏ response A khi account-b
+  ---
+  duration_ms: 0.7
+  type: 'test'
+  ...
+# Subtest: file: client bỏ response A khi logout
+ok 562 - file: client bỏ response A khi logout
+  ---
+  duration_ms: 0.872
+  type: 'test'
+  ...
+# Subtest: file: chỉ refresh/retry401 chung một lần, thất bại lại=false
+ok 563 - file: chỉ refresh/retry401 chung một lần, thất bại lại=false
+  ---
+  duration_ms: 1.465
+  type: 'test'
+  ...
+# Subtest: file: chỉ refresh/retry401 chung một lần, thất bại lại=true
+ok 564 - file: chỉ refresh/retry401 chung một lần, thất bại lại=true
+  ---
+  duration_ms: 1.247
+  type: 'test'
+  ...
+# Subtest: nhân bản phiên thành công trả về đối tượng phiên mới ở trạng thái draft
+ok 565 - nhân bản phiên thành công trả về đối tượng phiên mới ở trạng thái draft
+  ---
+  duration_ms: 520.0824
+  type: 'test'
+  ...
+# Subtest: tự động cắt khoảng trắng thừa ở hai đầu tiêu đề
+ok 566 - tự động cắt khoảng trắng thừa ở hai đầu tiêu đề
+  ---
+  duration_ms: 505.5794
+  type: 'test'
+  ...
+# Subtest: từ chối nếu tiêu đề rỗng hoặc chỉ có khoảng trắng
+ok 567 - từ chối nếu tiêu đề rỗng hoặc chỉ có khoảng trắng
+  ---
+  duration_ms: 504.8063
+  type: 'test'
+  ...
+# Subtest: từ chối nếu thiếu ID phiên gốc
+ok 568 - từ chối nếu thiếu ID phiên gốc
+  ---
+  duration_ms: 513.5961
+  type: 'test'
+  ...
+# Subtest: mô phỏng lỗi khi tiêu đề chứa từ khóa error để phục vụ test UI
+ok 569 - mô phỏng lỗi khi tiêu đề chứa từ khóa error để phục vụ test UI
+  ---
+  duration_ms: 515.6396
+  type: 'test'
+  ...
+# Subtest: profile dùng đúng endpoint/token, trả dữ liệu trực tiếp và không ghi store
+ok 570 - profile dùng đúng endpoint/token, trả dữ liệu trực tiếp và không ghi store
+  ---
+  duration_ms: 7.4517
+  type: 'test'
+  ...
+# Subtest: profile thiếu ID/email hoặc bị bọc sai cấu trúc phải báo lỗi
+ok 571 - profile thiếu ID/email hoặc bị bọc sai cấu trúc phải báo lỗi
+  ---
+  duration_ms: 5.3389
+  type: 'test'
+  ...
+# Subtest: profile giữ nguyên lỗi HTTP/mạng để caller xử lý, không xóa phiên
+ok 572 - profile giữ nguyên lỗi HTTP/mạng để caller xử lý, không xóa phiên
+  ---
+  duration_ms: 4.1466
+  type: 'test'
+  ...
+# Subtest: signal đã hủy chặn profile trước khi gửi HTTP
+ok 573 - signal đã hủy chặn profile trước khi gửi HTTP
+  ---
+  duration_ms: 1.3157
+  type: 'test'
+  ...
+# Subtest: hủy profile đang tải không nhận kết quả đến sau
+ok 574 - hủy profile đang tải không nhận kết quả đến sau
+  ---
+  duration_ms: 1.4703
+  type: 'test'
+  ...
+# Subtest: đổi sang B khi đang tải profile A thì client chung bỏ kết quả A
+ok 575 - đổi sang B khi đang tải profile A thì client chung bỏ kết quả A
+  ---
+  duration_ms: 1.0744
+  type: 'test'
+  ...
+# Subtest: list mặc định đúng endpoint và giữ danh sách rỗng hợp lệ
+ok 576 - list mặc định đúng endpoint và giữ danh sách rỗng hợp lệ
+  ---
+  duration_ms: 9.6901
+  type: 'test'
+  ...
+# Subtest: Library status filter uses the existing server query and invalid filters never make a request
+ok 577 - Library status filter uses the existing server query and invalid filters never make a request
+  ---
+  duration_ms: 2.9279
+  type: 'test'
+  ...
+# Subtest: list dùng Bearer chung và giữ đủ metadata của trang có dữ liệu
+ok 578 - list dùng Bearer chung và giữ đủ metadata của trang có dữ liệu
+  ---
+  duration_ms: 1.9399
+  type: 'test'
+  ...
+# Subtest: trang vượt phạm vi vẫn giữ total để UI điều chỉnh trang, không báo sai dữ liệu
+ok 579 - trang vượt phạm vi vẫn giữ total để UI điều chỉnh trang, không báo sai dữ liệu
+  ---
+  duration_ms: 1.4608
+  type: 'test'
+  ...
+# Subtest: envelope sai hoặc metadata lệch không bị biến thành danh sách rỗng
+ok 580 - envelope sai hoặc metadata lệch không bị biến thành danh sách rỗng
+  ---
+  duration_ms: 7.874
+  type: 'test'
+  ...
+# Subtest: một dòng lỗi trong trang phải báo lỗi thay vì bỏ dòng hoặc trả rỗng
+ok 581 - một dòng lỗi trong trang phải báo lỗi thay vì bỏ dòng hoặc trả rỗng
+  ---
+  duration_ms: 2.72
+  type: 'test'
+  ...
+# Subtest: trang đầu vào không hợp lệ bị chặn trước Auth và HTTP
+ok 582 - trang đầu vào không hợp lệ bị chặn trước Auth và HTTP
+  ---
+  duration_ms: 1.0585
+  type: 'test'
+  ...
+# Subtest: lỗi quyền, giới hạn lượt, server và mạng giữ nguyên, không retry hoặc logout
+ok 583 - lỗi quyền, giới hạn lượt, server và mạng giữ nguyên, không retry hoặc logout
+  ---
+  duration_ms: 6.3445
+  type: 'test'
+  ...
+# Subtest: signal đã hủy chặn list trước đường truyền
+ok 584 - signal đã hủy chặn list trước đường truyền
+  ---
+  duration_ms: 2.0303
+  type: 'test'
+  ...
+# Subtest: hủy list đang chạy bỏ response đến muộn
+ok 585 - hủy list đang chạy bỏ response đến muộn
+  ---
+  duration_ms: 7.4265
+  type: 'test'
+  ...
+# Subtest: đổi tài khoản hoặc logout (account-b) bỏ list A đến muộn
+ok 586 - đổi tài khoản hoặc logout (account-b) bỏ list A đến muộn
+  ---
+  duration_ms: 1.2657
+  type: 'test'
+  ...
+# Subtest: đổi tài khoản hoặc logout (logout) bỏ list A đến muộn
+ok 587 - đổi tài khoản hoặc logout (logout) bỏ list A đến muộn
+  ---
+  duration_ms: 0.7465
+  type: 'test'
+  ...
+# Subtest: refresh cùng tài khoản trong lúc tải không hủy list hợp lệ
+ok 588 - refresh cùng tài khoản trong lúc tải không hủy list hợp lệ
+  ---
+  duration_ms: 0.7481
+  type: 'test'
+  ...
+# Subtest: clone gửi POST đúng ID/tên và Bearer, trả trực tiếp phiên mới HTTP 201
+ok 589 - clone gửi POST đúng ID/tên và Bearer, trả trực tiếp phiên mới HTTP 201
+  ---
+  duration_ms: 3.1543
+  type: 'test'
+  ...
+# Subtest: clone nhận tên 255 ký tự Unicode theo giới hạn backend
+ok 590 - clone nhận tên 255 ký tự Unicode theo giới hạn backend
+  ---
+  duration_ms: 0.9299
+  type: 'test'
+  ...
+# Subtest: clone chặn ID/tên không hợp lệ trước Auth và HTTP
+ok 591 - clone chặn ID/tên không hợp lệ trước Auth và HTTP
+  ---
+  duration_ms: 0.9646
+  type: 'test'
+  ...
+# Subtest: clone không nhận object lỗi/phiên gốc/sai trạng thái và không tự gửi lại
+ok 592 - clone không nhận object lỗi/phiên gốc/sai trạng thái và không tự gửi lại
+  ---
+  duration_ms: 3.3487
+  type: 'test'
+  ...
+# Subtest: clone lỗi HTTP/mạng/timeout giữ nguyên lỗi, không tự nhân bản lần nữa
+ok 593 - clone lỗi HTTP/mạng/timeout giữ nguyên lỗi, không tự nhân bản lần nữa
+  ---
+  duration_ms: 5.3788
+  type: 'test'
+  ...
+# Subtest: clone không trả kết quả A sau account-b, không gửi lại
+ok 594 - clone không trả kết quả A sau account-b, không gửi lại
+  ---
+  duration_ms: 1.1988
+  type: 'test'
+  ...
+# Subtest: clone không trả kết quả A sau logout, không gửi lại
+ok 595 - clone không trả kết quả A sau logout, không gửi lại
+  ---
+  duration_ms: 1.4693
+  type: 'test'
+  ...
+# Subtest: clone dùng refresh/retry 401 chung tối đa một lần (retry lỗi: false)
+ok 596 - clone dùng refresh/retry 401 chung tối đa một lần (retry lỗi: false)
+  ---
+  duration_ms: 2.3244
+  type: 'test'
+  ...
+# Subtest: clone dùng refresh/retry 401 chung tối đa một lần (retry lỗi: true)
+ok 597 - clone dùng refresh/retry 401 chung tối đa một lần (retry lỗi: true)
+  ---
+  duration_ms: 1.505
+  type: 'test'
+  ...
+# Subtest: create gửi metadata chuẩn, bỏ trường owner/status từ caller và trả phiên 201 trực tiếp
+ok 598 - create gửi metadata chuẩn, bỏ trường owner/status từ caller và trả phiên 201 trực tiếp
+  ---
+  duration_ms: 1.2048
+  type: 'test'
+  ...
+# Subtest: create giữ môn/lớp đã chọn và giới hạn Unicode theo backend
+ok 599 - create giữ môn/lớp đã chọn và giới hạn Unicode theo backend
+  ---
+  duration_ms: 0.7757
+  type: 'test'
+  ...
+# Subtest: create chặn metadata sai trước Auth/HTTP
+ok 600 - create chặn metadata sai trước Auth/HTTP
+  ---
+  duration_ms: 1.1729
+  type: 'test'
+  ...
+# Subtest: create response sai không được gửi lại vì server có thể đã tạo phiên
+ok 601 - create response sai không được gửi lại vì server có thể đã tạo phiên
+  ---
+  duration_ms: 2.4449
+  type: 'test'
+  ...
+# Subtest: detail chỉ GET đúng ID đã mã hóa, giữ metadata/nguồn/mã đề và không sửa store
+ok 602 - detail chỉ GET đúng ID đã mã hóa, giữ metadata/nguồn/mã đề và không sửa store
+  ---
+  duration_ms: 1.6614
+  type: 'test'
+  ...
+# Subtest: detail chấp nhận phiên rỗng và UUID khác kiểu viết hoa
+ok 603 - detail chấp nhận phiên rỗng và UUID khác kiểu viết hoa
+  ---
+  duration_ms: 0.8178
+  type: 'test'
+  ...
+# Subtest: detail chặn ID trống hoặc literal new trước Auth/HTTP
+ok 604 - detail chặn ID trống hoặc literal new trước Auth/HTTP
+  ---
+  duration_ms: 0.729
+  type: 'test'
+  ...
+# Subtest: detail không biến response thiếu nguồn/mã đề hoặc sai liên kết thành nguồn trống
+ok 605 - detail không biến response thiếu nguồn/mã đề hoặc sai liên kết thành nguồn trống
+  ---
+  duration_ms: 7.863
+  type: 'test'
+  ...
+# Subtest: create: lỗi HTTP/mạng/timeout không tự retry hoặc logout
+ok 606 - create: lỗi HTTP/mạng/timeout không tự retry hoặc logout
+  ---
+  duration_ms: 6.2195
+  type: 'test'
+  ...
+# Subtest: create: signal chặn trước gửi và bỏ phản hồi sau khi hủy
+ok 607 - create: signal chặn trước gửi và bỏ phản hồi sau khi hủy
+  ---
+  duration_ms: 1.6067
+  type: 'test'
+  ...
+# Subtest: create: bỏ kết quả cũ sau account-b
+ok 608 - create: bỏ kết quả cũ sau account-b
+  ---
+  duration_ms: 1.0627
+  type: 'test'
+  ...
+# Subtest: create: bỏ kết quả cũ sau logout
+ok 609 - create: bỏ kết quả cũ sau logout
+  ---
+  duration_ms: 0.6186
+  type: 'test'
+  ...
+# Subtest: create: 401 chỉ dùng refresh/retry chung một lần (false)
+ok 610 - create: 401 chỉ dùng refresh/retry chung một lần (false)
+  ---
+  duration_ms: 1.3761
+  type: 'test'
+  ...
+# Subtest: create: 401 chỉ dùng refresh/retry chung một lần (true)
+ok 611 - create: 401 chỉ dùng refresh/retry chung một lần (true)
+  ---
+  duration_ms: 1.1519
+  type: 'test'
+  ...
+# Subtest: detail: lỗi HTTP/mạng/timeout không tự retry hoặc logout
+ok 612 - detail: lỗi HTTP/mạng/timeout không tự retry hoặc logout
+  ---
+  duration_ms: 3.9221
+  type: 'test'
+  ...
+# Subtest: detail: signal chặn trước gửi và bỏ phản hồi sau khi hủy
+ok 613 - detail: signal chặn trước gửi và bỏ phản hồi sau khi hủy
+  ---
+  duration_ms: 1.0245
+  type: 'test'
+  ...
+# Subtest: detail: bỏ kết quả cũ sau account-b
+ok 614 - detail: bỏ kết quả cũ sau account-b
+  ---
+  duration_ms: 0.5522
+  type: 'test'
+  ...
+# Subtest: detail: bỏ kết quả cũ sau logout
+ok 615 - detail: bỏ kết quả cũ sau logout
+  ---
+  duration_ms: 0.4959
+  type: 'test'
+  ...
+# Subtest: detail: 401 chỉ dùng refresh/retry chung một lần (false)
+ok 616 - detail: 401 chỉ dùng refresh/retry chung một lần (false)
+  ---
+  duration_ms: 0.8046
+  type: 'test'
+  ...
+# Subtest: detail: 401 chỉ dùng refresh/retry chung một lần (true)
+ok 617 - detail: 401 chỉ dùng refresh/retry chung một lần (true)
+  ---
+  duration_ms: 0.9292
+  type: 'test'
+  ...
+# Subtest: confirm dùng revision đã xem, cùng UUID và signal; pending vẫn xác nhận thành công
+ok 618 - confirm dùng revision đã xem, cùng UUID và signal; pending vẫn xác nhận thành công
+  ---
+  duration_ms: 7.3562
+  type: 'test'
+  ...
+# Subtest: không gửi confirm khi thiếu hoặc sai revision/key
+ok 619 - không gửi confirm khi thiếu hoặc sai revision/key
+  ---
+  duration_ms: 1.2964
+  type: 'test'
+  ...
+# Subtest: response không chứng minh được confirm thì đánh dấu chưa rõ kết quả
+ok 620 - response không chứng minh được confirm thì đánh dấu chưa rõ kết quả
+  ---
+  duration_ms: 3.0851
+  type: 'test'
+  ...
+# Subtest: giữ nguyên HTTP/domain error và không tự retry lỗi mạng
+ok 621 - giữ nguyên HTTP/domain error và không tự retry lỗi mạng
+  ---
+  duration_ms: 9.2909
+  type: 'test'
+  ...
+# Subtest: đọc canonical artifact đúng phiên, phân biệt pending với ready không có mode
+ok 622 - đọc canonical artifact đúng phiên, phân biệt pending với ready không có mode
+  ---
+  duration_ms: 4.1062
+  type: 'test'
+  ...
+# Subtest: thử lại canonical artifact thành công (200 hoặc 202) và kiểm tra định dạng phản hồi
+ok 623 - thử lại canonical artifact thành công (200 hoặc 202) và kiểm tra định dạng phản hồi
+  ---
+  duration_ms: 3.9971
+  type: 'test'
+  ...
+# Subtest: session detail distinguishes an actual saved count from the progress default
+ok 624 - session detail distinguishes an actual saved count from the progress default
+  ---
+  duration_ms: 2.9692
+  type: 'test'
+  ...
+# Subtest: saveSessionConfig CHỈ gửi đúng tên trường theo contract 207a (không gửi num_versions/variation_modes)
+ok 625 - saveSessionConfig CHỈ gửi đúng tên trường theo contract 207a (không gửi num_versions/variation_modes)
+  ---
+  duration_ms: 1.5634
+  type: 'test'
+  ...
+# Subtest: fetchSessionDetail tính phần giao các chế độ Blueprint: chỉ bật is_available khi toàn bộ câu hỏi hỗ trợ
+ok 626 - fetchSessionDetail tính phần giao các chế độ Blueprint: chỉ bật is_available khi toàn bộ câu hỏi hỗ trợ
+  ---
+  duration_ms: 0.8329
+  type: 'test'
+  ...
+# Subtest: fetchSessionDetail bật is_available khi 100% câu hỏi trong đề đều hỗ trợ chế độ đó và giữ nguyên ID gốc NUMERICAL
+ok 627 - fetchSessionDetail bật is_available khi 100% câu hỏi trong đề đều hỗ trợ chế độ đó và giữ nguyên ID gốc NUMERICAL
+  ---
+  duration_ms: 0.3766
+  type: 'test'
+  ...
+# Subtest: startGeneration và requestEventTicket gọi đúng endpoint POST tương ứng
+ok 628 - startGeneration và requestEventTicket gọi đúng endpoint POST tương ứng
+  ---
+  duration_ms: 0.502
+  type: 'test'
+  ...
+# Subtest: retryGeneration gọi đúng endpoint POST /sessions/:id/retry-generation theo contract W2
+ok 629 - retryGeneration gọi đúng endpoint POST /sessions/:id/retry-generation theo contract W2
+  ---
+  duration_ms: 0.3388
+  type: 'test'
+  ...
+# Subtest: fetchSessionDetail phân biệt hoa/thường (case-sensitive) chính xác theo Policy 207a: NUMERICAL khác numerical
+ok 630 - fetchSessionDetail phân biệt hoa/thường (case-sensitive) chính xác theo Policy 207a: NUMERICAL khác numerical
+  ---
+  duration_ms: 0.5247
+  type: 'test'
+  ...
+# Subtest: saveSessionConfig gửi shuffle_options: true khi người dùng chọn xáo đáp án
+ok 631 - saveSessionConfig gửi shuffle_options: true khi người dùng chọn xáo đáp án
+  ---
+  duration_ms: 0.3356
+  type: 'test'
+  ...
+# Subtest: fetchSessionDetail đánh dấu is_ready: true và supported_modes: [] khi tất cả câu hỏi chỉ hỗ trợ NONE
+ok 632 - fetchSessionDetail đánh dấu is_ready: true và supported_modes: [] khi tất cả câu hỏi chỉ hỗ trợ NONE
+  ---
+  duration_ms: 2.3414
+  type: 'test'
+  ...
+# Subtest: fetchSessionDetail trả blueprint_summary: null khi có câu hỏi nguồn thiếu dữ liệu Blueprint
+ok 633 - fetchSessionDetail trả blueprint_summary: null khi có câu hỏi nguồn thiếu dữ liệu Blueprint
+  ---
+  duration_ms: 0.8495
+  type: 'test'
+  ...
+# Subtest: fetchSessionDetail tính fallback supported_modes từ source_questions nếu backend trả summary thiếu supported_modes (F02/PR32)
+ok 634 - fetchSessionDetail tính fallback supported_modes từ source_questions nếu backend trả summary thiếu supported_modes (F02/PR32)
+  ---
+  duration_ms: 0.6535
+  type: 'test'
+  ...
+# Subtest: fetchSessionDetail khôi phục snapshot tiến độ và bản đồ câu hỏi khi F5/reload phiên partial_generated
+ok 635 - fetchSessionDetail khôi phục snapshot tiến độ và bản đồ câu hỏi khi F5/reload phiên partial_generated
+  ---
+  duration_ms: 0.6016
+  type: 'test'
+  ...
+# Subtest: F01: fetchSessionDetail khóa is_ready và đặt supported_modes: null khi có blueprint_summary nhưng thiếu metadata modes (PR32)
+ok 636 - F01: fetchSessionDetail khóa is_ready và đặt supported_modes: null khi có blueprint_summary nhưng thiếu metadata modes (PR32)
+  ---
+  duration_ms: 0.2763
+  type: 'test'
+  ...
+# Subtest: F01: saveSessionConfig chuẩn hóa active_variation_modes loại bỏ NONE và gửi mảng rỗng []
+ok 637 - F01: saveSessionConfig chuẩn hóa active_variation_modes loại bỏ NONE và gửi mảng rỗng []
+  ---
+  duration_ms: 0.2672
+  type: 'test'
+  ...
+# Subtest: F02: fetchSessionDetail chuẩn hóa trường progress (percent_complete, completed_count) và dựng đủ lưới ô câu hỏi
+ok 638 - F02: fetchSessionDetail chuẩn hóa trường progress (percent_complete, completed_count) và dựng đủ lưới ô câu hỏi
+  ---
+  duration_ms: 0.8378
+  type: 'test'
+  ...
+# Subtest: F02: câu failed không làm tăng số completedCount và metadata mã đề rỗng không tạo progress 0/4
+ok 639 - F02: câu failed không làm tăng số completedCount và metadata mã đề rỗng không tạo progress 0/4
+  ---
+  duration_ms: 0.7543
+  type: 'test'
+  ...
+# Subtest: F04: requestEventTicket gửi query param last_event_id khi có cursor
+ok 640 - F04: requestEventTicket gửi query param last_event_id khi có cursor
+  ---
+  duration_ms: 0.4149
+  type: 'test'
+  ...
+# Subtest: fetchSessionDetail: khi session có generation_config thiếu ordering_preferences thì mặc định fallback false/false theo Issue \#45
+ok 641 - fetchSessionDetail: khi session có generation_config thiếu ordering_preferences thì mặc định fallback false/false theo Issue \#45
+  ---
+  duration_ms: 0.4942
+  type: 'test'
+  ...
+# Subtest: fetchFinalizePreview: ném lỗi nếu không truyền sessionId
+ok 642 - fetchFinalizePreview: ném lỗi nếu không truyền sessionId
+  ---
+  duration_ms: 3.0587
+  type: 'test'
+  ...
+# Subtest: fetchFinalizePreview: gọi đúng GET /sessions/:id/finalize/preview kèm Cache-Control no-store
+ok 643 - fetchFinalizePreview: gọi đúng GET /sessions/:id/finalize/preview kèm Cache-Control no-store
+  ---
+  duration_ms: 0.9476
+  type: 'test'
+  ...
+# Subtest: fetchFinalizePreview: xử lý lỗi 409 ERR_SHUFFLE_REQUIRED có gán status và errorCode
+ok 644 - fetchFinalizePreview: xử lý lỗi 409 ERR_SHUFFLE_REQUIRED có gán status và errorCode
+  ---
+  duration_ms: 0.6483
+  type: 'test'
+  ...
+# Subtest: fetchFinalizePreview: xử lý lỗi 423 ERR_SESSION_LOCKED khi phiên đã được phê duyệt
+ok 645 - fetchFinalizePreview: xử lý lỗi 423 ERR_SESSION_LOCKED khi phiên đã được phê duyệt
+  ---
+  duration_ms: 0.5501
+  type: 'test'
+  ...
+# Subtest: updateOrderingPreferences: gọi đúng PATCH /sessions/:id/ordering-preferences với strict boolean
+ok 646 - updateOrderingPreferences: gọi đúng PATCH /sessions/:id/ordering-preferences với strict boolean
+  ---
+  duration_ms: 0.4833
+  type: 'test'
+  ...
+# Subtest: updateOrderingPreferences: ném lỗi nếu không truyền sessionId
+ok 647 - updateOrderingPreferences: ném lỗi nếu không truyền sessionId
+  ---
+  duration_ms: 0.2908
+  type: 'test'
+  ...
+# Subtest: fetchOrderingPreferences: gọi đúng GET /sessions/:id và trả về ordering_preferences
+ok 648 - fetchOrderingPreferences: gọi đúng GET /sessions/:id và trả về ordering_preferences
+  ---
+  duration_ms: 1.2888
+  type: 'test'
+  ...
+# Subtest: fetchOrderingPreferences: defaults OFF/OFF only after successful GET without preferences
+ok 649 - fetchOrderingPreferences: defaults OFF/OFF only after successful GET without preferences
+  ---
+  duration_ms: 0.3005
+  type: 'test'
+  ...
+# Subtest: fetchOrderingPreferences: ném lỗi nếu không truyền sessionId
+ok 650 - fetchOrderingPreferences: ném lỗi nếu không truyền sessionId
+  ---
+  duration_ms: 0.7755
+  type: 'test'
+  ...
+# Subtest: triggerFinalizeShuffle: gọi đúng POST /sessions/:id/finalize/shuffle với body null
+ok 651 - triggerFinalizeShuffle: gọi đúng POST /sessions/:id/finalize/shuffle với body null
+  ---
+  duration_ms: 2.447
+  type: 'test'
+  ...
+# Subtest: executeFullShuffle: gọi PATCH preferences true/true trước rồi gọi POST shuffle
+ok 652 - executeFullShuffle: gọi PATCH preferences true/true trước rồi gọi POST shuffle
+  ---
+  duration_ms: 0.6027
+  type: 'test'
+  ...
+# Subtest: executeFinalizeShuffle: gọi PATCH preferences false/false cho luồng OFF/OFF baseline rồi gọi POST shuffle
+ok 653 - executeFinalizeShuffle: gọi PATCH preferences false/false cho luồng OFF/OFF baseline rồi gọi POST shuffle
+  ---
+  duration_ms: 0.3144
+  type: 'test'
+  ...
+# Subtest: triggerFinalizeApprove: gọi đúng POST /sessions/:id/finalize/approve
+ok 654 - triggerFinalizeApprove: gọi đúng POST /sessions/:id/finalize/approve
+  ---
+  duration_ms: 0.3172
+  type: 'test'
+  ...
+# Subtest: adaptPreviewSnapshot: sắp xếp questions theo question_no và chuẩn hóa answer_keys
+ok 655 - adaptPreviewSnapshot: sắp xếp questions theo question_no và chuẩn hóa answer_keys
+  ---
+  duration_ms: 0.2567
+  type: 'test'
+  ...
+# Subtest: adaptPreviewSnapshot: chuẩn hóa options từ object { A, B, C, D } sang mảng 4 phần tử
+ok 656 - adaptPreviewSnapshot: chuẩn hóa options từ object { A, B, C, D } sang mảng 4 phần tử
+  ---
+  duration_ms: 0.2671
+  type: 'test'
+  ...
+# Subtest: adaptPreviewSnapshot: trả về null khi input rỗng
+ok 657 - adaptPreviewSnapshot: trả về null khi input rỗng
+  ---
+  duration_ms: 0.1139
+  type: 'test'
+  ...
+# Subtest: F03: encodeURIComponent cho sessionId trên toàn bộ các endpoints trong service
+ok 658 - F03: encodeURIComponent cho sessionId trên toàn bộ các endpoints trong service
+  ---
+  duration_ms: 0.3929
+  type: 'test'
+  ...
+# Subtest: fetchOrderingPreferences: preserves original 500 error
+ok 659 - fetchOrderingPreferences: preserves original 500 error
+  ---
+  duration_ms: 0.2898
+  type: 'test'
+  ...
+# Subtest: fetchOrderingPreferences: preserves original network error
+ok 660 - fetchOrderingPreferences: preserves original network error
+  ---
+  duration_ms: 0.1318
+  type: 'test'
+  ...
+# Subtest: fetchOrderingPreferences: restores OFF/ON and authoritative session status
+ok 661 - fetchOrderingPreferences: restores OFF/ON and authoritative session status
+  ---
+  duration_ms: 0.3057
+  type: 'test'
+  ...
+# Subtest: ISSUE-95: fetchOrderingPreferences đánh dấu không đáng tin cậy khi thiếu hoặc sai kiểu shuffle_options
+ok 662 - ISSUE-95: fetchOrderingPreferences đánh dấu không đáng tin cậy khi thiếu hoặc sai kiểu shuffle_options
+  ---
+  duration_ms: 0.4524
+  type: 'test'
+  ...
+# Subtest: acceptQuestion gọi đúng POST /sessions/:id/questions/:qid/accept với Idempotency-Key
+ok 663 - acceptQuestion gọi đúng POST /sessions/:id/questions/:qid/accept với Idempotency-Key
+  ---
+  duration_ms: 1.7273
+  type: 'test'
+  ...
+# Subtest: rejectAndRegenerateQuestion gọi đúng POST /sessions/:id/questions/:qid/reject và nhận biến thể mới
+ok 664 - rejectAndRegenerateQuestion gọi đúng POST /sessions/:id/questions/:qid/reject và nhận biến thể mới
+  ---
+  duration_ms: 1.5671
+  type: 'test'
+  ...
+# Subtest: revertQuestion gọi đúng POST /sessions/:id/questions/:qid/revert với Idempotency-Key
+ok 665 - revertQuestion gọi đúng POST /sessions/:id/questions/:qid/revert với Idempotency-Key
+  ---
+  duration_ms: 0.4167
+  type: 'test'
+  ...
+# Subtest: fetchReviewProgress gọi đúng GET /sessions/:id/review/progress
+ok 666 - fetchReviewProgress gọi đúng GET /sessions/:id/review/progress
+  ---
+  duration_ms: 0.3769
+  type: 'test'
+  ...
+# Subtest: fetchReviewSnapshot gọi đúng GET /sessions/:id/review/snapshot với Cache-Control: no-store
+ok 667 - fetchReviewSnapshot gọi đúng GET /sessions/:id/review/snapshot với Cache-Control: no-store
+  ---
+  duration_ms: 0.5284
+  type: 'test'
+  ...
+# Subtest: fetchReviewSnapshot ném lỗi nếu không truyền sessionId
+ok 668 - fetchReviewSnapshot ném lỗi nếu không truyền sessionId
+  ---
+  duration_ms: 0.8591
+  type: 'test'
+  ...
+# Subtest: normalizeOptions chuẩn hóa mảng options sang dạng { A, B, C, D }
+ok 669 - normalizeOptions chuẩn hóa mảng options sang dạng { A, B, C, D }
+  ---
+  duration_ms: 0.3805
+  type: 'test'
+  ...
+# Subtest: adaptReviewSnapshot ánh xạ chính xác PR \#54 Review Snapshot contract
+ok 670 - adaptReviewSnapshot ánh xạ chính xác PR \#54 Review Snapshot contract
+  ---
+  duration_ms: 1.253
+  type: 'test'
+  ...
+# Subtest: adaptReviewSnapshot giữ nguyên format cũ nếu đã có exam_versions mà không có versions
+ok 671 - adaptReviewSnapshot giữ nguyên format cũ nếu đã có exam_versions mà không có versions
+  ---
+  duration_ms: 0.6261
+  type: 'test'
+  ...
+# Subtest: src\\test-loader.mjs
+ok 44 - src\\test-loader.mjs
+  ---
+  duration_ms: 173.864
+  type: 'test'
+  ...
+1..672
+# tests 687
+# suites 2
+# pass 687
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 106313.992
