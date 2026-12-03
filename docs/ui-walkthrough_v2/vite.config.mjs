@@ -23,6 +23,10 @@ export default defineConfig({
     enforce: 'pre',
     load(id) {
       const normalized = id.replace(/\\/g, '/');
+      if(normalized.endsWith('/assets/motion/s05-s06/ui-video-v001/motion.mp4?url'))
+        return 'export default "__EM_S05_VIDEO__";';
+      const s05Poster = normalized.match(/\/assets\/motion\/s05-s06\/ui-video-v001\/(poster-(?:start|still)\.webp)\?url$/);
+      if(s05Poster) return `export default "__EM_S05_POSTER_${s05Poster[1]}__";`;
       if(normalized.endsWith('/assets/motion/s03-s04/ui-video-v002/motion.mp4?url'))
         return 'export default "__EM_CONFIG_VIDEO__";';
       const match = normalized.match(/\/assets\/motion\/s03-s04\/ui-v001\/(pose-\d{4}\.webp)\?url$/);

@@ -3,6 +3,8 @@ export const S05_TIMING = Object.freeze({
   stepRunningMs: 2400,
   stepCompleteHoldMs: 720,
   stepFadeMs: 200,
+  waitingLongMinHoldMs: 3000,
+  mockReadinessDelayMs: 6000,
 });
 
 export const S05_SCRIPT_STEPS = Object.freeze([
@@ -24,6 +26,7 @@ export const S05_SCRIPT_STEPS = Object.freeze([
 ]);
 
 export const S05_COPY = Object.freeze({
+  headingBase: 'Mirroring',
   heading: 'Mirroring...',
   backLink: 'Quay về Thư viện đề',
   runningSample: 'Đang thế số thử',
@@ -149,4 +152,81 @@ export function createMockReadinessPayload(numVersions, questionCount) {
 
 export function isS05ReadinessSatisfied(readiness, scenario) {
   return Boolean(readiness && readiness.isReady === true && normalizeS05Scenario(scenario) !== 'error');
+}
+
+export function getS05StatusRows(state) {
+  if (!state) return [];
+  if (state.phase === 'error') {
+    return [
+      {
+        key: 'error',
+        phase: 'error',
+        message: state.message || S05_COPY.errorSample,
+        dotCount: 0,
+      },
+    ];
+  }
+
+  const clampedIndex = Math.max(0, Math.min(Number(state.stepIndex) || 0, S05_SCRIPT_STEPS.length));
+  const rows = [];
+
+  for (let i = 0; i < clampedIndex; i += 1) {
+    const step = S05_SCRIPT_STEPS[i];
+    if (step) {
+      rows.push({
+        key: step.id,
+        phase: 'step-complete',
+        message: step.complete,
+        dotCount: 0,
+      });
+    }
+  }
+
+  const currentStep = S05_SCRIPT_STEPS[clampedIndex];
+  if (currentStep) {
+    const isComplete = state.phase === 'step-complete';
+    rows.push({
+      key: currentStep.id,
+      phase: isComplete ? 'step-complete' : 'running',
+      message: isComplete ? currentStep.complete : (state.message || currentStep.running),
+      dotCount: isComplete ? 0 : state.dotCount,
+    });
+  } else if (state.phase === 'waiting-long') {
+    rows.push({
+      key: 'waiting-long',
+      phase: 'waiting-long',
+      message: state.message || S05_COPY.waitingLong,
+      dotCount: state.dotCount || 3,
+    });
+  }
+
+  return rows;
+}
+
+export function parseS05ReadyDelayMs(raw) {
+  if (raw === null || raw === undefined) return S05_TIMING.mockReadinessDelayMs;
+  const text = String(raw).trim().toLowerCase();
+  if (!text) return S05_TIMING.mockReadinessDelayMs;
+  if (text === 'off' || text === 'manual' || text === 'none' || text === 'false') {
+    return null;
+  }
+  const parsed = Number(text);
+  if (Number.isFinite(parsed) && parsed >= 0) {
+    return Math.floor(parsed);
+  }
+  return S05_TIMING.mockReadinessDelayMs;
+}
+
+export function canAutoTransitionToS06({
+  phase,
+  waitingLongHoldDone,
+  readiness,
+  scenario,
+  reducedMotion = false,
+}) {
+  if (!isS05ReadinessSatisfied(readiness, scenario)) return false;
+  const normalized = normalizeS05Scenario(scenario);
+  if (normalized !== 'script') return true;
+  if (reducedMotion) return true;
+  return phase === 'waiting-long' && Boolean(waitingLongHoldDone);
 }
