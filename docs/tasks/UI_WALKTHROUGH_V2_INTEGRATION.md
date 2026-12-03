@@ -1,5 +1,27 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## Quản lý nguồn prototype local-only — 03/12/2026
+
+User quyết định ngừng tracking `docs/ui-walkthrough_v2/` và bỏ các rule walkthrough
+khỏi `.gitignore` chung. Owner giữ bản đầy đủ local và cấu hình
+`/docs/ui-walkthrough_v2/` trong `.git/info/exclude` của clone riêng. Cleanup được
+đóng gói trên nhánh integration để review/merge vào `dev`; các mục lịch sử bên dưới
+vẫn giữ đúng nguồn/commit tại thời điểm triển khai.
+
+- Snapshot tham chiếu đã lưu: `feat/ui-walkthrough_v2@8b99578`, gồm runtime scene10s
+  ở `f53856b`. PREVIEW SHA256 `0624c400b606bd857ac50a4ba59c4bc955f7e1becdcc786470754a1317a69b00`.
+- Tích hợp tiếp theo copy có chọn lọc component/style/runtime từ snapshot local
+  vào `frontend/`, ghi nguồn/hash và kiểm product. Không merge nhánh prototype
+  để đồng bộ mẫu, không import media/source từ thư mục docs local trong build/CI.
+- Các trường `source` trong manifest product là provenance lịch sử; payload
+  frontend phải có sẵn trong Git và test integrity không phụ thuộc prototype local.
+- Xóa branch prototype sau khi giữ đủ copy/hash và Git bundle độc lập. Xóa ref
+  không xóa lịch sử commit. Không xóa source local hoặc rewrite history.
+- `.git/info/exclude` không được push; clone khác tự cấu hình nếu giữ prototype.
+  Tránh switch cùng checkout sang nhánh cũ còn tracking walkthrough, vì Git có
+  thể thay đổi file local dù đã exclude; dùng worktree riêng cho nhánh cũ.
+
+
 ## S05 Glass Mirroring — implementation local 03/12/2026
 
 User giao triển khai plan C1–C8. [Plan/checklist S05](UI_WALKTHROUGH_V2_S05_PLAN.md) và
