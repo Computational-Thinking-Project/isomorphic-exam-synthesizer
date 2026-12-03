@@ -32,7 +32,7 @@ MARKERS = {
 # The four square markers are symmetric, so on their own a sheet scanned upside down
 # looks the same. One solid bar under the top-right marker (6 mm gap) fixes the
 # orientation: the reader accepts the rotation that puts it there and nowhere else.
-ORIENTATION_MARKER = {"center_mm": (196.0, 30.0), "width_mm": 8.0, "height_mm": 12.0}
+ORIENTATION_MARKER: dict[str, Any] = {"center_mm": (196.0, 30.0), "width_mm": 8.0, "height_mm": 12.0}
 BUBBLE_RADIUS_MM = 2.4
 STUDENT_ID_DIGITS = 6
 EXAM_CODE_DIGITS = 3
