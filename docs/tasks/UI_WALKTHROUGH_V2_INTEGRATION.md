@@ -1,5 +1,13 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## Plan đồng bộ dev — 04/12/2026
+
+[Plan 7 checkpoint merge dev](UI_WALKTHROUGH_V2_DEV_SYNC_PLAN_20261204.md):
+integration `2ab90af` ahead59/behind43 so dev đã fetch `54ac517`. Bảy merge-tree
+mô phỏng không conflict, giữ nguyên tree frontend và walkthrough vẫn untracked.
+Backend/export/API có thay code cũ; tác động và files từng lượt được báo riêng
+trong plan. Chưa merge/commit/push hoặc chạy tests trên candidate từ lượt lập plan.
+
 ## Quản lý nguồn prototype local-only — 03/12/2026
 
 User quyết định ngừng tracking `docs/ui-walkthrough_v2/` và bỏ các rule walkthrough
