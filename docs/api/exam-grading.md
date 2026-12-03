@@ -50,8 +50,16 @@ Phiếu có lỗi trả `correct_count: null`. `issues` chứa các mục `{code
 | 422 | `ERR_GRADING_BATCH_INVALID` cho JSON sai cấu trúc, số trang lặp hoặc trường ngoài hợp đồng. |
 | 503 | Backend tạm thời không đọc được snapshot, hoặc dịch vụ xác thực không khả dụng. |
 
+## Pilot PDF theo mẫu EXT-03 v2
+
+Màn chấm PDF nhận một phiếu mỗi trang và dựa trên geometry `ext03-omr-a4-v2` sinh từ #135 tại `64d3e3a`. Pilot hỗ trợ lượt có chung số câu từ 1 đến 20 và mã công khai 101–999. Trước khi chấm, người dùng xác nhận tập phiếu thuộc lượt và đúng version/số câu. Nếu revision thay đổi, nạp lại PDF sau khi đối chiếu lượt.
+
+PDF.js và worker OpenCV đọc từng trang trên thiết bị. Chỉ gửi JSON theo cấu trúc POST phía trên, với `template_version=ext03-omr-a4-v2`. Mã và SBD vẫn là chuỗi. Preview là ảnh render lại tại chỗ. Trang không định vị được, thiếu hàng hoặc có hàng dư hiện ở trạng thái cần sửa hoặc scan lại. Chỉ có thể gửi chấm sau khi đã xử lý toàn bộ trang. Pilot giới hạn PDF 32 MiB, 100 trang, ảnh raster 8,8 triệu pixel/trang và độ phân giải danh nghĩa 200 ppi. Các thao tác tải tài liệu/tải trang, dựng ảnh và đọc bằng worker có giới hạn 30 giây mỗi thao tác. Đợt đọc có thể hủy. Các ngưỡng sẽ được đối chiếu trên bản in thật trước phát hành.
+
+Trên base có migration 030/031, grading yêu cầu lượt legacy đã backfill. Nếu lượt không có đúng một liên kết legacy của chủ sở hữu, GET/POST trả `409 ERR_GRADING_SNAPSHOT_UNSUPPORTED`. Reader dùng chung của Export vẫn là nguồn đáp án. Khi G3/G5 sẵn sàng, thay điều kiện chuyển tiếp này bằng phân loại và đọc snapshot dùng chung. Vite dev mở cả PDF và JSON. Build pilot chỉ mở PDF nếu đặt `VITE_PDF_GRADING_PILOT=true` lúc build.
+
 ## Thử luồng duyệt từ JSON
 
-Chạy frontend bằng `npm run dev`, đăng nhập, mở một lượt đã duyệt từ Thư viện đề và chọn **Chấm phiếu từ JSON** ở màn Xuất đề. Nhập [fixture JSON](../../backend/tests/exporter/fixtures/grading-batch.json). Để đối chiếu số câu đúng như ví dụ, dùng lượt test với đúng hai mã và đáp án nêu trên. Với lượt test khác, sửa mã và số câu trong JSON theo metadata GET.
+Chạy frontend bằng `npm run dev`, đăng nhập, mở một lượt đã duyệt từ Thư viện đề và chọn **Chấm phiếu** ở màn Xuất đề. Trong ô **Tệp JSON phiếu**, nhập [fixture JSON](../../backend/tests/exporter/fixtures/grading-batch.json). Để đối chiếu số câu đúng như ví dụ, dùng lượt test với đúng hai mã và đáp án nêu trên. Với lượt test khác, sửa mã và số câu trong JSON theo metadata GET.
 
 Đổi câu 2 của trang 1 thành D rồi chấm lại. Số câu đúng của trang 1 sẽ tăng từ 2 lên 3. Thử đặt hai SBD trùng nhau rồi chấm để quan sát cả hai trang bị khóa xuất. Sau khi sửa và chấm lại, CSV có đúng `student_id,correct_count`, sắp theo chuỗi SBD và giữ `001001`. Chọn kiểu Text cho cột SBD khi nhập CSV vào Excel.

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuthStore } from '../auth/authStore.js';
 import { exportPath } from '../../sessionPaths.js';
 import { api } from '../../services/api.js';
+import { pdfGradingEnabled, templateVersion } from './gradingConfig.js';
 import { choices, gradingCsv, markStatuses, maxBatchBytes, parseGradingBatch } from './gradingBatch.js';
 
 const fieldClass = 'rounded-lg border border-line bg-surface px-2 py-1 text-ink';
@@ -40,6 +41,24 @@ function GradingView({ sessionId }) {
   const [error, setError] = useState('');
   const gradingRequest = useRef(null);
   const fileVersion = useRef(0);
+  const pdfRequest = useRef(null);
+  const imageRequest = useRef(null);
+  const imageUrl = useRef(null);
+  const [source, setSource] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [progress, setProgress] = useState(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const counts = new Set(session?.versions.map(({ question_count }) => question_count));
+  const [questionCount] = counts;
+  const supportsPdf = counts.size === 1 && questionCount >= 1 && questionCount <= 20 &&
+    session.versions.every(({ code }) => /^[1-9][0-9]{2}$/.test(code) && code !== '100');
+
+  function releasePreview() {
+    imageRequest.current?.abort();
+    if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
+    imageUrl.current = null;
+    setPreview(null);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,6 +73,9 @@ function GradingView({ sessionId }) {
   useEffect(() => () => {
     gradingRequest.current?.abort();
     fileVersion.current += 1;
+    pdfRequest.current?.abort();
+    imageRequest.current?.abort();
+    if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
   }, []);
 
   function invalidateResult() {
@@ -64,12 +86,68 @@ function GradingView({ sessionId }) {
     setError('');
   }
 
+  function resetPdf() {
+    pdfRequest.current?.abort();
+    pdfRequest.current = null;
+    releasePreview();
+    setSource(null);
+    setProgress(null);
+    setConfirmed(false);
+    setBatch(null);
+    invalidateResult();
+  }
+
+  async function importPdf(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !supportsPdf) return;
+    fileVersion.current += 1;
+    resetPdf();
+    const controller = new AbortController();
+    pdfRequest.current = controller;
+    setProgress('Đang mở PDF…');
+    try {
+      const { readPdfBatch } = await import('./pdfBatch.js');
+      controller.signal.throwIfAborted();
+      const next = await readPdfBatch(file, questionCount, controller.signal, (done, total) => {
+        if (!controller.signal.aborted) setProgress(`Đã đọc ${done}/${total} trang`);
+      });
+      if (!controller.signal.aborted) {
+        setSource({ file, revision: session.revision });
+        setBatch(next);
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause.message || 'Không đọc được PDF.');
+    } finally {
+      if (pdfRequest.current === controller) {
+        pdfRequest.current = null;
+        setProgress(null);
+      }
+    }
+  }
+
+  async function showPreview(page) {
+    releasePreview();
+    const controller = new AbortController();
+    imageRequest.current = controller;
+    try {
+      const { renderPreview } = await import('./pdfBatch.js');
+      const blob = await renderPreview(source.file, page, controller.signal);
+      if (!controller.signal.aborted && blob) {
+        imageUrl.current = URL.createObjectURL(blob);
+        setPreview({ page, url: imageUrl.current });
+      }
+    } catch {
+      if (!controller.signal.aborted) setError('Không mở được ảnh xem trước.');
+    }
+  }
+
   async function importBatch(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     const version = ++fileVersion.current;
-    invalidateResult();
+    resetPdf();
     try {
       if (file.size > maxBatchBytes) throw new Error('File too large');
       const next = parseGradingBatch(await file.text());
@@ -91,8 +169,18 @@ function GradingView({ sessionId }) {
     }));
   }
 
+  const pdfReady = !source || (confirmed && supportsPdf && source.revision === session?.revision &&
+    batch?.pages.every(({ student_id, exam_code, answers }) => /^[0-9]{6}$/.test(student_id ?? '') &&
+      session.versions.some(({ code }) => code === exam_code) &&
+      answers.every(({ status }) => status !== 'INVALID' && status !== 'AMBIGUOUS')));
+
   async function grade() {
-    if (!batch || !session || gradingRequest.current) return;
+    if (!batch || !session || !pdfReady || gradingRequest.current) return;
+    const payload = JSON.stringify({ ...batch, revision: session.revision });
+    if (new TextEncoder().encode(payload).byteLength > maxBatchBytes) {
+      setError('Đợt chấm vượt 256 KiB. Hãy chia PDF thành các đợt nhỏ.');
+      return;
+    }
     const controller = new AbortController();
     gradingRequest.current = controller;
     setResult(null);
@@ -120,7 +208,7 @@ function GradingView({ sessionId }) {
     }
   }
 
-  const csv = gradingCsv(batch?.pages ?? [], result);
+  const csv = pdfReady ? gradingCsv(batch?.pages ?? [], result) : null;
   const results = new Map(result?.pages.map((page) => [page.page, page]));
   return (
     <main className="mx-auto max-w-4xl space-y-5 p-5 text-ink">
@@ -139,18 +227,36 @@ function GradingView({ sessionId }) {
       ) : <p role="status">Đang tải thông tin lượt…</p>)}
       {session && (
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex flex-wrap items-center gap-2">
-            Tệp JSON phiếu
-            <input type="file" accept=".json,application/json" onChange={importBatch} />
-          </label>
-          <button className={buttonClass} disabled={!batch || busy} onClick={grade}>
+          {pdfGradingEnabled && supportsPdf && (
+            <label className="flex flex-wrap items-center gap-2">
+              PDF phiếu đã scan
+              <input type="file" accept=".pdf,application/pdf" onChange={importPdf} />
+            </label>
+          )}
+          {pdfGradingEnabled && !supportsPdf && <p>PDF cần mã đề 101–999 và cùng số câu trên mọi mã, từ 1 đến 20.</p>}
+          {progress && <><p role="status">{progress}</p>
+            <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button></>}
+          {(import.meta.env?.DEV ?? true) && (
+            <label className="flex flex-wrap items-center gap-2">
+              Tệp JSON phiếu
+              <input type="file" accept=".json,application/json" onChange={importBatch} />
+            </label>
+          )}
+          {source && <label className="flex items-center gap-2">
+            <input type="checkbox" checked={confirmed} onChange={(event) => {
+              invalidateResult();
+              setConfirmed(event.target.checked);
+            }} />
+            Tôi đã đối chiếu tập phiếu thuộc lượt này, mẫu {templateVersion}, {questionCount} câu.
+          </label>}
+          {source && source.revision !== session.revision && <p>Revision đã đổi. Chọn lại PDF sau khi đối chiếu lượt.</p>}
+          <button className={buttonClass} disabled={!batch || !pdfReady || busy} onClick={grade}>
             {busy ? 'Đang chấm…' : 'Chấm đợt'}
           </button>
           <button className={buttonClass} disabled={!csv} onClick={() => csv && downloadCsv(csv)}>Xuất CSV</button>
           {batch && <button className={buttonClass} onClick={() => {
             fileVersion.current += 1;
-            invalidateResult();
-            setBatch(null);
+            resetPdf();
           }}>Đợt mới</button>}
         </div>
       )}
@@ -164,6 +270,11 @@ function GradingView({ sessionId }) {
                 ? `${graded.correct_count} câu đúng`
                 : graded ? 'Cần kiểm tra' : 'Chờ chấm'}
             </summary>
+            {source && <button className={buttonClass} onClick={() => showPreview(page.page)}>Xem trang scan</button>}
+            {preview?.page === page.page && <img src={preview.url} alt={`Ảnh scan trang ${page.page}`} />}
+            {source && (!page.student_id || !page.exam_code || page.answers.some(({ status }) =>
+              status === 'INVALID' || status === 'AMBIGUOUS')) &&
+              <p className="text-danger">Trang cần đối chiếu ảnh, sửa các ô chưa rõ hoặc scan lại.</p>}
             {graded?.issues.length > 0 && (
               <ul className="mt-2 list-disc pl-5 text-danger">
                 {graded.issues.map(({ code, question_no }, index) => (

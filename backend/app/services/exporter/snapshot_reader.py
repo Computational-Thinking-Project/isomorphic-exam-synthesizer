@@ -55,7 +55,9 @@ class ExportSnapshotReader:
         )
         return rows[0] if len(rows) == 1 else None
 
-    def load_rows(self, session_id: str, user_id: str) -> RawSnapshotRows:
+    def load_rows(
+        self, session_id: str, user_id: str, *, require_legacy_round: bool = False
+    ) -> RawSnapshotRows:
         """Return validated-by-the-builder raw rows for an owned, locked session."""
         try:
             canonical_id = str(UUID(session_id))
@@ -80,6 +82,23 @@ class ExportSnapshotReader:
             raise ReviewDomainException(
                 409, "ERR_INVALID_SESSION_STATE", "Phiên đề chưa được phê duyệt để xuất"
             )
+
+        if require_legacy_round:
+            links = _rows(
+                self.db.table("exam_bank_rounds")
+                .select("owner_id,is_legacy")
+                .eq("session_id", canonical_id)
+                .execute()
+            )
+            if (
+                len(links) != 1
+                or links[0].get("owner_id") != user_id
+                or links[0].get("is_legacy") is not True
+            ):
+                raise ReviewDomainException(
+                    409, "ERR_GRADING_SNAPSHOT_UNSUPPORTED",
+                    "Chưa thể chấm lượt này bằng bộ đọc snapshot hiện tại",
+                )
 
         configs = _rows(
             self.db.table("generation_configs")

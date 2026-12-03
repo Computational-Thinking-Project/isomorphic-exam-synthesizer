@@ -95,10 +95,18 @@ def test_duplicate_student_ids_and_invalid_print_positions(snapshot, sample_batc
     ]
 
 
+class GradingClient(Client):
+    def rows(self, name):
+        if name == "exam_bank_rounds":
+            return self.data["bank_links"]
+        return super().rows(name)
+
+
 @pytest.fixture
 async def grading_client(monkeypatch):
     rows = golden_rows()
-    db = Client(rows)
+    rows["bank_links"] = [{"session_id": SESSION_ID, "owner_id": OWNER_ID, "is_legacy": True}]
+    db = GradingClient(rows)
     user = CurrentUser(id=OWNER_ID, email="teacher@example.test", access_token="test")
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
     monkeypatch.setitem(app.dependency_overrides, get_user_db, lambda: db)
@@ -155,3 +163,13 @@ async def test_route_rejects_extra_fields_and_large_bodies(grading_client, sampl
     assert "001001" not in response.text
     assert (await client.post(ENDPOINT, content=b"x" * (256 * 1024 + 1))).status_code == 413
     assert db.calls == []
+
+
+async def test_pending_ext_reader_blocks_ext_and_unlinked_rounds(grading_client, sample_batch):
+    client, db, _ = grading_client
+    for links in ([{"session_id": SESSION_ID, "owner_id": OWNER_ID, "is_legacy": False}], []):
+        db.data["bank_links"] = links
+        for response in (await client.get(ENDPOINT), await client.post(ENDPOINT, json=sample_batch)):
+            assert response.status_code == 409
+            assert response.json()["error_code"] == "ERR_GRADING_SNAPSHOT_UNSUPPORTED"
+    assert set(db.calls) == {"exam_sessions", "exam_bank_rounds"}

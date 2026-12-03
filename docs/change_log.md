@@ -8,6 +8,16 @@ Ngày 30/11/2026. Đề xuất đã triển khai trên Draft PR #123, chờ revi
 
 ---
 
+## DEC-OMR-002 · Đọc PDF trên trình duyệt cho pilot #123
+
+Ngày 03/12/2026. Triển khai pilot cục bộ theo M2 của author, chờ review và nghiệm thu vật lý.
+
+- PDF.js 4.10.38 dựng ảnh từng trang. OpenCV.js 4.11.0 đọc geometry `ext03-omr-a4-v2` trong worker trình duyệt. Xem ảnh và hiệu chỉnh tại chỗ. API chấm chỉ nhận JSON theo hợp đồng hiện hành.
+- Pilot được bật trong Vite dev. Bản build chỉ mở màn PDF khi có `VITE_PDF_GRADING_PILOT=true`. Backend chỉ chấm lượt legacy có Bank link hợp lệ trong lúc chờ G3/G5.
+- Áp dụng cho màn chấm và điểm vào từ Export. Theo dõi bằng chứng và điều kiện I-EXT-04 trong M2. [Hợp đồng pilot](api/exam-grading.md#pilot-pdf-theo-mẫu-ext-03-v2) · [M2](tasks/automated-exam-grading.md)
+
+---
+
 ## EXT-03 — OMR chấm trên web thay TNMaker — 03/12/2026
 
 - Nhóm đổi sang chấm phiếu trực tiếp trên web theo #123. EXT-03 thiết kế phiếu A4 `ext03-omr-a4-v2` (#135; 4 điểm định vị, 1 thanh định hướng, SBD 6 số, mã đề 3 số, tối đa 20 câu) và giao thông số JSON cho bộ đọc; `omr_bubbles` vẫn đóng tới khi có lượt in/tô/scan thật. [M2 EXT-03](tasks/EXT-03.md#9-cập-nhật-0312)

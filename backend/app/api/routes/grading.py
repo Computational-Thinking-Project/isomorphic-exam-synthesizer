@@ -30,7 +30,9 @@ def load_grading_snapshot(db: Client, session_id: str, user_id: str) -> Approved
             get_service_role_client() if settings.SUPABASE_SERVICE_ROLE_KEY.get_secret_value()
             else None
         )
-        return user_snapshot_loader(db, provenance_db=provenance_db)(session_id, user_id)
+        return user_snapshot_loader(
+            db, provenance_db=provenance_db, require_legacy_round=True
+        )(session_id, user_id)
     except ReviewDomainException:
         raise
     except Exception as exc:

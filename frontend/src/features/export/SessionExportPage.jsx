@@ -14,6 +14,7 @@ import {
   Lock,
   RefreshCw,
 } from 'lucide-react';
+import { pdfGradingEnabled } from '../grading/gradingConfig.js';
 import { gradingPath, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { getSessionDetail } from '../../services/sessions.js';
@@ -154,8 +155,8 @@ function SessionExportView({
 
         {state.detail && (
           <section className="rounded-2xl border border-line bg-surface p-6 sm:p-8 shadow-paper space-y-6">
-            {import.meta.env?.DEV && ['approved', 'exported'].includes(state.detail.status) && (
-              <Link className={buttonClass} to={gradingPath(sessionId)}>Chấm phiếu từ JSON</Link>
+            {pdfGradingEnabled && ['approved', 'exported'].includes(state.detail.status) && (
+              <Link className={buttonClass} to={gradingPath(sessionId)}>Chấm phiếu</Link>
             )}
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
               <div className="min-w-0 flex-1">
