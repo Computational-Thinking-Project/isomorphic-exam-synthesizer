@@ -58,3 +58,9 @@ class ExamMetadata(BaseModel):
     academic_year: AcademicYear = None
     exam_date: ExamDate = None
     duration_minutes: Duration | None = None
+
+
+class ExamSettingsPatch(ExamMetadata):
+    """Validate writes while the shared response model can read legacy values."""
+
+    duration_minutes: Annotated[int, Field(strict=True, ge=1, le=9_007_199_254_740_991)] | None = None

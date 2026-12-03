@@ -48,11 +48,12 @@ local checks. The legacy Export suites stop before `030` so their MVP approval
 fixture retains the legacy writer. The EXT-04 Bank suite covers legacy artifact
 identity across `030` and `031`.
 
-For the EXT-02 Reuse cases against the official Bank migration, use the
-[disposable TASK-207 PostgreSQL setup](#task-207-w2-generation-rpcs)
-and set `EXT04_BANK_SQL=backend/migrations/030_ext04_bank_finalize_schema.sql`
-before running `pytest backend/tests/migrations/test_reuse_bank_pg.py -q`.
-This covers the `029d` legacy guard and the capacity hooks with `030` installed.
+The EXT-02 suites use the [disposable TASK-207 PostgreSQL setup](#task-207-w2-generation-rpcs)
+and the full chain through `031`, so approvals take the EXT-04 path
+(`ext04_approve_session`). `test_reuse_bank_pg.py` stops at `029d` and applies
+the official `030` and `031` inside each case that needs the Bank. This covers
+the `029d` legacy guard and the capacity hooks. `EXT04_BANK_SQL` can point it
+at other SQL.
 
 ## W4-MVP-07 export snapshot
 
