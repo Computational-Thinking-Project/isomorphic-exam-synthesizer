@@ -1364,3 +1364,15 @@ giới hạn. Các chữ ký RPC và semantics hiện hành ở [contract08](api
 ## 24/11/2026 — Proposed generation batching và xuất file riêng
 
 Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của một câu vào một request, xử lý theo câu nguồn/mã đề. UI chọn PDF/LaTeX/Markdown, thêm API tải file riêng từ artifact private hiện có. Gate xác thực, approval và checksum tiếp tục dùng logic hiện hành. Xem [plan và giới hạn](tasks/DAT-question-batch-formats.md). Chờ review và kiểm tích hợp live.
+## DEC-UIV2-LOCAL — Prototype walkthrough chỉ lưu local — 03/12/2026
+
+- **Quyết định của owner:** ngừng tracking `docs/ui-walkthrough_v2/`, giữ toàn bộ
+  source/media/helpers/PREVIEW local; bỏ các rule walkthrough trong `.gitignore`
+  chung, dùng `.git/info/exclude` riêng tại clone owner.
+- **Triển khai cleanup:** gỡ file khỏi index bằng `--cached`; source trên đĩa được
+  phục hồi từ backup đã đối chiếu hash. Snapshot `8b99578` được lưu cả Git bundle.
+  Nhánh integration mang commit cleanup, còn đưa vào `dev` chờ review/merge theo quy trình.
+- **Ảnh hưởng:** README không dẫn tới PREVIEW vắng mặt trong checkout. Product
+  tiếp tục dùng assets/source riêng trong frontend; provenance trong manifest giữ
+  nguyên. Tích hợp mẫu bằng snapshot local có hash, không merge branch prototype.
+  Không đổi API/backend/dependency, không xóa lịch sử hoặc dữ liệu local.

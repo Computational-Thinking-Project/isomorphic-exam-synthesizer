@@ -42,7 +42,6 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
                     ? `Câu ${question.question_no}`
                     : 'Câu nguồn'}
                 </span>
-                <span className="text-xs text-[#6f685b]">Đề gốc</span>
               </div>
               {!hasValidKey && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
@@ -113,7 +112,7 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
               <p className="pt-1 text-xs text-[#6f685b]">Đáp án: Chưa xác định</p>
             )}
 
-            {question.solution_md ? (
+            {question.solution_md && (
               <div className="mt-2 flex items-start gap-3 pt-1">
                 <span className="w-[2px] min-h-[22px] self-stretch rounded-[2px] bg-[#e5dccb] shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1 overflow-x-auto text-[13.5px] leading-[1.55] text-[#6f685b]">
@@ -121,10 +120,6 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
                   <MathRenderer content={question.solution_md} />
                 </div>
               </div>
-            ) : (
-              <p className="mt-1 text-xs text-[#6f685b]">
-                Đề gốc chưa kèm lời giải; bạn vẫn có thể tiếp tục.
-              </p>
             )}
           </li>
         );
