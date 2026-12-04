@@ -32,6 +32,56 @@
   Storage recovery, privileged RPC/ACL, URL expiry and multi-worker coverage remain
   NOT RUN live. Keep #73 Draft; this increment does not close the full matrix.
 
+### Continuation: focused offline recovery/security regression — 04/12/2026
+
+- PR head `b576d64` reached **6/6 CI PASS**. No new peer response was present at
+  the continuation check. Author mode remains workflow v0.1 proposed +
+  INPUT-20261109; scope and the selected FE/BE pair are unchanged.
+- Pinned product code from `168710f` was mounted read-only into its backend image;
+  TASK-12-only test modules came from this PR (`b576d64`). The product backend
+  tree in the local integration checkout matches `168710f`. The focused pytest group ran from
+  `/tmp`, with fake Supabase settings and `--network none`, without loading
+  environment files or contacting Supabase/Gemini.
+- A **single corrected run passed 359 tests**, one deprecation warning. Targets:
+  `security/test_w4_negative_baseline.py` and `test_golden_renderer_regression.py`
+  from TASK-12; pinned `api/test_generation_stream.py`,
+  `exporter/test_private_http.py`, `test_snapshot_r09.py`, and
+  `test_private_q01.py`. Coverage includes registered-route auth/fail-closed
+  configuration, SSE boundary/cleanup, export unknown-outcome handling, missing-
+  solution provenance and unchanged Golden renderer fixtures. This is offline
+  HTTP/service/renderer evidence, not hosted JWT/PostgREST/Storage acceptance.
+- A disposable **PostgreSQL 15** run passed **10 tests**, with 12 deselected and
+  one pytest warning: concurrent claims; atomic complete/replay; upload, complete
+  and claim response loss; ambiguous Storage 404; recovery network failure;
+  completion rollback; privileged RPC/ledger ACL; restrictive Storage policies.
+  Tests use the existing SQL-wire adapter and fake Storage ports, with legacy
+  export fixtures explicitly stopping before migration `030`. They do not prove
+  the EXT cutover writer, hosted ACL/Storage, or multiple deployed workers.
+  The temporary internal network had no published ports; exact temporary
+  container/network resources were removed after the run. No shared DB writes.
+- Harness history is retained separately: the first focused attempt had 357
+  passes and two missing-fixture-path failures; the two Golden cases then passed
+  after fixing the mount, followed by the actual consolidated 359-pass run above.
+  PostgreSQL setup initially produced 10 errors because the fake Docker transport
+  still needed `DOCKER_BIN`; setting its local shim fixed setup. These were setup
+  corrections, not product patches or silently relabelled successful attempts.
+- Prepared a bounded read-only artifact increment: owner file lists/bytes against
+  the verified ZIP, foreign denial, invalid filename/format, unsigned public
+  Storage route and tampered-signature denial, with before/after artifact and
+  preview checks. Reference hashes and runner were independently reviewed before
+  execution. Preflight confirmed pinned runtime and keys OFF, but **both A/B
+  Chrome CDP connections were refused**, before the probe latch or any new case.
+  Hùng was asked to restore A/B or choose offline-only continuation. This increment
+  is **NOT RUN live**; no direct PostgREST/RPC or Storage ACL result is claimed.
+- Existing live count remains **75/75 assertions**, total generation runs **2/10**.
+  No new Blueprint/Gemini request, export build, migration or environment-file
+  read. Logs and prepared runners remain ignored local evidence. Full TASK-12,
+  G1/G2 and the previously listed live gaps remain open; keep #73 Draft.
+- Independent GPT-6.1 Sol High reconciled both saved logs, the sanitized receipt
+  and runner isolation; author/reviewer agreed there is no blocker to publishing
+  this bounded checkpoint. Live artifact/ACL checks remain NOT RUN, #73 remains
+  Draft, and this is not GitHub Approve or G1/G2 acceptance.
+
 ### New EXT baseline: completed bounded main-flow increment — 04/12/2026
 
 - Exact runtime remains FE `75afdb3` / BE `168710f`; no migration, DB reset,
