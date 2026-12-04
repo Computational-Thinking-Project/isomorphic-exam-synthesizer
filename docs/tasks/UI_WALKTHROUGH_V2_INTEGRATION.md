@@ -1,5 +1,31 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## Stage1: gọn cột nhập và thêm tiến độ chuẩn bị nguồn — 04/12/2026
+
+Baseline `feat/integrate-ui-walkthrough-v2-stage2@be50968`. Chỉ thay presentation
+Stage1 hiện hành: bỏ dòng bước/badge ở header trái, chuyển hướng dẫn nhập trực tiếp
+thành `sr-only` và giữ mô tả truy cập của textarea. Môn/khối lớp, title editor,
+validation, khóa metadata sau xác nhận và gate canonical/preload S03 → S04 giữ nguyên.
+
+Thanh `01 Chuẩn bị đề gốc → 02 Cấu hình và tạo mã → 03 Duyệt và sử dụng` đặt ngoài
+thẻ Bản đọc, phía trên trong cột phải, gap16px. Bước01 là pill espresso
+`#221D18`/`#FBF7EE`, hai bước sau muted/viền nâu theo S04. Dùng `ol` với duy nhất
+`aria-current="step"` ở01, không phải nút/link và không thêm Tab stop. Phân bổ
+chiều cao trong vùng reader hiện hành, không đẩy đáy thẻ xuống artwork. Chưa đổi
+stepper/nhãn của S04/S06, màn `/session/new` hoặc prototype local.
+
+Đóng gói theo ba mục đích: C1 `0499e01` dọn header/hướng dẫn và cập nhật assertion phụ thuộc
+badge; C2 `07e4a32` component `Stage1FlowStepper`, bố cục và regression pending/ready;
+C3 tài liệu kiểm local. [Source fixture/checklist và giới hạn](../../frontend/tests/browser/source/README.md#stage1-compact-header-and-preparation-progress--04122026).
+Không đổi backend/API/dependency hoặc motion S05 → S06. Không push/tạo PR trong lượt này.
+
+Kiểm tự động: C1 targeted75/75; C2 source/route/paper-layout78/78; candidate cuối
+`npm.cmd test -- --test-concurrency=1`838/838 pass,0fail/skip; lint PASS và build PASS
+22,79s (cảnh báo chunk-size hiện hành). Native Chrome đã xem
+1366×650,1440×915,1920×1080, đo gap16px và không tràn ngang/che CTA trên ca đã kiểm.
+Zoom200% thật, native nguồn dài và live API chưa nghiệm thu; viewport hẹp chỉ là
+kiểm reflow. Không dùng DOM tests/build thay visual acceptance.
+
 ## S05 → S06 staged motion — 04/12/2026
 
 Đã nối scene10s vào S06 product hiện hành, giữ layout và nghiệp vụ. S05fade220ms,
