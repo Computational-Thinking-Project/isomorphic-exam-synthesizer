@@ -94,6 +94,57 @@ function renderPage(sessionId = 'session-123', customProps = {}) {
   };
 }
 
+for (const transition of ['A→B', 'A→B→A', 'account']) {
+  for (const outcome of ['resolve', 'reject']) {
+    test(`PR139 recovery ${transition}: stale ${outcome} cannot retain or clear a new read lock`, async t => {
+      const originalAuth = useAuthStore.getState();
+      const pending = [], reconnects = [];
+      const progress = { hasData: true, completedCount: 0, totalCount: 2, percent: 0 };
+      const harness = renderPage('read-A', {
+        loadSession: async id => ({ id, title: id, status: 'generating', progress,
+          source_questions: [{ id: 'q1' }, { id: 'q2' }], config: { num_versions: 1 } }),
+        fetchGenSnapshot: id => new Promise((resolve, reject) => pending.push({ id, resolve, reject })),
+        useSSEHook: id => ({ connectionState: 'offline', progress, questionStatuses: {},
+          isDone: false, reconnectCount: 0, reconnect: () => reconnects.push(id) }),
+      });
+      let unmounted = false;
+      t.after(async () => { if (!unmounted) await harness.unmount(); useAuthStore.setState(originalAuth); });
+      const readButton = () => [...harness.container.querySelectorAll('button')]
+        .find(node => /Đọc lại trạng thái|Đang đọc/.test(node.textContent));
+      await harness.render();
+      await act(async () => readButton().click());
+      assert.equal(pending.length, 1);
+      assert.equal(readButton().getAttribute('disabled') !== null, true);
+      if (transition === 'account') {
+        await act(async () => useAuthStore.setState({ user: { id: 'pr139-another-account' },
+          sessionVersion: originalAuth.sessionVersion + 1 }));
+      } else {
+        await harness.navigate('read-B');
+        if (transition === 'A→B→A') await harness.navigate('read-A');
+      }
+      assert.equal(readButton().getAttribute('disabled') !== null, false, 'New visit/account must not inherit the old read lock');
+      await act(async () => { readButton().click(); readButton().click(); });
+      assert.equal(pending.length, 2, 'Same-render double click must not start another read');
+      await act(async () => {
+        if (outcome === 'reject') pending[0].reject(new Error('old snapshot unavailable'));
+        else pending[0].resolve({ status: 'failed', generation_error_code: 'OLD_ERROR', progress });
+      });
+      assert.equal(readButton().getAttribute('disabled') !== null, true, 'Old finally must not clear the new read lock');
+      assert.deepEqual(reconnects, []);
+      assert.equal(harness.container.textContent.includes('OLD_ERROR'), false);
+      await act(async () => pending[1].resolve({ status: 'generating', progress }));
+      assert.equal(readButton().getAttribute('disabled') !== null, false);
+      assert.equal(reconnects.length, 1);
+      await act(async () => readButton().click());
+      assert.equal(pending.length, 3);
+      await harness.unmount();
+      unmounted = true;
+      await act(async () => pending[2].resolve({ status: 'generated', progress }));
+      assert.equal(reconnects.length, 1, 'Unmounted read must not reconnect');
+    });
+  }
+}
+
 test('Stage2ConfigPage hiển thị cảnh báo khi phiên đang ở trạng thái draft chưa duyệt Stage 1', async () => {
   const mockLoadSession = async () => ({
     id: 'draft-session-1',

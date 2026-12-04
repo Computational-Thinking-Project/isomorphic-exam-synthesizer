@@ -86,6 +86,8 @@ export default function Stage2ConfigPage({
   const [isRetryingGeneration, setIsRetryingGeneration] = useState(false);
   const [retryError, setRetryError] = useState(null);
   const [isNewRunActive, setIsNewRunActive] = useState(false);
+  const [isReadingStatus, setIsReadingStatus] = useState(false);
+  const readStatusOperationRef = useRef(null);
 
   const submitOperationRef = useRef(0);
   const retryOperationRef = useRef(0);
@@ -110,6 +112,8 @@ export default function Stage2ConfigPage({
     setIsSubmittingConfig(false);
     setIsRetryingGeneration(false);
     setRetryError(null);
+    readStatusOperationRef.current = null;
+    setIsReadingStatus(false);
 
     // Reset sạch sẽ trạng thái của container theo sessionId hiện tại
     setSession(null);
@@ -223,6 +227,7 @@ export default function Stage2ConfigPage({
       submitOperationRef.current += 1;
       retryOperationRef.current += 1;
       sseErrorOpRef.current += 1;
+      readStatusOperationRef.current = null;
       setIsSubmittingConfig(false);
       setIsRetryingGeneration(false);
     };
@@ -550,13 +555,15 @@ export default function Stage2ConfigPage({
     onError: handleSSEError,
   });
 
-  const [isReadingStatus, setIsReadingStatus] = useState(false);
-
   // F108-08: "Đọc lại trạng thái" tải snapshot có thẩm quyền từ backend và kết nối lại SSE
   const handleReadStatus = useCallback(async () => {
-    if (isReadingStatus) return;
-    const operation = sessionOpRef.current;
-    const isCurrent = () => isMountedRef.current && sessionOpRef.current === operation && currentAccountRef.current === accountKey;
+    if (readStatusOperationRef.current || !isMountedRef.current ||
+      activeSessionIdRef.current !== sessionId || currentAccountRef.current !== accountKey) return;
+    const operation = { visit: sessionOpRef.current };
+    readStatusOperationRef.current = operation;
+    const isCurrent = () => isMountedRef.current && sessionOpRef.current === operation.visit &&
+      activeSessionIdRef.current === sessionId && currentAccountRef.current === accountKey &&
+      readStatusOperationRef.current === operation;
     setIsReadingStatus(true);
     try {
       await handleResyncSnapshot(sessionId);
@@ -569,10 +576,11 @@ export default function Stage2ConfigPage({
       if (isCurrent()) setCompletionError('Chưa đọc được trạng thái hoàn tất. Vui lòng đọc lại trạng thái.');
     } finally {
       if (isCurrent()) {
+        readStatusOperationRef.current = null;
         setIsReadingStatus(false);
       }
     }
-  }, [handleResyncSnapshot, sessionId, sseState, isReadingStatus, accountKey]);
+  }, [handleResyncSnapshot, sessionId, sseState, accountKey]);
 
   useEffect(() => {
     if (!sseState.isDone) { doneChecked.current = false; return; }
