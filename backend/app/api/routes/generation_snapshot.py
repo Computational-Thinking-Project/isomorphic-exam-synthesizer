@@ -13,7 +13,9 @@ from app.models.schemas import CurrentUser
 from app.services.generation.events import GenerationEventBroker
 
 
-def create_generation_snapshot_router(events: GenerationEventBroker) -> APIRouter:
+def create_generation_snapshot_router(
+    events: GenerationEventBroker, *, allow_lazy: bool = False
+) -> APIRouter:
     router = APIRouter()
 
     @router.get("/{session_id}/generation-snapshot")
@@ -42,15 +44,20 @@ def create_generation_snapshot_router(events: GenerationEventBroker) -> APIRoute
             # The RPC owns its transaction and does not return session status.
             # Bracket it with the session revision so a finish or retry cannot
             # pair a new status with counts from the preceding job state.
-            before, loaded, rows = await run_in_threadpool(
-                lambda: (
-                    read_session_revision(),
-                    db.rpc("load_generation_completed_results", {"p_session_id": str(session_id)})
-                    .execute()
-                    .data,
-                    read_session_revision(),
-                )
-            )
+            def read_generation() -> tuple[object, object, object]:
+                before = read_session_revision()
+                args = {"p_session_id": str(session_id)}
+                lazy = None
+                if allow_lazy:
+                    try:
+                        lazy = db.rpc("load_lazy_generation", args).execute().data
+                    except APIError as exc:
+                        if exc.code != "PGRST202":
+                            raise
+                loaded = lazy if lazy is not None else db.rpc("load_generation_completed_results", args).execute().data
+                return before, loaded, read_session_revision()
+
+            before, loaded, rows = await run_in_threadpool(read_generation)
             if (
                 not isinstance(loaded, dict)
                 or not isinstance(rows, list)
@@ -86,7 +93,10 @@ def create_generation_snapshot_router(events: GenerationEventBroker) -> APIRoute
             if len(completed) > total:
                 raise ValueError("Completed count exceeds frozen targets.")
             status = rows[0]["status"]
-            if status not in {"generating", "generated", "partial_generated", "failed"}:
+            focus = loaded.get("focus")
+            if status not in {"generating", "generated", "partial_generated", "failed"} and not (
+                focus and status in {"reviewed", "approved", "exported"}
+            ):
                 raise ValueError("Session is outside generation progress states.")
             error_code = loaded.get("generation_error_code")
             if error_code is not None and (
@@ -112,12 +122,30 @@ def create_generation_snapshot_router(events: GenerationEventBroker) -> APIRoute
                     "status": "failed",
                     "message": "Sinh câu hỏi chưa thành công.",
                 }
+            if focus is not None and status == "generating":
+                source_numbers = {row["source_question_id"]: row["question_no"] for row in sources}
+                for slot in loaded["attempt_slots"]:
+                    key = f"{slot['version_index']}-{source_numbers[slot['source_id']]}"
+                    if question_statuses.get(key, {}).get("status") == "done":
+                        continue
+                    if not slot["blocked"]:
+                        question_statuses.pop(key, None)
+                    elif key not in question_statuses:
+                        question_statuses[key] = {"status": "failed", "message": "Cần thử lại câu hỏi."}
+                dispatched = loaded.get("dispatched_source_id")
+                if dispatched is not None:
+                    for version in loaded["dispatched_versions"]:
+                        key = f"{version}-{source_numbers[dispatched]}"
+                        if question_statuses.get(key, {}).get("status") != "done":
+                            question_statuses[key] = {"status": "generating", "message": "Đang sinh câu hỏi."}
             response.headers["Cache-Control"] = "no-store"
             return {
                 "session_id": str(session_id),
                 "session_status": status,
                 "status": status,
                 "snapshot_id": loaded["snapshot_id"],
+                **({"focus": focus, "source_question_numbers": [row["question_no"] for row in sources]}
+                   if focus is not None else {}),
                 "generation_error_code": error_code,
                 "progress": {
                     "completed_count": len(completed),

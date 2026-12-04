@@ -27,7 +27,7 @@ import Stage3Comparison, { ReviewQuestionContent, ReviewSolution } from './Stage
 import ShuffleOnlyConfirmRetry from './ShuffleOnlyConfirmRetry.jsx';
 import './stage3Review.css';
 import { getSessionDetail } from '../../services/sessions.js';
-import { retryGeneration } from '../../services/stage2Service.js';
+import { retryGeneration, updateGenerationFocus } from '../../services/stage2Service.js';
 import {
   acceptQuestion,
   rejectAndRegenerateQuestion,
@@ -204,6 +204,7 @@ export default function Stage3ReviewPage({
   recoverSession = recoverReviewSession,
   loadSessionDetail = getSessionDetail,
   retryGen = retryGeneration,
+  updateGenerationFocusFn = updateGenerationFocus,
   acceptQuestionFn = acceptQuestion,
   regenerateQuestionFn = rejectAndRegenerateQuestion,
   revertQuestionFn = revertQuestion,
@@ -265,8 +266,9 @@ export default function Stage3ReviewPage({
   const pendingRef = useRef(new Map());
   const [activeRecovery, setActiveRecovery] = useState(false);
   const actionKeysRef = useRef(new Map());
+  const focusCommandsRef = useRef(null);
 
-  const loadData = useCallback(async ({ background = false, recover = true } = {}) => {
+  const loadData = useCallback(async ({ background = false, recover = true, quiet = false } = {}) => {
     if (!sessionId) {
       if (isMountedRef.current) {
         setIsLoading(false);
@@ -312,6 +314,7 @@ export default function Stage3ReviewPage({
       setIsLoading(false);
       return data;
     } catch (err) {
+      if (quiet) return;
       if (
         !isMountedRef.current ||
         loadOperationRef.current !== currentOp ||
@@ -413,6 +416,7 @@ export default function Stage3ReviewPage({
     setActionMessage(null);
     setPendingActions(new Map());
     actionKeysRef.current.clear();
+    focusCommandsRef.current = null;
     pendingRef.current.clear();
     setActiveRecovery(false);
 
@@ -493,7 +497,7 @@ export default function Stage3ReviewPage({
         return;
       }
       actionKeysRef.current.delete(binding);
-      if (action === 'accept' && epoch === navigationEpoch.current && !latest.read_only) {
+      if (action === 'accept' && epoch === navigationEpoch.current && !latest.read_only && !latest.generation_focus) {
         setInspection(null);
         const next = findNextUnreviewed(latest, versionIndex, qNo);
         if (next) {
@@ -563,6 +567,10 @@ export default function Stage3ReviewPage({
 
   const numVersions = session?.config?.n_versions || session?.exam_versions?.length || 1;
   const totalSourceQuestions = session?.source_questions?.length || 0;
+  const sourceNumbers = useMemo(() => (session?.source_questions ?? []).map(
+    (source, index) => source.question_no ?? source.number ?? index + 1
+  ), [session?.source_questions]);
+  const generationFocus = session?.status === 'generating' ? session.generation_focus : null;
   const totalLoadedVariants = countTotalLoadedVariants(session);
   const isPartial = session?.status === 'partial_generated';
   const hasLoadedAnyVariants = totalLoadedVariants > 0 || Boolean(session?.raw_snapshot?.versions);
@@ -579,7 +587,7 @@ export default function Stage3ReviewPage({
   const approvedCount = useMemo(() => {
     let count = 0;
     for (let vIdx = 1; vIdx <= numVersions; vIdx++) {
-      for (let qNo = 1; qNo <= totalSourceQuestions; qNo++) {
+      for (const qNo of sourceNumbers) {
         const v = findVariantInSession(session, vIdx, qNo);
         if (isVariantApproved(v, approvedVariantIds)) {
           count++;
@@ -587,18 +595,86 @@ export default function Stage3ReviewPage({
       }
     }
     return count;
-  }, [session, numVersions, totalSourceQuestions, approvedVariantIds]);
+  }, [session, numVersions, sourceNumbers, approvedVariantIds]);
 
   // All source positions stay reachable, including missing and already approved pairs.
   const currentQuestionNo = selectedSolution?.versionIndex === activeVersionTab
     ? selectedSolution.qNo
-    : selectedQuestionNo >= 1 && selectedQuestionNo <= totalSourceQuestions
-      ? selectedQuestionNo : totalSourceQuestions > 0 ? 1 : null;
+    : sourceNumbers.includes(selectedQuestionNo) ? selectedQuestionNo : sourceNumbers[0] ?? null;
   const currentVariant = findVariantInSession(session, activeVersionTab, currentQuestionNo);
   const inspectionOpen = selectedSolution?.qNo === currentQuestionNo && selectedSolution?.versionIndex === activeVersionTab;
   const currentSource = session?.source_questions?.find((source) =>
     currentVariant?.source_question_id && (source.source_question_id || source.id) === currentVariant.source_question_id
   ) || session?.source_questions?.find((source) => (source.question_no ?? source.number) === currentQuestionNo);
+  const generationState = (version, number) => session?.exam_versions?.[version - 1]?.slots
+    ?.find(slot => slot.question_no === number)?.generation_state;
+  const missingLabel = (version, number) => ({
+    waiting: 'Chưa sinh',
+    generating: 'Đang sinh',
+    failed: 'Cần thử lại',
+  })[generationState(version, number)] ?? 'Thiếu câu';
+
+  const changeFocus = useCallback((focus, position, retry = false) => {
+    let commands = focusCommandsRef.current;
+    if (commands?.snapshot !== focus.snapshot_id || commands?.sessionId !== sessionId) {
+      commands = { snapshot: focus.snapshot_id, sessionId, focus, sequence: 0, tail: Promise.resolve() };
+      focusCommandsRef.current = commands;
+    }
+    if (focus.revision > commands.focus.revision) commands.focus = focus;
+    const sequence = ++commands.sequence;
+    commands.pending = true;
+    commands.tail = commands.tail.then(async () => {
+      if (focusCommandsRef.current !== commands || sequence !== commands.sequence
+          || !isMountedRef.current || activeSessionIdRef.current !== sessionId) return;
+      try {
+        commands.focus = await updateGenerationFocusFn(sessionId, commands.focus, position, retry);
+      } catch (err) {
+        const latest = err.response?.data?.detail?.focus;
+        if (latest?.snapshot_id === commands.snapshot) {
+          commands.focus = latest;
+        }
+        if (sequence === commands.sequence && isMountedRef.current
+            && activeSessionIdRef.current === sessionId) {
+          setActionMessage({ type: 'error', text: latest
+            ? 'Một tab khác đã đổi vị trí sinh câu. Chọn lại câu để tiếp tục.'
+            : extractErrorString(err) });
+        }
+      } finally {
+        if (sequence === commands.sequence) commands.pending = false;
+      }
+    });
+    return commands.tail;
+  }, [sessionId, updateGenerationFocusFn]);
+
+  const lazySnapshotId = generationFocus?.snapshot_id;
+  useEffect(() => {
+    if (!lazySnapshotId || session?.status !== 'generating') return;
+    let active = true;
+    let timer;
+    let wakeAfter = 0;
+    const refresh = async () => {
+      if (pendingRef.current.size === 0) {
+        const data = await loadData({ background: true, recover: false, quiet: true });
+        const focus = data?.generation_focus;
+        if (active && focus && !focus.lease_active && Date.now() >= wakeAfter) {
+          const hasWaiting = data.exam_versions.some(version => version.slots
+            .slice(focus.source_position - 1, focus.window_end)
+            .some(slot => slot.generation_state === 'waiting'));
+          const needsFinish = data.progress?.expected_slots > 0 &&
+            data.progress.current_slots === data.progress.expected_slots;
+          const commands = focusCommandsRef.current;
+          if ((hasWaiting || needsFinish) &&
+              (!commands || (!commands.pending && commands.focus.revision <= focus.revision))) {
+            wakeAfter = Date.now() + 6000;
+            await changeFocus(focus, focus.source_position);
+          }
+        }
+      }
+      if (active) timer = setTimeout(refresh, 2000);
+    };
+    timer = setTimeout(refresh, 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [changeFocus, lazySnapshotId, loadData, session?.status]);
 
   const selectVersion = (version) => {
     ++navigationEpoch.current;
@@ -618,6 +694,11 @@ export default function Stage3ReviewPage({
   };
   const goToNextUnreviewed = () => {
     ++navigationEpoch.current;
+    if (session?.generation_focus) {
+      const next = sourceNumbers[sourceNumbers.indexOf(currentQuestionNo) + 1];
+      if (next !== undefined) handleSelectNavigatorQuestion(next);
+      return;
+    }
     const next = findNextUnreviewed(session, activeVersionTab, currentQuestionNo ?? 1);
     if (next) {
       setSelectedQuestionNo(next.number);
@@ -632,6 +713,7 @@ export default function Stage3ReviewPage({
     ++navigationEpoch.current;
     setSelectedQuestionNo(qNo);
     setInspection(null);
+    if (generationFocus) changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1);
   };
 
   const restoredViewRef = useRef(null);
@@ -640,11 +722,19 @@ export default function Stage3ReviewPage({
     restoredViewRef.current = sessionId;
     try {
       const saved = JSON.parse(sessionStorage.getItem(`review-view:${sessionId}`) || 'null');
-      if (!saved) return;
-      if (Number.isInteger(saved.version) && saved.version >= 1 && saved.version <= numVersions) setActiveVersionTab(saved.version);
-      if (Number.isInteger(saved.question) && saved.question >= 1 && saved.question <= totalSourceQuestions) setSelectedQuestionNo(saved.question);
+      if (Number.isInteger(saved?.version) && saved.version >= 1 && saved.version <= numVersions) setActiveVersionTab(saved.version);
+      if (session.status === 'generating' && session.generation_focus) {
+        const number = sourceNumbers[session.generation_focus.source_position - 1];
+        if (number !== undefined) {
+          setSelectedQuestionNo(number);
+          if (!findVariantInSession(session, saved?.version ?? 1, number)) {
+            const ready = session.exam_versions.find(version => version.questions.some(question => question.question_no === number));
+            if (ready) setActiveVersionTab(ready.version_index);
+          }
+        }
+      } else if (sourceNumbers.includes(saved?.question)) setSelectedQuestionNo(saved.question);
     } catch { /* View restoration is optional; server data remains authoritative. */ }
-  }, [session, sessionId, numVersions, totalSourceQuestions]);
+  }, [session, sessionId, numVersions, sourceNumbers]);
   useEffect(() => {
     if (!session || session.id !== sessionId || restoredViewRef.current !== sessionId) return;
     try {
@@ -917,8 +1007,7 @@ export default function Stage3ReviewPage({
 
       {totalSourceQuestions > 0 && <Stage3QuestionIndexBar activeQuestion={currentQuestionNo}
         disabled={isRetryingAll} onSelect={handleSelectNavigatorQuestion}
-        items={Array.from({ length: totalSourceQuestions }, (_, i) => {
-          const number = i + 1;
+        items={sourceNumbers.map((number) => {
           const pairs = Array.from({ length: numVersions }, (_, offset) => {
             const variant = findVariantInSession(session, offset + 1, number);
             return reviewPairPresentation(variant, {
@@ -926,7 +1015,9 @@ export default function Stage3ReviewPage({
               busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
             });
           });
-          return { number, ...pairs[activeVersionTab - 1], ...summarizeReviewQuestion(pairs) };
+          const activePair = pairs[activeVersionTab - 1];
+          const label = activePair.state === 'missing' ? missingLabel(activeVersionTab, number) : activePair.label;
+          return { number, ...activePair, label, ...summarizeReviewQuestion(pairs) };
         })} />}
 
       <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab}
@@ -981,15 +1072,25 @@ export default function Stage3ReviewPage({
                     </span>
                     <div>
                       <h4 className="text-sm font-bold text-strong">
-                        Câu {qNo} ({versionLabel(session, activeVersionTab)}) — Chưa được sinh thành công
+                        Câu {qNo} ({versionLabel(session, activeVersionTab)}) — {generationFocus
+                          ? missingLabel(activeVersionTab, qNo)
+                          : 'Chưa được sinh thành công'}
                       </h4>
-                      <p className="mt-0.5 text-xs text-muted">
+                      {!generationFocus && <p className="mt-0.5 text-xs text-muted">
                         Chưa có câu cho vị trí này. Hãy sử dụng nút &quot;Sinh bổ sung các câu còn thiếu&quot; để sinh tiếp.
-                      </p>
+                      </p>}
                     </div>
                   </div>
 
-                  <button
+                  {generationFocus ? generationState(activeVersionTab, qNo) === 'failed' && (
+                    <button
+                      type="button"
+                      className="quiet-button"
+                      onClick={() => changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1, true)}
+                    >
+                      Thử lại câu này
+                    </button>
+                  ) : <button
                     type="button"
                     onClick={handleRetryAllMissing}
                     disabled={isRetryingAll || !canRetryPartial}
@@ -1002,7 +1103,7 @@ export default function Stage3ReviewPage({
                     )}
                     <span>Sinh bổ sung các câu còn thiếu</span>
 
-                  </button>
+                  </button>}
                 </div>
               </div>
             );
@@ -1157,6 +1258,11 @@ export default function Stage3ReviewPage({
                 câu
               </span>
             </span>
+            {generationFocus && (
+              <span className="text-sm font-medium text-ink">
+                Đã sinh <strong>{session.progress?.current_slots ?? totalLoadedVariants}/{totalExpectedSlots}</strong> biến thể
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

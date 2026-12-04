@@ -1,3 +1,12 @@
+## Lazy generation với lookahead 3 · 02/12/2026
+
+- Endpoint focus có ngân sách riêng 30 request/phút trên mỗi API instance, dùng chung cho các phiên của cùng người dùng. [Contract Generation](api/generation-job-endpoints.md#lazy-generation-and-focus) · [Contract Review snapshot](api/review-snapshot.md#6-lazy-generation)
+- Draft PR #127 bổ sung focus theo thứ tự câu gốc và lease dùng chung giữa các API instance. Lần xác nhận cấu hình ưu tiên câu 1, sau đó lập lịch thêm tối đa ba câu gốc.
+- API focus dùng snapshot và revision để xử lý điều hướng nhiều tab. Review mở từ variant hợp lệ đầu tiên đã lưu và tính readiness trên toàn bộ đề.
+- Migration 033 và 034 dành cho ứng viên rollout. Cờ `LAZY_GENERATION_ENABLED` mặc định tắt. [Kế hoạch và contract](tasks/lazy-generation-lookahead.md#bản-triển-khai-trên-draft)
+
+---
+
 ## DEC-OMR-001 · API chấm phiếu theo snapshot đã duyệt
 
 Ngày 30/11/2026. Đề xuất đã triển khai trên Draft PR #123, chờ review.
