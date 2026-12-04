@@ -146,7 +146,16 @@ try {
                 }
             }
             'test' {
-                Invoke-Compose -DockerArguments @('run', '--build', '--rm', '--no-deps', 'backend', 'python', '-m', 'pytest', 'tests', '-q')
+                Invoke-Compose -DockerArguments @(
+                    'run', '--build', '--rm', '--no-deps',
+                    '-e', 'ENVIRONMENT=test',
+                    '-e', 'LAZY_GENERATION_ENABLED=false',
+                    '-e', 'EXT04_REHEARSAL_ENABLED=false',
+                    '-e', 'PRIVATE_EXPORT_ENABLED=false',
+                    '-e', 'EXT03_CONFIGURED_EXPORT_ENABLED=false',
+                    '-e', 'EXT03_OMR_EXPORT_ENABLED=false',
+                    'backend', 'python', '-m', 'pytest', 'tests', '-q'
+                )
                 Invoke-Compose -DockerArguments @('run', '--rm', '--no-deps', 'backend', 'python', '-c', "from sympy.parsing.latex import parse_latex; assert str(parse_latex('x^2+1')) == 'x**2 + 1'; print('PASS: SymPy LaTeX parser')")
                 $reviewFixture = Join-Path $repoRoot 'backend/tests/fixtures/ext01_review_transitions.json'
                 $fixtureMount = "${reviewFixture}:/backend/tests/fixtures/ext01_review_transitions.json:ro"
