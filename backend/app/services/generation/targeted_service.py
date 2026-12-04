@@ -95,7 +95,7 @@ class TargetedRegenerator:
             excluded = {snapshot_identity(value) for value in [current_variant, *peer_variants]}
             result = await self.service.regenerate_from_snapshots(
                 source, blueprint, confirmed_source_hash=source_snapshot.get("content_hash", ""),
-                context=RequestContext(time.monotonic() + self.timeout_seconds, budget.reserve),
+                context=RequestContext(time.monotonic() + self.timeout_seconds, budget.reserve, priority="review"),
                 excluded_identities=excluded,
                 variation_modes=variation_modes,
                 teacher_feedback=[

@@ -22,7 +22,8 @@ import {
   Sliders,
   X,
 } from 'lucide-react';
-import { stage3PreviewPath } from '../../sessionPaths.js';
+import { pdfGradingEnabled } from '../grading/gradingConfig.js';
+import { gradingPath, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { getSessionDetail } from '../../services/sessions.js';
 import {
@@ -144,6 +145,7 @@ export default function SessionExportPage({
   fetchAnswerKey = defaultFetchAnswerKey,
   openDownload = defaultOpenDownload,
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
+  gradingEnabled = pdfGradingEnabled,
 }) {
   const { sessionId } = useParams();
   const accountKey = useAuthStore((state) => `${state.user?.id ?? ''}:${state.sessionVersion}`);
@@ -160,6 +162,7 @@ export default function SessionExportPage({
       fetchAnswerKey={fetchAnswerKey}
       openDownload={openDownload}
       configuredExportEnabled={configuredExportEnabled}
+      gradingEnabled={gradingEnabled}
     />
   );
 }
@@ -174,6 +177,7 @@ function SessionExportView({
   fetchAnswerKey,
   openDownload,
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
+  gradingEnabled = pdfGradingEnabled,
 }) {
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
@@ -418,10 +422,21 @@ function SessionExportView({
                   {getIdentityBadge()}
                 </div>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-approved-bg px-3 py-1 text-xs font-semibold text-approved-ink border border-approved-border">
-                <Lock className="h-3 w-3" aria-hidden="true" />
-                {statusLabel}
-              </span>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {gradingEnabled && sessionId && ['approved', 'exported'].includes(state.detail.status) && (
+                  <Link
+                    data-testid="export-link-grading"
+                    className={buttonClass}
+                    to={gradingPath(sessionId)}
+                  >
+                    Chấm phiếu
+                  </Link>
+                )}
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-approved-bg px-3 py-1 text-xs font-semibold text-approved-ink border border-approved-border">
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  {statusLabel}
+                </span>
+              </div>
             </div>
 
             {showExportWorkspace && (

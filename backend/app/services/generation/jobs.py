@@ -26,7 +26,7 @@ from app.services.generation.job_contracts import (
     IncompleteGenerationSource,
     QuestionTarget,
 )
-from app.services.generation.job_repository import CloneJobInputs
+from app.services.generation.job_repository import CloneJobInputs, GenerationJobRepository
 from app.services.observability.runtime_registry import RuntimeRegistry
 
 T = TypeVar("T")
@@ -404,6 +404,132 @@ class GenerationJobRunner:
                         self._active_tasks.discard(task)
                 if buffer_lease is not None:
                     await buffer_lease.close()
+
+    async def run_lazy(self, session_id: UUID, store: GenerationJobRepository) -> None:
+        """Drain the current window under one durable lease."""
+        task = asyncio.current_task()
+        async with self._claim_lock:
+            if self._stopping:
+                return
+            if task is not None:
+                self._active_tasks.add(task)
+        job_id = None
+        lease = None
+        handle = None
+        plan = None
+        completed: set[QuestionTarget] = set()
+        visited_sources: set[UUID] = set()
+        try:
+            deadline = asyncio.get_running_loop().time() + self._timeout
+            async with asyncio.timeout_at(deadline):
+                job_id = await store.acquire_lazy(session_id)
+                if job_id is None:
+                    return
+                lease = await self._events.reserve_session(session_id)
+                await self._events.reopen(session_id)
+                handle = self._registry.begin_job(session_id)
+
+                while (dispatch := await store.next_lazy_targets(session_id, job_id)) is not None:
+                    source_id, versions = dispatch
+                    # The entire input is frozen for this lease. Reload the ledger
+                    # when re-entering a source so cached sibling variants include
+                    # the results already persisted during this lease.
+                    if plan is None or source_id in visited_sources:
+                        plan = await store.load_lazy_plan(session_id, job_id)
+                        completed = set(plan.saved)
+                    visited_sources.add(source_id)
+                    targets = frozenset(
+                        target for target in plan.targets
+                        if target.source_question_id == source_id and target.version_index in versions
+                    )
+                    if len(targets) != len(versions) or targets & completed:
+                        raise ValueError("Lazy dispatch no longer matches unsaved snapshot targets.")
+                    if isinstance(plan.inputs, CloneJobInputs) or (
+                        isinstance(plan.inputs, AIBatchInputs)
+                        and str(source_id) in plan.inputs.clone_source_ids
+                    ):
+                        for target in sorted(targets, key=lambda target: target.version_index):
+                            try:
+                                await store.save_clone(plan, target)
+                            except GenerationJobError as exc:
+                                if exc.code != "ERR_GENERATION_DISPATCH_DEFERRED":
+                                    raise
+                                break
+                            completed.add(target)
+                            await self._emit(plan, "question_done", len(completed), target=target)
+                        continue
+
+                    await self._run_lazy_batch(plan, store, source_id, targets, completed, deadline)
+
+                if plan is not None and len(completed) == len(plan.targets):
+                    await self._emit(plan, "done", len(completed), outcome="generated")
+        except (GenerationJobError, TimeoutError, ValueError):
+            logger.warning("Lazy generation window interrupted for session %s", session_id, exc_info=True)
+        finally:
+            if handle is not None:
+                handle.close()
+            with CancelScope(shield=True):
+                try:
+                    if job_id is not None:
+                        async with asyncio.timeout(10):
+                            await store.release_lazy(session_id, job_id)
+                except Exception:
+                    logger.warning("Lazy generation lease cleanup deferred for session %s", session_id)
+                finally:
+                    if lease is not None:
+                        await lease.close()
+                    async with self._claim_lock:
+                        if task is not None:
+                            self._active_tasks.discard(task)
+
+    async def _run_lazy_batch(
+        self,
+        plan: GenerationPlan,
+        store: GenerationJobRepository,
+        source_id: UUID,
+        targets: frozenset[QuestionTarget],
+        completed: set[QuestionTarget],
+        deadline: float,
+    ) -> None:
+        if self._batch is None or not isinstance(plan.inputs, AIBatchInputs):
+            raise RuntimeError("Lazy AI batch service is unavailable.")
+        batch = self._batch() if callable(self._batch) else self._batch
+
+        async def on_result(result: PreparedAIResult) -> None:
+            raw = result.raw_result
+            if raw.error_code == "LAZY_DISPATCH_DEFERRED":
+                return
+            if (
+                result.exhausted_attempts and result.draft is None
+                and raw.attempts == 4 and raw.error_code is not None
+            ):
+                await store.save_fallback(plan, ConfirmedSourceFallback(
+                    result.target, raw.request_fingerprint, raw.error_code,
+                ))
+                await self._emit(
+                    plan, "warning", len(completed), target=result.target,
+                    code=FALLBACK_WARNING, retry_count=3,
+                )
+            else:
+                await store.save_result(plan, result)
+                if result.draft is None:
+                    await self._emit(
+                        plan, "warning", len(completed), target=result.target,
+                        code="ERR_NO_SAVEABLE_CANDIDATE",
+                    )
+                    return
+                if result.draft.has_warning:
+                    await self._emit(
+                        plan, "warning", len(completed), target=result.target, draft=result.draft,
+                        code="ERR_VALIDATION_WARNING",
+                    )
+            completed.add(result.target)
+            await self._emit(plan, "question_done", len(completed), target=result.target, draft=result.draft)
+
+        await batch.run(
+            plan, plan.inputs, store, deadline=deadline, on_result=on_result,
+            selected=targets, reserve_versions=lambda versions: store.reserve_lazy_call(plan, source_id, versions),
+        )
 
     async def shutdown(self, timeout_seconds: float = 10) -> bool:
         """Stop new claims and give active jobs a bounded cancellation window."""

@@ -362,12 +362,12 @@ export async function fetchSessionDetail(sessionId) {
 
   // F02 / F07 / F08 / C8: Nếu phiên partial_generated, generating hoặc generated chưa có progress (ví dụ PR #32 chỉ có metadata mã đề),
   // thử tải generation-snapshot nếu endpoint đã có kết quả
-  if (!restoredProgress && (data.status === 'partial_generated' || data.status === 'generating' || data.status === 'generated')) {
+  if (data.status === 'generating' || (!restoredProgress && ['partial_generated', 'generated'].includes(data.status))) {
     try {
       const snap = await fetchGenerationSnapshot(sessionId);
-      if (snap?.progress) {
+      if (snap?.progress && (!restoredProgress || snap.generation_focus)) {
         restoredProgress = snap.progress;
-        restoredQuestionStatuses = {
+        restoredQuestionStatuses = snap.generation_focus ? snap.question_statuses : {
           ...restoredQuestionStatuses,
           ...(snap.question_statuses || {}),
         };
@@ -384,6 +384,10 @@ export async function fetchSessionDetail(sessionId) {
         }
         data.stream_epoch = snap.stream_epoch;
         data.resume_after_event_id = snap.resume_after_event_id;
+        if (snap.generation_focus) {
+          data.generation_focus = snap.generation_focus;
+          data.source_question_numbers = snap.source_question_numbers;
+        }
       }
     } catch {
       // Bỏ qua nếu endpoint generation-snapshot chưa có
@@ -466,6 +470,16 @@ export async function retryGeneration(sessionId) {
   return response.data;
 }
 
+export async function updateGenerationFocus(sessionId, focus, sourcePosition, retry = false) {
+  const response = await api.put(`/sessions/${encodeURIComponent(sessionId)}/generation-focus`, {
+    snapshot_id: focus.snapshot_id,
+    source_position: sourcePosition,
+    expected_revision: focus.revision,
+    retry,
+  });
+  return response.data;
+}
+
 export async function fetchGenerationSnapshot(sessionId) {
   if (!sessionId) {
     throw new Error('Mã phiên làm việc (sessionId) không được để trống.');
@@ -501,6 +515,7 @@ export async function fetchGenerationSnapshot(sessionId) {
     generation_error_code: data.generation_error_code ?? null,
     progress: normalizedProgress,
     question_statuses: data.question_statuses || {},
+    ...(data.focus ? { generation_focus: data.focus, source_question_numbers: data.source_question_numbers } : {}),
     stream_epoch: data.stream_epoch || null,
     resume_after_event_id: data.resume_after_event_id ?? null,
   };

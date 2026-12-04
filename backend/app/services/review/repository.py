@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from typing import Any, Dict, List, Optional, Union, cast
 from uuid import UUID, uuid4
 
+from postgrest.exceptions import APIError
 from supabase import Client
 
 from app.models.schemas import (
@@ -201,6 +202,17 @@ class ReviewRepository:
                 404, "ERR_SESSION_NOT_FOUND", f"Session '{session_id}' not found"
             )
         return rows[0]
+
+    async def is_lazy_generation(self, session_id: str) -> bool:
+        try:
+            result = await asyncio.to_thread(
+                lambda: self.db.rpc("get_generation_focus", {"p_session_id": session_id}).execute().data
+            )
+        except APIError as exc:
+            if exc.code == "PGRST202":
+                return False
+            raise _map_rpc_exception(exc, rpc_name="get_generation_focus") from exc
+        return isinstance(result, dict)
 
     async def get_question_snapshot(self, question_id: str) -> Dict[str, Any]:
         """Live reconstruction cannot replace an operation's frozen receipt."""

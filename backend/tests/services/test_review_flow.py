@@ -73,6 +73,7 @@ class State:
         self.complete_calls = self.provider_calls = self.charges = 0
         self.fail_transport = self.lost_completion = self.bad_result = False
         self.status = "generated"
+        self.generation_focus = None
         self.approved_at = None
         self.progress_data = None
         self.snapshot = self.artifacts()
@@ -132,6 +133,8 @@ class State:
         }
         if (name in worker_names) != (role == "worker"):
             raise RuntimeError("42501 permission denied")
+        if name == "get_generation_focus":
+            return deepcopy(self.generation_focus)
         if name == "review_lookup_regeneration":
             record = self.operations.get(params["p_operation_id"])
             if record is None:

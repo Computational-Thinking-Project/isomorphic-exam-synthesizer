@@ -13,15 +13,17 @@ let detail = { id, user_id: 'fixture-teacher', title: 'Đề Đại số kiểm 
   blueprint_summary: { is_ready: false }, source_questions: [{ id: 'q1', session_id: id, question_no: 1,
     raw_content: 'Giải phương trình $2x=4$.', options: { A: '1', B: '2', C: '3', D: '4' },
     correct_key: 'B', solution_md: 'Chia hai vế cho 2 được $x=2$.' }] };
-const instant = new window.URLSearchParams(window.location.search).get('ready') === 'instant';
+const scenario = new window.URLSearchParams(window.location.search);
+const instant = scenario.get('ready') === 'instant';
+const holdRunning = scenario.get('canonical') === 'running';
 let artifactReads = 0;
 api.defaults.adapter = async config => {
   const response = data => ({ config, data, status: 200, headers: {} });
   if (config.method === 'post' && config.url === `/sessions/${id}/confirm-source`) {
-    detail = { ...detail, status: 'blueprinted', blueprint_summary: { is_ready: instant,
+    detail = { ...detail, status: 'blueprinted', blueprint_summary: { is_ready: instant && !holdRunning,
       is_stale: false, total_questions: 1, supported_modes: [{ id: 'NUMERIC_CONSTANT', is_available: true }] } };
     return response({ session_id: id, confirmation_id: config.headers.get('Idempotency-Key'),
-      status: 'blueprinted', canonical_status: instant ? 'ready' : 'pending' });
+      status: 'blueprinted', canonical_status: holdRunning ? 'running' : instant ? 'ready' : 'pending' });
   }
   if ((config.method || 'get').toLowerCase() !== 'get') {
     throw new axios.AxiosError('Read-only native fixture', 'ERR_BAD_RESPONSE', config, null, { status: 403, data: {} });
@@ -31,6 +33,10 @@ api.defaults.adapter = async config => {
   if (config.url === `/sessions/${id}`) return response({ ...detail });
   if (config.url === `/sessions/${id}/source-artifacts`) {
     artifactReads++;
+    if (detail.status === 'blueprinted' && holdRunning) {
+      return response({ session_id: id, ready: false, canonical_status: 'running',
+        supported_modes: null, total_questions: 1, completed_count: 0 });
+    }
     if (detail.status !== 'blueprinted' || !instant && artifactReads === 1) {
       return response({ session_id: id, ready: false, canonical_status: 'pending', supported_modes: null, total_questions: 1,
         completed_count: 0 });

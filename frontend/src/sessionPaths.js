@@ -5,6 +5,7 @@ export const STAGE2_ROUTE = '/session/:sessionId/stage2';
 export const STAGE3_ROUTE = '/session/:sessionId/stage3';
 export const STAGE3_PREVIEW_ROUTE = '/session/:sessionId/stage3/preview';
 export const EXPORT_ROUTE = '/session/:sessionId/export';
+export const GRADING_ROUTE = '/session/:sessionId/grading';
 
 function buildSessionPath(route, sessionId) {
   return generatePath(route, { sessionId: encodeURIComponent(sessionId) });
@@ -28,4 +29,8 @@ export function stage3PreviewPath(sessionId) {
 
 export function exportPath(sessionId) {
   return buildSessionPath(EXPORT_ROUTE, sessionId);
+}
+
+export function gradingPath(sessionId) {
+  return buildSessionPath(GRADING_ROUTE, sessionId);
 }

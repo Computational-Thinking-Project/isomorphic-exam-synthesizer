@@ -146,7 +146,7 @@ class ReviewService:
     async def check_session_guards(self, session_id: str) -> dict[str, Any]:
         resource_ids(session_id)
         meta = await self.repo.get_session_status_and_quota(session_id)
-        if meta.get("status") == "generating":
+        if meta.get("status") == "generating" and not await self.repo.is_lazy_generation(session_id):
             raise ReviewDomainException(
                 409, "ERR_SESSION_BUSY_GENERATING", "Session generation is in progress"
             )
