@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     # of Gemini 3.5 Flash Lite (AI Studio, 12/2026).
     GEMINI_KEY_RPM: int = Field(default=15, ge=1)
     GEMINI_KEY_RPD: int = Field(default=500, ge=1)
+    LAZY_GENERATION_ENABLED: bool = False
 
     def get_gemini_api_keys(self) -> list[str]:
         """Return distinct configured keys without exposing them in settings repr."""

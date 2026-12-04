@@ -78,16 +78,34 @@ function getCheckedRadio(container) {
   return getRadios(container).find((input) => Boolean(input.checked));
 }
 
-test('Stage2ConfigCard hiển thị đúng Stepper S04 3 bước, header Xem đề gốc, #config-heading và không chứa U+00B7', async () => {
+test('Stage2ConfigCard hiển thị đúng Stepper S04 3 bước đồng bộ Stage1, header Xem đề gốc, #config-heading và badge đơn giản', async () => {
   const harness = renderCard({ session: sampleSession });
   await harness.render();
 
   const text = harness.container.textContent;
   assert.ok(text.includes('Xem đề gốc'), 'Phải có nút Xem đề gốc');
-  assert.ok(text.includes('Đề gốc'), 'Phải có bước Đề gốc');
-  assert.ok(text.includes('Cấu hình'), 'Phải có bước Cấu hình');
-  assert.ok(text.includes('Duyệt & xuất PDF'), 'Phải có bước Duyệt & xuất PDF');
-  assert.ok(text.includes('5 câu đã xác nhận'), 'Phải hiển thị 5 câu đã xác nhận trên source pill');
+  assert.ok(text.includes('Chuẩn bị đề gốc'), 'Phải có bước 01 Chuẩn bị đề gốc');
+  assert.ok(text.includes('02'), 'Phải có số 02 ở bước Cấu hình và tạo mã');
+  assert.ok(text.includes('Cấu hình và tạo mã'), 'Phải có bước 02 Cấu hình và tạo mã');
+  assert.ok(text.includes('03'), 'Phải có số 03 ở bước Duyệt và sử dụng');
+  assert.ok(text.includes('Duyệt và sử dụng'), 'Phải có bước 03 Duyệt và sử dụng');
+  assert.equal(text.includes('Duyệt & xuất PDF'), false);
+  assert.equal(text.includes('câu đã xác nhận'), false);
+
+  const stepperItems = [...harness.container.querySelectorAll('.s04-stepper-item')];
+  assert.equal(stepperItems.length, 3);
+  assert.equal(stepperItems[0].getAttribute('aria-current'), null);
+  assert.equal(stepperItems[1].getAttribute('aria-current'), 'step');
+  assert.equal(stepperItems[2].getAttribute('aria-current'), null);
+
+  const sourcePill = harness.container.querySelector('.s04-source-pill');
+  assert.ok(sourcePill);
+  assert.equal(sourcePill.querySelector('.s04-source-count'), null);
+  const sourceName = sourcePill.querySelector('.s04-source-name');
+  assert.equal(sourceName.textContent.trim(), 'De_on_tap_Dai_so.docx');
+  assert.equal(sourceName.getAttribute('title'), 'De_on_tap_Dai_so.docx');
+
+  assert.ok(text.includes('5 câu gốc'), 'Workload bar vẫn hiển thị đúng 5 câu gốc');
 
   const heading = harness.container.querySelector('#config-heading');
   assert.ok(heading, 'Phải có #config-heading');
@@ -539,4 +557,49 @@ test('EXT-02: không cảnh báo khi N=1 hoặc đã bật xáo trộn, và khô
   await unknown.render();
   assert.equal(modeRadio(unknown, 'ai_generation').checked, true, 'Giá trị lạ quay về ai_generation');
   await unknown.unmount();
+});
+
+
+test('C1: nút Xem đề gốc (.s04-header-back) gọi callback khi cho phép và khóa khi đang submit hoặc thiếu handler', async () => {
+  let backCalls = 0;
+  const enabled = renderCard({
+    session: sampleSession,
+    onReturnToStage1: () => {
+      backCalls += 1;
+    },
+  });
+  await enabled.render();
+  const enabledBtn = enabled.container.querySelector('.s04-header-back');
+  assert.ok(enabledBtn, 'Phải có nút .s04-header-back');
+  assert.equal(enabledBtn.getAttribute('disabled'), null);
+  await act(async () => {
+    enabledBtn.click();
+  });
+  assert.equal(backCalls, 1);
+  await enabled.unmount();
+
+  let submittingCalls = 0;
+  const submitting = renderCard({
+    session: sampleSession,
+    isSubmitting: true,
+    onReturnToStage1: () => {
+      submittingCalls += 1;
+    },
+  });
+  await submitting.render();
+  const submittingBtn = submitting.container.querySelector('.s04-header-back');
+  assert.ok(submittingBtn);
+  assert.notEqual(submittingBtn.getAttribute('disabled'), null);
+  await act(async () => {
+    submittingBtn.click();
+  });
+  assert.equal(submittingCalls, 0);
+  await submitting.unmount();
+
+  const missingHandler = renderCard({ session: sampleSession });
+  await missingHandler.render();
+  const missingBtn = missingHandler.container.querySelector('.s04-header-back');
+  assert.ok(missingBtn);
+  assert.notEqual(missingBtn.getAttribute('disabled'), null);
+  await missingHandler.unmount();
 });

@@ -561,3 +561,136 @@ async def test_request_that_never_leaves_does_not_use_key_quota(pool, clock):
 )
 def test_pacific_day_follows_daylight_saving(utc, pacific):
     assert module._pacific_day(utc) == pacific
+
+
+def waiting_sleep(clock):
+    """Fake sleep: short waits advance the clock; an open-ended wait (a key blocked only
+    by another request's pending slot) blocks until the gateway wakes it."""
+
+    async def sleep(seconds):
+        clock.slept.append(round(seconds, 3))
+        if seconds > 100:
+            await asyncio.Event().wait()
+        clock.now += seconds
+
+    return sleep
+
+
+def held_reserve(budget, clock, *, takes=0.0):
+    """A reservation that waits for ``release`` and takes ``takes`` seconds, like a DB grant."""
+    release = asyncio.Event()
+
+    async def reserve():
+        await release.wait()
+        clock.now += takes
+        await budget.reserve()
+
+    return reserve, release
+
+
+@pytest.mark.asyncio
+async def test_minute_window_counts_the_send_not_the_selection(pool, clock):
+    # A1: one slot per minute; the first request needs 50 s to reserve its budget.
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2="", GEMINI_KEY_RPM=1))
+    gateway._sleep = waiting_sleep(clock)
+    sent_at = []
+
+    async def answer(**kwargs):
+        sent_at.append(clock.now)
+        return "response"
+
+    pool[0][1].aio.models.generate_content.side_effect = answer
+    budget = RequestBudget(5)
+    reserve, release = held_reserve(budget, clock, takes=50)
+    first = asyncio.create_task(send(gateway, RequestContext(clock.now + 600, reserve)))
+    await asyncio.sleep(0)
+    second = asyncio.create_task(send(gateway, deadline_context(budget, clock)))
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert sent_at == []  # the pending slot keeps the second request off the key
+    release.set()
+    await asyncio.gather(first, second)
+    assert sent_at[1] - sent_at[0] == pytest.approx(60.0)
+    assert budget.used == 2
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_key_rate_limited_while_reserving_is_checked_again_before_sending(pool, clock):
+    # A2: B gets a 429 while A is still reserving on the same key; A must not send
+    # into the rest period, and must not reserve budget a second time.
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    gateway._sleep = waiting_sleep(clock)
+    model = pool[0][1].aio.models.generate_content
+    model.side_effect = [quota_error(retry_delay="30s"), "response"]
+    budget = RequestBudget(5)
+    reserve, release = held_reserve(budget, clock)
+    first = asyncio.create_task(send(gateway, RequestContext(clock.now + 600, reserve)))
+    await asyncio.sleep(0)
+    with pytest.raises(GatewayError, match="API_RATE_LIMIT"):
+        await send(gateway, deadline_context(budget, clock))
+    rested_until = gateway._credentials[0].available_at
+    release.set()
+    assert await first == "response"
+    assert clock.now >= rested_until
+    assert model.await_count == 2 and budget.used == 2
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_key_disabled_while_reserving_is_not_used(pool, clock):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    model = pool[0][1].aio.models.generate_content
+    model.side_effect = errors.ClientError(403, {})
+    budget = RequestBudget(5)
+    reserve, release = held_reserve(budget, clock)
+    first = asyncio.create_task(send(gateway, RequestContext(clock.now + 600, reserve)))
+    await asyncio.sleep(0)
+    with pytest.raises(GatewayError, match="API_AUTH"):
+        await send(gateway, deadline_context(budget, clock))
+    release.set()
+    with pytest.raises(GatewayError, match="API_NO_AVAILABLE_KEYS"):
+        await first
+    assert model.await_count == 1
+    assert gateway._credentials[0].pending == 0
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_shorter_retry_delay_never_cuts_a_longer_rest(pool, clock):
+    # A3: two 429s on one key; the later, shorter one keeps the longer rest.
+    gateway = GeminiGateway(settings())
+    entry = gateway._credentials[0]
+    gateway._rate_limited(entry, quota_error(retry_delay="60s").details)
+    clock.now += 1
+    gateway._rate_limited(entry, quota_error(retry_delay="7s").details)
+    assert entry.available_at - clock.now == pytest.approx(59.0)
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_released_slot_wakes_a_waiting_request(pool, clock):
+    # A4: B waits behind A's pending slot; A's budget is refused, so B goes at once.
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2="", GEMINI_KEY_RPM=1))
+    gateway._sleep = waiting_sleep(clock)
+    order = calls(pool)
+    budget = RequestBudget(5)
+    release = asyncio.Event()
+
+    async def refuse():
+        await release.wait()
+        raise GatewayError("REQUEST_BUDGET_EXHAUSTED")
+
+    first = asyncio.create_task(send(gateway, RequestContext(clock.now + 600, refuse)))
+    await asyncio.sleep(0)
+    second = asyncio.create_task(send(gateway, deadline_context(budget, clock)))
+    for _ in range(5):
+        await asyncio.sleep(0)
+    start = clock.now
+    release.set()
+    with pytest.raises(GatewayError, match="REQUEST_BUDGET_EXHAUSTED"):
+        await first
+    assert await second == "response"
+    assert order == [1] and clock.now == start
+    assert gateway._credentials[0].day_count == 1
+    await gateway.aclose()

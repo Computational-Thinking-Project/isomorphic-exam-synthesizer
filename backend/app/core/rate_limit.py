@@ -16,6 +16,7 @@ from starlette.responses import JSONResponse, Response
 
 CRUD_RATE_LIMIT = "60/minute"
 GENERATION_RATE_LIMIT = "10/minute"
+GENERATION_FOCUS_RATE_LIMIT = "30/minute"
 RATE_LIMIT_EXEMPT_PATHS = frozenset({"/health", "/api/health/metrics"})
 
 AUTHENTICATED_USER_STATE_ATTRIBUTE = "authenticated_user_id"
@@ -133,5 +134,14 @@ def generation_rate_limit(endpoint: Endpoint, *, limiter_instance: Limiter = lim
     decorated = limiter_instance.shared_limit(
         GENERATION_RATE_LIMIT,
         scope="session-generation",
+    )(endpoint)
+    return cast(Endpoint, decorated)
+
+
+def generation_focus_rate_limit(endpoint: Endpoint, *, limiter_instance: Limiter = limiter) -> Endpoint:
+    """Share a navigation and wake budget across sessions for the same caller."""
+    decorated = limiter_instance.shared_limit(
+        GENERATION_FOCUS_RATE_LIMIT,
+        scope="session-generation-focus",
     )(endpoint)
     return cast(Endpoint, decorated)

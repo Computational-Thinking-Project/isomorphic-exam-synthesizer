@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-02",
+  "sourceMasterSha256": "e1144395144663feecfb69bc81e2f81eba4fae23d5cb69a7a8d2d5c0eba5fa50",
+  "width": 1280,
+  "height": 720,
+  "fps": 24,
+  "frameCount": 190,
+  "durationSeconds": 7.916666666666667,
+  "audio": false,
+  "background": "#f7f3e8",
+  "method": "Robust photometric background-plate matching, static mirror protection, continuous background-spill correction for faint paper edges, relative shadow retention. No geometry warp, crop, pose deletion or global tint.",
+  "runtimeEncoding": "H264 CRF16, RGB full to BT601 limited, sRGB transfer; lossy runtime derivative",
+  "files": [
+    {
+      "name": "motion.mp4",
+      "bytes": 2084357,
+      "sha256": "fe6de619a991659bae0552d39afb7064faa2e47c2f8ba572450d053fb21207de"
+    },
+    {
+      "name": "poster-start.webp",
+      "bytes": 76346,
+      "sha256": "bfd037a4245927d9232137ba43c518fe49cd9461688b0d0e0fd565d885316d1f"
+    },
+    {
+      "name": "poster-still.webp",
+      "bytes": 245572,
+      "sha256": "939f4de01ea5e163e7c1a96fa9a73a1873545a31220c1d700b63616be5b21abc"
+    }
+  ],
+  "sourceRuntime": "docs/ui-walkthrough_v2/assets/motion/s05-s06/ui-video-v001"
+}

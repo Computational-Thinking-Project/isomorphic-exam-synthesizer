@@ -56,6 +56,70 @@
   .source-reader {
     height: calc(100% - clamp(128px, 22vh, 238px));
   }
+
+  .source-reader-column--progress {
+    height: calc(100% - clamp(128px, 22vh, 238px));
+  }
+}
+
+.source-reader-column--progress {
+  gap: 16px;
+}
+
+.source-reader-column--progress > .source-reader {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.source-flow-stepper {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: #6f685b;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.source-flow-stepper li,
+.source-flow-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.source-flow-stepper li + li::before {
+  content: '';
+  width: 20px;
+  height: 1.25px;
+  margin-right: 5px;
+  background: rgba(175, 142, 104, 0.45);
+}
+
+.source-flow-current {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #221d18;
+  color: #fbf7ee;
+  font-weight: 600;
+}
+
+.source-flow-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(175, 142, 104, 0.4);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .source-paper-card {

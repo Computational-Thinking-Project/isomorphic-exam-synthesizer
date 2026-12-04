@@ -2,6 +2,37 @@
 
 - Gateway dùng key lần lượt thay cho chọn ngẫu nhiên. Mỗi key giới hạn `GEMINI_KEY_RPM` request/phút (mặc định 15) và `GEMINI_KEY_RPD` request/ngày (mặc định 500, reset nửa đêm giờ Pacific), theo free tier của Gemini 3.5 Flash Lite. Lý do: AI Studio ghi nhận đỉnh 18/15 RPM và 501/500 RPD trên một key; 429 trên lượt thử thứ 4 khiến câu tự rơi về câu gốc (`CONFIRMED_SOURCE_FALLBACK`).
 - Hết key trống thì chờ trước khi trừ budget; chờ không kịp hạn job thì trả ngay `API_RATE_LIMIT`. Lỗi 429 dùng `retryDelay` của Gemini nếu có; 429 quota ngày bỏ qua key tới hết ngày. Mã lỗi ra ngoài không đổi, frontend không cần sửa. Giả định mỗi key thuộc một Google Cloud project riêng, vì Gemini tính quota theo project.
+- Chọn key chỉ giữ chỗ; mốc thời gian tính quota phút ghi lúc gửi, sau khi trừ budget và kiểm lại key. Nếu key vừa bị 429 hoặc bị tắt trong lúc chờ budget thì chuyển key mà không trừ budget lần nữa. Nhiều 429 cùng lúc không làm thời gian nghỉ ngắn lại; request đang chờ được đánh thức khi có chỗ trống. Bộ đếm nằm trong process, request dùng cùng key ngoài gateway (CLI, client cũ) không được tính.
+
+---
+
+## Lazy generation với lookahead 3 · 02/12/2026
+
+- Endpoint focus có ngân sách riêng 30 request/phút trên mỗi API instance, dùng chung cho các phiên của cùng người dùng. [Contract Generation](api/generation-job-endpoints.md#lazy-generation-and-focus) · [Contract Review snapshot](api/review-snapshot.md#6-lazy-generation)
+- Draft PR #127 bổ sung focus theo thứ tự câu gốc và lease dùng chung giữa các API instance. Lần xác nhận cấu hình ưu tiên câu 1, sau đó lập lịch thêm tối đa ba câu gốc.
+- API focus dùng snapshot và revision để xử lý điều hướng nhiều tab. Review mở từ variant hợp lệ đầu tiên đã lưu và tính readiness trên toàn bộ đề.
+- Migration 033 và 034 dành cho ứng viên rollout. Cờ `LAZY_GENERATION_ENABLED` mặc định tắt. [Kế hoạch và contract](tasks/lazy-generation-lookahead.md#bản-triển-khai-trên-draft)
+
+---
+
+## DEC-OMR-001 · API chấm phiếu theo snapshot đã duyệt
+
+Ngày 30/11/2026. Đề xuất đã triển khai trên Draft PR #123, chờ review.
+
+- **Ngữ cảnh.** Kiểm luồng chấm, duyệt và xuất CSV trước khi EXT-03 giao PDF mẫu.
+- **Quyết định.** Thêm GET/POST grading theo session, dùng nguồn đáp án của Export. Gửi JSON phiếu, trả kết quả theo trang và lỗi cần duyệt. Màn nhập JSON dùng trong môi trường phát triển.
+- **Phạm vi.** Backend grading, màn duyệt frontend và cấu trúc dữ liệu thay thế bằng đầu ra nhận diện ở giai đoạn sau. [Hợp đồng và cách thử](api/exam-grading.md)
+
+---
+
+## DEC-OMR-002 · Đọc PDF trên trình duyệt cho pilot #123
+
+Ngày 03/12/2026. Triển khai pilot cục bộ theo M2 của author, chờ review và nghiệm thu vật lý.
+
+- PDF.js 4.10.38 dựng ảnh từng trang. OpenCV.js 4.11.0 đọc geometry `ext03-omr-a4-v2` trong worker trình duyệt. Xem ảnh và hiệu chỉnh tại chỗ. API chấm chỉ nhận JSON theo hợp đồng hiện hành.
+- Pilot được bật trong Vite dev. Bản build chỉ mở màn PDF khi có `VITE_PDF_GRADING_PILOT=true`. Backend chỉ chấm lượt legacy có Bank link hợp lệ trong lúc chờ G3/G5.
+- Áp dụng cho màn chấm và điểm vào từ Export. Theo dõi bằng chứng và điều kiện I-EXT-04 trong M2. [Hợp đồng pilot](api/exam-grading.md#pilot-pdf-theo-mẫu-ext-03-v2) · [M2](tasks/automated-exam-grading.md)
+- Trên dev đã đồng bộ, bộ đọc chỉ warp vùng thanh định hướng khi thử bốn góc quay, sau đó warp toàn trang một lần nếu tìm được đúng một hướng. Đã tạo bộ 24 phiếu in từ renderer đã merge. Phát hành tiếp tục chờ nghiệm thu giấy và snapshot G3/G5. [Checkpoint M2](tasks/automated-exam-grading.md#bàn-giao-bộ-phiếu-in-từ-dev-đã-đồng-bộ)
 
 ---
 
@@ -10,6 +41,9 @@
 - Dashboard đọc danh sách nháp theo owner qua `GET /api/sessions?bucket=drafts`, lọc trước đếm và phân trang theo `created_at DESC, id DESC`. Tên quản lý lấy theo lượt, mặc định là title.
 - Đổi tên dùng PATCH metadata hiện có và giữ tiêu đề in, metadata và tên bộ nguồn. Bucket nháp dùng cờ EXT-04 hiện có. [Contract API](api/dashboard-drafts-contract.md) · [Quyết định trên #124](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416)
 - F133-01 bổ sung response trang rỗng với tổng chính xác cho bucket nháp khi lượt cuối của trang vừa bị xóa hoặc duyệt. [Contract phân trang](api/dashboard-drafts-contract.md#khi-trang-nháp-vượt-phạm-vi)
+
+---
+
 ## EXT-03 — OMR chấm trên web thay TNMaker — 03/12/2026
 
 - Nhóm đổi sang chấm phiếu trực tiếp trên web theo #123. EXT-03 thiết kế phiếu A4 `ext03-omr-a4-v2` (#135; 4 điểm định vị, 1 thanh định hướng, SBD 6 số, mã đề 3 số, tối đa 20 câu) và giao thông số JSON cho bộ đọc; `omr_bubbles` vẫn đóng tới khi có lượt in/tô/scan thật. [M2 EXT-03](tasks/EXT-03.md#9-cập-nhật-0312)
@@ -1371,3 +1405,15 @@ giới hạn. Các chữ ký RPC và semantics hiện hành ở [contract08](api
 ## 24/11/2026 — Proposed generation batching và xuất file riêng
 
 Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của một câu vào một request, xử lý theo câu nguồn/mã đề. UI chọn PDF/LaTeX/Markdown, thêm API tải file riêng từ artifact private hiện có. Gate xác thực, approval và checksum tiếp tục dùng logic hiện hành. Xem [plan và giới hạn](tasks/DAT-question-batch-formats.md). Chờ review và kiểm tích hợp live.
+## DEC-UIV2-LOCAL — Prototype walkthrough chỉ lưu local — 03/12/2026
+
+- **Quyết định của owner:** ngừng tracking `docs/ui-walkthrough_v2/`, giữ toàn bộ
+  source/media/helpers/PREVIEW local; bỏ các rule walkthrough trong `.gitignore`
+  chung, dùng `.git/info/exclude` riêng tại clone owner.
+- **Triển khai cleanup:** gỡ file khỏi index bằng `--cached`; source trên đĩa được
+  phục hồi từ backup đã đối chiếu hash. Snapshot `8b99578` được lưu cả Git bundle.
+  Nhánh integration mang commit cleanup, còn đưa vào `dev` chờ review/merge theo quy trình.
+- **Ảnh hưởng:** README không dẫn tới PREVIEW vắng mặt trong checkout. Product
+  tiếp tục dùng assets/source riêng trong frontend; provenance trong manifest giữ
+  nguyên. Tích hợp mẫu bằng snapshot local có hash, không merge branch prototype.
+  Không đổi API/backend/dependency, không xóa lịch sử hoặc dữ liệu local.

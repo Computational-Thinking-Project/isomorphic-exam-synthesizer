@@ -21,6 +21,7 @@ import { createPdfIngestIntentStore } from './pdfIngestIntent.js';
 import { createSourceIngestionController } from './sourceIngestion.js';
 import BlueprintStatusCard from './BlueprintStatusCard.jsx';
 import SourceQuestionPreview from './SourceQuestionPreview.jsx';
+import Stage1FlowStepper from './Stage1FlowStepper.jsx';
 import { readIncompleteError } from './stage1Errors.js';
 import IncompleteContentDialog from './IncompleteContentDialog.jsx';
 
@@ -142,7 +143,9 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
         : questionCount > 0
           ? 'Xác nhận bản đề đang hiển thị. Nếu đã sửa nội dung nhập, hãy nạp lại trước khi xác nhận.'
           : null;
-  const showPanelFooter = (!readOnly && Boolean(confirmHelpText)) || readOnly || controller.canRecoverStorage();
+  const hasConfirmWarning = state.isInputDirty || state.retryConfirmation || missingRevision;
+  const showPanelFooter = (!readOnly && hasConfirmWarning && Boolean(confirmHelpText))
+    || controller.canRecoverStorage();
 
   return (
     <section aria-label="Nhập nguồn đề" className="flex h-full min-h-0 flex-1 flex-col gap-3">
@@ -180,13 +183,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
         >
           <div data-source-controls className="flex flex-col gap-[clamp(10px,1.5vh,16px)]">
             {headerSlot}
-
-            {readOnly && (
-              <div className="flex items-center gap-2 rounded-xl border border-[#1d1813]/10 bg-[#efe8d9] px-3.5 py-2.5 text-xs text-[#48443b]">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[#aa6627]" aria-hidden="true" />
-                <p className="m-0">Phiên không còn ở trạng thái nháp. Bạn chỉ có thể đọc nguồn tại đây.</p>
-              </div>
-            )}
 
             {!readOnly && (
               <form
@@ -255,7 +251,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       <label htmlFor={inputId} className="text-[13px] font-semibold text-[#1d1813]">
                         Nhập trực tiếp
                       </label>
-                      <p id={`${inputId}-help`} className="mt-0.5 text-xs text-[#6f685b]">
+                      <p id={`${inputId}-help`} className="sr-only">
                         Tối đa 100.000 ký tự. Đề và đáp án phải có trong cùng nội dung nhập.
                       </p>
                     </div>
@@ -471,11 +467,12 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
         {/* Right 8 columns: Paper Atelier manuscript reader */}
         <div
-          className={`source-reader-column md:col-span-8 min-h-0 z-10 ${
+          className={`source-reader-column source-reader-column--progress md:col-span-8 min-h-0 z-10 ${
             readOnly || mobileTab === 'preview' ? 'flex flex-col' : 'hidden md:flex md:flex-col'
           }`}
         >
-          <div className="source-reader flex min-h-[24rem] flex-col overflow-hidden">
+          <Stage1FlowStepper />
+          <div className="source-reader flex flex-col overflow-hidden">
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-[clamp(20px,2.4vw,34px)] py-3.5 border-b border-[#1d1813]/[0.07]">
               <div className="flex flex-wrap items-center gap-3 min-w-0">
                 <h2 className="m-0 text-[18px] font-bold tracking-[-0.01em] text-[#1d1813]">
@@ -570,25 +567,19 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
               )}
             </div>
 
+            {!readOnly && confirmHelpText && !hasConfirmWarning && (
+              <p id={`${inputId}-confirm-help`} className="sr-only">{confirmHelpText}</p>
+            )}
+
             {showPanelFooter && (
               <footer className="shrink-0 border-t border-[#1d1813]/[0.07] bg-[#f7f3e8]/65 px-[clamp(20px,2.4vw,34px)] py-3 flex flex-wrap items-center justify-between gap-2">
-                {!readOnly ? (
-                  confirmHelpText && (
-                    <p
-                      id={`${inputId}-confirm-help`}
-                      className={`m-0 text-xs leading-relaxed ${
-                        state.isInputDirty || state.retryConfirmation || missingRevision
-                          ? 'font-medium text-[#8c5828]'
-                          : canConfirmReady
-                            ? 'font-medium text-[#2a5e4b]'
-                            : 'text-[#6f685b]'
-                      }`}
-                    >
-                      {confirmHelpText}
-                    </p>
-                  )
-                ) : (
-                  <span className="text-xs text-[#6f685b]">Chế độ chỉ đọc theo trạng thái phiên hiện tại.</span>
+                {!readOnly && confirmHelpText && hasConfirmWarning && (
+                  <p
+                    id={`${inputId}-confirm-help`}
+                    className="m-0 text-xs leading-relaxed font-medium text-[#8c5828]"
+                  >
+                    {confirmHelpText}
+                  </p>
                 )}
 
                 {controller.canRecoverStorage() && (
