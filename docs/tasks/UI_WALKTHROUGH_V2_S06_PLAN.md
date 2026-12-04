@@ -1,5 +1,10 @@
 # S06 — Tích hợp Paper-Mirror Inward Depth vào frontend
 
+**Motion cập nhật04/12/2026:** S06 đã có ở baselineb390abc; đợt mới chỉ nối scene10s
+và reveal riêng từng thẻ. Xem [plan hiện hành](UI_WALKTHROUGH_V2_S05_S06_MOTION_PLAN.md)
+và [kết quả/giới hạn](evidence/ui-v2-s05-s06-motion/README.md). Giữ controller, layout,
+nghiệp vụ và direct/reduced/read-only fallback. Các mục baseline cũ bên dưới là lịch sử.
+
 Ngày: **02/12/2026, UTC+7**. Trạng thái: **đã triển khai local theo lệnh bắt đầu code; chưa commit/push hoặc nghiệm thu toàn bộ native matrix**.
 Vai trò: FE Developer, author; workflow v0.1 proposed + INPUT-20261109, mẫu M2.
 Nguồn giao việc: user yêu cầu plan tích hợp S06 và đối chiếu chức năng frontend còn thiếu trong walkthrough.

@@ -1,5 +1,14 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## S05 → S06 staged motion — 04/12/2026
+
+Đã nối scene10s vào S06 product hiện hành, giữ layout và nghiệp vụ. S05fade220ms,
+chrome200ms, trái5s, phải theo code sweep7,1–8,9s. MP4 chỉ phát khi product profile
+verified/geometry khớp/media ready; cả3profile hiện pending nên dùng DOM rotation.
+[Plan/commit scope](UI_WALKTHROUGH_V2_S05_S06_MOTION_PLAN.md),
+[packet native/tests/giới hạn](evidence/ui-v2-s05-s06-motion/README.md).
+Không backend/API/Auth/dependency/prototype change; không bỏ tính năng review.
+
 ## Plan đồng bộ dev — 04/12/2026
 
 [Plan 7 checkpoint merge dev](UI_WALKTHROUGH_V2_DEV_SYNC_PLAN_20261204.md):

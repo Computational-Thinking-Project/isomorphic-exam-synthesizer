@@ -7,7 +7,8 @@ S06; partial/failed giữ phục hồi, mở lại generated dùng CTA thủ cô
 [packet kết quả/giới hạn](../docs/tasks/evidence/ui-v2-s05/README.md),
 [fixture S04–S06 và lệnh chạy](tests/browser/generation/README.md).
 Native đã kiểm ba cỡ desktop, dialog và handoff trên fixture; live API, zoom200% và các mục
-native còn thiếu được ghi riêng trong packet. Chưa commit/push hoặc nhận nghiệm thu toàn bộ.
+native còn thiếu được ghi riêng trong packet. Baseline đã nằm trong lịch sử local;
+motion mới xem mục S05 → S06 cuối README. Chưa push đợt motion hoặc nhận nghiệm thu toàn bộ.
 
 # Frontend — thiết lập local và checkpoint TASK-101/103
 
@@ -229,3 +230,12 @@ Unit tests dùng source thật và Auth/HTTP giả lập, không cần key/env h
 - Chưa kiểm lại bản static Nginx hoặc CI của commit merge Dashboard sắp lưu. Bằng chứng sessions chỉ áp cho các thao tác/fixture đã nêu; không suy ra quyền UPDATE, storage hoặc cleanup khi lỗi cloud. Quyền SELECT profile không thay kiểm các phần đó.
 
 Nhánh đang triển khai: `feat/task-103-dashboard-api`, ban đầu từ nền Auth `978003a`; đang đồng bộ dev sau khi Auth squash merge. PR #6 Clone Modal đã merge tại `2c68b3a` và đã ghép vào Dashboard. Trước khi PR #17 vào dev, cần lưu merge, kiểm diff chỉ còn phạm vi TASK-103 và hoàn tất các tiêu chí tạo/mở còn thiếu. **TASK-103 chưa hoàn tất.** Quyết định Auth và SQL được ghi ở [DEC-TV1-002](../docs/change_log.md#dec-tv1-002-tích-hợp-google-oauth-profile-và-bootstrap-auth); các checkpoint23–24/10 phía trên là lịch sử theo phạm vi đã nêu.
+## S05 → S06 staged arrival — 04/12/2026
+
+S06 giữ Paper-Mirror và các thao tác thật; auto handoff từ S05 có fade220ms,
+chrome200ms rồi scene10s. Trái rõ ở5s, phải theo light sweep7,1–8,9s.
+Các profile video product đang pending registration, nên production dùng DOM
+rotation cùng nhịp, giữ layout hiện hành. Tab/chọn câu/mã settle ngay; direct,
+reload/Back/reduced motion không buộc chờ scene. Không đổi gate generated/server.
+[Plan và scope commit](../docs/tasks/UI_WALKTHROUGH_V2_S05_S06_MOTION_PLAN.md),
+[packet kiểm/giới hạn](../docs/tasks/evidence/ui-v2-s05-s06-motion/README.md).
