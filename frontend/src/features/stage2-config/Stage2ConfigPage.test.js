@@ -297,7 +297,8 @@ test('Stage2ConfigPage tải thành công và hiển thị form Stage2ConfigCard
 
   const text = harness.container.textContent;
   assert.ok(text.includes('Đề thi chuẩn hóa'));
-  assert.ok(text.includes('2 câu đã xác nhận'));
+  assert.equal(text.includes('câu đã xác nhận'), false);
+  assert.ok(text.includes('2 câu gốc'));
   assert.ok(text.includes('Tạo 2 mã đề'));
 
   await harness.unmount();
