@@ -1119,63 +1119,17 @@ test('SessionExportPage F116-11 (chế độ khóa G5 khi truyền configuredExp
   await view.unmount();
 });
 
-test('SessionExportPage giữ link Chấm phiếu (#123) đúng điều kiện gradingEnabled và trạng thái phiên', async () => {
-  const approvedView = await mountExportPage(
-    {
-      gradingEnabled: true,
-      loadSession: async (id) => ({
-        id,
-        title: 'Đề kiểm tra',
-        status: 'approved',
-      }),
+test('Export has no Grading entry for approved or exported rounds', async () => {
+  for (const status of ['approved', 'exported']) {
+    const view = await mountExportPage({
+      loadSession: async (id) => ({ id, title: 'Đề kiểm tra', status }),
       getStatus: async () => ({ status: 'idle' }),
-    },
-    '/session/s-grade-1/export',
-  );
-  const approvedLink = approvedView.container.querySelector('[data-testid="export-link-grading"]');
-  assert.ok(approvedLink);
-  assert.equal(approvedLink.textContent.trim(), 'Chấm phiếu');
-  assert.equal(approvedLink.getAttribute('href'), '/session/s-grade-1/grading');
-  await approvedView.unmount();
-
-  const exportedView = await mountExportPage(
-    {
-      gradingEnabled: true,
-      loadSession: async (id) => ({
-        id,
-        title: 'Đề đã xuất',
-        status: 'exported',
-      }),
-      getStatus: async () => ({ status: 'ready', filename: 'exam.zip' }),
-    },
-    '/session/s-grade-2/export',
-  );
-  const exportedLink = exportedView.container.querySelector('[data-testid="export-link-grading"]');
-  assert.ok(exportedLink);
-  assert.equal(exportedLink.getAttribute('href'), '/session/s-grade-2/grading');
-  await exportedView.unmount();
-
-  const disabledView = await mountExportPage({
-    gradingEnabled: false,
-    loadSession: async (id) => ({
-      id,
-      title: 'Đề tắt pilot',
-      status: 'approved',
-    }),
-    getStatus: async () => ({ status: 'idle' }),
-  });
-  assert.equal(disabledView.container.querySelector('[data-testid="export-link-grading"]'), null);
-  await disabledView.unmount();
-
-  const draftView = await mountExportPage({
-    gradingEnabled: true,
-    loadSession: async (id) => ({
-      id,
-      title: 'Đề nháp',
-      status: 'draft',
-    }),
-    getStatus: async () => ({ status: 'idle' }),
-  });
-  assert.equal(draftView.container.querySelector('[data-testid="export-link-grading"]'), null);
-  await draftView.unmount();
+    }, '/session/s-grade-1/export');
+    try {
+      assert.equal(view.container.querySelector('[data-testid="export-link-grading"]'), null);
+      assert.equal(view.container.querySelector('a[href="/session/s-grade-1/grading"]'), null);
+    } finally {
+      await view.unmount();
+    }
+  }
 });

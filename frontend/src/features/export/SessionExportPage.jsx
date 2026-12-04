@@ -22,8 +22,7 @@ import {
   Sliders,
   X,
 } from 'lucide-react';
-import { pdfGradingEnabled } from '../grading/gradingConfig.js';
-import { gradingPath, stage3PreviewPath } from '../../sessionPaths.js';
+import { stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { getSessionDetail } from '../../services/sessions.js';
 import {
@@ -178,7 +177,6 @@ export default function SessionExportPage({
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
   answerKeyApiEnabled = ANSWER_KEY_API_ENABLED,
-  gradingEnabled = pdfGradingEnabled,
 }) {
   const { sessionId } = useParams();
   const userId = useAuthStore((state) => state.user?.id ?? '');
@@ -201,7 +199,6 @@ export default function SessionExportPage({
       configuredExportEnabled={privateExportEnabled && configuredExportEnabled}
       omrExportEnabled={privateExportEnabled && configuredExportEnabled && omrExportEnabled}
       answerKeyApiEnabled={answerKeyApiEnabled}
-      gradingEnabled={gradingEnabled}
     />
   );
 }
@@ -220,7 +217,6 @@ function SessionExportView({
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
   answerKeyApiEnabled = ANSWER_KEY_API_ENABLED,
-  gradingEnabled = pdfGradingEnabled,
 }) {
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
@@ -473,15 +469,6 @@ function SessionExportView({
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {gradingEnabled && sessionId && ['approved', 'exported'].includes(state.detail.status) && (
-                  <Link
-                    data-testid="export-link-grading"
-                    className={buttonClass}
-                    to={gradingPath(sessionId)}
-                  >
-                    Chấm phiếu
-                  </Link>
-                )}
                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-approved-bg px-3 py-1 text-xs font-semibold text-approved-ink border border-approved-border">
                   <Lock className="h-3 w-3" aria-hidden="true" />
                   {statusLabel}
