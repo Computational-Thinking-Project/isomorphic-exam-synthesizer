@@ -2,6 +2,12 @@
 
 PR #123 triển khai chấm JSON và pilot PDF cho lượt legacy đã backfill. PR #144 nối lượt EXT vào cùng bộ đọc snapshot theo thứ tự in của Export. Pilot PDF tắt mặc định và cần bật cờ Vite. Nghiệm thu phiếu in/scan vật lý được thực hiện riêng.
 
+## Mở trang Chấm bài
+
+Bật `VITE_PDF_GRADING_PILOT=true` lúc build frontend hoặc khởi động Vite dev. Mục **Chấm bài** ở Dashboard mở `/grading`. Hai nhóm **Đã phê duyệt, chưa xuất** và **Đã xuất đề** có phân trang riêng và gọi `GET /api/sessions?status=approved|exported&page=1&page_size=20` với trạng thái tương ứng.
+
+Từ danh sách hoặc từ từng lượt trong `/bank`, **Chấm bài** mở `/session/{session_id}/grading`. Lượt đã phê duyệt có thể chấm ngay. CSV kết quả chứa SBD và số câu đúng. Khi tải CSV, màn hình đọc lại revision và yêu cầu chấm lại nếu revision đã đổi. Phiếu và kết quả chỉ giữ trong bộ nhớ của trang, được giải phóng khi đổi lượt hoặc tài khoản.
+
 ## API
 
 Hai endpoint dùng Bearer token theo cơ chế session hiện hành. Snapshot chỉ đọc với quyền của người dùng cho lượt `approved` hoặc `exported`. Nếu cấu hình service role, bộ đọc Export có thể dùng quyền đó để tra bằng chứng sinh câu thuộc chính lượt đã kiểm quyền. Phản hồi thành công có `Cache-Control: no-store`.
@@ -60,6 +66,6 @@ Khi bật `EXT04_REHEARSAL_ENABLED`, Export và Grading dùng chung bộ đọc 
 
 ## Thử luồng duyệt từ JSON
 
-Chạy frontend bằng `npm run dev`, đăng nhập, mở một lượt đã duyệt từ Thư viện đề và chọn **Chấm phiếu** ở màn Xuất đề. Trong ô **Tệp JSON phiếu**, nhập [fixture JSON](../../backend/tests/exporter/fixtures/grading-batch.json). Để đối chiếu số câu đúng như ví dụ, dùng lượt test với đúng hai mã và đáp án nêu trên. Với lượt test khác, sửa mã và số câu trong JSON theo metadata GET.
+Đăng nhập, mở **Chấm bài** và chọn một lượt đã phê duyệt. Trong ô **Tệp JSON phiếu**, nhập [fixture JSON](../../backend/tests/exporter/fixtures/grading-batch.json). Để đối chiếu số câu đúng như ví dụ, dùng lượt test với đúng hai mã và đáp án nêu trên. Với lượt test khác, sửa mã và số câu trong JSON theo metadata GET.
 
 Đổi câu 2 của trang 1 thành D rồi chấm lại. Số câu đúng của trang 1 sẽ tăng từ 2 lên 3. Thử đặt hai SBD trùng nhau rồi chấm để quan sát cả hai trang bị khóa xuất. Sau khi sửa và chấm lại, CSV có đúng `student_id,correct_count`, sắp theo chuỗi SBD và giữ `001001`. Chọn kiểu Text cho cột SBD khi nhập CSV vào Excel.
