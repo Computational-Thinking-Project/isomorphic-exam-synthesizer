@@ -128,3 +128,17 @@ ETA triển khai/tích hợp/review/sửa ước lượng lại theo thời đi�
   - độ dài SBD, đang theo fixture #123 là 6 số;
   - mỗi trang scan là đúng một phiếu, như #123 v1 đang giả định;
   - thí sinh tự tô mã đề, phiếu không in sẵn mã, nên một mẫu dùng chung cho mọi mã đề cùng số câu.
+
+## 10. Cập nhật 04/12 — Tích hợp G5 (#143 → #144)
+
+- **Kiến trúc backend thống nhất:** Tích hợp backend `export_identity.py`, `private_repository.py`, `private_models.py`, `private_service.py`, `private_runtime.py`, `private_export.py` và migration `035_ext03_export_identity.sql` từ PR #143 vào nhánh PR #144 (`feat/enable-all-features-g5-omr`).
+- **Packager version và tách tài liệu PDF (`documents`):**
+  - Bổ sung `documents` (`["exam", "answer_key", "solutions"]`, mặc định đủ cả 3; chỉ áp dụng cho PDF; non-PDF truyền `documents` khác mặc định trả `422 ERR_EXPORT_CONFIG_INVALID`).
+  - `legacy_default` và `ext_default` giữ `PACKAGER_VERSION = "w4-export-v2"` và layout W4 gộp.
+  - Gói `configured` dùng `CONFIGURED_PACKAGER_VERSION = "ext03-configured-v2"`, domain tag `i-ext-05/configured/v2`, `manifest.json` `"format": "ext03-configured-v2"`, tách `pdf/exam_<mã>.pdf` (không đáp án/lời giải), `pdf/answer_key.pdf`, `pdf/solutions.pdf`, và `pdf/omr_sheet.pdf` khi `answer_sheet="omr_bubbles"`.
+- **R09 trên lượt EXT:** `load_export_source` kiểm tra provenance R09 theo slot cho các câu thiếu lời giải trên `approved_exam_snapshots` qua `verified_empty_solution`.
+- **Sửa contract từ #143:** `_identity_fields()` trả `effective_config: null` cho `legacy_default`; `private_export_ledger_command` (`legacy`) phân biệt lượt chưa từng Export với lượt có nhiều dòng lịch sử mơ hồ (`409 ERR_EXPORT_SNAPSHOT_INVALID`).
+- **OMR & API answer-key:**
+  - Giữ gate OMR qua `EXT03_OMR_EXPORT_ENABLED` (mặc định `false` trong code; bật `true` trong `.env` pilot) và kiểm mã đề 3 chữ số (`^\d{3}$`), 1–20 câu, đáp án A–D. Phần mềm sinh và kiểm pixel/geometry `ext03-omr-a4-v2` đã hoàn tất; nghiệm thu in/tô/scan vật lý thực tế vẫn cần xác nhận riêng.
+  - `GET /api/sessions/{session_id}/answer-key` (CSV/JSON) chưa triển khai; UI giữ khóa mục này (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`).
+- **Migration 035:** Đã kiểm trên PostgreSQL 15 Docker (`test_private_export_035_pg.py`); trên Supabase hosted cần người quản lý chạy `backend/migrations/035_ext03_export_identity.sql` trước khi bật `EXT03_CONFIGURED_EXPORT_ENABLED=true`.

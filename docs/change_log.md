@@ -1,3 +1,12 @@
+## EXT-03 G5 · Định danh gói Export theo I-EXT-05 · 04/12/2026
+
+- Backend nhận body `config` cho `POST /export` và `packaging_key` cho `GET /export`, `download-url`, `/export/files`. Phản hồi trả thêm `packaging_key`, `identity_kind`, `effective_config`. [Contract](api/private-export-contract.md)
+- Ba loại định danh: `legacy_default` giữ khóa W4 với packager version đã lưu của lượt (F113-01), `ext_default` cho lượt EXT không body, `configured` cho mọi request có body.
+- Migration 035 (số đề xuất ở #127, chờ Duy xác nhận) thêm `identity_kind`, `effective_config`, bảng ánh xạ legacy và định nghĩa lại `private_export_ledger_command`. Chỉ áp dụng sau GO.
+- Cờ `EXT03_CONFIGURED_EXPORT_ENABLED` mặc định tắt. Khi tắt, route và service chạy y như trước. `GET /answer-key` chưa có trong đợt này.
+
+---
+
 ## AI — Xoay vòng key Gemini theo quota từng key — 04/12/2026
 
 - Gateway dùng key lần lượt thay cho chọn ngẫu nhiên. Mỗi key giới hạn `GEMINI_KEY_RPM` request/phút (mặc định 15) và `GEMINI_KEY_RPD` request/ngày (mặc định 500, reset nửa đêm giờ Pacific), theo free tier của Gemini 3.5 Flash Lite. Lý do: AI Studio ghi nhận đỉnh 18/15 RPM và 501/500 RPD trên một key; 429 trên lượt thử thứ 4 khiến câu tự rơi về câu gốc (`CONFIRMED_SOURCE_FALLBACK`).
@@ -1456,3 +1465,16 @@ Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của m�
   tiếp tục dùng assets/source riêng trong frontend; provenance trong manifest giữ
   nguyên. Tích hợp mẫu bằng snapshot local có hash, không merge branch prototype.
   Không đổi API/backend/dependency, không xóa lịch sử hoặc dữ liệu local.
+
+---
+
+## DEC-EXT03-G5-INTEGRATION — Thống nhất kiến trúc Export G5, tách tài liệu PDF và OMR pilot — 04/12/2026
+
+- **Ngữ cảnh:** PR #143 (`feat/ext-03-g5-export-routes`) triển khai nền tảng identity I-EXT-05, ledger RPC 035 và API; PR #144 (`feat/enable-all-features-g5-omr`) triển khai tách tài liệu PDF (`exam_<mã>.pdf`, `answer_key.pdf`, `solutions.pdf`), phiếu OMR `omr_sheet.pdf` và mở khóa UI.
+- **Quyết định:**
+  1. Lấy PR #143 làm chuẩn cho `export_identity.py`, `private_repository.py`, `private_models.py`, `private_service.py`, `private_runtime.py`, `private_export.py` và migration `035_ext03_export_identity.sql`; loại bỏ cơ chế hash identity tự phát của PR #144.
+  2. Giữ `PACKAGER_VERSION = "w4-export-v2"` cho `legacy_default` và `ext_default` (layout W4 gộp); dùng `CONFIGURED_PACKAGER_VERSION = "ext03-configured-v2"` và domain tag `i-ext-05/configured/v2` (manifest `"format": "ext03-configured-v2"`) cho gói `configured` tách tài liệu PDF từ PR #144.
+  3. Mở rộng `ExportConfig` thêm `documents` (`exam`, `answer_key`, `solutions`), từ chối cấu hình non-PDF mang tùy chọn PDF không mặc định (`422 ERR_EXPORT_CONFIG_INVALID`), và giữ gate I-EXT-04 OMR qua `EXT03_OMR_EXPORT_ENABLED` kèm kiểm mã đề 3 chữ số (`^\d{3}$`).
+  4. Sửa `_identity_fields()` trả `effective_config: null` cho `legacy_default` và sửa RPC `035` phân biệt lượt chưa từng Export với lượt lịch sử mơ hồ (`409 ERR_EXPORT_SNAPSHOT_INVALID`).
+  5. Đồng bộ frontend `exportController.js` / `SessionExportPage.jsx` gửi explicit `config` cho luồng Export mới khi `VITE_EXT03_CONFIGURED_EXPORT_ENABLED=true`, giữ khóa riêng `GET /answer-key` CSV/JSON (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`) vì backend chưa triển khai route này.
+- **Phạm vi ảnh hưởng:** `backend/app/services/exporter/*`, `backend/app/api/routes/private_export.py`, `backend/app/core/config.py`, `backend/migrations/035_ext03_export_identity.sql`, `frontend/src/features/export/*`, `.env.example`, `docker-compose*.yml`, `frontend/Dockerfile`, tài liệu contract/task.
