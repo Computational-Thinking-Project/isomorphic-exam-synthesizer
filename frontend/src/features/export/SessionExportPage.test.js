@@ -323,8 +323,11 @@ test('SessionExportPage chạy trọn luồng qua exportService mặc định v�
       'POST /sessions/s1/export/download-url',
     ],
   );
-  // F116-11: lần xuất mặc định gửi no-body (undefined) để chạy trực tiếp với dev hiện tại trước G5
-  assert.equal(requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export').data, undefined);
+  // G5 enabled: lần xuất mặc định gửi explicit config với documents để backend dùng pipeline tách tài liệu
+  assert.deepEqual(
+    JSON.parse(requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export').data),
+    { config: DEFAULT_EXPORT_CONFIG },
+  );
   const downloadReq = requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export/download-url');
   assert.equal(downloadReq.data, undefined);
   assert.deepEqual(opened, [{
@@ -572,19 +575,32 @@ test('SessionExportPage: mở Tùy chỉnh (G5 enabled), test Chọn tất cả 
       assert.equal(view.container.querySelector('[data-testid="toggle-doc-solutions"]').getAttribute('disabled'), null);
 
       const docList = view.container.querySelector('[data-testid="output-documents-list"]');
-      assert.ok(view.container.querySelector('[data-testid="current-bundle-structure"]'));
-      assert.ok(view.container.querySelector('[data-testid="current-bundle-print-warning"]'));
-      assert.ok(view.container.querySelector('[data-testid="planned-g5-structure"]'));
-      assert.ok(docList.textContent.includes('Đề thi → Bảng đáp án của mã đó → Lời giải chi tiết'));
+      assert.equal(view.container.querySelector('[data-testid="current-bundle-structure"]'), null);
+      assert.equal(view.container.querySelector('[data-testid="current-bundle-print-warning"]'), null);
+      assert.equal(view.container.querySelector('[data-testid="planned-g5-structure"]'), null);
+      assert.ok(docList.textContent.includes('Đề thi cho học sinh (không kèm đáp án hay lời giải)'));
       assert.ok(docList.textContent.includes('answer_key.pdf'));
       assert.ok(docList.textContent.includes('solutions.pdf'));
-      assert.ok(!docList.textContent.includes('không kèm đáp án hay lời giải'));
+
+      // Bỏ chọn answer_key và solutions -> danh sách đầu ra cập nhật theo đúng config
+      await act(async () => {
+        view.container.querySelector('[data-testid="toggle-doc-answer-key"]').click();
+        await Promise.resolve();
+      });
+      await act(async () => {
+        view.container.querySelector('[data-testid="toggle-doc-solutions"]').click();
+        await Promise.resolve();
+      });
+      const updatedDocList = view.container.querySelector('[data-testid="output-documents-list"]');
+      assert.ok(!updatedDocList.textContent.includes('answer_key.pdf'));
+      assert.ok(!updatedDocList.textContent.includes('solutions.pdf'));
 
       await act(async () => {
         view.container.querySelector('[data-testid="primary-export-btn"]').click();
         await Promise.resolve();
       });
       assert.equal(exportedConfig.answer_sheet, 'written_boxes');
+      assert.deepEqual(exportedConfig.documents, ['exam']);
     }
 
     await view.unmount();
@@ -648,13 +664,14 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
   await view.unmount();
 });
 
-test('SessionExportPage: mở Tải định dạng khác (G5 enabled) hỗ trợ xuất .tex/.md và tải bảng đáp án CSV/JSON theo contract original/version (F116-02)', async () => {
+test('SessionExportPage: mở Tải định dạng khác (G5 enabled) hỗ trợ xuất .tex/.md và tải bảng đáp án CSV/JSON khi answerKeyApiEnabled=true (F116-02)', async () => {
   const opened = [];
   const answerKeyCalls = [];
   const exportedConfigs = [];
 
   const view = await mountExportPage({
     configuredExportEnabled: true,
+    answerKeyApiEnabled: true,
     loadSession: async () => ({
       id: 's1',
       title: 'Đề Hóa 12',
@@ -813,8 +830,49 @@ test('SessionExportPage F116-05: snapshot thiếu public_version_code / số câ
   }
 });
 
-test('SessionExportPage F116-04: bảng tài liệu phản ánh đúng định dạng TEX hiện hành và tách cấu trúc dự kiến G5', async () => {
+test('SessionExportPage T20: giữ CSV/JSON đáp án ở trạng thái khóa khi backend answer-key API chưa triển khai, trong khi vẫn mở .tex/.md', async () => {
+  let calledAnswerKey = false;
   const view = await mountExportPage({
+    configuredExportEnabled: true,
+    loadSession: async () => ({
+      id: 's-ak-locked',
+      title: 'Đề Hóa 12',
+      question_count: 10,
+      versions: [{ version_id: 'ver-101', public_version_code: '101' }],
+      status: 'approved',
+    }),
+    getStatus: async () => ({ status: 'idle' }),
+    fetchAnswerKey: async () => {
+      calledAnswerKey = true;
+      return '';
+    },
+  });
+
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  await act(async () => {
+    view.container.querySelector('[data-testid="toggle-other-formats"]').click();
+    await Promise.resolve();
+  });
+
+  assert.ok(view.container.querySelector('[data-testid="answer-key-api-lock-notice"]'));
+  assert.equal(view.container.querySelector('[data-testid="export-other-tex"]').getAttribute('disabled'), null);
+  assert.equal(view.container.querySelector('[data-testid="export-other-md"]').getAttribute('disabled'), null);
+  assert.ok(view.container.querySelector('[data-testid="answer-key-target-select"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="download-answer-key-csv"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="download-answer-key-json"]').getAttribute('disabled') !== null);
+
+  view.container.querySelector('[data-testid="download-answer-key-csv"]').click();
+  view.container.querySelector('[data-testid="download-answer-key-json"]').click();
+  assert.equal(calledAnswerKey, false);
+  await view.unmount();
+});
+
+test('SessionExportPage F116-04 (chế độ khóa G5): bảng tài liệu phản ánh đúng định dạng TEX hiện hành và tách cấu trúc dự kiến G5', async () => {
+  const view = await mountExportPage({
+    configuredExportEnabled: false,
     loadSession: async () => ({
       id: 's-tex',
       title: 'Đề XeLaTeX',

@@ -27,13 +27,22 @@ export const DEFAULT_EXPORT_CONFIG = {
   visible_fields: [...HEADER_VISIBLE_FIELDS, ...STUDENT_VISIBLE_FIELDS],
   answer_sheet: 'none',
   formats: ['pdf'],
+  documents: [...DEFAULT_DOCUMENTS],
 };
+
+function normalizeDocuments(docs) {
+  const raw = Array.isArray(docs) && docs.length > 0 ? docs : DEFAULT_DOCUMENTS;
+  const filtered = raw.filter((v) => typeof v === 'string' && v !== 'omr_sheet');
+  const unique = Array.from(new Set(filtered));
+  return unique.length > 0 ? unique : [...DEFAULT_DOCUMENTS];
+}
 
 function cloneDefaultConfig() {
   return {
     visible_fields: [...DEFAULT_EXPORT_CONFIG.visible_fields],
     answer_sheet: DEFAULT_EXPORT_CONFIG.answer_sheet,
     formats: [...DEFAULT_EXPORT_CONFIG.formats],
+    documents: [...DEFAULT_DOCUMENTS],
   };
 }
 
@@ -47,7 +56,8 @@ function normalizeConfigForCompare(config) {
   const formats = Array.isArray(config?.formats) && config.formats.length > 0
     ? Array.from(new Set(config.formats.filter((v) => typeof v === 'string'))).sort()
     : ['pdf'];
-  return { visibleFields, answerSheet, formats };
+  const documents = normalizeDocuments(config?.documents).sort();
+  return { visibleFields, answerSheet, formats, documents };
 }
 
 /**
@@ -61,11 +71,15 @@ export function areExportConfigsEqual(a, b) {
   if (na.answerSheet !== nb.answerSheet) return false;
   if (na.visibleFields.length !== nb.visibleFields.length) return false;
   if (na.formats.length !== nb.formats.length) return false;
+  if (na.documents.length !== nb.documents.length) return false;
   for (let i = 0; i < na.visibleFields.length; i += 1) {
     if (na.visibleFields[i] !== nb.visibleFields[i]) return false;
   }
   for (let i = 0; i < na.formats.length; i += 1) {
     if (na.formats[i] !== nb.formats[i]) return false;
+  }
+  for (let i = 0; i < na.documents.length; i += 1) {
+    if (na.documents[i] !== nb.documents[i]) return false;
   }
   return true;
 }
@@ -165,10 +179,16 @@ export function formatExportError(cause, action = 'general') {
     return 'Không tìm thấy phiên hoặc bạn không có quyền truy cập.';
   }
   if (status === 409) {
-    if (code === 'ERR_EXPORT_NOT_READY' || action === 'download') {
+    if (code === 'ERR_INVALID_SESSION_STATE') {
+      return 'Bộ đề chưa được phê duyệt cuối.';
+    }
+    if (code === 'ERR_EXPORT_SNAPSHOT_INVALID') {
+      return 'Không thể xuất bộ đề vì dữ liệu đã lưu chưa vượt qua kiểm tra tính hợp lệ.';
+    }
+    if (code === 'ERR_EXPORT_NOT_READY') {
       return 'Gói đề thi chưa sẵn sàng để tải. Vui lòng kiểm tra lại trạng thái đóng gói.';
     }
-    return 'Phiên chưa ở trạng thái duyệt cuối hoặc đang xung đột thao tác.';
+    return 'Thao tác xuất đề đang gặp xung đột. Vui lòng kiểm tra lại trạng thái.';
   }
   if (code === 'ERR_EXPORT_QUESTION_LIMIT') {
     return 'Số lượng câu hỏi vượt quá giới hạn cho phép của mẫu xuất đề.';
@@ -239,6 +259,7 @@ export function createExportController({
   issueDownloadUrl,
   fetchAnswerKey,
   openDownload = () => {},
+  configuredExportEnabled = true,
   storage = (typeof window !== 'undefined' && window.sessionStorage) ? window.sessionStorage : null,
   isCurrent = () => true,
   now = () => Date.now(),
@@ -564,6 +585,9 @@ export function createExportController({
       if (Array.isArray(patch.formats)) {
         updated.formats = [...patch.formats];
       }
+      if (Array.isArray(patch.documents)) {
+        updated.documents = normalizeDocuments(patch.documents);
+      }
       publish({ selectedConfig: updated });
       persistSnapshot();
     },
@@ -571,7 +595,12 @@ export function createExportController({
     setDocuments(nextDocuments) {
       if (!Array.isArray(nextDocuments)) return;
       const filtered = ['exam', ...nextDocuments.filter((doc) => doc !== 'exam')];
-      publish({ selectedDocuments: Array.from(new Set(filtered)) });
+      const unique = Array.from(new Set(filtered));
+      const backendDocs = normalizeDocuments(unique);
+      publish({
+        selectedDocuments: unique,
+        selectedConfig: { ...state.selectedConfig, documents: backendDocs },
+      });
       persistSnapshot();
     },
 
@@ -639,12 +668,16 @@ export function createExportController({
       const packagingKey = savedState?.packagingKey || null;
       const identityKind = savedState?.identityKind || null;
       const effectiveConfig = savedState?.effectiveConfig || null;
-      const selectedConfig = savedState?.selectedConfig
-        ? { ...cloneDefaultConfig(), ...savedState.selectedConfig }
-        : cloneDefaultConfig();
       const selectedDocuments = Array.isArray(savedState?.selectedDocuments)
         ? [...savedState.selectedDocuments]
         : [...DEFAULT_DOCUMENTS];
+      const selectedConfig = savedState?.selectedConfig
+        ? {
+          ...cloneDefaultConfig(),
+          ...savedState.selectedConfig,
+          documents: normalizeDocuments(savedState.selectedConfig.documents || selectedDocuments),
+        }
+        : cloneDefaultConfig();
       const purpose = savedState?.purpose === 'omr' ? 'omr' : 'standard';
 
       publish({
@@ -721,7 +754,7 @@ export function createExportController({
     },
 
     async startExport(customConfig) {
-      if (customConfig === null) {
+      if (customConfig === null || (!configuredExportEnabled && customConfig === undefined)) {
         await executeExport(undefined);
         return;
       }
@@ -729,24 +762,13 @@ export function createExportController({
         await executeExport(customConfig);
         return;
       }
-      // F116-11 / I-EXT-05: Unmodified default config MUST send no body so backend
-      // resolves default identity (legacy_default / ext_default) unless documents were customized.
-      const backendDocs = (state.selectedDocuments || DEFAULT_DOCUMENTS).filter(
-        (doc) => doc !== 'omr_sheet'
-      );
-      const isDefaultDocs =
-        backendDocs.length === DEFAULT_DOCUMENTS.length
-        && DEFAULT_DOCUMENTS.every((doc) => backendDocs.includes(doc));
-      const isDefault =
-        isDefaultDocs && areExportConfigsEqual(state.selectedConfig, DEFAULT_EXPORT_CONFIG);
-      if (isDefault) {
-        await executeExport(undefined);
-        return;
-      }
-      const payloadConfig = isDefaultDocs
-        ? state.selectedConfig
-        : { ...state.selectedConfig, documents: backendDocs };
-      await executeExport(payloadConfig);
+      // G5 I-EXT-05: Always send explicit config when configuredExportEnabled is true
+      // so the backend selects `configured` identity and runs the split-PDF pipeline.
+      const backendDocs = normalizeDocuments(state.selectedDocuments);
+      await executeExport({
+        ...state.selectedConfig,
+        documents: backendDocs,
+      });
     },
 
     async replayExport() {
@@ -767,11 +789,21 @@ export function createExportController({
         return;
       }
       if (state.identityKind === 'configured') {
-        await executeExport(state.effectiveConfig || state.selectedConfig);
+        const fallback = {
+          ...state.selectedConfig,
+          documents: normalizeDocuments(state.selectedDocuments),
+        };
+        await executeExport(state.effectiveConfig || fallback);
         return;
       }
-      const isDefault = areExportConfigsEqual(state.selectedConfig, DEFAULT_EXPORT_CONFIG);
-      await executeExport(isDefault ? undefined : state.selectedConfig);
+      if (!configuredExportEnabled) {
+        await executeExport(undefined);
+        return;
+      }
+      await executeExport({
+        ...state.selectedConfig,
+        documents: normalizeDocuments(state.selectedDocuments),
+      });
     },
 
     async startOtherFormatExport(format) {
