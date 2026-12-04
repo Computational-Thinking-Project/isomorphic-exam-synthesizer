@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     PRIVATE_EXPORT_BUCKET: str = "exam-export-bundles"
     PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS: int | None = Field(default=None, ge=1, le=120)
     PRIVATE_EXPORT_STORAGE_TIMEOUT_SECONDS: int | None = Field(default=None, ge=1, le=300)
+    # EXT-03 G5 (I-EXT-05): config body, packaging_key and EXT rounds. Needs migration 035.
+    EXT03_CONFIGURED_EXPORT_ENABLED: bool = False
 
     # Local EXT-04 API checks require the dedicated PostgreSQL rehearsal schema.
     EXT04_REHEARSAL_ENABLED: bool = False

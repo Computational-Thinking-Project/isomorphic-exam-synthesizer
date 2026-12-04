@@ -1,3 +1,12 @@
+## EXT-03 G5 · Định danh gói Export theo I-EXT-05 · 04/12/2026
+
+- Backend nhận body `config` cho `POST /export` và `packaging_key` cho `GET /export`, `download-url`, `/export/files`. Phản hồi trả thêm `packaging_key`, `identity_kind`, `effective_config`. [Contract](api/private-export-contract.md)
+- Ba loại định danh: `legacy_default` giữ khóa W4 với packager version đã lưu của lượt (F113-01), `ext_default` cho lượt EXT không body, `configured` cho mọi request có body.
+- Migration 035 (số đề xuất ở #127, chờ Duy xác nhận) thêm `identity_kind`, `effective_config`, bảng ánh xạ legacy và định nghĩa lại `private_export_ledger_command`. Chỉ áp dụng sau GO.
+- Cờ `EXT03_CONFIGURED_EXPORT_ENABLED` mặc định tắt. Khi tắt, route và service chạy y như trước. `GET /answer-key` chưa có trong đợt này.
+
+---
+
 ## AI — Xoay vòng key Gemini theo quota từng key — 04/12/2026
 
 - Gateway dùng key lần lượt thay cho chọn ngẫu nhiên. Mỗi key giới hạn `GEMINI_KEY_RPM` request/phút (mặc định 15) và `GEMINI_KEY_RPD` request/ngày (mặc định 500, reset nửa đêm giờ Pacific), theo free tier của Gemini 3.5 Flash Lite. Lý do: AI Studio ghi nhận đỉnh 18/15 RPM và 501/500 RPD trên một key; 429 trên lượt thử thứ 4 khiến câu tự rơi về câu gốc (`CONFIRMED_SOURCE_FALLBACK`).
