@@ -45,6 +45,7 @@ import {
   createExportController,
   DEFAULT_EXPORT_CONFIG,
   HEADER_VISIBLE_FIELDS,
+  isAttemptDifferentFromConfirmed,
   STUDENT_VISIBLE_FIELDS,
 } from './exportController.js';
 
@@ -300,9 +301,31 @@ function SessionExportView({
     return null;
   };
 
-  const examFileDescription = versionCodes.length > 0
-    ? `Đề thi PDF (${versionCodes.length} mã: ${versionCodes.map((c) => `exam_${c}.pdf`).join(', ')})`
-    : 'Đề thi PDF theo từng mã đề (pdf/exam_<mã>.pdf)';
+  const FORMAT_META = {
+    pdf: { folder: 'pdf', ext: 'pdf', label: 'PDF tổng hợp' },
+    tex: { folder: 'latex', ext: 'tex', label: 'Mã nguồn XeLaTeX' },
+    md: { folder: 'markdown', ext: 'md', label: 'Văn bản Markdown' },
+  };
+  const activeBundleFormats = (
+    hasBuiltPackage && Array.isArray(state.effectiveConfig?.formats) && state.effectiveConfig.formats.length > 0
+  )
+    ? state.effectiveConfig.formats
+    : ['pdf'];
+  const isDefaultAllFormatsPackage = hasBuiltPackage
+    && (state.identityKind === 'legacy_default' || state.identityKind === 'ext_default');
+  const displayFormats = isDefaultAllFormatsPackage ? ['pdf', 'tex', 'md'] : activeBundleFormats;
+  const formatFileEntries = displayFormats.map((fmt) => {
+    const meta = FORMAT_META[fmt] || FORMAT_META.pdf;
+    const sampleNames = versionCodes.length > 0
+      ? versionCodes.map((c) => `${meta.folder}/exam_${c}.${meta.ext}`).join(', ')
+      : `${meta.folder}/exam_<mã>.${meta.ext}`;
+    return `${meta.label}: ${sampleNames}`;
+  });
+  const hasFailedAlternativeAttempt = state.phase === 'failed'
+    && Boolean(state.lastAttemptedExport && state.packagingKey && isAttemptDifferentFromConfirmed(state.lastAttemptedExport, state));
+  const hasUncertainAlternativeAttempt = state.phase === 'error'
+    && state.lastAttemptedExport?.outcome === 'uncertain'
+    && Boolean(state.packagingKey && isAttemptDifferentFromConfirmed(state.lastAttemptedExport, state));
 
   return (
     <div className="session-export paper-ui min-h-screen bg-canvas text-strong font-sans py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
@@ -632,7 +655,7 @@ function SessionExportView({
                       {/* Teacher Documents Toggles (Locked honestly until G5 I-EXT-05 documents support) */}
                       <div className="pt-4 border-t border-line space-y-2">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                          <h3 className="text-xs font-bold text-strong">Tài liệu giáo viên đi kèm</h3>
+                          <h3 className="text-xs font-bold text-strong">Tách tài liệu giáo viên (dự kiến ở G5)</h3>
                           <span
                             data-testid="documents-g5-notice"
                             className="inline-flex items-center gap-1 text-[11px] text-accent-ink font-medium"
@@ -642,7 +665,7 @@ function SessionExportView({
                           </span>
                         </div>
                         <p className="text-[11px] text-muted">
-                          Bộ tài liệu hiện tại luôn xuất kèm đầy đủ bảng đáp án và lời giải; tùy chọn tách lọc từng tài liệu sẽ mở sau khi chốt schema <code>documents</code> ở G5.
+                          Gói <code>w4-export-v2</code> hiện hành gộp <strong>Đề thi + Bảng đáp án + Lời giải</strong> trong cùng từng file <code>exam_&lt;mã&gt;.pdf</code>; tùy chọn tách riêng <code>answer_key.pdf</code> và <code>solutions.pdf</code> sẽ mở sau khi chốt schema <code>documents</code> ở G5.
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                           <label className="flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2 text-muted opacity-80 cursor-not-allowed">
@@ -752,41 +775,70 @@ function SessionExportView({
                       <FileArchive className="w-4 h-4 text-highlight shrink-0" aria-hidden="true" />
                       <span>Gói tài liệu sẽ tải</span>
                     </div>
-                    <span className="text-[11px] text-muted">Tách riêng tài liệu thí sinh &amp; giáo viên</span>
+                    <span className="text-[11px] text-muted">Phân biệt gói w4-export-v2 hiện hành &amp; cấu trúc tách file dự kiến G5</span>
                   </div>
 
                   <div
                     data-testid="output-documents-list"
                     className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
                   >
-                    <div className="rounded-lg border border-line bg-surface p-3 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wide text-highlight">
-                        Phát cho thí sinh
+                    <div
+                      data-testid="current-bundle-structure"
+                      className="rounded-lg border border-line bg-surface p-3 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-highlight">
+                          Gói thực tế hiện hành (w4-export-v2)
+                        </span>
+                        <span className="inline-flex items-center rounded border border-approved-border bg-approved-bg px-1.5 py-0.5 text-[10px] font-semibold text-approved-ink">
+                          Trong ZIP tải về
+                        </span>
                       </div>
                       <ul className="space-y-1 text-ink">
-                        <li>• {examFileDescription}</li>
-                        {isOmrMode && (
-                          <li>
-                            • Phiếu tô OMR dùng chung (<code className="text-strong">omr_sheet.pdf</code> · 1 trang A4)
-                          </li>
-                        )}
+                        {formatFileEntries.map((entry, idx) => (
+                          <li key={idx}>• <code>{entry}</code></li>
+                        ))}
+                        <li>• Kèm <code>README.md</code> &amp; <code>manifest.json</code></li>
                       </ul>
+                      <p className="text-[11px] text-ink leading-relaxed">
+                        Mỗi file <code>exam_&lt;mã&gt;.*</code> hiện chứa trọn bộ theo thứ tự: <strong>Đề thi → Bảng đáp án của mã đó → Lời giải chi tiết</strong> (chưa tách file <code>answer_key.pdf</code> / <code>solutions.pdf</code> riêng).
+                      </p>
+                      <div
+                        data-testid="current-bundle-print-warning"
+                        className="rounded-md border border-accent-border bg-accent-soft px-2.5 py-1.5 text-[11px] text-accent-ink leading-snug"
+                      >
+                        Lưu ý khi in phát thí sinh: bản PDF hiện tại vẫn chứa kèm đáp án và lời giải ở các trang sau; hãy chọn đúng dải trang phần đề thi trước khi in phát.
+                      </div>
                     </div>
 
-                    <div className="rounded-lg border border-line bg-surface p-3 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wide text-accent-ink">
-                        Dành riêng cho giáo viên (trọn bộ hiện hành)
+                    <div
+                      data-testid="planned-g5-structure"
+                      className="rounded-lg border border-dashed border-line bg-surface/70 p-3 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
+                          Cấu trúc tách file dự kiến sau G5
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                          <Lock className="w-2.5 h-2.5 shrink-0" />
+                          Chưa kích hoạt
+                        </span>
                       </div>
-                      <ul className="space-y-1 text-ink">
+                      <ul className="space-y-1 text-muted">
                         <li>
-                          • Bảng đáp án tổng hợp (<code className="text-strong">answer_key.pdf</code>)
+                          • Thí sinh (dự kiến G5): <code className="text-strong">exam_&lt;mã&gt;.pdf</code> chỉ gồm đề thi không kèm đáp án/lời giải.
                         </li>
+                        {isOmrMode && (
+                          <li>
+                            • Phiếu tô OMR dự kiến (<code className="text-strong">omr_sheet.pdf</code> · 1 trang A4 dùng chung): đang tạm khóa theo gate <code>I-EXT-04</code> / <code>#123</code>, chưa có trong gói tải hiện tại.
+                          </li>
+                        )}
                         <li>
-                          • Lời giải chi tiết (<code className="text-strong">solutions.pdf</code>)
+                          • Giáo viên (dự kiến G5 <code>documents</code>): tách riêng <code className="text-strong">answer_key.pdf</code> &amp; <code className="text-strong">solutions.pdf</code>.
                         </li>
                       </ul>
-                      <p className="text-[10.5px] text-muted pt-0.5">
-                        Gói hiện tại luôn đóng kèm đầy đủ tài liệu đáp án &amp; lời giải (chờ G5 mở lọc <code>documents</code>).
+                      <p className="text-[10.5px] text-muted">
+                        Chỉ mang tính đối chiếu lộ trình — gói xuất khi dùng nút tải TEX/MD hay chọn mục đích OMR đang khóa vẫn tuân theo định dạng thực tế của gói hiện hành bên trái.
                       </p>
                     </div>
                   </div>
@@ -1040,9 +1092,16 @@ function SessionExportView({
                 <div className="space-y-4">
                   <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft p-4 text-xs text-danger flex items-start gap-2.5">
                     <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" />
-                    <p>{state.error}</p>
+                    <div className="space-y-1">
+                      <p>{state.error}</p>
+                      {hasFailedAlternativeAttempt && (
+                        <p className="text-[11px] text-danger/90">
+                          Bấm <strong>Thử đóng gói lại</strong> sẽ gửi lại đúng cấu hình yêu cầu vừa thất bại; hoặc bạn có thể kiểm tra lại gói đã tạo trước đó (<code>{state.packagingKey}</code>).
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div>
+                  <div className="flex flex-wrap gap-3">
                     <button
                       type="button"
                       disabled={isBusy}
@@ -1061,6 +1120,18 @@ function SessionExportView({
                         </>
                       )}
                     </button>
+                    {hasFailedAlternativeAttempt && (
+                      <button
+                        type="button"
+                        data-testid="return-confirmed-package-btn"
+                        disabled={isBusy}
+                        onClick={() => void controller.inspectConfirmedPackage()}
+                        className={buttonClass}
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        <span>Quay lại kiểm tra gói trước đó</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -1069,9 +1140,16 @@ function SessionExportView({
                 <div className="space-y-4">
                   <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft p-4 text-xs text-danger flex items-start gap-2.5">
                     <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" />
-                    <p>{state.error}</p>
+                    <div className="space-y-1">
+                      <p>{state.error}</p>
+                      {hasUncertainAlternativeAttempt && (
+                        <p className="text-[11px] text-danger/90">
+                          Yêu cầu đóng gói mới chưa rõ kết quả; nút đối soát bên dưới sẽ kiểm tra đúng yêu cầu vừa gửi thay vì đọc nhầm gói cũ (<code>{state.packagingKey}</code>).
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div>
+                  <div className="flex flex-wrap gap-3">
                     <button
                       type="button"
                       disabled={isBusy}
@@ -1079,8 +1157,20 @@ function SessionExportView({
                       className={buttonClass}
                     >
                       <RefreshCw className="w-4 h-4" />
-                      <span>Kiểm tra trạng thái</span>
+                      <span>{hasUncertainAlternativeAttempt ? 'Đối soát yêu cầu vừa gửi' : 'Kiểm tra trạng thái'}</span>
                     </button>
+                    {hasUncertainAlternativeAttempt && (
+                      <button
+                        type="button"
+                        data-testid="return-confirmed-package-btn"
+                        disabled={isBusy}
+                        onClick={() => void controller.inspectConfirmedPackage()}
+                        className={buttonClass}
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        <span>Quay lại kiểm tra gói trước đó</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

@@ -572,6 +572,10 @@ test('SessionExportPage: mở Tùy chỉnh, test Chọn tất cả / Bỏ chọn
       assert.ok(view.container.querySelector('[data-testid="toggle-doc-solutions"]').getAttribute('disabled') !== null);
 
       const docList = view.container.querySelector('[data-testid="output-documents-list"]');
+      assert.ok(view.container.querySelector('[data-testid="current-bundle-structure"]'));
+      assert.ok(view.container.querySelector('[data-testid="current-bundle-print-warning"]'));
+      assert.ok(view.container.querySelector('[data-testid="planned-g5-structure"]'));
+      assert.ok(docList.textContent.includes('Đề thi → Bảng đáp án của mã đó → Lời giải chi tiết'));
       assert.ok(docList.textContent.includes('answer_key.pdf'));
       assert.ok(docList.textContent.includes('solutions.pdf'));
       assert.ok(!docList.textContent.includes('không kèm đáp án hay lời giải'));
@@ -749,11 +753,25 @@ test('SessionExportPage: hiển thị badge định danh gói (configured) và g
   await view.unmount();
 });
 
-test('SessionExportPage F116-05: snapshot thiếu mã đề / số câu hoặc object lỗi không tự fallback 101/20', async () => {
+test('SessionExportPage F116-05: snapshot thiếu public_version_code / số câu hoặc chỉ có mã nội bộ không tự fallback', async () => {
   const badCases = [
     { id: 's-no-code', title: 'Thiếu mã', question_count: 15, status: 'approved' },
     { id: 's-no-q', title: 'Thiếu số câu', public_version_codes: ['101'], status: 'approved' },
     { id: 's-bad-obj', title: 'Object lỗi', question_count: 15, versions: [{}], status: 'approved' },
+    {
+      id: 's-internal-only',
+      title: 'Chỉ có mã nội bộ',
+      question_count: 15,
+      versions: [{ version_id: 'v1', version_code: '101', code: '101' }],
+      status: 'approved',
+    },
+    {
+      id: 's-exam-versions-internal',
+      title: 'exam_versions thiếu public_version_code',
+      question_count: 15,
+      exam_versions: [{ id: 'v2', version_code: '102' }],
+      status: 'approved',
+    },
   ];
 
   for (const detail of badCases) {
@@ -769,8 +787,113 @@ test('SessionExportPage F116-05: snapshot thiếu mã đề / số câu hoặc o
     assert.equal(view.container.querySelector('[data-testid="exam-pdf-sheet"]'), null);
     assert.ok(!view.container.textContent.includes('[object Object]'));
     assert.ok(!view.container.textContent.includes('MÃ ĐỀ THI: 101'));
+    assert.ok(!view.container.textContent.includes('MÃ ĐỀ THI: 102'));
     await view.unmount();
   }
+});
+
+test('SessionExportPage F116-04: bảng tài liệu phản ánh đúng định dạng TEX hiện hành và tách cấu trúc dự kiến G5', async () => {
+  const view = await mountExportPage({
+    loadSession: async () => ({
+      id: 's-tex',
+      title: 'Đề XeLaTeX',
+      question_count: 15,
+      public_version_codes: ['101', '102'],
+      status: 'exported',
+    }),
+    getStatus: async () => ({
+      status: 'ready',
+      filename: 'exam_tex.zip',
+      packaging_key: 'pkg_tex_1',
+      identity_kind: 'configured',
+      effective_config: { formats: ['tex'] },
+    }),
+  });
+
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  const currentCard = view.container.querySelector('[data-testid="current-bundle-structure"]');
+  assert.ok(currentCard.textContent.includes('latex/exam_101.tex'));
+  assert.ok(currentCard.textContent.includes('latex/exam_102.tex'));
+  assert.ok(!currentCard.textContent.includes('pdf/exam_101.pdf'));
+  assert.ok(view.container.querySelector('[data-testid="current-bundle-print-warning"]'));
+
+  const plannedCard = view.container.querySelector('[data-testid="planned-g5-structure"]');
+  assert.ok(plannedCard.textContent.includes('Chưa kích hoạt'));
+  await view.unmount();
+});
+
+test('SessionExportPage F116-10: gói A ready -> tạo gói B thất bại 422 -> retry đúng B và cho phép quay lại kiểm tra A', async () => {
+  const configA = DEFAULT_EXPORT_CONFIG;
+  const triggerCalls = [];
+  let failAttempt = true;
+
+  const view = await mountExportPage({
+    loadSession: async () => ({
+      id: 's-retry',
+      title: 'Đề Hóa 12',
+      question_count: 15,
+      public_version_codes: ['101'],
+      status: 'exported',
+    }),
+    getStatus: async () => ({
+      status: 'ready',
+      filename: 'bundle_A.zip',
+      packaging_key: 'pkg_A',
+      identity_kind: 'configured',
+      effective_config: configA,
+    }),
+    triggerExport: async (_id, config) => {
+      triggerCalls.push(config);
+      if (failAttempt) {
+        failAttempt = false;
+        throw { response: { status: 422, data: { error_code: 'ERR_EXPORT_BUILD_FAILED' } } };
+      }
+      return {
+        status: 'ready',
+        filename: 'bundle_B.zip',
+        packaging_key: 'pkg_B',
+        identity_kind: 'configured',
+        effective_config: config,
+      };
+    },
+  });
+
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  // Đổi cấu hình sang B và tạo gói mới -> lỗi 422
+  await act(async () => {
+    view.container.querySelector('[data-testid="toggle-custom-panel"]').click();
+    await Promise.resolve();
+  });
+  await act(async () => {
+    view.container.querySelector('[data-testid="toggle-written-boxes"]').click();
+    await Promise.resolve();
+  });
+  await act(async () => {
+    view.container.querySelector('[data-testid="rebuild-draft-export-btn"]').click();
+    await Promise.resolve();
+  });
+
+  // Hiển thị nút retry (sẽ gửi lại B) và nút quay lại kiểm tra A
+  const returnABtn = view.container.querySelector('[data-testid="return-confirmed-package-btn"]');
+  assert.ok(returnABtn, 'Phải có nút quay lại kiểm tra gói trước đó');
+
+  const retryBtn = findButtons(view.container, 'Thử đóng gói lại')[0];
+  assert.ok(retryBtn);
+  await act(async () => {
+    retryBtn.click();
+    await Promise.resolve();
+  });
+
+  assert.equal(triggerCalls.length, 2);
+  assert.equal(triggerCalls[1].answer_sheet, 'written_boxes');
+  assert.ok(view.container.querySelector('[data-testid="ready-package-card"]').textContent.includes('bundle_B.zip'));
+  await view.unmount();
 });
 
 test('SessionExportPage F116-04: phân biệt cấu hình nháp (draft) với effective_config của gói đã tạo và cho phép tạo gói mới', async () => {

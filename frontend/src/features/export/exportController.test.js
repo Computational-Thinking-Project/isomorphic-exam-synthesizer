@@ -684,3 +684,133 @@ test('F116-06 & F116-04: downloadAnswerKey không ngắt polling đang preparing
     false,
   );
 });
+
+test('F116-10: gói A đã ready -> tạo gói B thất bại 422 -> replayExport phải gửi lại đúng B (không gửi A)', async () => {
+  const configA = { visible_fields: ['title'], answer_sheet: 'none', formats: ['pdf'] };
+  const configB = { visible_fields: ['title', 'school'], answer_sheet: 'written_boxes', formats: ['pdf'] };
+  const triggerCalls = [];
+  let failNext = true;
+
+  const { controller } = setup({
+    getStatus: async (_id, opts) => {
+      if (opts?.packagingKey === 'pkg_A') {
+        return {
+          state: 'ready',
+          filename: 'bundle_A.zip',
+          packaging_key: 'pkg_A',
+          identity_kind: 'configured',
+          effective_config: configA,
+        };
+      }
+      return {
+        state: 'ready',
+        filename: 'bundle_A.zip',
+        packaging_key: 'pkg_A',
+        identity_kind: 'configured',
+        effective_config: configA,
+      };
+    },
+    triggerExport: async (id, config) => {
+      triggerCalls.push({ id, config });
+      if (failNext) {
+        failNext = false;
+        throw { response: { status: 422, data: { error_code: 'ERR_EXPORT_BUILD_FAILED' } } };
+      }
+      return {
+        state: 'ready',
+        filename: 'bundle_B.zip',
+        packaging_key: 'pkg_B',
+        identity_kind: 'configured',
+        effective_config: configB,
+      };
+    },
+  });
+
+  await controller.load('s1');
+  assert.equal(controller.getSnapshot().packagingKey, 'pkg_A');
+
+  controller.setConfig(configB);
+  await controller.startExport();
+
+  // B failed 422: phase is failed, packagingKey A still intact, lastAttemptedExport holds B
+  assert.equal(controller.getSnapshot().phase, 'failed');
+  assert.equal(controller.getSnapshot().packagingKey, 'pkg_A');
+  assert.deepEqual(controller.getSnapshot().effectiveConfig, configA);
+  assert.equal(triggerCalls.length, 1);
+  assert.deepEqual(triggerCalls[0].config, configB);
+
+  // Even if selectedConfig changes afterward, replayExport must retry the exact failed B
+  controller.setConfig({ visible_fields: ['grade'], answer_sheet: 'none', formats: ['pdf'] });
+  await controller.replayExport();
+
+  assert.equal(triggerCalls.length, 2);
+  assert.deepEqual(triggerCalls[1].config, configB);
+  assert.equal(controller.getSnapshot().phase, 'ready_to_download');
+  assert.equal(controller.getSnapshot().packagingKey, 'pkg_B');
+  assert.equal(controller.getSnapshot().artifact.filename, 'bundle_B.zip');
+  assert.equal(controller.getSnapshot().lastAttemptedExport, null);
+});
+
+test('F116-10: gói A đã ready -> tạo gói B timeout 504 -> refreshStatus đối soát đúng B và inspectConfirmedPackage quay lại A', async () => {
+  const configA = { visible_fields: ['title'], answer_sheet: 'none', formats: ['pdf'] };
+  const configB = { visible_fields: ['title', 'subject'], answer_sheet: 'written_boxes', formats: ['pdf'] };
+  const statusCalls = [];
+  const triggerCalls = [];
+  let triggerAttempt = 0;
+
+  const { controller } = setup({
+    getStatus: async (_id, opts) => {
+      statusCalls.push(opts?.packagingKey ?? null);
+      return {
+        state: 'ready',
+        filename: 'bundle_A.zip',
+        packaging_key: 'pkg_A',
+        identity_kind: 'configured',
+        effective_config: configA,
+      };
+    },
+    triggerExport: async (_id, config) => {
+      triggerAttempt += 1;
+      triggerCalls.push(config);
+      if (triggerAttempt === 1) {
+        throw { response: { status: 504 }, message: 'Gateway Timeout' };
+      }
+      if (triggerAttempt === 2) {
+        return {
+          state: 'ready',
+          filename: 'bundle_B.zip',
+          packaging_key: 'pkg_B',
+          identity_kind: 'configured',
+          effective_config: configB,
+        };
+      }
+      throw { response: { status: 422, data: { error_code: 'ERR_EXPORT_BUILD_FAILED' } } };
+    },
+  });
+
+  await controller.load('s1');
+  assert.deepEqual(statusCalls, [null]);
+
+  controller.setConfig(configB);
+  await controller.startExport();
+  assert.equal(controller.getSnapshot().phase, 'error');
+
+  // Reconcile uncertain timeout B: MUST NOT query getStatus(pkg_A); must reconcile B directly
+  await controller.refreshStatus();
+  assert.equal(statusCalls.length, 1);
+  assert.equal(triggerCalls.length, 2);
+  assert.deepEqual(triggerCalls[1], configB);
+  assert.equal(controller.getSnapshot().phase, 'ready_to_download');
+  assert.equal(controller.getSnapshot().packagingKey, 'pkg_B');
+
+  // Also test no-body attempt after ready configured package preserves F113-02 + inspectConfirmedPackage returns to pkg_B
+  await controller.startExport(null);
+  assert.equal(triggerCalls[2], undefined);
+  assert.equal(controller.getSnapshot().phase, 'failed');
+  assert.equal(controller.getSnapshot().lastAttemptedExport.hasBody, false);
+
+  // Explicit inspectConfirmedPackage checks confirmed key ('pkg_B') rather than silently falling back on replay
+  await controller.inspectConfirmedPackage();
+  assert.equal(statusCalls[1], 'pkg_B');
+  assert.equal(controller.getSnapshot().phase, 'ready_to_download');
+});

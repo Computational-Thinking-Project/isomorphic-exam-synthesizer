@@ -25,45 +25,42 @@ export function formatExamDate(value) {
   return raw;
 }
 
-function extractCodeValue(item) {
-  if (typeof item === 'string') {
-    const trimmed = item.trim();
+function extractPrimitiveCode(value) {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
     return trimmed || null;
   }
-  if (typeof item === 'number' && Number.isFinite(item)) {
-    return String(item);
-  }
-  if (item && typeof item === 'object') {
-    const candidate = item.public_version_code ?? item.code ?? item.version_code;
-    if (typeof candidate === 'string') {
-      const trimmed = candidate.trim();
-      return trimmed || null;
-    }
-    if (typeof candidate === 'number' && Number.isFinite(candidate)) {
-      return String(candidate);
-    }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
   }
   return null;
 }
 
+function extractPublicVersionCode(item) {
+  if (!item || typeof item !== 'object') return null;
+  // F116-05: Never fall back to internal version_code/code; only trust explicit public_version_code.
+  return extractPrimitiveCode(item.public_version_code);
+}
+
 /**
  * Extract approved public version codes from snapshot/session detail shapes.
- * Never fabricates or stringifies malformed object items (F116-05).
+ * Never fabricates or falls back to internal version_code/code (F116-05).
  */
 export function resolveVersionCodes(detail) {
   if (!detail || typeof detail !== 'object') return [];
-  const rawList = Array.isArray(detail.public_version_codes)
-    ? detail.public_version_codes
-    : Array.isArray(detail.versions)
-      ? detail.versions
-      : Array.isArray(detail.exam_versions)
-        ? detail.exam_versions
-        : [];
+
+  let mapped = [];
+  if (Array.isArray(detail.public_version_codes)) {
+    mapped = detail.public_version_codes.map(extractPrimitiveCode);
+  } else if (Array.isArray(detail.versions)) {
+    mapped = detail.versions.map(extractPublicVersionCode);
+  } else if (Array.isArray(detail.exam_versions)) {
+    mapped = detail.exam_versions.map(extractPublicVersionCode);
+  }
 
   const seen = new Set();
   const codes = [];
-  for (const item of rawList) {
-    const text = extractCodeValue(item);
+  for (const text of mapped) {
     if (!text || seen.has(text)) continue;
     seen.add(text);
     codes.push(text);
@@ -72,7 +69,8 @@ export function resolveVersionCodes(detail) {
 }
 
 /**
- * Extract approved versions paired with valid versionId for target=version answer-key calls.
+ * Extract approved versions paired with valid versionId and explicit public_version_code
+ * for target=version answer-key calls (F116-05).
  */
 export function resolveVersionEntries(detail) {
   if (!detail || typeof detail !== 'object') return [];
@@ -87,10 +85,8 @@ export function resolveVersionEntries(detail) {
   for (const item of rawList) {
     if (!item || typeof item !== 'object') continue;
     const rawId = item.version_id ?? item.id;
-    const versionId = typeof rawId === 'string'
-      ? rawId.trim()
-      : (typeof rawId === 'number' && Number.isFinite(rawId) ? String(rawId) : '');
-    const code = extractCodeValue(item);
+    const versionId = extractPrimitiveCode(rawId) || '';
+    const code = extractPublicVersionCode(item);
     if (!versionId || !code || seen.has(versionId)) continue;
     seen.add(versionId);
     entries.push({ versionId, code });

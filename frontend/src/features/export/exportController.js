@@ -70,6 +70,36 @@ export function areExportConfigsEqual(a, b) {
   return true;
 }
 
+function cloneExportConfig(config) {
+  if (!config || typeof config !== 'object') return config;
+  const cloned = { ...config };
+  if (Array.isArray(config.visible_fields)) {
+    cloned.visible_fields = [...config.visible_fields];
+  }
+  if (Array.isArray(config.formats)) {
+    cloned.formats = [...config.formats];
+  }
+  if (Array.isArray(config.documents)) {
+    cloned.documents = [...config.documents];
+  }
+  return cloned;
+}
+
+/**
+ * Determine whether an in-flight/uncertain export attempt targets a different package
+ * than the currently confirmed packagingKey/effectiveConfig (F116-10).
+ */
+export function isAttemptDifferentFromConfirmed(attempt, currentState) {
+  if (!attempt || !currentState?.packagingKey) return false;
+  if (!attempt.hasBody) {
+    return currentState.identityKind !== 'legacy_default' && currentState.identityKind !== 'ext_default';
+  }
+  if (currentState.identityKind !== 'configured' || !currentState.effectiveConfig) {
+    return true;
+  }
+  return !areExportConfigsEqual(attempt.config, currentState.effectiveConfig);
+}
+
 export function makeStorageKey(accountKey, sessionId) {
   const safeAccount = accountKey ? String(accountKey).trim() : 'anonymous';
   return `export_state:${safeAccount}:${sessionId}`;
@@ -230,6 +260,7 @@ export function createExportController({
     effectiveConfig: null,
     packagingKey: null,
     identityKind: null,
+    lastAttemptedExport: null,
     error: '',
     errorCode: null,
     busyAction: null,
@@ -326,6 +357,7 @@ export function createExportController({
         packagingKey,
         identityKind,
         effectiveConfig,
+        lastAttemptedExport: null,
         // A ready refresh may select a new packager version with the same filename.
         // Reauthorize the next download instead of reusing an older artifact URL.
         downloadGrant: null,
@@ -343,6 +375,7 @@ export function createExportController({
         packagingKey,
         identityKind,
         effectiveConfig,
+        lastAttemptedExport: null,
         error: '',
         errorCode: null,
         busyAction: null,
@@ -362,6 +395,7 @@ export function createExportController({
         packagingKey,
         identityKind,
         effectiveConfig,
+        lastAttemptedExport: null,
         downloadGrant: null,
         error: 'Quá trình đóng gói đề thi gặp lỗi. Bạn có thể bấm thử đóng gói lại.',
         errorCode: typeof code === 'string' ? code : null,
@@ -376,6 +410,7 @@ export function createExportController({
       packagingKey,
       identityKind,
       effectiveConfig,
+      lastAttemptedExport: null,
       downloadGrant: null,
       error: '',
       errorCode: null,
@@ -455,21 +490,30 @@ export function createExportController({
     scheduleNext();
   };
 
-  const executeExport = async (configToSend) => {
+  const executeExport = async (configToSend, { allowFromError = false } = {}) => {
     if (
       state.busyAction !== null
       || !state.detail
       || !EXPORTABLE_STATUSES.has(state.detail.status)
       || !hasExportAdapters()
       || state.phase === 'preparing'
-      || state.phase === 'error'
+      || (state.phase === 'error' && !allowFromError)
     ) {
       return;
     }
 
     const sessionId = state.sessionId;
+    const attempt = configToSend === undefined
+      ? { hasBody: false, config: null, outcome: 'pending' }
+      : { hasBody: true, config: cloneExportConfig(configToSend), outcome: 'pending' };
     const op = beginRequest();
-    publish({ busyAction: 'export', downloadGrant: null, error: '', errorCode: null });
+    publish({
+      busyAction: 'export',
+      downloadGrant: null,
+      lastAttemptedExport: attempt,
+      error: '',
+      errorCode: null,
+    });
 
     try {
       const result = await triggerExport(sessionId, configToSend, { signal: op.signal });
@@ -484,6 +528,7 @@ export function createExportController({
         publish({
           phase: 'error',
           busyAction: null,
+          lastAttemptedExport: { ...attempt, outcome: 'uncertain' },
           error: formatExportError(cause, 'export'),
           errorCode: extractErrorCode(cause),
         });
@@ -492,6 +537,7 @@ export function createExportController({
       publish({
         phase: 'failed',
         busyAction: null,
+        lastAttemptedExport: { ...attempt, outcome: 'failed' },
         error: formatExportError(cause, 'export'),
         errorCode: extractErrorCode(cause),
       });
@@ -677,6 +723,16 @@ export function createExportController({
     },
 
     async replayExport() {
+      // F116-10: Retry the exact last attempted request first (e.g. failed B when A was already confirmed).
+      if (state.lastAttemptedExport) {
+        const allowFromError = state.lastAttemptedExport.outcome === 'uncertain';
+        if (!state.lastAttemptedExport.hasBody) {
+          await executeExport(undefined, { allowFromError });
+          return;
+        }
+        await executeExport(state.lastAttemptedExport.config, { allowFromError });
+        return;
+      }
       // F113-02: legacy_default / ext_default MUST replay with no body;
       // only configured replays with the stored effectiveConfig.
       if (state.identityKind === 'legacy_default' || state.identityKind === 'ext_default') {
@@ -702,6 +758,20 @@ export function createExportController({
         return;
       }
 
+      // F116-10: On uncertain timeout of a new attempt B (different from confirmed A),
+      // reconcile B directly via idempotent POST rather than polling old packagingKey A.
+      if (
+        state.phase === 'error'
+        && state.lastAttemptedExport?.outcome === 'uncertain'
+        && isAttemptDifferentFromConfirmed(state.lastAttemptedExport, state)
+      ) {
+        await executeExport(
+          state.lastAttemptedExport.hasBody ? state.lastAttemptedExport.config : undefined,
+          { allowFromError: true },
+        );
+        return;
+      }
+
       const sessionId = state.sessionId;
       const op = beginRequest();
       publish({ busyAction: 'refresh', error: '', errorCode: null });
@@ -722,9 +792,53 @@ export function createExportController({
             packagingKey: null,
             identityKind: null,
             effectiveConfig: null,
+            lastAttemptedExport: null,
             artifact: null,
             downloadGrant: null,
             error: 'Gói xuất đề không còn tồn tại trên máy chủ. Vui lòng xuất lại.',
+            errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
+            busyAction: null,
+          });
+          return;
+        }
+        publish({
+          phase: 'error',
+          busyAction: null,
+          error: formatExportError(cause, 'status'),
+          errorCode: extractErrorCode(cause),
+        });
+      }
+    },
+
+    async inspectConfirmedPackage() {
+      if (state.busyAction !== null || !state.detail || !hasExportAdapters() || !state.packagingKey) {
+        return;
+      }
+
+      const sessionId = state.sessionId;
+      const op = beginRequest();
+      publish({ busyAction: 'refresh', lastAttemptedExport: null, error: '', errorCode: null });
+
+      try {
+        const snapshot = await getStatus(sessionId, {
+          packagingKey: state.packagingKey,
+          signal: op.signal,
+        });
+        if (!op.current()) return;
+        applyStatusSnapshot(sessionId, snapshot);
+      } catch (cause) {
+        if (!op.current()) return;
+        if (cause?.response?.status === 404) {
+          clearPersistedState(storage, state.accountKey, sessionId);
+          publish({
+            phase: 'ready_to_export',
+            packagingKey: null,
+            identityKind: null,
+            effectiveConfig: null,
+            lastAttemptedExport: null,
+            artifact: null,
+            downloadGrant: null,
+            error: 'Gói xuất đề trước đó không còn tồn tại trên máy chủ. Vui lòng xuất lại.',
             errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
             busyAction: null,
           });
