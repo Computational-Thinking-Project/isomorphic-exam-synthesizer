@@ -1,5 +1,15 @@
 # EXT-04 — Bank consumer (M2)
 
+## Combined integration preparation — 04/12/2026
+
+- Proposed local frontend candidate: branch `codex/ext04-integration-dec04`, combining Bank #124 `5e38435`, Settings #119 `bd723bd` and Preview #122 `959464f`. Backend code is identical to `dev@168710f`; no provider edits or new API contract are introduced. This branch is a reproducible integration proposal, not a replacement feature PR or an accepted deployed candidate.
+- Merge resolution retains the existing `authReplay: false` guard and both Settings/Preview 401 regression tests. Both changelog histories are preserved. All feature gates retain their default-off behavior.
+- Offline Docker Node 22: **884 frontend tests passed**; lint/build passed (existing bundle-size warning). The source archive contains tracked frontend files and synthetic backend fixtures only; the build uses a copy of Vite config with `loadEnv` removed and `envDir: false`. No environment files were read or implicitly loaded.
+- Independent GPT-6.1 Sol High: **88 focused tests passed**; a concurrent four-mutation 401 probe issued one write per action with no replay/refresh, and three recovery GETs shared one refresh without replaying a write. Production code matches the respective input PRs; backend matches `168710f`. Reviewer found no scoped blocker. This does not replace peer GitHub approval or target integration evidence.
+- Next, request Quỳnh/Duy confirmation of this exact FE/BE pair and the target manifest/ACL/backfill/caller-drain readiness through the existing Q05 conversation. Đạt supplies the corresponding runtime handoff once the pair is agreed. No shared writer, flag, migration, cleanup or cutover is changed by this preparation. Q05 remains unverified on the target.
+- The existing Q05/A09 input records remain authoritative; this checkpoint is not another registry. Integration must cover Settings A/B isolation, reload/default application, Dashboard #133 list/rename, Bank Reuse and Preview/receipt F-018. UI evidence, if needed for a new scope, requires separate user approval. Export G5 and paper OMR acceptance remain with their existing owners.
+- TASK-12/G1 stays on the separately approved MVP candidate `2190c0e`. This proposal must not replace it or modify its DB/runtime while those gates run. TASK-12 still needs usable controlled A/B access and runtime verification; scope/budget approval is already received.
+
 ## M5 — F03 rename lifetime — 03/12/2026
 
 - F03 from [Quỳnh's review](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#discussion_r4785036800)

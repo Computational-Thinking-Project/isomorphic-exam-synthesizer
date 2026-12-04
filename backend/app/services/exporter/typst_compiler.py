@@ -282,7 +282,7 @@ class TypstCompiler:
   [
     #text(weight: "bold")[SỞ GIÁO DỤC VÀ ĐÀO TẠO]\\
     #text(weight: "bold")[TRƯỜNG THPT CHUYÊN]\\
-    #text(size: 10pt, style: "italic")[(Đề thi gồm có các trang)]
+    #text(size: 10pt, style: "italic")[(Đề thi gồm có #locate(loc => counter(page).at(query(<exam-end>, loc).first().location()).first()) trang)]
   ],
   [
     #text(weight: "bold")[{clean_title_display}]\\
@@ -326,6 +326,8 @@ class TypstCompiler:
   #text(weight: "bold")[-------------------- HẾT --------------------]\\
   #text(size: 9pt, style: "italic")[Thí sinh không được sử dụng tài liệu. Cán bộ coi thi không giải thích gì thêm.]
 ]
+// The header counts exam pages up to here, so a combined PDF excludes its solution part.
+#metadata("exam-end") <exam-end>
 """
         return template
 

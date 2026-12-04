@@ -23,6 +23,7 @@ write cutover is still pending at #114 `d70e6ff`. The frontend gate
 cutover is verified. This change does not deploy migrations or enable an EXT writer.
 See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
 [Q05 handover request](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7258020750).
+
 ## Q-BANK-01 — Danh sách nháp và đổi tên Dashboard — 02/12/2026
 
 - Dashboard đọc danh sách nháp theo owner qua `GET /api/sessions?bucket=drafts`, lọc trước đếm và phân trang theo `created_at DESC, id DESC`. Tên quản lý lấy theo lượt, mặc định là title.
