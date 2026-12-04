@@ -1,5 +1,52 @@
 # EXT-04 — Bank consumer (M2)
 
+## UI-10 — completed controlled integration, 04/12/2026
+
+- Hùng explicitly approved one synthetic source question, one confirmation and a
+  maximum three-request Blueprint job, then keys disabled; shuffle-only limited
+  to two versions per round and three fresh rounds. No migration/reset or direct
+  database writes. Agents did not read environment-file contents.
+- Product pair remains FE `75afdb3` / BE `168710f`. Requests traversed local
+  FastAPI to hosted Supabase/PostgREST with controlled A/B accounts; Chrome
+  explicitly used 1440x900. This does not validate another target runtime.
+- **29/29 recorded API assertions passed**, including polling records; browser
+  assertions below also passed. This is not a count of distinct acceptance cases.
+- One source-confirmation POST returned 200 and canonical readiness completed.
+  The worker budget was at most three Blueprint requests; actual provider request
+  count was not independently measured. The same pinned backend image was then
+  recreated with all four Gemini key variables empty and verified by booleans.
+- One shuffle-only configuration created two source-copy versions and reached
+  reviewed with zero question-generation/retry counters. These counters do not
+  measure Blueprint calls. No additional source confirmation/retry was performed.
+- Real Preview displayed eight null metadata fields as missing information,
+  without replacing them with operational subject/grade. The opaque revision and
+  proposed mapping matched the successful approval's durable receipt. Exactly one
+  approval POST was forwarded, returned 200 upstream, then its response was
+  deliberately dropped. The UI recovered via receipt without another POST;
+  reload retained the exact Bank/round/version mapping and Bank/Export links.
+  Account B could not read the approved receipt or Bank detail.
+- Original and version Reuse each created one fresh draft. Both retained eight
+  null metadata values despite a different current Settings value, including
+  after reload. Both correctly opened Stage1 with `confirm_source`; neither was
+  confirmed or generated further. Version Reuse's first 201 response was dropped;
+  F5 did not replay automatically, and explicit retry kept the same key/body,
+  returned 200/replayed and the same session. Total fresh rounds: three.
+- Temporary Settings were restored and verified. One synthetic Bank name/tag UI
+  PATCH returned 200; metadata, original source, versions, answer matrix and
+  receipt remained unchanged. A comma-containing tag stayed one tag. Matching
+  name+tag filters, mismatching-tag empty state, clear filters and single-page
+  pagination controls passed; waits observed the corresponding list responses.
+- GPT-6.1 Sol High independently reviewed each mutation runner before execution,
+  sanitized evidence and the cropped null Preview image afterwards. Final review
+  found no blocking product finding or unexpected behavior in the named scope.
+- Remaining system-level coverage: generation/approval of reused drafts, append
+  concurrency/capacity, multi-page populated Bank, complete F-018 error matrix,
+  actual Export G5 and independent target-runtime handoff. These results are not
+  full EXT rollout acceptance, TASK-12 completion or GitHub approval.
+- UI-09 and earlier sections below remain historical. UI-10 supersedes their
+  NOT RUN labels only for the specific positive paths verified above.
+
+
 ## UI-09 continuation — Settings import and Dashboard API
 
 - Same approved FE `75afdb3` / BE `168710f`, local runtime through hosted
