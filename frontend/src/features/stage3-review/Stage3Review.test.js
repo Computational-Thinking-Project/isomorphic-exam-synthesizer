@@ -2965,6 +2965,58 @@ test('UI109: khôi phục câu và mã đã chọn, bỏ qua filter lưu từ ph
   }
 });
 
+test('lazy review restores the server focus even if saved browser state is unavailable', async t => {
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  for (const [name, getItem] of [
+    ['storage read blocked', () => { throw new Error('storage blocked'); }],
+    ['invalid saved JSON', () => '{'],
+  ]) {
+    await t.test(name, async () => {
+      const data = comparisonSession('lazy-server-focus');
+      data.status = 'generating';
+      data.generation_focus = {
+        snapshot_id: 'generation-snapshot', source_position: 2, revision: 4, window_end: 2, lease_active: true,
+      };
+      Object.defineProperty(globalThis, 'sessionStorage', {
+        configurable: true, value: { getItem, setItem() {} },
+      });
+      const harness = renderStage3Page(data.id, { loadSession: async () => data });
+      try {
+        await harness.render();
+        assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+      } finally {
+        await harness.unmount();
+        if (storage) Object.defineProperty(globalThis, 'sessionStorage', storage);
+        else delete globalThis.sessionStorage;
+      }
+    });
+  }
+});
+
+test('lazy review restores fresh server focus when returning to A before B loads', async () => {
+  const data = comparisonSession('lazy-view-a');
+  data.status = 'generating';
+  data.generation_focus = {
+    snapshot_id: 'generation-snapshot', source_position: 1, revision: 1, window_end: 2, lease_active: true,
+  };
+  let finishB;
+  const pendingB = new Promise(resolve => { finishB = resolve; });
+  const harness = renderStage3Page(data.id, {
+    loadSession: async id => id === data.id ? structuredClone(data) : pendingB,
+  });
+  try {
+    await harness.render();
+    await harness.navigate('lazy-view-b');
+    data.generation_focus.source_position = 2;
+    data.generation_focus.revision = 2;
+    await harness.navigate(data.id);
+    await act(async () => finishB(comparisonSession('lazy-view-b')));
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+  } finally {
+    await harness.unmount();
+  }
+});
+
 test('C2: thao tác đến cặp chưa duyệt tiếp theo ưu tiên cùng mã và bỏ qua ô thiếu', async () => {
   const data = comparisonSession('comparison-next');
   data.exam_versions[0].questions[0].status = 'approved';

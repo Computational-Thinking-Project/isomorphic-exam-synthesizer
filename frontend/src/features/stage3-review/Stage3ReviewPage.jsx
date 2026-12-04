@@ -267,6 +267,7 @@ export default function Stage3ReviewPage({
   const [activeRecovery, setActiveRecovery] = useState(false);
   const actionKeysRef = useRef(new Map());
   const focusCommandsRef = useRef(null);
+  const restoredViewRef = useRef(null);
 
   const loadData = useCallback(async ({ background = false, recover = true, quiet = false } = {}) => {
     if (!sessionId) {
@@ -417,6 +418,7 @@ export default function Stage3ReviewPage({
     setPendingActions(new Map());
     actionKeysRef.current.clear();
     focusCommandsRef.current = null;
+    restoredViewRef.current = null;
     pendingRef.current.clear();
     setActiveRecovery(false);
 
@@ -716,24 +718,24 @@ export default function Stage3ReviewPage({
     if (generationFocus) changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1);
   };
 
-  const restoredViewRef = useRef(null);
   useEffect(() => {
     if (!session || session.id !== sessionId || restoredViewRef.current === sessionId) return;
     restoredViewRef.current = sessionId;
+    let saved;
     try {
-      const saved = JSON.parse(sessionStorage.getItem(`review-view:${sessionId}`) || 'null');
-      if (Number.isInteger(saved?.version) && saved.version >= 1 && saved.version <= numVersions) setActiveVersionTab(saved.version);
-      if (session.status === 'generating' && session.generation_focus) {
-        const number = sourceNumbers[session.generation_focus.source_position - 1];
-        if (number !== undefined) {
-          setSelectedQuestionNo(number);
-          if (!findVariantInSession(session, saved?.version ?? 1, number)) {
-            const ready = session.exam_versions.find(version => version.questions.some(question => question.question_no === number));
-            if (ready) setActiveVersionTab(ready.version_index);
-          }
+      saved = JSON.parse(sessionStorage.getItem(`review-view:${sessionId}`) || 'null');
+    } catch { /* The saved view is optional. */ }
+    if (Number.isInteger(saved?.version) && saved.version >= 1 && saved.version <= numVersions) setActiveVersionTab(saved.version);
+    if (session.status === 'generating' && session.generation_focus) {
+      const number = sourceNumbers[session.generation_focus.source_position - 1];
+      if (number !== undefined) {
+        setSelectedQuestionNo(number);
+        if (!findVariantInSession(session, saved?.version ?? 1, number)) {
+          const ready = session.exam_versions.find(version => version.questions.some(question => question.question_no === number));
+          if (ready) setActiveVersionTab(ready.version_index);
         }
-      } else if (sourceNumbers.includes(saved?.question)) setSelectedQuestionNo(saved.question);
-    } catch { /* View restoration is optional; server data remains authoritative. */ }
+      }
+    } else if (sourceNumbers.includes(saved?.question)) setSelectedQuestionNo(saved.question);
   }, [session, sessionId, numVersions, sourceNumbers]);
   useEffect(() => {
     if (!session || session.id !== sessionId || restoredViewRef.current !== sessionId) return;
