@@ -3,6 +3,7 @@
 import asyncio
 import math
 import time
+from collections.abc import Awaitable, Callable
 
 from app.services.ai.gateway import GatewayError, RequestContext
 from app.services.generation.job_contracts import (
@@ -49,7 +50,7 @@ class JobRequestReservation:
         if self._failed:
             raise self._storage_failure() from None
 
-    async def reserve(self) -> None:
+    async def reserve(self, reserve_call: Callable[[], Awaitable[int | None]] | None = None) -> None:
         # Serializing reservations prevents a second dispatch after this hook
         # has learned that the previous database outcome is uncertain.
         async with self._lock:
@@ -60,7 +61,10 @@ class JobRequestReservation:
                 raise GatewayError("REQUEST_BUDGET_EXHAUSTED")
             try:
                 async with asyncio.timeout_at(self._deadline):
-                    count = await self._store.reserve_gemini_call(self._plan)
+                    count = (
+                        await self._store.reserve_gemini_call(self._plan)
+                        if reserve_call is None else await reserve_call()
+                    )
             except GenerationQuotaExceeded:
                 self._exhausted = True
                 raise GatewayError("REQUEST_BUDGET_EXHAUSTED") from None
@@ -70,6 +74,8 @@ class JobRequestReservation:
             except Exception:
                 self._failed = True
                 raise self._storage_failure() from None
+            if count is None:
+                raise GatewayError("LAZY_DISPATCH_DEFERRED")
             if type(count) is not int or not self._last_count < count <= 250:
                 self._failed = True
                 raise self._storage_failure() from None

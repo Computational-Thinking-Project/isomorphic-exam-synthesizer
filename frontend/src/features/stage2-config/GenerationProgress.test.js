@@ -16,6 +16,21 @@ function mount(t, props) {
   return { container, render };
 }
 const button = (container, text) => [...container.querySelectorAll('button')].find(node => node.textContent.includes(text));
+test('lazy review waits for the first source rather than any completed variant', async t => {
+  const props = {
+    sessionId: 'lazy-progress',
+    numVersions: 4,
+    totalSourceQuestions: 20,
+    progress: { completedCount: 1, totalCount: 80, percent: 1.25 },
+    earlyReviewReady: false,
+    onComplete() {},
+  };
+  const h = mount(t, props);
+  await h.render();
+  assert.notEqual(button(h.container, 'Bắt đầu duyệt').getAttribute('disabled'), null);
+  await h.render({ ...props, earlyReviewReady: true });
+  assert.equal(button(h.container, 'Bắt đầu duyệt').getAttribute('disabled'), null);
+});
 test('Glass Mirroring replaces legacy stepper/table and retains truthful details, offline and retry', async t => {
   let reads = 0, retries = 0;
   const props = { sessionId: 'A', numVersions: 2, totalSourceQuestions: 2,

@@ -5,14 +5,22 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  CheckSquare,
+  ChevronDown,
   ChevronLeft,
+  ChevronUp,
+  Clock,
   Download,
   FileArchive,
+  FileSpreadsheet,
   FileText,
   GraduationCap,
+  Layers,
   Loader2,
   Lock,
   RefreshCw,
+  Sliders,
+  X,
 } from 'lucide-react';
 import { pdfGradingEnabled } from '../grading/gradingConfig.js';
 import { gradingPath, stage3PreviewPath } from '../../sessionPaths.js';
@@ -22,14 +30,58 @@ import {
   getExportStatus,
   triggerExport as defaultTriggerExport,
   issueDownloadUrl as defaultIssueDownloadUrl,
+  fetchAnswerKey as defaultFetchAnswerKey,
 } from '../../services/exportService.js';
 import ExportFiles from './ExportFiles.jsx';
-import { createExportController } from './exportController.js';
+import {
+  ExamPdfPreview,
+  OmrSheetPreview,
+  resolveQuestionCount,
+  resolveVersionCodes,
+  resolveVersionEntries,
+  selectRepresentativeCode,
+} from './ExamPdfPreview.jsx';
+import {
+  areExportConfigsEqual,
+  createExportController,
+  DEFAULT_EXPORT_CONFIG,
+  HEADER_VISIBLE_FIELDS,
+  isAttemptDifferentFromConfirmed,
+  STUDENT_VISIBLE_FIELDS,
+} from './exportController.js';
+
+export const G5_CONFIGURED_EXPORT_ENABLED = false;
 
 const buttonClass =
   'inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-strong hover:bg-rail disabled:cursor-not-allowed disabled:opacity-50 transition-colors shadow-sm';
 const primaryButtonClass =
   'inline-flex items-center gap-2 rounded-xl bg-highlight px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#253b57] disabled:cursor-not-allowed disabled:opacity-50 transition-all shadow-soft';
+
+const HEADER_FIELD_OPTIONS = [
+  { id: 'title', label: 'Tiêu đề đề' },
+  { id: 'school', label: 'Trường' },
+  { id: 'subject', label: 'Môn học' },
+  { id: 'exam_type', label: 'Loại kỳ thi' },
+  { id: 'grade', label: 'Khối lớp' },
+  { id: 'semester', label: 'Học kỳ' },
+  { id: 'academic_year', label: 'Năm học' },
+  { id: 'exam_date', label: 'Ngày thi' },
+  { id: 'duration_minutes', label: 'Thời gian làm bài' },
+];
+
+const STUDENT_FIELD_OPTIONS = [
+  { id: 'student_name', label: 'Họ và tên' },
+  { id: 'student_id', label: 'Số báo danh' },
+  { id: 'student_class', label: 'Lớp thí sinh' },
+];
+
+function formatBundleSize(sizeBytes) {
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) return '';
+  if (sizeBytes < 1024) return `${sizeBytes} B`;
+  const kb = sizeBytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
 
 function defaultOpenDownload(url, filename) {
   if (typeof document === 'undefined') return;
@@ -40,12 +92,60 @@ function defaultOpenDownload(url, filename) {
   link.click();
 }
 
+function buildCustomSummary(config, purpose, configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED) {
+  if (!configuredExportEnabled) {
+    return 'Bố cục mặc định · Tùy chỉnh bản in & lọc tài liệu đang chờ G5 (I-EXT-05)';
+  }
+  const headerCount = HEADER_VISIBLE_FIELDS.filter((f) => config.visible_fields.includes(f)).length;
+  const headerLabel = headerCount === HEADER_VISIBLE_FIELDS.length
+    ? 'Đầu đề: Đầy đủ (tất cả)'
+    : headerCount === 0
+      ? 'Đầu đề: Tối giản (chỉ mã đề & số câu)'
+      : `Đầu đề: Tùy chọn (${headerCount} mục)`;
+
+  const studentCount = STUDENT_VISIBLE_FIELDS.filter((f) => config.visible_fields.includes(f)).length;
+  const studentLabel = purpose === 'omr'
+    ? 'Thí sinh ghi trên phiếu OMR'
+    : studentCount > 0
+      ? `Khung thí sinh (${studentCount})`
+      : 'Không in khung thí sinh';
+
+  const sheetLabel = purpose === 'standard' && config.answer_sheet === 'written_boxes'
+    ? ' · Có bảng ô điền A/B/C/D'
+    : '';
+
+  return `${headerLabel} · ${studentLabel}${sheetLabel} · Đầy đủ tài liệu bộ đề`;
+}
+
+function describeBuiltPackage(effectiveConfig, identityKind) {
+  if (effectiveConfig && typeof effectiveConfig === 'object') {
+    const visible = Array.isArray(effectiveConfig.visible_fields) ? effectiveConfig.visible_fields : [];
+    const headerCount = HEADER_VISIBLE_FIELDS.filter((f) => visible.includes(f)).length;
+    const studentCount = STUDENT_VISIBLE_FIELDS.filter((f) => visible.includes(f)).length;
+    const sheetText = effectiveConfig.answer_sheet === 'written_boxes' ? 'có bảng ô điền A/B/C/D' : 'không kèm ô điền đầu đề';
+    const formats = Array.isArray(effectiveConfig.formats) && effectiveConfig.formats.length > 0
+      ? effectiveConfig.formats.join(', ').toUpperCase()
+      : 'PDF';
+    return `Cấu hình gói đã đóng: ${formats} · Đầu đề (${headerCount}/${HEADER_VISIBLE_FIELDS.length} mục) · Khung thí sinh (${studentCount}) · ${sheetText}.`;
+  }
+  if (identityKind === 'legacy_default') {
+    return 'Cấu hình gói đã đóng: Gói chuẩn MVP mặc định.';
+  }
+  if (identityKind === 'ext_default') {
+    return 'Cấu hình gói đã đóng: Gói EXT v3.1 mặc định.';
+  }
+  return 'Cấu hình gói đã đóng: Mặc định theo lượt đã duyệt.';
+}
+
 export default function SessionExportPage({
   loadSession = getSessionDetail,
   getStatus = getExportStatus,
   triggerExport = defaultTriggerExport,
   issueDownloadUrl = defaultIssueDownloadUrl,
+  fetchAnswerKey = defaultFetchAnswerKey,
   openDownload = defaultOpenDownload,
+  configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
+  gradingEnabled = pdfGradingEnabled,
 }) {
   const { sessionId } = useParams();
   const accountKey = useAuthStore((state) => `${state.user?.id ?? ''}:${state.sessionVersion}`);
@@ -59,7 +159,10 @@ export default function SessionExportPage({
       getStatus={getStatus}
       triggerExport={triggerExport}
       issueDownloadUrl={issueDownloadUrl}
+      fetchAnswerKey={fetchAnswerKey}
       openDownload={openDownload}
+      configuredExportEnabled={configuredExportEnabled}
+      gradingEnabled={gradingEnabled}
     />
   );
 }
@@ -71,7 +174,10 @@ function SessionExportView({
   getStatus,
   triggerExport,
   issueDownloadUrl,
+  fetchAnswerKey,
   openDownload,
+  configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
+  gradingEnabled = pdfGradingEnabled,
 }) {
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
@@ -84,6 +190,7 @@ function SessionExportView({
       getStatus,
       triggerExport,
       issueDownloadUrl,
+      fetchAnswerKey,
       openDownload,
       isCurrent,
     }),
@@ -95,24 +202,148 @@ function SessionExportView({
     controller.getSnapshot,
   );
 
+  const [customOpen, setCustomOpen] = useState(false);
+  const [otherFormatsOpen, setOtherFormatsOpen] = useState(false);
+  const [omrPreviewTab, setOmrPreviewTab] = useState('exam');
+  const [answerKeyTarget, setAnswerKeyTarget] = useState('original');
+
   useEffect(() => {
-    void controller.load(sessionId);
+    void controller.load(sessionId, { accountKey });
     return () => controller.cancel();
-  }, [controller, sessionId]);
+  }, [controller, sessionId, accountKey]);
 
   const isBusy = state.busyAction !== null;
   const previewLink = sessionId ? stage3PreviewPath(sessionId) : '/dashboard';
-  const showDocumentContents = ['ready_to_export', 'preparing', 'poll_timeout', 'ready_to_download', 'failed'].includes(state.phase);
+  const showExportWorkspace = ['ready_to_export', 'preparing', 'poll_timeout', 'ready_to_download', 'failed'].includes(state.phase);
   const statusLabel = state.detail?.status === 'exported'
-    ? 'Đã xuất tài liệu'
+    ? 'Đã xuất gói đề'
     : state.detail?.status === 'approved'
-    ? 'Đã phê duyệt cuối'
-    : state.detail?.status;
+      ? 'Đã phê duyệt cuối'
+      : state.detail?.status;
+  const artifactSizeText = formatBundleSize(state.artifact?.size_bytes ?? state.artifact?.size);
+
+  const selectedConfig = state.selectedConfig;
+  const purpose = state.purpose || 'standard';
+  const isOmrMode = purpose === 'omr';
+
+  const questionCount = resolveQuestionCount(state.detail);
+  const tierCount = questionCount ? Math.ceil(questionCount / 10) : null;
+  const versionCodes = resolveVersionCodes(state.detail);
+  const versionEntries = resolveVersionEntries(state.detail);
+  const repCode = selectRepresentativeCode(state.detail);
+
+  const hasBuiltPackage = state.phase === 'ready_to_download';
+  const hasEffectiveConfig = Boolean(state.effectiveConfig);
+  const effectivePreviewConfig = configuredExportEnabled ? selectedConfig : DEFAULT_EXPORT_CONFIG;
+  const isDraftDirty = hasBuiltPackage && (
+    isOmrMode
+    || (configuredExportEnabled && (hasEffectiveConfig
+      ? !areExportConfigsEqual(selectedConfig, state.effectiveConfig)
+      : !areExportConfigsEqual(selectedConfig, DEFAULT_EXPORT_CONFIG)))
+  );
+
+  const resolvedAnswerKeyTarget = answerKeyTarget.startsWith('version:')
+    && versionEntries.some((entry) => entry.versionId === answerKeyTarget.slice('version:'.length))
+    ? answerKeyTarget
+    : 'original';
+
+  const selectedHeaderCount = HEADER_VISIBLE_FIELDS.filter((f) => effectivePreviewConfig.visible_fields.includes(f)).length;
+  const isAllHeadersSelected = selectedHeaderCount === HEADER_VISIBLE_FIELDS.length;
+  const isNoHeadersSelected = selectedHeaderCount === 0;
+
+  const handleToggleVisibleField = (fieldId) => {
+    const current = new Set(selectedConfig.visible_fields);
+    if (current.has(fieldId)) {
+      current.delete(fieldId);
+    } else {
+      current.add(fieldId);
+    }
+    controller.setConfig({ visible_fields: Array.from(current) });
+  };
+
+  const handleSelectAllHeaders = () => {
+    const merged = new Set([...selectedConfig.visible_fields, ...HEADER_VISIBLE_FIELDS]);
+    controller.setConfig({ visible_fields: Array.from(merged) });
+  };
+
+  const handleClearAllHeaders = () => {
+    const headerSet = new Set(HEADER_VISIBLE_FIELDS);
+    controller.setConfig({
+      visible_fields: selectedConfig.visible_fields.filter((f) => !headerSet.has(f)),
+    });
+  };
+
+  const handleSelectPurpose = (nextPurpose) => {
+    controller.setPurpose(nextPurpose);
+    setOmrPreviewTab(nextPurpose === 'omr' ? 'sheet' : 'exam');
+  };
+
+  const handleDownloadAnswerKey = (format) => {
+    if (resolvedAnswerKeyTarget.startsWith('version:')) {
+      const versionId = resolvedAnswerKeyTarget.slice('version:'.length);
+      void controller.downloadAnswerKey({ target: 'version', versionId, format });
+      return;
+    }
+    void controller.downloadAnswerKey({ target: 'original', format });
+  };
+
+  const getIdentityBadge = () => {
+    if (state.identityKind === 'configured') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-highlight/10 px-2.5 py-0.5 text-xs font-semibold text-highlight border border-highlight/20">
+          <Sliders className="w-3 h-3" />
+          Gói xuất tùy chỉnh
+        </span>
+      );
+    }
+    if (state.identityKind === 'ext_default') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-support-bg px-2.5 py-0.5 text-xs font-semibold text-highlight border border-support-line">
+          <Layers className="w-3 h-3" />
+          Gói EXT v3.1 mặc định (mã 101, 102...)
+        </span>
+      );
+    }
+    if (state.identityKind === 'legacy_default') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-muted border border-line">
+          Gói chuẩn MVP
+        </span>
+      );
+    }
+    return null;
+  };
+
+  const FORMAT_META = {
+    pdf: { folder: 'pdf', ext: 'pdf', label: 'PDF tổng hợp' },
+    tex: { folder: 'latex', ext: 'tex', label: 'Mã nguồn XeLaTeX' },
+    md: { folder: 'markdown', ext: 'md', label: 'Văn bản Markdown' },
+  };
+  const activeBundleFormats = (
+    hasBuiltPackage && Array.isArray(state.effectiveConfig?.formats) && state.effectiveConfig.formats.length > 0
+  )
+    ? state.effectiveConfig.formats
+    : ['pdf'];
+  const isDefaultAllFormatsPackage = hasBuiltPackage
+    && (state.identityKind === 'legacy_default' || state.identityKind === 'ext_default');
+  const displayFormats = isDefaultAllFormatsPackage ? ['pdf', 'tex', 'md'] : activeBundleFormats;
+  const formatFileEntries = displayFormats.map((fmt) => {
+    const meta = FORMAT_META[fmt] || FORMAT_META.pdf;
+    const sampleNames = versionCodes.length > 0
+      ? versionCodes.map((c) => `${meta.folder}/exam_${c}.${meta.ext}`).join(', ')
+      : `${meta.folder}/exam_<mã>.${meta.ext}`;
+    return `${meta.label}: ${sampleNames}`;
+  });
+  const hasFailedAlternativeAttempt = state.phase === 'failed'
+    && Boolean(state.lastAttemptedExport && state.packagingKey && isAttemptDifferentFromConfirmed(state.lastAttemptedExport, state));
+  const hasUncertainAlternativeAttempt = state.phase === 'error'
+    && state.lastAttemptedExport?.outcome === 'uncertain'
+    && Boolean(state.packagingKey && isAttemptDifferentFromConfirmed(state.lastAttemptedExport, state));
 
   return (
-    <div className="paper-ui min-h-screen bg-canvas text-strong font-sans py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
-      <main className="mx-auto max-w-3xl space-y-6">
-        {/* Top Session Navigation & Step Badge (đồng bộ PR #100 + ui-walkthrough S08) */}
+    <div className="session-export paper-ui min-h-screen bg-canvas text-strong font-sans py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-4xl space-y-6">
+        {/* Top Navigation & Step Badge */}
         <header className="space-y-3 border-b border-line pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -125,7 +356,7 @@ function SessionExportView({
               </Link>
               <span className="text-line" aria-hidden="true">/</span>
               <span className="inline-flex shrink-0 items-center rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-xs font-semibold text-highlight">
-                Bước 3/3 · Xuất đề &amp; Tải tài liệu
+                Bước 3/3 · Xuất đề &amp; In ấn
               </span>
             </div>
             <Link
@@ -139,9 +370,9 @@ function SessionExportView({
           </div>
 
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-strong">Xuất đề &amp; Tải tài liệu</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-strong">Xuất đề &amp; In ấn</h1>
             <p className="mt-1 text-sm text-muted leading-relaxed">
-              Chọn PDF, LaTeX hoặc Markdown để tải từng mã đề đã duyệt. Mỗi tài liệu gồm đề thi, ma trận đáp án và lời giải.
+              Chọn mục đích in, xem trước bản PDF đại diện và tải trọn bộ đề thi đã phê duyệt.
             </p>
           </div>
         </header>
@@ -154,235 +385,969 @@ function SessionExportView({
         )}
 
         {state.detail && (
-          <section className="rounded-2xl border border-line bg-surface p-6 sm:p-8 shadow-paper space-y-6">
-            {pdfGradingEnabled && ['approved', 'exported'].includes(state.detail.status) && (
-              <Link className={buttonClass} to={gradingPath(sessionId)}>Chấm phiếu</Link>
-            )}
+          <section className="rounded-2xl border border-line bg-surface p-5 sm:p-7 shadow-paper space-y-6">
+            {/* 1. Snapshot Exam Summary (Read-only) */}
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
               <div className="min-w-0 flex-1">
                 <h2 className="break-words text-xl font-bold text-strong">{state.detail.title}</h2>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 font-medium text-highlight">
-                    <BookOpen className="h-3 w-3" aria-hidden="true" />
-                    Môn: {state.detail.subject || 'Chưa ghi'}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 font-medium text-highlight">
-                    <GraduationCap className="h-3 w-3" aria-hidden="true" />
-                    Khối {state.detail.grade}
-                  </span>
+                  {typeof state.detail.school === 'string' && state.detail.school.trim() !== '' && (
+                    <span className="inline-flex items-center rounded-full border border-line bg-canvas px-2.5 py-0.5 font-medium text-strong">
+                      {state.detail.school.trim()}
+                    </span>
+                  )}
+                  {typeof state.detail.subject === 'string' && state.detail.subject.trim() !== '' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 font-medium text-highlight">
+                      <BookOpen className="h-3 w-3" aria-hidden="true" />
+                      Môn: {state.detail.subject.trim()}
+                    </span>
+                  )}
+                  {state.detail.grade !== null && state.detail.grade !== undefined && String(state.detail.grade).trim() !== '' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 font-medium text-highlight">
+                      <GraduationCap className="h-3 w-3" aria-hidden="true" />
+                      Khối {state.detail.grade}
+                    </span>
+                  )}
+                  {Number.isFinite(Number(state.detail.duration_minutes)) && Number(state.detail.duration_minutes) > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-canvas px-2.5 py-0.5 font-medium text-strong">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {Number(state.detail.duration_minutes)} phút
+                    </span>
+                  )}
+                  {versionCodes.length > 0 && (
+                    <span className="inline-flex items-center rounded-full border border-line bg-canvas px-2.5 py-0.5 font-semibold text-strong">
+                      {versionCodes.length} mã đề: {versionCodes.join(', ')}
+                    </span>
+                  )}
+                  {getIdentityBadge()}
                 </div>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-approved-bg px-3 py-1 text-xs font-semibold text-approved-ink border border-approved-border">
-                <Lock className="h-3 w-3" aria-hidden="true" />
-                {statusLabel}
-              </span>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {gradingEnabled && sessionId && ['approved', 'exported'].includes(state.detail.status) && (
+                  <Link
+                    data-testid="export-link-grading"
+                    className={buttonClass}
+                    to={gradingPath(sessionId)}
+                  >
+                    Chấm phiếu
+                  </Link>
+                )}
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-approved-bg px-3 py-1 text-xs font-semibold text-approved-ink border border-approved-border">
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  {statusLabel}
+                </span>
+              </div>
             </div>
 
-            {showDocumentContents && (
-              <div
-                data-testid="document-structure-info"
-                className="rounded-xl border border-line bg-canvas p-4 space-y-2 text-xs text-ink"
-              >
-                <div className="flex items-center gap-2 font-semibold text-strong">
-                  <FileArchive className="h-4 w-4 text-highlight shrink-0" aria-hidden="true" />
-                  <span>Nội dung tài liệu</span>
+            {showExportWorkspace && (
+              <>
+                {/* 2. Purpose Switcher: In đề kiểm tra vs In đề và chấm tự động (OMR) */}
+                <div className="space-y-2.5">
+                  <span className="block text-xs font-semibold text-muted uppercase tracking-wider">
+                    Mục đích xuất đề
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <button
+                      type="button"
+                      data-testid="purpose-standard"
+                      onClick={() => handleSelectPurpose('standard')}
+                      className={`text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${
+                        !isOmrMode
+                          ? 'border-highlight bg-highlight/5 ring-1 ring-highlight text-strong'
+                          : 'border-line bg-canvas/50 text-ink hover:bg-rail'
+                      }`}
+                    >
+                      <div className="space-y-1.5 w-full">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-sm text-strong">In đề kiểm tra</span>
+                          <span
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                              !isOmrMode ? 'border-highlight bg-highlight' : 'border-muted'
+                            }`}
+                          >
+                            {!isOmrMode && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-muted leading-relaxed">
+                          Phát đề cho học sinh làm trực tiếp và chấm thủ công. Trên đề có khung thông tin thí sinh và tùy chọn bảng ô điền A/B/C/D.
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center rounded-md border border-approved-border bg-approved-bg px-2 py-0.5 text-[10px] font-semibold text-approved-ink w-fit">
+                        Sẵn sàng xuất PDF
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="purpose-omr"
+                      onClick={() => handleSelectPurpose('omr')}
+                      className={`text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${
+                        isOmrMode
+                          ? 'border-highlight bg-highlight/5 ring-1 ring-highlight text-strong'
+                          : 'border-line bg-canvas/50 text-ink hover:bg-rail'
+                      }`}
+                    >
+                      <div className="space-y-1.5 w-full">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-sm text-strong">In đề và chấm tự động (OMR)</span>
+                          <span
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                              isOmrMode ? 'border-highlight bg-highlight' : 'border-muted'
+                            }`}
+                          >
+                            {isOmrMode && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-muted leading-relaxed">
+                          Tách riêng 1 tờ phiếu tô tròn A4 dùng chung để scan chấm trên web (#123). Đề thi gọn hơn, không lặp khung thí sinh.
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-ink w-fit">
+                        <Lock className="w-3 h-3" />
+                        Đang kiểm định bản in (I-EXT-04)
+                      </span>
+                    </button>
+                  </div>
                 </div>
-                <ul className="list-disc pl-5 space-y-1 text-muted">
-                  <li>
-                    Mỗi mã đề có 1 file PDF (<code className="text-strong">pdf/exam_&lt;mã&gt;.pdf</code>), 1 nguồn XeLaTeX (<code className="text-strong">latex/exam_&lt;mã&gt;.tex</code>) và 1 Markdown (<code className="text-strong">markdown/exam_&lt;mã&gt;.md</code>).
-                  </li>
-                  <li>
-                    Cấu trúc mỗi tài liệu gồm: <strong>đề thi</strong> &rarr; <strong>ma trận đáp án</strong> &rarr; <strong>lời giải chi tiết</strong> .
-                  </li>
-                  <li>
-                    Lưu ý khi phát đề: file đã kèm ma trận đáp án và lời giải ở các trang sau; chỉ gửi phần trang đề thi cho thí sinh.
-                  </li>
-                </ul>
-              </div>
-            )}
 
-            {state.phase === 'blocked' && (
-              <div role="alert" className="rounded-xl border border-accent-border bg-accent-soft p-4 text-xs text-accent-ink flex items-start gap-2.5">
-                <AlertTriangle className="w-4 h-4 shrink-0 text-accent-ink mt-0.5" />
-                <p>{state.error}</p>
-              </div>
-            )}
-
-            {state.phase === 'unwired' && (
-              <div role="status" className="rounded-xl border border-support-line bg-support-bg p-4 text-xs text-highlight flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0 text-highlight mt-0.5" />
-                <p>
-                  Phiên đã sẵn sàng để xuất đề, nhưng tính năng xuất file hoàn chỉnh chưa được nối vào giao diện.
-                </p>
-              </div>
-            )}
-
-            {state.phase === 'ready_to_export' && (
-              <div className="space-y-4">
-                <p className="text-sm text-ink leading-relaxed">
-                  Đề thi đã được duyệt cuối. Bấm nút bên dưới để chuẩn bị tài liệu PDF, LaTeX và Markdown.
-                </p>
-                <div>
+                {/* 3. Collapsible Customization Panel (Collapsed by default) */}
+                <div
+                  data-testid="export-config-panel"
+                  className="rounded-xl border border-line bg-canvas/60 overflow-hidden"
+                >
                   <button
                     type="button"
-                    disabled={isBusy}
-                    onClick={() => void controller.startExport()}
-                    className={primaryButtonClass}
+                    data-testid="toggle-custom-panel"
+                    onClick={() => setCustomOpen((prev) => !prev)}
+                    aria-expanded={customOpen}
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-rail transition-colors"
                   >
-                    {state.busyAction === 'export' ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Đang chuẩn bị tài liệu…</span>
-                      </>
-                    ) : (
-                      <>
-                        <Download className="w-4 h-4" />
-                        <span>Chuẩn bị tài liệu</span>
-                      </>
-                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs font-bold text-strong">
+                        <Sliders className="h-4 w-4 text-highlight shrink-0" aria-hidden="true" />
+                        <span>Tùy chỉnh bản in &amp; tài liệu</span>
+                      </div>
+                      <p className="text-[11px] text-muted mt-0.5 truncate">
+                        {buildCustomSummary(selectedConfig, purpose, configuredExportEnabled)}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-highlight shrink-0">
+                      <span>{customOpen ? 'Thu gọn' : 'Tùy chỉnh'}</span>
+                      {customOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </span>
                   </button>
+
+                  {customOpen && (
+                    <div className="border-t border-line p-4 space-y-5 bg-canvas/30">
+                      {!configuredExportEnabled && (
+                        <div
+                          data-testid="g5-config-lock-notice"
+                          role="status"
+                          className="rounded-xl border border-accent-border bg-accent-soft p-3 text-xs text-accent-ink flex items-start gap-2.5"
+                        >
+                          <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                          <p>
+                            Tùy chỉnh đầu đề PDF, khung thí sinh, bảng ô điền và lọc tài liệu đang chờ backend <strong>G5 (I-EXT-05)</strong>. Hiện tại nút xuất đề chạy theo gói mặc định (không gửi body) để tương thích 100% với máy chủ trên <code>dev</code>.
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Header Toggles + Quick Buttons */}
+                      <div className="space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                          <div>
+                            <h3 className="text-xs font-bold text-strong">Mẫu đầu đề PDF</h3>
+                            <p className="text-[11px] text-muted">
+                              Giá trị lấy từ bản đã duyệt — trường thiếu dữ liệu tự bỏ qua. Mã đề và số câu luôn in.
+                            </p>
+                          </div>
+                          <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs shrink-0 self-start">
+                            <button
+                              type="button"
+                              data-testid="preset-select-all"
+                              disabled={!configuredExportEnabled}
+                              onClick={handleSelectAllHeaders}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                                isAllHeadersSelected ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                              }`}
+                            >
+                              <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+                              <span>Chọn tất cả</span>
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="preset-clear-all"
+                              disabled={!configuredExportEnabled}
+                              onClick={handleClearAllHeaders}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                                isNoHeadersSelected ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                              }`}
+                            >
+                              <X className="w-3.5 h-3.5 shrink-0" />
+                              <span>Bỏ chọn nhanh</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                          {HEADER_FIELD_OPTIONS.map((field) => {
+                            const isChecked = (configuredExportEnabled ? selectedConfig.visible_fields : DEFAULT_EXPORT_CONFIG.visible_fields).includes(field.id);
+                            return (
+                              <label
+                                key={field.id}
+                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
+                                  !configuredExportEnabled
+                                    ? 'border-line bg-surface/40 text-muted opacity-65 cursor-not-allowed'
+                                    : isChecked
+                                      ? 'border-highlight bg-surface text-strong cursor-pointer'
+                                      : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  data-testid={`toggle-field-${field.id}`}
+                                  disabled={!configuredExportEnabled}
+                                  checked={isChecked}
+                                  onChange={() => handleToggleVisibleField(field.id)}
+                                  className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 disabled:cursor-not-allowed"
+                                />
+                                <span className="font-medium truncate">{field.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Student Box Toggles */}
+                      <div className="pt-4 border-t border-line space-y-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                          <h3 className="text-xs font-bold text-strong">Khung thông tin thí sinh trên đề</h3>
+                          {isOmrMode && (
+                            <span className="text-[11px] text-highlight">
+                              Mặc định tắt khi dùng phiếu OMR (thí sinh ghi trên phiếu).
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                          {STUDENT_FIELD_OPTIONS.map((field) => {
+                            const isChecked = !isOmrMode && (configuredExportEnabled ? selectedConfig.visible_fields : DEFAULT_EXPORT_CONFIG.visible_fields).includes(field.id);
+                            const fieldDisabled = !configuredExportEnabled || isOmrMode;
+                            return (
+                              <label
+                                key={field.id}
+                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
+                                  fieldDisabled
+                                    ? 'border-line bg-surface/40 text-muted opacity-60 cursor-not-allowed'
+                                    : isChecked
+                                      ? 'border-highlight bg-surface text-strong cursor-pointer'
+                                      : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  data-testid={`toggle-field-${field.id}`}
+                                  disabled={fieldDisabled}
+                                  checked={isChecked}
+                                  onChange={() => handleToggleVisibleField(field.id)}
+                                  className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 disabled:cursor-not-allowed"
+                                />
+                                <span className="font-medium truncate">{field.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Dynamic Written Boxes Toggle */}
+                      <div className="pt-4 border-t border-line space-y-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                          <h3 className="text-xs font-bold text-strong">Bảng ghi đáp án thủ công</h3>
+                          {isOmrMode && (
+                            <span className="text-[11px] text-highlight">
+                              Không dùng khi đã tách phiếu tô OMR riêng.
+                            </span>
+                          )}
+                        </div>
+                        <label
+                          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                            !configuredExportEnabled || isOmrMode
+                              ? 'border-line bg-surface/40 text-muted opacity-60 cursor-not-allowed'
+                              : selectedConfig.answer_sheet === 'written_boxes'
+                                ? 'border-highlight bg-surface text-strong cursor-pointer'
+                                : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            data-testid="toggle-written-boxes"
+                            disabled={!configuredExportEnabled || isOmrMode}
+                            checked={configuredExportEnabled && !isOmrMode && selectedConfig.answer_sheet === 'written_boxes'}
+                            onChange={(e) => controller.setConfig({
+                              answer_sheet: e.target.checked ? 'written_boxes' : 'none',
+                            })}
+                            className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 disabled:cursor-not-allowed"
+                          />
+                          <span className="font-medium">
+                            {questionCount && tierCount
+                              ? `Thêm bảng ô vuông A/B/C/D (lưới 10 cột · ${tierCount} tầng theo đề ${questionCount} câu) ở đầu đề`
+                              : 'Thêm bảng ô vuông A/B/C/D (lưới 10 cột theo số câu của đề) ở đầu đề'}
+                          </span>
+                        </label>
+                      </div>
+
+                      {/* Teacher Documents Toggles (Locked honestly until G5 I-EXT-05 documents support) */}
+                      <div className="pt-4 border-t border-line space-y-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                          <h3 className="text-xs font-bold text-strong">Tách tài liệu giáo viên (dự kiến ở G5)</h3>
+                          <span
+                            data-testid="documents-g5-notice"
+                            className="inline-flex items-center gap-1 text-[11px] text-accent-ink font-medium"
+                          >
+                            <Lock className="w-3 h-3 shrink-0" />
+                            Đang chờ chốt <code>documents</code> ở G5 (<code>I-EXT-05</code> revision)
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-muted">
+                          Gói <code>w4-export-v2</code> hiện hành gộp <strong>Đề thi + Bảng đáp án + Lời giải</strong> trong cùng từng file <code>exam_&lt;mã&gt;.pdf</code>; tùy chọn tách riêng <code>answer_key.pdf</code> và <code>solutions.pdf</code> sẽ mở sau khi chốt schema <code>documents</code> ở G5.
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          <label className="flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2 text-muted opacity-80 cursor-not-allowed">
+                            <input
+                              type="checkbox"
+                              data-testid="toggle-doc-answer-key"
+                              checked
+                              disabled
+                              readOnly
+                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 cursor-not-allowed"
+                            />
+                            <span className="font-medium">Kèm bảng đáp án (answer_key.pdf)</span>
+                          </label>
+                          <label className="flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2 text-muted opacity-80 cursor-not-allowed">
+                            <input
+                              type="checkbox"
+                              data-testid="toggle-doc-solutions"
+                              checked
+                              disabled
+                              readOnly
+                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 cursor-not-allowed"
+                            />
+                            <span className="font-medium">Kèm lời giải chi tiết (solutions.pdf)</span>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
+
+                {/* 4. Representative PDF Preview (code 101 or first public code, NO dropdown) */}
+                <div
+                  data-testid="export-pdf-preview"
+                  className="rounded-xl border border-line bg-canvas/60 p-4 sm:p-5 space-y-4"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-line pb-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-xs font-bold text-strong">
+                          {isOmrMode && omrPreviewTab === 'sheet'
+                            ? 'Xem trước Phiếu tô OMR độc lập · omr_sheet.pdf'
+                            : repCode
+                              ? `Xem trước bản PDF đại diện · Mã đề ${repCode}`
+                              : 'Xem trước bản PDF đại diện'}
+                        </h3>
+                        {isDraftDirty && (
+                          <span
+                            data-testid="preview-draft-badge"
+                            className="inline-flex items-center rounded-full border border-accent-border bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-ink"
+                          >
+                            Đang xem cấu hình nháp mới
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted">
+                        {isOmrMode && omrPreviewTab === 'sheet'
+                          ? 'Một trang A4 riêng dùng chung cho mọi mã đề; thí sinh tự tô SBD và Mã đề. (Bố cục HTML minh họa — bản in thật biên dịch từ Typst).'
+                          : versionCodes.length > 0
+                            ? `Gói tải về gồm đầy đủ ${versionCodes.length} mã đã duyệt (${versionCodes.join(', ')}) theo cùng bố cục này. (Bố cục HTML minh họa — bản in thật biên dịch từ Typst).`
+                            : 'Bố cục HTML minh họa — bản PDF in chính thức sẽ được biên dịch từ Typst khi đủ dữ liệu snapshot.'}
+                      </p>
+                    </div>
+
+                    {isOmrMode && (
+                      <div className="inline-flex items-center rounded-lg border border-line bg-surface p-0.5 text-xs shrink-0 self-start">
+                        <button
+                          type="button"
+                          data-testid="omr-tab-exam"
+                          onClick={() => setOmrPreviewTab('exam')}
+                          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                            omrPreviewTab === 'exam' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                          }`}
+                        >
+                          {repCode ? `Đề thi (exam_${repCode}.pdf)` : 'Đề thi (PDF đại diện)'}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="omr-tab-sheet"
+                          onClick={() => setOmrPreviewTab('sheet')}
+                          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                            omrPreviewTab === 'sheet' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                          }`}
+                        >
+                          Phiếu tô OMR (omr_sheet.pdf)
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="overflow-x-auto pb-1">
+                    {isOmrMode && omrPreviewTab === 'sheet' ? (
+                      <OmrSheetPreview detail={state.detail} />
+                    ) : (
+                      <ExamPdfPreview
+                        detail={state.detail}
+                        config={configuredExportEnabled ? selectedConfig : DEFAULT_EXPORT_CONFIG}
+                        purpose={purpose}
+                      />
+                    )}
+                  </div>
+                </div>
+              </>
             )}
 
-            {state.phase === 'preparing' && (
-              <div className="space-y-4">
-                <div role="status" className="rounded-xl border border-support-line bg-support-bg p-4 text-xs text-highlight flex items-center gap-3">
-                  <Loader2 className="w-4 h-4 animate-spin text-highlight shrink-0" />
-                  <p>
-                    Đang biên dịch PDF và chuẩn bị tài liệu… Vui lòng giữ nguyên trang hoặc quay lại sau.
-                  </p>
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void controller.refreshStatus()}
-                    className={buttonClass}
-                  >
-                    {state.busyAction === 'refresh' ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Đang kiểm tra…</span>
-                      </>
-                    ) : (
-                      <>
-                        <RefreshCw className="w-4 h-4" />
-                        <span>Kiểm tra trạng thái</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            )}
+            {/* 5. Package Output Document List + Primary Actions */}
+            <div data-testid="export-package-section" className="rounded-xl border border-line bg-canvas/60 p-4 sm:p-5 space-y-4">
+              {showExportWorkspace && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-strong uppercase tracking-wider">
+                      <FileArchive className="w-4 h-4 text-highlight shrink-0" aria-hidden="true" />
+                      <span>Gói tài liệu sẽ tải</span>
+                    </div>
+                    <span className="text-[11px] text-muted">Phân biệt gói w4-export-v2 hiện hành &amp; cấu trúc tách file dự kiến G5</span>
+                  </div>
 
-            {state.phase === 'poll_timeout' && (
-              <div className="space-y-4">
-                <div role="status" className="rounded-xl border border-accent-border bg-accent-soft p-4 text-xs text-accent-ink flex items-start gap-2.5">
+                  <div
+                    data-testid="output-documents-list"
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
+                  >
+                    <div
+                      data-testid="current-bundle-structure"
+                      className="rounded-lg border border-line bg-surface p-3 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-highlight">
+                          Gói thực tế hiện hành (w4-export-v2)
+                        </span>
+                        <span className="inline-flex items-center rounded border border-approved-border bg-approved-bg px-1.5 py-0.5 text-[10px] font-semibold text-approved-ink">
+                          Trong ZIP tải về
+                        </span>
+                      </div>
+                      <ul className="space-y-1 text-ink">
+                        {formatFileEntries.map((entry, idx) => (
+                          <li key={idx}>• <code>{entry}</code></li>
+                        ))}
+                        <li>• Kèm <code>README.md</code> &amp; <code>manifest.json</code></li>
+                      </ul>
+                      <p className="text-[11px] text-ink leading-relaxed">
+                        Mỗi file <code>exam_&lt;mã&gt;.*</code> hiện chứa trọn bộ theo thứ tự: <strong>Đề thi → Bảng đáp án của mã đó → Lời giải chi tiết</strong> (chưa tách file <code>answer_key.pdf</code> / <code>solutions.pdf</code> riêng).
+                      </p>
+                      <div
+                        data-testid="current-bundle-print-warning"
+                        className="rounded-md border border-accent-border bg-accent-soft px-2.5 py-1.5 text-[11px] text-accent-ink leading-snug"
+                      >
+                        Lưu ý khi in phát thí sinh: bản PDF hiện tại vẫn chứa kèm đáp án và lời giải ở các trang sau; hãy chọn đúng dải trang phần đề thi trước khi in phát.
+                      </div>
+                    </div>
+
+                    <div
+                      data-testid="planned-g5-structure"
+                      className="rounded-lg border border-dashed border-line bg-surface/70 p-3 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
+                          Cấu trúc tách file dự kiến sau G5
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                          <Lock className="w-2.5 h-2.5 shrink-0" />
+                          Chưa kích hoạt
+                        </span>
+                      </div>
+                      <ul className="space-y-1 text-muted">
+                        <li>
+                          • Thí sinh (dự kiến G5): <code className="text-strong">exam_&lt;mã&gt;.pdf</code> chỉ gồm đề thi không kèm đáp án/lời giải.
+                        </li>
+                        {isOmrMode && (
+                          <li>
+                            • Phiếu tô OMR dự kiến (<code className="text-strong">omr_sheet.pdf</code> · 1 trang A4 dùng chung): đang tạm khóa theo gate <code>I-EXT-04</code> / <code>#123</code>, chưa có trong gói tải hiện tại.
+                          </li>
+                        )}
+                        <li>
+                          • Giáo viên (dự kiến G5 <code>documents</code>): tách riêng <code className="text-strong">answer_key.pdf</code> &amp; <code className="text-strong">solutions.pdf</code>.
+                        </li>
+                      </ul>
+                      <p className="text-[10.5px] text-muted">
+                        Chỉ mang tính đối chiếu lộ trình — gói xuất khi dùng nút tải TEX/MD hay chọn mục đích OMR đang khóa vẫn tuân theo định dạng thực tế của gói hiện hành bên trái.
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {state.phase === 'blocked' && (
+                <div role="alert" className="rounded-xl border border-accent-border bg-accent-soft p-4 text-xs text-accent-ink flex items-start gap-2.5">
                   <AlertTriangle className="w-4 h-4 shrink-0 text-accent-ink mt-0.5" />
                   <p>{state.error}</p>
                 </div>
-                <div>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void controller.refreshStatus()}
-                    className={buttonClass}
-                  >
-                    {state.busyAction === 'refresh' ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Đang kiểm tra…</span>
-                      </>
-                    ) : (
-                      <>
-                        <RefreshCw className="w-4 h-4" />
-                        <span>Kiểm tra trạng thái</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            )}
+              )}
 
-            {state.phase === 'ready_to_download' && (
-              <div className="space-y-4">
-                <div role="status" className="rounded-xl border border-approved-border bg-approved-bg p-4 text-xs text-approved-ink flex items-start gap-2.5">
-                  <CheckCircle2 className="w-5 h-5 text-approved-ink shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <p className="font-semibold">
-                      Tài liệu đã sẵn sàng. Chọn định dạng và file cần tải.
-                    </p>
+              {state.phase === 'unwired' && (
+                <div role="status" className="rounded-xl border border-support-line bg-support-bg p-4 text-xs text-highlight flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-highlight mt-0.5" />
+                  <p>
+                    Phiên đã sẵn sàng để xuất đề, nhưng tính năng xuất file hoàn chỉnh chưa được nối vào giao diện.
+                  </p>
+                </div>
+              )}
+
+              {state.phase === 'ready_to_export' && (
+                <div className="space-y-3 pt-1">
+                  {isOmrMode && (
+                    <div
+                      data-testid="omr-lock-notice"
+                      role="status"
+                      className="rounded-xl border border-accent-border bg-accent-soft p-3.5 text-xs text-accent-ink flex items-start gap-2.5"
+                    >
+                      <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <p className="font-semibold">
+                          Chế độ OMR đang chờ hoàn tất kiểm định bản in (I-EXT-04)
+                        </p>
+                        <p>
+                          Mẫu phiếu tô <code>ext03-omr-a4-v2</code> đã có bản xem trước; API tạm khóa (<code>ERR_EXPORT_OMR_UNAVAILABLE</code>) tới khi hoàn tất lượt in, tô và scan thử qua bộ đọc web (#123).
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      data-testid="primary-export-btn"
+                      disabled={isBusy || isOmrMode}
+                      onClick={() => void controller.startExport(configuredExportEnabled ? undefined : null)}
+                      className={primaryButtonClass}
+                    >
+                      {state.busyAction === 'export' ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Đang chuẩn bị tài liệu…</span>
+                        </>
+                      ) : isOmrMode ? (
+                        <>
+                          <Lock className="w-4 h-4" />
+                          <span>Tạm khóa xuất OMR (chờ I-EXT-04)</span>
+                        </>
+                      ) : (
+                        <>
+                          <Download className="w-4 h-4" />
+                          <span>Tải gói PDF in ấn (ZIP)</span>
+                        </>
+                      )}
+                    </button>
+                    <span className="text-xs text-muted">
+                      Gồm PDF chuẩn in ấn theo đúng bản xem trước ở trên.
+                    </span>
                   </div>
                 </div>
-                <div className="flex flex-col items-start gap-3">
-                  <ExportFiles sessionId={sessionId} isCurrent={isCurrent} />
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void controller.refreshStatus()}
-                    className={buttonClass}
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                    <span>Làm mới trạng thái</span>
-                  </button>
-                </div>
-              </div>
-            )}
+              )}
 
-            {state.phase === 'failed' && (
-              <div className="space-y-4">
-                <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft p-4 text-xs text-danger flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" />
-                  <p>{state.error}</p>
+              {state.phase === 'preparing' && (
+                <div className="space-y-4">
+                  <div role="status" className="rounded-xl border border-support-line bg-support-bg p-4 text-xs text-highlight flex items-center gap-3">
+                    <Loader2 className="w-4 h-4 animate-spin text-highlight shrink-0" />
+                    <p>
+                      Đang biên dịch PDF và chuẩn bị tài liệu… Vui lòng giữ nguyên trang hoặc quay lại sau.
+                    </p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void controller.refreshStatus()}
+                      className={buttonClass}
+                    >
+                      {state.busyAction === 'refresh' ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Đang kiểm tra…</span>
+                        </>
+                      ) : (
+                        <>
+                          <RefreshCw className="w-4 h-4" />
+                          <span>Kiểm tra trạng thái</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void controller.startExport()}
-                    className={primaryButtonClass}
+              )}
+
+              {state.phase === 'poll_timeout' && (
+                <div className="space-y-4">
+                  <div role="status" className="rounded-xl border border-accent-border bg-accent-soft p-4 text-xs text-accent-ink flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-accent-ink mt-0.5" />
+                    <p>{state.error}</p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void controller.refreshStatus()}
+                      className={buttonClass}
+                    >
+                      {state.busyAction === 'refresh' ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Đang kiểm tra…</span>
+                        </>
+                      ) : (
+                        <>
+                          <RefreshCw className="w-4 h-4" />
+                          <span>Kiểm tra trạng thái</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {state.phase === 'ready_to_download' && (
+                <div className="space-y-4">
+                  <div
+                    data-testid="ready-package-card"
+                    role="status"
+                    className="rounded-xl border border-approved-border bg-approved-bg p-4 text-xs text-approved-ink flex items-start gap-2.5"
                   >
-                    {state.busyAction === 'export' ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Đang thử lại…</span>
-                      </>
+                    <CheckCircle2 className="w-5 h-5 text-approved-ink shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">
+                        Gói đề thi đã sẵn sàng để tải xuống ({state.artifact?.filename}).
+                      </p>
+                      <p className="text-[11px] text-approved-ink">
+                        {describeBuiltPackage(state.effectiveConfig, state.identityKind)}
+                      </p>
+                      {artifactSizeText && (
+                        <p className="text-[11px] text-approved-ink">
+                          Dung lượng gói ZIP: <strong>{artifactSizeText}</strong>
+                        </p>
+                      )}
+                      {state.packagingKey && (
+                        <p className="text-[11px] text-muted">
+                          Mã gói: <code className="font-mono text-strong">{state.packagingKey}</code>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {isDraftDirty && (
+                    <div
+                      data-testid="draft-differs-banner"
+                      role="status"
+                      className="rounded-xl border border-accent-border bg-accent-soft p-3.5 text-xs text-accent-ink flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <p>
+                          Cấu hình bạn đang xem trước khác với gói đã tạo (<code>{state.artifact?.filename}</code>). Tải ZIP hiện tại sẽ tải gói cũ; hãy bấm tạo gói mới để áp dụng thay đổi.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="rebuild-draft-export-btn"
+                        disabled={isBusy || isOmrMode}
+                        onClick={() => void controller.startExport()}
+                        className={`${primaryButtonClass} shrink-0 text-xs px-3.5 py-2`}
+                      >
+                        {state.busyAction === 'export' ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Đang tạo gói mới…</span>
+                          </>
+                        ) : isOmrMode ? (
+                          <>
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Tạm khóa OMR (I-EXT-04)</span>
+                          </>
+                        ) : (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>Tạo gói mới theo cấu hình đang chọn</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void controller.download()}
+                      className={primaryButtonClass}
+                    >
+                      {state.busyAction === 'download' ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Đang lấy liên kết tải…</span>
+                        </>
+                      ) : (
+                        <>
+                          <Download className="w-4 h-4" />
+                          <span>{isDraftDirty ? 'Tải gói đã tạo (ZIP)' : 'Tải gói ZIP'}</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void controller.refreshStatus()}
+                      className={buttonClass}
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>Làm mới trạng thái</span>
+                    </button>
+                  </div>
+                  <div className="border-t border-line pt-4">
+                    {state.identityKind === 'configured' ? (
+                      <div
+                        data-testid="configured-files-g5-notice"
+                        role="status"
+                        className="rounded-xl border border-line bg-surface p-3.5 text-xs text-muted flex items-start gap-2.5"
+                      >
+                        <AlertCircle className="w-4 h-4 shrink-0 text-highlight mt-0.5" />
+                        <p>
+                          Danh sách tải từng file lẻ cho gói tùy chỉnh (<code>{state.packagingKey}</code>) đang chờ đồng bộ <code>packaging_key</code> trên <code>/export/files</code> ở G5. Vui lòng dùng nút <strong>Tải gói ZIP</strong> ở trên để nhận đúng gói đã cấu hình.
+                        </p>
+                      </div>
                     ) : (
-                      <>
-                        <RefreshCw className="w-4 h-4" />
-                        <span>Thử chuẩn bị lại</span>
-                      </>
+                      <ExportFiles sessionId={sessionId} packagingKey={state.packagingKey} isCurrent={isCurrent} />
                     )}
-                  </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {state.phase === 'error' && (
-              <div className="space-y-4">
+              {state.phase === 'failed' && (
+                <div className="space-y-4">
+                  <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft p-4 text-xs text-danger flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" />
+                    <div className="space-y-1">
+                      <p>{state.error}</p>
+                      {hasFailedAlternativeAttempt && (
+                        <p className="text-[11px] text-danger/90">
+                          Bấm <strong>Thử đóng gói lại</strong> sẽ gửi lại đúng cấu hình yêu cầu vừa thất bại; hoặc bạn có thể kiểm tra lại gói đã tạo trước đó (<code>{state.packagingKey}</code>).
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void controller.replayExport()}
+                      className={primaryButtonClass}
+                    >
+                      {state.busyAction === 'export' ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Đang thử lại…</span>
+                        </>
+                      ) : (
+                        <>
+                          <RefreshCw className="w-4 h-4" />
+                          <span>Thử đóng gói lại</span>
+                        </>
+                      )}
+                    </button>
+                    {hasFailedAlternativeAttempt && (
+                      <button
+                        type="button"
+                        data-testid="return-confirmed-package-btn"
+                        disabled={isBusy}
+                        onClick={() => void controller.inspectConfirmedPackage()}
+                        className={buttonClass}
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        <span>Quay lại kiểm tra gói trước đó</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {state.phase === 'error' && (
+                <div className="space-y-4">
+                  <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft p-4 text-xs text-danger flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" />
+                    <div className="space-y-1">
+                      <p>{state.error}</p>
+                      {hasUncertainAlternativeAttempt && (
+                        <p className="text-[11px] text-danger/90">
+                          Yêu cầu đóng gói mới chưa rõ kết quả; nút đối soát bên dưới sẽ kiểm tra đúng yêu cầu vừa gửi thay vì đọc nhầm gói cũ (<code>{state.packagingKey}</code>).
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void controller.refreshStatus()}
+                      className={buttonClass}
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>{hasUncertainAlternativeAttempt ? 'Đối soát yêu cầu vừa gửi' : 'Kiểm tra trạng thái'}</span>
+                    </button>
+                    {hasUncertainAlternativeAttempt && (
+                      <button
+                        type="button"
+                        data-testid="return-confirmed-package-btn"
+                        disabled={isBusy}
+                        onClick={() => void controller.inspectConfirmedPackage()}
+                        className={buttonClass}
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        <span>Quay lại kiểm tra gói trước đó</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {state.phase === 'ready_to_download' && state.error && (
                 <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft p-4 text-xs text-danger flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" />
                   <p>{state.error}</p>
                 </div>
-                <div>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void controller.refreshStatus()}
-                    className={buttonClass}
-                  >
-                    <RefreshCw className="w-4 h-4" />
-                    <span>Kiểm tra trạng thái</span>
-                  </button>
-                </div>
-              </div>
-            )}
+              )}
+            </div>
 
-            {state.phase === 'ready_to_download' && state.error && (
-              <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft p-4 text-xs text-danger flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" />
-                <p>{state.error}</p>
+            {/* 6. Secondary Drawer: Download Other Formats (LaTeX, Markdown, Answer Keys) */}
+            {showExportWorkspace && (
+              <div
+                data-testid="other-formats-drawer"
+                className="rounded-xl border border-line bg-canvas/60 overflow-hidden"
+              >
+                <button
+                  type="button"
+                  data-testid="toggle-other-formats"
+                  onClick={() => setOtherFormatsOpen((prev) => !prev)}
+                  aria-expanded={otherFormatsOpen}
+                  className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-semibold text-muted hover:text-strong hover:bg-rail transition-colors"
+                >
+                  <span>Tải định dạng khác (LaTeX, Markdown, Đáp án CSV / JSON)</span>
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <span>{otherFormatsOpen ? 'Thu gọn' : 'Mở rộng'}</span>
+                    {otherFormatsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </span>
+                </button>
+
+                {otherFormatsOpen && (
+                  <div className="border-t border-line p-4 space-y-3 bg-surface/60">
+                    {!configuredExportEnabled && (
+                      <div
+                        data-testid="g5-other-formats-lock-notice"
+                        role="status"
+                        className="rounded-xl border border-accent-border bg-accent-soft p-3 text-xs text-accent-ink flex items-start gap-2.5"
+                      >
+                        <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                        <p>
+                          Xuất gói riêng <code>.tex</code>/<code>.md</code> theo cấu hình và tải bảng đáp án riêng (<code>GET /answer-key</code>) đang chờ hoàn tất backend <strong>G5 (I-EXT-05)</strong>. Sau khi bấm <strong>Tải gói PDF in ấn (ZIP)</strong> ở trên, thầy cô vẫn tải được từng file <code>.tex</code> / <code>.md</code> lẻ ngay tại mục <strong>Định dạng tài liệu</strong>.
+                        </p>
+                      </div>
+                    )}
+                    <p className="text-[11px] text-muted">
+                      Mã nguồn XeLaTeX (<code>.tex</code>) và Markdown (<code>.md</code>) giữ bố cục chuẩn MVP để thầy cô tự biên tập; bảng đáp án CSV / JSON tải riêng theo đúng contract <code>original</code> / <code>version</code>.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <label htmlFor="answer-key-target-select" className="font-medium text-strong">
+                        Nguồn đáp án:
+                      </label>
+                      <select
+                        id="answer-key-target-select"
+                        data-testid="answer-key-target-select"
+                        value={resolvedAnswerKeyTarget}
+                        disabled={!configuredExportEnabled || state.answerKeyBusy}
+                        onChange={(e) => setAnswerKeyTarget(e.target.value)}
+                        className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs text-strong disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <option value="original">Đề gốc (target=original)</option>
+                        {versionEntries.map((entry) => (
+                          <option key={entry.versionId} value={`version:${entry.versionId}`}>
+                            Mã đề {entry.code} (target=version)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {state.answerKeyError && (
+                      <div
+                        data-testid="answer-key-error"
+                        role="alert"
+                        className="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger"
+                      >
+                        {state.answerKeyError}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="export-other-tex"
+                        disabled={!configuredExportEnabled || isBusy}
+                        onClick={() => void controller.startOtherFormatExport('tex')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-highlight" />
+                        <span>Tải mã nguồn XeLaTeX (.tex)</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="export-other-md"
+                        disabled={!configuredExportEnabled || isBusy}
+                        onClick={() => void controller.startOtherFormatExport('md')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-highlight" />
+                        <span>Tải văn bản Markdown (.md)</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="download-answer-key-csv"
+                        disabled={!configuredExportEnabled || state.answerKeyBusy}
+                        onClick={() => handleDownloadAnswerKey('csv')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                      >
+                        {state.answerKeyBusy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <FileSpreadsheet className="w-3.5 h-3.5 text-highlight" />
+                        )}
+                        <span>Tải đáp án (CSV)</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="download-answer-key-json"
+                        disabled={!configuredExportEnabled || state.answerKeyBusy}
+                        onClick={() => handleDownloadAnswerKey('json')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                      >
+                        {state.answerKeyBusy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <FileText className="w-3.5 h-3.5 text-highlight" />
+                        )}
+                        <span>Tải đáp án (JSON)</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -398,7 +1363,7 @@ function SessionExportView({
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => void controller.load(sessionId)}
+                onClick={() => void controller.load(sessionId, { accountKey })}
                 className={buttonClass}
               >
                 <RefreshCw className="w-4 h-4" />

@@ -449,3 +449,7 @@ Source inputs, revisions, hashes and historical committed receipts are immutable
 New Revert actions restore the confirmed frozen source as `pending_review`, with
 warning/provenance and mandatory teacher reapproval. Accept remains `approved`.
 Historical action receipts replay unchanged. Approved/exported sessions stay locked.
+
+## Review during lazy generation
+
+Migration 034 permits Review mutations and recovery on committed candidates while a lazy job is `generating`. Mutation receipts can report `session_status: "generating"` until mandatory generation completes. Candidate identity, ownership checks, replay rules and whole-exam finalization gates still apply. See the [Review snapshot contract](review-snapshot.md#6-lazy-generation).

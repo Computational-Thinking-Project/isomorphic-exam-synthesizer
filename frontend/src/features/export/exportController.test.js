@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createExportController } from './exportController.js';
+import {
+  areExportConfigsEqual,
+  createExportController,
+  DEFAULT_EXPORT_CONFIG,
+  formatExportError,
+  makeStorageKey,
+} from './exportController.js';
 
 function deferred() {
   let resolve;
@@ -9,12 +15,23 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+function createMockStorage(initial = {}) {
+  const store = new Map(Object.entries(initial));
+  return {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    clear: () => store.clear(),
+  };
+}
+
 function setup(overrides = {}) {
   const calls = {
     load: [],
     status: [],
     export: [],
     downloadUrl: [],
+    answerKey: [],
     open: [],
   };
   let nowMs = 1_000_000;
@@ -27,20 +44,25 @@ function setup(overrides = {}) {
       return { id, status: 'approved', title: 'Đề kiểm tra', subject: 'Toán', grade: 12 };
     },
     getStatus: async (id, opts) => {
-      calls.status.push({ id, signal: opts?.signal });
+      calls.status.push({ id, signal: opts?.signal, packagingKey: opts?.packagingKey });
       return { status: 'idle' };
     },
-    triggerExport: async (id, opts) => {
-      calls.export.push({ id, signal: opts?.signal });
+    triggerExport: async (id, configOrOpts, maybeOpts) => {
+      const opts = maybeOpts?.signal ? maybeOpts : (configOrOpts?.signal ? configOrOpts : {});
+      calls.export.push({ id, signal: opts.signal, config: configOrOpts?.config || configOrOpts });
       return { status: 'ready', filename: `exam_bundle_${id}.zip` };
     },
     issueDownloadUrl: async (id, opts) => {
-      calls.downloadUrl.push({ id, signal: opts?.signal });
+      calls.downloadUrl.push({ id, signal: opts?.signal, packagingKey: opts?.packagingKey });
       return {
         url: `https://storage.example.test/${id}.zip?sig=1`,
         expires_at: new Date(nowMs + 3600_000).toISOString(),
         filename: `exam_bundle_${id}.zip`,
       };
+    },
+    fetchAnswerKey: async (id, opts) => {
+      calls.answerKey.push({ id, ...opts });
+      return 'question_no,answer\n1,A\n2,B';
     },
     openDownload: (url, filename) => calls.open.push({ url, filename }),
     now: () => nowMs,
@@ -319,4 +341,507 @@ test('chặn startExport khi đang ở phase error cho tới khi refreshStatus r
   await controller.refreshStatus();
   assert.equal(controller.getSnapshot().phase, 'ready_to_download');
   assert.equal(statusCheckCount, 2);
+});
+
+test('cấu hình xuất bản: setConfig cập nhật selectedConfig và resetConfig khôi phục mặc định', async () => {
+  const storage = createMockStorage();
+  const { controller } = setup({ storage });
+  await controller.load('s1', { accountKey: 'teacher_1' });
+
+  assert.deepEqual(controller.getSnapshot().selectedConfig, DEFAULT_EXPORT_CONFIG);
+
+  controller.setConfig({
+    visible_fields: ['title', 'institution', 'duration_minutes'],
+    answer_sheet: 'written_boxes',
+    formats: ['pdf', 'tex'],
+  });
+
+  const custom = controller.getSnapshot().selectedConfig;
+  assert.deepEqual(custom.visible_fields, ['title', 'institution', 'duration_minutes']);
+  assert.equal(custom.answer_sheet, 'written_boxes');
+  assert.deepEqual(custom.formats, ['pdf', 'tex']);
+
+  // Kiểm tra lưu vào storage
+  const rawSaved = storage.getItem(makeStorageKey('teacher_1', 's1'));
+  assert.ok(rawSaved);
+  const parsed = JSON.parse(rawSaved);
+  assert.equal(parsed.selectedConfig.answer_sheet, 'written_boxes');
+
+  // Khôi phục mặc định
+  controller.resetConfig();
+  assert.deepEqual(controller.getSnapshot().selectedConfig, DEFAULT_EXPORT_CONFIG);
+});
+
+test('startExport gửi cấu hình tùy chọn và lưu packagingKey, identityKind, effectiveConfig', async () => {
+  const storage = createMockStorage();
+  const { controller, calls } = setup({
+    storage,
+    triggerExport: async (id, config) => {
+      calls.export.push({ id, config });
+      return {
+        state: 'ready',
+        filename: 'exam_configured_101.zip',
+        packaging_key: 'pkg_conf_123',
+        identity_kind: 'configured',
+        effective_config: config,
+      };
+    },
+  });
+
+  await controller.load('s1', { accountKey: 'teacher_1' });
+  controller.setConfig({ answer_sheet: 'written_boxes' });
+  await controller.startExport();
+
+  const snap = controller.getSnapshot();
+  assert.equal(snap.phase, 'ready_to_download');
+  assert.equal(snap.packagingKey, 'pkg_conf_123');
+  assert.equal(snap.identityKind, 'configured');
+  assert.equal(snap.effectiveConfig?.answer_sheet, 'written_boxes');
+  assert.equal(calls.export[0].config?.answer_sheet, 'written_boxes');
+
+  // Verify persistence in storage
+  const saved = JSON.parse(storage.getItem(makeStorageKey('teacher_1', 's1')));
+  assert.equal(saved.packagingKey, 'pkg_conf_123');
+  assert.equal(saved.identityKind, 'configured');
+});
+
+test('load khôi phục trạng thái từ storage và truyền packagingKey vào getStatus', async () => {
+  const storage = createMockStorage({
+    [makeStorageKey('teacher_1', 's1')]: JSON.stringify({
+      sessionId: 's1',
+      packagingKey: 'pkg_saved_999',
+      identityKind: 'ext_default',
+      effectiveConfig: { answer_sheet: 'none' },
+      selectedConfig: { answer_sheet: 'none' },
+    }),
+  });
+
+  const { controller, calls } = setup({
+    storage,
+    getStatus: async (id, opts) => {
+      calls.status.push({ id, packagingKey: opts?.packagingKey });
+      return {
+        state: 'ready',
+        filename: 'exam_bundle_s1.zip',
+        packaging_key: opts?.packagingKey,
+        identity_kind: 'ext_default',
+      };
+    },
+  });
+
+  await controller.load('s1', { accountKey: 'teacher_1' });
+  assert.equal(calls.status[0].packagingKey, 'pkg_saved_999');
+  assert.equal(controller.getSnapshot().phase, 'ready_to_download');
+  assert.equal(controller.getSnapshot().packagingKey, 'pkg_saved_999');
+  assert.equal(controller.getSnapshot().identityKind, 'ext_default');
+});
+
+test('fail-closed khi gói cũ trả về 404: xóa storage và quay về ready_to_export, không tự POST lại', async () => {
+  const storage = createMockStorage({
+    [makeStorageKey('teacher_1', 's1')]: JSON.stringify({
+      sessionId: 's1',
+      packagingKey: 'pkg_expired_404',
+      identityKind: 'configured',
+    }),
+  });
+
+  const { controller, calls } = setup({
+    storage,
+    getStatus: async (id, opts) => {
+      calls.status.push({ id, packagingKey: opts?.packagingKey });
+      throw { response: { status: 404 }, message: 'Package expired' };
+    },
+  });
+
+  await controller.load('s1', { accountKey: 'teacher_1' });
+  const snap = controller.getSnapshot();
+
+  // Fail-closed an toàn: không tự POST export mới, quay về ready_to_export
+  assert.equal(snap.phase, 'ready_to_export');
+  assert.equal(snap.packagingKey, null);
+  assert.equal(calls.export.length, 0);
+
+  // Storage đã dọn dẹp key cũ
+  assert.equal(storage.getItem(makeStorageKey('teacher_1', 's1')), null);
+});
+
+test('download truyền packagingKey vào issueDownloadUrl', async () => {
+  const { controller, calls } = setup({
+    getStatus: async () => ({
+      state: 'ready',
+      filename: 'exam_custom.zip',
+      packaging_key: 'pkg_custom_abc',
+      identity_kind: 'configured',
+    }),
+    issueDownloadUrl: async (id, opts) => {
+      calls.downloadUrl.push({ id, packagingKey: opts?.packagingKey });
+      return {
+        url: 'https://storage.example.test/custom.zip',
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        filename: 'exam_custom.zip',
+      };
+    },
+  });
+
+  await controller.load('s1');
+  await controller.download();
+
+  assert.equal(calls.downloadUrl[0].packagingKey, 'pkg_custom_abc');
+  assert.equal(calls.open[0].url, 'https://storage.example.test/custom.zip');
+});
+
+test('downloadAnswerKey gọi fetchAnswerKey và kích hoạt tải file CSV / JSON', async () => {
+  const { controller, calls } = setup({
+    fetchAnswerKey: async (id, opts) => {
+      calls.answerKey.push({ id, ...opts });
+      if (opts.format === 'json') {
+        return { session_id: id, answers: { 1: 'A', 2: 'B' } };
+      }
+      return 'question,key\n1,A\n2,B';
+    },
+  });
+
+  await controller.load('s1');
+
+  // Tải CSV
+  await controller.downloadAnswerKey({ target: 'version', versionId: 'v101', format: 'csv' });
+  assert.equal(calls.answerKey[0].target, 'version');
+  assert.equal(calls.answerKey[0].versionId, 'v101');
+  assert.equal(calls.answerKey[0].format, 'csv');
+  assert.match(calls.open[0].url, /^data:text\/csv/);
+  assert.equal(calls.open[0].filename, 'answer_key_s1_v_v101.csv');
+
+  // Tải JSON theo original (F116-02)
+  await controller.downloadAnswerKey({ target: 'original', format: 'json' });
+  assert.equal(calls.answerKey[1].target, 'original');
+  assert.equal(calls.answerKey[1].format, 'json');
+  assert.match(calls.open[1].url, /^data:application\/json/);
+  assert.equal(calls.open[1].filename, 'answer_key_s1_original.json');
+});
+
+test('mapping đầy đủ các mã lỗi nghiệp vụ EXT-03', () => {
+  const errQuestionLimit = formatExportError({
+    response: { status: 422, data: { error_code: 'ERR_EXPORT_QUESTION_LIMIT' } },
+  });
+  assert.equal(errQuestionLimit, 'Số lượng câu hỏi vượt quá giới hạn cho phép của mẫu xuất đề.');
+
+  const errConfigInvalid = formatExportError({
+    response: { status: 422, data: { error_code: 'ERR_EXPORT_CONFIG_INVALID' } },
+  });
+  assert.equal(errConfigInvalid, 'Cấu hình xuất bản không hợp lệ. Vui lòng kiểm tra lại các trường đã chọn.');
+
+  const errOmr = formatExportError({
+    response: { status: 422, data: { error_code: 'ERR_EXPORT_OMR_UNAVAILABLE' } },
+  });
+  assert.equal(errOmr, 'Mẫu phiếu trả lời trắc nghiệm (OMR) hiện đang được kiểm định và tạm thời chưa khả dụng.');
+
+  const errPkgNotFound = formatExportError(
+    { response: { status: 404, data: { error_code: 'ERR_EXPORT_PACKAGE_NOT_FOUND' } } },
+    'status'
+  );
+  assert.equal(errPkgNotFound, 'Không tìm thấy gói xuất đề đã lưu hoặc gói đã hết hạn. Vui lòng bấm xuất bản lại.');
+
+  const errNotReady = formatExportError(
+    { response: { status: 409, data: { error_code: 'ERR_EXPORT_NOT_READY' } } },
+    'download'
+  );
+  assert.equal(errNotReady, 'Gói đề thi chưa sẵn sàng để tải. Vui lòng kiểm tra lại trạng thái đóng gói.');
+});
+
+test('F113-02: replayExport không gửi body cho legacy_default/ext_default và gửi effectiveConfig cho configured', async () => {
+  const rawCalls = [];
+  const makeReplaySetup = (identityKind, effectiveConfig = null) => setup({
+    getStatus: async () => ({
+      state: 'failed',
+      identity_kind: identityKind,
+      effective_config: effectiveConfig,
+      error_code: 'ERR_EXPORT_BUILD_FAILED',
+    }),
+    triggerExport: async (id, config) => {
+      rawCalls.push({ id, identityKind, config });
+      return { state: 'ready', filename: `replay_${identityKind}.zip`, identity_kind: identityKind };
+    },
+  });
+
+  const legacy = makeReplaySetup('legacy_default');
+  await legacy.controller.load('s1');
+  await legacy.controller.replayExport();
+
+  const extDef = makeReplaySetup('ext_default');
+  await extDef.controller.load('s1');
+  await extDef.controller.replayExport();
+
+  const configuredCfg = { visible_fields: ['title'], answer_sheet: 'written_boxes', formats: ['pdf'] };
+  const conf = makeReplaySetup('configured', configuredCfg);
+  await conf.controller.load('s1');
+  await conf.controller.replayExport();
+
+  assert.equal(rawCalls[0].config, undefined);
+  assert.equal(rawCalls[1].config, undefined);
+  assert.deepEqual(rawCalls[2].config, configuredCfg);
+});
+
+test('F135-06: setPurpose(omr/standard), setDocuments và startOtherFormatExport hoạt động chính xác', async () => {
+  const storage = createMockStorage();
+  const rawExports = [];
+  const { controller } = setup({
+    storage,
+    triggerExport: async (id, config) => {
+      rawExports.push({ id, config });
+      return { state: 'ready', filename: 'other.zip', size_bytes: 1200 };
+    },
+  });
+
+  await controller.load('s1', { accountKey: 'teacher_1' });
+  controller.setConfig({ answer_sheet: 'written_boxes' });
+
+  // Chuyển sang OMR: tự ẩn student fields, tắt written_boxes, thêm omr_sheet vào selectedDocuments
+  controller.setPurpose('omr');
+  let snap = controller.getSnapshot();
+  assert.equal(snap.purpose, 'omr');
+  assert.equal(snap.selectedConfig.answer_sheet, 'none');
+  assert.ok(!snap.selectedConfig.visible_fields.includes('student_name'));
+  assert.ok(snap.selectedDocuments.includes('omr_sheet'));
+
+  // Chuyển về standard: khôi phục student fields, bỏ omr_sheet
+  controller.setPurpose('standard');
+  snap = controller.getSnapshot();
+  assert.equal(snap.purpose, 'standard');
+  assert.ok(snap.selectedConfig.visible_fields.includes('student_name'));
+  assert.ok(!snap.selectedDocuments.includes('omr_sheet'));
+
+  // Bỏ bớt lời giải ở documents
+  controller.setDocuments(['answer_key']);
+  assert.deepEqual(controller.getSnapshot().selectedDocuments, ['exam', 'answer_key']);
+
+  // Tải định dạng khác (.tex / .md) chỉ gửi formats để không vi phạm non-PDF guard
+  await controller.startOtherFormatExport('tex');
+  assert.deepEqual(rawExports[0].config, { formats: ['tex'] });
+});
+
+test('F116-06 & F116-04: downloadAnswerKey không ngắt polling đang preparing và areExportConfigsEqual so sánh chuẩn', async () => {
+  let pollCount = 0;
+  let scheduledTick = null;
+  let clearedTimers = 0;
+
+  const { controller, calls } = setup({
+    triggerExport: async () => ({ state: 'preparing', packaging_key: 'pkg_poll_1' }),
+    getStatus: async () => {
+      pollCount += 1;
+      if (pollCount === 1) return { state: 'idle' };
+      return {
+        state: 'ready',
+        filename: 'exam_poll_done.zip',
+        packaging_key: 'pkg_poll_1',
+        identity_kind: 'configured',
+        effective_config: DEFAULT_EXPORT_CONFIG,
+      };
+    },
+    fetchAnswerKey: async (id, opts) => {
+      calls.answerKey.push({ id, ...opts });
+      return 'ma_de,cau,dap_an\nDE_GOC,1,A';
+    },
+    scheduleTimer: (fn) => {
+      scheduledTick = fn;
+      return 101;
+    },
+    clearTimer: () => {
+      clearedTimers += 1;
+    },
+  });
+
+  await controller.load('s1');
+  await controller.startExport();
+  assert.equal(controller.getSnapshot().phase, 'preparing');
+  assert.equal(typeof scheduledTick, 'function');
+
+  // Tải đáp án riêng trong lúc đang preparing: KHÔNG được clearTimer hay dừng polling
+  const clearedBefore = clearedTimers;
+  await controller.downloadAnswerKey({ target: 'original', format: 'csv' });
+  assert.equal(clearedTimers, clearedBefore);
+  assert.equal(controller.getSnapshot().phase, 'preparing');
+  assert.equal(controller.getSnapshot().answerKeyBusy, false);
+  assert.equal(calls.open.length, 1);
+
+  // Tick polling kế tiếp vẫn chạy và hoàn tất ready_to_download
+  await scheduledTick();
+  assert.equal(controller.getSnapshot().phase, 'ready_to_download');
+  assert.equal(controller.getSnapshot().artifact.filename, 'exam_poll_done.zip');
+
+  // F116-04: areExportConfigsEqual không phụ thuộc thứ tự mảng
+  assert.equal(
+    areExportConfigsEqual(
+      { visible_fields: ['school', 'title'], answer_sheet: 'written_boxes', formats: ['pdf'] },
+      { visible_fields: ['title', 'school'], answer_sheet: 'written_boxes', formats: ['pdf'] },
+    ),
+    true,
+  );
+  assert.equal(
+    areExportConfigsEqual(
+      { visible_fields: ['school', 'title'], answer_sheet: 'written_boxes', formats: ['pdf'] },
+      { visible_fields: ['title'], answer_sheet: 'written_boxes', formats: ['pdf'] },
+    ),
+    false,
+  );
+});
+
+test('F116-10: gói A đã ready -> tạo gói B thất bại 422 -> replayExport phải gửi lại đúng B (không gửi A)', async () => {
+  const configA = { visible_fields: ['title'], answer_sheet: 'none', formats: ['pdf'] };
+  const configB = { visible_fields: ['title', 'school'], answer_sheet: 'written_boxes', formats: ['pdf'] };
+  const triggerCalls = [];
+  let failNext = true;
+
+  const { controller } = setup({
+    getStatus: async (_id, opts) => {
+      if (opts?.packagingKey === 'pkg_A') {
+        return {
+          state: 'ready',
+          filename: 'bundle_A.zip',
+          packaging_key: 'pkg_A',
+          identity_kind: 'configured',
+          effective_config: configA,
+        };
+      }
+      return {
+        state: 'ready',
+        filename: 'bundle_A.zip',
+        packaging_key: 'pkg_A',
+        identity_kind: 'configured',
+        effective_config: configA,
+      };
+    },
+    triggerExport: async (id, config) => {
+      triggerCalls.push({ id, config });
+      if (failNext) {
+        failNext = false;
+        throw { response: { status: 422, data: { error_code: 'ERR_EXPORT_BUILD_FAILED' } } };
+      }
+      return {
+        state: 'ready',
+        filename: 'bundle_B.zip',
+        packaging_key: 'pkg_B',
+        identity_kind: 'configured',
+        effective_config: configB,
+      };
+    },
+  });
+
+  await controller.load('s1');
+  assert.equal(controller.getSnapshot().packagingKey, 'pkg_A');
+
+  controller.setConfig(configB);
+  await controller.startExport();
+
+  // B failed 422: phase is failed, packagingKey A still intact, lastAttemptedExport holds B
+  assert.equal(controller.getSnapshot().phase, 'failed');
+  assert.equal(controller.getSnapshot().packagingKey, 'pkg_A');
+  assert.deepEqual(controller.getSnapshot().effectiveConfig, configA);
+  assert.equal(triggerCalls.length, 1);
+  assert.deepEqual(triggerCalls[0].config, configB);
+
+  // Even if selectedConfig changes afterward, replayExport must retry the exact failed B
+  controller.setConfig({ visible_fields: ['grade'], answer_sheet: 'none', formats: ['pdf'] });
+  await controller.replayExport();
+
+  assert.equal(triggerCalls.length, 2);
+  assert.deepEqual(triggerCalls[1].config, configB);
+  assert.equal(controller.getSnapshot().phase, 'ready_to_download');
+  assert.equal(controller.getSnapshot().packagingKey, 'pkg_B');
+  assert.equal(controller.getSnapshot().artifact.filename, 'bundle_B.zip');
+  assert.equal(controller.getSnapshot().lastAttemptedExport, null);
+});
+
+test('F116-10: gói A đã ready -> tạo gói B timeout 504 -> refreshStatus đối soát đúng B và inspectConfirmedPackage quay lại A', async () => {
+  const configA = { visible_fields: ['title'], answer_sheet: 'none', formats: ['pdf'] };
+  const configB = { visible_fields: ['title', 'subject'], answer_sheet: 'written_boxes', formats: ['pdf'] };
+  const statusCalls = [];
+  const triggerCalls = [];
+  let triggerAttempt = 0;
+
+  const { controller } = setup({
+    getStatus: async (_id, opts) => {
+      statusCalls.push(opts?.packagingKey ?? null);
+      return {
+        state: 'ready',
+        filename: 'bundle_A.zip',
+        packaging_key: 'pkg_A',
+        identity_kind: 'configured',
+        effective_config: configA,
+      };
+    },
+    triggerExport: async (_id, config) => {
+      triggerAttempt += 1;
+      triggerCalls.push(config);
+      if (triggerAttempt === 1) {
+        throw { response: { status: 504 }, message: 'Gateway Timeout' };
+      }
+      if (triggerAttempt === 2) {
+        return {
+          state: 'ready',
+          filename: 'bundle_B.zip',
+          packaging_key: 'pkg_B',
+          identity_kind: 'configured',
+          effective_config: configB,
+        };
+      }
+      throw { response: { status: 422, data: { error_code: 'ERR_EXPORT_BUILD_FAILED' } } };
+    },
+  });
+
+  await controller.load('s1');
+  assert.deepEqual(statusCalls, [null]);
+
+  controller.setConfig(configB);
+  await controller.startExport();
+  assert.equal(controller.getSnapshot().phase, 'error');
+
+  // Reconcile uncertain timeout B: MUST NOT query getStatus(pkg_A); must reconcile B directly
+  await controller.refreshStatus();
+  assert.equal(statusCalls.length, 1);
+  assert.equal(triggerCalls.length, 2);
+  assert.deepEqual(triggerCalls[1], configB);
+  assert.equal(controller.getSnapshot().phase, 'ready_to_download');
+  assert.equal(controller.getSnapshot().packagingKey, 'pkg_B');
+
+  // Also test no-body attempt after ready configured package preserves F113-02 + inspectConfirmedPackage returns to pkg_B
+  await controller.startExport(null);
+  assert.equal(triggerCalls[2], undefined);
+  assert.equal(controller.getSnapshot().phase, 'failed');
+  assert.equal(controller.getSnapshot().lastAttemptedExport.hasBody, false);
+
+  // Explicit inspectConfirmedPackage checks confirmed key ('pkg_B') rather than silently falling back on replay
+  await controller.inspectConfirmedPackage();
+  assert.equal(statusCalls[1], 'pkg_B');
+  assert.equal(controller.getSnapshot().phase, 'ready_to_download');
+});
+
+test('F116-11: startExport và replayExport mặc định gửi no-body (undefined) khi chưa chỉnh khác DEFAULT_EXPORT_CONFIG', async () => {
+  const triggerCalls = [];
+  const { controller } = setup({
+    getStatus: async () => ({ state: 'idle' }),
+    triggerExport: async (id, config) => {
+      triggerCalls.push({ id, config });
+      if (triggerCalls.length === 2) {
+        throw { response: { status: 422, data: { error_code: 'ERR_EXPORT_BUILD_FAILED' } } };
+      }
+      return { state: 'ready', filename: 'exam_default.zip' };
+    },
+  });
+
+  await controller.load('s1');
+
+  // Lần export đầu với DEFAULT_EXPORT_CONFIG -> PHẢI gửi undefined (no-body)
+  await controller.startExport();
+  assert.equal(triggerCalls[0].config, undefined);
+
+  // Mô phỏng fail ở lần export no-body khi không có identityKind từ backend
+  await controller.startExport();
+  assert.equal(controller.getSnapshot().phase, 'failed');
+  await controller.replayExport();
+  assert.equal(triggerCalls[2].config, undefined);
+
+  // Khi người dùng thực sự đổi khác mặc định -> gửi config tùy chỉnh
+  controller.setConfig({ answer_sheet: 'written_boxes' });
+  await controller.startExport();
+  assert.equal(triggerCalls[3].config?.answer_sheet, 'written_boxes');
 });
