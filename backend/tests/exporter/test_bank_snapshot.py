@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 from snapshot_fixtures import OWNER_ID, SESSION_ID, golden_rows, to_rows
+from test_snapshot_r09 import PLACEHOLDER, _fallback_rows, _revert_rows, _rows
 
 from app.models.schemas import ReviewDomainException
 from app.services.exporter.bank_snapshot import RoundKind, classify_round
@@ -430,6 +431,48 @@ def test_ext_round_reads_only_snapshot_with_caller_client():
     assert source.kind is RoundKind.EXT
     assert [v.code for v in source.snapshot.versions] == ["101", "102"]
     assert "version_questions" not in client.calls and "answer_keys" not in client.calls
+
+
+@pytest.mark.parametrize("kind", ["clone", "shuffle", "fallback", "revert", "ai", "wrong-slot", "no-ledger"])
+def test_ext_round_uses_only_r09_evidence_bound_to_the_approved_slot(kind):
+    if kind == "fallback":
+        evidence = _fallback_rows()
+    elif kind == "revert":
+        evidence = _revert_rows()
+    else:
+        evidence = _rows(
+            solution=PLACEHOLDER, mapping_version="1.2",
+            generation_mode="shuffle_only" if kind == "shuffle" else "ai_generation",
+            ledger_kind="AI_RESULT" if kind == "ai" else "ORIGINAL_CLONE",
+        )
+    question = evidence.questions[0]
+    stored = payload(codes=("101",), n=1)
+    version = stored["versions"][0]
+    version["version_id"] = question["version_id"]
+    version["questions"][0].update(
+        version_question_id=question["id"],
+        source_question_id=question["source_question_id"],
+        canonical_question_no=question["canonical_question_no"] + (kind == "wrong-slot"),
+        solution_md=question["solution_md"],
+    )
+    _, tables = mvp_tables([link(False)])
+    tables["approved_exam_snapshots"] = [snap_row(stored)]
+    tables["version_questions"] = list(evidence.questions)
+    tables["generation_configs"][0].update(evidence.generation_config)
+    client = Client(tables)
+    privileged = Client({
+        "generation_target_results": [] if kind == "no-ledger" else list(evidence.provenance_results),
+        "generation_job_snapshots": list(evidence.provenance_snapshots),
+    })
+    if kind in {"ai", "wrong-slot", "no-ledger"}:
+        with pytest.raises(ReviewDomainException, match="thiếu lời giải") as exc:
+            load_export_source(client, SESSION_ID, OWNER_ID, provenance_db=privileged)
+        assert code_of(exc) == (409, "ERR_EXPORT_SNAPSHOT_INVALID")
+    else:
+        source = load_export_source(client, SESSION_ID, OWNER_ID, provenance_db=privileged)
+        assert source.snapshot.revision == snap_row()["snapshot_revision"]
+        assert source.snapshot.versions[0].questions[0].solution_md in ("", PLACEHOLDER)
+    assert set(privileged.calls) == {"generation_target_results", "generation_job_snapshots"}
 
 
 def test_ext_round_without_snapshot_is_409():

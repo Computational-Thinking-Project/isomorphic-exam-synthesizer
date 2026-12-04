@@ -19,212 +19,14 @@ from app.models.exam_bank import BankPreviewContext, FinalizeReceipt
 from app.models.schemas import ReviewDomainException
 from app.services.blueprint.adapters import normalized_text
 from app.services.exam_bank import exam_bank_rpc
-from app.services.generation import mode_mapper
-from app.services.generation.job_repository import MISSING_SOURCE_SOLUTION
+from app.services.exporter.snapshot_provenance import is_missing_solution, verified_empty_solution
+from app.services.exporter.snapshot_rows import RawSnapshotRows
 from app.services.shuffler.service import generate_deterministic_seed, sync_solution_text
 
 logger = logging.getLogger(__name__)
 
 VERSION_CODE_REGEX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
-CLONE_FINGERPRINT_REGEX = re.compile(r"^[a-f0-9]{64}$")
 MAX_TEXT_LEN = 16000
-
-
-def _is_empty_text(value: Any) -> bool:
-    """Return True when value is None or blank whitespace text."""
-    return value is None or (isinstance(value, str) and not value.strip())
-
-
-def _is_missing_solution(value: Any) -> bool:
-    return _is_empty_text(value) or (isinstance(value, str) and value.strip() == MISSING_SOURCE_SOLUTION)
-
-
-def _is_original_clone_config(config_row: Dict[str, Any]) -> bool:
-    """Return True when config explicitly pins W4 Original Clone empty modes/dimensions."""
-    modes = config_row.get("active_variation_modes")
-    dims = config_row.get("canonical_dimensions")
-    return (
-        isinstance(modes, list)
-        and len(modes) == 0
-        and isinstance(dims, list)
-        and len(dims) == 0
-    )
-
-
-def _has_fallback_validation_report(question_row: Dict[str, Any]) -> bool:
-    """Return True when row matches migration 021 CONFIRMED_SOURCE_FALLBACK metadata."""
-    if question_row.get("has_warning") is not True:
-        return False
-    report = question_row.get("validation_report")
-    if not isinstance(report, dict):
-        return False
-    if (
-        report.get("fallback_source") is not True
-        or report.get("reason") != "GENERATION_RETRIES_EXHAUSTED"
-        or report.get("validation_status") != "not_validated"
-    ):
-        return False
-    attempts = report.get("attempts")
-    if type(attempts) is not int or attempts < 1:
-        return False
-    for key in ("source_revision_id", "source_fingerprint", "confirmed_source_hash"):
-        val = report.get(key)
-        if not isinstance(val, str) or not val.strip():
-            return False
-    return True
-
-
-def _classify_empty_solution_kind(
-    question_row: Dict[str, Any],
-) -> Optional[str]:
-    """Identify allowed empty-solution origin ('CONFIRMED_SOURCE_FALLBACK' or 'ORIGINAL_CLONE').
-
-    Regenerated candidates (regenerated_from_id set) and standard AI-generated rows
-    return None so empty solutions continue to fail closed.
-    """
-    if question_row.get("regenerated_from_id") is not None:
-        return None
-    if _has_fallback_validation_report(question_row):
-        return "CONFIRMED_SOURCE_FALLBACK"
-    report = question_row.get("validation_report")
-    if question_row.get("has_warning") is False and (report is None or report == {}):
-        return "ORIGINAL_CLONE"
-    return None
-
-
-def _frozen_source(snapshot: Dict[str, Any], source_id: str) -> Optional[Dict[str, Any]]:
-    payload = snapshot.get("snapshot_payload")
-    sources = payload.get("confirmed_sources") if isinstance(payload, dict) else None
-    if not isinstance(sources, list):
-        return None
-    matches = [
-        row for row in sources if isinstance(row, dict) and row.get("source_question_id") == source_id
-    ]
-    return matches[0] if len(matches) == 1 else None
-
-
-def _matches_frozen_report(
-    report: Dict[str, Any], snapshot: Dict[str, Any], source: Dict[str, Any],
-) -> bool:
-    expected = {
-        "source_revision_id": source.get("source_revision_id"),
-        "source_fingerprint": source.get("source_fingerprint"),
-        "confirmed_source_hash": snapshot.get("confirmed_source_hash"),
-    }
-    return all(
-        isinstance(value, str) and bool(value.strip()) and report.get(key) == value
-        for key, value in expected.items()
-    )
-
-
-def _missing_in_frozen_input(source: Dict[str, Any]) -> bool:
-    data = source.get("confirmed_input")
-    return (
-        isinstance(data, dict)
-        and {"question_text", "options", "correct_answer"} <= data.keys()
-        and _is_empty_text(data.get("solution"))
-    )
-
-
-def _frozen_slot_kind(
-    snapshot: Dict[str, Any], source_id: str, source: Dict[str, Any],
-) -> Optional[str]:
-    version = snapshot.get("mapping_version")
-    if version not in ("1.1", "1.2"):
-        return None
-    blueprint = source.get("canonical_blueprint")
-    policies = snapshot["snapshot_payload"].get("question_policies")
-    if not isinstance(blueprint, dict) or not isinstance(policies, dict):
-        return None
-
-    try:
-        expected = mode_mapper.question_policy(blueprint)
-        if version == "1.2":
-            # The EXT-02 helper and its generation_mode column land together.
-            # A pre-028 checkout must still be able to read existing 1.0/1.1 jobs.
-            resolve_slot = getattr(mode_mapper, "slot_result_kind", None)
-            if resolve_slot is None:
-                return None
-            if snapshot.get("generation_mode") == "shuffle_only":
-                expected = {"result_kind": "ORIGINAL_CLONE", "canonical_dimensions": []}
-            if resolve_slot(snapshot, source_id) != expected["result_kind"]:
-                return None
-    except (ValueError, KeyError, TypeError, AttributeError):
-        return None
-    return cast(str, expected["result_kind"]) if policies.get(source_id) == expected else None
-
-
-def _has_verified_frozen_revert(
-    question: Dict[str, Any], snapshot: Optional[Dict[str, Any]], source_id: str,
-) -> bool:
-    report = question.get("validation_report")
-    if (
-        snapshot is None
-        or snapshot.get("mapping_version") not in ("1.0", "1.1", "1.2")
-        or question.get("is_reverted") is not True
-        or question.get("regenerated_from_id") is not None
-        or not isinstance(report, dict)
-        or report.get("reason") != "REVERT"
-    ):
-        return False
-    source = _frozen_source(snapshot, source_id)
-    return (
-        source is not None
-        and source.get("question_no") == question.get("canonical_question_no")
-        and _matches_frozen_report(report, snapshot, source)
-        and _missing_in_frozen_input(source)
-        and (
-            snapshot.get("mapping_version") == "1.0"
-            or _frozen_slot_kind(snapshot, source_id, source) is not None
-        )
-    )
-
-
-def _is_valid_ledger_entry(
-    expected_kind: str,
-    question_row: Dict[str, Any],
-    session_id: str,
-    source_id: str,
-    ledger_by_qid: Dict[str, Dict[str, Any]],
-    snapshot: Optional[Dict[str, Any]],
-    config_row: Dict[str, Any],
-) -> bool:
-    """Cross-check empty-solution provenance against generation_target_results ledger."""
-    qid = str(question_row.get("id", ""))
-    entry = ledger_by_qid.get(qid)
-    if not entry or not snapshot:
-        return False
-    if (
-        entry.get("is_success") is not True
-        or str(entry.get("session_id", "")) != session_id
-        or str(entry.get("source_question_id", "")) != source_id
-        or entry.get("result_kind") != expected_kind
-        or not snapshot.get("id")
-        or entry.get("snapshot_id") != snapshot["id"]
-    ):
-        return False
-    if expected_kind == "ORIGINAL_CLONE":
-        clone_fp = entry.get("clone_fingerprint")
-        if not isinstance(clone_fp, str) or not CLONE_FINGERPRINT_REGEX.fullmatch(clone_fp):
-            return False
-    if snapshot.get("mapping_version") == "1.0":
-        return expected_kind == "CONFIRMED_SOURCE_FALLBACK" or (
-            _is_original_clone_config(config_row)
-            and snapshot.get("public_modes") == []
-            and snapshot.get("canonical_dimensions") == []
-        )
-
-    source = _frozen_source(snapshot, source_id)
-    if (
-        source is None
-        or source.get("question_no") != question_row.get("canonical_question_no")
-        or not _missing_in_frozen_input(source)
-    ):
-        return False
-    slot_kind = _frozen_slot_kind(snapshot, source_id, source)
-    if expected_kind == "ORIGINAL_CLONE":
-        return slot_kind == expected_kind
-    return slot_kind == "AI_RESULT" and _matches_frozen_report(question_row["validation_report"], snapshot, source)
 
 
 def _now_iso() -> str:
@@ -996,10 +798,21 @@ class FinalizeRepository:
         empty_solution_qids = [
             str(q["id"])
             for q in raw_questions
-            if q.get("id") and _is_missing_solution(q.get("solution_md"))
+            if q.get("id") and is_missing_solution(q.get("solution_md"))
         ]
         ledger_by_qid, job_snapshot = self._fetch_provenance_ledger(
             session_id, empty_solution_qids
+        )
+        provenance = RawSnapshotRows(
+            session={"id": session_id},
+            n_versions=None,
+            source_question_ids=(),
+            versions=(),
+            questions=(),
+            answer_keys=(),
+            generation_config=config_row,
+            provenance_results=tuple(ledger_by_qid.values()),
+            provenance_snapshots=(job_snapshot,) if job_snapshot is not None else (),
         )
 
         questions_by_version: Dict[str, List[Dict[str, Any]]] = {vid: [] for vid in ids}
@@ -1178,8 +991,8 @@ class FinalizeRepository:
                 if canonical_solution_md is not None and not isinstance(canonical_solution_md, str):
                     raise inconsistent(f"Lời giải gốc câu {q_no} trong phiên bản {v_code} không hợp lệ")
 
-                has_display_solution = not _is_missing_solution(solution_md)
-                has_canonical_solution = not _is_missing_solution(canonical_solution_md)
+                has_display_solution = not is_missing_solution(solution_md)
+                has_canonical_solution = not is_missing_solution(canonical_solution_md)
 
                 if has_display_solution:
                     if not has_canonical_solution:
@@ -1190,12 +1003,7 @@ class FinalizeRepository:
                 else:
                     if has_canonical_solution:
                         raise inconsistent(f"Lời giải câu {q_no} trong phiên bản {v_code} bị rỗng hoặc thiếu")
-                    expected_kind = _classify_empty_solution_kind(q)
-                    if not _has_verified_frozen_revert(q, job_snapshot, src_id) and (
-                        expected_kind is None or not _is_valid_ledger_entry(
-                            expected_kind, q, session_id, src_id, ledger_by_qid, job_snapshot, config_row
-                        )
-                    ):
+                    if not verified_empty_solution(provenance, q):
                         raise inconsistent(
                             f"Lời giải câu {q_no} trong phiên bản {v_code} thiếu provenance fallback/clone hợp lệ"
                         )
