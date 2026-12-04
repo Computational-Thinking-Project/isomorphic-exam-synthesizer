@@ -107,7 +107,7 @@ api.interceptors.response.use(
             throw error;
         }
 
-        // Uncertain writes reconcile their outcome before another explicit action.
+        // Uncertain / receipt-sensitive writes reconcile by GET before another explicit action.
         // Leave recovery GETs on the normal refresh/retry path.
         if (config.authReplay === false) throw error;
 

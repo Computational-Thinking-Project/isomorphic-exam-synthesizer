@@ -155,3 +155,13 @@ Review của `shuffle_only` chỉ xem. Nút Preview vẫn theo trạng thái `re
 - **Tải lại dữ liệu (Refetch):** Sau khi thực hiện bất kỳ thao tác ghi (Write) nào thành công, giao diện gọi lại `GET /api/sessions/{session_id}/review/snapshot` để cập nhật trạng thái mới nhất và làm mới token.
 - **Không dùng `question_no` làm ID:** Thứ tự `question_no` có thể thay đổi sau khi shuffle, do đó không dùng số thứ tự câu làm khóa chính trong state UI.
 
+## 6. Lazy generation
+
+`GET /api/sessions/{session_id}/review/snapshot` và RPC `get_review_current_snapshot(uuid)` cho phép đọc phiên lazy ở trạng thái `generating`. Slot chưa có kết quả có `candidate: null`. Slot đã lưu dùng cùng candidate ID và contract Accept, Reject, Revert như Review hiện hành.
+
+- `generation_focus` chứa `snapshot_id`, `source_position`, `revision`, `window_end` và `lease_active`. Snapshot giữ field này sau khi generation kết thúc để nhận diện phiên lazy. Với phiên thường, field có thể vắng mặt hoặc là `null`.
+- `versions[].slots[].generation_state` xuất hiện khi phiên lazy đang `generating`. `waiting` là vị trí chưa chạy, `generating` là vị trí đã được worker nhận, `done` là đã có candidate, và `failed` yêu cầu retry có chủ đích. Ngoài giai đoạn này, field có thể vắng mặt hoặc là `null`.
+- Focus và trạng thái slot tham gia tính `freshness_token` khi có mặt. Lease hết hạn có thể đổi token. Gate Shuffle, Preview và Approve vẫn dựa trên lifecycle và readiness của toàn đề.
+
+Xem [endpoint focus và lỗi xung đột revision](generation-job-endpoints.md#lazy-generation-and-focus).
+

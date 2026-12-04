@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import { useAuthStore } from '../auth/authStore.js';
 import UserAvatar from '../auth/UserAvatar.jsx';
+import ExamMetadataForm from './ExamMetadataForm.jsx';
+import { examSettingsClient } from '../../services/examSettingsService.js';
 import {
   readDefaultNumVersions,
   SYSTEM_DEFAULT_NUM_VERSIONS,
@@ -50,7 +52,7 @@ function googleAvatarUrl(profileId, authUser) {
   return '';
 }
 
-function SettingsContent({ profile, authUser }) {
+function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) {
   const [saved, setSaved] = useState(
     () => readDefaultNumVersions(profile.id) ?? SYSTEM_DEFAULT_NUM_VERSIONS,
   );
@@ -124,6 +126,8 @@ function SettingsContent({ profile, authUser }) {
           </div>
         </section>
 
+        <ExamMetadataForm client={metadataClient} accountId={profile.id} sessionVersion={sessionVersion} />
+
         <section
           aria-labelledby="settings-generation-heading"
           className="rounded-2xl border border-line bg-surface p-5 shadow-paper sm:p-8"
@@ -131,7 +135,7 @@ function SettingsContent({ profile, authUser }) {
           <h2 id="settings-generation-heading" className="text-xl font-bold text-strong sm:text-2xl">
             Tùy chọn sinh đề
           </h2>
-          <form onSubmit={savePreference} className="mt-5 sm:mt-6">
+          <form id="settings-local-versions" onSubmit={savePreference} className="mt-5 sm:mt-6">
             <fieldset aria-describedby="settings-versions-hint">
               <legend className="font-semibold text-strong">Số mã đề mặc định</legend>
               <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
@@ -179,7 +183,7 @@ function SettingsContent({ profile, authUser }) {
                 disabled={selected === saved}
                 className="rounded-lg border border-accent-border bg-accent px-4 py-2 text-sm font-semibold text-ink shadow-soft enabled:hover:border-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Lưu cài đặt
+                Lưu số mã trên trình duyệt này
               </button>
             </div>
           </form>
@@ -189,9 +193,10 @@ function SettingsContent({ profile, authUser }) {
   );
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({ metadataClient = examSettingsClient }) {
   const profile = useAuthStore((state) => state.user);
   const authUser = useAuthStore((state) => state.session?.user);
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
 
-  return profile?.id ? <SettingsContent key={profile.id} profile={profile} authUser={authUser} /> : null;
+  return profile?.id ? <SettingsContent key={`${profile.id}:${sessionVersion}`} profile={profile} authUser={authUser} metadataClient={metadataClient} sessionVersion={sessionVersion} /> : null;
 }

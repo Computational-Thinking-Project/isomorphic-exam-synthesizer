@@ -133,21 +133,22 @@ export default function Stage2ConfigCard({
               <span className="s04-stepper-check" aria-hidden="true">
                 <Check size={12} strokeWidth={2.5} />
               </span>
-              <span>Đề gốc</span>
+              <span className="s04-sr-only">01 </span>
+              <span>Chuẩn bị đề gốc</span>
             </li>
             <li className="s04-stepper-line" aria-hidden="true" />
             <li className="s04-stepper-item" aria-current="step">
               <span className="s04-stepper-pill">
-                <span className="s04-stepper-pill-dot" aria-hidden="true" />
-                <span>Cấu hình</span>
+                <span className="s04-stepper-pill-num">02</span>
+                <span>Cấu hình và tạo mã</span>
               </span>
             </li>
             <li className="s04-stepper-line" aria-hidden="true" />
             <li className="s04-stepper-item">
-              <span className="s04-stepper-upcoming-num" aria-hidden="true">
-                3
+              <span className="s04-stepper-upcoming-num">
+                03
               </span>
-              <span>Duyệt &amp; xuất PDF</span>
+              <span>Duyệt và sử dụng</span>
             </li>
           </ol>
         </div>
@@ -174,7 +175,6 @@ export default function Stage2ConfigCard({
                   <span className="s04-source-name" title={fileName}>
                     {fileName}
                   </span>
-                  <span className="s04-source-count">{summary.questions} câu đã xác nhận</span>
                 </div>
               </div>
             </div>

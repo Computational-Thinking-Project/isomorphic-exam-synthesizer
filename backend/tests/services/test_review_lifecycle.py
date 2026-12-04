@@ -37,11 +37,23 @@ def test_zero_connection_during_ai_call(state):
     "status,expected", [("generating", 409), ("approved", 423), ("exported", 423)]
 )
 @pytest.mark.parametrize("action", ["accept_question", "revert_question", "reject_question"])
-def test_session_status_guards(state, action, status, expected):
+@pytest.mark.asyncio
+async def test_session_status_guards(state, action, status, expected):
     state.status = status
     with pytest.raises(ReviewDomainException) as error:
-        immediate(getattr(state.service(), action)(state.sid, state.qid, "owner"))
-    assert error.value.status_code == expected and state.calls == []
+        await getattr(state.service(), action)(state.sid, state.qid, "owner")
+    assert error.value.status_code == expected
+    reads = [("owner", "get_generation_focus", {"p_session_id": state.sid})]
+    assert state.calls == (reads if status == "generating" else [])
+
+
+@pytest.mark.asyncio
+async def test_session_guard_allows_lazy_review_after_owner_focus_read(state):
+    state.status = "generating"
+    state.generation_focus = {"snapshot_id": str(uuid4())}
+    meta = await state.service().check_session_guards(state.sid)
+    assert meta["status"] == "generating"
+    assert state.calls == [("owner", "get_generation_focus", {"p_session_id": state.sid})]
 
 
 def test_non_null_approval_timestamp_locks_mutation(state):

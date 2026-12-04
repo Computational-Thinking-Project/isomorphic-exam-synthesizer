@@ -2,18 +2,23 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_current_user, get_user_db
 from app.api.routes.generation_jobs import create_generation_job_router
-from app.core.rate_limit import create_limiter, register_rate_limiter
+from app.core.rate_limit import (
+    AUTHENTICATED_USER_STATE_ATTRIBUTE,
+    create_limiter,
+    register_rate_limiter,
+)
 from app.models.schemas import CurrentUser
 from app.services.generation.job_contracts import (
     SOURCE_SOLUTION_MESSAGE,
     SOURCE_SOLUTION_REQUIRED,
     GenerationJobError,
 )
+from app.services.generation.job_repository import GenerationJobRepository
 from app.services.generation.jobs import GenerationJobRunner
 
 
@@ -24,7 +29,7 @@ def job_api(monkeypatch):
     plan = MagicMock()
     runner.claim = AsyncMock(return_value=plan)
     runner.run = AsyncMock()
-    store = MagicMock()
+    store = MagicMock(spec=GenerationJobRepository)
     factory = MagicMock(return_value=store)
     ownership = MagicMock()
     monkeypatch.setattr("app.api.routes.generation_jobs.assert_ownership", ownership)
@@ -61,6 +66,36 @@ def test_missing_auth_stops_before_claim(job_api) -> None:
     assert response.status_code == 401
     factory.assert_not_called()
     runner.claim.assert_not_awaited()
+
+
+def test_generation_focus_limit_blocks_storage_and_wake_across_sessions(job_api) -> None:
+    client, sid, runner, factory, ownership, app, _, store = job_api
+    actor = str(uuid4())
+
+    def authenticated_user(request: Request) -> CurrentUser:
+        setattr(request.state, AUTHENTICATED_USER_STATE_ATTRIBUTE, actor)
+        return CurrentUser(id=actor, email="fixture@example.test", access_token="fixture")
+
+    app.dependency_overrides[get_current_user] = authenticated_user
+    snapshot = str(uuid4())
+    store.set_focus.return_value = {
+        "snapshot_id": snapshot, "source_position": 1, "revision": 0,
+        "window_end": 4, "lease_active": False, "conflict": False,
+    }
+    store.set_focus.side_effect = lambda *args, **kwargs: dict(store.set_focus.return_value)
+    body = {"snapshot_id": snapshot, "source_position": 1, "expected_revision": 0}
+    for _ in range(30):
+        assert client.put(f"/api/sessions/{sid}/generation-focus", json=body).status_code == 200
+
+    blocked = client.put(f"/api/sessions/{uuid4()}/generation-focus", json=body)
+    assert blocked.status_code == 429
+    assert blocked.json() == {"detail": "Rate limit exceeded"}
+    assert int(blocked.headers["Retry-After"]) > 0
+    assert store.set_focus.await_count == runner.run_lazy.await_count == ownership.call_count == 30
+    assert factory.call_count == 30
+    assert client.post(f"/api/sessions/{sid}/generate").status_code == 202
+    actor = str(uuid4())
+    assert client.put(f"/api/sessions/{sid}/generation-focus", json=body).status_code == 200
 
 
 def test_non_owner_does_not_schedule_job(job_api) -> None:

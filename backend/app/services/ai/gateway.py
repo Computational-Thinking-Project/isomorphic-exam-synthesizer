@@ -2,15 +2,30 @@
 
 Content repair/retry belongs to the caller. This module only selects available
 credentials and bounds concurrency, waiting and transport time.
+
+Keys are used in turn, each within its own requests-per-minute and per-day quota
+(Gemini counts quota per Google Cloud project; the pool assumes one project per
+key). Choosing a key holds a pending slot on it; the minute window counts the
+send time, which is stamped only after the request budget is reserved and the key
+is checked again. A request waits for a free key before it reserves budget, so
+waiting never costs a request; if no key frees up before the job deadline it fails
+fast with ``API_RATE_LIMIT`` instead of being sent into a certain 429.
+
+The counters live in this process: they fit one Uvicorn worker with one shared
+gateway. Requests made with the same keys outside this gateway (CLI scripts,
+legacy clients) are not counted.
 """
 
 import asyncio
 import logging
-import secrets
+import math
 import time
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from typing import Literal
+from collections import deque
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 import httpx
@@ -76,13 +91,71 @@ class RequestContext:
     # Absolute monotonic time, shared across retries and all job stages.
     deadline: float
     reserve_request: Callable[[], Awaitable[None]]
+    priority: Literal["standard", "initial", "review"] = "standard"
+
+
+_WINDOW_SECONDS = 60.0
+
+
+def _pacific_day(now: datetime | None = None) -> date:
+    """Calendar day in US Pacific time, when Gemini resets its per-day quota.
+
+    Uses the US daylight-saving rule directly, so no time zone database is needed
+    (Windows and slim images may have none).
+    """
+    utc = now or datetime.now(timezone.utc)
+    # PDT runs from the second Sunday of March 02:00 PST (10:00 UTC)
+    # to the first Sunday of November 02:00 PDT (09:00 UTC).
+    march = datetime(utc.year, 3, 8, 10, tzinfo=timezone.utc)
+    start = march + timedelta(days=(6 - march.weekday()) % 7)
+    november = datetime(utc.year, 11, 1, 9, tzinfo=timezone.utc)
+    end = november + timedelta(days=(6 - november.weekday()) % 7)
+    return (utc + timedelta(hours=-7 if start <= utc < end else -8)).date()
+
+
+def _error_details(details: Any) -> Iterator[dict[str, Any]]:
+    error = details.get("error") if isinstance(details, dict) else None
+    items = error.get("details") if isinstance(error, dict) else None
+    for item in items if isinstance(items, list) else []:
+        if isinstance(item, dict):
+            yield item
+
+
+def _is_daily_quota(details: Any) -> bool:
+    """True when a 429 names a per-day quota (google.rpc.QuotaFailure quotaId)."""
+    return any(
+        "PerDay" in str(violation.get("quotaId", ""))
+        for item in _error_details(details)
+        for violation in item.get("violations") or []
+        if isinstance(violation, dict)
+    )
+
+
+def _retry_delay(details: Any) -> float | None:
+    """Seconds from google.rpc.RetryInfo ``retryDelay`` (e.g. "35s"), if any."""
+    for item in _error_details(details):
+        raw = item.get("retryDelay")
+        if isinstance(raw, str) and raw.endswith("s"):
+            try:
+                value = float(raw[:-1])
+            except ValueError:
+                continue
+            if math.isfinite(value) and 0 < value <= 3600:
+                return value
+    return None
 
 
 @dataclass
 class _Credential:
     client: genai.Client
+    number: int  # 1-based position in the pool; safe to log, unlike the key
     available_at: float = 0
     disabled: bool = False
+    sent: deque[float] = field(default_factory=deque)  # monotonic send times, last minute
+    pending: int = 0  # chosen, not yet sent; holds a minute slot until sent or released
+    day: date | None = None
+    day_count: int = 0  # chosen today, pending included
+    day_exhausted: date | None = None
 
 
 class GeminiGateway:
@@ -93,8 +166,16 @@ class GeminiGateway:
         self.model = config.GEMINI_MODEL
         self._timeout = config.GEMINI_REQUEST_TIMEOUT_SECONDS
         self._cooldown = config.GEMINI_KEY_COOLDOWN_SECONDS
+        self._rpm = config.GEMINI_KEY_RPM
+        self._rpd = config.GEMINI_KEY_RPD
         self._semaphore = asyncio.Semaphore(config.GEMINI_MAX_CONCURRENCY)
+        self._waiting_review = 0
+        self._review_admitted = asyncio.Event()
+        self._review_admitted.set()
         self._selection_lock = asyncio.Lock()
+        self._quota_changed = asyncio.Event()
+        self._next = 0
+        self._sleep = asyncio.sleep  # tests replace it to drive a fake clock
         self._closed = False
         self._attempt_observer = attempt_observer
         self._credentials = [
@@ -105,25 +186,165 @@ class GeminiGateway:
                         timeout=int(self._timeout * 1000),
                         retry_options=types.HttpRetryOptions(attempts=1),
                     ),
-                )
+                ),
+                number=number,
             )
-            for key in keys
+            for number, key in enumerate(keys, start=1)
         ]
 
-    async def _select(self) -> _Credential:
+    @asynccontextmanager
+    async def _provider_slot(self, context: RequestContext) -> AsyncIterator[None]:
+        if context.priority == "review":
+            self._waiting_review += 1
+            self._review_admitted.clear()
+            try:
+                await self._semaphore.acquire()
+            finally:
+                self._waiting_review -= 1
+                if self._waiting_review == 0:
+                    self._review_admitted.set()
+        else:
+            while True:
+                await self._semaphore.acquire()
+                if context.priority != "initial" or self._waiting_review == 0:
+                    break
+                self._semaphore.release()
+                await self._review_admitted.wait()
+        try:
+            yield
+        finally:
+            self._semaphore.release()
+
+    def _notify(self) -> None:
+        """Wake requests waiting for quota: a slot was released or a send time recorded."""
+        self._quota_changed.set()
+        self._quota_changed = asyncio.Event()
+
+    async def _wait(self, seconds: float) -> None:
+        """Sleep up to ``seconds``, or less if quota frees up first."""
+        changed = asyncio.ensure_future(self._quota_changed.wait())
+        sleeper = asyncio.ensure_future(self._sleep(seconds))
+        try:
+            await asyncio.wait({changed, sleeper}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for task in (changed, sleeper):
+                task.cancel()
+
+    def _free_at(self, entry: _Credential, now: float, today: date) -> float | None:
+        """When ``entry`` may take a request; ``math.inf`` while only pending slots block it;
+        None while its daily quota is spent."""
+        if entry.day_exhausted == today or (entry.day == today and entry.day_count >= self._rpd):
+            return None
+        while entry.sent and entry.sent[0] <= now - _WINDOW_SECONDS:
+            entry.sent.popleft()
+        free = entry.available_at
+        over = len(entry.sent) + entry.pending - self._rpm
+        if over >= 0:
+            # The (over+1)-th oldest send must leave the window; pending slots
+            # leave only when they are sent or released.
+            free = max(free, entry.sent[over] + _WINDOW_SECONDS if over < len(entry.sent) else math.inf)
+        return free
+
+    async def _select(self, deadline: float) -> _Credential:
+        """Take the next key in turn with quota left and hold one pending slot on it."""
         while True:
             if self._closed:
                 raise GatewayError("GATEWAY_CLOSED")
             async with self._selection_lock:
-                enabled = [entry for entry in self._credentials if not entry.disabled]
-                if not enabled:
+                if all(entry.disabled for entry in self._credentials):
                     raise GatewayError("API_NO_AVAILABLE_KEYS")
                 now = time.monotonic()
-                ready = [entry for entry in enabled if entry.available_at <= now]
-                if ready:
-                    return secrets.choice(ready)
-                delay = min(entry.available_at for entry in enabled) - now
-            await asyncio.sleep(delay)
+                today = _pacific_day()
+                count = len(self._credentials)
+                waits = []
+                for step in range(count):
+                    entry = self._credentials[(self._next + step) % count]
+                    if entry.disabled:
+                        continue
+                    free = self._free_at(entry, now, today)
+                    if free is None:
+                        continue
+                    if free > now:
+                        waits.append(free)
+                        continue
+                    self._next = entry.number % count
+                    if entry.day != today:
+                        entry.day, entry.day_count = today, 0
+                    entry.day_count += 1
+                    entry.pending += 1
+                    return entry
+                if not waits:
+                    logger.warning("Every Gemini key has used its daily quota.")
+                    raise GatewayError("API_RATE_LIMIT", retryable=True)
+                ready_at = min(waits)
+                if ready_at >= deadline and math.isfinite(ready_at):
+                    # Waiting cannot finish in time; report the quota, not a timeout.
+                    raise GatewayError("API_RATE_LIMIT", retryable=True)
+            # A key blocked only by pending slots frees up when one is sent or released.
+            await self._wait(min(ready_at, deadline) - now)
+
+    def _release(self, entry: _Credential) -> None:
+        """Give back the pending slot of a key whose request will not be sent."""
+        if entry.pending:
+            entry.pending -= 1
+            if entry.day_count:
+                entry.day_count -= 1
+            self._notify()
+
+    async def _dispatch(self, entry: _Credential, deadline: float) -> _Credential:
+        """Turn the pending slot into a send stamped now, on a key that can still send.
+
+        Budget is already reserved: if another request rate-limited or disabled the
+        key meanwhile, the slot moves to another key without reserving again.
+        """
+        held: _Credential | None = entry
+        try:
+            while True:
+                async with self._selection_lock:
+                    now = time.monotonic()
+                    if (
+                        not entry.disabled
+                        and entry.available_at <= now
+                        and entry.day_exhausted != _pacific_day()
+                    ):
+                        entry.pending -= 1
+                        entry.sent.append(now)
+                        held = None
+                        self._notify()
+                        return entry
+                    self._release(entry)
+                    held = None
+                if time.monotonic() >= deadline:
+                    raise GatewayError("JOB_DEADLINE")
+                entry = await self._select(deadline)
+                held = entry
+        except BaseException:
+            if held is not None:
+                self._release(held)
+            raise
+
+    def _rate_limited(self, entry: _Credential, details: Any) -> None:
+        now = time.monotonic()
+        if _is_daily_quota(details):
+            entry.day_exhausted = _pacific_day()
+            logger.warning(
+                "Gemini key %d hit its daily quota after %d requests today; skipped until midnight Pacific.",
+                entry.number,
+                entry.day_count,
+            )
+            return
+        delay = _retry_delay(details)
+        if delay is None:
+            window = entry.sent[0] + _WINDOW_SECONDS - now if entry.sent else 0
+            delay = max(self._cooldown, window)
+        # Concurrent 429s on one key: a shorter rest never cuts a longer one.
+        entry.available_at = max(entry.available_at, now + delay)
+        logger.warning(
+            "Gemini key %d was rate limited with %d requests in the last minute; resting %.0f s.",
+            entry.number,
+            len(entry.sent),
+            entry.available_at - now,
+        )
 
     async def generate_content(
         self, *, contents: types.ContentListUnion, config: types.GenerateContentConfig, context: RequestContext
@@ -137,14 +358,20 @@ class GeminiGateway:
         error_code = None
         try:
             async with asyncio.timeout_at(context.deadline):
-                async with self._semaphore:
-                    entry = await self._select()
-                    if time.monotonic() >= context.deadline:
-                        raise GatewayError("JOB_DEADLINE")
-                    # Reserve immediately before transport, never when merely queued.
-                    await context.reserve_request()
-                    if time.monotonic() >= context.deadline:
-                        raise GatewayError("JOB_DEADLINE")
+                async with self._provider_slot(context):
+                    entry = await self._select(context.deadline)
+                    try:
+                        if time.monotonic() >= context.deadline:
+                            raise GatewayError("JOB_DEADLINE")
+                        # Reserve immediately before transport, never when merely queued.
+                        await context.reserve_request()
+                        if time.monotonic() >= context.deadline:
+                            raise GatewayError("JOB_DEADLINE")
+                    except BaseException:
+                        self._release(entry)
+                        raise
+                    # From here _dispatch owns the pending slot, including on failure.
+                    entry = await self._dispatch(entry, context.deadline)
                     if self._attempt_observer is not None:
                         try:
                             attempt_id = uuid4()
@@ -192,11 +419,12 @@ class GeminiGateway:
             status = exc.code
             if status in {401, 403}:
                 entry.disabled = True
+                self._notify()
                 raise GatewayError(
                     "API_AUTH", retryable=any(not key.disabled for key in self._credentials)
                 ) from None
             if status == 429:
-                entry.available_at = time.monotonic() + self._cooldown
+                self._rate_limited(entry, exc.details)
             raise GatewayError(
                 "API_RATE_LIMIT" if status == 429 else "API_REQUEST",
                 retryable=status in {408, 429, 500, 502, 503, 504},

@@ -25,7 +25,7 @@ from app.models.generation import (
 )
 from app.models.generation_events import GenerationEventData
 from app.models.schemas import SourceQuestion
-from app.services.ai.gateway import GatewayError, GeminiGateway
+from app.services.ai.gateway import GatewayError, GeminiGateway, RequestContext
 from app.services.blueprint.adapters import prepare_sources
 from app.services.blueprint.common import ToolError, canonical
 from app.services.blueprint.service import source_fingerprint
@@ -145,6 +145,50 @@ async def execute(case, *, plan=None, inputs=None, callback=None, deadline=None)
         deadline=time.monotonic() + 30 if deadline is None else deadline,
         on_result=case.store.save if callback is None else callback,
     )
+
+
+@pytest.mark.asyncio
+async def test_selected_slot_keeps_frozen_version_and_reserves_only_its_transport(ai_case):
+    case = ai_case
+    target = case.plan.targets[1]
+    reserve = AsyncMock(return_value=1)
+    result = await case.adapter.run(
+        case.plan,
+        case.inputs,
+        cast(GenerationJobStore, case.store),
+        deadline=time.monotonic() + 30,
+        on_result=case.store.save,
+        selected=frozenset({target}),
+        reserve_versions=reserve,
+    )
+    reserve.assert_awaited_once_with((2,))
+    assert case.sdk_send.await_count == 1
+    assert case.store.count == 0
+    assert set(case.store.rows) == {target}
+    assert result.results[0].version_index == 2
+    assert result.results[0].candidate.seed == 2100
+
+
+@pytest.mark.asyncio
+async def test_queued_teacher_regeneration_gets_next_provider_slot(ai_case):
+    gateway = ai_case.service.gateway
+    gateway._semaphore = asyncio.Semaphore(1)
+    deadline = time.monotonic() + 10
+    reserve = AsyncMock()
+    order = []
+
+    async def dispatch(priority):
+        async with gateway._provider_slot(RequestContext(deadline, reserve, priority)):
+            order.append(priority)
+
+    async with gateway._provider_slot(RequestContext(deadline, reserve)):
+        initial = asyncio.create_task(dispatch("initial"))
+        await asyncio.sleep(0)
+        targeted = asyncio.create_task(dispatch("review"))
+        await asyncio.sleep(0)
+        assert not order
+    await asyncio.gather(initial, targeted)
+    assert order == ["review", "initial"]
 
 
 @pytest.mark.asyncio

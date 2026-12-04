@@ -1,0 +1,53 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "seeds": 20,
+  "versions_per_seed": 3,
+  "variants_requested": 60,
+  "variants_generated": 53,
+  "A_generation_success_rate_%": 88.3,
+  "A_structural_validity_%": 100.0,
+  "A_render_ready_options_%": 71.7,
+  "A_product_answer_verified_%": 0.0,
+  "A_solver_exact_match_%": 100.0,
+  "A_solver_exact_match_CI95": [
+    93.2,
+    100.0
+  ],
+  "A_solver_coverage_%": 100.0,
+  "control_seed_solver_exact_match_%": 100.0,
+  "control_seed_solved": 20,
+  "B_judge_items": 53,
+  "B_isomorphism_pass_rate_%": 92.5,
+  "B_critical_rate_%": 0.0,
+  "B_per_dimension_pass_or_minor_%": {
+    "objective": 100.0,
+    "method": 100.0,
+    "burden": 100.0,
+    "distractors": 92.5
+  },
+  "C_self_bleu4": 0.698,
+  "C_bleu4_vs_seed": 0.619,
+  "C_distinct_1": 0.067,
+  "C_distinct_2": 0.207,
+  "C_copy_of_seed_%": 1.9,
+  "C_numbers_changed_%": 92.5,
+  "D_first_attempt_rate_%": 90.6,
+  "D_latency_per_seed_all_n": 20,
+  "D_latency_per_seed_all_p50_s": 23.62,
+  "D_latency_per_seed_all_p95_s": 65.25,
+  "D_latency_per_seed_success_n": 18,
+  "D_latency_per_seed_success_p50_s": 22.69,
+  "D_latency_per_seed_success_p95_s": 43.56,
+  "D_latency_per_variant_mean_s": 8.78,
+  "D_gemini_requests_total": 70,
+  "A_solver_exact_match_by_topic_%": {
+    "day_so_cap_so": 100.0,
+    "ham_so_dao_ham_cuc_tri": 100.0,
+    "hinh_hoc_khong_gian": 100.0,
+    "hinh_oxyz": 100.0,
+    "mu_logarit": 100.0,
+    "nguyen_ham_tich_phan": 100.0,
+    "so_phuc": 100.0,
+    "xac_suat_to_hop": 100.0
+  }
+}
