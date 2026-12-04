@@ -1,5 +1,31 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## Stage3 (S06): đồng bộ thanh tiến độ với Stage 1 và Stage 2 — 04/12/2026
+
+Baseline `feat/integrate-ui-walkthrough-v2-stage2@6b6d936`. Đã triển khai commit C1 `db0a5a7`
+(`refactor(stage3): align S06 progress stepper with stage1 and stage2`). Không sửa backend/API,
+Stage 1/2, prototype `docs/ui-walkthrough_v2/` hoặc dependency; chưa push/tạo PR.
+
+- **Wording, màu sắc & font S06 ([Stage3ReviewHeader.jsx](../../frontend/src/features/stage3-review/Stage3ReviewHeader.jsx), [stage3Review.css](../../frontend/src/features/stage3-review/stage3Review.css)):**
+  đổi `aria-label` của `ol.stage3-flow-stepper` sang `"Tiến trình tạo đề"`; hai bước hoàn thành dùng
+  vòng check `22×22` (`#FBF7EE`, viền `rgba(170,102,39,0.5)`, icon `#AA6627`), `<span className="sr-only">01 </span>`
+  `Chuẩn bị đề gốc` và `<span className="sr-only">02 </span>` `Cấu hình và tạo mã` (`#48443B`);
+  bước 03 (`aria-current="step"`) bọc trong pill espresso `.stage3-step-pill` (`#221D18`/`#FBF7EE`,
+  số `03` `#E39B56` `11px` `700` `tabular-nums`, nhãn `Duyệt và sử dụng`), đồng bộ `Plus Jakarta Sans`
+  `13px` (`500`/`600`), connector `20px × 1.25px` `rgba(175,142,104,0.45)`. Bổ sung
+  `.stage3-review-workspace .sr-only` để tương thích cả production Tailwind lẫn fixture Vite
+  `configFile: false`.
+- **Kiểm tự động:** `Stage3Review.test.js` `80/80 PASS` (thêm ca regression S06 stepper trong
+  [Stage3Review.test.js](../../frontend/src/features/stage3-review/Stage3Review.test.js)); sau chỉnh sửa cuối
+  (`stage3Review.css`), full serial `npm.cmd run test -- --test-concurrency=1` đạt **840/840 PASS**
+  (`0` fail/skip/cancel, `131,25s`) → `eslint . --max-warnings 0` PASS → `vite build` PASS (`14,42s`, giữ
+  chunk-size warning hiện hành).
+- **Native browser fixture (`127.0.0.1:3020`):** kiểm ở `1366×650`, `1440×915`, `1920×1080`
+  (xem [checklist review](../../frontend/tests/browser/review/README.md#s06-header-stepper-alignment--04122026)):
+  `0` console error, `.sr-only` ẩn sạch, stepper một hàng (`516.16×29.5px`) cách đều giữa
+  `Thư viện đề` và `BrandLogo` (`gap >= 192.35px` tại `1366×650`). Chưa kiểm live API/Auth và true zoom
+  `200%`; server `3020` đã tắt sau kiểm.
+
 ## Stage2: làm rõ nút Xem đề gốc, đồng bộ thanh tiến độ và đơn giản badge — 04/12/2026
 
 Baseline `feat/integrate-ui-walkthrough-v2-stage2@cdc0b2e`. Đã triển khai 2 commit code/test local:
