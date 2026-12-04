@@ -186,7 +186,7 @@
   max-width: 998px;
   margin: 0 auto 14px;
   width: 100%;
-  min-height: 34px;
+  min-height: 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -197,18 +197,29 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(175, 142, 104, 0.35);
+  background: #fbf7ee;
+  color: #1d1813;
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 0;
-  padding: 4px 0;
+  white-space: nowrap;
   cursor: pointer;
-  transition: color 180ms ease;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
 .s04-header-back:hover:not(:disabled) {
-  color: var(--text-primary);
+  background: #efe8d9;
+  border-color: rgba(175, 142, 104, 0.5);
+  color: #1d1813;
+}
+
+.s04-header-back:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .s04-stepper {

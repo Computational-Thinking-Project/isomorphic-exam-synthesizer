@@ -540,3 +540,48 @@ test('EXT-02: không cảnh báo khi N=1 hoặc đã bật xáo trộn, và khô
   assert.equal(modeRadio(unknown, 'ai_generation').checked, true, 'Giá trị lạ quay về ai_generation');
   await unknown.unmount();
 });
+
+
+test('C1: nút Xem đề gốc (.s04-header-back) gọi callback khi cho phép và khóa khi đang submit hoặc thiếu handler', async () => {
+  let backCalls = 0;
+  const enabled = renderCard({
+    session: sampleSession,
+    onReturnToStage1: () => {
+      backCalls += 1;
+    },
+  });
+  await enabled.render();
+  const enabledBtn = enabled.container.querySelector('.s04-header-back');
+  assert.ok(enabledBtn, 'Phải có nút .s04-header-back');
+  assert.equal(enabledBtn.getAttribute('disabled'), null);
+  await act(async () => {
+    enabledBtn.click();
+  });
+  assert.equal(backCalls, 1);
+  await enabled.unmount();
+
+  let submittingCalls = 0;
+  const submitting = renderCard({
+    session: sampleSession,
+    isSubmitting: true,
+    onReturnToStage1: () => {
+      submittingCalls += 1;
+    },
+  });
+  await submitting.render();
+  const submittingBtn = submitting.container.querySelector('.s04-header-back');
+  assert.ok(submittingBtn);
+  assert.notEqual(submittingBtn.getAttribute('disabled'), null);
+  await act(async () => {
+    submittingBtn.click();
+  });
+  assert.equal(submittingCalls, 0);
+  await submitting.unmount();
+
+  const missingHandler = renderCard({ session: sampleSession });
+  await missingHandler.render();
+  const missingBtn = missingHandler.container.querySelector('.s04-header-back');
+  assert.ok(missingBtn);
+  assert.notEqual(missingBtn.getAttribute('disabled'), null);
+  await missingHandler.unmount();
+});
