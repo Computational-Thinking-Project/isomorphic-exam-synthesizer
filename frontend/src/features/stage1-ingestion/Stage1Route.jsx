@@ -28,11 +28,6 @@ const buttonClass =
   'shadow-sm focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all';
 
-const SESSION_BADGE = {
-  draft: { label: 'Bản nháp', dotClass: 'bg-[#aa6627]', pillClass: 'border-[#aa6627]/25 bg-[#efe8d9] text-[#8c5828]' },
-  blueprinted: { label: 'Đã xác nhận đề gốc', dotClass: 'bg-[#2a5e4b]', pillClass: 'border-[#2a5e4b]/25 bg-[#ebf3ee] text-[#2a5e4b]' },
-};
-
 const GRADES = Array.from({ length: 12 }, (_, index) => index + 1);
 
 function sameSessionId(actual, expected) {
@@ -176,14 +171,6 @@ function SessionEntry({ sessionId, accountKey }) {
   const update = (field, value) =>
     setMetadata((previous) => ({ ...previous, [field]: value }));
 
-  const badge = detail
-    ? (SESSION_BADGE[sourceStatus] ?? {
-        label: 'Chỉ đọc',
-        dotClass: 'bg-[#6f685b]',
-        pillClass: 'border-[#1d1813]/15 bg-[#efe8d9] text-[#48443b]',
-      })
-    : null;
-
   async function saveMetaUpdate(patch) {
     const liveStatus = sourceStateRef.current?.status ?? controller.getSnapshot().detail?.status;
     if (!metadataActiveRef.current || !isCurrent() || !detail || liveStatus !== 'draft' || savingMeta) return false;
@@ -315,15 +302,6 @@ function SessionEntry({ sessionId, accountKey }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-[#6f685b]">
-        <span className="inline-flex items-center gap-2 text-[#48443b]">
-          <span className={`h-[7px] w-[7px] rounded-full ${badge?.dotClass ?? 'bg-[#aa6627]'}`} aria-hidden="true" />
-          <span>Bước 1/3 · Đề gốc</span>
-        </span>
-        {badge && (
-          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${badge.pillClass}`}>
-            {badge.label}
-          </span>
-        )}
         {detail && (
           <>
             <span className="inline-flex items-center gap-1 text-[#48443b]">

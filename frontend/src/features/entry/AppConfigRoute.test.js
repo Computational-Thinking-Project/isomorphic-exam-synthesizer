@@ -647,7 +647,7 @@ for (const { name, id, routeId } of configConfirmationCases) {
         await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
       }
       assert.ok(video.src, 'confirmed child must warm MP4 even though route parent still holds draft');
-      assert.match(container.textContent, /Đã xác nhận đề gốc/);
+      assert.ok(container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
       assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
       assert.equal(container.querySelector('select[aria-label="Khối lớp"]'), null);
       if (canonicalStatus === 'pending') {

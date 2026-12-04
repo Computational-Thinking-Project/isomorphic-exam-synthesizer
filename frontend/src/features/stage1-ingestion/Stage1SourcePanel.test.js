@@ -940,12 +940,17 @@ test('W4-MVP-10: Deep-link Stage 1 khi phiên ở trạng thái reviewed/approve
   }
 });
 
-test('Issue #93: Stage 1 header step pill, text char counter, format guide, and create uncertain link', async () => {
+test('Stage 1 compact header preserves metadata, accessible input guidance, counter and create recovery', async () => {
   const app = mount();
   await app.render();
-  assert.match(app.container.textContent, /Bước 1\/3 · Đề gốc/);
-  assert.match(app.container.textContent, /Bản nháp/);
+  assert.doesNotMatch(app.container.textContent, /Bước 1\/3|Bản nháp/);
+  assert.ok(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'));
+  assert.ok(app.container.querySelector('select[aria-label="Khối lớp"]'));
   await act(async () => button(app.container, 'Nhập trực tiếp').click());
+  const textarea = app.container.querySelector('textarea');
+  const guidance = app.container.querySelector(`[id="${textarea.getAttribute('aria-describedby')}"]`);
+  assert.equal(guidance.getAttribute('class'), 'sr-only');
+  assert.match(guidance.textContent, /Tối đa 100\.000 ký tự/);
   assert.match(app.container.textContent, /0 \/ 100\.000 ký tự/);
   assert.match(app.container.textContent, /Gợi ý định dạng đề nguồn chuẩn/);
   assert(app.container.textContent.includes('Đáp án:\n1. B'));
@@ -1013,7 +1018,7 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
     };
     const app = mount(confirmSessionId);
     await app.render();
-    assert.match(app.container.textContent, /Đã xác nhận đề gốc/);
+    assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
     assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, expectedHeading);
     assert.equal(Boolean(button(app.container, 'Thử lại')), expectRetry, `Retry button state for ${status}`);
     const continueBtn = button(app.container, 'Tiếp tục cấu hình');
@@ -1303,7 +1308,7 @@ for (const { name, routeId, apiId } of confirmationIdCases) {
           grade.dispatchEvent({ type: 'change', bubbles: true });
         });
         await act(async () => button(app.container, confirmLabel).click());
-        assert.match(app.container.textContent, /Đã xác nhận đề gốc/);
+        assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
         assert.doesNotMatch(app.container.textContent, /Bản nháp/);
         assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
         assert.equal(app.container.querySelector('input[aria-label="Tên bộ đề"]'), null, 'confirmation closes an open title editor');
@@ -1315,7 +1320,7 @@ for (const { name, routeId, apiId } of confirmationIdCases) {
         await act(async () => staleSubmit({ preventDefault() {} }));
         assert.equal(patches.length, 1, 'Only the draft PATCH started before confirmation is permitted');
         assert.match(app.container.textContent, /Khối 11/, 'late PATCH metadata with a differently cased ID is still applied');
-        assert.match(app.container.textContent, /Đã xác nhận đề gốc/);
+        assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
         assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
       } finally {
         resolvePatch();

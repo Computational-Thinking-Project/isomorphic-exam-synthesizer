@@ -255,7 +255,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       <label htmlFor={inputId} className="text-[13px] font-semibold text-[#1d1813]">
                         Nhập trực tiếp
                       </label>
-                      <p id={`${inputId}-help`} className="mt-0.5 text-xs text-[#6f685b]">
+                      <p id={`${inputId}-help`} className="sr-only">
                         Tối đa 100.000 ký tự. Đề và đáp án phải có trong cùng nội dung nhập.
                       </p>
                     </div>
