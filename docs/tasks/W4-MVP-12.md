@@ -32,7 +32,38 @@
   Storage recovery, privileged RPC/ACL, URL expiry and multi-worker coverage remain
   NOT RUN live. Keep #73 Draft; this increment does not close the full matrix.
 
-### Continuation: focused offline recovery/security regression — 04/12/2026
+### A/B restored: read-only artifact checks — 04/12/2026
+
+- Reopened the existing isolated A/B Chrome profiles; both authenticated reads
+  returned 200. Distinct identities were rechecked against the receipt's owner
+  pins before any probe. No password or environment file was read; browser
+  access tokens were not saved in QA evidence or published.
+  This resolves the local CDP prerequisite recorded in the earlier checkpoint.
+- Exact FE `75afdb3` / BE `168710f` images and keys OFF were verified before and
+  after the increment. PR checkpoint `f60f8c7` reached **6/6 CI PASS**.
+- **26/26 new assertions passed**, bringing the separate live receipt to
+  **101/101 recorded HTTP/invariant assertions** (not independent requirements).
+  Owner lists for PDF/TeX/Markdown returned 200 and exactly matched the verified
+  ZIP filenames/sizes. All six owner file downloads returned 200, no-store,
+  and byte size/SHA-256 matching the ZIP reference. B's three lists and six file
+  requests all returned 404, with no-store and no file payload accepted.
+- Filename traversal and a missing filename returned 404; invalid format returned
+  422. A fresh owner grant returned 200/no-store with 3600-second TTL metadata;
+  its signed URL stayed in memory. The same known synthetic object's unsigned
+  public Storage route returned 400, as did a tampered-signature URL. These are
+  narrow denial observations, not proof of authenticated Storage ACL, real URL
+  expiry, or rejection of a genuinely signed expired token. A signed URL remains
+  a bearer capability; cross-account possession was not treated as an ACL error.
+- Ready artifact metadata and the full exported preview were unchanged after all
+  probes. No export-build POST, new generation, Blueprint/Gemini request, hosted
+  migration or shared-DB write was sent. Total TASK-12 generation runs remain
+  **2/10**. The previously listed direct RPC/ledger/object ACL, signed expiry,
+  producer/fault and G1/G2 gaps remain open; keep #73 Draft.
+- Independent GPT-6.1 Sol High reconciled the runner, completed 101/101 receipt
+  and this documentation. Author/reviewer agreed there is no blocker to publishing
+  this bounded checkpoint; full matrix remains open and #73 stays Draft.
+
+### Earlier continuation: focused offline recovery/security regression — 04/12/2026
 
 - PR head `b576d64` reached **6/6 CI PASS**. No new peer response was present at
   the continuation check. Author mode remains workflow v0.1 proposed +
@@ -676,7 +707,7 @@ Bảng này là nơi tổng hợp input TASK-12. Các ID dưới đây đã **Re
 
 | ID | Người cung cấp / nhận | Điều kiện đủ dùng | Hiện có / còn thiếu |
 |---|---|---|---|
-| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. Current separate receipt 75/75 assertions, bounded generation/review/finalize/export completed above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
+| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. Current separate receipt 101/101 assertions, bounded main flow and read-only artifact checks completed above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
 | I-W412-02 | Đạt OPS, Duy auth/RPC → Hùng | Controlled A/B and safe fault fixtures | A/B distinct authentication independently verified; two fresh EXT drafts created and negative matrix passed. Existing scope/budget is not re-requested. Approved bounded preparation (caps 6+3, actual requests unmeasured) and one new generation are completed above; total TASK-12 generation runs 2/10. No migration/direct DB repair. |
 | I-W412-03 | Quỳnh SSE, Hùng consumer | SSE/recovery results on one agreed baseline | Historical G0 and UI-08 remain 2190c0e-only. New EXT baseline covers ticket single-use/session/cursor/epoch/expiry (10/10); new generation reconnect is observed in the main-flow checkpoint; partial/retry-generation and producer fallback remain NOT RUN. Quỳnh must align G1 with the selected EXT pair and the eventual full TASK-12 baseline. |
 | Q13 / Q20 (ID gốc W4_TASK_DETAIL) | Hùng + Duy + Đạt; người nghiệm thu theo phân công | Chốt nơi lưu, quyền xem, retention/consent và hình thức evidence sanitized | Q20 **Decided/Accepted** theo [Duy 16/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595): raw ở `.artifacts/<run-id>/` ignored local, commit testcase synthetic và summary sanitized; không cần shared evidence store/HTTPS để chạy Golden local. Không lưu token/link còn hạn; private bucket thật vẫn cần khi kiểm Storage. |
