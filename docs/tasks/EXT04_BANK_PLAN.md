@@ -1,5 +1,44 @@
 # EXT-04 — Bank consumer (M2)
 
+## UI-09 continuation — Settings import and Dashboard API
+
+- Same approved FE `75afdb3` / BE `168710f`, local runtime through hosted
+  Supabase/PostgREST, controlled A/B. No product-code change, direct DB write,
+  migration/reset, source confirmation or retry, or AI endpoint call.
+- A one-shot continuation passed **25/25 assertions**: seven confirmed writes
+  (three Settings PATCHes, two synthetic draft creates, two Markdown ingests).
+  These are assertion counts, not 25 distinct acceptance criteria.
+- Settings: required an all-eight-null baseline before mutation; set/read all
+  eight synthetic defaults, verified B unchanged, then created and actually
+  imported a one-question Markdown exam. Its printable metadata remained separate
+  from operational subject/grade (synthetic Physics/grade 10 vs Mathematics/12).
+  A sparse `subject: null` PATCH preserved the other seven defaults and the
+  existing imported draft. Restoration of all eight original nulls was verified
+  by GET; a second draft/import copied nulls, while the first retained its copy.
+  B remained unchanged after restoration. Its original Settings baseline stayed
+  in memory; raw account identities and credentials were not persisted in evidence.
+- A subsequent read-only Chrome reload explicitly used 1440×900 and verified
+  all eight Settings inputs empty. It did not inspect printed Preview output.
+- Dashboard **API** checks passed for distinct pages with `page_size=1`,
+  out-of-range empty items with accurate total/page, a populated `status=draft`
+  intersection, a reviewed-filter read, and invalid-bucket rejection. The
+  reviewed-filter response was empty; it is not evidence for populated reviewed
+  filtering. These checks do not establish browser pagination-control behavior.
+- Settings restoration used read/check/PATCH rather than atomic compare-and-swap;
+  the test accounts were kept idle. Persisted attempt guards prevent rerunning
+  writes after uncertainty. The runner was executed once, with no harness stop.
+- Independent GPT-6.1 Sol High inspected the runner before execution and the
+  sanitized results afterwards; no blocking product finding in this continuation.
+  Separately, 26 pure Settings/session-entry tests passed on Windows Node 26;
+  a destination test could not load without `react-router-dom` in that checkout
+  and is not counted as passed. Existing final-head CI remains separate evidence.
+- **Still unverified:** Reuse null-metadata inheritance, successful Bank/Preview
+  and F-018 recovery, printed labels, full A09/Q05 and target-runtime handoff.
+  User approval for a separately bounded source-preparation/positive-flow pass
+  has been requested in chat and is pending; do not hand this input to another
+  owner or call AI by assumption.
+  This narrows the remaining checks; it does not redefine A09 as complete.
+
 ## Controlled integration execution — 04/12/2026 (UI-09)
 
 - Hùng prioritizes EXT-04. Author mode; workflow v0.1 proposed + INPUT-20261109.
