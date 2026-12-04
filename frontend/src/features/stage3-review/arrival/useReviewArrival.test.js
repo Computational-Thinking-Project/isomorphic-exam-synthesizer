@@ -10,7 +10,7 @@ function harness() {
   let time=0,id=0;
   const jobs=new Map(),finishers=[],chrome=[],strategies=[],ticks=[],ends=[];
   const doc=new EventTarget(),win=new EventTarget(); doc.hidden=false;win.innerWidth=1536;win.innerHeight=864;
-  const surface=()=>({offsetWidth:596,offsetHeight:534,style:{setProperty(name,value){this[name]=value;},
+  const surface=()=>({offsetLeft:0,offsetTop:0,offsetWidth:596,offsetHeight:534,style:{setProperty(name,value){this[name]=value;},
     removeProperty(name){delete this[name.replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase())];}}});
   const paper=surface(),mirror=surface(),paperContent=surface(),mirrorContent=surface(),sweep=surface();
   win.getComputedStyle=()=>({transform:'rotateY(4deg)'});
@@ -47,6 +47,15 @@ test('cancel and real resize settle without callbacks from the old visit',async(
   }
 });
 
+test('resize during chrome remeasures, duplicate resize during rotation does not cancel the scene', async () => {
+  const h=harness();h.controller.start();h.win.innerWidth=1600;h.win.dispatchEvent(new Event('resize'));
+  assert.deepEqual(h.ends,[]);
+  h.finishers.forEach(fn=>fn());await Promise.resolve();
+  h.step(250);h.win.dispatchEvent(new Event('resize'));
+  assert.deepEqual(h.ends,[]);
+  h.step(9750);assert.deepEqual(h.ends,['ended']);
+});
+
 test('React hook retains the lease while snapshot loads, releases it on unmount and opens static fallback on error', async () => {
   ensureDomEnvironment();
   for (const blocked of [false,true]) {
@@ -67,4 +76,20 @@ test('React hook retains the lease while snapshot loads, releases it on unmount 
     }
     await act(async()=>root.unmount());assert.ok(disposals>0);
   }
+});
+
+test('first ready render hides cards for chrome reveal instead of flashing the inactive complete state', async () => {
+  ensureDomEnvironment();
+  const renders=[],container=document.createElement('div'),root=createRoot(container);
+  function Harness({ready}) {
+    const rootRef=React.useRef(null);
+    const arrival=useReviewArrival({rootRef,visitKey:'ready-transition',requested:true,ready,blocked:false,reduced:false});
+    if(ready)renders.push({phase:arrival.phase,paper:arrival.paperReadable,mirror:arrival.mirrorReadable});
+    return React.createElement('main',{ref:rootRef});
+  }
+  try {
+    await act(async()=>root.render(React.createElement(Harness,{ready:false})));
+    await act(async()=>root.render(React.createElement(Harness,{ready:true})));
+    assert.deepEqual(renders[0],{phase:'chrome',paper:false,mirror:false});
+  } finally {await act(async()=>root.unmount());}
 });

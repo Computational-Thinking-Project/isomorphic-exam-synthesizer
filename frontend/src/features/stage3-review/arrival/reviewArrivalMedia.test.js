@@ -14,6 +14,14 @@ test('one-run lease transfers once, ignores late decode and releases decoder on 
   assert.equal(lease.transfer('A:run1'),lease);
   assert.equal(lease.transfer('A:run1'),null);
   lease.releaseOwner(); assert.equal(loads,1);
+  await Promise.resolve();
   lease.dispose(); lease.dispose(); decode(); await Promise.resolve();
   assert.equal(lease.ready,false); assert.equal(loads,2); assert.equal(paused,1); assert.equal(removed,1);
+});
+
+test('synchronous decoder errors release the source and fail open to DOM', () => {
+  let removed=false,cleared=false;
+  const video={setAttribute(){},load(){throw Error('decode unavailable');},pause(){},removeAttribute(){cleared=true;},remove(){removed=true;}};
+  assert.equal(prepareReviewArrivalMedia({owner:'run',variant:{productRegistration:'verified',video:'bad'},document:{createElement:()=>video}}),null);
+  assert.equal(removed,true);assert.equal(cleared,true);
 });

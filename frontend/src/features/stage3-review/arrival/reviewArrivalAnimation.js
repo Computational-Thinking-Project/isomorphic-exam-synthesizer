@@ -24,9 +24,9 @@ export function createReviewArrivalController({ root, lease, document: doc = doc
   requestFrame = requestAnimationFrame, cancelFrame = cancelAnimationFrame, now = () => performance.now(),
   onChrome, onStrategy, onTick, onComplete }) {
   let disposed = false, started = false, sampleFrame, clock, rotation, reveal, player, shown = false, released = false;
-  let samples = [];
+  let samples = [], sceneStarted = false;
   const animations = [];
-  const signature = reviewLayoutSignature(root, win);
+  let signature = reviewLayoutSignature(root, win);
   const dispose = () => {
     if (disposed) return;
     disposed = true; cancelFrame(sampleFrame);
@@ -36,7 +36,14 @@ export function createReviewArrivalController({ root, lease, document: doc = doc
     root.removeAttribute('data-review-media-ended');
   };
   const finish = reason => { if (!disposed) { dispose(); onComplete(reason); } };
-  const resize = () => { if (!geometryMatches(signature, reviewLayoutSignature(root, win), .01)) finish('geometry-changed'); };
+  const resize = () => {
+    const current = reviewLayoutSignature(root, win);
+    if (!sceneStarted) { signature = current; samples = []; return; }
+    if (!geometryMatches(signature, current, .01)) {
+      root.dataset.reviewGeometryChange = JSON.stringify({ before: signature, after: current });
+      finish('geometry-changed');
+    }
+  };
   const update = time => {
     if (disposed) return;
     reveal.update(time); rotation?.update(time); onTick(time);
@@ -55,11 +62,14 @@ export function createReviewArrivalController({ root, lease, document: doc = doc
   };
   const beginScene = () => {
     if (disposed) return;
+    signature = reviewLayoutSignature(root, win); sceneStarted = true;
     cancelFrame(sampleFrame);
     try {
       reveal = createReviewReveal(root);
       const current = selectReviewVariant(win.innerWidth, win.innerHeight, win.visualViewport?.scale ?? 1);
-      const decision = resolveReviewArrivalStrategy({ variant: lease && current?.id === lease.variant.id ? lease.variant : null,
+      const candidate = lease && current?.id === lease.variant.id ? lease.variant
+        : current ? { ...current, productRegistration: 'pending' } : null;
+      const decision = resolveReviewArrivalStrategy({ variant: candidate,
         geometry: samples.at(-1), previousGeometry: samples.at(-2),
         profile: lease?.variant.nativeReferenceDifference, mediaReady: lease?.ready });
       if (decision.kind !== 'video') { dom(decision.reason); return; }

@@ -1,4 +1,4 @@
-.stage3-atelier { position: relative; isolation: isolate; }
+.stage3-atelier { position: relative; isolation: isolate; overflow-x: clip; }
 .stage3-atelier .stage3-shell { position: relative; z-index: 1; }
 .stage3-comparison { position: relative; }
 .review-arrival-media { position: fixed; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; visibility: hidden; }

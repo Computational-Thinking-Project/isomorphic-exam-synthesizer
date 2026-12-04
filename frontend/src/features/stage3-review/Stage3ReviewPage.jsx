@@ -839,6 +839,7 @@ export default function Stage3ReviewPage({
   return (
     <div ref={workspaceRef} className="paper-ui stage3-review-workspace stage3-atelier"
       data-review-phase={arrival.phase} data-review-strategy={arrival.strategy ?? ''}
+      data-review-reason={arrival.reason ?? ''}
       data-review-shells={arrival.shellsVisible ? 'true' : 'false'}
       onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
       <ReviewArrivalLayer lease={currentArrival?.lease} />

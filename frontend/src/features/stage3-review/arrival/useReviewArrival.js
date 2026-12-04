@@ -17,7 +17,8 @@ export function useReviewArrival({ rootRef, visitKey, requested, ready, blocked,
   const enabled = Boolean(requested && ready && !blocked && !instant && settledKey.current !== visitKey);
   const [stored, setStored] = useState(() => createReviewArrivalState(visitKey, enabled));
   const [strategy, setStrategy] = useState(null);
-  const state = stored.key === visitKey && (enabled || stored.phase === 'complete')
+  const starting = enabled && startedKey.current !== visitKey;
+  const state = !starting && stored.key === visitKey && (enabled || stored.phase === 'complete')
     ? stored : createReviewArrivalState(visitKey, enabled);
   const send = useCallback(event => {
     if (event.key === activeKey.current) setStored(previous => advanceReviewArrival(previous, event));
@@ -62,5 +63,5 @@ export function useReviewArrival({ rootRef, visitKey, requested, ready, blocked,
     }
     return () => { instance.dispose(); if (controller.current === instance) controller.current = null; };
   }, [requested, ready, blocked, instant, visitKey, lease, rootRef, send]);
-  return { phase: state.phase, strategy, ...reviewVisibility(state, strategy), settle };
+  return { phase: state.phase, reason: state.reason, strategy, ...reviewVisibility(state, strategy), settle };
 }
