@@ -33,7 +33,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
   const search = query.trim().toLocaleLowerCase('vi');
   const visible = items.filter((item) => !search || (draftsOnly ? item.display_name : item.title).toLocaleLowerCase('vi').includes(search));
   const emptyTitle = search ? 'Không có kết quả trên trang này'
-    : activeTab === 'all' ? 'Bạn chưa có phiên đề thi nào' : 'Chưa có bộ đề ở trạng thái này';
+    : activeTab === 'all' ? 'Bạn chưa có lượt tạo đề nào' : 'Chưa có bộ đề ở trạng thái này';
 
   return (
     <section className="atelier-library" aria-labelledby="library-heading">
@@ -68,7 +68,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             : status === 'error' ? 'Chưa tải được danh sách'
               : search ? `${visible.length} / ${items.length} phiên trên trang` : `${total ?? items.length} bộ đề`}</p>
           {children}
-          <div className="library-results" aria-label="Danh sách phiên đề" aria-busy={status === 'loading'}>
+          <div className="library-results" aria-label="Danh sách lượt tạo đề" aria-busy={status === 'loading'}>
             {status === 'loading' && <div className="library-state" aria-hidden="true"><span className="library-loading-line" /></div>}
             {status === 'error' && <div className="library-state" role="alert">
               <AlertCircle size={28} aria-hidden="true" /><h2>Không tải được danh sách đề</h2><p>{error}</p>

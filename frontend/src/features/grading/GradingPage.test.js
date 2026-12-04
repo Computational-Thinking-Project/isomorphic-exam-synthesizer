@@ -81,7 +81,7 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
     assert.equal(config.url, '/sessions/session-a/grading');
     if (config.method === 'get') {
       return response(config, {
-        title: 'Đề kiểm tra', revision, versions: [{ code: '102', question_count: 4 }],
+        title: 'Đề kiểm tra', revision, versions: [{ code: '101', question_count: 4 }, { code: '102', question_count: 4 }],
       });
     }
     submissions.push(JSON.parse(config.data));
@@ -89,8 +89,10 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
   };
   const container = document.createElement('div');
   const root = createRoot(container);
+  const batch = parseGradingBatch(fixture);
+  batch.pages[1].student_id = '001001';
   const router = createMemoryRouter([
-    { path: '/session/:sessionId/grading', element: React.createElement(GradingPage) },
+    { path: '/session/:sessionId/grading', element: React.createElement(GradingPage, { readPdfBatch: async () => batch }) },
     { path: '/grading', element: React.createElement('h1', null, 'Danh sách lượt') },
   ], { initialEntries: ['/grading', '/session/session-a/grading'] });
   const button = (label) => container.querySelectorAll('button').find((el) => el.textContent === label);
@@ -102,12 +104,15 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
   });
   try {
     await act(async () => root.render(React.createElement(RouterProvider, { router })));
-    const batch = parseGradingBatch(fixture);
-    batch.pages[1].student_id = '001001';
+    assert.equal(container.querySelector('input[accept*=".json"]'), null);
+    assert.doesNotMatch(container.textContent, /Tệp JSON phiếu/);
     await act(async () => {
       const file = container.querySelector('input[type="file"]');
-      file.files = [{ size: fixture.length, text: async () => JSON.stringify(batch) }];
+      file.files = [{ name: 'omr.pdf', size: 1024 }];
       file.dispatchEvent({ type: 'change', bubbles: true });
+    });
+    await act(async () => {
+      container.querySelector('input[type="checkbox"]').click();
     });
     nextResponse = () => ({
       revision: 'rev-a',
@@ -120,7 +125,7 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
     assert.match(container.textContent, /Số báo danh trùng/);
     assert.notEqual(button('Xuất CSV').getAttribute('disabled'), null);
     await act(async () => {
-      const input = container.querySelectorAll('input')[3];
+      const input = container.querySelectorAll('input')[4];
       Object.getOwnPropertyDescriptor(DOMElement.prototype, 'value').set.call(input, '001002');
       input.dispatchEvent({ type: 'input', bubbles: true });
     });

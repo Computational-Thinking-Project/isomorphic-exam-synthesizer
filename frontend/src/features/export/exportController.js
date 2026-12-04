@@ -175,16 +175,16 @@ export function formatExportError(cause, action = 'general') {
     return 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.';
   }
   if (status === 403) {
-    return 'Bạn không có quyền thực hiện thao tác xuất đề cho phiên này.';
+    return 'Bạn không có quyền thực hiện thao tác xuất đề cho lượt tạo đề này.';
   }
   if (status === 404) {
     if (code === 'ERR_EXPORT_PACKAGE_NOT_FOUND' || action === 'download' || action === 'status') {
       return 'Không tìm thấy gói xuất đề đã lưu hoặc gói đã hết hạn. Vui lòng bấm xuất bản lại.';
     }
     if (action === 'answer_key') {
-      return 'Không tìm thấy dữ liệu đáp án cho phiên hoặc phiên bản này.';
+      return 'Không tìm thấy dữ liệu đáp án cho lượt tạo đề hoặc mã đề này.';
     }
-    return 'Không tìm thấy phiên hoặc bạn không có quyền truy cập.';
+    return 'Không tìm thấy lượt tạo đề hoặc bạn không có quyền truy cập.';
   }
   if (status === 409) {
     if (code === 'ERR_INVALID_SESSION_STATE') {
@@ -211,7 +211,7 @@ export function formatExportError(cause, action = 'general') {
     return 'Không thể đóng gói đề thi (lỗi tạo tệp đầu ra). Vui lòng kiểm tra dữ liệu và thử lại.';
   }
   if (status === 423) {
-    return 'Phiên đang bị khóa thao tác chỉnh sửa.';
+    return 'Lượt tạo đề đang bị khóa thao tác chỉnh sửa.';
   }
   if (status === 503 || status === 504 || !status) {
     if (action === 'export') {
@@ -734,7 +734,7 @@ export function createExportController({
             phase: 'blocked',
             detail,
             busyAction: null,
-            error: 'Phiên chưa ở trạng thái đã duyệt cuối. Vui lòng hoàn tất duyệt đề trước khi xuất bản.',
+            error: 'Lượt tạo đề chưa ở trạng thái đã duyệt cuối. Vui lòng hoàn tất duyệt đề trước khi xuất bản.',
           });
           return;
         }

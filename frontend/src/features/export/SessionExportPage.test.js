@@ -103,7 +103,7 @@ test('SessionExportPage hiển thị trạng thái unwired khi chưa truyền Q1
   });
 
   assert.match(view.container.textContent, /Đề Đại số 12/);
-  assert.match(view.container.textContent, /chưa được nối vào giao diện/);
+  assert.match(view.container.textContent, /chưa được kết nối/);
   assert.match(view.container.textContent, /Thư viện đề/);
   await view.unmount();
 });
@@ -122,7 +122,7 @@ test('SessionExportPage chặn phiên chưa approved/exported', async () => {
     },
   });
 
-  assert.match(view.container.textContent, /Phiên chưa ở trạng thái đã duyệt cuối/);
+  assert.match(view.container.textContent, /Lượt tạo đề chưa ở trạng thái đã duyệt cuối/);
   await view.unmount();
 });
 
@@ -652,10 +652,10 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
     await Promise.resolve();
   });
 
-  // Hiện phiếu tô OMR độc lập ext03-omr-a4-v2
+  // Hiện phiếu tô OMR độc lập chuẩn A4
   const omrSheet = view.container.querySelector('[data-testid="omr-sheet-preview"]');
   assert.ok(omrSheet, 'Phải hiển thị phiếu tô OMR độc lập');
-  assert.ok(omrSheet.textContent.includes('ext03-omr-a4-v2'));
+  assert.ok(omrSheet.textContent.includes('Mẫu phiếu OMR chuẩn A4'));
   assert.ok(omrSheet.textContent.includes('Số câu: 15'));
 
   // Danh sách đầu ra có omr_sheet.pdf, nút tải được mở khóa
@@ -681,14 +681,11 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
   await view.unmount();
 });
 
-test('SessionExportPage: mở Tải định dạng khác (G5 enabled) hỗ trợ xuất .tex/.md và tải bảng đáp án CSV/JSON khi answerKeyApiEnabled=true (F116-02)', async () => {
-  const opened = [];
-  const answerKeyCalls = [];
+test('SessionExportPage: mục Định dạng nâng cao mặc định thu gọn, mở rộng cho phép tích chọn thêm .tex/.md cùng PDF và không có xuất CSV/JSON rời', async () => {
   const exportedConfigs = [];
 
   const view = await mountExportPage({
     configuredExportEnabled: true,
-    answerKeyApiEnabled: true,
     loadSession: async () => ({
       id: 's1',
       title: 'Đề Hóa 12',
@@ -706,62 +703,44 @@ test('SessionExportPage: mở Tải định dạng khác (G5 enabled) hỗ trợ
       exportedConfigs.push(config);
       return { status: 'preparing', identity_kind: 'configured' };
     },
-    fetchAnswerKey: async (id, opts) => {
-      answerKeyCalls.push({ id, ...opts });
-      if (opts.format === 'csv') return 'ma_de,cau,dap_an\nDE_GOC,1,A\nDE_GOC,2,C';
-      return { target: opts.target, version_id: opts.versionId ?? null, questions: [{ question_no: 1, correct_key: 'A' }] };
-    },
-    openDownload: (url, filename) => opened.push({ url, filename }),
   });
 
   await act(async () => {
     await Promise.resolve();
   });
 
-  // Mở ngăn Tải định dạng khác
+  // Mặc định thu gọn
+  assert.equal(view.container.querySelector('[data-testid="toggle-format-tex"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="toggle-format-md"]'), null);
+  assert.match(view.container.querySelector('[data-testid="toggle-other-formats"]').textContent, /Định dạng nâng cao/);
+
+  // Mở mục Định dạng nâng cao
   await act(async () => {
     view.container.querySelector('[data-testid="toggle-other-formats"]').click();
     await Promise.resolve();
   });
 
-  // Mặc định tải CSV cho Đề gốc (target=original)
+  // Không có nút tải đáp án CSV/JSON rời
+  assert.equal(view.container.querySelector('[data-testid="download-answer-key-csv"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="download-answer-key-json"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="answer-key-target-select"]'), null);
+
+  // Tích chọn thêm LaTeX (.tex) và Markdown (.md)
   await act(async () => {
-    view.container.querySelector('[data-testid="download-answer-key-csv"]').click();
+    view.container.querySelector('[data-testid="toggle-format-tex"]').click();
     await Promise.resolve();
   });
-  assert.equal(answerKeyCalls[0].target, 'original');
-  assert.equal(answerKeyCalls[0].format, 'csv');
-  assert.equal(opened[0].filename, 'answer_key_s1_original.csv');
-
-  // Chọn Mã đề 102 (target=version, versionId=ver-102) và tải JSON
-  const targetSelect = view.container.querySelector('[data-testid="answer-key-target-select"]');
-  assert.ok(targetSelect);
   await act(async () => {
-    targetSelect.value = 'version:ver-102';
-    const reactPropsKey = Object.keys(targetSelect).find((k) => k.startsWith('__reactProps$'));
-    if (reactPropsKey && typeof targetSelect[reactPropsKey]?.onChange === 'function') {
-      targetSelect[reactPropsKey].onChange({ target: targetSelect, currentTarget: targetSelect });
-    } else {
-      targetSelect.dispatchEvent({ type: 'change', bubbles: true });
-    }
+    view.container.querySelector('[data-testid="toggle-format-md"]').click();
     await Promise.resolve();
   });
 
+  // Xuất đề gửi PDF kèm tex và md
   await act(async () => {
-    view.container.querySelector('[data-testid="download-answer-key-json"]').click();
+    view.container.querySelector('[data-testid="primary-export-btn"]').click();
     await Promise.resolve();
   });
-  assert.equal(answerKeyCalls[1].target, 'version');
-  assert.equal(answerKeyCalls[1].versionId, 'ver-102');
-  assert.equal(answerKeyCalls[1].format, 'json');
-  assert.equal(opened[1].filename, 'answer_key_s1_v_ver-102.json');
-
-  // Xuất XeLaTeX (.tex) chỉ gửi formats: ['tex']
-  await act(async () => {
-    view.container.querySelector('[data-testid="export-other-tex"]').click();
-    await Promise.resolve();
-  });
-  assert.deepEqual(exportedConfigs[0], { formats: ['tex'] });
+  assert.deepEqual(exportedConfigs[0].formats, ['pdf', 'tex', 'md']);
 
   await view.unmount();
 });
@@ -847,47 +826,7 @@ test('SessionExportPage F116-05: snapshot thiếu public_version_code / số câ
   }
 });
 
-test('SessionExportPage T20: giữ CSV/JSON đáp án ở trạng thái khóa khi backend answer-key API chưa triển khai, trong khi vẫn mở .tex/.md', async () => {
-  let calledAnswerKey = false;
-  const view = await mountExportPage({
-    configuredExportEnabled: true,
-    loadSession: async () => ({
-      id: 's-ak-locked',
-      title: 'Đề Hóa 12',
-      question_count: 10,
-      versions: [{ version_id: 'ver-101', public_version_code: '101' }],
-      status: 'approved',
-    }),
-    getStatus: async () => ({ status: 'idle' }),
-    fetchAnswerKey: async () => {
-      calledAnswerKey = true;
-      return '';
-    },
-  });
-
-  await act(async () => {
-    await Promise.resolve();
-  });
-
-  await act(async () => {
-    view.container.querySelector('[data-testid="toggle-other-formats"]').click();
-    await Promise.resolve();
-  });
-
-  assert.ok(view.container.querySelector('[data-testid="answer-key-api-lock-notice"]'));
-  assert.equal(view.container.querySelector('[data-testid="export-other-tex"]').getAttribute('disabled'), null);
-  assert.equal(view.container.querySelector('[data-testid="export-other-md"]').getAttribute('disabled'), null);
-  assert.ok(view.container.querySelector('[data-testid="answer-key-target-select"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="download-answer-key-csv"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="download-answer-key-json"]').getAttribute('disabled') !== null);
-
-  view.container.querySelector('[data-testid="download-answer-key-csv"]').click();
-  view.container.querySelector('[data-testid="download-answer-key-json"]').click();
-  assert.equal(calledAnswerKey, false);
-  await view.unmount();
-});
-
-test('SessionExportPage F116-04 (chế độ khóa G5): bảng tài liệu phản ánh đúng định dạng TEX hiện hành và tách cấu trúc dự kiến G5', async () => {
+test('SessionExportPage: bảng tài liệu không hiển thị card lộ trình nội bộ hay manifest.json', async () => {
   const view = await mountExportPage({
     configuredExportEnabled: false,
     loadSession: async () => ({
@@ -914,10 +853,10 @@ test('SessionExportPage F116-04 (chế độ khóa G5): bảng tài liệu phả
   assert.ok(currentCard.textContent.includes('latex/exam_101.tex'));
   assert.ok(currentCard.textContent.includes('latex/exam_102.tex'));
   assert.ok(!currentCard.textContent.includes('pdf/exam_101.pdf'));
+  assert.ok(!currentCard.textContent.includes('manifest.json'));
   assert.ok(view.container.querySelector('[data-testid="current-bundle-print-warning"]'));
-
-  const plannedCard = view.container.querySelector('[data-testid="planned-g5-structure"]');
-  assert.ok(plannedCard.textContent.includes('Chưa kích hoạt'));
+  assert.equal(view.container.querySelector('[data-testid="planned-g5-structure"]'), null);
+  assert.doesNotMatch(view.container.textContent, /G5|I-EXT-04|I-EXT-05|w4-export-v2|manifest\.json/);
   await view.unmount();
 });
 
@@ -1066,7 +1005,7 @@ test('SessionExportPage F116-11 (chế độ khóa G5 khi truyền configuredExp
     configuredExportEnabled: false,
     loadSession: async () => ({
       id: 's-pre-g5',
-      title: 'Đề chuẩn trước G5',
+      title: 'Đề chuẩn mặc định',
       question_count: 15,
       public_version_codes: ['101', '102'],
       versions: [{ version_id: 'ver-101', public_version_code: '101' }],
@@ -1094,17 +1033,15 @@ test('SessionExportPage F116-11 (chế độ khóa G5 khi truyền configuredExp
   assert.ok(view.container.querySelector('[data-testid="toggle-field-title"]').getAttribute('disabled') !== null);
   assert.ok(view.container.querySelector('[data-testid="toggle-written-boxes"]').getAttribute('disabled') !== null);
 
-  // Mở ngăn Tải định dạng khác: các route G5 (.tex/.md config, /answer-key) phải bị khóa kèm thông báo
+  // Mở mục Định dạng nâng cao: checkbox .tex/.md phải bị khóa kèm thông báo thân thiện
   await act(async () => {
     view.container.querySelector('[data-testid="toggle-other-formats"]').click();
     await Promise.resolve();
   });
   assert.ok(view.container.querySelector('[data-testid="g5-other-formats-lock-notice"]'));
-  assert.ok(view.container.querySelector('[data-testid="export-other-tex"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="export-other-md"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="download-answer-key-csv"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="download-answer-key-json"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="answer-key-target-select"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="toggle-format-tex"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="toggle-format-md"]').getAttribute('disabled') !== null);
+  assert.doesNotMatch(view.container.textContent, /G5|I-EXT-05/);
 
   // Bấm nút xuất chính: truyền triggerExport(sessionId, undefined, { signal }) (no body)
   await act(async () => {

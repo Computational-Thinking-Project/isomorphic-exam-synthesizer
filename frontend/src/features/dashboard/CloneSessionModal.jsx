@@ -306,7 +306,7 @@ export default function CloneSessionModal({
       >
         <header className="mb-4">
           <h2 id="clone-modal-title" className="text-xl font-bold text-strong">
-            Nhân bản phiên đề thi
+            Nhân bản lượt tạo đề
           </h2>
           <p className="mt-1 text-sm text-muted">
             Tạo một bản sao độc lập từ phiên{' '}

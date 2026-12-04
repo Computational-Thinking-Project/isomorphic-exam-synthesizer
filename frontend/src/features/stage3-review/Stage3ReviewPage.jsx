@@ -273,7 +273,7 @@ export default function Stage3ReviewPage({
     if (!sessionId) {
       if (isMountedRef.current) {
         setIsLoading(false);
-        setError('Không có mã phiên làm việc hợp lệ.');
+        setError('Không có mã lượt tạo đề hợp lệ.');
       }
       return;
     }
@@ -336,7 +336,7 @@ export default function Stage3ReviewPage({
 
       if (isShuffle409) {
         setIsShuffle409(true);
-        setError('Phiên làm việc đã chốt thứ tự đề thi. Vui lòng chuyển sang màn hình Xem trước & Phê duyệt.');
+        setError('Lượt tạo đề đã chốt thứ tự đề thi. Vui lòng chuyển sang màn hình Xem trước & Phê duyệt.');
         setIsLoading(false);
         return;
       }
@@ -370,7 +370,7 @@ export default function Stage3ReviewPage({
           setError(
             extractErrorString(
               detailErr,
-              extractErrorString(err, 'Không thể tải chi tiết phiên làm việc.'),
+              extractErrorString(err, 'Không thể tải chi tiết lượt tạo đề.'),
             ),
           );
           setIsLoading(false);
@@ -382,7 +382,7 @@ export default function Stage3ReviewPage({
         setReviewSyncRequired(true);
         setActionMessage({ type: 'error', text: 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.' });
       }
-      else setError(extractErrorString(err, 'Không thể tải chi tiết phiên làm việc.'));
+      else setError(extractErrorString(err, 'Không thể tải chi tiết lượt tạo đề.'));
       setIsLoading(false);
     }
   }, [sessionId, loadSession, loadSessionDetail, recoverSession]);
@@ -808,7 +808,7 @@ export default function Stage3ReviewPage({
             <p className="mt-2 text-sm font-medium text-approved-ink">{lockedDetail.title}</p>
           )}
           <p className="mt-2 text-sm text-ink">
-            Phiên làm việc đang ở trạng thái khóa duyệt ({lockedDetail.status}). Mọi thao tác duyệt hoặc tạo lại biến thể đã được khóa; bạn có thể chuyển sang màn hình Xuất bản để tải gói đề thi.
+            Lượt tạo đề đã được phê duyệt. Mọi thao tác duyệt hoặc tạo lại biến thể đã được khóa; bạn có thể chuyển sang màn hình Xuất đề để tải gói đề thi.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button type="button" data-testid="stage3-btn-goto-export" onClick={() => navigate(exportPath(sessionId))}

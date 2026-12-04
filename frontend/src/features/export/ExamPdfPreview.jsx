@@ -370,7 +370,7 @@ export function OmrSheetPreview({ detail }) {
       <div className="mt-4 flex items-end justify-between">
         <div className="w-4 h-4 bg-[#111827] shrink-0" title="Mốc định vị góc dưới trái" />
         <span className="text-[10px] text-[#6b7280]">
-          Mẫu chuẩn: ext03-omr-a4-v2 · Tách file độc lập dùng chung mọi mã đề
+          Mẫu phiếu OMR chuẩn A4 · Dùng chung cho mọi mã đề
         </span>
         <div className="w-4 h-4 bg-[#111827] shrink-0" title="Mốc định vị góc dưới phải" />
       </div>
@@ -493,7 +493,7 @@ export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
           </div>
         </div>
         <p className="text-[11px] text-[#6b7280] italic">
-          … (Hiển thị đầy đủ {questionCount} câu hỏi trong tệp PDF biên dịch từ Typst khi xuất bản chính thức) …
+          … (Hiển thị đầy đủ {questionCount} câu hỏi trong tệp PDF khi xuất bản chính thức) …
         </p>
       </div>
     </div>

@@ -211,7 +211,7 @@ export default function Stage3PreviewPage({
         setShuffleRecovery(null);
         setNeedsShuffle(false);
         setSessionStatus('approved');
-        setError('Phiên làm việc đã được phê duyệt và khóa nội dung.');
+        setError('Lượt tạo đề đã được phê duyệt và khóa nội dung.');
         return { is_finalized: true, locked: true };
       } else {
         setError(err.message || 'Không thể tải bản xem trước đề thi.');

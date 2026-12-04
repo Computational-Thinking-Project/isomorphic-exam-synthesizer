@@ -12,7 +12,6 @@ import {
   Clock,
   Download,
   FileArchive,
-  FileSpreadsheet,
   FileText,
   GraduationCap,
   Layers,
@@ -37,7 +36,6 @@ import {
   OmrSheetPreview,
   resolveQuestionCount,
   resolveVersionCodes,
-  resolveVersionEntries,
   selectRepresentativeCode,
 } from './ExamPdfPreview.jsx';
 import {
@@ -53,7 +51,6 @@ import {
 const PRIVATE_EXPORT_ENABLED = import.meta.env?.VITE_PRIVATE_EXPORT_ENABLED === 'true';
 export const G5_CONFIGURED_EXPORT_ENABLED = import.meta.env?.VITE_EXT03_CONFIGURED_EXPORT_ENABLED === 'true';
 export const OMR_EXPORT_ENABLED = import.meta.env?.VITE_EXT03_OMR_EXPORT_ENABLED === 'true';
-export const ANSWER_KEY_API_ENABLED = import.meta.env?.VITE_EXT03_ANSWER_KEY_API_ENABLED === 'true';
 
 const buttonClass =
   'inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-strong hover:bg-rail disabled:cursor-not-allowed disabled:opacity-50 transition-colors shadow-sm';
@@ -102,7 +99,7 @@ function buildCustomSummary(
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
 ) {
   if (!configuredExportEnabled) {
-    return 'Bố cục mặc định · Tùy chỉnh bản in & lọc tài liệu đang chờ G5 (I-EXT-05)';
+    return 'Bố cục mặc định · Tùy chỉnh bản in & lọc tài liệu hiện đang tạm khóa';
   }
   const headerCount = HEADER_VISIBLE_FIELDS.filter((f) => config.visible_fields.includes(f)).length;
   const headerLabel = headerCount === HEADER_VISIBLE_FIELDS.length
@@ -158,10 +155,10 @@ function describeBuiltPackage(effectiveConfig, identityKind) {
     return `Cấu hình gói đã đóng: ${formats} · Đầu đề (${headerCount}/${HEADER_VISIBLE_FIELDS.length} mục) · Khung thí sinh (${studentCount}) · ${sheetText}${docsText}.`;
   }
   if (identityKind === 'legacy_default') {
-    return 'Cấu hình gói đã đóng: Gói chuẩn MVP mặc định.';
+    return 'Cấu hình gói đã đóng: Gói chuẩn mặc định.';
   }
   if (identityKind === 'ext_default') {
-    return 'Cấu hình gói đã đóng: Gói EXT v3.1 mặc định.';
+    return 'Cấu hình gói đã đóng: Gói mặc định (mã 101, 102...).';
   }
   return 'Cấu hình gói đã đóng: Mặc định theo lượt đã duyệt.';
 }
@@ -176,7 +173,6 @@ export default function SessionExportPage({
   privateExportEnabled = PRIVATE_EXPORT_ENABLED,
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
-  answerKeyApiEnabled = ANSWER_KEY_API_ENABLED,
 }) {
   const { sessionId } = useParams();
   const userId = useAuthStore((state) => state.user?.id ?? '');
@@ -198,7 +194,6 @@ export default function SessionExportPage({
       privateExportEnabled={privateExportEnabled}
       configuredExportEnabled={privateExportEnabled && configuredExportEnabled}
       omrExportEnabled={privateExportEnabled && configuredExportEnabled && omrExportEnabled}
-      answerKeyApiEnabled={answerKeyApiEnabled}
     />
   );
 }
@@ -216,7 +211,6 @@ function SessionExportView({
   privateExportEnabled,
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
-  answerKeyApiEnabled = ANSWER_KEY_API_ENABLED,
 }) {
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
@@ -246,7 +240,6 @@ function SessionExportView({
   const [customOpen, setCustomOpen] = useState(false);
   const [otherFormatsOpen, setOtherFormatsOpen] = useState(false);
   const [omrPreviewTab, setOmrPreviewTab] = useState('exam');
-  const [answerKeyTarget, setAnswerKeyTarget] = useState('original');
 
   useEffect(() => {
     void controller.load(sessionId, { accountKey });
@@ -270,7 +263,6 @@ function SessionExportView({
   const questionCount = resolveQuestionCount(state.detail);
   const tierCount = questionCount ? Math.ceil(questionCount / 10) : null;
   const versionCodes = resolveVersionCodes(state.detail);
-  const versionEntries = resolveVersionEntries(state.detail);
   const repCode = selectRepresentativeCode(state.detail);
 
   const hasBuiltPackage = state.phase === 'ready_to_download';
@@ -287,11 +279,6 @@ function SessionExportView({
       hasEffectiveConfig ? state.effectiveConfig : DEFAULT_EXPORT_CONFIG,
     )
   );
-
-  const resolvedAnswerKeyTarget = answerKeyTarget.startsWith('version:')
-    && versionEntries.some((entry) => entry.versionId === answerKeyTarget.slice('version:'.length))
-    ? answerKeyTarget
-    : 'original';
 
   const selectedHeaderCount = HEADER_VISIBLE_FIELDS.filter((f) => effectivePreviewConfig.visible_fields.includes(f)).length;
   const isAllHeadersSelected = selectedHeaderCount === HEADER_VISIBLE_FIELDS.length;
@@ -324,13 +311,19 @@ function SessionExportView({
     setOmrPreviewTab(nextPurpose === 'omr' ? 'sheet' : 'exam');
   };
 
-  const handleDownloadAnswerKey = (format) => {
-    if (resolvedAnswerKeyTarget.startsWith('version:')) {
-      const versionId = resolvedAnswerKeyTarget.slice('version:'.length);
-      void controller.downloadAnswerKey({ target: 'version', versionId, format });
-      return;
+  const handleToggleAdvancedFormat = (fmt) => {
+    const current = new Set(
+      Array.isArray(selectedConfig.formats) && selectedConfig.formats.length > 0
+        ? selectedConfig.formats
+        : ['pdf'],
+    );
+    current.add('pdf');
+    if (current.has(fmt)) {
+      current.delete(fmt);
+    } else {
+      current.add(fmt);
     }
-    void controller.downloadAnswerKey({ target: 'original', format });
+    controller.setConfig({ formats: Array.from(current) });
   };
 
   const getIdentityBadge = () => {
@@ -346,14 +339,14 @@ function SessionExportView({
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-support-bg px-2.5 py-0.5 text-xs font-semibold text-highlight border border-support-line">
           <Layers className="w-3 h-3" />
-          Gói EXT v3.1 mặc định (mã 101, 102...)
+          Gói mặc định (mã 101, 102...)
         </span>
       );
     }
     if (state.identityKind === 'legacy_default') {
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-muted border border-line">
-          Gói chuẩn MVP
+          Gói chuẩn mặc định
         </span>
       );
     }
@@ -533,7 +526,7 @@ function SessionExportView({
                           </span>
                         </div>
                         <p className="text-[11px] text-muted leading-relaxed">
-                          Tách riêng 1 tờ phiếu tô tròn A4 dùng chung để scan chấm trên web (#123). Đề thi gọn hơn, không lặp khung thí sinh.
+                          Tách riêng 1 tờ phiếu tô tròn A4 dùng chung để scan chấm trên web. Đề thi gọn hơn, không lặp khung thí sinh.
                         </p>
                       </div>
                     </button>
@@ -577,7 +570,7 @@ function SessionExportView({
                         >
                           <Lock className="w-4 h-4 shrink-0 mt-0.5" />
                           <p>
-                            Tùy chỉnh đầu đề PDF, khung thí sinh, bảng ô điền và lọc tài liệu đang chờ backend <strong>G5 (I-EXT-05)</strong>. Hiện tại nút xuất đề chạy theo gói mặc định (không gửi body) để tương thích 100% với máy chủ trên <code>dev</code>.
+                            Tùy chỉnh đầu đề PDF, khung thí sinh, bảng ô điền và lọc tài liệu hiện đang tạm khóa. Hệ thống sẽ xuất đề theo bố cục mặc định.
                           </p>
                         </div>
                       )}
@@ -795,10 +788,10 @@ function SessionExportView({
                       </div>
                       <p className="text-[11px] text-muted">
                         {isOmrMode && omrPreviewTab === 'sheet'
-                          ? 'Một trang A4 riêng dùng chung cho mọi mã đề; thí sinh tự tô SBD và Mã đề. (Bố cục HTML minh họa — bản in thật biên dịch từ Typst).'
+                          ? 'Một trang A4 riêng dùng chung cho mọi mã đề; thí sinh tự tô SBD và Mã đề.'
                           : versionCodes.length > 0
-                            ? `Gói tải về gồm đầy đủ ${versionCodes.length} mã đã duyệt (${versionCodes.join(', ')}) theo cùng bố cục này. (Bố cục HTML minh họa — bản in thật biên dịch từ Typst).`
-                            : 'Bố cục HTML minh họa — bản PDF in chính thức sẽ được biên dịch từ Typst khi đủ dữ liệu snapshot.'}
+                            ? `Gói tải về gồm đầy đủ ${versionCodes.length} mã đã duyệt (${versionCodes.join(', ')}) theo cùng bố cục này.`
+                            : 'Bản xem trước bố cục đề thi — tệp PDF chính thức sẽ được tạo khi bấm tải gói đề.'}
                       </p>
                     </div>
 
@@ -870,8 +863,8 @@ function SessionExportView({
                     </div>
                     <span className="text-[11px] text-muted">
                       {configuredExportEnabled
-                        ? 'Tách đề thi học sinh & tài liệu giáo viên theo cấu hình (I-EXT-05)'
-                        : 'Chế độ tương thích gói w4-export-v2 (trước G5)'}
+                        ? 'Tách đề thi học sinh & tài liệu giáo viên theo cấu hình'
+                        : 'Gói đề thi chuẩn mặc định'}
                     </span>
                   </div>
 
@@ -882,7 +875,7 @@ function SessionExportView({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <span className="text-[11px] font-bold uppercase tracking-wide text-highlight">
-                          Cấu trúc gói tách tài liệu (EXT-03 G5)
+                          Cấu trúc gói tài liệu
                         </span>
                         <span className="inline-flex items-center rounded border border-approved-border bg-approved-bg px-1.5 py-0.5 text-[10px] font-semibold text-approved-ink">
                           Trong ZIP theo cấu hình
@@ -907,8 +900,8 @@ function SessionExportView({
                         {draftFormats.includes('pdf') && isOmrMode && (
                           <li>
                             • <code>pdf/omr_sheet.pdf</code> — {omrExportEnabled
-                              ? 'Phiếu tô OMR độc lập (1 trang A4 dùng chung, ext03-omr-a4-v2)'
-                              : 'Đang tạm khóa theo gate I-EXT-04'}
+                              ? 'Phiếu tô OMR độc lập (1 trang A4 dùng chung)'
+                              : 'Phiếu tô OMR hiện chưa khả dụng'}
                           </li>
                         )}
                         {draftFormats.includes('tex') && (
@@ -917,16 +910,16 @@ function SessionExportView({
                         {draftFormats.includes('md') && (
                           <li>• <code>{sampleMdNames}</code></li>
                         )}
-                        <li>• Kèm <code>README.txt</code> &amp; <code>manifest.json</code></li>
+                        <li>• Kèm <code>README.txt</code></li>
                       </ul>
                       {hasBuiltPackage && isDefaultAllFormatsPackage && (
                         <p className="text-[11px] text-muted">
-                          Gói đã tạo hiện tại là gói mặc định (<code>{state.identityKind}</code>): {formatFileEntries.join(' · ')}.
+                          Gói đã tạo hiện tại là gói mặc định: {formatFileEntries.join(' · ')}.
                         </p>
                       )}
                       {hasBuiltPackage && !isDefaultAllFormatsPackage && state.effectiveConfig && (
                         <p className="text-[11px] text-muted">
-                          Gói đã tạo gần nhất ({state.packagingKey}): định dạng{' '}
+                          Gói đã tạo gần nhất: định dạng{' '}
                           <code>{(state.effectiveConfig.formats || ['pdf']).join(', ')}</code>.
                         </p>
                       )}
@@ -936,14 +929,14 @@ function SessionExportView({
                           role="status"
                           className="rounded-md border border-accent-border bg-accent-soft px-2.5 py-1.5 text-[11px] text-accent-ink leading-snug"
                         >
-                          Chế độ OMR đang khóa theo gate I-EXT-04 (<code>ERR_EXPORT_OMR_UNAVAILABLE</code>).
+                          Chế độ xuất phiếu OMR hiện chưa khả dụng. Vui lòng chọn &ldquo;In đề kiểm tra&rdquo; để tiếp tục.
                         </div>
                       )}
                     </div>
                   ) : (
                     <div
                       data-testid="output-documents-list"
-                      className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
+                      className="grid grid-cols-1 gap-3 text-xs"
                     >
                       <div
                         data-testid="current-bundle-structure"
@@ -951,7 +944,7 @@ function SessionExportView({
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="text-[11px] font-bold uppercase tracking-wide text-highlight">
-                            Gói thực tế hiện hành (w4-export-v2)
+                            Cấu trúc gói tải về
                           </span>
                           <span className="inline-flex items-center rounded border border-approved-border bg-approved-bg px-1.5 py-0.5 text-[10px] font-semibold text-approved-ink">
                             Trong ZIP tải về
@@ -961,7 +954,7 @@ function SessionExportView({
                           {formatFileEntries.map((entry, idx) => (
                             <li key={idx}>• <code>{entry}</code></li>
                           ))}
-                          <li>• Kèm <code>README.txt</code> &amp; <code>manifest.json</code></li>
+                          <li>• Kèm <code>README.txt</code></li>
                         </ul>
                         <p className="text-[11px] text-ink leading-relaxed">
                           Mỗi file <code>exam_&lt;mã&gt;.*</code> hiện chứa trọn bộ theo thứ tự: <strong>Đề thi → Bảng đáp án của mã đó → Lời giải chi tiết</strong> (chưa tách file <code>answer_key.pdf</code> / <code>solutions.pdf</code> riêng).
@@ -972,37 +965,6 @@ function SessionExportView({
                         >
                           Lưu ý khi in phát thí sinh: bản PDF hiện tại vẫn chứa kèm đáp án và lời giải ở các trang sau; hãy chọn đúng dải trang phần đề thi trước khi in phát.
                         </div>
-                      </div>
-
-                      <div
-                        data-testid="planned-g5-structure"
-                        className="rounded-lg border border-dashed border-line bg-surface/70 p-3 space-y-2"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
-                            Cấu trúc tách file dự kiến sau G5
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-muted">
-                            <Lock className="w-2.5 h-2.5 shrink-0" />
-                            Chưa kích hoạt
-                          </span>
-                        </div>
-                        <ul className="space-y-1 text-muted">
-                          <li>
-                            • Thí sinh (dự kiến G5): <code className="text-strong">exam_&lt;mã&gt;.pdf</code> chỉ gồm đề thi không kèm đáp án/lời giải.
-                          </li>
-                          {isOmrMode && (
-                            <li>
-                              • Phiếu tô OMR dự kiến (<code className="text-strong">omr_sheet.pdf</code> · 1 trang A4 dùng chung): đang tạm khóa theo gate <code>I-EXT-04</code> / <code>#123</code>, chưa có trong gói tải hiện tại.
-                            </li>
-                          )}
-                          <li>
-                            • Giáo viên (dự kiến G5 <code>documents</code>): tách riêng <code className="text-strong">answer_key.pdf</code> &amp; <code className="text-strong">solutions.pdf</code>.
-                          </li>
-                        </ul>
-                        <p className="text-[10.5px] text-muted">
-                          Chỉ mang tính đối chiếu lộ trình — gói xuất khi dùng nút tải TEX/MD hay chọn mục đích OMR đang khóa vẫn tuân theo định dạng thực tế của gói hiện hành bên trái.
-                        </p>
                       </div>
                     </div>
                   )}
@@ -1022,7 +984,7 @@ function SessionExportView({
                   <AlertCircle className="w-4 h-4 shrink-0 text-highlight mt-0.5" />
                   <p>
                     {privateExportEnabled
-                      ? 'Phiên đã sẵn sàng để xuất đề, nhưng tính năng xuất file hoàn chỉnh chưa được nối vào giao diện.'
+                      ? 'Lượt tạo đề đã sẵn sàng để xuất đề, nhưng tính năng xuất tài liệu chưa được kết nối.'
                       : 'Tính năng xuất đề đang tắt trong môi trường này.'}
                   </p>
                 </div>
@@ -1316,7 +1278,7 @@ function SessionExportView({
               )}
             </div>
 
-            {/* 6. Secondary Drawer: Download Other Formats (LaTeX, Markdown, Answer Keys) */}
+            {/* 6. Secondary Drawer: Định dạng nâng cao (LaTeX, Markdown) */}
             {showExportWorkspace && (
               <div
                 data-testid="other-formats-drawer"
@@ -1329,7 +1291,7 @@ function SessionExportView({
                   aria-expanded={otherFormatsOpen}
                   className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-semibold text-muted hover:text-strong hover:bg-rail transition-colors"
                 >
-                  <span>Tải định dạng khác (LaTeX, Markdown, Đáp án CSV / JSON)</span>
+                  <span>Định dạng nâng cao</span>
                   <span className="inline-flex items-center gap-1 shrink-0">
                     <span>{otherFormatsOpen ? 'Thu gọn' : 'Mở rộng'}</span>
                     {otherFormatsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -1346,103 +1308,52 @@ function SessionExportView({
                       >
                         <Lock className="w-4 h-4 shrink-0 mt-0.5" />
                         <p>
-                          Xuất gói riêng <code>.tex</code>/<code>.md</code> theo cấu hình và tải bảng đáp án riêng (<code>GET /answer-key</code>) đang chờ hoàn tất backend <strong>G5 (I-EXT-05)</strong>. Sau khi bấm <strong>Tải gói PDF in ấn (ZIP)</strong> ở trên, thầy cô vẫn tải được từng file <code>.tex</code> / <code>.md</code> lẻ ngay tại mục <strong>Định dạng tài liệu</strong>.
-                        </p>
-                      </div>
-                    )}
-                    {configuredExportEnabled && !answerKeyApiEnabled && (
-                      <div
-                        data-testid="answer-key-api-lock-notice"
-                        role="status"
-                        className="rounded-xl border border-accent-border bg-accent-soft p-3 text-xs text-accent-ink flex items-start gap-2.5"
-                      >
-                        <Lock className="w-4 h-4 shrink-0 mt-0.5" />
-                        <p>
-                          API tải đáp án rời <code>GET /answer-key</code> (CSV / JSON) chưa triển khai ở backend. Thầy cô có thể dùng nút <strong>Tải mã nguồn XeLaTeX (.tex)</strong>, <strong>Markdown (.md)</strong> hoặc tải <code>answer_key.pdf</code> trực tiếp trong gói ZIP.
+                          Tùy chọn thêm định dạng nâng cao hiện chưa khả dụng. Sau khi tải gói PDF ở trên, thầy cô vẫn có thể tải từng tệp LaTeX hoặc Markdown riêng lẻ tại mục <strong>Định dạng tài liệu</strong>.
                         </p>
                       </div>
                     )}
                     <p className="text-[11px] text-muted">
-                      Mã nguồn XeLaTeX (<code>.tex</code>) và Markdown (<code>.md</code>) giữ bố cục chuẩn MVP để thầy cô tự biên tập.
+                      Chọn thêm định dạng nguồn để đóng gói cùng bản PDF mặc định khi tải về:
                     </p>
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <label htmlFor="answer-key-target-select" className="font-medium text-strong">
-                        Nguồn đáp án:
-                      </label>
-                      <select
-                        id="answer-key-target-select"
-                        data-testid="answer-key-target-select"
-                        value={resolvedAnswerKeyTarget}
-                        disabled={!configuredExportEnabled || !answerKeyApiEnabled || state.answerKeyBusy}
-                        onChange={(e) => setAnswerKeyTarget(e.target.value)}
-                        className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs text-strong disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <option value="original">Đề gốc (target=original)</option>
-                        {versionEntries.map((entry) => (
-                          <option key={entry.versionId} value={`version:${entry.versionId}`}>
-                            Mã đề {entry.code} (target=version)
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {state.answerKeyError && (
-                      <div
-                        data-testid="answer-key-error"
-                        role="alert"
-                        className="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger"
-                      >
-                        {state.answerKeyError}
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        data-testid="export-other-tex"
-                        disabled={!configuredExportEnabled || isBusy}
-                        onClick={() => void controller.startOtherFormatExport('tex')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-highlight" />
-                        <span>Tải mã nguồn XeLaTeX (.tex)</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="export-other-md"
-                        disabled={!configuredExportEnabled || isBusy}
-                        onClick={() => void controller.startOtherFormatExport('md')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-highlight" />
-                        <span>Tải văn bản Markdown (.md)</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="download-answer-key-csv"
-                        disabled={!configuredExportEnabled || !answerKeyApiEnabled || state.answerKeyBusy}
-                        onClick={() => handleDownloadAnswerKey('csv')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-                      >
-                        {state.answerKeyBusy ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <FileSpreadsheet className="w-3.5 h-3.5 text-highlight" />
-                        )}
-                        <span>Tải đáp án (CSV)</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="download-answer-key-json"
-                        disabled={!configuredExportEnabled || !answerKeyApiEnabled || state.answerKeyBusy}
-                        onClick={() => handleDownloadAnswerKey('json')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-                      >
-                        {state.answerKeyBusy ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <FileText className="w-3.5 h-3.5 text-highlight" />
-                        )}
-                        <span>Tải đáp án (JSON)</span>
-                      </button>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      {[
+                        {
+                          id: 'tex',
+                          label: 'LaTeX (.tex)',
+                          description: 'Phục vụ chỉnh sửa công thức và bố cục đề thi.',
+                        },
+                        {
+                          id: 'md',
+                          label: 'Markdown (.md)',
+                          description: 'Phục vụ chỉnh sửa nội dung dưới dạng văn bản.',
+                        },
+                      ].map((fmt) => {
+                        const checked = (Array.isArray(selectedConfig.formats) ? selectedConfig.formats : ['pdf']).includes(fmt.id);
+                        return (
+                          <label
+                            key={fmt.id}
+                            className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${!configuredExportEnabled
+                                ? 'border-line bg-surface/40 text-muted opacity-60 cursor-not-allowed'
+                                : checked
+                                  ? 'border-highlight bg-surface text-strong cursor-pointer'
+                                  : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
+                              }`}
+                          >
+                            <input
+                              type="checkbox"
+                              data-testid={`toggle-format-${fmt.id}`}
+                              disabled={!configuredExportEnabled || isBusy}
+                              checked={checked}
+                              onChange={() => handleToggleAdvancedFormat(fmt.id)}
+                              className="mt-0.5 rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 disabled:cursor-not-allowed"
+                            />
+                            <span className="space-y-0.5">
+                              <span className="block font-semibold text-strong">{fmt.label}</span>
+                              <span className="block text-[11px] text-muted">{fmt.description}</span>
+                            </span>
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

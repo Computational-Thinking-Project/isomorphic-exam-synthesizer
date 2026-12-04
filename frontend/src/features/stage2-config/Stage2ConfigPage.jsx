@@ -138,7 +138,7 @@ export default function Stage2ConfigPage({
     async function load() {
       if (!sessionId) {
         setIsLoadingSession(false);
-        setSessionError('Không có mã phiên làm việc hợp lệ.');
+        setSessionError('Không có mã lượt tạo đề hợp lệ.');
         return;
       }
 
@@ -230,7 +230,7 @@ export default function Stage2ConfigPage({
         if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
-        setSessionError(err?.message || 'Không thể tải thông tin phiên làm việc.');
+        setSessionError(err?.message || 'Không thể tải thông tin lượt tạo đề.');
       } finally {
         if (active && isMountedRef.current && sessionOpRef.current === thisOp && activeSessionIdRef.current === sessionId) {
           setIsLoadingSession(false);
@@ -674,7 +674,7 @@ export default function Stage2ConfigPage({
       Array.isArray(session?.blueprint_summary?.supported_modes),
     );
     if (!isBlueprintReady) {
-      setConfigError('Đề nguồn chưa hoàn tất phân tích Blueprint. Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc.');
+      setConfigError('Đề nguồn chưa hoàn tất phân tích ma trận đề. Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc.');
       return;
     }
 
@@ -739,7 +739,7 @@ export default function Stage2ConfigPage({
 
       if (!configSaved && errorCode === 'ERR_CONFIG_CONFLICT') {
         setConfigError(
-          `Cấu hình xung đột với Blueprint của đề bài (ERR_CONFIG_CONFLICT): ${
+          `Cấu hình xung đột với ma trận đề bài: ${
             typeof errorDetail === 'string'
               ? errorDetail
               : 'Vui lòng bỏ chọn các chế độ không tương thích.'
@@ -902,7 +902,7 @@ export default function Stage2ConfigPage({
           <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
             <Loader2 className="h-10 w-10 animate-spin text-ink" />
             <p className="mt-4 text-sm font-medium text-ink">
-              Đang tải thông tin đề thi và cấu trúc Blueprint...
+              Đang tải thông tin đề thi và cấu trúc ma trận đề...
             </p>
           </div>
         </div>
@@ -921,7 +921,7 @@ export default function Stage2ConfigPage({
           >
             <AlertCircle className="mx-auto h-10 w-10 text-danger" />
             <h2 className="mt-3 text-lg font-bold text-strong">
-              Không thể tải phiên làm việc
+              Không thể tải lượt tạo đề
             </h2>
             <p className="mt-1 text-sm text-danger">{sessionError}</p>
             <div className="mt-6 flex justify-center gap-3">
@@ -999,8 +999,8 @@ export default function Stage2ConfigPage({
           </h2>
           <p className="mt-2 text-sm text-ink">
             {isFinalExportLocked
-              ? 'Phiên làm việc đã chốt ở bước phê duyệt cuối cùng. Không thể thay đổi cấu hình hay khởi chạy lại quá trình sinh đề.'
-              : 'Toàn bộ biến thể của phiên này đã được duyệt. Hãy chuyển sang màn hình Rà soát cuối để xáo trộn và phê duyệt đề.'}
+              ? 'Lượt tạo đề đã chốt ở bước phê duyệt cuối cùng. Không thể thay đổi cấu hình hay khởi chạy lại quá trình sinh đề.'
+              : 'Toàn bộ biến thể của lượt tạo đề này đã được duyệt. Hãy chuyển sang màn hình Rà soát cuối để xáo trộn và phê duyệt đề.'}
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <button
@@ -1027,7 +1027,7 @@ export default function Stage2ConfigPage({
 
   if (reuseModeError && !activeConfig && !session?.config && !isGenerating) {
     return <main className="paper-ui min-h-screen bg-canvas p-8 text-ink">
-      <div role="alert">Đã tải được phiên nhưng không đọc được chế độ Reuse lưu trong tab này. Chọn lại chế độ để tiếp tục; chưa lưu cấu hình hoặc gọi AI.</div>
+      <div role="alert">Đã tải được lượt tạo đề nhưng không đọc được chế độ tái sử dụng đề lưu trong tab này. Chọn lại chế độ để tiếp tục; chưa lưu cấu hình hoặc gọi AI.</div>
       {[
         ['shuffle_only', 'Chỉ xáo trộn, không dùng AI'],
         ['ai_generation', 'Sinh đề tương tự bằng AI'],

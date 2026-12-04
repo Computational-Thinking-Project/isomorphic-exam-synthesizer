@@ -90,7 +90,7 @@ test('blocked intent storage leaves gate-off MVP untouched and asks for explicit
   await mvp.unmount();
   const bank = renderPage('storage-target', { ...props, bankEnabled: true });
   await bank.render();
-  assert.match(bank.container.textContent, /Đã tải được phiên nhưng không đọc được chế độ Reuse/);
+  assert.match(bank.container.textContent, /Đã tải được lượt tạo đề nhưng không đọc được chế độ tái sử dụng đề/);
   assert.equal(bank.container.querySelector('form'), null);
   await act(async () => bank.container.querySelectorAll('button').find((node) => node.textContent === 'Chỉ xáo trộn, không dùng AI').click());
   assert.equal(bank.container.querySelector('[data-generation-mode="shuffle_only"]').checked, true);
@@ -527,7 +527,8 @@ test('Stage2ConfigPage xử lý lỗi Axios 400 có ERR_CONFIG_CONFLICT: đọc 
 
   const alertBox = harness.container.querySelector('[role="alert"]');
   assert.ok(alertBox, 'Phải xuất hiện alert box thông báo lỗi');
-  assert.ok(alertBox.textContent.includes('ERR_CONFIG_CONFLICT'), 'Phải nhận diện được mã lỗi ERR_CONFIG_CONFLICT từ Axios response');
+  assert.ok(alertBox.textContent.includes('ma trận đề'), 'Phải hiển thị thông báo xung đột ma trận đề');
+  assert.ok(!alertBox.textContent.includes('ERR_CONFIG_CONFLICT'), 'Không hiển thị mã lỗi kỹ thuật ERR_CONFIG_CONFLICT');
   assert.ok(alertBox.textContent.includes('không tương thích với Blueprint'), 'Phải hiển thị nội dung detail hướng dẫn');
   assert.equal(alertBox.textContent.includes('status code 400'), false, 'Không được hiển thị lỗi thô status code 400');
 

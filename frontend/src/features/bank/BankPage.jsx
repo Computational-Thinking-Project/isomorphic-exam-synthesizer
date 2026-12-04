@@ -192,7 +192,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
     <label>Chế độ lượt mới<select className={inputClass} value={mode} disabled={busy || !!reuseAttempt.current} onChange={(e) => setMode(e.target.value)}>
       <option value="ai_generation">Sinh bằng AI</option><option value="shuffle_only">Chỉ hoán vị</option>
     </select></label>
-    {savedAttempt.error && <p role="alert">Không đọc được yêu cầu Reuse đã lưu. Hãy kiểm tra Dashboard trước khi tiếp tục; chưa gửi yêu cầu mới.</p>}
+    {savedAttempt.error && <p role="alert">Không đọc được yêu cầu tái sử dụng đề đã lưu. Hãy kiểm tra Thư viện đề trước khi tiếp tục; chưa gửi yêu cầu mới.</p>}
     <button className={buttonClass} disabled={busy || (!chosen && !reuseAttempt.current) || savedAttempt.error} onClick={() => act(async (signal) => {
       // Keep this key and body after an uncertain outcome. Explicit retry replays the same receipt.
       reuseAttempt.current ??= { key: makeKey(), sourceSessionId: chosen.session_id, body: {
@@ -219,7 +219,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
         attemptStore.clear();
         navigate(destination);
       }
-    })}>{busy ? 'Đang xử lý…' : reuseAttempt.current ? 'Kiểm tra lại cùng yêu cầu Reuse' : 'Tạo lượt mới từ nguồn đã chọn'}</button>
+    })}>{busy ? 'Đang xử lý…' : reuseAttempt.current ? 'Kiểm tra lại cùng yêu cầu tái sử dụng đề' : 'Tạo lượt mới từ nguồn đã chọn'}</button>
     {reuseAttempt.current && <div><p>Giữ nguyên yêu cầu khi kiểm tra lại để tránh tạo lượt trùng. Nguồn: {reuseAttempt.current.body.source_type === 'original' ? 'đề gốc' : reuseAttempt.current.body.source_version_id}; chế độ: {reuseAttempt.current.body.generation_mode === 'ai_generation' ? 'sinh bằng AI' : 'chỉ hoán vị'}. Yêu cầu được giữ khi tải lại trong tab này. Nếu mở tab khác, hãy kiểm tra Dashboard trước khi tạo lượt mới.</p>
       <button className={buttonClass} disabled={busy} onClick={reload}>Đọc lại bộ đề để xác minh</button></div>}
     {error && <p role="alert">{error}</p>}

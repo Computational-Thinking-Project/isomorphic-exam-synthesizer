@@ -214,7 +214,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       await act(async () => click(dashboard.container.querySelector('button[aria-label="Xóa Đề nháp"]')));
       await act(async () => click(document.body.querySelector('[role="alertdialog"]').querySelectorAll('button').at(-1)));
       assert.deepEqual(calls, ['delete', 'get']);
-      assert.match(dashboard.container.textContent, /Phiên đề không còn khả dụng/);
+      assert.match(dashboard.container.textContent, /Lượt tạo đề không còn khả dụng/);
       assert.equal(listCalls.length, 2);
     } finally { await dashboard.unmount(); }
   });

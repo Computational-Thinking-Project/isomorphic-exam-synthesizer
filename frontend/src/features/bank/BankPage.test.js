@@ -82,12 +82,12 @@ test('StrictMode reuse loss then detail reload retains key/body and navigates on
     assert.equal(calls.length, 1);
     await click(button(view.container, 'Đọc lại bộ đề để xác minh'));
     assert.equal(calls.length, 1);
-    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
     await view.close();
     const resumed = await mount(client, view.storage);
     try {
       lose = false;
-      await click(button(resumed.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+      await click(button(resumed.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
       assert.equal(calls.length, 2); assert.deepEqual(calls[1], calls[0]);
       assert.equal(resumed.container.querySelector('#location').textContent, `/session/${nextSession}/stage1`);
       assert.equal(reuseAttemptStore('teacher-a', bank, view.storage).read(), null);
@@ -175,10 +175,10 @@ test('lost commit followed by forbidden retry keeps the original key and body', 
   } });
   try {
     await click(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
-    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
     assert.equal(calls.length, 2); assert.deepEqual(calls[1], calls[0]);
     assert.ok(reuseAttemptStore('teacher-a', bank, view.storage).read());
-    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
   } finally { await view.close(); }
 });
 test('cancelled detail read cannot replace a newly selected bank', async () => {
@@ -241,7 +241,7 @@ test('resumed version/shuffle controls match saved request even if source vanish
     const selects = view.container.querySelectorAll('select');
     assert.equal(selects.at(-2).options.find((option) => option.selected)?.value, missingVersion);
     assert.equal(selects.at(-1).options.find((option) => option.selected)?.value, 'shuffle_only');
-    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
     assert.equal(calls, 1);
     assert.equal(view.container.querySelector('#location').textContent, `/session/${nextSession}/stage2`);
   } finally { await view.close(); }

@@ -85,7 +85,7 @@ test('renders the private overview, chart values, fallback, and return link', as
   assert.equal(requests[0].headers.get('Authorization'), 'Bearer token-teacher-a');
   assert.ok(requests[0].signal);
   assert.equal(container.querySelector('a').getAttribute('href'), '/dashboard');
-  assert.match(container.textContent, /2 phiên sinh đề gặp lỗi và 1 phiên chưa xác định trạng thái/);
+  assert.match(container.textContent, /2 lượt sinh đề gặp lỗi và 1 lượt chưa xác định trạng thái/);
   const chart = container.querySelector('section');
   assert.equal(chart.querySelectorAll('dt').length, 11);
   assert.match(chart.textContent, /Đã tạo gói xuất1/);
@@ -106,8 +106,8 @@ test('reports loading, retries a failure, and shows real zeros for an empty acco
   assert.match(container.querySelector('[role="alert"]').textContent, /Không tải được/);
   api.defaults.adapter = async (config) => response(config, empty);
   await act(async () => container.querySelector('button').dispatchEvent({ type: 'click', bubbles: true }));
-  assert.match(container.textContent, /Bạn chưa có phiên đề nào/);
-  assert.deepEqual(Array.from(container.querySelectorAll('dd'), (item) => item.textContent), Array(4).fill('0phiên đề'));
+  assert.match(container.textContent, /Bạn chưa có lượt tạo đề nào/);
+  assert.deepEqual(Array.from(container.querySelectorAll('dd'), (item) => item.textContent), Array(4).fill('0lượt tạo đề'));
 });
 
 test('aborts stale account data and renders the new account', async () => {
@@ -120,8 +120,8 @@ test('aborts stale account data and renders the new account', async () => {
   await act(async () => signIn('teacher-b'));
   assert.equal(pending.config.signal.aborted, true);
   await act(async () => pending.resolve(response(pending.config, mixed)));
-  assert.match(container.textContent, /Bạn chưa có phiên đề nào/);
-  assert.doesNotMatch(container.textContent, /2 phiên sinh đề gặp lỗi/);
+  assert.match(container.textContent, /Bạn chưa có lượt tạo đề nào/);
+  assert.doesNotMatch(container.textContent, /2 lượt sinh đề gặp lỗi/);
 });
 
 test('offers a Dashboard entry and gates direct signed-out visits', async () => {
@@ -153,7 +153,7 @@ test('dynamically renders 10 status rows when unknown === 0, and omits incident 
   const chart = container.querySelector('section');
   assert.equal(chart.querySelectorAll('dt').length, 10);
   assert.doesNotMatch(chart.textContent, /Chưa xác định/);
-  assert.doesNotMatch(container.textContent, /Lưu ý trạng thái phiên đề/);
+  assert.doesNotMatch(container.textContent, /Lưu ý trạng thái lượt tạo đề/);
 });
 
 test('satisfies a11y tap targets, renders static freshness label, and verifies no realtime indicators', async () => {
@@ -171,15 +171,15 @@ test('satisfies a11y tap targets, renders static freshness label, and verifies n
   assert.ok(backLink.getAttribute('class').includes('focus-visible:ring-2'));
 
   // Incident banner is shown because failed === 1 in normalStatisticsFixture
-  assert.match(container.textContent, /1 phiên sinh đề gặp lỗi/);
+  assert.match(container.textContent, /1 lượt sinh đề gặp lỗi/);
 });
 
 test('empty account provides onboarding guidance and accessible dashboard link', async () => {
   api.defaults.adapter = async (config) => response(config, empty);
   await mount();
 
-  assert.match(container.textContent, /Bạn chưa có phiên đề nào trong tài khoản/);
-  assert.match(container.textContent, /Bắt đầu bằng cách tạo phiên đề mới hoặc nạp tài liệu từ Thư viện đề/);
+  assert.match(container.textContent, /Bạn chưa có lượt tạo đề nào trong tài khoản/);
+  assert.match(container.textContent, /Bắt đầu bằng cách tạo lượt tạo đề mới hoặc nạp tài liệu từ Thư viện đề/);
 
   const dashboardLinks = Array.from(container.querySelectorAll('a[href="/dashboard"]'));
   assert.ok(dashboardLinks.length >= 2, 'Should have header back link and empty state call-to-action');
@@ -213,10 +213,10 @@ test('accurately displays 4 KPIs and full status distribution for 6-session fixt
 
   // 4 KPI checks
   const ddValues = Array.from(container.querySelectorAll('dd'), (item) => item.textContent);
-  assert.equal(ddValues[0], '6phiên đề'); // total
-  assert.equal(ddValues[1], '1phiên đề'); // in-progress
-  assert.equal(ddValues[2], '1phiên đề'); // approved not exported
-  assert.equal(ddValues[3], '1phiên đề'); // exported
+  assert.equal(ddValues[0], '6lượt tạo đề'); // total
+  assert.equal(ddValues[1], '1lượt tạo đề'); // in-progress
+  assert.equal(ddValues[2], '1lượt tạo đề'); // approved not exported
+  assert.equal(ddValues[3], '1lượt tạo đề'); // exported
 
   // Sum of all status buckets equals total_sessions (6)
   const totalInBuckets = Object.values(regressionFixture.by_status).reduce((acc, v) => acc + v, 0);
@@ -232,7 +232,7 @@ test('accurately displays 4 KPIs and full status distribution for 6-session fixt
   assert.match(chart.textContent, /Chưa xác định1/);
 
   // Failed (2) and unknown (1) in alert remainder
-  assert.match(container.textContent, /2 phiên sinh đề gặp lỗi và 1 phiên chưa xác định trạng thái/);
+  assert.match(container.textContent, /2 lượt sinh đề gặp lỗi và 1 lượt chưa xác định trạng thái/);
 
   // Verified: No misleading funnel, transit totals, or Word format references
   assert.doesNotMatch(container.textContent, /CHẶNG 0/);
@@ -297,7 +297,7 @@ test('preserves WCAG semantic landmarks, headings, and accessible descriptions',
   assert.ok(section, 'Must have <section aria-labelledby="status-chart-title">');
   const h2 = container.querySelector('#status-chart-title');
   assert.ok(h2);
-  assert.equal(h2.textContent, 'Phân bố trạng thái phiên');
+  assert.equal(h2.textContent, 'Phân bố trạng thái lượt tạo đề');
 
   // Description lists
   const dls = container.querySelectorAll('dl');
@@ -334,8 +334,8 @@ test('handles incident alert when only unknown status sessions exist', async () 
     by_status: { ...empty.by_status, draft: 4, unknown: 1 },
   });
   await mount();
-  assert.match(container.textContent, /1 phiên chưa xác định trạng thái/);
-  assert.doesNotMatch(container.textContent, /phiên sinh đề gặp lỗi/);
+  assert.match(container.textContent, /1 lượt chưa xác định trạng thái/);
+  assert.doesNotMatch(container.textContent, /lượt sinh đề gặp lỗi/);
 });
 
 test('handles incident alert when only failed status sessions exist', async () => {
@@ -347,6 +347,6 @@ test('handles incident alert when only failed status sessions exist', async () =
     by_status: { ...empty.by_status, draft: 4, failed: 1 },
   });
   await mount();
-  assert.match(container.textContent, /1 phiên sinh đề gặp lỗi/);
+  assert.match(container.textContent, /1 lượt sinh đề gặp lỗi/);
   assert.doesNotMatch(container.textContent, /chưa xác định trạng thái/);
 });

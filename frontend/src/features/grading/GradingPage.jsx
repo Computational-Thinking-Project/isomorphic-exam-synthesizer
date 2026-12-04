@@ -4,8 +4,7 @@ import { useAuthStore } from '../auth/authStore.js';
 import { GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { api } from '../../services/api.js';
-import { pdfGradingEnabled, templateVersion } from './gradingConfig.js';
-import { choices, gradingCsv, markStatuses, maxBatchBytes, parseGradingBatch, pdfPageIssues } from './gradingBatch.js';
+import { choices, gradingCsv, markStatuses, maxBatchBytes, pdfPageIssues } from './gradingBatch.js';
 
 const fieldClass = 'rounded-lg border border-line bg-surface px-2 py-1 text-ink';
 const buttonClass = 'rounded-lg border border-line px-3 py-2 font-semibold disabled:opacity-50';
@@ -14,7 +13,7 @@ const issueLabels = {
   INVALID_STUDENT_ID: 'Số báo danh cần gồm các chữ số.',
   DUPLICATE_STUDENT_ID: 'Số báo danh trùng với trang khác.',
   UNKNOWN_EXAM_CODE: 'Mã đề không thuộc lượt này.',
-  INVALID_QUESTION_NUMBERS: 'Số thứ tự câu thiếu, thừa hoặc lặp. Kiểm tra lại tệp JSON.',
+  INVALID_QUESTION_NUMBERS: 'Số thứ tự câu thiếu, thừa hoặc lặp trên phiếu.',
   UNRESOLVED_MARK: 'Cần xác nhận ô tô ở câu',
 };
 
@@ -27,13 +26,13 @@ function downloadCsv(csv) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export default function GradingPage() {
+export default function GradingPage({ readPdfBatch: customReadPdfBatch } = {}) {
   const { sessionId } = useParams();
   const accountVersion = useAuthStore((state) => state.sessionVersion);
-  return <GradingView key={`${accountVersion}:${sessionId}`} sessionId={sessionId} />;
+  return <GradingView key={`${accountVersion}:${sessionId}`} sessionId={sessionId} customReadPdfBatch={customReadPdfBatch} />;
 }
 
-function GradingView({ sessionId }) {
+function GradingView({ sessionId, customReadPdfBatch }) {
   const endpoint = `/sessions/${encodeURIComponent(sessionId)}/grading`;
   const [session, setSession] = useState(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -127,9 +126,9 @@ function GradingView({ sessionId }) {
     pdfRequest.current = controller;
     setProgress('Đang mở PDF…');
     try {
-      const { readPdfBatch } = await import('./pdfBatch.js');
+      const readBatch = customReadPdfBatch ?? (await import('./pdfBatch.js')).readPdfBatch;
       controller.signal.throwIfAborted();
-      const next = await readPdfBatch(file, questionCount, controller.signal, (done, total) => {
+      const next = await readBatch(file, questionCount, controller.signal, (done, total) => {
         if (!controller.signal.aborted) setProgress(`Đã đọc ${done}/${total} trang`);
       });
       if (!controller.signal.aborted) {
@@ -159,24 +158,6 @@ function GradingView({ sessionId }) {
       }
     } catch {
       if (!controller.signal.aborted) setError('Không mở được ảnh xem trước.');
-    }
-  }
-
-  async function importBatch(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || (hasUnsavedBatch && !window.confirm(discardMessage))) return;
-    const version = ++fileVersion.current;
-    resetPdf();
-    try {
-      if (file.size > maxBatchBytes) throw new Error('File too large');
-      const next = parseGradingBatch(await file.text());
-      if (version === fileVersion.current) {
-        invalidateResult();
-        setBatch(next);
-      }
-    } catch {
-      if (version === fileVersion.current) setError('Chọn tệp JSON phiếu hợp lệ, tối đa 256 KiB.');
     }
   }
 
@@ -291,27 +272,24 @@ function GradingView({ sessionId }) {
       ) : <p role="status">Đang tải thông tin lượt…</p>)}
       {session && (
         <div className="flex flex-wrap items-center gap-3">
-          {pdfGradingEnabled && supportsPdf && (
+          {supportsPdf ? (
             <label className="flex flex-wrap items-center gap-2">
               PDF phiếu đã scan
               <input type="file" accept=".pdf,application/pdf" onChange={importPdf} />
             </label>
+          ) : (
+            <p>Chỉ hỗ trợ chấm PDF phiếu OMR cho lượt tạo đề có mã đề 101–999 và cùng số câu trên mọi mã (từ 1 đến 20 câu).</p>
           )}
-          {pdfGradingEnabled && !supportsPdf && <p>PDF cần mã đề 101–999 và cùng số câu trên mọi mã, từ 1 đến 20.</p>}
           {progress && <><p role="status">{progress}</p>
             <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button></>}
-          <label className="flex flex-wrap items-center gap-2">
-            Tệp JSON phiếu
-            <input type="file" accept=".json,application/json" onChange={importBatch} />
-          </label>
           {source && <label className="flex items-center gap-2">
             <input type="checkbox" checked={confirmed} onChange={(event) => {
               invalidateResult();
               setConfirmed(event.target.checked);
             }} />
-            Tôi đã đối chiếu tập phiếu thuộc lượt này, mẫu {templateVersion}, {questionCount} câu.
+            Tôi đã đối chiếu tập phiếu thuộc lượt tạo đề này, mẫu phiếu OMR chuẩn A4, {questionCount} câu.
           </label>}
-          {source && source.revision !== session.revision && <p>Revision đã đổi. Chọn lại PDF sau khi đối chiếu lượt.</p>}
+          {source && source.revision !== session.revision && <p>Phiên bản lượt tạo đề đã thay đổi. Chọn lại PDF sau khi đối chiếu lượt.</p>}
           <button className={buttonClass} disabled={!batch || !pdfReady || busy || checkingCsv} onClick={grade}>
             {busy ? 'Đang chấm…' : 'Chấm đợt'}
           </button>

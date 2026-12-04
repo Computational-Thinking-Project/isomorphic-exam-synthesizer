@@ -16,7 +16,7 @@ import { useAuthStore } from '../auth/authStore.js';
 import { getMyStatistics } from '../../services/statistics.js';
 
 const cards = [
-  ['total_sessions', 'Tổng số phiên đề'],
+  ['total_sessions', 'Tổng số lượt tạo đề'],
   ['in_progress_sessions', 'Đang thực hiện'],
   ['approved_not_exported_sessions', 'Đã duyệt, chưa xuất'],
   ['exported_sessions', 'Đã xuất'],
@@ -117,7 +117,7 @@ function StatusChart({ counts, total }) {
           <div className="flex items-center gap-2">
             <BarChart2 className="h-4 w-4 text-highlight" aria-hidden="true" />
             <h2 id="status-chart-title" className="text-base font-bold text-strong">
-              Phân bố trạng thái phiên
+              Phân bố trạng thái lượt tạo đề
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-muted">
@@ -138,10 +138,10 @@ function StatusChart({ counts, total }) {
             <FileText className="h-6 w-6" aria-hidden="true" />
           </div>
           <p className="text-sm font-semibold text-strong">
-            Bạn chưa có phiên đề nào trong tài khoản.
+            Bạn chưa có lượt tạo đề nào trong tài khoản.
           </p>
           <p className="mt-1 text-xs text-muted max-w-sm mx-auto">
-            Bắt đầu bằng cách tạo phiên đề mới hoặc nạp tài liệu từ Thư viện đề.
+            Bắt đầu bằng cách tạo lượt tạo đề mới hoặc nạp tài liệu từ Thư viện đề.
           </p>
           <div className="mt-5">
             <Link
@@ -200,7 +200,7 @@ function getCardConfig(key) {
     case 'total_sessions':
       return {
         icon: Layers,
-        subtitle: 'Toàn bộ phiên lưu trữ',
+        subtitle: 'Toàn bộ lượt tạo đề lưu trữ',
       };
     case 'in_progress_sessions':
       return {
@@ -256,7 +256,7 @@ function StatisticsData() {
           Đang tải thống kê…
         </p>
         <p className="mt-1 text-xs text-muted max-w-sm mx-auto">
-          Đang truy vấn số liệu các phiên đề từ hệ thống…
+          Đang truy vấn số liệu các lượt tạo đề từ hệ thống…
         </p>
       </div>
     );
@@ -292,8 +292,8 @@ function StatisticsData() {
   const { data } = result;
   const { failed = 0, unknown = 0 } = data.by_status;
   const remainder = [
-    failed > 0 && `${number.format(failed)} phiên sinh đề gặp lỗi`,
-    unknown > 0 && `${number.format(unknown)} phiên chưa xác định trạng thái`,
+    failed > 0 && `${number.format(failed)} lượt sinh đề gặp lỗi`,
+    unknown > 0 && `${number.format(unknown)} lượt chưa xác định trạng thái`,
   ].filter(Boolean);
 
   const total = data.total_sessions || 0;
@@ -324,7 +324,7 @@ function StatisticsData() {
                     <span className="font-mono text-4xl sm:text-5xl font-bold tracking-tight tabular-nums text-strong">
                       {number.format(count)}
                     </span>
-                    <span className="text-xs font-medium text-muted">phiên đề</span>
+                    <span className="text-xs font-medium text-muted">lượt tạo đề</span>
                   </dd>
                 </div>
 
@@ -352,13 +352,13 @@ function StatisticsData() {
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="text-xs font-bold uppercase tracking-wider text-danger">
-              Lưu ý trạng thái phiên đề
+              Lưu ý trạng thái lượt tạo đề
             </h3>
             <p className="mt-1 text-sm text-danger/90 leading-relaxed font-medium">
-              Tổng số phiên bao gồm {remainder.join(' và ')}.
+              Tổng số lượt tạo đề bao gồm {remainder.join(' và ')}.
             </p>
             <p className="mt-1 text-xs text-danger/80">
-              Các phiên gặp sự cố có thể thử sinh lại câu hỏi hoặc nhân bản phiên mới từ Thư viện đề.
+              Các lượt gặp sự cố có thể thử sinh lại câu hỏi hoặc nhân bản lượt mới từ Thư viện đề.
             </p>
           </div>
         </div>
@@ -399,7 +399,7 @@ export default function StatisticsPage() {
                 Thống kê sử dụng
               </h1>
               <p className="mt-1.5 text-sm text-muted">
-                Các phiên đề hiện đang lưu trong tài khoản của bạn.
+                Các lượt tạo đề hiện đang lưu trong tài khoản của bạn.
               </p>
             </div>
             <div className="text-xs font-mono text-muted">
