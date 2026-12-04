@@ -66,7 +66,15 @@ export async function triggerExport(sessionId, configOrOptions, maybeOptions) {
   let config = undefined;
   let options = {};
 
-  if (configOrOptions && (configOrOptions.visible_fields || configOrOptions.answer_sheet || configOrOptions.formats)) {
+  if (
+    configOrOptions
+    && (
+      configOrOptions.visible_fields
+      || configOrOptions.answer_sheet
+      || configOrOptions.formats
+      || configOrOptions.documents
+    )
+  ) {
     config = configOrOptions;
     options = maybeOptions || {};
   } else if (configOrOptions && (configOrOptions.signal || configOrOptions.timeout)) {

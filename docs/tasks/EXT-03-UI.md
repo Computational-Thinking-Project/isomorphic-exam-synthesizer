@@ -4,28 +4,31 @@
 - **Phối hợp:** Đạt (`@Thanhdat3010`, Backend EXT-03), Hùng (`@benalexx007`, UI EXT-04), Nhật Quỳnh (`@nhatquynh1107`, DB/Backend EXT-04).
 - **Reviewer đề xuất:** Đạt (Export contract & OMR), Hùng (Bank $\rightarrow$ Export handoff), Duy (Review coordinator).
 - **Quy trình:** Workflow v0.1 proposed + INPUT-20261109; [M2](../review/TEMPLATES.md#m2).
-- **Nhánh:** `feat/ext-03-export-ui` → `dev`. Base đã đối chiếu: `dev@b292443`.
-- **Căn cứ kế hoạch:** Phân công EXT v3.1 ngày 25/11/2026 (§1, §EXT-03, §6 A14, A16–A18, A20) và Contract `I-EXT-05` đề xuất tại PR #113 (`docs/tasks/EXT-03.md`).
-- **Trạng thái:** **M2 Draft — Plan & Input tracking phía Frontend; chuẩn bị triển khai code.**
+- **Nhánh:** `feat/ext-03-export-ui` → `dev`. Base đã đối chiếu: `dev@168710f1`.
+- **Căn cứ kế hoạch:** Phân công EXT v3.1 ngày 25/11/2026 (§1, §EXT-03, §6 A14, A16–A18, A20), Contract `I-EXT-05` tại [private-export-contract.md](../api/private-export-contract.md), [omr-sheet-template.md](../api/omr-sheet-template.md), và quyết định **M5 `F135-06`** trên [PR #135](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/135#pullrequestreview-6166728444).
+- **Trạng thái:** **M2 Draft — Cập nhật giao diện Preview-First & kiểm thử FE trước khi nối G5.**
 
 ---
 
 ## 1. Phạm vi công việc phía Giao diện (Frontend Scope)
 
-1. **Form cấu hình xuất bản linh hoạt (`SessionExportPage.jsx`):**
-   - Trường hiển thị (`visible_fields`): Tiêu đề, 8 trường metadata, ô thí sinh (`student_name`, `student_id`, `student_class`).
-   - Phiếu trả lời (`answer_sheet`): `none`, `written_boxes`, `omr_bubbles` (khóa an toàn `disabled` kèm tooltip).
-   - Định dạng tệp (`formats`): `pdf`, `latex`, `markdown` (kiểm tra hợp lệ, chặn lỗi 422 khi non-PDF gửi tùy chọn PDF).
-2. **Minh họa trực quan ô điền đáp án (`written_boxes`):**
-   - Render preview trực quan khung ô vuông A/B/C/D đặt ngay dưới tiêu đề đề thi để giáo viên xem trước bố cục.
-3. **Cơ chế khôi phục sau Reload (F5) & State Machine (`exportController.js`):**
-   - Lưu trữ an toàn bộ 4 trường `{session_id, packaging_key, identity_kind, effective_config}` trong `sessionStorage` (cô lập theo `accountKey:sessionId`).
-   - Polling trạng thái `preparing` mỗi 2s, tự động hủy polling khi unmount hoặc chuyển phiên.
-   - Bắt và xử lý thân thiện toàn bộ mã lỗi: `422 ERR_EXPORT_CONFIG_INVALID`, `422 ERR_EXPORT_OMR_UNAVAILABLE`, `422 ERR_EXPORT_QUESTION_LIMIT`, `404 ERR_EXPORT_PACKAGE_NOT_FOUND`, `409 ERR_EXPORT_NOT_READY`.
-4. **Tải đáp án riêng biệt (CSV / JSON):**
-   - Tích hợp endpoint `GET /api/sessions/{id}/answer-key` theo từng mã đề hoặc đề gốc mà không cần tải cả file ZIP.
-5. **Handoff mượt mà từ Ngân hàng đề (Bank) sang Export:**
-   - Nhận `session_id` từ URL `/sessions/:id/export` để nạp đúng dữ liệu phiên đã duyệt.
+1. **Giao diện 6 bước Preview-First (`SessionExportPage.jsx` & `ExamPdfPreview.jsx`):**
+   - **Tóm tắt kỳ thi:** Hiển thị thông tin đã khóa từ snapshot phê duyệt (không nhập lại metadata tại Export; bỏ qua trường thiếu dữ liệu, không in `"null"`). Phân biệt rõ *Khối lớp* (`grade`) và *Lớp thí sinh* (`student_class`).
+   - **Mục đích xuất đề:** 2 lựa chọn **In đề kiểm tra** vs **In đề và chấm tự động (OMR)** (chế độ OMR tạm khóa nút xuất theo gate `ERR_EXPORT_OMR_UNAVAILABLE` cho tới khi nghiệm thu xong `I-EXT-04`).
+   - **Tùy chỉnh bản in & tài liệu (thu gọn mặc định):**
+     - Mẫu đầu đề PDF với 2 nút nhanh **`Chọn tất cả`** / **`Bỏ chọn nhanh`** + 9 trường `visible_fields` (`title`, `school`, `subject`, `exam_type`, `grade`, `semester`, `academic_year`, `exam_date`, `duration_minutes`).
+     - Khung thông tin thí sinh (`student_name`, `student_id`, `student_class` theo tỷ lệ `2.1fr : 1.1fr : 0.6fr`) — mặc định tắt trong chế độ OMR.
+     - Bảng ghi đáp án thủ công (`written_boxes`): lưới 10 cột, chia tầng động `ceil(N / 10)` theo số câu của đề.
+     - Tài liệu giáo viên đi kèm (`documents`: `answer_key`, `solutions`).
+   - **Xem trước bản PDF đại diện:** Mặc định mã `101` (hoặc mã công khai đầu tiên nếu thiếu `101`, không dropdown chọn mã); ở chế độ OMR cho phép chuyển tab xem giữa đề thi đại diện và phiếu OMR độc lập `omr_sheet.pdf` (`ext03-omr-a4-v2`).
+   - **Gói tài liệu sẽ tải & Nút tải chính:** Tách rõ nhóm *Phát cho thí sinh* và *Dành riêng cho giáo viên* ngay phía trên nút tạo/tải gói ZIP.
+   - **Tải định dạng khác (thu gọn):** XeLaTeX (`.tex`), Markdown (`.md`) giữ bố cục chuẩn MVP, và tải bảng đáp án riêng (`CSV` / `JSON`).
+2. **Cơ chế khôi phục sau Reload (F5), Replay `F113-02` & State Machine (`exportController.js`):**
+   - Lưu `{session_id, packaging_key, identity_kind, effective_config, selectedConfig}` trong `sessionStorage` theo `accountKey:sessionId`.
+   - Áp dụng đúng bảng replay `F113-02`: `legacy_default` / `ext_default` replay bằng `POST /export` **không gửi body**; `configured` gửi kèm `effective_config`.
+   - Polling trạng thái `preparing` mỗi 2s, tự hủy khi unmount/đổi phiên/đổi tài khoản, bắt đầy đủ mã lỗi `401/403/404/409/422/423/503/504` và các mã lỗi `ERR_EXPORT_*`.
+3. **Tải đáp án riêng biệt (CSV / JSON):**
+   - Tích hợp `GET /api/sessions/{id}/answer-key` độc lập với gói ZIP.
 
 ---
 
@@ -33,27 +36,16 @@
 
 | ID Input | Bên giao → Bên nhận | Nội dung yêu cầu | Trạng thái hiện tại |
 |---|---|---|---|
-| **I-EXT-05** | Đạt (`@Thanhdat3010`) → Bội Anh (`@htbaax`) | Contract API đóng gói xuất bản & tải đáp án riêng. | **Accepted** trên PR #113; Chờ Đạt ghim fixture synthetic mẫu JSON/CSV vào docs. |
-| **I-EXT-04** | Đạt (`@Thanhdat3010`) → Bội Anh (`@htbaax`) | Bàn giao file PDF mẫu OMR (TNMaker) khi backend hoàn tất để in test. | **Pending** (Chờ backend Đạt sẵn sàng); UI Export tạm khóa `omr_bubbles`. |
-| **I-EXT-05-ROUTING** | Hùng (`@benalexx007`) → Bội Anh (`@htbaax`) | Xác nhận route điều hướng từ Bank/Finalize sang Export là `/sessions/:id/export`. | **Chờ Hùng xác nhận** trên Draft PR này. |
-| **I-EXT-02-SNAP** | Quỳnh (`@nhatquynh1107`) → Bội Anh (`@htbaax`) | Đảm bảo snapshot phiên đã duyệt trả về đúng danh sách mã công khai `public_version_code` (101, 102...). | **Decided** ở PR #114; Chờ migration DB. |
+| **I-EXT-05** | Đạt (`@Thanhdat3010`) → Bội Anh (`@htbaax`) | Contract API đóng gói xuất bản, `documents`, và tải đáp án riêng. | **Accepted** tại PR #113; Chờ revision bổ sung `documents` & route G5 từ Đạt. |
+| **I-EXT-04** | Đạt (`@Thanhdat3010`) & Duy (`@johannguyen015`) → Bội Anh (`@htbaax`) | Mẫu phiếu OMR độc lập `ext03-omr-a4-v2` (PR #135/#136 đã merge) và bộ đọc web (PR #123 đủ approve). | **Đang chờ nghiệm thu in/tô/scan thật** với `#123`; UI giữ khóa `omr_bubbles`. |
+| **I-EXT-05-ROUTING** | Hùng (`@benalexx007`) → Bội Anh (`@htbaax`) | Điều hướng từ Bank/Finalize sang `/session/:sessionId/export`. | **Đã tích hợp route** trên `App.jsx` (#128). |
+| **I-EXT-02-SNAP** | Quỳnh (`@nhatquynh1107`) → Bội Anh (`@htbaax`) | Snapshot phiên đã duyệt trả về `public_version_code` (`101`, `102`…). | **Merged** ở PR #114 & #118. |
 
 ---
 
 ## 3. Thứ tự triển khai Code & Kiểm thử đa tầng
 
-- **Phase 1: Controller & Service Adapter**
-  - Mở rộng [exportService.js](../../frontend/src/services/exportService.js) (gửi config, nhận packaging key, tải đáp án riêng).
-  - Cập nhật State Machine [exportController.js](../../frontend/src/features/export/exportController.js) (quản lý 3 nhánh identity, lưu `sessionStorage`, bắt lỗi `422/404/409`).
-  - Viết 100% unit tests trong [exportController.test.js](../../frontend/src/features/export/exportController.test.js).
-- **Phase 2: Giao diện Form tùy chọn & Preview**
-  - Cập nhật [SessionExportPage.jsx](../../frontend/src/features/export/SessionExportPage.jsx) (Form 3 khối, preview `written_boxes`, cụm nút tải đáp án riêng, khóa `omr_bubbles`).
-  - Viết component tests trong [SessionExportPage.test.js](../../frontend/src/features/export/SessionExportPage.test.js).
-- **Phase 3: Tích hợp Handoff & Resilience**
-  - Đấu nối URL với Hùng từ Bank sang Export.
-  - Test F5 reload ở mọi trạng thái và test chuyển phiên A $\rightarrow$ B $\rightarrow$ A.
-- **Phase 4: Đối soát bản in thực tế OMR (ca A18)**
-  - In giấy A4 thật và test quét qua app TNMaker khi Đạt bàn giao PDF.
-- **Phase 5: Full Quality Gates**
-  - 621+ test suite hiện có + test mới PASS 100%.
-  - `npm run lint` 0 lỗi, `npm run build` thành công.
+- **Phase 1: Controller & Service Adapter** — Mở rộng [exportService.js](../../frontend/src/services/exportService.js) (hỗ trợ body `undefined` khi replay, nhận `documents` khi G5 mở) và [exportController.js](../../frontend/src/features/export/exportController.js) (`replayExport()` theo `F113-02`, `selectedDocuments`, `startOtherFormatExport`).
+- **Phase 2: Giao diện 6 bước Preview-First** — Triển khai [ExamPdfPreview.jsx](../../frontend/src/features/export/ExamPdfPreview.jsx) và [SessionExportPage.jsx](../../frontend/src/features/export/SessionExportPage.jsx) theo đúng mẫu đã chốt.
+- **Phase 3: Bộ kiểm thử 3 tầng** — Unit/component tests ([exportService.test.js](../../frontend/src/services/exportService.test.js), [exportController.test.js](../../frontend/src/features/export/exportController.test.js), [SessionExportPage.test.js](../../frontend/src/features/export/SessionExportPage.test.js)), lint/build/diff-check, và smoke test trực quan trên trình duyệt local.
+- **Phase 4: Nối G5 & Đối soát bản in OMR thật (`I-EXT-04`)** — In A4 100% `omr_sheet.pdf`, tô 3 mã `101`–`103` và chấm thử qua bộ đọc web `#123` để mở khóa chế độ OMR.

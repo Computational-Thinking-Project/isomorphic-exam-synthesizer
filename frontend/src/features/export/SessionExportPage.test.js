@@ -14,6 +14,7 @@ register('../../test-loader.mjs', import.meta.url);
 register('../../services/test-support/auth-loader.js', import.meta.url);
 const { api } = await import('../../services/api.js');
 const { default: SessionExportPage } = await import('./SessionExportPage.jsx');
+const { DEFAULT_EXPORT_CONFIG } = await import('./exportController.js');
 
 function findButtons(root, text) {
   const buttons = [];
@@ -69,6 +70,9 @@ async function mountExportPage(props, initialPath = '/session/s1/export') {
 }
 
 beforeEach(() => {
+  if (typeof window !== 'undefined' && window.sessionStorage) {
+    window.sessionStorage.clear();
+  }
   useAuthStore.getState().setSession({ user: { id: 'account-a' }, access_token: 'token-a' });
   useAuthStore.getState().setProfile(
     { id: 'account-a', email: 'teacher@example.test' },
@@ -118,6 +122,51 @@ test('SessionExportPage chặn phiên chưa approved/exported', async () => {
   await view.unmount();
 });
 
+test('SessionExportPage: giao diện mặc định Preview-First chọn mã 101 (hoặc fallback mã đầu tiên), không dropdown mã đề và thu gọn Tùy chỉnh', async () => {
+  const viewDefault = await mountExportPage({
+    loadSession: async () => ({
+      id: 's-rep-101',
+      title: 'Đề kiểm tra Giữa kỳ 1',
+      school: null,
+      subject: '',
+      grade: null,
+      status: 'approved',
+      public_version_codes: ['102', '101', '103'],
+    }),
+    getStatus: async () => ({ status: 'idle' }),
+  });
+
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  assert.match(viewDefault.container.textContent, /Xem trước bản PDF đại diện · Mã đề 101/);
+  assert.equal(viewDefault.container.querySelector('select'), null, 'Không có dropdown chọn mã đề ở màn mặc định');
+  assert.ok(!viewDefault.container.textContent.includes('Chưa ghi'));
+  assert.ok(!viewDefault.container.textContent.includes('null'));
+  assert.equal(viewDefault.container.querySelector('[data-testid="preset-select-all"]'), null, 'Khối Tùy chỉnh mặc định đóng gọn');
+  assert.equal(viewDefault.container.querySelector('[data-testid="download-answer-key-csv"]'), null, 'Tải định dạng khác mặc định đóng gọn');
+  await viewDefault.unmount();
+
+  // Fallback sang mã công khai đầu tiên nếu lượt không có mã 101
+  const viewFallback = await mountExportPage({
+    loadSession: async () => ({
+      id: 's-rep-205',
+      title: 'Đề kiểm tra Cuối kỳ',
+      status: 'approved',
+      public_version_codes: ['205', '206'],
+    }),
+    getStatus: async () => ({ status: 'idle' }),
+  });
+
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  assert.match(viewFallback.container.textContent, /Xem trước bản PDF đại diện · Mã đề 205/);
+  assert.match(viewFallback.container.textContent, /MÃ ĐỀ THI: 205/);
+  await viewFallback.unmount();
+});
 
 test('SessionExportPage cho phép tạo gói ZIP và tải xuống khi đã nối adapter', async () => {
   let statusCalls = 0;
@@ -155,7 +204,7 @@ test('SessionExportPage cho phép tạo gói ZIP và tải xuống khi đã nố
   assert.equal(statusCalls, 1);
   assert.equal(exportCalls, 0);
 
-  const exportBtn = findButtons(view.container, 'Tạo gói ZIP')[0];
+  const exportBtn = view.container.querySelector('[data-testid="primary-export-btn"]');
   assert.ok(exportBtn);
 
   await act(async () => {
@@ -245,12 +294,11 @@ test('SessionExportPage chạy trọn luồng qua exportService mặc định v�
   const view = await mountExportPage({
     openDownload: (url, filename) => opened.push({ url, filename }),
   });
-  // Đợi getSessionDetail -> getExportStatus hoàn tất
   await act(async () => {
     await new Promise((r) => setTimeout(r, 10));
   });
 
-  const exportBtn = findButtons(view.container, 'Tạo gói ZIP')[0];
+  const exportBtn = view.container.querySelector('[data-testid="primary-export-btn"]');
   assert.ok(exportBtn);
   await act(async () => {
     exportBtn.click();
@@ -274,11 +322,7 @@ test('SessionExportPage chạy trọn luồng qua exportService mặc định v�
     ],
   );
   assert.deepEqual(JSON.parse(requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export').data), {
-    config: {
-      visible_fields: ['title', 'student_name', 'student_id', 'student_class'],
-      answer_sheet: 'none',
-      formats: ['pdf'],
-    },
+    config: DEFAULT_EXPORT_CONFIG,
   });
   const downloadReq = requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export/download-url');
   assert.equal(downloadReq.data, undefined);
@@ -290,7 +334,7 @@ test('SessionExportPage chạy trọn luồng qua exportService mặc định v�
   await view.unmount();
 });
 
-test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, cấu trúc tài liệu, dung lượng ZIP và không rò rỉ signed URL', async () => {
+test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, danh sách tài liệu, dung lượng ZIP và không rò rỉ signed URL', async () => {
   const signedUrl = 'https://storage.example.test/signed/exam_bundle_special.zip?token=secret-sig';
   const opened = [];
   const view = await mountExportPage(
@@ -302,7 +346,7 @@ test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, c�
         grade: 10,
         status: 'exported',
         question_count: 10,
-        variant_count: 4,
+        public_version_codes: ['101', '102'],
       }),
       getStatus: async () => ({
         status: 'ready',
@@ -324,7 +368,7 @@ test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, c�
   });
 
   const textBeforeDownload = view.container.textContent;
-  assert.ok(textBeforeDownload.includes('Bước 3/3 · Xuất đề & Tải gói ZIP'));
+  assert.ok(textBeforeDownload.includes('Bước 3/3 · Xuất đề & In ấn'));
   assert.ok(textBeforeDownload.includes('Đã xuất gói đề'));
   assert.ok(textBeforeDownload.includes('5.0 KB'));
   assert.ok(!textBeforeDownload.includes(signedUrl), 'Không được lộ signed URL trực tiếp trong DOM');
@@ -333,17 +377,14 @@ test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, c�
   assert.ok(previewLink, 'Phải có link quay lại Stage 3 Preview');
   assert.equal(previewLink.getAttribute('href'), '/session/sess%20with%2F1/stage3/preview');
 
-  const docInfo = view.container.querySelector('[data-testid="document-structure-info"]') || view.container.querySelector('[data-testid="zip-structure-info"]');
-  assert.ok(docInfo, 'Phải hiển thị hộp thông tin cấu trúc tài liệu');
-  assert.ok(docInfo.textContent.includes('pdf/exam_<mã>.pdf'));
-  assert.ok(docInfo.textContent.includes('latex/exam_<mã>.tex'));
-  assert.ok(docInfo.textContent.includes('markdown/exam_<mã>.md'));
+  const docList = view.container.querySelector('[data-testid="output-documents-list"]');
+  assert.ok(docList, 'Phải hiển thị danh sách tài liệu đầu ra tách thí sinh / giáo viên');
+  assert.ok(docList.textContent.includes('exam_101.pdf'));
+  assert.ok(docList.textContent.includes('answer_key.pdf'));
+  assert.ok(docList.textContent.includes('solutions.pdf'));
 
   assert.ok(findButtons(view.container, 'Tải gói ZIP').length > 0);
-  assert.ok(findButtons(view.container, 'Tải đáp án (CSV)').length > 0);
-  assert.ok(findButtons(view.container, 'Tải đáp án (JSON)').length > 0);
   assert.ok(findButtons(view.container, 'Làm mới trạng thái').length > 0);
-  assert.ok(findButtons(view.container, 'Khôi phục mặc định').length > 0);
 
   const downloadBtn = findButtons(view.container, 'Tải gói ZIP')[0];
   assert.ok(downloadBtn);
@@ -358,27 +399,18 @@ test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, c�
   await view.unmount();
 });
 
-test('SessionExportPage: pha failed cho phép Thử đóng gói lại và chuyển sang sẵn sàng tải khi retry thành công', async () => {
-  let startCalls = 0;
-  const view = await mountExportPage({
-    loadSession: async () => ({
-      id: 's1',
-      title: 'Đề cuối kỳ',
-      subject: 'Toán',
-      grade: 11,
-      status: 'approved',
-    }),
+test('SessionExportPage: pha failed thực hiện replay F113-02 đúng (không body với ext_default, có body với configured)', async () => {
+  const triggered = [];
+  const viewExt = await mountExportPage({
+    loadSession: async () => ({ id: 's1', title: 'Đề cuối kỳ', subject: 'Toán', grade: 11, status: 'approved' }),
     getStatus: async () => ({
       status: 'failed',
+      identity_kind: 'ext_default',
       error_code: 'ERR_EXPORT_BUILD_FAILED',
     }),
-    triggerExport: async () => {
-      startCalls += 1;
-      return {
-        status: 'ready',
-        filename: 'exam_bundle_retry.zip',
-        size_bytes: 2048,
-      };
+    triggerExport: async (id, config) => {
+      triggered.push({ id, config });
+      return { status: 'ready', filename: 'exam_bundle_retry.zip', size_bytes: 2048 };
     },
   });
 
@@ -386,21 +418,41 @@ test('SessionExportPage: pha failed cho phép Thử đóng gói lại và chuy�
     await new Promise((r) => setTimeout(r, 10));
   });
 
-  assert.ok(view.container.textContent.includes('Quá trình đóng gói đề thi gặp lỗi. Bạn có thể bấm thử đóng gói lại.'));
-  const retryBtn = findButtons(view.container, 'Thử đóng gói lại')[0];
-  assert.ok(retryBtn, 'Phải hiển thị nút Thử đóng gói lại khi export failed');
-
+  const retryBtn = findButtons(viewExt.container, 'Thử đóng gói lại')[0];
+  assert.ok(retryBtn);
   await act(async () => {
     retryBtn.click();
     await Promise.resolve();
   });
+  assert.equal(triggered[0].config, undefined, 'ext_default phải replay không body');
+  assert.ok(viewExt.container.textContent.includes('exam_bundle_retry.zip'));
+  await viewExt.unmount();
 
-  assert.equal(startCalls, 1);
-  assert.ok(view.container.textContent.includes('exam_bundle_retry.zip'));
-  assert.ok(view.container.textContent.includes('2.0 KB'));
-  assert.ok(findButtons(view.container, 'Tải gói ZIP').length > 0);
+  const savedCfg = { visible_fields: ['title'], answer_sheet: 'written_boxes', formats: ['pdf'] };
+  const viewConf = await mountExportPage({
+    loadSession: async () => ({ id: 's2', title: 'Đề tùy chỉnh', status: 'approved' }),
+    getStatus: async () => ({
+      status: 'failed',
+      identity_kind: 'configured',
+      effective_config: savedCfg,
+      error_code: 'ERR_EXPORT_BUILD_FAILED',
+    }),
+    triggerExport: async (id, config) => {
+      triggered.push({ id, config });
+      return { status: 'ready', filename: 'exam_bundle_conf.zip', size_bytes: 2048 };
+    },
+  });
 
-  await view.unmount();
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  const retryConfBtn = findButtons(viewConf.container, 'Thử đóng gói lại')[0];
+  await act(async () => {
+    retryConfBtn.click();
+    await Promise.resolve();
+  });
+  assert.deepEqual(triggered[1].config, savedCfg, 'configured phải replay kèm effectiveConfig');
+  await viewConf.unmount();
 });
 
 test('SessionExportPage prepares approved documents and lists direct PDF downloads', async () => {
@@ -408,8 +460,13 @@ test('SessionExportPage prepares approved documents and lists direct PDF downloa
   const calls = [];
   api.defaults.adapter = async (config) => {
     calls.push(config);
-    return { status: 200, statusText: 'OK', config, headers: {},
-      data: { files: [{ filename: 'exam_101.pdf', size_bytes: 100 }] } };
+    return {
+      status: 200,
+      statusText: 'OK',
+      config,
+      headers: {},
+      data: { files: [{ filename: 'exam_101.pdf', size_bytes: 100 }] },
+    };
   };
   const view = await mountExportPage({
     loadSession: async () => ({ id: 's1', title: 'Đề HK1', status: 'approved' }),
@@ -420,7 +477,7 @@ test('SessionExportPage prepares approved documents and lists direct PDF downloa
     },
   });
   await act(async () => {
-    findButtons(view.container, 'Chuẩn bị tài liệu')[0].click();
+    view.container.querySelector('[data-testid="primary-export-btn"]').click();
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
   assert.equal(starts, 1);
@@ -441,98 +498,134 @@ test('SessionExportPage shows a recoverable document listing failure', async () 
   await view.unmount();
 });
 
-test('SessionExportPage: form tùy chọn cấu hình cho phép chọn ô điền A/B/C/D và hiển thị written-boxes-preview', async () => {
-  let exportedConfig = null;
-  const view = await mountExportPage({
-    loadSession: async () => ({
-      id: 's1',
-      title: 'Đề Toán 12',
-      subject: 'Toán',
-      grade: 12,
-      status: 'approved',
-    }),
-    getStatus: async () => ({ status: 'idle' }),
-    triggerExport: async (id, config) => {
-      exportedConfig = config;
-      return {
-        status: 'ready',
-        filename: 'exam_boxes.zip',
-        packaging_key: 'pkg_boxes_1',
-        identity_kind: 'configured',
-      };
-    },
-    issueDownloadUrl: async () => ({
-      url: 'https://storage.example.test/boxes.zip',
-      filename: 'exam_boxes.zip',
-    }),
-  });
+test('SessionExportPage: mở Tùy chỉnh, test Chọn tất cả / Bỏ chọn nhanh, tài liệu giáo viên và khung written_boxes động theo số câu (10, 13, 20, 50)', async () => {
+  for (const qCount of [10, 13, 20, 50]) {
+    let exportedConfig = null;
+    const view = await mountExportPage({
+      loadSession: async () => ({
+        id: `s-q${qCount}`,
+        title: `Đề ${qCount} câu`,
+        school: 'THPT Chuyên',
+        subject: 'Toán',
+        grade: 12,
+        question_count: qCount,
+        status: 'approved',
+      }),
+      getStatus: async () => ({ status: 'idle' }),
+      triggerExport: async (id, config) => {
+        exportedConfig = config;
+        return { status: 'ready', filename: `exam_q${qCount}.zip`, identity_kind: 'configured' };
+      },
+    });
 
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 10));
-  });
+    await act(async () => {
+      await Promise.resolve();
+    });
 
-  // Ban đầu answer_sheet là none -> chưa hiển thị preview written_boxes
-  assert.equal(view.container.querySelector('[data-testid="written-boxes-preview"]'), null);
+    // Mở khối Tùy chỉnh
+    await act(async () => {
+      view.container.querySelector('[data-testid="toggle-custom-panel"]').click();
+      await Promise.resolve();
+    });
 
-  // Tìm radio Ô điền A/B/C/D
-  const writtenRadio = view.container.querySelector('[data-testid="radio-sheet-written"]');
-  assert.ok(writtenRadio, 'Phải có radio Ô điền A/B/C/D');
+    // Bật bảng ô điền A/B/C/D
+    const writtenCb = view.container.querySelector('[data-testid="toggle-written-boxes"]');
+    assert.ok(writtenCb);
+    const expectedTiers = Math.ceil(qCount / 10);
+    assert.ok(view.container.textContent.includes(`${expectedTiers} tầng theo đề ${qCount} câu`));
 
-  await act(async () => {
-    writtenRadio.click();
-    await Promise.resolve();
-  });
+    await act(async () => {
+      writtenCb.click();
+      await Promise.resolve();
+    });
 
-  // Sau khi click -> written-boxes-preview xuất hiện
-  const preview = view.container.querySelector('[data-testid="written-boxes-preview"]');
-  assert.ok(preview, 'Phải hiển thị written-boxes-preview khi chọn ô điền A/B/C/D');
-  assert.ok(preview.textContent.includes('BẢNG ĐIỀN ĐÁP ÁN TRẮC NGHIỆM'));
-  assert.ok(preview.textContent.includes('Học sinh điền A, B, C hoặc D'));
+    const preview = view.container.querySelector('[data-testid="written-boxes-preview"]');
+    assert.ok(preview, `Phải hiển thị written-boxes-preview cho đề ${qCount} câu`);
+    assert.ok(preview.textContent.includes(String(qCount).padStart(2, '0')));
 
-  // Bấm Tạo gói ZIP
-  const exportBtn = findButtons(view.container, 'Tạo gói ZIP')[0];
-  assert.ok(exportBtn);
-  await act(async () => {
-    exportBtn.click();
-    await Promise.resolve();
-  });
+    if (qCount === 13) {
+      // Bấm Bỏ chọn nhanh và Chọn tất cả + tắt/bật answer_key/solutions
+      await act(async () => {
+        view.container.querySelector('[data-testid="preset-clear-all"]').click();
+        await Promise.resolve();
+      });
+      const sheet = view.container.querySelector('[data-testid="exam-pdf-sheet"]');
+      assert.ok(!sheet.textContent.includes('THPT CHUYÊN'));
+      assert.ok(sheet.textContent.includes('MÃ ĐỀ THI: 101'));
 
-  assert.ok(exportedConfig);
-  assert.equal(exportedConfig.answer_sheet, 'written_boxes');
+      await act(async () => {
+        view.container.querySelector('[data-testid="preset-select-all"]').click();
+        view.container.querySelector('[data-testid="toggle-doc-solutions"]').click();
+        await Promise.resolve();
+      });
+      const docList = view.container.querySelector('[data-testid="output-documents-list"]');
+      assert.ok(docList.textContent.includes('answer_key.pdf'));
+      assert.ok(!docList.textContent.includes('solutions.pdf'));
 
-  await view.unmount();
+      await act(async () => {
+        view.container.querySelector('[data-testid="primary-export-btn"]').click();
+        await Promise.resolve();
+      });
+      assert.equal(exportedConfig.answer_sheet, 'written_boxes');
+    }
+
+    await view.unmount();
+  }
 });
 
-test('SessionExportPage: tùy chọn OMR bị khóa (disabled) kèm ghi chú kiểm định mẫu in thực tế', async () => {
+test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-a4-v2, ẩn khung thí sinh trên đề và khóa nút xuất theo I-EXT-04', async () => {
   const view = await mountExportPage({
     loadSession: async () => ({
-      id: 's1',
+      id: 's-omr',
       title: 'Đề Vật Lý 11',
       subject: 'Vật Lý',
       grade: 11,
+      question_count: 15,
+      public_version_codes: ['101', '102'],
       status: 'approved',
     }),
     getStatus: async () => ({ status: 'idle' }),
-    triggerExport: async () => ({ status: 'ready', filename: 'exam.zip' }),
-    issueDownloadUrl: async () => ({ url: 'https://storage.test/exam.zip', filename: 'exam.zip' }),
+    triggerExport: async () => {
+      throw new Error('Must not call triggerExport while OMR is locked');
+    },
   });
 
   await act(async () => {
-    await new Promise((r) => setTimeout(r, 10));
+    await Promise.resolve();
   });
 
-  const omrRadio = view.container.querySelector('[data-testid="radio-sheet-omr"]');
-  assert.ok(omrRadio, 'Phải có radio OMR');
-  assert.ok(omrRadio.disabled || omrRadio.getAttribute('disabled') !== null, 'Radio OMR phải có thuộc tính disabled');
-  assert.ok(view.container.textContent.includes('Đang kiểm định mẫu in'));
-  assert.ok(view.container.textContent.includes('Tô tròn OMR'));
+  await act(async () => {
+    view.container.querySelector('[data-testid="purpose-omr"]').click();
+    await Promise.resolve();
+  });
+
+  // Hiện phiếu tô OMR độc lập ext03-omr-a4-v2
+  const omrSheet = view.container.querySelector('[data-testid="omr-sheet-preview"]');
+  assert.ok(omrSheet, 'Phải hiển thị phiếu tô OMR độc lập');
+  assert.ok(omrSheet.textContent.includes('ext03-omr-a4-v2'));
+  assert.ok(omrSheet.textContent.includes('Số câu: 15'));
+
+  // Danh sách đầu ra có omr_sheet.pdf, nút tải bị khóa kèm thông báo I-EXT-04
+  assert.ok(view.container.querySelector('[data-testid="output-documents-list"]').textContent.includes('omr_sheet.pdf'));
+  assert.ok(view.container.querySelector('[data-testid="omr-lock-notice"]'));
+  const exportBtn = view.container.querySelector('[data-testid="primary-export-btn"]');
+  assert.ok(exportBtn.disabled || exportBtn.getAttribute('disabled') !== null);
+
+  // Chuyển tab sang Đề thi: không in khung thí sinh, có câu nhắc tô vào phiếu
+  await act(async () => {
+    view.container.querySelector('[data-testid="omr-tab-exam"]').click();
+    await Promise.resolve();
+  });
+  assert.equal(view.container.querySelector('[data-testid="student-box-preview"]'), null);
+  assert.ok(view.container.querySelector('[data-testid="exam-pdf-sheet"]').textContent.includes('Thí sinh tô đáp án vào phiếu'));
 
   await view.unmount();
 });
 
-test('SessionExportPage: tải riêng bảng đáp án CSV và JSON độc lập với gói ZIP', async () => {
+test('SessionExportPage: mở Tải định dạng khác hỗ trợ xuất .tex/.md và tải bảng đáp án CSV/JSON', async () => {
   const opened = [];
   const answerKeyCalls = [];
+  const exportedConfigs = [];
 
   const view = await mountExportPage({
     loadSession: async () => ({
@@ -543,8 +636,10 @@ test('SessionExportPage: tải riêng bảng đáp án CSV và JSON độc lập
       status: 'approved',
     }),
     getStatus: async () => ({ status: 'idle' }),
-    triggerExport: async () => ({ status: 'ready', filename: 'exam.zip' }),
-    issueDownloadUrl: async () => ({ url: 'https://storage.test/exam.zip', filename: 'exam.zip' }),
+    triggerExport: async (id, config) => {
+      exportedConfigs.push(config);
+      return { status: 'preparing', identity_kind: 'configured' };
+    },
     fetchAnswerKey: async (id, opts) => {
       answerKeyCalls.push({ id, ...opts });
       if (opts.format === 'csv') return 'cau,dap_an\n1,A\n2,C';
@@ -554,39 +649,42 @@ test('SessionExportPage: tải riêng bảng đáp án CSV và JSON độc lập
   });
 
   await act(async () => {
-    await new Promise((r) => setTimeout(r, 10));
+    await Promise.resolve();
+  });
+
+  // Mở ngăn Tải định dạng khác
+  await act(async () => {
+    view.container.querySelector('[data-testid="toggle-other-formats"]').click();
+    await Promise.resolve();
   });
 
   // Tải CSV
-  const csvBtn = view.container.querySelector('[data-testid="download-answer-key-csv"]');
-  assert.ok(csvBtn, 'Phải có nút tải đáp án CSV');
   await act(async () => {
-    csvBtn.click();
+    view.container.querySelector('[data-testid="download-answer-key-csv"]').click();
     await Promise.resolve();
   });
-
-  assert.equal(answerKeyCalls.length, 1);
   assert.equal(answerKeyCalls[0].format, 'csv');
-  assert.equal(opened.length, 1);
   assert.equal(opened[0].filename, 'answer_key_s1_session.csv');
 
   // Tải JSON
-  const jsonBtn = view.container.querySelector('[data-testid="download-answer-key-json"]');
-  assert.ok(jsonBtn, 'Phải có nút tải đáp án JSON');
   await act(async () => {
-    jsonBtn.click();
+    view.container.querySelector('[data-testid="download-answer-key-json"]').click();
     await Promise.resolve();
   });
-
-  assert.equal(answerKeyCalls.length, 2);
   assert.equal(answerKeyCalls[1].format, 'json');
-  assert.equal(opened.length, 2);
   assert.equal(opened[1].filename, 'answer_key_s1_session.json');
+
+  // Xuất XeLaTeX (.tex) chỉ gửi formats: ['tex']
+  await act(async () => {
+    view.container.querySelector('[data-testid="export-other-tex"]').click();
+    await Promise.resolve();
+  });
+  assert.deepEqual(exportedConfigs[0], { formats: ['tex'] });
 
   await view.unmount();
 });
 
-test('SessionExportPage: hiển thị badge định danh gói (configured, ext_default)', async () => {
+test('SessionExportPage: hiển thị badge định danh gói (configured)', async () => {
   const view = await mountExportPage({
     loadSession: async () => ({
       id: 's_identity',
@@ -602,7 +700,7 @@ test('SessionExportPage: hiển thị badge định danh gói (configured, ext_d
   });
 
   await act(async () => {
-    await new Promise((r) => setTimeout(r, 10));
+    await Promise.resolve();
   });
 
   assert.ok(view.container.textContent.includes('Gói xuất tùy chỉnh'));

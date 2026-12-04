@@ -335,3 +335,33 @@ test('EXT-03: fetchAnswerKey gọi GET /sessions/:id/answer-key với đúng par
   assert.equal(data.public_version_code, '101');
   assert.equal(data.questions.length, 1);
 });
+
+test('EXT-03 F113-02: triggerExport gửi body undefined khi truyền null/undefined và gửi documents/formats khi có', async () => {
+  const seenBodies = [];
+  api.defaults.adapter = async (config) => {
+    seenBodies.push(config.data);
+    return response(config, readyPayload, 200);
+  };
+
+  await triggerExport('s1', null);
+  await triggerExport('s1', undefined);
+  await triggerExport('s1', { formats: ['tex'] });
+  await triggerExport('s1', {
+    visible_fields: ['title'],
+    answer_sheet: 'none',
+    formats: ['pdf'],
+    documents: ['exam', 'answer_key'],
+  });
+
+  assert.equal(seenBodies[0], undefined);
+  assert.equal(seenBodies[1], undefined);
+  assert.deepEqual(JSON.parse(seenBodies[2]), { config: { formats: ['tex'] } });
+  assert.deepEqual(JSON.parse(seenBodies[3]), {
+    config: {
+      visible_fields: ['title'],
+      answer_sheet: 'none',
+      formats: ['pdf'],
+      documents: ['exam', 'answer_key'],
+    },
+  });
+});

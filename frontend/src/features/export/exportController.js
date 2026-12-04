@@ -3,11 +3,39 @@ export const POLL_INTERVAL_MS = 2000;
 export const MAX_POLL_DURATION_MS = 120000;
 const URL_EXPIRY_BUFFER_MS = 5000;
 
+export const HEADER_VISIBLE_FIELDS = [
+  'title',
+  'school',
+  'subject',
+  'exam_type',
+  'grade',
+  'semester',
+  'academic_year',
+  'exam_date',
+  'duration_minutes',
+];
+
+export const STUDENT_VISIBLE_FIELDS = [
+  'student_name',
+  'student_id',
+  'student_class',
+];
+
+export const DEFAULT_DOCUMENTS = ['exam', 'answer_key', 'solutions'];
+
 export const DEFAULT_EXPORT_CONFIG = {
-  visible_fields: ['title', 'student_name', 'student_id', 'student_class'],
+  visible_fields: [...HEADER_VISIBLE_FIELDS, ...STUDENT_VISIBLE_FIELDS],
   answer_sheet: 'none',
   formats: ['pdf'],
 };
+
+function cloneDefaultConfig() {
+  return {
+    visible_fields: [...DEFAULT_EXPORT_CONFIG.visible_fields],
+    answer_sheet: DEFAULT_EXPORT_CONFIG.answer_sheet,
+    formats: [...DEFAULT_EXPORT_CONFIG.formats],
+  };
+}
 
 export function makeStorageKey(accountKey, sessionId) {
   const safeAccount = accountKey ? String(accountKey).trim() : 'anonymous';
@@ -27,6 +55,8 @@ function persistState(storage, accountKey, sessionId, data) {
         identityKind: data.identityKind ?? null,
         effectiveConfig: data.effectiveConfig ?? null,
         selectedConfig: data.selectedConfig ?? null,
+        selectedDocuments: data.selectedDocuments ?? null,
+        purpose: data.purpose ?? 'standard',
         updatedAt: Date.now(),
       })
     );
@@ -161,7 +191,9 @@ export function createExportController({
     detail: null,
     artifact: null,
     downloadGrant: null,
-    selectedConfig: { ...DEFAULT_EXPORT_CONFIG },
+    selectedConfig: cloneDefaultConfig(),
+    selectedDocuments: [...DEFAULT_DOCUMENTS],
+    purpose: 'standard',
     effectiveConfig: null,
     packagingKey: null,
     identityKind: null,
@@ -216,6 +248,17 @@ export function createExportController({
     && typeof issueDownloadUrl === 'function'
   );
 
+  const persistSnapshot = (sessionId = state.sessionId) => {
+    persistState(storage, state.accountKey, sessionId, {
+      packagingKey: state.packagingKey,
+      identityKind: state.identityKind,
+      effectiveConfig: state.effectiveConfig,
+      selectedConfig: state.selectedConfig,
+      selectedDocuments: state.selectedDocuments,
+      purpose: state.purpose,
+    });
+  };
+
   const applyStatusSnapshot = (sessionId, snapshot, { allowStartPoll = true } = {}) => {
     const statusValue = snapshot?.state ?? snapshot?.status;
     const packagingKey = snapshot?.packaging_key !== undefined ? snapshot.packaging_key : state.packagingKey;
@@ -237,12 +280,7 @@ export function createExportController({
         errorCode: null,
         busyAction: null,
       });
-      persistState(storage, state.accountKey, sessionId, {
-        packagingKey,
-        identityKind,
-        effectiveConfig,
-        selectedConfig: state.selectedConfig,
-      });
+      persistSnapshot(sessionId);
       return;
     }
     if (statusValue === 'preparing' || statusValue === 'pending') {
@@ -256,12 +294,7 @@ export function createExportController({
         errorCode: null,
         busyAction: null,
       });
-      persistState(storage, state.accountKey, sessionId, {
-        packagingKey,
-        identityKind,
-        effectiveConfig,
-        selectedConfig: state.selectedConfig,
-      });
+      persistSnapshot(sessionId);
       if (allowStartPoll) {
         startPolling(sessionId, packagingKey);
       }
@@ -369,6 +402,49 @@ export function createExportController({
     scheduleNext();
   };
 
+  const executeExport = async (configToSend) => {
+    if (
+      state.busyAction !== null
+      || !state.detail
+      || !EXPORTABLE_STATUSES.has(state.detail.status)
+      || !hasExportAdapters()
+      || state.phase === 'preparing'
+      || state.phase === 'error'
+    ) {
+      return;
+    }
+
+    const sessionId = state.sessionId;
+    const op = beginRequest();
+    publish({ busyAction: 'export', error: '', errorCode: null });
+
+    try {
+      const result = await triggerExport(sessionId, configToSend, { signal: op.signal });
+      if (!op.current()) return;
+      const rawStatus = result?.state ?? result?.status;
+      const normalizedStatus = rawStatus === 'pending' ? 'preparing' : (rawStatus || 'preparing');
+      applyStatusSnapshot(sessionId, { ...result, state: normalizedStatus, status: normalizedStatus });
+    } catch (cause) {
+      if (!op.current()) return;
+      const status = cause?.response?.status;
+      if (status === 503 || status === 504 || !status) {
+        publish({
+          phase: 'error',
+          busyAction: null,
+          error: formatExportError(cause, 'export'),
+          errorCode: extractErrorCode(cause),
+        });
+        return;
+      }
+      publish({
+        phase: 'failed',
+        busyAction: null,
+        error: formatExportError(cause, 'export'),
+        errorCode: extractErrorCode(cause),
+      });
+    }
+  };
+
   return {
     getSnapshot: () => state,
     subscribe(listener) {
@@ -390,27 +466,58 @@ export function createExportController({
         updated.formats = [...patch.formats];
       }
       publish({ selectedConfig: updated });
-      persistState(storage, state.accountKey, state.sessionId, {
-        packagingKey: state.packagingKey,
-        identityKind: state.identityKind,
-        effectiveConfig: state.effectiveConfig,
-        selectedConfig: updated,
+      persistSnapshot();
+    },
+
+    setDocuments(nextDocuments) {
+      if (!Array.isArray(nextDocuments)) return;
+      const filtered = ['exam', ...nextDocuments.filter((doc) => doc !== 'exam')];
+      publish({ selectedDocuments: Array.from(new Set(filtered)) });
+      persistSnapshot();
+    },
+
+    setPurpose(nextPurpose) {
+      if (nextPurpose !== 'standard' && nextPurpose !== 'omr') return;
+      const currentVisible = Array.isArray(state.selectedConfig.visible_fields)
+        ? state.selectedConfig.visible_fields
+        : [];
+      const studentSet = new Set(STUDENT_VISIBLE_FIELDS);
+      let nextVisible = currentVisible;
+      let nextAnswerSheet = state.selectedConfig.answer_sheet;
+      let nextDocuments = state.selectedDocuments.filter((doc) => doc !== 'omr_sheet');
+
+      if (nextPurpose === 'omr') {
+        nextVisible = currentVisible.filter((field) => !studentSet.has(field));
+        nextAnswerSheet = 'none';
+        nextDocuments = [...nextDocuments, 'omr_sheet'];
+      } else {
+        const hasStudent = currentVisible.some((field) => studentSet.has(field));
+        if (!hasStudent) {
+          nextVisible = [...currentVisible, ...STUDENT_VISIBLE_FIELDS];
+        }
+      }
+
+      const updatedConfig = {
+        ...state.selectedConfig,
+        visible_fields: nextVisible,
+        answer_sheet: nextAnswerSheet,
+      };
+      publish({
+        purpose: nextPurpose,
+        selectedConfig: updatedConfig,
+        selectedDocuments: nextDocuments,
       });
+      persistSnapshot();
     },
 
     resetConfig() {
-      const reset = {
-        ...DEFAULT_EXPORT_CONFIG,
-        visible_fields: [...DEFAULT_EXPORT_CONFIG.visible_fields],
-        formats: [...DEFAULT_EXPORT_CONFIG.formats],
-      };
-      publish({ selectedConfig: reset });
-      persistState(storage, state.accountKey, state.sessionId, {
-        packagingKey: state.packagingKey,
-        identityKind: state.identityKind,
-        effectiveConfig: state.effectiveConfig,
+      const reset = cloneDefaultConfig();
+      publish({
         selectedConfig: reset,
+        selectedDocuments: [...DEFAULT_DOCUMENTS],
+        purpose: 'standard',
       });
+      persistSnapshot();
     },
 
     async load(sessionId, { accountKey } = {}) {
@@ -431,8 +538,12 @@ export function createExportController({
       const identityKind = savedState?.identityKind || null;
       const effectiveConfig = savedState?.effectiveConfig || null;
       const selectedConfig = savedState?.selectedConfig
-        ? { ...DEFAULT_EXPORT_CONFIG, ...savedState.selectedConfig }
-        : { ...DEFAULT_EXPORT_CONFIG };
+        ? { ...cloneDefaultConfig(), ...savedState.selectedConfig }
+        : cloneDefaultConfig();
+      const selectedDocuments = Array.isArray(savedState?.selectedDocuments)
+        ? [...savedState.selectedDocuments]
+        : [...DEFAULT_DOCUMENTS];
+      const purpose = savedState?.purpose === 'omr' ? 'omr' : 'standard';
 
       publish({
         ...initialState,
@@ -443,6 +554,8 @@ export function createExportController({
         identityKind,
         effectiveConfig,
         selectedConfig,
+        selectedDocuments,
+        purpose,
         busyAction: 'load',
       });
 
@@ -506,47 +619,29 @@ export function createExportController({
     },
 
     async startExport(customConfig) {
-      if (
-        state.busyAction !== null
-        || !state.detail
-        || !EXPORTABLE_STATUSES.has(state.detail.status)
-        || !hasExportAdapters()
-        || state.phase === 'preparing'
-        || state.phase === 'error'
-      ) {
+      const configToUse = customConfig === null ? undefined : (customConfig || state.selectedConfig);
+      await executeExport(configToUse);
+    },
+
+    async replayExport() {
+      // F113-02: legacy_default / ext_default MUST replay with no body;
+      // only configured replays with the stored effectiveConfig.
+      if (state.identityKind === 'legacy_default' || state.identityKind === 'ext_default') {
+        await executeExport(undefined);
         return;
       }
-
-      const sessionId = state.sessionId;
-      const configToUse = customConfig || state.selectedConfig;
-      const op = beginRequest();
-      publish({ busyAction: 'export', error: '', errorCode: null });
-
-      try {
-        const result = await triggerExport(sessionId, configToUse, { signal: op.signal });
-        if (!op.current()) return;
-        const rawStatus = result?.state ?? result?.status;
-        const normalizedStatus = rawStatus === 'pending' ? 'preparing' : (rawStatus || 'preparing');
-        applyStatusSnapshot(sessionId, { ...result, state: normalizedStatus, status: normalizedStatus });
-      } catch (cause) {
-        if (!op.current()) return;
-        const status = cause?.response?.status;
-        if (status === 503 || status === 504 || !status) {
-          publish({
-            phase: 'error',
-            busyAction: null,
-            error: formatExportError(cause, 'export'),
-            errorCode: extractErrorCode(cause),
-          });
-          return;
-        }
-        publish({
-          phase: 'failed',
-          busyAction: null,
-          error: formatExportError(cause, 'export'),
-          errorCode: extractErrorCode(cause),
-        });
+      if (state.identityKind === 'configured') {
+        await executeExport(state.effectiveConfig || state.selectedConfig);
+        return;
       }
+      await executeExport(state.selectedConfig);
+    },
+
+    async startOtherFormatExport(format) {
+      if (format !== 'tex' && format !== 'md') return;
+      // Per I-EXT-05 / print_layout.py, non-PDF requests cannot customize PDF options;
+      // pass formats only so backend applies MVP layout cleanly without ERR_EXPORT_CONFIG_INVALID.
+      await executeExport({ formats: [format] });
     },
 
     async refreshStatus() {

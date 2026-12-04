@@ -545,3 +545,74 @@ test('mapping đầy đủ các mã lỗi nghiệp vụ EXT-03', () => {
   );
   assert.equal(errNotReady, 'Gói đề thi chưa sẵn sàng để tải. Vui lòng kiểm tra lại trạng thái đóng gói.');
 });
+
+test('F113-02: replayExport không gửi body cho legacy_default/ext_default và gửi effectiveConfig cho configured', async () => {
+  const rawCalls = [];
+  const makeReplaySetup = (identityKind, effectiveConfig = null) => setup({
+    getStatus: async () => ({
+      state: 'failed',
+      identity_kind: identityKind,
+      effective_config: effectiveConfig,
+      error_code: 'ERR_EXPORT_BUILD_FAILED',
+    }),
+    triggerExport: async (id, config) => {
+      rawCalls.push({ id, identityKind, config });
+      return { state: 'ready', filename: `replay_${identityKind}.zip`, identity_kind: identityKind };
+    },
+  });
+
+  const legacy = makeReplaySetup('legacy_default');
+  await legacy.controller.load('s1');
+  await legacy.controller.replayExport();
+
+  const extDef = makeReplaySetup('ext_default');
+  await extDef.controller.load('s1');
+  await extDef.controller.replayExport();
+
+  const configuredCfg = { visible_fields: ['title'], answer_sheet: 'written_boxes', formats: ['pdf'] };
+  const conf = makeReplaySetup('configured', configuredCfg);
+  await conf.controller.load('s1');
+  await conf.controller.replayExport();
+
+  assert.equal(rawCalls[0].config, undefined);
+  assert.equal(rawCalls[1].config, undefined);
+  assert.deepEqual(rawCalls[2].config, configuredCfg);
+});
+
+test('F135-06: setPurpose(omr/standard), setDocuments và startOtherFormatExport hoạt động chính xác', async () => {
+  const storage = createMockStorage();
+  const rawExports = [];
+  const { controller } = setup({
+    storage,
+    triggerExport: async (id, config) => {
+      rawExports.push({ id, config });
+      return { state: 'ready', filename: 'other.zip', size_bytes: 1200 };
+    },
+  });
+
+  await controller.load('s1', { accountKey: 'teacher_1' });
+  controller.setConfig({ answer_sheet: 'written_boxes' });
+
+  // Chuyển sang OMR: tự ẩn student fields, tắt written_boxes, thêm omr_sheet vào selectedDocuments
+  controller.setPurpose('omr');
+  let snap = controller.getSnapshot();
+  assert.equal(snap.purpose, 'omr');
+  assert.equal(snap.selectedConfig.answer_sheet, 'none');
+  assert.ok(!snap.selectedConfig.visible_fields.includes('student_name'));
+  assert.ok(snap.selectedDocuments.includes('omr_sheet'));
+
+  // Chuyển về standard: khôi phục student fields, bỏ omr_sheet
+  controller.setPurpose('standard');
+  snap = controller.getSnapshot();
+  assert.equal(snap.purpose, 'standard');
+  assert.ok(snap.selectedConfig.visible_fields.includes('student_name'));
+  assert.ok(!snap.selectedDocuments.includes('omr_sheet'));
+
+  // Bỏ bớt lời giải ở documents
+  controller.setDocuments(['answer_key']);
+  assert.deepEqual(controller.getSnapshot().selectedDocuments, ['exam', 'answer_key']);
+
+  // Tải định dạng khác (.tex / .md) chỉ gửi formats để không vi phạm non-PDF guard
+  await controller.startOtherFormatExport('tex');
+  assert.deepEqual(rawExports[0].config, { formats: ['tex'] });
+});
