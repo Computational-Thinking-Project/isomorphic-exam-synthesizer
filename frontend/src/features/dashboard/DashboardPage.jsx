@@ -4,7 +4,7 @@ import DashboardSessionCard from './DashboardSessionCard.jsx';
 
 const tabs = [['all', 'Tất cả'], ['draft', 'Đang chuẩn bị'], ['approved', 'Đã chốt'], ['exported', 'Đã xuất']];
 
-export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, openingSessionId = null,
+export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, openingSessionId = null,
   isCreating = false, activeTab = 'all', onTabChange, total = null, pagination, children, arrival, draftsOnly = false, onRefresh, renameStore }) {
   const [requestKey, setRequestKey] = useState(0);
   const [query, setQuery] = useState('');
@@ -78,7 +78,8 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             {status === 'success' && visible.length > 0 && <ul className="library-folios" aria-label="Danh sách bộ đề"
               style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>
               {visible.map((session) => <li key={session.id}><DashboardSessionCard session={session}
-                onOpen={onOpen} onClone={onClone} openingSessionId={openingSessionId} draftsOnly={draftsOnly} onRefresh={onRefresh}
+                onOpen={onOpen} onClone={onClone} onDelete={onDelete} deleting={deletingSessionId === session.id}
+                openingSessionId={openingSessionId} draftsOnly={draftsOnly} onRefresh={onRefresh}
                 renameController={draftsOnly ? renameStore?.entry(session.id) : undefined} /></li>)}
             </ul>}
           </div>

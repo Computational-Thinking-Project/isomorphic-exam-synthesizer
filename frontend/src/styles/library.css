@@ -50,6 +50,8 @@
 .library-open, .library-copy { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; background: transparent; color: #48443b; padding: 8px 4px; white-space: nowrap; }
 .library-copy { width: 34px; height: 34px; border-radius: 10px; color: #6f685b; }
 .library-copy:hover { background: #efe8d9; color: #1d1813; }
+.library-delete:not(:disabled):hover { color: var(--color-danger, #a12c24); }
+.library-copy:disabled { opacity: .5; cursor: not-allowed; }
 .library-open:hover { color: #304c9d; }
 .library-state { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 40px 24px; border: 1px solid #1d181312; border-radius: 18px; background: #fbf7ee; text-align: center; color: #48443b; }
 .library-state svg { color: #aa6627; }

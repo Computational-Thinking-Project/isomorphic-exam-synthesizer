@@ -80,6 +80,14 @@ export async function getSessionDetail(sessionId, { signal } = {}) {
     return data;
 }
 
+export async function deleteSession(sessionId, { signal } = {}) {
+    const id = typeof sessionId === 'string' ? sessionId.trim() : '';
+    if (!id || ['new', '.', '..'].includes(id.toLowerCase())) {
+        throw new Error('Phiên cần xóa không hợp lệ.');
+    }
+    await api.delete(`/sessions/${encodeURIComponent(id)}`, { signal, authReplay: false });
+}
+
 export async function listSessions({
     page = 1,
     pageSize = 20,

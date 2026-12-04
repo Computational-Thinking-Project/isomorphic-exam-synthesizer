@@ -8,6 +8,8 @@ import { auth } from '../../services/test-support/supabase.stub.js';
 
 ensureDomEnvironment();
 document.oninput = null;
+document.body = document.createElement('body');
+document.getElementById = (id) => document.body.querySelector(`#${id}`);
 
 const { createRoot } = await import('react-dom/client');
 const { MemoryRouter } = await import('react-router-dom');
@@ -49,11 +51,12 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     });
   });
 
-  async function mountDashboard(totalItems = 25, loadResponse, bankEnabled = false) {
+  async function mountDashboard(totalItems = 25, loadResponse, bankEnabled = false, mutate) {
     const container = document.createElement('div');
     const root = createRoot(container);
 
     api.defaults.adapter = async (config) => {
+      if (mutate && (config.method === 'delete' || config.url !== '/sessions')) return mutate(config);
       if (config.url?.includes('/sessions') && config.method === 'get') {
         const page = config.params?.page || 1;
         const pageSize = config.params?.page_size || 20;
@@ -155,6 +158,66 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       unmount,
     };
   }
+
+  it('cancels the modal, sends one DELETE for a reviewed draft and recovers from the last page', async () => {
+    let total = 21;
+    let writes = 0;
+    let complete;
+    const dashboard = await mountDashboard(21, (config) => {
+      const { page, page_size } = config.params;
+      const items = page === 2 && total === 21
+        ? [{ ...createSampleSession('last', 'Tiêu đề in'), display_name: 'Đề quản lý', status: 'reviewed' }]
+        : [];
+      return { config, status: 200, data: { page, page_size, total, items } };
+    }, true, async (config) => {
+      assert.equal(config.url, '/sessions/last');
+      writes += 1;
+      await new Promise((resolve) => { complete = resolve; });
+      total = 20;
+      return { config, status: 204 };
+    });
+    try {
+      await dashboard.clickNext();
+      const remove = dashboard.container.querySelector('button[aria-label="Xóa Đề quản lý"]');
+      const click = (node) => node.dispatchEvent({ type: 'click', bubbles: true });
+      const dialog = () => document.body.querySelector('[role="alertdialog"]');
+      await act(async () => click(remove));
+      assert.match(dialog().textContent, /Đề quản lý/);
+      await act(async () => click(dialog().querySelector('button')));
+      assert.equal(writes, 0);
+      await act(async () => click(remove));
+      await act(async () => {
+        const submit = dialog().querySelectorAll('button').at(-1);
+        click(submit);
+        click(submit);
+      });
+      assert.equal(writes, 1);
+      await act(async () => complete());
+      assert.equal(dialog(), null);
+      assert.match(dashboard.container.textContent, /Đã xóa đề nháp/);
+      assert.deepEqual(listCalls.map(({ page }) => page), [1, 2, 2, 1]);
+    } finally { await dashboard.unmount(); }
+  });
+
+  it('reconciles a lost DELETE response using detail and list reads', async () => {
+    const calls = [];
+    const draft = createSampleSession('draft', 'Đề nháp');
+    const dashboard = await mountDashboard(1, (config) => ({
+      config, status: 200, data: { ...config.params, total: calls.length ? 0 : 1, items: calls.length ? [] : [draft] },
+    }), false, async (config) => {
+      calls.push(config.method);
+      if (config.method === 'delete') throw new Error('timeout after commit');
+      throw Object.assign(new Error('missing'), { response: { status: 404 } });
+    });
+    try {
+      const click = (node) => node.dispatchEvent({ type: 'click', bubbles: true });
+      await act(async () => click(dashboard.container.querySelector('button[aria-label="Xóa Đề nháp"]')));
+      await act(async () => click(document.body.querySelector('[role="alertdialog"]').querySelectorAll('button').at(-1)));
+      assert.deepEqual(calls, ['delete', 'get']);
+      assert.match(dashboard.container.textContent, /Phiên đề không còn khả dụng/);
+      assert.equal(listCalls.length, 2);
+    } finally { await dashboard.unmount(); }
+  });
 
   it('Ẩn phân trang cho danh sách rỗng và một trang; chỉ có một CTA tạo bộ đề', async () => {
     for (const total of [0, 1, 20]) {
