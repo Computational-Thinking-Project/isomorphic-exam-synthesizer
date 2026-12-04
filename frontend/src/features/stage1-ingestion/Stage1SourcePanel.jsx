@@ -21,6 +21,7 @@ import { createPdfIngestIntentStore } from './pdfIngestIntent.js';
 import { createSourceIngestionController } from './sourceIngestion.js';
 import BlueprintStatusCard from './BlueprintStatusCard.jsx';
 import SourceQuestionPreview from './SourceQuestionPreview.jsx';
+import Stage1FlowStepper from './Stage1FlowStepper.jsx';
 import { readIncompleteError } from './stage1Errors.js';
 import IncompleteContentDialog from './IncompleteContentDialog.jsx';
 
@@ -471,11 +472,12 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
         {/* Right 8 columns: Paper Atelier manuscript reader */}
         <div
-          className={`source-reader-column md:col-span-8 min-h-0 z-10 ${
+          className={`source-reader-column source-reader-column--progress md:col-span-8 min-h-0 z-10 ${
             readOnly || mobileTab === 'preview' ? 'flex flex-col' : 'hidden md:flex md:flex-col'
           }`}
         >
-          <div className="source-reader flex min-h-[24rem] flex-col overflow-hidden">
+          <Stage1FlowStepper />
+          <div className="source-reader flex flex-col overflow-hidden">
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-[clamp(20px,2.4vw,34px)] py-3.5 border-b border-[#1d1813]/[0.07]">
               <div className="flex flex-wrap items-center gap-3 min-w-0">
                 <h2 className="m-0 text-[18px] font-bold tracking-[-0.01em] text-[#1d1813]">

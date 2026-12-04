@@ -69,6 +69,21 @@ function mount(id = 'session-a') {
   };
 }
 const button = (container, text) => container.querySelectorAll('button').find((el) => el.textContent === text);
+function assertPreparationStep(container) {
+  const progress = container.querySelector('ol[aria-label="Tiến trình tạo đề"]');
+  assert.ok(progress, 'source reader has a preparation progress indicator');
+  const steps = [...progress.querySelectorAll('li')];
+  assert.equal(steps.length, 3);
+  assert.deepEqual(steps.map(step => step.textContent), [
+    '01Chuẩn bị đề gốc', '02Cấu hình và tạo mã', '03Duyệt và sử dụng',
+  ]);
+  assert.equal(progress.querySelectorAll('[aria-current="step"]').length, 1);
+  assert.equal(steps[0].getAttribute('aria-current'), 'step');
+  assert.equal(progress.querySelectorAll('a, button, [tabindex]').length, 0,
+    'progress cannot bypass source confirmation or add a Tab stop');
+  const reader = container.querySelector('.source-reader');
+  assert.equal(progress.parentNode, reader.parentNode, 'progress is outside the reader card');
+}
 const input = (container, text) => {
   const textarea = container.querySelector('textarea');
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(textarea), 'value').set.call(textarea, text);
@@ -944,6 +959,7 @@ test('Stage 1 compact header preserves metadata, accessible input guidance, coun
   const app = mount();
   await app.render();
   assert.doesNotMatch(app.container.textContent, /Bước 1\/3|Bản nháp/);
+  assertPreparationStep(app.container);
   assert.ok(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'));
   assert.ok(app.container.querySelector('select[aria-label="Khối lớp"]'));
   await act(async () => button(app.container, 'Nhập trực tiếp').click());
@@ -1019,6 +1035,7 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
     const app = mount(confirmSessionId);
     await app.render();
     assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
+    assertPreparationStep(app.container);
     assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, expectedHeading);
     assert.equal(Boolean(button(app.container, 'Thử lại')), expectRetry, `Retry button state for ${status}`);
     const continueBtn = button(app.container, 'Tiếp tục cấu hình');
@@ -1309,6 +1326,7 @@ for (const { name, routeId, apiId } of confirmationIdCases) {
         });
         await act(async () => button(app.container, confirmLabel).click());
         assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
+        assertPreparationStep(app.container);
         assert.doesNotMatch(app.container.textContent, /Bản nháp/);
         assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
         assert.equal(app.container.querySelector('input[aria-label="Tên bộ đề"]'), null, 'confirmation closes an open title editor');
