@@ -52,7 +52,8 @@ test('dual gate waits 12.36 seconds, an open dialog and visibility; sends one ha
   document.hidden = true; await act(async () => document.dispatchEvent({ type: 'visibilitychange' }));
   await clock.advance(1000); assert.equal(calls, 0);
   document.hidden = false; await act(async () => document.dispatchEvent({ type: 'visibilitychange' }));
-  await clock.advance(360); assert.equal(calls, 1);
+  await clock.advance(219); assert.equal(calls, 0);
+  await clock.advance(1); assert.equal(calls, 1);
   await clock.advance(1000); assert.equal(calls, 1);
 });
 test('100 percent generating, partial and failed cannot auto handoff', async t => {

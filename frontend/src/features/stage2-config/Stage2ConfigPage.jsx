@@ -693,16 +693,18 @@ export default function Stage2ConfigPage({
   }
 
   const sessionVisit = sessionOpRef.current;
+  const currentRunKey = accountKey + ':' + sessionId + ':' + sessionVisit + ':' + runNonce;
   const handleCompleteRedirect = useCallback((options) => {
     if (activeSessionIdRef.current !== sessionId || currentAccountRef.current !== accountKey
       || sessionOpRef.current !== sessionVisit
       || !['generated', 'partial_generated'].includes(session?.status)) return;
     if (options?.automatic && session.status !== 'generated') return;
+    if (options?.automatic && options.runKey !== currentRunKey) return;
     // Reduced motion skips CSS animation but still transfers focus through the intent.
     const state = options?.automatic
-      ? prepareS05ReviewArrival(sessionId, accountKey, location.key) : null;
+      ? prepareS05ReviewArrival(sessionId, accountKey, location.key, { runKey: options.runKey, lease: options.lease }) : null;
     navigate(stage3Path(sessionId), { replace: Boolean(options?.automatic), state });
-  }, [navigate, sessionId, session?.status, accountKey, location.key, sessionVisit]);
+  }, [navigate, sessionId, session?.status, accountKey, location.key, sessionVisit, currentRunKey]);
 
   const handleRetryGeneration = useCallback(async () => {
     if (isRetryingGeneration || isPostStage2Locked) return;
@@ -963,7 +965,7 @@ export default function Stage2ConfigPage({
     totalSourceQuestions={session?.source_questions?.length || session?.blueprint_summary?.total_questions || null}
     progress={mergedProgress} questionStatuses={mergedStatuses} serverStatus={session?.status}
     generationMode={initialConfig?.generation_mode} config={initialConfig} automatic={automaticReview}
-    runKey={accountKey + ':' + sessionId + ':' + sessionOpRef.current + ':' + runNonce}
+    runKey={currentRunKey}
     warnings={sseState.warnings}
     connectionState={isConfirmedTerminalRun && session?.status === 'generated' ? 'completed' : sseState.connectionState}
     error={session?.status === 'generated' ? null : completionError || retryError || sseState.error || session?.generation_error_code || null}

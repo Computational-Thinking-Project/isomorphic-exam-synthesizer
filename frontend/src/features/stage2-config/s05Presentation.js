@@ -1,4 +1,4 @@
-export const S05_TIMING = Object.freeze({ running: 2400, complete: 720, hold: 3000, dots: 400, exit: 360 });
+export const S05_TIMING = Object.freeze({ running: 2400, complete: 720, hold: 3000, dots: 400, exit: 220 });
 export const S05_MINIMUM_MS = 3 * (S05_TIMING.running + S05_TIMING.complete) + S05_TIMING.hold;
 const AI_STEPS = [
   ['Đang phân tích cấu trúc', 'Đã phân tích cấu trúc'],

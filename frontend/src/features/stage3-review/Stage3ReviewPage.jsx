@@ -1,7 +1,9 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { Link, useParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuthStore } from '../auth/authStore.js';
-import { takeS05ReviewArrival } from '../stage2-config/s05ReviewArrival.js';
+import { consumeS05ReviewArrival } from '../stage2-config/s05ReviewArrival.js';
+import { useReviewArrival } from './arrival/useReviewArrival.js';
+import ReviewArrivalLayer from './arrival/ReviewArrivalLayer.jsx';
 import { exportPath, stage2Path, stage3PreviewPath } from '../../sessionPaths.js';
 import {
   AlertCircle,
@@ -216,14 +218,14 @@ export default function Stage3ReviewPage({
   const arrivalVisit = useRef(null);
   const arrivalInteracted = useRef(false);
   const arrivalFocused = useRef(false);
-  const [reviewArrival, setReviewArrival] = useState(false);
-  useEffect(() => {
+  const [reviewArrival, setReviewArrival] = useState(null);
+  useLayoutEffect(() => {
     const key = `${location.key}:${sessionId}:${accountKey}`;
     if (arrivalVisit.current === key) return;
     arrivalVisit.current = key;
     arrivalInteracted.current = false;
     arrivalFocused.current = false;
-    setReviewArrival(takeS05ReviewArrival(sessionId, accountKey, location.state, navigationType));
+    setReviewArrival(consumeS05ReviewArrival(sessionId, accountKey, location.state, navigationType));
   }, [location.key, location.state, sessionId, accountKey, navigationType]);
 
   const [session, setSession] = useState(null);
@@ -666,13 +668,24 @@ export default function Stage3ReviewPage({
     return isVariantApproved(selectedSolution?.variant, approvedVariantIds);
   }, [selectedSolution, approvedVariantIds]);
 
+  const currentArrival = reviewArrival?.sessionId === sessionId && reviewArrival?.accountKey === accountKey ? reviewArrival : null;
+  const arrival = useReviewArrival({ rootRef: workspaceRef,
+    visitKey: `${location.key}:${sessionId}:${accountKey}`,
+    requested: Boolean(currentArrival), ready: !isLoading && Boolean(session) && !activeRecovery,
+    blocked: Boolean(error || lockedDetail || reviewSyncRequired || session && session.status !== 'generated'),
+    lease: currentArrival?.lease });
+  const settleArrival = () => {
+    arrivalInteracted.current = true;
+    if (arrival.phase !== 'complete') arrival.settle();
+  };
+
   useEffect(() => {
-    if (!reviewArrival || isLoading || error || lockedDetail) return;
+    if (!currentArrival || isLoading || error || lockedDetail || arrival.phase === 'chrome') return;
     if (!arrivalInteracted.current && !arrivalFocused.current) {
-      workspaceRef.current?.querySelector(`[data-review-nav-q="${currentQuestionNo}"]`)?.focus();
+      workspaceRef.current?.querySelector(`[data-review-nav-q="${currentQuestionNo}"]`)?.focus({ preventScroll: true });
       arrivalFocused.current = true;
     }
-  }, [reviewArrival, isLoading, error, lockedDetail, currentQuestionNo]);
+  }, [currentArrival, isLoading, error, lockedDetail, currentQuestionNo, arrival.phase]);
 
 
 
@@ -824,9 +837,11 @@ export default function Stage3ReviewPage({
   </>;
 
   return (
-    <div ref={workspaceRef} className={`paper-ui stage3-review-workspace stage3-atelier${reviewArrival ? ' stage3-s05-arrival' : ''}`}
-      onPointerDownCapture={() => { arrivalInteracted.current = true; }}
-      onKeyDownCapture={() => { arrivalInteracted.current = true; }}>
+    <div ref={workspaceRef} className="paper-ui stage3-review-workspace stage3-atelier"
+      data-review-phase={arrival.phase} data-review-strategy={arrival.strategy ?? ''}
+      data-review-shells={arrival.shellsVisible ? 'true' : 'false'}
+      onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
+      <ReviewArrivalLayer lease={currentArrival?.lease} />
       <main className="stage3-shell">
       <Stage3ReviewHeader title={session?.title} badge={headerBadge} />
 
@@ -914,6 +929,7 @@ export default function Stage3ReviewPage({
         })} />}
 
       <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab}
+        paperReadable={arrival.paperReadable} mirrorReadable={arrival.mirrorReadable}
         contentKey={currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id || 'missing'}
         actions={mirrorActions} tabs={<>
 {Array.from({ length: numVersions }, (_, i) => i + 1).map((vIdx) => {
@@ -1118,7 +1134,7 @@ export default function Stage3ReviewPage({
       />}
 
       {/* Thanh trạng thái dưới cùng: Tiến độ duyệt & Nút Xem trước bộ đề (PREVIEW.html layout) */}
-      <footer className="stage3-footer">
+      <footer className="stage3-footer" data-review-chrome="bottom">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-highlight">

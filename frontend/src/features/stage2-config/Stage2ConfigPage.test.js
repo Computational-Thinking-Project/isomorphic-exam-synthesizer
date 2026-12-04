@@ -2664,4 +2664,6 @@ test('S05 reduced motion skips the wait but keeps a one-use focus handoff after 
   await clock.advance(0);
   assert.equal(h.getLocation(), '/session/s05-reduced/stage3');
   assert.ok(h.getState().s05ReviewArrival, 'Instant handoff must still carry the focus intent');
+  assert.match(h.getState().s05ReviewArrival.runKey, /s05-reduced/);
+  assert.equal(typeof h.getState().s05ReviewArrival.token, 'number');
 });

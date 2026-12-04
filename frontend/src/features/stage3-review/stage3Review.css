@@ -162,7 +162,3 @@
 @media (prefers-reduced-motion: reduce) {
   .stage3-reading-content { animation: none; }
 }
-
-.stage3-s05-arrival { animation: stage3-from-s05 440ms 80ms cubic-bezier(.22,1,.36,1) both; }
-@keyframes stage3-from-s05 { from { opacity: 0; transform: translateY(16px) scale(.992); } to { opacity: 1; transform: none; } }
-@media(prefers-reduced-motion: reduce) { .stage3-s05-arrival { animation: none; } }

@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createReviewArrivalController } from './reviewArrivalAnimation.js';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { ensureDomEnvironment } from '../../../test-support/domHarness.js';
+import { useReviewArrival } from './useReviewArrival.js';
 
 function harness() {
   let time=0,id=0;
@@ -40,5 +44,27 @@ test('cancel and real resize settle without callbacks from the old visit',async(
     else {h.win.innerWidth=1600;h.win.dispatchEvent(new Event('resize'));}
     const count=h.ticks.length;h.step(20000);h.controller.dispose();
     assert.equal(h.ticks.length,count);assert.equal(h.ends.length,1);assert.equal(h.jobs.size,0);
+  }
+});
+
+test('React hook retains the lease while snapshot loads, releases it on unmount and opens static fallback on error', async () => {
+  ensureDomEnvironment();
+  for (const blocked of [false,true]) {
+    let disposals=0;
+    const lease={dispose(){disposals++;}};
+    const container=document.createElement('div'),root=createRoot(container);
+    function Harness({blocked}) {
+      const rootRef=React.useRef(null);
+      const arrival=useReviewArrival({rootRef,visitKey:'A:account:run1',requested:true,ready:false,blocked,reduced:false,lease});
+      return React.createElement('main',{ref:rootRef,'data-phase':arrival.phase});
+    }
+    await act(async()=>root.render(React.createElement(React.StrictMode,null,React.createElement(Harness,{blocked:false}))));
+    assert.equal(disposals,0,'loading and StrictMode rehearsal must retain ownership');
+    if(blocked) {
+      await act(async()=>root.render(React.createElement(React.StrictMode,null,React.createElement(Harness,{blocked:true}))));
+      assert.ok(disposals>0);
+      assert.equal(container.querySelector('main').getAttribute('data-phase'),'complete');
+    }
+    await act(async()=>root.unmount());assert.ok(disposals>0);
   }
 });

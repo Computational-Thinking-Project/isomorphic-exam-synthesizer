@@ -17,7 +17,7 @@ export default function Stage3QuestionIndexBar({ items, activeQuestion, disabled
     nav.current?.querySelector(`[data-review-nav-q="${items[next].number}"]`)?.focus();
   }
   const activeIndex = items.findIndex(item => item.number === activeQuestion);
-  return <section className="stage3-controls" aria-label="Điều hướng mã đề và câu hỏi">
+  return <section className="stage3-controls" data-review-chrome="index" aria-label="Điều hướng mã đề và câu hỏi">
     <nav ref={nav} aria-label="Điều hướng câu hỏi" className="stage3-question-nav">
       {items.map((item, index) => <button key={item.number} type="button" data-review-nav-q={item.number}
         aria-current={item.number === activeQuestion ? 'true' : undefined}
