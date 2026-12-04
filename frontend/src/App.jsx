@@ -22,11 +22,14 @@ import {
   STAGE3_ROUTE,
   STAGE3_PREVIEW_ROUTE,
   EXPORT_ROUTE,
+  GRADING_ROUTE,
 } from './sessionPaths.js';
 import Stage3ReviewPage from './features/stage3-review/Stage3ReviewPage.jsx';
 import Stage3PreviewPage from './features/stage3-preview/Stage3PreviewPage.jsx';
 import ExtFinalizePage from './features/stage3-preview/ExtFinalizePage.jsx';
 import SessionExportPage from './features/export/SessionExportPage.jsx';
+import { pdfGradingEnabled } from './features/grading/gradingConfig.js';
+import GradingPage from './features/grading/GradingPage.jsx';
 import { getSupabase } from './services/supabase.js';
 import { classifyAuthError } from './services/authErrors.js';
 import LandingRoute from './features/entry/LandingRoute.jsx';
@@ -194,6 +197,7 @@ function SessionRoutes() {
           <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
             ? <ExtFinalizePage /> : <Stage3PreviewPage />} />
           <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
+          {pdfGradingEnabled && <Route path={GRADING_ROUTE} element={<GradingPage />} />}
         </Route>
 
         <Route path="*" element={<Navigate to="/login" replace />} />

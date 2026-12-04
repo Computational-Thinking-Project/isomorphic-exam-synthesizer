@@ -17,6 +17,17 @@
   the #139 UI. #124 depends on #122 landing first. Human review and final-head CI
   remain separate gates. No merge or gate activation is performed by this sync.
 
+### Subsequent dev advance (#123)
+
+- While final CI was completing, dev advanced to `e7a300a` with grading/OMR #123.
+  The second merge conflict was only the changelog; retain both histories.
+  App's grading route auto-merge preserves ProtectedRoute, the grading gate and
+  the default-off EXT Preview/Bank choices. Stage2 and its nine regression cases
+  are unchanged from `6f93f04`.
+- Rebuilt the Node22 test image for the new dependency lockfile: **933/933 tests**,
+  lint and no-env-file build passed, network disabled during checks. Existing
+  chunk-size warning remains. Independent review found no merge-specific blocker.
+  These checks do not change the pinned UI-10 or TASK-12 live baseline.
 ## M5 — F03 rename lifetime — 03/12/2026
 
 - F03 from [Quỳnh's review](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#discussion_r4785036800)

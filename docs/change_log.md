@@ -23,11 +23,35 @@ write cutover is still pending at #114 `d70e6ff`. The frontend gate
 cutover is verified. This change does not deploy migrations or enable an EXT writer.
 See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
 [Q05 handover request](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7258020750).
+## DEC-OMR-001 · API chấm phiếu theo snapshot đã duyệt
+
+Ngày 30/11/2026. Đề xuất đã triển khai trên Draft PR #123, chờ review.
+
+- **Ngữ cảnh.** Kiểm luồng chấm, duyệt và xuất CSV trước khi EXT-03 giao PDF mẫu.
+- **Quyết định.** Thêm GET/POST grading theo session, dùng nguồn đáp án của Export. Gửi JSON phiếu, trả kết quả theo trang và lỗi cần duyệt. Màn nhập JSON dùng trong môi trường phát triển.
+- **Phạm vi.** Backend grading, màn duyệt frontend và cấu trúc dữ liệu thay thế bằng đầu ra nhận diện ở giai đoạn sau. [Hợp đồng và cách thử](api/exam-grading.md)
+
+---
+
+## DEC-OMR-002 · Đọc PDF trên trình duyệt cho pilot #123
+
+Ngày 03/12/2026. Triển khai pilot cục bộ theo M2 của author, chờ review và nghiệm thu vật lý.
+
+- PDF.js 4.10.38 dựng ảnh từng trang. OpenCV.js 4.11.0 đọc geometry `ext03-omr-a4-v2` trong worker trình duyệt. Xem ảnh và hiệu chỉnh tại chỗ. API chấm chỉ nhận JSON theo hợp đồng hiện hành.
+- Pilot được bật trong Vite dev. Bản build chỉ mở màn PDF khi có `VITE_PDF_GRADING_PILOT=true`. Backend chỉ chấm lượt legacy có Bank link hợp lệ trong lúc chờ G3/G5.
+- Áp dụng cho màn chấm và điểm vào từ Export. Theo dõi bằng chứng và điều kiện I-EXT-04 trong M2. [Hợp đồng pilot](api/exam-grading.md#pilot-pdf-theo-mẫu-ext-03-v2) · [M2](tasks/automated-exam-grading.md)
+- Trên dev đã đồng bộ, bộ đọc chỉ warp vùng thanh định hướng khi thử bốn góc quay, sau đó warp toàn trang một lần nếu tìm được đúng một hướng. Đã tạo bộ 24 phiếu in từ renderer đã merge. Phát hành tiếp tục chờ nghiệm thu giấy và snapshot G3/G5. [Checkpoint M2](tasks/automated-exam-grading.md#bàn-giao-bộ-phiếu-in-từ-dev-đã-đồng-bộ)
+
+---
+
 ## Q-BANK-01 — Danh sách nháp và đổi tên Dashboard — 02/12/2026
 
 - Dashboard đọc danh sách nháp theo owner qua `GET /api/sessions?bucket=drafts`, lọc trước đếm và phân trang theo `created_at DESC, id DESC`. Tên quản lý lấy theo lượt, mặc định là title.
 - Đổi tên dùng PATCH metadata hiện có và giữ tiêu đề in, metadata và tên bộ nguồn. Bucket nháp dùng cờ EXT-04 hiện có. [Contract API](api/dashboard-drafts-contract.md) · [Quyết định trên #124](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416)
 - F133-01 bổ sung response trang rỗng với tổng chính xác cho bucket nháp khi lượt cuối của trang vừa bị xóa hoặc duyệt. [Contract phân trang](api/dashboard-drafts-contract.md#khi-trang-nháp-vượt-phạm-vi)
+
+---
+
 ## EXT-03 — OMR chấm trên web thay TNMaker — 03/12/2026
 
 - Nhóm đổi sang chấm phiếu trực tiếp trên web theo #123. EXT-03 thiết kế phiếu A4 `ext03-omr-a4-v2` (#135; 4 điểm định vị, 1 thanh định hướng, SBD 6 số, mã đề 3 số, tối đa 20 câu) và giao thông số JSON cho bộ đọc; `omr_bubbles` vẫn đóng tới khi có lượt in/tô/scan thật. [M2 EXT-03](tasks/EXT-03.md#9-cập-nhật-0312)

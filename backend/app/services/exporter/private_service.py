@@ -44,12 +44,16 @@ from .snapshot_builder import build_approved_snapshot
 from .snapshot_reader import ExportSnapshotReader
 
 
-def user_snapshot_loader(db: Client, *, provenance_db: Client | None = None) -> SnapshotLoader:
+def user_snapshot_loader(
+    db: Client, *, provenance_db: Client | None = None, require_legacy_round: bool = False
+) -> SnapshotLoader:
     """Keep content under user RLS; privileged reads only verify scoped provenance."""
 
     def load(session_id: str, owner_id: str) -> ApprovedExportSnapshot:
         return build_approved_snapshot(
-            ExportSnapshotReader(db, provenance_db=provenance_db).load_rows(session_id, owner_id)
+            ExportSnapshotReader(db, provenance_db=provenance_db).load_rows(
+                session_id, owner_id, require_legacy_round=require_legacy_round
+            )
         )
 
     return load
