@@ -1,5 +1,32 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## Stage2: làm rõ nút Xem đề gốc, đồng bộ thanh tiến độ và đơn giản badge — 04/12/2026
+
+Baseline `feat/integrate-ui-walkthrough-v2-stage2@cdc0b2e`. Đã triển khai 2 commit code/test local:
+C1 `399c17b` (`fix(stage2): give source navigation a paper button surface`) và C2 `a7f0696`
+(`refactor(stage2): align progress labels and simplify source badge`). Không sửa backend/API,
+prototype, motion hoặc dependency; chưa push/tạo PR.
+
+- **Nút "Xem đề gốc" (`.s04-header-back`):** thêm bề mặt pill `#FBF7EE`, viền nâu nhạt, chữ
+  `#1D1813`, padding `8px × 14px`, cao tối thiểu `36px` (đo thực `37.1px`), hover `#EFE8D9`, giữ
+  outline focus cobalt và trạng thái disabled rõ (`opacity: 0.55`, `cursor: not-allowed`).
+- **Thanh tiến độ S04 (`.s04-stepper`):** đồng bộ wording với Stage 1 trên một hàng: bước hoàn
+  thành check + `01` (`.s04-sr-only`) `Chuẩn bị đề gốc`, bước hiện tại (`aria-current="step"`) pill
+  espresso `02` `Cấu hình và tạo mã`, bước tiếp `03` `Duyệt và sử dụng` (`width: 24px`, không
+  xuống dòng). Vẫn giữ chỉ báo không tương tác.
+- **Badge nguồn (`.s04-source-pill`):** bỏ riêng phần `{summary.questions} câu đã xác nhận`
+  (`.s04-source-count`); giữ chấm cam, tên bộ đề + tooltip `title`. Thanh khối lượng, dialog xác
+  nhận và payload config giữ nguyên số câu thật.
+- **Kiểm tra:** targeted Stage 2 & route **85/85 PASS** (C1 & C2); candidate cuối full serial
+  `npm.cmd run test -- --test-concurrency=1` **839/839 PASS** (`0` fail/skip/cancel, `158,43s`) →
+  `eslint` PASS (`0` errors/warnings) → `vite build` PASS (`22,87s`, giữ chunk-size warning hiện
+  hành). Logs local lưu tại `scratch/s04-header-{tests,lint,build}.txt`.
+- **Native browser fixture (`3018`):** xem trực quan ở `1366×650`, `1440×915` và `1920×1080`
+  (xem [checklist config](../../frontend/tests/browser/config/README.md#stage2-header-button-stepper-wording-and-badge--04122026)):
+  nút rõ trên artwork, hover/focus ring cobalt/N=1–4/AI & Chỉ xáo trộn/dialog số câu thật đều hoạt
+  động, 0 console error, không chồng lấn hay che CTA. Live API/Auth và true zoom 200% chưa xác
+  minh trên fixture này; server `3018` đã tắt sau kiểm.
+
 ## Stage1: bỏ nội dung phụ ở ba trạng thái xác nhận — 04/12/2026
 
 Baseline `a46295a`, cùng nhánh integration stage2. C1 `1253979` bỏ banner read-only
