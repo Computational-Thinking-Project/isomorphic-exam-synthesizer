@@ -5,7 +5,7 @@ import DashboardSessionCard from './DashboardSessionCard.jsx';
 const tabs = [['all', 'Tất cả'], ['draft', 'Đang chuẩn bị'], ['approved', 'Đã chốt'], ['exported', 'Đã xuất']];
 
 export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, openingSessionId = null,
-  isCreating = false, activeTab = 'all', onTabChange, total = null, pagination, children, arrival }) {
+  isCreating = false, activeTab = 'all', onTabChange, total = null, pagination, children, arrival, draftsOnly = false, onRefresh, renameStore }) {
   const [requestKey, setRequestKey] = useState(0);
   const [query, setQuery] = useState('');
   const [{ status, items, error }, setState] = useState({ status: 'loading', items: [], error: '' });
@@ -29,7 +29,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
   }, [loadSessions, requestKey]);
 
   const search = query.trim().toLocaleLowerCase('vi');
-  const visible = items.filter((item) => !search || item.title.toLocaleLowerCase('vi').includes(search));
+  const visible = items.filter((item) => !search || (draftsOnly ? item.display_name : item.title).toLocaleLowerCase('vi').includes(search));
   const emptyTitle = search ? 'Không có kết quả trên trang này'
     : activeTab === 'all' ? 'Bạn chưa có phiên đề thi nào' : 'Chưa có bộ đề ở trạng thái này';
 
@@ -53,7 +53,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
                 value={query} onChange={(event) => setQuery(event.target.value)} />
             </label>
             <div className="library-tabs" role="group" aria-label="Lọc trạng thái">
-              {tabs.map(([id, label]) => <button key={id} type="button" aria-pressed={activeTab === id}
+              {(draftsOnly ? [['all', 'Tất cả nháp'], ['draft', 'Đang chuẩn bị'], ['reviewed', 'Đã duyệt câu']] : tabs).map(([id, label]) => <button key={id} type="button" aria-pressed={activeTab === id}
                 onClick={() => onTabChange?.(id)}>{label}</button>)}
             </div>
           </div>
@@ -78,7 +78,8 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             {status === 'success' && visible.length > 0 && <ul className="library-folios" aria-label="Danh sách bộ đề"
               style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>
               {visible.map((session) => <li key={session.id}><DashboardSessionCard session={session}
-                onOpen={onOpen} onClone={onClone} openingSessionId={openingSessionId} /></li>)}
+                onOpen={onOpen} onClone={onClone} openingSessionId={openingSessionId} draftsOnly={draftsOnly} onRefresh={onRefresh}
+                renameController={draftsOnly ? renameStore?.entry(session.id) : undefined} /></li>)}
             </ul>}
           </div>
           {pagination}

@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useOutletContext, useParams } from 'react-rou
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, SYSTEM_DEFAULT_NUM_VERSIONS } from '../settings/defaultVersionsPreference.js';
+import { reuseModeIntent } from '../bank/reuseModeIntent.js';
 import {
   AlertCircle,
   ArrowLeft,
@@ -56,6 +57,8 @@ export default function Stage2ConfigPage({
   startGen = startGeneration,
   retryGen = retryGeneration,
   useSSEHook = useSSE,
+  intentStorage,
+  bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true',
 }) {
   const params = useParams();
   const sessionId = params.sessionId || params.id;
@@ -84,6 +87,8 @@ export default function Stage2ConfigPage({
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeConfig, setActiveConfig] = useState(null);
+  const [reuseMode, setReuseMode] = useState(null);
+  const [reuseModeError, setReuseModeError] = useState(false);
   const [isRetryingGeneration, setIsRetryingGeneration] = useState(false);
   const [retryError, setRetryError] = useState(null);
   const [isNewRunActive, setIsNewRunActive] = useState(false);
@@ -124,6 +129,8 @@ export default function Stage2ConfigPage({
     setIsGenerating(false);
     setIsNewRunActive(false);
     setActiveConfig(null);
+    setReuseMode(null);
+    setReuseModeError(false);
     setConfigError(null);
     setSessionError(null);
 
@@ -198,6 +205,12 @@ export default function Stage2ConfigPage({
           return;
         }
 
+        // Read only after session readiness/config comes from the server. Never
+        // auto-save a mode or replace a saved config with this local default.
+        if (bankEnabled && !data.config) {
+          try { setReuseMode(reuseModeIntent(userId, sessionId, intentStorage).read()); }
+          catch { setReuseModeError(true); }
+        }
         setSession(data);
         setAutomaticReview(data.status === 'generating');
 
@@ -236,7 +249,7 @@ export default function Stage2ConfigPage({
       setIsSubmittingConfig(false);
       setIsRetryingGeneration(false);
     };
-  }, [sessionId, accountKey, loadSession, fetchGenSnapshot]);
+  }, [sessionId, accountKey, userId, intentStorage, bankEnabled, loadSession, fetchGenSnapshot]);
 
   // F04 / F06 / P2: Callback tải lại snapshot phiên khi mất lịch sử SSE / nhận tín hiệu resync
   const handleResyncSnapshot = useCallback(
@@ -273,6 +286,7 @@ export default function Stage2ConfigPage({
         const isFailed = String(snapStatus || '').trim().toLowerCase() === 'failed';
         const isGenerated = String(snapStatus || '').trim().toLowerCase() === 'generated';
         const isPartial = String(snapStatus || '').trim().toLowerCase() === 'partial_generated';
+        const isPostReview = ['reviewed', 'approved', 'exported'].includes(String(snapStatus || '').trim().toLowerCase());
 
         if (data?.progress) {
           setSession((prev) =>
@@ -280,7 +294,7 @@ export default function Stage2ConfigPage({
               ? {
                   ...prev,
                   status: snapStatus || prev.status,
-                  generation_error_code: isGenerated ? null : (errCode ?? prev.generation_error_code ?? null),
+                  generation_error_code: (isGenerated || isPostReview) ? null : (errCode ?? prev.generation_error_code ?? null),
                   progress: data.progress,
                   generation_focus: data.generation_focus ?? prev.generation_focus,
                   source_question_numbers: data.source_question_numbers ?? prev.source_question_numbers,
@@ -301,14 +315,14 @@ export default function Stage2ConfigPage({
             ...(prev || {}),
             ...data,
             status: snapStatus || data.status || prev?.status,
-            generation_error_code: isGenerated
+            generation_error_code: (isGenerated || isPostReview)
               ? null
               : (errCode ?? data.generation_error_code ?? prev?.generation_error_code ?? null),
           }));
         }
 
         // P2 & C7: Giải phóng các cờ đang chạy khi snapshot xác nhận trạng thái terminal
-        if (isFailed) {
+        if (isFailed || isPostReview) {
           setIsGenerating(false);
           setIsNewRunActive(false);
         } else if (isGenerated || isPartial) {
@@ -398,13 +412,13 @@ export default function Stage2ConfigPage({
           authoritativeFailed = true;
           confirmedErrorCode = snap?.generation_error_code || errCode;
           confirmedProgress = snap?.progress;
-        } else if (snapStatus === 'generated') {
-          // C1: Backend đã hoàn thành toàn bộ (generated) -> Áp dụng terminal snapshot và trạng thái hoàn tất
+        } else if (['generated', 'reviewed', 'approved', 'exported'].includes(snapStatus)) {
+          // Backend có thể đã tự duyệt clone shuffle-only hoặc tiến xa hơn ở tab khác.
           setSession((prev) =>
             prev
               ? {
                   ...prev,
-                  status: 'generated',
+                  status: snapStatus,
                   generation_error_code: null,
                   ...(snap?.progress ? { progress: snap.progress } : {}),
                   question_statuses: {
@@ -420,7 +434,7 @@ export default function Stage2ConfigPage({
               : prev,
           );
           setIsNewRunActive(false);
-          setIsGenerating(true);
+          setIsGenerating(snapStatus === 'generated');
           return;
         } else if (snapStatus === 'partial_generated') {
           // C1: Backend đã hoàn thành một phần (partial_generated) -> Áp dụng terminal snapshot, giữ câu thiếu và khả năng retry
@@ -470,12 +484,12 @@ export default function Stage2ConfigPage({
           if (latestStatus === 'failed') {
             authoritativeFailed = true;
             confirmedErrorCode = latest?.generation_error_code || errCode;
-          } else if (latestStatus === 'generated') {
+          } else if (['generated', 'reviewed', 'approved', 'exported'].includes(latestStatus)) {
             setSession((prev) =>
               prev
                 ? {
                     ...prev,
-                    status: 'generated',
+                    status: latestStatus,
                     generation_error_code: null,
                     ...(latest?.progress ? { progress: latest.progress } : {}),
                     question_statuses: {
@@ -491,7 +505,7 @@ export default function Stage2ConfigPage({
                 : prev,
             );
             setIsNewRunActive(false);
-            setIsGenerating(true);
+            setIsGenerating(latestStatus === 'generated');
             return;
           } else if (latestStatus === 'partial_generated') {
             const errCodeFromLatest =
@@ -681,6 +695,8 @@ export default function Stage2ConfigPage({
         return;
       }
       setActiveConfig(payload);
+      try { reuseModeIntent(userId, targetSessionId, intentStorage).clear(); }
+      catch { /* A confirmed server config takes precedence even if local cleanup fails. */ }
       setSession((prev) => prev ? { ...prev, savedNumVersions: payload.n_versions } : prev);
 
       // Kích hoạt background generation
@@ -1001,7 +1017,17 @@ export default function Stage2ConfigPage({
     );
   }
 
-  const initialConfig = activeConfig || session?.config;
+  if (reuseModeError && !activeConfig && !session?.config && !isGenerating) {
+    return <main className="paper-ui min-h-screen bg-canvas p-8 text-ink">
+      <div role="alert">Đã tải được phiên nhưng không đọc được chế độ Reuse lưu trong tab này. Chọn lại chế độ để tiếp tục; chưa lưu cấu hình hoặc gọi AI.</div>
+      {[
+        ['shuffle_only', 'Chỉ xáo trộn, không dùng AI'],
+        ['ai_generation', 'Sinh đề tương tự bằng AI'],
+      ].map(([mode, label]) => <button key={mode} type="button" className="m-2 rounded-md border border-line p-3"
+        onClick={() => { setReuseMode(mode); setReuseModeError(false); }}>{label}</button>)}
+    </main>;
+  }
+  const initialConfig = activeConfig || session?.config || (reuseMode ? { generation_mode: reuseMode } : null);
   const savedNumVersions = session?.savedNumVersions === undefined
     ? initialConfig?.n_versions ?? initialConfig?.num_versions
     : session.savedNumVersions;

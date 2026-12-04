@@ -7,10 +7,36 @@ import { auth } from './test-support/supabase.stub.js';
 
 // Dùng service/client/store thật; chỉ giả lập Auth và đường truyền HTTP.
 register('./test-support/auth-loader.js', import.meta.url);
-const { listSessions, cloneSession, createSession, getSessionDetail, updateSession } = await import('./sessions.js');
+const { listSessions, cloneSession, createSession, getSessionDetail, updateSession, renameDraft } = await import('./sessions.js');
 const { api } = await import('./api.js');
 
 const options = { timeout: 3000 };
+
+test('draft listing requires owner-projected management name and excludes locked rows', options, async () => {
+    let row = { ...item, display_name: 'Tên quản lý' };
+    api.defaults.adapter = async (config) => {
+        assert.equal(config.params.bucket, 'drafts');
+        assert.equal(config.params.status, 'reviewed');
+        return response(config, envelope({ items: [row], total: 1 }));
+    };
+    assert.equal((await listSessions({ bucket: 'drafts', status: 'reviewed' })).items[0].display_name, 'Tên quản lý');
+    for (const bad of [{ display_name: undefined }, { status: 'approved' }, { approved_at: '2026-12-03' }]) {
+        row = { ...item, display_name: 'Tên quản lý', ...bad };
+        await assert.rejects(listSessions({ bucket: 'drafts', status: 'reviewed' }), /Phản hồi/);
+    }
+});
+
+test('rename draft sends only normalized management name to exact session metadata endpoint', options, async () => {
+    const calls = [];
+    api.defaults.adapter = async (config) => { calls.push(config); return response(config, {}); };
+    await renameDraft('draft/a', '  Tên nháp  ');
+    assert.equal(calls[0].url, '/sessions/draft%2Fa/metadata');
+    assert.deepEqual(JSON.parse(calls[0].data), { new_display_name: 'Tên nháp' });
+    await renameDraft('draft/a', null);
+    assert.deepEqual(JSON.parse(calls[1].data), { new_display_name: null });
+    for (const bad of ['', ' '.repeat(3), 'a'.repeat(256), 12]) await assert.rejects(renameDraft('a', bad));
+    assert.equal(calls.length, 2);
+});
 
 const item = {
     id: 'session-a',
