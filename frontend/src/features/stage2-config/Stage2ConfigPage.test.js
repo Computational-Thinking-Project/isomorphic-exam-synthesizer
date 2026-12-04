@@ -2835,6 +2835,86 @@ test('S05 reduced motion skips the wait but keeps a one-use focus handoff after 
   assert.equal(typeof h.getState().s05ReviewArrival.token, 'number');
 });
 
+test('Lazy Early Review opens Stage 3 only after the snapshot confirms the first source question', async t => {
+  const clock = installS05Clock();
+  const progress = { hasData: true, completedCount: 1, totalCount: 4 };
+  let saved = { '1-13': { status: 'done' } };
+  const h = renderPage('lazy-early', {
+    loadSession: async id => ({ id, status: 'generating', lazy: true, progress, config: { n_versions: 2 } }),
+    fetchGenSnapshot: async () => ({ session_status: 'generating', progress,
+      source_question_numbers: [7, 13], generation_focus: { lease_active: true }, question_statuses: saved }),
+    useSSEHook: () => ({ connectionState: 'connected', questionStatuses: { '1-7': { status: 'done' } } }),
+  });
+  t.after(async () => { await h.unmount(); clock.restore(); });
+  const review = () => h.container.querySelector('.s05-review-button');
+  await h.render();
+  await clock.advance(0);
+  assert.notEqual(review().getAttribute('disabled'), null);
+  await act(async () => review().click());
+  assert.equal(h.getLocation(), '/session/lazy-early/stage2');
+
+  saved = { ...saved, '2-7': { status: 'done' } };
+  await clock.advance(2000);
+  assert.equal(h.getLocation(), '/session/lazy-early/stage2');
+  assert.equal(review().getAttribute('disabled'), null);
+  await act(async () => review().click());
+  assert.equal(h.getLocation(), '/session/lazy-early/stage3');
+  assert.equal(h.getState(), null);
+});
+
+for (const [status, buttonText, expected] of [
+  ['generating', 'Bắt đầu duyệt', 'stage2'],
+  ['generated', 'Bắt đầu duyệt', 'stage3'],
+  ['partial_generated', 'Xem phần đã tạo', 'stage3'],
+]) {
+  test(`Non-lazy ${status} preserves its Stage 2 review route behavior`, async t => {
+    const progress = { hasData: true, completedCount: 1, totalCount: 2 };
+    const questionStatuses = { '1-1': { status: 'done' } };
+    const h = renderPage('regular-review', {
+      loadSession: async id => ({ id, status, progress, question_statuses: questionStatuses,
+        source_questions: [{ question_no: 1 }, { question_no: 2 }], config: { n_versions: 1 } }),
+      useSSEHook: () => ({ connectionState: 'connected', questionStatuses }),
+    });
+    t.after(() => h.unmount());
+    await h.render();
+    const button = [...h.container.querySelectorAll('button')].find(node => node.textContent === buttonText);
+    if (expected === 'stage2') assert.equal(button, undefined);
+    else await act(async () => button.click());
+    assert.equal(h.getLocation(), `/session/regular-review/${expected}`);
+  });
+}
+
+for (const change of ['session visit', 'account']) {
+  test(`Lazy Early Review ignores a callback from the previous ${change}`, async t => {
+    const clock = installS05Clock();
+    useAuthStore.getState().setUser({ id: 'lazy-owner' });
+    const progress = { hasData: true, completedCount: 1, totalCount: 2 };
+    const questionStatuses = { '1-7': { status: 'done' } };
+    const h = renderPage('lazy-stale', {
+      loadSession: async id => ({ id, status: 'generating', lazy: true, progress, config: { n_versions: 1 },
+        source_question_numbers: [7, 13], question_statuses: questionStatuses }),
+      fetchGenSnapshot: async () => ({ session_status: 'generating', progress,
+        source_question_numbers: [7, 13], generation_focus: { lease_active: true }, question_statuses: questionStatuses }),
+      useSSEHook: () => ({ connectionState: 'connected' }),
+    });
+    t.after(async () => { await h.unmount(); clock.restore(); useAuthStore.getState().setChecking(); });
+    const review = () => h.container.querySelector('.s05-review-button');
+    await h.render();
+    assert.equal(review().getAttribute('disabled'), null);
+    const previousButton = review();
+    const previousClick = previousButton[Object.keys(previousButton).find(key => key.startsWith('__reactProps$'))].onClick;
+    if (change === 'account') await act(async () => useAuthStore.getState().setUser({ id: 'another-lazy-owner' }));
+    else {
+      await h.navigate('other-session');
+      await h.navigate('lazy-stale');
+    }
+    await act(async () => previousClick());
+    assert.equal(h.getLocation(), '/session/lazy-stale/stage2');
+    await act(async () => review().click());
+    assert.equal(h.getLocation(), '/session/lazy-stale/stage3');
+  });
+}
+
 for (const terminal of ['reviewed', 'approved', 'exported']) {
   for (const recovery of ['done', 'error-snapshot', 'error-session']) {
     test(`F124-SYNC-01: Reuse shuffle-only reaches ${terminal} via ${recovery} without another generation`, async t => {

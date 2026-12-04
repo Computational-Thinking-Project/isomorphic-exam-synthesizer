@@ -69,6 +69,7 @@ export default function Stage2ConfigPage({
   currentAccountRef.current = accountKey;
   const [automaticReview, setAutomaticReview] = useState(false);
   const [runNonce, setRunNonce] = useState(0);
+  const reviewNavigationRef = useRef(null);
   const [completionError, setCompletionError] = useState(null);
   const doneChecked = useRef(false);
   const {
@@ -708,7 +709,12 @@ export default function Stage2ConfigPage({
       ) {
         return;
       }
-      setSession((prev) => (prev ? { ...prev, status: 'generating', lazy: accepted?.lazy === true } : prev));
+      setSession((prev) => (prev ? {
+        ...prev,
+        status: 'generating',
+        lazy: accepted?.lazy === true,
+        ...(accepted?.lazy === true ? { question_statuses: {} } : {}),
+      } : prev));
       setIsNewRunActive(true);
       setAutomaticReview(true);
       setRunNonce(value => value + 1);
@@ -756,17 +762,27 @@ export default function Stage2ConfigPage({
 
   const sessionVisit = sessionOpRef.current;
   const currentRunKey = accountKey + ':' + sessionId + ':' + sessionVisit + ':' + runNonce;
+  const restoredStatuses = session?.question_statuses || {};
+  const firstSourceNumber = session?.source_question_numbers?.[0] ?? session?.source_questions?.[0]?.question_no;
+  // Snapshot rows represent persisted variants. SSE state is also used for display and can outlive a run.
+  const earlyReviewReady = session?.status === 'generating' && isLazyGeneration && firstSourceNumber != null &&
+    Object.entries(restoredStatuses).some(([key, value]) =>
+      Number(key.split('-')[1]) === firstSourceNumber && value.status === 'done');
+  reviewNavigationRef.current = { runKey: currentRunKey, status: session?.status, earlyReviewReady };
+
   const handleCompleteRedirect = useCallback((options) => {
-    if (activeSessionIdRef.current !== sessionId || currentAccountRef.current !== accountKey
-      || sessionOpRef.current !== sessionVisit
-      || !['generated', 'partial_generated'].includes(session?.status)) return;
-    if (options?.automatic && session.status !== 'generated') return;
-    if (options?.automatic && options.runKey !== currentRunKey) return;
+    const { runKey, status, earlyReviewReady } = reviewNavigationRef.current;
+    if (!isMountedRef.current || activeSessionIdRef.current !== sessionId
+      || currentAccountRef.current !== accountKey || sessionOpRef.current !== sessionVisit
+      || runKey !== currentRunKey) return;
+    if (options?.automatic) {
+      if (status !== 'generated' || options.runKey !== runKey) return;
+    } else if (!earlyReviewReady && !['generated', 'partial_generated'].includes(status)) return;
     // Reduced motion skips CSS animation but still transfers focus through the intent.
     const state = options?.automatic
       ? prepareS05ReviewArrival(sessionId, accountKey, location.key, { runKey: options.runKey, lease: options.lease }) : null;
     navigate(stage3Path(sessionId), { replace: Boolean(options?.automatic), state });
-  }, [navigate, sessionId, session?.status, accountKey, location.key, sessionVisit, currentRunKey]);
+  }, [navigate, sessionId, accountKey, location.key, sessionVisit, currentRunKey]);
 
   const handleRetryGeneration = useCallback(async () => {
     if (isRetryingGeneration || isPostStage2Locked) return;
@@ -831,14 +847,6 @@ export default function Stage2ConfigPage({
 
 
   // Trích xuất số lượng mã đề thật, không võ đoán mặc định 2 khi F5/reload
-  const restoredStatuses = session?.question_statuses || {};
-  const firstSourceNumber = session?.source_question_numbers?.[0] ??
-    session?.source_questions?.[0]?.question_no ?? 1;
-  const lazyFirstReady = [restoredStatuses, sseState.questionStatuses ?? {}].some(statuses =>
-    Object.entries(statuses).some(([key, value]) =>
-      Number(key.split('-')[1]) === firstSourceNumber && value.status === 'done'
-    )
-  );
   const focusedSourceNumber = session?.source_question_numbers?.[session?.generation_focus?.source_position - 1];
   const focusedSourceFailed = Object.entries(restoredStatuses).some(([key, value]) =>
     Number(key.split('-')[1]) === focusedSourceNumber && value.status === 'failed'
@@ -1056,7 +1064,7 @@ export default function Stage2ConfigPage({
     totalSourceQuestions={session?.source_question_numbers?.length || session?.source_questions?.length || session?.blueprint_summary?.total_questions || null}
     progress={mergedProgress}
     questionStatuses={isLazyGeneration ? restoredStatuses : mergedStatuses}
-    earlyReviewReady={isLazyGeneration ? lazyFirstReady : null}
+    earlyReviewReady={isLazyGeneration ? earlyReviewReady : null}
     serverStatus={session?.status}
     generationMode={initialConfig?.generation_mode} config={initialConfig} automatic={automaticReview}
     runKey={currentRunKey}
