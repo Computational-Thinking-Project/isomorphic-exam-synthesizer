@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     GEMINI_MAX_CONCURRENCY: int = Field(default=3, ge=1, le=3)
     GEMINI_REQUEST_TIMEOUT_SECONDS: float = Field(default=120, gt=0, allow_inf_nan=False)
     GEMINI_KEY_COOLDOWN_SECONDS: float = Field(default=30, gt=0, allow_inf_nan=False)
+    # Per-key quota. Gemini counts quota per Google Cloud project, so these hold
+    # only when each key belongs to its own project. Defaults match the free tier
+    # of Gemini 3.5 Flash Lite (AI Studio, 12/2026).
+    GEMINI_KEY_RPM: int = Field(default=15, ge=1)
+    GEMINI_KEY_RPD: int = Field(default=500, ge=1)
     LAZY_GENERATION_ENABLED: bool = False
 
     def get_gemini_api_keys(self) -> list[str]:
