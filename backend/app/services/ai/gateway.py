@@ -8,7 +8,8 @@ import asyncio
 import logging
 import secrets
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID, uuid4
@@ -76,6 +77,7 @@ class RequestContext:
     # Absolute monotonic time, shared across retries and all job stages.
     deadline: float
     reserve_request: Callable[[], Awaitable[None]]
+    priority: Literal["standard", "initial", "review"] = "standard"
 
 
 @dataclass
@@ -94,6 +96,9 @@ class GeminiGateway:
         self._timeout = config.GEMINI_REQUEST_TIMEOUT_SECONDS
         self._cooldown = config.GEMINI_KEY_COOLDOWN_SECONDS
         self._semaphore = asyncio.Semaphore(config.GEMINI_MAX_CONCURRENCY)
+        self._waiting_review = 0
+        self._review_admitted = asyncio.Event()
+        self._review_admitted.set()
         self._selection_lock = asyncio.Lock()
         self._closed = False
         self._attempt_observer = attempt_observer
@@ -109,6 +114,29 @@ class GeminiGateway:
             )
             for key in keys
         ]
+
+    @asynccontextmanager
+    async def _provider_slot(self, context: RequestContext) -> AsyncIterator[None]:
+        if context.priority == "review":
+            self._waiting_review += 1
+            self._review_admitted.clear()
+            try:
+                await self._semaphore.acquire()
+            finally:
+                self._waiting_review -= 1
+                if self._waiting_review == 0:
+                    self._review_admitted.set()
+        else:
+            while True:
+                await self._semaphore.acquire()
+                if context.priority != "initial" or self._waiting_review == 0:
+                    break
+                self._semaphore.release()
+                await self._review_admitted.wait()
+        try:
+            yield
+        finally:
+            self._semaphore.release()
 
     async def _select(self) -> _Credential:
         while True:
@@ -137,7 +165,7 @@ class GeminiGateway:
         error_code = None
         try:
             async with asyncio.timeout_at(context.deadline):
-                async with self._semaphore:
+                async with self._provider_slot(context):
                     entry = await self._select()
                     if time.monotonic() >= context.deadline:
                         raise GatewayError("JOB_DEADLINE")

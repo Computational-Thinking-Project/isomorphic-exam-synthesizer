@@ -120,16 +120,25 @@ class AIBatchAdapter:
         *,
         deadline: float,
         on_result: Callable[[PreparedAIResult], Awaitable[None]],
+        selected: frozenset[QuestionTarget] | None = None,
+        reserve_versions: Callable[[tuple[int, ...]], Awaitable[int | None]] | None = None,
     ) -> BatchResult:
         # Revalidate nested mutable models and detach every external reference
         # before the first await. A frozen model alone is not a deep snapshot.
         snapshot = AIBatchInputs.model_validate(inputs.model_dump())
         _check_plan_inputs(plan, snapshot)
+        targets = frozenset(plan.targets) if selected is None else selected
+        if not targets or not targets <= frozenset(plan.targets):
+            raise ValueError("Selected targets must belong to the frozen plan.")
         reservation = JobRequestReservation(store, plan, deadline)
         callback_lock = asyncio.Lock()
         attempted: set[QuestionTarget] = set()
         acknowledged: set[QuestionTarget] = set()
         callback_failure: BaseException | None = None
+
+        async def reserve_selected(versions: tuple[int, ...]) -> None:
+            assert reserve_versions is not None
+            await reservation.reserve(lambda: reserve_versions(versions))
 
         async def deliver(result: QuestionResult) -> None:
             nonlocal callback_failure
@@ -142,6 +151,7 @@ class AIBatchAdapter:
                 if (
                     prepared.target in plan.saved
                     or prepared.target in attempted
+                    or prepared.target not in targets
                     or str(prepared.target.source_question_id) in snapshot.clone_source_ids
                 ):
                     raise ValueError("AI must deliver each new AI target only once.")
@@ -159,6 +169,12 @@ class AIBatchAdapter:
                     "source_variation_modes": snapshot.source_variation_modes,
                     "clone_source_ids": snapshot.clone_source_ids,
                 }
+                if selected is not None:
+                    policy_args["selected_slots"] = frozenset(
+                        (target.version_index, str(target.source_question_id)) for target in targets
+                    )
+                if reserve_versions is not None:
+                    policy_args["reserve_versions"] = reserve_selected
                 batch = await self._service.generate_exam_drafts(
                     list(snapshot.sources),
                     snapshot.blueprints,
@@ -186,7 +202,7 @@ class AIBatchAdapter:
         results = [prepare_question_result(result, plan) for result in checked.results]
         keys = [result.target for result in results]
         ai_targets = {
-            target for target in plan.targets
+            target for target in targets
             if (target.version_index, str(target.source_question_id)) not in snapshot.committed_fallbacks
             and str(target.source_question_id) not in snapshot.clone_source_ids
         }
@@ -194,12 +210,12 @@ class AIBatchAdapter:
             raise ValueError("AI batch did not return exactly the planned targets.")
         if acknowledged != ai_targets - set(plan.saved):
             raise ValueError("AI batch returned before all new result callbacks completed.")
-        completed_count = len(snapshot.committed_fallbacks) + sum(
-            str(target.source_question_id) in snapshot.clone_source_ids for target in plan.targets
-        ) + sum(result.draft is not None for result in results)
+        completed_count = len(targets - ai_targets) + sum(
+            result.draft is not None for result in results
+        )
         expected_status = (
             "generated"
-            if completed_count == len(plan.targets)
+            if completed_count == len(targets)
             else "partial_generated"
             if completed_count
             else "failed"

@@ -308,6 +308,8 @@ class GenerationService:
         committed_fallbacks: frozenset[tuple[int, str]] = frozenset(),
         source_variation_modes: dict[str, tuple[str, ...]] | None = None,
         clone_source_ids: frozenset[str] = frozenset(),
+        selected_slots: frozenset[tuple[int, str]] | None = None,
+        reserve_versions: Callable[[tuple[int, ...]], Awaitable[None]] | None = None,
     ) -> BatchResult:
         sources = [source.model_copy(deep=True) for source in sources]
         blueprints = deepcopy(blueprints)
@@ -347,6 +349,8 @@ class GenerationService:
         ]
         cached = {(r.version_index, r.source_question_id): r.model_copy(deep=True) for r in completed or []}
         slot_keys = {(version, source.id) for version, _, source, _ in slots}
+        if selected_slots is not None and not selected_slots <= slot_keys:
+            raise ToolError("RESUME_MISMATCH", "Vị trí cần sinh không thuộc đề nguồn.")
         clone_slots = {key for key in slot_keys if key[1] in clone_source_ids}
         if (
             len(cached) != len(completed or [])
@@ -372,7 +376,23 @@ class GenerationService:
                 if identity in seen[source.id]:
                     raise ToolError("RESUME_MISMATCH", "Kết quả lưu trùng câu giữa các mã đề.")
                 seen[source.id].add(identity)
+        # Validate cached siblings before filtering so uniqueness and seeds depend
+        # on the frozen exam, including slots outside the current window.
+        if selected_slots is not None:
+            slots = [slot for slot in slots if (slot[0], slot[2].id) in selected_slots]
+            clone_slots &= selected_slots
+            committed_fallbacks &= selected_slots
         results: list[QuestionResult | None] = [None] * len(slots)
+
+        def request_context(versions: tuple[int, ...]) -> RequestContext:
+            if reserve_versions is None:
+                return context
+
+            async def reserve() -> None:
+                await reserve_versions(versions)
+
+            return RequestContext(context.deadline, reserve, priority="initial")
+
         for index, source in enumerate(sources):
             pending = [
                 (position, version, seed)
@@ -399,7 +419,8 @@ class GenerationService:
                             try:
                                 initial = await self._request_versions(
                                     blueprints[source.id], per_source_modes[source.id],
-                                    {version: seed for _, version, seed in pending}, context,
+                                    {version: seed for _, version, seed in pending},
+                                    request_context(tuple(version for _, version, _ in pending)),
                                     feedback=batch_feedback,
                                 )
                                 batch_error = None
@@ -438,7 +459,7 @@ class GenerationService:
                     result._exhausted_attempts = batch_exhausted
                 else:
                     result = await self._generate(
-                        source, items[index], blueprints[source.id], context,
+                        source, items[index], blueprints[source.id], request_context((version,)),
                         seed, version, per_source_modes[source.id], accept=accept,
                         initial_candidate=initial.get(version),
                         initial_attempt=batch_attempt,

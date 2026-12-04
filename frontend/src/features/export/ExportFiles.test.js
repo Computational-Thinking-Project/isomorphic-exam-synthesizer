@@ -74,3 +74,54 @@ for (const end of ['active', 'unmount', 'session', 'account']) {
     }
   });
 }
+
+test('F116-03: ExportFiles forwards packagingKey in query params and refetches when packagingKey changes', async () => {
+  useAuthStore.getState().setSession({ user: { id: 'a' }, access_token: 'token-a' });
+  auth.getSession = async () => ({ data: { session: useAuthStore.getState().session }, error: null });
+  const calls = [];
+  api.defaults.adapter = async (config) => {
+    calls.push({ url: config.url, params: config.params });
+    return {
+      status: 200,
+      statusText: 'OK',
+      config,
+      headers: {},
+      data: { files: [{ filename: 'exam_101.pdf', size_bytes: 10 }] },
+    };
+  };
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      React.createElement(ExportFiles, {
+        sessionId: 's1',
+        packagingKey: 'pkg_v1',
+        isCurrent: () => true,
+      }),
+    );
+  });
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  assert.equal(calls[0].params.packaging_key, 'pkg_v1');
+
+  await act(async () => {
+    root.render(
+      React.createElement(ExportFiles, {
+        sessionId: 's1',
+        packagingKey: 'pkg_v2',
+        isCurrent: () => true,
+      }),
+    );
+  });
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  assert.equal(calls[calls.length - 1].params.packaging_key, 'pkg_v2');
+  await act(async () => {
+    root.unmount();
+  });
+});

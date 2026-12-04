@@ -16,7 +16,7 @@ export default function GenerationProgressView({
   error = null, reconnectCount = 0, onReconnect, isReadingStatus = false,
   onRetryGeneration, isRetrying = false, onComplete, onBackToDashboard,
   serverStatus, generationMode = 'ai_generation', config = null,
-  automatic = false, runKey = sessionId,
+  automatic = false, runKey = sessionId, earlyReviewReady = null,
 }) {
   const status = serverStatus || progress?.session_status || progress?.status || (progress?.is_partial ? 'partial_generated' : 'generating');
   // A retry can retain the previous snapshot's partial flag until the next event.
@@ -86,7 +86,16 @@ export default function GenerationProgressView({
         {(recovering || summary.failed.length > 0) && onRetryGeneration && <button type="button" disabled={isRetrying || offline || leaving} onClick={onRetryGeneration}>
           {isRetrying ? 'Đang kích hoạt lại…' : partial ? 'Sinh bù các câu còn thiếu' : failed ? 'Thử lại tiến trình sinh đề' : 'Thử lại phần lỗi'}</button>}
         {partial && <button type="button" onClick={() => onComplete?.()} disabled={leaving}>Xem phần đã tạo</button>}
-        {complete && !automatic && <button type="button" className="s05-review-button" onClick={() => onComplete?.()}>Bắt đầu duyệt</button>}
+        {((complete && !automatic) || (earlyReviewReady !== null && !recovering)) && (
+          <button
+            type="button"
+            className="s05-review-button"
+            disabled={(earlyReviewReady === false && !complete) || leaving}
+            onClick={() => onComplete?.()}
+          >
+            Bắt đầu duyệt
+          </button>
+        )}
       </div>
     </div>
     <button type="button" className="s05-library-link" onClick={onBackToDashboard} disabled={leaving}>
