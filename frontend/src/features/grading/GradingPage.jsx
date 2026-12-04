@@ -37,6 +37,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   const endpoint = `/sessions/${encodeURIComponent(sessionId)}/grading`;
   const [session, setSession] = useState(null);
   const [round, setRound] = useState(null);
+  const [loading, setLoading] = useState(true);
   const { state: origin } = useLocation();
   const backToBank = origin?.bankItemId && origin.bankItemId === round?.bank_item_id;
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -61,6 +62,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   const prompt = useDialogFocus(blocker.state === 'blocked', false, () => blocker.reset?.());
   const questionCount = session?.versions[0]?.question_count;
   const supportsPdf = supportsPdfGrading(session?.versions);
+  const isRoundReady = Boolean(!loading && session && round && round.session_id === sessionId);
 
   function releasePreview() {
     imageRequest.current?.abort();
@@ -71,14 +73,40 @@ function GradingView({ sessionId, customReadPdfBatch }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get(endpoint, { signal: controller.signal }).then(({ data }) => {
-      if (!controller.signal.aborted) setSession(data);
-    }).catch(() => {
-      if (!controller.signal.aborted) setError('Không tải được lượt đã duyệt.');
-    });
-    listWorkspace('round', { sessionId, signal: controller.signal }).then(({ items }) => {
-      if (!controller.signal.aborted) setRound(items[0] ?? null);
-    }).catch(() => {});
+    setLoading(true);
+    setSession(null);
+    setRound(null);
+    setError('');
+    Promise.all([
+      api.get(endpoint, { signal: controller.signal }),
+      listWorkspace('round', { sessionId, signal: controller.signal }),
+    ])
+      .then(([gradingResponse, roundResponse]) => {
+        if (controller.signal.aborted) return;
+        const nextSession = gradingResponse?.data ?? null;
+        const candidate = roundResponse?.items?.[0] ?? null;
+        const nextRound = candidate?.session_id === sessionId ? candidate : null;
+        if (!nextSession || !Array.isArray(nextSession.versions) || !nextRound) {
+          setSession(null);
+          setRound(null);
+          setError('Không xác minh được đầy đủ thông tin lượt đề.');
+          return;
+        }
+        setSession(nextSession);
+        setRound(nextRound);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setSession(null);
+          setRound(null);
+          setError('Không tải được lượt đã duyệt.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
     return () => controller.abort();
   }, [endpoint, loadAttempt, sessionId]);
 
@@ -124,7 +152,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   async function importPdf(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || !supportsPdf || (hasUnsavedBatch && !window.confirm(discardMessage))) return;
+    if (!file || !isRoundReady || !supportsPdf || (hasUnsavedBatch && !window.confirm(discardMessage))) return;
     fileVersion.current += 1;
     resetPdf();
     const controller = new AbortController();
@@ -186,7 +214,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     source.revision === session?.revision && pdfIssues.size === 0);
 
   async function grade() {
-    if (!batch || !session || !pdfReady || gradingRequest.current) return;
+    if (!isRoundReady || !batch || !session || !pdfReady || gradingRequest.current) return;
     const payload = JSON.stringify({ ...batch, revision: session.revision });
     if (new TextEncoder().encode(payload).byteLength > maxBatchBytes) {
       setError('Đợt chấm vượt 256 KiB. Hãy chia PDF thành các đợt nhỏ.');
@@ -205,6 +233,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
       if (!controller.signal.aborted) {
         if (data?.revision !== session.revision) {
           setSession(null);
+          setRound(null);
           setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
         } else {
           setResult(data);
@@ -214,6 +243,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
       if (!controller.signal.aborted) {
         if (cause.response?.data?.error_code === 'ERR_GRADING_REVISION_CHANGED') {
           setSession(null);
+          setRound(null);
           setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
         } else {
           setError('Chưa chấm được đợt. Kiểm tra dữ liệu hoặc kết nối rồi thử lại.');
@@ -230,7 +260,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   const csv = pdfReady && result?.revision === session?.revision ? gradingCsv(batch?.pages ?? [], result) : null;
 
   async function exportCsv() {
-    if (!csv || gradingRequest.current) return;
+    if (!isRoundReady || !csv || gradingRequest.current) return;
     const controller = new AbortController();
     gradingRequest.current = controller;
     setCheckingCsv(true);
@@ -241,6 +271,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
       if (data?.revision !== result.revision) {
         invalidateResult();
         setSession(null);
+        setRound(null);
         setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
         return;
       }
@@ -265,23 +296,30 @@ function GradingView({ sessionId, customReadPdfBatch }) {
         }} state={backToBank ? { bankSearch: origin.bankSearch } : undefined}>
         {backToBank ? 'Về chi tiết bộ đề' : 'Danh sách chấm bài'}</Link>
       <h1 className="text-2xl font-bold text-strong">Chấm phiếu trắc nghiệm</h1>
-      {session && (
+      {isRoundReady && (
         <div className="[overflow-wrap:anywhere]">
-          <h2 className="font-semibold">{round?.display_name ?? session.title}</h2>
-          {round && <p>{round.round_number && <>Lượt tạo đề {round.round_number} · </>}
-            <time dateTime={round.created_at}>{new Date(round.created_at).toLocaleString('vi-VN')}</time></p>}
+          <h2 className="font-semibold">{round.display_name ?? session.title}</h2>
+          {(round.round_number != null || round.created_at) && <p>
+            {round.round_number != null && <>Lượt tạo đề {round.round_number}{round.created_at ? ' · ' : ''}</>}
+            {round.created_at && <time dateTime={round.created_at}>{new Date(round.created_at).toLocaleString('vi-VN')}</time>}
+          </p>}
           <p>Mã đề hợp lệ: {session.versions.map(({ code, question_count }) =>
             `${code} (${question_count} câu)`).join(', ')}</p>
         </div>
       )}
       {error && <p role="alert" className="text-danger">{error}</p>}
-      {!session && (error ? (
-        <button className={buttonClass} onClick={() => {
+      {!isRoundReady && (loading ? (
+        <p role="status">Đang tải thông tin lượt đề…</p>
+      ) : (
+        error && <button className={buttonClass} onClick={() => {
           setError('');
+          setSession(null);
+          setRound(null);
+          setLoading(true);
           setLoadAttempt((attempt) => attempt + 1);
         }}>Tải lại thông tin lượt</button>
-      ) : <p role="status">Đang tải thông tin lượt…</p>)}
-      {session && (
+      ))}
+      {isRoundReady && (
         <div className="flex flex-wrap items-center gap-3">
           {supportsPdf ? (
             <label className="flex flex-wrap items-center gap-2">

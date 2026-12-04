@@ -87,6 +87,24 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
     ],
   };
   api.defaults.adapter = async (config) => {
+    if (config.url === '/sessions/workspace-list') {
+      assert.equal(config.params.view, 'round');
+      assert.equal(config.params.session_id, 'session-a');
+      return response(config, {
+        items: [{
+          session_id: 'session-a',
+          display_name: 'Đề kiểm tra',
+          round_number: 2,
+          created_at: '2026-12-01T00:00:00Z',
+          bank_item_id: null,
+          status: 'approved',
+          versions: [{ code: '101', question_count: 4 }, { code: '102', question_count: 4 }],
+        }],
+        total: 1,
+        page: 1,
+        page_size: 20,
+      });
+    }
     assert.equal(config.url, '/sessions/session-a/grading');
     if (config.method === 'get') {
       return response(config, {
@@ -186,4 +204,258 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
     router.dispose();
     api.defaults.adapter = previousAdapter;
   }
+});
+
+async function withGradingHarness(t, { initialPath = '/session/session-a/grading', adapter, readPdfBatch }) {
+  useAuthStore.getState().setSession({ user: { id: 'teacher' }, access_token: 'test-token' });
+  auth.getSession = async () => ({ data: { session: useAuthStore.getState().session }, error: null });
+  const previousAdapter = api.defaults.adapter;
+  api.defaults.adapter = adapter;
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const router = createMemoryRouter([
+    { path: '/session/:sessionId/grading', element: React.createElement(GradingPage, { readPdfBatch }) },
+    { path: '/grading', element: React.createElement('h1', null, 'Danh sách lượt') },
+  ], { initialEntries: [initialPath] });
+  t.after(async () => {
+    await act(async () => root.unmount());
+    router.dispose();
+    api.defaults.adapter = previousAdapter;
+  });
+  await act(async () => root.render(React.createElement(RouterProvider, { router })));
+  return {
+    container,
+    router,
+    button: (label) => container.querySelectorAll('button').find((el) => el.textContent === label),
+    fileInput: () => container.querySelector('input[type="file"]'),
+  };
+}
+
+test('F03: khóa thao tác chấm khi một API lỗi, trả danh sách rỗng, sai session_id hoặc đang tải', async (t) => {
+  const scenarios = [
+    {
+      name: 'grading OK, round fails',
+      grading: () => ({ title: 'Đề A', revision: 'rev-a', versions: [{ code: '101', question_count: 4 }] }),
+      round: () => { throw new Error('round unavailable'); },
+    },
+    {
+      name: 'grading fails, round OK',
+      grading: () => { throw new Error('grading unavailable'); },
+      round: () => ({
+        items: [{ session_id: 'session-a', display_name: 'Đề A', round_number: 1, created_at: '2026-12-01T00:00:00Z', bank_item_id: null }],
+        total: 1, page: 1, page_size: 20,
+      }),
+    },
+    {
+      name: 'round empty list',
+      grading: () => ({ title: 'Đề A', revision: 'rev-a', versions: [{ code: '101', question_count: 4 }] }),
+      round: () => ({ items: [], total: 0, page: 1, page_size: 20 }),
+    },
+    {
+      name: 'round mismatched session_id',
+      grading: () => ({ title: 'Đề A', revision: 'rev-a', versions: [{ code: '101', question_count: 4 }] }),
+      round: () => ({
+        items: [{ session_id: 'session-other', display_name: 'Đề khác', round_number: 1, created_at: '2026-12-01T00:00:00Z' }],
+        total: 1, page: 1, page_size: 20,
+      }),
+    },
+  ];
+
+  for (const scenario of scenarios) {
+    await t.test(scenario.name, async (sub) => {
+      const harness = await withGradingHarness(sub, {
+        adapter: async (config) => {
+          if (config.url === '/sessions/workspace-list') {
+            return { status: 200, headers: {}, config, data: await scenario.round() };
+          }
+          return { status: 200, headers: {}, config, data: await scenario.grading() };
+        },
+      });
+      assert.equal(harness.fileInput(), null);
+      assert.equal(harness.button('Chấm đợt'), undefined);
+      assert.ok(harness.container.querySelector('[role="alert"]'));
+      assert.ok(harness.button('Tải lại thông tin lượt'));
+    });
+  }
+
+  let releaseRound;
+  const pendingRound = new Promise((resolve) => { releaseRound = resolve; });
+  const loadingHarness = await withGradingHarness(t, {
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        await pendingRound;
+        return {
+          status: 200, headers: {}, config,
+          data: { items: [{ session_id: 'session-a', display_name: 'Đề A', round_number: null, bank_item_id: null, created_at: '2026-12-01T00:00:00Z' }], total: 1, page: 1, page_size: 20 },
+        };
+      }
+      return { status: 200, headers: {}, config, data: { title: 'Đề A', revision: 'rev-a', versions: [{ code: '101', question_count: 4 }] } };
+    },
+  });
+  assert.match(loadingHarness.container.textContent, /Đang tải thông tin lượt đề/);
+  assert.equal(loadingHarness.fileInput(), null);
+  assert.equal(loadingHarness.button('Chấm đợt'), undefined);
+  await act(async () => releaseRound());
+  assert.ok(loadingHarness.fileInput());
+  assert.ok(loadingHarness.button('Chấm đợt'));
+});
+
+test('F03: thử lại không mở khóa bằng dữ liệu cũ và mở khóa sau khi cả hai API thành công (kể cả lượt legacy)', async (t) => {
+  let failRound = true;
+  let holdRetry;
+  const retryGate = new Promise((resolve) => { holdRetry = resolve; });
+  const batch = parseGradingBatch(fixture);
+  batch.pages[0].exam_code = '101';
+
+  const harness = await withGradingHarness(t, {
+    readPdfBatch: async () => batch,
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        if (failRound) throw new Error('temporary round error');
+        await retryGate;
+        return {
+          status: 200, headers: {}, config,
+          data: {
+            items: [{ session_id: 'session-a', display_name: 'Lượt legacy', round_number: null, bank_item_id: null, created_at: '2026-12-01T00:00:00Z' }],
+            total: 1, page: 1, page_size: 20,
+          },
+        };
+      }
+      if (config.method === 'get') {
+        return { status: 200, headers: {}, config, data: { title: 'Lượt legacy', revision: 'rev-legacy', versions: [{ code: '101', question_count: 4 }, { code: '102', question_count: 4 }] } };
+      }
+      return {
+        status: 200, headers: {}, config,
+        data: { revision: 'rev-legacy', can_export: true, pages: [{ page: 1, correct_count: 4, issues: [] }, { page: 2, correct_count: 2, issues: [] }] },
+      };
+    },
+  });
+
+  assert.equal(harness.fileInput(), null);
+  failRound = false;
+  await act(async () => harness.button('Tải lại thông tin lượt').click());
+  assert.match(harness.container.textContent, /Đang tải thông tin lượt đề/);
+  assert.equal(harness.fileInput(), null);
+  assert.equal(harness.button('Chấm đợt'), undefined);
+
+  await act(async () => holdRetry());
+  assert.match(harness.container.textContent, /Lượt legacy/);
+  assert.ok(harness.fileInput());
+
+  await act(async () => {
+    const file = harness.fileInput();
+    file.files = [{ name: 'legacy.pdf', size: 512 }];
+    file.dispatchEvent({ type: 'change', bubbles: true });
+  });
+  await act(async () => harness.container.querySelector('input[type="checkbox"]').click());
+  await act(async () => harness.button('Chấm đợt').click());
+  assert.match(harness.container.textContent, /4 câu đúng/);
+});
+
+test('F03: chuyển lượt hoặc tài khoản trong khi tải hủy request cũ và bỏ qua response cũ', async (t) => {
+  let releaseOldRound;
+  let oldSignal;
+  const oldRoundGate = new Promise((resolve) => { releaseOldRound = resolve; });
+
+  const harness = await withGradingHarness(t, {
+    initialPath: '/session/session-a/grading',
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        if (config.params.session_id === 'session-a') {
+          oldSignal = config.signal;
+          await oldRoundGate;
+          return {
+            status: 200, headers: {}, config,
+            data: { items: [{ session_id: 'session-a', display_name: 'Lượt A cũ', round_number: 1, created_at: '2026-12-01T00:00:00Z' }], total: 1, page: 1, page_size: 20 },
+          };
+        }
+        return {
+          status: 200, headers: {}, config,
+          data: { items: [{ session_id: 'session-b', display_name: 'Lượt B mới', round_number: 2, created_at: '2026-12-02T00:00:00Z' }], total: 1, page: 1, page_size: 20 },
+        };
+      }
+      const id = config.url.includes('session-a') ? 'A' : 'B';
+      return { status: 200, headers: {}, config, data: { title: `Lượt ${id}`, revision: `rev-${id}`, versions: [{ code: '101', question_count: 4 }] } };
+    },
+  });
+
+  assert.equal(harness.fileInput(), null);
+  await act(async () => harness.router.navigate('/session/session-b/grading'));
+  assert.equal(oldSignal.aborted, true);
+  await act(async () => releaseOldRound());
+  assert.match(harness.container.textContent, /Lượt B mới/);
+  assert.doesNotMatch(harness.container.textContent, /Lượt A cũ/);
+
+  await act(async () => {
+    useAuthStore.getState().setSession({ user: { id: 'teacher-2' }, access_token: 'token-2' });
+  });
+  assert.match(harness.container.textContent, /Lượt B mới/);
+});
+
+test('F03: hai lượt cùng mã đề nhưng đáp án khác nhau chấm đúng theo snapshot của session đã chọn', async (t) => {
+  const submissions = [];
+  const batch = parseGradingBatch(fixture);
+  batch.pages[0].exam_code = '101';
+  batch.pages[1].exam_code = '101';
+
+  const harness = await withGradingHarness(t, {
+    initialPath: '/session/session-1/grading',
+    readPdfBatch: async () => batch,
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        const sid = config.params.session_id;
+        return {
+          status: 200, headers: {}, config,
+          data: {
+            items: [{
+              session_id: sid,
+              display_name: sid === 'session-1' ? 'Đề giữa kỳ · Lượt 1' : 'Đề giữa kỳ · Lượt 2',
+              round_number: sid === 'session-1' ? 1 : 2,
+              created_at: '2026-12-01T00:00:00Z',
+            }],
+            total: 1, page: 1, page_size: 20,
+          },
+        };
+      }
+      if (config.method === 'get') {
+        const rev = config.url.includes('session-1') ? 'rev-1' : 'rev-2';
+        return {
+          status: 200, headers: {}, config,
+          data: { title: 'Đề giữa kỳ', revision: rev, versions: [{ code: '101', question_count: 4 }] },
+        };
+      }
+      const body = JSON.parse(config.data);
+      submissions.push({ url: config.url, revision: body.revision });
+      const score = config.url.includes('session-1') ? 4 : 1;
+      return {
+        status: 200, headers: {}, config,
+        data: { revision: body.revision, can_export: true, pages: [{ page: 1, correct_count: score, issues: [] }, { page: 2, correct_count: 0, issues: [] }] },
+      };
+    },
+  });
+
+  await act(async () => {
+    const file = harness.fileInput();
+    file.files = [{ name: 'round1.pdf', size: 512 }];
+    file.dispatchEvent({ type: 'change', bubbles: true });
+  });
+  await act(async () => harness.container.querySelector('input[type="checkbox"]').click());
+  await act(async () => harness.button('Chấm đợt').click());
+  assert.match(harness.container.textContent, /4 câu đúng/);
+  await act(async () => harness.button('Xuất CSV').click());
+
+  await act(async () => harness.router.navigate('/session/session-2/grading'));
+  assert.match(harness.container.textContent, /Lượt tạo đề 2/);
+  await act(async () => {
+    const file = harness.fileInput();
+    file.files = [{ name: 'round2.pdf', size: 512 }];
+    file.dispatchEvent({ type: 'change', bubbles: true });
+  });
+  await act(async () => harness.container.querySelector('input[type="checkbox"]').click());
+  await act(async () => harness.button('Chấm đợt').click());
+  assert.match(harness.container.textContent, /1 câu đúng/);
+  assert.deepEqual(submissions, [
+    { url: '/sessions/session-1/grading', revision: 'rev-1' },
+    { url: '/sessions/session-2/grading', revision: 'rev-2' },
+  ]);
 });

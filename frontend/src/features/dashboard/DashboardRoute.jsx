@@ -163,7 +163,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled, gradingEnabled }) {
         pageSize: result.page_size,
       });
 
-      return items;
+      return drafts ? items : items.slice(0, 10);
     } catch (cause) {
       if (signal?.aborted) throw cause;
 
@@ -366,7 +366,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled, gradingEnabled }) {
     }
   }
 
-  const pagination = isPageReady && totalPages > 1 ? <nav aria-label="Phân trang phiên đề" className="library-pagination">
+  const pagination = drafts && isPageReady && totalPages > 1 ? <nav aria-label="Phân trang phiên đề" className="library-pagination">
     <button type="button" disabled={page <= 1} onClick={() => { handleCancelOpen(); setPage((value) => value - 1); }}>
       <ChevronLeft size={16} aria-hidden="true" /><span>Trước</span>
     </button>

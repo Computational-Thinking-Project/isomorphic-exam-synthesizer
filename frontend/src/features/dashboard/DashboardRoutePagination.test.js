@@ -51,7 +51,10 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     });
   });
 
-  async function mountDashboard(totalItems = 25, loadResponse, bankEnabled = false, mutate) {
+  async function mountDashboard(totalItems = 25, loadResponse, bankEnabled = false, mutate, {
+    drafts = true,
+    initialEntry = drafts ? '/dashboard/drafts' : '/dashboard',
+  } = {}) {
     const container = document.createElement('div');
     const root = createRoot(container);
 
@@ -59,7 +62,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       if (mutate && (config.method === 'delete' || config.url !== '/sessions/workspace-list')) return mutate(config);
       if (config.url?.includes('/sessions') && config.method === 'get') {
         const page = config.params?.page || 1;
-        const pageSize = config.params?.page_size || 20;
+        const pageSize = config.params?.view === 'recent' ? 10 : (config.params?.page_size || 20);
         listCalls.push({ page, pageSize, config });
 
         if (loadResponse) return loadResponse(config);
@@ -89,8 +92,8 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       root.render(
         React.createElement(
           MemoryRouter,
-          { initialEntries: ['/dashboard/drafts'] },
-          React.createElement(DashboardRoute, { bankEnabled, drafts: true }),
+          { initialEntries: [initialEntry] },
+          React.createElement(DashboardRoute, { bankEnabled, drafts }),
         ),
       );
       // Wait for initial session loading
@@ -395,5 +398,65 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     await act(async () => release());
     assert.doesNotMatch(dashboard.container.textContent, /Danh sách cũ/);
     await dashboard.unmount();
+  });
+
+  it('F02: Tổng quan không render phân trang và chỉ hiển thị tối đa 10 mục khi tổng số đề vượt quá 10', async () => {
+    const dashboard = await mountDashboard(15, (config) => ({
+      status: 200,
+      headers: {},
+      config,
+      data: {
+        items: Array.from({ length: 12 }, (_, index) =>
+          createSampleSession(`recent-${index + 1}`, `Đề gần đây ${index + 1}`)),
+        total: 15,
+        page: 1,
+        page_size: 10,
+      },
+    }), true, undefined, { drafts: false, initialEntry: '/dashboard?page=2' });
+    try {
+      assert.equal(listCalls[0].config.params.view, 'recent');
+      assert.equal(listCalls[0].page, 1);
+      assert.equal(dashboard.getPaginationElements().nav, null);
+      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 10);
+      assert.match(dashboard.container.textContent, /10 đề/);
+    } finally {
+      await dashboard.unmount();
+    }
+  });
+
+  it('F02: Chuyển chế độ sắp xếp trên Tổng quan cập nhật đúng danh sách và giữ nguyên ẩn phân trang', async () => {
+    const dashboard = await mountDashboard(15, (config) => {
+      const sort = config.params.sort;
+      const prefix = sort === 'created' ? 'Mới tạo' : 'Mới sửa';
+      return {
+        status: 200,
+        headers: {},
+        config,
+        data: {
+          items: Array.from({ length: 10 }, (_, index) =>
+            createSampleSession(`${sort}-${index + 1}`, `${prefix} ${index + 1}`)),
+          total: 15,
+          page: 1,
+          page_size: 10,
+        },
+      };
+    }, true, undefined, { drafts: false, initialEntry: '/dashboard' });
+    try {
+      assert.equal(listCalls.at(-1).config.params.sort, 'updated');
+      assert.match(dashboard.container.textContent, /Mới sửa 1/);
+      assert.equal(dashboard.getPaginationElements().nav, null);
+
+      const createdTab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Mới tạo');
+      await act(async () => {
+        createdTab.click();
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      });
+      assert.equal(listCalls.at(-1).config.params.sort, 'created');
+      assert.match(dashboard.container.textContent, /Mới tạo 1/);
+      assert.doesNotMatch(dashboard.container.textContent, /Mới sửa 1/);
+      assert.equal(dashboard.getPaginationElements().nav, null);
+    } finally {
+      await dashboard.unmount();
+    }
   });
 });

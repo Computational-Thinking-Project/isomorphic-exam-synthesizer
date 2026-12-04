@@ -6,6 +6,7 @@ import { useAuthStore } from './features/auth/authStore.js';
 import { auth } from './services/test-support/supabase.stub.js';
 import { ensureDomEnvironment } from './test-support/domHarness.js';
 import { peekLibraryLogin } from './features/entry/libraryArrivalIntent.js';
+import { workspaceLoginTarget } from './features/auth/workspaceLoginTarget.js';
 
 ensureDomEnvironment();
 register('./test-loader.mjs', import.meta.url);
@@ -420,4 +421,109 @@ test('changing reduced motion during arrival cancels presentation without restar
   assert.equal(container.querySelector('output').textContent, '/login');
   assert.equal(sessionCalls, 1);
   assert.equal(oauthCalls, 0);
+});
+
+test('F04: Grading filter query restores after sign-in and OAuth callback while respecting feature gate', async (t) => {
+  const filteredTarget = '/grading?q=GiuaKy&status=exported&page=2';
+
+  await t.test('sign-in restores /grading with q, status, and page', async (sub) => {
+    useAuthStore.getState().setSession(null);
+    readSession = async () => ({ data: { session: null }, error: null });
+    const queryCalls = [];
+    api.defaults.adapter = async (config) => {
+      requests.push({ url: config.url, method: config.method });
+      if (config.url === '/sessions/workspace-list') queryCalls.push(config.params);
+      const data = config.url === '/users/me'
+        ? await readProfile()
+        : { items: [], total: 25, page: config.params?.page ?? 1, page_size: 20 };
+      return { config, data, status: 200, headers: {} };
+    };
+    const guest = await mount(sub, filteredTarget, false, { gradingEnabled: true });
+    assert.equal(guest.querySelector('output').textContent, '/login');
+    readSession = async () => ({ data: { session }, error: null });
+    await act(async () => listener('SIGNED_IN', session));
+    assert.equal(guest.querySelector('output').textContent, filteredTarget);
+    assert.deepEqual(queryCalls.at(-1), {
+      view: 'grading',
+      sort: undefined,
+      q: 'GiuaKy',
+      status: 'exported',
+      page: 2,
+      session_id: undefined,
+    });
+  });
+
+  await t.test('OAuth callback restores saved /grading filter URL once', async (sub) => {
+    ticketEnvironment(sub);
+    useAuthStore.getState().setSession(null);
+    const { readWorkspaceLoginTarget, saveWorkspaceLoginTarget } = await import('./features/auth/workspaceLoginTarget.js');
+    window.sessionStorage = globalThis.sessionStorage;
+    sub.after(() => { delete window.sessionStorage; });
+    api.defaults.adapter = async (config) => {
+      const data = config.url === '/users/me'
+        ? await readProfile()
+        : { items: [], total: 25, page: config.params?.page ?? 1, page_size: 20 };
+      return { config, data, status: 200, headers: {} };
+    };
+    saveWorkspaceLoginTarget(filteredTarget);
+    readSession = async () => ({ data: { session }, error: null });
+    const callback = await mount(sub, '/login?code=fixture', false, { gradingEnabled: true });
+    assert.equal(callback.querySelector('output').textContent, filteredTarget);
+    assert.equal(readWorkspaceLoginTarget(), null);
+  });
+
+  await t.test('sign-in restores session grading route', async (sub) => {
+    useAuthStore.getState().setSession(null);
+    readSession = async () => ({ data: { session: null }, error: null });
+    const sessionGuest = await mount(sub, '/session/session-42/grading', false, { gradingEnabled: true });
+    assert.equal(sessionGuest.querySelector('output').textContent, '/login');
+    readSession = async () => ({ data: { session }, error: null });
+    await act(async () => listener('SIGNED_IN', session));
+    assert.equal(sessionGuest.querySelector('output').textContent, '/session/session-42/grading');
+  });
+
+  await t.test('disabled grading flag falls back to /dashboard instead of restoring /grading', async (sub) => {
+    useAuthStore.getState().setSession(null);
+    readSession = async () => ({ data: { session: null }, error: null });
+    const disabledGuest = await mount(sub, filteredTarget, false, { gradingEnabled: false });
+    assert.equal(disabledGuest.querySelector('output').textContent, '/login');
+    readSession = async () => ({ data: { session }, error: null });
+    await act(async () => listener('SIGNED_IN', session));
+    assert.equal(disabledGuest.querySelector('output').textContent, '/dashboard');
+  });
+});
+
+test('F04: workspaceLoginTarget preserves valid grading routes and rejects disabled or external targets', () => {
+  assert.equal(
+    workspaceLoginTarget('/grading?q=GiuaKy&status=exported&page=2', { bankEnabled: false, gradingEnabled: true }),
+    '/grading?q=GiuaKy&status=exported&page=2',
+  );
+  assert.equal(
+    workspaceLoginTarget('/grading', { bankEnabled: false, gradingEnabled: true }),
+    '/grading',
+  );
+  assert.equal(
+    workspaceLoginTarget('/session/session-42/grading', { bankEnabled: false, gradingEnabled: true }),
+    '/session/session-42/grading',
+  );
+  assert.equal(
+    workspaceLoginTarget('/grading?q=GiuaKy&status=exported&page=2', { bankEnabled: true, gradingEnabled: false }),
+    null,
+  );
+  assert.equal(
+    workspaceLoginTarget('/session/session-42/grading', { bankEnabled: true, gradingEnabled: false }),
+    null,
+  );
+  assert.equal(
+    workspaceLoginTarget('https://evil.com/grading', { bankEnabled: true, gradingEnabled: true }),
+    null,
+  );
+  assert.equal(
+    workspaceLoginTarget('//evil.com/grading', { bankEnabled: true, gradingEnabled: true }),
+    null,
+  );
+  assert.equal(
+    workspaceLoginTarget('/grading/invalid-route', { bankEnabled: true, gradingEnabled: true }),
+    null,
+  );
 });

@@ -10,7 +10,7 @@ export function workspaceLoginTarget(value, { bankEnabled, gradingEnabled }) {
     return params.has('bank_item_id') ? bankPath(params.get('bank_item_id')) : path === BANK_ROUTE ? value : BANK_ROUTE;
   }
   if (bankEnabled && /^\/bank\/[\w-]+$/.test(path)) return value;
-  if (gradingEnabled && (path === GRADING_INDEX_ROUTE || /^\/session\/[\w-]+\/grading$/.test(path))) return path;
+  if (gradingEnabled && (path === GRADING_INDEX_ROUTE || /^\/session\/[\w-]+\/grading$/.test(path))) return value;
   if (['/dashboard', DRAFTS_ROUTE, '/statistics', '/settings'].includes(path)) return value;
   if (/^\/session\/[\w-]+\/(stage1|stage2|stage3(?:\/preview)?|export)$/.test(path)) return path;
   return null;
