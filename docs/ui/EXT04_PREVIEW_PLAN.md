@@ -1,5 +1,11 @@
 # EXT-04 Preview / Finalize caller — M2
 
+## Synchronization — 04/12/2026
+
+- Integrated `dev@168710f`, including the merged Export G3 and MVP exam-page-count fix. The only conflict was the changelog; both histories are retained. The automatic App merge preserves Paper Atelier routes and the default-off EXT Preview route.
+- Offline Docker Node 22: full frontend suite **833 passed**; lint and build passed (existing bundle-size warning). The build used an isolated copy of the Vite configuration with `loadEnv` removed and `envDir: false`; no environment files were copied or loaded.
+- Q05/A09 still require a pinned combined frontend/backend candidate and target PostgREST evidence. This synchronization does not enable flags, apply migrations, change the TASK-12 candidate `2190c0e`, or establish hosted/UI acceptance.
+
 ## Synchronization — 01/12/2026
 
 - Merged `dev@62231fe` into this branch at `eac8004`; retained both changelog histories. This imports the merged providers, not a deployment or API integration acceptance.

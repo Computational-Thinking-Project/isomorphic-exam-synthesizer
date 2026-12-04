@@ -1,0 +1,8 @@
+# Preserve bytes used by the asset/provenance SHA256 checks on every platform.
+assets/** -text whitespace=cr-at-eol
+reviews/** -text whitespace=cr-at-eol
+PREVIEW.html -text whitespace=cr-at-eol
+# Keep the upstream license text byte-for-byte, including its final blank line.
+reviews/**/*LICENSE.txt whitespace=cr-at-eol,-blank-at-eof
+# Unified diffs contain a context-prefix space even on an otherwise empty line.
+reviews/**/source.diff whitespace=-blank-at-eol,cr-at-eol

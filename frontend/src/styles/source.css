@@ -1,0 +1,182 @@
+/* Paper Atelier S03 Source Ingestion surface */
+.exam-entry.entry-mode-source,
+.exam-entry.entry-mode-source-new {
+  min-height: 620px;
+}
+
+.entry-mode-source .entry-stage,
+.entry-mode-source-new .entry-stage {
+  display: block;
+  padding: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.source-route {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  color: #1d1813;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.source-route button,
+.source-route input,
+.source-route select,
+.source-route textarea {
+  font-family: inherit;
+}
+
+.source-route :is(button, a, input:not([type='file']), select, textarea):focus-visible {
+  outline: 2px solid #304c9d;
+  outline-offset: 2px;
+}
+
+.source-route #source-heading:focus {
+  outline: none;
+}
+
+.source-stage {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: clamp(16px, 2.6vh, 28px) clamp(28px, 4.5vw, 64px);
+}
+
+.source-reader {
+  background: #fbf7ee;
+  border-radius: 22px;
+  box-shadow: 0 3px 10px rgba(29, 24, 19, 0.04), 0 18px 42px rgba(175, 142, 104, 0.18);
+  border: 1px solid rgba(29, 24, 19, 0.07);
+}
+
+@media (min-width: 768px) {
+  .source-reader {
+    height: calc(100% - clamp(128px, 22vh, 238px));
+  }
+}
+
+.source-paper-card {
+  background: #fbf7ee;
+  border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(29, 24, 19, 0.04), 0 12px 28px rgba(175, 142, 104, 0.17), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+
+.source-pill-btn {
+  border-radius: 999px;
+  background: #efe8d9;
+  color: #1d1813;
+  border: 0;
+  transition: background-color 180ms ease;
+}
+
+.source-pill-btn:hover:not(:disabled) {
+  background: #e5dccb;
+}
+
+.source-route .bg-highlight {
+  background-color: #304c9d;
+  color: #fbf7ee;
+  box-shadow: 0 3px 8px rgba(29, 24, 19, 0.14), 0 10px 22px rgba(48, 76, 157, 0.28);
+}
+
+.source-route .bg-highlight:hover:not(:disabled) {
+  background-color: #263f86;
+}
+
+.source-route .bg-approved-bg {
+  background-color: #ebf3ee;
+  border-color: rgba(42, 94, 75, 0.24);
+}
+
+.source-route .text-approved-ink {
+  color: #2a5e4b;
+}
+
+.source-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(175, 142, 104, 0.45) transparent;
+}
+
+.source-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.source-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.source-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(175, 142, 104, 0.45);
+  border-radius: 999px;
+}
+
+.source-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(170, 102, 39, 0.7);
+}
+
+/* Shared source crop; S03 registers its canvas edge to the viewport, not a bbox. */
+.source-paper-layer {
+  position: absolute;
+  z-index: 2;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  background: transparent;
+  transform-origin: 0 0;
+}
+
+.source-paper-still,
+.source-paper-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.source-paper-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.entry-mode-source[data-source-reveal='true'] .source-controls-column {
+  animation: source-enter-left 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(120ms + var(--source-delay, 0ms));
+}
+
+.entry-mode-source[data-source-reveal='true'] .source-reader-column {
+  animation: source-enter-right 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(180ms + var(--source-delay, 0ms));
+}
+
+@keyframes source-enter-left {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes source-enter-right {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .source-route *,
+  .source-paper-layer {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

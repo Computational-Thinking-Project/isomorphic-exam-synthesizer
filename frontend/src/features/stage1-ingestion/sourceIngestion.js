@@ -32,8 +32,10 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
   validateText, validateFile, isCurrent = () => true, confirmSource, readArtifacts,
   retryArtifacts,
   pdfIntentStore, reconcilePdfIngest, newPdfOperationId = () => globalThis.crypto.randomUUID(),
-  confirmationStore, newConfirmationKey = () => globalThis.crypto.randomUUID(), onConfirmed = () => {} }) {
+  confirmationStore, newConfirmationKey = () => globalThis.crypto.randomUUID(), onConfirmed = () => {},
+  initialMode = 'text' }) {
   const id = initialDetail.id;
+  const startMode = initialMode === 'file' ? 'file' : 'text';
   let intent = null;
   let pdfIntent = null;
   let pdfStorageBlocked = false;
@@ -54,7 +56,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     ? 'ready'
     : null;
   let state = {
-    detail: initialDetail, text: '', mode: 'text', file: null, upload: null,
+    detail: initialDetail, text: '', mode: startMode, file: null, upload: null,
     phase: 'idle', error: pdfIntent ? PDF_UNCERTAIN : '', message: '', cause: null,
     pdfPending: Boolean(pdfIntent),
     uncertain: Boolean(pdfIntent), requiresReload: false, unavailable: false,
@@ -495,7 +497,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     });
   }
 
-  function proceedToStage2() {
+  function proceedToStage2(triggerEvent) {
     if (busy() || !state.canonicalReady || !isCurrent()) return;
     const detailWithReady = {
       ...state.detail,
@@ -505,7 +507,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         is_ready: true,
       },
     };
-    onConfirmed(detailWithReady);
+    onConfirmed(detailWithReady, triggerEvent);
   }
 
   return {

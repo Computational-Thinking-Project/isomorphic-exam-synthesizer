@@ -7,6 +7,7 @@ from importlib.resources import files
 from jinja2 import Environment, StrictUndefined
 
 from .bundle_models import ApprovedExportSnapshot, BundleBuildError, DisplayVersion
+from .snapshot_provenance import MISSING_SOLUTION_LABEL, is_missing_solution
 
 _ESCAPE = {
     "\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$",
@@ -100,6 +101,15 @@ def markdown_text(value: str) -> str:
                    for is_math, segment in _math_segments(value))
 
 
+def _tex_solution(solution: str) -> str:
+    # A verified missing solution is empty in the snapshot; print the label instead.
+    return latex_text(solution) if not is_missing_solution(solution) else r"\textit{" + latex_text(MISSING_SOLUTION_LABEL) + "}"
+
+
+def _markdown_solution(solution: str) -> str:
+    return markdown_text(solution) if not is_missing_solution(solution) else f"_{MISSING_SOLUTION_LABEL}_"
+
+
 def render_tex(snapshot: ApprovedExportSnapshot, version: DisplayVersion) -> str:
     template = files("app.services.exporter").joinpath("templates", "exam.tex").read_text(encoding="utf-8")
     return _ENV.from_string(template).render(
@@ -107,7 +117,7 @@ def render_tex(snapshot: ApprovedExportSnapshot, version: DisplayVersion) -> str
         questions=[{
             "number": q.question_no, "content": latex_text(q.content),
             "options": [latex_text(option) for option in q.options],
-            "correct_key": q.correct_key, "solution": latex_text(q.solution_md),
+            "correct_key": q.correct_key, "solution": _tex_solution(q.solution_md),
         } for q in version.questions],
     )
 
@@ -122,5 +132,5 @@ def render_markdown(snapshot: ApprovedExportSnapshot, version: DisplayVersion) -
     lines.extend(f"| {q.question_no} | {q.correct_key} |" for q in version.questions)
     lines.extend(["", "# Đáp án và lời giải", ""])
     for q in version.questions:
-        lines.extend([f"## Câu {q.question_no} — Đáp án {q.correct_key}", "", markdown_text(q.solution_md), ""])
+        lines.extend([f"## Câu {q.question_no} — Đáp án {q.correct_key}", "", _markdown_solution(q.solution_md), ""])
     return "\n".join(lines)

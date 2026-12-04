@@ -1,41 +1,38 @@
 """EXT-02 with and without EXT-04: Bank reuse and the early capacity check on real PostgreSQL.
 
-Uses the opt-in disposable W2 fixture (RUN_TASK207_REAL_DB_TESTS). The EXT-04 schema is its
-rehearsal fixture: the file in this checkout once #114 is merged, else the pinned commit of
-PR #114 read with ``git show``. Cases that need it are skipped when neither is available.
+Uses the opt-in disposable W2 fixture (RUN_TASK207_REAL_DB_TESTS). The chain stops at 029d, then
+the real EXT-04 migrations 030 (Bank/Finalize schema and backfill) and 031 (write cutover) are
+applied on top, so each case decides whether the Bank exists. EXT04_BANK_SQL may point to other SQL.
 """
 
 import json
 import os
-import subprocess
 from uuid import uuid4
 
 import pytest
 
-from tests.migrations.test_generation_mode_pg import interrupt, quota, save
+from tests.migrations.test_generation_mode_pg import EXT02_LAST, interrupt, quota, save
+from tests.migrations.test_generation_mode_pg import migrate as migrate_chain
 from tests.migrations.test_generation_w2 import OWNER, ROOT, asyncpg, role, rpc
 from tests.migrations.test_generation_w2 import db as db  # noqa: F401
 from tests.migrations.test_reuse_source_pg import approved_session, session_count
-from tests.migrations.test_shuffle_only_confirm_pg import migrate
 from tests.migrations.test_w4_config_guards import publish
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.parametrize("db", ["w4"], indirect=True)]
-EXT04_PATH = "backend/tests/migrations/fixtures/ext04_exam_bank.sql"
-EXT04_COMMIT = "d70e6ff"  # PR #114 head used for this rehearsal
+EXT04_FILES = ("030_ext04_bank_finalize_schema.sql", "031_ext04_write_cutover.sql")
+
+
+async def migrate(db):
+    """EXT-02 and EXT-01 chain only; tests add EXT-04 with load_ext04 when they need the Bank."""
+    await migrate_chain(db, upto=EXT02_LAST)
 
 
 def ext04_sql() -> str:
     override = os.environ.get("EXT04_BANK_SQL")
-    path = ROOT / (override or EXT04_PATH)
-    if path.is_file():
-        return path.read_text(encoding="utf-8")
-    try:
-        return subprocess.run(
-            ["git", "-C", str(ROOT), "show", f"{EXT04_COMMIT}:{EXT04_PATH}"],
-            check=True, capture_output=True, encoding="utf-8",
-        ).stdout
-    except (OSError, subprocess.CalledProcessError):
-        pytest.skip("EXT-04 rehearsal SQL is not available in this checkout")
+    if override:
+        return (ROOT / override).read_text(encoding="utf-8")
+    files = (ROOT / "backend/migrations" / name for name in EXT04_FILES)
+    return "\n".join(path.read_text(encoding="utf-8") for path in files)
 
 
 async def load_ext04(db):

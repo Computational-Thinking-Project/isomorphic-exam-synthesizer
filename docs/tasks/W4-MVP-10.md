@@ -1,5 +1,25 @@
 # W4-MVP-10 · M2 Kế hoạch tích hợp, bàn giao và kiểm chứng khôi phục phiên (Resume Integration)
 
+## Checkpoint hiện hành — 01/12/2026
+
+- **Phụ trách:** Trung Anh (`philip-kkk`). **Trạng thái:** route/resume implementation đã bàn giao qua PR #66, Export FE qua PR #69; FE-H2 `BLOCKED` chờ stack tương thích và export bật. Các head, test và mục chờ merge phía dưới giữ làm lịch sử triển khai.
+- **Đầu ra còn phải giao:** browser smoke Preview → Approval → Export/ZIP → F5/Resume cho Quỳnh/TASK13 và Đạt/TASK21. Giữ ID `I-W4MVP13-FLOW` tại [handoff PR74](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6936631568); consumer tiếp nhận bằng chứng runtime sau lượt chạy. ETA mới TBD.
+- **Nguồn candidate/quyền hiện hành:** [Duy ngày30/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-7284503747) chọn `dev@34604c5b9d4ffb2f6065b92f23ce57d9da979234` và Supabase hosted chung. OPS ghi SHA thực chạy mới nếu có thay đổi candidate.
+- **Input runtime:** theo [receipt OPS01/12](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/101#issuecomment-7299860864), export còn tắt, DB thiếu helper026 và legacy Approve bị thu quyền sau031. Chờ Hùng/Đạt và Duy/owners xử lý tương thích DB/runtime rồi giao receipt, URL, SHA/image và export-enabled config. [W4-MVP-09 checkpoint](W4-MVP-09.md#checkpoint-hiện-hành--01122026) ghi checklist Export và evidence chung; giữ input registry tại PR74/DB0 hiện hữu.
+
+### Phạm vi kiểm F5/Resume còn lại
+
+| Điểm kiểm | Kết quả cần chứng minh trên browser |
+|---|---|
+| Preview trước approval | F5 tải lại đúng phiên, trạng thái và thứ tự đã lưu. |
+| Sau approval | Đọc lại trạng thái approved, tiếp tục đúng Export/locked view theo contract candidate. |
+| Export đang chuẩn bị | Nếu quan sát được trạng thái preparing, F5 đọc lại tiến độ qua GET; ghi NOT_OBSERVED nếu không bắt được trạng thái này. |
+| ZIP ready/exported | F5 giữ artifact đã lưu; không tự gửi POST tạo gói lại. |
+| Dashboard → Resume | Mở lại đúng session và route theo trạng thái thực tế, tải lại ZIP qua thao tác người dùng. |
+
+- **Bàn giao:** cùng run ID và SHA/image với lượt Export, ghi expected/observed, request status/count phù hợp và ảnh đã khử nhạy cảm. Chỉ ghi PASS cho bước đã quan sát. Raw evidence giữ local ignored theo Q20.
+- **Kiểm thực tế lượt này:** cập nhật tài liệu từ nguồn GitHub đã đọc; chưa chạy browser smoke. Mục này chưa xác nhận FE-H2 Integrated hoặc G0/G1/G2 PASS.
+
 - Phụ trách: Trung Anh (`philip-kkk`, TV1/FE1). Reviewer đề xuất: Bội Anh (`htbaax`) cho frontend (`Stage3PreviewPage` / route), Duy (`johannguyen015`) cho contract trạng thái và điều phối.
 - Nguồn phân công: [W4_ASSIGNMENT](W4_ASSIGNMENT.md) và [W4_TASK_DETAIL](W4_TASK_DETAIL.md) mục W4-MVP-10.
 - Workflow v0.1 proposed, bản tài liệu `7b7387f` có cập nhật INPUT-20261109. [Mẫu M2](../review/TEMPLATES.md#m2).

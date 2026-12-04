@@ -72,7 +72,7 @@ export function createSessionOpener({ load, navigate, isCurrent }) {
     getSnapshot: () => state,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     cancel,
-    async open(sessionId) {
+    async open(sessionId, { onBeforeNavigate, onAbortOrFail } = {}) {
       if (!isCurrent() || (state.phase === 'loading' && state.sessionId === sessionId)) return;
       cancel();
       const version = revision;
@@ -82,12 +82,23 @@ export function createSessionOpener({ load, navigate, isCurrent }) {
       publish({ ...idle, phase: 'loading', sessionId });
       try {
         const detail = await load(sessionId, { signal: operation.signal });
-        if (!current()) return;
+        if (!current()) {
+          onAbortOrFail?.();
+          return;
+        }
         const destination = sessionDestination(detail);
         publish({ ...idle, phase: 'ready', sessionId, notice: destination.notice });
-        if (destination.path) navigate(destination.path);
+        if (destination.path) {
+          onBeforeNavigate?.(destination.path, detail);
+          navigate(destination.path);
+        } else {
+          onAbortOrFail?.();
+        }
       } catch (cause) {
-        if (current()) publish({ ...idle, phase: 'error', sessionId, error: openError(cause) });
+        if (current()) {
+          onAbortOrFail?.();
+          publish({ ...idle, phase: 'error', sessionId, error: openError(cause) });
+        }
       }
     },
   };

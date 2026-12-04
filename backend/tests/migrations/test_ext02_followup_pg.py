@@ -10,7 +10,7 @@ import subprocess
 
 import pytest
 
-from tests.migrations.test_generation_mode_pg import CHAIN, apply_chain
+from tests.migrations.test_generation_mode_pg import CHAIN, EXT02_LAST, apply_chain
 from tests.migrations.test_generation_mode_pg import migrate as migrate_chain
 from tests.migrations.test_generation_w2 import ROOT, asyncpg, rpc
 from tests.migrations.test_generation_w2 import db as db  # noqa: F401
@@ -127,5 +127,6 @@ async def test_upgrade_from_the_applied_chain_matches_the_current_chain(db):
     reuse = upgraded["public.reuse_session_source(uuid,text,uuid,text,text,uuid)"]["body"]
     assert "stage2_config" in reuse and "r.is_legacy" in reuse
     # Re-running every current file in rollout order must not change any definition.
-    await apply_chain(db, CHAIN[1:])  # 027 is not re-runnable and is not part of EXT-02
+    # 027 is not re-runnable; EXT-04 030/031 are one-time cutover steps outside this check.
+    await apply_chain(db, CHAIN[1:CHAIN.index(EXT02_LAST) + 1])
     assert await definitions(db) == upgraded
