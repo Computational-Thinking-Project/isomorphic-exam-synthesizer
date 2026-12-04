@@ -27,12 +27,76 @@
   counters do not mean zero Blueprint calls; its source preparation had a maximum
   three-request Blueprint budget, with actual provider count unmeasured. Neither
   the original TASK-12 ten-run ceiling nor UI-10's three-round limit is reset here.
-- Continue offline reconciliation and regression preparation. Expired/invalid JWT,
-  SSE negative cases, partial/retry/fallback, ambiguous export/Storage recovery,
-  privileged RPC/ACL and URL expiry remain live NOT RUN unless explicitly covered
-  by a new case-level receipt. Keep #73 Draft; no ETA, completion or approval claim.
+- The bounded new-baseline main flow below is now executed. Legitimately signed
+  expired JWT, partial/retry-generation and producer fallback, ambiguous export/
+  Storage recovery, privileged RPC/ACL, URL expiry and multi-worker coverage remain
+  NOT RUN live. Keep #73 Draft; this increment does not close the full matrix.
 
-### New EXT baseline: first live increment (34/34 assertions)
+### New EXT baseline: completed bounded main-flow increment — 04/12/2026
+
+- Exact runtime remains FE `75afdb3` / BE `168710f`; no migration, DB reset,
+  runtime code patch or old MVP writer restart. The separate ignored receipt has
+  **75/75 recorded HTTP/invariant assertions** across the first and new increments.
+  This is not 75 independent requirements or a whole-matrix PASS. The earlier
+  canonical failure below remains historical evidence, not erased by recovery.
+- Hùng authorized one failed-source-only retry with an additional maximum three
+  Blueprint provider requests. One retry POST returned 202; the failed row was
+  observed progressing to ready, while the previously ready source stayed unchanged.
+  Canonical readiness reached **2/2**. Preparation caps are **6 + 3 requests**;
+  actual provider-request usage is unmeasured, so neither cap is reported as usage.
+  No source reconfirm or second retry was sent.
+- Exactly one new generation POST returned 202 for **2 questions × 2 versions**;
+  terminal progress was **4/4 generated**: two AI results and two deterministic
+  `ORIGINAL_CLONE` results, not producer fallback. The stream was disconnected and
+  reopened with a fresh ticket while generation was active; the resumed stream
+  reached terminal done. This does not cover partial/retry-generation recovery.
+  New reservations 1 + historical 1 = **2/10 total TASK-12 generation runs**.
+  All four Gemini keys were disabled after terminal completion; boolean/image
+  checks only, no environment-file contents read or logged.
+- Synthetic math/key/solution checks were independently reconciled before review
+  writes. One AI slot was accepted then reverted to its frozen source; all four
+  current slots were accepted. Revert warning and missing-solution placeholders
+  remained visible. `parameter_coverage`, `blueprint_equivalence` and
+  `solution_reasoning` stayed `unknown`, with teacher review required; manual
+  inspection is not an automated validator PASS.
+- Finalize preview/matrix identities, question-number sets and public mapping were
+  checked with ordering OFF/OFF. Missing revision returned 422 and stale revision
+  409 without altering preview. Correct approve was forwarded exactly once and
+  committed with upstream 200; its response was intentionally lost. GET receipt
+  recovered the same committed revision/mapping, with no approve replay. Receipt
+  reread was stable; B could not read receipt/Bank detail (403/404). A committed
+  accept replay returned 200, while new accept/revert/shuffle returned 423, without
+  changing locked content.
+- Concurrent export requests returned **202 + 200**; status became ready. This
+  observes accepted concurrent requests, not a measured single compiler invocation.
+  B's download-grant request returned 404; A's returned 200 with no-store and
+  3600-second TTL metadata. Signed URL remained only in memory. Downloaded bytes
+  matched declared size and SHA-256; exported preview content/matrix stayed fixed.
+- Offline ZIP verification (network disabled) passed: exactly **9 safe unique
+  members**, **8 manifest file checksums/sizes**, and manifest revision independently
+  recomputed from locked content/title. Each public code has one combined PDF,
+  TeX and Markdown. Question/options/keys and per-question solution sections match;
+  the Q06 persisted missing-solution sentinel intentionally renders as
+  `Chưa có lời giải` under R09/Q06. The first checker assumed raw sentinel equality
+  and failed; it was corrected to check the exact documented display label per
+  section, while real solution text remains exact. This was a QA assumption error,
+  not an established product defect.
+- Author inspected all **4 rendered PDF pages**: each exam is on page 1, with
+  matrix/solutions starting on page 2; no visible clipping/overlap in this fixture,
+  and Vietnamese/math text is legible. TeX page-break checks also passed. These
+  two short synthetic questions do not establish full glyph coverage, Golden,
+  physical print/scan/OMR, alternate layouts or long-content pagination acceptance.
+- Actual first-round public codes are 101/102 and coincide with internal codes.
+  Successful comparison does **not** establish Bank snapshot identity, append/
+  remapped-code behavior or G5. Remaining full TASK-12 matrix and same-candidate
+  G1/G2 acceptance stay open. Raw receipt/ZIP/PNGs remain ignored local evidence.
+- Independent GPT-6.1 Sol High reconciled the 75/75 receipt, artifact size/hash,
+  receipt mapping/revision, exact placeholder-checker correction, all four PDF
+  renders and this documentation delta. Author/reviewer reached agreement on
+  publishing this bounded checkpoint, with no scoped blocker. This is not GitHub
+  Approve, full TASK-12 completion, or G1/G2 acceptance.
+
+### Historical first increment (34/34 assertions; superseded by main-flow checkpoint)
 
 - Local API → hosted Supabase/PostgREST, FE `75afdb3` / BE `168710f`. Both
   controlled A/B profiles returned 200 and were distinct. Exact running image
@@ -65,7 +129,7 @@
   multi-worker, new-baseline generation/review/finalize/export and Golden/PDF visual
   acceptance remain **NOT RUN live**. Old receipts do not close these on this pair.
   Keep #73 Draft and G1/G2 unaccepted. Independent review is reported in delivery.
-### Main-flow preparation: blocked at canonical Blueprint
+### Historical preparation failure (resolved by the bounded retry above)
 
 - Hùng approved a separate two-question preparation (at most six provider
   requests) plus one 2-question × 2-version generation. One synthetic ingest and
@@ -84,12 +148,12 @@
   HTTP observations (36 recorded PASS assertions total); **do not report the
   complete main-flow attempt as PASS**. The separate canonical terminal failure
   is retained in the same receipt's canonicalDiagnostic and current checkpoint.
-- Hùng has been asked whether to authorize one failed-source-only retry with an
-  additional maximum three Blueprint requests, or keep the blocker for offline
-  investigation. The ready source must remain unchanged; no generation is sent
-  until both sources are ready. Keys stay off while this choice is pending.
-- The unused authorized single generation remains available after readiness; this
-  does not add another generation allowance or permit automatic Blueprint retry.
+- At this historical checkpoint, the failed-source-only retry needed Hùng's
+  authorization. That authorization and its successful bounded execution are
+  recorded above; the old failure remains preserved, not a current pending choice.
+- At this historical checkpoint, the authorized single generation was unused;
+  it was later consumed exactly once in the main-flow checkpoint above. No second
+  generation allowance or automatic Blueprint retry is implied.
 ## Historical pre-cutover checkpoint — 04/12/2026 (partial live receipt)
 
 - Author: Hùng. This run used candidate `2190c0e9ec83b2b7d40b5156d8eaf8d85f90e683`;
@@ -562,9 +626,9 @@ Bảng này là nơi tổng hợp input TASK-12. Các ID dưới đây đã **Re
 
 | ID | Người cung cấp / nhận | Điều kiện đủ dùng | Hiện có / còn thiếu |
 |---|---|---|---|
-| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. First new-baseline increment 34/34 above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
-| I-W412-02 | Đạt OPS, Duy auth/RPC → Hùng | Controlled A/B and safe fault fixtures | A/B distinct authentication independently verified; two fresh EXT drafts created and negative matrix passed. Existing scope/budget is not re-requested. Extra two-question Blueprint preparation budget has been approved by Hùng; actual execution/results are tracked separately. No migration/direct DB repair. |
-| I-W412-03 | Quỳnh SSE, Hùng consumer | SSE/recovery results on one agreed baseline | Historical G0 and UI-08 remain 2190c0e-only. New EXT baseline covers ticket single-use/session/cursor/epoch/expiry (10/10); new generation reconnect, partial/retry and producer fallback remain NOT RUN. Quỳnh must align G1 with the selected EXT pair and the eventual full TASK-12 baseline. |
+| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. Current separate receipt 75/75 assertions, bounded generation/review/finalize/export completed above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
+| I-W412-02 | Đạt OPS, Duy auth/RPC → Hùng | Controlled A/B and safe fault fixtures | A/B distinct authentication independently verified; two fresh EXT drafts created and negative matrix passed. Existing scope/budget is not re-requested. Approved bounded preparation (caps 6+3, actual requests unmeasured) and one new generation are completed above; total TASK-12 generation runs 2/10. No migration/direct DB repair. |
+| I-W412-03 | Quỳnh SSE, Hùng consumer | SSE/recovery results on one agreed baseline | Historical G0 and UI-08 remain 2190c0e-only. New EXT baseline covers ticket single-use/session/cursor/epoch/expiry (10/10); new generation reconnect is observed in the main-flow checkpoint; partial/retry-generation and producer fallback remain NOT RUN. Quỳnh must align G1 with the selected EXT pair and the eventual full TASK-12 baseline. |
 | Q13 / Q20 (ID gốc W4_TASK_DETAIL) | Hùng + Duy + Đạt; người nghiệm thu theo phân công | Chốt nơi lưu, quyền xem, retention/consent và hình thức evidence sanitized | Q20 **Decided/Accepted** theo [Duy 16/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595): raw ở `.artifacts/<run-id>/` ignored local, commit testcase synthetic và summary sanitized; không cần shared evidence store/HTTPS để chạy Golden local. Không lưu token/link còn hạn; private bucket thật vẫn cần khi kiểm Storage. |
 
 Đầu ra: matrix + kết quả/giới hạn cho Quỳnh (13) và Đạt (21); Duy review auth/RPC. Đạt đã có [review độc lập COMMENT](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/73#pullrequestreview-5910075363) trên baseline cũ; đây không phải GitHub Approve hoặc xác minh head mới. Cần rerun/xác minh phạm vi thay đổi trước DoD.
