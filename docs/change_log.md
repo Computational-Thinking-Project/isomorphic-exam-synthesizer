@@ -7,6 +7,32 @@
 
 ---
 
+## AI — Xoay vòng key Gemini theo quota từng key — 04/12/2026
+
+- Gateway dùng key lần lượt thay cho chọn ngẫu nhiên. Mỗi key giới hạn `GEMINI_KEY_RPM` request/phút (mặc định 15) và `GEMINI_KEY_RPD` request/ngày (mặc định 500, reset nửa đêm giờ Pacific), theo free tier của Gemini 3.5 Flash Lite. Lý do: AI Studio ghi nhận đỉnh 18/15 RPM và 501/500 RPD trên một key; 429 trên lượt thử thứ 4 khiến câu tự rơi về câu gốc (`CONFIRMED_SOURCE_FALLBACK`).
+- Hết key trống thì chờ trước khi trừ budget; chờ không kịp hạn job thì trả ngay `API_RATE_LIMIT`. Lỗi 429 dùng `retryDelay` của Gemini nếu có; 429 quota ngày bỏ qua key tới hết ngày. Mã lỗi ra ngoài không đổi, frontend không cần sửa. Giả định mỗi key thuộc một Google Cloud project riêng, vì Gemini tính quota theo project.
+- Chọn key chỉ giữ chỗ; mốc thời gian tính quota phút ghi lúc gửi, sau khi trừ budget và kiểm lại key. Nếu key vừa bị 429 hoặc bị tắt trong lúc chờ budget thì chuyển key mà không trừ budget lần nữa. Nhiều 429 cùng lúc không làm thời gian nghỉ ngắn lại; request đang chờ được đánh thức khi có chỗ trống. Bộ đếm nằm trong process, request dùng cùng key ngoài gateway (CLI, client cũ) không được tính.
+
+---
+
+## EXT-04 Dashboard draft consumer — 03/12/2026
+
+F03 follow-up: rename request/reconciliation state belongs to the account-scoped
+Dashboard and session ID, so hiding/remounting a card cannot permit a second write.
+A successful same-session GET begun after settlement is required to reconcile;
+in-flight or stale reads do not unlock editing. Source sync now includes #133 at
+`dev@7d3c674`; hosted Q05 acceptance and activation remain pending.
+
+Hùng consumes Q-BANK-01 from #133 `804b171` behind the existing default-off Bank
+gate: owner-scoped draft pagination, server-projected management names and sparse
+rename by session ID. F133-01 uses one bounded page correction; uncertain rename
+requires an explicit reread without automatic PATCH replay. Printed title and
+append destination retain their existing meanings. The Paper Atelier integration
+preserves the gate-off MVP flow. No migration, deployment or gate activation.
+See [consumer plan and evidence limits](tasks/EXT04_BANK_PLAN.md).
+
+---
+
 ## Lazy generation với lookahead 3 · 02/12/2026
 
 - Endpoint focus có ngân sách riêng 30 request/phút trên mỗi API instance, dùng chung cho các phiên của cùng người dùng. [Contract Generation](api/generation-job-endpoints.md#lazy-generation-and-focus) · [Contract Review snapshot](api/review-snapshot.md#6-lazy-generation)
@@ -16,6 +42,17 @@
 
 ---
 
+## EXT-04 Preview caller handover — 29/11/2026
+
+Hùng implemented the Preview/Finalize consumer and F-018 receipt recovery on base
+`dev@b19eb0c`. The proposed HTTP caller submits `{preview_revision}`; the provider
+write cutover is still pending at #114 `d70e6ff`. The frontend gate
+`VITE_EXT04_FINALIZE_ENABLED` defaults off and must not be enabled before that
+cutover is verified. This change does not deploy migrations or enable an EXT writer.
+See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
+[Q05 handover request](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7258020750).
+
+---
 ## DEC-OMR-001 · API chấm phiếu theo snapshot đã duyệt
 
 Ngày 30/11/2026. Đề xuất đã triển khai trên Draft PR #123, chờ review.
@@ -36,6 +73,16 @@ Ngày 03/12/2026. Triển khai pilot cục bộ theo M2 của author, chờ revi
 - Trên dev đã đồng bộ, bộ đọc chỉ warp vùng thanh định hướng khi thử bốn góc quay, sau đó warp toàn trang một lần nếu tìm được đúng một hướng. Đã tạo bộ 24 phiếu in từ renderer đã merge. Phát hành tiếp tục chờ nghiệm thu giấy và snapshot G3/G5. [Checkpoint M2](tasks/automated-exam-grading.md#bàn-giao-bộ-phiếu-in-từ-dev-đã-đồng-bộ)
 
 ---
+
+## EXT-04 Preview caller handover — 29/11/2026
+
+Hùng implemented the Preview/Finalize consumer and F-018 receipt recovery on base
+`dev@b19eb0c`. The proposed HTTP caller submits `{preview_revision}`; the provider
+write cutover is still pending at #114 `d70e6ff`. The frontend gate
+`VITE_EXT04_FINALIZE_ENABLED` defaults off and must not be enabled before that
+cutover is verified. This change does not deploy migrations or enable an EXT writer.
+See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
+[Q05 handover request](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7258020750).
 
 ## Q-BANK-01 — Danh sách nháp và đổi tên Dashboard — 02/12/2026
 

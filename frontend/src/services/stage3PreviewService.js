@@ -235,6 +235,15 @@ export function adaptPreviewSnapshot(raw) {
     versions,
     matrix: Array.isArray(raw.matrix) ? raw.matrix : [],
     ordering_preferences: extractReliableOrderingPreferences(rawOrderingPrefs) || rawOrderingPrefs,
+    ...(Object.hasOwn(raw, 'preview_revision') ? {
+      preview_revision: raw.preview_revision,
+      title: raw.title,
+      metadata: raw.metadata,
+      save_action: raw.save_action,
+      bank_item_id: raw.bank_item_id,
+      bank_display_name: raw.bank_display_name,
+      version_mapping: raw.version_mapping,
+    } : {}),
   };
 }
 

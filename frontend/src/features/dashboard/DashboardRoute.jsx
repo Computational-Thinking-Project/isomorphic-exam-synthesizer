@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import BankPage from '../bank/BankPage.jsx';
+import { createDraftRenameStore } from './draftRenameStore.js';
 import { stage1Path } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import DashboardPage from './DashboardPage.jsx';
@@ -16,15 +18,20 @@ import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 
 const DEFAULT_DRAFT_METADATA = { title: 'Bộ đề mới', subject: 'Toán', grade: 12 };
 
-export default function DashboardRoute() {
+export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true', bankClient } = {}) {
+  const [params] = useSearchParams();
+  const accountId = useAuthStore((state) => state.user?.id ?? '');
   const accountKey = useAuthStore(
     (state) => `${state.user?.id ?? ''}:${state.sessionVersion}`,
   );
 
-  return <DashboardContent key={accountKey} accountKey={accountKey} />;
+  if (bankEnabled && (params.get('view') === 'bank' || params.has('bank_item_id'))) {
+    return <BankPage key={accountKey} accountScope={accountId} client={bankClient} />;
+  }
+  return <DashboardContent key={`${accountKey}:${bankEnabled}`} accountKey={accountKey} bankEnabled={bankEnabled} />;
 }
 
-function DashboardContent({ accountKey }) {
+function DashboardContent({ accountKey, bankEnabled }) {
   const navigate = useNavigate();
   const entry = useOutletContext();
   const entryRef = useRef(entry);
@@ -37,6 +44,7 @@ function DashboardContent({ accountKey }) {
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const [pageInfo, setPageInfo] = useState(null);
   const [page, setPage] = useState(1);
+  const recoveryPage = useRef(null);
   const [activeTab, setActiveTab] = useState('all');
   const [cloningSession, setCloningSession] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -56,6 +64,10 @@ function DashboardContent({ accountKey }) {
     isCurrent,
   }));
   const opening = useSyncExternalStore(opener.subscribe, opener.getSnapshot, opener.getSnapshot);
+  const [renameStore] = useState(() => createDraftRenameStore({
+    onSaved: () => { opener.cancel(); setRefreshKey((value) => value + 1); },
+  }));
+  useEffect(() => { renameStore.activate(); return () => renameStore.dispose(); }, [renameStore]);
 
   const makeCreator = useCallback(() => createSessionEntryController({
     create: createSession,
@@ -92,24 +104,33 @@ function DashboardContent({ accountKey }) {
     setPageInfo(null);
 
     try {
+      const readRevision = renameStore.beginRead();
       const result = await listSessions({
         page,
         pageSize: 20,
         status: activeTab === 'all' ? undefined : activeTab,
+        bucket: bankEnabled ? 'drafts' : undefined,
         signal,
       });
 
       signal?.throwIfAborted();
+      renameStore.reconcile(result.items, readRevision);
 
       const lastPage = Math.max(
         1,
         Math.ceil(result.total / result.page_size),
       );
 
-      if (page > lastPage) {
+      if (page > lastPage && (!bankEnabled || result.total > 0)) {
+        if (bankEnabled && recoveryPage.current === page) {
+          recoveryPage.current = null;
+          throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
+        }
+        recoveryPage.current = lastPage;
         setPage(lastPage);
         return [];
       }
+      recoveryPage.current = null;
 
       setPageInfo({
         tab: activeTab,
@@ -133,7 +154,7 @@ function DashboardContent({ accountKey }) {
         { cause },
       );
     }
-  }, [page, activeTab]);
+  }, [page, activeTab, bankEnabled, renameStore]);
 
   function handleCloneSuccess(newSession) {
     setCloningSession(null);
@@ -245,8 +266,9 @@ function DashboardContent({ accountKey }) {
 
   return <div className="library-route paper-ui">
     <LibraryHeader displayName={displayName} avatarUrl={avatarUrl} avatarKey={`${user?.id}:${sessionVersion}:${avatarUrl}`}
-      onCreate={handleCreate} isCreating={creating || creation.createUncertain} onSignOut={handleSignOut} isSigningOut={isSigningOut} />
+      onCreate={handleCreate} isCreating={creating || creation.createUncertain} onSignOut={handleSignOut} isSigningOut={isSigningOut} bankEnabled={bankEnabled} />
     <DashboardPage key={`${activeTab}:${page}:${refreshKey}`} loadSessions={loadSessions}
+      draftsOnly={bankEnabled} renameStore={renameStore} onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
       activeTab={activeTab} total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
       onTabChange={(tab) => {
         if (tab === activeTab && page === 1) return;
