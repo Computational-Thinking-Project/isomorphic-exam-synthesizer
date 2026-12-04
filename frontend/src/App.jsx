@@ -198,7 +198,7 @@ function SessionRoutes({ bankEnabled }) {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
           <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
-            ? <ExtFinalizePage /> : <Stage3PreviewPage />} />
+            ? <ExtFinalizePage bankEnabled={bankEnabled} /> : <Stage3PreviewPage />} />
           <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
           {pdfGradingEnabled && <Route path={GRADING_ROUTE} element={<GradingPage />} />}
         </Route>

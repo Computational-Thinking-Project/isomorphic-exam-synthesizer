@@ -10,6 +10,32 @@ ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
 const { default: ExtFinalizePage } = await import('./ExtFinalizePage.jsx');
 
+test('loading a receipt offers exact Bank and Export destinations without approving again', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const bank = '20000000-0000-4000-8000-000000000100';
+  let writes = 0;
+  const client = {
+    receipt: async () => ({
+      session_id: 'round', status: 'approved', approved_at: '2026-11-28T08:30:00Z',
+      bank_item_id: bank, save_action: 'append_existing', preview_revision: 'opaque',
+      versions: [{ version_id: '20000000-0000-4000-8000-000000000201', public_version_code: '105' }],
+    }),
+    approve: async () => { writes += 1; },
+  };
+  try {
+    await act(async () => root.render(React.createElement(MemoryRouter,
+      { initialEntries: ['/session/round/stage3/preview'] },
+      React.createElement(Routes, null, React.createElement(Route,
+        { path: '/session/:sessionId/stage3/preview', element: React.createElement(ExtFinalizePage, { client, bankEnabled: true }) })))));
+    assert.match(container.textContent, /Đã phê duyệt và lưu vào Ngân hàng đề/);
+    const links = Object.fromEntries(container.querySelectorAll('a').map((link) => [link.textContent, link.getAttribute('href')]));
+    assert.equal(links['Xem trong Ngân hàng đề'], `/bank?bank_item_id=${bank}`);
+    assert.equal(links['Xuất đề'], '/session/round/export');
+    assert.equal(writes, 0);
+  } finally { await act(async () => root.unmount()); }
+});
+
 for (const [status, ready, step] of [
   ['draft', false, 'stage1'], ['configured', false, 'stage2'], ['failed', false, 'stage2'],
   ['blueprinted', false, 'stage1'], ['blueprinted', true, 'stage2'],

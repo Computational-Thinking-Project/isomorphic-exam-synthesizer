@@ -35,7 +35,7 @@ function LibraryDrawer({ onClose, onCreate, isCreating, onSignOut, isSigningOut,
       <div className="library-drawer-title"><h2 id="library-menu-title">Exam Mirror</h2>
         <button type="button" aria-label="Đóng menu điều hướng" onClick={onClose}><X size={18} aria-hidden="true" /></button></div>
       <nav aria-label="Điều hướng chính">
-        <button type="button" aria-current="page" onClick={onClose}><FolderOpen size={18} aria-hidden="true" />Thư viện đề</button>
+        <button type="button" aria-current="page" onClick={onClose}><FolderOpen size={18} aria-hidden="true" />{bankEnabled ? 'Đề nháp' : 'Thư viện đề'}</button>
         <button type="button" disabled={isCreating} onClick={(event) => { onClose(); onCreate(event); }}><FilePlus2 size={18} aria-hidden="true" />Tạo bộ đề mới</button>
         <Link to="/statistics" onClick={onClose}><ChartNoAxesCombined size={18} aria-hidden="true" />Thống kê sử dụng</Link>
         {bankEnabled && <Link to={bankPath()} onClick={onClose}><FolderOpen size={18} aria-hidden="true" />Ngân hàng đề</Link>}

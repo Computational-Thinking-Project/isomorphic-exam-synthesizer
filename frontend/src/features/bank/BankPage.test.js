@@ -44,8 +44,23 @@ test('receipt deep link loads detail outside filters and exports the exact round
     assert.match(view.container.textContent, /Bộ đã lưu/);
     assert.equal(document.activeElement?.textContent, 'Bộ đã lưu');
     assert.match(view.container.textContent, /A\. Một/);
-    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Mở Export lượt này');
+    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Xuất đề');
     assert.equal(link.getAttribute('href'), `/session/${session}/export`);
+  } finally { await view.close(); }
+});
+test('each round owns its codes and Export destination', async () => {
+  const client = { ...defaults(), detail: async () => ({ ...detail, versions: [
+    ...detail.versions,
+    { ...detail.versions[0], version_id: 'second-version', session_id: nextSession, public_version_code: '102' },
+  ] }) };
+  const view = await mount(client);
+  try {
+    const exportLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xuất đề');
+    assert.deepEqual(exportLinks.map((node) => node.getAttribute('href')), [
+      `/session/${session}/export`, `/session/${nextSession}/export`,
+    ]);
+    assert.match(exportLinks[0].parentNode.textContent, /Mã đề A01/);
+    assert.match(exportLinks[1].parentNode.textContent, /Mã đề 102/);
   } finally { await view.close(); }
 });
 test('StrictMode reuse loss then detail reload retains key/body and navigates once', async () => {
@@ -256,7 +271,7 @@ test('Bank route drops displayed content on account switch', async () => {
     assert.match(container.textContent, /Bộ đã lưu/);
     await act(async () => useAuthStore.getState().setUser({ id: 'b' }));
     assert.doesNotMatch(container.textContent, /Bộ đã lưu/);
-    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Mở Export lượt này'), false);
+    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Xuất đề'), false);
     assert.match(container.textContent, /Không hoàn tất được yêu cầu/);
   } finally { await act(async () => root.unmount()); useAuthStore.getState().setUser(null); }
 });

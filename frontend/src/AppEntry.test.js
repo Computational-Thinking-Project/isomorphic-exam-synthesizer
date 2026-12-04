@@ -93,6 +93,14 @@ test('legacy Bank links stay on Dashboard when Bank is disabled', async (t) => {
   assert.equal(requests.some(({ url }) => url === '/exam-bank'), false);
 });
 
+test('draft Dashboard offers Bank in its main content and empty state', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const container = await mount(t, '/dashboard', false, { bankEnabled: true });
+  assert.equal(container.querySelector('h1').textContent, 'Đề nháp');
+  assert.match(container.textContent, /Các bộ đề đã phê duyệt được lưu trong Ngân hàng đề/);
+  assert.equal(container.querySelectorAll('a[href="/bank"]').length, 2);
+});
+
 test('Bank login stores the requested item when starting OAuth', async (t) => {
   ticketEnvironment(t);
   const { readWorkspaceLoginTarget } = await import('./features/auth/workspaceLoginTarget.js');

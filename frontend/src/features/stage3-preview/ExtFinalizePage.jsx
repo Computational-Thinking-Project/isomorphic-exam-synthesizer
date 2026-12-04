@@ -9,15 +9,15 @@ import { sessionDestination } from '../dashboard/sessionDestination.js';
 
 const stayHere = () => {};
 
-export default function ExtFinalizePage({ client = finalizeReceiptClient }) {
+export default function ExtFinalizePage({ client = finalizeReceiptClient, bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' }) {
   const { sessionId } = useParams();
   const userId = useAuthStore((s) => s.session?.user.id);
   const authVersion = useAuthStore((s) => s.sessionVersion);
   return <RoundFinalization key={`${userId}:${authVersion}:${sessionId}`}
-    sessionId={sessionId} client={client} />;
+    sessionId={sessionId} client={client} bankEnabled={bankEnabled} />;
 }
 
-function RoundFinalization({ sessionId, client }) {
+function RoundFinalization({ sessionId, client, bankEnabled }) {
   const controller = useRef(null);
   const [state, setState] = useState({ phase: 'loading' });
   useEffect(() => {
@@ -40,10 +40,9 @@ function RoundFinalization({ sessionId, client }) {
   return <main className="paper-ui min-h-screen bg-canvas text-strong p-8 font-sans">
     <section className="max-w-3xl mx-auto rounded-2xl bg-surface border border-line p-8 space-y-6"
       aria-busy={['loading', 'approving'].includes(state.phase)}>
-      <Link to="/dashboard" className="text-highlight underline">Thư viện đề</Link>
+      <Link to="/dashboard" className="text-highlight underline">{bankEnabled ? 'Đề nháp' : 'Thư viện đề'}</Link>
       {state.phase === 'saved' ? <>
-        <h1 className="text-2xl font-bold outline-none" tabIndex={-1} ref={(node) => node?.focus()}>Đã duyệt và lưu</h1>
-        <p>Kết quả đã được lưu cho lượt này. Các mã đề dưới đây là mã chính thức.</p>
+        <h1 className="text-2xl font-bold outline-none" tabIndex={-1} ref={(node) => node?.focus()}>Đã phê duyệt và lưu vào Ngân hàng đề.</h1>
         <dl className="space-y-2 break-all">
           <dt className="font-semibold">Bộ đề</dt><dd>{receipt.bank_item_id}</dd>
           <dt className="font-semibold">Lượt tạo đề</dt><dd>{receipt.session_id}</dd>
@@ -55,11 +54,11 @@ function RoundFinalization({ sessionId, client }) {
             Mã đề {v.public_version_code}
           </li>)}
         </ul>
-        <div className="flex gap-4">
-          <Link to={bankPath(receipt.bank_item_id)}
-            className="rounded-lg border border-line px-4 py-3">Về ngân hàng</Link>
+        <div className="flex flex-wrap gap-4">
+          {bankEnabled && <Link to={bankPath(receipt.bank_item_id)}
+            className="rounded-lg border border-line px-4 py-3">Xem trong Ngân hàng đề</Link>}
           <Link to={exportPath(receipt.session_id)} className="rounded-lg bg-highlight text-white px-4 py-3">
-            Xuất đề của lượt này
+            Xuất đề
           </Link>
         </div>
       </> : state.phase === 'resume' ? <>

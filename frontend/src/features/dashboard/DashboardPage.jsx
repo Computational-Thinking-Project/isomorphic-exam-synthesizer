@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertCircle, FolderOpen, Plus, Search } from 'lucide-react';
 import DashboardSessionCard from './DashboardSessionCard.jsx';
+import { bankPath } from '../../sessionPaths.js';
 
 const tabs = [['all', 'Tất cả'], ['draft', 'Đang chuẩn bị'], ['approved', 'Đã chốt'], ['exported', 'Đã xuất']];
 
@@ -38,10 +40,14 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
       <div className="library-layout">
         <div className="library-column" data-library-column>
           <div className="library-controls" data-library-controls>
-            <h1 id="library-heading" tabIndex={-1}>Thư viện đề</h1>
+            <h1 id="library-heading" tabIndex={-1}>{draftsOnly ? 'Đề nháp' : 'Thư viện đề'}</h1>
             <button type="button" className="library-primary library-create" disabled={!onCreate || isCreating} onClick={onCreate}>
               <Plus size={18} aria-hidden="true" /><span>Tạo bộ đề</span>
             </button>
+            {draftsOnly && <nav className="library-workspace-links" aria-label="Chức năng">
+              <Link to={bankPath()}>Ngân hàng đề</Link>
+            </nav>}
+            {draftsOnly && <p className="library-bank-hint">Các bộ đề đã phê duyệt được lưu trong Ngân hàng đề.</p>}
           </div>
           <div className="library-paper-anchor" aria-hidden="true" />
         </div>
@@ -74,6 +80,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
                   : 'Chọn Tất cả để xem các bộ đề ở trạng thái khác.'}</p>
               {search ? <button type="button" className="library-secondary" onClick={() => setQuery('')}>Xóa tìm kiếm</button>
                 : activeTab !== 'all' && <button type="button" className="library-secondary" onClick={() => onTabChange?.('all')}>Bỏ bộ lọc</button>}
+              {draftsOnly && !search && <Link className="library-secondary" to={bankPath()}>Mở Ngân hàng đề</Link>}
             </div>}
             {status === 'success' && visible.length > 0 && <ul className="library-folios" aria-label="Danh sách bộ đề"
               style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>

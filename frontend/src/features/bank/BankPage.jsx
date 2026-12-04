@@ -139,7 +139,11 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
     finally { inFlight.current = false; if (alive.current) setBusy(false); }
   }
   const chosen = source === 'original' ? detail.original : detail.versions.find((v) => v.version_id === source);
-  const rounds = [...new Set(detail.versions.map((v) => v.session_id))];
+  const rounds = new Map();
+  for (const version of detail.versions) {
+    if (!rounds.has(version.session_id)) rounds.set(version.session_id, []);
+    rounds.get(version.session_id).push(version.public_version_code);
+  }
   return <>
     <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold break-words">{detail.display_name}</h2>
     <p className="break-words">ID: {detail.bank_item_id} · {detail.created_at}</p>
@@ -163,10 +167,12 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
     </form>
     {uncertain && <p role="alert">Cần tải lại để xác minh tên/tag đã lưu trước khi sửa tiếp. <button className={buttonClass} onClick={reload}>Đọc lại bộ đề</button></p>}
     <h3 className="text-xl font-bold">Các lượt đã lưu</h3>
-    {rounds.map((sessionId) => <div key={sessionId} className="break-words">
-      <p>Lượt {sessionId} · Mã {detail.versions.filter((v) => v.session_id === sessionId).map((v) => v.public_version_code).join(', ')}</p>
-      <Link className="text-highlight underline" to={exportPath(sessionId)}>Mở Export lượt này</Link>
-    </div>)}
+    {[...rounds].map(([sessionId, codes], index) => <section key={sessionId} className="space-y-2 rounded-lg border border-line p-3">
+      <h4 className="font-bold">Lượt tạo đề {index + 1}</h4>
+      <p className="text-sm">Lượt {sessionId}</p>
+      <p>Mã đề {codes.join(', ')}</p>
+      <Link className="text-highlight underline" to={exportPath(sessionId)}>Xuất đề</Link>
+    </section>)}
     <label>Nguồn xem và tái sử dụng<select className={inputClass} disabled={busy || !!reuseAttempt.current}
       value={source} onChange={(e) => setSource(e.target.value)}>
       <option value="original">Đề gốc</option>{detail.versions.map((v) =>
