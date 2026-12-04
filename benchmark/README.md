@@ -22,14 +22,14 @@ Trích dẫn:
 |---|---|---|
 | A. Đúng | Generation success rate | Số biến thể sinh được / số biến thể yêu cầu |
 | | Structural validity | Các check `four_options`, `one_correct`, `no_duplicates`, `latex_syntax`, `solution_latex` của validator |
-| | Render-ready options | Phương án có LaTeX thì phải nằm trong `$…$`. Nếu không, exporter in ra chữ thô |
+| | Render-ready options | Heuristic: phương án có `\` thì phải có `$`. Chưa xuất PDF để xác minh |
 | | **Exact-match accuracy** | Solver giải mù, không xem key. Tính tỷ lệ chọn đúng key, kèm khoảng tin cậy 95% theo Wilson |
 | | Control | Solver giải 20 câu gốc, phải khớp đáp án chính thức |
 | B. Đẳng cấu | Isomorphism pass rate, critical rate | Judge chấm theo [rubric 4 tiêu chí](../docs/quality/isomorphism-evaluation-rubric.md). Pass khi không có tiêu chí nào ở mức MAJOR hoặc CRITICAL |
 | C. Đa dạng | Self-BLEU-4, BLEU-4 so với câu gốc, Distinct-1/2 | Tính trên câu hỏi và phương án, BLEU có làm mượt add-one |
 | | Copy-of-seed, numbers changed | So sau khi bỏ `\left`/`\right`, `$`, ngoặc nhọn và khoảng trắng |
 | D. Hệ thống | First-attempt rate | Tỷ lệ biến thể đạt ở lần sinh đầu, gần với FPAR trong `docs/metrics/w4-kpi-definitions.md` |
-| | Latency p50/p95 | Thời gian chạy Blueprint và 3 biến thể cho mỗi câu gốc, chạy tuần tự |
+| | Latency p50/p95 | Thời gian xử lý mỗi câu gốc (Blueprint + sinh + validator), chạy tuần tự. Báo riêng cho mọi câu và cho câu sinh được ít nhất một biến thể |
 
 ## Cách chạy
 
@@ -49,6 +49,8 @@ python metrics.py data/seeds.json $RUN/generation.json $RUN/solver.json $RUN/jud
 ```
 
 `run_generation.py` ghi kết quả sau từng câu. Nếu chạy lại, script bỏ qua các câu đã sinh xong.
+
+Test offline cho `metrics.py`, không gọi API: `python -m pytest benchmark/tests -q` từ gốc repo.
 
 ## Kết quả
 

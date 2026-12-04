@@ -16,6 +16,7 @@ from collections import Counter
 from pathlib import Path
 
 LEVELS = ["PASS", "MINOR", "MAJOR", "CRITICAL"]
+CHOICES = frozenset("ABCD")
 STRUCTURAL = ("four_options", "one_correct", "no_duplicates", "latex_syntax", "solution_latex")
 
 
@@ -59,6 +60,25 @@ def norm(text: str) -> str:
     return re.sub(r"\\left|\\right|[\s${}]", "", text)
 
 
+def choice(value) -> str | None:
+    """A solver answer if it is exactly one of A-D; null, "AB" or anything else counts as no answer."""
+    return value if isinstance(value, str) and value in CHOICES else None
+
+
+def latency(seed_rows: list[dict]) -> dict:
+    """Per-seed processing time (Blueprint + generation + validation), for all seeds and for successful ones."""
+    every = [s["seconds"] for s in seed_rows if s["seconds"] is not None]
+    ok = [s["seconds"] for s in seed_rows if s["seconds"] is not None and s["ok_variants"]]
+    return {
+        "D_latency_per_seed_all_n": len(every),
+        "D_latency_per_seed_all_p50_s": percentile(every, 0.5),
+        "D_latency_per_seed_all_p95_s": percentile(every, 0.95),
+        "D_latency_per_seed_success_n": len(ok),
+        "D_latency_per_seed_success_p50_s": percentile(ok, 0.5),
+        "D_latency_per_seed_success_p95_s": percentile(ok, 0.95),
+    }
+
+
 def pct(part: float, whole: float) -> float | None:
     return round(100 * part / whole, 1) if whole else None
 
@@ -84,7 +104,7 @@ def wilson(part: int, whole: int) -> list[float] | None:
 def main(seeds_path, gen_path, solver_path, judge_path, out_dir):
     seeds = {s["id"]: s for s in json.loads(Path(seeds_path).read_text(encoding="utf-8"))}
     gen = json.loads(Path(gen_path).read_text(encoding="utf-8"))
-    solver = {r["item"]: r.get("choice") for r in json.loads(Path(solver_path).read_text(encoding="utf-8"))}
+    solver = {r["item"]: choice(r.get("choice")) for r in json.loads(Path(solver_path).read_text(encoding="utf-8"))}
     judge_file = Path(judge_path)
     judge = {r["item"]: r for r in json.loads(judge_file.read_text(encoding="utf-8"))} if judge_file.exists() else {}
     n_versions = gen["versions"]
@@ -121,10 +141,10 @@ def main(seeds_path, gen_path, solver_path, judge_path, out_dir):
             })
 
     requested = len(gen["runs"]) * n_versions
-    solved = [r for r in rows if r["solver"] in "ABCD" and r["solver"]]
-    correct = sum(r["solver"] == r["key"] for r in rows)
-    seed_correct = sum(solver.get(sid) == s["correct_key"] for sid, s in seeds.items())
-    seed_solved = sum(1 for sid in seeds if solver.get(sid))
+    solved = [r for r in rows if r["solver"] is not None]
+    correct = sum(r["solver"] is not None and r["solver"] == r["key"] for r in rows)
+    seed_correct = sum(solver.get(sid) is not None and solver.get(sid) == s["correct_key"] for sid, s in seeds.items())
+    seed_solved = sum(1 for sid in seeds if solver.get(sid) is not None)
 
     by_seed: dict[str, list] = {}
     for r in rows:
@@ -141,6 +161,7 @@ def main(seeds_path, gen_path, solver_path, judge_path, out_dir):
     first_pass = [r for r in rows if r["attempts"] == 1]
 
     seconds = [s["seconds"] for s in seed_rows if s["seconds"] is not None and s["ok_variants"]]
+    times = latency(seed_rows)
     metrics = {
         "model": gen["model"],
         "seeds": len(seeds), "versions_per_seed": n_versions,
@@ -167,8 +188,7 @@ def main(seeds_path, gen_path, solver_path, judge_path, out_dir):
         "C_copy_of_seed_%": pct(sum(r["same_as_seed"] for r in rows), len(rows)),
         "C_numbers_changed_%": pct(sum(r["numbers_changed"] for r in rows), len(rows)),
         "D_first_attempt_rate_%": pct(len(first_pass), len(rows)),
-        "D_latency_per_seed_p50_s": percentile(seconds, 0.5),
-        "D_latency_per_seed_p95_s": percentile(seconds, 0.95),
+        **times,
         "D_latency_per_variant_mean_s": round(sum(seconds) / max(len(rows), 1), 2) if seconds else None,
         "D_gemini_requests_total": sum(s["requests"] or 0 for s in seed_rows),
     }
@@ -179,7 +199,9 @@ def main(seeds_path, gen_path, solver_path, judge_path, out_dir):
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "metrics.json").write_text(
+        json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n"
+    )
     with (out / "items.csv").open("w", encoding="utf-8", newline="") as f:
         f.write("item,topic,key,solver,match,structural_ok,answer_verified,numbers_changed,attempts,judge_worst\n")
         for r in rows:

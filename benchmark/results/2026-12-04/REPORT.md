@@ -20,7 +20,7 @@
 | | **Exact-match accuracy** (đáp án solver giải mù khớp key) | **100%** (53/53, KTC95% Wilson 93,2–100%) |
 | | Đối chứng: solver trên câu gốc | 100% (20/20) |
 | | Checker của sản phẩm tự xác minh được đáp án (`answer_verified`) | **0%**: luôn trả `unsupported` |
-| | Phương án in được, LaTeX nằm trong `$…$` | **71,7%**: 15/53 in ra chữ thô |
+| | Phương án có LaTeX nằm trong `$…$` (heuristic, chưa xuất PDF để xác minh) | **71,7%**: 15/53 có nguy cơ in ra chữ thô |
 | B. Đẳng cấu (LLM-judge) | Isomorphism pass rate (không có tiêu chí nào MAJOR hoặc CRITICAL) | **92,5%** |
 | | Critical rate | 0% |
 | | Theo tiêu chí, tỷ lệ PASS hoặc MINOR | mục tiêu 100%, cách giải 100%, độ khó tính toán 100%, phương án nhiễu 92,5% |
@@ -30,19 +30,22 @@
 | | Biến thể chép nguyên câu gốc | 1,9% (1/53) |
 | | Biến thể có số liệu thay đổi | 92,5% |
 | D. Hệ thống | Tỷ lệ đạt ngay lần sinh đầu (gần với FPAR) | 90,6% |
-| | Thời gian mỗi câu gốc (Blueprint + 3 biến thể): p50 / p95 | **22,7 s / 43,6 s** |
+| | Thời gian xử lý mỗi câu gốc (Blueprint + sinh + validator), cả 20 câu: p50 / p95 | **23,6 s / 65,3 s** |
+| | Như trên, chỉ 18 câu sinh được ít nhất một biến thể: p50 / p95 | 22,7 s / 43,6 s |
 | | Tổng số request Gemini | 70 |
 
 ## Phát hiện
 
-1. **Phương án thiếu `$` nên PDF in ra mã LaTeX thô** (S03, S05, S09, S11, S19, 15 biến thể).
+1. **Phương án thiếu `$` có nguy cơ in ra mã LaTeX thô** (S03, S05, S09, S11, S19, 15 biến thể).
    - Ví dụ: phương án `\sqrt{5}` được `convert_markdown_to_typst` giữ nguyên thành chữ `\sqrt{5}`.
-   - Validator `latex_syntax` vẫn cho qua, nên lỗi lọt tới bản export.
-   - Đây là lỗi thật, nên sửa ở bước chuẩn hóa output hoặc trong validator.
-2. **Checker đáp án của sản phẩm không xác minh được câu nào.** `answer_verified` trả `unsupported` cho cả 53 biến thể, nên độ đúng hiện chỉ dựa vào solver bên ngoài và giáo viên duyệt.
+   - Validator `latex_syntax` vẫn cho qua.
+   - Metric này là heuristic dựa trên dấu `$` và `\`, chưa xuất PDF từng biến thể để xác minh. Nên mở task riêng để kiểm validator và exporter.
+2. **Checker đáp án của sản phẩm không xác minh được câu nào.** `answer_verified` trả `unsupported` cho cả 53 biến thể. Đây là giới hạn đã biết của validator Python thủ công, không có nghĩa là đáp án sai: solver bên ngoài vẫn khớp key 53/53. Độ đúng hiện dựa vào solver bên ngoài và giáo viên duyệt.
 3. **Có biến thể chép nguyên câu gốc.**
-   - S13-v2 trùng hoàn toàn câu gốc, chỉ khác cách viết LaTeX.
-   - Kiểm tra trùng của pipeline (`DUPLICATE_CANDIDATE`) chỉ so giữa các biến thể với nhau, không so với câu gốc.
+   - S13-v2 trùng nội dung toán với câu gốc, chỉ khác cách viết LaTeX, ví dụ `f(x)` và `f\left(x\right)`.
+   - Pipeline có so với câu gốc: `service.py` đưa fingerprint của câu gốc vào tập loại trừ trước khi kiểm `DUPLICATE_CANDIDATE`. Nhưng fingerprint so theo chuỗi, nên hai cách viết LaTeX của cùng một biểu thức bị coi là khác nhau.
+   - Benchmark gọi thẳng `generate_exam_drafts()` không truyền `committed_fallbacks`, nên biến thể này là đầu ra thật của bước sinh, không phải fallback về câu gốc.
+   - Kết luận dựa trên đọc code và artifact, chưa tái hiện bằng một lượt gọi Gemini mới.
 4. **Có câu sinh thất bại cả 3 biến thể.**
    - S06 (hình chiếu lên mặt phẳng Oxy) và S20 (tập xác định log): validator từ chối sau 4 lần thử, riêng S20 còn có một lỗi API.
    - Cả hai đều có đáp án dạng điểm hoặc khoảng, không phải một con số.
@@ -52,7 +55,8 @@
 
 - Mẫu nhỏ: 20 câu gốc, phần lớn ở mức nhận biết, nên 100% exact-match chủ yếu cho thấy đề dễ. Khoảng tin cậy dưới vẫn là 93%.
 - Solver và judge là LLM (Haiku), chưa phải người chấm. Chưa tính được Cohen's κ, vì cần 2 người chấm độc lập trên cùng bộ.
-- Latency đo trên một máy, chạy tuần tự từng câu. p50/p95 tính trên 18 câu có ít nhất một biến thể sinh được.
+- Latency đo trên một máy, chạy tuần tự từng câu. Báo cả hai nhóm: toàn bộ 20 câu (người dùng vẫn phải chờ ở câu thất bại) và 18 câu sinh được ít nhất một biến thể.
+- Tỷ lệ sinh thành công tính trên 20 câu đã chạy.
 - Chưa có difficulty index (CTT), vì cần học sinh làm thật.
 
 ## File
