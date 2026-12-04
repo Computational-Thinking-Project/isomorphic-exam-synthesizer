@@ -13,7 +13,7 @@
 
 Quy định này áp dụng cho chạy ứng dụng và kiểm thử phát triển; bản preview UI tĩnh không cần Docker. Một deployment HTTPS/private beta truy cập chung ([Issue #53](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/issues/53) / [PR #51](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/51)) là công việc OPS **riêng**, chỉ thực hiện khi có phương án host, người vận hành, quyền truy cập và nghiệm thu được phê duyệt; không mặc định dùng máy Đạt và không thay thế nghĩa vụ tự chạy local.
 
-**UI walkthrough cho bài trình bày:** xem [gói PREVIEW v2 và hướng dẫn](docs/ui-walkthrough_v2/README.md). Mở file bằng Chrome, không cần Docker/Node; đây là preview dữ liệu mẫu, tách khỏi ứng dụng sản phẩm.
+**UI walkthrough:** prototype v2 được owner giữ và phát triển local, không còn được phân phối cùng checkout sản phẩm. Frontend sử dụng source và runtime assets đã tích hợp riêng; xem [kế hoạch tích hợp](docs/tasks/UI_WALKTHROUGH_V2_INTEGRATION.md). Khi cần bản trình bày, dùng snapshot PREVIEW do owner cung cấp, tách khỏi ứng dụng có Auth/API.
 
 Hướng dẫn tham gia: [CONTRIBUTING](CONTRIBUTING.md), [quy trình giao việc/review](docs/review/WORKFLOW.md) và [5 mẫu dùng chung](docs/review/TEMPLATES.md). Agent bắt đầu từ [AGENTS.md](AGENTS.md). Bộ workflow v0.1 đang chờ review/pilot; lịch tuần và trạng thái được ghi trong WORKFLOW.
 

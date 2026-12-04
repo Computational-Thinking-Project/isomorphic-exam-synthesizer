@@ -326,6 +326,9 @@ test('Stage2ConfigPage generating status switches PublicEntryShell to entry-mode
     'Khi chuyển sang S05 generating phải bật entry-mode-config-flow'
   );
   assert.equal(s05Container.querySelector('.s04-background'), null, 'S05 phải gỡ S04Background');
+  assert.ok(s05Container.querySelector('[data-s05-screen="glass-mirroring"]'));
+  assert.equal(s05Container.querySelector('.generation-table'), null);
+  assert.ok(s05Container.textContent.includes('Chi tiết tiến độ'));
 
   const helpContainer = await mountRoute(t, '/help');
   assert.equal(helpContainer.querySelector('output').textContent, '/help');
@@ -644,7 +647,7 @@ for (const { name, id, routeId } of configConfirmationCases) {
         await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
       }
       assert.ok(video.src, 'confirmed child must warm MP4 even though route parent still holds draft');
-      assert.match(container.textContent, /Đã xác nhận đề gốc/);
+      assert.ok(container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
       assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
       assert.equal(container.querySelector('select[aria-label="Khối lớp"]'), null);
       if (canonicalStatus === 'pending') {

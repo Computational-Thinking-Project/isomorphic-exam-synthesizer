@@ -1,5 +1,22 @@
 # EXT-04 — Bank consumer (M2)
 
+## Dev sync and F124-SYNC-01 — 04/12/2026
+
+- Reconciled #124 with `dev@1b00681` (#139): preserve account/session lifetime
+  fences, S05/S06 UI and explicit source readiness, plus account-scoped Reuse
+  intent as an unsaved default. The conflicting effect dependencies retain both.
+- Reproduced F124-SYNC-01 by config submit/start, SSE done and authoritative
+  `reviewed`: the controller stayed on S05 without a final-review action. Release
+  running flags for reviewed/approved/exported in done resync and both error reads.
+  Reviewed opens Preview; approved/exported opens Export. Generated retains #139.
+- Docker Node 22, network disabled: **922/922 frontend tests passed**, including
+  nine Reuse-submit cases (three terminal states × done/error snapshot/detail
+  fallback), each with one config save and one start. Lint and no-env-file build
+  passed, with the existing chunk-size warning. No new browser/live claim.
+- Prior UI-09/UI-10 evidence remains FE `75afdb3` / BE `168710f`; it does not validate
+  the #139 UI. #124 depends on #122 landing first. Human review and final-head CI
+  remain separate gates. No merge or gate activation is performed by this sync.
+
 ## M5 — F03 rename lifetime — 03/12/2026
 
 - F03 from [Quỳnh's review](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#discussion_r4785036800)

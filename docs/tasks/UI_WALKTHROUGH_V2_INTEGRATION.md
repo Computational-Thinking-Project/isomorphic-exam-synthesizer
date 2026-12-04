@@ -1,5 +1,196 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## PR #139: plan xử lý review Duy — 04/12/2026
+
+Baseline đã push `686ffca`, PR mở vào dev. User giao code/commit theo
+[follow-up S05](UI_WALKTHROUGH_V2_S05_PLAN.md#follow-up-pr-139--plan-sửa-review-duy-04122026):
+C1 `e8e54a6` reset recovery/operation isolation; C2 `19a9d05` unknown khác confirmed
+missing, giữ tổng partial; C3 `0cb6eae` elapsed UX giữ12360ms nhưng không copy/tick
+khẳng định kiểm xong theo timer. C4 ghi [evidence mới](evidence/ui-v2-s05/README.md#pr-139-follow-up--04122026).
+Hai P1 author claimed_fixed, chờ reviewer reverify; chưa push hoặc đăng comment.
+Full serial853/853/lint/build PASS; Docker rebuild/source5hash/smoke PASS. Native
+fixture có kiểm copy/unknown/partial/dialog/generating100%, còn true zoom200% và
+native reduced/hidden matrix chưa đủ. Virtual merge dev168710f sạch, không đổi
+frontend; chưa actual merge, chưa CI cho commit mới. Giữ generated-only gate,
+DOM fallback và scope frontend; không backend/API/prototype/PDF timeout.
+
+## Stage3 (S06): đồng bộ thanh tiến độ với Stage 1 và Stage 2 — 04/12/2026
+
+Baseline `feat/integrate-ui-walkthrough-v2-stage2@6b6d936`. Đã triển khai commit C1 `db0a5a7`
+(`refactor(stage3): align S06 progress stepper with stage1 and stage2`). Không sửa backend/API,
+Stage 1/2, prototype `docs/ui-walkthrough_v2/` hoặc dependency; chưa push/tạo PR.
+
+- **Wording, màu sắc & font S06 ([Stage3ReviewHeader.jsx](../../frontend/src/features/stage3-review/Stage3ReviewHeader.jsx), [stage3Review.css](../../frontend/src/features/stage3-review/stage3Review.css)):**
+  đổi `aria-label` của `ol.stage3-flow-stepper` sang `"Tiến trình tạo đề"`; hai bước hoàn thành dùng
+  vòng check `22×22` (`#FBF7EE`, viền `rgba(170,102,39,0.5)`, icon `#AA6627`), `<span className="sr-only">01 </span>`
+  `Chuẩn bị đề gốc` và `<span className="sr-only">02 </span>` `Cấu hình và tạo mã` (`#48443B`);
+  bước 03 (`aria-current="step"`) bọc trong pill espresso `.stage3-step-pill` (`#221D18`/`#FBF7EE`,
+  số `03` `#E39B56` `11px` `700` `tabular-nums`, nhãn `Duyệt và sử dụng`), đồng bộ `Plus Jakarta Sans`
+  `13px` (`500`/`600`), connector `20px × 1.25px` `rgba(175,142,104,0.45)`. Bổ sung
+  `.stage3-review-workspace .sr-only` để tương thích cả production Tailwind lẫn fixture Vite
+  `configFile: false`.
+- **Kiểm tự động:** `Stage3Review.test.js` `80/80 PASS` (thêm ca regression S06 stepper trong
+  [Stage3Review.test.js](../../frontend/src/features/stage3-review/Stage3Review.test.js)); sau chỉnh sửa cuối
+  (`stage3Review.css`), full serial `npm.cmd run test -- --test-concurrency=1` đạt **840/840 PASS**
+  (`0` fail/skip/cancel, `131,25s`) → `eslint . --max-warnings 0` PASS → `vite build` PASS (`14,42s`, giữ
+  chunk-size warning hiện hành).
+- **Native browser fixture (`127.0.0.1:3020`):** kiểm ở `1366×650`, `1440×915`, `1920×1080`
+  (xem [checklist review](../../frontend/tests/browser/review/README.md#s06-header-stepper-alignment--04122026)):
+  `0` console error, `.sr-only` ẩn sạch, stepper một hàng (`516.16×29.5px`) cách đều giữa
+  `Thư viện đề` và `BrandLogo` (`gap >= 192.35px` tại `1366×650`). Chưa kiểm live API/Auth và true zoom
+  `200%`; server `3020` đã tắt sau kiểm.
+
+## Stage2: làm rõ nút Xem đề gốc, đồng bộ thanh tiến độ và đơn giản badge — 04/12/2026
+
+Baseline `feat/integrate-ui-walkthrough-v2-stage2@cdc0b2e`. Đã triển khai 2 commit code/test local:
+C1 `399c17b` (`fix(stage2): give source navigation a paper button surface`) và C2 `a7f0696`
+(`refactor(stage2): align progress labels and simplify source badge`). Không sửa backend/API,
+prototype, motion hoặc dependency; chưa push/tạo PR.
+
+- **Nút "Xem đề gốc" (`.s04-header-back`):** thêm bề mặt pill `#FBF7EE`, viền nâu nhạt, chữ
+  `#1D1813`, padding `8px × 14px`, cao tối thiểu `36px` (đo thực `37.1px`), hover `#EFE8D9`, giữ
+  outline focus cobalt và trạng thái disabled rõ (`opacity: 0.55`, `cursor: not-allowed`).
+- **Thanh tiến độ S04 (`.s04-stepper`):** đồng bộ wording với Stage 1 trên một hàng: bước hoàn
+  thành check + `01` (`.s04-sr-only`) `Chuẩn bị đề gốc`, bước hiện tại (`aria-current="step"`) pill
+  espresso `02` `Cấu hình và tạo mã`, bước tiếp `03` `Duyệt và sử dụng` (`width: 24px`, không
+  xuống dòng). Vẫn giữ chỉ báo không tương tác.
+- **Badge nguồn (`.s04-source-pill`):** bỏ riêng phần `{summary.questions} câu đã xác nhận`
+  (`.s04-source-count`); giữ chấm cam, tên bộ đề + tooltip `title`. Thanh khối lượng, dialog xác
+  nhận và payload config giữ nguyên số câu thật.
+- **Kiểm tra:** targeted Stage 2 & route **85/85 PASS** (C1 & C2); candidate cuối full serial
+  `npm.cmd run test -- --test-concurrency=1` **839/839 PASS** (`0` fail/skip/cancel, `158,43s`) →
+  `eslint` PASS (`0` errors/warnings) → `vite build` PASS (`22,87s`, giữ chunk-size warning hiện
+  hành). Logs local lưu tại `scratch/s04-header-{tests,lint,build}.txt`.
+- **Native browser fixture (`3018`):** xem trực quan ở `1366×650`, `1440×915` và `1920×1080`
+  (xem [checklist config](../../frontend/tests/browser/config/README.md#stage2-header-button-stepper-wording-and-badge--04122026)):
+  nút rõ trên artwork, hover/focus ring cobalt/N=1–4/AI & Chỉ xáo trộn/dialog số câu thật đều hoạt
+  động, 0 console error, không chồng lấn hay che CTA. Live API/Auth và true zoom 200% chưa xác
+  minh trên fixture này; server `3018` đã tắt sau kiểm.
+
+## Stage1: bỏ nội dung phụ ở ba trạng thái xác nhận — 04/12/2026
+
+Baseline `a46295a`, cùng nhánh integration stage2. C1 `1253979` bỏ banner read-only
+trong SourcePanel và chuyển note xác nhận thông thường thành `sr-only`. Không giữ
+footer trống; nguồn bẩn, thiếu revision, xác nhận chưa rõ kết quả và nút khôi phục
+storage vẫn hiển thị. Cảnh báo route riêng cho phiên đã khóa/stage khác giữ nguyên.
+C2 `92621e6` đơn giản copy Blueprint: running không còn explanation dưới heading; ready bỏ
+caption hoàn tất, giữ progress100 và live announcement ẩn thị giác. Không đổi gate,
+polling/retry, metadata lock, thanh01, artwork hoặc motion/backend/API/dependency.
+
+C3 bổ sung `?canonical=running` trong adapter config fixture để giữ đúng trạng thái
+cho local review; scenario mặc định pending→ready không đổi, không ghi DB thật.
+[Checklist/kết quả native](../../frontend/tests/browser/config/README.md#compact-stage1-states--04122026),
+[phạm vi source fixture](../../frontend/tests/browser/source/README.md#follow-up-compact-confirmation-states--04122026).
+Native đã xem đủ ba trạng thái ở1366×650,1440×915,1920×1080: bỏ đúng vùng khoanh,
+running khóa Continue, ready progress100/Continue mở, không tràn ngang/che CTA;
+reader1366×650 cuộn tới lời giải. Không console error quan sát được. Đây là fixture,
+chưa xác minh live API/zoom200% thật/full keyboard/screen-reader. Chưa push/tạo PR.
+
+Kiểm tự động: C1 source/route75/75, scoped lint/build PASS; C2 SourcePanel56/56.
+Candidate cuối `npm.cmd test -- --test-concurrency=1`838/838pass,0fail/skip,168,48s.
+Sau đó lint PASS và build PASS20,39s; chỉ cảnh báo chunk-size hiện hành.
+Không sửa assertion nghiệp vụ để bỏ gate hoặc mô phỏng backend ready; regression
+giữ pending/failed/retry, UUID, stale metadata PATCH, input dirty và recovery.
+
+## Stage1: gọn cột nhập và thêm tiến độ chuẩn bị nguồn — 04/12/2026
+
+Baseline `feat/integrate-ui-walkthrough-v2-stage2@be50968`. Chỉ thay presentation
+Stage1 hiện hành: bỏ dòng bước/badge ở header trái, chuyển hướng dẫn nhập trực tiếp
+thành `sr-only` và giữ mô tả truy cập của textarea. Môn/khối lớp, title editor,
+validation, khóa metadata sau xác nhận và gate canonical/preload S03 → S04 giữ nguyên.
+
+Thanh `01 Chuẩn bị đề gốc → 02 Cấu hình và tạo mã → 03 Duyệt và sử dụng` đặt ngoài
+thẻ Bản đọc, phía trên trong cột phải, gap16px. Bước01 là pill espresso
+`#221D18`/`#FBF7EE`, hai bước sau muted/viền nâu theo S04. Dùng `ol` với duy nhất
+`aria-current="step"` ở01, không phải nút/link và không thêm Tab stop. Phân bổ
+chiều cao trong vùng reader hiện hành, không đẩy đáy thẻ xuống artwork. Chưa đổi
+stepper/nhãn của S04/S06, màn `/session/new` hoặc prototype local.
+
+Đóng gói theo ba mục đích: C1 `0499e01` dọn header/hướng dẫn và cập nhật assertion phụ thuộc
+badge; C2 `07e4a32` component `Stage1FlowStepper`, bố cục và regression pending/ready;
+C3 tài liệu kiểm local. [Source fixture/checklist và giới hạn](../../frontend/tests/browser/source/README.md#stage1-compact-header-and-preparation-progress--04122026).
+Không đổi backend/API/dependency hoặc motion S05 → S06. Không push/tạo PR trong lượt này.
+
+Kiểm tự động: C1 targeted75/75; C2 source/route/paper-layout78/78; candidate cuối
+`npm.cmd test -- --test-concurrency=1`838/838 pass,0fail/skip; lint PASS và build PASS
+22,79s (cảnh báo chunk-size hiện hành). Native Chrome đã xem
+1366×650,1440×915,1920×1080, đo gap16px và không tràn ngang/che CTA trên ca đã kiểm.
+Zoom200% thật, native nguồn dài và live API chưa nghiệm thu; viewport hẹp chỉ là
+kiểm reflow. Không dùng DOM tests/build thay visual acceptance.
+
+## S05 → S06 staged motion — 04/12/2026
+
+Đã nối scene10s vào S06 product hiện hành, giữ layout và nghiệp vụ. S05fade220ms,
+chrome200ms, trái5s, phải theo code sweep7,1–8,9s. MP4 chỉ phát khi product profile
+verified/geometry khớp/media ready; cả3profile hiện pending nên dùng DOM rotation.
+[Plan/commit scope](UI_WALKTHROUGH_V2_S05_S06_MOTION_PLAN.md),
+[packet native/tests/giới hạn](evidence/ui-v2-s05-s06-motion/README.md).
+Không backend/API/Auth/dependency/prototype change; không bỏ tính năng review.
+
+## Plan đồng bộ dev — 04/12/2026
+
+[Plan 7 checkpoint merge dev](UI_WALKTHROUGH_V2_DEV_SYNC_PLAN_20261204.md):
+integration `2ab90af` ahead59/behind43 so dev đã fetch `54ac517`. Bảy merge-tree
+mô phỏng không conflict, giữ nguyên tree frontend và walkthrough vẫn untracked.
+Backend/export/API có thay code cũ; tác động và files từng lượt được báo riêng
+trong plan. Đã merge7lượt local tới `c208025`, dev target behind0, frontend giữ nguyên.
+[Packet kiểm](evidence/ui-v2-dev-sync-20261204/README.md): frontend815pass/lint/build,
+Ruff/Mypy và smoke PASS; full backend2752pass/2PDFtimeout/458skip, hai lỗi tái hiện
+trên baseline trước merge. Chưa push chuỗi merge hoặc xác nhận full suite xanh.
+
+## Quản lý nguồn prototype local-only — 03/12/2026
+
+User quyết định ngừng tracking `docs/ui-walkthrough_v2/` và bỏ các rule walkthrough
+khỏi `.gitignore` chung. Owner giữ bản đầy đủ local và cấu hình
+`/docs/ui-walkthrough_v2/` trong `.git/info/exclude` của clone riêng. Cleanup được
+đóng gói trên nhánh integration để review/merge vào `dev`; các mục lịch sử bên dưới
+vẫn giữ đúng nguồn/commit tại thời điểm triển khai.
+
+- Snapshot tham chiếu đã lưu: `feat/ui-walkthrough_v2@8b99578`, gồm runtime scene10s
+  ở `f53856b`. PREVIEW SHA256 `0624c400b606bd857ac50a4ba59c4bc955f7e1becdcc786470754a1317a69b00`.
+- Tích hợp tiếp theo copy có chọn lọc component/style/runtime từ snapshot local
+  vào `frontend/`, ghi nguồn/hash và kiểm product. Không merge nhánh prototype
+  để đồng bộ mẫu, không import media/source từ thư mục docs local trong build/CI.
+- Các trường `source` trong manifest product là provenance lịch sử; payload
+  frontend phải có sẵn trong Git và test integrity không phụ thuộc prototype local.
+- Xóa branch prototype sau khi giữ đủ copy/hash và Git bundle độc lập. Xóa ref
+  không xóa lịch sử commit. Không xóa source local hoặc rewrite history.
+- `.git/info/exclude` không được push; clone khác tự cấu hình nếu giữ prototype.
+  Tránh switch cùng checkout sang nhánh cũ còn tracking walkthrough, vì Git có
+  thể thay đổi file local dù đã exclude; dùng worktree riêng cho nhánh cũ.
+
+
+## S05 Glass Mirroring — implementation local 03/12/2026
+
+User giao triển khai plan C1–C8. [Plan/checklist S05](UI_WALKTHROUGH_V2_S05_PLAN.md) và
+[packet kết quả](evidence/ui-v2-s05/README.md): video/poster nguyên byte, script12360ms độc lập
+API, Chi tiết native dialog, giữ Stage2 controller/recovery và generated-only auto handoff sang S06.
+Bỏ UI tiến trình/stylesheet cũ; không backend/Auth/dependency/prototype. WIP S06 giữ nguyên,
+hai file runtime S06 dùng chung chỉ thêm arrival. Full cuối813/813PASS; các checks còn lại và
+native giới hạn xem packet. Chưa stage/commit/push. Các mốc bên dưới giữ như lịch sử từng đợt.
+
+
+## Plan S06 Paper-Mirror — 02/12/2026
+
+**Implementation local sau lệnh bắt đầu code:** đã nối Paper-Mirror vào route Stage3
+với controller/API thật hiện có, 16 file frontend (6 sửa/10 mới), không thay review order hoặc
+readiness. [Packet S06](evidence/ui-v2-s06/README.md) ghi targeted Stage 3 145/145, full suite 813/813,
+lint/build (23,41s), Docker smoke cuối PASS tại `http://127.0.0.1:3000` và native Chrome fixture một phần;
+zoom 200%/live API/user nghiệm thu còn pending. Chưa commit/push. Phần “chỉ lập plan” bên dưới là checkpoint trước implementation.
+
+[Plan S06 chi tiết và checklist](UI_WALKTHROUGH_V2_S06_PLAN.md) đối chiếu walkthrough
+`b44e207` với frontend cùng cây, không khác frontend tại remote-tracking local
+`origin/dev@8d8aae5`. S06 mới đã có trong prototype, thay trạng thái “chưa có S06”
+của checkpoint 30/11. Đợt này chỉ lập plan, không sửa runtime hoặc kiểm browser mới.
+
+Phạm vi đề xuất: 19 file frontend (9 sửa, 10 mới), controller/service review hiện có
+điều phối giấy–gương CSS/DOM, giữ Accept/reasons/Revert/recovery/read-only/shuffle-only
+và gate Preview từ server. Giữ thứ tự duyệt trong mã hiện tại; câu-trước/mã-sau của
+demo là delta I-UI2-ORDER cần quyết định riêng. Không lấy readiness mock/timer S05
+làm tín hiệu API: contract hiện `generating → 409`, `partial_generated → read_only`.
+Port S06 không cần chép video S05 hoặc thêm Framer Motion; S05/early streaming
+và S07/S08 redesign ngoài phạm vi này. Giữ WIP S05/video chưa commit.
+
 ## Plan sửa UUID khác hoa/thường — Duy F128-02, 02/12/2026
 
 **Trạng thái: đã triển khai và commit code local `1a55092`, author claimed_fixed.**
@@ -181,7 +372,7 @@ Tiêu chí xuyên suốt:
 | S03 Source | `/session/new/stage1`, `/session/:sessionId/stage1`; `Stage1Route.jsx`, `Stage1SourcePanel.jsx`, `SourceQuestionPreview.jsx`, `BlueprintStatusCard.jsx`, `IncompleteContentDialog.jsx` | New không tự tạo session trên mount/F5; create rõ ràng rồi thay URL. Các câu/options/key lấy API/MathRenderer. Nạp, confirm-source, canonical readiness và retry là các trạng thái thật, không có nút luôn-success |
 | S04 Config | `Stage2ConfigPage.jsx`, Stage2 URL hiện hành | N/mode/policy/ordering từ API; #112 thêm `generation_mode` và shuffle-only. Chưa port trong lượt Stage1 |
 | S05 + Summary | Progress/job state trong Stage2, sau đó destination thật | SSE/poll/retry/readiness từ server; không timer fake hoặc suy số slot xong từ fixture |
-| S06 Review | `Stage3ReviewPage.jsx`, EXT-01 đã merge | Walkthrough chưa có S06. Dùng Designer handoff sau và giữ candidate/reasons/revert/recovery; cần xử lý delta review order trước khi redesign |
+| S06 Review | `Stage3ReviewPage.jsx`, EXT-01 đã merge | S06 Paper-Mirror đã có tại19b14a6/b44e207; [plan mới02/12](UI_WALKTHROUGH_V2_S06_PLAN.md) giữ candidate/reasons/revert/recovery và product review order, chưa port vào frontend |
 | S07 Finalize / Bank | `Stage3PreviewPage.jsx`, #122 `ExtFinalizePage.jsx`, backend #114 | Revision opaque, confirmation và GET receipt recovery; cờ EXT-04 giữ theo Q05, không tự bật |
 | S08 Export | `SessionExportPage.jsx`, service/controller; #110/#116/#117/#118 | Version ID khác public code, session/packaging key identity/reload. G5/OMR còn pending; không dựng success/PDF giả |
 
@@ -284,8 +475,8 @@ Không tự tạo nhánh/agent, phân công hoặc deadline cho các đợt này
 | I-UI2-BASE | Owner tích hợp/user → FE | Trước UI2-00/code; head dev và cách đồng bộ nhánh giữ WIP | Đã kiểm remote `34604c5`, local HEAD `7c1007f`; chưa thao tác ghép | Đồng bộ khi được giao implementation/Git; ETA TBD |
 | I-UI2-PDF | Duy/#121 → FE | Trước thay controller/panel dùng PDF; head được ghim, receipt/reconcile DTO và trạng thái migration030 | Code/contract **Delivered cho đọc plan**, chưa consumer runtime Accepted/Integrated. Body PR chậm hơn code | Chọn dev-only trước hoặc head PDF ghép được review; giữ key/revision/reconcile. Không yêu cầu lại toàn bộ contract; hỏi phần head/rollout còn thiếu. ETA TBD |
 | I-UI2-BANK | Hùng + Quỳnh/#114/#119/#122, Tâm/#112 → FE | Trước thay draft/Bank/reuse navigation/metadata/Settings; consumer boundary và next_step | Contract EXT v3.1, thread Reuse mới30/11 đã đọc; Q05 DB đích pending; Dashboard/Bank consumer còn thiếu | Dẫn I-EXT-02/03/05 và Q05 hiện có, không mở tracking quyết định trùng. ETA từ owner TBD |
-| I-UI2-VISUAL | User/Designer → FE | Trước visual acceptance từng màn; candidate/source và state/viewport rõ | Paper Atelier source7c1007f đã có; native motion/user nghiệm thu chưa có. S06 local plan ngoài scope sửa | Chốt S00 entry, scope từng màn và review ảnh/runtime sau từng checkpoint. Không chờ những phần này để làm baseline/asset/staticS03 |
-| I-UI2-ORDER | Owner EXT-01/Designer/user → FE Stage3 | Trước code S06; thứ tự review theo product merged hay đổi theo yêu cầu mới | Code EXT-01 ưu tiên mã hiện tại khác context cũ theo câu; chưa có quyết định mới trong chat | Ghi delta, không sửa product hoặc SHARED_CONTEXT từ audit; không chặn Stage1. ETA TBD |
+| I-UI2-VISUAL | User/Designer → FE | Trước visual acceptance từng màn; candidate/source và state/viewport rõ | S06 master Inward Depth user duyệt về hình thức30/11; prototype source19b14a6/b44e207 đã có, code đọc02/12. Chưa nghiệm thu product S06 mới | [Plan S06](UI_WALKTHROUGH_V2_S06_PLAN.md) port visual và bổ sung states product; browser/reviewer đúng candidate sau implementation. Không dùng source approval thay nghiệm thu runtime |
+| I-UI2-ORDER | Owner EXT-01/Designer/user → FE Stage3 | Trước thay đổi thứ tự duyệt S06 | Product ưu tiên mã hiện tại; prototype câu-trước/mã-sau. Plan02/12 đề xuất giữ product order để port UI, chưa có quyết định đổi nghiệp vụ mới | Không đổi next helper từ việc port visual; nếu user chọn thứ tự prototype phải chốt và sửa tests riêng. Không chặn port giữ nguyên order; ETA TBD |
 | I-UI2-RUNTIME | Owner tooling/FE → CI/FE | Trước nhận clone/build tái lập | Prototype scripts/reviews ignored; một số entry scripts/publication không còn local | Tạo test/asset contract sản phẩm tracked ở UI2-01. Không tự undo ignore hoặc khôi phục folder. ETA cùng UI2-01, chưa cam kết giờ |
 
 Output của FE: source UI theo lát cắt, bảng route/state/input/output có head, asset packet tối thiểu, checks và ảnh/runtime thực; bàn giao cho owner backend/Designer/reviewer ở đúng phạm vi. Thiếu input cuối luồng không chặn phần shell/static/contract đã rõ.

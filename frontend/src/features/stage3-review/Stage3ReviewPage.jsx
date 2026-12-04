@@ -1,12 +1,15 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { Link, useParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
+import { useAuthStore } from '../auth/authStore.js';
+import { consumeS05ReviewArrival } from '../stage2-config/s05ReviewArrival.js';
+import { useReviewArrival } from './arrival/useReviewArrival.js';
+import ReviewArrivalLayer from './arrival/ReviewArrivalLayer.jsx';
 import { exportPath, stage2Path, stage3PreviewPath } from '../../sessionPaths.js';
 import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Check,
   CheckCircle,
   Eye,
   Info,
@@ -17,7 +20,9 @@ import {
 } from 'lucide-react';
 import Stage3InspectionDialog from './Stage3InspectionDialog.jsx';
 import Stage3ReviewNotifications from './Stage3ReviewNotifications.jsx';
-import BrandLogo from '../../components/BrandLogo.jsx';
+import Stage3ReviewHeader from './Stage3ReviewHeader.jsx';
+import Stage3QuestionIndexBar from './Stage3QuestionIndexBar.jsx';
+import { getVariantWarningFlags, reviewPairPresentation, summarizeReviewQuestion } from './stage3ReviewPresentation.js';
 import Stage3Comparison, { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
 import ShuffleOnlyConfirmRetry from './ShuffleOnlyConfirmRetry.jsx';
 import './stage3Review.css';
@@ -31,26 +36,6 @@ import {
   recoverReviewSession,
   adaptReviewSnapshot,
 } from '../../services/stage3Service.js';
-
-function getVariantWarningFlags(variant) {
-  const isFallback = Boolean(
-    variant?.is_fallback ||
-    variant?.source_fallback ||
-    variant?.warning_flag === 'fallback' ||
-    variant?.origin === 'confirmed_source_fallback' ||
-    (variant?.attempts >= 4 && variant?.is_fallback !== false)
-  ) && variant?.origin !== 'original_clone';
-
-  const hasWarning = Boolean(
-    variant?.has_warning ||
-    variant?.warning_flag ||
-    variant?.status === 'warning' ||
-    variant?.status === 'needs_review' ||
-    variant?.warning_message ||
-    (variant?.validation_report && variant?.validation_report.is_valid === false)
-  );
-  return { isFallback, hasWarning };
-}
 
 /**
  * Trích xuất an toàn chuỗi thông báo lỗi từ response HTTP
@@ -227,6 +212,21 @@ export default function Stage3ReviewPage({
   const params = useParams();
   const sessionId = params.sessionId || params.id;
   const navigate = useNavigate();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const accountKey = useAuthStore(state => `${state.user?.id ?? ''}:${state.sessionVersion}`);
+  const arrivalVisit = useRef(null);
+  const arrivalInteracted = useRef(false);
+  const arrivalFocused = useRef(false);
+  const [reviewArrival, setReviewArrival] = useState(null);
+  useLayoutEffect(() => {
+    const key = `${location.key}:${sessionId}:${accountKey}`;
+    if (arrivalVisit.current === key) return;
+    arrivalVisit.current = key;
+    arrivalInteracted.current = false;
+    arrivalFocused.current = false;
+    setReviewArrival(consumeS05ReviewArrival(sessionId, accountKey, location.state, navigationType));
+  }, [location.key, location.state, sessionId, accountKey, navigationType]);
 
   const [session, setSession] = useState(null);
   const [lockedDetail, setLockedDetail] = useState(null);
@@ -430,9 +430,9 @@ export default function Stage3ReviewPage({
     };
   }, [loadData, sessionId]);
 
-  const handleOpenSolutionModal = (_variant, qNo, versionIndex) => {
+  const handleOpenSolutionModal = (_variant, qNo, versionIndex, initialConfirmation = null) => {
     setSelectedQuestionNo(qNo);
-    setInspection({ qNo, versionIndex });
+    setInspection({ qNo, versionIndex, initialConfirmation });
   };
 
   const isFinalLocked = ['approved', 'exported'].includes(session?.status);
@@ -668,22 +668,41 @@ export default function Stage3ReviewPage({
     return isVariantApproved(selectedSolution?.variant, approvedVariantIds);
   }, [selectedSolution, approvedVariantIds]);
 
+  const currentArrival = reviewArrival?.sessionId === sessionId && reviewArrival?.accountKey === accountKey ? reviewArrival : null;
+  const arrival = useReviewArrival({ rootRef: workspaceRef,
+    visitKey: `${location.key}:${sessionId}:${accountKey}`,
+    requested: Boolean(currentArrival), ready: !isLoading && Boolean(session) && !activeRecovery,
+    blocked: Boolean(error || lockedDetail || reviewSyncRequired || session && session.status !== 'generated'),
+    lease: currentArrival?.lease });
+  const settleArrival = () => {
+    arrivalInteracted.current = true;
+    if (arrival.phase !== 'complete') arrival.settle();
+  };
+
+  useEffect(() => {
+    if (!currentArrival || isLoading || error || lockedDetail || arrival.phase === 'chrome') return;
+    if (!arrivalInteracted.current && !arrivalFocused.current) {
+      workspaceRef.current?.querySelector(`[data-review-nav-q="${currentQuestionNo}"]`)?.focus({ preventScroll: true });
+      arrivalFocused.current = true;
+    }
+  }, [currentArrival, isLoading, error, lockedDetail, currentQuestionNo, arrival.phase]);
+
 
 
   if (isLoading) {
     return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink flex items-center justify-center p-8">
+      <main className="paper-ui stage3-review-workspace stage3-review-state">
         <div className="flex flex-col items-center justify-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-highlight" />
           <p className="text-xs text-muted">Đang tải chi tiết đề thi và các câu hỏi biến thể...</p>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (lockedDetail) {
     return (
-      <div className="paper-ui mx-auto max-w-2xl p-6">
+      <main className="paper-ui stage3-review-workspace stage3-review-state">
         <div
           role="status"
           data-testid="stage3-banner-locked"
@@ -723,13 +742,13 @@ export default function Stage3ReviewPage({
             </button>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (error) {
     return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink p-6">
+      <main className="paper-ui stage3-review-workspace stage3-review-state">
         <div className="mx-auto max-w-xl">
           <div
             role="alert"
@@ -759,6 +778,8 @@ export default function Stage3ReviewPage({
                   Thử lại
                 </button>
               )}
+              <button type="button" onClick={() => navigate(stage2Path(sessionId))}
+                className="stage3-return-progress">Xem tiến trình tạo đề</button>
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
@@ -770,7 +791,7 @@ export default function Stage3ReviewPage({
             </div>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -785,21 +806,45 @@ export default function Stage3ReviewPage({
     ? { label: 'Đủ điều kiện xem trước', className: 'border-approved-border bg-approved-bg text-approved-ink' }
     : { label: 'Đang duyệt', className: 'border-support-line bg-support-bg text-highlight' };
 
+  const currentCandidateId = currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id;
+  const currentBusy = Boolean(currentCandidateId && pendingActions.has(currentCandidateId)) || currentVariant?.status === 'regenerating';
+  const currentApproved = isVariantApproved(currentVariant, approvedVariantIds);
+  const mirrorActions = <>
+        <button type="button" data-review-inspect={true}
+          disabled={!currentVariant || isRetryingAll}
+          aria-expanded={Boolean(inspectionOpen)}
+          aria-controls={currentVariant ? `solution-${activeVersionTab}-${currentQuestionNo}` : undefined}
+          onClick={() => inspectionOpen ? setInspection(null) : handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab)}
+          className="inline-flex items-center gap-2 rounded-lg border border-accent-border bg-accent px-4 py-2 text-sm font-semibold text-strong hover:opacity-90 disabled:opacity-50">
+          <Eye className="h-4 w-4" aria-hidden="true" />
+          {inspectionOpen ? 'Đóng đối chiếu' : 'Kiểm tra đáp án'}
+          <span className="sr-only"> (Xem lời giải)</span>
+        </button>
+    {!isReviewReadOnly && <div className="stage3-mutation-actions">
+      {currentVariant && session?.confirmation_id && session?.job_snapshot_id && <button type="button"
+        className="stage3-action-link" data-review-card-revert
+        disabled={currentBusy || reviewSyncRequired || isRetryingAll || !currentCandidateId}
+        onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'revert')}>Khôi phục đề gốc</button>}
+      {currentVariant && currentVariant.result_kind !== 'ORIGINAL_CLONE' && <button type="button" data-review-card-regenerate
+        disabled={currentBusy || reviewSyncRequired || isRetryingAll || activeRecovery || [...pendingActions.values()].includes('reject') || !currentCandidateId}
+        onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'regenerate')}>Tạo lại</button>}
+      <button type="button" data-review-inline-approve className="stage3-primary-button"
+        disabled={currentApproved || reviewSyncRequired || currentBusy || isRetryingAll || !currentCandidateId}
+        onClick={() => void mutate('accept', { variant: currentVariant, qNo: currentQuestionNo, versionIndex: activeVersionTab })}>
+        {currentApproved ? 'Đã duyệt' : currentBusy ? 'Đang xử lý…' : 'Duyệt biến thể'}
+      </button>
+    </div>}
+  </>;
+
   return (
-    <div ref={workspaceRef} className="paper-ui stage3-review-workspace bg-canvas text-ink">
+    <div ref={workspaceRef} className="paper-ui stage3-review-workspace stage3-atelier"
+      data-review-phase={arrival.phase} data-review-strategy={arrival.strategy ?? ''}
+      data-review-reason={arrival.reason ?? ''}
+      data-review-shells={arrival.shellsVisible ? 'true' : 'false'}
+      onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
+      <ReviewArrivalLayer lease={currentArrival?.lease} />
       <main className="stage3-shell">
-      <header className="stage3-session-header">
-        <BrandLogo size="sm" className="stage3-brand" />
-        <div className="stage3-header-details">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="font-semibold text-strong break-words">{session?.title || 'Đối chiếu và duyệt'}</h1>
-            <span className="text-sm font-semibold text-highlight">Bước 3/3 · Duyệt câu hỏi</span>
-            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${headerBadge.className}`}>{headerBadge.label}</span>
-          </div>
-        </div>
-        {isFinalLocked && <button type="button" data-testid="stage3-btn-goto-export" onClick={() => navigate(exportPath(sessionId))}
-          className="rounded-lg bg-approved-ink px-4 py-2 text-xs font-semibold text-white">Tới màn hình Xuất bản</button>}
-      </header>
+      <Stage3ReviewHeader title={session?.title} badge={headerBadge} />
 
       <Stage3ReviewNotifications key={sessionId} message={actionMessage} />
       <ShuffleOnlyConfirmRetry session={session} sessionId={sessionId} onConfirmed={loadData} loadDetail={loadSessionDetail}
@@ -829,7 +874,8 @@ export default function Stage3ReviewPage({
               </p>
             </div>
           </div>
-
+          <button type="button" data-testid="stage3-btn-goto-export" onClick={() => navigate(exportPath(sessionId))}
+            className="stage3-primary-button">Tới màn hình Xuất bản</button>
         </div>
       )}
 
@@ -869,69 +915,24 @@ export default function Stage3ReviewPage({
         </div>
       )}
 
-      <section aria-label="Điều hướng mã đề và câu hỏi" className="stage3-controls">
-        {/* Điều hướng nhanh theo từng câu của mã đề đang xem (theo mẫu SourceNavigator S06) */}
-        {totalSourceQuestions > 0 && (
-            <nav aria-label="Điều hướng câu hỏi" className="stage3-question-nav">
-              {Array.from({ length: totalSourceQuestions }, (_, i) => i + 1).map((qNo) => {
-                const navVariant = findVariantInSession(session, activeVersionTab, qNo);
-                const isNavMissing = !navVariant;
-                const isNavApproved = isVariantApproved(navVariant, approvedVariantIds);
-                const { isFallback: navFallback, hasWarning: navWarning } = getVariantWarningFlags(navVariant);
-                const isNavSelected = currentQuestionNo === qNo;
-                const isNavBusy = Boolean(navVariant && pendingActions.has(navVariant.candidate_id || navVariant.id || navVariant.question_id));
+      {totalSourceQuestions > 0 && <Stage3QuestionIndexBar activeQuestion={currentQuestionNo}
+        disabled={isRetryingAll} onSelect={handleSelectNavigatorQuestion}
+        items={Array.from({ length: totalSourceQuestions }, (_, i) => {
+          const number = i + 1;
+          const pairs = Array.from({ length: numVersions }, (_, offset) => {
+            const variant = findVariantInSession(session, offset + 1, number);
+            return reviewPairPresentation(variant, {
+              approved: isVariantApproved(variant, approvedVariantIds),
+              busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
+            });
+          });
+          return { number, ...pairs[activeVersionTab - 1], ...summarizeReviewQuestion(pairs) };
+        })} />}
 
-                const statusText = isNavMissing
-                  ? 'Thiếu câu'
-                  : isNavBusy
-                  ? 'Đang xử lý'
-                  : isNavApproved
-                  ? 'Đã duyệt'
-                  : navFallback || navWarning
-                  ? 'Có cảnh báo'
-                  : 'Chờ duyệt';
-
-                const pillTone = isNavMissing
-                  ? 'border-danger-border bg-danger-soft text-danger'
-                  : isNavBusy
-                  ? 'border-support-line bg-support-bg text-highlight'
-                  : isNavApproved
-                  ? 'border-approved-border bg-approved-bg text-approved-ink'
-                  : navFallback || navWarning
-                  ? 'border-accent-border bg-accent-soft text-accent-ink'
-                  : 'border-line bg-rail text-ink hover:bg-support-bg';
-
-                return (
-                  <button
-                    key={qNo}
-                    type="button"
-                    data-review-nav-q={qNo}
-                    aria-current={isNavSelected ? 'true' : undefined}
-                    aria-label={`Câu ${qNo}: ${statusText}`}
-                    disabled={isRetryingAll}
-                    onClick={() => handleSelectNavigatorQuestion(qNo)}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all disabled:opacity-60 ${pillTone} ${
-                      isNavSelected ? 'ring-2 ring-highlight ring-offset-1' : ''
-                    }`}
-                  >
-                    {isNavBusy ? (
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    ) : isNavApproved ? (
-                      <Check className="h-3 w-3" aria-hidden="true" />
-                    ) : isNavMissing ? (
-                      <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                    ) : navFallback || navWarning ? (
-                      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                    ) : null}
-                    <span>Câu {qNo}</span>
-                  </button>
-                );
-              })}
-            </nav>
-        )}
-      </section>
-
-      <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab} tabs={<>
+      <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab}
+        paperReadable={arrival.paperReadable} mirrorReadable={arrival.mirrorReadable}
+        contentKey={currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id || 'missing'}
+        actions={mirrorActions} tabs={<>
 {Array.from({ length: numVersions }, (_, i) => i + 1).map((vIdx) => {
             const isTabActive = activeVersionTab === vIdx;
             return (
@@ -949,7 +950,9 @@ export default function Stage3ReviewPage({
                 aria-selected={isTabActive}
 
               >
-                {versionLabel(session, vIdx)} · {Array.from({length: totalSourceQuestions}, (_, i) => i+1).filter(n => isVariantApproved(findVariantInSession(session,vIdx,n), approvedVariantIds)).length}/{totalSourceQuestions}
+                <span>{versionLabel(session, vIdx)}</span><span className="stage3-tab-count">
+                  {Array.from({length: totalSourceQuestions}, (_, i) => i+1).filter(n => isVariantApproved(findVariantInSession(session,vIdx,n), approvedVariantIds)).length}/{totalSourceQuestions}
+                </span>
               </button>
             );
           })}
@@ -1108,13 +1111,7 @@ export default function Stage3ReviewPage({
 
               <ReviewQuestionContent question={variant} />
               <ReviewSolution question={variant} />
-              {!isReviewReadOnly && <button type="button" data-review-inline-approve
-                className="rounded-lg border border-accent-border bg-accent px-4 py-2"
-                disabled={isApproved || reviewSyncRequired || isCardBusy || isRetryingAll || !currentVariant || !(
-                    variant.candidate_id || variant.id || variant.question_id)}
-                onClick={() => void mutate('accept', { variant, qNo, versionIndex: activeVersionTab })}>
-                {isApproved ? 'Đã duyệt' : 'Duyệt biến thể'}
-              </button>}
+
 
 
 
@@ -1127,7 +1124,7 @@ export default function Stage3ReviewPage({
         key={`${sessionId}-${selectedSolution.versionIndex}-${selectedSolution.qNo}-${selectedSolution.variant.candidate_id || selectedSolution.variant.id}`}
         boundReasons={actionKeysRef.current.get(JSON.stringify(['reject', selectedSolution.variant.candidate_id ||
           selectedSolution.variant.id || selectedSolution.variant.question_id]))?.reasons}
-        selection={selectedSolution} versionLabel={versionLabel(session, selectedSolution.versionIndex)}
+        selection={selectedSolution} initialConfirmation={selectedSolution.initialConfirmation} versionLabel={versionLabel(session, selectedSolution.versionIndex)}
         message={actionMessage} readOnly={isReviewReadOnly || reviewSyncRequired || selectedSolution.variant.status === 'regenerating'} approved={isSelectedVariantApproved}
         busy={pendingActions.has(selectedSolution.variant.candidate_id || selectedSolution.variant.id || selectedSolution.variant.question_id)}
         canRegenerate={selectedSolution.variant.result_kind !== 'ORIGINAL_CLONE'}
@@ -1137,28 +1134,13 @@ export default function Stage3ReviewPage({
         onRegenerate={reasons => mutate('reject', selectedSolution, reasons)} onRevert={() => mutate('revert', selectedSolution)} onNext={goToNextUnreviewed}
       />}
 
-      <div className="stage3-pair-actions">
-        <button type="button" data-review-inspect={true}
-          disabled={!currentVariant || isRetryingAll}
-          aria-expanded={Boolean(inspectionOpen)}
-          aria-controls={currentVariant ? `solution-${activeVersionTab}-${currentQuestionNo}` : undefined}
-          onClick={() => inspectionOpen ? setInspection(null) : handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab)}
-          className="inline-flex items-center gap-2 rounded-lg border border-accent-border bg-accent px-4 py-2 text-sm font-semibold text-strong hover:opacity-90 disabled:opacity-50">
-          <Eye className="h-4 w-4" aria-hidden="true" />
-          {inspectionOpen ? 'Đóng đối chiếu' : 'Kiểm tra đáp án'}
-          <span className="sr-only"> (Xem lời giải)</span>
-        </button>
-      </div>
-
       {/* Thanh trạng thái dưới cùng: Tiến độ duyệt & Nút Xem trước bộ đề (PREVIEW.html layout) */}
-      <footer className="stage3-footer">
+      <footer className="stage3-footer" data-review-chrome="bottom">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-highlight">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />Thư viện đề
             </Link>
-            <button type="button" onClick={() => navigate(stage2Path(sessionId))}
-              className="rounded-lg border border-line px-3 py-2 text-sm text-highlight">Xem thông tin lần sinh</button>
             <span className="stage3-review-progress">
               <span aria-hidden="true"
                 className={`flex h-2.5 w-2.5 rounded-full ${

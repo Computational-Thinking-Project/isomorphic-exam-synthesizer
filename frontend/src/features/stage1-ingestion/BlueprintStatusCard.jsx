@@ -13,8 +13,7 @@ const STATUS_META = {
   running: {
     badge: 'Đang xử lý',
     heading: 'Đang chuẩn bị cấu trúc đề',
-    guidance:
-      'Hệ thống đang phân tích cấu trúc đề từ các câu nguồn. Nút Tiếp tục cấu hình sẽ mở khi hoàn tất.',
+    guidance: null,
     cardClass: 'border-[#304c9d]/20 bg-[#f7f3e8]',
     iconBoxClass: 'bg-[#fbf7ee] border border-[#304c9d]/20 text-[#304c9d]',
     badgeClass: 'border-[#304c9d]/20 bg-[#fbf7ee] text-[#304c9d]',
@@ -22,7 +21,7 @@ const STATUS_META = {
   ready: {
     badge: 'Sẵn sàng',
     heading: 'Cấu trúc đề đã sẵn sàng',
-    guidance: 'Cấu trúc đề đã hoàn tất. Bạn có thể bấm Tiếp tục cấu hình để sang Bước 2 (Tạo mã đề).',
+    guidance: null,
     cardClass: 'border-[#2a5e4b]/25 bg-[#ebf3ee]/85',
     iconBoxClass: 'bg-[#fbf7ee] border border-[#2a5e4b]/25 text-[#2a5e4b]',
     badgeClass: 'border-[#2a5e4b]/25 bg-[#fbf7ee] text-[#2a5e4b]',
@@ -70,6 +69,10 @@ export default function BlueprintStatusCard({
 }) {
   const retryInProgress = Boolean(retryAccepted || retryOutcomeUnknown);
   const meta = STATUS_META[status] ?? UNKNOWN_META;
+  const guidanceText =
+    status === 'failed' && retryInProgress
+      ? 'Đã gửi yêu cầu tạo lại. Hệ thống đang chờ tiến trình mới khởi chạy.'
+      : meta.guidance;
   const measuredProgress =
     Number.isInteger(progress?.completed) &&
     Number.isInteger(progress?.total) &&
@@ -101,11 +104,11 @@ export default function BlueprintStatusCard({
             <p className="mt-0.5 text-base font-bold text-[#1d1813]" data-testid="canonical-status-text">
               {status ? meta.heading : ''}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#48443b]">
-              {status === 'failed' && retryInProgress
-                ? 'Đã gửi yêu cầu tạo lại. Hệ thống đang chờ tiến trình mới khởi chạy.'
-                : meta.guidance}
-            </p>
+            {guidanceText && (
+              <p className="mt-1 text-xs leading-relaxed text-[#48443b]">
+                {guidanceText}
+              </p>
+            )}
             {retryInProgress && (
               <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#304c9d]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -154,20 +157,22 @@ export default function BlueprintStatusCard({
           value={status === 'failed' && !retryInProgress ? (progressPercent ?? 0) : progressPercent}
           className="h-2 w-full overflow-hidden rounded-full accent-[#304c9d] [&::-webkit-progress-bar]:bg-[#fbf7ee] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
         />
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6f685b]">
-          <p role="status">
-            {ready
-              ? 'Hoàn tất · 100%'
-              : status === 'failed' && !retryInProgress
+        {ready ? (
+          <p role="status" className="sr-only">Chuẩn bị cấu trúc đề hoàn tất.</p>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6f685b]">
+            <p role="status">
+              {status === 'failed' && !retryInProgress
                 ? 'Chuẩn bị chưa thành công. Hãy thử lại.'
                 : measuredProgress
                   ? `${Math.min(progress.completed, progress.total)}/${progress.total} câu đã chuẩn bị`
                   : 'Đang chuẩn bị cấu trúc đề. Tiến độ sẽ tự cập nhật.'}
-          </p>
-          {Number.isInteger(progressPercent) && !ready && (
-            <span className="font-semibold text-[#1d1813]">{progressPercent}%</span>
-          )}
-        </div>
+            </p>
+            {Number.isInteger(progressPercent) && (
+              <span className="font-semibold text-[#1d1813]">{progressPercent}%</span>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );
