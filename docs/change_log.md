@@ -1478,3 +1478,10 @@ Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của m�
   4. Sửa `_identity_fields()` trả `effective_config: null` cho `legacy_default` và sửa RPC `035` phân biệt lượt chưa từng Export với lượt lịch sử mơ hồ (`409 ERR_EXPORT_SNAPSHOT_INVALID`).
   5. Đồng bộ frontend `exportController.js` / `SessionExportPage.jsx` gửi explicit `config` cho luồng Export mới khi `VITE_EXT03_CONFIGURED_EXPORT_ENABLED=true`, giữ khóa riêng `GET /answer-key` CSV/JSON (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`) vì backend chưa triển khai route này.
 - **Phạm vi ảnh hưởng:** `backend/app/services/exporter/*`, `backend/app/api/routes/private_export.py`, `backend/app/core/config.py`, `backend/migrations/035_ext03_export_identity.sql`, `frontend/src/features/export/*`, `.env.example`, `docker-compose*.yml`, `frontend/Dockerfile`, tài liệu contract/task.
+
+## 05/12/2026 — Early Review, Resume và kiểm Grading EXT-04 trên PR #144
+
+- Stage 2 cho phép mở Review thủ công trong lúc sinh lazy sau khi snapshot xác nhận đã lưu biến thể của câu nguồn đầu tiên. Điều hướng kiểm tài khoản, phiên và lượt sinh. Luồng S05 tự chuyển sau khi sinh hoàn tất tiếp tục dùng điều kiện hiện hành.
+- Stage 3 khôi phục vị trí câu từ backend kể cả khi storage trình duyệt lỗi hoặc khi mở lại phiên trước lúc phiên trung gian tải xong. Dashboard tiếp tục mở phiên đang sinh ở Stage 2.
+- Test HTTP của Grading chạy qua bộ đọc snapshot chung cho hai lượt EXT với cùng mã nội bộ, mã công khai khác nhau và đáp án theo thứ tự in. Các ca kiểm gồm mã sai lượt, revision cũ, sai owner, lượt chưa duyệt và thiếu snapshot.
+- Nghiệm thu chuỗi trình duyệt có xác thực và in/tô/scan vật lý vẫn cần bằng chứng riêng. Xem [contract Grading](api/exam-grading.md) để bật pilot PDF.

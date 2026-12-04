@@ -1,6 +1,6 @@
 # Exam Grading · Hợp đồng giai đoạn 1
 
-PR #123 triển khai chấm JSON và pilot PDF cho lượt legacy đã backfill. Backend dùng snapshot theo thứ tự in từ bộ đọc Export. Pilot PDF tắt mặc định trong build production. Nghiệm thu phiếu in/scan thật và tích hợp snapshot EXT còn chờ.
+PR #123 triển khai chấm JSON và pilot PDF cho lượt legacy đã backfill. PR #144 nối lượt EXT vào cùng bộ đọc snapshot theo thứ tự in của Export. Pilot PDF tắt mặc định và cần bật cờ Vite. Nghiệm thu phiếu in/scan vật lý được thực hiện riêng.
 
 ## API
 
@@ -56,7 +56,7 @@ Màn chấm PDF nhận một phiếu mỗi trang và dựa trên geometry `ext03
 
 PDF.js và worker OpenCV đọc từng trang trên thiết bị. Chỉ gửi JSON theo cấu trúc POST phía trên, với `template_version=ext03-omr-a4-v2`. Mã và SBD vẫn là chuỗi. Preview là ảnh render lại tại chỗ. Trang không định vị được, thiếu hàng hoặc có hàng dư hiện ở trạng thái cần sửa hoặc scan lại. Chỉ có thể gửi chấm sau khi đã xử lý toàn bộ trang. Pilot giới hạn PDF 32 MiB, 100 trang, ảnh raster 8,8 triệu pixel/trang và độ phân giải danh nghĩa 200 ppi. Các thao tác tải tài liệu/tải trang, dựng ảnh và đọc bằng worker có giới hạn 30 giây mỗi thao tác. Đợt đọc có thể hủy. Các ngưỡng sẽ được đối chiếu trên bản in thật trước phát hành.
 
-Khi bật `EXT04_REHEARSAL_ENABLED`, Export và Grading dùng chung bộ đọc sau migration 030/031. Lượt legacy dùng dữ liệu đã khóa theo luồng cũ. Lượt EXT dùng mã đề công khai và đáp án từ `approved_exam_snapshots`. Liên kết Bank hoặc snapshot thiếu hay không hợp lệ trả 409. Khi tắt cờ backend, Grading vẫn dùng chế độ chỉ hỗ trợ lượt legacy. Vite dev mở cả PDF và JSON. Build pilot mở PDF khi `VITE_PDF_GRADING_PILOT=true` lúc build.
+Khi bật `EXT04_REHEARSAL_ENABLED`, Export và Grading dùng chung bộ đọc sau migration 030/031. Lượt legacy dùng dữ liệu đã khóa theo luồng cũ. Lượt EXT dùng mã đề công khai và đáp án từ `approved_exam_snapshots`. Liên kết Bank hoặc snapshot thiếu hay không hợp lệ trả 409. Khi tắt cờ backend, Grading vẫn dùng chế độ chỉ hỗ trợ lượt legacy. Để mở pilot PDF, đặt `VITE_PDF_GRADING_PILOT=true` khi khởi động Vite dev hoặc khi build frontend.
 
 ## Thử luồng duyệt từ JSON
 
