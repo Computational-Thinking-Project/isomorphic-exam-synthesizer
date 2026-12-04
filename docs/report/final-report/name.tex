@@ -1,0 +1,353 @@
+\documentclass[12pt, a4paper]{report}
+
+% --- CẤU HÌNH TIẾNG VIỆT & FONT CHỮ ---
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+
+% --- CẤU HÌNH TRANG IN & ĐỊNH DẠNG ---
+\usepackage[top=2.5cm, bottom=2.5cm, left=3.0cm, right=2.0cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{parskip}
+
+% --- GÓI HỖ TRỢ BẢNG BIỂU, DANH SÁCH & LIÊN KẾT ---
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+% --- TÙY CHỈNH TIÊU ĐỀ CHƯƠNG ---
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter}{12pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-20pt}{20pt}
+
+\begin{document}
+
+% ==============================================================================
+% TRANG BÌA (CÓ THỂ TÙY CHỈNH THÊM THÔNG TIN TRƯỜNG/KHOA/GVHD)
+% ==============================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Large\bfseries BÁO CÁO ĐỀ TÀI \par}
+    \vspace{1.5cm}
+    {\Huge\bfseries ISOMORPHIC EXAM SYNTHESIZER \par}
+    \vspace{0.8cm}
+    {\Large\itshape Ứng dụng tư duy tính toán và trí tuệ nhân tạo trong sinh đề thi Toán trắc nghiệm đẳng cấu có kiểm soát \par}
+    \vfill
+    {\large Đề cương chi tiết cấu trúc báo cáo \par}
+    \vspace{1cm}
+\end{titlepage}
+
+% ==============================================================================
+% PHẦN ĐẦU BÁO CÁO
+% ==============================================================================
+\chapter*{PHẦN ĐẦU BÁO CÁO}
+\addcontentsline{toc}{chapter}{PHẦN ĐẦU BÁO CÁO}
+
+\begin{itemize}
+    \item Trang bìa
+    \item Lời cảm ơn
+    \item Tóm tắt (Abstract) \& Từ khóa (Keywords)
+    \item Mục lục
+    \item Danh mục hình ảnh, bảng biểu
+    \item Danh mục thuật ngữ và từ viết tắt
+\end{itemize}
+
+\tableofcontents
+
+% ==============================================================================
+% CHƯƠNG 1
+% ==============================================================================
+\chapter{GIỚI THIỆU ĐỀ TÀI}
+
+\section{Bối cảnh và lý do chọn đề tài}
+\section{Phát biểu bài toán và mục tiêu đề tài}
+\section{Đối tượng sử dụng, phạm vi và giới hạn}
+\section{Đóng góp chính và cấu trúc báo cáo}
+
+% ==============================================================================
+% CHƯƠNG 2
+% ==============================================================================
+\chapter{CƠ SỞ LÝ THUYẾT VÀ NGHIÊN CỨU LIÊN QUAN}
+
+\section{Tư duy tính toán (Computational Thinking) trong giải quyết bài toán}
+\section{Câu hỏi Toán đẳng cấu và Sinh câu hỏi tự động (AIG)}
+\section{Mô hình ngôn ngữ lớn (LLM) và kiểm soát đầu ra có cấu trúc}
+\section{Mô hình hóa bằng Computational Blueprints}
+\section{Kiểm chứng toán học tự động (CAS/SymPy) và Human-in-the-loop}
+\section{Nghiên cứu liên quan và cơ sở lựa chọn phương pháp}
+
+% ==============================================================================
+% CHƯƠNG 3
+% ==============================================================================
+\chapter{VẬN DỤNG TƯ DUY TÍNH TOÁN VÀ MÔ HÌNH HÓA BÀI TOÁN}
+
+\textit{(Trình bày ở tầng mô hình khái niệm và thuật toán độc lập công nghệ; phần thiết kế kiến trúc và cài đặt cụ thể được trình bày ở Chương 4 và Chương 5.)}
+
+\section{Phân rã bài toán (Decomposition)}
+\begin{itemize}
+    \item Phân rã cấu trúc đề thi, câu hỏi trắc nghiệm và mối quan hệ mã đề đẳng cấu
+    \item Phân rã vòng đời xử lý khép kín: Chuẩn bị nguồn $\rightarrow$ Sinh \& Thẩm định $\rightarrow$ Duyệt \& Xuất đề $\rightarrow$ Chấm điểm OMR
+\end{itemize}
+
+\section{Nhận dạng mẫu (Pattern Recognition)}
+\begin{itemize}
+    \item Nhận dạng các họ bài toán Toán học và cấu trúc phương pháp giải
+    \item Xác định mối liên hệ cấu trúc giữa câu nguồn và các biến thể đẳng cấu
+\end{itemize}
+
+\section{Trừu tượng hóa (Abstraction) và mô hình Computational Blueprint}
+\begin{itemize}
+    \item Phân tách thành phần bất biến (Invariant) và thành phần khả biến (Variant)
+    \item Biểu diễn tham số, không gian biến đổi và các ràng buộc toán học
+    \item Cấu trúc Computational Blueprint và quan hệ \texttt{Source $\rightarrow$ Blueprint $\rightarrow$ Isomorphic Variant}
+\end{itemize}
+
+\section{Tư duy thuật toán (Algorithmic Thinking)}
+\begin{itemize}
+    \item Thuật toán sinh biến thể đẳng cấu và kiểm chứng -- thử lại có kiểm soát
+    \item Thuật toán xáo trộn xác định (Deterministic Shuffling) và đồng bộ khóa đáp án/lời giải
+    \item Vòng lặp phản hồi (Targeted Regeneration \& Human-in-the-loop Approval)
+\end{itemize}
+
+\section{Minh họa quá trình giải quyết một bài toán hoàn chỉnh}
+
+% ==============================================================================
+% CHƯƠNG 4
+% ==============================================================================
+\chapter{PHÂN TÍCH YÊU CẦU VÀ THIẾT KẾ HỆ THỐNG}
+
+\textit{(Tập trung vào đặc tả yêu cầu, kiến trúc, hợp đồng dữ liệu, giao diện, bảo mật và các quyết định đánh đổi.)}
+
+\section{Yêu cầu hệ thống và mô hình ca sử dụng}
+\begin{itemize}
+    \item Yêu cầu chức năng (Functional Requirements) và phi chức năng (Non-functional Requirements)
+    \item Tác nhân hệ thống, Use Case Diagram và đặc tả các ca sử dụng cốt lõi
+\end{itemize}
+
+\section{Kiến trúc tổng thể (System Architecture)}
+\begin{itemize}
+    \item Sơ đồ kiến trúc tổng thể và luồng giao tiếp (REST \& Streaming/SSE)
+    \item Kiến trúc Frontend (SPA, Web Worker) và Backend (API \& Async Engine)
+    \item Kiến trúc AI Gateway và Bộ thẩm định toán học (Validation Engine)
+\end{itemize}
+
+\section{Thiết kế quy trình nghiệp vụ và mô hình trạng thái}
+\begin{itemize}
+    \item Luồng xử lý chính: Stage 1 (Source Preparation) $\rightarrow$ Stage 2 (Isomorphic Generation) $\rightarrow$ Stage 3 (Review \& Export)
+    \item Luồng phụ trợ khép kín: Tái sử dụng ngân hàng đề / Nhân bản phiên và Chấm điểm phiếu OMR
+    \item Mô hình trạng thái (State Machine), điều kiện chuyển trạng thái và xử lý ngoại lệ
+\end{itemize}
+
+\section{Thiết kế giao diện và trải nghiệm người dùng (UI/UX)}
+\begin{itemize}
+    \item User Journey, kiến trúc điều hướng (Dashboard/Thư viện đề, Stage 1--3, Chấm điểm OMR, Thống kê)
+    \item Thiết kế các màn hình chính, giao diện so sánh/duyệt câu hỏi và hiển thị công thức
+    \item Hiển thị tiến độ theo thời gian thực, phản hồi và xử lý lỗi
+\end{itemize}
+
+\section{Thiết kế dữ liệu và lưu trữ (Data Storage)}
+\begin{itemize}
+    \item Mô hình dữ liệu (ERD) và thiết kế cơ sở dữ liệu PostgreSQL
+    \item Quản lý phiên làm việc, ngân hàng đề, dữ liệu xuất bất biến (Snapshots/Provenance) và lưu trữ tệp
+    \item Vòng đời dữ liệu (Data Lifecycle), tính toàn vẹn và nhất quán
+\end{itemize}
+
+\section{Thiết kế bảo mật (Security)}
+\begin{itemize}
+    \item Phân tích tài sản, bề mặt tấn công (AI Prompt/Output, tệp tải lên) và rủi ro đặc thù
+    \item Xác thực (Authentication), phân quyền (Authorization) và cách ly dữ liệu với Row-Level Security (RLS)
+    \item Bảo mật API, kiểm tra đầu vào/tệp tin, bảo vệ tệp xuất riêng tư, quản lý API Key/Secrets
+\end{itemize}
+
+\section{Các quyết định thiết kế và đánh đổi kiến trúc (Trade-offs)}
+
+% ==============================================================================
+% CHƯƠNG 5
+% ==============================================================================
+\chapter{TRIỂN KHAI HỆ THỐNG}
+
+\textit{(Trình bày cách hiện thực hóa cụ thể trên mã nguồn và công nghệ thực tế, tránh lặp lại lý thuyết Chương 3 và thiết kế Chương 4.)}
+
+\section{Công nghệ và môi trường phát triển}
+\begin{itemize}
+    \item Technology Stack, cấu trúc mã nguồn (Frontend/Backend) và môi trường Docker/CI-CD
+\end{itemize}
+
+\section{Nhập đề đa định dạng và tái sử dụng ngân hàng đề}
+\begin{itemize}
+    \item Pipeline bóc tách định dạng đầu vào (PDF, DOCX, LaTeX, Markdown) và kiểm tra an toàn tệp
+    \item Chuẩn hóa cấu trúc đề thi, công thức/đáp án và cơ chế tái sử dụng/nhân bản phiên từ ngân hàng đề
+\end{itemize}
+
+\section{Tích hợp AI và sinh câu hỏi có kiểm soát}
+\begin{itemize}
+    \item Tích hợp Gemini API, Prompt Engineering và quản lý ngữ cảnh
+    \item Structured Output, Schema Validation và cơ chế sửa lỗi cấu trúc (Schema Repair)
+    \item Hiện thực hóa Blueprint Extraction, Isomorphic Generation, sinh đáp án nhiễu và lời giải
+    \item Quản lý token, chi phí và xử lý giới hạn của mô hình AI
+\end{itemize}
+
+\section{Hệ thống thẩm định toán học 4 tầng (Validation Engine)}
+\begin{itemize}
+    \item Kiểm tra cú pháp/cấu trúc và tính hợp lệ logic (Syntax \& Logic Tiers)
+    \item Kiểm chứng tính đúng toán học và tính duy nhất của đáp án bằng SymPy (CAS Tier)
+    \item Cơ chế Rule Fallback, kiểm tra nhất quán lời giải và phạm vi giới hạn của bộ kiểm chứng
+\end{itemize}
+
+\section{Cơ chế phục hồi lỗi và vòng lặp Human-in-the-loop}
+\begin{itemize}
+    \item Automated Retry và cơ chế Fallback về câu hỏi nguồn
+    \item Human-in-the-loop Review, Targeted Regeneration và quản lý trạng thái phê duyệt
+\end{itemize}
+
+\section{Xáo trộn, xuất bản đa định dạng và phiếu OMR}
+\begin{itemize}
+    \item Hiện thực hóa xáo trộn xác định thứ tự câu hỏi/phương án và đồng bộ khóa đáp án -- lời giải
+    \item Render công thức toán học (KaTeX) và xem trước đề thi
+    \item Tùy biến bố cục in ấn, xuất Typst PDF, LaTeX, Markdown, đóng gói Snapshot riêng tư và xuất phiếu tô OMR chuẩn A4
+\end{itemize}
+
+\section{Chấm điểm tự động OMR và thống kê}
+\begin{itemize}
+    \item Nhận diện phiếu trả lời OMR phía trình duyệt bằng Web Worker (căn chỉnh mốc tọa độ, đọc ô tô)
+    \item Đối chiếu bài làm với khóa đáp án từ Snapshot đã duyệt qua API và tổng hợp bảng điểm/thống kê
+\end{itemize}
+
+\section{Tối ưu hóa bất đồng bộ, Observability và minh họa sản phẩm}
+\begin{itemize}
+    \item Quản lý tác vụ nền, SSE Streaming và xử lý song song có kiểm soát lượt gọi AI
+    \item Thu thập chỉ số vận hành (Runtime Metrics, token, độ trễ, bộ nhớ) và minh họa luồng sử dụng hoàn chỉnh
+\end{itemize}
+
+% ==============================================================================
+% CHƯƠNG 6
+% ==============================================================================
+\chapter{KIỂM THỬ, THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+
+\section{Thiết kế thực nghiệm và bộ dữ liệu kiểm thử}
+\begin{itemize}
+    \item Câu hỏi thực nghiệm, bộ chỉ số/KPI đánh giá và cấu hình hệ thống đo
+    \item Nguồn gốc, phân loại dạng bài Toán và cỡ mẫu thực nghiệm
+\end{itemize}
+
+\section{Kiểm thử chức năng, bảo mật và nhận diện OMR}
+\begin{itemize}
+    \item Kiểm thử Unit, Integration và End-to-End
+    \item Kiểm thử bảo mật (Auth/RLS cách ly dữ liệu, kiểm tra an toàn tệp/đầu vào, quyền truy cập tệp xuất)
+    \item Kiểm thử độ chính xác nhận diện phiếu OMR trên các mẫu quét/PDF thực tế
+\end{itemize}
+
+\section{Đánh giá hiệu suất và độ trễ (Performance \& Latency)}
+\begin{itemize}
+    \item Độ trễ từng giai đoạn (Ingest, Blueprint, Generation, Validation, Export) dựa trên dữ liệu Observability
+    \item Time to First Question, End-to-End Latency, phân tích P50/P95, điểm nghẽn và hiệu quả tối ưu
+\end{itemize}
+
+\section{Đánh giá tính đúng toán học (Mathematical Validity)}
+\begin{itemize}
+    \item Tỷ lệ đáp án chính xác, tỷ lệ câu hỏi có duy nhất một đáp án đúng và tính nhất quán lời giải
+    \item Hiệu quả phát hiện lỗi và giới hạn thực tế của bộ thẩm định tự động
+\end{itemize}
+
+\section{Đánh giá chất lượng đẳng cấu (Isomorphism Quality)}
+\begin{itemize}
+    \item Xây dựng Rubric đánh giá đẳng cấu (mục tiêu kiến thức, phương pháp giải, khối lượng tính toán, chất lượng phương án nhiễu)
+    \item Tổng hợp và phân tích kết quả đánh giá chất lượng biến thể
+\end{itemize}
+
+\section{Đánh giá độ tin cậy, chi phí và trải nghiệm sử dụng}
+\begin{itemize}
+    \item Độ tin cậy và phục hồi lỗi (lỗi AI, lỗi kiểm chứng, hiệu quả Retry/Regeneration/Fallback, khôi phục phiên)
+    \item Mức tiêu thụ token, chi phí AI, tỷ lệ phê duyệt lần đầu và so sánh với quy trình thủ công
+    \item Đánh giá UI/UX (khả năng hoàn thành tác vụ, công sức thao tác và các điểm cần cải thiện)
+\end{itemize}
+
+\section{Thảo luận tổng hợp và hạn chế}
+\begin{itemize}
+    \item Tổng hợp kết quả thực nghiệm đối chiếu với mục tiêu đề tài
+    \item Phân tích các trường hợp thất bại (Failure Cases) và các yếu tố ảnh hưởng đến độ tin cậy của thực nghiệm
+\end{itemize}
+
+% ==============================================================================
+% CHƯƠNG 7
+% ==============================================================================
+\chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+
+\section{Tổng kết kết quả và mức độ hoàn thành mục tiêu}
+\section{Đóng góp về tư duy tính toán và ứng dụng thực tiễn}
+\section{Hạn chế còn tồn tại và bài học kinh nghiệm}
+\section{Hướng phát triển trong tương lai}
+
+% ==============================================================================
+% TÀI LIỆU THAM KHẢO
+% ==============================================================================
+\chapter*{TÀI LIỆU THAM KHẢO (REFERENCES)}
+\addcontentsline{toc}{chapter}{TÀI LIỆU THAM KHẢO (REFERENCES)}
+
+\begin{itemize}
+    \item Tài liệu khoa học về Computational Thinking, Automatic Item Generation (AIG) và Computational Blueprints
+    \item Tài liệu kỹ thuật chính thức (Gemini API, FastAPI, SymPy, Typst, Supabase, React/KaTeX)
+    \item Nguồn dữ liệu và đề thi tham khảo
+\end{itemize}
+
+% ==============================================================================
+% PHỤ LỤC
+% ==============================================================================
+\appendix
+\chapter{PHỤ LỤC (APPENDICES)}
+
+\begin{itemize}
+    \item \textbf{Phụ lục A.} Đề thi nguồn, Computational Blueprint, bộ mã đề sinh mẫu và mẫu phiếu OMR
+    \item \textbf{Phụ lục B.} Mẫu Prompt và AI Structured Output Schema
+    \item \textbf{Phụ lục C.} Đặc tả API và Database Schema
+    \item \textbf{Phụ lục D.} Bộ Test Case, Rubric đánh giá đẳng cấu và dữ liệu Benchmark
+    \item \textbf{Phụ lục E.} Hướng dẫn cài đặt, triển khai và sử dụng hệ thống
+    \item \textbf{Phụ lục F.} Bảng phân công, đóng góp thành viên và nhật ký sử dụng AI (nếu được yêu cầu)
+\end{itemize}
+
+% ==============================================================================
+% PHÂN BỔ DUNG LƯỢNG & NGUYÊN TẮC VIẾT BÁO CÁO (GHI CHÚ THAM KHẢO)
+% ==============================================================================
+\chapter*{GHI CHÚ KẾ HOẠCH VÀ NGUYÊN TẮC VIẾT BÁO CÁO}
+\addcontentsline{toc}{chapter}{GHI CHÚ KẾ HOẠCH VÀ NGUYÊN TẮC VIẾT BÁO CÁO}
+
+\section*{Phân bổ dung lượng đề xuất}
+
+\begin{table}[h!]
+    \centering
+    \begin{tabularx}{0.85\textwidth}{c X r}
+        \toprule
+        \textbf{Chương} & \textbf{Nội dung} & \textbf{Tỷ lệ} \\
+        \midrule
+        1 & Giới thiệu đề tài & 6\% \\
+        2 & Cơ sở lý thuyết và nghiên cứu liên quan & 10\% \\
+        3 & Vận dụng tư duy tính toán và mô hình hóa bài toán & 18\% \\
+        4 & Phân tích yêu cầu và thiết kế hệ thống & 20\% \\
+        5 & Triển khai hệ thống & 20\% \\
+        6 & Kiểm thử, thực nghiệm và đánh giá & 20\% \\
+        7 & Kết luận và hướng phát triển & 6\% \\
+        \midrule
+          & \textbf{Tổng cộng} & \textbf{100\%} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\section*{Nguyên tắc viết báo cáo}
+
+\begin{itemize}
+    \item Lấy tư duy tính toán làm cơ sở giải quyết bài toán; lấy Computational Blueprint làm trọng tâm mô hình hóa.
+    \item Phân định rạch ròi giữa mô hình hóa/thuật toán (Chương 3), thiết kế kiến trúc (Chương 4) và hiện thực hóa kỹ thuật (Chương 5) để tránh trùng lặp.
+    \item Làm rõ vai trò cộng tác giữa AI, thuật toán tất định (SymPy, Shuffler, OMR) và con người (Human-in-the-loop).
+    \item Giải thích lý do lựa chọn và đánh đổi giải pháp, không chỉ liệt kê mô tả chức năng.
+    \item Đảm bảo trình bày đầy đủ UI/UX, AI, Security, Data Storage, OMR/Grading và Evaluation.
+    \item Sử dụng mã nguồn và phiên bản nộp cuối làm cơ sở mô tả; phân biệt rõ thiết kế đề xuất và triển khai thực tế.
+    \item Mọi kết luận về hiệu suất, tính đúng toán học, nhận diện OMR và chất lượng đẳng cấu phải có số liệu/bằng chứng đo đạc thực tế; không khẳng định tính năng chưa hoàn thành hoặc tự tạo số liệu.
+    \item Đưa các đặc tả dài (schema, prompt, test log, dữ liệu thô) vào phụ lục; mạnh dạn gộp hoặc bỏ các ý nhỏ nếu chưa có đủ bằng chứng thực tế.
+\end{itemize}
+
+\end{document}
