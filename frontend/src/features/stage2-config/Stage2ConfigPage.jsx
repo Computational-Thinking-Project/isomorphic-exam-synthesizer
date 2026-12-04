@@ -966,7 +966,6 @@ export default function Stage2ConfigPage({
     progress={mergedProgress} questionStatuses={mergedStatuses} serverStatus={session?.status}
     generationMode={initialConfig?.generation_mode} config={initialConfig} automatic={automaticReview}
     runKey={currentRunKey}
-    warnings={sseState.warnings}
     connectionState={isConfirmedTerminalRun && session?.status === 'generated' ? 'completed' : sseState.connectionState}
     error={session?.status === 'generated' ? null : completionError || retryError || sseState.error || session?.generation_error_code || null}
     reconnectCount={sseState.reconnectCount} onReconnect={handleReadStatus} isReadingStatus={isReadingStatus}

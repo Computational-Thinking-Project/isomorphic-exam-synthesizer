@@ -550,7 +550,7 @@ test('Stage2ConfigPage cô lập submit: chuyển A đang lưu sang B thì form 
   await harness.unmount();
 });
 
-test('Stage2ConfigPage truyền và hiển thị cảnh báo SSE tới giao diện tiến trình', async () => {
+test('Stage2ConfigPage ẩn danh sách cảnh báo SSE khỏi giao diện tiến trình S05', async () => {
   const mockLoadSession = async () => ({
     id: 'session-warnings',
     title: 'Đề có cảnh báo',
@@ -587,8 +587,9 @@ test('Stage2ConfigPage truyền và hiển thị cảnh báo SSE tới giao di�
   await harness.render();
 
   const text = harness.container.textContent;
-  assert.ok(text.includes('Phương sai bài toán hơi lớn'), 'Cảnh báo từ SSE phải được hiển thị tới người dùng');
-  assert.ok(text.includes('Có 1 cảnh báo trong quá trình sinh đề'));
+  assert.ok(text.includes('Mirroring'), 'Màn hình S05 vẫn hiển thị bình thường');
+  assert.equal(text.includes('Phương sai bài toán hơi lớn'), false, 'Không hiển thị chi tiết cảnh báo SSE trên S05');
+  assert.equal(text.includes('cảnh báo trong quá trình sinh đề'), false, 'Không hiển thị tiêu đề đếm cảnh báo trên S05');
 
   await harness.unmount();
 });

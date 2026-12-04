@@ -12,7 +12,7 @@ import { prepareReviewArrivalMedia } from '../stage3-review/arrival/reviewArriva
 
 export default function GenerationProgressView({
   sessionId, sessionTitle = '', numVersions = null, totalSourceQuestions = null,
-  progress = null, questionStatuses = {}, warnings = [], connectionState = 'connected',
+  progress = null, questionStatuses = {}, connectionState = 'connected',
   error = null, reconnectCount = 0, onReconnect, isReadingStatus = false,
   onRetryGeneration, isRetrying = false, onComplete, onBackToDashboard,
   serverStatus, generationMode = 'ai_generation', config = null,
@@ -76,8 +76,6 @@ export default function GenerationProgressView({
       <div className="s05-notices" tabIndex={0} aria-label="Trạng thái và phục hồi">
         {!summary.hasData && <p>Chưa có dữ liệu tiến độ. Đang đồng bộ tiến trình sinh đề từ máy chủ...</p>}
         {connectionState === 'reconnecting' && <p role="status">Đang kết nối lại ({reconnectCount})</p>}
-        {warnings.length > 0 && <div role="status"><strong>Có {warnings.length} cảnh báo trong quá trình sinh đề:</strong>
-          <ul>{warnings.map((warning, index) => <li key={index}>{warning.message || 'Có cảnh báo trong quá trình tạo đề.'}</li>)}</ul></div>}
         {error && <p role="alert">{error}</p>}
         {offline && !error && <p role="alert">Chưa cập nhật được tiến độ. Đang hiển thị lần nhận gần nhất; không kết luận job thất bại.</p>}
         {summary.failed.length > 0 && <div role="alert"><p>{summary.failed.join(', ')} chưa tạo được.</p>
