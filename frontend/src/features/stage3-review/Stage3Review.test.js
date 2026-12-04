@@ -11,6 +11,29 @@ ensureDomEnvironment();
 
 register('../../test-loader.mjs', import.meta.url);
 const { default: Stage3ReviewPage } = await import('./Stage3ReviewPage.jsx');
+const { default: Stage3Comparison } = await import('./Stage3Comparison.jsx');
+
+test('arrival card surfaces gate reading independently without removing real content or remounting selection', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const render = async (paperReadable, mirrorReadable) => act(async () => root.render(React.createElement(Stage3Comparison, {
+    source: { raw_content: 'Nguồn đại số', solution_md: 'Lời giải nguồn' }, questionNo: 1, versionIndex: 1,
+    tabs: React.createElement('button', null, 'Mã 101'), actions: React.createElement('button', null, 'Duyệt'),
+    paperReadable, mirrorReadable,
+  }, React.createElement('p', null, 'Biến thể thật'))));
+  try {
+    await render(false, false);
+    const paper = container.querySelector('[data-review-paper-content]');
+    const mirror = container.querySelector('[data-review-mirror-content]');
+    assert.equal(paper.getAttribute('inert'), ''); assert.equal(mirror.getAttribute('inert'), '');
+    assert.match(container.textContent, /Nguồn đại số/); assert.match(container.textContent, /Biến thể thật/);
+    await render(true, false);
+    assert.equal(paper.getAttribute('inert'), null); assert.equal(mirror.getAttribute('inert'), '');
+    await render(true, true);
+    assert.equal(container.querySelector('[data-review-mirror-content]'), mirror);
+    assert.equal(mirror.getAttribute('inert'), null);
+  } finally { await act(async () => root.unmount()); }
+});
 
 function renderStage3Page(
   sessionId,

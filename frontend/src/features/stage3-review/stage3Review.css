@@ -50,6 +50,7 @@
 .stage3-panel-body { position: relative; z-index: 2; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; padding: 24px 28px; overscroll-behavior: contain; scrollbar-width: thin; }
 .stage3-reading-content { min-width: 0; animation: stage3-content-enter 140ms cubic-bezier(.22,1,.36,1); }
 .stage3-mirror-pose { transform: rotateY(-8deg); min-width: 0; min-height: 0; }
+.stage3-mirror-content { position: relative; z-index: 2; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
 .stage3-mirror-shell { padding: 4px; height: 100%; border-radius: 24px; background: linear-gradient(138deg,#fffef8,#b8b2a8 25%,#eeece6 48%,#a8a195 77%,#ded9cf); box-shadow: 0 12px 26px -8px #33292029, inset 0 1px 0 #ffffffe6; }
 .stage3-variant-panel { position: relative; border: 0; border-radius: 20px; background: linear-gradient(138deg,#f3f2ee,#d8d6cf 20%,#eeede8 47%,#d1cfc8 72%,#eeeae2); }
 .stage3-mirror-specular,.stage3-reading-veil { position: absolute; inset: 0; pointer-events: none; }
