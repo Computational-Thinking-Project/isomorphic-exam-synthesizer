@@ -1,5 +1,30 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## Stage1: bỏ nội dung phụ ở ba trạng thái xác nhận — 04/12/2026
+
+Baseline `a46295a`, cùng nhánh integration stage2. C1 `1253979` bỏ banner read-only
+trong SourcePanel và chuyển note xác nhận thông thường thành `sr-only`. Không giữ
+footer trống; nguồn bẩn, thiếu revision, xác nhận chưa rõ kết quả và nút khôi phục
+storage vẫn hiển thị. Cảnh báo route riêng cho phiên đã khóa/stage khác giữ nguyên.
+C2 `92621e6` đơn giản copy Blueprint: running không còn explanation dưới heading; ready bỏ
+caption hoàn tất, giữ progress100 và live announcement ẩn thị giác. Không đổi gate,
+polling/retry, metadata lock, thanh01, artwork hoặc motion/backend/API/dependency.
+
+C3 bổ sung `?canonical=running` trong adapter config fixture để giữ đúng trạng thái
+cho local review; scenario mặc định pending→ready không đổi, không ghi DB thật.
+[Checklist/kết quả native](../../frontend/tests/browser/config/README.md#compact-stage1-states--04122026),
+[phạm vi source fixture](../../frontend/tests/browser/source/README.md#follow-up-compact-confirmation-states--04122026).
+Native đã xem đủ ba trạng thái ở1366×650,1440×915,1920×1080: bỏ đúng vùng khoanh,
+running khóa Continue, ready progress100/Continue mở, không tràn ngang/che CTA;
+reader1366×650 cuộn tới lời giải. Không console error quan sát được. Đây là fixture,
+chưa xác minh live API/zoom200% thật/full keyboard/screen-reader. Chưa push/tạo PR.
+
+Kiểm tự động: C1 source/route75/75, scoped lint/build PASS; C2 SourcePanel56/56.
+Candidate cuối `npm.cmd test -- --test-concurrency=1`838/838pass,0fail/skip,168,48s.
+Sau đó lint PASS và build PASS20,39s; chỉ cảnh báo chunk-size hiện hành.
+Không sửa assertion nghiệp vụ để bỏ gate hoặc mô phỏng backend ready; regression
+giữ pending/failed/retry, UUID, stale metadata PATCH, input dirty và recovery.
+
 ## Stage1: gọn cột nhập và thêm tiến độ chuẩn bị nguồn — 04/12/2026
 
 Baseline `feat/integrate-ui-walkthrough-v2-stage2@be50968`. Chỉ thay presentation

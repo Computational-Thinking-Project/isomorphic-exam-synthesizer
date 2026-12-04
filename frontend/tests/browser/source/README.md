@@ -49,3 +49,19 @@ A 741x367 viewport reflow retained page scrolling and reader access via the exis
 work-area switch. **True zoom 200%, native long-source scrolling and live API checks
 remain pending**; the native Chrome window was minimized when attempting OS-level zoom.
 Viewport overrides were reset and the temporary fixture tab/server were closed.
+
+## Follow-up: compact confirmation states — 04/12/2026
+
+The normal confirmation help after loading a source is now `sr-only`; its footer
+is removed when no warning or recovery action remains. Dirty input, missing revision,
+uncertain confirmation and storage recovery keep their visible messages/actions.
+The read-only banner inside the source panel is removed without changing the separate
+locked/non-draft route notice. Running loses its secondary explanation; ready keeps
+the full progress bar but replaces the visible completion caption with a screen-reader
+announcement. The stepper stays at 01 and all confirmation/readiness guards remain.
+
+Use this source fixture for empty/loaded/input-change review. Use the existing
+[config fixture](../config/README.md#compact-stage1-states--04122026) to hold running
+or confirm immediately ready; this source adapter still does not mock those endpoints.
+The config packet records native checks of all three requested states at all three
+desktop sizes. This does not close the earlier zoom 200% or live API checks.
