@@ -4,17 +4,19 @@ import { register } from 'node:module';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
+import { attachS04TestRoot } from '../../test-support/s04DialogHarness.js';
 
 ensureDomEnvironment();
 
 register('../../test-loader.mjs', import.meta.url);
 const { default: Stage2ConfigCard } = await import('./Stage2ConfigCard.jsx');
+const { normalizeVersions, configSummary } = await import('./s04ConfigModel.js');
 
 const sampleSession = {
   id: 'test-session-001',
-  title: 'Đề kiểm tra Giải tích 12',
+  title: 'De_on_tap_Dai_so.docx',
   subject: 'Toán',
-  grade: 12,
+  grade: 10,
   status: 'blueprinted',
   source_questions: [
     { id: 'q1', question_no: 1, question_text: 'Câu 1' },
@@ -39,6 +41,7 @@ const sampleSession = {
 
 function renderCard(props) {
   const container = document.createElement('div');
+  const detach = attachS04TestRoot(container);
   const root = createRoot(container);
 
   return {
@@ -51,40 +54,110 @@ function renderCard(props) {
     async unmount() {
       await act(async () => {
         root.unmount();
+        detach();
       });
     },
   };
 }
 
-test('Stage2ConfigCard hiển thị đúng Stepper 3 bước chuẩn và thông tin đề gốc đã xác nhận', async () => {
+function getRadios(container) {
+  return Array.from(container.querySelectorAll('input')).filter(
+    (input) =>
+      (input.type || input.getAttribute?.('type')) === 'radio' &&
+      (input.name || input.getAttribute?.('name')) === 's04-versions'
+  );
+}
+
+function getRadioByValue(container, value) {
+  return getRadios(container).find(
+    (input) => String(input.value ?? input.getAttribute?.('value')) === String(value)
+  );
+}
+
+function getCheckedRadio(container) {
+  return getRadios(container).find((input) => Boolean(input.checked));
+}
+
+test('Stage2ConfigCard hiển thị đúng Stepper S04 3 bước đồng bộ Stage1, header Xem đề gốc, #config-heading và badge đơn giản', async () => {
   const harness = renderCard({ session: sampleSession });
   await harness.render();
 
   const text = harness.container.textContent;
-  assert.ok(text.includes('01. Chuẩn bị đề gốc'), 'Phải có bước 1');
-  assert.ok(text.includes('02. Cấu hình và tạo mã'), 'Phải có bước 2');
-  assert.ok(text.includes('03. Duyệt và sử dụng'), 'Phải có bước 3');
-  assert.ok(text.includes('5 câu gốc đã xác nhận'), 'Phải hiển thị 5 câu gốc đã xác nhận');
-  assert.ok(text.includes('Tạo mã đề'), 'Phải có tiêu đề Tạo mã đề');
+  assert.ok(text.includes('Xem đề gốc'), 'Phải có nút Xem đề gốc');
+  assert.ok(text.includes('Chuẩn bị đề gốc'), 'Phải có bước 01 Chuẩn bị đề gốc');
+  assert.ok(text.includes('02'), 'Phải có số 02 ở bước Cấu hình và tạo mã');
+  assert.ok(text.includes('Cấu hình và tạo mã'), 'Phải có bước 02 Cấu hình và tạo mã');
+  assert.ok(text.includes('03'), 'Phải có số 03 ở bước Duyệt và sử dụng');
+  assert.ok(text.includes('Duyệt và sử dụng'), 'Phải có bước 03 Duyệt và sử dụng');
+  assert.equal(text.includes('Duyệt & xuất PDF'), false);
+  assert.equal(text.includes('câu đã xác nhận'), false);
+
+  const stepperItems = [...harness.container.querySelectorAll('.s04-stepper-item')];
+  assert.equal(stepperItems.length, 3);
+  assert.equal(stepperItems[0].getAttribute('aria-current'), null);
+  assert.equal(stepperItems[1].getAttribute('aria-current'), 'step');
+  assert.equal(stepperItems[2].getAttribute('aria-current'), null);
+
+  const sourcePill = harness.container.querySelector('.s04-source-pill');
+  assert.ok(sourcePill);
+  assert.equal(sourcePill.querySelector('.s04-source-count'), null);
+  const sourceName = sourcePill.querySelector('.s04-source-name');
+  assert.equal(sourceName.textContent.trim(), 'De_on_tap_Dai_so.docx');
+  assert.equal(sourceName.getAttribute('title'), 'De_on_tap_Dai_so.docx');
+
+  assert.ok(text.includes('5 câu gốc'), 'Workload bar vẫn hiển thị đúng 5 câu gốc');
+
+  const heading = harness.container.querySelector('#config-heading');
+  assert.ok(heading, 'Phải có #config-heading');
+  assert.equal(heading.textContent.trim(), 'Tạo mã đề');
+  assert.equal(text.includes('\u00b7'), false, 'UI S04 tuyệt đối không dùng ký tự U+00B7');
 
   await harness.unmount();
 });
 
-test('Stage2ConfigCard hiển thị ô nhập duy nhất với nhãn Số mã đề (N ∈ [1, 4]) * và thẻ Workload', async () => {
+test('Stage2ConfigCard hiển thị numeral tile, 4 Radio Cards (1-4), ghi chú N=4, Home/End và workload không có ETA giây giả', async () => {
   const harness = renderCard({ session: sampleSession });
   await harness.render();
 
-  const label = harness.container.querySelector('label[for="code-count"]');
-  assert.ok(label, 'Phải có label cho code-count');
-  assert.ok(label.textContent.includes('Số mã đề (N ∈ [1, 4])'), 'Nhãn phải chứa Số mã đề (N ∈ [1, 4])');
+  const radios = getRadios(harness.container);
+  assert.equal(radios.length, 4, 'Phải có đúng 4 radio cards 1..4');
+  assert.equal(getCheckedRadio(harness.container)?.value, '2', 'Mặc định ban đầu là 2 mã đề');
 
-  const input = harness.container.querySelector('#code-count');
-  assert.ok(input, 'Phải có ô nhập #code-count');
-  assert.equal(input.value, '2', 'Mặc định ban đầu là 2 mã đề');
+  const tile = harness.container.querySelector('.s04-number-tile');
+  assert.ok(tile, 'Phải có numeral tile');
+  assert.ok(tile.textContent.includes('02'));
+  assert.ok(tile.textContent.includes('Mã 101 – 102'));
 
-  const workload = harness.container.querySelector('.workload');
-  assert.ok(workload, 'Phải có thẻ workload');
-  assert.ok(workload.textContent.includes('5 câu/mã × 2 mã đề = 10 biến thể'));
+  const workload = harness.container.querySelector('.s04-workload');
+  assert.ok(workload, 'Phải có thẻ workload espresso');
+  assert.ok(workload.textContent.includes('5 câu gốc × 2 mã đề ='));
+  assert.ok(workload.textContent.includes('10 biến thể'));
+  assert.equal(/giây|ETA/i.test(workload.textContent), false, 'Không hiển thị ETA giây giả');
+
+  // Chọn 4 bằng click + Home/End keyboard jump
+  await act(async () => {
+    getRadioByValue(harness.container, 4).click();
+  });
+  assert.equal(getCheckedRadio(harness.container)?.value, '4');
+  assert.ok(
+    harness.container.querySelector('.s04-max-note')?.textContent.includes(
+      'Đã chọn mức tối đa 4 mã đề cho một lượt tạo.'
+    ),
+    'Phải hiện ghi chú khi chọn mức tối đa 4 mã đề'
+  );
+  assert.ok(tile.textContent.includes('04'));
+  assert.ok(tile.textContent.includes('Mã 101 – 104'));
+
+  const quickSelect = harness.container.querySelector('.s04-quick-select');
+  await act(async () => {
+    quickSelect.dispatchEvent({ type: 'keydown', key: 'Home', bubbles: true, preventDefault() {} });
+  });
+  assert.equal(getCheckedRadio(harness.container)?.value, '1', 'Phím Home phải nhảy về 1 mã đề');
+
+  await act(async () => {
+    quickSelect.dispatchEvent({ type: 'keydown', key: 'End', bubbles: true, preventDefault() {} });
+  });
+  assert.equal(getCheckedRadio(harness.container)?.value, '4', 'Phím End phải nhảy về 4 mã đề');
 
   await harness.unmount();
 });
@@ -93,14 +166,15 @@ test('Stage2ConfigCard TUYỆT ĐỐI KHÔNG có checkbox shuffle hay variation 
   const harness = renderCard({ session: sampleSession });
   await harness.render();
 
-  const shuffleQuestionsCb = harness.container.querySelector('#shuffle-questions-checkbox');
-  assert.equal(shuffleQuestionsCb, null, 'Không được có checkbox shuffle-questions');
-
-  const shuffleOptionsCb = harness.container.querySelector('#shuffle-options-checkbox');
-  assert.equal(shuffleOptionsCb, null, 'Không được có checkbox shuffle-options');
-
-  const modeBadges = harness.container.querySelectorAll('[id^="mode-badge-"]');
-  assert.equal(modeBadges.length, 0, 'Không được có danh sách variation mode selector');
+  assert.equal(harness.container.querySelector('#shuffle-questions-checkbox'), null);
+  assert.equal(harness.container.querySelector('#shuffle-options-checkbox'), null);
+  assert.equal(
+    Array.from(harness.container.querySelectorAll('input')).filter(
+      (i) => (i.type || i.getAttribute?.('type')) === 'checkbox'
+    ).length,
+    0
+  );
+  assert.equal(harness.container.querySelectorAll('[id^="mode-badge-"]').length, 0);
 
   await harness.unmount();
 });
@@ -115,11 +189,8 @@ test('Stage2ConfigCard gửi đúng payload chuẩn: n_versions, active_variatio
   });
   await harness.render();
 
-  const input = harness.container.querySelector('#code-count');
   await act(async () => {
-    input.value = '3';
-    input.dispatchEvent({ type: 'input', bubbles: true, target: input });
-    input.dispatchEvent({ type: 'change', bubbles: true, target: input });
+    getRadioByValue(harness.container, 3).click();
   });
 
   const form = harness.container.querySelector('form');
@@ -127,8 +198,8 @@ test('Stage2ConfigCard gửi đúng payload chuẩn: n_versions, active_variatio
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
 
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
-  assert.ok(confirmBtn, 'Phải mở modal xác nhận và có nút Tạo biến thể');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
+  assert.ok(confirmBtn, 'Phải mở modal xác nhận và có nút Bắt đầu sinh đề');
   await act(async () => {
     confirmBtn.click();
   });
@@ -161,20 +232,23 @@ test('Stage2ConfigCard hiển thị thông báo chỉ đọc khi phiên cũ có 
   });
   await harness.render();
 
-  const text = harness.container.textContent;
-  assert.ok(
-    text.includes('Phiên này đang bật xáo trộn đáp án trong toàn bộ mã đề'),
-    'Phải có thông báo chỉ đọc khi phiên cũ bật shuffle_options',
+  const readonlyNotice = Array.from(harness.container.querySelectorAll('.s04-notice')).find((el) =>
+    String(el.className || el.getAttribute?.('class') || '').includes('is-readonly')
   );
-  // Không có checkbox
-  assert.equal(harness.container.querySelector('input[type="checkbox"]'), null);
+  assert.ok(readonlyNotice, 'Phải có thông báo chỉ đọc khi phiên cũ bật shuffle_options');
+  assert.equal(
+    Array.from(harness.container.querySelectorAll('input')).some(
+      (i) => (i.type || i.getAttribute?.('type')) === 'checkbox'
+    ),
+    false
+  );
 
   const form = harness.container.querySelector('form');
   await act(async () => {
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
 
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   assert.ok(confirmBtn, 'Phải mở modal xác nhận');
   await act(async () => {
     confirmBtn.click();
@@ -187,41 +261,31 @@ test('Stage2ConfigCard hiển thị thông báo chỉ đọc khi phiên cũ có 
   await harness.unmount();
 });
 
-test('Stage2ConfigCard báo lỗi inline khi nhập số ngoài khoảng [1, 4] hoặc không phải số', async () => {
-  const harness = renderCard({ session: sampleSession });
-  await harness.render();
-
-  const input = harness.container.querySelector('#code-count');
-  await act(async () => {
-    input.value = '5';
-    input.dispatchEvent({ type: 'input', bubbles: true, target: input });
-    input.dispatchEvent({ type: 'change', bubbles: true, target: input });
-    input.dispatchEvent({ type: 'blur', bubbles: true, target: input });
+test('s04ConfigModel chuẩn hóa khoảng [1, 4] và Stage2ConfigCard hỗ trợ fallback initialNumVersions từ Cài đặt cá nhân', async () => {
+  assert.equal(normalizeVersions(undefined), 2);
+  assert.equal(normalizeVersions(0), 1);
+  assert.equal(normalizeVersions(9), 4);
+  assert.deepEqual(configSummary(3, 5), {
+    n: 3,
+    questions: 5,
+    codes: [101, 102, 103],
+    total: 15,
+    range: 'Mã 101 – 103',
   });
 
-  const text = harness.container.textContent;
-  assert.ok(text.includes('Số mã đề (N) phải nằm trong khoảng từ 1 đến 4.'));
-
-  const submitBtn = harness.container.querySelector('button[type="submit"]');
-  assert.equal(submitBtn.getAttribute('disabled') !== null, true, 'Nút submit phải bị vô hiệu hóa khi N=5');
-
-  await harness.unmount();
-});
-
-test('Stage2ConfigCard hỗ trợ fallback initialNumVersions từ Cài đặt cá nhân (PR #106)', async () => {
   const harness = renderCard({
     session: sampleSession,
     initialNumVersions: 4,
   });
   await harness.render();
 
-  const input = harness.container.querySelector('#code-count');
-  assert.equal(input.value, '4', 'Ưu tiên lấy initialNumVersions = 4');
+  assert.equal(getCheckedRadio(harness.container)?.value, '4', 'Ưu tiên lấy initialNumVersions = 4');
 
   await harness.unmount();
 });
 
-test('Stage2ConfigCard khóa submit và hiển thị cảnh báo khi Blueprint chưa sẵn sàng', async () => {
+test('Stage2ConfigCard khóa fieldset + submit và giữ Quay về Giai đoạn 1 mở khi Blueprint chưa sẵn sàng', async () => {
+  let returned = false;
   const sessionUnready = {
     ...sampleSession,
     blueprint_summary: {
@@ -230,22 +294,44 @@ test('Stage2ConfigCard khóa submit và hiển thị cảnh báo khi Blueprint c
     },
   };
 
-  const harness = renderCard({ session: sessionUnready });
+  const harness = renderCard({
+    session: sessionUnready,
+    onReturnToStage1: () => {
+      returned = true;
+    },
+  });
   await harness.render();
 
   const text = harness.container.textContent;
-  assert.ok(text.includes('Chưa có thông tin cấu trúc đề khả dụng') || text.includes('Chưa có thông tin Blueprint khả dụng'));
+  assert.ok(text.includes('Đề nguồn chưa hoàn tất phân tích cấu trúc đề'));
+
+  const fieldset = harness.container.querySelector('fieldset');
+  assert.ok(fieldset && fieldset.getAttribute('disabled') !== null, 'Fieldset phải bị disabled');
 
   const submitBtn = harness.container.querySelector('button[type="submit"]');
   assert.equal(submitBtn.getAttribute('disabled') !== null, true);
 
+  const returnBtn = Array.from(harness.container.querySelectorAll('button')).find((b) =>
+    b.textContent.includes('Quay về Giai đoạn 1')
+  );
+  assert.ok(returnBtn, 'Phải có nút Quay về Giai đoạn 1');
+  assert.equal(returnBtn.getAttribute('disabled'), null);
+  await act(async () => {
+    returnBtn.click();
+  });
+  assert.equal(returned, true);
+
   await harness.unmount();
 });
 
-test('F108-06: Mọi submit hợp lệ đều mở confirmation modal, bấm Hủy đóng modal và không submit', async () => {
+test('F108-06: Mở modal gọi onOpenConfirmModal, bấm Điều chỉnh lại hoặc Escape/backdrop đóng modal mà không submit', async () => {
   let submitted = false;
+  let settleCalls = 0;
   const harness = renderCard({
     session: sampleSession,
+    onOpenConfirmModal: () => {
+      settleCalls++;
+    },
     onSubmit: async () => {
       submitted = true;
     },
@@ -253,57 +339,68 @@ test('F108-06: Mọi submit hợp lệ đều mở confirmation modal, bấm H�
   await harness.render();
 
   const form = harness.container.querySelector('form');
-  // Submit synthetic
   await act(async () => {
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
 
-  // Modal phải xuất hiện
-  const modal = harness.container.querySelector('.flow-modal');
+  assert.equal(settleCalls, 1, 'Phải gọi onOpenConfirmModal để settle motion trước khi mở modal');
+  const modal = document.body.querySelector('.flow-modal');
   assert.ok(modal, 'Modal xác nhận phải xuất hiện');
-  assert.equal(submitted, false, 'Chưa được gọi onSubmit khi chưa bấm xác nhận trong modal');
+  assert.equal(submitted, false, 'Chưa được gọi onSubmit khi chưa xác nhận trong modal');
 
-  // Bấm nút Hủy
-  const cancelBtn = Array.from(modal.querySelectorAll('button')).find((b) => b.textContent.includes('Hủy'));
-  assert.ok(cancelBtn, 'Phải có nút Hủy');
+  const cancelBtn = Array.from(modal.querySelectorAll('button')).find((b) =>
+    b.textContent.includes('Điều chỉnh lại')
+  );
+  assert.ok(cancelBtn, 'Phải có nút Điều chỉnh lại');
   await act(async () => {
     cancelBtn.click();
   });
 
-  // Modal phải đóng
-  assert.equal(harness.container.querySelector('.flow-modal'), null, 'Modal phải đóng sau khi bấm Hủy');
+  assert.equal(document.body.querySelector('.flow-modal'), null, 'Modal phải đóng sau khi bấm Điều chỉnh lại');
   assert.equal(submitted, false, 'onSubmit tuyệt đối không được gọi');
+
+  // Mở lại rồi nhấn Escape
+  await act(async () => {
+    form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
+  });
+  assert.ok(document.body.querySelector('.flow-modal'));
+  await act(async () => {
+    document.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault() {}, stopPropagation() {} });
+  });
+  assert.equal(document.body.querySelector('.flow-modal'), null, 'Nhấn Escape phải đóng modal');
+  assert.equal(submitted, false);
 
   await harness.unmount();
 });
 
-test('F108-06: Nhấn Enter trong ô nhập hoặc bấm submit đều mở modal, và chống double-submit khi isSubmitting', async () => {
+test('F108-06: Bấm submit/confirm chống double-submit và hiển thị lỗi khi onSubmit reject', async () => {
   let submitCount = 0;
   const harness = renderCard({
     session: sampleSession,
     isSubmitting: false,
     onSubmit: async () => {
       submitCount++;
+      throw new Error('Máy chủ tạm bận');
     },
   });
   await harness.render();
 
-  // Nhấn Enter / submit trên form
   const form = harness.container.querySelector('form');
   await act(async () => {
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
 
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
-  assert.ok(confirmBtn, 'Phải có nút Tạo biến thể trong modal');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
+  assert.ok(confirmBtn, 'Phải có nút Bắt đầu sinh đề trong modal');
 
-  // Bấm xác nhận
   await act(async () => {
     confirmBtn.click();
+    confirmBtn.click();
   });
-  assert.equal(submitCount, 1, 'onSubmit được gọi đúng 1 lần');
+  assert.equal(submitCount, 1, 'Chống double-submit: chỉ gọi onSubmit đúng 1 lần');
+  assert.equal(document.body.querySelector('.flow-modal'), null, 'Modal đóng lại khi submit để lộ lỗi');
+  assert.ok(harness.container.querySelector('[role="alert"]')?.textContent.includes('Máy chủ tạm bận'));
 
-  // Re-render với isSubmitting = true
   await harness.render({
     session: sampleSession,
     isSubmitting: true,
@@ -312,7 +409,6 @@ test('F108-06: Nhấn Enter trong ô nhập hoặc bấm submit đều mở moda
     },
   });
 
-  // Nút submit chính phải bị disabled khi isSubmitting
   const mainSubmitBtn = harness.container.querySelector('button[type="submit"]');
   assert.equal(mainSubmitBtn.getAttribute('disabled') !== null, true, 'Nút submit chính bị khóa khi đang submit');
 
@@ -320,21 +416,81 @@ test('F108-06: Nhấn Enter trong ô nhập hoặc bấm submit đều mở moda
 });
 
 async function submitCard(harness, versions) {
-  const input = harness.container.querySelector('#code-count');
+  const radio = getRadioByValue(harness.container, versions);
+  assert.ok(radio, `Phải tìm thấy lựa chọn ${versions} mã đề`);
   await act(async () => {
-    input.value = String(versions);
-    input.dispatchEvent({ type: 'input', bubbles: true, target: input });
-    input.dispatchEvent({ type: 'change', bubbles: true, target: input });
+    radio.click();
   });
   const form = harness.container.querySelector('form');
   await act(async () => {
     form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });
-  const confirmBtn = harness.container.querySelector('.flow-modal')?.querySelector('.button-primary');
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
   assert.ok(confirmBtn, 'Phải mở modal xác nhận');
   await act(async () => {
     confirmBtn.click();
   });
+}
+
+test('Bội Anh F128-03: portal makes the real root inert and restores focus and scroll on close/unmount', async () => {
+  const harness = renderCard({ session: sampleSession });
+  try {
+    await harness.render();
+    const trigger = harness.container.querySelector('button[type="submit"]');
+    trigger.focus();
+    document.body.style.overflow = 'auto';
+    const open = () => act(async () => harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true }));
+    await open();
+    let modal = document.body.querySelector('.flow-modal');
+    assert.ok(modal);
+    assert.equal(harness.container.contains(modal), false);
+    assert.equal(harness.container.inert, true);
+    assert.equal(document.body.style.overflow, 'hidden');
+    const [cancel, confirm] = modal.querySelectorAll('button');
+    assert.equal(document.activeElement, cancel);
+    await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Tab', shiftKey: true, preventDefault() {} }));
+    assert.equal(document.activeElement, confirm);
+    await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Tab', preventDefault() {} }));
+    assert.equal(document.activeElement, cancel);
+    await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault() {} }));
+    assert.equal(document.body.querySelector('.flow-modal'), null);
+    assert.equal(harness.container.inert, false);
+    assert.equal(document.body.style.overflow, 'auto');
+    assert.equal(document.activeElement, trigger);
+    await open();
+    modal = document.body.querySelector('.flow-modal');
+    await act(async () => modal.parentElement.click());
+    assert.equal(document.body.querySelector('.flow-modal'), null);
+    await open();
+  } finally { await harness.unmount(); }
+  assert.equal(document.body.querySelector('.flow-modal'), null);
+  assert.equal(harness.container.inert, false);
+  assert.equal(document.body.style.overflow, 'auto');
+});
+
+for (const generationMode of ['ai_generation', 'shuffle_only']) {
+  for (const n of [1, 4]) {
+    test(`PR128 copy: ${generationMode}, N=${n} names workload and warns before replacing a run`, async () => {
+      const harness = renderCard({ session: { ...sampleSession, status: 'generated' },
+        initialConfig: { generation_mode: generationMode, n_versions: n } });
+      try {
+        await harness.render();
+        const workload = harness.container.querySelector('.s04-workload').textContent;
+        if (generationMode === 'shuffle_only') {
+          assert.match(workload, /Khối lượng tạo bản sao/);
+          assert.doesNotMatch(workload, /biến thể|sinh tự động/);
+          assert.match(harness.container.querySelector('#generation-mode-hint').textContent, /tùy chọn xáo trộn đã lưu/);
+        } else assert.match(workload, /biến thể/);
+        await act(async () => harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true }));
+        const modal = document.body.querySelector('.flow-modal');
+        assert.match(modal.textContent, /Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại\./);
+        if (generationMode === 'shuffle_only') {
+          assert.match(modal.querySelector('.button-primary').textContent, /Tạo bản sao/);
+          assert.doesNotMatch(modal.textContent, /sinh đề|câu biến thể/);
+        }
+      } finally { await harness.unmount(); }
+    });
+  }
 }
 
 function modeRadio(harness, mode) {
@@ -401,4 +557,49 @@ test('EXT-02: không cảnh báo khi N=1 hoặc đã bật xáo trộn, và khô
   await unknown.render();
   assert.equal(modeRadio(unknown, 'ai_generation').checked, true, 'Giá trị lạ quay về ai_generation');
   await unknown.unmount();
+});
+
+
+test('C1: nút Xem đề gốc (.s04-header-back) gọi callback khi cho phép và khóa khi đang submit hoặc thiếu handler', async () => {
+  let backCalls = 0;
+  const enabled = renderCard({
+    session: sampleSession,
+    onReturnToStage1: () => {
+      backCalls += 1;
+    },
+  });
+  await enabled.render();
+  const enabledBtn = enabled.container.querySelector('.s04-header-back');
+  assert.ok(enabledBtn, 'Phải có nút .s04-header-back');
+  assert.equal(enabledBtn.getAttribute('disabled'), null);
+  await act(async () => {
+    enabledBtn.click();
+  });
+  assert.equal(backCalls, 1);
+  await enabled.unmount();
+
+  let submittingCalls = 0;
+  const submitting = renderCard({
+    session: sampleSession,
+    isSubmitting: true,
+    onReturnToStage1: () => {
+      submittingCalls += 1;
+    },
+  });
+  await submitting.render();
+  const submittingBtn = submitting.container.querySelector('.s04-header-back');
+  assert.ok(submittingBtn);
+  assert.notEqual(submittingBtn.getAttribute('disabled'), null);
+  await act(async () => {
+    submittingBtn.click();
+  });
+  assert.equal(submittingCalls, 0);
+  await submitting.unmount();
+
+  const missingHandler = renderCard({ session: sampleSession });
+  await missingHandler.render();
+  const missingBtn = missingHandler.container.querySelector('.s04-header-back');
+  assert.ok(missingBtn);
+  assert.notEqual(missingBtn.getAttribute('disabled'), null);
+  await missingHandler.unmount();
 });

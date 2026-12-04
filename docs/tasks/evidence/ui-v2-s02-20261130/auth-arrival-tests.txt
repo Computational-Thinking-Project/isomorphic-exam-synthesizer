@@ -1,0 +1,126 @@
+TAP version 13
+# Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+# Subtest: explicit pointer OAuth keeps its intent through profile_pending and replaces Login only after verification
+not ok 1 - explicit pointer OAuth keeps its intent through profile_pending and replaces Login only after verification
+  ---
+  duration_ms: 211.1896
+  type: 'test'
+  location: 'E:\\HCMUS\\Tu_duy_tinh_toan\\project\\isomorphic-exam-synthesizer\\frontend\\src\\AppEntry.test.js:92:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+
+    + '/login'
+    - '/dashboard'
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '/dashboard'
+  actual: '/login'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///E:/HCMUS/Tu_duy_tinh_toan/project/isomorphic-exam-synthesizer/frontend/src/AppEntry.test.js:109:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: an OAuth SDK error clears its presentation ticket and stays on Login
+ok 2 - an OAuth SDK error clears its presentation ticket and stays on Login
+  ---
+  duration_ms: 65.7587
+  type: 'test'
+  ...
+# Subtest: guest entry has real Login navigation without starting OAuth or creating a session
+ok 3 - guest entry has real Login navigation without starting OAuth or creating a session
+  ---
+  duration_ms: 39.974
+  type: 'test'
+  ...
+# Subtest: entry waits for restored profile before reaching the library, without flashing the Hero
+ok 4 - entry waits for restored profile before reaching the library, without flashing the Hero
+  ---
+  duration_ms: 68.1461
+  type: 'test'
+  ...
+# Subtest: failed bootstrap exposes public Hero and existing retry without unlocking Auth
+ok 5 - failed bootstrap exposes public Hero and existing retry without unlocking Auth
+  ---
+  duration_ms: 34.5564
+  type: 'test'
+  ...
+# Subtest: late bootstrap result cannot undo a sign-out while entry is restoring
+ok 6 - late bootstrap result cannot undo a sign-out while entry is restoring
+  ---
+  duration_ms: 16.7117
+  type: 'test'
+  ...
+# Subtest: direct Login/callback and unknown URLs do not replay entry
+    # Subtest: /login?code=fixture\#callback
+    ok 1 - /login?code=fixture\#callback
+      ---
+      duration_ms: 18.9545
+      type: 'test'
+      ...
+    # Subtest: /missing
+    ok 2 - /missing
+      ---
+      duration_ms: 17.3064
+      type: 'test'
+      ...
+    1..2
+ok 7 - direct Login/callback and unknown URLs do not replay entry
+  ---
+  duration_ms: 38.2619
+  type: 'test'
+  ...
+# Subtest: paper and logo errors fall back once and leave the CTA usable
+ok 8 - paper and logo errors fall back once and leave the CTA usable
+  ---
+  duration_ms: 37.8447
+  type: 'test'
+  ...
+# Subtest: StrictMode cleanup retains only one active Auth subscription
+ok 9 - StrictMode cleanup retains only one active Auth subscription
+  ---
+  duration_ms: 34.5747
+  type: 'test'
+  ...
+# Subtest: Login keeps the real OAuth arguments, pending guard and rejected request feedback
+ok 10 - Login keeps the real OAuth arguments, pending guard and rejected request feedback
+  ---
+  duration_ms: 29.0623
+  type: 'test'
+  ...
+# Subtest: Login profile failure can retry without bypassing verification
+ok 11 - Login profile failure can retry without bypassing verification
+  ---
+  duration_ms: 62.0891
+  type: 'test'
+  ...
+# Subtest: Login retains local sign-out and its failure feedback during profile recovery
+ok 12 - Login retains local sign-out and its failure feedback during profile recovery
+  ---
+  duration_ms: 32.0332
+  type: 'test'
+  ...
+# Subtest: entry and Login share the same paper, brand, font link and Auth owner
+ok 13 - entry and Login share the same paper, brand, font link and Auth owner
+  ---
+  duration_ms: 46.1132
+  type: 'test'
+  ...
+# Subtest: changing reduced motion during arrival cancels presentation without restarting Auth
+ok 14 - changing reduced motion during arrival cancels presentation without restarting Auth
+  ---
+  duration_ms: 32.7846
+  type: 'test'
+  ...
+1..14
+# tests 16
+# suites 0
+# pass 15
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6877.1033

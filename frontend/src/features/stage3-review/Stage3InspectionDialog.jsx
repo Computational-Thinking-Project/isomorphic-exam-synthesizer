@@ -11,12 +11,12 @@ const reasons = {
   INCORRECT_SOLUTION: 'Lời giải không chính xác',
 };
 
-export default function Stage3InspectionDialog({ selection, boundReasons, versionLabel, message, readOnly, approved,
+export default function Stage3InspectionDialog({ selection, boundReasons, versionLabel, message, readOnly, approved, initialConfirmation = null,
   busy, rejectBusy, canRevert, canRegenerate, onClose, onApprove, onRegenerate, onRevert, onNext }) {
   const dialog = useRef(null);
   const heading = useRef(null);
   const mounted = useRef(false);
-  const [confirmation, setConfirmation] = useState(null);
+  const [confirmation, setConfirmation] = useState(initialConfirmation);
   const [selectedReasons, setSelectedReasons] = useState([]);
   const { variant, qNo } = selection;
   const candidateId = variant.candidate_id || variant.id || variant.question_id;
@@ -61,16 +61,16 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
       onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <header className="stage3-inspection-header">
         <h2 id="stage3-inspection-title" ref={heading} tabIndex={-1}>
-          {confirmation ? (confirmation === 'revert' ? 'Xác nhận khôi phục đề gốc' : 'Xác nhận tạo lại') : 'Kiểm tra đáp án'} · Câu {qNo} · {versionLabel}
+          {confirmation ? (confirmation === 'revert' ? 'Xác nhận khôi phục đề gốc' : 'Xác nhận tạo lại') : 'Kiểm tra đáp án'} / Câu {qNo} / {versionLabel}
         </h2>
         <button type="button" aria-label="Đóng kiểm tra đáp án" disabled={busy} onClick={close}>×</button>
       </header>
       <div className="stage3-inspection-body">
         {message && <p role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
         {warning && <p role="status">{warning}</p>}
-        {confirmation ? <p>Thao tác chỉ áp dụng Câu {qNo} · {versionLabel}. Kết quả mới phải được kiểm tra và duyệt lại; các cặp khác được giữ nguyên.</p> :
+        {confirmation ? <p>Thao tác chỉ áp dụng Câu {qNo} / {versionLabel}. Kết quả mới phải được kiểm tra và duyệt lại; các cặp khác được giữ nguyên.</p> :
           <div className="stage3-inspection-columns">
-            <section aria-label="Biến thể đang xem"><h3>Biến thể · Câu {qNo}</h3><ReviewQuestionContent question={variant} /></section>
+            <section aria-label="Biến thể đang xem"><h3>Biến thể / Câu {qNo}</h3><ReviewQuestionContent question={variant} /></section>
             <section aria-label="Đáp án và lời giải"><h3>Đáp án và lời giải</h3>
               <p>Đáp án đúng: {variant.correct_key || variant.answer || 'Chưa có đáp án'}</p>
               <ReviewSolution question={variant} />

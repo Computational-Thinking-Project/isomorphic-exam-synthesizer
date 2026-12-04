@@ -1,0 +1,27 @@
+{
+  "template_version": "sample-v1",
+  "pages": [
+    {
+      "page": 1,
+      "student_id": "001001",
+      "exam_code": "102",
+      "answers": [
+        {"question_no": 1, "status": "SINGLE_MARK", "choice": "B"},
+        {"question_no": 2, "status": "BLANK"},
+        {"question_no": 3, "status": "MULTIPLE_MARKS"},
+        {"question_no": 4, "status": "SINGLE_MARK", "choice": "C"}
+      ]
+    },
+    {
+      "page": 2,
+      "student_id": "001002",
+      "exam_code": "101",
+      "answers": [
+        {"question_no": 1, "status": "SINGLE_MARK", "choice": "B"},
+        {"question_no": 2, "status": "BLANK"},
+        {"question_no": 3, "status": "MULTIPLE_MARKS"},
+        {"question_no": 4, "status": "SINGLE_MARK", "choice": "C"}
+      ]
+    }
+  ]
+}

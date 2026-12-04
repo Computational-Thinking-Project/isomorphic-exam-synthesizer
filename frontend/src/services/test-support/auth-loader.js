@@ -3,6 +3,7 @@ const consumers = new Map([
     [new URL('../api.js', import.meta.url).href, './supabase.js'],
     [new URL('../authRefresh.js', import.meta.url).href, './supabase.js'],
     [new URL('../../App.jsx', import.meta.url).href, './services/supabase.js'],
+    [new URL('../../features/auth/LoginPage.jsx', import.meta.url).href, '../../services/supabase.js'],
 ]);
 
 export function resolve(specifier, context, nextResolve) {

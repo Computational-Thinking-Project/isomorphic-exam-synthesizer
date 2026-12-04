@@ -6,34 +6,33 @@ const STATUS_META = {
     heading: 'Đang chờ chuẩn bị cấu trúc đề',
     guidance:
       'Yêu cầu phân tích cấu trúc đề đang ở hàng đợi. Tiến trình sẽ tự cập nhật; nếu chờ quá lâu, bạn có thể bấm Thử lại.',
-    cardClass: 'border-accent-border bg-accent-soft/50',
-    iconBoxClass: 'bg-surface border border-accent-border text-accent-ink',
-    badgeClass: 'border-accent-border bg-surface text-accent-ink',
+    cardClass: 'border-[#aa6627]/25 bg-[#efe8d9]/75',
+    iconBoxClass: 'bg-[#fbf7ee] border border-[#aa6627]/25 text-[#8c5828]',
+    badgeClass: 'border-[#aa6627]/25 bg-[#fbf7ee] text-[#8c5828]',
   },
   running: {
     badge: 'Đang xử lý',
     heading: 'Đang chuẩn bị cấu trúc đề',
-    guidance:
-      'Hệ thống đang phân tích cấu trúc đề từ các câu nguồn. Nút Tiếp tục cấu hình sẽ mở khi hoàn tất.',
-    cardClass: 'border-support-line bg-support-bg/60',
-    iconBoxClass: 'bg-surface border border-support-line text-highlight',
-    badgeClass: 'border-support-line bg-surface text-highlight',
+    guidance: null,
+    cardClass: 'border-[#304c9d]/20 bg-[#f7f3e8]',
+    iconBoxClass: 'bg-[#fbf7ee] border border-[#304c9d]/20 text-[#304c9d]',
+    badgeClass: 'border-[#304c9d]/20 bg-[#fbf7ee] text-[#304c9d]',
   },
   ready: {
     badge: 'Sẵn sàng',
     heading: 'Cấu trúc đề đã sẵn sàng',
-    guidance: 'Cấu trúc đề đã hoàn tất. Bạn có thể bấm Tiếp tục cấu hình để sang Bước 2 (Tạo mã đề).',
-    cardClass: 'border-approved-border bg-approved-bg/60',
-    iconBoxClass: 'bg-surface border border-approved-border text-approved-ink',
-    badgeClass: 'border-approved-border bg-surface text-approved-ink',
+    guidance: null,
+    cardClass: 'border-[#2a5e4b]/25 bg-[#ebf3ee]/85',
+    iconBoxClass: 'bg-[#fbf7ee] border border-[#2a5e4b]/25 text-[#2a5e4b]',
+    badgeClass: 'border-[#2a5e4b]/25 bg-[#fbf7ee] text-[#2a5e4b]',
   },
   failed: {
     badge: 'Cần thử lại',
     heading: 'Chưa chuẩn bị được cấu trúc đề',
     guidance: 'Quá trình chuẩn bị bị gián đoạn. Hãy bấm Thử lại để yêu cầu xử lý lại; chưa thể sang Bước 2.',
-    cardClass: 'border-danger-border bg-danger-soft/60',
-    iconBoxClass: 'bg-surface border border-danger-border text-danger',
-    badgeClass: 'border-danger-border bg-surface text-danger',
+    cardClass: 'border-[#b43c2e]/25 bg-[#f8e5e0]/80',
+    iconBoxClass: 'bg-[#fbf7ee] border border-[#b43c2e]/25 text-[#b43c2e]',
+    badgeClass: 'border-[#b43c2e]/25 bg-[#fbf7ee] text-[#b43c2e]',
   },
 };
 
@@ -41,9 +40,9 @@ const UNKNOWN_META = {
   badge: 'Đang kiểm tra',
   heading: 'Đang kiểm tra trạng thái chuẩn bị cấu trúc đề',
   guidance: 'Hệ thống đang đồng bộ trạng thái Blueprint từ máy chủ.',
-  cardClass: 'border-line bg-surface',
-  iconBoxClass: 'bg-support-bg border border-support-line text-highlight',
-  badgeClass: 'border-line bg-rail text-muted',
+  cardClass: 'border-[#1d1813]/10 bg-[#f7f3e8]',
+  iconBoxClass: 'bg-[#efe8d9] border border-[#1d1813]/10 text-[#8c5828]',
+  badgeClass: 'border-[#1d1813]/10 bg-[#fbf7ee] text-[#6f685b]',
 };
 
 function StatusIcon({ status }) {
@@ -70,6 +69,10 @@ export default function BlueprintStatusCard({
 }) {
   const retryInProgress = Boolean(retryAccepted || retryOutcomeUnknown);
   const meta = STATUS_META[status] ?? UNKNOWN_META;
+  const guidanceText =
+    status === 'failed' && retryInProgress
+      ? 'Đã gửi yêu cầu tạo lại. Hệ thống đang chờ tiến trình mới khởi chạy.'
+      : meta.guidance;
   const measuredProgress =
     Number.isInteger(progress?.completed) &&
     Number.isInteger(progress?.total) &&
@@ -84,7 +87,7 @@ export default function BlueprintStatusCard({
   return (
     <section
       aria-label="Trạng thái chuẩn bị cấu trúc đề"
-      className={`shrink-0 rounded-2xl border p-4 sm:p-5 shadow-soft transition-colors ${meta.cardClass}`}
+      className={`shrink-0 rounded-2xl border p-4 sm:p-5 transition-colors ${meta.cardClass}`}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
@@ -93,21 +96,21 @@ export default function BlueprintStatusCard({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-medium text-muted">Chuẩn bị cấu trúc đề</p>
+              <p className="text-xs font-medium text-[#6f685b]">Chuẩn bị cấu trúc đề</p>
               <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}>
                 {meta.badge}
               </span>
             </div>
-            <p className="mt-0.5 text-base font-bold text-strong" data-testid="canonical-status-text">
+            <p className="mt-0.5 text-base font-bold text-[#1d1813]" data-testid="canonical-status-text">
               {status ? meta.heading : ''}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-ink">
-              {status === 'failed' && retryInProgress
-                ? 'Đã gửi yêu cầu tạo lại. Hệ thống đang chờ tiến trình mới khởi chạy.'
-                : meta.guidance}
-            </p>
+            {guidanceText && (
+              <p className="mt-1 text-xs leading-relaxed text-[#48443b]">
+                {guidanceText}
+              </p>
+            )}
             {retryInProgress && (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-highlight">
+              <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#304c9d]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 <span>
                   {retryOutcomeUnknown
@@ -125,8 +128,8 @@ export default function BlueprintStatusCard({
               type="button"
               className={
                 status === 'failed'
-                  ? 'inline-flex items-center justify-center gap-1.5 rounded-xl border border-danger-border bg-surface px-4 py-2 text-sm font-semibold text-danger hover:bg-danger-soft disabled:opacity-50 transition-colors'
-                  : 'inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-rail hover:text-strong disabled:opacity-50 transition-colors'
+                  ? 'inline-flex items-center justify-center gap-1.5 rounded-full border border-[#b43c2e]/30 bg-[#fbf7ee] px-4 py-2 text-sm font-semibold text-[#b43c2e] hover:bg-[#f8e5e0] disabled:opacity-50 transition-colors'
+                  : 'inline-flex items-center justify-center gap-1.5 rounded-full border border-[#1d1813]/15 bg-[#fbf7ee] px-4 py-2 text-sm font-semibold text-[#48443b] hover:bg-[#efe8d9] hover:text-[#1d1813] disabled:opacity-50 transition-colors'
               }
               disabled={busy}
               onClick={onRetry}
@@ -137,7 +140,7 @@ export default function BlueprintStatusCard({
           )}
           <button
             type="button"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-highlight px-4 py-2 text-sm font-semibold text-white shadow-soft hover:bg-[#253b57] disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
             disabled={busy || !ready}
             onClick={onProceed}
           >
@@ -152,22 +155,24 @@ export default function BlueprintStatusCard({
           aria-label="Tiến độ chuẩn bị cấu trúc đề"
           max="100"
           value={status === 'failed' && !retryInProgress ? (progressPercent ?? 0) : progressPercent}
-          className="h-2 w-full overflow-hidden rounded-full accent-highlight [&::-webkit-progress-bar]:bg-surface [&::-webkit-progress-value]:bg-highlight [&::-moz-progress-bar]:bg-highlight"
+          className="h-2 w-full overflow-hidden rounded-full accent-[#304c9d] [&::-webkit-progress-bar]:bg-[#fbf7ee] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
         />
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <p role="status">
-            {ready
-              ? 'Hoàn tất · 100%'
-              : status === 'failed' && !retryInProgress
+        {ready ? (
+          <p role="status" className="sr-only">Chuẩn bị cấu trúc đề hoàn tất.</p>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6f685b]">
+            <p role="status">
+              {status === 'failed' && !retryInProgress
                 ? 'Chuẩn bị chưa thành công. Hãy thử lại.'
                 : measuredProgress
                   ? `${Math.min(progress.completed, progress.total)}/${progress.total} câu đã chuẩn bị`
                   : 'Đang chuẩn bị cấu trúc đề. Tiến độ sẽ tự cập nhật.'}
-          </p>
-          {Number.isInteger(progressPercent) && !ready && (
-            <span className="font-semibold text-strong">{progressPercent}%</span>
-          )}
-        </div>
+            </p>
+            {Number.isInteger(progressPercent) && (
+              <span className="font-semibold text-[#1d1813]">{progressPercent}%</span>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

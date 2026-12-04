@@ -1,4 +1,5 @@
 * text=auto
+frontend/src/assets/exam-mirror/**/*.svg text eol=lf
 *.sh text eol=lf
 *.ps1 text eol=lf
 *.toml text eol=lf

@@ -1,0 +1,46 @@
+[
+  {
+    "file": "frontend/src/features/entry/entryPaperGeometry.js",
+    "sha256": "f1527d94a0d11fb416964a459f86397759d6db56d7c7f7d767df8d2dc7560099"
+  },
+  {
+    "file": "frontend/src/features/entry/entryPaperPlacement.js",
+    "sha256": "b43407be57a3d9ad6d7c948ccbcfea5f4dc6c23b70cebd9dd85832c3803d296d"
+  },
+  {
+    "file": "frontend/src/features/entry/entryMotion.test.js",
+    "sha256": "84b9511efc25c1f7c42f6ea6eaaf0b77fc8523d7eca8f3604684cfb79716f305"
+  },
+  {
+    "file": "docs/ui-walkthrough_v2/src/stage/paperPlayback.js",
+    "sha256": "2e795ee3bea1e4013fdf10c1fd10788ec271486669be98e982aed2e0f46fd17c"
+  },
+  {
+    "file": "docs/ui-walkthrough_v2/src/screens/S01Login.jsx",
+    "sha256": "fd2555e47b194f498d7795c85d2b81bf099b64cd533109ba1f1cb6b2c83ae437"
+  },
+  {
+    "file": "docs/ui-walkthrough_v2/scripts/make-portable.mjs",
+    "sha256": "84e71954925f502b4583e73c27286f6b4b61c3398ab99aaa9328f08cf6f67df4"
+  },
+  {
+    "file": "docs/ui-walkthrough_v2/scripts/verify-walkthrough.mjs",
+    "sha256": "7c6db9973d6c56a43b15d5f0f9da5f737f212d49b0f18d529c49d0dc70fc926c"
+  },
+  {
+    "file": "docs/ui-walkthrough_v2/scripts/test-paper-playback.mjs",
+    "sha256": "19a9d47e69ea0d546140cb82b0e9bd49b5edbcae901982af413ac4728eba1871"
+  },
+  {
+    "file": "docs/ui-walkthrough_v2/scripts/test-source-ui.mjs",
+    "sha256": "bc72dabd5df533ee58f25320bc742b1828e3d29ae57c8b25a3ae843be2debfff"
+  },
+  {
+    "file": "docs/ui-walkthrough_v2/reviews/asset-prune-20261129/retired-ui-v003-manifest.json",
+    "sha256": "9b95a44d14854164e8b9fa14f119ae0d39fd446f681cb98f0ea5ef70a38c148a"
+  },
+  {
+    "file": "docs/ui-walkthrough_v2/PREVIEW.html",
+    "sha256": "39cbc4f5494e8ce7176658f2ac7ace51a8a245c64ebdcbc34411562f7524c428"
+  }
+]

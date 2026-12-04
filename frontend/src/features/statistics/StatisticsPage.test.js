@@ -131,6 +131,7 @@ test('offers a Dashboard entry and gates direct signed-out visits', async () => 
     return response(config, { items: [], total: 0, page: 1, page_size: 20 });
   };
   await mount('/dashboard');
+  await act(async () => container.querySelector('button[aria-label="Mở menu điều hướng"]').click());
   const entry = Array.from(container.querySelectorAll('a')).find((link) => link.getAttribute('href') === '/statistics');
   assert.equal(entry?.textContent, 'Thống kê sử dụng');
 

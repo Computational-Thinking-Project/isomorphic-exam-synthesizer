@@ -6,154 +6,170 @@ const VALID_OPTION_KEYS = ['A', 'B', 'C', 'D'];
 /**
  * Read-only preview of saved source questions and answers (hides canonical Blueprint metadata).
  */
-export default function SourceQuestionPreview({ questions }) {
+export default function SourceQuestionPreview({ questions, embedded = false }) {
   const invalidKeyCount = questions.filter((q) => !VALID_OPTION_KEYS.includes(q.correct_key)).length;
+
+  const content = questions.length === 0 ? (
+    <div className="flex h-full min-h-[16rem] flex-col items-center justify-center rounded-2xl border border-dashed border-[#af8e68]/45 bg-[#f7f3e8]/65 p-6 text-center">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#1d1813]/10 bg-[#efe8d9] text-[#aa6627]">
+        <FileText className="h-5 w-5" aria-hidden="true" />
+      </div>
+      <p className="mt-3 text-base font-semibold text-[#1d1813]">
+        Phiên chưa có câu nguồn đã lưu.
+      </p>
+      <p className="mt-1 max-w-sm text-sm leading-relaxed text-[#6f685b]">
+        Chọn tệp hoặc nhập trực tiếp ở khung bên cạnh để nạp đề.
+      </p>
+      <ol className="mt-4 w-full max-w-sm space-y-1.5 rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee] p-3.5 text-left text-xs text-[#48443b]">
+        <li>1. Chọn tệp DOCX, TeX, MD hoặc dán đề kèm 4 phương án A–D và đáp án.</li>
+        <li>2. Bấm <strong>Nạp nguồn</strong> để kiểm tra hiển thị công thức và đáp án.</li>
+        <li>3. Bấm <strong>Xác nhận đề gốc và tiếp tục</strong> khi bản đọc đã chính xác.</li>
+      </ol>
+    </div>
+  ) : (
+    <ol className="space-y-5">
+      {questions.map((question, idx) => {
+        const hasValidKey = VALID_OPTION_KEYS.includes(question.correct_key);
+        return (
+          <li
+            key={question.id}
+            className={`min-w-0 space-y-3 ${idx < questions.length - 1 ? 'border-b border-[#1d1813]/[0.07] pb-5' : ''}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="rounded-lg border border-[#aa6627]/25 bg-[#efe8d9] px-2.5 py-0.5 text-xs font-bold text-[#8c5828]">
+                  {Number.isInteger(question.question_no)
+                    ? `Câu ${question.question_no}`
+                    : 'Câu nguồn'}
+                </span>
+              </div>
+              {!hasValidKey && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
+                  <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                  Chưa xác định đáp án
+                </span>
+              )}
+            </div>
+
+            <div className="min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-[15.5px] leading-[1.6] text-[#1d1813]">
+              <MathRenderer
+                content={
+                  typeof question.raw_content === 'string'
+                    ? question.raw_content
+                    : 'Chưa có nội dung câu.'
+                }
+              />
+            </div>
+
+            <ol className="grid grid-cols-1 gap-2 pt-0.5 sm:grid-cols-2">
+              {VALID_OPTION_KEYS.map((key) => {
+                const isKey = question.correct_key === key;
+                return (
+                  <li
+                    key={key}
+                    aria-label={isKey ? `Phương án ${key} đúng` : undefined}
+                    className={`flex items-start justify-between gap-2 rounded-[10px] border px-3 py-2 transition-colors ${
+                      isKey
+                        ? 'border-[#2a5e4b]/25 bg-approved-bg text-approved-ink font-semibold'
+                        : 'border-[#1d1813]/[0.08] bg-[#f7f3e8]/65 text-[#48443b]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <span
+                        className={`pt-0.5 text-xs font-bold ${
+                          isKey ? 'text-approved-ink' : 'text-[#6f685b]'
+                        }`}
+                      >
+                        {key}.
+                      </span>
+                      <div
+                        className={`min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-[14.5px] ${
+                          isKey ? 'keyed-content text-[#1d1813]' : ''
+                        }`}
+                      >
+                        <MathRenderer
+                          inline
+                          content={
+                            typeof question.options?.[key] === 'string'
+                              ? question.options[key]
+                              : 'Chưa có phương án.'
+                          }
+                        />
+                      </div>
+                    </div>
+                    {isKey && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#2a5e4b]/25 bg-[#fbf7ee] px-2 py-0.5 text-[11px] font-semibold text-approved-ink">
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        Đúng
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+
+            {!hasValidKey && (
+              <p className="pt-1 text-xs text-[#6f685b]">Đáp án: Chưa xác định</p>
+            )}
+
+            {question.solution_md && (
+              <div className="mt-2 flex items-start gap-3 pt-1">
+                <span className="w-[2px] min-h-[22px] self-stretch rounded-[2px] bg-[#e5dccb] shrink-0" aria-hidden="true" />
+                <div className="min-w-0 flex-1 overflow-x-auto text-[13.5px] leading-[1.55] text-[#6f685b]">
+                  <span className="mb-1 block font-semibold text-[#48443b]">Lời giải chi tiết:</span>
+                  <MathRenderer content={question.solution_md} />
+                </div>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+
+  if (embedded) {
+    return (
+      <section aria-label="Nguồn đề đã lưu" className="flex min-h-0 flex-1 flex-col">
+        {invalidKeyCount > 0 && (
+          <div className="mb-3 flex items-center justify-end">
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              {invalidKeyCount} câu thiếu đáp án
+            </span>
+          </div>
+        )}
+        {content}
+      </section>
+    );
+  }
 
   return (
     <section
       aria-label="Nguồn đề đã lưu"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-soft"
+      className="source-reader flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-5 py-3.5">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1813]/[0.07] px-5 py-3.5">
         <div className="flex items-center gap-2 min-w-0">
-          <FileText className="h-4 w-4 shrink-0 text-highlight" aria-hidden="true" />
-          <h3 className="text-sm font-bold text-strong">
+          <FileText className="h-4 w-4 shrink-0 text-[#aa6627]" aria-hidden="true" />
+          <h3 className="text-sm font-bold text-[#1d1813]">
             Bản đọc đề nguồn · {questions.length} câu nguồn
           </h3>
         </div>
         <div className="flex items-center gap-2">
           {invalidKeyCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
               {invalidKeyCount} câu thiếu đáp án
             </span>
           )}
-          <span className="rounded-md border border-line bg-rail px-2 py-0.5 text-[11px] font-medium text-muted">
+          <span className="rounded-md border border-[#1d1813]/10 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-medium text-[#6f685b]">
             Chỉ đọc
           </span>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-5">
-        {questions.length === 0 ? (
-          <div className="flex h-full min-h-[16rem] flex-col items-center justify-center rounded-xl border border-dashed border-line bg-canvas/50 p-6 text-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-support-line bg-support-bg text-highlight">
-              <FileText className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <p className="mt-3 text-sm font-semibold text-strong">
-              Phiên chưa có câu nguồn đã lưu.
-            </p>
-            <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted">
-              Nhập văn bản hoặc tải tệp ở khung bên cạnh để nạp đề.
-            </p>
-            <ol className="mt-4 w-full max-w-sm space-y-1.5 rounded-xl border border-line bg-surface p-3.5 text-left text-xs text-ink">
-              <li>1. Dán đề kèm 4 phương án A–D và đáp án, hoặc chọn tệp DOCX, TeX, MD.</li>
-              <li>2. Bấm <strong>Nạp nguồn</strong> để kiểm tra hiển thị công thức và đáp án.</li>
-              <li>3. Bấm <strong>Xác nhận đề gốc và tiếp tục</strong> khi bản đọc đã chính xác.</li>
-            </ol>
-          </div>
-        ) : (
-          <ol className="space-y-4">
-            {questions.map((question) => {
-              const hasValidKey = VALID_OPTION_KEYS.includes(question.correct_key);
-              return (
-                <li
-                  key={question.id}
-                  className="min-w-0 space-y-3 rounded-xl border border-line bg-canvas/40 p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 pb-2.5">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-lg border border-support-line bg-support-bg px-2.5 py-0.5 text-xs font-bold text-highlight">
-                        {Number.isInteger(question.question_no)
-                          ? `Câu ${question.question_no}`
-                          : 'Câu nguồn'}
-                      </span>
-                      <span className="text-xs text-muted">Đề gốc</span>
-                    </div>
-                    {!hasValidKey && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
-                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                        Chưa xác định đáp án
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="min-w-0 overflow-x-auto overflow-y-hidden py-1 text-sm leading-relaxed text-strong">
-                    <MathRenderer
-                      content={
-                        typeof question.raw_content === 'string'
-                          ? question.raw_content
-                          : 'Chưa có nội dung câu.'
-                      }
-                    />
-                  </div>
-
-                  <ol className="space-y-2 pt-1">
-                    {VALID_OPTION_KEYS.map((key) => {
-                      const isKey = question.correct_key === key;
-                      return (
-                        <li
-                          key={key}
-                          aria-label={isKey ? `Phương án ${key} đúng` : undefined}
-                          className={`flex items-start justify-between gap-2 rounded-xl border p-2.5 transition-colors ${
-                            isKey
-                              ? 'border-approved-border bg-approved-bg text-approved-ink font-semibold shadow-soft'
-                              : 'border-line bg-surface text-ink'
-                          }`}
-                        >
-                          <div className="flex min-w-0 flex-1 items-start gap-2">
-                            <span
-                              className={`pt-0.5 text-xs font-bold ${
-                                isKey ? 'text-approved-ink' : 'text-muted'
-                              }`}
-                            >
-                              {key}.
-                            </span>
-                            <div
-                              className={`min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-sm ${
-                                isKey ? 'keyed-content' : ''
-                              }`}
-                            >
-                              <MathRenderer
-                                inline
-                                content={
-                                  typeof question.options?.[key] === 'string'
-                                    ? question.options[key]
-                                    : 'Chưa có phương án.'
-                                }
-                              />
-                            </div>
-                          </div>
-                          {isKey && (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-approved-border bg-surface px-2 py-0.5 text-[11px] font-semibold text-approved-ink">
-                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                              Đúng
-                            </span>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ol>
-
-                  {!hasValidKey && (
-                    <p className="pt-1 text-xs text-muted">Đáp án: Chưa xác định</p>
-                  )}
-
-                  {question.solution_md ? (
-                    <div className="mt-2 min-w-0 overflow-x-auto rounded-xl border border-line bg-surface p-3 text-xs leading-relaxed text-ink">
-                      <span className="mb-1 block font-semibold text-strong">Lời giải chi tiết:</span>
-                      <MathRenderer content={question.solution_md} />
-                    </div>
-                  ) : (
-                    <p className="mt-1 text-xs italic text-muted">
-                      Đề gốc chưa kèm lời giải; bạn vẫn có thể tiếp tục.
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
+      <div className="source-scrollbar min-h-0 flex-1 overflow-auto p-4 sm:p-5">
+        {content}
       </div>
     </section>
   );

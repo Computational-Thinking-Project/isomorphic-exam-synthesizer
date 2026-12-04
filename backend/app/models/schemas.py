@@ -185,6 +185,21 @@ class SessionListResponse(BaseModel):
     page_size: int
 
 
+class DashboardDraftItem(SessionItem):
+    """A draft session with its management name for the Dashboard."""
+
+    display_name: str
+
+
+class DashboardDraftListResponse(BaseModel):
+    """Paginated draft sessions for the Dashboard."""
+
+    items: list[DashboardDraftItem]
+    total: int
+    page: int
+    page_size: int
+
+
 class SessionDetailResponse(BaseModel):
     """Chi tiết phiên làm việc kèm danh sách câu hỏi nguồn và mã đề."""
 

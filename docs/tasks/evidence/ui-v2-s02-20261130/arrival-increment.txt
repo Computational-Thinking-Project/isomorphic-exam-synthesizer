@@ -1,0 +1,210 @@
+TAP version 13
+# Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+# Subtest: guest entry has real Login navigation without starting OAuth or creating a session
+ok 1 - guest entry has real Login navigation without starting OAuth or creating a session
+  ---
+  duration_ms: 101.4026
+  type: 'test'
+  ...
+# Subtest: entry waits for restored profile before reaching the library, without flashing the Hero
+ok 2 - entry waits for restored profile before reaching the library, without flashing the Hero
+  ---
+  duration_ms: 66.8872
+  type: 'test'
+  ...
+# Subtest: failed bootstrap exposes public Hero and existing retry without unlocking Auth
+ok 3 - failed bootstrap exposes public Hero and existing retry without unlocking Auth
+  ---
+  duration_ms: 34.2363
+  type: 'test'
+  ...
+# Subtest: late bootstrap result cannot undo a sign-out while entry is restoring
+ok 4 - late bootstrap result cannot undo a sign-out while entry is restoring
+  ---
+  duration_ms: 17.8259
+  type: 'test'
+  ...
+# Subtest: direct Login/callback and unknown URLs do not replay entry
+    # Subtest: /login?code=fixture\#callback
+    ok 1 - /login?code=fixture\#callback
+      ---
+      duration_ms: 16.0761
+      type: 'test'
+      ...
+    # Subtest: /missing
+    ok 2 - /missing
+      ---
+      duration_ms: 13.8534
+      type: 'test'
+      ...
+    1..2
+ok 5 - direct Login/callback and unknown URLs do not replay entry
+  ---
+  duration_ms: 31.6375
+  type: 'test'
+  ...
+# Subtest: paper and logo errors fall back once and leave the CTA usable
+ok 6 - paper and logo errors fall back once and leave the CTA usable
+  ---
+  duration_ms: 22.0856
+  type: 'test'
+  ...
+# Subtest: StrictMode cleanup retains only one active Auth subscription
+ok 7 - StrictMode cleanup retains only one active Auth subscription
+  ---
+  duration_ms: 14.4377
+  type: 'test'
+  ...
+# Subtest: Login keeps the real OAuth arguments, pending guard and rejected request feedback
+ok 8 - Login keeps the real OAuth arguments, pending guard and rejected request feedback
+  ---
+  duration_ms: 22.6101
+  type: 'test'
+  ...
+# Subtest: Login profile failure can retry without bypassing verification
+ok 9 - Login profile failure can retry without bypassing verification
+  ---
+  duration_ms: 41.3264
+  type: 'test'
+  ...
+# Subtest: Login retains local sign-out and its failure feedback during profile recovery
+ok 10 - Login retains local sign-out and its failure feedback during profile recovery
+  ---
+  duration_ms: 26.6121
+  type: 'test'
+  ...
+# Subtest: entry and Login share the same paper, brand, font link and Auth owner
+ok 11 - entry and Login share the same paper, brand, font link and Auth owner
+  ---
+  duration_ms: 24.0379
+  type: 'test'
+  ...
+# Subtest: changing reduced motion during arrival cancels presentation without restarting Auth
+ok 12 - changing reduced motion during arrival cancels presentation without restarting Auth
+  ---
+  duration_ms: 14.7337
+  type: 'test'
+  ...
+# Subtest: OAuth presentation ticket is one-use, expiring, and retains keyboard modality without account data
+ok 13 - OAuth presentation ticket is one-use, expiring, and retains keyboard modality without account data
+  ---
+  duration_ms: 5.9164
+  type: 'test'
+  ...
+# Subtest: Corrupt or inaccessible storage never blocks Login and never creates an arrival
+ok 14 - Corrupt or inaccessible storage never blocks Login and never creates an arrival
+  ---
+  duration_ms: 0.4323
+  type: 'test'
+  ...
+# Subtest: Only a verified Login REPLACE for the current account and location may animate
+ok 15 - Only a verified Login REPLACE for the current account and location may animate
+  ---
+  duration_ms: 0.3039
+  type: 'test'
+  ...
+# Subtest: paints all 33 alpha frames in order and stops at the 1100 ms navigation deadline
+ok 16 - paints all 33 alpha frames in order and stops at the 1100 ms navigation deadline
+  ---
+  duration_ms: 3.8614
+  type: 'test'
+  ...
+# Subtest: slow display callbacks skip to clock time instead of extending or replaying missed frames
+ok 17 - slow display callbacks skip to clock time instead of extending or replaying missed frames
+  ---
+  duration_ms: 0.4837
+  type: 'test'
+  ...
+# Subtest: late decode joins the current navigation pose without restarting from frame zero
+ok 18 - late decode joins the current navigation pose without restarting from frame zero
+  ---
+  duration_ms: 0.5421
+  type: 'test'
+  ...
+# Subtest: decode completing after the transition cannot paint or schedule a late animation
+ok 19 - decode completing after the transition cannot paint or schedule a late animation
+  ---
+  duration_ms: 0.4863
+  type: 'test'
+  ...
+# Subtest: failed, incomplete or sparse decoded sets use the endpoint without painting
+ok 20 - failed, incomplete or sparse decoded sets use the endpoint without painting
+  ---
+  duration_ms: 1.4453
+  type: 'test'
+  ...
+# Subtest: canvas/context errors switch to the still and clean up animation work
+ok 21 - canvas/context errors switch to the still and clean up animation work
+  ---
+  duration_ms: 0.4916
+  type: 'test'
+  ...
+# Subtest: a hidden tab pauses drawing, resumes at current pose, and does not renew the deadline
+ok 22 - a hidden tab pauses drawing, resumes at current pose, and does not renew the deadline
+  ---
+  duration_ms: 0.7391
+  type: 'test'
+  ...
+# Subtest: starting hidden and becoming ready never paints until visible
+ok 23 - starting hidden and becoming ready never paints until visible
+  ---
+  duration_ms: 0.3989
+  type: 'test'
+  ...
+# Subtest: a throttled hidden-tab timer cannot resume an expired transition
+ok 24 - a throttled hidden-tab timer cannot resume an expired transition
+  ---
+  duration_ms: 1.1152
+  type: 'test'
+  ...
+# Subtest: dispose suppresses pending decode completion and old document events after navigation
+ok 25 - dispose suppresses pending decode completion and old document events after navigation
+  ---
+  duration_ms: 0.8604
+  type: 'test'
+  ...
+# Subtest: repeat start is idempotent and replay uses a fresh controller with frame zero
+ok 26 - repeat start is idempotent and replay uses a fresh controller with frame zero
+  ---
+  duration_ms: 0.4763
+  type: 'test'
+  ...
+# Subtest: preloading bounds concurrent decode to three and preserves ordered image mapping
+ok 27 - preloading bounds concurrent decode to three and preserves ordered image mapping
+  ---
+  duration_ms: 1.3369
+  type: 'test'
+  ...
+# Subtest: leaving S01/S02 cancels queued decodes and resolves readiness without waiting for them
+ok 28 - leaving S01/S02 cancels queued decodes and resolves readiness without waiting for them
+  ---
+  duration_ms: 0.5226
+  type: 'test'
+  ...
+# Subtest: one failed frame releases the set and cannot start more queued decodes
+ok 29 - one failed frame releases the set and cannot start more queued decodes
+  ---
+  duration_ms: 0.3566
+  type: 'test'
+  ...
+# Subtest: browsers without Image.decode still use load/error readiness and cancellation
+ok 30 - browsers without Image.decode still use load/error readiness and cancellation
+  ---
+  duration_ms: 0.4661
+  type: 'test'
+  ...
+# Subtest: transparent canvas clears every preceding pose before drawing the next one
+ok 31 - transparent canvas clears every preceding pose before drawing the next one
+  ---
+  duration_ms: 0.5489
+  type: 'test'
+  ...
+1..31
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4729.2801
