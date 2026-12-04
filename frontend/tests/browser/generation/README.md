@@ -1,5 +1,11 @@
 # S05 Glass Mirroring browser fixture
 
+Arrival product hiện hành: S05 fade220ms, UI ngoài thẻ200ms, scene10s; trái5–5,36s,
+phải theo sweep7,1–8,9s. MP4 chỉ phát khi profile product verified và khớp geometry;
+các profile hiện pending nên dùng DOM rotation, kể cả ba kích thước có media.
+DOM snapshot tại `script[data-arrival-observations]` lưu các mốc quan sát thực;
+recorder chỉ nằm trong fixture, không điều khiển clock hoặc readiness product.
+
 Chạy từ `frontend/` bằng PowerShell:
 
 ```powershell

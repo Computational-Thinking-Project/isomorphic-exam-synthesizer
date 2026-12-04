@@ -1,9 +1,13 @@
 /* global window, document, setTimeout */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import Stage3ReviewPage from '../../../src/features/stage3-review/Stage3ReviewPage.jsx';
 import '../../../src/index.css';
+import { prepareS05ReviewArrival } from '../../../src/features/stage2-config/s05ReviewArrival.js';
+import { useAuthStore } from '../../../src/features/auth/authStore.js';
+import { observeReviewArrival } from './arrivalObservations.js';
+observeReviewArrival();
 
 // Only this test entry imports these adapters. Nothing calls a real API or persists a mutation.
 const params = new window.URLSearchParams(window.location.search);
@@ -93,8 +97,19 @@ function Destination() {
   return <main style={{ padding: 32 }}><h1>Đích điều hướng của fixture</h1><p>Không có API, sinh đề hoặc PDF thật.</p>
     <Link to={`/session/${id}/stage3${window.location.search}`}>Quay lại S06</Link></main>;
 }
+function ArrivalLauncher() {
+  const navigate = useNavigate();
+  return <main style={{padding:32}}><h1>Fixture arrival S06</h1><p>Chỉ kiểm arrival độc lập; gate S05 được kiểm ở generation fixture.</p>
+    <button type="button" onClick={() => {
+      const account = useAuthStore.getState();
+      const accountKey = `${account.user?.id ?? ''}:${account.sessionVersion}`;
+      const state = prepareS05ReviewArrival(id, accountKey, 'review-fixture', {runKey:`fixture:${window.performance.now()}`});
+      navigate(`/session/${id}/stage3${window.location.search}`, {replace:true,state});
+    }}>Chạy arrival S06</button></main>;
+}
 createRoot(document.getElementById('root')).render(<React.StrictMode><BrowserRouter><Routes>
   <Route path="/session/:sessionId/stage3" element={<Stage3ReviewPage {...props} />} />
-  <Route path="/" element={<Navigate to={`/session/${id}/stage3${window.location.search}`} replace />} />
+  <Route path="/session/:sessionId/stage2" element={<ArrivalLauncher />} />
+  <Route path="/" element={<Navigate to={`/session/${id}/${params.get('arrival') === '1' ? 'stage2' : 'stage3'}${window.location.search}`} replace />} />
   <Route path="*" element={<Destination />} />
 </Routes></BrowserRouter></React.StrictMode>);

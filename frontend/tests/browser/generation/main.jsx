@@ -7,6 +7,8 @@ import PublicEntryShell from '../../../src/features/entry/PublicEntryShell.jsx';
 import { useAuthStore } from '../../../src/features/auth/authStore.js';
 import Stage3ReviewPage from '../../../src/features/stage3-review/Stage3ReviewPage.jsx';
 import '../../../src/index.css';
+import { observeReviewArrival } from '../review/arrivalObservations.js';
+observeReviewArrival();
 
 // Only this test entry imports these adapters. Nothing calls a real API or persists a mutation.
 const params = new window.URLSearchParams(window.location.search);

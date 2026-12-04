@@ -36,3 +36,17 @@ native top layer; Tab/ShiftTab/Escape, hủy không ghi và focus trở về ope
 Kiểm reduced-motion trong browser: đổi nội dung tức thời, không animation140ms.
 Fixture không thay native product có Auth/API thật hoặc nghiệm thu visual của user/Designer.
 Không dùng fixture/surface khác để vượt chặn Computer Use/browser policy.
+# Arrival S05 → S06 — bổ sung 04/12/2026
+
+Giữ các scenario review hiện hành. Query `arrival=1` mở launcher kiểm S06 độc lập;
+bấm `Chạy arrival S06` tạo one-use intent và REPLACE vào route product. Không giả
+readiness S05; dùng generation fixture3021 để kiểm toàn flow và gate generated.
+Direct/reload/Back vẫn tĩnh. Dùng `delay=slow` để kiểm snapshot load chậm;
+`scenario=long`, `warning`, `partial`, `readonly`, `locked`, `generating`, `n=1..4`
+để kiểm các trạng thái. Partial/error/locked không chờ scene.
+
+`script[data-arrival-observations]` là JSON snapshot DOM/computed styles tại các
+mốc thực, không thay timer. Kiểm scene0/chromeopacity1, trái5–5,36s, sweep7,1–8,9s,
+complete10s; nhấn Tab hoặc chọn câu/mã giữa scene phải settle trước khi xử lý.
+Các profile video product pending mặc định dùng DOM. Play/decode rejection được
+kiểm bằng unit lifecycle tests; không gọi DOM fallback là native MP4 acceptance.
