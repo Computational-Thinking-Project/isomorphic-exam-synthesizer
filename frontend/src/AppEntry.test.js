@@ -57,16 +57,68 @@ function LocationProbe() {
   return createElement('output', null, location.pathname + location.search + location.hash);
 }
 
-async function mount(t, path = '/', strict = false) {
+async function mount(t, path = '/', strict = false, flags) {
   const container = document.createElement('div');
   const root = createRoot(container);
   t.after(() => act(() => root.unmount()));
   const children = createElement(MemoryRouter, {
     initialEntries: [path], future: { v7_startTransition: true, v7_relativeSplatPath: true },
-  }, createElement(AppRoutes), createElement(LocationProbe));
+  }, createElement(AppRoutes, flags), createElement(LocationProbe));
   await act(async () => root.render(strict ? createElement(StrictMode, null, children) : children));
   return container;
 }
+
+test('Bank deep links and legacy URLs resolve outside the Dashboard shell', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const id = '10000000-0000-4000-8000-000000000001';
+  for (const [input, expected] of [
+    ['/dashboard?view=bank', '/bank'],
+    [`/dashboard?view=bank&bank_item_id=${id}`, `/bank?bank_item_id=${id}`],
+    [`/bank?bank_item_id=${id}`, `/bank?bank_item_id=${id}`],
+  ]) {
+    const container = await mount(t, input, false, { bankEnabled: true });
+    assert.equal(container.querySelector('output').textContent, expected);
+    assert.equal(container.querySelectorAll('main').length, 1);
+    assert.equal(container.querySelectorAll('header').length, 1);
+    assert.equal(container.querySelector('.entry-route-frame'), null);
+  }
+  assert.ok(requests.some(({ url }) => url === `/exam-bank/${id}`));
+});
+
+test('legacy Bank links stay on Dashboard when Bank is disabled', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const container = await mount(t, '/dashboard?view=bank', false, { bankEnabled: false });
+  assert.match(container.querySelector('output').textContent, /^\/dashboard(?:\?|$)/);
+  assert.equal(container.querySelector('h1').textContent, 'Thư viện đề');
+  assert.equal(requests.some(({ url }) => url === '/exam-bank'), false);
+});
+
+test('Bank login stores the requested item when starting OAuth', async (t) => {
+  ticketEnvironment(t);
+  const { readWorkspaceLoginTarget } = await import('./features/auth/workspaceLoginTarget.js');
+  window.sessionStorage = globalThis.sessionStorage;
+  t.after(() => { delete window.sessionStorage; });
+  const item = '10000000-0000-4000-8000-000000000001';
+  const target = `/bank?bank_item_id=${item}`;
+  const guest = await mount(t, target, false, { bankEnabled: true });
+  assert.equal(guest.querySelector('output').textContent, '/login');
+  assert.equal(requests.some(({ url }) => url.startsWith('/exam-bank')), false);
+  await click(guest.querySelector('[data-entry-cta]'));
+  assert.equal(readWorkspaceLoginTarget(), target);
+});
+
+test('OAuth callback opens the saved Bank deep link once', async (t) => {
+  ticketEnvironment(t);
+  const { readWorkspaceLoginTarget, saveWorkspaceLoginTarget } = await import('./features/auth/workspaceLoginTarget.js');
+  window.sessionStorage = globalThis.sessionStorage;
+  t.after(() => { delete window.sessionStorage; });
+  const target = '/bank?bank_item_id=10000000-0000-4000-8000-000000000001';
+  saveWorkspaceLoginTarget(target);
+  readSession = async () => ({ data: { session }, error: null });
+  const callback = await mount(t, '/login?code=fixture', false, { bankEnabled: true });
+  assert.equal(callback.querySelector('output').textContent, target);
+  assert.equal(readWorkspaceLoginTarget(), null);
+});
 
 async function click(node) {
   assert.ok(node, 'Expected an interactive element');

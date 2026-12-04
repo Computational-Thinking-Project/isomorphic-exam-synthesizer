@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { bankError, examBankClient, optionEntries, reuseRejectedWithoutWrite } from '../../services/examBankService.js';
-import { exportPath } from '../../sessionPaths.js';
+import { bankPath, exportPath } from '../../sessionPaths.js';
 import { reuseDestination } from './reuseDestination.js';
 import MathRenderer from '../../components/MathRenderer.jsx';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
@@ -22,7 +22,7 @@ const metadataLabels = { school: 'Trường', subject: 'Môn học', exam_type: 
   grade: 'Khối', semester: 'Học kỳ', academic_year: 'Năm học', exam_date: 'Ngày thi', duration_minutes: 'Thời lượng (phút)' };
 
 export default function BankPage({ client = examBankClient, makeKey = () => crypto.randomUUID(), accountScope = '', storage }) {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const bankId = params.get('bank_item_id') || '';
   const navigate = useNavigate();
   const [filters, setFilters] = useState({ page: 1, page_size: 20 });
@@ -57,15 +57,14 @@ export default function BankPage({ client = examBankClient, makeKey = () => cryp
     return () => { active = false; controller.abort(); };
   }, [bankId, client, refresh]);
   function select(id) {
-    setParams({ view: 'bank', ...(id ? { bank_item_id: id } : {}) });
+    navigate(bankPath(id));
     if (!id) pageHeading.current?.focus();
   }
-  return <main className="paper-ui min-h-screen bg-canvas p-8 text-ink">
-    <div className="mx-auto max-w-[1160px] space-y-5">
-      <nav aria-label="Thư viện"><Link to="/dashboard">Dashboard</Link> · <span>Bank</span></nav>
-      <h1 ref={pageHeading} tabIndex={-1} className="text-3xl font-bold">Ngân hàng đề đã duyệt</h1>
+  return <main className="paper-ui bg-canvas px-4 py-6 text-ink sm:px-8">
+    <div className="mx-auto max-w-[1160px] space-y-5 [overflow-wrap:anywhere]">
+      <h1 ref={pageHeading} tabIndex={-1} className="text-3xl font-bold">Ngân hàng đề</h1>
       <p>Đề gốc và các mã đã lưu theo từng lượt. Tên trùng nhau được phân biệt bằng ngày, metadata và định danh.</p>
-      <form className="grid grid-cols-3 gap-3 rounded-xl border border-line bg-surface p-4" onSubmit={(event) => {
+      <form className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3" onSubmit={(event) => {
         event.preventDefault(); setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
       }}>
         {fields.map(([key, label, type]) => <label key={key}>{label}<input className={inputClass}
@@ -77,13 +76,13 @@ export default function BankPage({ client = examBankClient, makeKey = () => cryp
           onChange={(event) => setForm({ ...form, generation_mode: event.target.value })}>
           <option value="">Tất cả</option><option value="ai_generation">Sinh bằng AI</option>
           <option value="shuffle_only">Chỉ hoán vị</option></select></label>
-        <div className="flex items-end gap-2"><button className={buttonClass}>Áp dụng bộ lọc</button>
+        <div className="flex flex-wrap items-end gap-2"><button className={buttonClass}>Áp dụng bộ lọc</button>
           <button type="button" className={buttonClass} onClick={() => {
             setForm({}); setFilters({ page: 1, page_size: 20 });
           }}>Xóa bộ lọc</button></div>
       </form>
       {listError && <p role="alert">{listError} <button className={buttonClass} onClick={() => setRefresh((v) => v + 1)}>Tải lại</button></p>}
-      {!list && !listError && <p role="status">Đang tải danh sách Bank…</p>}
+      {!list && !listError && <p role="status">Đang tải Ngân hàng đề…</p>}
       {list && <section aria-label="Các bộ đề" className="rounded-xl border border-line bg-surface p-4 space-y-3">
         {list.items.length === 0 && <p role="status">Không có bộ đề phù hợp.</p>}
         {list.items.map((item) => <article key={item.bank_item_id} className="border-b border-line py-3 break-words">
@@ -91,7 +90,7 @@ export default function BankPage({ client = examBankClient, makeKey = () => cryp
           <p>{item.created_at} · {item.version_count} mã · {item.metadata.subject ?? 'Chưa có môn học'} · {item.tags.join(', ')}</p>
           <p className="text-xs">ID: {item.bank_item_id}</p>
         </article>)}
-        <nav aria-label="Phân trang Bank" className="flex items-center gap-3">
+        <nav aria-label="Phân trang Ngân hàng đề" className="flex flex-wrap items-center gap-3">
           <button className={buttonClass} disabled={filters.page <= 1} onClick={() => setFilters({ ...filters, page: filters.page - 1 })}>Trang trước</button>
           <span>Trang {list.page} / {Math.max(1, Math.ceil(list.total / list.page_size))} · {list.total} bộ</span>
           <button className={buttonClass} disabled={filters.page * list.page_size >= list.total} onClick={() => setFilters({ ...filters, page: filters.page + 1 })}>Trang sau</button>
@@ -146,7 +145,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
     <p className="break-words">ID: {detail.bank_item_id} · {detail.created_at}</p>
     <dl className="grid grid-cols-2 gap-2">{Object.entries(detail.metadata).map(([key, value]) =>
       <div key={key} className="break-words"><dt>{metadataLabels[key] ?? key}</dt><dd>{value ?? 'Chưa có thông tin'}</dd></div>)}</dl>
-    <form className="flex items-end gap-3" onSubmit={(event) => { event.preventDefault(); if (uncertain) return;
+    <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(event) => { event.preventDefault(); if (uncertain) return;
       act(async (signal) => {
         const patch = {};
         if (name !== detail.display_name) patch.display_name = name;
@@ -174,7 +173,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
         <option key={v.version_id} value={v.version_id}>Mã {v.public_version_code} · lượt {v.session_id}</option>)}
       {source !== 'original' && !chosen && <option value={source}>Nguồn của yêu cầu đang kiểm tra · {source}</option>}
     </select></label>
-    <div className="max-h-[480px] overflow-auto space-y-3 border border-line p-3" aria-label="Nội dung nguồn">
+    <div className="space-y-3 border border-line p-3 [&_.katex-display]:overflow-x-auto" aria-label="Nội dung nguồn">
       {chosen?.questions.map((q) => <article key={q.question_no} className="whitespace-pre-wrap break-words">
         <h4 className="font-bold">Câu {q.question_no}</h4><MathRenderer content={q.content} />
         {optionEntries(q.options).map(([key, value]) => <div key={key}>{key}. <MathRenderer inline content={value} /></div>)}

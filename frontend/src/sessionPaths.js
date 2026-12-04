@@ -6,6 +6,11 @@ export const STAGE3_ROUTE = '/session/:sessionId/stage3';
 export const STAGE3_PREVIEW_ROUTE = '/session/:sessionId/stage3/preview';
 export const EXPORT_ROUTE = '/session/:sessionId/export';
 export const GRADING_ROUTE = '/session/:sessionId/grading';
+export const BANK_ROUTE = '/bank';
+
+export function bankPath(bankItemId) {
+  return bankItemId ? `${BANK_ROUTE}?bank_item_id=${encodeURIComponent(bankItemId)}` : BANK_ROUTE;
+}
 
 function buildSessionPath(route, sessionId) {
   return generatePath(route, { sessionId: encodeURIComponent(sessionId) });

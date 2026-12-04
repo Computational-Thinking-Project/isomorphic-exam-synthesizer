@@ -4,7 +4,7 @@ import Stage3PreviewPage from './Stage3PreviewPage.jsx';
 import { createFinalizeController } from './finalizeController.js';
 import { finalizeReceiptClient } from '../../services/finalizeReceiptService.js';
 import { useAuthStore } from '../auth/authStore.js';
-import { exportPath } from '../../sessionPaths.js';
+import { bankPath, exportPath } from '../../sessionPaths.js';
 import { sessionDestination } from '../dashboard/sessionDestination.js';
 
 const stayHere = () => {};
@@ -56,7 +56,7 @@ function RoundFinalization({ sessionId, client }) {
           </li>)}
         </ul>
         <div className="flex gap-4">
-          <Link to={`/dashboard?bank_item_id=${encodeURIComponent(receipt.bank_item_id)}`}
+          <Link to={bankPath(receipt.bank_item_id)}
             className="rounded-lg border border-line px-4 py-3">Về ngân hàng</Link>
           <Link to={exportPath(receipt.session_id)} className="rounded-lg bg-highlight text-white px-4 py-3">
             Xuất đề của lượt này

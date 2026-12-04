@@ -12,7 +12,7 @@ import { useAuthStore } from '../auth/authStore.js';
 ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
 const { default: BankPage } = await import('./BankPage.jsx');
-const { default: DashboardRoute } = await import('../dashboard/DashboardRoute.jsx');
+const { default: BankRoute } = await import('./BankRoute.jsx');
 const bank = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
 const session = '20000000-0000-4000-8000-000000000001';
@@ -29,7 +29,7 @@ async function mount(client, storage = memory()) {
   const container = document.createElement('div');
   const root = createRoot(container);
   await act(async () => root.render(React.createElement(StrictMode, null,
-    React.createElement(MemoryRouter, { initialEntries: [`/dashboard?bank_item_id=${bank}`] },
+    React.createElement(MemoryRouter, { initialEntries: [`/bank?bank_item_id=${bank}`] },
       React.createElement(BankPage, { client, storage, accountScope: 'teacher-a', makeKey: () => 'durable-key' }),
       React.createElement(Location)))));
   return { container, root, storage, close: () => act(async () => root.unmount()) };
@@ -242,7 +242,7 @@ test('denied sessionStorage getter is deferred until the guarded read', () => {
     else delete globalThis.sessionStorage;
   }
 });
-test('Dashboard account boundary drops displayed Bank content on account switch', async () => {
+test('Bank route drops displayed content on account switch', async () => {
   const container = document.createElement('div'); const root = createRoot(container);
   const client = { ...defaults(), detail: async () => {
     if (useAuthStore.getState().user?.id === 'a') return detail;
@@ -251,8 +251,8 @@ test('Dashboard account boundary drops displayed Bank content on account switch'
   try {
     useAuthStore.getState().setUser({ id: 'a' });
     await act(async () => root.render(React.createElement(MemoryRouter,
-      { initialEntries: [`/dashboard?bank_item_id=${bank}`] },
-      React.createElement(DashboardRoute, { bankEnabled: true, bankClient: client }))));
+      { initialEntries: [`/bank?bank_item_id=${bank}`] },
+      React.createElement(BankRoute, { client }))));
     assert.match(container.textContent, /Bộ đã lưu/);
     await act(async () => useAuthStore.getState().setUser({ id: 'b' }));
     assert.doesNotMatch(container.textContent, /Bộ đã lưu/);

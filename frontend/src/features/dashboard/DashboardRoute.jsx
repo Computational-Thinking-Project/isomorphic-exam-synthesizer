@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import BankPage from '../bank/BankPage.jsx';
+import { Navigate, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { createDraftRenameStore } from './draftRenameStore.js';
-import { stage1Path } from '../../sessionPaths.js';
+import { bankPath, stage1Path } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import DashboardPage from './DashboardPage.jsx';
 import { createSession, deleteSession, getSessionDetail, listSessions } from '../../services/sessions.js';
@@ -24,15 +23,14 @@ const deleteConflicts = {
   ERR_REVIEW_OPERATION_ACTIVE: 'Đang có thao tác duyệt câu, chưa thể xóa.',
 };
 
-export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true', bankClient } = {}) {
+export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' } = {}) {
   const [params] = useSearchParams();
-  const accountId = useAuthStore((state) => state.user?.id ?? '');
   const accountKey = useAuthStore(
     (state) => `${state.user?.id ?? ''}:${state.sessionVersion}`,
   );
 
   if (bankEnabled && (params.get('view') === 'bank' || params.has('bank_item_id'))) {
-    return <BankPage key={accountKey} accountScope={accountId} client={bankClient} />;
+    return <Navigate to={bankPath(params.get('bank_item_id'))} replace />;
   }
   return <DashboardContent key={`${accountKey}:${bankEnabled}`} accountKey={accountKey} bankEnabled={bankEnabled} />;
 }

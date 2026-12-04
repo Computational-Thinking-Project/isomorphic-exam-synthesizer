@@ -1,12 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import LoginView from './LoginView.jsx';
 import { getSupabase } from '../../services/supabase.js';
 import { useAuthStore } from './authStore.js';
 import { beginLibraryLogin, clearLibraryLogin } from '../entry/libraryArrivalIntent.js';
+import { readWorkspaceLoginTarget, saveWorkspaceLoginTarget, workspaceLoginTarget } from './workspaceLoginTarget.js';
 
-export default function LoginPage({ profileState }) {
+export default function LoginPage({ profileState, bankEnabled }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const entry = useOutletContext();
   const redirected = useRef(false);
   const [notice, setNotice] = useState('');
@@ -16,14 +18,18 @@ export default function LoginPage({ profileState }) {
   const [signOutError, setSignOutError] = useState('');
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
+  const requested = workspaceLoginTarget(location.state?.from, { bankEnabled });
 
   useLayoutEffect(() => {
     if (status !== 'authenticated' || !user) { redirected.current = false; return; }
     if (redirected.current) return;
     redirected.current = true;
-    entry?.prepareLibraryArrival?.();
-    navigate('/dashboard', { replace: true });
-  }, [status, user, navigate, entry]);
+    const destination = requested ?? workspaceLoginTarget(readWorkspaceLoginTarget(), { bankEnabled });
+    saveWorkspaceLoginTarget(null);
+    if (destination) entry?.cancelOAuth?.();
+    else entry?.prepareLibraryArrival?.();
+    navigate(destination ?? '/dashboard', { replace: true });
+  }, [status, user, navigate, entry, requested, bankEnabled]);
 
   const sessionNotice =
     status === 'checking'
@@ -41,6 +47,7 @@ export default function LoginPage({ profileState }) {
     setNoticeIsError(false);
     setIsSubmitting(true);
     setNotice('Đang chuyển đến Google…');
+    saveWorkspaceLoginTarget(requested);
     if (entry?.beginOAuth) entry.beginOAuth(event);
     else beginLibraryLogin(event);
 
@@ -54,6 +61,7 @@ export default function LoginPage({ profileState }) {
 
       if (error) throw error;
     } catch (cause) {
+      saveWorkspaceLoginTarget(null);
       clearLibraryLogin();
       entry?.cancelOAuth?.();
       setNoticeIsError(true);
@@ -75,6 +83,7 @@ export default function LoginPage({ profileState }) {
     setNotice('');
     setNoticeIsError(false);
     clearLibraryLogin();
+    saveWorkspaceLoginTarget(null);
     entry?.cancelOAuth?.();
 
     try {

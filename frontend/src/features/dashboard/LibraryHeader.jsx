@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FilePlus2, FolderOpen, HelpCircle, LogOut, Menu, Settings, ChartNoAxesCombined, X } from 'lucide-react';
 import UserAvatar from '../auth/UserAvatar.jsx';
+import { bankPath } from '../../sessionPaths.js';
 
 function LibraryDrawer({ onClose, onCreate, isCreating, onSignOut, isSigningOut, bankEnabled }) {
   const panelRef = useRef(null);
@@ -37,7 +38,7 @@ function LibraryDrawer({ onClose, onCreate, isCreating, onSignOut, isSigningOut,
         <button type="button" aria-current="page" onClick={onClose}><FolderOpen size={18} aria-hidden="true" />Thư viện đề</button>
         <button type="button" disabled={isCreating} onClick={(event) => { onClose(); onCreate(event); }}><FilePlus2 size={18} aria-hidden="true" />Tạo bộ đề mới</button>
         <Link to="/statistics" onClick={onClose}><ChartNoAxesCombined size={18} aria-hidden="true" />Thống kê sử dụng</Link>
-        {bankEnabled && <Link to="/dashboard?view=bank" onClick={onClose}><FolderOpen size={18} aria-hidden="true" />Bank</Link>}
+        {bankEnabled && <Link to={bankPath()} onClick={onClose}><FolderOpen size={18} aria-hidden="true" />Ngân hàng đề</Link>}
         <Link to="/settings" onClick={onClose}><Settings size={18} aria-hidden="true" />Cài đặt cá nhân</Link>
         <Link to="/help" state={{ fromDashboard: true }} onClick={onClose}><HelpCircle size={18} aria-hidden="true" />Trợ giúp</Link>
       </nav>

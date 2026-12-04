@@ -11,6 +11,7 @@ import ProtectedRoute from './features/auth/ProtectedRoute.jsx';
 import { useAuthStore } from './features/auth/authStore.js';
 import { useAuthProfile } from './features/auth/useAuthProfile.js';
 import DashboardRoute from './features/dashboard/DashboardRoute.jsx';
+import BankRoute from './features/bank/BankRoute.jsx';
 import StatisticsPage from './features/statistics/StatisticsPage.jsx';
 import SettingsPage from './features/settings/SettingsPage.jsx';
 import HelpPage from './features/help/HelpPage.jsx';
@@ -23,6 +24,7 @@ import {
   STAGE3_PREVIEW_ROUTE,
   EXPORT_ROUTE,
   GRADING_ROUTE,
+  BANK_ROUTE,
 } from './sessionPaths.js';
 import Stage3ReviewPage from './features/stage3-review/Stage3ReviewPage.jsx';
 import Stage3PreviewPage from './features/stage3-preview/Stage3PreviewPage.jsx';
@@ -45,16 +47,16 @@ export default function App() {
   );
 }
 
-export function AppRoutes() {
+export function AppRoutes({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' } = {}) {
   return (
     <Routes>
       <Route path="/help" element={<HelpPage />} />
-      <Route path="*" element={<SessionRoutes />} />
+      <Route path="*" element={<SessionRoutes bankEnabled={bankEnabled} />} />
     </Routes>
   );
 }
 
-function SessionRoutes() {
+function SessionRoutes({ bankEnabled }) {
   const path = useLocation().pathname;
   const isEntry = path === '/' || path === '/login' || path === '/dashboard' || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
   const [authMessage, setAuthMessage] = useState(null);
@@ -182,15 +184,16 @@ function SessionRoutes() {
       <Routes>
         <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
           <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
-          <Route path="/login" element={<LoginPage profileState={profileState} />} />
+          <Route path="/login" element={<LoginPage profileState={profileState} bankEnabled={bankEnabled} />} />
           <Route element={<ProtectedRoute profileState={profileState} />}>
-            <Route path="/dashboard" element={<DashboardRoute />} />
+            <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} />} />
             <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
             <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
           </Route>
         </Route>
 
         <Route element={<ProtectedRoute profileState={profileState} />}>
+          {bankEnabled && <Route path={BANK_ROUTE} element={<BankRoute />} />}
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
