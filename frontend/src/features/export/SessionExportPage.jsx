@@ -49,6 +49,8 @@ import {
   STUDENT_VISIBLE_FIELDS,
 } from './exportController.js';
 
+export const G5_CONFIGURED_EXPORT_ENABLED = false;
+
 const buttonClass =
   'inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-strong hover:bg-rail disabled:cursor-not-allowed disabled:opacity-50 transition-colors shadow-sm';
 const primaryButtonClass =
@@ -89,7 +91,10 @@ function defaultOpenDownload(url, filename) {
   link.click();
 }
 
-function buildCustomSummary(config, purpose) {
+function buildCustomSummary(config, purpose, configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED) {
+  if (!configuredExportEnabled) {
+    return 'Bố cục mặc định · Tùy chỉnh bản in & lọc tài liệu đang chờ G5 (I-EXT-05)';
+  }
   const headerCount = HEADER_VISIBLE_FIELDS.filter((f) => config.visible_fields.includes(f)).length;
   const headerLabel = headerCount === HEADER_VISIBLE_FIELDS.length
     ? 'Đầu đề: Đầy đủ (tất cả)'
@@ -138,6 +143,7 @@ export default function SessionExportPage({
   issueDownloadUrl = defaultIssueDownloadUrl,
   fetchAnswerKey = defaultFetchAnswerKey,
   openDownload = defaultOpenDownload,
+  configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
 }) {
   const { sessionId } = useParams();
   const accountKey = useAuthStore((state) => `${state.user?.id ?? ''}:${state.sessionVersion}`);
@@ -153,6 +159,7 @@ export default function SessionExportPage({
       issueDownloadUrl={issueDownloadUrl}
       fetchAnswerKey={fetchAnswerKey}
       openDownload={openDownload}
+      configuredExportEnabled={configuredExportEnabled}
     />
   );
 }
@@ -166,6 +173,7 @@ function SessionExportView({
   issueDownloadUrl,
   fetchAnswerKey,
   openDownload,
+  configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
 }) {
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
@@ -222,11 +230,12 @@ function SessionExportView({
 
   const hasBuiltPackage = state.phase === 'ready_to_download';
   const hasEffectiveConfig = Boolean(state.effectiveConfig);
+  const effectivePreviewConfig = configuredExportEnabled ? selectedConfig : DEFAULT_EXPORT_CONFIG;
   const isDraftDirty = hasBuiltPackage && (
     isOmrMode
-    || (hasEffectiveConfig
+    || (configuredExportEnabled && (hasEffectiveConfig
       ? !areExportConfigsEqual(selectedConfig, state.effectiveConfig)
-      : !areExportConfigsEqual(selectedConfig, DEFAULT_EXPORT_CONFIG))
+      : !areExportConfigsEqual(selectedConfig, DEFAULT_EXPORT_CONFIG)))
   );
 
   const resolvedAnswerKeyTarget = answerKeyTarget.startsWith('version:')
@@ -234,7 +243,7 @@ function SessionExportView({
     ? answerKeyTarget
     : 'original';
 
-  const selectedHeaderCount = HEADER_VISIBLE_FIELDS.filter((f) => selectedConfig.visible_fields.includes(f)).length;
+  const selectedHeaderCount = HEADER_VISIBLE_FIELDS.filter((f) => effectivePreviewConfig.visible_fields.includes(f)).length;
   const isAllHeadersSelected = selectedHeaderCount === HEADER_VISIBLE_FIELDS.length;
   const isNoHeadersSelected = selectedHeaderCount === 0;
 
@@ -504,7 +513,7 @@ function SessionExportView({
                         <span>Tùy chỉnh bản in &amp; tài liệu</span>
                       </div>
                       <p className="text-[11px] text-muted mt-0.5 truncate">
-                        {buildCustomSummary(selectedConfig, purpose)}
+                        {buildCustomSummary(selectedConfig, purpose, configuredExportEnabled)}
                       </p>
                     </div>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-highlight shrink-0">
@@ -515,6 +524,19 @@ function SessionExportView({
 
                   {customOpen && (
                     <div className="border-t border-line p-4 space-y-5 bg-canvas/30">
+                      {!configuredExportEnabled && (
+                        <div
+                          data-testid="g5-config-lock-notice"
+                          role="status"
+                          className="rounded-xl border border-accent-border bg-accent-soft p-3 text-xs text-accent-ink flex items-start gap-2.5"
+                        >
+                          <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                          <p>
+                            Tùy chỉnh đầu đề PDF, khung thí sinh, bảng ô điền và lọc tài liệu đang chờ backend <strong>G5 (I-EXT-05)</strong>. Hiện tại nút xuất đề chạy theo gói mặc định (không gửi body) để tương thích 100% với máy chủ trên <code>dev</code>.
+                          </p>
+                        </div>
+                      )}
+
                       {/* Header Toggles + Quick Buttons */}
                       <div className="space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -528,8 +550,9 @@ function SessionExportView({
                             <button
                               type="button"
                               data-testid="preset-select-all"
+                              disabled={!configuredExportEnabled}
                               onClick={handleSelectAllHeaders}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                                 isAllHeadersSelected ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
                               }`}
                             >
@@ -539,8 +562,9 @@ function SessionExportView({
                             <button
                               type="button"
                               data-testid="preset-clear-all"
+                              disabled={!configuredExportEnabled}
                               onClick={handleClearAllHeaders}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                                 isNoHeadersSelected ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
                               }`}
                             >
@@ -552,22 +576,25 @@ function SessionExportView({
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                           {HEADER_FIELD_OPTIONS.map((field) => {
-                            const isChecked = selectedConfig.visible_fields.includes(field.id);
+                            const isChecked = (configuredExportEnabled ? selectedConfig.visible_fields : DEFAULT_EXPORT_CONFIG.visible_fields).includes(field.id);
                             return (
                               <label
                                 key={field.id}
-                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 cursor-pointer transition-colors ${
-                                  isChecked
-                                    ? 'border-highlight bg-surface text-strong'
-                                    : 'border-line bg-surface/70 text-ink hover:bg-rail'
+                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
+                                  !configuredExportEnabled
+                                    ? 'border-line bg-surface/40 text-muted opacity-65 cursor-not-allowed'
+                                    : isChecked
+                                      ? 'border-highlight bg-surface text-strong cursor-pointer'
+                                      : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
                                 }`}
                               >
                                 <input
                                   type="checkbox"
                                   data-testid={`toggle-field-${field.id}`}
+                                  disabled={!configuredExportEnabled}
                                   checked={isChecked}
                                   onChange={() => handleToggleVisibleField(field.id)}
-                                  className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5"
+                                  className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 disabled:cursor-not-allowed"
                                 />
                                 <span className="font-medium truncate">{field.label}</span>
                               </label>
@@ -588,12 +615,13 @@ function SessionExportView({
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                           {STUDENT_FIELD_OPTIONS.map((field) => {
-                            const isChecked = !isOmrMode && selectedConfig.visible_fields.includes(field.id);
+                            const isChecked = !isOmrMode && (configuredExportEnabled ? selectedConfig.visible_fields : DEFAULT_EXPORT_CONFIG.visible_fields).includes(field.id);
+                            const fieldDisabled = !configuredExportEnabled || isOmrMode;
                             return (
                               <label
                                 key={field.id}
                                 className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
-                                  isOmrMode
+                                  fieldDisabled
                                     ? 'border-line bg-surface/40 text-muted opacity-60 cursor-not-allowed'
                                     : isChecked
                                       ? 'border-highlight bg-surface text-strong cursor-pointer'
@@ -603,7 +631,7 @@ function SessionExportView({
                                 <input
                                   type="checkbox"
                                   data-testid={`toggle-field-${field.id}`}
-                                  disabled={isOmrMode}
+                                  disabled={fieldDisabled}
                                   checked={isChecked}
                                   onChange={() => handleToggleVisibleField(field.id)}
                                   className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 disabled:cursor-not-allowed"
@@ -627,7 +655,7 @@ function SessionExportView({
                         </div>
                         <label
                           className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                            isOmrMode
+                            !configuredExportEnabled || isOmrMode
                               ? 'border-line bg-surface/40 text-muted opacity-60 cursor-not-allowed'
                               : selectedConfig.answer_sheet === 'written_boxes'
                                 ? 'border-highlight bg-surface text-strong cursor-pointer'
@@ -637,8 +665,8 @@ function SessionExportView({
                           <input
                             type="checkbox"
                             data-testid="toggle-written-boxes"
-                            disabled={isOmrMode}
-                            checked={!isOmrMode && selectedConfig.answer_sheet === 'written_boxes'}
+                            disabled={!configuredExportEnabled || isOmrMode}
+                            checked={configuredExportEnabled && !isOmrMode && selectedConfig.answer_sheet === 'written_boxes'}
                             onChange={(e) => controller.setConfig({
                               answer_sheet: e.target.checked ? 'written_boxes' : 'none',
                             })}
@@ -759,7 +787,11 @@ function SessionExportView({
                     {isOmrMode && omrPreviewTab === 'sheet' ? (
                       <OmrSheetPreview detail={state.detail} />
                     ) : (
-                      <ExamPdfPreview detail={state.detail} config={selectedConfig} purpose={purpose} />
+                      <ExamPdfPreview
+                        detail={state.detail}
+                        config={configuredExportEnabled ? selectedConfig : DEFAULT_EXPORT_CONFIG}
+                        purpose={purpose}
+                      />
                     )}
                   </div>
                 </div>
@@ -886,7 +918,7 @@ function SessionExportView({
                       type="button"
                       data-testid="primary-export-btn"
                       disabled={isBusy || isOmrMode}
-                      onClick={() => void controller.startExport()}
+                      onClick={() => void controller.startExport(configuredExportEnabled ? undefined : null)}
                       className={primaryButtonClass}
                     >
                       {state.busyAction === 'export' ? (
@@ -1205,6 +1237,18 @@ function SessionExportView({
 
                 {otherFormatsOpen && (
                   <div className="border-t border-line p-4 space-y-3 bg-surface/60">
+                    {!configuredExportEnabled && (
+                      <div
+                        data-testid="g5-other-formats-lock-notice"
+                        role="status"
+                        className="rounded-xl border border-accent-border bg-accent-soft p-3 text-xs text-accent-ink flex items-start gap-2.5"
+                      >
+                        <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                        <p>
+                          Xuất gói riêng <code>.tex</code>/<code>.md</code> theo cấu hình và tải bảng đáp án riêng (<code>GET /answer-key</code>) đang chờ hoàn tất backend <strong>G5 (I-EXT-05)</strong>. Sau khi bấm <strong>Tải gói PDF in ấn (ZIP)</strong> ở trên, thầy cô vẫn tải được từng file <code>.tex</code> / <code>.md</code> lẻ ngay tại mục <strong>Định dạng tài liệu</strong>.
+                        </p>
+                      </div>
+                    )}
                     <p className="text-[11px] text-muted">
                       Mã nguồn XeLaTeX (<code>.tex</code>) và Markdown (<code>.md</code>) giữ bố cục chuẩn MVP để thầy cô tự biên tập; bảng đáp án CSV / JSON tải riêng theo đúng contract <code>original</code> / <code>version</code>.
                     </p>
@@ -1216,9 +1260,9 @@ function SessionExportView({
                         id="answer-key-target-select"
                         data-testid="answer-key-target-select"
                         value={resolvedAnswerKeyTarget}
-                        disabled={state.answerKeyBusy}
+                        disabled={!configuredExportEnabled || state.answerKeyBusy}
                         onChange={(e) => setAnswerKeyTarget(e.target.value)}
-                        className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs text-strong"
+                        className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs text-strong disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <option value="original">Đề gốc (target=original)</option>
                         {versionEntries.map((entry) => (
@@ -1241,9 +1285,9 @@ function SessionExportView({
                       <button
                         type="button"
                         data-testid="export-other-tex"
-                        disabled={isBusy}
+                        disabled={!configuredExportEnabled || isBusy}
                         onClick={() => void controller.startOtherFormatExport('tex')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 transition-colors shadow-sm"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                       >
                         <FileText className="w-3.5 h-3.5 text-highlight" />
                         <span>Tải mã nguồn XeLaTeX (.tex)</span>
@@ -1251,9 +1295,9 @@ function SessionExportView({
                       <button
                         type="button"
                         data-testid="export-other-md"
-                        disabled={isBusy}
+                        disabled={!configuredExportEnabled || isBusy}
                         onClick={() => void controller.startOtherFormatExport('md')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 transition-colors shadow-sm"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                       >
                         <FileText className="w-3.5 h-3.5 text-highlight" />
                         <span>Tải văn bản Markdown (.md)</span>
@@ -1261,9 +1305,9 @@ function SessionExportView({
                       <button
                         type="button"
                         data-testid="download-answer-key-csv"
-                        disabled={state.answerKeyBusy}
+                        disabled={!configuredExportEnabled || state.answerKeyBusy}
                         onClick={() => handleDownloadAnswerKey('csv')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 transition-colors shadow-sm"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                       >
                         {state.answerKeyBusy ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1275,9 +1319,9 @@ function SessionExportView({
                       <button
                         type="button"
                         data-testid="download-answer-key-json"
-                        disabled={state.answerKeyBusy}
+                        disabled={!configuredExportEnabled || state.answerKeyBusy}
                         onClick={() => handleDownloadAnswerKey('json')}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 transition-colors shadow-sm"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                       >
                         {state.answerKeyBusy ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />

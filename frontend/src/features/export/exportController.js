@@ -718,8 +718,18 @@ export function createExportController({
     },
 
     async startExport(customConfig) {
-      const configToUse = customConfig === null ? undefined : (customConfig || state.selectedConfig);
-      await executeExport(configToUse);
+      if (customConfig === null) {
+        await executeExport(undefined);
+        return;
+      }
+      if (customConfig !== undefined) {
+        await executeExport(customConfig);
+        return;
+      }
+      // F116-11 / I-EXT-05: Unmodified default config MUST send no body so backend
+      // resolves default identity (legacy_default / ext_default) and works on dev before G5.
+      const isDefault = areExportConfigsEqual(state.selectedConfig, DEFAULT_EXPORT_CONFIG);
+      await executeExport(isDefault ? undefined : state.selectedConfig);
     },
 
     async replayExport() {
@@ -743,7 +753,8 @@ export function createExportController({
         await executeExport(state.effectiveConfig || state.selectedConfig);
         return;
       }
-      await executeExport(state.selectedConfig);
+      const isDefault = areExportConfigsEqual(state.selectedConfig, DEFAULT_EXPORT_CONFIG);
+      await executeExport(isDefault ? undefined : state.selectedConfig);
     },
 
     async startOtherFormatExport(format) {

@@ -323,9 +323,8 @@ test('SessionExportPage chạy trọn luồng qua exportService mặc định v�
       'POST /sessions/s1/export/download-url',
     ],
   );
-  assert.deepEqual(JSON.parse(requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export').data), {
-    config: DEFAULT_EXPORT_CONFIG,
-  });
+  // F116-11: lần xuất mặc định gửi no-body (undefined) để chạy trực tiếp với dev hiện tại trước G5
+  assert.equal(requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export').data, undefined);
   const downloadReq = requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export/download-url');
   assert.equal(downloadReq.data, undefined);
   assert.deepEqual(opened, [{
@@ -500,10 +499,11 @@ test('SessionExportPage shows a recoverable document listing failure', async () 
   await view.unmount();
 });
 
-test('SessionExportPage: mở Tùy chỉnh, test Chọn tất cả / Bỏ chọn nhanh, khóa documents theo G5 và khung written_boxes động theo số câu (10, 13, 20, 50)', async () => {
+test('SessionExportPage: mở Tùy chỉnh (G5 enabled), test Chọn tất cả / Bỏ chọn nhanh, khóa documents theo G5 và khung written_boxes động theo số câu (10, 13, 20, 50)', async () => {
   for (const qCount of [10, 13, 20, 50]) {
     let exportedConfig = null;
     const view = await mountExportPage({
+      configuredExportEnabled: true,
       loadSession: async () => ({
         id: `s-q${qCount}`,
         title: `Đề ${qCount} câu`,
@@ -640,12 +640,13 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
   await view.unmount();
 });
 
-test('SessionExportPage: mở Tải định dạng khác hỗ trợ xuất .tex/.md và tải bảng đáp án CSV/JSON theo contract original/version (F116-02)', async () => {
+test('SessionExportPage: mở Tải định dạng khác (G5 enabled) hỗ trợ xuất .tex/.md và tải bảng đáp án CSV/JSON theo contract original/version (F116-02)', async () => {
   const opened = [];
   const answerKeyCalls = [];
   const exportedConfigs = [];
 
   const view = await mountExportPage({
+    configuredExportEnabled: true,
     loadSession: async () => ({
       id: 's1',
       title: 'Đề Hóa 12',
@@ -831,6 +832,7 @@ test('SessionExportPage F116-10: gói A ready -> tạo gói B thất bại 422 -
   let failAttempt = true;
 
   const view = await mountExportPage({
+    configuredExportEnabled: true,
     loadSession: async () => ({
       id: 's-retry',
       title: 'Đề Hóa 12',
@@ -899,6 +901,7 @@ test('SessionExportPage F116-10: gói A ready -> tạo gói B thất bại 422 -
 test('SessionExportPage F116-04: phân biệt cấu hình nháp (draft) với effective_config của gói đã tạo và cho phép tạo gói mới', async () => {
   const triggerCalls = [];
   const view = await mountExportPage({
+    configuredExportEnabled: true,
     loadSession: async () => ({
       id: 's_draft',
       title: 'Đề Toán 12',
@@ -958,6 +961,64 @@ test('SessionExportPage F116-04: phân biệt cấu hình nháp (draft) với ef
   assert.equal(view.container.querySelector('[data-testid="draft-differs-banner"]'), null);
   assert.ok(view.container.querySelector('[data-testid="ready-package-card"]').textContent.includes('exam_new_boxes.zip'));
   assert.ok(view.container.querySelector('[data-testid="ready-package-card"]').textContent.includes('có bảng ô điền A/B/C/D'));
+
+  await view.unmount();
+});
+
+test('SessionExportPage F116-11 (mặc định trước G5): gửi no-body khi bấm xuất chính và tạm khóa điều khiển G5', async () => {
+  const seenConfigs = [];
+  const view = await mountExportPage({
+    loadSession: async () => ({
+      id: 's-pre-g5',
+      title: 'Đề chuẩn trước G5',
+      question_count: 15,
+      public_version_codes: ['101', '102'],
+      versions: [{ version_id: 'ver-101', public_version_code: '101' }],
+      status: 'approved',
+    }),
+    getStatus: async () => ({ status: 'idle' }),
+    triggerExport: async (sessionId, config, options) => {
+      seenConfigs.push({ sessionId, config, hasSignal: Boolean(options?.signal) });
+      return { status: 'ready', filename: 'exam_bundle_pre_g5.zip' };
+    },
+  });
+
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  // Mở panel Tùy chỉnh: các nút phụ thuộc G5 phải bị khóa kèm thông báo
+  await act(async () => {
+    view.container.querySelector('[data-testid="toggle-custom-panel"]').click();
+    await Promise.resolve();
+  });
+  assert.ok(view.container.querySelector('[data-testid="g5-config-lock-notice"]'));
+  assert.ok(view.container.querySelector('[data-testid="preset-select-all"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="preset-clear-all"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="toggle-field-title"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="toggle-written-boxes"]').getAttribute('disabled') !== null);
+
+  // Mở ngăn Tải định dạng khác: các route G5 (.tex/.md config, /answer-key) phải bị khóa kèm thông báo
+  await act(async () => {
+    view.container.querySelector('[data-testid="toggle-other-formats"]').click();
+    await Promise.resolve();
+  });
+  assert.ok(view.container.querySelector('[data-testid="g5-other-formats-lock-notice"]'));
+  assert.ok(view.container.querySelector('[data-testid="export-other-tex"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="export-other-md"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="download-answer-key-csv"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="download-answer-key-json"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="answer-key-target-select"]').getAttribute('disabled') !== null);
+
+  // Bấm nút xuất chính: truyền triggerExport(sessionId, undefined, { signal }) (no body)
+  await act(async () => {
+    view.container.querySelector('[data-testid="primary-export-btn"]').click();
+    await Promise.resolve();
+  });
+  assert.equal(seenConfigs.length, 1);
+  assert.equal(seenConfigs[0].config, undefined);
+  assert.equal(seenConfigs[0].hasSignal, true);
+  assert.ok(view.container.querySelector('[data-testid="ready-package-card"]').textContent.includes('exam_bundle_pre_g5.zip'));
 
   await view.unmount();
 });

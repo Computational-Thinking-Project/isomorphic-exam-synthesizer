@@ -426,3 +426,30 @@ test('F116-03 & F116-02: listExportFiles/downloadExportFile truyền packaging_k
     /Thiếu mã phiên bản/,
   );
 });
+
+test('F116-12: triggerExport và issueDownloadUrl dùng chữ ký cố định không đoán key signal/timeout', async () => {
+  const seenPosts = [];
+  api.defaults.adapter = async (config) => {
+    seenPosts.push({ url: config.url, data: config.data, signal: config.signal, timeout: config.timeout });
+    if (config.url.endsWith('/download-url')) {
+      return response(config, {
+        url: 'https://storage.example.test/fixed-sig.zip',
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        expires_in: 3600,
+        filename: 'fixed-sig.zip',
+      });
+    }
+    return response(config, readyPayload, 200);
+  };
+
+  const ac = new AbortController();
+  await triggerExport('s1', { signal: 'x', timeout: 99 }, { signal: ac.signal, timeout: 12345 });
+  assert.deepEqual(JSON.parse(seenPosts[0].data), { config: { signal: 'x', timeout: 99 } });
+  assert.equal(seenPosts[0].signal, ac.signal);
+  assert.equal(seenPosts[0].timeout, 12345);
+
+  const grant = await issueDownloadUrl('s1', { packagingKey: 'pkg_fixed', signal: ac.signal });
+  assert.deepEqual(JSON.parse(seenPosts[1].data), { packaging_key: 'pkg_fixed' });
+  assert.equal(seenPosts[1].signal, ac.signal);
+  assert.equal(grant.filename, 'fixed-sig.zip');
+});

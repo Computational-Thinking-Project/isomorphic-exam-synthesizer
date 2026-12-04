@@ -62,32 +62,11 @@ export async function getExportStatus(sessionId, options = {}) {
   return result;
 }
 
-export async function triggerExport(sessionId, configOrOptions, maybeOptions) {
-  let config = undefined;
-  let options;
-
-  if (configOrOptions === undefined || configOrOptions === null) {
-    options = isPlainObject(maybeOptions) ? maybeOptions : {};
-  } else if (
-    configOrOptions.visible_fields
-    || configOrOptions.answer_sheet
-    || configOrOptions.formats
-    || configOrOptions.documents
-  ) {
-    config = configOrOptions;
-    options = isPlainObject(maybeOptions) ? maybeOptions : {};
-  } else if (configOrOptions.signal || configOrOptions.timeout) {
-    options = configOrOptions;
-  } else if (isPlainObject(configOrOptions) && Object.keys(configOrOptions).length > 0) {
-    config = configOrOptions;
-    options = isPlainObject(maybeOptions) ? maybeOptions : {};
-  } else {
-    options = isPlainObject(maybeOptions) ? maybeOptions : {};
-  }
-
+export async function triggerExport(sessionId, config = undefined, options = {}) {
   const encodedId = encodeSessionId(sessionId);
-  const { signal, timeout = EXPORT_POST_TIMEOUT_MS } = options;
-  const body = config ? { config } : undefined;
+  const safeOptions = isPlainObject(options) ? options : {};
+  const { signal, timeout = EXPORT_POST_TIMEOUT_MS } = safeOptions;
+  const body = config !== undefined && config !== null ? { config } : undefined;
 
   const { data } = await api.post(`/sessions/${encodedId}/export`, body, {
     signal,
@@ -116,20 +95,11 @@ export async function triggerExport(sessionId, configOrOptions, maybeOptions) {
   return result;
 }
 
-export async function issueDownloadUrl(sessionId, optionsOrPackagingKey = {}, maybeOptions = {}) {
-  let packagingKey = null;
-  let options = {};
-
-  if (typeof optionsOrPackagingKey === 'string') {
-    packagingKey = optionsOrPackagingKey;
-    options = maybeOptions;
-  } else if (isPlainObject(optionsOrPackagingKey)) {
-    packagingKey = optionsOrPackagingKey.packagingKey || optionsOrPackagingKey.packaging_key || null;
-    options = optionsOrPackagingKey;
-  }
-
+export async function issueDownloadUrl(sessionId, options = {}) {
   const encodedId = encodeSessionId(sessionId);
-  const { signal } = options;
+  const safeOptions = isPlainObject(options) ? options : {};
+  const packagingKey = safeOptions.packagingKey || safeOptions.packaging_key || null;
+  const { signal } = safeOptions;
   const body = packagingKey ? { packaging_key: packagingKey } : undefined;
 
   const { data } = await api.post(`/sessions/${encodedId}/export/download-url`, body, {

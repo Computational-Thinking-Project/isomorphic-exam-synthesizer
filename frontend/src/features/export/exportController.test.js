@@ -814,3 +814,34 @@ test('F116-10: gói A đã ready -> tạo gói B timeout 504 -> refreshStatus đ
   assert.equal(statusCalls[1], 'pkg_B');
   assert.equal(controller.getSnapshot().phase, 'ready_to_download');
 });
+
+test('F116-11: startExport và replayExport mặc định gửi no-body (undefined) khi chưa chỉnh khác DEFAULT_EXPORT_CONFIG', async () => {
+  const triggerCalls = [];
+  const { controller } = setup({
+    getStatus: async () => ({ state: 'idle' }),
+    triggerExport: async (id, config) => {
+      triggerCalls.push({ id, config });
+      if (triggerCalls.length === 2) {
+        throw { response: { status: 422, data: { error_code: 'ERR_EXPORT_BUILD_FAILED' } } };
+      }
+      return { state: 'ready', filename: 'exam_default.zip' };
+    },
+  });
+
+  await controller.load('s1');
+
+  // Lần export đầu với DEFAULT_EXPORT_CONFIG -> PHẢI gửi undefined (no-body)
+  await controller.startExport();
+  assert.equal(triggerCalls[0].config, undefined);
+
+  // Mô phỏng fail ở lần export no-body khi không có identityKind từ backend
+  await controller.startExport();
+  assert.equal(controller.getSnapshot().phase, 'failed');
+  await controller.replayExport();
+  assert.equal(triggerCalls[2].config, undefined);
+
+  // Khi người dùng thực sự đổi khác mặc định -> gửi config tùy chỉnh
+  controller.setConfig({ answer_sheet: 'written_boxes' });
+  await controller.startExport();
+  assert.equal(triggerCalls[3].config?.answer_sheet, 'written_boxes');
+});
