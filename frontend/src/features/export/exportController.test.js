@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  areExportConfigsEqual,
   createExportController,
   DEFAULT_EXPORT_CONFIG,
   formatExportError,
@@ -510,11 +511,12 @@ test('downloadAnswerKey gọi fetchAnswerKey và kích hoạt tải file CSV / J
   assert.match(calls.open[0].url, /^data:text\/csv/);
   assert.equal(calls.open[0].filename, 'answer_key_s1_v_v101.csv');
 
-  // Tải JSON
-  await controller.downloadAnswerKey({ target: 'session', format: 'json' });
+  // Tải JSON theo original (F116-02)
+  await controller.downloadAnswerKey({ target: 'original', format: 'json' });
+  assert.equal(calls.answerKey[1].target, 'original');
   assert.equal(calls.answerKey[1].format, 'json');
   assert.match(calls.open[1].url, /^data:application\/json/);
-  assert.equal(calls.open[1].filename, 'answer_key_s1_session.json');
+  assert.equal(calls.open[1].filename, 'answer_key_s1_original.json');
 });
 
 test('mapping đầy đủ các mã lỗi nghiệp vụ EXT-03', () => {
@@ -615,4 +617,70 @@ test('F135-06: setPurpose(omr/standard), setDocuments và startOtherFormatExport
   // Tải định dạng khác (.tex / .md) chỉ gửi formats để không vi phạm non-PDF guard
   await controller.startOtherFormatExport('tex');
   assert.deepEqual(rawExports[0].config, { formats: ['tex'] });
+});
+
+test('F116-06 & F116-04: downloadAnswerKey không ngắt polling đang preparing và areExportConfigsEqual so sánh chuẩn', async () => {
+  let pollCount = 0;
+  let scheduledTick = null;
+  let clearedTimers = 0;
+
+  const { controller, calls } = setup({
+    triggerExport: async () => ({ state: 'preparing', packaging_key: 'pkg_poll_1' }),
+    getStatus: async () => {
+      pollCount += 1;
+      if (pollCount === 1) return { state: 'idle' };
+      return {
+        state: 'ready',
+        filename: 'exam_poll_done.zip',
+        packaging_key: 'pkg_poll_1',
+        identity_kind: 'configured',
+        effective_config: DEFAULT_EXPORT_CONFIG,
+      };
+    },
+    fetchAnswerKey: async (id, opts) => {
+      calls.answerKey.push({ id, ...opts });
+      return 'ma_de,cau,dap_an\nDE_GOC,1,A';
+    },
+    scheduleTimer: (fn) => {
+      scheduledTick = fn;
+      return 101;
+    },
+    clearTimer: () => {
+      clearedTimers += 1;
+    },
+  });
+
+  await controller.load('s1');
+  await controller.startExport();
+  assert.equal(controller.getSnapshot().phase, 'preparing');
+  assert.equal(typeof scheduledTick, 'function');
+
+  // Tải đáp án riêng trong lúc đang preparing: KHÔNG được clearTimer hay dừng polling
+  const clearedBefore = clearedTimers;
+  await controller.downloadAnswerKey({ target: 'original', format: 'csv' });
+  assert.equal(clearedTimers, clearedBefore);
+  assert.equal(controller.getSnapshot().phase, 'preparing');
+  assert.equal(controller.getSnapshot().answerKeyBusy, false);
+  assert.equal(calls.open.length, 1);
+
+  // Tick polling kế tiếp vẫn chạy và hoàn tất ready_to_download
+  await scheduledTick();
+  assert.equal(controller.getSnapshot().phase, 'ready_to_download');
+  assert.equal(controller.getSnapshot().artifact.filename, 'exam_poll_done.zip');
+
+  // F116-04: areExportConfigsEqual không phụ thuộc thứ tự mảng
+  assert.equal(
+    areExportConfigsEqual(
+      { visible_fields: ['school', 'title'], answer_sheet: 'written_boxes', formats: ['pdf'] },
+      { visible_fields: ['title', 'school'], answer_sheet: 'written_boxes', formats: ['pdf'] },
+    ),
+    true,
+  );
+  assert.equal(
+    areExportConfigsEqual(
+      { visible_fields: ['school', 'title'], answer_sheet: 'written_boxes', formats: ['pdf'] },
+      { visible_fields: ['title'], answer_sheet: 'written_boxes', formats: ['pdf'] },
+    ),
+    false,
+  );
 });

@@ -64,24 +64,25 @@ export async function getExportStatus(sessionId, options = {}) {
 
 export async function triggerExport(sessionId, configOrOptions, maybeOptions) {
   let config = undefined;
-  let options = {};
+  let options;
 
-  if (
-    configOrOptions
-    && (
-      configOrOptions.visible_fields
-      || configOrOptions.answer_sheet
-      || configOrOptions.formats
-      || configOrOptions.documents
-    )
+  if (configOrOptions === undefined || configOrOptions === null) {
+    options = isPlainObject(maybeOptions) ? maybeOptions : {};
+  } else if (
+    configOrOptions.visible_fields
+    || configOrOptions.answer_sheet
+    || configOrOptions.formats
+    || configOrOptions.documents
   ) {
     config = configOrOptions;
-    options = maybeOptions || {};
-  } else if (configOrOptions && (configOrOptions.signal || configOrOptions.timeout)) {
+    options = isPlainObject(maybeOptions) ? maybeOptions : {};
+  } else if (configOrOptions.signal || configOrOptions.timeout) {
     options = configOrOptions;
   } else if (isPlainObject(configOrOptions) && Object.keys(configOrOptions).length > 0) {
     config = configOrOptions;
-    options = maybeOptions || {};
+    options = isPlainObject(maybeOptions) ? maybeOptions : {};
+  } else {
+    options = isPlainObject(maybeOptions) ? maybeOptions : {};
   }
 
   const encodedId = encodeSessionId(sessionId);
@@ -158,9 +159,13 @@ export async function issueDownloadUrl(sessionId, optionsOrPackagingKey = {}, ma
   };
 }
 
-export async function listExportFiles(sessionId, format, { signal } = {}) {
+export async function listExportFiles(sessionId, format, { packagingKey, signal } = {}) {
+  const params = { format };
+  if (packagingKey) {
+    params.packaging_key = packagingKey;
+  }
   const { data } = await api.get(`/sessions/${encodeSessionId(sessionId)}/export/files`, {
-    params: { format }, signal, headers: NO_STORE_HEADERS,
+    params, signal, headers: NO_STORE_HEADERS,
   });
   if (!Array.isArray(data.files) || data.files.some((file) =>
     typeof file.filename !== 'string' || !file.filename.endsWith('.' + format)
@@ -170,18 +175,29 @@ export async function listExportFiles(sessionId, format, { signal } = {}) {
   return data.files;
 }
 
-export async function downloadExportFile(sessionId, format, filename, { signal } = {}) {
+export async function downloadExportFile(sessionId, format, filename, { packagingKey, signal } = {}) {
+  const params = { format, filename };
+  if (packagingKey) {
+    params.packaging_key = packagingKey;
+  }
   const { data } = await api.get(`/sessions/${encodeSessionId(sessionId)}/export/files`, {
-    params: { format, filename }, signal, headers: NO_STORE_HEADERS, responseType: 'blob',
+    params, signal, headers: NO_STORE_HEADERS, responseType: 'blob',
   });
   return data;
 }
 
 export async function fetchAnswerKey(sessionId, { target = 'original', versionId, format = 'json', signal } = {}) {
+  if (target !== 'original' && target !== 'version') {
+    throw new Error('Mục tiêu tải đáp án không hợp lệ (chỉ hỗ trợ original hoặc version).');
+  }
+  if (target === 'version' && (typeof versionId !== 'string' || versionId.trim() === '')) {
+    throw new Error('Thiếu mã phiên bản (version_id) để tải đáp án.');
+  }
+
   const encodedId = encodeSessionId(sessionId);
   const params = new URLSearchParams();
-  if (target) params.set('target', target);
-  if (versionId) params.set('version_id', versionId);
+  params.set('target', target);
+  if (target === 'version' && versionId) params.set('version_id', versionId.trim());
   if (format) params.set('format', format);
 
   const query = params.toString() ? `?${params.toString()}` : '';

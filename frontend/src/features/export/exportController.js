@@ -37,6 +37,39 @@ function cloneDefaultConfig() {
   };
 }
 
+function normalizeConfigForCompare(config) {
+  const visibleFields = Array.isArray(config?.visible_fields)
+    ? Array.from(new Set(config.visible_fields.filter((v) => typeof v === 'string'))).sort()
+    : [];
+  const answerSheet = typeof config?.answer_sheet === 'string' && config.answer_sheet
+    ? config.answer_sheet
+    : 'none';
+  const formats = Array.isArray(config?.formats) && config.formats.length > 0
+    ? Array.from(new Set(config.formats.filter((v) => typeof v === 'string'))).sort()
+    : ['pdf'];
+  return { visibleFields, answerSheet, formats };
+}
+
+/**
+ * Compare two ExportConfig objects ignoring array ordering differences.
+ */
+export function areExportConfigsEqual(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  const na = normalizeConfigForCompare(a);
+  const nb = normalizeConfigForCompare(b);
+  if (na.answerSheet !== nb.answerSheet) return false;
+  if (na.visibleFields.length !== nb.visibleFields.length) return false;
+  if (na.formats.length !== nb.formats.length) return false;
+  for (let i = 0; i < na.visibleFields.length; i += 1) {
+    if (na.visibleFields[i] !== nb.visibleFields[i]) return false;
+  }
+  for (let i = 0; i < na.formats.length; i += 1) {
+    if (na.formats[i] !== nb.formats[i]) return false;
+  }
+  return true;
+}
+
 export function makeStorageKey(accountKey, sessionId) {
   const safeAccount = accountKey ? String(accountKey).trim() : 'anonymous';
   return `export_state:${safeAccount}:${sessionId}`;
@@ -200,11 +233,14 @@ export function createExportController({
     error: '',
     errorCode: null,
     busyAction: null,
+    answerKeyBusy: false,
+    answerKeyError: '',
   };
 
   let state = { ...initialState };
   let revision = 0;
   let request = null;
+  let answerKeyRequest = null;
   let pollTimer = null;
   let pollStartedAt = 0;
   const listeners = new Set();
@@ -226,6 +262,8 @@ export function createExportController({
     stopPolling();
     request?.abort();
     request = null;
+    answerKeyRequest?.abort();
+    answerKeyRequest = null;
     state = { ...initialState };
     listeners.forEach((listener) => listener());
   };
@@ -236,6 +274,18 @@ export function createExportController({
     request = new AbortController();
     const version = revision;
     const signal = request.signal;
+    return {
+      signal,
+      current: () => revision === version && !signal.aborted && isCurrent(),
+    };
+  };
+
+  const beginAnswerKeyRequest = () => {
+    // Isolate separate answer-key download lifecycle from active export polling (F116-06).
+    answerKeyRequest?.abort();
+    answerKeyRequest = new AbortController();
+    const version = revision;
+    const signal = answerKeyRequest.signal;
     return {
       signal,
       current: () => revision === version && !signal.aborted && isCurrent(),
@@ -262,8 +312,11 @@ export function createExportController({
   const applyStatusSnapshot = (sessionId, snapshot, { allowStartPoll = true } = {}) => {
     const statusValue = snapshot?.state ?? snapshot?.status;
     const packagingKey = snapshot?.packaging_key !== undefined ? snapshot.packaging_key : state.packagingKey;
+    const packagingChanged = snapshot?.packaging_key !== undefined && snapshot.packaging_key !== state.packagingKey;
     const identityKind = snapshot?.identity_kind !== undefined ? snapshot.identity_kind : state.identityKind;
-    const effectiveConfig = snapshot?.effective_config !== undefined ? snapshot.effective_config : state.effectiveConfig;
+    const effectiveConfig = snapshot?.effective_config !== undefined
+      ? snapshot.effective_config
+      : (packagingChanged ? null : state.effectiveConfig);
 
     if (statusValue === 'ready') {
       stopPolling();
@@ -416,7 +469,7 @@ export function createExportController({
 
     const sessionId = state.sessionId;
     const op = beginRequest();
-    publish({ busyAction: 'export', error: '', errorCode: null });
+    publish({ busyAction: 'export', downloadGrant: null, error: '', errorCode: null });
 
     try {
       const result = await triggerExport(sessionId, configToSend, { signal: op.signal });
@@ -748,25 +801,33 @@ export function createExportController({
     },
 
     async downloadAnswerKey({ target = 'original', versionId, format = 'csv' } = {}) {
-      if (state.busyAction !== null || !state.sessionId || typeof fetchAnswerKey !== 'function') {
+      if (state.answerKeyBusy || !state.sessionId || typeof fetchAnswerKey !== 'function') {
+        return;
+      }
+      if (target !== 'original' && target !== 'version') {
+        publish({ answerKeyError: 'Mục tiêu tải đáp án không hợp lệ.' });
+        return;
+      }
+      if (target === 'version' && (typeof versionId !== 'string' || versionId.trim() === '')) {
+        publish({ answerKeyError: 'Vui lòng chọn mã đề hợp lệ để tải đáp án.' });
         return;
       }
 
       const sessionId = state.sessionId;
-      const op = beginRequest();
-      publish({ busyAction: 'answer_key', error: '', errorCode: null });
+      const op = beginAnswerKeyRequest();
+      publish({ answerKeyBusy: true, answerKeyError: '' });
 
       try {
         const data = await fetchAnswerKey(sessionId, {
           target,
-          versionId,
+          versionId: target === 'version' ? versionId.trim() : undefined,
           format,
           signal: op.signal,
         });
         if (!op.current()) return;
 
         const ext = format === 'json' ? 'json' : 'csv';
-        const targetTag = target === 'version' && versionId ? `v_${versionId}` : target;
+        const targetTag = target === 'version' && versionId ? `v_${versionId.trim()}` : 'original';
         const filename = `answer_key_${sessionId}_${targetTag}.${ext}`;
 
         let fileUrl;
@@ -780,14 +841,13 @@ export function createExportController({
         }
 
         openDownload(fileUrl, filename);
-        publish({ busyAction: null, error: '', errorCode: null });
+        publish({ answerKeyBusy: false, answerKeyError: '' });
         return { data, filename, url: fileUrl };
       } catch (cause) {
         if (!op.current()) return;
         publish({
-          busyAction: null,
-          error: formatExportError(cause, 'answer_key'),
-          errorCode: extractErrorCode(cause),
+          answerKeyBusy: false,
+          answerKeyError: formatExportError(cause, 'answer_key'),
         });
       }
     },

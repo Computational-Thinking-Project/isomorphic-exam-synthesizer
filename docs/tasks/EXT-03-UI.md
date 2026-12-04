@@ -19,10 +19,10 @@
      - Mẫu đầu đề PDF với 2 nút nhanh **`Chọn tất cả`** / **`Bỏ chọn nhanh`** + 9 trường `visible_fields` (`title`, `school`, `subject`, `exam_type`, `grade`, `semester`, `academic_year`, `exam_date`, `duration_minutes`).
      - Khung thông tin thí sinh (`student_name`, `student_id`, `student_class` theo tỷ lệ `2.1fr : 1.1fr : 0.6fr`) — mặc định tắt trong chế độ OMR.
      - Bảng ghi đáp án thủ công (`written_boxes`): lưới 10 cột, chia tầng động `ceil(N / 10)` theo số câu của đề.
-     - Tài liệu giáo viên đi kèm (`documents`: `answer_key`, `solutions`).
-   - **Xem trước bản PDF đại diện:** Mặc định mã `101` (hoặc mã công khai đầu tiên nếu thiếu `101`, không dropdown chọn mã); ở chế độ OMR cho phép chuyển tab xem giữa đề thi đại diện và phiếu OMR độc lập `omr_sheet.pdf` (`ext03-omr-a4-v2`).
-   - **Gói tài liệu sẽ tải & Nút tải chính:** Tách rõ nhóm *Phát cho thí sinh* và *Dành riêng cho giáo viên* ngay phía trên nút tạo/tải gói ZIP.
-   - **Tải định dạng khác (thu gọn):** XeLaTeX (`.tex`), Markdown (`.md`) giữ bố cục chuẩn MVP, và tải bảng đáp án riêng (`CSV` / `JSON`).
+     - Tài liệu giáo viên đi kèm (`documents`: `answer_key`, `solutions`): tạm khóa ở chế độ trọn bộ kèm thông báo chờ G5 chốt `documents` trong `I-EXT-05` revision (`F116-01`).
+   - **Xem trước bản PDF đại diện:** Mặc định mã `101` (hoặc mã công khai đầu tiên nếu thiếu `101`, không dropdown chọn mã); nếu snapshot thiếu mã đề hoặc số câu thì hiển thị trạng thái chưa đủ dữ liệu (`preview-unavailable`) thay vì tự suy đoán (`F116-05`). Bản xem trước hiện là **bố cục HTML minh họa**, chưa phải PDF biên dịch từ Typst và sẽ đối chiếu renderer thật ở G5 (`F116-08`). Ở chế độ OMR cho phép chuyển tab xem giữa đề thi đại diện và phiếu OMR độc lập `omr_sheet.pdf` (`ext03-omr-a4-v2`).
+   - **Gói tài liệu sẽ tải & Nút tải chính:** Tách rõ nhóm *Phát cho thí sinh* và *Dành riêng cho giáo viên* ngay phía trên nút tạo/tải gói ZIP; phân biệt cấu hình nháp đang chỉnh với `effective_config` của gói đã tạo (`F116-04`); danh sách tải từng file lẻ truyền `packaging_key` và tạm ẩn bảng file cho gói `configured` tới khi G5 đồng bộ `/export/files` (`F116-03`).
+   - **Tải định dạng khác (thu gọn):** XeLaTeX (`.tex`), Markdown (`.md`) giữ bố cục chuẩn MVP, và tải bảng đáp án riêng (`CSV` / `JSON`) theo đúng contract `target=original` hoặc `target=version&version_id=...` (`F116-02`).
 2. **Cơ chế khôi phục sau Reload (F5), Replay `F113-02` & State Machine (`exportController.js`):**
    - Lưu `{session_id, packaging_key, identity_kind, effective_config, selectedConfig}` trong `sessionStorage` theo `accountKey:sessionId`.
    - Áp dụng đúng bảng replay `F113-02`: `legacy_default` / `ext_default` replay bằng `POST /export` **không gửi body**; `configured` gửi kèm `effective_config`.

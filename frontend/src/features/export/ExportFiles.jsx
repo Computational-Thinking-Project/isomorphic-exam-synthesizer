@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { listExportFiles, downloadExportFile } from '../../services/exportService.js';
 
-export default function ExportFiles({ sessionId, isCurrent }) {
+export default function ExportFiles({ sessionId, packagingKey = null, isCurrent }) {
   const [format, setFormat] = useState('pdf');
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -17,12 +17,12 @@ export default function ExportFiles({ sessionId, isCurrent }) {
     setFiles([]);
     setError('');
     setLoading(true);
-    listExportFiles(sessionId, format, { signal: abort.signal })
+    listExportFiles(sessionId, format, { packagingKey, signal: abort.signal })
       .then((items) => { if (!abort.signal.aborted && isCurrent()) setFiles(items); })
       .catch(() => { if (!abort.signal.aborted && isCurrent()) setError('Không tải được danh sách tài liệu. Vui lòng thử lại.'); })
       .finally(() => { if (!abort.signal.aborted && isCurrent()) setLoading(false); });
     return () => abort.abort();
-  }, [sessionId, format, isCurrent, reload]);
+  }, [sessionId, packagingKey, format, isCurrent, reload]);
 
   async function download(filename) {
     const abort = request.current;
@@ -31,7 +31,10 @@ export default function ExportFiles({ sessionId, isCurrent }) {
     setBusy(filename);
     setError('');
     try {
-      const blob = await downloadExportFile(sessionId, format, filename, { signal: abort.signal });
+      const blob = await downloadExportFile(sessionId, format, filename, {
+        packagingKey,
+        signal: abort.signal,
+      });
       if (!current()) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');

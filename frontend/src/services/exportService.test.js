@@ -11,6 +11,8 @@ const {
   getExportStatus,
   triggerExport,
   issueDownloadUrl,
+  listExportFiles,
+  downloadExportFile,
   fetchAnswerKey,
 } = await import('./exportService.js');
 const { api } = await import('./api.js');
@@ -364,4 +366,63 @@ test('EXT-03 F113-02: triggerExport gửi body undefined khi truyền null/undef
       documents: ['exam', 'answer_key'],
     },
   });
+});
+
+test('F116-07: triggerExport giữ AbortSignal/timeout khi replay không body (undefined/null)', async () => {
+  const seen = [];
+  api.defaults.adapter = async (config) => {
+    seen.push({ data: config.data, timeout: config.timeout, signal: config.signal });
+    return response(config, readyPayload, 200);
+  };
+
+  const activeAc = new AbortController();
+  await triggerExport('s1', undefined, { signal: activeAc.signal, timeout: 45000 });
+  assert.equal(seen[0].data, undefined);
+  assert.equal(seen[0].timeout, 45000);
+  assert.equal(seen[0].signal, activeAc.signal);
+
+  const abortedAc = new AbortController();
+  abortedAc.abort();
+  let networkCalls = 0;
+  api.defaults.adapter = async (config) => {
+    networkCalls += 1;
+    return response(config, readyPayload, 200);
+  };
+
+  await assert.rejects(
+    triggerExport('s1', undefined, { signal: abortedAc.signal }),
+    axios.isCancel,
+  );
+  await assert.rejects(
+    triggerExport('s1', null, { signal: abortedAc.signal }),
+    axios.isCancel,
+  );
+  assert.equal(networkCalls, 0);
+});
+
+test('F116-03 & F116-02: listExportFiles/downloadExportFile truyền packaging_key và fetchAnswerKey từ chối target=session', async () => {
+  const originalGet = api.get;
+  const calls = [];
+  api.get = async (url, config) => {
+    calls.push({ url, params: config?.params });
+    if (config?.responseType === 'blob') return { data: new Blob(['%PDF']) };
+    return { data: { files: [{ filename: 'exam_101.pdf', size_bytes: 12 }] } };
+  };
+  try {
+    await listExportFiles('s1', 'pdf', { packagingKey: 'pkg_abc' });
+    await downloadExportFile('s1', 'pdf', 'exam_101.pdf', { packagingKey: 'pkg_abc' });
+    assert.deepEqual(calls[0].params, { format: 'pdf', packaging_key: 'pkg_abc' });
+    assert.deepEqual(calls[1].params, { format: 'pdf', filename: 'exam_101.pdf', packaging_key: 'pkg_abc' });
+  } finally {
+    api.get = originalGet;
+  }
+
+  await assert.rejects(
+    fetchAnswerKey('s1', { target: 'session', format: 'csv' }),
+    /Mục tiêu tải đáp án không hợp lệ/,
+  );
+  await assert.rejects(
+    fetchAnswerKey('s1', { target: 'version', format: 'json' }),
+    /Thiếu mã phiên bản/,
+  );
 });

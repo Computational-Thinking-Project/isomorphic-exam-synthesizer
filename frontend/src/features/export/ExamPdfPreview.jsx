@@ -25,24 +25,45 @@ export function formatExamDate(value) {
   return raw;
 }
 
+function extractCodeValue(item) {
+  if (typeof item === 'string') {
+    const trimmed = item.trim();
+    return trimmed || null;
+  }
+  if (typeof item === 'number' && Number.isFinite(item)) {
+    return String(item);
+  }
+  if (item && typeof item === 'object') {
+    const candidate = item.public_version_code ?? item.code ?? item.version_code;
+    if (typeof candidate === 'string') {
+      const trimmed = candidate.trim();
+      return trimmed || null;
+    }
+    if (typeof candidate === 'number' && Number.isFinite(candidate)) {
+      return String(candidate);
+    }
+  }
+  return null;
+}
+
 /**
  * Extract approved public version codes from snapshot/session detail shapes.
+ * Never fabricates or stringifies malformed object items (F116-05).
  */
 export function resolveVersionCodes(detail) {
   if (!detail || typeof detail !== 'object') return [];
   const rawList = Array.isArray(detail.public_version_codes)
     ? detail.public_version_codes
     : Array.isArray(detail.versions)
-      ? detail.versions.map((v) => v?.public_version_code ?? v?.code ?? v?.version_code ?? v)
+      ? detail.versions
       : Array.isArray(detail.exam_versions)
-        ? detail.exam_versions.map((v) => v?.public_version_code ?? v?.code ?? v?.version_code ?? v)
+        ? detail.exam_versions
         : [];
 
   const seen = new Set();
   const codes = [];
   for (const item of rawList) {
-    if (item === null || item === undefined) continue;
-    const text = String(item).trim();
+    const text = extractCodeValue(item);
     if (!text || seen.has(text)) continue;
     seen.add(text);
     codes.push(text);
@@ -51,22 +72,52 @@ export function resolveVersionCodes(detail) {
 }
 
 /**
- * Pick representative code for Preview-First: '101' when present, otherwise first public code.
+ * Extract approved versions paired with valid versionId for target=version answer-key calls.
+ */
+export function resolveVersionEntries(detail) {
+  if (!detail || typeof detail !== 'object') return [];
+  const rawList = Array.isArray(detail.versions)
+    ? detail.versions
+    : Array.isArray(detail.exam_versions)
+      ? detail.exam_versions
+      : [];
+
+  const seen = new Set();
+  const entries = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const rawId = item.version_id ?? item.id;
+    const versionId = typeof rawId === 'string'
+      ? rawId.trim()
+      : (typeof rawId === 'number' && Number.isFinite(rawId) ? String(rawId) : '');
+    const code = extractCodeValue(item);
+    if (!versionId || !code || seen.has(versionId)) continue;
+    seen.add(versionId);
+    entries.push({ versionId, code });
+  }
+  return entries;
+}
+
+/**
+ * Pick representative code for Preview-First: '101' when present, otherwise first public code, or null when missing.
  */
 export function selectRepresentativeCode(detail) {
   const codes = resolveVersionCodes(detail);
   if (codes.includes('101')) return '101';
   if (codes.length > 0) return codes[0];
-  return '101';
+  return null;
 }
 
+/**
+ * Resolve positive integer question count from approved snapshot, or null when missing (F116-05).
+ */
 export function resolveQuestionCount(detail) {
   const rawCount = Number(detail?.question_count);
   if (Number.isInteger(rawCount) && rawCount > 0) return rawCount;
   if (Array.isArray(detail?.source_questions) && detail.source_questions.length > 0) {
     return detail.source_questions.length;
   }
-  return 20;
+  return null;
 }
 
 function resolvePositiveNumber(value) {
@@ -246,12 +297,31 @@ function AnswerBubbleColumn({ startQ, endQ, questionCount }) {
   );
 }
 
+function PreviewUnavailable({ missingLabel }) {
+  return (
+    <div
+      data-testid="preview-unavailable"
+      role="status"
+      className="mx-auto w-full max-w-[700px] rounded-xl border border-dashed border-line bg-surface p-6 text-center text-xs text-muted space-y-1.5"
+    >
+      <p className="font-semibold text-strong">Chưa đủ dữ liệu snapshot để dựng bản xem trước</p>
+      <p>
+        Thiếu thông tin {missingLabel} từ phiên đã phê duyệt. Giao diện không tự suy đoán mã đề hay số câu mặc định.
+      </p>
+    </div>
+  );
+}
+
 /**
  * Preview of standalone ext03-omr-a4-v2 sheet (omr_sheet.pdf).
  */
 export function OmrSheetPreview({ detail }) {
   const questionCount = resolveQuestionCount(detail);
   const title = nonEmptyText(detail?.title) || 'Phiếu trả lời trắc nghiệm';
+
+  if (questionCount === null) {
+    return <PreviewUnavailable missingLabel="số câu hỏi" />;
+  }
 
   return (
     <div
@@ -318,6 +388,16 @@ export function OmrSheetPreview({ detail }) {
 export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
   const repCode = selectRepresentativeCode(detail);
   const questionCount = resolveQuestionCount(detail);
+
+  if (repCode === null || questionCount === null) {
+    const missingLabel = repCode === null && questionCount === null
+      ? 'mã đề công khai và số câu hỏi'
+      : repCode === null
+        ? 'mã đề công khai'
+        : 'số câu hỏi';
+    return <PreviewUnavailable missingLabel={missingLabel} />;
+  }
+
   const visibleFields = config?.visible_fields || [];
   const { left, right } = buildMetadataLines(detail, visibleFields);
 
@@ -417,7 +497,7 @@ export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
           </div>
         </div>
         <p className="text-[11px] text-[#6b7280] italic">
-          … (Hiển thị đầy đủ {questionCount} câu hỏi trong tệp PDF xuất bản chính thức) …
+          … (Hiển thị đầy đủ {questionCount} câu hỏi trong tệp PDF biên dịch từ Typst khi xuất bản chính thức) …
         </p>
       </div>
     </div>

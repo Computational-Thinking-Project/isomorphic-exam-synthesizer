@@ -37,10 +37,13 @@ import {
   OmrSheetPreview,
   resolveQuestionCount,
   resolveVersionCodes,
+  resolveVersionEntries,
   selectRepresentativeCode,
 } from './ExamPdfPreview.jsx';
 import {
+  areExportConfigsEqual,
   createExportController,
+  DEFAULT_EXPORT_CONFIG,
   HEADER_VISIBLE_FIELDS,
   STUDENT_VISIBLE_FIELDS,
 } from './exportController.js';
@@ -85,7 +88,7 @@ function defaultOpenDownload(url, filename) {
   link.click();
 }
 
-function buildCustomSummary(config, documents, purpose) {
+function buildCustomSummary(config, purpose) {
   const headerCount = HEADER_VISIBLE_FIELDS.filter((f) => config.visible_fields.includes(f)).length;
   const headerLabel = headerCount === HEADER_VISIBLE_FIELDS.length
     ? 'Đầu đề: Đầy đủ (tất cả)'
@@ -104,14 +107,27 @@ function buildCustomSummary(config, documents, purpose) {
     ? ' · Có bảng ô điền A/B/C/D'
     : '';
 
-  const teacherParts = [];
-  if (documents.includes('answer_key')) teacherParts.push('Đáp án');
-  if (documents.includes('solutions')) teacherParts.push('Lời giải');
-  const teacherLabel = teacherParts.length > 0
-    ? `Kèm ${teacherParts.join(' & ')}`
-    : 'Không kèm đáp án/lời giải';
+  return `${headerLabel} · ${studentLabel}${sheetLabel} · Đầy đủ tài liệu bộ đề`;
+}
 
-  return `${headerLabel} · ${studentLabel}${sheetLabel} · ${teacherLabel}`;
+function describeBuiltPackage(effectiveConfig, identityKind) {
+  if (effectiveConfig && typeof effectiveConfig === 'object') {
+    const visible = Array.isArray(effectiveConfig.visible_fields) ? effectiveConfig.visible_fields : [];
+    const headerCount = HEADER_VISIBLE_FIELDS.filter((f) => visible.includes(f)).length;
+    const studentCount = STUDENT_VISIBLE_FIELDS.filter((f) => visible.includes(f)).length;
+    const sheetText = effectiveConfig.answer_sheet === 'written_boxes' ? 'có bảng ô điền A/B/C/D' : 'không kèm ô điền đầu đề';
+    const formats = Array.isArray(effectiveConfig.formats) && effectiveConfig.formats.length > 0
+      ? effectiveConfig.formats.join(', ').toUpperCase()
+      : 'PDF';
+    return `Cấu hình gói đã đóng: ${formats} · Đầu đề (${headerCount}/${HEADER_VISIBLE_FIELDS.length} mục) · Khung thí sinh (${studentCount}) · ${sheetText}.`;
+  }
+  if (identityKind === 'legacy_default') {
+    return 'Cấu hình gói đã đóng: Gói chuẩn MVP mặc định.';
+  }
+  if (identityKind === 'ext_default') {
+    return 'Cấu hình gói đã đóng: Gói EXT v3.1 mặc định.';
+  }
+  return 'Cấu hình gói đã đóng: Mặc định theo lượt đã duyệt.';
 }
 
 export default function SessionExportPage({
@@ -176,6 +192,7 @@ function SessionExportView({
   const [customOpen, setCustomOpen] = useState(false);
   const [otherFormatsOpen, setOtherFormatsOpen] = useState(false);
   const [omrPreviewTab, setOmrPreviewTab] = useState('exam');
+  const [answerKeyTarget, setAnswerKeyTarget] = useState('original');
 
   useEffect(() => {
     void controller.load(sessionId, { accountKey });
@@ -193,14 +210,28 @@ function SessionExportView({
   const artifactSizeText = formatBundleSize(state.artifact?.size_bytes ?? state.artifact?.size);
 
   const selectedConfig = state.selectedConfig;
-  const selectedDocuments = state.selectedDocuments || ['exam', 'answer_key', 'solutions'];
   const purpose = state.purpose || 'standard';
   const isOmrMode = purpose === 'omr';
 
   const questionCount = resolveQuestionCount(state.detail);
-  const tierCount = Math.ceil(questionCount / 10);
+  const tierCount = questionCount ? Math.ceil(questionCount / 10) : null;
   const versionCodes = resolveVersionCodes(state.detail);
+  const versionEntries = resolveVersionEntries(state.detail);
   const repCode = selectRepresentativeCode(state.detail);
+
+  const hasBuiltPackage = state.phase === 'ready_to_download';
+  const hasEffectiveConfig = Boolean(state.effectiveConfig);
+  const isDraftDirty = hasBuiltPackage && (
+    isOmrMode
+    || (hasEffectiveConfig
+      ? !areExportConfigsEqual(selectedConfig, state.effectiveConfig)
+      : !areExportConfigsEqual(selectedConfig, DEFAULT_EXPORT_CONFIG))
+  );
+
+  const resolvedAnswerKeyTarget = answerKeyTarget.startsWith('version:')
+    && versionEntries.some((entry) => entry.versionId === answerKeyTarget.slice('version:'.length))
+    ? answerKeyTarget
+    : 'original';
 
   const selectedHeaderCount = HEADER_VISIBLE_FIELDS.filter((f) => selectedConfig.visible_fields.includes(f)).length;
   const isAllHeadersSelected = selectedHeaderCount === HEADER_VISIBLE_FIELDS.length;
@@ -233,14 +264,13 @@ function SessionExportView({
     setOmrPreviewTab(nextPurpose === 'omr' ? 'sheet' : 'exam');
   };
 
-  const handleToggleTeacherDoc = (docKey) => {
-    const next = new Set(selectedDocuments);
-    if (next.has(docKey)) {
-      next.delete(docKey);
-    } else {
-      next.add(docKey);
+  const handleDownloadAnswerKey = (format) => {
+    if (resolvedAnswerKeyTarget.startsWith('version:')) {
+      const versionId = resolvedAnswerKeyTarget.slice('version:'.length);
+      void controller.downloadAnswerKey({ target: 'version', versionId, format });
+      return;
     }
-    controller.setDocuments(Array.from(next));
+    void controller.downloadAnswerKey({ target: 'original', format });
   };
 
   const getIdentityBadge = () => {
@@ -273,8 +303,6 @@ function SessionExportView({
   const examFileDescription = versionCodes.length > 0
     ? `Đề thi PDF (${versionCodes.length} mã: ${versionCodes.map((c) => `exam_${c}.pdf`).join(', ')})`
     : 'Đề thi PDF theo từng mã đề (pdf/exam_<mã>.pdf)';
-  const includeAnswerKey = selectedDocuments.includes('answer_key');
-  const includeSolutions = selectedDocuments.includes('solutions');
 
   return (
     <div className="session-export paper-ui min-h-screen bg-canvas text-strong font-sans py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
@@ -453,7 +481,7 @@ function SessionExportView({
                         <span>Tùy chỉnh bản in &amp; tài liệu</span>
                       </div>
                       <p className="text-[11px] text-muted mt-0.5 truncate">
-                        {buildCustomSummary(selectedConfig, selectedDocuments, purpose)}
+                        {buildCustomSummary(selectedConfig, purpose)}
                       </p>
                     </div>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-highlight shrink-0">
@@ -594,44 +622,48 @@ function SessionExportView({
                             className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 disabled:cursor-not-allowed"
                           />
                           <span className="font-medium">
-                            Thêm bảng ô vuông A/B/C/D (lưới 10 cột · {tierCount} tầng theo đề {questionCount} câu) ở đầu đề
+                            {questionCount && tierCount
+                              ? `Thêm bảng ô vuông A/B/C/D (lưới 10 cột · ${tierCount} tầng theo đề ${questionCount} câu) ở đầu đề`
+                              : 'Thêm bảng ô vuông A/B/C/D (lưới 10 cột theo số câu của đề) ở đầu đề'}
                           </span>
                         </label>
                       </div>
 
-                      {/* Teacher Documents Toggles */}
+                      {/* Teacher Documents Toggles (Locked honestly until G5 I-EXT-05 documents support) */}
                       <div className="pt-4 border-t border-line space-y-2">
-                        <h3 className="text-xs font-bold text-strong">Tài liệu giáo viên đi kèm</h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                          <label
-                            className={`flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${
-                              includeAnswerKey
-                                ? 'border-highlight bg-surface text-strong'
-                                : 'border-line bg-surface/70 text-ink hover:bg-rail'
-                            }`}
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                          <h3 className="text-xs font-bold text-strong">Tài liệu giáo viên đi kèm</h3>
+                          <span
+                            data-testid="documents-g5-notice"
+                            className="inline-flex items-center gap-1 text-[11px] text-accent-ink font-medium"
                           >
+                            <Lock className="w-3 h-3 shrink-0" />
+                            Đang chờ chốt <code>documents</code> ở G5 (<code>I-EXT-05</code> revision)
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-muted">
+                          Bộ tài liệu hiện tại luôn xuất kèm đầy đủ bảng đáp án và lời giải; tùy chọn tách lọc từng tài liệu sẽ mở sau khi chốt schema <code>documents</code> ở G5.
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          <label className="flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2 text-muted opacity-80 cursor-not-allowed">
                             <input
                               type="checkbox"
                               data-testid="toggle-doc-answer-key"
-                              checked={includeAnswerKey}
-                              onChange={() => handleToggleTeacherDoc('answer_key')}
-                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5"
+                              checked
+                              disabled
+                              readOnly
+                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 cursor-not-allowed"
                             />
                             <span className="font-medium">Kèm bảng đáp án (answer_key.pdf)</span>
                           </label>
-                          <label
-                            className={`flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${
-                              includeSolutions
-                                ? 'border-highlight bg-surface text-strong'
-                                : 'border-line bg-surface/70 text-ink hover:bg-rail'
-                            }`}
-                          >
+                          <label className="flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2 text-muted opacity-80 cursor-not-allowed">
                             <input
                               type="checkbox"
                               data-testid="toggle-doc-solutions"
-                              checked={includeSolutions}
-                              onChange={() => handleToggleTeacherDoc('solutions')}
-                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5"
+                              checked
+                              disabled
+                              readOnly
+                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 cursor-not-allowed"
                             />
                             <span className="font-medium">Kèm lời giải chi tiết (solutions.pdf)</span>
                           </label>
@@ -647,18 +679,30 @@ function SessionExportView({
                   className="rounded-xl border border-line bg-canvas/60 p-4 sm:p-5 space-y-4"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-line pb-3">
-                    <div>
-                      <h3 className="text-xs font-bold text-strong">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-xs font-bold text-strong">
+                          {isOmrMode && omrPreviewTab === 'sheet'
+                            ? 'Xem trước Phiếu tô OMR độc lập · omr_sheet.pdf'
+                            : repCode
+                              ? `Xem trước bản PDF đại diện · Mã đề ${repCode}`
+                              : 'Xem trước bản PDF đại diện'}
+                        </h3>
+                        {isDraftDirty && (
+                          <span
+                            data-testid="preview-draft-badge"
+                            className="inline-flex items-center rounded-full border border-accent-border bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-ink"
+                          >
+                            Đang xem cấu hình nháp mới
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted">
                         {isOmrMode && omrPreviewTab === 'sheet'
-                          ? 'Xem trước Phiếu tô OMR độc lập · omr_sheet.pdf'
-                          : `Xem trước bản PDF đại diện · Mã đề ${repCode}`}
-                      </h3>
-                      <p className="text-[11px] text-muted mt-0.5">
-                        {isOmrMode && omrPreviewTab === 'sheet'
-                          ? 'Một trang A4 riêng dùng chung cho mọi mã đề; thí sinh tự tô SBD và Mã đề.'
+                          ? 'Một trang A4 riêng dùng chung cho mọi mã đề; thí sinh tự tô SBD và Mã đề. (Bố cục HTML minh họa — bản in thật biên dịch từ Typst).'
                           : versionCodes.length > 0
-                            ? `Gói tải về gồm đầy đủ ${versionCodes.length} mã đã duyệt (${versionCodes.join(', ')}) theo cùng bố cục này.`
-                            : 'Gói tải về áp dụng bố cục này cho toàn bộ mã đề đã phê duyệt.'}
+                            ? `Gói tải về gồm đầy đủ ${versionCodes.length} mã đã duyệt (${versionCodes.join(', ')}) theo cùng bố cục này. (Bố cục HTML minh họa — bản in thật biên dịch từ Typst).`
+                            : 'Bố cục HTML minh họa — bản PDF in chính thức sẽ được biên dịch từ Typst khi đủ dữ liệu snapshot.'}
                       </p>
                     </div>
 
@@ -672,7 +716,7 @@ function SessionExportView({
                             omrPreviewTab === 'exam' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
                           }`}
                         >
-                          Đề thi (exam_{repCode}.pdf)
+                          {repCode ? `Đề thi (exam_${repCode}.pdf)` : 'Đề thi (PDF đại diện)'}
                         </button>
                         <button
                           type="button"
@@ -731,24 +775,19 @@ function SessionExportView({
 
                     <div className="rounded-lg border border-line bg-surface p-3 space-y-1.5">
                       <div className="text-[11px] font-bold uppercase tracking-wide text-accent-ink">
-                        Dành riêng cho giáo viên
+                        Dành riêng cho giáo viên (trọn bộ hiện hành)
                       </div>
-                      {includeAnswerKey || includeSolutions ? (
-                        <ul className="space-y-1 text-ink">
-                          {includeAnswerKey && (
-                            <li>
-                              • Bảng đáp án tổng hợp (<code className="text-strong">answer_key.pdf</code>)
-                            </li>
-                          )}
-                          {includeSolutions && (
-                            <li>
-                              • Lời giải chi tiết (<code className="text-strong">solutions.pdf</code>)
-                            </li>
-                          )}
-                        </ul>
-                      ) : (
-                        <p className="text-muted italic">Chỉ xuất đề thi (không kèm đáp án hay lời giải).</p>
-                      )}
+                      <ul className="space-y-1 text-ink">
+                        <li>
+                          • Bảng đáp án tổng hợp (<code className="text-strong">answer_key.pdf</code>)
+                        </li>
+                        <li>
+                          • Lời giải chi tiết (<code className="text-strong">solutions.pdf</code>)
+                        </li>
+                      </ul>
+                      <p className="text-[10.5px] text-muted pt-0.5">
+                        Gói hiện tại luôn đóng kèm đầy đủ tài liệu đáp án &amp; lời giải (chờ G5 mở lọc <code>documents</code>).
+                      </p>
                     </div>
                   </div>
                 </>
@@ -884,11 +923,18 @@ function SessionExportView({
 
               {state.phase === 'ready_to_download' && (
                 <div className="space-y-4">
-                  <div role="status" className="rounded-xl border border-approved-border bg-approved-bg p-4 text-xs text-approved-ink flex items-start gap-2.5">
+                  <div
+                    data-testid="ready-package-card"
+                    role="status"
+                    className="rounded-xl border border-approved-border bg-approved-bg p-4 text-xs text-approved-ink flex items-start gap-2.5"
+                  >
                     <CheckCircle2 className="w-5 h-5 text-approved-ink shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <p className="font-semibold">
                         Gói đề thi đã sẵn sàng để tải xuống ({state.artifact?.filename}).
+                      </p>
+                      <p className="text-[11px] text-approved-ink">
+                        {describeBuiltPackage(state.effectiveConfig, state.identityKind)}
                       </p>
                       {artifactSizeText && (
                         <p className="text-[11px] text-approved-ink">
@@ -902,6 +948,46 @@ function SessionExportView({
                       )}
                     </div>
                   </div>
+
+                  {isDraftDirty && (
+                    <div
+                      data-testid="draft-differs-banner"
+                      role="status"
+                      className="rounded-xl border border-accent-border bg-accent-soft p-3.5 text-xs text-accent-ink flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <p>
+                          Cấu hình bạn đang xem trước khác với gói đã tạo (<code>{state.artifact?.filename}</code>). Tải ZIP hiện tại sẽ tải gói cũ; hãy bấm tạo gói mới để áp dụng thay đổi.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="rebuild-draft-export-btn"
+                        disabled={isBusy || isOmrMode}
+                        onClick={() => void controller.startExport()}
+                        className={`${primaryButtonClass} shrink-0 text-xs px-3.5 py-2`}
+                      >
+                        {state.busyAction === 'export' ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Đang tạo gói mới…</span>
+                          </>
+                        ) : isOmrMode ? (
+                          <>
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Tạm khóa OMR (I-EXT-04)</span>
+                          </>
+                        ) : (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>Tạo gói mới theo cấu hình đang chọn</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap gap-3">
                     <button
                       type="button"
@@ -917,7 +1003,7 @@ function SessionExportView({
                       ) : (
                         <>
                           <Download className="w-4 h-4" />
-                          <span>Tải gói ZIP</span>
+                          <span>{isDraftDirty ? 'Tải gói đã tạo (ZIP)' : 'Tải gói ZIP'}</span>
                         </>
                       )}
                     </button>
@@ -932,7 +1018,20 @@ function SessionExportView({
                     </button>
                   </div>
                   <div className="border-t border-line pt-4">
-                    <ExportFiles sessionId={sessionId} isCurrent={isCurrent} />
+                    {state.identityKind === 'configured' ? (
+                      <div
+                        data-testid="configured-files-g5-notice"
+                        role="status"
+                        className="rounded-xl border border-line bg-surface p-3.5 text-xs text-muted flex items-start gap-2.5"
+                      >
+                        <AlertCircle className="w-4 h-4 shrink-0 text-highlight mt-0.5" />
+                        <p>
+                          Danh sách tải từng file lẻ cho gói tùy chỉnh (<code>{state.packagingKey}</code>) đang chờ đồng bộ <code>packaging_key</code> trên <code>/export/files</code> ở G5. Vui lòng dùng nút <strong>Tải gói ZIP</strong> ở trên để nhận đúng gói đã cấu hình.
+                        </p>
+                      </div>
+                    ) : (
+                      <ExportFiles sessionId={sessionId} packagingKey={state.packagingKey} isCurrent={isCurrent} />
+                    )}
                   </div>
                 </div>
               )}
@@ -1017,8 +1116,37 @@ function SessionExportView({
                 {otherFormatsOpen && (
                   <div className="border-t border-line p-4 space-y-3 bg-surface/60">
                     <p className="text-[11px] text-muted">
-                      Mã nguồn XeLaTeX (<code>.tex</code>) và Markdown (<code>.md</code>) giữ bố cục chuẩn MVP để thầy cô tự biên tập; bảng đáp án CSV / JSON tải riêng không cần giải nén ZIP.
+                      Mã nguồn XeLaTeX (<code>.tex</code>) và Markdown (<code>.md</code>) giữ bố cục chuẩn MVP để thầy cô tự biên tập; bảng đáp án CSV / JSON tải riêng theo đúng contract <code>original</code> / <code>version</code>.
                     </p>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <label htmlFor="answer-key-target-select" className="font-medium text-strong">
+                        Nguồn đáp án:
+                      </label>
+                      <select
+                        id="answer-key-target-select"
+                        data-testid="answer-key-target-select"
+                        value={resolvedAnswerKeyTarget}
+                        disabled={state.answerKeyBusy}
+                        onChange={(e) => setAnswerKeyTarget(e.target.value)}
+                        className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs text-strong"
+                      >
+                        <option value="original">Đề gốc (target=original)</option>
+                        {versionEntries.map((entry) => (
+                          <option key={entry.versionId} value={`version:${entry.versionId}`}>
+                            Mã đề {entry.code} (target=version)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {state.answerKeyError && (
+                      <div
+                        data-testid="answer-key-error"
+                        role="alert"
+                        className="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger"
+                      >
+                        {state.answerKeyError}
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -1043,11 +1171,11 @@ function SessionExportView({
                       <button
                         type="button"
                         data-testid="download-answer-key-csv"
-                        disabled={isBusy}
-                        onClick={() => void controller.downloadAnswerKey({ target: 'session', format: 'csv' })}
+                        disabled={state.answerKeyBusy}
+                        onClick={() => handleDownloadAnswerKey('csv')}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 transition-colors shadow-sm"
                       >
-                        {state.busyAction === 'answer_key' ? (
+                        {state.answerKeyBusy ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         ) : (
                           <FileSpreadsheet className="w-3.5 h-3.5 text-highlight" />
@@ -1057,11 +1185,11 @@ function SessionExportView({
                       <button
                         type="button"
                         data-testid="download-answer-key-json"
-                        disabled={isBusy}
-                        onClick={() => void controller.downloadAnswerKey({ target: 'session', format: 'json' })}
+                        disabled={state.answerKeyBusy}
+                        onClick={() => handleDownloadAnswerKey('json')}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-strong hover:bg-rail disabled:opacity-50 transition-colors shadow-sm"
                       >
-                        {state.busyAction === 'answer_key' ? (
+                        {state.answerKeyBusy ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         ) : (
                           <FileText className="w-3.5 h-3.5 text-highlight" />

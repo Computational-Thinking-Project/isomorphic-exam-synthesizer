@@ -122,7 +122,7 @@ test('SessionExportPage chặn phiên chưa approved/exported', async () => {
   await view.unmount();
 });
 
-test('SessionExportPage: giao diện mặc định Preview-First chọn mã 101 (hoặc fallback mã đầu tiên), không dropdown mã đề và thu gọn Tùy chỉnh', async () => {
+test('SessionExportPage: giao diện mặc định Preview-First chọn mã 101 (hoặc fallback mã đầu tiên), không dropdown mã đề ở màn chính và thu gọn Tùy chỉnh', async () => {
   const viewDefault = await mountExportPage({
     loadSession: async () => ({
       id: 's-rep-101',
@@ -130,6 +130,7 @@ test('SessionExportPage: giao diện mặc định Preview-First chọn mã 101 
       school: null,
       subject: '',
       grade: null,
+      question_count: 15,
       status: 'approved',
       public_version_codes: ['102', '101', '103'],
     }),
@@ -153,6 +154,7 @@ test('SessionExportPage: giao diện mặc định Preview-First chọn mã 101 
     loadSession: async () => ({
       id: 's-rep-205',
       title: 'Đề kiểm tra Cuối kỳ',
+      question_count: 12,
       status: 'approved',
       public_version_codes: ['205', '206'],
     }),
@@ -498,7 +500,7 @@ test('SessionExportPage shows a recoverable document listing failure', async () 
   await view.unmount();
 });
 
-test('SessionExportPage: mở Tùy chỉnh, test Chọn tất cả / Bỏ chọn nhanh, tài liệu giáo viên và khung written_boxes động theo số câu (10, 13, 20, 50)', async () => {
+test('SessionExportPage: mở Tùy chỉnh, test Chọn tất cả / Bỏ chọn nhanh, khóa documents theo G5 và khung written_boxes động theo số câu (10, 13, 20, 50)', async () => {
   for (const qCount of [10, 13, 20, 50]) {
     let exportedConfig = null;
     const view = await mountExportPage({
@@ -509,12 +511,19 @@ test('SessionExportPage: mở Tùy chỉnh, test Chọn tất cả / Bỏ chọn
         subject: 'Toán',
         grade: 12,
         question_count: qCount,
+        public_version_codes: ['101', '102'],
         status: 'approved',
       }),
       getStatus: async () => ({ status: 'idle' }),
       triggerExport: async (id, config) => {
         exportedConfig = config;
-        return { status: 'ready', filename: `exam_q${qCount}.zip`, identity_kind: 'configured' };
+        return {
+          status: 'ready',
+          filename: `exam_q${qCount}.zip`,
+          identity_kind: 'configured',
+          packaging_key: `pkg_q${qCount}`,
+          effective_config: config,
+        };
       },
     });
 
@@ -544,7 +553,7 @@ test('SessionExportPage: mở Tùy chỉnh, test Chọn tất cả / Bỏ chọn
     assert.ok(preview.textContent.includes(String(qCount).padStart(2, '0')));
 
     if (qCount === 13) {
-      // Bấm Bỏ chọn nhanh và Chọn tất cả + tắt/bật answer_key/solutions
+      // Bấm Bỏ chọn nhanh và Chọn tất cả; F116-01: checkbox documents tạm khóa kèm notice G5
       await act(async () => {
         view.container.querySelector('[data-testid="preset-clear-all"]').click();
         await Promise.resolve();
@@ -555,12 +564,17 @@ test('SessionExportPage: mở Tùy chỉnh, test Chọn tất cả / Bỏ chọn
 
       await act(async () => {
         view.container.querySelector('[data-testid="preset-select-all"]').click();
-        view.container.querySelector('[data-testid="toggle-doc-solutions"]').click();
         await Promise.resolve();
       });
+
+      assert.ok(view.container.querySelector('[data-testid="documents-g5-notice"]'));
+      assert.ok(view.container.querySelector('[data-testid="toggle-doc-answer-key"]').getAttribute('disabled') !== null);
+      assert.ok(view.container.querySelector('[data-testid="toggle-doc-solutions"]').getAttribute('disabled') !== null);
+
       const docList = view.container.querySelector('[data-testid="output-documents-list"]');
       assert.ok(docList.textContent.includes('answer_key.pdf'));
-      assert.ok(!docList.textContent.includes('solutions.pdf'));
+      assert.ok(docList.textContent.includes('solutions.pdf'));
+      assert.ok(!docList.textContent.includes('không kèm đáp án hay lời giải'));
 
       await act(async () => {
         view.container.querySelector('[data-testid="primary-export-btn"]').click();
@@ -622,7 +636,7 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
   await view.unmount();
 });
 
-test('SessionExportPage: mở Tải định dạng khác hỗ trợ xuất .tex/.md và tải bảng đáp án CSV/JSON', async () => {
+test('SessionExportPage: mở Tải định dạng khác hỗ trợ xuất .tex/.md và tải bảng đáp án CSV/JSON theo contract original/version (F116-02)', async () => {
   const opened = [];
   const answerKeyCalls = [];
   const exportedConfigs = [];
@@ -633,6 +647,11 @@ test('SessionExportPage: mở Tải định dạng khác hỗ trợ xuất .tex/
       title: 'Đề Hóa 12',
       subject: 'Hóa',
       grade: 12,
+      question_count: 15,
+      versions: [
+        { version_id: 'ver-101', public_version_code: '101' },
+        { version_id: 'ver-102', public_version_code: '102' },
+      ],
       status: 'approved',
     }),
     getStatus: async () => ({ status: 'idle' }),
@@ -642,8 +661,8 @@ test('SessionExportPage: mở Tải định dạng khác hỗ trợ xuất .tex/
     },
     fetchAnswerKey: async (id, opts) => {
       answerKeyCalls.push({ id, ...opts });
-      if (opts.format === 'csv') return 'cau,dap_an\n1,A\n2,C';
-      return { answers: { 1: 'A', 2: 'C' } };
+      if (opts.format === 'csv') return 'ma_de,cau,dap_an\nDE_GOC,1,A\nDE_GOC,2,C';
+      return { target: opts.target, version_id: opts.versionId ?? null, questions: [{ question_no: 1, correct_key: 'A' }] };
     },
     openDownload: (url, filename) => opened.push({ url, filename }),
   });
@@ -658,21 +677,37 @@ test('SessionExportPage: mở Tải định dạng khác hỗ trợ xuất .tex/
     await Promise.resolve();
   });
 
-  // Tải CSV
+  // Mặc định tải CSV cho Đề gốc (target=original)
   await act(async () => {
     view.container.querySelector('[data-testid="download-answer-key-csv"]').click();
     await Promise.resolve();
   });
+  assert.equal(answerKeyCalls[0].target, 'original');
   assert.equal(answerKeyCalls[0].format, 'csv');
-  assert.equal(opened[0].filename, 'answer_key_s1_session.csv');
+  assert.equal(opened[0].filename, 'answer_key_s1_original.csv');
 
-  // Tải JSON
+  // Chọn Mã đề 102 (target=version, versionId=ver-102) và tải JSON
+  const targetSelect = view.container.querySelector('[data-testid="answer-key-target-select"]');
+  assert.ok(targetSelect);
+  await act(async () => {
+    targetSelect.value = 'version:ver-102';
+    const reactPropsKey = Object.keys(targetSelect).find((k) => k.startsWith('__reactProps$'));
+    if (reactPropsKey && typeof targetSelect[reactPropsKey]?.onChange === 'function') {
+      targetSelect[reactPropsKey].onChange({ target: targetSelect, currentTarget: targetSelect });
+    } else {
+      targetSelect.dispatchEvent({ type: 'change', bubbles: true });
+    }
+    await Promise.resolve();
+  });
+
   await act(async () => {
     view.container.querySelector('[data-testid="download-answer-key-json"]').click();
     await Promise.resolve();
   });
+  assert.equal(answerKeyCalls[1].target, 'version');
+  assert.equal(answerKeyCalls[1].versionId, 'ver-102');
   assert.equal(answerKeyCalls[1].format, 'json');
-  assert.equal(opened[1].filename, 'answer_key_s1_session.json');
+  assert.equal(opened[1].filename, 'answer_key_s1_v_ver-102.json');
 
   // Xuất XeLaTeX (.tex) chỉ gửi formats: ['tex']
   await act(async () => {
@@ -684,11 +719,13 @@ test('SessionExportPage: mở Tải định dạng khác hỗ trợ xuất .tex/
   await view.unmount();
 });
 
-test('SessionExportPage: hiển thị badge định danh gói (configured)', async () => {
+test('SessionExportPage: hiển thị badge định danh gói (configured) và giữ notice chờ G5 cho file lẻ (F116-03)', async () => {
   const view = await mountExportPage({
     loadSession: async () => ({
       id: 's_identity',
       title: 'Đề Sinh 12',
+      question_count: 10,
+      public_version_codes: ['101'],
       status: 'approved',
     }),
     getStatus: async () => ({
@@ -696,6 +733,7 @@ test('SessionExportPage: hiển thị badge định danh gói (configured)', asy
       filename: 'bundle.zip',
       packaging_key: 'pkg_conf_999',
       identity_kind: 'configured',
+      effective_config: DEFAULT_EXPORT_CONFIG,
     }),
   });
 
@@ -705,6 +743,98 @@ test('SessionExportPage: hiển thị badge định danh gói (configured)', asy
 
   assert.ok(view.container.textContent.includes('Gói xuất tùy chỉnh'));
   assert.ok(view.container.textContent.includes('pkg_conf_999'));
+  assert.ok(view.container.querySelector('[data-testid="configured-files-g5-notice"]'));
+  assert.equal(findButtons(view.container, 'Tải exam_101.pdf').length, 0);
+
+  await view.unmount();
+});
+
+test('SessionExportPage F116-05: snapshot thiếu mã đề / số câu hoặc object lỗi không tự fallback 101/20', async () => {
+  const badCases = [
+    { id: 's-no-code', title: 'Thiếu mã', question_count: 15, status: 'approved' },
+    { id: 's-no-q', title: 'Thiếu số câu', public_version_codes: ['101'], status: 'approved' },
+    { id: 's-bad-obj', title: 'Object lỗi', question_count: 15, versions: [{}], status: 'approved' },
+  ];
+
+  for (const detail of badCases) {
+    const view = await mountExportPage({
+      loadSession: async () => detail,
+      getStatus: async () => ({ status: 'idle' }),
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    assert.ok(view.container.querySelector('[data-testid="preview-unavailable"]'), `Case ${detail.id} phải hiện preview-unavailable`);
+    assert.equal(view.container.querySelector('[data-testid="exam-pdf-sheet"]'), null);
+    assert.ok(!view.container.textContent.includes('[object Object]'));
+    assert.ok(!view.container.textContent.includes('MÃ ĐỀ THI: 101'));
+    await view.unmount();
+  }
+});
+
+test('SessionExportPage F116-04: phân biệt cấu hình nháp (draft) với effective_config của gói đã tạo và cho phép tạo gói mới', async () => {
+  const triggerCalls = [];
+  const view = await mountExportPage({
+    loadSession: async () => ({
+      id: 's_draft',
+      title: 'Đề Toán 12',
+      question_count: 15,
+      public_version_codes: ['101', '102'],
+      status: 'exported',
+    }),
+    getStatus: async () => ({
+      status: 'ready',
+      filename: 'exam_old_default.zip',
+      packaging_key: 'pkg_old_111',
+      identity_kind: 'configured',
+      effective_config: DEFAULT_EXPORT_CONFIG,
+    }),
+    triggerExport: async (id, config) => {
+      triggerCalls.push({ id, config });
+      return {
+        status: 'ready',
+        filename: 'exam_new_boxes.zip',
+        packaging_key: 'pkg_new_222',
+        identity_kind: 'configured',
+        effective_config: config,
+      };
+    },
+  });
+
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  assert.equal(view.container.querySelector('[data-testid="preview-draft-badge"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="draft-differs-banner"]'), null);
+
+  // Chỉnh draft: bật written_boxes
+  await act(async () => {
+    view.container.querySelector('[data-testid="toggle-custom-panel"]').click();
+    await Promise.resolve();
+  });
+  await act(async () => {
+    view.container.querySelector('[data-testid="toggle-written-boxes"]').click();
+    await Promise.resolve();
+  });
+
+  assert.ok(view.container.querySelector('[data-testid="preview-draft-badge"]'));
+  assert.ok(view.container.querySelector('[data-testid="draft-differs-banner"]'));
+  const readyCard = view.container.querySelector('[data-testid="ready-package-card"]');
+  assert.ok(readyCard.textContent.includes('không kèm ô điền đầu đề'), 'Thẻ gói đã tạo phải giữ mô tả của effectiveConfig cũ');
+
+  // Bấm "Tạo gói mới theo cấu hình đang chọn"
+  await act(async () => {
+    view.container.querySelector('[data-testid="rebuild-draft-export-btn"]').click();
+    await Promise.resolve();
+  });
+
+  assert.equal(triggerCalls.length, 1);
+  assert.equal(triggerCalls[0].config.answer_sheet, 'written_boxes');
+  assert.equal(view.container.querySelector('[data-testid="draft-differs-banner"]'), null);
+  assert.ok(view.container.querySelector('[data-testid="ready-package-card"]').textContent.includes('exam_new_boxes.zip'));
+  assert.ok(view.container.querySelector('[data-testid="ready-package-card"]').textContent.includes('có bảng ô điền A/B/C/D'));
 
   await view.unmount();
 });
