@@ -114,9 +114,28 @@ class ExportSnapshotReader:
         self._require_unchanged(canonical_id, first)
         return BankRoundRows(session=first, links=tuple(links), snapshots=tuple(snapshots))
 
-    def load_rows(self, session_id: str, user_id: str) -> RawSnapshotRows:
+    def load_rows(
+        self, session_id: str, user_id: str, *, require_legacy_round: bool = False
+    ) -> RawSnapshotRows:
         """Return validated-by-the-builder raw rows for an owned, locked session."""
         canonical_id, first = self._locked_session(session_id, user_id)
+
+        if require_legacy_round:
+            links = _rows(
+                self.db.table("exam_bank_rounds")
+                .select("owner_id,is_legacy")
+                .eq("session_id", canonical_id)
+                .execute()
+            )
+            if (
+                len(links) != 1
+                or links[0].get("owner_id") != user_id
+                or links[0].get("is_legacy") is not True
+            ):
+                raise ReviewDomainException(
+                    409, "ERR_GRADING_SNAPSHOT_UNSUPPORTED",
+                    "Chưa thể chấm lượt này bằng bộ đọc snapshot hiện tại",
+                )
 
         configs = _rows(
             self.db.table("generation_configs")
