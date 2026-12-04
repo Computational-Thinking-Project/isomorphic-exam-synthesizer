@@ -13,8 +13,7 @@ const STATUS_META = {
   running: {
     badge: 'Đang xử lý',
     heading: 'Đang chuẩn bị cấu trúc đề',
-    guidance:
-      'Hệ thống đang phân tích cấu trúc đề từ các câu nguồn. Nút Tiếp tục cấu hình sẽ mở khi hoàn tất.',
+    guidance: null,
     cardClass: 'border-[#304c9d]/20 bg-[#f7f3e8]',
     iconBoxClass: 'bg-[#fbf7ee] border border-[#304c9d]/20 text-[#304c9d]',
     badgeClass: 'border-[#304c9d]/20 bg-[#fbf7ee] text-[#304c9d]',
@@ -158,20 +157,22 @@ export default function BlueprintStatusCard({
           value={status === 'failed' && !retryInProgress ? (progressPercent ?? 0) : progressPercent}
           className="h-2 w-full overflow-hidden rounded-full accent-[#304c9d] [&::-webkit-progress-bar]:bg-[#fbf7ee] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
         />
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6f685b]">
-          <p role="status">
-            {ready
-              ? 'Hoàn tất · 100%'
-              : status === 'failed' && !retryInProgress
+        {ready ? (
+          <p role="status" className="sr-only">Chuẩn bị cấu trúc đề hoàn tất.</p>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6f685b]">
+            <p role="status">
+              {status === 'failed' && !retryInProgress
                 ? 'Chuẩn bị chưa thành công. Hãy thử lại.'
                 : measuredProgress
                   ? `${Math.min(progress.completed, progress.total)}/${progress.total} câu đã chuẩn bị`
                   : 'Đang chuẩn bị cấu trúc đề. Tiến độ sẽ tự cập nhật.'}
-          </p>
-          {Number.isInteger(progressPercent) && !ready && (
-            <span className="font-semibold text-[#1d1813]">{progressPercent}%</span>
-          )}
-        </div>
+            </p>
+            {Number.isInteger(progressPercent) && (
+              <span className="font-semibold text-[#1d1813]">{progressPercent}%</span>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -1040,6 +1040,23 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
     assert.equal(Boolean(button(app.container, 'Thử lại')), expectRetry, `Retry button state for ${status}`);
     const continueBtn = button(app.container, 'Tiếp tục cấu hình');
     assert.equal(continueBtn.getAttribute('disabled') !== null, expectContinueDisabled, `Continue disabled state for ${status}`);
+    assert.doesNotMatch(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
+    const card = app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]');
+    if (status === 'running') {
+      assert.doesNotMatch(card.textContent, /Hệ thống đang phân tích cấu trúc đề từ các câu nguồn/);
+      assert.match(card.textContent, /2\/4 câu đã chuẩn bị/);
+      assert.match(card.textContent, /50%/);
+    } else if (status === 'ready') {
+      assert.doesNotMatch(card.textContent, /Hoàn tất.*100%/);
+      assert.equal(card.querySelector('progress').getAttribute('value'), '100');
+      const announcement = card.querySelector('[role="status"]');
+      assert.equal(announcement.getAttribute('class'), 'sr-only');
+      assert.match(announcement.textContent, /Chuẩn bị cấu trúc đề hoàn tất/);
+    } else if (status === 'pending') {
+      assert.match(card.textContent, /Yêu cầu phân tích cấu trúc đề đang ở hàng đợi/);
+    } else {
+      assert.match(card.textContent, /Quá trình chuẩn bị bị gián đoạn/);
+    }
     assert(!app.container.textContent.includes('NUMERIC_CONSTANT'), 'Must never expose technical variation modes');
     assert(!app.container.textContent.includes('PRIVATE_BLUEPRINT'));
     await app.unmount();
