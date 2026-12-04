@@ -1,3 +1,12 @@
+## EXT-03 G5 · Định danh gói Export theo I-EXT-05 · 04/12/2026
+
+- Backend nhận body `config` cho `POST /export` và `packaging_key` cho `GET /export`, `download-url`, `/export/files`. Phản hồi trả thêm `packaging_key`, `identity_kind`, `effective_config`. [Contract](api/private-export-contract.md)
+- Ba loại định danh: `legacy_default` giữ khóa W4 với packager version đã lưu của lượt (F113-01), `ext_default` cho lượt EXT không body, `configured` cho mọi request có body.
+- Migration 035 (số đề xuất ở #127, chờ Duy xác nhận) thêm `identity_kind`, `effective_config`, bảng ánh xạ legacy và định nghĩa lại `private_export_ledger_command`. Chỉ áp dụng sau GO.
+- Cờ `EXT03_CONFIGURED_EXPORT_ENABLED` mặc định tắt. Khi tắt, route và service chạy y như trước. `GET /answer-key` chưa có trong đợt này.
+
+---
+
 ## Lazy generation với lookahead 3 · 02/12/2026
 
 - Endpoint focus có ngân sách riêng 30 request/phút trên mỗi API instance, dùng chung cho các phiên của cùng người dùng. [Contract Generation](api/generation-job-endpoints.md#lazy-generation-and-focus) · [Contract Review snapshot](api/review-snapshot.md#6-lazy-generation)

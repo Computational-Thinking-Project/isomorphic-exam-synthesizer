@@ -1,7 +1,7 @@
 """Task-08 ports, Q09 decision on PR63; RPC020 is not yet applied to shared DB."""
 
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import Any, Literal, Mapping, Protocol
 from uuid import UUID
 
 from .bundle_models import ApprovedExportSnapshot, BundleArtifact
@@ -26,6 +26,10 @@ class ExportIdentity:
     revision: str
     packaging_key: str
     packager_version: str = PACKAGER_VERSION
+    # I-EXT-05 (G5): legacy_default | ext_default | configured; the config is the
+    # canonical JSON of the normalized config, set only for configured packages.
+    identity_kind: str = "legacy_default"
+    effective_config: str | None = None
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,17 @@ class ExportResult:
     state: Literal["idle", "pending", "ready", "failed"]
     artifact: ReadyExport | None = None
     error_code: str | None = None
+    identity: ExportIdentity | None = None
+
+
+@dataclass(frozen=True)
+class StoredIdentity:
+    """What the ledger recorded for a key the client sent back (I-EXT-05 lookup)."""
+
+    revision: str
+    packager_version: str
+    identity_kind: str
+    effective_config: Mapping[str, Any] | None
 
 
 @dataclass(frozen=True)
@@ -78,6 +93,14 @@ class ExportLedger(Protocol):
     """
 
     def read(self, identity: ExportIdentity) -> ExportClaim: ...
+
+    def lookup(self, session_id: UUID, owner_id: UUID, packaging_key: str) -> StoredIdentity | None:
+        """Resolve a stored key of this owner's session; None when it is not there."""
+        ...
+
+    def legacy_version(self, session_id: UUID, owner_id: UUID, revision: str) -> str | None:
+        """Packager version persisted for an MVP round (F113-01), or None."""
+        ...
 
     def claim(self, identity: ExportIdentity) -> ExportClaim: ...
 
