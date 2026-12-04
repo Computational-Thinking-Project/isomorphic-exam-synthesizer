@@ -107,6 +107,9 @@ api.interceptors.response.use(
             throw error;
         }
 
+        // Receipt-sensitive writes recover by GET rather than replaying a mutation.
+        if (config.authReplay === false) throw error;
+
         if (config._authRetried) {
             requireReauthenticationForRequest(config, config._authToken);
             throw error;

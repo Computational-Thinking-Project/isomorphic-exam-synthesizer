@@ -13,7 +13,10 @@ register('../../test-loader.mjs', import.meta.url);
 const { default: SettingsPage } = await import('./SettingsPage.jsx');
 const { default: ProtectedRoute } = await import('../auth/ProtectedRoute.jsx');
 
-async function renderSettings(t, auth, profileState) {
+async function renderSettings(t, auth, profileState, metadataClient = {
+  load: async () => { throw new Error('Settings unavailable'); },
+  save: async () => { throw new Error('Must not save metadata'); },
+}) {
   const originalAuth = useAuthStore.getState();
   useAuthStore.setState(auth);
   const container = document.createElement('div');
@@ -32,7 +35,7 @@ async function renderSettings(t, auth, profileState) {
         element: React.createElement('p', null, 'Đăng nhập'),
       }),
       React.createElement(Route, { element: React.createElement(ProtectedRoute, { profileState }) },
-        React.createElement(Route, { path: '/settings', element: React.createElement(SettingsPage) }),
+        React.createElement(Route, { path: '/settings', element: React.createElement(SettingsPage, { metadataClient }) }),
       ),
     )),
   ));
@@ -55,8 +58,8 @@ test('Settings keeps edits local until save and shows failures without discardin
     user: { id: 'teacher-a', name: 'Giáo viên Toán', email: 'sample@example.com', created_at: '2026-11-16T20:00:00Z' },
     session: { user: { id: 'teacher-a', user_metadata: { avatar_url: 'https://lh3.googleusercontent.com.evil.example/photo' } } },
   });
-  const radios = () => container.querySelectorAll('input');
-  const submit = () => container.querySelector('form').dispatchEvent({
+  const radios = () => container.querySelectorAll('input[type="radio"]');
+  const submit = () => container.querySelector('#settings-local-versions').dispatchEvent({
     type: 'submit', bubbles: true, cancelable: true, preventDefault() {},
   });
 
@@ -107,4 +110,44 @@ test('guest and a profile awaiting verification cannot reach Settings', async (t
 
   await act(async () => useAuthStore.setState({ status: 'unauthenticated' }));
   assert.equal(container.textContent, 'Đăng nhập');
+});
+
+test('legacy duration warns locally while unrelated edits and explicit clear remain usable', async (t) => {
+  let server = { school: 'Trường A', subject: 'Toán', exam_type: null, grade: 12, semester: null, academic_year: null, exam_date: null, duration_minutes: 9007199254740992 };
+  const sent = [];
+  const container = await renderSettings(t, { status: 'authenticated', user: { id: 'legacy-teacher' }, session: null }, undefined, {
+    load: async () => server,
+    save: async (patch) => { sent.push(patch); server = { ...server, ...patch }; return server; },
+  });
+  const duration = container.querySelector('#metadata-duration_minutes');
+  assert.equal(duration.value, '');
+  assert.equal(duration.getAttribute('aria-describedby'), 'metadata-duration-legacy');
+  assert.match(container.querySelector('#metadata-duration-legacy').textContent, /giá trị trên server được giữ/);
+  const submit = () => act(async () => container.querySelector('#settings-exam-metadata').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
+  const school = container.querySelector('#metadata-school');
+  const props = Object.keys(school).find((key) => key.startsWith('__reactProps$'));
+  await act(async () => school[props].onChange({ target: { value: 'Trường B' } }));
+  await submit(); assert.deepEqual(sent[0], { school: 'Trường B' });
+  await act(async () => container.querySelectorAll('button').find((node) => node.textContent === 'Xóa thời lượng cũ khi lưu').click());
+  await submit(); assert.deepEqual(sent[1], { duration_minutes: null });
+  assert.equal(container.querySelector('#metadata-duration-legacy'), null);
+});
+
+test('metadata form wires edits to sparse PATCH and stays separate from local preference', async (t) => {
+  const baseline = { school: 'Trường A', subject: 'Toán', exam_type: null, grade: 12, semester: null, academic_year: null, exam_date: '2026-12-01', duration_minutes: 45 };
+  let sent;
+  const container = await renderSettings(t, { status: 'authenticated', user: { id: 'metadata-teacher' }, session: null }, undefined, {
+    load: async () => baseline,
+    save: async (patch) => { sent = patch; return { ...baseline, ...patch }; },
+  });
+  const field = container.querySelector('#metadata-school');
+  assert.match(container.querySelector('#metadata-exam_date-hint').textContent, /01\/12\/2026 \(ngày\/tháng\/năm\)/);
+  assert.equal(container.querySelector('#metadata-exam_date').getAttribute('aria-describedby'), 'metadata-exam_date-hint');
+  const propsKey = Object.keys(field).find((key) => key.startsWith('__reactProps$'));
+  await act(async () => field[propsKey].onChange({ target: { value: '' } }));
+  await act(async () => container.querySelector('#settings-exam-metadata').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} }));
+  assert.deepEqual(sent, { school: null });
+  assert.match(container.textContent, /Đã lưu thông tin đề mặc định trên tài khoản/);
+  assert.equal(container.querySelector('#metadata-school').value, '');
+  assert.equal(container.querySelectorAll('input[type="radio"]').length, 4);
 });

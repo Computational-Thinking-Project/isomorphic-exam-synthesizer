@@ -16,6 +16,42 @@ import { auth } from './test-support/supabase.stub.js';
 // Mỗi test file được Node test runner chạy trong process riêng.
 register('./test-support/auth-loader.js', import.meta.url);
 const { api } = await import('./api.js');
+const { examSettingsClient } = await import('./examSettingsService.js');
+const { createMetadataController } = await import('../features/settings/metadataController.js');
+const { emptyDraft } = await import('../features/settings/examMetadata.js');
+
+test('Settings 401 never replays PATCH; explicit GET refreshes auth and preserves edits before another confirmation', async () => {
+    const context = fixture();
+    const baseline = Object.fromEntries(Object.keys(emptyDraft()).map((key) => [key, null]));
+    let writes = 0;
+    let staleRead = false;
+    context.adapter((config) => {
+        if (config.method === 'patch') {
+            writes++;
+            if (writes === 1) { staleRead = true; fail(config, 401); }
+            return { ...ok(config), data: { ...baseline, subject: 'Toán' } };
+        }
+        if (staleRead && config.headers.get('Authorization') === 'Bearer token-old') fail(config, 401);
+        return { ...ok(config), data: baseline };
+    });
+    const controller = createMetadataController({ client: examSettingsClient });
+    await controller.load();
+    controller.edit('subject', 'Toán');
+    await controller.save();
+    assert.equal(writes, 1);
+    assert.equal(context.counts.refreshes, 0);
+    assert.equal(controller.getSnapshot().phase, 'uncertain');
+    await controller.save();
+    assert.equal(writes, 1);
+    await controller.load();
+    assert.equal(context.counts.refreshes, 1);
+    assert.equal(writes, 1);
+    assert.equal(controller.getSnapshot().draft.subject, 'Toán');
+    assert.equal(controller.getSnapshot().phase, 'ready');
+    await controller.save();
+    assert.equal(writes, 2);
+    assert.equal(controller.getSnapshot().baseline.subject, 'Toán');
+});
 
 const options = { timeout: 3000 };
 const makeSession = (id = 'account-a', token = 'token-old') => ({
