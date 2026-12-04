@@ -107,7 +107,8 @@ api.interceptors.response.use(
             throw error;
         }
 
-        // Receipt-sensitive writes recover by GET rather than replaying a mutation.
+        // Uncertain writes reconcile their outcome before another explicit action.
+        // Leave recovery GETs on the normal refresh/retry path.
         if (config.authReplay === false) throw error;
 
         if (config._authRetried) {

@@ -96,3 +96,9 @@
 @keyframes library-enter-y { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes library-enter-x { from { opacity: 0; transform: translateX(56px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .library-route *, .library-paper { animation-duration: 0s !important; transition-duration: 0s !important; } }
+.library-draft-name { margin: .65rem 0; max-width: 32rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.library-draft-name label { width: 100%; font-size: .85rem; }
+.library-draft-name input { display: block; width: 100%; border: 1px solid #a99c88; padding: .5rem; border-radius: .4rem; background: #fffdf7; }
+.library-draft-name p { width: 100%; font-size: .8rem; overflow-wrap: anywhere; }
+.library-draft-name button { padding: .4rem .7rem; border: 1px solid #a99c88; border-radius: .4rem; }
+.library-draft-name :is(input,button):focus-visible { outline: 2px solid #304c9d; outline-offset: 3px; }

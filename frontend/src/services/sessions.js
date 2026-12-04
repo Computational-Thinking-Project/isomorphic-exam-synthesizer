@@ -85,6 +85,7 @@ export async function listSessions({
     pageSize = 20,
     status,
     signal,
+    bucket,
 } = {}) {
     if (
         !Number.isInteger(page) ||
@@ -96,14 +97,17 @@ export async function listSessions({
         throw new Error('Trang hoặc kích thước trang không hợp lệ.');
     }
 
-    if (status !== undefined && !['draft', 'approved', 'exported'].includes(status)) {
+    const allowedStatuses = bucket === 'drafts' ? ['draft', 'reviewed'] : ['draft', 'approved', 'exported'];
+    if (status !== undefined && !allowedStatuses.includes(status)) {
         throw new Error('Bộ lọc trạng thái không hợp lệ.');
     }
 
+    if (bucket !== undefined && bucket !== 'drafts') throw new Error('Nhóm phiên không hợp lệ.');
     const { data } = await api.get('/sessions', {
         params: {
             page,
             page_size: pageSize,
+            ...(bucket === undefined ? {} : { bucket }),
             ...(status === undefined ? {} : { status }),
         },
         signal,
@@ -113,6 +117,9 @@ export async function listSessions({
         !data ||
         !Array.isArray(data.items) ||
         !data.items.every(isSessionItem) ||
+        (bucket === 'drafts' && !data.items.every((item) =>
+            typeof item.display_name === 'string' && item.display_name.trim() !== ''
+            && !['approved', 'exported'].includes(item.status) && !item.approved_at)) ||
         !Number.isInteger(data.total) ||
         data.total < 0 ||
         data.page !== page ||
@@ -124,6 +131,16 @@ export async function listSessions({
     }
 
     return data;
+}
+
+export async function renameDraft(sessionId, name, { signal } = {}) {
+    if (typeof sessionId !== 'string' || !sessionId.trim()) throw new Error('Phiên không hợp lệ.');
+    const value = name === null ? null : typeof name === 'string' ? name.trim().normalize('NFC') : '';
+    if (value !== null && (!value || [...value].length > 255)) throw new Error('Tên quản lý phải có từ 1 đến 255 ký tự.');
+    // The PATCH response is DraftMetadataState, not SessionItem. Reread the list
+    // to obtain the authoritative management name; never rewrite printed title.
+    await api.patch(`/sessions/${encodeURIComponent(sessionId.trim())}/metadata`,
+        { new_display_name: value }, { signal, authReplay: false });
 }
 
 export async function cloneSession(sessionId, title) {

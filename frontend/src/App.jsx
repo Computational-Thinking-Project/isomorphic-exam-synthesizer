@@ -26,6 +26,7 @@ import {
 } from './sessionPaths.js';
 import Stage3ReviewPage from './features/stage3-review/Stage3ReviewPage.jsx';
 import Stage3PreviewPage from './features/stage3-preview/Stage3PreviewPage.jsx';
+import ExtFinalizePage from './features/stage3-preview/ExtFinalizePage.jsx';
 import SessionExportPage from './features/export/SessionExportPage.jsx';
 import { pdfGradingEnabled } from './features/grading/gradingConfig.js';
 import GradingPage from './features/grading/GradingPage.jsx';
@@ -193,7 +194,8 @@ function SessionRoutes() {
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
-          <Route path={STAGE3_PREVIEW_ROUTE} element={<Stage3PreviewPage />} />
+          <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
+            ? <ExtFinalizePage /> : <Stage3PreviewPage />} />
           <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
           {pdfGradingEnabled && <Route path={GRADING_ROUTE} element={<GradingPage />} />}
         </Route>
