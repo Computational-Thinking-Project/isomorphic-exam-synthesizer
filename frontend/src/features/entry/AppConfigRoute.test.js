@@ -165,7 +165,7 @@ test('PublicEntryShell enters entry-mode-config on /session/:id/stage2 direct UR
   const tray = container.querySelector('.s04-tray');
   assert.ok(tray, 'Phải render S04 tray');
   assert.equal(tray.getAttribute('data-config-reveal'), 'false', 'Truy cập trực tiếp không replay motion S03->S04');
-  assert.equal(container.querySelector('#config-heading')?.textContent.trim(), 'Tạo mã đề');
+  assert.equal(container.querySelector('#config-heading')?.textContent.trim(), 'Bước 2/4 Cấu hình và sinh đề');
   assert.equal(container.textContent.includes('\u00b7'), false);
 });
 
@@ -226,7 +226,7 @@ test('Pointer proceed from S03 Stage1Route -> S04 Stage2ConfigPage preserves Pub
     'false',
     'Khi video chưa decode trong Node domHarness, shell fallback an toàn sang instant reveal'
   );
-  assert.equal(container.querySelector('#config-heading')?.textContent.trim(), 'Tạo mã đề');
+  assert.equal(container.querySelector('#config-heading')?.textContent.trim(), 'Bước 2/4 Cấu hình và sinh đề');
 });
 
 test('Stage2ConfigPage wires Outlet configArrival -> data-config-reveal and settleConfigMotion when confirm modal opens', async (t) => {

@@ -141,14 +141,14 @@ function StatusChart({ counts, total }) {
             Bạn chưa có lượt tạo đề nào trong tài khoản.
           </p>
           <p className="mt-1 text-xs text-muted max-w-sm mx-auto">
-            Bắt đầu bằng cách tạo lượt tạo đề mới hoặc nạp tài liệu từ Thư viện đề.
+            Chưa có dữ liệu thống kê.
           </p>
           <div className="mt-5">
             <Link
               to="/dashboard"
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-highlight px-4 py-2 text-xs font-semibold text-white shadow-soft transition-colors hover:bg-highlight/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight focus-visible:ring-offset-2 min-h-[44px]"
             >
-              <span>Về Thư viện đề</span>
+              <span>Về Tổng quan</span>
             </Link>
           </div>
         </div>
@@ -358,7 +358,7 @@ function StatisticsData() {
               Tổng số lượt tạo đề bao gồm {remainder.join(' và ')}.
             </p>
             <p className="mt-1 text-xs text-danger/80">
-              Các lượt gặp sự cố có thể thử sinh lại câu hỏi hoặc nhân bản lượt mới từ Thư viện đề.
+              Mở Đề đang thực hiện để kiểm tra các lượt gặp sự cố.
             </p>
           </div>
         </div>
@@ -383,7 +383,7 @@ export default function StatisticsPage() {
             className="group inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-strong shadow-soft transition-colors hover:bg-rail hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight focus-visible:ring-offset-2 min-h-[44px]"
           >
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
-            <span>Thư viện đề</span>
+            <span>Tổng quan</span>
           </Link>
 
           <div className="text-xs font-mono text-muted">
@@ -396,7 +396,7 @@ export default function StatisticsPage() {
           <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-strong">
-                Thống kê sử dụng
+                Thống kê
               </h1>
               <p className="mt-1.5 text-sm text-muted">
                 Các lượt tạo đề hiện đang lưu trong tài khoản của bạn.

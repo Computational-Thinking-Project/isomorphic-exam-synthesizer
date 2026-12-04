@@ -4,9 +4,9 @@ PR #123 triển khai chấm JSON và pilot PDF cho lượt legacy đã backfill.
 
 ## Mở trang Chấm bài
 
-Bật `VITE_PDF_GRADING_PILOT=true` lúc build frontend hoặc khởi động Vite dev. Mục **Chấm bài** ở Dashboard mở `/grading`. Hai nhóm **Đã phê duyệt, chưa xuất** và **Đã xuất đề** có phân trang riêng và gọi `GET /api/sessions?status=approved|exported&page=1&page_size=20` với trạng thái tương ứng.
+Bật `VITE_PDF_GRADING_PILOT=true` lúc build frontend hoặc khởi động Vite dev. Mục **Chấm bài** mở `/grading`. Danh sách gọi `GET /api/sessions/workspace-list?view=grading&page=1`, có thể kèm tìm kiếm `q` và bộ lọc `status=approved|exported`. Máy chủ áp dụng bộ lọc trước phân trang và ưu tiên lượt đã xuất.
 
-Từ danh sách hoặc từ từng lượt trong `/bank`, **Chấm bài** mở `/session/{session_id}/grading`. Lượt đã phê duyệt có thể chấm ngay. CSV kết quả chứa SBD và số câu đúng. Khi tải CSV, màn hình đọc lại revision và yêu cầu chấm lại nếu revision đã đổi. Phiếu và kết quả chỉ giữ trong bộ nhớ của trang, được giải phóng khi đổi lượt hoặc tài khoản.
+Từ danh sách hoặc từ từng lượt trong `/bank/{bank_item_id}`, **Chấm bài** mở `/session/{session_id}/grading`. Lượt đã phê duyệt có thể chấm ngay. CSV kết quả chứa SBD và số câu đúng. Khi tải CSV, màn hình đọc lại revision và yêu cầu chấm lại nếu revision đã đổi. Phiếu và kết quả chỉ giữ trong bộ nhớ của trang, được giải phóng khi đổi lượt hoặc tài khoản.
 
 ## API
 
@@ -58,14 +58,12 @@ Phiếu có lỗi trả `correct_count: null`. `issues` chứa các mục `{code
 
 ## Pilot PDF theo mẫu EXT-03 v2
 
-Màn chấm PDF nhận một phiếu mỗi trang và dựa trên geometry `ext03-omr-a4-v2` sinh từ #135 tại `64d3e3a`. Pilot hỗ trợ lượt có chung số câu từ 1 đến 20 và mã công khai 101–999. Trước khi chấm, người dùng xác nhận tập phiếu thuộc lượt và đúng version/số câu. Nếu revision thay đổi, nạp lại PDF sau khi đối chiếu lượt.
+Màn chấm PDF nhận một phiếu mỗi trang và dựa trên geometry `ext03-omr-a4-v2` sinh từ #135 tại `64d3e3a`. Pilot hỗ trợ lượt có chung số câu từ 1 đến 20 và mã gồm ba chữ số ASCII, bao gồm mã legacy như `007`. Mã công khai của lượt EXT mới tiếp tục được cấp trong khoảng 101–999. Trước khi chấm, người dùng xác nhận tập phiếu thuộc lượt và đúng version/số câu. Nếu revision thay đổi, nạp lại PDF sau khi đối chiếu lượt.
 
 PDF.js và worker OpenCV đọc từng trang trên thiết bị. Chỉ gửi JSON theo cấu trúc POST phía trên, với `template_version=ext03-omr-a4-v2`. Mã và SBD vẫn là chuỗi. Preview là ảnh render lại tại chỗ. Trang không định vị được, thiếu hàng hoặc có hàng dư hiện ở trạng thái cần sửa hoặc scan lại. Chỉ có thể gửi chấm sau khi đã xử lý toàn bộ trang. Pilot giới hạn PDF 32 MiB, 100 trang, ảnh raster 8,8 triệu pixel/trang và độ phân giải danh nghĩa 200 ppi. Các thao tác tải tài liệu/tải trang, dựng ảnh và đọc bằng worker có giới hạn 30 giây mỗi thao tác. Đợt đọc có thể hủy. Các ngưỡng sẽ được đối chiếu trên bản in thật trước phát hành.
 
 Khi bật `EXT04_REHEARSAL_ENABLED`, Export và Grading dùng chung bộ đọc sau migration 030/031. Lượt legacy dùng dữ liệu đã khóa theo luồng cũ. Lượt EXT dùng mã đề công khai và đáp án từ `approved_exam_snapshots`. Liên kết Bank hoặc snapshot thiếu hay không hợp lệ trả 409. Khi tắt cờ backend, Grading vẫn dùng chế độ chỉ hỗ trợ lượt legacy. Để mở pilot PDF, đặt `VITE_PDF_GRADING_PILOT=true` khi khởi động Vite dev hoặc khi build frontend.
 
-## Thử luồng duyệt từ JSON
+## Kiểm tra hợp đồng chấm
 
-Đăng nhập, mở **Chấm bài** và chọn một lượt đã phê duyệt. Trong ô **Tệp JSON phiếu**, nhập [fixture JSON](../../backend/tests/exporter/fixtures/grading-batch.json). Để đối chiếu số câu đúng như ví dụ, dùng lượt test với đúng hai mã và đáp án nêu trên. Với lượt test khác, sửa mã và số câu trong JSON theo metadata GET.
-
-Đổi câu 2 của trang 1 thành D rồi chấm lại. Số câu đúng của trang 1 sẽ tăng từ 2 lên 3. Thử đặt hai SBD trùng nhau rồi chấm để quan sát cả hai trang bị khóa xuất. Sau khi sửa và chấm lại, CSV có đúng `student_id,correct_count`, sắp theo chuỗi SBD và giữ `001001`. Chọn kiểu Text cho cột SBD khi nhập CSV vào Excel.
+Fixture JSON dùng cho kiểm tra API. Trên giao diện, chọn lượt đã phê duyệt, nhập PDF phiếu OMR của lượt đó và đối chiếu SBD, mã đề, số câu trước khi xác nhận. Hai lượt có thể dùng cùng mã nên giáo viên cần đối chiếu thông tin lượt với tập phiếu. Revision xác nhận tính nhất quán của đáp án tại thời điểm chấm.

@@ -134,21 +134,26 @@ export default function Stage2ConfigCard({
                 <Check size={12} strokeWidth={2.5} />
               </span>
               <span className="s04-sr-only">01 </span>
-              <span>Chuẩn bị đề gốc</span>
+              <span>Nhập đề gốc</span>
             </li>
-            <li className="s04-stepper-line" aria-hidden="true" />
+            <li className="s04-stepper-line" role="presentation" aria-hidden="true" />
             <li className="s04-stepper-item" aria-current="step">
               <span className="s04-stepper-pill">
                 <span className="s04-stepper-pill-num">02</span>
-                <span>Cấu hình và tạo mã</span>
+                <span>Cấu hình và sinh đề</span>
               </span>
             </li>
-            <li className="s04-stepper-line" aria-hidden="true" />
+            <li className="s04-stepper-line" role="presentation" aria-hidden="true" />
             <li className="s04-stepper-item">
               <span className="s04-stepper-upcoming-num">
                 03
               </span>
-              <span>Duyệt và sử dụng</span>
+              <span>Kiểm duyệt</span>
+            </li>
+            <li className="s04-stepper-line" role="presentation" aria-hidden="true" />
+            <li className="s04-stepper-item">
+              <span className="s04-stepper-upcoming-num">04</span>
+              <span>Rà soát và phê duyệt</span>
             </li>
           </ol>
         </div>
@@ -168,7 +173,7 @@ export default function Stage2ConfigCard({
             <div className="s04-sheet-header">
               <div className="s04-title-row">
                 <h1 id="config-heading" ref={headingRef} tabIndex={-1}>
-                  Tạo mã đề
+                  Bước 2/4 Cấu hình và sinh đề
                 </h1>
                 <div className="s04-source-pill">
                   <span className="s04-source-dot" aria-hidden="true" />
@@ -188,7 +193,7 @@ export default function Stage2ConfigCard({
                     Đề nguồn chưa hoàn tất phân tích cấu trúc đề.
                   </p>
                   <p className="mt-1 mb-0">
-                    Chưa có thông tin cấu trúc đề khả dụng (Blueprint chưa sẵn sàng). Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc trước khi tạo mã đề.
+                    Cấu trúc đề chưa sẵn sàng. Vui lòng quay lại bước Nhập đề gốc để xác nhận đề trước khi tạo mã.
                   </p>
                   {onReturnToStage1 && (
                     <button
@@ -196,7 +201,7 @@ export default function Stage2ConfigCard({
                       className="s04-inline-link-btn"
                       onClick={onReturnToStage1}
                     >
-                      Quay về Giai đoạn 1
+                      Quay về Nhập đề gốc
                     </button>
                   )}
                 </div>
@@ -339,7 +344,7 @@ export default function Stage2ConfigCard({
                 disabled={isSubmitting || !onBack}
                 onClick={onBack || undefined}
               >
-                Quay về Thư viện đề
+                Quay về Tổng quan
               </button>
               <button
                 ref={triggerRef}

@@ -30,6 +30,7 @@ for (const outcome of ['pending', 'lost']) test(`F03: search hide/show preserves
       await pending;
       throw new Error('Lost response after commit');
     }
+    if (config.params?.q) return { status: 200, config, data: { items: [], total: 0, page: 1, page_size: 20 } };
     gets += 1;
     return { status: 200, headers: {}, config, data: { items: [{ id: 'draft-a', user_id: 'owner-a', title: 'Tiêu đề in',
       display_name: gets > 1 ? 'Tên mới' : 'Tên gốc', subject: 'Toán', status: 'draft', created_at: '2026-12-03' }],
@@ -43,7 +44,7 @@ for (const outcome of ['pending', 'lost']) test(`F03: search hide/show preserves
   }
   try {
     await act(async () => { root.render(React.createElement(React.StrictMode, null,
-      React.createElement(MemoryRouter, null, React.createElement(DashboardRoute, { bankEnabled: true })))); await tick(); });
+      React.createElement(MemoryRouter, null, React.createElement(DashboardRoute, { bankEnabled: true, drafts: true })))); await tick(); });
     await act(async () => { await tick(); });
     assert.ok(button('Đổi tên'), container.textContent);
     const initialGets = gets;
@@ -53,15 +54,21 @@ for (const outcome of ['pending', 'lost']) test(`F03: search hide/show preserves
     if (outcome === 'lost') await act(async () => { release(); await tick(); });
     await search('Ẩn thẻ này');
     assert.equal(container.querySelector('form'), null);
+    if (outcome === 'lost') {
+      await search('');
+      assert.ok(button('Đổi tên'), 'An explicit server read after settlement reconciles the rename');
+      assert.equal(writes, 1);
+      return;
+    }
     await search('');
     assert.notEqual(container.querySelector('form').querySelector('input').getAttribute('disabled'), null);
     assert.equal(button('Đổi tên'), undefined);
     await act(async () => props(container.querySelector('form')).onSubmit({ preventDefault() {} }));
     assert.equal(writes, 1);
-    assert.equal(gets, initialGets, 'Search must not fake a reconciliation GET');
+    assert.equal(gets, initialGets + 1, 'Clearing search reads the server without replaying the write');
     if (outcome === 'pending') await act(async () => { release(); await tick(); });
     await act(async () => { button('Tải lại danh sách').click(); await tick(); });
-    assert.equal(gets, initialGets + 1);
+    assert.equal(gets, initialGets + 2);
     assert.ok(button('Đổi tên'));
     assert.equal(writes, 1);
   } finally { release(); await act(async () => root.unmount()); }

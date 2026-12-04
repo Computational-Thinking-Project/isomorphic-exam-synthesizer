@@ -222,7 +222,7 @@ function SessionEntry({ sessionId, accountKey }) {
         className="inline-flex w-fit items-center gap-2 text-[14px] font-medium text-[#48443b] hover:text-[#1d1813] transition-colors"
       >
         <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
-        <span>Thư viện đề</span>
+        <span>Tổng quan</span>
       </Link>
 
       <div className="flex items-start gap-2 min-w-0">
@@ -351,7 +351,7 @@ function SessionEntry({ sessionId, accountKey }) {
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#304c9d] hover:text-[#263f86] transition-colors mb-4"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Quay về Thư viện đề</span>
+              <span>Quay về Tổng quan</span>
             </Link>
 
             <section
@@ -359,7 +359,7 @@ function SessionEntry({ sessionId, accountKey }) {
               className="source-paper-card border border-[#1d1813]/10 p-5 sm:p-8"
             >
               <span className="inline-flex items-center rounded-full bg-[#efe8d9] px-3 py-1 text-xs font-semibold text-[#8c5828]">
-                Bước 1/3 · Khởi tạo bộ đề
+                Bước 1/4 · Nhập đề gốc
               </span>
               <h1 id="create-title" className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#1d1813]">
                 Tạo bộ đề mới
@@ -419,7 +419,7 @@ function SessionEntry({ sessionId, accountKey }) {
                           to="/dashboard"
                           className="inline-block font-semibold text-[#304c9d] underline"
                         >
-                          Mở Thư viện đề để kiểm tra
+                          Mở Tổng quan để kiểm tra
                         </Link>
                       )}
                     </div>
@@ -504,7 +504,7 @@ function Stage1NonDraftStatus({ detail }) {
       <p className="m-0 leading-relaxed">
         {isLocked
           ? 'Phiên không còn ở trạng thái nháp. Đề thi đã được phê duyệt và khóa chỉnh sửa đề nguồn.'
-          : 'Phiên không còn ở trạng thái nháp. Bạn có thể quay về Thư viện đề hoặc chuyển tới bước tiếp theo của phiên.'}
+          : 'Phiên không còn ở trạng thái nháp. Bạn có thể quay về Tổng quan hoặc chuyển tới bước tiếp theo của phiên.'}
       </p>
       {destination.path && (
         <Link to={destination.path} className="inline-flex w-fit items-center gap-1.5 font-semibold text-[#304c9d] underline">

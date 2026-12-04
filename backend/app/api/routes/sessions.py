@@ -228,6 +228,44 @@ async def list_sessions(
     )
 
 
+_DRAFT_STEPS = {
+    "source": ["draft", "blueprinted"],
+    "generation": ["blueprinted", "configured", "generating", "failed"],
+    "review": ["partial_generated", "generated"],
+    "finalize": ["reviewed"],
+}
+
+
+@router.get("/workspace-list")
+def workspace_list(
+    response: Response,
+    view: Literal["recent", "drafts", "grading", "round"],
+    sort: Literal["updated", "created"] = "created",
+    q: str | None = Query(None, max_length=255),
+    status: Literal["source", "generation", "review", "finalize", "approved", "exported"] | None = None,
+    page: int = Query(1, ge=1, le=1_000_000),
+    page_size: int = Query(20, ge=1, le=100),
+    session_id: UUID | None = None,
+    _user: CurrentUser = Depends(get_current_user),
+    db: Client = Depends(get_user_db),
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "private, no-store"
+    statuses = _DRAFT_STEPS.get(status or "") if view == "drafts" else None
+    if view == "grading" and status in {"approved", "exported"}:
+        statuses = [status]
+    return exam_bank_rpc(db, "workspace_exam_list", {
+        "p_view": view,
+        "p_bank": settings.EXT04_REHEARSAL_ENABLED,
+        "p_sort": sort,
+        "p_query": (q.strip() or None) if q else None,
+        "p_statuses": statuses,
+        "p_page": 1 if view == "recent" else page,
+        "p_size": 10 if view == "recent" else page_size,
+        "p_session_id": str(session_id) if session_id else None,
+        "p_step": status if view == "drafts" else None,
+    })
+
+
 @router.get(
     "/{session_id}",
     response_model=BankSessionDetailResponse | SessionDetailResponse,

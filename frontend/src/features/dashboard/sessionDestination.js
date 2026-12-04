@@ -53,7 +53,7 @@ function openError(cause) {
     ?? 'Không mở được phiên. Vui lòng thử lại.';
 }
 
-export function createSessionOpener({ load, navigate, isCurrent }) {
+export function createSessionOpener({ load, navigate, isCurrent, resolveDestination = sessionDestination }) {
   const idle = { phase: 'idle', sessionId: null, notice: '', error: '' };
   let state = idle;
   let revision = 0;
@@ -86,7 +86,11 @@ export function createSessionOpener({ load, navigate, isCurrent }) {
           onAbortOrFail?.();
           return;
         }
-        const destination = sessionDestination(detail);
+        const destination = await resolveDestination(detail, { signal: operation.signal });
+        if (!current()) {
+          onAbortOrFail?.();
+          return;
+        }
         publish({ ...idle, phase: 'ready', sessionId, notice: destination.notice });
         if (destination.path) {
           onBeforeNavigate?.(destination.path, detail);

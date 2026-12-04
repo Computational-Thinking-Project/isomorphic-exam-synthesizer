@@ -133,14 +133,14 @@ test('offers a Dashboard entry and gates direct signed-out visits', async () => 
   await mount('/dashboard');
   await act(async () => container.querySelector('button[aria-label="Mở menu điều hướng"]').click());
   const entry = Array.from(container.querySelectorAll('a')).find((link) => link.getAttribute('href') === '/statistics');
-  assert.equal(entry?.textContent, 'Thống kê sử dụng');
+  assert.equal(entry?.textContent, 'Thống kê');
 
   await act(async () => root.unmount());
   root = createRoot(container);
   useAuthStore.getState().setSession(null);
   await mount();
   assert.equal(container.querySelector('h1').textContent, 'Đăng nhập');
-  assert.deepEqual(requests, ['/sessions']);
+  assert.deepEqual(requests, ['/sessions/workspace-list']);
 });
 
 test('dynamically renders 10 status rows when unknown === 0, and omits incident banner when no errors', async () => {
@@ -179,11 +179,11 @@ test('empty account provides onboarding guidance and accessible dashboard link',
   await mount();
 
   assert.match(container.textContent, /Bạn chưa có lượt tạo đề nào trong tài khoản/);
-  assert.match(container.textContent, /Bắt đầu bằng cách tạo lượt tạo đề mới hoặc nạp tài liệu từ Thư viện đề/);
+  assert.match(container.textContent, /Chưa có dữ liệu thống kê/);
 
   const dashboardLinks = Array.from(container.querySelectorAll('a[href="/dashboard"]'));
   assert.ok(dashboardLinks.length >= 2, 'Should have header back link and empty state call-to-action');
-  const onboardingLink = dashboardLinks.find((link) => link.textContent.includes('Về Thư viện đề'));
+  const onboardingLink = dashboardLinks.find((link) => link.textContent.includes('Về Tổng quan'));
   assert.ok(onboardingLink);
   assert.ok(onboardingLink.getAttribute('class').includes('min-h-[44px]'));
 });
@@ -290,7 +290,7 @@ test('preserves WCAG semantic landmarks, headings, and accessible descriptions',
   // Page H1 heading
   const h1 = container.querySelector('h1');
   assert.ok(h1);
-  assert.equal(h1.textContent, 'Thống kê sử dụng');
+  assert.equal(h1.textContent, 'Thống kê');
 
   // Section with aria-labelledby matching H2 id
   const section = container.querySelector('section[aria-labelledby="status-chart-title"]');

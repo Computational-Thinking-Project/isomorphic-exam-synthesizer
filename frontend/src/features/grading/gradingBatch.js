@@ -7,6 +7,13 @@ export const markStatuses = {
   INVALID: 'Không đọc được',
 };
 
+export function supportsPdfGrading(versions) {
+  if (!versions?.length) return false;
+  const count = versions[0].question_count;
+  return Number.isInteger(count) && count >= 1 && count <= 20
+    && versions.every(({ code, question_count }) => /^[0-9]{3}$/.test(code) && question_count === count);
+}
+
 export function pdfPageIssues(page, versions) {
   const issues = [];
   if (!/^[0-9]{6}$/.test(page.student_id ?? '')) {

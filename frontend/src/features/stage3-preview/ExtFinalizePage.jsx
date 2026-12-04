@@ -6,20 +6,23 @@ import { finalizeReceiptClient } from '../../services/finalizeReceiptService.js'
 import { useAuthStore } from '../auth/authStore.js';
 import { bankPath, exportPath } from '../../sessionPaths.js';
 import { sessionDestination } from '../dashboard/sessionDestination.js';
+import { listWorkspace } from '../../services/workspaceLists.js';
 
 const stayHere = () => {};
 
-export default function ExtFinalizePage({ client = finalizeReceiptClient, bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' }) {
+export default function ExtFinalizePage({ client = finalizeReceiptClient,
+  bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true', exportEnabled = true }) {
   const { sessionId } = useParams();
   const userId = useAuthStore((s) => s.session?.user.id);
   const authVersion = useAuthStore((s) => s.sessionVersion);
   return <RoundFinalization key={`${userId}:${authVersion}:${sessionId}`}
-    sessionId={sessionId} client={client} bankEnabled={bankEnabled} />;
+    sessionId={sessionId} client={client} bankEnabled={bankEnabled} exportEnabled={exportEnabled} />;
 }
 
-function RoundFinalization({ sessionId, client, bankEnabled }) {
+function RoundFinalization({ sessionId, client, bankEnabled, exportEnabled }) {
   const controller = useRef(null);
   const [state, setState] = useState({ phase: 'loading' });
+  const [round, setRound] = useState(null);
   useEffect(() => {
     const instance = createFinalizeController(client, sessionId);
     controller.current = instance;
@@ -27,12 +30,21 @@ function RoundFinalization({ sessionId, client, bankEnabled }) {
     instance.load();
     return () => { unsubscribe(); instance.dispose(); };
   }, [client, sessionId]);
+  const savedSessionId = state.phase === 'saved' ? state.receipt.session_id : null;
+  useEffect(() => {
+    if (!savedSessionId) return;
+    const request = new AbortController();
+    listWorkspace('round', { sessionId: savedSessionId, signal: request.signal }).then(({ items }) => {
+      if (!request.signal.aborted) setRound(items[0] ?? null);
+    }).catch(() => {});
+    return () => request.abort();
+  }, [savedSessionId]);
 
   if (state.phase === 'preview') return <>
     {state.error && <p role="alert" className="p-4 bg-accent-soft text-strong">{state.error}</p>}
     <Stage3PreviewPage loadPreview={client.preview}
       approveSession={(_id, { previewRevision }) => controller.current.approve(previewRevision)}
-      afterApprove={stayHere} />
+      afterApprove={stayHere} exportEnabled={exportEnabled} />
   </>;
 
   const receipt = state.receipt;
@@ -40,12 +52,13 @@ function RoundFinalization({ sessionId, client, bankEnabled }) {
   return <main className="paper-ui min-h-screen bg-canvas text-strong p-8 font-sans">
     <section className="max-w-3xl mx-auto rounded-2xl bg-surface border border-line p-8 space-y-6"
       aria-busy={['loading', 'approving'].includes(state.phase)}>
-      <Link to="/dashboard" className="text-highlight underline">{bankEnabled ? 'Đề nháp' : 'Thư viện đề'}</Link>
+      <Link to="/dashboard" className="text-highlight underline">Tổng quan</Link>
       {state.phase === 'saved' ? <>
         <h1 className="text-2xl font-bold outline-none" tabIndex={-1} ref={(node) => node?.focus()}>Đã phê duyệt và lưu vào Ngân hàng đề.</h1>
         <dl className="space-y-2 break-all">
-          <dt className="font-semibold">Bộ đề</dt><dd>{receipt.bank_item_id}</dd>
-          <dt className="font-semibold">Lượt tạo đề</dt><dd>{receipt.session_id}</dd>
+          {round && <><dt className="font-semibold">Bộ đề</dt><dd>{round.display_name}</dd>
+            <dt className="font-semibold">Lượt tạo đề</dt><dd>{round.round_number && <>{round.round_number} · </>}
+              {new Date(round.created_at).toLocaleString('vi-VN')}</dd></>}
           <dt className="font-semibold">Thao tác lưu</dt>
           <dd>{receipt.save_action === 'append_existing' ? 'Thêm vào bộ đề đã có' : 'Tạo bộ đề mới'}</dd>
         </dl>
@@ -57,9 +70,11 @@ function RoundFinalization({ sessionId, client, bankEnabled }) {
         <div className="flex flex-wrap gap-4">
           {bankEnabled && <Link to={bankPath(receipt.bank_item_id)}
             className="rounded-lg border border-line px-4 py-3">Xem trong Ngân hàng đề</Link>}
-          <Link to={exportPath(receipt.session_id)} className="rounded-lg bg-highlight text-white px-4 py-3">
-            Xuất đề
-          </Link>
+          {exportEnabled && <Link to={exportPath(receipt.session_id)}
+            state={bankEnabled ? { bankItemId: receipt.bank_item_id } : undefined}
+            className="rounded-lg bg-highlight text-white px-4 py-3">
+            Xuất tài liệu
+          </Link>}
         </div>
       </> : state.phase === 'resume' ? <>
         <h1 className="text-2xl font-bold">Lượt này chưa sẵn sàng duyệt</h1>

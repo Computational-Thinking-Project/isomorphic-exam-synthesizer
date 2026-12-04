@@ -100,10 +100,10 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
           className="inline-flex items-center gap-2 rounded-md text-sm font-semibold text-highlight hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Về Thư viện đề
+          Về Tổng quan
         </Link>
         <h1 className="mb-6 mt-3 text-3xl font-extrabold tracking-tight text-strong sm:mb-8 sm:mt-5 sm:text-4xl">
-          Cài đặt cá nhân
+          Cài đặt
         </h1>
 
         <section
@@ -165,7 +165,7 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
               </div>
             </fieldset>
             <p id="settings-versions-hint" className="mt-4 text-sm text-muted">
-              Nếu chưa lưu, phiên mới dùng 2 mã đề. Bạn vẫn có thể đổi ở Giai đoạn 2.
+              Nếu chưa lưu, phiên mới dùng 2 mã đề. Bạn vẫn có thể đổi ở bước Cấu hình và sinh đề.
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-end gap-x-4 gap-y-3">
               {feedback === 'saved' && (

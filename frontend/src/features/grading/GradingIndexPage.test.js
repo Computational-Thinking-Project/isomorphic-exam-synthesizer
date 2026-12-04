@@ -20,11 +20,12 @@ function signIn(id) {
   store.setProfile({ id, email: `${id}@example.test` }, useAuthStore.getState().sessionVersion);
 }
 
-function row(id, status, owner = 'teacher-a') {
-  return { id, status, user_id: owner, title: id, subject: 'Toán', created_at: '2026-12-01' };
+function row(id, status) {
+  return { session_id: id, status, display_name: id, round_number: 2, created_at: '2026-12-01',
+    versions: [{ code: '101', question_count: 20 }] };
 }
 
-test('lists approved and exported rounds separately with pagination, retry and account isolation', async (t) => {
+test('lists exported and approved rounds together with pagination, retry and account isolation', async (t) => {
   signIn('teacher-a');
   const oldAdapter = api.defaults.adapter;
   const oldGetSession = auth.getSession;
@@ -43,9 +44,10 @@ test('lists approved and exported rounds separately with pagination, retry and a
   let resume;
   let oldSignal;
   api.defaults.adapter = async (config) => {
-    assert.equal(config.url, '/sessions');
-    const { status, page, page_size } = config.params;
-    assert.deepEqual(config.params, { page, page_size: 20, status });
+    assert.equal(config.url, '/sessions/workspace-list');
+    assert.equal(config.params.view, 'grading');
+    const { status, page } = config.params;
+    const page_size = 20;
     calls.push([status, page]);
     const response = (items, total) => ({ config, status: 200, data: { items, total, page, page_size } });
     if (hold) {
@@ -59,30 +61,34 @@ test('lists approved and exported rounds separately with pagination, retry and a
       if (failExported) { failExported = false; throw new Error('offline'); }
       return response([row('Đã xuất A', 'exported')], 1);
     }
-    return response([row(`Lượt chưa xuất ${page}`, 'approved'), row('Đề nháp', 'draft'),
-      row('Lượt sai owner', 'approved', 'other-owner')], 21);
+    return response([...(status ? [] : [row('Đã xuất A', 'exported')]), row(`Lượt chưa xuất ${page}`, 'approved')], 21);
   };
   const click = (label) => act(async () => container.querySelectorAll('button').find((node) => node.textContent === label).click());
+  const filter = (status) => act(async () => {
+    const select = container.querySelector('select');
+    const props = select[Object.keys(select).find((key) => key.startsWith('__reactProps$'))];
+    props.onChange({ target: { value: status } });
+  });
   await act(async () => root.render(React.createElement(MemoryRouter, null, React.createElement(GradingIndexPage))));
-  assert.match(container.textContent, /Lượt chưa xuất 1/);
+  assert.match(container.textContent, /Đã xuất A.*Lượt chưa xuất 1/);
   assert.doesNotMatch(container.textContent, /Lượt sai owner|Đề nháp/);
   assert.ok(container.querySelector('a[href="/session/L%C6%B0%E1%BB%A3t%20ch%C6%B0a%20xu%E1%BA%A5t%201/grading"]'));
   await click('Trang sau');
   assert.match(container.textContent, /Lượt chưa xuất 2/);
-  await click('Đã xuất đề');
+  await filter('exported');
   assert.match(container.textContent, /Không tải được danh sách/);
   await click('Thử lại');
   assert.match(container.textContent, /Đã xuất A/);
-  await click('Đã phê duyệt, chưa xuất');
-  assert.match(container.textContent, /Lượt chưa xuất 2/);
-  assert.deepEqual(calls, [['approved', 1], ['approved', 2], ['exported', 1], ['exported', 1], ['approved', 2]]);
+  await filter('approved');
+  assert.match(container.textContent, /Lượt chưa xuất 1/);
+  assert.deepEqual(calls, [[undefined, 1], [undefined, 2], ['exported', 1], ['exported', 1], ['approved', 1]]);
   hold = true;
-  await click('Đã xuất đề');
+  await filter('exported');
   assert.match(container.textContent, /Đang tải danh sách lượt đề/);
   await act(async () => signIn('teacher-b'));
   assert.equal(oldSignal.aborted, true);
   await act(async () => resume());
   assert.doesNotMatch(container.textContent, /Lượt chưa xuất|Kết quả cũ/);
-  assert.match(container.textContent, /Chưa có lượt đề/);
-  assert.deepEqual(calls.at(-1), ['approved', 1]);
+  assert.match(container.textContent, /Không có lượt đề phù hợp/);
+  assert.deepEqual(calls.at(-1), ['exported', 1]);
 });

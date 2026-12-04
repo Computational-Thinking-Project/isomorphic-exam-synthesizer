@@ -74,8 +74,8 @@ test('Bank deep links and legacy URLs resolve outside the Dashboard shell', asyn
   const id = '10000000-0000-4000-8000-000000000001';
   for (const [input, expected] of [
     ['/dashboard?view=bank', '/bank'],
-    [`/dashboard?view=bank&bank_item_id=${id}`, `/bank?bank_item_id=${id}`],
-    [`/bank?bank_item_id=${id}`, `/bank?bank_item_id=${id}`],
+    [`/dashboard?view=bank&bank_item_id=${id}`, `/bank/${id}`],
+    [`/bank?bank_item_id=${id}`, `/bank/${id}`],
   ]) {
     const container = await mount(t, input, false, { bankEnabled: true });
     assert.equal(container.querySelector('output').textContent, expected);
@@ -90,16 +90,27 @@ test('legacy Bank links stay on Dashboard when Bank is disabled', async (t) => {
   readSession = async () => ({ data: { session }, error: null });
   const container = await mount(t, '/dashboard?view=bank', false, { bankEnabled: false });
   assert.match(container.querySelector('output').textContent, /^\/dashboard(?:\?|$)/);
-  assert.equal(container.querySelector('h1').textContent, 'Thư viện đề');
+  assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
   assert.equal(requests.some(({ url }) => url === '/exam-bank'), false);
 });
 
-test('draft Dashboard offers Bank in its main content and empty state', async (t) => {
+test('Tổng quan links to the full drafts list', async (t) => {
   readSession = async () => ({ data: { session }, error: null });
   const container = await mount(t, '/dashboard', false, { bankEnabled: true });
-  assert.equal(container.querySelector('h1').textContent, 'Đề nháp');
-  assert.match(container.textContent, /Các bộ đề đã phê duyệt được lưu trong Ngân hàng đề/);
-  assert.equal(container.querySelectorAll('a[href="/bank"]').length, 2);
+  assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
+  assert.ok(container.querySelector('a[href="/dashboard/drafts"]'));
+  assert.match(container.textContent, /Mới chỉnh sửa.*Mới tạo/);
+});
+
+test('Drafts restores its search context after signing in', async (t) => {
+  const drafts = '/dashboard/drafts?status=review&page=2';
+  const guest = await mount(t, drafts);
+  assert.equal(guest.querySelector('output').textContent, '/login');
+  readSession = async () => ({ data: { session }, error: null });
+  await act(async () => listener('SIGNED_IN', session));
+  assert.equal(guest.querySelector('output').textContent, drafts);
+  assert.equal(guest.querySelector('h1').textContent, 'Đề đang thực hiện');
+  assert.ok(guest.querySelector('.entry-mode-library'));
 });
 
 test('Grading is protected and available from Dashboard with its own feature gate', async (t) => {
@@ -116,8 +127,10 @@ test('Grading is protected and available from Dashboard with its own feature gat
 test('Dashboard exposes Grading only with the pilot flag', async (t) => {
   readSession = async () => ({ data: { session }, error: null });
   const enabled = await mount(t, '/dashboard', false, { gradingEnabled: true });
+  await click(enabled.querySelector('[aria-label="Mở menu điều hướng"]'));
   assert.ok(enabled.querySelector('a[href="/grading"]'));
   const disabled = await mount(t, '/dashboard', false, { gradingEnabled: false });
+  await click(disabled.querySelector('[aria-label="Mở menu điều hướng"]'));
   assert.equal(disabled.querySelector('a[href="/grading"]'), null);
 });
 
@@ -132,7 +145,7 @@ test('Bank login stores the requested item when starting OAuth', async (t) => {
   assert.equal(guest.querySelector('output').textContent, '/login');
   assert.equal(requests.some(({ url }) => url.startsWith('/exam-bank')), false);
   await click(guest.querySelector('[data-entry-cta]'));
-  assert.equal(readWorkspaceLoginTarget(), target);
+  assert.equal(readWorkspaceLoginTarget(), `/bank/${item}`);
 });
 
 test('OAuth callback opens the saved Bank deep link once', async (t) => {
@@ -144,7 +157,7 @@ test('OAuth callback opens the saved Bank deep link once', async (t) => {
   saveWorkspaceLoginTarget(target);
   readSession = async () => ({ data: { session }, error: null });
   const callback = await mount(t, '/login?code=fixture', false, { bankEnabled: true });
-  assert.equal(callback.querySelector('output').textContent, target);
+  assert.equal(callback.querySelector('output').textContent, target.replace('?bank_item_id=', '/'));
   assert.equal(readWorkspaceLoginTarget(), null);
 });
 
@@ -228,7 +241,7 @@ test('guest entry has real Login navigation without starting OAuth or creating a
   assert.equal(container.querySelector('output').textContent, '/');
   assert.match(container.querySelector('h1').textContent, /Thêm nhiều mã đềtừ một đề gốc/);
   assert.equal(container.querySelectorAll('h1').length, 1);
-  assert.equal(container.querySelector('a[href="/login"]').textContent, 'Bắt đầu ‘mirroring’ nào!');
+  assert.equal(container.querySelector('a[href="/login"]').textContent, 'Đăng nhập');
   assert.deepEqual(requests, []);
   assert.equal(oauthCalls, 0);
   assert.equal(sessionCalls, 1);
@@ -254,7 +267,7 @@ test('entry waits for restored profile before reaching the library, without flas
   assert.equal(useAuthStore.getState().status, 'profile_pending');
   await act(async () => profileRead.resolve(profile));
   assert.equal(container.querySelector('output').textContent, '/dashboard');
-  assert.equal(container.querySelector('h1').textContent, 'Thư viện đề');
+  assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
   assert.equal(activeSubscriptions, 1);
 });
 

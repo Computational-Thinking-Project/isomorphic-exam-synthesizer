@@ -303,9 +303,9 @@ test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hi
   await harness.render();
 
   const text = harness.container.textContent;
-  assert.ok(text.includes('Chưa có thông tin cấu trúc đề khả dụng'));
+  assert.ok(text.includes('Cấu trúc đề chưa sẵn sàng'));
   assert.ok(text.includes('Đề nguồn chưa hoàn tất phân tích cấu trúc đề'));
-  assert.ok(text.includes('Quay về Giai đoạn 1'));
+  assert.ok(text.includes('Quay về Nhập đề gốc'));
 
   const submitBtn = harness.container.querySelector('button[type="submit"]');
   assert.ok(submitBtn);
@@ -316,7 +316,7 @@ test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hi
   assert.equal(fieldset.getAttribute('disabled') !== null, true);
 
   const buttons = Array.from(harness.container.querySelectorAll('button'));
-  const returnBtn = buttons.find((b) => b.textContent.includes('Quay về Giai đoạn 1'));
+  const returnBtn = buttons.find((b) => b.textContent.includes('Quay về Nhập đề gốc'));
   assert.ok(returnBtn, 'Phải tìm thấy nút Quay về Giai đoạn 1');
   let fieldsetParent = returnBtn.parentElement;
   while (fieldsetParent && fieldsetParent.tagName !== 'FIELDSET') {
@@ -357,8 +357,8 @@ test('Phillip F02: Khi Blueprint đã ready, footer hiển thị nút Quay về 
   await harness.render();
 
   const buttons = Array.from(harness.container.querySelectorAll('button'));
-  const footerBackBtn = buttons.find((b) => b.textContent.includes('Quay về Thư viện đề'));
-  assert.ok(footerBackBtn, 'Phải có nút Quay về Thư viện đề ở footer (Phillip F02)');
+  const footerBackBtn = buttons.find((b) => b.textContent.includes('Quay về Tổng quan'));
+  assert.ok(footerBackBtn, 'Phải có nút Quay về Tổng quan ở footer (Phillip F02)');
   assert.equal(footerBackBtn.getAttribute('disabled'), null);
 
   await act(async () => {

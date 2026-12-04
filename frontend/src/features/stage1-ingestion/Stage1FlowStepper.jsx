@@ -4,16 +4,20 @@ export default function Stage1FlowStepper() {
       <li aria-current="step">
         <span className="source-flow-current">
           <span>01</span>
-          <span>Chuẩn bị đề gốc</span>
+          <span>Nhập đề gốc</span>
         </span>
       </li>
       <li>
         <span className="source-flow-number">02</span>
-        <span>Cấu hình và tạo mã</span>
+        <span>Cấu hình và sinh đề</span>
       </li>
       <li>
         <span className="source-flow-number">03</span>
-        <span>Duyệt và sử dụng</span>
+        <span>Kiểm duyệt</span>
+      </li>
+      <li>
+        <span className="source-flow-number">04</span>
+        <span>Rà soát và phê duyệt</span>
       </li>
     </ol>
   );

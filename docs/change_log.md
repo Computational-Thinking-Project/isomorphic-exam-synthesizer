@@ -1,3 +1,11 @@
+## Information Architecture của Exam Mirror · 05/12/2026
+
+- Tách Tổng quan, Đề đang thực hiện, Ngân hàng đề và Chi tiết bộ đề. Hai tab gần đây nhận tối đa 10 mục sau khi gộp các lượt đã lưu theo bộ đề. Danh sách Chấm bài tìm và phân trang theo lượt trên máy chủ.
+- `GET /api/sessions/workspace-list` nhận `view=recent|drafts|grading|round`. Chi tiết Bank trả thêm `rounds` với số thứ tự, ngày tạo, mã đề và số câu. Migration 036 tạo truy vấn chỉ đọc theo quyền chủ sở hữu, cấp số lượt bền vững và lưu thời điểm sửa tên hoặc tag của Bank Item. Áp dụng migration trước khi phát hành API và giao diện.
+- Chốt thứ tự mặc định của Chấm bài theo trạng thái đã xuất, ngày tạo giảm dần và ID. Tổng quan hiển thị trạng thái đã xuất của một bộ đề khi có ít nhất một lượt đã xuất. Lượt mới tiếp tục được phê duyệt và lưu qua receipt hiện có.
+
+---
+
 ## EXT-03 G5 · Định danh gói Export theo I-EXT-05 · 04/12/2026
 
 - Backend nhận body `config` cho `POST /export` và `packaging_key` cho `GET /export`, `download-url`, `/export/files`. Phản hồi trả thêm `packaging_key`, `identity_kind`, `effective_config`. [Contract](api/private-export-contract.md)

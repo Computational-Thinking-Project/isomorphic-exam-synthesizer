@@ -104,7 +104,7 @@ test('SessionExportPage hiển thị trạng thái unwired khi chưa truyền Q1
 
   assert.match(view.container.textContent, /Đề Đại số 12/);
   assert.match(view.container.textContent, /chưa được kết nối/);
-  assert.match(view.container.textContent, /Thư viện đề/);
+  assert.match(view.container.textContent, /Tổng quan/);
   await view.unmount();
 });
 
@@ -355,7 +355,7 @@ test('SessionExportPage chạy trọn luồng qua exportService mặc định v�
   await view.unmount();
 });
 
-test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, danh sách tài liệu, dung lượng ZIP và không rò rỉ signed URL', async () => {
+test('SessionExportPage: hiển thị Xuất tài liệu, link preview URL-encoded, danh sách tài liệu, dung lượng ZIP và không rò rỉ signed URL', async () => {
   const signedUrl = 'https://storage.example.test/signed/exam_bundle_special.zip?token=secret-sig';
   const opened = [];
   const view = await mountExportPage(
@@ -389,7 +389,7 @@ test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, dan
   });
 
   const textBeforeDownload = view.container.textContent;
-  assert.ok(textBeforeDownload.includes('Bước 3/3 · Xuất đề & In ấn'));
+  assert.ok(textBeforeDownload.includes('Xuất tài liệu') && !textBeforeDownload.includes('Bước 3/3'));
   assert.ok(textBeforeDownload.includes('Đã xuất gói đề'));
   assert.ok(textBeforeDownload.includes('5.0 KB'));
   assert.ok(!textBeforeDownload.includes(signedUrl), 'Không được lộ signed URL trực tiếp trong DOM');

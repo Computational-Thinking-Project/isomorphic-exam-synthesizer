@@ -16,6 +16,7 @@ import BankRoute from './features/bank/BankRoute.jsx';
 import StatisticsPage from './features/statistics/StatisticsPage.jsx';
 import SettingsPage from './features/settings/SettingsPage.jsx';
 import HelpPage from './features/help/HelpPage.jsx';
+import WorkspaceHeader from './features/dashboard/WorkspaceHeader.jsx';
 import Stage1Route from './features/stage1-ingestion/Stage1Route.jsx';
 import Stage2ConfigPage from './features/stage2-config/Stage2ConfigPage.jsx';
 import {
@@ -27,6 +28,8 @@ import {
   GRADING_ROUTE,
   GRADING_INDEX_ROUTE,
   BANK_ROUTE,
+  BANK_DETAIL_ROUTE,
+  DRAFTS_ROUTE,
 } from './sessionPaths.js';
 import Stage3ReviewPage from './features/stage3-review/Stage3ReviewPage.jsx';
 import Stage3PreviewPage from './features/stage3-preview/Stage3PreviewPage.jsx';
@@ -52,22 +55,20 @@ export default function App() {
 export function AppRoutes({
   bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true',
   gradingEnabled = pdfGradingEnabled,
+  exportEnabled = import.meta.env?.VITE_PRIVATE_EXPORT_ENABLED === 'true',
 } = {}) {
-  return (
-    <Routes>
-      <Route path="/help" element={<HelpPage />} />
-      <Route path="*" element={<SessionRoutes bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
-    </Routes>
-  );
+  return <SessionRoutes bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />;
 }
 
-function SessionRoutes({ bankEnabled, gradingEnabled }) {
+function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
   const path = useLocation().pathname;
-  const isEntry = path === '/' || path === '/login' || path === '/dashboard' || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
+  const isEntry = ['/', '/login', '/dashboard', DRAFTS_ROUTE].includes(path)
+    || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
   const [authMessage, setAuthMessage] = useState(null);
   const [authAttempt, setAuthAttempt] = useState(0);
   const setChecking = useAuthStore((state) => state.setChecking);
   const setSession = useAuthStore((state) => state.setSession);
+  const authenticated = useAuthStore((state) => state.status === 'authenticated');
   const profileState = useAuthProfile();
 
   useEffect(() => {
@@ -187,23 +188,28 @@ function SessionRoutes({ bankEnabled, gradingEnabled }) {
       )}
 
       <Routes>
+        <Route path="/help" element={<HelpPage workspaceHeader={authenticated
+          ? <WorkspaceHeader bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} /> : null} />} />
         <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
           <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
           <Route path="/login" element={<LoginPage profileState={profileState} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
           <Route element={<ProtectedRoute profileState={profileState} />}>
             <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
+            <Route path={DRAFTS_ROUTE} element={<DashboardRoute drafts bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
             <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
             <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
           </Route>
         </Route>
 
         <Route element={<ProtectedRoute profileState={profileState} />}>
-          {bankEnabled && <Route path={BANK_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} />} />}
+          {bankEnabled && <Route path={BANK_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
+          {bankEnabled && <Route path={BANK_DETAIL_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
           <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
-            ? <ExtFinalizePage bankEnabled={bankEnabled} /> : <Stage3PreviewPage />} />
+            ? <ExtFinalizePage bankEnabled={bankEnabled} exportEnabled={exportEnabled} />
+            : <Stage3PreviewPage exportEnabled={exportEnabled} />} />
           <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
           {gradingEnabled && <>
             <Route path={GRADING_INDEX_ROUTE} element={<GradingIndexPage bankEnabled={bankEnabled} />} />

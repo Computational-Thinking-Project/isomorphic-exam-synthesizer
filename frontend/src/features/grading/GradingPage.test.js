@@ -5,7 +5,7 @@ import React, { act } from 'react';
 import { DOMElement, ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { auth } from '../../services/test-support/supabase.stub.js';
-import { gradingCsv, parseGradingBatch, pdfPageIssues } from './gradingBatch.js';
+import { gradingCsv, parseGradingBatch, pdfPageIssues, supportsPdfGrading } from './gradingBatch.js';
 
 ensureDomEnvironment();
 document.oninput = null;
@@ -28,6 +28,15 @@ const fixture = JSON.stringify({
       { question_no: 4, status: 'SINGLE_MARK', choice: 'C' },
     ],
   })),
+});
+
+test('PDF eligibility matches sheet geometry and preserves three-digit legacy codes', () => {
+  const version = (code, question_count) => ({ code, question_count });
+  assert.equal(supportsPdfGrading([version('101', 1)]), true);
+  assert.equal(supportsPdfGrading([version('007', 20), version('999', 20)]), true);
+  assert.equal(supportsPdfGrading([version('101', 21)]), false);
+  assert.equal(supportsPdfGrading([version('101', 20), version('102', 19)]), false);
+  assert.equal(supportsPdfGrading([version('7', 20)]), false);
 });
 
 test('grading CSV preserves leading zeroes, sorts SBDs and blocks incomplete batches', () => {

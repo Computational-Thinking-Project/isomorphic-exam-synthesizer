@@ -9,7 +9,7 @@ export default function EntryStory({ mode = 'hero', visualOnly = false }) {
       </Heading>
       <p>{login
         ? 'Tải đề gốc một lần, sinh nhiều mã đề đồng cấu và xuất bộ PDF sẵn sàng in cho lớp học.'
-        : 'AI hỗ trợ tạo các mã đề Đại số. Thầy cô đối chiếu, kiểm tra và duyệt trước khi xuất đề.'}</p>
+        : 'Exam Mirror hỗ trợ giáo viên tạo các mã đề Toán tương đương từ một đề gốc.'}</p>
     </div>
   );
 }

@@ -80,6 +80,21 @@ def test_scoring_and_correction_match_hand_graded_fixture(snapshot, sample_batch
     assert grade().can_export
 
 
+def test_same_public_code_uses_only_the_selected_rounds_locked_answers(snapshot):
+    first = snapshot.versions[0]
+    changed = first.model_copy(update={"questions": tuple(
+        question.model_copy(update={"correct_key": key})
+        for question, key in zip(first.questions, "BDAC", strict=True)
+    )})
+    second = snapshot.model_copy(update={
+        "session_id": uuid4(), "revision": "second", "versions": (changed, *snapshot.versions[1:]),
+    })
+    first_batch = GradingBatch.model_validate(ext_batch(snapshot.revision, "101", "ACDB"))
+    second_batch = first_batch.model_copy(update={"revision": second.revision})
+    assert grade_pages(snapshot, first_batch).pages[0].correct_count == 4
+    assert grade_pages(second, second_batch).pages[0].correct_count == 0
+
+
 def test_duplicate_student_ids_and_invalid_print_positions(snapshot, sample_batch):
     first, second = sample_batch["pages"]
     second["student_id"] = first["student_id"]

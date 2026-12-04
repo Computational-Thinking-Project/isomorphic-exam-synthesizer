@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FilePlus2, FolderOpen, HelpCircle, LogOut, Menu, Settings, ChartNoAxesCombined, ClipboardCheck, X } from 'lucide-react';
+import { FolderOpen, HelpCircle, LogOut, Menu, Settings, ChartNoAxesCombined, ClipboardCheck, X } from 'lucide-react';
 import UserAvatar from '../auth/UserAvatar.jsx';
 import { BANK_ROUTE, GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
 
-function LibraryDrawer({ onClose, onCreate, isCreating, onSignOut, isSigningOut, bankEnabled, gradingEnabled }) {
+function LibraryDrawer({ onClose, onSignOut, isSigningOut, bankEnabled, gradingEnabled }) {
   const panelRef = useRef(null);
   useEffect(() => {
     const trigger = document.activeElement;
@@ -35,12 +35,13 @@ function LibraryDrawer({ onClose, onCreate, isCreating, onSignOut, isSigningOut,
       <div className="library-drawer-title"><h2 id="library-menu-title">Exam Mirror</h2>
         <button type="button" aria-label="Đóng menu điều hướng" onClick={onClose}><X size={18} aria-hidden="true" /></button></div>
       <nav aria-label="Điều hướng chính">
-        <button type="button" aria-current="page" onClick={onClose}><FolderOpen size={18} aria-hidden="true" />{bankEnabled ? 'Đề nháp' : 'Thư viện đề'}</button>
-        <button type="button" disabled={isCreating} onClick={(event) => { onClose(); onCreate(event); }}><FilePlus2 size={18} aria-hidden="true" />Tạo bộ đề mới</button>
-        <Link to="/statistics" onClick={onClose}><ChartNoAxesCombined size={18} aria-hidden="true" />Thống kê sử dụng</Link>
+        <Link to="/dashboard" onClick={onClose}><FolderOpen size={18} aria-hidden="true" />Tổng quan</Link>
         {bankEnabled && <Link to={BANK_ROUTE} onClick={onClose}><FolderOpen size={18} aria-hidden="true" />Ngân hàng đề</Link>}
         {gradingEnabled && <Link to={GRADING_INDEX_ROUTE} onClick={onClose}><ClipboardCheck size={18} aria-hidden="true" />Chấm bài</Link>}
-        <Link to="/settings" onClick={onClose}><Settings size={18} aria-hidden="true" />Cài đặt cá nhân</Link>
+        <Link to="/statistics" onClick={onClose}><ChartNoAxesCombined size={18} aria-hidden="true" />Thống kê</Link>
+      </nav>
+      <nav aria-label="Cài đặt và hỗ trợ">
+        <Link to="/settings" onClick={onClose}><Settings size={18} aria-hidden="true" />Cài đặt</Link>
         <Link to="/help" state={{ fromDashboard: true }} onClick={onClose}><HelpCircle size={18} aria-hidden="true" />Trợ giúp</Link>
       </nav>
       <button type="button" className="library-signout" disabled={isSigningOut} onClick={() => { onClose(); void onSignOut(); }}>
@@ -49,7 +50,7 @@ function LibraryDrawer({ onClose, onCreate, isCreating, onSignOut, isSigningOut,
   </div>;
 }
 
-export default function LibraryHeader({ displayName, avatarUrl, avatarKey, onCreate, isCreating = false, onSignOut, isSigningOut, bankEnabled = false, gradingEnabled = false }) {
+export default function LibraryHeader({ displayName, avatarUrl, avatarKey, onSignOut, isSigningOut, bankEnabled = false, gradingEnabled = false }) {
   const [open, setOpen] = useState(false);
   // A stable close callback keeps focus/scroll ownership for the lifetime of a drawer.
   const closeRef = useRef(() => setOpen(false));
@@ -61,7 +62,7 @@ export default function LibraryHeader({ displayName, avatarUrl, avatarKey, onCre
         <span title={displayName}>{displayName}</span><UserAvatar key={avatarKey} src={avatarUrl} name={displayName} />
       </Link>
     </header>
-    {open && <LibraryDrawer onClose={closeRef.current} onCreate={onCreate} isCreating={isCreating} onSignOut={onSignOut}
+    {open && <LibraryDrawer onClose={closeRef.current} onSignOut={onSignOut}
       isSigningOut={isSigningOut} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />}
   </>;
 }

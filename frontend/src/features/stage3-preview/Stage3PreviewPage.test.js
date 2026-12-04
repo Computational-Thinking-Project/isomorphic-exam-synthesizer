@@ -114,7 +114,7 @@ test('Stage3PreviewPage: Xử lý lỗi 409 ERR_SHUFFLE_REQUIRED hiển thị th
   const harness = renderPreviewPage('session-needs-shuffle');
   try {
     await harness.render();
-    assert.match(harness.container.textContent, /Bước 3\/3 · Xem trước bản cuối/);
+    assert.match(harness.container.textContent, /Bước 4\/4 · Rà soát và phê duyệt/);
     assert.match(harness.container.textContent, /Toàn bộ câu hỏi đã được duyệt thành công/);
     assert.match(harness.container.textContent, /Chờ chốt thứ tự/);
 

@@ -35,6 +35,7 @@ export default function Stage3PreviewPage({
   loadPreferences = fetchOrderingPreferences,
   approveSession = triggerFinalizeApprove,
   afterApprove,
+  exportEnabled = true,
 } = {}) {
   const { sessionId } = useParams();
   const navigate = useNavigate();
@@ -312,7 +313,8 @@ export default function Stage3PreviewPage({
       setIsApproveModalOpen(false);
       showToast('Đã phê duyệt và khóa đề thi thành công!', 'success');
       if (afterApprove) afterApprove();
-      else navigate(exportPath(targetSessionId));
+      else if (exportEnabled) navigate(exportPath(targetSessionId));
+      else setSessionStatus('approved');
     } catch (err) {
       if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
       setApproveError(err.message || 'Có lỗi xảy ra khi phê duyệt đề thi.');
@@ -375,10 +377,10 @@ export default function Stage3PreviewPage({
               className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-highlight hover:bg-support-bg transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Thư viện đề</span>
+              <span>Tổng quan</span>
             </Link>
             <span className="text-line" aria-hidden="true">/</span>
-            {isLocked ? (
+            {isLocked && exportEnabled ? (
               <button
                 type="button"
                 data-testid="btn-back"
@@ -386,7 +388,7 @@ export default function Stage3PreviewPage({
                 className="inline-flex items-center gap-1.5 text-xs text-highlight hover:underline py-1.5 px-2.5 rounded-lg hover:bg-rail font-semibold"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Đi tới xuất đề</span>
+                <span>Đi tới Xuất tài liệu</span>
               </button>
             ) : (
               <button
@@ -401,7 +403,7 @@ export default function Stage3PreviewPage({
             )}
             <span className="text-line" aria-hidden="true">/</span>
             <span className="inline-flex shrink-0 items-center rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-xs font-semibold text-highlight">
-              Bước 3/3 · Xem trước bản cuối
+              Bước 4/4 · Rà soát và phê duyệt
             </span>
             <h1 className="text-base sm:text-lg font-bold text-strong">
               Xem trước và phê duyệt
@@ -465,7 +467,7 @@ export default function Stage3PreviewPage({
               </button>
             )}
 
-            {isLocked && (
+            {isLocked && exportEnabled && (
               <button
                 type="button"
                 data-testid="btn-goto-export"
@@ -1019,7 +1021,7 @@ export default function Stage3PreviewPage({
                     }
                     if (['approved', 'exported'].includes(data?.status)) {
                       setIsApproveModalOpen(false);
-                      navigate(exportPath(targetSessionId));
+                      if (exportEnabled) navigate(exportPath(targetSessionId));
                     }
                   }}
                   className="self-start rounded-md border border-danger-border bg-surface px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10 transition-colors disabled:opacity-50"

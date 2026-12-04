@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuthStore } from '../auth/authStore.js';
+import { DRAFTS_ROUTE } from '../../sessionPaths.js';
 import { entryAssets } from './entryAssets.js';
 import { entryLayoutRect } from './entryPaperGeometry.js';
 import { mountEntryPaper, visibleEntryRect } from './entryPaperPlacement.js';
@@ -46,7 +47,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       ? 'source'
       : isSourceNewPath(pathname)
         ? 'source-new'
-        : pathname === '/dashboard'
+        : pathname === '/dashboard' || pathname === DRAFTS_ROUTE
           ? 'library'
           : pathname === '/login'
             ? 'login'
@@ -451,7 +452,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
             replace={mode === 'hero'}
             onClick={(event) => prepareNavigation(event, '/')}
             className="entry-brand"
-            aria-label={mode === 'library' ? 'Thư viện Exam Mirror' : 'Trang giới thiệu Exam Mirror'}
+            aria-label={mode === 'library' ? 'Tổng quan Exam Mirror' : 'Trang giới thiệu Exam Mirror'}
           >
             {logoFailed ? <span>Exam Mirror</span> : (
               <img src={entryAssets.logo} alt="Exam Mirror" draggable="false" onError={() => setLogoFailed(true)} />

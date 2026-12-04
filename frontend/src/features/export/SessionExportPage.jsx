@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
@@ -21,7 +21,7 @@ import {
   Sliders,
   X,
 } from 'lucide-react';
-import { stage3PreviewPath } from '../../sessionPaths.js';
+import { bankPath, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { getSessionDetail } from '../../services/sessions.js';
 import {
@@ -212,6 +212,7 @@ function SessionExportView({
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
 }) {
+  const { state: origin } = useLocation();
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
     return auth.status === 'authenticated' && `${auth.user?.id ?? ''}:${auth.sessionVersion}` === authKey;
@@ -382,21 +383,17 @@ function SessionExportView({
   return (
     <div className="session-export paper-ui min-h-screen bg-canvas text-strong font-sans py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
       <main className="mx-auto max-w-4xl space-y-6">
-        {/* Top Navigation & Step Badge */}
         <header className="space-y-3 border-b border-line pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Link
-                to="/dashboard"
+                to={origin?.bankItemId ? bankPath(origin.bankItemId) : '/dashboard'}
+                state={origin?.bankItemId ? { bankSearch: origin.bankSearch } : undefined}
                 className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-highlight hover:bg-support-bg transition-colors"
               >
                 <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Thư viện đề</span>
+                <span>{origin?.bankItemId ? 'Về chi tiết bộ đề' : 'Tổng quan'}</span>
               </Link>
-              <span className="text-line" aria-hidden="true">/</span>
-              <span className="inline-flex shrink-0 items-center rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-xs font-semibold text-highlight">
-                Bước 3/3 · Xuất đề &amp; In ấn
-              </span>
             </div>
             <Link
               to={previewLink}
@@ -409,7 +406,7 @@ function SessionExportView({
           </div>
 
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-strong">Xuất đề &amp; In ấn</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-strong">Xuất tài liệu</h1>
             <p className="mt-1 text-sm text-muted leading-relaxed">
               Chọn mục đích in, xem trước bản PDF đại diện và tải trọn bộ đề thi đã phê duyệt.
             </p>

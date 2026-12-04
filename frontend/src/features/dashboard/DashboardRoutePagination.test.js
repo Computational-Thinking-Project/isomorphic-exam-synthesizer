@@ -56,7 +56,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     const root = createRoot(container);
 
     api.defaults.adapter = async (config) => {
-      if (mutate && (config.method === 'delete' || config.url !== '/sessions')) return mutate(config);
+      if (mutate && (config.method === 'delete' || config.url !== '/sessions/workspace-list')) return mutate(config);
       if (config.url?.includes('/sessions') && config.method === 'get') {
         const page = config.params?.page || 1;
         const pageSize = config.params?.page_size || 20;
@@ -89,8 +89,8 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       root.render(
         React.createElement(
           MemoryRouter,
-          { initialEntries: ['/dashboard'] },
-          React.createElement(DashboardRoute, { bankEnabled }),
+          { initialEntries: ['/dashboard/drafts'] },
+          React.createElement(DashboardRoute, { bankEnabled, drafts: true }),
         ),
       );
       // Wait for initial session loading
@@ -164,7 +164,8 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     let writes = 0;
     let complete;
     const dashboard = await mountDashboard(21, (config) => {
-      const { page, page_size } = config.params;
+      const { page } = config.params;
+      const page_size = 20;
       const items = page === 2 && total === 21
         ? [{ ...createSampleSession('last', 'Tiêu đề in'), display_name: 'Đề quản lý', status: 'reviewed' }]
         : [];
@@ -203,7 +204,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     const calls = [];
     const draft = createSampleSession('draft', 'Đề nháp');
     const dashboard = await mountDashboard(1, (config) => ({
-      config, status: 200, data: { ...config.params, total: calls.length ? 0 : 1, items: calls.length ? [] : [draft] },
+      config, status: 200, data: { page: config.params.page, page_size: 20, total: calls.length ? 0 : 1, items: calls.length ? [] : [draft] },
     }), false, async (config) => {
       calls.push(config.method);
       if (config.method === 'delete') throw new Error('timeout after commit');
@@ -228,7 +229,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       );
       assert.equal(createButtons.length, 1);
       assert.equal(dashboard.container.querySelector('select'), null);
-      assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm trong trang này');
+      assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm đề đang thực hiện');
       await dashboard.unmount();
     }
   });
@@ -238,10 +239,10 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       data: { items: [createSampleSession('a', 'Tiêu đề in A'), createSampleSession('b', 'Tiêu đề in B')]
         .map((row) => ({ ...row, display_name: 'Tên quản lý trùng' })), total: 2, page: 1, page_size: 20 },
     }), true);
-    assert.equal(listCalls[0].config.params.bucket, 'drafts');
+    assert.equal(listCalls[0].config.params.view, 'drafts');
     assert.equal(dashboard.container.querySelectorAll('.library-title').length, 2);
     assert.equal(dashboard.container.querySelectorAll('.library-title')[0].textContent, 'Tên quản lý trùng');
-    assert.ok(!dashboard.container.textContent.includes('Đã chốt'));
+    assert.ok(!dashboard.container.textContent.includes('Tiêu đề in'));
     await dashboard.unmount();
   });
 
@@ -277,15 +278,15 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     await dashboard.unmount();
   });
 
-  it('F133-01 total zero shows empty state without automatic page-one fetch', async () => {
+  it('F133-01 recovers to page one when all results disappear', async () => {
     const dashboard = await mountDashboard(21, (config) => {
       const page = config.params.page;
       return { status: 200, headers: {}, config, data: { items: page === 1
         ? [{ ...createSampleSession('a', 'In'), display_name: 'Nháp' }] : [],
-      total: page === 1 ? 21 : 0, page, page_size: 20 } };
+      total: page === 1 && listCalls.length === 1 ? 21 : 0, page, page_size: 20 } };
     }, true);
     await dashboard.clickNext();
-    assert.deepEqual(listCalls.map((call) => call.page), [1, 2]);
+    assert.deepEqual(listCalls.map((call) => call.page), [1, 2, 1]);
     assert.equal(dashboard.getPaginationElements().nav, null);
     await dashboard.unmount();
   });
@@ -338,28 +339,29 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     await dashboard.unmount();
   });
 
-  it('Server filter resets the page and current-page search, preserving global pagination', async () => {
-    const dashboard = await mountDashboard(25);
-    await dashboard.clickNext();
-    let input = dashboard.container.querySelector('input');
-    const props = () => input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
-    await act(async () => props().onChange({ target: { value: 'KHÔNG KHỚP' } }));
-    assert.match(dashboard.container.textContent, /Không có kết quả trên trang này/);
-    assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 2 \/ 2/);
-    const tab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Đã chốt');
-    await act(async () => { tab.click(); await new Promise((resolve) => setTimeout(resolve, 60)); });
-    assert.equal(listCalls.at(-1).config.params.status, 'approved');
-    assert.equal(listCalls.at(-1).page, 1);
-    input = dashboard.container.querySelector('input');
-    assert.equal(input.value, '');
-    await act(async () => props().onChange({ target: { value: 'ĐỀ THI SỐ 1' } }));
-    assert.match(dashboard.container.textContent, /11 \/ 20 phiên trên trang/);
-    assert.match(dashboard.getPaginationElements().pageInfoText, /Tổng 25 phiên/);
-    await dashboard.unmount();
+  it('Search moves to page one and queries the complete draft set', async () => {
+    const dashboard = await mountDashboard(25, (config) => ({
+      status: 200, headers: {}, config, data: {
+        items: config.params.q ? [{ id: 'other-page', display_name: 'Chỉ khớp ngoài trang đầu',
+          status: 'draft', created_at: '2026-12-01' }] : [],
+        total: config.params.q ? 1 : 25, page: config.params.page, page_size: 20,
+      },
+    }));
+    try {
+      await dashboard.clickNext();
+      const input = dashboard.container.querySelector('input');
+      const props = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+      await act(async () => props.onChange({ target: { value: 'ngoài trang đầu' } }));
+      assert.equal(listCalls.at(-1).config.params.q, 'ngoài trang đầu');
+      assert.equal(listCalls.at(-1).page, 1);
+      assert.match(dashboard.container.textContent, /Chỉ khớp ngoài trang đầu/);
+    } finally {
+      await dashboard.unmount();
+    }
   });
 
   it('Duy F128-01: selecting the active tab preserves page-one totals and can still navigate', async () => {
-    for (const label of ['Tất cả', 'Đã chốt']) {
+    for (const label of ['Tất cả', 'Rà soát và phê duyệt']) {
       const dashboard = await mountDashboard(25);
       try {
         const selectTab = () => dashboard.container.querySelectorAll('button').find(button => button.textContent === label).click();
@@ -387,7 +389,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       data: { items: [createSampleSession(title, title)], total: 1, page: 1, page_size: 20 } });
     const dashboard = await mountDashboard(1, async (config) => config.params.status
       ? reply(config, 'Bộ đã chốt') : (await late, reply(config, 'Danh sách cũ')));
-    const tab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Đã chốt');
+    const tab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Rà soát và phê duyệt');
     await act(async () => { tab.click(); await new Promise((resolve) => setTimeout(resolve, 60)); });
     assert.match(dashboard.container.textContent, /Bộ đã chốt/);
     await act(async () => release());

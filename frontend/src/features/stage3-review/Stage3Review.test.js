@@ -2828,7 +2828,7 @@ test('ISSUE-95 Review UX: chọn câu trên navigator giữ trạng thái rõ v�
 
   try {
     await harness.render();
-    assert.match(harness.container.querySelector('[aria-current="step"]').textContent, /03Duyệt và sử dụng/);
+    assert.match(harness.container.querySelector('[aria-current="step"]').textContent, /3\/4Kiểm duyệt/);
 
     const nav1 = harness.container.querySelector('[data-review-nav-q="1"]');
     const nav2 = harness.container.querySelector('[data-review-nav-q="2"]');
@@ -3654,7 +3654,7 @@ test('S06 không hiển thị badge Chỉ đọc trên card nguồn và nút Xem
     assert.equal(harness.container.querySelector('.stage3-readonly-badge'), null);
     assert.doesNotMatch(harness.container.textContent, /Chỉ đọc/);
     assert.doesNotMatch(harness.container.textContent, /Xem thông tin lần sinh/);
-    assert.match(harness.container.textContent, /Thư viện đề/);
+    assert.match(harness.container.textContent, /Tổng quan/);
   } finally { await harness.unmount(); }
 });
 
@@ -3671,16 +3671,17 @@ test('S06 hiển thị thanh tiến độ đồng bộ với Stage 1 và Stage 2
     assert.equal(stepper.tagName.toLowerCase(), 'ol');
     assert.equal(stepper.getAttribute('aria-label'), 'Tiến trình tạo đề');
     const items = [...stepper.querySelectorAll('li')];
-    assert.equal(items.length, 3);
-    assert.match(items[0].textContent, /Chuẩn bị đề gốc/);
-    assert.match(items[1].textContent, /Cấu hình và tạo mã/);
-    assert.match(items[2].textContent, /03Duyệt và sử dụng/);
+    assert.equal(items.length, 4);
+    assert.match(items[0].textContent, /Nhập đề gốc/);
+    assert.match(items[3].textContent, /Rà soát và phê duyệt/);
+    assert.match(items[1].textContent, /Cấu hình và sinh đề/);
+    assert.match(items[2].textContent, /3\/4Kiểm duyệt/);
     assert.equal(items[0].getAttribute('aria-current'), null);
     assert.equal(items[1].getAttribute('aria-current'), null);
     assert.equal(items[2].getAttribute('aria-current'), 'step');
     assert.ok(items[0].querySelector('.stage3-step-check'));
     assert.ok(items[1].querySelector('.stage3-step-check'));
     assert.ok(items[2].querySelector('.stage3-step-pill'));
-    assert.equal(items[2].querySelector('.stage3-step-pill-num')?.textContent, '03');
+    assert.equal(items[2].querySelector('.stage3-step-pill-num')?.textContent, '3/4');
   } finally { await harness.unmount(); }
 });

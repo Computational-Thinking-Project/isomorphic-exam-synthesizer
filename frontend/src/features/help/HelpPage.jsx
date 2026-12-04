@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
-import { ChevronDown, FileText, ListChecks, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ClipboardCheck, FileText, ListChecks, SlidersHorizontal } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import { limitations, questions, stages, troubleshooting } from './helpContent.js';
 
@@ -10,16 +10,15 @@ const sections = [
   { id: 'xu-ly-loi', label: 'Xử lý lỗi' },
   { id: 'gioi-han-ai', label: 'Giới hạn AI' },
 ];
-const stageIcons = [FileText, SlidersHorizontal, ListChecks];
+const stageIcons = [FileText, SlidersHorizontal, ListChecks, ClipboardCheck];
 const frameClass = 'mx-auto w-full max-w-[1160px] px-4 sm:px-8';
 const sectionHeadingClass = 'mb-4 scroll-mt-6 text-2xl font-bold leading-tight tracking-tight sm:text-[28px]';
 const paperClass = 'rounded-2xl border border-line bg-surface shadow-soft';
 
-export default function HelpPage() {
-  const { hash, state } = useLocation();
+export default function HelpPage({ workspaceHeader }) {
+  const { hash } = useLocation();
   const navigationType = useNavigationType();
   const headingRef = useRef(null);
-  const fromDashboard = state?.fromDashboard === true;
 
   useEffect(() => {
     if (!hash) {
@@ -46,17 +45,17 @@ export default function HelpPage() {
       >
         Chuyển đến nội dung chính
       </a>
-      <header className="border-b border-line bg-surface">
+      {workspaceHeader ?? <header className="border-b border-line bg-surface">
         <div className={`${frameClass} flex flex-wrap items-center justify-between gap-3 py-3`}>
-          <BrandLogo size="md" className="max-[360px]:!w-[180px]" />
+          <Link to="/" aria-label="Về Trang chủ"><BrandLogo size="md" className="max-[360px]:!w-[180px]" /></Link>
           <Link
-            to={fromDashboard ? '/dashboard' : '/login'}
+            to="/login"
             className="inline-flex items-center rounded-lg border border-control-border bg-surface px-4 py-2 text-sm font-semibold text-highlight hover:bg-rail"
           >
-            {fromDashboard ? 'Về Thư viện đề' : 'Đăng nhập'}
+            Đăng nhập
           </Link>
         </div>
-      </header>
+      </header>}
 
       <main id="help-main" tabIndex={-1} className={`${frameClass} scroll-mt-4 pb-10`}>
         <div className="flex items-center justify-between gap-8 py-6 sm:py-7 lg:min-h-[192px]">
@@ -64,7 +63,7 @@ export default function HelpPage() {
             <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-extrabold leading-tight tracking-tight text-strong sm:text-[40px]">
               Trung tâm trợ giúp
             </h1>
-            <p className="mt-2 text-base text-muted">Tạo, duyệt và xuất đề qua ba giai đoạn.</p>
+            <p className="mt-2 text-base text-muted">Tạo bộ đề Toán qua bốn bước, sau đó xuất tài liệu hoặc chấm phiếu trắc nghiệm.</p>
           </div>
           <img src="/library-artwork.webp" alt="" width="240" height="128" className="hidden h-auto w-60 shrink-0 md:block" />
         </div>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import React, { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { reuseDestination } from './reuseDestination.js';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
@@ -18,6 +18,7 @@ const other = '10000000-0000-4000-8000-000000000002';
 const session = '20000000-0000-4000-8000-000000000001';
 const nextSession = '40000000-0000-4000-8000-000000000001';
 const detail = { bank_item_id: bank, display_name: 'Bộ đã lưu', tags: [], metadata: { school: null }, created_at: '2026-12-01',
+  rounds: [{ session_id: session, round_number: 1, created_at: '2026-12-01', versions: [{ code: 'A01', question_count: 1 }] }],
   original: { session_id: session, questions: [{ question_no: 1, content: 'Đề gốc', options: ['Một', 'Hai'], correct_key: 'A', solution_md: null }] },
   versions: [{ version_id: '30000000-0000-4000-8000-000000000001', session_id: session, public_version_code: 'A01', questions: [] }] };
 function memory() {
@@ -30,10 +31,17 @@ async function mount(client, storage = memory(), gradingEnabled = false) {
   const root = createRoot(container);
   await act(async () => root.render(React.createElement(StrictMode, null,
     React.createElement(MemoryRouter, { initialEntries: [`/bank?bank_item_id=${bank}`] },
-      React.createElement(BankPage, { client, storage, gradingEnabled, accountScope: 'teacher-a', makeKey: () => 'durable-key' }),
+      bankRoutes(React.createElement(BankPage, { client, storage, gradingEnabled, accountScope: 'teacher-a', makeKey: () => 'durable-key' })),
       React.createElement(Location)))));
   return { container, root, storage, close: () => act(async () => root.unmount()) };
 }
+function bankRoutes(element) {
+  return React.createElement(Routes, null,
+    React.createElement(Route, { path: '/bank', element }),
+    React.createElement(Route, { path: '/bank/:bankItemId', element }),
+    React.createElement(Route, { path: '*', element: null }));
+}
+const back = (container) => container.querySelectorAll('a').find((node) => node.textContent === 'Về Ngân hàng đề');
 const button = (container, label) => container.querySelectorAll('button').find((node) => node.textContent === label);
 const click = (node) => act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0 }));
 const defaults = () => ({ list: async () => ({ page: 1, page_size: 20, total: 0, items: [] }), detail: async () => detail });
@@ -44,24 +52,25 @@ test('receipt deep link loads detail outside filters and exports the exact round
     assert.match(view.container.textContent, /Bộ đã lưu/);
     assert.equal(document.activeElement?.textContent, 'Bộ đã lưu');
     assert.match(view.container.textContent, /A\. Một/);
-    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Xuất đề');
+    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Xuất tài liệu');
     assert.equal(link.getAttribute('href'), `/session/${session}/export`);
     assert.equal(view.container.querySelectorAll('a').some((node) => node.textContent === 'Chấm bài'), false);
   } finally { await view.close(); }
 });
 test('each round owns its codes and Export and Grading destinations', async () => {
-  const client = { ...defaults(), detail: async () => ({ ...detail, versions: [
+  const client = { ...defaults(), detail: async () => ({ ...detail, rounds: [...detail.rounds,
+    { session_id: nextSession, round_number: 2, created_at: '2026-12-02', versions: [{ code: '102', question_count: 1 }] }], versions: [
     ...detail.versions,
     { ...detail.versions[0], version_id: 'second-version', session_id: nextSession, public_version_code: '102' },
   ] }) };
   const view = await mount(client, memory(), true);
   try {
-    const exportLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xuất đề');
+    const exportLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xuất tài liệu');
     assert.deepEqual(exportLinks.map((node) => node.getAttribute('href')), [
       `/session/${session}/export`, `/session/${nextSession}/export`,
     ]);
-    assert.match(exportLinks[0].parentNode.parentNode.textContent, /Mã đề A01/);
-    assert.match(exportLinks[1].parentNode.parentNode.textContent, /Mã đề 102/);
+    assert.match(exportLinks[0].parentNode.parentNode.textContent, /A01 \(1 câu\)/);
+    assert.match(exportLinks[1].parentNode.parentNode.textContent, /102 \(1 câu\)/);
     const gradeLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Chấm bài');
     assert.deepEqual(gradeLinks.map((node) => node.getAttribute('href')), [
       `/session/${session}/grading`, `/session/${nextSession}/grading`,
@@ -120,6 +129,7 @@ test('tag edits and filters preserve comma-containing array elements; rename sta
     await click(view.container.querySelector('[aria-label="Xóa Tags bộ đề 2"]'));
     await submit(view.container.querySelectorAll('form').at(-1));
     assert.deepEqual(patches[2].tags, ['Đề, HSG']);
+    await click(back(view.container));
     await click(button(view.container, 'Thêm tags lọc'));
     await change(view.container.querySelector('[aria-label="Tags lọc 1"]'), 'A,B');
     await submit(view.container.querySelector('form'));
@@ -189,6 +199,7 @@ test('cancelled detail read cannot replace a newly selected bank', async () => {
   detail: async (id) => id === bank ? pending : { ...detail, bank_item_id: other, display_name: 'Bộ khác' } };
   const view = await mount(client);
   try {
+    await click(back(view.container));
     await click(button(view.container, 'Bộ khác'));
     await act(async () => resolveOld(detail));
     assert.doesNotMatch(view.container.textContent, /Bộ đã lưu/);
@@ -202,6 +213,7 @@ test('switching banks never initializes the new editor with the previous name or
     : { ...detail, bank_item_id: other, display_name: 'Tên bộ thứ hai', tags: ['Chỉ bộ hai'] } };
   const view = await mount(client);
   try {
+    await click(back(view.container));
     await click(button(view.container, 'Tên bộ thứ hai'));
     const inputs = view.container.querySelectorAll('input');
     assert.equal(inputs.at(-2).value, 'Tên bộ thứ hai');
@@ -272,11 +284,11 @@ test('Bank route drops displayed content on account switch', async () => {
     useAuthStore.getState().setUser({ id: 'a' });
     await act(async () => root.render(React.createElement(MemoryRouter,
       { initialEntries: [`/bank?bank_item_id=${bank}`] },
-      React.createElement(BankRoute, { client }))));
+      bankRoutes(React.createElement(BankRoute, { client })))));
     assert.match(container.textContent, /Bộ đã lưu/);
     await act(async () => useAuthStore.getState().setUser({ id: 'b' }));
     assert.doesNotMatch(container.textContent, /Bộ đã lưu/);
-    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Xuất đề'), false);
+    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Xuất tài liệu'), false);
     assert.match(container.textContent, /Không hoàn tất được yêu cầu/);
   } finally { await act(async () => root.unmount()); useAuthStore.getState().setUser(null); }
 });

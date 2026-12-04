@@ -4,8 +4,9 @@ import { createDraftRenameStore } from './draftRenameStore.js';
 import { bankPath, stage1Path } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import DashboardPage from './DashboardPage.jsx';
-import { createSession, deleteSession, getSessionDetail, listSessions } from '../../services/sessions.js';
-import { createSessionOpener } from './sessionDestination.js';
+import { createSession, deleteSession, getSessionDetail } from '../../services/sessions.js';
+import { listWorkspace } from '../../services/workspaceLists.js';
+import { createSessionOpener, sessionDestination } from './sessionDestination.js';
 import CloneSessionModal from './CloneSessionModal.jsx';
 import DeleteSessionModal from './DeleteSessionModal.jsx';
 import { canDeleteSession } from './DashboardSessionCard.jsx';
@@ -23,7 +24,7 @@ const deleteConflicts = {
   ERR_REVIEW_OPERATION_ACTIVE: 'Đang có thao tác duyệt câu, chưa thể xóa.',
 };
 
-export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true', gradingEnabled = false } = {}) {
+export default function DashboardRoute({ drafts = false, bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true', gradingEnabled = false } = {}) {
   const [params] = useSearchParams();
   const accountKey = useAuthStore(
     (state) => `${state.user?.id ?? ''}:${state.sessionVersion}`,
@@ -32,11 +33,11 @@ export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT
   if (bankEnabled && (params.get('view') === 'bank' || params.has('bank_item_id'))) {
     return <Navigate to={bankPath(params.get('bank_item_id'))} replace />;
   }
-  return <DashboardContent key={`${accountKey}:${bankEnabled}`} accountKey={accountKey}
-    bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />;
+  return <DashboardContent key={`${accountKey}:${bankEnabled}:${drafts}`} accountKey={accountKey}
+    drafts={drafts} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />;
 }
 
-function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
+function DashboardContent({ accountKey, drafts, bankEnabled, gradingEnabled }) {
   const navigate = useNavigate();
   const entry = useOutletContext();
   const entryRef = useRef(entry);
@@ -48,13 +49,19 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
   const session = useAuthStore((state) => state.session);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const [pageInfo, setPageInfo] = useState(null);
-  const [page, setPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const page = drafts ? Math.min(1000000, Math.max(1, Number.parseInt(params.get('page'), 10) || 1)) : 1;
+  const query = drafts ? params.get('q') ?? '' : '';
+  const activeTab = drafts ? params.get('status') ?? 'all' : params.get('sort') === 'created' ? 'created' : 'updated';
+  const setPage = useCallback((value) => setParams((previous) => {
+    const next = new URLSearchParams(previous);
+    next.set('page', typeof value === 'function' ? value(page) : value);
+    return next;
+  }, { replace: true }), [page, setParams]);
   const recoveryPage = useRef(null);
-  const [activeTab, setActiveTab] = useState('all');
   const [cloningSession, setCloningSession] = useState(null);
   const [deletion, setDeletion] = useState(null);
   const deleteRequest = useRef(null);
-  const refreshAfterDelete = useRef(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [createCancelled, setCreateCancelled] = useState(false);
   const createEventRef = useRef(null);
@@ -70,6 +77,16 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
     load: getSessionDetail,
     navigate,
     isCurrent,
+    async resolveDestination(detail, { signal }) {
+      if (bankEnabled && ['approved', 'exported'].includes(detail.status)) {
+        const { items } = await listWorkspace('round', { sessionId: detail.id, signal });
+        if (items[0]?.bank_item_id) return { path: bankPath(items[0].bank_item_id), notice: '' };
+        if (import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true') {
+          return { path: null, notice: 'Chưa xác định được bộ đề đã lưu. Vui lòng tải lại danh sách.' };
+        }
+      }
+      return sessionDestination(detail);
+    },
   }));
   const opening = useSyncExternalStore(opener.subscribe, opener.getSnapshot, opener.getSnapshot);
   const [renameStore] = useState(() => createDraftRenameStore({
@@ -114,23 +131,21 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
 
     try {
       const readRevision = renameStore.beginRead();
-      const result = await listSessions({
-        page,
-        pageSize: 20,
-        status: activeTab === 'all' ? undefined : activeTab,
-        bucket: bankEnabled ? 'drafts' : undefined,
-        signal,
+      const result = await listWorkspace(drafts ? 'drafts' : 'recent', {
+        page, query, status: drafts && ['source', 'generation', 'review', 'finalize'].includes(activeTab)
+          ? activeTab : undefined, sort: drafts ? 'updated' : activeTab, signal,
       });
 
       signal?.throwIfAborted();
-      renameStore.reconcile(result.items, readRevision);
+      const items = result.items.map((item) => ({ ...item, title: item.title ?? item.display_name, user_id: user?.id }));
+      if (drafts && bankEnabled) renameStore.reconcile(items, readRevision);
 
       const lastPage = Math.max(
         1,
         Math.ceil(result.total / result.page_size),
       );
 
-      if (page > lastPage && (!bankEnabled || result.total > 0 || refreshAfterDelete.current)) {
+      if (page > lastPage) {
         if (bankEnabled && recoveryPage.current === page) {
           recoveryPage.current = null;
           throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
@@ -140,7 +155,6 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
         return [];
       }
       recoveryPage.current = null;
-      refreshAfterDelete.current = false;
 
       setPageInfo({
         tab: activeTab,
@@ -149,7 +163,7 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
         pageSize: result.page_size,
       });
 
-      return result.items;
+      return items;
     } catch (cause) {
       if (signal?.aborted) throw cause;
 
@@ -164,13 +178,12 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
         { cause },
       );
     }
-  }, [page, activeTab, bankEnabled, renameStore]);
+  }, [page, activeTab, bankEnabled, drafts, query, renameStore, setPage, user?.id]);
 
   function handleCloneSuccess(newSession) {
     setCloningSession(null);
     setPageInfo(null);
-    setPage(1);
-    setActiveTab('all');
+    setParams({}, { replace: true });
     setRefreshKey((value) => value + 1);
     setNotice(`Đã nhân bản thành công: ${newSession.title}.`);
   }
@@ -180,8 +193,6 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
     setCreateCancelled(false);
     setCreator(makeCreator());
     setPageInfo(null);
-    setPage(1);
-    setActiveTab('all');
     setRefreshKey((value) => value + 1);
   }
 
@@ -241,6 +252,10 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
   function handleOpen(selected, event) {
     if (deleteRequest.current || deletion?.session.id === selected.id) return;
     setNotice('');
+    if (bankEnabled && selected.bank_item_id) {
+      navigate(bankPath(selected.bank_item_id));
+      return;
+    }
     const snapshotEvent = event ? { detail: event.detail } : null;
     openEventRef.current = snapshotEvent;
     if (['draft', 'blueprinted'].includes(selected.status)) {
@@ -248,7 +263,7 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
     } else {
       entryRef.current?.cancelSourceWarmup?.();
     }
-    void opener.open(selected.id, {
+    void opener.open(selected.session_id ?? selected.id, {
       onBeforeNavigate: (path) => {
         if (isSourceRoutePath(path)) {
           entryRef.current?.prepareSourceArrival?.(openEventRef.current, path);
@@ -288,7 +303,6 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
     const { signal } = controller;
     const canApply = () => !signal.aborted && isCurrent();
     const refresh = () => {
-      refreshAfterDelete.current = true;
       setRefreshKey((value) => value + 1);
     };
     const finish = (notice) => {
@@ -364,26 +378,39 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
 
   return <div className="library-route paper-ui">
     <LibraryHeader displayName={displayName} avatarUrl={avatarUrl} avatarKey={`${user?.id}:${sessionVersion}:${avatarUrl}`}
-      onCreate={handleCreate} isCreating={creating || creation.createUncertain} onSignOut={handleSignOut}
+      onSignOut={handleSignOut}
       isSigningOut={isSigningOut} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />
-    <DashboardPage key={`${activeTab}:${page}:${refreshKey}`} loadSessions={loadSessions}
-      draftsOnly={bankEnabled} gradingEnabled={gradingEnabled} renameStore={renameStore}
+    <DashboardPage key={refreshKey} loadSessions={loadSessions}
+      drafts={drafts} draftsOnly={drafts && bankEnabled} query={query} renameStore={renameStore}
+      onQueryChange={(value) => setParams((previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set('q', value);
+        else next.delete('q');
+        next.delete('page');
+        return next;
+      }, { replace: true })}
       onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
-      activeTab={activeTab} total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
+      activeTab={activeTab} total={drafts && isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
       onTabChange={(tab) => {
         if (tab === activeTab && page === 1) return;
-        handleCancelOpen(); setPageInfo(null); setPage(1); setActiveTab(tab);
+        handleCancelOpen(); setPageInfo(null);
+        setParams((previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete('page');
+          next.set(drafts ? 'status' : 'sort', tab);
+          return next;
+        }, { replace: true });
       }}
       openingSessionId={opening.phase === 'loading' ? opening.sessionId : null}
       isCreating={creating || creation.createUncertain}
       onCreate={handleCreate}
       onOpen={handleOpen}
-      onDelete={handleSelectDelete}
+      onDelete={drafts ? handleSelectDelete : undefined}
       deletingSessionId={deletion?.session.id}
-      onClone={(selected) => {
+      onClone={drafts ? (selected) => {
         if (deleteRequest.current || deletion?.session.id === selected.id) return;
         handleCancelOpen(); setNotice(''); setCloningSession(selected);
-      }}>
+      } : undefined}>
       {signOutError && <p role="alert" className="library-notice library-error">{signOutError}</p>}
       {isSigningOut && <p role="status" className="library-notice">Đang đăng xuất…</p>}
       {notice && <p role="status" className="library-notice">{notice}</p>}
@@ -403,7 +430,10 @@ function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
         <Loader2 size={16} aria-hidden="true" /><p role="status">Đang mở phiên…</p>
         <button type="button" onClick={handleCancelOpen}>Hủy mở phiên</button>
       </div>}
-      {opening.notice && <p role="status" className="library-notice">{opening.notice}</p>}
+      {opening.notice && <div role="alert" className="library-notice">
+        <p>{opening.notice}</p>
+        <button type="button" onClick={handleCheckSessions}>Tải lại danh sách</button>
+      </div>}
       {opening.error && <div className="library-notice library-error"><p role="alert">{opening.error}</p>
         <button type="button" onClick={() => handleOpen({ id: opening.sessionId, status: 'draft' }, openEventRef.current)}>Thử mở lại</button></div>}
     </DashboardPage>

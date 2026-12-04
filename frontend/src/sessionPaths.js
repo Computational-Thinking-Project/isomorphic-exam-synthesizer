@@ -8,9 +8,11 @@ export const EXPORT_ROUTE = '/session/:sessionId/export';
 export const GRADING_ROUTE = '/session/:sessionId/grading';
 export const GRADING_INDEX_ROUTE = '/grading';
 export const BANK_ROUTE = '/bank';
+export const BANK_DETAIL_ROUTE = '/bank/:bankItemId';
+export const DRAFTS_ROUTE = '/dashboard/drafts';
 
 export function bankPath(bankItemId) {
-  return bankItemId ? `${BANK_ROUTE}?bank_item_id=${encodeURIComponent(bankItemId)}` : BANK_ROUTE;
+  return bankItemId ? generatePath(BANK_DETAIL_ROUTE, { bankItemId: encodeURIComponent(bankItemId) }) : BANK_ROUTE;
 }
 
 function buildSessionPath(route, sessionId) {

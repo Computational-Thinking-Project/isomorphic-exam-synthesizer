@@ -830,7 +830,7 @@ export default function Stage3ReviewPage({
               className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Về Dashboard
+              Về Tổng quan
             </button>
           </div>
         </div>
@@ -878,7 +878,7 @@ export default function Stage3ReviewPage({
                 className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Về Dashboard
+                Về Tổng quan
               </button>
             </div>
           </div>
@@ -1242,7 +1242,7 @@ export default function Stage3ReviewPage({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-highlight">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Thư viện đề
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Tổng quan
             </Link>
             <span className="stage3-review-progress">
               <span aria-hidden="true"

@@ -30,6 +30,7 @@ const draftItem = (id = 'session-draft', title = 'Đề nháp Đại số') => (
   id,
   user_id: 'teacher-a',
   title,
+  display_name: title,
   subject: 'Toán',
   grade: 12,
   status: 'draft',
@@ -142,7 +143,7 @@ beforeEach(() => {
 
   api.defaults.adapter = async (config) => {
     if (config.url === '/users/me') return { config, status: 200, headers: {}, data: profile };
-    if (config.url === '/sessions' && config.method === 'get') {
+    if (config.url === '/sessions/workspace-list' && config.method === 'get') {
       return {
         config,
         status: 200,

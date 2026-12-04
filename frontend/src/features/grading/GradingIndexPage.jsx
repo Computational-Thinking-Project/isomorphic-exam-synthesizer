@@ -1,85 +1,98 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { gradingPath } from '../../sessionPaths.js';
-import { listSessions } from '../../services/sessions.js';
+import { Link, useSearchParams } from 'react-router-dom';
+import { bankPath, gradingPath } from '../../sessionPaths.js';
+import { listWorkspace, workspaceListError } from '../../services/workspaceLists.js';
 import { useAuthStore } from '../auth/authStore.js';
 import WorkspaceHeader from '../dashboard/WorkspaceHeader.jsx';
 
-const tabs = { approved: 'Đã phê duyệt, chưa xuất', exported: 'Đã xuất đề' };
-const buttonClass = 'rounded-lg border border-line px-3 py-2 font-semibold text-highlight disabled:opacity-50';
-const formatDate = new Intl.DateTimeFormat('vi-VN');
-
-function creationDate(value) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Chưa có ngày tạo' : formatDate.format(date);
-}
+const statuses = {
+  all: 'Tất cả',
+  exported: 'Đã xuất tài liệu',
+  approved: 'Đã phê duyệt, chưa xuất',
+};
+const control = 'rounded-lg border border-line px-3 py-2 text-ink disabled:opacity-50';
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
 export default function GradingIndexPage({ bankEnabled }) {
-  const accountId = useAuthStore((state) => state.user?.id);
   const accountVersion = useAuthStore((state) => state.sessionVersion);
   return <div className="paper-ui min-h-screen bg-canvas">
     <WorkspaceHeader bankEnabled={bankEnabled} gradingEnabled />
-    <GradingIndex key={`${accountId}:${accountVersion}`} accountId={accountId} />
+    <GradingIndex key={accountVersion} bankEnabled={bankEnabled} />
   </div>;
 }
 
-function GradingIndex({ accountId }) {
-  const [status, setStatus] = useState('approved');
-  const [pages, setPages] = useState({ approved: 1, exported: 1 });
-  const page = pages[status];
-  function changePage(next) {
-    setPages((previous) => ({ ...previous, [status]: next }));
+function GradingIndex({ bankEnabled }) {
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const status = Object.hasOwn(statuses, params.get('status')) ? params.get('status') : 'all';
+  const page = Math.min(1000000, Math.max(1, Number.parseInt(params.get('page'), 10) || 1));
+  const [read, setRead] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = JSON.stringify([query, status, page, attempt]);
+
+  function update(key, value) {
+    const next = new URLSearchParams(params);
+    if (key !== 'page') next.delete('page');
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
   }
 
+  useEffect(() => {
+    const request = new AbortController();
+    listWorkspace('grading', { query, status, page, signal: request.signal }).then((data) => {
+      if (request.signal.aborted) return;
+      const last = Math.max(1, Math.ceil(data.total / data.page_size));
+      if (page > last) {
+        setParams((previous) => {
+          const next = new URLSearchParams(previous);
+          next.set('page', last);
+          return next;
+        }, { replace: true });
+      } else setRead({ requestKey, data, last });
+    }).catch((error) => {
+      if (!request.signal.aborted) setRead({ requestKey, error: workspaceListError(error) });
+    });
+    return () => request.abort();
+  }, [query, status, page, requestKey, setParams]);
+
+  const current = read.requestKey === requestKey ? read : {};
   return <main className="mx-auto max-w-[1160px] space-y-5 px-4 py-6 text-ink sm:px-8">
     <h1 className="text-3xl font-bold">Chấm bài</h1>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Trạng thái lượt đề">
-      {Object.entries(tabs).map(([value, label]) => <button key={value} type="button" onClick={() => setStatus(value)}
-        className={`${buttonClass} aria-pressed:bg-highlight aria-pressed:text-white`} aria-pressed={value === status}>
-        {label}
-      </button>)}
+    <div className="flex flex-wrap gap-3">
+      <label>Tìm theo tên bộ đề <input className={control} type="search" value={query} maxLength={255}
+        onChange={(event) => update('q', event.target.value)} /></label>
+      <label>Trạng thái <select className={control} value={status}
+        onChange={(event) => update('status', event.target.value)}>
+        {Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+      </select></label>
     </div>
-    <SessionList key={`${status}:${page}`} status={status} page={page} accountId={accountId} onPage={changePage} />
-  </main>;
-}
-
-function SessionList({ status, page, accountId, onPage }) {
-  const [read, setRead] = useState({ phase: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    listSessions({ status, page, pageSize: 20, signal: controller.signal }).then((result) => {
-      if (controller.signal.aborted) return;
-      const items = result.items.filter((item) => item.status === status && item.user_id === accountId);
-      setRead({ phase: 'ready', items, totalPages: Math.max(1, Math.ceil(result.total / result.page_size)) });
-    }).catch(() => {
-      if (!controller.signal.aborted) setRead({ phase: 'error' });
-    });
-    return () => controller.abort();
-  }, [accountId, attempt, page, status]);
-
-  return <section aria-label="Lượt có thể chấm" aria-busy={read.phase === 'loading'} className="space-y-3">
-    {read.phase === 'loading' && <p role="status">Đang tải danh sách lượt đề…</p>}
-    {read.phase === 'error' && <div className="space-y-2">
-      <p role="alert">Không tải được danh sách lượt đề.</p>
-      <button type="button" className={buttonClass} onClick={() => {
-        setRead({ phase: 'loading' }); setAttempt((value) => value + 1);
-      }}>Thử lại</button>
+    {!current.error && !current.data && <p role="status">Đang tải danh sách lượt đề…</p>}
+    {current.error && <div role="alert">{current.error}
+      <button className={control} onClick={() => setAttempt((value) => value + 1)}>Thử lại</button></div>}
+    {current.data?.items.length === 0 && <div role="status">
+      {query || status !== 'all' ? 'Không có lượt đề phù hợp.' : 'Chưa có đề đã phê duyệt để chấm.'}
+      {!query && status === 'all' && <> <Link className="text-highlight underline" to={bankEnabled ? bankPath() : '/dashboard'}>
+        {bankEnabled ? 'Xem Ngân hàng đề' : 'Về Tổng quan'}</Link></>}
     </div>}
-    {read.phase === 'ready' && (read.items.length > 0 ? <ul className="space-y-3">
-      {read.items.map((session) => <li key={session.id}
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 [overflow-wrap:anywhere]">
-        <div className="min-w-0">
-          <h2 className="font-bold">{session.title || 'Đề chưa đặt tên'}</h2>
-          <p className="text-sm text-muted"><time dateTime={session.created_at}>{creationDate(session.created_at)}</time> · {tabs[status]}</p>
+    {current.data?.items.length > 0 && <ul className="space-y-3" aria-label="Lượt có thể chấm">
+      {current.data.items.map((round) => <li key={round.session_id}
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h2 className="font-bold">{round.display_name}</h2>
+          <p>{round.round_number && <>Lượt tạo đề {round.round_number} · </>}
+            <time dateTime={round.created_at}>{dateFormat.format(new Date(round.created_at))}</time> · {statuses[round.status]}</p>
+          <p>{round.versions.length} mã đề · {round.versions.map(({ code, question_count }) =>
+            [code, ' (', question_count, ' câu)'].join('')).join(', ')}</p>
         </div>
-        <Link className={buttonClass} aria-label={`Chấm bài ${session.title || 'đề chưa đặt tên'}`} to={gradingPath(session.id)}>Chấm bài</Link>
+        <Link className={control} to={gradingPath(round.session_id)}
+          state={{ gradingSearch: params.toString() }}>Chấm bài</Link>
       </li>)}
-    </ul> : <p role="status">{page === 1 ? 'Chưa có lượt đề ở trạng thái này.' : 'Trang này không còn lượt đề.'}</p>)}
-    {(page > 1 || read.totalPages > 1) && <nav aria-label="Phân trang chấm bài" className="flex flex-wrap items-center gap-3">
-      <button type="button" className={buttonClass} disabled={page <= 1} onClick={() => onPage(page - 1)}>Trang trước</button>
-      <span>Trang {page}{read.totalPages >= page ? ` / ${read.totalPages}` : ''}</span>
-      <button type="button" className={buttonClass} disabled={!(page < read.totalPages)} onClick={() => onPage(page + 1)}>Trang sau</button>
+    </ul>}
+    {current.last > 1 && <nav className="flex items-center gap-3" aria-label="Phân trang chấm bài">
+      <button className={control} disabled={page === 1} onClick={() => update('page', page - 1)}>Trang trước</button>
+      <span>Trang {page} / {current.last}</span>
+      <button className={control} disabled={page === current.last} onClick={() => update('page', page + 1)}>Trang sau</button>
     </nav>}
-  </section>;
+  </main>;
 }

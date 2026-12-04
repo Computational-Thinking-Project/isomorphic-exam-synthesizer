@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useBlocker, useParams } from 'react-router-dom';
+import { Link, useBlocker, useLocation, useParams } from 'react-router-dom';
 import { useAuthStore } from '../auth/authStore.js';
-import { GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
+import { GRADING_INDEX_ROUTE, bankPath } from '../../sessionPaths.js';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { api } from '../../services/api.js';
-import { choices, gradingCsv, markStatuses, maxBatchBytes, pdfPageIssues } from './gradingBatch.js';
+import { listWorkspace } from '../../services/workspaceLists.js';
+import { choices, gradingCsv, markStatuses, maxBatchBytes, pdfPageIssues, supportsPdfGrading } from './gradingBatch.js';
 
 const fieldClass = 'rounded-lg border border-line bg-surface px-2 py-1 text-ink';
 const buttonClass = 'rounded-lg border border-line px-3 py-2 font-semibold disabled:opacity-50';
@@ -35,6 +36,9 @@ export default function GradingPage({ readPdfBatch: customReadPdfBatch } = {}) {
 function GradingView({ sessionId, customReadPdfBatch }) {
   const endpoint = `/sessions/${encodeURIComponent(sessionId)}/grading`;
   const [session, setSession] = useState(null);
+  const [round, setRound] = useState(null);
+  const { state: origin } = useLocation();
+  const backToBank = origin?.bankItemId && origin.bankItemId === round?.bank_item_id;
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [batch, setBatch] = useState(null);
   const [result, setResult] = useState(null);
@@ -55,10 +59,8 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     hasUnsavedBatch && currentLocation.pathname !== nextLocation.pathname);
   const prompt = useDialogFocus(blocker.state === 'blocked', false, () => blocker.reset?.());
-  const counts = new Set(session?.versions.map(({ question_count }) => question_count));
-  const [questionCount] = counts;
-  const supportsPdf = counts.size === 1 && questionCount >= 1 && questionCount <= 20 &&
-    session.versions.every(({ code }) => /^[1-9][0-9]{2}$/.test(code) && code !== '100');
+  const questionCount = session?.versions[0]?.question_count;
+  const supportsPdf = supportsPdfGrading(session?.versions);
 
   function releasePreview() {
     imageRequest.current?.abort();
@@ -74,8 +76,11 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     }).catch(() => {
       if (!controller.signal.aborted) setError('Không tải được lượt đã duyệt.');
     });
+    listWorkspace('round', { sessionId, signal: controller.signal }).then(({ items }) => {
+      if (!controller.signal.aborted) setRound(items[0] ?? null);
+    }).catch(() => {});
     return () => controller.abort();
-  }, [endpoint, loadAttempt]);
+  }, [endpoint, loadAttempt, sessionId]);
 
   useEffect(() => () => {
     gradingRequest.current?.abort();
@@ -254,11 +259,17 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   const results = new Map(result?.pages.map((page) => [page.page, page]));
   return (
     <main className="mx-auto max-w-4xl space-y-5 p-5 text-ink">
-      <Link className="text-sm font-semibold text-highlight underline" to={GRADING_INDEX_ROUTE}>Danh sách chấm bài</Link>
+      <Link className="text-sm font-semibold text-highlight underline"
+        to={backToBank ? bankPath(round.bank_item_id) : {
+          pathname: GRADING_INDEX_ROUTE, search: origin?.gradingSearch,
+        }} state={backToBank ? { bankSearch: origin.bankSearch } : undefined}>
+        {backToBank ? 'Về chi tiết bộ đề' : 'Danh sách chấm bài'}</Link>
       <h1 className="text-2xl font-bold text-strong">Chấm phiếu trắc nghiệm</h1>
       {session && (
         <div className="[overflow-wrap:anywhere]">
-          <h2 className="font-semibold">{session.title}</h2>
+          <h2 className="font-semibold">{round?.display_name ?? session.title}</h2>
+          {round && <p>{round.round_number && <>Lượt tạo đề {round.round_number} · </>}
+            <time dateTime={round.created_at}>{new Date(round.created_at).toLocaleString('vi-VN')}</time></p>}
           <p>Mã đề hợp lệ: {session.versions.map(({ code, question_count }) =>
             `${code} (${question_count} câu)`).join(', ')}</p>
         </div>
@@ -278,7 +289,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
               <input type="file" accept=".pdf,application/pdf" onChange={importPdf} />
             </label>
           ) : (
-            <p>Chỉ hỗ trợ chấm PDF phiếu OMR cho lượt tạo đề có mã đề 101–999 và cùng số câu trên mọi mã (từ 1 đến 20 câu).</p>
+            <p>Phiếu OMR dùng mã đề gồm ba chữ số và cùng số câu trên mọi mã, từ 1 đến 20 câu.</p>
           )}
           {progress && <><p role="status">{progress}</p>
             <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button></>}

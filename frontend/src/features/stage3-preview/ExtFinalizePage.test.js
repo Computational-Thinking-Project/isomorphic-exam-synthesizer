@@ -30,8 +30,8 @@ test('loading a receipt offers exact Bank and Export destinations without approv
         { path: '/session/:sessionId/stage3/preview', element: React.createElement(ExtFinalizePage, { client, bankEnabled: true }) })))));
     assert.match(container.textContent, /Đã phê duyệt và lưu vào Ngân hàng đề/);
     const links = Object.fromEntries(container.querySelectorAll('a').map((link) => [link.textContent, link.getAttribute('href')]));
-    assert.equal(links['Xem trong Ngân hàng đề'], `/bank?bank_item_id=${bank}`);
-    assert.equal(links['Xuất đề'], '/session/round/export');
+    assert.equal(links['Xem trong Ngân hàng đề'], `/bank/${bank}`);
+    assert.equal(links['Xuất tài liệu'], '/session/round/export');
     assert.equal(writes, 0);
   } finally { await act(async () => root.unmount()); }
 });

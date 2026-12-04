@@ -53,7 +53,7 @@ from .snapshot_reader import ExportSnapshotReader
 
 SourceLoader = Callable[[str, str], ExportSource]
 ConfiguredBuild = Callable[[ApprovedExportSnapshot, ExportConfig, ExamMetadata | None], BundleArtifact]
-_OMR_EXAM_CODE = re.compile(r"^\d{3}$")
+_OMR_EXAM_CODE = re.compile(r"^[0-9]{3}$")
 
 
 def build_configured_bundle(
