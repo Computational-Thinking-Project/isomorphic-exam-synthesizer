@@ -1,6 +1,102 @@
 # EXT-04 — Bank consumer (M2)
 
-## Combined integration preparation — 04/12/2026
+## Controlled integration execution — 04/12/2026 (UI-09)
+
+- Hùng prioritizes EXT-04. Author mode; workflow v0.1 proposed + INPUT-20261109.
+  The code candidate remains frontend `75afdb3bb6505f1dce735818f5fe4cffa6c53098`
+  and backend `168710f15654c05f96c77d8284cfd2aab4fa4f22`.
+- [Duy's final owner decision](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7403167584)
+  reports controlled test-data reset, Storage cleanup and migration 031 complete;
+  effective ACL 36/36 and RLS 8/8. Legacy backfill is **WAIVED**, not verified.
+  Candidate and cutover approval are decided; do not request them again or replay
+  migrations/backfill. These are provider-reported results, not Hùng's independent
+  hosted verification. [Quỳnh confirms the pair](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7403438644).
+- Stop using the old MVP runtime. Hùng stopped the two local TASK-12 containers
+  without deleting containers, volumes or evidence. Prior TASK-12/G0 evidence is
+  historical to its original runtime/DB; this EXT pass does not complete G1/G2.
+- UI-09 approved explicitly by Hùng in chat: Chrome local 1440×900, real A/B,
+  Settings save/reload/isolation, Dashboard rename, Bank/Reuse and Preview/receipt;
+  fresh synthetic data only, **no Gemini, DDL, migrations or reset**. Docker may
+  load `.env`; agents must not open/read/print its contents. Do not serialize JWTs,
+  account identities, original Settings or signed URLs into public evidence.
+- Execution order: (1) verify pinned source/backend parity and build configuration;
+  (2) prepare a separate local controlled runtime, with both Vite gates compiled
+  on and backend EXT enabled, all Gemini keys blanked by local override;
+  (3) verify auth A/B and Settings/draft scenarios, restoring only our own temporary
+  Settings edits after rereading; (4) run positive Bank/Reuse/Preview only if a
+  permitted already-ready fixture is available, otherwise mark those cases NOT RUN;
+  (5) independent GPT-6.1 Sol High review of actual evidence and unexpected behavior,
+  then publish scoped results in the existing Q05 conversation.
+- Guard: confirming/retrying an unready source may call Blueprint AI even for
+  shuffle-only. Do not call confirm-source, source-artifacts/retry, regenerate or
+  paid generation in UI-09. Do not fabricate ready fixtures by writing the DB.
+- The local build is reproducibility evidence only. Đạt's matching build/image
+  refs, runtime/target identity and access handoff remain the execution input
+  requested in the existing Q05 thread. No target-runtime acceptance, full A09,
+  full F-018 or common-use rollout is implied by preparation or empty Bank checks.
+
+### UI-09 observed results — local API through hosted PostgREST
+
+- Separate Compose project `ext04-ui09` built and started healthy on
+  `localhost:3000` / `localhost:8000`. Local image IDs: backend
+  `sha256:f3f950eb2c41a6c42ac95bcdeb17f416d8c446162d42060fcf0a7000fa8847d0`,
+  frontend `sha256:932bfa0d96b21a85de693032ed533109e7af7ac4270b1aef26a622c713c33014`.
+  Runtime hashes matched six selected backend source files; the checkout's
+  complete backend tree matches `168710f`. Both frontend gates were compiled on
+  using a local build configuration; runtime EXT flag was verified true and all
+  four supported Gemini key variables were verified empty (boolean evidence only).
+  No product-code changes, migration, reset or provider-contract change.
+- A/B identity checks passed against the new backend with distinct accounts.
+  Both accounts read Settings, owner-scoped draft lists and Bank with no-store.
+  Test requests traversed local FastAPI to hosted Supabase/PostgREST; this is a
+  local runtime receipt, not acceptance of Đạt's still-pending runtime handoff.
+- Settings: a real UI Save sent only `school`; a read confirmed all omitted
+  fields unchanged, B's Settings unchanged, and reload retained the value.
+  Original school was null; every intentional setup was restored to null and
+  verified by GET. A final real Settings reload at 1440×900 also showed the empty
+  school input. Original Settings values and identities were not persisted.
+  This restoration is a read followed by sparse PATCH, not atomic compare-and-swap;
+  test accounts were not edited concurrently by this test.
+- API defaults-copy scenario: A1 copied the synthetic school at creation; clearing
+  Settings did not change A1. A2 created afterwards received null. B1 is a separate
+  fresh B-owned draft. Creation attempts were persisted before POST with no blind
+  retry. No source confirmation, retry, generation or regeneration was called.
+- Dashboard: A1's UI rename returned 200 with only `new_display_name` in its body.
+  A2's single UI PATCH was forwarded once to the server (`maxRetries: 0`,
+  `maxRedirects: 0`), returned 200, and its response was deliberately dropped before
+  reaching the UI. Uncertainty survived search hide/show; explicit list GET then
+  reconciled it without another PATCH. Both names may be identical while IDs stay
+  distinct. A2's title/source/config/metadata/counters remained unchanged; A1's
+  same projection was unchanged during A2 recovery (not a retained full baseline
+  from before A1's first rename). Cross-owner rename/read were denied; B's list
+  excluded both A drafts and A's list excluded B1. Repeated foreign negative PATCH
+  checks were known rejections, separate from the two successful browser writes.
+- Bank: real list API returned zero approved Bank items for A and B. The real
+  empty UI rendered successfully. Own unapproved receipt read returned exactly
+  `404 ERR_FINALIZE_RECEIPT_NOT_FOUND`; B's receipt read was denied. These are not
+  positive Reuse, Preview or durable approved-receipt recovery tests.
+- Browser evidence limits: initial Settings save/reload observations used a
+  smaller inherited viewport. Later focus, defaults UI setup, Dashboard recovery
+  and Bank UI explicitly set/verified 1440×900. Focus recheck showed the expected
+  active input, `:focus-visible` and a visible solid outline. An earlier computed
+  width >=2px assertion failed under device-pixel rounding; it remains a harness
+  diagnostic, not an erased pass or a proven product defect. Capture timeout and
+  dynamic-editor locator stops were reconciled without replaying committed writes.
+  Read-only capture recovered after bringing Chrome forward. Cropped synthetic
+  captures are local. The earlier `settings-restored-school.png` still shows the
+  synthetic marker in the mounted form; it does not prove UI restoration.
+  `settings-final-null.png` belongs to the later verified reload. No full-page
+  visual/zoom/accessibility acceptance is claimed. The sanitized receipt retains
+  46 assertions: 45 PASS and the original focus-harness diagnostic; these are not
+  46 distinct acceptance requirements.
+- **Still NOT RUN:** positive Bank Reuse, approved Preview/F-018 receipt recovery,
+  Reuse inheritance including null metadata, full A09 and complete Q05 acceptance.
+  A permitted already-ready synthetic Bank fixture is needed for those paths under
+  UI-09's no-Gemini boundary. If unavailable, source preparation requires a
+  separately agreed scope; do not silently call Blueprint AI or seed the shared DB.
+  Đạt's build/target handoff remains requested in the canonical Q05 thread.
+
+## Combined integration preparation — 04/12/2026 (historical proposal)
 
 - Proposed local frontend candidate: branch `codex/ext04-integration-dec04`, combining Bank #124 `5e38435`, Settings #119 `bd723bd` and Preview #122 `959464f`. Backend code is identical to `dev@168710f`; no provider edits or new API contract are introduced. This branch is a reproducible integration proposal, not a replacement feature PR or an accepted deployed candidate.
 - Merge resolution retains the existing `authReplay: false` guard and both Settings/Preview 401 regression tests. Both changelog histories are preserved. All feature gates retain their default-off behavior.
