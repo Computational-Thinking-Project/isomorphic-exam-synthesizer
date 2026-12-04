@@ -595,11 +595,11 @@ test('F135-06: setPurpose(omr/standard), setDocuments và startOtherFormatExport
   await controller.load('s1', { accountKey: 'teacher_1' });
   controller.setConfig({ answer_sheet: 'written_boxes' });
 
-  // Chuyển sang OMR: tự ẩn student fields, tắt written_boxes, thêm omr_sheet vào selectedDocuments
+  // Chuyển sang OMR: tự ẩn student fields, bật omr_bubbles, thêm omr_sheet vào selectedDocuments
   controller.setPurpose('omr');
   let snap = controller.getSnapshot();
   assert.equal(snap.purpose, 'omr');
-  assert.equal(snap.selectedConfig.answer_sheet, 'none');
+  assert.equal(snap.selectedConfig.answer_sheet, 'omr_bubbles');
   assert.ok(!snap.selectedConfig.visible_fields.includes('student_name'));
   assert.ok(snap.selectedDocuments.includes('omr_sheet'));
 

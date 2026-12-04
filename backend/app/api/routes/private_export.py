@@ -1,6 +1,7 @@
 """Accepted Q10 routes. Runtime remains opt-in until the OPS handoff."""
 
 import asyncio
+import json
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -9,6 +10,11 @@ from supabase import Client
 
 from app.api.dependencies import get_current_user, get_user_db
 from app.models.schemas import CurrentUser, ReviewDomainException
+from app.services.exporter.print_layout import (
+    ExportConfig,
+    ExportConfigError,
+    parse_export_config,
+)
 from app.services.exporter.private_models import DownloadGrant, ExportFailure, ExportResult
 from app.services.exporter.private_runtime import ExportOperation, run_private_export
 
@@ -17,16 +23,51 @@ NO_STORE = {"Cache-Control": "no-store"}
 
 
 async def _handle(
-    operation: ExportOperation, request: Request, session_id: str, user: CurrentUser, db: Client
+    operation: ExportOperation,
+    request: Request,
+    session_id: str,
+    user: CurrentUser,
+    db: Client,
+    *,
+    packaging_key: str | None = None,
 ) -> JSONResponse:
-    # Reject client content/owner/revision without buffering an unbounded body.
-    async for chunk in request.stream():
-        if chunk:
+    config: ExportConfig | None = None
+    raw_body = await request.body()
+    if raw_body.strip():
+        try:
+            payload = json.loads(raw_body)
+        except Exception:
+            return JSONResponse({"error_code": "ERR_EXPORT_CONFIG_INVALID"}, 422, headers=NO_STORE)
+        if not isinstance(payload, dict):
+            return JSONResponse({"error_code": "ERR_EXPORT_CONFIG_INVALID"}, 422, headers=NO_STORE)
+        if operation == "export":
+            raw_cfg = payload.get("config") if "config" in payload else payload
+            try:
+                config = parse_export_config(raw_cfg)
+            except ExportConfigError as exc:
+                return JSONResponse({"error_code": exc.code}, 422, headers=NO_STORE)
+        elif operation == "download":
+            raw_key = payload.get("packaging_key")
+            if raw_key is not None:
+                if not isinstance(raw_key, str):
+                    return JSONResponse(
+                        {"error_code": "ERR_EXPORT_CONFIG_INVALID"}, 422, headers=NO_STORE
+                    )
+                packaging_key = raw_key
+        else:
             return JSONResponse(
                 {"error_code": "ERR_EXPORT_REQUEST_BODY_NOT_ALLOWED"}, 400, headers=NO_STORE
             )
     try:
-        result = await asyncio.to_thread(run_private_export, operation, session_id, user.id, db)
+        result = await asyncio.to_thread(
+            run_private_export,
+            operation,
+            session_id,
+            user.id,
+            db,
+            config=config,
+            packaging_key=packaging_key,
+        )
         content: dict[str, Any]
         status_code = 200
         if isinstance(result, DownloadGrant) and operation == "download":
@@ -38,6 +79,8 @@ async def _handle(
             }
         elif isinstance(result, ExportResult) and operation != "download":
             content = {"state": "preparing" if result.state == "pending" else result.state}
+            if result.packaging_key:
+                content["packaging_key"] = result.packaging_key
             if operation == "export":
                 if result.state not in {"pending", "ready"}:
                     raise ExportFailure("ERR_EXPORT_METADATA_INVALID")
@@ -79,10 +122,11 @@ async def export_endpoint(
 async def export_status_endpoint(
     session_id: str,
     request: Request,
+    packaging_key: str | None = None,
     user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
 ) -> JSONResponse:
-    return await _handle("status", request, session_id, user, db)
+    return await _handle("status", request, session_id, user, db, packaging_key=packaging_key)
 
 
 @router.post("/{session_id}/export/download-url")
@@ -100,11 +144,14 @@ async def export_files_endpoint(
     session_id: str,
     format: Literal["pdf", "tex", "md"],
     filename: str | None = None,
+    packaging_key: str | None = None,
     user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
 ) -> Response:
     try:
-        files = await asyncio.to_thread(run_private_export, "files", session_id, user.id, db)
+        files = await asyncio.to_thread(
+            run_private_export, "files", session_id, user.id, db, packaging_key=packaging_key
+        )
         if not isinstance(files, dict):
             raise ExportFailure("ERR_EXPORT_METADATA_INVALID")
         selected = {name: data for name, data in files.items() if name.endswith("." + format)}

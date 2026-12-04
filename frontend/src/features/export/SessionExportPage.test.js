@@ -567,9 +567,9 @@ test('SessionExportPage: mở Tùy chỉnh (G5 enabled), test Chọn tất cả 
         await Promise.resolve();
       });
 
-      assert.ok(view.container.querySelector('[data-testid="documents-g5-notice"]'));
-      assert.ok(view.container.querySelector('[data-testid="toggle-doc-answer-key"]').getAttribute('disabled') !== null);
-      assert.ok(view.container.querySelector('[data-testid="toggle-doc-solutions"]').getAttribute('disabled') !== null);
+      assert.equal(view.container.querySelector('[data-testid="documents-g5-notice"]'), null);
+      assert.equal(view.container.querySelector('[data-testid="toggle-doc-answer-key"]').getAttribute('disabled'), null);
+      assert.equal(view.container.querySelector('[data-testid="toggle-doc-solutions"]').getAttribute('disabled'), null);
 
       const docList = view.container.querySelector('[data-testid="output-documents-list"]');
       assert.ok(view.container.querySelector('[data-testid="current-bundle-structure"]'));
@@ -591,7 +591,8 @@ test('SessionExportPage: mở Tùy chỉnh (G5 enabled), test Chọn tất cả 
   }
 });
 
-test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-a4-v2, ẩn khung thí sinh trên đề và khóa nút xuất theo I-EXT-04', async () => {
+test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-a4-v2, ẩn khung thí sinh trên đề và cho phép xuất OMR', async () => {
+  let exportedOmrConfig = null;
   const view = await mountExportPage({
     loadSession: async () => ({
       id: 's-omr',
@@ -603,8 +604,9 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
       status: 'approved',
     }),
     getStatus: async () => ({ status: 'idle' }),
-    triggerExport: async () => {
-      throw new Error('Must not call triggerExport while OMR is locked');
+    triggerExport: async (_sessionId, config) => {
+      exportedOmrConfig = config;
+      return { status: 'ready', filename: 'exam_bundle_omr.zip' };
     },
   });
 
@@ -623,11 +625,17 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
   assert.ok(omrSheet.textContent.includes('ext03-omr-a4-v2'));
   assert.ok(omrSheet.textContent.includes('Số câu: 15'));
 
-  // Danh sách đầu ra có omr_sheet.pdf, nút tải bị khóa kèm thông báo I-EXT-04
+  // Danh sách đầu ra có omr_sheet.pdf, nút tải được mở khóa
   assert.ok(view.container.querySelector('[data-testid="output-documents-list"]').textContent.includes('omr_sheet.pdf'));
-  assert.ok(view.container.querySelector('[data-testid="omr-lock-notice"]'));
+  assert.equal(view.container.querySelector('[data-testid="omr-lock-notice"]'), null);
   const exportBtn = view.container.querySelector('[data-testid="primary-export-btn"]');
-  assert.ok(exportBtn.disabled || exportBtn.getAttribute('disabled') !== null);
+  assert.ok(!exportBtn.disabled && exportBtn.getAttribute('disabled') === null);
+
+  await act(async () => {
+    exportBtn.click();
+    await Promise.resolve();
+  });
+  assert.equal(exportedOmrConfig?.answer_sheet, 'omr_bubbles');
 
   // Chuyển tab sang Đề thi: không in khung thí sinh, có câu nhắc tô vào phiếu
   await act(async () => {
@@ -965,9 +973,10 @@ test('SessionExportPage F116-04: phân biệt cấu hình nháp (draft) với ef
   await view.unmount();
 });
 
-test('SessionExportPage F116-11 (mặc định trước G5): gửi no-body khi bấm xuất chính và tạm khóa điều khiển G5', async () => {
+test('SessionExportPage F116-11 (chế độ khóa G5 khi truyền configuredExportEnabled=false): gửi no-body khi bấm xuất chính và tạm khóa điều khiển G5', async () => {
   const seenConfigs = [];
   const view = await mountExportPage({
+    configuredExportEnabled: false,
     loadSession: async () => ({
       id: 's-pre-g5',
       title: 'Đề chuẩn trước G5',

@@ -103,10 +103,9 @@ def test_title_is_printed_as_literal_text():
     assert source.startswith('#page(paper: "a4", margin: 0pt')
 
 
-def test_omr_bubbles_stays_closed_for_requests():
-    with pytest.raises(ExportConfigError) as caught:
-        parse_export_config({"answer_sheet": "omr_bubbles"})
-    assert caught.value.code == "ERR_EXPORT_OMR_UNAVAILABLE"
+def test_omr_bubbles_is_accepted_for_requests():
+    config = parse_export_config({"answer_sheet": "omr_bubbles"})
+    assert config.answer_sheet == "omr_bubbles"
 
 
 def _questions(count):

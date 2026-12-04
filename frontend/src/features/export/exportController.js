@@ -587,9 +587,12 @@ export function createExportController({
 
       if (nextPurpose === 'omr') {
         nextVisible = currentVisible.filter((field) => !studentSet.has(field));
-        nextAnswerSheet = 'none';
+        nextAnswerSheet = 'omr_bubbles';
         nextDocuments = [...nextDocuments, 'omr_sheet'];
       } else {
+        if (nextAnswerSheet === 'omr_bubbles') {
+          nextAnswerSheet = 'none';
+        }
         const hasStudent = currentVisible.some((field) => studentSet.has(field));
         if (!hasStudent) {
           nextVisible = [...currentVisible, ...STUDENT_VISIBLE_FIELDS];
@@ -727,9 +730,23 @@ export function createExportController({
         return;
       }
       // F116-11 / I-EXT-05: Unmodified default config MUST send no body so backend
-      // resolves default identity (legacy_default / ext_default) and works on dev before G5.
-      const isDefault = areExportConfigsEqual(state.selectedConfig, DEFAULT_EXPORT_CONFIG);
-      await executeExport(isDefault ? undefined : state.selectedConfig);
+      // resolves default identity (legacy_default / ext_default) unless documents were customized.
+      const backendDocs = (state.selectedDocuments || DEFAULT_DOCUMENTS).filter(
+        (doc) => doc !== 'omr_sheet'
+      );
+      const isDefaultDocs =
+        backendDocs.length === DEFAULT_DOCUMENTS.length
+        && DEFAULT_DOCUMENTS.every((doc) => backendDocs.includes(doc));
+      const isDefault =
+        isDefaultDocs && areExportConfigsEqual(state.selectedConfig, DEFAULT_EXPORT_CONFIG);
+      if (isDefault) {
+        await executeExport(undefined);
+        return;
+      }
+      const payloadConfig = isDefaultDocs
+        ? state.selectedConfig
+        : { ...state.selectedConfig, documents: backendDocs };
+      await executeExport(payloadConfig);
     },
 
     async replayExport() {

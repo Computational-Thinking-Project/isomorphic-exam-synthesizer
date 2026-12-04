@@ -34,11 +34,13 @@ METADATA_FIELDS = (
 STUDENT_FIELDS = ("student_name", "student_id", "student_class")
 VISIBLE_FIELDS = ("title", *METADATA_FIELDS, *STUDENT_FIELDS)
 FORMATS = ("pdf", "tex", "md")
+DOCUMENTS = ("exam", "answer_key", "solutions")
 AnswerSheet = Literal["none", "written_boxes", "omr_bubbles"]
 
 # Closest to the MVP PDF: printed title and the student box, no answer sheet.
 DEFAULT_VISIBLE_FIELDS = ("title", *STUDENT_FIELDS)
 DEFAULT_ANSWER_SHEET = "none"
+DEFAULT_DOCUMENTS = DOCUMENTS
 
 
 class ExportConfigError(ValueError):
@@ -57,6 +59,7 @@ class ExportConfig(BaseModel):
     visible_fields: tuple[str, ...]
     answer_sheet: AnswerSheet
     formats: tuple[str, ...] = Field(min_length=1)
+    documents: tuple[str, ...] = Field(default=DEFAULT_DOCUMENTS, min_length=1)
 
     def canonical_json(self) -> str:
         return json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
@@ -88,18 +91,22 @@ def parse_export_config(raw: Any) -> ExportConfig:
         "visible_fields",
         "answer_sheet",
         "formats",
+        "documents",
     }:
         raise ExportConfigError("ERR_EXPORT_CONFIG_INVALID")
     visible = _ordered(raw.get("visible_fields", list(DEFAULT_VISIBLE_FIELDS)), VISIBLE_FIELDS)
     formats = _ordered(raw.get("formats", list(FORMATS)), FORMATS)
+    documents = _ordered(raw.get("documents", list(DEFAULT_DOCUMENTS)), DOCUMENTS)
     sheet = raw.get("answer_sheet", DEFAULT_ANSWER_SHEET)
     try:
-        config = ExportConfig(visible_fields=visible, answer_sheet=sheet, formats=formats)
+        config = ExportConfig(
+            visible_fields=visible,
+            answer_sheet=sheet,
+            formats=formats,
+            documents=documents,
+        )
     except ValidationError as error:
         raise ExportConfigError("ERR_EXPORT_CONFIG_INVALID") from error
-    if config.answer_sheet == "omr_bubbles":
-        # Closed until I-EXT-04 records a printed, filled and scanned template.
-        raise ExportConfigError("ERR_EXPORT_OMR_UNAVAILABLE")
     if "pdf" not in config.formats and config.uses_pdf_template:
         raise ExportConfigError("ERR_EXPORT_CONFIG_INVALID")
     return config

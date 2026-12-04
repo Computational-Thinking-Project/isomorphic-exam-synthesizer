@@ -44,13 +44,14 @@ import {
 import {
   areExportConfigsEqual,
   createExportController,
+  DEFAULT_DOCUMENTS,
   DEFAULT_EXPORT_CONFIG,
   HEADER_VISIBLE_FIELDS,
   isAttemptDifferentFromConfirmed,
   STUDENT_VISIBLE_FIELDS,
 } from './exportController.js';
 
-export const G5_CONFIGURED_EXPORT_ENABLED = false;
+export const G5_CONFIGURED_EXPORT_ENABLED = true;
 
 const buttonClass =
   'inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-strong hover:bg-rail disabled:cursor-not-allowed disabled:opacity-50 transition-colors shadow-sm';
@@ -451,19 +452,17 @@ function SessionExportView({
                       type="button"
                       data-testid="purpose-standard"
                       onClick={() => handleSelectPurpose('standard')}
-                      className={`text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${
-                        !isOmrMode
+                      className={`text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${!isOmrMode
                           ? 'border-highlight bg-highlight/5 ring-1 ring-highlight text-strong'
                           : 'border-line bg-canvas/50 text-ink hover:bg-rail'
-                      }`}
+                        }`}
                     >
                       <div className="space-y-1.5 w-full">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-sm text-strong">In đề kiểm tra</span>
                           <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                              !isOmrMode ? 'border-highlight bg-highlight' : 'border-muted'
-                            }`}
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${!isOmrMode ? 'border-highlight bg-highlight' : 'border-muted'
+                              }`}
                           >
                             {!isOmrMode && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                           </span>
@@ -481,19 +480,17 @@ function SessionExportView({
                       type="button"
                       data-testid="purpose-omr"
                       onClick={() => handleSelectPurpose('omr')}
-                      className={`text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${
-                        isOmrMode
+                      className={`text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${isOmrMode
                           ? 'border-highlight bg-highlight/5 ring-1 ring-highlight text-strong'
                           : 'border-line bg-canvas/50 text-ink hover:bg-rail'
-                      }`}
+                        }`}
                     >
                       <div className="space-y-1.5 w-full">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-sm text-strong">In đề và chấm tự động (OMR)</span>
                           <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                              isOmrMode ? 'border-highlight bg-highlight' : 'border-muted'
-                            }`}
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${isOmrMode ? 'border-highlight bg-highlight' : 'border-muted'
+                              }`}
                           >
                             {isOmrMode && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                           </span>
@@ -502,10 +499,6 @@ function SessionExportView({
                           Tách riêng 1 tờ phiếu tô tròn A4 dùng chung để scan chấm trên web (#123). Đề thi gọn hơn, không lặp khung thí sinh.
                         </p>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-ink w-fit">
-                        <Lock className="w-3 h-3" />
-                        Đang kiểm định bản in (I-EXT-04)
-                      </span>
                     </button>
                   </div>
                 </div>
@@ -567,9 +560,8 @@ function SessionExportView({
                               data-testid="preset-select-all"
                               disabled={!configuredExportEnabled}
                               onClick={handleSelectAllHeaders}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-                                isAllHeadersSelected ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
-                              }`}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${isAllHeadersSelected ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                                }`}
                             >
                               <CheckSquare className="w-3.5 h-3.5 shrink-0" />
                               <span>Chọn tất cả</span>
@@ -579,9 +571,8 @@ function SessionExportView({
                               data-testid="preset-clear-all"
                               disabled={!configuredExportEnabled}
                               onClick={handleClearAllHeaders}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-                                isNoHeadersSelected ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
-                              }`}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${isNoHeadersSelected ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                                }`}
                             >
                               <X className="w-3.5 h-3.5 shrink-0" />
                               <span>Bỏ chọn nhanh</span>
@@ -595,13 +586,12 @@ function SessionExportView({
                             return (
                               <label
                                 key={field.id}
-                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
-                                  !configuredExportEnabled
+                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${!configuredExportEnabled
                                     ? 'border-line bg-surface/40 text-muted opacity-65 cursor-not-allowed'
                                     : isChecked
                                       ? 'border-highlight bg-surface text-strong cursor-pointer'
                                       : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
-                                }`}
+                                  }`}
                               >
                                 <input
                                   type="checkbox"
@@ -635,13 +625,12 @@ function SessionExportView({
                             return (
                               <label
                                 key={field.id}
-                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
-                                  fieldDisabled
+                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${fieldDisabled
                                     ? 'border-line bg-surface/40 text-muted opacity-60 cursor-not-allowed'
                                     : isChecked
                                       ? 'border-highlight bg-surface text-strong cursor-pointer'
                                       : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
-                                }`}
+                                  }`}
                               >
                                 <input
                                   type="checkbox"
@@ -669,13 +658,12 @@ function SessionExportView({
                           )}
                         </div>
                         <label
-                          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                            !configuredExportEnabled || isOmrMode
+                          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${!configuredExportEnabled || isOmrMode
                               ? 'border-line bg-surface/40 text-muted opacity-60 cursor-not-allowed'
                               : selectedConfig.answer_sheet === 'written_boxes'
                                 ? 'border-highlight bg-surface text-strong cursor-pointer'
                                 : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
-                          }`}
+                            }`}
                         >
                           <input
                             type="checkbox"
@@ -695,41 +683,46 @@ function SessionExportView({
                         </label>
                       </div>
 
-                      {/* Teacher Documents Toggles (Locked honestly until G5 I-EXT-05 documents support) */}
+                      {/* Teacher Documents Toggles (G5 split documents support) */}
                       <div className="pt-4 border-t border-line space-y-2">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                          <h3 className="text-xs font-bold text-strong">Tách tài liệu giáo viên (dự kiến ở G5)</h3>
-                          <span
-                            data-testid="documents-g5-notice"
-                            className="inline-flex items-center gap-1 text-[11px] text-accent-ink font-medium"
-                          >
-                            <Lock className="w-3 h-3 shrink-0" />
-                            Đang chờ chốt <code>documents</code> ở G5 (<code>I-EXT-05</code> revision)
-                          </span>
+                          <h3 className="text-xs font-bold text-strong">Tách tài liệu giáo viên</h3>
                         </div>
                         <p className="text-[11px] text-muted">
-                          Gói <code>w4-export-v2</code> hiện hành gộp <strong>Đề thi + Bảng đáp án + Lời giải</strong> trong cùng từng file <code>exam_&lt;mã&gt;.pdf</code>; tùy chọn tách riêng <code>answer_key.pdf</code> và <code>solutions.pdf</code> sẽ mở sau khi chốt schema <code>documents</code> ở G5.
+                          Chọn các tài liệu giáo viên đi kèm trong gói tải về (tách riêng <code>answer_key.pdf</code> và <code>solutions.pdf</code> khỏi đề thi <code>exam_&lt;mã&gt;.pdf</code>).
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                          <label className="flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2 text-muted opacity-80 cursor-not-allowed">
+                          <label className="flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2 text-ink cursor-pointer">
                             <input
                               type="checkbox"
                               data-testid="toggle-doc-answer-key"
-                              checked
-                              disabled
-                              readOnly
-                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 cursor-not-allowed"
+                              checked={(state.selectedDocuments || DEFAULT_DOCUMENTS).includes('answer_key')}
+                              disabled={isBusy || !configuredExportEnabled}
+                              onChange={(e) => {
+                                const current = new Set(state.selectedDocuments || DEFAULT_DOCUMENTS);
+                                current.add('exam');
+                                if (e.target.checked) current.add('answer_key');
+                                else current.delete('answer_key');
+                                controller.setDocuments(Array.from(current));
+                              }}
+                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5"
                             />
                             <span className="font-medium">Kèm bảng đáp án (answer_key.pdf)</span>
                           </label>
-                          <label className="flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2 text-muted opacity-80 cursor-not-allowed">
+                          <label className="flex items-center gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2 text-ink cursor-pointer">
                             <input
                               type="checkbox"
                               data-testid="toggle-doc-solutions"
-                              checked
-                              disabled
-                              readOnly
-                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 cursor-not-allowed"
+                              checked={(state.selectedDocuments || DEFAULT_DOCUMENTS).includes('solutions')}
+                              disabled={isBusy || !configuredExportEnabled}
+                              onChange={(e) => {
+                                const current = new Set(state.selectedDocuments || DEFAULT_DOCUMENTS);
+                                current.add('exam');
+                                if (e.target.checked) current.add('solutions');
+                                else current.delete('solutions');
+                                controller.setDocuments(Array.from(current));
+                              }}
+                              className="rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5"
                             />
                             <span className="font-medium">Kèm lời giải chi tiết (solutions.pdf)</span>
                           </label>
@@ -778,9 +771,8 @@ function SessionExportView({
                           type="button"
                           data-testid="omr-tab-exam"
                           onClick={() => setOmrPreviewTab('exam')}
-                          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                            omrPreviewTab === 'exam' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
-                          }`}
+                          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${omrPreviewTab === 'exam' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                            }`}
                         >
                           {repCode ? `Đề thi (exam_${repCode}.pdf)` : 'Đề thi (PDF đại diện)'}
                         </button>
@@ -788,9 +780,8 @@ function SessionExportView({
                           type="button"
                           data-testid="omr-tab-sheet"
                           onClick={() => setOmrPreviewTab('sheet')}
-                          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                            omrPreviewTab === 'sheet' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
-                          }`}
+                          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${omrPreviewTab === 'sheet' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                            }`}
                         >
                           Phiếu tô OMR (omr_sheet.pdf)
                         </button>
@@ -910,29 +901,11 @@ function SessionExportView({
 
               {state.phase === 'ready_to_export' && (
                 <div className="space-y-3 pt-1">
-                  {isOmrMode && (
-                    <div
-                      data-testid="omr-lock-notice"
-                      role="status"
-                      className="rounded-xl border border-accent-border bg-accent-soft p-3.5 text-xs text-accent-ink flex items-start gap-2.5"
-                    >
-                      <Lock className="w-4 h-4 shrink-0 mt-0.5" />
-                      <div className="space-y-1">
-                        <p className="font-semibold">
-                          Chế độ OMR đang chờ hoàn tất kiểm định bản in (I-EXT-04)
-                        </p>
-                        <p>
-                          Mẫu phiếu tô <code>ext03-omr-a4-v2</code> đã có bản xem trước; API tạm khóa (<code>ERR_EXPORT_OMR_UNAVAILABLE</code>) tới khi hoàn tất lượt in, tô và scan thử qua bộ đọc web (#123).
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
                       data-testid="primary-export-btn"
-                      disabled={isBusy || isOmrMode}
+                      disabled={isBusy}
                       onClick={() => void controller.startExport(configuredExportEnabled ? undefined : null)}
                       className={primaryButtonClass}
                     >
@@ -940,11 +913,6 @@ function SessionExportView({
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
                           <span>Đang chuẩn bị tài liệu…</span>
-                        </>
-                      ) : isOmrMode ? (
-                        <>
-                          <Lock className="w-4 h-4" />
-                          <span>Tạm khóa xuất OMR (chờ I-EXT-04)</span>
                         </>
                       ) : (
                         <>
@@ -1063,7 +1031,7 @@ function SessionExportView({
                       <button
                         type="button"
                         data-testid="rebuild-draft-export-btn"
-                        disabled={isBusy || isOmrMode}
+                        disabled={isBusy}
                         onClick={() => void controller.startExport()}
                         className={`${primaryButtonClass} shrink-0 text-xs px-3.5 py-2`}
                       >
@@ -1071,11 +1039,6 @@ function SessionExportView({
                           <>
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             <span>Đang tạo gói mới…</span>
-                          </>
-                        ) : isOmrMode ? (
-                          <>
-                            <Lock className="w-3.5 h-3.5" />
-                            <span>Tạm khóa OMR (I-EXT-04)</span>
                           </>
                         ) : (
                           <>

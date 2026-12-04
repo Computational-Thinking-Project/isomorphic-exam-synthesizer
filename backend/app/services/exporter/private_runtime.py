@@ -11,6 +11,7 @@ from supabase import Client, ClientOptions, create_client
 
 from app.core.config import settings
 
+from .print_layout import ExportConfig
 from .private_models import DownloadGrant, ExportFailure, ExportResult
 from .private_repository import SupabaseExportLedger
 from .private_service import PrivateExportService, user_snapshot_loader
@@ -20,7 +21,13 @@ ExportOperation = Literal["export", "status", "download", "files"]
 
 
 def run_private_export(
-    operation: ExportOperation, session_id: str, owner_id: str, user_db: Client
+    operation: ExportOperation,
+    session_id: str,
+    owner_id: str,
+    user_db: Client,
+    *,
+    config: ExportConfig | None = None,
+    packaging_key: str | None = None,
 ) -> ExportResult | DownloadGrant | dict[str, bytes]:
     """Called via to_thread; a disconnected caller does not roll back the worker."""
     rpc_timeout = settings.PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS
@@ -59,4 +66,6 @@ def run_private_export(
             SupabaseExportLedger(writer),
             SupabasePrivateExportStore(storage, settings.PRIVATE_EXPORT_BUCKET),
         )
-        return getattr(service, operation)(session_id, owner_id)
+        if operation == "export":
+            return service.export(session_id, owner_id, config=config)
+        return getattr(service, operation)(session_id, owner_id, packaging_key=packaging_key)

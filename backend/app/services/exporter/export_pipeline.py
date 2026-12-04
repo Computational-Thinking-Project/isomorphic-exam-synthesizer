@@ -2,6 +2,7 @@
 
 from .bundle_builder import build_bundle
 from .bundle_models import ApprovedExportSnapshot, BundleArtifact, revalidate_snapshot
+from .omr_sheet import render_omr_document
 from .print_layout import ExamMetadata, ExportConfig
 from .typst_compiler import TypstCompiler, generate_pdf_filename
 
@@ -20,30 +21,72 @@ def build_compiled_bundle(
     Compiler/bundler errors propagate; no partial archive is returned or uploaded.
 
     ``config=None`` is the MVP packager. With a config (EXT-03), only the chosen
-    formats are built and PDF always uses the configured header, even when the config
-    equals the default, so only the chosen fields print; ``metadata`` is the set
-    locked at Approve (null fields omitted).
+    formats and documents are built and PDF always uses the configured header, even
+    when the config equals the default, so only the chosen fields print; ``metadata``
+    is the set locked at Approve (null fields omitted).
     """
     snapshot = revalidate_snapshot(snapshot)
     compiler = compiler if compiler is not None else TypstCompiler()
     pdfs: dict[str, bytes] = {}
     build_pdf = config is None or "pdf" in config.formats
 
-    for version in snapshot.versions if build_pdf else ():
-        # Only validated display fields enter the compiler, never canonical fallbacks.
-        questions = [question.model_dump(mode="json") for question in version.questions]
-        exam_name = generate_pdf_filename("exam", version.code)
-        if config is not None:
-            source = compiler.render_configured_document(
-                version.code,
-                questions,
-                exam_title=snapshot.title,
-                metadata=metadata if metadata is not None else ExamMetadata(),
-                config=config,
-            )
+    if build_pdf:
+        if config is None:
+            for version in snapshot.versions:
+                # Only validated display fields enter the compiler, never canonical fallbacks.
+                questions = [question.model_dump(mode="json") for question in version.questions]
+                exam_name = generate_pdf_filename("exam", version.code)
+                source = compiler.render_combined_document(
+                    version.code, questions, exam_title=snapshot.title
+                )
+                pdfs[exam_name] = compiler.compile_document(source, exam_name)
         else:
-            source = compiler.render_combined_document(
-                version.code, questions, exam_title=snapshot.title
-            )
-        pdfs[exam_name] = compiler.compile_document(source, exam_name)
+            if "exam" in config.documents:
+                for version in snapshot.versions:
+                    questions = [question.model_dump(mode="json") for question in version.questions]
+                    exam_name = generate_pdf_filename("exam", version.code)
+                    source = compiler.render_configured_document(
+                        version.code,
+                        questions,
+                        exam_title=snapshot.title,
+                        metadata=metadata if metadata is not None else ExamMetadata(),
+                        config=config,
+                        include_solutions=False,
+                    )
+                    pdfs[exam_name] = compiler.compile_document(source, exam_name)
+            if "answer_key" in config.documents:
+                versions_matrix = [
+                    {
+                        "version_code": version.code,
+                        "answer_keys": {
+                            q.question_no: q.correct_key for q in version.questions
+                        },
+                    }
+                    for version in snapshot.versions
+                ]
+                matrix_source = compiler.render_answers_matrix_document(
+                    versions_matrix,
+                    exam_title=snapshot.title,
+                    subject=(metadata.subject if metadata and metadata.subject else "Toán học"),
+                )
+                pdfs["answer_key.pdf"] = compiler.compile_document(matrix_source, "answer_key.pdf")
+            if "solutions" in config.documents:
+                versions_solutions = [
+                    {
+                        "version_code": version.code,
+                        "questions": [q.model_dump(mode="json") for q in version.questions],
+                    }
+                    for version in snapshot.versions
+                ]
+                solutions_source = compiler.render_solutions_bundle_document(
+                    versions_solutions,
+                    exam_title=snapshot.title,
+                )
+                pdfs["solutions.pdf"] = compiler.compile_document(solutions_source, "solutions.pdf")
+            if config.answer_sheet == "omr_bubbles" and snapshot.versions:
+                omr_source = render_omr_document(
+                    title=snapshot.title,
+                    question_count=len(snapshot.versions[0].questions),
+                )
+                pdfs["omr_sheet.pdf"] = compiler.compile_document(omr_source, "omr_sheet.pdf")
     return build_bundle(snapshot, pdfs, config=config)

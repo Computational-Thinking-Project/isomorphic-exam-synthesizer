@@ -356,6 +356,7 @@ class TypstCompiler:
         exam_title: str,
         metadata: ExamMetadata,
         config: ExportConfig,
+        include_solutions: bool = True,
     ) -> str:
         """EXT-03 configured PDF: chosen header fields, then the MVP questions and teacher part.
 
@@ -389,6 +390,8 @@ class TypstCompiler:
   #text(weight: "bold")[-------------------- HẾT --------------------]
 ]
 """
+        if not include_solutions:
+            return exam
         return (
             exam
             + "\n#pagebreak()\n"
@@ -396,6 +399,26 @@ class TypstCompiler:
                 version_code, questions, exam_title=exam_title, include_preamble=False
             )
         )
+
+    def render_solutions_bundle_document(
+        self,
+        versions: Sequence[Dict[str, Any]],
+        exam_title: str = "HƯỚNG DẪN GIẢI VÀ BẢNG ĐÁP ÁN CHI TIẾT",
+    ) -> str:
+        """Render one combined solutions PDF across all exam versions."""
+        blocks: list[str] = []
+        for idx, version in enumerate(versions):
+            v_code = str(version.get("version_code") or version.get("code") or "101")
+            questions = version.get("questions") or []
+            blocks.append(
+                self.render_solution_document(
+                    v_code,
+                    questions,
+                    exam_title=exam_title,
+                    include_preamble=(idx == 0),
+                )
+            )
+        return "\n#pagebreak()\n".join(blocks)
 
     def render_solution_document(
         self,

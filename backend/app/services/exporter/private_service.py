@@ -27,6 +27,7 @@ from .bundle_models import (
 )
 from .exceptions import TypstCompilationError, TypstNotFoundError, TypstTimeoutError
 from .manifest_bundle import build_private_bundle
+from .print_layout import ExportConfig
 from .private_models import (
     PACKAGER_VERSION,
     SIGNED_URL_TTL,
@@ -78,7 +79,12 @@ class PrivateExportService:
         self.build, self.now = build, now
 
     def _snapshot(
-        self, session_id: str, owner_id: str
+        self,
+        session_id: str,
+        owner_id: str,
+        *,
+        config: ExportConfig | None = None,
+        packaging_key: str | None = None,
     ) -> tuple[ApprovedExportSnapshot, ExportIdentity]:
         try:
             requested_id = UUID(session_id)
@@ -86,6 +92,8 @@ class PrivateExportService:
             raise ReviewDomainException(
                 400, "ERR_INVALID_SESSION_ID", "Mã phiên không hợp lệ"
             ) from None
+        if packaging_key is not None and not re.fullmatch(r"[0-9a-f]{64}", packaging_key):
+            raise ExportFailure("ERR_EXPORT_CONFIG_INVALID", 422)
         try:
             snapshot = self.loader(session_id, owner_id)
             owner = UUID(owner_id)
@@ -101,7 +109,14 @@ class PrivateExportService:
             r"sha256:[0-9a-f]{64}", snapshot.revision
         ):
             raise ExportFailure("ERR_EXPORT_SNAPSHOT_INVALID", 409)
-        key = hashlib.sha256(f"{PACKAGER_VERSION}\n{snapshot.revision}".encode()).hexdigest()
+        if packaging_key is not None:
+            key = packaging_key
+        elif config is not None:
+            key = hashlib.sha256(
+                f"{PACKAGER_VERSION}\n{snapshot.revision}\n{config.canonical_json()}".encode()
+            ).hexdigest()
+        else:
+            key = hashlib.sha256(f"{PACKAGER_VERSION}\n{snapshot.revision}".encode()).hexdigest()
         return snapshot, ExportIdentity(snapshot.session_id, owner, snapshot.revision, key)
 
     @staticmethod
@@ -121,20 +136,26 @@ class PrivateExportService:
 
     def _result(self, identity: ExportIdentity, claim: ExportClaim) -> ExportResult:
         if claim.state == "ready":
-            return ExportResult("ready", self._ready(identity, claim.artifact))
+            return ExportResult(
+                "ready", self._ready(identity, claim.artifact), packaging_key=identity.packaging_key
+            )
         if claim.state in ("claimed", "recovering", "pending"):
-            return ExportResult("pending")
+            return ExportResult("pending", packaging_key=identity.packaging_key)
         if claim.state == "idle":
-            return ExportResult("idle")
+            return ExportResult("idle", packaging_key=identity.packaging_key)
         if claim.state == "failed" and claim.error_code in {
             "ERR_EXPORT_BUILD_FAILED",
             "ERR_EXPORT_COMPILER_UNAVAILABLE",
         }:
-            return ExportResult("failed", error_code=claim.error_code)
+            return ExportResult(
+                "failed", error_code=claim.error_code, packaging_key=identity.packaging_key
+            )
         raise ExportFailure("ERR_EXPORT_METADATA_INVALID")
 
-    def status(self, session_id: str, owner_id: str) -> ExportResult:
-        _, identity = self._snapshot(session_id, owner_id)
+    def status(
+        self, session_id: str, owner_id: str, *, packaging_key: str | None = None
+    ) -> ExportResult:
+        _, identity = self._snapshot(session_id, owner_id, packaging_key=packaging_key)
         try:
             return self._result(identity, self.ledger.read(identity))
         except ExportFailure:
@@ -149,8 +170,10 @@ class PrivateExportService:
             # Persisted status is unknown: no false failure/success in response.
             raise ExportFailure("ERR_EXPORT_OUTCOME_UNKNOWN") from None
 
-    def export(self, session_id: str, owner_id: str) -> ExportResult:
-        snapshot, identity = self._snapshot(session_id, owner_id)
+    def export(
+        self, session_id: str, owner_id: str, *, config: ExportConfig | None = None
+    ) -> ExportResult:
+        snapshot, identity = self._snapshot(session_id, owner_id, config=config)
         try:
             claim = self.ledger.claim(identity)
         except Exception:
@@ -186,7 +209,11 @@ class PrivateExportService:
             raise ExportFailure("ERR_EXPORT_METADATA_INVALID")
         token = claim.token
         try:
-            bundle = self.build(snapshot)
+            bundle = (
+                self.build(snapshot)
+                if config is None
+                else self.build(snapshot, config=config)
+            )
         except (BundleBuildError, TypstCompilationError, ValidationError):
             self._fail(identity, token, "ERR_EXPORT_BUILD_FAILED")
             raise ExportFailure("ERR_EXPORT_BUILD_FAILED", 422) from None
@@ -226,7 +253,9 @@ class PrivateExportService:
             committed = self.ledger.complete(artifact, token)
             if self._ready(identity, committed) != artifact:
                 raise ExportFailure("ERR_EXPORT_METADATA_INVALID")
-            return ExportResult("ready", committed)
+            return ExportResult(
+                "ready", committed, packaging_key=identity.packaging_key
+            )
         except Exception:
             # Complete may have committed. Read back, never mark failed/delete.
             try:
@@ -237,8 +266,10 @@ class PrivateExportService:
                 pass
             raise ExportFailure("ERR_EXPORT_OUTCOME_UNKNOWN") from None
 
-    def files(self, session_id: str, owner_id: str) -> dict[str, bytes]:
-        result = self.status(session_id, owner_id)
+    def files(
+        self, session_id: str, owner_id: str, *, packaging_key: str | None = None
+    ) -> dict[str, bytes]:
+        result = self.status(session_id, owner_id, packaging_key=packaging_key)
         if result.state != "ready" or result.artifact is None:
             raise ExportFailure("ERR_EXPORT_NOT_READY", 409)
         try:
@@ -265,8 +296,10 @@ class PrivateExportService:
         except Exception:
             raise ExportFailure("ERR_EXPORT_STORAGE_UNAVAILABLE") from None
 
-    def download(self, session_id: str, owner_id: str) -> DownloadGrant:
-        result = self.status(session_id, owner_id)  # authorizes on EVERY issuance
+    def download(
+        self, session_id: str, owner_id: str, *, packaging_key: str | None = None
+    ) -> DownloadGrant:
+        result = self.status(session_id, owner_id, packaging_key=packaging_key)  # authorizes on EVERY issuance
         if result.state != "ready" or result.artifact is None:
             raise ExportFailure("ERR_EXPORT_NOT_READY", 409)
         try:

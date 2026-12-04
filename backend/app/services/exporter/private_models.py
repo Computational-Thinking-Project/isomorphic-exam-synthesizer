@@ -50,6 +50,7 @@ class ExportResult:
     state: Literal["idle", "pending", "ready", "failed"]
     artifact: ReadyExport | None = None
     error_code: str | None = None
+    packaging_key: str | None = None
 
 
 @dataclass(frozen=True)

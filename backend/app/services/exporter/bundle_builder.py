@@ -39,9 +39,20 @@ CONFIGURED_README = (
 def required_pdf_names(
     snapshot: ApprovedExportSnapshot, config: ExportConfig | None = None
 ) -> set[str]:
-    if config is not None and "pdf" not in config.formats:
+    if config is None:
+        return {f"exam_{version.code}.pdf" for version in snapshot.versions}
+    if "pdf" not in config.formats:
         return set()
-    return {f"exam_{version.code}.pdf" for version in snapshot.versions}
+    names: set[str] = set()
+    if "exam" in config.documents:
+        names.update(f"exam_{version.code}.pdf" for version in snapshot.versions)
+    if "answer_key" in config.documents:
+        names.add("answer_key.pdf")
+    if "solutions" in config.documents:
+        names.add("solutions.pdf")
+    if config.answer_sheet == "omr_bubbles":
+        names.add("omr_sheet.pdf")
+    return names
 
 
 def build_bundle(
