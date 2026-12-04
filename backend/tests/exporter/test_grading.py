@@ -6,7 +6,7 @@ import httpx
 import pytest
 from snapshot_fixtures import OWNER_ID, SESSION_ID, golden_rows
 from test_bank_snapshot import Client as BankClient
-from test_bank_snapshot import link, session_row, snap_row
+from test_bank_snapshot import link, payload, q, session_row, snap_row
 from test_snapshot_reader import Client
 
 from app.api.dependencies import get_current_user, get_user_db
@@ -191,4 +191,116 @@ async def test_grading_uses_ext_approve_snapshot(grading_client, monkeypatch):
     assert response.status_code == 200
     assert response.json()["revision"] == row["snapshot_revision"]
     assert [version["code"] for version in response.json()["versions"]] == ["101", "102"]
+    assert set(db.calls) == {"exam_sessions", "exam_bank_rounds", "approved_exam_snapshots"}
+
+
+class ExtGradingClient(BankClient):
+    def table_rows(self, name):
+        return self.tables.get(name, [])
+
+
+@pytest.fixture
+def ext_grading_client(grading_client, monkeypatch):
+    client, _, user = grading_client
+    db = ExtGradingClient({"exam_sessions": [], "exam_bank_rounds": [], "approved_exam_snapshots": [], "exam_versions": []})
+    rounds = []
+    for first_code, order, keys in [
+        (101, (3, 1, 2), ("CAD", "ADB", "BCB", "DCA")),
+        (105, (2, 3, 1), ("BDC", "CAB", "ADC", "BDA")),
+    ]:
+        session_id = str(uuid4())
+        revision = f"sha256:{first_code:064x}"
+        codes = tuple(str(code) for code in range(first_code, first_code + 4))
+        approved = payload(codes=codes, session_id=session_id)
+        for index, (version, answer_key) in enumerate(zip(approved["versions"], keys, strict=True), 1):
+            version_id = str(uuid4())
+            db.tables["exam_versions"].append({
+                "id": version_id, "session_id": session_id, "version_index": index,
+                "version_code": str(100 + index),
+            })
+            questions = []
+            for source_number, key in zip(order, answer_key, strict=True):
+                question = q(index, source_number, key=key)
+                question["version_question_id"] = str(uuid4())
+                # The correct option is first in the canonical order, then moved for print.
+                options = question["options"]
+                printed_index = "ABCD".index(key)
+                options[0], options[printed_index] = options[printed_index], options[0]
+                questions.append(question)
+            version.update(version_id=version_id, questions=questions)
+        session = session_row(id=session_id)
+        row = snap_row(approved, session_id=session_id, snapshot_revision=revision)
+        db.tables["exam_sessions"].append(session)
+        db.tables["exam_bank_rounds"].append(link(False, session_id=session_id))
+        db.tables["approved_exam_snapshots"].append(row)
+        rounds.append((f"/api/sessions/{session_id}/grading", revision, codes))
+    monkeypatch.setitem(app.dependency_overrides, get_user_db, lambda: db)
+    return client, db, user, rounds
+
+
+def ext_batch(revision, code, choices):
+    return {"revision": revision, "template_version": "ext03-omr-a4-v2", "pages": [{
+        "page": 1,
+        "student_id": "001001",
+        "exam_code": code,
+        "answers": [
+            {"question_no": position, "status": "SINGLE_MARK", "choice": choice}
+            for position, choice in enumerate(choices, 1)
+        ],
+    }]}
+
+
+async def test_ext_grading_uses_each_rounds_public_codes_and_printed_answer_key(ext_grading_client):
+    client, db, _, rounds = ext_grading_client
+    for (endpoint, revision, codes), choices, correct in zip(rounds, ("CAD", "BDA"), (3, 2), strict=True):
+        metadata = await client.get(endpoint)
+        assert metadata.status_code == 200
+        assert metadata.json()["revision"] == revision
+        assert metadata.json()["versions"] == [{"code": code, "question_count": 3} for code in codes]
+        response = await client.post(endpoint, json=ext_batch(revision, codes[0], choices))
+        assert response.status_code == 200
+        assert response.headers["Cache-Control"] == "no-store"
+        assert response.json() == {"revision": revision, "can_export": True, "pages": [
+            {"page": 1, "correct_count": correct, "issues": []},
+        ]}
+
+    _, first_revision, first_codes = rounds[0]
+    second_endpoint, second_revision, second_codes = rounds[1]
+    wrong_round = await client.post(second_endpoint, json=ext_batch(second_revision, first_codes[0], "CAD"))
+    assert wrong_round.status_code == 200
+    assert wrong_round.json() == {"revision": second_revision, "can_export": False, "pages": [
+        {"page": 1, "correct_count": None, "issues": [{"code": "UNKNOWN_EXAM_CODE", "question_no": None}]},
+    ]}
+    stale = await client.post(second_endpoint, json=ext_batch(first_revision, second_codes[0], "BDC"))
+    assert stale.status_code == 409
+    assert stale.json()["error_code"] == "ERR_GRADING_REVISION_CHANGED"
+    assert set(db.calls) == {"exam_sessions", "exam_bank_rounds", "approved_exam_snapshots"}
+
+
+async def test_ext_grading_rejects_foreign_unapproved_and_missing_snapshots(ext_grading_client):
+    client, db, user, (_, second_round) = ext_grading_client
+    endpoint, revision, codes = second_round
+    batch = ext_batch(revision, codes[0], "BDC")
+
+    user.id = str(uuid4())
+    for response in (await client.get(endpoint), await client.post(endpoint, json=batch)):
+        assert response.status_code == 403
+        assert response.json()["error_code"] == "ERR_UNAUTHORIZED"
+    assert set(db.calls) == {"exam_sessions"}
+
+    db.calls.clear()
+    user.id = OWNER_ID
+    session = db.tables["exam_sessions"][1]
+    session["status"] = "reviewed"
+    for response in (await client.get(endpoint), await client.post(endpoint, json=batch)):
+        assert response.status_code == 409
+        assert response.json()["error_code"] == "ERR_INVALID_SESSION_STATE"
+    assert set(db.calls) == {"exam_sessions"}
+
+    db.calls.clear()
+    session["status"] = "approved"
+    db.tables["approved_exam_snapshots"].pop()
+    for response in (await client.get(endpoint), await client.post(endpoint, json=batch)):
+        assert response.status_code == 409
+        assert response.json()["error_code"] == "ERR_EXPORT_SNAPSHOT_INVALID"
     assert set(db.calls) == {"exam_sessions", "exam_bank_rounds", "approved_exam_snapshots"}
