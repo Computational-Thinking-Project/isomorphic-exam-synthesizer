@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { bankError, examBankClient, optionEntries, reuseRejectedWithoutWrite } from '../../services/examBankService.js';
-import { bankPath, exportPath } from '../../sessionPaths.js';
+import { bankPath, exportPath, gradingPath } from '../../sessionPaths.js';
 import { reuseDestination } from './reuseDestination.js';
 import MathRenderer from '../../components/MathRenderer.jsx';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
@@ -21,7 +21,7 @@ const cleanTags = (values) => values.map((value) => value.trim()).filter(Boolean
 const metadataLabels = { school: 'Trường', subject: 'Môn học', exam_type: 'Loại bài thi',
   grade: 'Khối', semester: 'Học kỳ', academic_year: 'Năm học', exam_date: 'Ngày thi', duration_minutes: 'Thời lượng (phút)' };
 
-export default function BankPage({ client = examBankClient, makeKey = () => crypto.randomUUID(), accountScope = '', storage }) {
+export default function BankPage({ client = examBankClient, makeKey = () => crypto.randomUUID(), accountScope = '', storage, gradingEnabled = false }) {
   const [params] = useSearchParams();
   const bankId = params.get('bank_item_id') || '';
   const navigate = useNavigate();
@@ -101,13 +101,13 @@ export default function BankPage({ client = examBankClient, makeKey = () => cryp
         {detailError && <p role="alert">{detailError} <button className={buttonClass} onClick={() => setRefresh((v) => v + 1)}>Tải lại chi tiết</button></p>}
         {!currentDetail && !detailError && <p role="status">Đang tải bộ đề…</p>}
         {currentDetail && <BankDetail key={bankId} detail={currentDetail} client={client} makeKey={makeKey} navigate={navigate}
-          accountScope={accountScope} storage={storage} reload={() => setRefresh((v) => v + 1)} />}
+          accountScope={accountScope} storage={storage} gradingEnabled={gradingEnabled} reload={() => setRefresh((v) => v + 1)} />}
       </section>}
     </div>
   </main>;
 }
 
-function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, storage }) {
+function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, storage, gradingEnabled }) {
   const [name, setName] = useState(detail.display_name);
   const [tags, setTags] = useState(detail.tags);
   const [busy, setBusy] = useState(false);
@@ -171,7 +171,10 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       <h4 className="font-bold">Lượt tạo đề {index + 1}</h4>
       <p className="text-sm">Lượt {sessionId}</p>
       <p>Mã đề {codes.join(', ')}</p>
-      <Link className="text-highlight underline" to={exportPath(sessionId)}>Xuất đề</Link>
+      <div className="flex flex-wrap gap-4">
+        <Link className="text-highlight underline" to={exportPath(sessionId)}>Xuất đề</Link>
+        {gradingEnabled && <Link className="text-highlight underline" to={gradingPath(sessionId)}>Chấm bài</Link>}
+      </div>
     </section>)}
     <label>Nguồn xem và tái sử dụng<select className={inputClass} disabled={busy || !!reuseAttempt.current}
       value={source} onChange={(e) => setSource(e.target.value)}>

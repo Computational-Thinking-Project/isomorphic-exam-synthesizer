@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
-  BrowserRouter,
+  createBrowserRouter,
   Navigate,
   Route,
+  RouterProvider,
   Routes,
   useLocation,
 } from 'react-router-dom';
@@ -24,6 +25,7 @@ import {
   STAGE3_PREVIEW_ROUTE,
   EXPORT_ROUTE,
   GRADING_ROUTE,
+  GRADING_INDEX_ROUTE,
   BANK_ROUTE,
 } from './sessionPaths.js';
 import Stage3ReviewPage from './features/stage3-review/Stage3ReviewPage.jsx';
@@ -32,6 +34,7 @@ import ExtFinalizePage from './features/stage3-preview/ExtFinalizePage.jsx';
 import SessionExportPage from './features/export/SessionExportPage.jsx';
 import { pdfGradingEnabled } from './features/grading/gradingConfig.js';
 import GradingPage from './features/grading/GradingPage.jsx';
+import GradingIndexPage from './features/grading/GradingIndexPage.jsx';
 import { getSupabase } from './services/supabase.js';
 import { classifyAuthError } from './services/authErrors.js';
 import LandingRoute from './features/entry/LandingRoute.jsx';
@@ -39,24 +42,26 @@ import PublicEntryShell from './features/entry/PublicEntryShell.jsx';
 import { isSourceNewPath, isSourceRoutePath } from './features/entry/sourceArrivalIntent.js';
 import { isConfigRoutePath } from './features/entry/configArrivalIntent.js';
 
+let browserRouter;
+
 export default function App() {
-  return (
-    <BrowserRouter>
-      <AppRoutes />
-    </BrowserRouter>
-  );
+  browserRouter ??= createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
+  return <RouterProvider router={browserRouter} />;
 }
 
-export function AppRoutes({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' } = {}) {
+export function AppRoutes({
+  bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true',
+  gradingEnabled = pdfGradingEnabled,
+} = {}) {
   return (
     <Routes>
       <Route path="/help" element={<HelpPage />} />
-      <Route path="*" element={<SessionRoutes bankEnabled={bankEnabled} />} />
+      <Route path="*" element={<SessionRoutes bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
     </Routes>
   );
 }
 
-function SessionRoutes({ bankEnabled }) {
+function SessionRoutes({ bankEnabled, gradingEnabled }) {
   const path = useLocation().pathname;
   const isEntry = path === '/' || path === '/login' || path === '/dashboard' || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
   const [authMessage, setAuthMessage] = useState(null);
@@ -184,23 +189,26 @@ function SessionRoutes({ bankEnabled }) {
       <Routes>
         <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
           <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
-          <Route path="/login" element={<LoginPage profileState={profileState} bankEnabled={bankEnabled} />} />
+          <Route path="/login" element={<LoginPage profileState={profileState} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
           <Route element={<ProtectedRoute profileState={profileState} />}>
-            <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} />} />
+            <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
             <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
             <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
           </Route>
         </Route>
 
         <Route element={<ProtectedRoute profileState={profileState} />}>
-          {bankEnabled && <Route path={BANK_ROUTE} element={<BankRoute />} />}
+          {bankEnabled && <Route path={BANK_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} />} />}
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
           <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
             ? <ExtFinalizePage bankEnabled={bankEnabled} /> : <Stage3PreviewPage />} />
           <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
-          {pdfGradingEnabled && <Route path={GRADING_ROUTE} element={<GradingPage />} />}
+          {gradingEnabled && <>
+            <Route path={GRADING_INDEX_ROUTE} element={<GradingIndexPage bankEnabled={bankEnabled} />} />
+            <Route path={GRADING_ROUTE} element={<GradingPage />} />
+          </>}
         </Route>
 
         <Route path="*" element={<Navigate to="/login" replace />} />

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useBlocker, useParams } from 'react-router-dom';
 import { useAuthStore } from '../auth/authStore.js';
-import { exportPath } from '../../sessionPaths.js';
+import { GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
+import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { api } from '../../services/api.js';
 import { pdfGradingEnabled, templateVersion } from './gradingConfig.js';
 import { choices, gradingCsv, markStatuses, maxBatchBytes, parseGradingBatch, pdfPageIssues } from './gradingBatch.js';
 
 const fieldClass = 'rounded-lg border border-line bg-surface px-2 py-1 text-ink';
 const buttonClass = 'rounded-lg border border-line px-3 py-2 font-semibold disabled:opacity-50';
+const discardMessage = 'Đợt chấm chưa được tải kết quả. Dữ liệu của đợt sẽ mất nếu bạn rời đi.';
 const issueLabels = {
   INVALID_STUDENT_ID: 'Số báo danh cần gồm các chữ số.',
   DUPLICATE_STUDENT_ID: 'Số báo danh trùng với trang khác.',
@@ -38,6 +40,8 @@ function GradingView({ sessionId }) {
   const [batch, setBatch] = useState(null);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [checkingCsv, setCheckingCsv] = useState(false);
+  const [csvDownloaded, setCsvDownloaded] = useState(false);
   const [error, setError] = useState('');
   const gradingRequest = useRef(null);
   const fileVersion = useRef(0);
@@ -48,6 +52,10 @@ function GradingView({ sessionId }) {
   const [preview, setPreview] = useState(null);
   const [progress, setProgress] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
+  const hasUnsavedBatch = Boolean(progress || (batch && !csvDownloaded));
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    hasUnsavedBatch && currentLocation.pathname !== nextLocation.pathname);
+  const prompt = useDialogFocus(blocker.state === 'blocked', false, () => blocker.reset?.());
   const counts = new Set(session?.versions.map(({ question_count }) => question_count));
   const [questionCount] = counts;
   const supportsPdf = counts.size === 1 && questionCount >= 1 && questionCount <= 20 &&
@@ -78,11 +86,23 @@ function GradingView({ sessionId }) {
     if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
   }, []);
 
+  useEffect(() => {
+    if (!hasUnsavedBatch) return;
+    function warn(event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedBatch]);
+
   function invalidateResult() {
     gradingRequest.current?.abort();
     gradingRequest.current = null;
     setResult(null);
     setBusy(false);
+    setCheckingCsv(false);
+    setCsvDownloaded(false);
     setError('');
   }
 
@@ -100,7 +120,7 @@ function GradingView({ sessionId }) {
   async function importPdf(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || !supportsPdf) return;
+    if (!file || !supportsPdf || (hasUnsavedBatch && !window.confirm(discardMessage))) return;
     fileVersion.current += 1;
     resetPdf();
     const controller = new AbortController();
@@ -145,7 +165,7 @@ function GradingView({ sessionId }) {
   async function importBatch(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
+    if (!file || (hasUnsavedBatch && !window.confirm(discardMessage))) return;
     const version = ++fileVersion.current;
     resetPdf();
     try {
@@ -189,13 +209,21 @@ function GradingView({ sessionId }) {
     const controller = new AbortController();
     gradingRequest.current = controller;
     setResult(null);
+    setCsvDownloaded(false);
     setError('');
     setBusy(true);
     try {
       const { data } = await api.post(endpoint, {
         ...batch, revision: session.revision,
       }, { signal: controller.signal });
-      if (!controller.signal.aborted) setResult(data);
+      if (!controller.signal.aborted) {
+        if (data?.revision !== session.revision) {
+          setSession(null);
+          setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
+        } else {
+          setResult(data);
+        }
+      }
     } catch (cause) {
       if (!controller.signal.aborted) {
         if (cause.response?.data?.error_code === 'ERR_GRADING_REVISION_CHANGED') {
@@ -213,15 +241,46 @@ function GradingView({ sessionId }) {
     }
   }
 
-  const csv = pdfReady ? gradingCsv(batch?.pages ?? [], result) : null;
+  const csv = pdfReady && result?.revision === session?.revision ? gradingCsv(batch?.pages ?? [], result) : null;
+
+  async function exportCsv() {
+    if (!csv || gradingRequest.current) return;
+    const controller = new AbortController();
+    gradingRequest.current = controller;
+    setCheckingCsv(true);
+    setError('');
+    try {
+      const { data } = await api.get(endpoint, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (data?.revision !== result.revision) {
+        invalidateResult();
+        setSession(null);
+        setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
+        return;
+      }
+      downloadCsv(csv);
+      setCsvDownloaded(true);
+    } catch {
+      if (!controller.signal.aborted) setError('Chưa xác minh được lượt để tải CSV. Vui lòng thử lại.');
+    } finally {
+      if (gradingRequest.current === controller) {
+        gradingRequest.current = null;
+        setCheckingCsv(false);
+      }
+    }
+  }
+
   const results = new Map(result?.pages.map((page) => [page.page, page]));
   return (
     <main className="mx-auto max-w-4xl space-y-5 p-5 text-ink">
-      <Link className="text-sm font-semibold text-highlight underline" to={exportPath(sessionId)}>Xuất đề</Link>
+      <Link className="text-sm font-semibold text-highlight underline" to={GRADING_INDEX_ROUTE}>Danh sách chấm bài</Link>
       <h1 className="text-2xl font-bold text-strong">Chấm phiếu trắc nghiệm</h1>
       {session && (
-        <p>{session.title} · {session.versions.map(({ code, question_count }) =>
-          `${code} (${question_count} câu)`).join(', ')}</p>
+        <div className="[overflow-wrap:anywhere]">
+          <h2 className="font-semibold">{session.title}</h2>
+          <p>Mã đề hợp lệ: {session.versions.map(({ code, question_count }) =>
+            `${code} (${question_count} câu)`).join(', ')}</p>
+        </div>
       )}
       {error && <p role="alert" className="text-danger">{error}</p>}
       {!session && (error ? (
@@ -241,12 +300,10 @@ function GradingView({ sessionId }) {
           {pdfGradingEnabled && !supportsPdf && <p>PDF cần mã đề 101–999 và cùng số câu trên mọi mã, từ 1 đến 20.</p>}
           {progress && <><p role="status">{progress}</p>
             <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button></>}
-          {(import.meta.env?.DEV ?? true) && (
-            <label className="flex flex-wrap items-center gap-2">
-              Tệp JSON phiếu
-              <input type="file" accept=".json,application/json" onChange={importBatch} />
-            </label>
-          )}
+          <label className="flex flex-wrap items-center gap-2">
+            Tệp JSON phiếu
+            <input type="file" accept=".json,application/json" onChange={importBatch} />
+          </label>
           {source && <label className="flex items-center gap-2">
             <input type="checkbox" checked={confirmed} onChange={(event) => {
               invalidateResult();
@@ -255,11 +312,14 @@ function GradingView({ sessionId }) {
             Tôi đã đối chiếu tập phiếu thuộc lượt này, mẫu {templateVersion}, {questionCount} câu.
           </label>}
           {source && source.revision !== session.revision && <p>Revision đã đổi. Chọn lại PDF sau khi đối chiếu lượt.</p>}
-          <button className={buttonClass} disabled={!batch || !pdfReady || busy} onClick={grade}>
+          <button className={buttonClass} disabled={!batch || !pdfReady || busy || checkingCsv} onClick={grade}>
             {busy ? 'Đang chấm…' : 'Chấm đợt'}
           </button>
-          <button className={buttonClass} disabled={!csv} onClick={() => csv && downloadCsv(csv)}>Xuất CSV</button>
+          <button className={buttonClass} disabled={!csv || checkingCsv} onClick={exportCsv}>
+            {checkingCsv ? 'Đang kiểm tra lượt…' : 'Xuất CSV'}
+          </button>
           {batch && <button className={buttonClass} onClick={() => {
+            if (hasUnsavedBatch && !window.confirm(discardMessage)) return;
             fileVersion.current += 1;
             resetPdf();
           }}>Đợt mới</button>}
@@ -331,6 +391,18 @@ function GradingView({ sessionId }) {
           </details>
         );
       })}
+      {blocker.state === 'blocked' && <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/60 p-4">
+        <div ref={prompt} role="alertdialog" aria-modal="true" aria-labelledby="grading-leave-title"
+          aria-describedby="grading-leave-description" tabIndex={-1}
+          className="w-full max-w-lg space-y-4 rounded-xl border border-line bg-surface p-6 shadow-2xl">
+          <h2 id="grading-leave-title" className="text-lg font-bold">Rời đợt chấm?</h2>
+          <p id="grading-leave-description">{discardMessage}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className={buttonClass} onClick={blocker.reset}>Ở lại</button>
+            <button type="button" className={`${buttonClass} text-danger`} onClick={blocker.proceed}>Rời đợt chấm</button>
+          </div>
+        </div>
+      </div>}
     </main>
   );
 }

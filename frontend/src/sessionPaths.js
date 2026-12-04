@@ -6,6 +6,7 @@ export const STAGE3_ROUTE = '/session/:sessionId/stage3';
 export const STAGE3_PREVIEW_ROUTE = '/session/:sessionId/stage3/preview';
 export const EXPORT_ROUTE = '/session/:sessionId/export';
 export const GRADING_ROUTE = '/session/:sessionId/grading';
+export const GRADING_INDEX_ROUTE = '/grading';
 export const BANK_ROUTE = '/bank';
 
 export function bankPath(bankItemId) {

@@ -25,12 +25,12 @@ function memory() {
   return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value), removeItem: (key) => map.delete(key) };
 }
 function Location() { return React.createElement('output', { id: 'location' }, useLocation().pathname); }
-async function mount(client, storage = memory()) {
+async function mount(client, storage = memory(), gradingEnabled = false) {
   const container = document.createElement('div');
   const root = createRoot(container);
   await act(async () => root.render(React.createElement(StrictMode, null,
     React.createElement(MemoryRouter, { initialEntries: [`/bank?bank_item_id=${bank}`] },
-      React.createElement(BankPage, { client, storage, accountScope: 'teacher-a', makeKey: () => 'durable-key' }),
+      React.createElement(BankPage, { client, storage, gradingEnabled, accountScope: 'teacher-a', makeKey: () => 'durable-key' }),
       React.createElement(Location)))));
   return { container, root, storage, close: () => act(async () => root.unmount()) };
 }
@@ -46,21 +46,26 @@ test('receipt deep link loads detail outside filters and exports the exact round
     assert.match(view.container.textContent, /A\. Một/);
     const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Xuất đề');
     assert.equal(link.getAttribute('href'), `/session/${session}/export`);
+    assert.equal(view.container.querySelectorAll('a').some((node) => node.textContent === 'Chấm bài'), false);
   } finally { await view.close(); }
 });
-test('each round owns its codes and Export destination', async () => {
+test('each round owns its codes and Export and Grading destinations', async () => {
   const client = { ...defaults(), detail: async () => ({ ...detail, versions: [
     ...detail.versions,
     { ...detail.versions[0], version_id: 'second-version', session_id: nextSession, public_version_code: '102' },
   ] }) };
-  const view = await mount(client);
+  const view = await mount(client, memory(), true);
   try {
     const exportLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xuất đề');
     assert.deepEqual(exportLinks.map((node) => node.getAttribute('href')), [
       `/session/${session}/export`, `/session/${nextSession}/export`,
     ]);
-    assert.match(exportLinks[0].parentNode.textContent, /Mã đề A01/);
-    assert.match(exportLinks[1].parentNode.textContent, /Mã đề 102/);
+    assert.match(exportLinks[0].parentNode.parentNode.textContent, /Mã đề A01/);
+    assert.match(exportLinks[1].parentNode.parentNode.textContent, /Mã đề 102/);
+    const gradeLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Chấm bài');
+    assert.deepEqual(gradeLinks.map((node) => node.getAttribute('href')), [
+      `/session/${session}/grading`, `/session/${nextSession}/grading`,
+    ]);
   } finally { await view.close(); }
 });
 test('StrictMode reuse loss then detail reload retains key/body and navigates once', async () => {

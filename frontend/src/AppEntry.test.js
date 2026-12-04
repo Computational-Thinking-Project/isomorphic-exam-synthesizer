@@ -11,7 +11,7 @@ ensureDomEnvironment();
 register('./test-loader.mjs', import.meta.url);
 register('./services/test-support/auth-loader.js', import.meta.url);
 const { createRoot } = await import('react-dom/client');
-const { MemoryRouter, useLocation } = await import('react-router-dom');
+const { createMemoryRouter, RouterProvider, useLocation } = await import('react-router-dom');
 const { AppRoutes } = await import('./App.jsx');
 const { api } = await import('./services/api.js');
 
@@ -60,10 +60,11 @@ function LocationProbe() {
 async function mount(t, path = '/', strict = false, flags) {
   const container = document.createElement('div');
   const root = createRoot(container);
-  t.after(() => act(() => root.unmount()));
-  const children = createElement(MemoryRouter, {
-    initialEntries: [path], future: { v7_startTransition: true, v7_relativeSplatPath: true },
-  }, createElement(AppRoutes, flags), createElement(LocationProbe));
+  const router = createMemoryRouter([{ path: '*', element: createElement(
+    'div', null, createElement(AppRoutes, flags), createElement(LocationProbe),
+  ) }], { initialEntries: [path], future: { v7_relativeSplatPath: true } });
+  t.after(async () => { await act(() => root.unmount()); router.dispose(); });
+  const children = createElement(RouterProvider, { router, future: { v7_startTransition: true } });
   await act(async () => root.render(strict ? createElement(StrictMode, null, children) : children));
   return container;
 }
@@ -99,6 +100,25 @@ test('draft Dashboard offers Bank in its main content and empty state', async (t
   assert.equal(container.querySelector('h1').textContent, 'Đề nháp');
   assert.match(container.textContent, /Các bộ đề đã phê duyệt được lưu trong Ngân hàng đề/);
   assert.equal(container.querySelectorAll('a[href="/bank"]').length, 2);
+});
+
+test('Grading is protected and available from Dashboard with its own feature gate', async (t) => {
+  const guest = await mount(t, '/grading', false, { gradingEnabled: true });
+  assert.equal(guest.querySelector('output').textContent, '/login');
+  assert.equal(requests.some(({ url }) => url === '/sessions'), false);
+  readSession = async () => ({ data: { session }, error: null });
+  await act(async () => listener('SIGNED_IN', session));
+  assert.equal(guest.querySelector('output').textContent, '/grading');
+  assert.equal(guest.querySelector('h1').textContent, 'Chấm bài');
+  assert.equal(guest.querySelector('.entry-route-frame'), null);
+});
+
+test('Dashboard exposes Grading only with the pilot flag', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const enabled = await mount(t, '/dashboard', false, { gradingEnabled: true });
+  assert.ok(enabled.querySelector('a[href="/grading"]'));
+  const disabled = await mount(t, '/dashboard', false, { gradingEnabled: false });
+  assert.equal(disabled.querySelector('a[href="/grading"]'), null);
 });
 
 test('Bank login stores the requested item when starting OAuth', async (t) => {

@@ -10,7 +10,7 @@ import { gradingCsv, parseGradingBatch, pdfPageIssues } from './gradingBatch.js'
 ensureDomEnvironment();
 document.oninput = null;
 const { createRoot } = await import('react-dom/client');
-const { MemoryRouter, Route, Routes } = await import('react-router-dom');
+const { createMemoryRouter, RouterProvider } = await import('react-router-dom');
 register('../../test-loader.mjs', import.meta.url);
 register('../../services/test-support/auth-loader.js', import.meta.url);
 const { api } = await import('../../services/api.js');
@@ -67,8 +67,10 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
   const previousAdapter = api.defaults.adapter;
   const submissions = [];
   let nextResponse;
+  let revision = 'rev-a';
   const response = (config, data) => ({ status: 200, headers: {}, config, data });
   const clean = {
+    revision: 'rev-a',
     can_export: true,
     pages: [
       { page: 1, correct_count: 3, issues: [] },
@@ -79,7 +81,7 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
     assert.equal(config.url, '/sessions/session-a/grading');
     if (config.method === 'get') {
       return response(config, {
-        title: 'Đề kiểm tra', revision: 'rev-a', versions: [{ code: '102', question_count: 4 }],
+        title: 'Đề kiểm tra', revision, versions: [{ code: '102', question_count: 4 }],
       });
     }
     submissions.push(JSON.parse(config.data));
@@ -87,6 +89,10 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
   };
   const container = document.createElement('div');
   const root = createRoot(container);
+  const router = createMemoryRouter([
+    { path: '/session/:sessionId/grading', element: React.createElement(GradingPage) },
+    { path: '/grading', element: React.createElement('h1', null, 'Danh sách lượt') },
+  ], { initialEntries: ['/grading', '/session/session-a/grading'] });
   const button = (label) => container.querySelectorAll('button').find((el) => el.textContent === label);
   const click = (label) => act(async () => button(label).click());
   const select = (value) => act(async () => {
@@ -95,12 +101,7 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
     element.dispatchEvent({ type: 'change', bubbles: true });
   });
   try {
-    await act(async () => root.render(React.createElement(
-      MemoryRouter, { initialEntries: ['/session/session-a/grading'] },
-      React.createElement(Routes, null, React.createElement(Route, {
-        path: '/session/:sessionId/grading', element: React.createElement(GradingPage),
-      })),
-    )));
+    await act(async () => root.render(React.createElement(RouterProvider, { router })));
     const batch = parseGradingBatch(fixture);
     batch.pages[1].student_id = '001001';
     await act(async () => {
@@ -109,6 +110,7 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
       file.dispatchEvent({ type: 'change', bubbles: true });
     });
     nextResponse = () => ({
+      revision: 'rev-a',
       can_export: false,
       pages: [1, 2].map((page) => ({
         page, correct_count: null, issues: [{ code: 'DUPLICATE_STUDENT_ID' }],
@@ -142,8 +144,32 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
     await act(async () => complete(clean));
     assert.notEqual(button('Xuất CSV').getAttribute('disabled'), null);
     assert.doesNotMatch(container.textContent, /3 câu đúng/);
+
+    nextResponse = () => clean;
+    await click('Chấm đợt');
+    revision = 'rev-b';
+    await click('Xuất CSV');
+    assert.match(container.textContent, /Thông tin lượt đã đổi/);
+    assert.equal(button('Xuất CSV'), undefined);
+    assert.doesNotMatch(container.textContent, /3 câu đúng/);
+    await click('Tải lại thông tin lượt');
+    assert.notEqual(button('Xuất CSV').getAttribute('disabled'), null);
+
+    await act(async () => router.navigate(-1));
+    assert.equal(router.state.location.pathname, '/session/session-a/grading');
+    assert.match(container.textContent, /Đợt chấm chưa được tải kết quả/);
+    await click('Ở lại');
+    assert.equal(container.querySelector('[role="alertdialog"]'), null);
+    assert.match(container.textContent, /001002/);
+    await act(async () => router.navigate('/grading'));
+    await click('Rời đợt chấm');
+    assert.equal(router.state.location.pathname, '/grading');
+    await act(async () => router.navigate('/session/session-a/grading'));
+    assert.doesNotMatch(container.textContent, /001002/);
+    assert.notEqual(button('Xuất CSV').getAttribute('disabled'), null);
   } finally {
     await act(async () => root.unmount());
+    router.dispose();
     api.defaults.adapter = previousAdapter;
   }
 });

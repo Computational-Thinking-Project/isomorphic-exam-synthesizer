@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, FolderOpen, Plus, Search } from 'lucide-react';
 import DashboardSessionCard from './DashboardSessionCard.jsx';
-import { bankPath } from '../../sessionPaths.js';
+import { BANK_ROUTE, GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
 
 const tabs = [['all', 'Tất cả'], ['draft', 'Đang chuẩn bị'], ['approved', 'Đã chốt'], ['exported', 'Đã xuất']];
 
 export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, openingSessionId = null,
-  isCreating = false, activeTab = 'all', onTabChange, total = null, pagination, children, arrival, draftsOnly = false, onRefresh, renameStore }) {
+  isCreating = false, activeTab = 'all', onTabChange, total = null, pagination, children, arrival, draftsOnly = false, gradingEnabled = false, onRefresh, renameStore }) {
   const [requestKey, setRequestKey] = useState(0);
   const [query, setQuery] = useState('');
   const [{ status, items, error }, setState] = useState({ status: 'loading', items: [], error: '' });
@@ -44,8 +44,9 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             <button type="button" className="library-primary library-create" disabled={!onCreate || isCreating} onClick={onCreate}>
               <Plus size={18} aria-hidden="true" /><span>Tạo bộ đề</span>
             </button>
-            {draftsOnly && <nav className="library-workspace-links" aria-label="Chức năng">
-              <Link to={bankPath()}>Ngân hàng đề</Link>
+            {(draftsOnly || gradingEnabled) && <nav className="library-workspace-links" aria-label="Chức năng">
+              {draftsOnly && <Link to={BANK_ROUTE}>Ngân hàng đề</Link>}
+              {gradingEnabled && <Link to={GRADING_INDEX_ROUTE}>Chấm bài</Link>}
             </nav>}
             {draftsOnly && <p className="library-bank-hint">Các bộ đề đã phê duyệt được lưu trong Ngân hàng đề.</p>}
           </div>
@@ -80,7 +81,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
                   : 'Chọn Tất cả để xem các bộ đề ở trạng thái khác.'}</p>
               {search ? <button type="button" className="library-secondary" onClick={() => setQuery('')}>Xóa tìm kiếm</button>
                 : activeTab !== 'all' && <button type="button" className="library-secondary" onClick={() => onTabChange?.('all')}>Bỏ bộ lọc</button>}
-              {draftsOnly && !search && <Link className="library-secondary" to={bankPath()}>Mở Ngân hàng đề</Link>}
+              {draftsOnly && !search && <Link className="library-secondary" to={BANK_ROUTE}>Mở Ngân hàng đề</Link>}
             </div>}
             {status === 'success' && visible.length > 0 && <ul className="library-folios" aria-label="Danh sách bộ đề"
               style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>

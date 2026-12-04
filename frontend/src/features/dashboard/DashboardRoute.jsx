@@ -23,7 +23,7 @@ const deleteConflicts = {
   ERR_REVIEW_OPERATION_ACTIVE: 'Đang có thao tác duyệt câu, chưa thể xóa.',
 };
 
-export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' } = {}) {
+export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true', gradingEnabled = false } = {}) {
   const [params] = useSearchParams();
   const accountKey = useAuthStore(
     (state) => `${state.user?.id ?? ''}:${state.sessionVersion}`,
@@ -32,10 +32,11 @@ export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT
   if (bankEnabled && (params.get('view') === 'bank' || params.has('bank_item_id'))) {
     return <Navigate to={bankPath(params.get('bank_item_id'))} replace />;
   }
-  return <DashboardContent key={`${accountKey}:${bankEnabled}`} accountKey={accountKey} bankEnabled={bankEnabled} />;
+  return <DashboardContent key={`${accountKey}:${bankEnabled}`} accountKey={accountKey}
+    bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />;
 }
 
-function DashboardContent({ accountKey, bankEnabled }) {
+function DashboardContent({ accountKey, bankEnabled, gradingEnabled }) {
   const navigate = useNavigate();
   const entry = useOutletContext();
   const entryRef = useRef(entry);
@@ -363,9 +364,11 @@ function DashboardContent({ accountKey, bankEnabled }) {
 
   return <div className="library-route paper-ui">
     <LibraryHeader displayName={displayName} avatarUrl={avatarUrl} avatarKey={`${user?.id}:${sessionVersion}:${avatarUrl}`}
-      onCreate={handleCreate} isCreating={creating || creation.createUncertain} onSignOut={handleSignOut} isSigningOut={isSigningOut} bankEnabled={bankEnabled} />
+      onCreate={handleCreate} isCreating={creating || creation.createUncertain} onSignOut={handleSignOut}
+      isSigningOut={isSigningOut} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />
     <DashboardPage key={`${activeTab}:${page}:${refreshKey}`} loadSessions={loadSessions}
-      draftsOnly={bankEnabled} renameStore={renameStore} onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
+      draftsOnly={bankEnabled} gradingEnabled={gradingEnabled} renameStore={renameStore}
+      onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
       activeTab={activeTab} total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
       onTabChange={(tab) => {
         if (tab === activeTab && page === 1) return;

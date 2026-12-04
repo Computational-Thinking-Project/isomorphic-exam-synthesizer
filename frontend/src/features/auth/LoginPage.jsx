@@ -6,7 +6,7 @@ import { useAuthStore } from './authStore.js';
 import { beginLibraryLogin, clearLibraryLogin } from '../entry/libraryArrivalIntent.js';
 import { readWorkspaceLoginTarget, saveWorkspaceLoginTarget, workspaceLoginTarget } from './workspaceLoginTarget.js';
 
-export default function LoginPage({ profileState, bankEnabled }) {
+export default function LoginPage({ profileState, bankEnabled, gradingEnabled }) {
   const navigate = useNavigate();
   const location = useLocation();
   const entry = useOutletContext();
@@ -18,18 +18,18 @@ export default function LoginPage({ profileState, bankEnabled }) {
   const [signOutError, setSignOutError] = useState('');
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
-  const requested = workspaceLoginTarget(location.state?.from, { bankEnabled });
+  const requested = workspaceLoginTarget(location.state?.from, { bankEnabled, gradingEnabled });
 
   useLayoutEffect(() => {
     if (status !== 'authenticated' || !user) { redirected.current = false; return; }
     if (redirected.current) return;
     redirected.current = true;
-    const destination = requested ?? workspaceLoginTarget(readWorkspaceLoginTarget(), { bankEnabled });
+    const destination = requested ?? workspaceLoginTarget(readWorkspaceLoginTarget(), { bankEnabled, gradingEnabled });
     saveWorkspaceLoginTarget(null);
     if (destination) entry?.cancelOAuth?.();
     else entry?.prepareLibraryArrival?.();
     navigate(destination ?? '/dashboard', { replace: true });
-  }, [status, user, navigate, entry, requested, bankEnabled]);
+  }, [status, user, navigate, entry, requested, bankEnabled, gradingEnabled]);
 
   const sessionNotice =
     status === 'checking'
