@@ -3529,3 +3529,30 @@ test('S06 không hiển thị badge Chỉ đọc trên card nguồn và nút Xem
     assert.match(harness.container.textContent, /Thư viện đề/);
   } finally { await harness.unmount(); }
 });
+
+test('S06 hiển thị thanh tiến độ đồng bộ với Stage 1 và Stage 2', async () => {
+  const url = new URL('../../../../backend/tests/fixtures/ext01_review_transitions.json', import.meta.url);
+  const { snapshots } = JSON.parse(readFileSync(url, 'utf8'));
+  const snapshot = structuredClone(snapshots.clone);
+  snapshot.generation_mode = 'ai_generation';
+  const harness = renderStage3Page(snapshot.session_id, { loadSession: async () => snapshot });
+  try {
+    await harness.render();
+    const stepper = harness.container.querySelector('.stage3-flow-stepper');
+    assert.ok(stepper);
+    assert.equal(stepper.tagName.toLowerCase(), 'ol');
+    assert.equal(stepper.getAttribute('aria-label'), 'Tiến trình tạo đề');
+    const items = [...stepper.querySelectorAll('li')];
+    assert.equal(items.length, 3);
+    assert.match(items[0].textContent, /Chuẩn bị đề gốc/);
+    assert.match(items[1].textContent, /Cấu hình và tạo mã/);
+    assert.match(items[2].textContent, /03Duyệt và sử dụng/);
+    assert.equal(items[0].getAttribute('aria-current'), null);
+    assert.equal(items[1].getAttribute('aria-current'), null);
+    assert.equal(items[2].getAttribute('aria-current'), 'step');
+    assert.ok(items[0].querySelector('.stage3-step-check'));
+    assert.ok(items[1].querySelector('.stage3-step-check'));
+    assert.ok(items[2].querySelector('.stage3-step-pill'));
+    assert.equal(items[2].querySelector('.stage3-step-pill-num')?.textContent, '03');
+  } finally { await harness.unmount(); }
+});
