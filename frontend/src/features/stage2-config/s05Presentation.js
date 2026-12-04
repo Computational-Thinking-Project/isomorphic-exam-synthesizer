@@ -41,22 +41,20 @@ export function summarizeS05({ progress, questionStatuses = {}, numVersions, tot
   const failed = new Set();
   const rows = [];
   for (let v = 1; positive(numVersions) && v <= numVersions; v++) {
-    let done = 0, missing = 0, known = partial || status === 'generated' || hasData && completed === 0;
+    let done = 0, missing = 0, terminalSlots = 0;
     for (let q = 1; positive(totalSourceQuestions) && q <= totalSourceQuestions; q++) {
       const item = questionStatuses[`${v}-${q}`];
-      if (item) known = true;
+      if (['done', 'failed', 'missing'].includes(item?.status)) terminalSlots++;
       if (item?.status === 'done' || !item && status === 'generated') done++;
-      if (['failed', 'missing'].includes(item?.status) || partial && !item) {
+      if (['failed', 'missing'].includes(item?.status)) {
         missing++; failed.add(`Câu ${q} / Mã ${100 + v}`);
       }
     }
-    rows.push({ code: 100 + v, done: known ? done : null, target: totalSourceQuestions, missing });
-  }
-  for (const [key, item] of Object.entries(questionStatuses)) {
-    if (['failed', 'missing'].includes(item?.status)) {
-      const [v, q] = key.split('-').map(Number);
-      if (v && q) failed.add(`Câu ${q} / Mã ${v > 100 ? v : 100 + v}`);
-    }
+    // An absent slot in an incremental map is unknown, even after a partial run.
+    const known = positive(totalSourceQuestions) && (terminalSlots === totalSourceQuestions ||
+      status === 'generated' || hasData && completed === 0 && done === 0);
+    rows.push({ code: 100 + v, done: known || done > 0 ? done : null,
+      doneIsLowerBound: !known && done > 0, target: totalSourceQuestions, missing });
   }
   return { hasData, completed, total, percent, rows, failed: [...failed], partial };
 }

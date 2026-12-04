@@ -145,6 +145,36 @@ for (const transition of ['A→B', 'A→B→A', 'account']) {
   }
 }
 
+for (const snapshotAvailable of [false, true]) {
+  test(`PR139 partial controller: snapshot ${snapshotAvailable ? '3/4' : 'unavailable'} keeps truthful details`, async t => {
+    const progress = snapshotAvailable ? { hasData: true, completedCount: 3, totalCount: 4, percent: 75 } : null;
+    const questionStatuses = snapshotAvailable ? { '1-1': { status: 'done' }, '1-2': { status: 'done' },
+      '2-1': { status: 'done' }, '2-2': { status: 'missing' } } : {};
+    const harness = renderPage('partial-coverage', {
+      loadSession: async () => ({ id: 'partial-coverage', status: 'partial_generated',
+        source_questions: [{ id: 'q1' }, { id: 'q2' }], config: { num_versions: 2 }, progress,
+        question_statuses: questionStatuses }),
+      fetchGenSnapshot: async () => { throw new Error('Snapshot unavailable'); },
+      useSSEHook: () => ({ progress, questionStatuses, connectionState: 'connected', isDone: false }),
+    });
+    t.after(() => harness.unmount());
+    await harness.render();
+    await harness.openDetails();
+    if (snapshotAvailable) {
+      assert.ok(harness.container.textContent.includes('3 / 4'));
+      assert.ok(harness.container.textContent.includes('Còn thiếu 1 câu'));
+      assert.ok(harness.container.textContent.includes('Câu 2 / Mã 102 chưa tạo được'));
+    } else {
+      assert.equal(harness.container.textContent.includes('chưa tạo được.'), false);
+      assert.equal(harness.container.textContent.includes('Cần thử lại'), false);
+      assert.equal(harness.container.textContent.includes('0/2'), false);
+      assert.ok(harness.container.textContent.includes('Chưa có dữ liệu'));
+    }
+    assert.equal(harness.getLocation(), '/session/partial-coverage/stage2');
+    assert.ok(harness.container.textContent.includes('Xem phần đã tạo'));
+  });
+}
+
 test('Stage2ConfigPage hiển thị cảnh báo khi phiên đang ở trạng thái draft chưa duyệt Stage 1', async () => {
   const mockLoadSession = async () => ({
     id: 'draft-session-1',

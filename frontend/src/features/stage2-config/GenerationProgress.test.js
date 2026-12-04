@@ -65,3 +65,31 @@ test('100 percent generating, partial and failed cannot auto handoff', async t =
     await clock.advance(20000); assert.equal(calls, 0);
   }
 });
+
+test('PR139 partial unknown stays unknown in notices and dialog; partial 3/4 keeps recovery', async t => {
+  const props = { sessionId: 'partial', serverStatus: 'partial_generated', numVersions: 2,
+    totalSourceQuestions: 2, progress: null, questionStatuses: {}, onRetryGeneration: () => {} };
+  const h = mount(t, props); await h.render();
+  assert.equal(h.container.textContent.includes('Câu 1 / Mã'), false);
+  assert.equal(h.container.textContent.includes('Còn thiếu'), false);
+  assert.ok(button(h.container, 'Sinh bù'));
+  await act(async () => button(h.container, 'Chi tiết tiến độ').click());
+  for (const row of h.container.querySelectorAll('tr').slice(1)) {
+    assert.ok(row.textContent.includes('Chưa có dữ liệu'));
+    assert.ok(row.textContent.includes('—/2'));
+    assert.equal(row.textContent.includes('Cần thử lại'), false);
+  }
+  const questionStatuses = { '1-1': { status: 'done' }, '1-2': { status: 'done' }, '2-1': { status: 'done' } };
+  await h.render({ ...props, progress: { completedCount: 3, totalCount: 4, percent: 75 }, questionStatuses });
+  assert.ok(h.container.textContent.includes('Còn thiếu 1 câu'));
+  assert.ok(h.container.textContent.includes('3 / 4'));
+  assert.ok(h.container.textContent.includes('Ít nhất 1/2'));
+  assert.equal(h.container.textContent.includes('Câu 2 / Mã 102'), false);
+  await h.render({ ...props, progress: { completedCount: 3, totalCount: 4, percent: 75 },
+    questionStatuses: { ...questionStatuses, '2-2': { status: 'failed' } } });
+  assert.ok(h.container.textContent.includes('Câu 2 / Mã 102 chưa tạo được'));
+  const row = h.container.querySelectorAll('tr')[2];
+  assert.ok(row.textContent.includes('1/2'));
+  assert.ok(row.textContent.includes('Cần thử lại'));
+  assert.equal(row.textContent.includes('Ít nhất'), false);
+});

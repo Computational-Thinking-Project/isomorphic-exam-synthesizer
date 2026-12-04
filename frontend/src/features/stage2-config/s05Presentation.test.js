@@ -27,5 +27,41 @@ test('real progress distinguishes unknown and zero without inventing per-version
   const restored = summarizeS05({ progress: { completedCount: 3, totalCount: 4 }, numVersions: 2, totalSourceQuestions: 2 });
   assert.equal(restored.rows[0].done, null);
   const partial = summarizeS05({ status: 'partial_generated', numVersions: 2, totalSourceQuestions: 2, questionStatuses: { '1-1': { status: 'done' } } });
-  assert.equal(partial.failed.length, 3);
+  assert.equal(partial.failed.length, 0);
+  assert.equal(partial.rows[0].done, 1);
+  assert.equal(partial.rows[0].doneIsLowerBound, true);
+  assert.equal(partial.rows[1].done, null);
+});
+
+test('PR139 partial without snapshot cannot invent failed slots or per-version zeroes', () => {
+  for (const numVersions of [1, 2, 3, 4]) {
+    for (const progress of [null, { hasData: false, completedCount: 0, percent: 0 },
+      { hasData: true, completedCount: 3, totalCount: numVersions * 2 }]) {
+      const summary = summarizeS05({ status: 'partial_generated', progress,
+        questionStatuses: {}, numVersions, totalSourceQuestions: 2 });
+      assert.deepEqual(summary.failed, []);
+      assert.ok(summary.rows.every(row => row.done === null && row.missing === 0));
+    }
+  }
+});
+
+test('PR139 distinguishes partial coverage from a complete 3/4 snapshot and rejects out-of-scope keys', () => {
+  const input = { status: 'partial_generated', progress: { completedCount: 3, totalCount: 4, percent: 75 },
+    numVersions: 2, totalSourceQuestions: 2,
+    questionStatuses: { '1-1': { status: 'done' }, '1-2': { status: 'done' }, '2-1': { status: 'done' } } };
+  const incomplete = summarizeS05(input);
+  assert.equal(incomplete.completed, 3);
+  assert.equal(incomplete.rows[0].doneIsLowerBound, false);
+  assert.equal(incomplete.rows[1].doneIsLowerBound, true);
+  assert.deepEqual(incomplete.failed, []);
+  for (const status of ['failed', 'missing']) {
+    const full = summarizeS05({ ...input, questionStatuses: { ...input.questionStatuses,
+      '2-2': { status }, '9-9': { status: 'failed' }, '1-0': { status: 'missing' }, 'x-y': { status: 'failed' } } });
+    assert.deepEqual(full.failed, ['Câu 2 / Mã 102']);
+    assert.equal(full.rows[1].done, 1);
+    assert.equal(full.rows[1].doneIsLowerBound, false);
+    assert.equal(full.rows[1].missing, 1);
+  }
+  const unconfigured = summarizeS05({ status: 'partial_generated', questionStatuses: { '1-1': { status: 'failed' } } });
+  assert.deepEqual(unconfigured.failed, []);
 });

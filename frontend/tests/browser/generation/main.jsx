@@ -104,8 +104,14 @@ let config = { n_versions: versions, generation_mode: mode, active_variation_mod
   ordering_preferences: { shuffle_questions: false, shuffle_options: false } };
 let job = { status: window.location.pathname.endsWith('/stage3') ? 'generated' : initialScreen === 's04' ? 'blueprinted' : scenario === 'generated' ? 'generated' : 'generating',
   start: window.performance.now(), base: 0, duration: scenario === 'slow' ? 24000 : 2500, done: 0 };
+if (scenario === 'partial-unknown' && initialScreen === 's05') job.status = 'partial_generated';
 let recovered = false, resynced = false;
 function snapshot() {
+  if (scenario === 'partial-unknown' && job.status === 'partial_generated' && !job.retry) {
+    data.session_status = job.status;
+    data.read_only = true;
+    return { session_status: job.status, progress: null, question_statuses: {} };
+  }
   if (job.status === 'generating') {
     const ratio = Math.min(1, (window.performance.now() - job.start) / job.duration);
     job.done = Math.min(total, job.base + Math.floor(ratio * (total - job.base)));
