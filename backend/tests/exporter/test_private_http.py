@@ -12,6 +12,7 @@ from test_private_export import workflow as shared_workflow
 from app.api.dependencies import get_current_user, get_user_db
 from app.api.routes import private_export
 from app.models.schemas import CurrentUser, ReviewDomainException
+from app.services.exporter.bundle_builder import build_bundle, required_pdf_names
 from app.services.exporter.private_models import ExportFailure
 
 
@@ -32,10 +33,12 @@ def http(workflow, monkeypatch):
     app.dependency_overrides[get_user_db] = lambda: db
     calls = []
 
-    def run(operation, session, owner, user_db):
+    def run(operation, session, owner, user_db, *, config=None, packaging_key=None):
         assert user_db is db
         calls.append((operation, session, owner, threading.get_ident()))
-        return getattr(workflow[0], operation)(session, owner)
+        if operation == "export":
+            return workflow[0].export(session, owner, config=config)
+        return getattr(workflow[0], operation)(session, owner, packaging_key=packaging_key)
 
     monkeypatch.setattr(private_export, "run_private_export", run)
     with TestClient(app) as client:
@@ -44,12 +47,14 @@ def http(workflow, monkeypatch):
 
 def test_build_replay_status_and_reissued_download(http, workflow):
     client, path, calls, _ = http
-    assert client.get(path).json() == {"state": "idle"}
+    idle = client.get(path).json()
+    assert idle["state"] == "idle"
     assert workflow[4].call_count == 0
     for _ in range(2):
         response = client.post(path)
         assert response.status_code == 200
-        assert set(response.json()) == {"state", "filename", "sha256", "size_bytes"}
+        assert set(response.json()) == {"state", "filename", "sha256", "size_bytes", "packaging_key"}
+        assert response.json()["packaging_key"] == idle["packaging_key"]
     assert workflow[4].call_count == workflow[2].uploads == 1
     assert client.get(path).json()["state"] == "ready"
     for _ in range(2):
@@ -62,11 +67,41 @@ def test_build_replay_status_and_reissued_download(http, workflow):
     assert all(c[3] != threading.get_ident() for c in calls)
 
 
+def test_configured_omr_package_status_and_downloads(http, workflow):
+    client, path, _, _ = http
+    pdf = b"%PDF-1.4\n%%EOF\n"
+
+    def build(snapshot, *, config):
+        return build_bundle(
+            snapshot, {name: pdf for name in required_pdf_names(snapshot, config)}, config=config
+        )
+
+    workflow[4].side_effect = build
+    default_key = client.get(path).json()["packaging_key"]
+    response = client.post(path, json={"config": {"answer_sheet": "omr_bubbles"}})
+    assert response.status_code == 200
+    result = response.json()
+    key = result["packaging_key"]
+    assert key != default_key
+    assert result["identity_kind"] == "configured"
+    assert result["effective_config"]["answer_sheet"] == "omr_bubbles"
+    params = {"packaging_key": key}
+    assert client.get(path, params=params).json()["state"] == "ready"
+    assert client.post(path + "/download-url", json=params).status_code == 200
+    listing = client.get(path + "/files", params={**params, "format": "pdf"})
+    assert {"filename": "omr_sheet.pdf", "size_bytes": len(pdf)} in listing.json()["files"]
+    file = client.get(
+        path + "/files", params={**params, "format": "pdf", "filename": "omr_sheet.pdf"}
+    )
+    assert file.status_code == 200
+    assert file.content == pdf
+
+
 def test_live_claim_is_202_and_status_never_takes_over(http, workflow):
     client, path, _, _ = http
     workflow[1].claim(workflow[0]._snapshot(*args(workflow))[1])
     assert client.post(path).status_code == 202
-    assert client.get(path).json() == {"state": "preparing"}
+    assert client.get(path).json()["state"] == "preparing"
     assert workflow[4].call_count == workflow[2].uploads == workflow[2].signs == 0
 
 
@@ -111,7 +146,7 @@ def test_lost_upload_response_requires_status_reconciliation(http, workflow):
     result = client.post(path)
     assert result.status_code == 503
     assert result.json() == {"error_code": "ERR_EXPORT_STORAGE_OUTCOME_UNKNOWN"}
-    assert client.get(path).json() == {"state": "preparing"}
+    assert client.get(path).json()["state"] == "preparing"
     assert client.post(path).status_code == 202
     assert client.post(path + "/download-url").status_code == 409
     assert workflow[2].uploads == 1
@@ -151,6 +186,7 @@ def test_runtime_separates_privileged_clients_and_closes_after_worker(fail, monk
     from app.services.exporter.private_models import ExportResult
 
     monkeypatch.setattr(settings, "PRIVATE_EXPORT_ENABLED", True)
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", True)
     monkeypatch.setattr(settings, "PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS", 7)
     monkeypatch.setattr(settings, "PRIVATE_EXPORT_STORAGE_TIMEOUT_SECONDS", 11)
     monkeypatch.setattr(settings, "PRIVATE_EXPORT_BUCKET", "exam-export-bundles")
@@ -171,7 +207,7 @@ def test_runtime_separates_privileged_clients_and_closes_after_worker(fail, monk
     loader = Mock()
     monkeypatch.setattr(private_runtime, "user_snapshot_loader", loader)
 
-    def status(sid, owner):
+    def status(sid, owner, *, packaging_key=None):
         assert len(clients) == 2 and clients[0] is not clients[1]
         assert clients[0].timeout.read == 7
         assert clients[1].timeout.read == 11
@@ -190,5 +226,5 @@ def test_runtime_separates_privileged_clients_and_closes_after_worker(fail, monk
             private_runtime.run_private_export("status", "session", "owner", user_db).state
             == "idle"
         )
-    loader.assert_called_once_with(user_db, provenance_db=sdk_clients[0])
+    loader.assert_called_once_with(user_db, provenance_db=sdk_clients[0], bank_enabled=True)
     assert all(c.is_closed for c in clients)

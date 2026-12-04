@@ -127,7 +127,7 @@ All responses use `Cache-Control: no-store`.
 | `POST /export` | No body: default identity. Body: `{"config": {"visible_fields": [...], "answer_sheet": "none" \| "written_boxes" \| "omr_bubbles", "formats": ["pdf", "tex", "md"]}}` | `202 {state: "preparing", packaging_key, identity_kind, effective_config}` or `200 {state: "ready", packaging_key, identity_kind, effective_config, filename, sha256, size_bytes}` |
 | `GET /export?packaging_key=…` | No key: default identity | `200 {state: "idle" \| "preparing" \| "ready" \| "failed", packaging_key, identity_kind, effective_config, …}`; `failed` carries a fixed `error_code` |
 | `POST /export/download-url` | `{"packaging_key": "…"}`; no body: default identity | `200 {url, expires_at, expires_in, filename}` only when the package is ready |
-| `GET /export/files?format=…[&filename=…]` | PR #110, default package only | Gains `packaging_key` when EXT supports more than one config |
+| `GET /export/files?format=…[&filename=…][&packaging_key=…]` | Omit `packaging_key` for the default package | Lists files in the selected format or downloads one named file from that package |
 
 - `effective_config` is the config after server normalization and defaults, so
   the UI never has to rebuild it. It is `null` for `legacy_default`, which has no

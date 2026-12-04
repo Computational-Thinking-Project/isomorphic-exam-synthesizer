@@ -41,16 +41,22 @@ from .private_models import (
     ReadyExport,
     SnapshotLoader,
 )
+from .snapshot_adapter import load_export_source
 from .snapshot_builder import build_approved_snapshot
 from .snapshot_reader import ExportSnapshotReader
 
 
 def user_snapshot_loader(
-    db: Client, *, provenance_db: Client | None = None, require_legacy_round: bool = False
+    db: Client, *, provenance_db: Client | None = None,
+    require_legacy_round: bool = False, bank_enabled: bool = False,
 ) -> SnapshotLoader:
     """Keep content under user RLS; privileged reads only verify scoped provenance."""
 
     def load(session_id: str, owner_id: str) -> ApprovedExportSnapshot:
+        if bank_enabled:
+            return load_export_source(
+                db, session_id, owner_id, provenance_db=provenance_db
+            ).snapshot
         return build_approved_snapshot(
             ExportSnapshotReader(db, provenance_db=provenance_db).load_rows(
                 session_id, owner_id, require_legacy_round=require_legacy_round

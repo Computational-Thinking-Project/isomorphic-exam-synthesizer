@@ -62,7 +62,9 @@ def run_private_export(
             ),
         )
         service = PrivateExportService(
-            user_snapshot_loader(user_db, provenance_db=writer),
+            user_snapshot_loader(
+                user_db, provenance_db=writer, bank_enabled=settings.EXT04_REHEARSAL_ENABLED
+            ),
             SupabaseExportLedger(writer),
             SupabasePrivateExportStore(storage, settings.PRIVATE_EXPORT_BUCKET),
         )

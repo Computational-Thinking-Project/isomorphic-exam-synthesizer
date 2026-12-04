@@ -732,10 +732,21 @@ test('SessionExportPage: mở Tải định dạng khác (G5 enabled) hỗ trợ
   await view.unmount();
 });
 
-test('SessionExportPage: hiển thị badge định danh gói (configured) và giữ notice chờ G5 cho file lẻ (F116-03)', async () => {
+test('SessionExportPage lists the OMR PDF from the configured package', async () => {
+  const calls = [];
+  api.defaults.adapter = async (config) => {
+    calls.push(config);
+    return {
+      status: 200,
+      statusText: 'OK',
+      config,
+      headers: {},
+      data: { files: [{ filename: 'omr_sheet.pdf', size_bytes: 100 }] },
+    };
+  };
   const view = await mountExportPage({
     loadSession: async () => ({
-      id: 's_identity',
+      id: 's1',
       title: 'Đề Sinh 12',
       question_count: 10,
       public_version_codes: ['101'],
@@ -746,7 +757,7 @@ test('SessionExportPage: hiển thị badge định danh gói (configured) và g
       filename: 'bundle.zip',
       packaging_key: 'pkg_conf_999',
       identity_kind: 'configured',
-      effective_config: DEFAULT_EXPORT_CONFIG,
+      effective_config: { ...DEFAULT_EXPORT_CONFIG, answer_sheet: 'omr_bubbles' },
     }),
   });
 
@@ -756,8 +767,9 @@ test('SessionExportPage: hiển thị badge định danh gói (configured) và g
 
   assert.ok(view.container.textContent.includes('Gói xuất tùy chỉnh'));
   assert.ok(view.container.textContent.includes('pkg_conf_999'));
-  assert.ok(view.container.querySelector('[data-testid="configured-files-g5-notice"]'));
-  assert.equal(findButtons(view.container, 'Tải exam_101.pdf').length, 0);
+  assert.equal(findButtons(view.container, 'Tải omr_sheet.pdf').length, 1);
+  assert.equal(calls[0].url, '/sessions/s1/export/files');
+  assert.deepEqual(calls[0].params, { format: 'pdf', packaging_key: 'pkg_conf_999' });
 
   await view.unmount();
 });

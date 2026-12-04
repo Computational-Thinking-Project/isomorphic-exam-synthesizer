@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from app.services.blueprint.adapters import normalized_text
+from app.services.exporter.print_layout import ExamMetadata
 from app.services.exporter.snapshot_provenance import is_missing_solution
 
 Text = Annotated[str, Field(min_length=1, max_length=16000)]
@@ -81,6 +82,7 @@ class ApprovedExportSnapshot(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     status: Literal["approved", "exported"]
     versions: tuple[DisplayVersion, ...] = Field(min_length=1, max_length=4)
+    metadata: ExamMetadata | None = None
 
     @model_validator(mode="after")
     def consistent_versions(self) -> "ApprovedExportSnapshot":

@@ -5,9 +5,12 @@ from uuid import uuid4
 import httpx
 import pytest
 from snapshot_fixtures import OWNER_ID, SESSION_ID, golden_rows
+from test_bank_snapshot import Client as BankClient
+from test_bank_snapshot import link, session_row, snap_row
 from test_snapshot_reader import Client
 
 from app.api.dependencies import get_current_user, get_user_db
+from app.core.config import settings
 from app.main import app
 from app.models.schemas import CurrentUser
 from app.services.exporter.bundle_models import (
@@ -104,8 +107,9 @@ class GradingClient(Client):
 
 @pytest.fixture
 async def grading_client(monkeypatch):
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", True)
     rows = golden_rows()
-    rows["bank_links"] = [{"session_id": SESSION_ID, "owner_id": OWNER_ID, "is_legacy": True}]
+    rows["bank_links"] = [link(True)]
     db = GradingClient(rows)
     user = CurrentUser(id=OWNER_ID, email="teacher@example.test", access_token="test")
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
@@ -165,11 +169,26 @@ async def test_route_rejects_extra_fields_and_large_bodies(grading_client, sampl
     assert db.calls == []
 
 
-async def test_pending_ext_reader_blocks_ext_and_unlinked_rounds(grading_client, sample_batch):
+async def test_grading_rejects_missing_bank_link(grading_client, sample_batch):
     client, db, _ = grading_client
-    for links in ([{"session_id": SESSION_ID, "owner_id": OWNER_ID, "is_legacy": False}], []):
-        db.data["bank_links"] = links
-        for response in (await client.get(ENDPOINT), await client.post(ENDPOINT, json=sample_batch)):
-            assert response.status_code == 409
-            assert response.json()["error_code"] == "ERR_GRADING_SNAPSHOT_UNSUPPORTED"
+    db.data["bank_links"] = []
+    for response in (await client.get(ENDPOINT), await client.post(ENDPOINT, json=sample_batch)):
+        assert response.status_code == 409
+        assert response.json()["error_code"] == "ERR_EXPORT_SNAPSHOT_INVALID"
     assert set(db.calls) == {"exam_sessions", "exam_bank_rounds"}
+
+
+async def test_grading_uses_ext_approve_snapshot(grading_client, monkeypatch):
+    client, _, _ = grading_client
+    row = snap_row()
+    db = BankClient({
+        "exam_sessions": [session_row()],
+        "exam_bank_rounds": [link(False)],
+        "approved_exam_snapshots": [row],
+    })
+    monkeypatch.setitem(app.dependency_overrides, get_user_db, lambda: db)
+    response = await client.get(ENDPOINT)
+    assert response.status_code == 200
+    assert response.json()["revision"] == row["snapshot_revision"]
+    assert [version["code"] for version in response.json()["versions"]] == ["101", "102"]
+    assert set(db.calls) == {"exam_sessions", "exam_bank_rounds", "approved_exam_snapshots"}

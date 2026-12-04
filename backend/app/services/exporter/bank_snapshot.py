@@ -251,6 +251,7 @@ def build_bank_snapshot(
             title=title.strip(),
             status=session["status"],
             versions=tuple(versions),
+            metadata=metadata,
         )
     except ValidationError as exc:
         names = sorted({str(err["loc"][0]) if err["loc"] else "?" for err in exc.errors()})

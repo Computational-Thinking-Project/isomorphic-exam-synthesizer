@@ -31,6 +31,9 @@ services:
       VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
       MOCK_STATISTICS_API: ${MOCK_STATISTICS_API:-false}
       MOCK_STATISTICS_SCENARIO: ${MOCK_STATISTICS_SCENARIO:-normal}
+      VITE_EXT04_FINALIZE_ENABLED: ${VITE_EXT04_FINALIZE_ENABLED:-true}
+      VITE_EXT04_BANK_ENABLED: ${VITE_EXT04_BANK_ENABLED:-true}
+      VITE_PDF_GRADING_PILOT: ${VITE_PDF_GRADING_PILOT:-true}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
     restart: "no"

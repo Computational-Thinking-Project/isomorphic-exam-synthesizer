@@ -1080,20 +1080,12 @@ function SessionExportView({
                     </button>
                   </div>
                   <div className="border-t border-line pt-4">
-                    {state.identityKind === 'configured' ? (
-                      <div
-                        data-testid="configured-files-g5-notice"
-                        role="status"
-                        className="rounded-xl border border-line bg-surface p-3.5 text-xs text-muted flex items-start gap-2.5"
-                      >
-                        <AlertCircle className="w-4 h-4 shrink-0 text-highlight mt-0.5" />
-                        <p>
-                          Danh sách tải từng file lẻ cho gói tùy chỉnh (<code>{state.packagingKey}</code>) đang chờ đồng bộ <code>packaging_key</code> trên <code>/export/files</code> ở G5. Vui lòng dùng nút <strong>Tải gói ZIP</strong> ở trên để nhận đúng gói đã cấu hình.
-                        </p>
-                      </div>
-                    ) : (
-                      <ExportFiles sessionId={sessionId} packagingKey={state.packagingKey} isCurrent={isCurrent} />
-                    )}
+                    <ExportFiles
+                      key={state.packagingKey ?? 'legacy'}
+                      sessionId={sessionId}
+                      packagingKey={state.packagingKey}
+                      isCurrent={isCurrent}
+                    />
                   </div>
                 </div>
               )}

@@ -263,6 +263,11 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml down
 ~~~
 
 For the static Nginx build, use docker compose up --build --detach --wait.
+
+The frontend build enables `VITE_EXT04_FINALIZE_ENABLED`, `VITE_EXT04_BANK_ENABLED`
+and `VITE_PDF_GRADING_PILOT` by default. Set a flag to `false` in the root
+`.env` and rebuild the image to disable its feature in the static build.
+Vite dev mode always enables the PDF grading pilot.
 Stop dev before switching: both configurations use the same project and ports.
 The static stack is for build verification/demo, not a complete production deployment:
 TLS and production secret management are not configured.

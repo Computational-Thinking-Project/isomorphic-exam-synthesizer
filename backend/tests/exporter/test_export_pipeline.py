@@ -11,6 +11,7 @@ from app.services.exporter.bundle_builder import required_pdf_names
 from app.services.exporter.bundle_models import ApprovedExportSnapshot, BundleBuildError
 from app.services.exporter.exceptions import TypstCompilationError
 from app.services.exporter.export_pipeline import build_compiled_bundle
+from app.services.exporter.print_layout import parse_export_config
 from app.services.exporter.typst_compiler import TypstCompiler
 from app.services.shuffler.service import shuffle_exam_version
 
@@ -155,6 +156,21 @@ def test_real_typst_to_bundle(shuffled_snapshot):
             data = archive.read(name)
             assert data.startswith(b"%PDF-") and b"%%EOF" in data[-1024:]
     assert shuffled_snapshot.model_dump() == before
+
+
+@pytest.mark.skipif(shutil.which("typst") is None, reason="Requires real Typst CLI")
+def test_real_typst_split_bundle_contains_separate_omr_sheet(shuffled_snapshot):
+    config = parse_export_config({"answer_sheet": "omr_bubbles", "formats": ["pdf"]})
+    artifact = build_compiled_bundle(shuffled_snapshot, config=config)
+    with ZipFile(BytesIO(artifact.data)) as archive:
+        assert archive.testzip() is None
+        pdfs = {name.rsplit("/", 1)[-1]: name for name in archive.namelist() if name.endswith(".pdf")}
+        assert set(pdfs) == {
+            "exam_101.pdf", "exam_102.pdf", "answer_key.pdf", "solutions.pdf", "omr_sheet.pdf"
+        }
+        for name in pdfs.values():
+            data = archive.read(name)
+            assert data.startswith(b"%PDF-") and b"%%EOF" in data[-1024:]
 
 
 @pytest.mark.skipif(shutil.which("typst") is None, reason="Requires real Typst CLI")

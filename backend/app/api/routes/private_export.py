@@ -40,13 +40,23 @@ async def _handle(
             return JSONResponse({"error_code": "ERR_EXPORT_CONFIG_INVALID"}, 422, headers=NO_STORE)
         if not isinstance(payload, dict):
             return JSONResponse({"error_code": "ERR_EXPORT_CONFIG_INVALID"}, 422, headers=NO_STORE)
+        if {"owner_id", "revision"} & payload.keys():
+            return JSONResponse(
+                {"error_code": "ERR_EXPORT_REQUEST_BODY_NOT_ALLOWED"}, 400, headers=NO_STORE
+            )
         if operation == "export":
+            if "config" in payload and payload.keys() != {"config"}:
+                return JSONResponse({"error_code": "ERR_EXPORT_CONFIG_INVALID"}, 422, headers=NO_STORE)
             raw_cfg = payload.get("config") if "config" in payload else payload
             try:
                 config = parse_export_config(raw_cfg)
             except ExportConfigError as exc:
                 return JSONResponse({"error_code": exc.code}, 422, headers=NO_STORE)
         elif operation == "download":
+            if payload.keys() - {"packaging_key"}:
+                return JSONResponse(
+                    {"error_code": "ERR_EXPORT_REQUEST_BODY_NOT_ALLOWED"}, 400, headers=NO_STORE
+                )
             raw_key = payload.get("packaging_key")
             if raw_key is not None:
                 if not isinstance(raw_key, str):
@@ -85,6 +95,9 @@ async def _handle(
                 if result.state not in {"pending", "ready"}:
                     raise ExportFailure("ERR_EXPORT_METADATA_INVALID")
                 status_code = 202 if result.state == "pending" else 200
+                if config is not None:
+                    content["identity_kind"] = "configured"
+                    content["effective_config"] = config.model_dump(mode="json")
             if result.state == "ready":
                 if result.artifact is None:
                     raise ExportFailure("ERR_EXPORT_METADATA_INVALID")
