@@ -1,5 +1,19 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## PR #139: plan xử lý review Duy — 04/12/2026
+
+Baseline đã push `686ffca`, PR mở vào dev. User giao code/commit theo
+[follow-up S05](UI_WALKTHROUGH_V2_S05_PLAN.md#follow-up-pr-139--plan-sửa-review-duy-04122026):
+C1 `e8e54a6` reset recovery/operation isolation; C2 `19a9d05` unknown khác confirmed
+missing, giữ tổng partial; C3 `0cb6eae` elapsed UX giữ12360ms nhưng không copy/tick
+khẳng định kiểm xong theo timer. C4 ghi [evidence mới](evidence/ui-v2-s05/README.md#pr-139-follow-up--04122026).
+Hai P1 author claimed_fixed, chờ reviewer reverify; chưa push hoặc đăng comment.
+Full serial853/853/lint/build PASS; Docker rebuild/source5hash/smoke PASS. Native
+fixture có kiểm copy/unknown/partial/dialog/generating100%, còn true zoom200% và
+native reduced/hidden matrix chưa đủ. Virtual merge dev168710f sạch, không đổi
+frontend; chưa actual merge, chưa CI cho commit mới. Giữ generated-only gate,
+DOM fallback và scope frontend; không backend/API/prototype/PDF timeout.
+
 ## Stage3 (S06): đồng bộ thanh tiến độ với Stage 1 và Stage 2 — 04/12/2026
 
 Baseline `feat/integrate-ui-walkthrough-v2-stage2@6b6d936`. Đã triển khai commit C1 `db0a5a7`

@@ -1,5 +1,57 @@
 # S05 Glass Mirroring — local review packet
 
+## PR #139 follow-up — 04/12/2026
+
+Baseline `686ffca`, candidate code `0cb6eae` trên integration stage2. Đây là evidence
+author mới; các checkpoint03/12 phía dưới là lịch sử. Chưa push, đăng comment,
+reviewer reverify hoặc GitHub Approve cho các sửa mới.
+
+| Review / thread | Commit / thay đổi | Kiểm |
+| --- | --- | --- |
+| [Duy P1 recovery](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/139#discussion_r4796274463) | `e8e54a6`: lifecycle reset busy + operation ref; giữ epoch/account guards |6deferred cases fail trên baseline rồi pass; A→B/A→B→A/account ×resolve/reject; double click, new request và unmount; controller54pass |
+| [Duy P1 unknown](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/139#discussion_r4796274472) | `19a9d05`: không suy missing từ partial+absent; coverage/lower bound ở từng mã |model/view regression fail trước sửa; targeted64pass; unknown/null/hasDatafalse/zero/partial3trên4/explicitmissing/out-of-range/N1–4; route test snapshot unavailable |
+| [Duy P2 copy](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/139#pullrequestreview-6184457062) | `0cb6eae`: elapsed giữ nhịp, nhãn trung tính, bỏ timer tick; generated-only gate giữ nguyên |targeted69pass; clock boundaries, dialog/hidden/reduced/retry và URL gate hiện có; không backend confirmation theo timer |
+
+### Reproduce
+
+- Recovery: dùng phiên thử A, giữ request đọc trạng thái pending bằng network throttle;
+  sang B rồi đọc lại. A hoàn tất không được khóa B hoặc clear busy của lượt B đang
+  pending. Lặp A→B→A và đổi account. Regression dùng deferred promise, không sleep
+  để đo race. Native race này chưa tái hiện với Auth/API thật trong lượt fix.
+- Unknown: generation fixture `?screen=s05&scenario=partial-unknown&n=2`; Chi tiết
+  hiện —/5 mỗi mã và Chưa có dữ liệu, không0/5 hoặc danh sách10slot lỗi. Sinh bù và
+  Xem phần đã tạo vẫn tồn tại. Không đổi snapshot unavailable thành zero.
+- Partial có dữ liệu: `?screen=s05&scenario=partial&n=2` hiện9/10; mã101 có5/5,
+  mã102 Ít nhất4/5 khi map chưa có slot cuối. Không tự gán slot cuối là failed.
+  Regression3/4 với explicit failed/missing hiện đúng slot cần thử lại.
+- UX: `?screen=s05&scenario=hundred-generating&n=4`, và thêm `mode=shuffle_only`
+  cho bản sao. Sau12360ms, đủ các dòng nhưng vẫn Stage2 khi servergenerating.
+  Chỉ nhịp/màu trình diễn thay theo thời gian; không lời khẳng định đã kiểm đáp án.
+
+### Kết quả candidate
+
+- Full frontend CI serial `npm.cmd test -- --test-concurrency=1`: **853/853 PASS**,
+ 0fail/skip/cancel,203355,83ms. Sau đó `npm.cmd run lint` PASS, `npm.cmd run build`
+ PASS2156modules/25,59s. Chunk-size warning hiện hành, không nới lint/test/assertions.
+- Docker development frontend rebuild; SHA256 host/container khớp5/5: Stage2ConfigPage,
+ s05Presentation, S05ProgressDetails, GenerationProgressView, s05.css. `scripts/dev.ps1 smoke`
+ PASS backend health/frontendHTTP/APIproxy401. Không gửi mutation hoặc AI request thật.
+- Native Chrome fixture: unknown dialog1366×650, recovery1440×915; AI generating100%
+ N4 tại1366×650 và1920×1080; shuffle-only N1 tại1440×915. Các ca đã xem không tràn
+ ngang/che CTA,0timer tick,3dòng settled+1dòng chờ;0consoleerror quan sát.
+- Dialog native top-layer, focus heading, Shift+Tab tới nút đóng cuối, Tab wrap về
+ nút đóng đầu, Escape trả focus Chi tiết; scroll lock có và khôi phục khi đóng.
+- True zoom200% chưa xác minh: native shortcut không thay viewport1482×734/DPR1,25;
+ viewport override đã reset, tabfixture đóng và server dừng sau kiểm. Native reduced/
+ hidden/fullfocus matrix, live Auth/API và reviewer/user acceptance còn pending.
+- Đối chiếu remote dev168710f; `git merge-tree --write-tree` với candidate sạch conflict,
+ delta chỉ ba file backend #138, không frontend. Không merge vào checkout và không
+ nhận đã test virtual merge candidate. Không sửa backend/PDF timeout/prototype/assets.
+- CI/Docker CI cho các commit mới chưa chạy vì chưa push. Reviewer verification còn
+ chờ; kết quả author chỉ là claimed_fixed, không resolve thread thay reviewer.
+
+Raw logs local ở `workspace/tmp/pr139-{c1,c2,c3,final,docker}-*.log`; không commit log lớn.
+
 Ngày 03/12/2026. Author/FE Developer. Candidate: working diff trên feat/ui-walkthrough_v2@b44e207. Thực tế31path frontend:21mới/9sửa/1xóa; hai path sửa thuộc WIP S06 dùng chung.
 Chưa commit/push, chưa reviewer/user/Designer nghiệm thu. Prototype và S06 WIP nền được bảo toàn.
 [Plan và nhóm commit dự kiến](../../UI_WALKTHROUGH_V2_S05_PLAN.md).
