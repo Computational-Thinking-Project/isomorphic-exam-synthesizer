@@ -16,6 +16,8 @@ test('presentation pauses while hidden, resets on a new run, and cleans all time
   await render('A');
   await clock.advance(3120);
   assert.equal(value.rows.length, 2);
+  assert.equal(value.rows[0].settled, true);
+  assert.equal(value.rows[1].settled, false);
   document.hidden = true;
   await act(async () => document.dispatchEvent({ type: 'visibilitychange' }));
   await clock.advance(20000);

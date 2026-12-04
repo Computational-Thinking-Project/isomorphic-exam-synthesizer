@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { entryAssets } from '../entry/entryAssets.js';
 import S05ArtworkLoop from './S05ArtworkLoop.jsx';
 import S05ProgressDetails from './S05ProgressDetails.jsx';
@@ -67,10 +67,10 @@ export default function GenerationProgressView({
       <p className="sr-only">{sessionTitle || sessionId}</p>
       <div className="s05-status" role="status" aria-live="polite" aria-atomic="false">
         {recovering ? <p className="s05-recovery-heading">{partial ? 'Một số câu chưa tạo được' : 'Chưa thể tiếp tục tạo đề'}</p>
-          : complete && !automatic ? <p>Bộ đề đã sẵn sàng để xem</p>
-          : rows.map(row => <div className="s05-status-row" key={row.key} data-status-phase={row.complete ? 'step-complete' : 'running'}>
+          : complete && !automatic ? <p>Bộ đề đã sẵn sàng để duyệt</p>
+          : rows.map(row => <div className="s05-status-row" key={row.key} data-status-phase={row.settled ? 'settled' : 'running'}>
             <div className="s05-status-content"><span className="s05-status-text">{row.text}</span>
-              <span className="s05-status-suffix" aria-hidden="true">{row.complete ? <Check className="s05-tick" size={16} /> : dots}</span></div>
+              <span className="s05-status-suffix" aria-hidden="true">{!row.settled && !row.text.endsWith('…') ? dots : ''}</span></div>
           </div>)}
       </div>
       <div className="s05-notices" tabIndex={0} aria-label="Trạng thái và phục hồi">

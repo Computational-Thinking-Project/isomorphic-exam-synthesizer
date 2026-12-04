@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { canLeaveS05, s05PresentationAt, summarizeS05 } from './s05Presentation.js';
 
 test('script accumulates rows at exact boundaries; only the dual gate can leave', () => {
-  assert.equal(s05PresentationAt(2399).rows[0].complete, false);
-  assert.equal(s05PresentationAt(2400).rows[0].complete, true);
+  assert.equal(s05PresentationAt(2399).rows[0].settled, false);
+  assert.equal(s05PresentationAt(2400).rows[0].settled, true);
   assert.equal(s05PresentationAt(3120).rows.length, 2);
   assert.equal(s05PresentationAt(9360).rows.length, 4);
   assert.equal(s05PresentationAt(12359).holdDone, false);
@@ -15,6 +15,19 @@ test('script accumulates rows at exact boundaries; only the dual gate can leave'
   assert.equal(s05PresentationAt(0, 'ai_generation', true).holdDone, true);
   assert.equal(s05PresentationAt(400).dots, '..');
   assert.ok(s05PresentationAt(9360, 'shuffle_only').rows.every(row => !/thế số|đối chiếu|xáo trộn/.test(row.text)));
+});
+
+test('PR139 elapsed timing settles presentation without asserting backend checks completed', () => {
+  for (const mode of ['ai_generation', 'shuffle_only']) {
+    for (const time of [0, 2399, 2400, 3120, 5520, 6240, 8640, 9360, 12359, 12360, 30000]) {
+      const value = s05PresentationAt(time, mode);
+      assert.ok(value.rows.every(row => !/^Đã |thế số|đối chiếu đáp án/.test(row.text)));
+      assert.equal(value.holdDone, time >= 12360);
+      assert.equal(canLeaveS05({ status: 'generating', holdDone: value.holdDone,
+        visible: true, detailsOpen: false, automatic: true }), false);
+    }
+    assert.equal(s05PresentationAt(2399, mode).rows[0].text, s05PresentationAt(2400, mode).rows[0].text);
+  }
 });
 
 test('real progress distinguishes unknown and zero without inventing per-version counts', () => {

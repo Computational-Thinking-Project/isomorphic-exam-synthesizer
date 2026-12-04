@@ -1,14 +1,14 @@
 export const S05_TIMING = Object.freeze({ running: 2400, complete: 720, hold: 3000, dots: 400, exit: 220 });
 export const S05_MINIMUM_MS = 3 * (S05_TIMING.running + S05_TIMING.complete) + S05_TIMING.hold;
 const AI_STEPS = [
-  ['Đang phân tích cấu trúc', 'Đã phân tích cấu trúc'],
-  ['Đang thế số thử', 'Đã thế số thử'],
-  ['Đang đối chiếu đáp án', 'Đã đối chiếu đáp án'],
+  'Phân tích cấu trúc đề gốc',
+  'Tạo câu hỏi tương tự',
+  'Chuẩn bị nội dung để duyệt',
 ];
 const CLONE_STEPS = [
-  ['Đang chuẩn bị đề gốc', 'Đã chuẩn bị đề gốc'],
-  ['Đang tạo bản sao', 'Đã tạo bản sao'],
-  ['Đang chuẩn bị bản xem', 'Đã chuẩn bị bản xem'],
+  'Chuẩn bị đề gốc',
+  'Tạo các bản sao',
+  'Chuẩn bị bản xem',
 ];
 
 // Presentation time is deliberately independent of server progress and validation.
@@ -19,10 +19,10 @@ export function s05PresentationAt(elapsed, mode = 'ai_generation', reduced = fal
   for (let index = 0; index < steps.length; index++) {
     const start = index * (S05_TIMING.running + S05_TIMING.complete);
     if (time < start) break;
-    const complete = time - start >= S05_TIMING.running;
-    rows.push({ key: index, complete, text: steps[index][complete ? 1 : 0] });
+    const settled = time - start >= S05_TIMING.running;
+    rows.push({ key: index, settled, text: steps[index] });
   }
-  if (time >= 9360) rows.push({ key: 3, complete: false, text: mode === 'shuffle_only' ? 'Đang chờ bộ đề sẵn sàng' : 'Đang chuẩn bị các câu đầu tiên' });
+  if (time >= 9360) rows.push({ key: 3, settled: false, text: mode === 'shuffle_only' ? 'Đang chuẩn bị bộ đề…' : 'Đang hoàn thiện bộ đề…' });
   return { rows, holdDone: reduced || time >= S05_MINIMUM_MS, dots: reduced ? '...' : '.'.repeat(1 + Math.floor(time / S05_TIMING.dots) % 3) };
 }
 
