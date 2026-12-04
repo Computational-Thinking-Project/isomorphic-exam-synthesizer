@@ -111,16 +111,40 @@ def build_bundle(
     configured = (
         "" if config is None else CONFIGURED_README.format(formats=", ".join(config.formats))
     )
+    if config is None:
+        layout_notes = (
+            f"Mỗi mã đề có một file trong mỗi thư mục {folders}.\n"
+            "Thứ tự: đề → ma trận đáp án riêng mã đề → lời giải.\n"
+            "PDF/TeX ngắt trang trước ma trận; Markdown nối tiếp.\n"
+        )
+    else:
+        pdf_parts: list[str] = []
+        if "pdf" in formats:
+            if "exam" in config.documents:
+                pdf_parts.append("pdf/exam_<mã>.pdf (đề thi học sinh, không kèm đáp án/lời giải)")
+            if "answer_key" in config.documents:
+                pdf_parts.append("pdf/answer_key.pdf (bảng đáp án tổng hợp)")
+            if "solutions" in config.documents:
+                pdf_parts.append("pdf/solutions.pdf (lời giải chi tiết tổng hợp)")
+            if config.answer_sheet == "omr_bubbles":
+                pdf_parts.append("pdf/omr_sheet.pdf (phiếu tô OMR A4 độc lập ext03-omr-a4-v2)")
+        pdf_desc = (
+            "PDF tách tài liệu: " + "; ".join(pdf_parts) + ".\n"
+            if pdf_parts
+            else ""
+        )
+        layout_notes = (
+            f"Thư mục được đóng gói: {folders}.\n"
+            + pdf_desc
+        )
     add(
         "README.txt",
         (
             configured
             + f"{snapshot.title}\nSession: {snapshot.session_id}\nRevision: {snapshot.revision}\n"
-            f"Mỗi mã đề có một file trong mỗi thư mục {folders}.\n"
-            "Thứ tự: đề → ma trận đáp án riêng mã đề → lời giải.\n"
-            "PDF/TeX ngắt trang trước ma trận; Markdown nối tiếp.\n"
-            "latex/: nguồn XeLaTeX độc lập. markdown/: đề, đáp án và lời giải Markdown.\n"
-            "Nội dung theo thứ tự câu/options/key/lời giải đã duyệt sau shuffle.\n"
+            + layout_notes
+            + "latex/: nguồn XeLaTeX độc lập. markdown/: đề, đáp án và lời giải Markdown.\n"
+            + "Nội dung theo thứ tự câu/options/key/lời giải đã duyệt sau shuffle.\n"
         ).encode("utf-8"),
     )
     root = f"exam_bundle_{snapshot.session_id}"

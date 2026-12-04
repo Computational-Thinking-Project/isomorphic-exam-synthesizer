@@ -45,18 +45,24 @@ def http(workflow, monkeypatch):
         yield client, f"/api/sessions/{sid}/export", calls, app
 
 
-def test_build_replay_status_and_reissued_download(http, workflow):
+def test_build_replay_status_and_reissued_download(http, workflow, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "EXT03_CONFIGURED_EXPORT_ENABLED", False)
     client, path, calls, _ = http
-    idle = client.get(path).json()
-    assert idle["state"] == "idle"
+    assert client.get(path).json() == {"state": "idle"}
     assert workflow[4].call_count == 0
     for _ in range(2):
         response = client.post(path)
         assert response.status_code == 200
-        assert set(response.json()) == {"state", "filename", "sha256", "size_bytes", "packaging_key"}
-        assert response.json()["packaging_key"] == idle["packaging_key"]
+        assert set(response.json()) == {"state", "filename", "sha256", "size_bytes"}
     assert workflow[4].call_count == workflow[2].uploads == 1
-    assert client.get(path).json()["state"] == "ready"
+    assert client.get(path).json() == {
+        "state": "ready",
+        "filename": response.json()["filename"],
+        "sha256": response.json()["sha256"],
+        "size_bytes": response.json()["size_bytes"],
+    }
     for _ in range(2):
         grant = client.post(path + "/download-url")
         assert grant.status_code == 200
@@ -67,34 +73,78 @@ def test_build_replay_status_and_reissued_download(http, workflow):
     assert all(c[3] != threading.get_ident() for c in calls)
 
 
-def test_configured_omr_package_status_and_downloads(http, workflow):
-    client, path, _, _ = http
+def test_configured_omr_package_status_and_downloads(snapshot, monkeypatch):
+    from test_private_export_g5 import KeyedLedger
+    from test_private_export import Store
+
+    from app.core.config import settings
+    from app.services.exporter.bank_snapshot import BankExportSnapshot, RoundKind
+    from app.services.exporter.print_layout import ExamMetadata
+    from app.services.exporter.private_service import PrivateExportService
+    from app.services.exporter.snapshot_adapter import ExportSource
+
+    monkeypatch.setattr(settings, "EXT03_CONFIGURED_EXPORT_ENABLED", True)
+    monkeypatch.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", True)
+    flow = shared_workflow.__wrapped__(snapshot)
+    service, _, _, loader, builder = flow
+    approved = loader.return_value
+    sid, uid = str(approved.session_id), "22222222-2222-4222-8222-222222222222"
+    ledger, store = KeyedLedger(), Store()
     pdf = b"%PDF-1.4\n%%EOF\n"
 
-    def build(snapshot, *, config):
+    def build_cfg(snap, config, metadata):
         return build_bundle(
-            snapshot, {name: pdf for name in required_pdf_names(snapshot, config)}, config=config
+            snap, {name: pdf for name in required_pdf_names(snap, config)}, config=config
         )
 
-    workflow[4].side_effect = build
-    default_key = client.get(path).json()["packaging_key"]
-    response = client.post(path, json={"config": {"answer_sheet": "omr_bubbles"}})
-    assert response.status_code == 200
-    result = response.json()
-    key = result["packaging_key"]
-    assert key != default_key
-    assert result["identity_kind"] == "configured"
-    assert result["effective_config"]["answer_sheet"] == "omr_bubbles"
-    params = {"packaging_key": key}
-    assert client.get(path, params=params).json()["state"] == "ready"
-    assert client.post(path + "/download-url", json=params).status_code == 200
-    listing = client.get(path + "/files", params={**params, "format": "pdf"})
-    assert {"filename": "omr_sheet.pdf", "size_bytes": len(pdf)} in listing.json()["files"]
-    file = client.get(
-        path + "/files", params={**params, "format": "pdf", "filename": "omr_sheet.pdf"}
+    metadata = ExamMetadata(subject="Toán")
+    source = ExportSource(
+        RoundKind.EXT,
+        approved,
+        BankExportSnapshot(approved, "bank-1", metadata, {v.code: f"ver-{v.code}" for v in approved.versions}),
     )
-    assert file.status_code == 200
-    assert file.content == pdf
+    g5_service = PrivateExportService(
+        loader,
+        ledger,
+        store,
+        build=builder,
+        now=service.now,
+        source_loader=lambda _s, _u: source,
+        build_configured=build_cfg,
+    )
+    app = FastAPI()
+    app.include_router(private_export.router, prefix="/api/sessions")
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(
+        id=uid, email="owner@example.test", access_token="test-only"
+    )
+    app.dependency_overrides[get_user_db] = lambda: object()
+
+    def run(operation, session, owner, user_db, *, config=None, packaging_key=None):
+        if operation == "export":
+            return g5_service.export(session, owner, config=config)
+        return getattr(g5_service, operation)(session, owner, packaging_key=packaging_key)
+
+    monkeypatch.setattr(private_export, "run_private_export", run)
+    with TestClient(app) as client:
+        path = f"/api/sessions/{sid}/export"
+        default_key = client.get(path).json()["packaging_key"]
+        response = client.post(path, json={"config": {"answer_sheet": "omr_bubbles"}})
+        assert response.status_code == 200
+        result = response.json()
+        key = result["packaging_key"]
+        assert key != default_key
+        assert result["identity_kind"] == "configured"
+        assert result["effective_config"]["answer_sheet"] == "omr_bubbles"
+        params = {"packaging_key": key}
+        assert client.get(path, params=params).json()["state"] == "ready"
+        assert client.post(path + "/download-url", json=params).status_code == 200
+        listing = client.get(path + "/files", params={**params, "format": "pdf"})
+        assert {"filename": "omr_sheet.pdf", "size_bytes": len(pdf)} in listing.json()["files"]
+        file = client.get(
+            path + "/files", params={**params, "format": "pdf", "filename": "omr_sheet.pdf"}
+        )
+        assert file.status_code == 200
+        assert file.content == pdf
 
 
 def test_live_claim_is_202_and_status_never_takes_over(http, workflow):

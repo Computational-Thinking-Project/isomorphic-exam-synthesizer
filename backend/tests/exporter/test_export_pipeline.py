@@ -159,7 +159,10 @@ def test_real_typst_to_bundle(shuffled_snapshot):
 
 
 @pytest.mark.skipif(shutil.which("typst") is None, reason="Requires real Typst CLI")
-def test_real_typst_split_bundle_contains_separate_omr_sheet(shuffled_snapshot):
+def test_real_typst_split_bundle_contains_separate_omr_sheet(shuffled_snapshot, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", True)
     config = parse_export_config({"answer_sheet": "omr_bubbles", "formats": ["pdf"]})
     artifact = build_compiled_bundle(shuffled_snapshot, config=config)
     with ZipFile(BytesIO(artifact.data)) as archive:
@@ -171,6 +174,25 @@ def test_real_typst_split_bundle_contains_separate_omr_sheet(shuffled_snapshot):
         for name in pdfs.values():
             data = archive.read(name)
             assert data.startswith(b"%PDF-") and b"%%EOF" in data[-1024:]
+
+
+def test_split_student_exam_excludes_answers_and_solutions_and_supports_exam_only(shuffled_snapshot):
+    compiler = Mock()
+    compiler.render_configured_document.return_value = "exam-src"
+    compiler.compile_document.return_value = b"%PDF-1.4\n%%EOF\n"
+    config = parse_export_config({"formats": ["pdf"], "documents": ["exam"]})
+    artifact = build_compiled_bundle(shuffled_snapshot, compiler=compiler, config=config)
+    assert all(
+        call.kwargs.get("include_solutions") is False
+        for call in compiler.render_configured_document.call_args_list
+    )
+    compiler.render_answers_matrix_document.assert_not_called()
+    compiler.render_solutions_bundle_document.assert_not_called()
+    with ZipFile(BytesIO(artifact.data)) as archive:
+        pdfs = {name.rsplit("/", 1)[-1] for name in archive.namelist() if name.endswith(".pdf")}
+        assert pdfs == {"exam_101.pdf", "exam_102.pdf"}
+        readme = archive.read(f"exam_bundle_{shuffled_snapshot.session_id}/README.txt").decode("utf-8")
+        assert "không kèm đáp án/lời giải" in readme
 
 
 @pytest.mark.skipif(shutil.which("typst") is None, reason="Requires real Typst CLI")

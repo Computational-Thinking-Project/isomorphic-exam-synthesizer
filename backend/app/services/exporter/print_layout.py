@@ -69,6 +69,7 @@ class ExportConfig(BaseModel):
         return (
             self.visible_fields != DEFAULT_VISIBLE_FIELDS
             or self.answer_sheet != DEFAULT_ANSWER_SHEET
+            or self.documents != DEFAULT_DOCUMENTS
         )
 
 
@@ -81,7 +82,7 @@ def _ordered(values: Any, allowed: Sequence[str]) -> tuple[str, ...]:
     return tuple(name for name in allowed if name in chosen)
 
 
-def parse_export_config(raw: Any) -> ExportConfig:
+def parse_export_config(raw: Any, *, omr_enabled: bool | None = None) -> ExportConfig:
     """Validate the request body ``config``; every missing key takes its default.
 
     Unknown keys/fields, duplicate-insensitive order and empty ``formats`` are
@@ -107,6 +108,13 @@ def parse_export_config(raw: Any) -> ExportConfig:
         )
     except ValidationError as error:
         raise ExportConfigError("ERR_EXPORT_CONFIG_INVALID") from error
+    if config.answer_sheet == "omr_bubbles":
+        if omr_enabled is None:
+            from app.core.config import settings
+
+            omr_enabled = settings.EXT03_OMR_EXPORT_ENABLED
+        if not omr_enabled:
+            raise ExportConfigError("ERR_EXPORT_OMR_UNAVAILABLE")
     if "pdf" not in config.formats and config.uses_pdf_template:
         raise ExportConfigError("ERR_EXPORT_CONFIG_INVALID")
     return config

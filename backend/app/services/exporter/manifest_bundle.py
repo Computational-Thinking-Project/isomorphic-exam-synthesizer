@@ -12,7 +12,12 @@ from .print_layout import ExamMetadata, ExportConfig
 from .private_models import PACKAGER_VERSION
 
 
-def with_manifest(snapshot: ApprovedExportSnapshot, artifact: BundleArtifact) -> BundleArtifact:
+def with_manifest(
+    snapshot: ApprovedExportSnapshot,
+    artifact: BundleArtifact,
+    *,
+    format_version: str = PACKAGER_VERSION,
+) -> BundleArtifact:
     root = f"exam_bundle_{snapshot.session_id}/"
     if (
         len(artifact.data) > MAX_BUNDLE_BYTES
@@ -37,7 +42,7 @@ def with_manifest(snapshot: ApprovedExportSnapshot, artifact: BundleArtifact) ->
                 raise BundleBuildError("EXPORT_BUNDLE_INVALID")
             entries[name] = archive.read(entry)
     manifest = {
-        "format": PACKAGER_VERSION,
+        "format": format_version,
         "session_id": str(snapshot.session_id),
         "revision": snapshot.revision,
         "files": [

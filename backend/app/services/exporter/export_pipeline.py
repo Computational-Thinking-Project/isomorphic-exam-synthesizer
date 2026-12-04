@@ -26,8 +26,6 @@ def build_compiled_bundle(
     is the set locked at Approve (null fields omitted).
     """
     snapshot = revalidate_snapshot(snapshot)
-    if metadata is None:
-        metadata = snapshot.metadata
     compiler = compiler if compiler is not None else TypstCompiler()
     pdfs: dict[str, bytes] = {}
     build_pdf = config is None or "pdf" in config.formats

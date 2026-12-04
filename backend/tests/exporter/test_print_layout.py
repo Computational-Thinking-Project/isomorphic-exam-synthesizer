@@ -132,7 +132,15 @@ def test_non_pdf_formats_with_default_pdf_options_are_accepted():
     assert parse_export_config({"formats": ["tex"]}).formats == ("tex",)
 
 
-def test_omr_bubbles_is_accepted_when_unlocked():
+def test_omr_bubbles_is_accepted_when_unlocked(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", False)
+    with pytest.raises(ExportConfigError) as caught:
+        parse_export_config({"answer_sheet": "omr_bubbles"})
+    assert caught.value.code == "ERR_EXPORT_OMR_UNAVAILABLE"
+
+    monkeypatch.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", True)
     config = parse_export_config({"answer_sheet": "omr_bubbles"})
     assert config.answer_sheet == "omr_bubbles"
 
