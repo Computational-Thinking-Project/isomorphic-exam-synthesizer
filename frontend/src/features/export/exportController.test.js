@@ -39,6 +39,8 @@ function setup(overrides = {}) {
   const timers = new Map();
 
   const controller = createExportController({
+    configuredExportEnabled: true,
+    omrExportEnabled: true,
     loadSession: async (id, opts) => {
       calls.load.push({ id, signal: opts?.signal });
       return { id, status: 'approved', title: 'Đề kiểm tra', subject: 'Toán', grade: 12 };
@@ -465,6 +467,78 @@ test('fail-closed khi gói cũ trả về 404: xóa storage và quay về ready_
   assert.equal(storage.getItem(makeStorageKey('teacher_1', 's1')), null);
 });
 
+test('MVP ignores a saved configured key and never sends a configured body', async () => {
+  const key = makeStorageKey('teacher_1', 's1');
+  const storage = createMockStorage({ [key]: JSON.stringify({ packagingKey: 'configured-pkg' }) });
+  const { controller, calls } = setup({ configuredExportEnabled: false, storage });
+  await controller.load('s1', { accountKey: 'teacher_1' });
+  controller.setPurpose('omr');
+  await controller.startOtherFormatExport('md');
+  await controller.startExport({ ...DEFAULT_EXPORT_CONFIG, answer_sheet: 'omr_bubbles' });
+  await controller.download();
+
+  assert.equal(controller.getSnapshot().purpose, 'standard');
+  assert.equal(calls.status[0].packagingKey, null);
+  assert.deepEqual(calls.export.map(({ config }) => config), [undefined]);
+  assert.equal(calls.downloadUrl[0].packagingKey, null);
+  assert.equal(JSON.parse(storage.getItem(key)).packagingKey, 'configured-pkg');
+});
+
+test('OMR disabled blocks both selection and explicit configured requests', async () => {
+  const { controller, calls } = setup({ omrExportEnabled: false });
+  await controller.load('s1', { accountKey: 'teacher_1' });
+  controller.setPurpose('omr');
+  await controller.startExport({ ...DEFAULT_EXPORT_CONFIG, answer_sheet: 'omr_bubbles' });
+  assert.equal(controller.getSnapshot().purpose, 'standard');
+  assert.equal(controller.getSnapshot().errorCode, 'ERR_EXPORT_OMR_UNAVAILABLE');
+  assert.equal(calls.export.length, 0);
+});
+
+test('localStorage restores only the account/session key and clears it on ZIP 404', async (t) => {
+  const key = makeStorageKey('teacher_1', 's1');
+  const storage = createMockStorage();
+  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage: storage } });
+  t.after(() => {
+    if (oldWindow) Object.defineProperty(globalThis, 'window', oldWindow);
+    else delete globalThis.window;
+  });
+  const snapshot = { status: 'ready', packaging_key: 'configured-pkg', identity_kind: 'configured' };
+  const { controller } = setup({ triggerExport: async () => snapshot });
+  await controller.load('s1', { accountKey: 'teacher_1' });
+  await controller.startExport();
+  await controller.download();
+  assert.equal(JSON.parse(storage.getItem(key)).packagingKey, 'configured-pkg');
+  assert.doesNotMatch(storage.getItem(key), /sig=|downloadGrant/);
+
+  const reopened = setup({
+    getStatus: async (_id, { packagingKey }) => packagingKey ? snapshot : { status: 'idle' },
+    issueDownloadUrl: async () => { throw { response: { status: 404 } }; },
+  });
+  for (const [accountKey, sessionId] of [['teacher_2', 's1'], ['teacher_1', 's2']]) {
+    await reopened.controller.load(sessionId, { accountKey });
+    assert.equal(reopened.controller.getSnapshot().packagingKey, null);
+  }
+  await reopened.controller.load('s1', { accountKey: 'teacher_1' });
+  assert.equal(reopened.controller.getSnapshot().phase, 'ready_to_download');
+  await reopened.controller.download();
+  assert.equal(reopened.controller.getSnapshot().phase, 'ready_to_export');
+  assert.equal(storage.getItem(key), null);
+  assert.equal(reopened.calls.export.length, 0);
+});
+
+test('storage errors or invalid JSON do not block loading export', async () => {
+  const key = makeStorageKey('teacher_1', 's1');
+  for (const storage of [
+    { getItem: () => { throw new Error('Storage denied'); } },
+    createMockStorage({ [key]: '{' }),
+  ]) {
+    const { controller } = setup({ storage });
+    await controller.load('s1', { accountKey: 'teacher_1' });
+    assert.equal(controller.getSnapshot().phase, 'ready_to_export');
+  }
+});
+
 test('download truyền packagingKey vào issueDownloadUrl', async () => {
   const { controller, calls } = setup({
     getStatus: async () => ({
@@ -873,10 +947,10 @@ test('G5 default export gửi explicit config với documents; khi configuredExp
   await controller.replayExport();
   assert.equal(triggerCalls[2].config, undefined);
 
-  // Khi truyền customConfig tường minh -> gửi config tùy chỉnh
+  // MVP vẫn gửi no-body khi caller yêu cầu cấu hình tường minh.
   controller.setConfig({ answer_sheet: 'written_boxes' });
   await controller.startExport({ ...DEFAULT_EXPORT_CONFIG, answer_sheet: 'written_boxes' });
-  assert.equal(triggerCalls[3].config?.answer_sheet, 'written_boxes');
+  assert.equal(triggerCalls[3].config, undefined);
 });
 
 test('T04/T05/T12: so sánh documents độc lập thứ tự và không xác nhận nhầm gói A khi gói B khác documents bị timeout', async () => {

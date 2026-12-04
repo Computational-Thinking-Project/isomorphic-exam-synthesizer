@@ -119,6 +119,14 @@ export function makeStorageKey(accountKey, sessionId) {
   return `export_state:${safeAccount}:${sessionId}`;
 }
 
+function browserStorage(name) {
+  try {
+    return typeof window === 'undefined' ? null : window[name];
+  } catch {
+    return null;
+  }
+}
+
 function persistState(storage, accountKey, sessionId, data) {
   if (!storage || !sessionId) return;
   try {
@@ -259,8 +267,10 @@ export function createExportController({
   issueDownloadUrl,
   fetchAnswerKey,
   openDownload = () => {},
-  configuredExportEnabled = true,
-  storage = (typeof window !== 'undefined' && window.sessionStorage) ? window.sessionStorage : null,
+  configuredExportEnabled = false,
+  omrExportEnabled = false,
+  storage = browserStorage('localStorage'),
+  legacyStorage = browserStorage('sessionStorage'),
   isCurrent = () => true,
   now = () => Date.now(),
   scheduleTimer = (fn, ms) => setTimeout(fn, ms),
@@ -351,6 +361,7 @@ export function createExportController({
   );
 
   const persistSnapshot = (sessionId = state.sessionId) => {
+    if (!configuredExportEnabled || !state.accountKey) return;
     persistState(storage, state.accountKey, sessionId, {
       packagingKey: state.packagingKey,
       identityKind: state.identityKind,
@@ -358,6 +369,23 @@ export function createExportController({
       selectedConfig: state.selectedConfig,
       selectedDocuments: state.selectedDocuments,
       purpose: state.purpose,
+    });
+  };
+
+  const clearPackageReference = (cause, action = 'status') => {
+    clearPersistedState(storage, state.accountKey, state.sessionId);
+    clearPersistedState(legacyStorage, state.accountKey, state.sessionId);
+    publish({
+      phase: 'ready_to_export',
+      packagingKey: null,
+      identityKind: null,
+      effectiveConfig: null,
+      lastAttemptedExport: null,
+      artifact: null,
+      downloadGrant: null,
+      error: formatExportError(cause, action),
+      errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
+      busyAction: null,
     });
   };
 
@@ -484,18 +512,7 @@ export function createExportController({
         } catch (cause) {
           if (!op.current()) return;
           if ((key || state.packagingKey) && cause?.response?.status === 404) {
-            clearPersistedState(storage, state.accountKey, sessionId);
-            publish({
-              phase: 'ready_to_export',
-              packagingKey: null,
-              identityKind: null,
-              effectiveConfig: null,
-              artifact: null,
-              downloadGrant: null,
-              error: 'Gói xuất đề không còn tồn tại trên máy chủ. Vui lòng xuất lại.',
-              errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
-              busyAction: null,
-            });
+            clearPackageReference(cause);
             return;
           }
           publish({
@@ -511,7 +528,7 @@ export function createExportController({
     scheduleNext();
   };
 
-  const executeExport = async (configToSend, { allowFromError = false } = {}) => {
+  const executeExport = async (requestedConfig, { allowFromError = false } = {}) => {
     if (
       state.busyAction !== null
       || !state.detail
@@ -523,6 +540,11 @@ export function createExportController({
       return;
     }
 
+    const configToSend = configuredExportEnabled ? requestedConfig : undefined;
+    if (configToSend?.answer_sheet === 'omr_bubbles' && !omrExportEnabled) {
+      publish({ error: 'Tính năng xuất phiếu OMR đang tắt.', errorCode: 'ERR_EXPORT_OMR_UNAVAILABLE' });
+      return;
+    }
     const sessionId = state.sessionId;
     const attempt = configToSend === undefined
       ? { hasBody: false, config: null, outcome: 'pending' }
@@ -606,6 +628,7 @@ export function createExportController({
 
     setPurpose(nextPurpose) {
       if (nextPurpose !== 'standard' && nextPurpose !== 'omr') return;
+      if (nextPurpose === 'omr' && (!configuredExportEnabled || !omrExportEnabled)) return;
       const currentVisible = Array.isArray(state.selectedConfig.visible_fields)
         ? state.selectedConfig.visible_fields
         : [];
@@ -656,29 +679,37 @@ export function createExportController({
       const op = beginRequest();
 
       let savedState = null;
-      if (storage) {
-        try {
-          const raw = storage.getItem(makeStorageKey(accountKey, sessionId));
-          if (raw) savedState = JSON.parse(raw);
-        } catch {
-          savedState = null;
+      if (configuredExportEnabled && accountKey) {
+        const key = makeStorageKey(accountKey, sessionId);
+        for (const store of [storage, legacyStorage]) {
+          try {
+            const raw = store?.getItem(key);
+            if (!raw) continue;
+            savedState = JSON.parse(raw);
+            break;
+          } catch {
+            // Storage can be unavailable or contain invalid JSON.
+          }
         }
       }
 
       const packagingKey = savedState?.packagingKey || null;
       const identityKind = savedState?.identityKind || null;
       const effectiveConfig = savedState?.effectiveConfig || null;
-      const selectedDocuments = Array.isArray(savedState?.selectedDocuments)
-        ? [...savedState.selectedDocuments]
+      const savedOmrDraft = savedState?.purpose === 'omr'
+        || savedState?.selectedConfig?.answer_sheet === 'omr_bubbles';
+      const savedDraft = savedOmrDraft && !omrExportEnabled ? null : savedState;
+      const selectedDocuments = Array.isArray(savedDraft?.selectedDocuments)
+        ? [...savedDraft.selectedDocuments]
         : [...DEFAULT_DOCUMENTS];
-      const selectedConfig = savedState?.selectedConfig
+      const selectedConfig = savedDraft?.selectedConfig
         ? {
           ...cloneDefaultConfig(),
-          ...savedState.selectedConfig,
-          documents: normalizeDocuments(savedState.selectedConfig.documents || selectedDocuments),
+          ...savedDraft.selectedConfig,
+          documents: normalizeDocuments(savedDraft.selectedConfig.documents || selectedDocuments),
         }
         : cloneDefaultConfig();
-      const purpose = savedState?.purpose === 'omr' ? 'omr' : 'standard';
+      const purpose = savedDraft?.purpose === 'omr' ? 'omr' : 'standard';
 
       publish({
         ...initialState,
@@ -726,18 +757,7 @@ export function createExportController({
         } catch (cause) {
           if (!op.current()) return;
           if (packagingKey && cause?.response?.status === 404) {
-            clearPersistedState(storage, accountKey, sessionId);
-            publish({
-              phase: 'ready_to_export',
-              packagingKey: null,
-              identityKind: null,
-              effectiveConfig: null,
-              artifact: null,
-              downloadGrant: null,
-              error: '',
-              errorCode: null,
-              busyAction: null,
-            });
+            clearPackageReference(cause);
             return;
           }
           throw cause;
@@ -754,7 +774,7 @@ export function createExportController({
     },
 
     async startExport(customConfig) {
-      if (customConfig === null || (!configuredExportEnabled && customConfig === undefined)) {
+      if (!configuredExportEnabled || customConfig === null) {
         await executeExport(undefined);
         return;
       }
@@ -807,7 +827,7 @@ export function createExportController({
     },
 
     async startOtherFormatExport(format) {
-      if (format !== 'tex' && format !== 'md') return;
+      if (!configuredExportEnabled || (format !== 'tex' && format !== 'md')) return;
       // Per I-EXT-05 / print_layout.py, non-PDF requests cannot customize PDF options;
       // pass formats only so backend applies MVP layout cleanly without ERR_EXPORT_CONFIG_INVALID.
       await executeExport({ formats: [format] });
@@ -846,19 +866,7 @@ export function createExportController({
       } catch (cause) {
         if (!op.current()) return;
         if (state.packagingKey && cause?.response?.status === 404) {
-          clearPersistedState(storage, state.accountKey, sessionId);
-          publish({
-            phase: 'ready_to_export',
-            packagingKey: null,
-            identityKind: null,
-            effectiveConfig: null,
-            lastAttemptedExport: null,
-            artifact: null,
-            downloadGrant: null,
-            error: 'Gói xuất đề không còn tồn tại trên máy chủ. Vui lòng xuất lại.',
-            errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
-            busyAction: null,
-          });
+          clearPackageReference(cause);
           return;
         }
         publish({
@@ -889,19 +897,7 @@ export function createExportController({
       } catch (cause) {
         if (!op.current()) return;
         if (cause?.response?.status === 404) {
-          clearPersistedState(storage, state.accountKey, sessionId);
-          publish({
-            phase: 'ready_to_export',
-            packagingKey: null,
-            identityKind: null,
-            effectiveConfig: null,
-            lastAttemptedExport: null,
-            artifact: null,
-            downloadGrant: null,
-            error: 'Gói xuất đề trước đó không còn tồn tại trên máy chủ. Vui lòng xuất lại.',
-            errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
-            busyAction: null,
-          });
+          clearPackageReference(cause);
           return;
         }
         publish({
@@ -965,6 +961,10 @@ export function createExportController({
         openDownload(grant.url, grant.filename);
       } catch (cause) {
         if (!op.current()) return;
+        if (state.packagingKey && cause?.response?.status === 404) {
+          clearPackageReference(cause, 'download');
+          return;
+        }
         publish({
           busyAction: null,
           downloadGrant: null,

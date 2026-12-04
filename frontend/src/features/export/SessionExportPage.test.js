@@ -45,7 +45,12 @@ async function mountExportPage(props, initialPath = '/session/s1/export') {
           null,
           React.createElement(Route, {
             path: '/session/:sessionId/export',
-            element: React.createElement(SessionExportPage, props),
+            element: React.createElement(SessionExportPage, {
+              privateExportEnabled: true,
+              configuredExportEnabled: true,
+              omrExportEnabled: true,
+              ...props,
+            }),
           }),
           React.createElement(Route, {
             path: '/dashboard',
@@ -70,9 +75,8 @@ async function mountExportPage(props, initialPath = '/session/s1/export') {
 }
 
 beforeEach(() => {
-  if (typeof window !== 'undefined' && window.sessionStorage) {
-    window.sessionStorage.clear();
-  }
+  window.sessionStorage?.clear();
+  window.localStorage?.clear();
   useAuthStore.getState().setSession({ user: { id: 'account-a' }, access_token: 'token-a' });
   useAuthStore.getState().setProfile(
     { id: 'account-a', email: 'teacher@example.test' },
@@ -119,6 +123,19 @@ test('SessionExportPage chặn phiên chưa approved/exported', async () => {
   });
 
   assert.match(view.container.textContent, /Phiên chưa ở trạng thái đã duyệt cuối/);
+  await view.unmount();
+});
+
+test('SessionExportPage khóa Export và OMR khi thiếu feature flags', async () => {
+  const view = await mountExportPage({
+    privateExportEnabled: undefined,
+    configuredExportEnabled: undefined,
+    omrExportEnabled: undefined,
+    loadSession: async () => ({ id: 's1', status: 'approved' }),
+    getStatus: async () => assert.fail('Private Export is disabled'),
+  });
+  assert.match(view.container.textContent, /Tính năng xuất đề đang tắt/);
+  assert.equal(view.container.querySelector('[data-testid="purpose-omr"]'), null);
   await view.unmount();
 });
 

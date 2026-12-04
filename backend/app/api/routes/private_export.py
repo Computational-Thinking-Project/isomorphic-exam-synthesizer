@@ -71,7 +71,8 @@ async def _handle(
             async for chunk in request.stream():
                 if chunk:
                     raise ExportFailure("ERR_EXPORT_REQUEST_BODY_NOT_ALLOWED", 400)
-            packaging_key = None
+            if packaging_key is not None:
+                raise ExportFailure("ERR_EXPORT_PACKAGE_NOT_FOUND", 404)
         elif operation == "export":
             config = parse_export_body(await _bounded_body(request))
         elif operation == "download":
@@ -171,7 +172,9 @@ async def export_files_endpoint(
 ) -> Response:
     try:
         extra: dict[str, Any] = {}
-        if configured_export_enabled() and packaging_key is not None:
+        if packaging_key is not None:
+            if not configured_export_enabled():
+                raise ExportFailure("ERR_EXPORT_PACKAGE_NOT_FOUND", 404)
             extra["packaging_key"] = parse_packaging_key(packaging_key)
         files = await asyncio.to_thread(
             run_private_export, "files", session_id, user.id, db, **extra

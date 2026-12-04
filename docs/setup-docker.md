@@ -264,10 +264,6 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml down
 
 For the static Nginx build, use docker compose up --build --detach --wait.
 
-The frontend build enables `VITE_EXT04_FINALIZE_ENABLED`, `VITE_EXT04_BANK_ENABLED`
-and `VITE_PDF_GRADING_PILOT` by default. Set a flag to `false` in the root
-`.env` and rebuild the image to disable its feature in the static build.
-Vite dev mode always enables the PDF grading pilot.
 Stop dev before switching: both configurations use the same project and ports.
 The static stack is for build verification/demo, not a complete production deployment:
 TLS and production secret management are not configured.
@@ -289,8 +285,36 @@ login, persistence or Gemini generation.
 - OAuth callbacks must use the browser-visible host/port. Confirm callbacks and CORS
   with TV1/TV3/TV4 when enabling real authentication.
 
+Both Compose modes use the root `.env` backend flags for the corresponding
+browser features. Set flags to `true` or `false`; missing flags default to
+`false`. If updating an existing `.env`, keep its credentials and copy the
+needed settings from `.env.example` by hand:
+
+| Setting | Effect |
+| --- | --- |
+| `EXT04_REHEARSAL_ENABLED` | Enables EXT-04 finalize and bank in both services |
+| `PRIVATE_EXPORT_ENABLED` | Enables Private Export, including the MVP ZIP flow |
+| `EXT03_CONFIGURED_EXPORT_ENABLED` | Enables configured export with Private Export after migration 035 |
+| `EXT03_OMR_EXPORT_ENABLED` | Enables OMR sheet export when Private Export and configured export are both enabled |
+| `VITE_PDF_GRADING_PILOT` | Explicitly enables the browser grading pilot in either mode |
+
+Replace old `VITE_EXT04_FINALIZE_ENABLED`, `VITE_EXT04_BANK_ENABLED`,
+`VITE_EXT03_CONFIGURED_EXPORT_ENABLED`, and `VITE_EXT03_OMR_EXPORT_ENABLED`
+entries with the backend flags above. Check for shell overrides before rebuilding.
+For MVP export, set `PRIVATE_EXPORT_ENABLED=true` and
+`EXT03_CONFIGURED_EXPORT_ENABLED=false`.
+
+Private Export also requires the approved private bucket and Supabase credentials.
+Add `PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS=30` and
+`PRIVATE_EXPORT_STORAGE_TIMEOUT_SECONDS=120` to an existing `.env` when enabling it.
+These are suggested, unbenchmarked per-operation budgets. The accepted integer
+ranges are 1–120 seconds for RPC and 1–300 seconds for Storage. A healthy
+`/health` response can coexist with `ERR_EXPORT_UNAVAILABLE` on export requests
+when Private Export configuration is incomplete.
+
 Run up again after changing .env. Restart alone does not apply new environment values.
-The static Vite bundle requires rebuilding after changes to public configuration.
+Use `./scripts/dev.ps1 up` for development or
+`docker compose up --build --detach --wait` for the static build.
 Do not paste docker compose config output: it expands secrets. Use config --quiet.
 
 ## Source and dependency changes

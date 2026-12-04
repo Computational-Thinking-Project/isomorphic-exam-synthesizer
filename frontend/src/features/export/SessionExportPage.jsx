@@ -51,10 +51,9 @@ import {
   STUDENT_VISIBLE_FIELDS,
 } from './exportController.js';
 
-const envG5 = import.meta.env?.VITE_EXT03_CONFIGURED_EXPORT_ENABLED;
-export const G5_CONFIGURED_EXPORT_ENABLED = envG5 !== undefined ? envG5 === 'true' : true;
-const envOmr = import.meta.env?.VITE_EXT03_OMR_EXPORT_ENABLED;
-export const OMR_EXPORT_ENABLED = envOmr !== undefined ? envOmr === 'true' : true;
+const PRIVATE_EXPORT_ENABLED = import.meta.env?.VITE_PRIVATE_EXPORT_ENABLED === 'true';
+export const G5_CONFIGURED_EXPORT_ENABLED = import.meta.env?.VITE_EXT03_CONFIGURED_EXPORT_ENABLED === 'true';
+export const OMR_EXPORT_ENABLED = import.meta.env?.VITE_EXT03_OMR_EXPORT_ENABLED === 'true';
 export const ANSWER_KEY_API_ENABLED = import.meta.env?.VITE_EXT03_ANSWER_KEY_API_ENABLED === 'true';
 
 const buttonClass =
@@ -175,6 +174,7 @@ export default function SessionExportPage({
   issueDownloadUrl = defaultIssueDownloadUrl,
   fetchAnswerKey = defaultFetchAnswerKey,
   openDownload = defaultOpenDownload,
+  privateExportEnabled = PRIVATE_EXPORT_ENABLED,
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
   answerKeyApiEnabled = ANSWER_KEY_API_ENABLED,
@@ -189,16 +189,17 @@ export default function SessionExportPage({
     <SessionExportView
       key={`${authKey}:${sessionId}`}
       sessionId={sessionId}
-      accountKey={userId || authKey}
+      accountKey={userId}
       authKey={authKey}
       loadSession={loadSession}
-      getStatus={getStatus}
+      getStatus={privateExportEnabled ? getStatus : null}
       triggerExport={triggerExport}
       issueDownloadUrl={issueDownloadUrl}
       fetchAnswerKey={fetchAnswerKey}
       openDownload={openDownload}
-      configuredExportEnabled={configuredExportEnabled}
-      omrExportEnabled={omrExportEnabled}
+      privateExportEnabled={privateExportEnabled}
+      configuredExportEnabled={privateExportEnabled && configuredExportEnabled}
+      omrExportEnabled={privateExportEnabled && configuredExportEnabled && omrExportEnabled}
       answerKeyApiEnabled={answerKeyApiEnabled}
       gradingEnabled={gradingEnabled}
     />
@@ -215,6 +216,7 @@ function SessionExportView({
   issueDownloadUrl,
   fetchAnswerKey,
   openDownload,
+  privateExportEnabled,
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
   answerKeyApiEnabled = ANSWER_KEY_API_ENABLED,
@@ -234,6 +236,7 @@ function SessionExportView({
       fetchAnswerKey,
       openDownload,
       configuredExportEnabled,
+      omrExportEnabled,
       isCurrent,
     }),
   );
@@ -281,10 +284,12 @@ function SessionExportView({
     ...selectedConfig,
     documents: (state.selectedDocuments || DEFAULT_DOCUMENTS).filter((doc) => doc !== 'omr_sheet'),
   };
+  const isDefaultPackage = state.identityKind === 'legacy_default' || state.identityKind === 'ext_default';
   const isDraftDirty = hasBuiltPackage && configuredExportEnabled && (
-    hasEffectiveConfig
-      ? !areExportConfigsEqual(draftCompareConfig, state.effectiveConfig)
-      : !areExportConfigsEqual(draftCompareConfig, DEFAULT_EXPORT_CONFIG)
+    isDefaultPackage || !areExportConfigsEqual(
+      draftCompareConfig,
+      hasEffectiveConfig ? state.effectiveConfig : DEFAULT_EXPORT_CONFIG,
+    )
   );
 
   const resolvedAnswerKeyTarget = answerKeyTarget.startsWith('version:')
@@ -523,6 +528,7 @@ function SessionExportView({
                     <button
                       type="button"
                       data-testid="purpose-omr"
+                      disabled={!omrExportEnabled}
                       onClick={() => handleSelectPurpose('omr')}
                       className={`text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${isOmrMode
                           ? 'border-highlight bg-highlight/5 ring-1 ring-highlight text-strong'
@@ -1028,19 +1034,22 @@ function SessionExportView({
                 <div role="status" className="rounded-xl border border-support-line bg-support-bg p-4 text-xs text-highlight flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 text-highlight mt-0.5" />
                   <p>
-                    Phiên đã sẵn sàng để xuất đề, nhưng tính năng xuất file hoàn chỉnh chưa được nối vào giao diện.
+                    {privateExportEnabled
+                      ? 'Phiên đã sẵn sàng để xuất đề, nhưng tính năng xuất file hoàn chỉnh chưa được nối vào giao diện.'
+                      : 'Tính năng xuất đề đang tắt trong môi trường này.'}
                   </p>
                 </div>
               )}
 
               {state.phase === 'ready_to_export' && (
                 <div className="space-y-3 pt-1">
+                  {state.error && <p role="alert" className="text-xs text-danger">{state.error}</p>}
                   <div className="flex flex-wrap items-center gap-3">
                       <button
                         type="button"
                         data-testid="primary-export-btn"
                         disabled={isBusy || (isOmrMode && !omrExportEnabled)}
-                        onClick={() => void controller.startExport(configuredExportEnabled ? undefined : null)}
+                        onClick={() => void controller.startExport()}
                         className={primaryButtonClass}
                       >
                       {state.busyAction === 'export' ? (
@@ -1219,6 +1228,7 @@ function SessionExportView({
                       sessionId={sessionId}
                       packagingKey={state.packagingKey}
                       isCurrent={isCurrent}
+                      checkPackage={controller.inspectConfirmedPackage}
                     />
                   </div>
                 </div>

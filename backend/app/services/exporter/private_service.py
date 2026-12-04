@@ -203,6 +203,8 @@ class PrivateExportService:
         source, snapshot, owner = self._source(session_id, owner_id)
         version_ids = source.bank.version_ids if source.bank else None
         legacy_version = None
+        packager_version = PACKAGER_VERSION
+        configured_packager_version = None
         kind: IdentityKind | None = None
         if packaging_key is not None:
             try:
@@ -223,7 +225,12 @@ class PrivateExportService:
                 )
             except (ValueError, ExportConfigError):
                 raise ExportFailure("ERR_EXPORT_PACKAGE_NOT_FOUND", 404) from None
-            legacy_version = stored.packager_version
+            if kind is IdentityKind.LEGACY_DEFAULT:
+                legacy_version = stored.packager_version
+            elif kind is IdentityKind.EXT_DEFAULT:
+                packager_version = stored.packager_version
+            else:
+                configured_packager_version = stored.packager_version
         elif config is None and source.kind is RoundKind.LEGACY:
             try:
                 legacy_version = self.ledger.legacy_version(snapshot.session_id, owner, snapshot.revision)
@@ -239,6 +246,8 @@ class PrivateExportService:
             config=config,
             version_ids=version_ids,
             legacy_packager_version=legacy_version,
+            packager_version=packager_version,
+            configured_packager_version=configured_packager_version,
         )
         if packaging_key is not None and (resolved.kind is not kind or resolved.packaging_key != packaging_key):
             raise ExportFailure("ERR_EXPORT_PACKAGE_NOT_FOUND", 404)

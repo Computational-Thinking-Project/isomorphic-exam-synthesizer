@@ -128,6 +128,10 @@ def test_configured_omr_package_status_and_downloads(snapshot, monkeypatch):
     with TestClient(app) as client:
         path = f"/api/sessions/{sid}/export"
         default_key = client.get(path).json()["packaging_key"]
+        with monkeypatch.context() as disabled:
+            disabled.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", False)
+            rejected = client.post(path, json={"config": {"answer_sheet": "omr_bubbles"}})
+        assert (rejected.status_code, rejected.json()["error_code"]) == (422, "ERR_EXPORT_OMR_UNAVAILABLE")
         response = client.post(path, json={"config": {"answer_sheet": "omr_bubbles"}})
         assert response.status_code == 200
         result = response.json()
@@ -213,17 +217,26 @@ def test_unknown_exception_is_sanitized(http, monkeypatch):
     assert "secret" not in result.text
 
 
-def test_runtime_disabled_or_incomplete_config_never_creates_client(monkeypatch):
+@pytest.mark.parametrize(
+    "missing", ["PRIVATE_EXPORT_ENABLED", "PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS", "PRIVATE_EXPORT_STORAGE_TIMEOUT_SECONDS"]
+)
+def test_runtime_disabled_or_incomplete_config_never_creates_client(monkeypatch, missing):
+    from pydantic import SecretStr
+
     from app.core.config import settings
     from app.services.exporter import private_runtime
 
     create = Mock()
     monkeypatch.setattr(private_runtime, "create_client", create)
-    for enabled in (False, True):
-        monkeypatch.setattr(settings, "PRIVATE_EXPORT_ENABLED", enabled)
-        monkeypatch.setattr(settings, "PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS", None)
-        with pytest.raises(ExportFailure, match="ERR_EXPORT_UNAVAILABLE"):
-            private_runtime.run_private_export("status", "session", "owner", Mock())
+    monkeypatch.setattr(settings, "SUPABASE_URL", "https://mock.supabase.co")
+    monkeypatch.setattr(settings, "SUPABASE_SERVICE_ROLE_KEY", SecretStr("test-token"))
+    monkeypatch.setattr(settings, "PRIVATE_EXPORT_BUCKET", "exam-export-bundles")
+    monkeypatch.setattr(settings, "PRIVATE_EXPORT_ENABLED", True)
+    monkeypatch.setattr(settings, "PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS", 30)
+    monkeypatch.setattr(settings, "PRIVATE_EXPORT_STORAGE_TIMEOUT_SECONDS", 120)
+    monkeypatch.setattr(settings, missing, False if missing == "PRIVATE_EXPORT_ENABLED" else None)
+    with pytest.raises(ExportFailure, match="ERR_EXPORT_UNAVAILABLE"):
+        private_runtime.run_private_export("status", "session", "owner", Mock())
     create.assert_not_called()
 
 

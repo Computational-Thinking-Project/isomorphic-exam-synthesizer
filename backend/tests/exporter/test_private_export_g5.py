@@ -16,6 +16,7 @@ from app.api.dependencies import get_current_user, get_user_db
 from app.api.routes import private_export
 from app.core.config import settings
 from app.models.schemas import CurrentUser
+from app.services.exporter import private_service
 from app.services.exporter.bank_snapshot import BankExportSnapshot, RoundKind
 from app.services.exporter.export_identity import MAX_BODY_BYTES
 from app.services.exporter.print_layout import ExamMetadata, parse_export_config
@@ -175,6 +176,35 @@ def test_unknown_or_stale_keys_are_not_found(g5):
     assert err.value.http_status == 404
 
 
+@pytest.mark.parametrize("config", [None, OMR], ids=["ext-default", "configured"])
+def test_keyed_package_remains_readable_after_packager_upgrade(g5, monkeypatch, config):
+    service, ledger, _, _, _, (sid, uid) = g5
+    resolve_identity = private_service.resolve_identity
+
+    def resolve_old_identity(**inputs):
+        if config is None:
+            inputs["packager_version"] = "ext-previous"
+        else:
+            inputs["configured_packager_version"] = "configured-previous"
+        return resolve_identity(**inputs)
+
+    with monkeypatch.context() as old_version:
+        old_version.setattr(private_service, "resolve_identity", resolve_old_identity)
+        previous = service.export(sid, uid, config).identity
+
+    current = service.export(sid, uid, config).identity
+    key = previous.packaging_key
+    assert current.packager_version != previous.packager_version
+    assert current.packaging_key != key
+    assert len(ledger.rows) == 2
+    assert service.status(sid, uid, key).identity == previous
+    assert service.download(sid, uid, key).filename
+    assert service.files(sid, uid, key)
+    with pytest.raises(ExportFailure, match="ERR_EXPORT_PACKAGE_NOT_FOUND"):
+        service.download(sid, str(uuid4()), key)
+    assert ledger.lookup(str(uuid4()), uid, key) is None
+
+
 @pytest.mark.parametrize("mapped", [None, "w4-export-v1"])
 def test_legacy_round_keeps_the_persisted_w4_key(g5, mapped):
     service, ledger, source, builder, configured, (sid, uid) = g5
@@ -278,11 +308,17 @@ def test_http_g5_malformed_key_is_not_found(http_g5):
     assert calls == []
 
 
-def test_http_flag_off_ignores_keys_and_rejects_bodies(http_g5, monkeypatch):
+def test_http_flag_off_rejects_keys_and_bodies_but_serves_mvp_status(http_g5, monkeypatch):
     client, path, calls = http_g5
     monkeypatch.setattr(settings, "EXT03_CONFIGURED_EXPORT_ENABLED", False)
     assert client.post(path, json={"config": {}}).status_code == 400
-    response = client.get(path, params={"packaging_key": "e" * 64})
+    params = {"packaging_key": "e" * 64}
+    for endpoint, query in ((path, params), (path + "/files", {**params, "format": "pdf"})):
+        response = client.get(endpoint, params=query)
+        assert (response.status_code, response.json()["error_code"]) == (404, "ERR_EXPORT_PACKAGE_NOT_FOUND")
+    assert client.post(path + "/download-url", json=params).status_code == 400
+    assert calls == []
+    response = client.get(path)
     assert calls[-1] == ("status", {})
     assert set(response.json()) == {"state"}
 
