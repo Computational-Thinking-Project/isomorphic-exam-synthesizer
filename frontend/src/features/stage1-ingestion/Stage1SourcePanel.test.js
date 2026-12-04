@@ -599,7 +599,7 @@ test('Issue 44: F5 với session blueprinted chưa ready ở lại Stage 1 read-
   };
   const app = mount(confirmSessionId);
   await app.render();
-  assert.match(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
+  assert.doesNotMatch(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
   assert.match(app.container.textContent, /Đang chuẩn bị cấu trúc đề/);
   assert.equal(app.container.querySelector('textarea'), null);
   assert.equal(app.container.querySelector('input[type="file"]'), null);
@@ -1392,7 +1392,7 @@ for (const change of ['session', 'account']) {
   });
 }
 
-test('S03 ẩn note xác nhận dưới thẻ bên phải khi chưa tải tài liệu lên và hiện khi đã có câu nguồn', async () => {
+test('S03 hides routine confirmation footer but preserves accessible help and actionable warnings', async () => {
   const emptyApp = mount();
   api.defaults.adapter = async (config) => response(config, detail('session-a', []));
   try {
@@ -1401,6 +1401,7 @@ test('S03 ẩn note xác nhận dưới thẻ bên phải khi chưa tải tài l
       emptyApp.container.textContent,
       /Xác nhận bản đề đang hiển thị\. Nếu đã sửa nội dung nhập, hãy nạp lại trước khi xác nhận\./,
     );
+    assert.equal(emptyApp.container.querySelector('.source-reader').querySelector('footer'), null);
   } finally {
     await emptyApp.unmount();
   }
@@ -1412,12 +1413,33 @@ test('S03 ẩn note xác nhận dưới thẻ bên phải khi chưa tải tài l
   });
   try {
     await loadedApp.render();
-    assert.match(
-      loadedApp.container.textContent,
-      /Xác nhận bản đề đang hiển thị\. Nếu đã sửa nội dung nhập, hãy nạp lại trước khi xác nhận\./,
-    );
+    const confirm = button(loadedApp.container, confirmLabel);
+    const helpId = confirm.getAttribute('aria-describedby');
+    const help = loadedApp.container.querySelector(`[id="${helpId}"]`);
+    assert.equal(help.getAttribute('class'), 'sr-only');
+    assert.match(help.textContent, /Xác nhận bản đề đang hiển thị/);
+    assert.equal(loadedApp.container.querySelector('.source-reader').querySelector('footer'), null);
+    assert.equal(confirm.getAttribute('disabled'), null);
+
+    await act(async () => button(loadedApp.container, 'Nhập trực tiếp').click());
+    await act(async () => input(loadedApp.container, 'Nguồn đã chỉnh sửa'));
+    const warning = loadedApp.container.querySelector('.source-reader').querySelector('footer');
+    assert.match(warning.textContent, /Nội dung đã thay đổi\. Nạp lại để cập nhật bản đọc\./);
+    assert.notEqual(confirm.getAttribute('disabled'), null);
+    assert.doesNotMatch(warning.getAttribute('class'), /sr-only/);
   } finally {
     await loadedApp.unmount();
+  }
+
+  const missingRevisionApp = mount();
+  api.defaults.adapter = async config => response(config, detail('session-a'));
+  try {
+    await missingRevisionApp.render();
+    const footer = missingRevisionApp.container.querySelector('.source-reader').querySelector('footer');
+    assert.match(footer.textContent, /Bản đề này chưa thể xác nhận\. Hãy đọc lại nguồn đã lưu\./);
+    assert.notEqual(button(missingRevisionApp.container, confirmLabel).getAttribute('disabled'), null);
+  } finally {
+    await missingRevisionApp.unmount();
   }
 });
 

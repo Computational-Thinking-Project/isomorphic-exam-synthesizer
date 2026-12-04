@@ -143,7 +143,9 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
         : questionCount > 0
           ? 'Xác nhận bản đề đang hiển thị. Nếu đã sửa nội dung nhập, hãy nạp lại trước khi xác nhận.'
           : null;
-  const showPanelFooter = (!readOnly && Boolean(confirmHelpText)) || controller.canRecoverStorage();
+  const hasConfirmWarning = state.isInputDirty || state.retryConfirmation || missingRevision;
+  const showPanelFooter = (!readOnly && hasConfirmWarning && Boolean(confirmHelpText))
+    || controller.canRecoverStorage();
 
   return (
     <section aria-label="Nhập nguồn đề" className="flex h-full min-h-0 flex-1 flex-col gap-3">
@@ -181,13 +183,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
         >
           <div data-source-controls className="flex flex-col gap-[clamp(10px,1.5vh,16px)]">
             {headerSlot}
-
-            {readOnly && (
-              <div className="flex items-center gap-2 rounded-xl border border-[#1d1813]/10 bg-[#efe8d9] px-3.5 py-2.5 text-xs text-[#48443b]">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[#aa6627]" aria-hidden="true" />
-                <p className="m-0">Phiên không còn ở trạng thái nháp. Bạn chỉ có thể đọc nguồn tại đây.</p>
-              </div>
-            )}
 
             {!readOnly && (
               <form
@@ -572,18 +567,16 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
               )}
             </div>
 
+            {!readOnly && confirmHelpText && !hasConfirmWarning && (
+              <p id={`${inputId}-confirm-help`} className="sr-only">{confirmHelpText}</p>
+            )}
+
             {showPanelFooter && (
               <footer className="shrink-0 border-t border-[#1d1813]/[0.07] bg-[#f7f3e8]/65 px-[clamp(20px,2.4vw,34px)] py-3 flex flex-wrap items-center justify-between gap-2">
-                {!readOnly && confirmHelpText && (
+                {!readOnly && confirmHelpText && hasConfirmWarning && (
                   <p
                     id={`${inputId}-confirm-help`}
-                    className={`m-0 text-xs leading-relaxed ${
-                      state.isInputDirty || state.retryConfirmation || missingRevision
-                        ? 'font-medium text-[#8c5828]'
-                        : canConfirmReady
-                          ? 'font-medium text-[#2a5e4b]'
-                          : 'text-[#6f685b]'
-                    }`}
+                    className="m-0 text-xs leading-relaxed font-medium text-[#8c5828]"
                   >
                     {confirmHelpText}
                   </p>
