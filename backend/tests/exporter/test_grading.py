@@ -159,6 +159,24 @@ async def test_route_uses_actual_snapshot_reader_and_checks_revision(grading_cli
     assert response.json() == retry.json()
 
 
+async def test_legacy_round_exposes_bubble_alias_and_grades_its_public_code(grading_client):
+    client, db, _ = grading_client
+    db.data["versions"][0]["version_code"] = "A01"
+    db.data["versions"][1]["version_code"] = "000"
+
+    response = await client.get(ENDPOINT)
+    assert response.status_code == 200
+    metadata = response.json()
+    assert {version["code"]: version.get("omr_code") for version in metadata["versions"]} == {
+        "A01": "001", "000": None,
+    }
+
+    response = await client.post(ENDPOINT, json=ext_batch(metadata["revision"], "A01", "ABC"))
+    assert response.status_code == 200
+    assert response.json()["can_export"]
+    assert response.json()["pages"][0]["correct_count"] == 3
+
+
 async def test_route_rejects_unauthorized_unapproved_and_missing_snapshots(grading_client, sample_batch):
     client, db, user = grading_client
     user.id = str(uuid4())

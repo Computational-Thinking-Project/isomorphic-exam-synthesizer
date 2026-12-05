@@ -6,9 +6,9 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.services.exporter.bundle_models import ApprovedExportSnapshot
+from app.services.exporter.omr_sheet import MAX_QUESTIONS
 
 MAX_PAGES = 100
-MAX_QUESTIONS = 20
 Choice = Literal["A", "B", "C", "D"]
 MarkStatus = Literal["SINGLE_MARK", "BLANK", "MULTIPLE_MARKS", "AMBIGUOUS", "INVALID"]
 IssueCode = Literal[
@@ -55,6 +55,7 @@ class GradingBatch(GradingInput):
 class GradingVersion(BaseModel):
     code: str
     question_count: int
+    omr_code: str | None = None
 
 
 class GradingSession(BaseModel):

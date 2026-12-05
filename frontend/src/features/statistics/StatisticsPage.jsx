@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   BarChart2,
   CheckCircle2,
   Clock,
@@ -374,22 +373,9 @@ export default function StatisticsPage() {
   const accountKey = useAuthStore((state) => `${state.user?.id ?? ''}:${state.sessionVersion}`);
 
   return (
-    <div className="paper-ui min-h-screen bg-canvas text-ink">
+    <div className="paper-ui bg-canvas text-ink">
       <main className="mx-auto max-w-[1160px] px-4 py-6 sm:px-8 sm:py-10">
-        {/* Navigation Bar */}
-        <nav aria-label="Điều hướng trang" className="mb-6 flex items-center justify-between">
-          <Link
-            to="/dashboard"
-            className="group inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-strong shadow-soft transition-colors hover:bg-rail hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight focus-visible:ring-offset-2 min-h-[44px]"
-          >
-            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
-            <span>Tổng quan</span>
-          </Link>
-
-          <div className="text-xs font-mono text-muted">
-            <span>Số liệu tại thời điểm tải trang</span>
-          </div>
-        </nav>
+        <p className="mb-4 text-right text-xs font-mono text-muted">Số liệu tại thời điểm tải trang</p>
 
         {/* Page Heading */}
         <div className="mb-8 border-b border-line pb-6">

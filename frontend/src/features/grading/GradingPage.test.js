@@ -37,6 +37,8 @@ test('PDF eligibility matches sheet geometry and preserves three-digit legacy co
   assert.equal(supportsPdfGrading([version('101', 21)]), false);
   assert.equal(supportsPdfGrading([version('101', 20), version('102', 19)]), false);
   assert.equal(supportsPdfGrading([version('7', 20)]), false);
+  assert.equal(supportsPdfGrading([{ ...version('A01', 20), omr_code: '000' }, version('007', 20)]), true);
+  assert.equal(supportsPdfGrading([{ ...version('A01', 20), omr_code: '007' }, version('007', 20)]), false);
 });
 
 test('grading CSV preserves leading zeroes, sorts SBDs and blocks incomplete batches', () => {
@@ -108,7 +110,7 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
     assert.equal(config.url, '/sessions/session-a/grading');
     if (config.method === 'get') {
       return response(config, {
-        title: 'Đề kiểm tra', revision, versions: [{ code: '101', question_count: 4 }, { code: '102', question_count: 4 }],
+        title: 'Đề kiểm tra', revision, versions: [{ code: '101', question_count: 4 }, { code: 'A01', omr_code: '102', question_count: 4 }],
       });
     }
     submissions.push(JSON.parse(config.data));
@@ -161,6 +163,7 @@ test('grading screen reviews duplicate SBDs, retries a correction and discards a
     await click('Chấm đợt');
     assert.match(container.textContent, /Chưa chấm được đợt/);
     assert.equal(submissions.at(-1).pages[1].student_id, '001002');
+    assert.equal(submissions.at(-1).pages[0].exam_code, 'A01');
     assert.equal(submissions.at(-1).pages[0].answers[1].choice, 'D');
     assert.equal(submissions.at(-1).revision, 'rev-a');
 

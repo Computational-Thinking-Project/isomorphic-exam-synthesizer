@@ -292,3 +292,50 @@ test('Bank route drops displayed content on account switch', async () => {
     assert.match(container.textContent, /Không hoàn tất được yêu cầu/);
   } finally { await act(async () => root.unmount()); useAuthStore.getState().setUser(null); }
 });
+
+test('view and reuse labels distinguish repeated codes, and Xem lại selects its own round', async () => {
+  const versions = [session, nextSession].map((session_id, index) => ({
+    ...detail.versions[0], session_id, version_id: `version-${index}`, public_version_code: '101',
+    questions: [{ ...detail.original.questions[0], content: `Nội dung lượt ${index + 1}`,
+      correct_key: index ? 'B' : 'A', solution_md: `Lời giải lượt ${index + 1}` }],
+  }));
+  const rounds = [session, nextSession, 'empty-round'].map((session_id, index) => ({
+    session_id, round_number: index + 1, created_at: '2026-12-02',
+    versions: index < 2 ? [{ code: '101', question_count: 1 }] : [],
+  }));
+  const reused = [];
+  const view = await mount({
+    ...defaults(),
+    detail: async () => ({ ...detail, versions, rounds }),
+    reuse: async (_id, body) => {
+      reused.push(body.source_version_id);
+      return { session_id: nextSession, next_step: 'confirm_source' };
+    },
+  });
+  try {
+    const selects = view.container.querySelectorAll('select').filter((node) =>
+      node.querySelectorAll('option').some((option) => option.value === 'version-1'));
+    assert.equal(selects.length, 2);
+    for (const select of selects) {
+      assert.deepEqual(select.querySelectorAll('option').map((option) => option.textContent),
+        ['Đề gốc', 'Mã đề 101 · Lượt 1', 'Mã đề 101 · Lượt 2']);
+    }
+    const viewLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xem lại');
+    assert.equal(viewLinks.length, 2);
+    const content = view.container.querySelector('[aria-label="Nội dung nguồn"]');
+    for (const index of [1, 0]) {
+      await click(viewLinks[index]);
+      assert.match(content.textContent, new RegExp(`Nội dung lượt ${index + 1}.*Đáp án: ${index ? 'B' : 'A'}.*Lời giải lượt ${index + 1}`));
+    }
+    assert.match(view.container.textContent, /Chưa có mã đề để xem/);
+    await act(async () => {
+      selects[0].value = 'original';
+      selects[0].dispatchEvent({ type: 'change', bubbles: true });
+      selects[1].value = 'version-1';
+      selects[1].dispatchEvent({ type: 'change', bubbles: true });
+    });
+    assert.match(content.textContent, /Đề gốc/);
+    await click(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
+    assert.deepEqual(reused, ['version-1']);
+  } finally { await view.close(); }
+});

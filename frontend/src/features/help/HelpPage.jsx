@@ -15,7 +15,7 @@ const frameClass = 'mx-auto w-full max-w-[1160px] px-4 sm:px-8';
 const sectionHeadingClass = 'mb-4 scroll-mt-6 text-2xl font-bold leading-tight tracking-tight sm:text-[28px]';
 const paperClass = 'rounded-2xl border border-line bg-surface shadow-soft';
 
-export default function HelpPage({ workspaceHeader }) {
+export default function HelpPage({ insideShell = false }) {
   const { hash } = useLocation();
   const navigationType = useNavigationType();
   const headingRef = useRef(null);
@@ -38,14 +38,14 @@ export default function HelpPage({ workspaceHeader }) {
   }, [hash, navigationType]);
 
   return (
-    <div className="paper-ui min-h-screen bg-canvas text-ink">
+    <div className={`paper-ui bg-canvas text-ink${insideShell ? '' : ' min-h-screen'}`}>
       <a
         href="#help-main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-lg focus:bg-surface focus:p-3 focus:font-semibold focus:text-highlight"
       >
         Chuyển đến nội dung chính
       </a>
-      {workspaceHeader ?? <header className="border-b border-line bg-surface">
+      {!insideShell && <header className="border-b border-line bg-surface">
         <div className={`${frameClass} flex flex-wrap items-center justify-between gap-3 py-3`}>
           <Link to="/" aria-label="Về Trang chủ"><BrandLogo size="md" className="max-[360px]:!w-[180px]" /></Link>
           <Link

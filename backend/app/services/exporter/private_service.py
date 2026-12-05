@@ -31,7 +31,6 @@ from .exceptions import TypstCompilationError, TypstNotFoundError, TypstTimeoutE
 from .export_identity import IdentityKind, resolve_identity
 from .export_pipeline import build_compiled_bundle
 from .manifest_bundle import build_private_bundle, with_manifest
-from .omr_sheet import MAX_QUESTIONS as OMR_MAX_QUESTIONS
 from .print_layout import ExamMetadata, ExportConfig, ExportConfigError, parse_export_config
 from .private_models import (
     CONFIGURED_PACKAGER_VERSION,
@@ -53,7 +52,6 @@ from .snapshot_reader import ExportSnapshotReader
 
 SourceLoader = Callable[[str, str], ExportSource]
 ConfiguredBuild = Callable[[ApprovedExportSnapshot, ExportConfig, ExamMetadata | None], BundleArtifact]
-_OMR_EXAM_CODE = re.compile(r"^[0-9]{3}$")
 
 
 def build_configured_bundle(
@@ -93,24 +91,6 @@ def user_snapshot_loader(
 def object_prefix(identity: ExportIdentity) -> str:
     # Session-first path preserves schema.sql's existing owner RLS convention.
     return f"{identity.session_id}/{identity.packaging_key}/"
-
-
-def _validate_omr_snapshot(snapshot: ApprovedExportSnapshot) -> None:
-    """Ensure the approved snapshot satisfies OMR sheet geometry and grading constraints."""
-    if not snapshot.versions:
-        raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
-    counts = {len(version.questions) for version in snapshot.versions}
-    if len(counts) != 1:
-        raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
-    question_count = next(iter(counts))
-    if not 1 <= question_count <= OMR_MAX_QUESTIONS:
-        raise ExportFailure("ERR_EXPORT_QUESTION_LIMIT", 422)
-    for version in snapshot.versions:
-        if not _OMR_EXAM_CODE.fullmatch(version.code):
-            raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
-        for question in version.questions:
-            if question.correct_key not in {"A", "B", "C", "D"}:
-                raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
 
 
 class PrivateExportService:
@@ -238,8 +218,6 @@ class PrivateExportService:
                 raise
             except Exception:
                 raise ExportFailure("ERR_EXPORT_UNAVAILABLE") from None
-        if config is not None and config.answer_sheet == "omr_bubbles":
-            _validate_omr_snapshot(snapshot)
         resolved = resolve_identity(
             round_kind=source.kind,
             snapshot=snapshot,

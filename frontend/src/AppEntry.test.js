@@ -111,7 +111,7 @@ test('Drafts restores its search context after signing in', async (t) => {
   await act(async () => listener('SIGNED_IN', session));
   assert.equal(guest.querySelector('output').textContent, drafts);
   assert.equal(guest.querySelector('h1').textContent, 'Đề đang thực hiện');
-  assert.ok(guest.querySelector('.entry-mode-library'));
+  assert.equal(guest.querySelector('[aria-current="page"]').textContent, 'Đề đang thực hiện');
 });
 
 test('Grading is protected and available from Dashboard with its own feature gate', async (t) => {
@@ -128,10 +128,8 @@ test('Grading is protected and available from Dashboard with its own feature gat
 test('Dashboard exposes Grading only with the pilot flag', async (t) => {
   readSession = async () => ({ data: { session }, error: null });
   const enabled = await mount(t, '/dashboard', false, { gradingEnabled: true });
-  await click(enabled.querySelector('[aria-label="Mở menu điều hướng"]'));
   assert.ok(enabled.querySelector('a[href="/grading"]'));
   const disabled = await mount(t, '/dashboard', false, { gradingEnabled: false });
-  await click(disabled.querySelector('[aria-label="Mở menu điều hướng"]'));
   assert.equal(disabled.querySelector('a[href="/grading"]'), null);
 });
 
@@ -167,20 +165,25 @@ async function click(node) {
   await act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 0, preventDefault() {} }));
 }
 
-test('PR128: create route has one main landmark and library drawer closes via explicit button or Escape', async t => {
+test('create has one main landmark and the shared mobile menu closes and restores focus', async (t) => {
   readSession = async () => ({ data: { session }, error: null });
   const create = await mount(t, '/session/new/stage1');
-  assert.equal(create.querySelectorAll('main').length, 1, 'Create form must not nest a main inside the shell');
-  const library = await mount(t, '/dashboard');
+  assert.equal(create.querySelectorAll('main').length, 1);
+  const library = await mount(t, '/dashboard/drafts');
   const menu = library.querySelector('button[aria-label="Mở menu điều hướng"]');
+  const dialog = library.querySelector('dialog');
+  // The lightweight DOM harness does not implement the native dialog methods.
+  dialog.showModal = () => dialog.setAttribute('open', '');
+  dialog.close = () => {
+    dialog.removeAttribute('open');
+    dialog.dispatchEvent({ type: 'close', bubbles: false });
+  };
   await click(menu);
-  const scrim = library.querySelector('.library-drawer-scrim');
-  assert.equal(scrim.getAttribute('type'), 'button');
-  await click(scrim);
-  assert.equal(library.querySelector('.library-drawer'), null);
-  await click(menu);
-  await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault() {} }));
-  assert.equal(library.querySelector('.library-drawer'), null);
+  assert.equal(menu.getAttribute('aria-expanded'), 'true');
+  assert.equal(dialog.querySelector('[aria-current="page"]').textContent, 'Đề đang thực hiện');
+  await click(dialog.querySelector('button[aria-label="Đóng menu"]'));
+  assert.equal(menu.getAttribute('aria-expanded'), 'false');
+  assert.equal(document.activeElement, menu);
 });
 
 function ticketEnvironment(t, navigation = 'navigate') {
@@ -218,7 +221,8 @@ test('explicit pointer OAuth keeps its intent through profile_pending and replac
   assert.equal(requests.some((request) => request.url === '/sessions'), false);
   await act(async () => pendingProfile.resolve(profile));
   assert.equal(container.querySelector('output').textContent, '/dashboard');
-  assert.equal(host, container.querySelector('main'), 'the paper shell survives the protected route boundary');
+  assert.ok(container.querySelector('header').querySelector('nav[aria-label="Điều hướng chính"]'));
+  assert.equal(host, container.querySelector('main'));
   assert.equal(host.getAttribute('data-entry-motion'), 'true');
   assert.equal(peekLibraryLogin(), null);
   assert.equal(container.querySelectorAll('main').length, 1);

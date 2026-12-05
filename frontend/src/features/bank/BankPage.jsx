@@ -176,6 +176,13 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
   const viewed = viewSource === 'original' ? detail.original : detail.versions.find((v) => v.version_id === viewSource);
   const rounds = detail.rounds ?? [];
   const numberBySession = new Map(rounds.map((round) => [round.session_id, round.round_number]));
+  const versionOptions = detail.versions.map((version) => {
+    const round = numberBySession.get(version.session_id);
+    const label = `Mã đề ${version.public_version_code}`;
+    return <option key={version.version_id} value={version.version_id}>
+      {round == null ? label : `${label} · Lượt ${round}`}
+    </option>;
+  });
   return <>
     <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold break-words">{detail.display_name}</h2>
     <p>{new Date(detail.created_at).toLocaleString('vi-VN')}</p>
@@ -199,29 +206,31 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
     </form>
     {uncertain && <p role="alert">Cần tải lại để xác minh tên/tag đã lưu trước khi sửa tiếp. <button className={buttonClass} onClick={reload}>Đọc lại bộ đề</button></p>}
     <h3 className="text-xl font-bold">Các lượt đã lưu</h3>
-    {rounds.map(({ session_id: sessionId, round_number: number, created_at: created, versions }) => <section key={sessionId} className="space-y-2 rounded-lg border border-line p-3">
-      <h4 className="font-bold">Lượt tạo đề {number}</h4>
-      <time dateTime={created}>{new Date(created).toLocaleString('vi-VN')}</time>
-      <p>{versions.length} mã đề · {versions.map(({ code, question_count: count }) => `${code} (${count} câu)`).join(', ')}</p>
-      <div className="flex flex-wrap gap-4">
-        <a className="text-highlight underline" href="#noi-dung-bo-de"
-          onClick={() => setViewSource(detail.versions.find((version) => version.session_id === sessionId)?.version_id ?? 'original')}>Xem lại</a>
-        {exportEnabled && <Link className="text-highlight underline" to={exportPath(sessionId)}
-          state={{ bankItemId: detail.bank_item_id, bankSearch }}>Xuất tài liệu</Link>}
-        {gradingEnabled && <Link className="text-highlight underline" to={gradingPath(sessionId)}
-          state={{ bankItemId: detail.bank_item_id, bankSearch }}>Chấm bài</Link>}
-      </div>
-    </section>)}
+    {rounds.map(({ session_id: sessionId, round_number: number, created_at: created, versions }) => {
+      const firstVersion = detail.versions.find((version) => version.session_id === sessionId);
+      return <section key={sessionId} className="space-y-2 rounded-lg border border-line p-3">
+        <h4 className="font-bold">Lượt tạo đề {number}</h4>
+        <time dateTime={created}>{new Date(created).toLocaleString('vi-VN')}</time>
+        <p>{versions.length} mã đề · {versions.map(({ code, question_count: count }) => `${code} (${count} câu)`).join(', ')}</p>
+        <div className="flex flex-wrap gap-4">
+          {firstVersion ? <a className="text-highlight underline" href="#noi-dung-bo-de"
+            onClick={() => setViewSource(firstVersion.version_id)}>Xem lại</a> : <span>Chưa có mã đề để xem</span>}
+          {exportEnabled && <Link className="text-highlight underline" to={exportPath(sessionId)}
+            state={{ bankItemId: detail.bank_item_id, bankSearch }}>Xuất tài liệu</Link>}
+          {gradingEnabled && <Link className="text-highlight underline" to={gradingPath(sessionId)}
+            state={{ bankItemId: detail.bank_item_id, bankSearch }}>Chấm bài</Link>}
+        </div>
+      </section>;
+    })}
     <h3 id="noi-dung-bo-de" className="text-xl font-bold">Nội dung bộ đề</h3>
     <label>Mã đề cần xem<select className={inputClass} value={viewSource} onChange={(e) => setViewSource(e.target.value)}>
       <option value="original">Đề gốc</option>
-      {detail.versions.map((version) =>
-        <option key={version.version_id} value={version.version_id}>Mã đề {version.public_version_code}</option>)}
+      {versionOptions}
     </select></label>
     <label>Nguồn tái sử dụng<select className={inputClass} disabled={busy || !!reuseAttempt.current}
       value={source} onChange={(e) => setSource(e.target.value)}>
-      <option value="original">Đề gốc</option>{detail.versions.map((v) =>
-        <option key={v.version_id} value={v.version_id}>Mã {v.public_version_code}{numberBySession.has(v.session_id) ? ` · Lượt ${numberBySession.get(v.session_id)}` : ''}</option>)}
+      <option value="original">Đề gốc</option>
+      {versionOptions}
       {source !== 'original' && !chosen && <option value={source}>Nguồn của yêu cầu đang kiểm tra</option>}
     </select></label>
     <div className="space-y-3 border border-line p-3 [&_.katex-display]:overflow-x-auto" aria-label="Nội dung nguồn">

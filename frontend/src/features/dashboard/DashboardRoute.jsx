@@ -11,8 +11,6 @@ import CloneSessionModal from './CloneSessionModal.jsx';
 import DeleteSessionModal from './DeleteSessionModal.jsx';
 import { canDeleteSession } from './DashboardSessionCard.jsx';
 import { cloneSessionForDashboard } from './cloneSessionForDashboard.js';
-import { getSupabase } from '../../services/supabase.js';
-import LibraryHeader from './LibraryHeader.jsx';
 import { createSessionEntryController } from '../stage1-ingestion/sessionEntry.js';
 import { isSourceRoutePath } from '../entry/sourceArrivalIntent.js';
 import '../../styles/library.css';
@@ -24,7 +22,7 @@ const deleteConflicts = {
   ERR_REVIEW_OPERATION_ACTIVE: 'Đang có thao tác duyệt câu, chưa thể xóa.',
 };
 
-export default function DashboardRoute({ drafts = false, bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true', gradingEnabled = false } = {}) {
+export default function DashboardRoute({ drafts = false, bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' } = {}) {
   const [params] = useSearchParams();
   const accountKey = useAuthStore(
     (state) => `${state.user?.id ?? ''}:${state.sessionVersion}`,
@@ -34,20 +32,16 @@ export default function DashboardRoute({ drafts = false, bankEnabled = import.me
     return <Navigate to={bankPath(params.get('bank_item_id'))} replace />;
   }
   return <DashboardContent key={`${accountKey}:${bankEnabled}:${drafts}`} accountKey={accountKey}
-    drafts={drafts} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />;
+    drafts={drafts} bankEnabled={bankEnabled} />;
 }
 
-function DashboardContent({ accountKey, drafts, bankEnabled, gradingEnabled }) {
+function DashboardContent({ accountKey, drafts, bankEnabled }) {
   const navigate = useNavigate();
   const entry = useOutletContext();
   const entryRef = useRef(entry);
   entryRef.current = entry;
   const [notice, setNotice] = useState('');
   const user = useAuthStore((state) => state.user);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState('');
-  const session = useAuthStore((state) => state.session);
-  const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const [pageInfo, setPageInfo] = useState(null);
   const [params, setParams] = useSearchParams();
   const page = drafts ? Math.min(1000000, Math.max(1, Number.parseInt(params.get('page'), 10) || 1)) : 1;
@@ -196,42 +190,6 @@ function DashboardContent({ accountKey, drafts, bankEnabled, gradingEnabled }) {
     setRefreshKey((value) => value + 1);
   }
 
-  const displayName = user?.name?.trim() || user?.email || 'Tài khoản';
-
-  const metadata =
-    user?.id && session?.user?.id === user.id
-      ? session.user.user_metadata
-      : null;
-
-  const avatarUrl = [metadata?.avatar_url, metadata?.picture].find(
-    (value) =>
-      typeof value === 'string' &&
-      value.trim().startsWith('https://'),
-  )?.trim() || '';
-
-  async function handleSignOut() {
-    if (isSigningOut) return;
-
-    opener.cancel();
-    creator.cancel();
-    entryRef.current?.cancelSourceWarmup?.();
-    setIsSigningOut(true);
-    setSignOutError('');
-    setNotice('');
-
-    try {
-      const { error } = await getSupabase().auth.signOut({
-        scope: 'local',
-      });
-
-      if (error) throw error;
-    } catch {
-      setSignOutError('Không thể đăng xuất. Vui lòng thử lại.');
-    } finally {
-      setIsSigningOut(false);
-    }
-  }
-
   function handleCreate(event) {
     if (creating || creation.createUncertain) return;
     opener.cancel();
@@ -377,9 +335,6 @@ function DashboardContent({ accountKey, drafts, bankEnabled, gradingEnabled }) {
   </nav> : null;
 
   return <div className="library-route paper-ui">
-    <LibraryHeader displayName={displayName} avatarUrl={avatarUrl} avatarKey={`${user?.id}:${sessionVersion}:${avatarUrl}`}
-      onSignOut={handleSignOut}
-      isSigningOut={isSigningOut} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />
     <DashboardPage key={refreshKey} loadSessions={loadSessions}
       drafts={drafts} draftsOnly={drafts && bankEnabled} query={query} renameStore={renameStore}
       onQueryChange={(value) => setParams((previous) => {
@@ -411,8 +366,6 @@ function DashboardContent({ accountKey, drafts, bankEnabled, gradingEnabled }) {
         if (deleteRequest.current || deletion?.session.id === selected.id) return;
         handleCancelOpen(); setNotice(''); setCloningSession(selected);
       } : undefined}>
-      {signOutError && <p role="alert" className="library-notice library-error">{signOutError}</p>}
-      {isSigningOut && <p role="status" className="library-notice">Đang đăng xuất…</p>}
       {notice && <p role="status" className="library-notice">{notice}</p>}
       {creating && <div className="library-notice library-opening">
         <Loader2 size={16} aria-hidden="true" /><p role="status">Đang khởi tạo phiên mới…</p>

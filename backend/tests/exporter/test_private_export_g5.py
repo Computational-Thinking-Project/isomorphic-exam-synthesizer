@@ -348,16 +348,14 @@ def test_http_g5_legacy_default_returns_null_effective_config(monkeypatch):
         assert body["effective_config"] is None
 
 
-def test_omr_rejects_non_three_digit_exam_codes(g5, monkeypatch):
+def test_omr_exports_non_numeric_legacy_exam_codes(g5, monkeypatch):
     monkeypatch.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", True)
     service, _, source, _, _, (sid, uid) = g5
-    bad_versions = tuple(v.model_copy(update={"code": "A" + v.code}) for v in source.snapshot.versions)
-    bad_snapshot = source.snapshot.model_copy(update={"versions": bad_versions})
-    service.source_loader.return_value = ExportSource(RoundKind.EXT, bad_snapshot, source.bank)
+    legacy_versions = tuple(v.model_copy(update={"code": "A" + v.code}) for v in source.snapshot.versions)
+    legacy_snapshot = source.snapshot.model_copy(update={"versions": legacy_versions})
+    service.source_loader.return_value = ExportSource(RoundKind.LEGACY, legacy_snapshot, source.bank)
     omr_cfg = parse_export_config({"answer_sheet": "omr_bubbles", "formats": ["pdf"]})
-    with pytest.raises(ExportFailure) as err:
-        service.export(sid, uid, omr_cfg)
-    assert (err.value.code, err.value.http_status) == ("ERR_EXPORT_OMR_UNAVAILABLE", 422)
+    assert service.export(sid, uid, omr_cfg).identity.identity_kind == "configured"
 
 
 def test_two_configured_packages_are_managed_independently(g5):

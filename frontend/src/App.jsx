@@ -16,7 +16,7 @@ import BankRoute from './features/bank/BankRoute.jsx';
 import StatisticsPage from './features/statistics/StatisticsPage.jsx';
 import SettingsPage from './features/settings/SettingsPage.jsx';
 import HelpPage from './features/help/HelpPage.jsx';
-import WorkspaceHeader from './features/dashboard/WorkspaceHeader.jsx';
+import ApplicationShell from './features/dashboard/ApplicationShell.jsx';
 import Stage1Route from './features/stage1-ingestion/Stage1Route.jsx';
 import Stage2ConfigPage from './features/stage2-config/Stage2ConfigPage.jsx';
 import {
@@ -62,7 +62,8 @@ export function AppRoutes({
 
 function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
   const path = useLocation().pathname;
-  const isEntry = ['/', '/login', '/dashboard', DRAFTS_ROUTE].includes(path)
+  const isLibrary = path === '/dashboard' || path === DRAFTS_ROUTE;
+  const isEntry = ['/', '/login'].includes(path)
     || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
   const [authMessage, setAuthMessage] = useState(null);
   const [authAttempt, setAuthAttempt] = useState(0);
@@ -163,7 +164,7 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
   }, [authAttempt, setChecking, setSession]);
 
   return (
-    <div className={isEntry ? 'entry-route-frame' : undefined}>
+    <div className={isLibrary ? 'entry-route-frame entry-route-frame-library' : isEntry ? 'entry-route-frame' : undefined}>
       {authMessage && (
         <div
           role={authMessage.kind === 'error' ? 'alert' : 'status'}
@@ -188,35 +189,37 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
       )}
 
       <Routes>
-        <Route path="/help" element={<HelpPage workspaceHeader={authenticated
-          ? <WorkspaceHeader bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} /> : null} />} />
         <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
           <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
           <Route path="/login" element={<LoginPage profileState={profileState} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
           <Route element={<ProtectedRoute profileState={profileState} />}>
-            <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
-            <Route path={DRAFTS_ROUTE} element={<DashboardRoute drafts bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
+            <Route element={<ApplicationShell bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />}>
+              <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} />} />
+              <Route path={DRAFTS_ROUTE} element={<DashboardRoute drafts bankEnabled={bankEnabled} />} />
+            </Route>
             <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
             <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
           </Route>
         </Route>
 
         <Route element={<ProtectedRoute profileState={profileState} />}>
-          {bankEnabled && <Route path={BANK_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
-          {bankEnabled && <Route path={BANK_DETAIL_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
-          <Route path="/statistics" element={<StatisticsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route element={<ApplicationShell bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />}>
+            {bankEnabled && <Route path={BANK_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
+            {bankEnabled && <Route path={BANK_DETAIL_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
+            <Route path="/statistics" element={<StatisticsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            {gradingEnabled && <Route path={GRADING_INDEX_ROUTE} element={<GradingIndexPage bankEnabled={bankEnabled} />} />}
+            {authenticated && <Route path="/help" element={<HelpPage insideShell />} />}
+          </Route>
           <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
           <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
             ? <ExtFinalizePage bankEnabled={bankEnabled} exportEnabled={exportEnabled} />
             : <Stage3PreviewPage exportEnabled={exportEnabled} />} />
           <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
-          {gradingEnabled && <>
-            <Route path={GRADING_INDEX_ROUTE} element={<GradingIndexPage bankEnabled={bankEnabled} />} />
-            <Route path={GRADING_ROUTE} element={<GradingPage />} />
-          </>}
+          {gradingEnabled && <Route path={GRADING_ROUTE} element={<GradingPage />} />}
         </Route>
 
+        {!authenticated && <Route path="/help" element={<HelpPage />} />}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </div>

@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { bankPath, gradingPath } from '../../sessionPaths.js';
 import { listWorkspace, workspaceListError } from '../../services/workspaceLists.js';
 import { useAuthStore } from '../auth/authStore.js';
-import WorkspaceHeader from '../dashboard/WorkspaceHeader.jsx';
 
 const statuses = {
   all: 'Tất cả',
@@ -15,8 +14,7 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeSt
 
 export default function GradingIndexPage({ bankEnabled }) {
   const accountVersion = useAuthStore((state) => state.sessionVersion);
-  return <div className="paper-ui min-h-screen bg-canvas">
-    <WorkspaceHeader bankEnabled={bankEnabled} gradingEnabled />
+  return <div className="paper-ui bg-canvas">
     <GradingIndex key={accountVersion} bankEnabled={bankEnabled} />
   </div>;
 }

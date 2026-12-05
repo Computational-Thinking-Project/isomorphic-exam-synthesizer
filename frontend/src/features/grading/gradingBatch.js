@@ -10,8 +10,11 @@ export const markStatuses = {
 export function supportsPdfGrading(versions) {
   if (!versions?.length) return false;
   const count = versions[0].question_count;
+  const omrCodes = versions.map(({ code, omr_code }) => omr_code ?? code);
   return Number.isInteger(count) && count >= 1 && count <= 20
-    && versions.every(({ code, question_count }) => /^[0-9]{3}$/.test(code) && question_count === count);
+    && omrCodes.every((code) => typeof code === 'string' && /^[0-9]{3}$/.test(code))
+    && new Set(omrCodes).size === versions.length
+    && versions.every(({ question_count }) => question_count === count);
 }
 
 export function pdfPageIssues(page, versions) {

@@ -16,6 +16,7 @@ const { api } = await import('../../services/api.js');
 const { normalStatisticsFixture } = await import('../../../dev-mocks/statistics.js');
 const { default: ProtectedRoute } = await import('../auth/ProtectedRoute.jsx');
 const { default: StatisticsPage } = await import('./StatisticsPage.jsx');
+const { default: ApplicationShell } = await import('../dashboard/ApplicationShell.jsx');
 const { default: DashboardRoute } = await import('../dashboard/DashboardRoute.jsx');
 const h = React.createElement;
 const originalAdapter = api.defaults.adapter;
@@ -55,8 +56,10 @@ async function mount(path = '/statistics') {
     h(Routes, null,
       h(Route, { path: '/login', element: h('h1', null, 'Đăng nhập') }),
       h(Route, { element: h(ProtectedRoute) },
-        h(Route, { path: '/statistics', element: h(StatisticsPage) }),
-        h(Route, { path: '/dashboard', element: h(DashboardRoute) }),
+        h(Route, { element: h(ApplicationShell) },
+          h(Route, { path: '/statistics', element: h(StatisticsPage) }),
+          h(Route, { path: '/dashboard', element: h(DashboardRoute) }),
+        ),
       ),
     ),
   )));
@@ -105,7 +108,8 @@ test('reports loading, retries a failure, and shows real zeros for an empty acco
   await act(async () => rejectRequest(new Error('Network offline')));
   assert.match(container.querySelector('[role="alert"]').textContent, /Không tải được/);
   api.defaults.adapter = async (config) => response(config, empty);
-  await act(async () => container.querySelector('button').dispatchEvent({ type: 'click', bubbles: true }));
+  const retry = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'Thử lại');
+  await act(async () => retry.dispatchEvent({ type: 'click', bubbles: true }));
   assert.match(container.textContent, /Bạn chưa có lượt tạo đề nào/);
   assert.deepEqual(Array.from(container.querySelectorAll('dd'), (item) => item.textContent), Array(4).fill('0lượt tạo đề'));
 });
@@ -131,7 +135,6 @@ test('offers a Dashboard entry and gates direct signed-out visits', async () => 
     return response(config, { items: [], total: 0, page: 1, page_size: 20 });
   };
   await mount('/dashboard');
-  await act(async () => container.querySelector('button[aria-label="Mở menu điều hướng"]').click());
   const entry = Array.from(container.querySelectorAll('a')).find((link) => link.getAttribute('href') === '/statistics');
   assert.equal(entry?.textContent, 'Thống kê');
 
@@ -165,9 +168,9 @@ test('satisfies a11y tap targets, renders static freshness label, and verifies n
   assert.doesNotMatch(container.textContent, /ĐỒNG BỘ TRỰC TIẾP/);
   assert.doesNotMatch(container.textContent, /PDF\/Word/);
 
-  // Back link has min-h-[44px] and focus ring
-  const backLink = container.querySelector('a[href="/dashboard"]');
-  assert.ok(backLink.getAttribute('class').includes('min-h-[44px]'));
+  // Workspace navigation provides a 44px target and visible focus.
+  const backLink = container.querySelector('nav').querySelector('a[href="/dashboard"]');
+  assert.ok(backLink.getAttribute('class').includes('min-h-11'));
   assert.ok(backLink.getAttribute('class').includes('focus-visible:ring-2'));
 
   // Incident banner is shown because failed === 1 in normalStatisticsFixture
@@ -182,7 +185,7 @@ test('empty account provides onboarding guidance and accessible dashboard link',
   assert.match(container.textContent, /Chưa có dữ liệu thống kê/);
 
   const dashboardLinks = Array.from(container.querySelectorAll('a[href="/dashboard"]'));
-  assert.ok(dashboardLinks.length >= 2, 'Should have header back link and empty state call-to-action');
+  assert.ok(dashboardLinks.length >= 2, 'Should have workspace navigation and empty state call-to-action');
   const onboardingLink = dashboardLinks.find((link) => link.textContent.includes('Về Tổng quan'));
   assert.ok(onboardingLink);
   assert.ok(onboardingLink.getAttribute('class').includes('min-h-[44px]'));
@@ -284,8 +287,8 @@ test('preserves WCAG semantic landmarks, headings, and accessible descriptions',
   assert.ok(main, 'Must have <main> landmark');
 
   // Navigation landmark with aria-label
-  const nav = container.querySelector('nav[aria-label="Điều hướng trang"]');
-  assert.ok(nav, 'Must have <nav aria-label="Điều hướng trang">');
+  const nav = container.querySelector('nav[aria-label="Điều hướng chính"]');
+  assert.ok(nav, 'Must have <nav aria-label="Điều hướng chính">');
 
   // Page H1 heading
   const h1 = container.querySelector('h1');

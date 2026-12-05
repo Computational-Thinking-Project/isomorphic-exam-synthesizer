@@ -166,7 +166,14 @@ function GradingView({ sessionId, customReadPdfBatch }) {
       });
       if (!controller.signal.aborted) {
         setSource({ file, revision: session.revision });
-        setBatch(next);
+        const publicCodeByOmrCode = new Map(session.versions.map(({ code, omr_code }) => [omr_code ?? code, code]));
+        setBatch({
+          ...next,
+          pages: next.pages.map((page) => ({
+            ...page,
+            exam_code: publicCodeByOmrCode.get(page.exam_code) ?? page.exam_code,
+          })),
+        });
       }
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause.message || 'Không đọc được PDF.');
@@ -327,7 +334,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
               <input type="file" accept=".pdf,application/pdf" onChange={importPdf} />
             </label>
           ) : (
-            <p>Phiếu OMR dùng mã đề gồm ba chữ số và cùng số câu trên mọi mã, từ 1 đến 20 câu.</p>
+            <p>Không thể đọc phiếu OMR với dữ liệu của lượt này. Hãy kiểm tra số câu và mã tô của các đề.</p>
           )}
           {progress && <><p role="status">{progress}</p>
             <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button></>}

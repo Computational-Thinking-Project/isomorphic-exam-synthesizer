@@ -361,7 +361,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   ]);
 
   const showEntryPaper = !restoring && mode !== 'library' && mode !== 'source' && mode !== 'source-new' && mode !== 'config' && paperState !== 'hidden';
-  const showBrandLogo = mode === 'hero' || mode === 'login' || mode === 'library';
+  const showBrandLogo = mode === 'hero' || mode === 'login';
   const entryMoving = moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival';
 
   return (
@@ -448,11 +448,11 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
         {showBrandLogo && (
           <Link
             ref={logoRef}
-            to={mode === 'library' ? '/dashboard' : '/'}
+            to="/"
             replace={mode === 'hero'}
             onClick={(event) => prepareNavigation(event, '/')}
             className="entry-brand"
-            aria-label={mode === 'library' ? 'Tổng quan Exam Mirror' : 'Trang giới thiệu Exam Mirror'}
+            aria-label="Trang giới thiệu Exam Mirror"
           >
             {logoFailed ? <span>Exam Mirror</span> : (
               <img src={entryAssets.logo} alt="Exam Mirror" draggable="false" onError={() => setLogoFailed(true)} />

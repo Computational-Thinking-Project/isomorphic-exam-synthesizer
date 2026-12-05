@@ -2,7 +2,7 @@
 
 from .bundle_builder import build_bundle
 from .bundle_models import ApprovedExportSnapshot, BundleArtifact, revalidate_snapshot
-from .omr_sheet import render_omr_document
+from .omr_sheet import omr_code_mapping, render_omr_document
 from .print_layout import ExamMetadata, ExportConfig
 from .typst_compiler import TypstCompiler, generate_pdf_filename
 
@@ -87,6 +87,7 @@ def build_compiled_bundle(
                 omr_source = render_omr_document(
                     title=snapshot.title,
                     question_count=len(snapshot.versions[0].questions),
+                    code_mapping=omr_code_mapping(version.code for version in snapshot.versions),
                 )
                 pdfs["omr_sheet.pdf"] = compiler.compile_document(omr_source, "omr_sheet.pdf")
     return build_bundle(snapshot, pdfs, config=config)

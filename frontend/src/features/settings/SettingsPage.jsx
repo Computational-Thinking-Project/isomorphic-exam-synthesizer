@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import BrandLogo from '../../components/BrandLogo.jsx';
 import { useAuthStore } from '../auth/authStore.js';
+import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
 import UserAvatar from '../auth/UserAvatar.jsx';
 import ExamMetadataForm from './ExamMetadataForm.jsx';
 import { examSettingsClient } from '../../services/examSettingsService.js';
@@ -27,29 +25,6 @@ function profileValue(value) {
 function formatJoinDate(value) {
   const time = Date.parse(profileValue(value));
   return Number.isFinite(time) ? joinDateFormat.format(time) : MISSING;
-}
-
-function googleAvatarUrl(profileId, authUser) {
-  if (authUser?.id !== profileId) return '';
-  const { avatar_url: avatar, picture } = authUser.user_metadata ?? {};
-
-  for (const candidate of [avatar, picture]) {
-    if (typeof candidate !== 'string' || !candidate.trim()) continue;
-    try {
-      const url = new URL(candidate);
-      if (
-        url.protocol === 'https:' &&
-        /^(?:lh[0-9]+\.)?googleusercontent\.com$/.test(url.hostname) &&
-        !url.username && !url.password && !url.port
-      ) {
-        return url.href;
-      }
-    } catch {
-      // Try the next metadata field before falling back to initials.
-    }
-  }
-
-  return '';
 }
 
 function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) {
@@ -83,25 +58,8 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
   }
 
   return (
-    <div className="paper-ui min-h-screen bg-canvas text-ink">
-      <header className="border-b border-line bg-surface shadow-soft">
-        <div className="mx-auto flex max-w-[1160px] items-center justify-between gap-3 px-4 py-3 sm:px-8">
-          <BrandLogo size="sm" />
-          <div className="flex min-w-0 items-center gap-2.5">
-            <UserAvatar key={avatar} src={avatar} name={displayName} />
-            <span className="hidden truncate text-xs font-bold text-strong sm:block">{displayName}</span>
-          </div>
-        </div>
-      </header>
-
+    <div className="paper-ui bg-canvas text-ink">
       <main className="mx-auto max-w-[1160px] px-4 pb-10 pt-5 sm:px-8 sm:pt-8">
-        <Link
-          to="/dashboard"
-          className="inline-flex items-center gap-2 rounded-md text-sm font-semibold text-highlight hover:underline"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Về Tổng quan
-        </Link>
         <h1 className="mb-6 mt-3 text-3xl font-extrabold tracking-tight text-strong sm:mb-8 sm:mt-5 sm:text-4xl">
           Cài đặt
         </h1>

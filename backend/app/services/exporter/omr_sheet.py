@@ -18,7 +18,10 @@ the candidate fills in the exam code.
 printed, filled and scanned sheet is recorded under I-EXT-04.
 """
 
+import re
 from typing import Any, Iterable, Mapping
+
+_OMR_DIGITS = re.compile(r"[0-9]{3}")
 
 OMR_TEMPLATE_VERSION = "ext03-omr-a4-v2"
 PAGE_MM = (210.0, 297.0)
@@ -47,6 +50,17 @@ _ANSWER_TOP = 160.0
 _ANSWER_ROW = 9.0
 _CHOICE_PITCH = 8.0
 _ANSWER_COLUMNS = (46.0, 136.0)  # x of choice A in column 1 (q 1-10) and 2 (q 11-20)
+
+
+def omr_code_mapping(codes: Iterable[str]) -> dict[str, str]:
+    """Assign bubble codes within one round, preserving every numeric public code."""
+    ordered = sorted(codes)
+    mapping = {code: code for code in ordered if _OMR_DIGITS.fullmatch(code)}
+    available = (f"{number:03d}" for number in range(1000) if f"{number:03d}" not in mapping)
+    for code in ordered:
+        if code not in mapping:
+            mapping[code] = next(available)
+    return mapping
 
 
 def _digit_grid(left: float, digits: int) -> list[list[dict[str, Any]]]:
@@ -143,6 +157,7 @@ def render_omr_sheet(
     title: str,
     question_count: int,
     fills: Mapping[str, Any] | None = None,
+    code_mapping: Mapping[str, str] | None = None,
 ) -> str:
     """One A4 page of Typst: markers, student ID, exam code and answer bubbles.
 
@@ -210,7 +225,13 @@ def render_omr_sheet(
                 parts.append(_bubble(bx, by, bubble["value"], chosen))
 
     digit_field("student_id", "SỐ BÁO DANH", STUDENT_ID_DIGITS)
-    digit_field("exam_code", "MÃ ĐỀ", EXAM_CODE_DIGITS)
+    aliases = [(code, digits) for code, digits in (code_mapping or {}).items() if code != digits]
+    digit_field("exam_code", "MÃ TÔ" if aliases else "MÃ ĐỀ", EXAM_CODE_DIGITS)
+    if aliases:
+        parts.append(_label(158, 57, "Mã đề → Mã tô", width=64, size="9pt"))
+        parts.append(_label(158, 64, "Mã khác: tô theo mã in trên đề", width=64, size="8pt"))
+        for index, (code, digits) in enumerate(aliases):
+            parts.append(_label(158, 74 + 7 * index, _escape(f"{code} → {digits}"), width=64, size="8pt"))
 
     answer_fills = _filled(fills, "answers") or {}
     for column_index, x0 in enumerate(_ANSWER_COLUMNS):
@@ -254,13 +275,14 @@ def render_omr_document(
     title: str,
     question_count: int,
     fills: Mapping[str, Any] | None = None,
+    code_mapping: Mapping[str, str] | None = None,
 ) -> str:
     """Standalone Typst document of exactly one sheet, shared by every exam code."""
     string = title.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
     return (
         f'#set document(title: "{string}", author: "Isomorphic Exam Synthesizer")\n'
         '#set text(font: ("Liberation Serif", "Times New Roman", "DejaVu Serif"), lang: "vi")\n'
-        + render_omr_sheet(title=title, question_count=question_count, fills=fills)
+        + render_omr_sheet(title=title, question_count=question_count, fills=fills, code_mapping=code_mapping)
     )
 
 
