@@ -357,3 +357,137 @@ test('CSV exports 100 or 98 data rows and rejects all-invalid and misaligned res
   const mismatched = pages.map(({ page }) => ({ page: page + 1, correct_count: 1, issues: [] }));
   assert.equal(gradingCsv(pages, { can_export: true, pages: mismatched }), null);
 });
+
+test('F144-25: failed sign-out during grading preserves recognized batch and retries without rescanning', async (t) => {
+  let reads = 0;
+  let posts = 0;
+  let currentRevision = 'rev-a';
+  let abortSeen = false;
+  const batch = parseGradingBatch(fixture);
+  batch.pages[0].exam_code = '101';
+  batch.pages[1].exam_code = '101';
+
+  const harness = await withGradingHarness(t, {
+    initialPath: '/session/session-1/grading',
+    readPdfBatch: async () => {
+      reads += 1;
+      return batch;
+    },
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        return {
+          status: 200, headers: {}, config,
+          data: { items: [{ session_id: 'session-1', display_name: 'Đề A', round_number: 1, created_at: '2026-12-01T00:00:00Z' }], total: 1, page: 1, page_size: 20 },
+        };
+      }
+      if (config.method === 'get') {
+        return {
+          status: 200, headers: {}, config,
+          data: { title: 'Đề A', revision: currentRevision, versions: [{ code: '101', question_count: 4 }] },
+        };
+      }
+      posts += 1;
+      if (posts === 1) {
+        return new Promise((_resolve, reject) => {
+          config.signal?.addEventListener('abort', () => {
+            abortSeen = true;
+            reject(new DOMException('Aborted', 'AbortError'));
+          }, { once: true });
+        });
+      }
+      return {
+        status: 200, headers: {}, config,
+        data: { revision: currentRevision, can_export: true, pages: [{ page: 1, correct_count: 4, issues: [] }, { page: 2, correct_count: 2, issues: [] }] },
+      };
+    },
+  });
+
+  await act(async () => {
+    const file = harness.fileInput();
+    file.files = [{ name: 'sheets.pdf', size: 256 }];
+    file.dispatchEvent({ type: 'change', bubbles: true });
+  });
+  assert.equal(reads, 1);
+  assert.equal(posts, 1);
+
+  await act(async () => {
+    await useAuthStore.getState().signOut(async () => {
+      throw new Error('network error');
+    });
+  });
+  assert.equal(abortSeen, true);
+  assert.equal(useAuthStore.getState().signOutStatus, 'error');
+  assert.match(harness.container.textContent, /Đợt chấm bị gián đoạn\. Bạn có thể thử chấm lại mà không cần nạp lại PDF\./);
+  const retryButton = harness.button('Thử chấm lại');
+  assert.ok(retryButton);
+
+  await act(async () => {
+    retryButton.click();
+    retryButton.click();
+  });
+  assert.equal(reads, 1, 'Retry reuses the recognized batch without rerunning OpenCV');
+  assert.equal(posts, 2, 'Duplicate clicks do not send duplicate POST requests');
+  assert.match(harness.container.textContent, /Chấm thành công: 2/);
+  assert.equal(harness.button('Thử chấm lại'), undefined);
+});
+
+test('F144-25: retry rejects stale batch when revision changed and successful sign-out clears state', async (t) => {
+  let reads = 0;
+  let posts = 0;
+  let currentRevision = 'rev-a';
+  const batch = parseGradingBatch(fixture);
+  batch.pages[0].exam_code = '101';
+  batch.pages[1].exam_code = '101';
+
+  const harness = await withGradingHarness(t, {
+    initialPath: '/session/session-1/grading',
+    readPdfBatch: async () => {
+      reads += 1;
+      return batch;
+    },
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        return {
+          status: 200, headers: {}, config,
+          data: { items: [{ session_id: 'session-1', display_name: 'Đề A', round_number: 1, created_at: '2026-12-01T00:00:00Z' }], total: 1, page: 1, page_size: 20 },
+        };
+      }
+      if (config.method === 'get') {
+        return {
+          status: 200, headers: {}, config,
+          data: { title: 'Đề A', revision: currentRevision, versions: [{ code: '101', question_count: 4 }] },
+        };
+      }
+      posts += 1;
+      return new Promise((_resolve, reject) => {
+        config.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        }, { once: true });
+      });
+    },
+  });
+
+  await act(async () => {
+    const file = harness.fileInput();
+    file.files = [{ name: 'sheets.pdf', size: 256 }];
+    file.dispatchEvent({ type: 'change', bubbles: true });
+  });
+  await act(async () => {
+    await useAuthStore.getState().signOut(async () => {
+      throw new Error('signout failed');
+    });
+  });
+
+  currentRevision = 'rev-b';
+  await act(async () => harness.button('Thử chấm lại').click());
+  assert.equal(posts, 1, 'Revision change blocks resending stale batch');
+  assert.match(harness.container.textContent, /Thông tin lượt đã đổi/);
+  assert.ok(harness.button('Tải lại thông tin lượt'));
+  assert.equal(harness.button('Thử chấm lại'), undefined);
+
+  await act(async () => {
+    useAuthStore.getState().setSession(null);
+  });
+  assert.equal(harness.button('Đợt mới'), undefined);
+  assert.equal(reads, 1);
+});

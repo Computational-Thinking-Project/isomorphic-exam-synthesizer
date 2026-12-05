@@ -29,10 +29,12 @@ function downloadCsv(csv) {
 export default function GradingPage({ readPdfBatch: customReadPdfBatch } = {}) {
   const { sessionId } = useParams();
   const accountVersion = useAuthStore((state) => state.sessionVersion);
-  return <GradingView key={`${accountVersion}:${sessionId}`} sessionId={sessionId} customReadPdfBatch={customReadPdfBatch} />;
+  const isSigningOut = useAuthStore((state) => state.signOutStatus === 'pending');
+  return <GradingView key={`${accountVersion}:${sessionId}`} sessionId={sessionId}
+    customReadPdfBatch={customReadPdfBatch} isSigningOut={isSigningOut} />;
 }
 
-function GradingView({ sessionId, customReadPdfBatch }) {
+function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
   const endpoint = `/sessions/${encodeURIComponent(sessionId)}/grading`;
   const [session, setSession] = useState(null);
   const [round, setRound] = useState(null);
@@ -45,8 +47,10 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   const [busy, setBusy] = useState(false);
   const [checkingCsv, setCheckingCsv] = useState(false);
   const [csvDownloaded, setCsvDownloaded] = useState(false);
+  const [gradingInterrupted, setGradingInterrupted] = useState(false);
   const [error, setError] = useState('');
   const gradingRequest = useRef(null);
+  const gradingMode = useRef(null);
   const pdfRequest = useRef(null);
   const imageRequest = useRef(null);
   const imageUrl = useRef(null);
@@ -115,14 +119,22 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   }, []);
 
   useEffect(() => registerBeforeSignOut(() => {
+    const wasGrading = gradingRequest.current !== null && gradingMode.current === 'grade';
     pdfRequest.current?.abort();
     pdfRequest.current = null;
     gradingRequest.current?.abort();
     gradingRequest.current = null;
+    gradingMode.current = null;
     imageRequest.current?.abort();
     setProgress(null);
     setBusy(false);
     setCheckingCsv(false);
+    if (wasGrading) {
+      setResult(null);
+      setCsvDownloaded(false);
+      setGradingInterrupted(true);
+      setError('Đợt chấm bị gián đoạn. Bạn có thể thử chấm lại mà không cần nạp lại PDF.');
+    }
   }), []);
 
   useEffect(() => {
@@ -138,10 +150,12 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   function invalidateResult() {
     gradingRequest.current?.abort();
     gradingRequest.current = null;
+    gradingMode.current = null;
     setResult(null);
     setBusy(false);
     setCheckingCsv(false);
     setCsvDownloaded(false);
+    setGradingInterrupted(false);
     setError('');
   }
 
@@ -211,14 +225,19 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     }
     const controller = new AbortController();
     gradingRequest.current = controller;
+    gradingMode.current = 'grade';
     setResult(null);
     setCsvDownloaded(false);
+    setGradingInterrupted(false);
     setError('');
     setBusy(true);
     try {
       const { data } = await api.post(endpoint, payload, { signal: controller.signal });
       if (!controller.signal.aborted) {
         if (data?.revision !== revision) {
+          setBatch(null);
+          setSource(null);
+          releasePreview();
           setSession(null);
           setRound(null);
           setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
@@ -231,19 +250,62 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     } catch (cause) {
       if (!controller.signal.aborted) {
         if (cause.response?.data?.error_code === 'ERR_GRADING_REVISION_CHANGED') {
+          setBatch(null);
+          setSource(null);
+          releasePreview();
           setSession(null);
           setRound(null);
           setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
         } else {
-          setError('Chưa chấm được đợt. Kiểm tra kết nối rồi nạp lại PDF.');
+          setGradingInterrupted(true);
+          setError('Đợt chấm bị gián đoạn. Bạn có thể thử chấm lại mà không cần nạp lại PDF.');
         }
       }
     } finally {
       if (gradingRequest.current === controller) {
         gradingRequest.current = null;
+        gradingMode.current = null;
         setBusy(false);
       }
     }
+  }
+
+  async function retryGrade() {
+    if (isSignOutPending() || !isRoundReady || !batch || gradingRequest.current) return;
+    const controller = new AbortController();
+    gradingRequest.current = controller;
+    gradingMode.current = 'grade';
+    setError('');
+    setBusy(true);
+    let verifiedRevision = null;
+    try {
+      const { data } = await api.get(endpoint, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (data?.revision !== session.revision) {
+        setBatch(null);
+        setSource(null);
+        releasePreview();
+        setSession(null);
+        setRound(null);
+        setGradingInterrupted(false);
+        setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
+        return;
+      }
+      verifiedRevision = data.revision;
+    } catch {
+      if (!controller.signal.aborted) {
+        setGradingInterrupted(true);
+        setError('Đợt chấm bị gián đoạn. Bạn có thể thử chấm lại mà không cần nạp lại PDF.');
+      }
+      return;
+    } finally {
+      if (gradingRequest.current === controller) {
+        gradingRequest.current = null;
+        gradingMode.current = null;
+        if (verifiedRevision == null) setBusy(false);
+      }
+    }
+    await grade(batch, verifiedRevision);
   }
 
   const csv = isRoundReady && result?.revision === session?.revision ? gradingCsv(batch?.pages ?? [], result) : null;
@@ -252,6 +314,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     if (isSignOutPending() || !isRoundReady || !csv || gradingRequest.current) return;
     const controller = new AbortController();
     gradingRequest.current = controller;
+    gradingMode.current = 'csv';
     setCheckingCsv(true);
     setError('');
     try {
@@ -259,6 +322,9 @@ function GradingView({ sessionId, customReadPdfBatch }) {
       if (controller.signal.aborted) return;
       if (data?.revision !== result.revision) {
         invalidateResult();
+        setBatch(null);
+        setSource(null);
+        releasePreview();
         setSession(null);
         setRound(null);
         setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
@@ -271,6 +337,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     } finally {
       if (gradingRequest.current === controller) {
         gradingRequest.current = null;
+        gradingMode.current = null;
         setCheckingCsv(false);
       }
     }
@@ -322,6 +389,11 @@ function GradingView({ sessionId, customReadPdfBatch }) {
           {progress && <><p role="status">{progress}</p>
             <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button></>}
           {busy && <p role="status">Đang chấm các phiếu…</p>}
+          {gradingInterrupted && batch && !result && (
+            <button className={buttonClass} disabled={busy || checkingCsv || isSigningOut} onClick={retryGrade}>
+              Thử chấm lại
+            </button>
+          )}
           <button className={buttonClass} disabled={!csv || checkingCsv} onClick={exportCsv}>
             {checkingCsv ? 'Đang kiểm tra lượt…' : 'Xuất CSV'}
           </button>
