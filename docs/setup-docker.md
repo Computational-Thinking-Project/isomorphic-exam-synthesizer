@@ -285,24 +285,28 @@ login, persistence or Gemini generation.
 - OAuth callbacks must use the browser-visible host/port. Confirm callbacks and CORS
   with TV1/TV3/TV4 when enabling real authentication.
 
-Both Compose modes use the root `.env` backend flags for the corresponding
-browser features. Set flags to `true` or `false`; missing flags default to
-`false`. If updating an existing `.env`, keep its credentials and copy the
-needed settings from `.env.example` by hand:
+Both Compose modes and host `npm run dev` builds use the root `.env` defaults
+for integrated Exam Mirror features. By default in `.env.example`, `docker-compose*.yml`,
+`frontend/Dockerfile`, and `backend/app/core/config.py`, the integrated EXT features are
+enabled (`true`), except `VITE_EXT03_ANSWER_KEY_API_ENABLED=false`. Ensure DB migrations
+(`030`–`036`, including `033`–`036`) and the Private Export Storage bucket
+(`exam-export-bundles`) are ready on Supabase before running or deploying against a live
+environment. If updating an existing `.env`, keep its credentials and copy the needed
+settings from `.env.example` by hand:
 
 | Setting | Effect |
 | --- | --- |
-| `EXT04_REHEARSAL_ENABLED` | Enables EXT-04 finalize and bank in both services |
-| `PRIVATE_EXPORT_ENABLED` | Enables Private Export, including the MVP ZIP flow |
-| `EXT03_CONFIGURED_EXPORT_ENABLED` | Enables configured export with Private Export after migration 035 |
-| `EXT03_OMR_EXPORT_ENABLED` | Enables OMR sheet export when Private Export and configured export are both enabled |
-| `VITE_PDF_GRADING_PILOT` | Explicitly enables the browser grading pilot in either mode |
+| `LAZY_GENERATION_ENABLED` | Enables lazy generation window and concurrent early review (needs migrations `033`, `034`) |
+| `EXT04_REHEARSAL_ENABLED` | Enables EXT-04 Bank, Finalize, and workspace read models in backend (needs migrations `030`, `031`, `036`) |
+| `PRIVATE_EXPORT_ENABLED` | Enables Private Export (`VITE_PRIVATE_EXPORT_ENABLED` in frontend) |
+| `EXT03_CONFIGURED_EXPORT_ENABLED` | Enables configured G5 export with Private Export (needs migration `035`; `VITE_EXT03_CONFIGURED_EXPORT_ENABLED` in frontend) |
+| `EXT03_OMR_EXPORT_ENABLED` | Enables OMR sheet export when Private Export and configured export are enabled (`VITE_EXT03_OMR_EXPORT_ENABLED` in frontend) |
+| `VITE_EXT04_FINALIZE_ENABLED` / `VITE_EXT04_BANK_ENABLED` | Enables EXT-04 Finalize and Bank routes in frontend (falls back to `EXT04_REHEARSAL_ENABLED` in Compose) |
+| `VITE_PDF_GRADING_PILOT` | Enables the standalone PDF/OMR browser grading workspace (`/grading`) |
+| `VITE_EXT03_ANSWER_KEY_API_ENABLED` | Remains `false` until backend `GET /api/sessions/{session_id}/answer-key` is implemented |
 
-Replace old `VITE_EXT04_FINALIZE_ENABLED`, `VITE_EXT04_BANK_ENABLED`,
-`VITE_EXT03_CONFIGURED_EXPORT_ENABLED`, and `VITE_EXT03_OMR_EXPORT_ENABLED`
-entries with the backend flags above. Check for shell overrides before rebuilding.
-For MVP export, set `PRIVATE_EXPORT_ENABLED=true` and
-`EXT03_CONFIGURED_EXPORT_ENABLED=false`.
+Check for shell overrides before rebuilding. `./scripts/dev.ps1 test` explicitly passes
+`=false` overrides for isolated backend container unit tests where required.
 
 Private Export also requires the approved private bucket and Supabase credentials.
 Add `PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS=30` and

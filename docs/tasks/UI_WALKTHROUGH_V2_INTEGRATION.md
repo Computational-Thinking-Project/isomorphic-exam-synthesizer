@@ -1,5 +1,12 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## Cập nhật sau cutover Exam Mirror (PR #144 — 05/12/2026)
+
+Các mục checkpoint ngày 04/12/2026 bên dưới ghi nhận lịch sử tích hợp ban đầu. Kể từ PR #144 (tham chiếu [DEC-PR144-CUTOVER-01](../change_log.md#dec-pr144-cutover-01) và [exam-mirror-ia-cutover.md](../decisions/exam-mirror-ia-cutover.md)):
+- **Quy trình tạo đề chuẩn 4 bước** dùng chung `ExamFlowStepper` (`01 Nhập đề gốc`, `02 Cấu hình và sinh đề`, `03 Kiểm duyệt`, `04 Rà soát và phê duyệt`), thay cho nhãn `3 bước`, `3/4` hoặc `"Thư viện đề"` trong các checkpoint cũ.
+- **Thuật ngữ điều hướng:** đổi `"Thư viện đề"` sang `"Tổng quan"` (route `/dashboard` giữ nguyên).
+- **S05 → S06:** giữ nguyên auto-transition (`canLeaveS05` với gate `generated`) cho luồng sinh hoàn tất, đồng thời hỗ trợ **Lazy Early Review** cho phép mở kiểm duyệt sớm thủ công đối với bất kỳ biến thể nào đã được lưu trong backend snapshot.
+
 ## PR #139: plan xử lý review Duy — 04/12/2026
 
 Baseline đã push `686ffca`, PR mở vào dev. User giao code/commit theo
