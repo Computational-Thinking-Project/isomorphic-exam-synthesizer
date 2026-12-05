@@ -1,4 +1,10 @@
+import { isAuthApiError, isAuthSessionMissingError } from '@supabase/supabase-js';
 import { supabaseSessionId } from '../features/auth/authStore.js';
+
+function isSdkIgnoredSignOutError(error) {
+    return isAuthSessionMissingError(error) ||
+        (isAuthApiError(error) && (error.status === 401 || error.status === 403 || error.status === 404));
+}
 
 // Supabase Auth 2.118 clears local storage even for some returned logout errors.
 // Throw before it reaches that cleanup, while leaving successful SDK sign-out intact.
@@ -22,7 +28,9 @@ export function protectLocalSignOut(auth, getState) {
         assertCurrent(token);
         const result = await revoke(token, scope);
         assertCurrent(token);
-        if (result.error) throw new Error('Không thể đăng xuất. Vui lòng thử lại.', { cause: result.error });
+        if (result.error && !isSdkIgnoredSignOutError(result.error)) {
+            throw new Error('Không thể đăng xuất. Vui lòng thử lại.', { cause: result.error });
+        }
         return result;
     };
 
