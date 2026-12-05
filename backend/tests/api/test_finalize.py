@@ -113,9 +113,9 @@ def test_finalize_ownership_denied(
 
 
 def test_approve_session_happy_path(
-    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict
-):
+    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict, monkeypatch):
     """Approve succeeds when all 4 conditions are met, returns 200 FinalizeApproveResponse."""
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", False)
     expected_resp = FinalizeApproveResponse(
         session_id=MOCK_SESSION_ID,
         status="approved",
@@ -224,9 +224,9 @@ def test_bank_approve_calls_trusted_rpc_and_returns_version_mapping(
 
 
 def test_approve_session_idempotent(
-    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict
-):
+    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict, monkeypatch):
     """Calling approve a second time returns 200 with identical approved_at."""
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", False)
     initial_timestamp = "2026-10-30T01:00:00Z"
     idempotent_resp = FinalizeApproveResponse(
         session_id=MOCK_SESSION_ID,
@@ -275,9 +275,9 @@ def test_approve_session_precondition_failures(
     auth_headers: dict,
     error_code: str,
     status_code: int,
-    detail: str,
-):
+    detail: str, monkeypatch):
     """Pre-condition failures raise ReviewDomainException mapped to corresponding HTTP errors."""
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", False)
     app.dependency_overrides[get_current_user] = lambda: mock_current_user
     app.dependency_overrides[get_user_db] = lambda: MagicMock()
 
@@ -349,9 +349,9 @@ async def test_review_service_guards_raise_423_when_exported():
 
 
 def test_get_answers_matrix_success(
-    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict
-):
+    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict, monkeypatch):
     """GET /finalize/matrix returns 200 AnswersMatrixResponse with sorted questions."""
+    monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", False)
     expected_resp = AnswersMatrixResponse(
         session_id=MOCK_SESSION_ID,
         total_questions=2,
