@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { test } from 'node:test';
 import React, { act } from 'react';
-import { DOMElement, ensureDomEnvironment } from '../../test-support/domHarness.js';
+import { ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { auth } from '../../services/test-support/supabase.stub.js';
-import { gradingCsv, parseGradingBatch, pdfPageIssues, supportsPdfGrading } from './gradingBatch.js';
+import { gradingCsv, parseGradingBatch, supportsPdfGrading } from './gradingBatch.js';
 
 ensureDomEnvironment();
 document.oninput = null;
@@ -46,172 +46,54 @@ test('PDF eligibility matches sheet geometry and requires 101-999 exam codes', (
 test('grading CSV preserves leading zeroes, sorts SBDs and blocks incomplete batches', () => {
   const { pages } = parseGradingBatch(fixture);
   const result = { can_export: true, pages: [
-    { page: 2, correct_count: 0 }, { page: 1, correct_count: 2 },
+    { page: 2, correct_count: 0, issues: [] }, { page: 1, correct_count: 2, issues: [] },
   ] };
   assert.equal(gradingCsv(pages.toReversed(), result), 'student_id,correct_count\r\n001001,2\r\n001002,0\r\n');
   assert.equal(gradingCsv(pages, { ...result, can_export: false }), null);
   assert.equal(gradingCsv(pages, { ...result, pages: result.pages.slice(1) }), null);
 });
 
-test('PDF pages report each field that prevents grading', () => {
-  const page = parseGradingBatch(fixture).pages[0];
-  const versions = [{ code: '101' }, { code: '102' }];
-  for (const student_id of ['00100', '0010000', '00100A']) {
-    assert.deepEqual(pdfPageIssues({ ...page, student_id }, versions), [
-      'Số báo danh phải gồm đúng 6 chữ số.',
-    ]);
-  }
-  assert.deepEqual(pdfPageIssues({ ...page, exam_code: '103' }, versions), [
-    'Mã đề phải gồm 3 chữ số từ 101 đến 999 và thuộc lượt này.',
-  ]);
-  assert.deepEqual(pdfPageIssues({ ...page, exam_code: '007' }, versions), [
-    'Mã đề phải gồm 3 chữ số từ 101 đến 999 và thuộc lượt này.',
-  ]);
-  assert.deepEqual(pdfPageIssues({
-    ...page, student_id: null, exam_code: null, answers: [{ status: 'AMBIGUOUS' }],
-  }, versions), [
-    'Số báo danh phải gồm đúng 6 chữ số.',
-    'Mã đề phải gồm 3 chữ số từ 101 đến 999 và thuộc lượt này.',
-    'Đối chiếu ảnh để sửa ô chưa rõ hoặc scan lại.',
-  ]);
-  assert.deepEqual(pdfPageIssues(page, versions), []);
-});
-
-test('grading screen reviews duplicate SBDs, retries a correction and discards an old response', async () => {
-  useAuthStore.getState().setSession({ user: { id: 'teacher' }, access_token: 'test-token' });
-  auth.getSession = async () => ({ data: { session: useAuthStore.getState().session }, error: null });
-  const previousAdapter = api.defaults.adapter;
-  const submissions = [];
-  let nextResponse;
-  let revision = 'rev-a';
-  const response = (config, data) => ({ status: 200, headers: {}, config, data });
-  const clean = {
-    revision: 'rev-a',
-    can_export: true,
-    pages: [
-      { page: 1, correct_count: 3, issues: [] },
-      { page: 2, correct_count: 0, issues: [] },
-    ],
-  };
-  api.defaults.adapter = async (config) => {
-    if (config.url === '/sessions/workspace-list') {
-      assert.equal(config.params.view, 'round');
-      assert.equal(config.params.session_id, 'session-a');
-      return response(config, {
-        items: [{
-          session_id: 'session-a',
-          display_name: 'Đề kiểm tra',
-          round_number: 2,
-          created_at: '2026-12-01T00:00:00Z',
-          bank_item_id: null,
-          status: 'approved',
-          versions: [{ code: '101', question_count: 4 }, { code: '102', question_count: 4 }],
-        }],
-        total: 1,
-        page: 1,
-        page_size: 20,
-      });
-    }
-    assert.equal(config.url, '/sessions/session-a/grading');
-    if (config.method === 'get') {
-      return response(config, {
-        title: 'Đề kiểm tra', revision, versions: [{ code: '101', question_count: 4 }, { code: '102', question_count: 4 }],
-      });
-    }
-    submissions.push(JSON.parse(config.data));
-    return response(config, await nextResponse());
-  };
-  const container = document.createElement('div');
-  const root = createRoot(container);
+test('F144-17 automatically grades one mixed batch and reports excluded pages', async (t) => {
   const batch = parseGradingBatch(fixture);
-  batch.pages[1].student_id = '001001';
-  const router = createMemoryRouter([
-    { path: '/session/:sessionId/grading', element: React.createElement(GradingPage, { readPdfBatch: async () => batch }) },
-    { path: '/grading', element: React.createElement('h1', null, 'Danh sách lượt') },
-  ], { initialEntries: ['/grading', '/session/session-a/grading'] });
-  const button = (label) => container.querySelectorAll('button').find((el) => el.textContent === label);
-  const click = (label) => act(async () => button(label).click());
-  const select = (value) => act(async () => {
-    const element = container.querySelectorAll('select')[1];
-    element.value = value;
-    element.dispatchEvent({ type: 'change', bubbles: true });
+  batch.pages[1].student_id = null;
+  let writes = 0;
+  let revision = 'revision-a';
+  const harness = await withGradingHarness(t, {
+    readPdfBatch: async () => batch,
+    adapter: async (config) => {
+      let data;
+      if (config.url === '/sessions/workspace-list') {
+        data = { items: [{ session_id: 'session-a', display_name: 'Lượt thử' }], total: 1, page: 1, page_size: 20 };
+      } else if (config.method === 'get') {
+        data = { revision, versions: [{ code: '101', question_count: 4 }, { code: '102', question_count: 4 }] };
+      } else {
+        writes++;
+        assert.deepEqual(JSON.parse(config.data), { ...batch, revision: 'revision-a' });
+        data = { revision: 'revision-a', can_export: true, pages: [
+          { page: 1, correct_count: 0, issues: [] },
+          { page: 2, correct_count: null, issues: [{ code: 'INVALID_STUDENT_ID' }] },
+        ] };
+      }
+      return { data, status: 200, headers: {}, config };
+    },
   });
-  try {
-    await act(async () => root.render(React.createElement(RouterProvider, { router })));
-    assert.equal(container.querySelector('input[accept*=".json"]'), null);
-    assert.doesNotMatch(container.textContent, /Tệp JSON phiếu/);
-    await act(async () => {
-      const file = container.querySelector('input[type="file"]');
-      file.files = [{ name: 'omr.pdf', size: 1024 }];
-      file.dispatchEvent({ type: 'change', bubbles: true });
-    });
-    await act(async () => {
-      container.querySelector('input[type="checkbox"]').click();
-    });
-    nextResponse = () => ({
-      revision: 'rev-a',
-      can_export: false,
-      pages: [1, 2].map((page) => ({
-        page, correct_count: null, issues: [{ code: 'DUPLICATE_STUDENT_ID' }],
-      })),
-    });
-    await click('Chấm đợt');
-    assert.match(container.textContent, /Số báo danh trùng/);
-    assert.notEqual(button('Xuất CSV').getAttribute('disabled'), null);
-    await act(async () => {
-      const input = container.querySelectorAll('input')[4];
-      Object.getOwnPropertyDescriptor(DOMElement.prototype, 'value').set.call(input, '001002');
-      input.dispatchEvent({ type: 'input', bubbles: true });
-    });
-    await select('D');
-    nextResponse = () => { throw new Error('offline'); };
-    await click('Chấm đợt');
-    assert.match(container.textContent, /Chưa chấm được đợt/);
-    assert.equal(submissions.at(-1).pages[1].student_id, '001002');
-    assert.equal(submissions.at(-1).pages[0].exam_code, '102');
-    assert.equal(submissions.at(-1).pages[0].answers[1].choice, 'D');
-    assert.equal(submissions.at(-1).revision, 'rev-a');
-
-    nextResponse = () => clean;
-    await click('Chấm đợt');
-    assert.equal(button('Xuất CSV').getAttribute('disabled'), null);
-    assert.match(container.textContent, /3 câu đúng/);
-
-    let complete;
-    nextResponse = () => new Promise((resolve) => { complete = resolve; });
-    await click('Chấm đợt');
-    await select('BLANK');
-    await act(async () => complete(clean));
-    assert.notEqual(button('Xuất CSV').getAttribute('disabled'), null);
-    assert.doesNotMatch(container.textContent, /3 câu đúng/);
-
-    nextResponse = () => clean;
-    await click('Chấm đợt');
-    revision = 'rev-b';
-    await click('Xuất CSV');
-    assert.match(container.textContent, /Thông tin lượt đã đổi/);
-    assert.equal(button('Xuất CSV'), undefined);
-    assert.doesNotMatch(container.textContent, /3 câu đúng/);
-    await click('Tải lại thông tin lượt');
-    assert.notEqual(button('Xuất CSV').getAttribute('disabled'), null);
-
-    await act(async () => router.navigate(-1));
-    assert.equal(router.state.location.pathname, '/session/session-a/grading');
-    assert.match(container.textContent, /Đợt chấm chưa được tải kết quả/);
-    await click('Ở lại');
-    assert.equal(container.querySelector('[role="alertdialog"]'), null);
-    assert.match(container.textContent, /001002/);
-    await act(async () => router.navigate('/grading'));
-    await click('Rời đợt chấm');
-    assert.equal(router.state.location.pathname, '/grading');
-    await act(async () => router.navigate('/session/session-a/grading'));
-    assert.doesNotMatch(container.textContent, /001002/);
-    assert.notEqual(button('Xuất CSV').getAttribute('disabled'), null);
-  } finally {
-    await act(async () => root.unmount());
-    router.dispose();
-    api.defaults.adapter = previousAdapter;
-  }
+  const file = harness.fileInput();
+  await act(async () => {
+    file.files = [{ name: 'mixed.pdf', size: 512 }];
+    file.dispatchEvent({ type: 'change', bubbles: true });
+  });
+  assert.equal(writes, 1);
+  assert.equal(harness.container.querySelector('input[type="checkbox"]'), null);
+  assert.equal(harness.button('Chấm đợt'), undefined);
+  assert.match(harness.container.textContent, /Tổng số phiếu: 2 · Chấm thành công: 1 · Phiếu lỗi: 1/);
+  assert.match(harness.container.textContent, /CSV không bao gồm 1 phiếu lỗi/);
+  assert.match(harness.container.textContent, /Trang 2.*Thiếu hoặc không đọc được số báo danh hợp lệ/s);
+  assert.equal(harness.button('Xuất CSV').getAttribute('disabled'), null);
+  revision = 'revision-b';
+  await act(async () => harness.button('Xuất CSV').click());
+  assert.equal(harness.button('Xuất CSV'), undefined);
+  assert.match(harness.container.textContent, /Thông tin lượt đã đổi/);
+  assert.equal(writes, 1);
 });
 
 async function withGradingHarness(t, { initialPath = '/session/session-a/grading', adapter, readPdfBatch }) {
@@ -305,7 +187,7 @@ test('F03: khóa thao tác chấm khi một API lỗi, trả danh sách rỗng, 
   assert.equal(loadingHarness.button('Chấm đợt'), undefined);
   await act(async () => releaseRound());
   assert.ok(loadingHarness.fileInput());
-  assert.ok(loadingHarness.button('Chấm đợt'));
+  assert.ok(loadingHarness.fileInput());
 });
 
 test('F03: thử lại không mở khóa bằng dữ liệu cũ và mở khóa sau khi cả hai API thành công (kể cả lượt legacy)', async (t) => {
@@ -355,9 +237,7 @@ test('F03: thử lại không mở khóa bằng dữ liệu cũ và mở khóa s
     file.files = [{ name: 'legacy.pdf', size: 512 }];
     file.dispatchEvent({ type: 'change', bubbles: true });
   });
-  await act(async () => harness.container.querySelector('input[type="checkbox"]').click());
-  await act(async () => harness.button('Chấm đợt').click());
-  assert.match(harness.container.textContent, /4 câu đúng/);
+  assert.match(harness.container.textContent, /Chấm thành công: 2/);
 });
 
 test('F03: chuyển lượt hoặc tài khoản trong khi tải hủy request cũ và bỏ qua response cũ', async (t) => {
@@ -447,9 +327,7 @@ test('F03: hai lượt cùng mã đề nhưng đáp án khác nhau chấm đúng
     file.files = [{ name: 'round1.pdf', size: 512 }];
     file.dispatchEvent({ type: 'change', bubbles: true });
   });
-  await act(async () => harness.container.querySelector('input[type="checkbox"]').click());
-  await act(async () => harness.button('Chấm đợt').click());
-  assert.match(harness.container.textContent, /4 câu đúng/);
+  assert.match(harness.container.textContent, /Chấm thành công: 2/);
   await act(async () => harness.button('Xuất CSV').click());
 
   await act(async () => harness.router.navigate('/session/session-2/grading'));
@@ -459,11 +337,23 @@ test('F03: hai lượt cùng mã đề nhưng đáp án khác nhau chấm đúng
     file.files = [{ name: 'round2.pdf', size: 512 }];
     file.dispatchEvent({ type: 'change', bubbles: true });
   });
-  await act(async () => harness.container.querySelector('input[type="checkbox"]').click());
-  await act(async () => harness.button('Chấm đợt').click());
-  assert.match(harness.container.textContent, /1 câu đúng/);
+  assert.match(harness.container.textContent, /Chấm thành công: 2/);
   assert.deepEqual(submissions, [
     { url: '/sessions/session-1/grading', revision: 'rev-1' },
     { url: '/sessions/session-2/grading', revision: 'rev-2' },
   ]);
+});
+
+test('CSV exports 100 or 98 data rows and rejects all-invalid and misaligned results', () => {
+  const pages = Array.from({ length: 100 }, (_, index) => ({
+    page: index + 1, student_id: String(index + 1).padStart(6, '0'),
+  }));
+  for (const successful of [100, 98, 0]) {
+    const graded = pages.map(({ page }) => ({ page, correct_count: page <= successful ? 0 : null, issues: [] }));
+    const csv = gradingCsv(pages, { can_export: successful > 0, pages: graded.toReversed() });
+    if (successful) assert.equal(csv.trimEnd().split('\r\n').length - 1, successful);
+    else assert.equal(csv, null);
+  }
+  const mismatched = pages.map(({ page }) => ({ page: page + 1, correct_count: 1, issues: [] }));
+  assert.equal(gradingCsv(pages, { can_export: true, pages: mismatched }), null);
 });

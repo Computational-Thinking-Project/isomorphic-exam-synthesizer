@@ -138,6 +138,7 @@ export async function readPdfBatch(file, questionCount, signal, onProgress) {
     if (doc.numPages < 1 || doc.numPages > 100) throw new Error('PDF phải có từ 1 đến 100 trang.');
     worker = new Worker(new URL('./omr.worker.js', import.meta.url), { type: 'module' });
     const pages = [];
+    const readIssues = {};
     onProgress(0, doc.numPages);
     for (let number = 1; number <= doc.numPages; number++) {
       signal.throwIfAborted();
@@ -153,19 +154,21 @@ export async function readPdfBatch(file, questionCount, signal, onProgress) {
         pixels = drawing.context.getImageData(0, 0, canvas.width, canvas.height);
       } catch (error) {
         signal.throwIfAborted();
-        if (error.name === 'TimeoutError') throw error;
+        readIssues[number] = error.name === 'TimeoutError'
+          ? 'Quá thời gian đọc trang PDF.' : 'Không dựng được ảnh của trang PDF.';
       } finally {
         if (canvas) canvas.width = 0;
         page?.cleanup();
       }
       const result = pixels ? await readPage(worker, pixels, template, number, signal) : null;
+      if (pixels && !result) readIssues[number] = 'Không nhận diện được bố cục phiếu OMR.';
       pages.push(result ?? {
         page: number, student_id: null, exam_code: null,
         answers: template.answers.map(({ question_no }) => ({ question_no, status: 'INVALID', choice: null })),
       });
       onProgress(number, doc.numPages);
     }
-    return { template_version: templateVersion, pages };
+    return { template_version: templateVersion, pages, readIssues };
   } catch (error) {
     if (error.name === 'PasswordException') throw new Error('PDF được bảo vệ bằng mật khẩu.', { cause: error });
     if (error.name === 'InvalidPDFException') throw new Error('Tệp PDF bị hỏng hoặc sai định dạng.', { cause: error });

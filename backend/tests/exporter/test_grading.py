@@ -68,7 +68,7 @@ def test_scoring_and_correction_match_hand_graded_fixture(snapshot, sample_batch
     for status in ("AMBIGUOUS", "INVALID"):
         second_answer.update(status=status)
         result = grade()
-        assert not result.can_export
+        assert result.can_export
         assert result.pages[0].correct_count is None
         assert result.pages[0].issues[0].model_dump() == {
             "code": "UNRESOLVED_MARK", "question_no": 2,
@@ -111,6 +111,27 @@ def test_duplicate_student_ids_and_invalid_print_positions(snapshot, sample_batc
     assert [issue.code for issue in result.pages[1].issues] == [
         "INVALID_STUDENT_ID", "UNKNOWN_EXAM_CODE",
     ]
+
+
+@pytest.mark.parametrize("good", [100, 98, 0])
+def test_omr_v2_batch_keeps_the_valid_subset(snapshot, sample_batch, good):
+    sample = sample_batch["pages"][0]
+    pages = [
+        {
+            **sample,
+            "page": index,
+            "student_id": f"{index:06d}" if index <= good else "12345",
+        }
+        for index in range(1, 101)
+    ]
+    batch = GradingBatch.model_validate({
+        **sample_batch, "template_version": "ext03-omr-a4-v2", "pages": pages,
+    })
+    result = grade_pages(snapshot, batch)
+    assert result.can_export == (good > 0)
+    assert sum(page.correct_count is not None for page in result.pages) == good
+    assert all(page.issues[0].code == "INVALID_STUDENT_ID" for page in result.pages[good:])
+
 
 
 class GradingClient(Client):

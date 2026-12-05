@@ -1,21 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useLocation, useParams } from 'react-router-dom';
-import { useAuthStore } from '../auth/authStore.js';
+import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
 import { GRADING_INDEX_ROUTE, bankPath } from '../../sessionPaths.js';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { api } from '../../services/api.js';
 import { listWorkspace } from '../../services/workspaceLists.js';
-import { choices, gradingCsv, markStatuses, maxBatchBytes, pdfPageIssues, supportsPdfGrading } from './gradingBatch.js';
+import { gradingCsv, gradingResultsByPage, maxBatchBytes, supportsPdfGrading } from './gradingBatch.js';
 
-const fieldClass = 'rounded-lg border border-line bg-surface px-2 py-1 text-ink';
 const buttonClass = 'rounded-lg border border-line px-3 py-2 font-semibold disabled:opacity-50';
 const discardMessage = 'Đợt chấm chưa được tải kết quả. Dữ liệu của đợt sẽ mất nếu bạn rời đi.';
 const issueLabels = {
-  INVALID_STUDENT_ID: 'Số báo danh cần gồm các chữ số.',
+  INVALID_STUDENT_ID: 'Thiếu hoặc không đọc được số báo danh hợp lệ.',
   DUPLICATE_STUDENT_ID: 'Số báo danh trùng với trang khác.',
   UNKNOWN_EXAM_CODE: 'Mã đề không thuộc lượt này.',
   INVALID_QUESTION_NUMBERS: 'Số thứ tự câu thiếu, thừa hoặc lặp trên phiếu.',
-  UNRESOLVED_MARK: 'Cần xác nhận ô tô ở câu',
+  UNRESOLVED_MARK: 'Không xác định được ô tô ở câu',
 };
 
 function downloadCsv(csv) {
@@ -48,15 +47,13 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   const [csvDownloaded, setCsvDownloaded] = useState(false);
   const [error, setError] = useState('');
   const gradingRequest = useRef(null);
-  const fileVersion = useRef(0);
   const pdfRequest = useRef(null);
   const imageRequest = useRef(null);
   const imageUrl = useRef(null);
   const [source, setSource] = useState(null);
   const [preview, setPreview] = useState(null);
   const [progress, setProgress] = useState(null);
-  const [confirmed, setConfirmed] = useState(false);
-  const hasUnsavedBatch = Boolean(progress || (batch && !csvDownloaded));
+  const hasUnsavedBatch = Boolean(progress || busy || (batch && !csvDownloaded));
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     hasUnsavedBatch && currentLocation.pathname !== nextLocation.pathname);
   const prompt = useDialogFocus(blocker.state === 'blocked', false, () => blocker.reset?.());
@@ -112,11 +109,21 @@ function GradingView({ sessionId, customReadPdfBatch }) {
 
   useEffect(() => () => {
     gradingRequest.current?.abort();
-    fileVersion.current += 1;
     pdfRequest.current?.abort();
     imageRequest.current?.abort();
     if (imageUrl.current) URL.revokeObjectURL(imageUrl.current);
   }, []);
+
+  useEffect(() => registerBeforeSignOut(() => {
+    pdfRequest.current?.abort();
+    pdfRequest.current = null;
+    gradingRequest.current?.abort();
+    gradingRequest.current = null;
+    imageRequest.current?.abort();
+    setProgress(null);
+    setBusy(false);
+    setCheckingCsv(false);
+  }), []);
 
   useEffect(() => {
     if (!hasUnsavedBatch) return;
@@ -144,7 +151,6 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     releasePreview();
     setSource(null);
     setProgress(null);
-    setConfirmed(false);
     setBatch(null);
     invalidateResult();
   }
@@ -152,8 +158,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   async function importPdf(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || !isRoundReady || !supportsPdf || (hasUnsavedBatch && !window.confirm(discardMessage))) return;
-    fileVersion.current += 1;
+    if (isSignOutPending() || !file || !isRoundReady || !supportsPdf || (hasUnsavedBatch && !window.confirm(discardMessage))) return;
     resetPdf();
     const controller = new AbortController();
     pdfRequest.current = controller;
@@ -165,8 +170,10 @@ function GradingView({ sessionId, customReadPdfBatch }) {
         if (!controller.signal.aborted) setProgress(`Đã đọc ${done}/${total} trang`);
       });
       if (!controller.signal.aborted) {
-        setSource({ file, revision: session.revision });
+        setSource(file);
         setBatch(next);
+        setProgress(null);
+        await grade(next, session.revision);
       }
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause.message || 'Không đọc được PDF.');
@@ -179,12 +186,13 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   }
 
   async function showPreview(page) {
+    if (isSignOutPending() || !source) return;
     releasePreview();
     const controller = new AbortController();
     imageRequest.current = controller;
     try {
       const { renderPreview } = await import('./pdfBatch.js');
-      const blob = await renderPreview(source.file, page, controller.signal);
+      const blob = await renderPreview(source, page, controller.signal);
       if (!controller.signal.aborted && blob) {
         imageUrl.current = URL.createObjectURL(blob);
         setPreview({ page, url: imageUrl.current });
@@ -194,29 +202,10 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     }
   }
 
-  function updatePage(pageNumber, update) {
-    fileVersion.current += 1;
-    invalidateResult();
-    setBatch((previous) => ({
-      ...previous,
-      pages: previous.pages.map((page) => page.page === pageNumber ? update(page) : page),
-    }));
-  }
-
-  const pdfIssues = new Map();
-  if (source && batch && session) {
-    for (const page of batch.pages) {
-      const issues = pdfPageIssues(page, session.versions);
-      if (issues.length) pdfIssues.set(page.page, issues);
-    }
-  }
-  const pdfReady = !source || (batch && confirmed && supportsPdf &&
-    source.revision === session?.revision && pdfIssues.size === 0);
-
-  async function grade() {
-    if (!isRoundReady || !batch || !session || !pdfReady || gradingRequest.current) return;
-    const payload = JSON.stringify({ ...batch, revision: session.revision });
-    if (new TextEncoder().encode(payload).byteLength > maxBatchBytes) {
+  async function grade(recognizedBatch, revision) {
+    if (isSignOutPending() || gradingRequest.current) return;
+    const payload = { template_version: recognizedBatch.template_version, pages: recognizedBatch.pages, revision };
+    if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > maxBatchBytes) {
       setError('Đợt chấm vượt 256 KiB. Hãy chia PDF thành các đợt nhỏ.');
       return;
     }
@@ -227,14 +216,14 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     setError('');
     setBusy(true);
     try {
-      const { data } = await api.post(endpoint, {
-        ...batch, revision: session.revision,
-      }, { signal: controller.signal });
+      const { data } = await api.post(endpoint, payload, { signal: controller.signal });
       if (!controller.signal.aborted) {
-        if (data?.revision !== session.revision) {
+        if (data?.revision !== revision) {
           setSession(null);
           setRound(null);
           setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
+        } else if (!gradingResultsByPage(recognizedBatch.pages, data)) {
+          setError('Kết quả chấm không khớp với các trang đã nạp. Hãy nạp lại PDF.');
         } else {
           setResult(data);
         }
@@ -246,7 +235,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
           setRound(null);
           setError('Thông tin lượt đã đổi. Tải lại thông tin rồi chấm lại đợt.');
         } else {
-          setError('Chưa chấm được đợt. Kiểm tra dữ liệu hoặc kết nối rồi thử lại.');
+          setError('Chưa chấm được đợt. Kiểm tra kết nối rồi nạp lại PDF.');
         }
       }
     } finally {
@@ -257,10 +246,10 @@ function GradingView({ sessionId, customReadPdfBatch }) {
     }
   }
 
-  const csv = pdfReady && result?.revision === session?.revision ? gradingCsv(batch?.pages ?? [], result) : null;
+  const csv = isRoundReady && result?.revision === session?.revision ? gradingCsv(batch?.pages ?? [], result) : null;
 
   async function exportCsv() {
-    if (!isRoundReady || !csv || gradingRequest.current) return;
+    if (isSignOutPending() || !isRoundReady || !csv || gradingRequest.current) return;
     const controller = new AbortController();
     gradingRequest.current = controller;
     setCheckingCsv(true);
@@ -288,6 +277,7 @@ function GradingView({ sessionId, customReadPdfBatch }) {
   }
 
   const results = new Map(result?.pages.map((page) => [page.page, page]));
+  const gradedCount = result?.pages.filter(({ correct_count }) => Number.isInteger(correct_count)).length ?? 0;
   return (
     <main className="mx-auto max-w-4xl space-y-5 p-5 text-ink">
       <Link className="text-sm font-semibold text-highlight underline"
@@ -331,93 +321,34 @@ function GradingView({ sessionId, customReadPdfBatch }) {
           )}
           {progress && <><p role="status">{progress}</p>
             <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button></>}
-          {source && <label className="flex items-center gap-2">
-            <input type="checkbox" checked={confirmed} onChange={(event) => {
-              invalidateResult();
-              setConfirmed(event.target.checked);
-            }} />
-            Tôi đã đối chiếu tập phiếu thuộc lượt tạo đề này, mẫu phiếu OMR chuẩn A4, {questionCount} câu.
-          </label>}
-          {source && source.revision !== session.revision && <p>Phiên bản lượt tạo đề đã thay đổi. Chọn lại PDF sau khi đối chiếu lượt.</p>}
-          <button className={buttonClass} disabled={!batch || !pdfReady || busy || checkingCsv} onClick={grade}>
-            {busy ? 'Đang chấm…' : 'Chấm đợt'}
-          </button>
+          {busy && <p role="status">Đang chấm các phiếu…</p>}
           <button className={buttonClass} disabled={!csv || checkingCsv} onClick={exportCsv}>
             {checkingCsv ? 'Đang kiểm tra lượt…' : 'Xuất CSV'}
           </button>
           {batch && <button className={buttonClass} onClick={() => {
             if (hasUnsavedBatch && !window.confirm(discardMessage)) return;
-            fileVersion.current += 1;
             resetPdf();
           }}>Đợt mới</button>}
         </div>
       )}
-      {batch?.pages.map((page) => {
-        const graded = results.get(page.page);
-        return (
-          <details key={page.page} className="rounded-xl border border-line bg-surface p-4">
-            <summary className="cursor-pointer font-semibold">
-              Trang {page.page} · {page.student_id || 'Thiếu SBD'} · {page.exam_code || 'Thiếu mã đề'}
-              {' · '}{graded?.correct_count != null
-                ? `${graded.correct_count} câu đúng`
-                : graded ? 'Cần kiểm tra' : 'Chờ chấm'}
-              {pdfIssues.get(page.page)?.map((issue) => (
-                <span key={issue} className="block text-danger">{issue}</span>
-              ))}
-            </summary>
-            {source && <button className={buttonClass} onClick={() => showPreview(page.page)}>Xem trang scan</button>}
-            {preview?.page === page.page && <img src={preview.url} alt={`Ảnh scan trang ${page.page}`} />}
-            {graded?.issues.length > 0 && (
+      {result && batch && <section aria-label="Kết quả chấm" className="space-y-3">
+        <p role="status">Tổng số phiếu: {batch.pages.length} · Chấm thành công: {gradedCount} · Phiếu lỗi: {batch.pages.length - gradedCount}</p>
+        {csv && gradedCount < batch.pages.length && <p>CSV không bao gồm {batch.pages.length - gradedCount} phiếu lỗi.</p>}
+        {batch.pages.filter(({ page }) => results.get(page)?.correct_count === null).map(({ page }) => (
+          <details key={page} className="rounded-xl border border-line bg-surface p-4">
+            <summary className="cursor-pointer font-semibold">Trang {page}</summary>
+            {batch.readIssues?.[page] ? <p>{batch.readIssues[page]}</p> : (
               <ul className="mt-2 list-disc pl-5 text-danger">
-                {graded.issues.map(({ code, question_no }, index) => (
-                  <li key={index}>{issueLabels[code]}{question_no != null && ` ${question_no}.`}</li>
+                {results.get(page).issues.map(({ code, question_no }, index) => (
+                  <li key={index}>{issueLabels[code] ?? 'Không chấm được phiếu.'}{question_no != null && ' ' + question_no + '.'}</li>
                 ))}
               </ul>
             )}
-            <div className="mt-3 flex flex-wrap gap-3">
-              <label className="flex items-center gap-2">
-                Số báo danh
-                <input type="text" className={fieldClass} value={page.student_id ?? ''} maxLength={32} inputMode="numeric"
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    updatePage(page.page, (current) => ({ ...current, student_id: value }));
-                  }} />
-              </label>
-              <label className="flex items-center gap-2">
-                Mã đề
-                <input type="text" className={fieldClass} value={page.exam_code ?? ''} maxLength={32}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    updatePage(page.page, (current) => ({ ...current, exam_code: value }));
-                  }} />
-              </label>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {page.answers.map((answer, index) => (
-                <label key={index} className="grid gap-1">
-                  Câu {answer.question_no}
-                  <select className={fieldClass} value={answer.choice ?? answer.status}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      const single = choices.includes(value);
-                      updatePage(page.page, (current) => ({
-                        ...current,
-                        answers: current.answers.map((item, slot) => slot === index
-                          ? { ...item, status: single ? 'SINGLE_MARK' : value, choice: single ? value : null }
-                          : item),
-                      }));
-                    }}>
-                    {choices.map((choice) => <option key={choice}>{choice}</option>)}
-                    {Object.entries(markStatuses).map(([status, label]) => (
-                      <option key={status} value={status}>{label}</option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
+            {source && <button className={buttonClass} onClick={() => showPreview(page)}>Xem trang scan</button>}
+            {preview?.page === page && <img src={preview.url} alt={'Ảnh scan trang ' + page} />}
           </details>
-        );
-      })}
+        ))}
+      </section>}
       {blocker.state === 'blocked' && <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/60 p-4">
         <div ref={prompt} role="alertdialog" aria-modal="true" aria-labelledby="grading-leave-title"
           aria-describedby="grading-leave-description" tabIndex={-1}
