@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuthStore } from '../auth/authStore.js';
-import { entryAssets } from './entryAssets.js';
 import { entryLayoutRect } from './entryPaperGeometry.js';
 import { mountEntryPaper, visibleEntryRect } from './entryPaperPlacement.js';
 import { committedEntryIntent, makeEntryIntent } from './entryNavigation.js';
 import { ENTRY_EASE, ENTRY_LOGO_MS } from './entryPaperTiming.js';
 import EntryCtaBridge from './EntryCtaBridge.jsx';
 import EntryExitStory from './EntryExitStory.jsx';
+import BrandLogoSvg from '../../components/vector/BrandLogoSvg.jsx';
+import EntryPaperArtwork from './artwork/EntryPaperArtwork.jsx';
 import LibraryPaperLayer from '../paper-motion/LibraryPaperLayer.jsx';
 import SourcePaperLayer from '../paper-motion/SourcePaperLayer.jsx';
 import ConfigMotionLayer from '../paper-motion/ConfigMotionLayer.jsx';
@@ -65,8 +66,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const lastSourceReadyRef = useRef(false);
   const configMotionRef = useRef(null);
   const reduced = useEntryReducedMotion();
-  const [paperState, setPaperState] = useState('primary');
-  const [logoFailed, setLogoFailed] = useState(false);
   const [bridgeFinished, setBridgeFinished] = useState(null);
   const [warming, setWarming] = useState(() => mode === 'login' && peekLibraryLogin()?.input === 'pointer');
   const [sourceWarming, setSourceWarming] = useState(false);
@@ -291,7 +290,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     const image = paperRef.current;
     if (!root || !image || restoring || mode === 'library' || mode === 'source' || mode === 'source-new' || mode === 'config') return;
     return mountEntryPaper({ host: root, image, mode, transition });
-  }, [mode, restoring, paperState, transition]);
+  }, [mode, restoring, transition]);
 
   useLayoutEffect(() => {
     previousKey.current = location.key;
@@ -359,7 +358,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     setConfigPreloadReady,
   ]);
 
-  const showEntryPaper = !restoring && mode !== 'library' && mode !== 'source' && mode !== 'source-new' && mode !== 'config' && paperState !== 'hidden';
+  const showEntryPaper = !restoring && mode !== 'library' && mode !== 'source' && mode !== 'source-new' && mode !== 'config';
   const showBrandLogo = mode === 'hero' || mode === 'login';
   const entryMoving = moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival';
 
@@ -391,15 +390,11 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     >
       <div className="entry-ambient" aria-hidden="true" />
       {showEntryPaper && (
-        <img
+        <EntryPaperArtwork
           ref={paperRef}
           className="entry-paper"
-          src={paperState === 'primary' ? entryAssets.paper : entryAssets.paperFallback}
-          alt=""
-          aria-hidden="true"
-          draggable="false"
-          decoding="async"
-          onError={() => setPaperState((state) => (state === 'primary' ? 'fallback' : 'hidden'))}
+          mode={mode}
+          reducedMotion={reduced}
         />
       )}
       {mode === 'library' && status === 'authenticated' && (
@@ -453,9 +448,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
             className="entry-brand"
             aria-label="Trang giới thiệu Exam Mirror"
           >
-            {logoFailed ? <span>Exam Mirror</span> : (
-              <img src={entryAssets.logo} alt="Exam Mirror" draggable="false" onError={() => setLogoFailed(true)} />
-            )}
+            <BrandLogoSvg className="entry-brand-svg" aria-hidden="true" />
           </Link>
         )}
         <Outlet context={outletContext} />

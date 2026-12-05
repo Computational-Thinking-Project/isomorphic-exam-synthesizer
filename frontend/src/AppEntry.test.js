@@ -314,18 +314,18 @@ test('direct Login/callback and unknown URLs do not replay entry', async (t) => 
   }
 });
 
-test('paper and logo errors fall back once and leave the CTA usable', async (t) => {
+test('entry renders inline SVG vector paper and brand logo without raster images and keeps CTA usable', async (t) => {
   const container = await mount(t);
   const paper = container.querySelector('.entry-paper');
-  const primary = paper.getAttribute('src');
-  await act(async () => paper.dispatchEvent({ type: 'error', bubbles: false }));
-  assert.notEqual(paper.getAttribute('src'), primary);
-  assert.match(paper.getAttribute('src'), /s00-paper-spiral\.png$/);
-  await act(async () => paper.dispatchEvent({ type: 'error', bubbles: false }));
-  assert.equal(container.querySelector('.entry-paper'), null);
-  const logo = container.querySelector('.entry-brand').querySelector('img');
-  await act(async () => logo.dispatchEvent({ type: 'error', bubbles: false }));
-  assert.equal(container.querySelector('.entry-brand').textContent, 'Exam Mirror');
+  assert.ok(paper);
+  assert.ok(['vector', 'canvas'].includes(paper.getAttribute('data-paper-artwork')));
+  assert.ok(paper.querySelector('svg, canvas'));
+  assert.equal(paper.querySelector('img'), null);
+  const brand = container.querySelector('.entry-brand');
+  assert.ok(brand);
+  assert.equal(brand.getAttribute('aria-label'), 'Trang giới thiệu Exam Mirror');
+  assert.ok(brand.querySelector('svg'));
+  assert.equal(brand.querySelector('img'), null);
   await click(container.querySelector('a[href="/login"]'));
   assert.equal(container.querySelector('output').textContent, '/login');
 });
