@@ -1,6 +1,6 @@
 .exam-entry.entry-mode-library { min-height: 480px; }
 .entry-route-frame.entry-route-frame-library { height: auto; min-height: 100dvh; }
-.entry-mode-library .entry-stage { display: block; padding: 0; min-height: 0; }
+.entry-mode-library .entry-stage { display: block; max-width: none; padding: 0; min-height: 0; }
 .entry-mode-library .application-shell { background: transparent; }
 .library-paper-anchor { width: 100%; aspect-ratio: 16 / 9; max-height: 28vh; }
 .library-route { position: relative; width: 100%; min-height: 0; color: #1d1813; font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif; }

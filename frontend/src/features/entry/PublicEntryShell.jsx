@@ -461,8 +461,19 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
             {mode === 'hero' && !restoring && authenticated && (
               <div className="entry-header-account">
                 <Link to="/help" className="entry-header-link">Trợ giúp</Link>
-                <UserAvatar key={`${user?.id}:${avatar}`} src={avatar} name={accountName} />
-                <span className="entry-header-user" title={accountName}>{accountName}</span>
+                <Link
+                  to="/settings"
+                  className="entry-header-profile"
+                  title="Cài đặt tài khoản"
+                  aria-disabled={isSigningOut}
+                  tabIndex={isSigningOut ? -1 : undefined}
+                  onClick={(event) => {
+                    if (isSigningOut) event.preventDefault();
+                  }}
+                >
+                  <UserAvatar key={`${user?.id}:${avatar}`} src={avatar} name={accountName} />
+                  <span className="entry-header-user">{accountName}</span>
+                </Link>
                 <button
                   type="button"
                   className="entry-header-signout"

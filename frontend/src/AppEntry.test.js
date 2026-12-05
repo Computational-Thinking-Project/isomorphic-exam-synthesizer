@@ -583,3 +583,28 @@ test('F144-07 & F144-09: Landing scope copy distinguishes AI support from MVP Al
   assert.equal(toLandingBridge.textContent, 'Bắt đầu');
   assert.equal(container.textContent.includes('mirroring'), false);
 });
+
+test('header moves Settings from primary nav to top-right Account trigger in ApplicationShell and S00', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+
+  const shell = await mount(t, '/dashboard/drafts');
+  const header = shell.querySelector('header');
+  assert.ok(header);
+  const nav = header.querySelector('nav[aria-label="Điều hướng chính"]');
+  assert.ok(nav);
+  assert.equal(nav.querySelector('a[href="/settings"]'), null);
+  assert.equal(nav.textContent.includes('Cài đặt'), false);
+
+  const accountLink = header.querySelector('a[href="/settings"]');
+  assert.ok(accountLink);
+  assert.match(accountLink.textContent, /Giáo viên/);
+  await click(accountLink);
+  assert.equal(shell.querySelector('output').textContent, '/settings');
+
+  const landing = await mount(t, '/');
+  const landingAccount = landing.querySelector('.entry-header').querySelector('a[href="/settings"]');
+  assert.ok(landingAccount);
+  assert.match(landingAccount.textContent, /Giáo viên/);
+  await click(landingAccount);
+  assert.equal(landing.querySelector('output').textContent, '/settings');
+});
