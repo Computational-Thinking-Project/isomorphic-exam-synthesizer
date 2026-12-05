@@ -12,7 +12,7 @@ function guardNavigation(event) {
   if (isSignOutPending()) event.preventDefault();
 }
 
-function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNavigate }) {
+function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNavigate, tone = 'light' }) {
   const links = [
     ['/dashboard', 'Tổng quan'],
     ...(bankEnabled ? [[BANK_ROUTE, 'Ngân hàng đề']] : []),
@@ -21,11 +21,14 @@ function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNav
     ['/settings', 'Cài đặt'],
     ['/help', 'Trợ giúp'],
   ];
+  const linkClasses = tone === 'dark'
+    ? 'flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-[#efe8d9] hover:bg-white/10 hover:text-[#fbf7ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:bg-white/15 aria-[current=page]:text-[#fbf7ee]'
+    : 'flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold hover:bg-rail focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight aria-[current=page]:bg-rail aria-[current=page]:text-highlight';
   return <nav aria-label="Điều hướng chính" className="flex flex-col gap-1 lg:flex-row lg:flex-wrap">
     {links.map(([path, label]) => (
       <NavLink key={path} to={path} end={path !== BANK_ROUTE} aria-disabled={isSigningOut} tabIndex={isSigningOut ? -1 : undefined}
         onClick={(event) => { guardNavigation(event); if (!event.defaultPrevented) onNavigate?.(); }}
-        className="flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold hover:bg-rail focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight aria-[current=page]:bg-rail aria-[current=page]:text-highlight">
+        className={linkClasses}>
         {label}
       </NavLink>
     ))}
@@ -45,7 +48,7 @@ function MobileNavigation({ pathname, ...props }) {
   }, []);
   return <div className="lg:hidden">
     <button ref={trigger} type="button" aria-label="Mở menu điều hướng" aria-expanded={open} aria-haspopup="dialog" disabled={props.isSigningOut}
-      className="grid size-11 place-items-center rounded-lg hover:bg-rail"
+      className="grid size-11 place-items-center rounded-lg text-[#efe8d9] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]"
       onClick={() => { dialog.current.showModal(); setOpen(true); }}>
       <Menu size={21} aria-hidden="true" />
     </button>
@@ -90,25 +93,25 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
   }), [entryContext, isSigningOut]);
 
   return <div className="application-shell paper-ui min-h-dvh bg-canvas text-ink">
-    <header className="border-b border-line bg-surface">
+    <header className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
       <div className="mx-auto flex max-w-[1160px] flex-wrap items-center gap-x-2 px-3 py-2 sm:px-8">
         <MobileNavigation pathname={location.pathname} {...navigation} />
         <Link to="/dashboard" onClick={guardNavigation} aria-disabled={isSigningOut}
-          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="min-w-0">
-          <BrandLogo size="sm" className="!w-28 sm:!w-44" />
+          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
+          <BrandLogo size="sm" variant="light" className="!w-28 sm:!w-44" />
         </Link>
         <div className="ml-auto flex min-w-0 items-center gap-2">
           <UserAvatar key={`${user?.id}:${avatar}`} src={avatar} name={name} />
-          <span className="max-w-14 truncate text-xs font-semibold sm:max-w-44 sm:text-sm" title={name}>{name}</span>
+          <span className="max-w-14 truncate text-xs font-semibold text-[#efe8d9] sm:max-w-44 sm:text-sm" title={name}>{name}</span>
           <button type="button" disabled={signOut === 'pending'} onClick={handleSignOut}
-            className="min-h-11 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-highlight hover:bg-rail disabled:opacity-50 sm:text-sm">
+            className="min-h-11 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-[#e6ad5c] hover:bg-white/10 hover:text-[#f0bf78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] disabled:opacity-50 sm:text-sm">
             {signOut === 'pending' ? 'Đang đăng xuất…' : 'Đăng xuất'}
           </button>
         </div>
-        <div className="hidden w-full border-t border-line pt-1 lg:block">
-          <ManagementNavigation {...navigation} />
+        <div className="hidden w-full border-t border-white/15 pt-1 lg:block">
+          <ManagementNavigation {...navigation} tone="dark" />
         </div>
-        {signOut === 'error' && <p role="alert" className="w-full text-sm text-danger">Không thể đăng xuất. Vui lòng thử lại.</p>}
+        {signOut === 'error' && <p role="alert" className="w-full text-sm text-[#fda4af]">Không thể đăng xuất. Vui lòng thử lại.</p>}
       </div>
     </header>
     <div inert={isSigningOut ? "" : undefined} aria-busy={isSigningOut}>

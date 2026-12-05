@@ -2,6 +2,7 @@ import BrandLogoSvg from './vector/BrandLogoSvg.jsx';
 
 export default function BrandLogo({
   size = 'md',
+  variant = 'default',
   className = '',
 }) {
   // Exact aspect ratio matching viewBox 594 x 128.
@@ -20,6 +21,7 @@ export default function BrandLogo({
     >
       <BrandLogoSvg
         className="h-full w-full block pointer-events-none select-none"
+        variant={variant}
         aria-hidden="true"
       />
     </div>

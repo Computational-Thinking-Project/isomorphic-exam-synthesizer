@@ -1,10 +1,27 @@
 import { useId } from 'react';
 
-export default function BrandLogoSvg({ className = '', ...props }) {
+export default function BrandLogoSvg({ className = '', variant = 'default', ...props }) {
   const uid = useId().replace(/:/g, '');
   const mirrorGradId = `em-mirror-${uid}`;
   const glintGradId = `em-glint-${uid}`;
   const reflectGradId = `em-reflect-${uid}`;
+  const isLight = variant === 'light';
+
+  const ink = isLight ? '#FBF7EE' : '#332E29';
+  const wordmark = isLight ? '#FBF7EE' : '#1D1813';
+  const tick = isLight ? '#3D291A' : '#FBF7EE';
+  const ochre = isLight ? '#E6AD5C' : '#9A5B13';
+  const ochreHighlight = isLight ? '#F0BF78' : '#AA6627';
+  const reflectStops = isLight
+    ? [
+        { offset: '0%', color: '#FFFFFF', opacity: '0.62' },
+        { offset: '55%', color: '#FFFFFF', opacity: '0.32' },
+        { offset: '100%', color: '#FFFFFF', opacity: '0.16' },
+      ]
+    : [
+        { offset: '0%', color: '#ACA394', opacity: '0.55' },
+        { offset: '100%', color: '#DDD6C8', opacity: '0.15' },
+      ];
 
   return (
     <svg
@@ -12,6 +29,7 @@ export default function BrandLogoSvg({ className = '', ...props }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      data-brand-variant={variant}
       {...props}
     >
       <defs>
@@ -26,8 +44,9 @@ export default function BrandLogoSvg({ className = '', ...props }) {
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.55" />
         </linearGradient>
         <linearGradient id={reflectGradId} x1="0" y1="0" x2="0" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ACA394" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="#DDD6C8" stopOpacity="0.15" />
+          {reflectStops.map((stop) => (
+            <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} stopOpacity={stop.opacity} />
+          ))}
         </linearGradient>
       </defs>
 
@@ -36,19 +55,19 @@ export default function BrandLogoSvg({ className = '', ...props }) {
         {/* Mirrored / angled geometric E in warm ochre */}
         <path
           d="M12 18L46 31L26 42L47 50L14 66L9 56L28 46L10 38L30 29L9 23Z"
-          fill="#9A5B13"
+          fill={ochre}
         />
         <path
           d="M11 21L44 31L42 35L11 25Z"
-          fill="#AA6627"
+          fill={ochreHighlight}
           opacity="0.85"
         />
 
-        {/* Crossed ruler X in charcoal with ivory tick marks */}
+        {/* Crossed ruler X in ink with tick marks */}
         <g>
-          <path d="M59 16L69 11L103 58L93 64Z" fill="#332E29" />
-          <path d="M92 12L102 17L68 64L58 58Z" fill="#332E29" />
-          <g stroke="#FBF7EE" strokeWidth="1.4" strokeLinecap="round" opacity="0.85">
+          <path d="M59 16L69 11L103 58L93 64Z" fill={ink} />
+          <path d="M92 12L102 17L68 64L58 58Z" fill={ink} />
+          <g stroke={tick} strokeWidth="1.4" strokeLinecap="round" opacity="0.85">
             <line x1="65" y1="21" x2="70" y2="18" />
             <line x1="70" y1="28" x2="74" y2="25" />
             <line x1="75" y1="35" x2="80" y2="32" />
@@ -64,24 +83,24 @@ export default function BrandLogoSvg({ className = '', ...props }) {
         {/* Bold V / inverted A in warm ochre */}
         <path
           d="M104 20L117 20L128 48L142 20L155 20L132 63L122 63Z"
-          fill="#9A5B13"
+          fill={ochre}
         />
         <path
           d="M104 20L117 20L128 48L122 63Z"
-          fill="#AA6627"
+          fill={ochreHighlight}
           opacity="0.7"
         />
 
-        {/* Geometric M in charcoal */}
+        {/* Geometric M in ink */}
         <path
           d="M148 63L153 19L165 19L179 44L194 19L206 19L211 63L199 63L196 36L183 58L175 58L162 36L159 63Z"
-          fill="#332E29"
+          fill={ink}
         />
       </g>
 
       {/* Bottom Emblem Wordmark: M I R Я (mirror O) Я */}
       <g
-        fill="#332E29"
+        fill={ink}
         fontFamily="Georgia, 'Times New Roman', serif"
         fontSize="27"
         fontWeight="600"
@@ -93,7 +112,7 @@ export default function BrandLogoSvg({ className = '', ...props }) {
           <text x="0" y="102">R</text>
         </g>
         {/* Warm silver circular mirror O */}
-        <circle cx="174" cy="92" r="14.5" fill={`url(#${mirrorGradId})`} stroke="#332E29" strokeWidth="4.2" />
+        <circle cx="174" cy="92" r="14.5" fill={`url(#${mirrorGradId})`} stroke={ink} strokeWidth="4.2" />
         <path d="M165 86L179 81L171 102L163 97Z" fill={`url(#${glintGradId})`} />
         <g transform="translate(215, 0) scale(-1, 1)">
           <text x="0" y="102">R</text>
@@ -101,11 +120,11 @@ export default function BrandLogoSvg({ className = '', ...props }) {
       </g>
 
       {/* Center vertical hairline divider */}
-      <line x1="238" y1="12" x2="238" y2="116" stroke="#332E29" strokeWidth="1.8" />
+      <line x1="238" y1="12" x2="238" y2="116" stroke={ink} strokeWidth="1.8" />
 
       {/* Right Wordmark + Mirror Reflection */}
       <g fontFamily="Georgia, 'Times New Roman', serif" fontSize="42" letterSpacing="1.5">
-        <text x="260" y="65" fill="#1D1813" fontWeight="500">
+        <text x="260" y="65" fill={wordmark} fontWeight="500">
           EXAM MIRROR
         </text>
         <g transform="translate(0, 140) scale(1, -1)">
