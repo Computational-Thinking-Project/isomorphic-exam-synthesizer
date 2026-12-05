@@ -192,6 +192,16 @@ Các agent phải tìm theo đúng **thứ tự Tầng 1 → Tầng 2 → Tầng
 | **Tầng 2C (Icon)** | `lucide-react@0.441.0` (đã cài) / [Heroicons](https://github.com/tailwindlabs/heroicons) (MIT, chưa cài) | Giữ `lucide-react` làm bộ icon chính | Không tự ý cài/trộn Heroicons với Lucide trong một màn nếu chưa có quyết định đổi đồng bộ |
 | **Tầng 3 (Chỉ học kỹ thuật & ý tưởng — CẤM copy code)** | • [Pokémon Cards CSS](https://github.com/simeydotme/pokemon-cards-css) (`GPL-3.0`)<br>• [Glisse](https://github.com/0kzh/glisse)<br>• [Inspora](https://www.inspora.design/websites), [Oversight](https://www.madebyoversight.com/), [Devault](https://devault.design/), [Design Spells](https://designspells.com/), [Mobbin](https://mobbin.com/), [Scrolltide](https://www.scrolltide.co/faq), [Contra](https://contra.com/) | • Học công thức CSS gradient/glare/holographic (`Pokémon Cards CSS`) rồi **viết lại sạch** bằng CSS Paper Atelier<br>• Học phản xạ quang học (`Glisse`), bố cục/typography (`Inspora`, `Oversight`), nhịp tương tác (`Design Spells`), states form (`Mobbin`) | **Tuyệt đối không** copy nguyên runtime, không coi template Framer/Webflow hay PNG reference là component React sẵn chạy; kiểm tra quyền/license nếu dùng bất kỳ mẫu có phí nào từ `Scrolltide`/`Contra` |
 
+### 5.1 Quy tắc phân vai Renderer 3 tầng (SVG / Canvas 2D / DOM + CSS 3D)
+
+Tham khảo kiến trúc tách renderer từ [25c11-ct-team08-public-speaking-assistant](https://github.com/cbaolee/25c11-ct-team08-public-speaking-assistant) (`hero_mic.js`, `charts.js`, `screens/landing.js`, `base.css`, `screens.css`), pipeline phân công rõ công nghệ theo đúng sở trường để tránh ép SVG 2D gánh hình khối cong phức tạp:
+
+| Công nghệ | Áp dụng cho phần nào | Nguyên tắc triển khai bắt buộc |
+|---|---|---|
+| **SVG thuần** | Logo phẳng (`BrandLogoSvg`), icon (`lucide-react`), tick nét mảnh (`stroke-dashoffset`), biểu đồ phẳng (`charts`) | Giữ `<svg viewBox>`, dùng token màu CSS, kèm `aria-label` / `<title>` (hoặc bảng phụ cho chart). **Không** ép SVG 2D vẽ cánh quạt nhiều lá xếp chồng kèm chữ uốn cong phối cảnh. |
+| **Canvas 2D** | Cụm giấy–gương 2.5D có độ cong & chữ uốn theo bề mặt (`EntryPaperArtwork` S00/S01, vòng lặp S05) | Hệ tọa độ logic cố định (`960×540`), nhân `devicePixelRatio` tối đa `3` qua `ctx.setTransform(w / 960, 0, 0, h / 540, 0, 0)` khi resize/zoom; đặt **1 hướng nguồn sáng cố định** để bóng/rim nhất quán; dùng **offscreen sheet slicing** cho chữ phép toán uốn theo đường cong; dừng vòng lặp khi `document.hidden` hoặc khuất viewport (`IntersectionObserver`), chỉ vẽ **1 frame tĩnh** khi `prefers-reduced-motion: reduce`, kèm `<EntryPaperSvg />` fallback. |
+| **DOM + CSS 3D + CSS Variables** | Cụm thẻ giấy phẳng xếp lớp (`.login-card-stack` S01, thẻ phẳng S06) và bề mặt controls | Dựng lớp giấy bằng DOM/CSS thay vì ảnh; JS chỉ tính giá trị motion và đẩy xuống biến CSS (`--tilt`, `--glint-x`), luôn kèm `@media (prefers-reduced-motion: reduce)` ngay dưới khối CSS animation. |
+
 ---
 
 ## 6. Đảm bảo Animation khi lấy Component mới
