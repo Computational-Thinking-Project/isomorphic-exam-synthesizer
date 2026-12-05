@@ -51,6 +51,8 @@ Nâu/giấy/bạc phải đối chiếu token và CSS đúng vùng trong source.
 3. Đọc [technical review packet](TECHNICAL_REVIEW.md) và [danh mục thư viện](LIBRARIES.md).
 4. Review độc lập; phân biệt quan sát source, quan sát browser, đề xuất và phần chưa kiểm. Kết luận review không phải GitHub Approve hoặc user nghiệm thu.
 
+[Hướng dẫn và prompt khởi động cho AI của Bội Anh](../../../agents/htbaax/README.md). Kết quả trả theo mục đầu ra của technical review packet; hiện chưa có phản hồi, chưa ghi Accepted hoặc giao code.
+
 ## Những gì đã có / còn thiếu
 
 - Đã có dependency nền và code PR144 để review. Clone khác cài theo lockfile bằng `npm ci` trong frontend; node_modules không được chia sẻ qua Git.
