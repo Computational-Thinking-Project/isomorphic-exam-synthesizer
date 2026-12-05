@@ -9,9 +9,10 @@ and the OPS handoff remain gated. No cloud resource is configured by this code.
 Input status: [task plan](../tasks/W4-MVP-08.md).
 Depends on [snapshot 07](export-snapshot-contract.md) / PR #58.
 
-## EXT-03 — I-EXT-05 Export boundary (accepted, not implemented)
+## EXT-03 — I-EXT-05 Export boundary (G5 integrated on PR #144, pending migration 035 on shared DB)
 
-Status: **accepted by both consumers, not implemented.** Đạt proposed it in
+Status: **implemented on `feat/enable-all-features-g5-omr` (PR #144 integrating PR #143); runtime gated by `EXT03_CONFIGURED_EXPORT_ENABLED` and `EXT03_OMR_EXPORT_ENABLED` until migration 035 is applied on shared DB.**
+Đạt proposed the boundary in
 [EXT-03 §4 at `624089a`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/624089a/docs/tasks/EXT-03.md#4-i-ext-05--contract-đề-xuất-phía-export).
 Bội Anh accepted it for the Export UI
 ([28/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7238328814)).
@@ -19,10 +20,7 @@ Hùng accepted it for Bank → Export
 ([29/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7258020391)).
 Product rules come from EXT v3.1 §EXT-03.
 
-The runtime today is still the W4 boundary in the sections below: it rejects request bodies
-and has one packaging key per snapshot. This section takes effect only when EXT-03 G5
-lands. The G5 handover will pin the implementation SHA and the exact DTOs. This
-acceptance does not claim integrated Bank/Export or deployed verification.
+When `EXT03_CONFIGURED_EXPORT_ENABLED=false`, the runtime keeps the W4 boundary below (rejecting request bodies and non-default keys). When `EXT03_CONFIGURED_EXPORT_ENABLED=true` (after migration `035_ext03_export_identity.sql`), configured Export and EXT-04 `approved_exam_snapshots` routing take effect. `GET /api/sessions/{session_id}/answer-key` (CSV/JSON) is **not yet implemented** in this revision and remains disabled on the UI (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`).
 
 ### Identifiers
 
@@ -124,31 +122,42 @@ All responses use `Cache-Control: no-store`.
 
 | Route | Request | Response |
 |---|---|---|
-| `POST /export` | No body: default identity. Body: `{"config": {"visible_fields": [...], "answer_sheet": "none" \| "written_boxes" \| "omr_bubbles", "formats": ["pdf", "tex", "md"]}}` | `202 {state: "preparing", packaging_key, identity_kind, effective_config}` or `200 {state: "ready", packaging_key, identity_kind, effective_config, filename, sha256, size_bytes}` |
+| `POST /export` | No body: default identity. Body: `{"config": {"visible_fields": [...], "answer_sheet": "none" \| "written_boxes" \| "omr_bubbles", "formats": ["pdf", "tex", "md"], "documents": ["exam", "answer_key", "solutions"]}}` | `202 {state: "preparing", packaging_key, identity_kind, effective_config}` or `200 {state: "ready", packaging_key, identity_kind, effective_config, filename, sha256, size_bytes}` |
 | `GET /export?packaging_key=…` | No key: default identity | `200 {state: "idle" \| "preparing" \| "ready" \| "failed", packaging_key, identity_kind, effective_config, …}`; `failed` carries a fixed `error_code` |
 | `POST /export/download-url` | `{"packaging_key": "…"}`; no body: default identity | `200 {url, expires_at, expires_in, filename}` only when the package is ready |
-| `GET /export/files?format=…[&filename=…]` | PR #110, default package only | Gains `packaging_key` when EXT supports more than one config |
+| `GET /export/files?format=…[&filename=…][&packaging_key=…]` | Omit `packaging_key` for the default package | Lists files in the selected format or downloads one named file from that package |
 
 - `effective_config` is the config after server normalization and defaults, so
   the UI never has to rebuild it. It is `null` for `legacy_default`, which has no
   configurable layout.
 - Config values follow EXT v3.1 §EXT-03: `visible_fields` is a subset of `title`,
   the eight metadata fields and `student_name`, `student_id`, `student_class`;
-  `answer_sheet` is chosen independently; `formats` is non-empty. 1–20 questions
-  per exam.
+  `answer_sheet` is chosen independently (`omr_bubbles` gated by `EXT03_OMR_EXPORT_ENABLED`);
+  `formats` is non-empty; `documents` is a non-empty subset of `["exam", "answer_key", "solutions"]`
+  (defaulting to all three) controlling PDF document splitting only (`tex`/`md` keep the
+  MVP layout). `omr_sheet.pdf` is controlled via `"answer_sheet": "omr_bubbles"`, never in
+  `documents`. Passing non-default `documents` without `"pdf"` in `formats` returns
+  `422 ERR_EXPORT_CONFIG_INVALID`. 1–20 questions per exam.
+- Configured split-PDF packages use `CONFIGURED_PACKAGER_VERSION = "ext03-configured-v2"`,
+  domain tag `"i-ext-05/configured/v2"`, and `manifest.json` `"format": "ext03-configured-v2"`,
+  producing `pdf/exam_<code>.pdf` (student exam without answers/solutions),
+  `pdf/answer_key.pdf`, `pdf/solutions.pdf`, and `pdf/omr_sheet.pdf` when selected.
+  `legacy_default` and `ext_default` keep `PACKAGER_VERSION = "w4-export-v2"` and the W4
+  combined layout.
 - Errors added: `422 ERR_EXPORT_CONFIG_INVALID` (unknown field or value, or only
   non-PDF formats with a non-default PDF option); `422 ERR_EXPORT_OMR_UNAVAILABLE`
-  (code/question-count combination not verified under I-EXT-04; `omr_bubbles`
-  stays disabled until then); `422 ERR_EXPORT_QUESTION_LIMIT` (more than 20
+  (OMR gate `EXT03_OMR_EXPORT_ENABLED=false` or code/question-count incompatible with
+  `ext03-omr-a4-v2`); `422 ERR_EXPORT_QUESTION_LIMIT` (more than 20
   questions); `404 ERR_EXPORT_PACKAGE_NOT_FOUND` (key not in this session or
   account, indistinguishable from a missing key); `409 ERR_EXPORT_NOT_READY`
   (download before ready). Existing Private Export codes are unchanged.
 
-### Separate answer key
+### Separate answer key (not yet implemented)
 
 `GET /api/sessions/{session_id}/answer-key?target=version&version_id=…` or
-`?target=original`. It reads the approved snapshot (EXT) or the persisted
-projection (MVP). It does not build a package or call AI.
+`?target=original` is **not yet implemented** in the backend routes. The UI keeps CSV/JSON
+answer-key download disabled (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`), while `answer_key.pdf`
+inside configured ZIP bundles is available.
 
 - JSON: `{session_id, target, version_id, public_version_code, questions: [{question_no, correct_key}]}`.
   The original exam uses canonical order and keys, with `version_id` and

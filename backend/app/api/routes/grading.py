@@ -31,7 +31,8 @@ def load_grading_snapshot(db: Client, session_id: str, user_id: str) -> Approved
             else None
         )
         return user_snapshot_loader(
-            db, provenance_db=provenance_db, require_legacy_round=True
+            db, provenance_db=provenance_db, require_legacy_round=True,
+            bank_enabled=settings.EXT04_REHEARSAL_ENABLED,
         )(session_id, user_id)
     except ReviewDomainException:
         raise

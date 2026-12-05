@@ -115,7 +115,8 @@ class ExportSnapshotReader:
         return BankRoundRows(session=first, links=tuple(links), snapshots=tuple(snapshots))
 
     def load_rows(
-        self, session_id: str, user_id: str, *, require_legacy_round: bool = False
+        self, session_id: str, user_id: str, *, require_legacy_round: bool = False,
+        provenance_question_ids: frozenset[str] | None = None,
     ) -> RawSnapshotRows:
         """Return validated-by-the-builder raw rows for an owned, locked session."""
         canonical_id, first = self._locked_session(session_id, user_id)
@@ -187,6 +188,7 @@ class ExportSnapshotReader:
             str(q["id"])
             for q in questions
             if q.get("id") and is_missing_solution(q.get("solution_md"))
+            and (provenance_question_ids is None or str(q["id"]) in provenance_question_ids)
         ]
         if empty_ids and self.provenance_db is not None:
             results = _rows(

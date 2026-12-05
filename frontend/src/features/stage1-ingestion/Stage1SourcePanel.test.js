@@ -73,9 +73,9 @@ function assertPreparationStep(container) {
   const progress = container.querySelector('ol[aria-label="Tiến trình tạo đề"]');
   assert.ok(progress, 'source reader has a preparation progress indicator');
   const steps = [...progress.querySelectorAll('li')];
-  assert.equal(steps.length, 3);
+  assert.equal(steps.length, 4);
   assert.deepEqual(steps.map(step => step.textContent), [
-    '01Chuẩn bị đề gốc', '02Cấu hình và tạo mã', '03Duyệt và sử dụng',
+    '01Nhập đề gốc', '02Cấu hình và sinh đề', '03Kiểm duyệt', '04Rà soát và phê duyệt',
   ]);
   assert.equal(progress.querySelectorAll('[aria-current="step"]').length, 1);
   assert.equal(steps[0].getAttribute('aria-current'), 'step');

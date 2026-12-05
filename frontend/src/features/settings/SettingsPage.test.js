@@ -65,10 +65,9 @@ test('Settings keeps edits local until save and shows failures without discardin
 
   assert.equal(radios().length, 4);
   assert.equal(radios()[1].checked, true);
-  assert.equal(container.querySelector('a').getAttribute('href'), '/dashboard');
   assert.match(container.textContent, /17\/11\/2026/);
   assert.match(container.textContent, /GT/);
-  assert.equal(container.querySelectorAll('img').length, 1); // Brand only.
+  assert.equal(container.querySelectorAll('img').length, 0); // Untrusted avatar uses initials.
 
   const choice = radios()[2];
   const propsKey = Object.keys(choice).find((key) => key.startsWith('__reactProps$'));
@@ -94,10 +93,10 @@ test('Settings keeps edits local until save and shows failures without discardin
   assert.equal(radios()[3].checked, true);
   assert.match(container.textContent, /Chưa có thông tin/);
   const photos = container.querySelectorAll('img');
-  assert.equal(photos.length, 3); // Brand and the two account avatars.
-  const errorHandler = Object.keys(photos[2]).find((key) => key.startsWith('__reactProps$'));
-  await act(async () => photos[2][errorHandler].onError());
-  assert.equal(container.querySelectorAll('img').length, 2);
+  assert.equal(photos.length, 1);
+  const errorHandler = Object.keys(photos[0]).find((key) => key.startsWith('__reactProps$'));
+  await act(async () => photos[0][errorHandler].onError());
+  assert.equal(container.querySelectorAll('img').length, 0);
 });
 
 test('guest and a profile awaiting verification cannot reach Settings', async (t) => {

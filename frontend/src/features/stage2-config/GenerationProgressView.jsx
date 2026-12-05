@@ -99,7 +99,7 @@ export default function GenerationProgressView({
       </div>
     </div>
     <button type="button" className="s05-library-link" onClick={onBackToDashboard} disabled={leaving}>
-      <ArrowLeft size={16} aria-hidden="true" /><span>Quay về Thư viện đề</span></button>
+      <ArrowLeft size={16} aria-hidden="true" /><span>Quay về Tổng quan</span></button>
     <button type="button" className="s05-details-link" onClick={() => setDetailsOpen(true)} disabled={leaving}>Chi tiết tiến độ</button>
     {detailsOpen && <S05ProgressDetails summary={summary} config={config} onClose={() => setDetailsOpen(false)} />}
   </section>;

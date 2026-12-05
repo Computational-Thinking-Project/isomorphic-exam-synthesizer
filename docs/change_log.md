@@ -1,3 +1,34 @@
+## DEC-PR144-CUTOVER-01 — Chuyển hoàn toàn sang kiến trúc Exam Mirror và xử lý Review PR #144 · 05/12/2026
+
+- **Ngữ cảnh:** PR #144 (`feat/enable-all-features-g5-omr`) tích hợp toàn bộ EXT-03 G5/OMR, EXT-04 Bank/Finalize, Grading và Information Architecture mới của Exam Mirror. Review phát hiện lệch cấu hình mặc định giữa backend/frontend/Compose, giới hạn dữ liệu MVP cũ thiếu Bank link, mất chi tiết trên màn xác nhận phê duyệt, copy phạm vi sản phẩm và CTA chuyển cảnh cũ, stepper 4 bước chưa thống nhất, và giới hạn điều kiện mở kiểm duyệt sớm (Lazy Early Review).
+- **Quyết định:**
+  1. **Cutover hoàn toàn:** Không duy trì Dashboard cũ, không tạo feature flag riêng cho Dashboard cũ hoặc fallback về kiến trúc MVP cũ (`F144-01`). `GET /api/sessions/workspace-list` và read model mới là nguồn dữ liệu chuẩn; màn Tổng quan, Đề đang thực hiện, Ngân hàng đề và Chấm bài phải hiển thị lỗi API + nút thử lại, không diễn giải lỗi thành danh sách rỗng.
+  2. **Điều kiện DB & Storage bắt buộc trước deploy:** Phải áp dụng đầy đủ migrations (`030`–`036`, bao gồm `033_lazy_generation_window.sql`, `034_review_during_lazy_generation.sql`, `035_ext03_export_identity.sql`, `036_workspace_read_models.sql`) và sẵn sàng bucket Private Storage `exam-export-bundles` trước khi chạy/triển khai.
+  3. **WAIVED backfill dữ liệu MVP cũ (`F144-03`):** Hệ thống chưa có người dùng thực tế; dữ liệu MVP cũ chỉ phục vụ thử nghiệm nên **không backfill** và **không tự động xóa**. Các lượt cũ thiếu Bank link (`exam_bank_rounds`) fail closed theo contract mới (`409 ERR_EXPORT_SNAPSHOT_INVALID`), không tạo fallback export riêng.
+  4. **Đồng bộ cấu hình triển khai mặc định (`F144-02`, `F144-06`):** Đặt mặc định `True` cho các tính năng mới trong `backend/app/core/config.py` (`Settings`), `.env.example`, `docker-compose.yml`, `docker-compose.dev.yml` và `frontend/Dockerfile` (`LAZY_GENERATION_ENABLED`, `PRIVATE_EXPORT_ENABLED`, `EXT04_REHEARSAL_ENABLED`, `EXT03_CONFIGURED_EXPORT_ENABLED`, `EXT03_OMR_EXPORT_ENABLED`, `VITE_EXT04_FINALIZE_ENABLED`, `VITE_EXT04_BANK_ENABLED`, `VITE_PRIVATE_EXPORT_ENABLED`, `VITE_EXT03_CONFIGURED_EXPORT_ENABLED`, `VITE_EXT03_OMR_EXPORT_ENABLED`, `VITE_PDF_GRADING_PILOT`). Giữ `VITE_EXT03_ANSWER_KEY_API_ENABLED=false` vì route CSV/JSON chưa được triển khai.
+  5. **Giữ Lazy Generation & Lazy Early Review (`F144-10`):** Bất kỳ biến thể nào sinh thành công và được backend snapshot xác nhận đã lưu trong phiên `generating` đều được phép mở kiểm duyệt sớm và duyệt song song; giữ nguyên finalization guard (`reviewed` + `progress.ready === true`).
+  6. **Phạm vi sản phẩm & Information Architecture (`F144-07`, `F144-08`, `F144-09`, `Q1`, `Q2`):** Định hướng hỗ trợ giáo viên tạo mã đề Toán bằng AI với kiểm duyệt do giáo viên kiểm soát; phiên bản MVP hiện tại tập trung Đại số không yêu cầu hình ảnh. Giữ quy trình 4 bước dùng chung `ExamFlowStepper` (`01 Nhập đề gốc`, `02 Cấu hình và sinh đề`, `03 Kiểm duyệt`, `04 Rà soát và phê duyệt`) và thuật ngữ "Tổng quan" thay cho "Thư viện đề".
+- **Phạm vi ảnh hưởng:** `.env.example`, `backend/app/core/config.py`, `docker-compose*.yml`, `frontend/Dockerfile`, `frontend/src/components/ExamFlowStepper.jsx`, `frontend/src/features/{entry,auth,bank,stage1-ingestion,stage2-config,stage3-review,stage3-preview}/*`, `docs/{change_log,setup-docker}.md`, `docs/decisions/exam-mirror-ia-cutover.md`, `docs/tasks/UI_WALKTHROUGH_V2_INTEGRATION.md`.
+
+---
+
+## Information Architecture của Exam Mirror · 05/12/2026
+
+- Tách Tổng quan, Đề đang thực hiện, Ngân hàng đề và Chi tiết bộ đề. Hai tab gần đây nhận tối đa 10 mục sau khi gộp các lượt đã lưu theo bộ đề. Danh sách Chấm bài tìm và phân trang theo lượt trên máy chủ.
+- `GET /api/sessions/workspace-list` nhận `view=recent|drafts|grading|round`. Chi tiết Bank trả thêm `rounds` với số thứ tự, ngày tạo, mã đề và số câu. Migration 036 tạo truy vấn chỉ đọc theo quyền chủ sở hữu, cấp số lượt bền vững và lưu thời điểm sửa tên hoặc tag của Bank Item. Áp dụng migration trước khi phát hành API và giao diện.
+- Chốt thứ tự mặc định của Chấm bài theo trạng thái đã xuất, ngày tạo giảm dần và ID. Tổng quan hiển thị trạng thái đã xuất của một bộ đề khi có ít nhất một lượt đã xuất. Lượt mới tiếp tục được phê duyệt và lưu qua receipt hiện có.
+
+---
+
+## EXT-03 G5 · Định danh gói Export theo I-EXT-05 · 04/12/2026
+
+- Backend nhận body `config` cho `POST /export` và `packaging_key` cho `GET /export`, `download-url`, `/export/files`. Phản hồi trả thêm `packaging_key`, `identity_kind`, `effective_config`. [Contract](api/private-export-contract.md)
+- Ba loại định danh: `legacy_default` giữ khóa W4 với packager version đã lưu của lượt (F113-01), `ext_default` cho lượt EXT không body, `configured` cho mọi request có body.
+- Migration 035 (số đề xuất ở #127, chờ Duy xác nhận) thêm `identity_kind`, `effective_config`, bảng ánh xạ legacy và định nghĩa lại `private_export_ledger_command`. Chỉ áp dụng sau GO.
+- Cờ `EXT03_CONFIGURED_EXPORT_ENABLED` mặc định tắt. Khi tắt, route và service chạy y như trước. `GET /answer-key` chưa có trong đợt này.
+
+---
+
 ## AI — Xoay vòng key Gemini theo quota từng key — 04/12/2026
 
 - Gateway dùng key lần lượt thay cho chọn ngẫu nhiên. Mỗi key giới hạn `GEMINI_KEY_RPM` request/phút (mặc định 15) và `GEMINI_KEY_RPD` request/ngày (mặc định 500, reset nửa đêm giờ Pacific), theo free tier của Gemini 3.5 Flash Lite. Lý do: AI Studio ghi nhận đỉnh 18/15 RPM và 501/500 RPD trên một key; 429 trên lượt thử thứ 4 khiến câu tự rơi về câu gốc (`CONFIRMED_SOURCE_FALLBACK`).
@@ -1456,3 +1487,23 @@ Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của m�
   tiếp tục dùng assets/source riêng trong frontend; provenance trong manifest giữ
   nguyên. Tích hợp mẫu bằng snapshot local có hash, không merge branch prototype.
   Không đổi API/backend/dependency, không xóa lịch sử hoặc dữ liệu local.
+
+---
+
+## DEC-EXT03-G5-INTEGRATION — Thống nhất kiến trúc Export G5, tách tài liệu PDF và OMR pilot — 04/12/2026
+
+- **Ngữ cảnh:** PR #143 (`feat/ext-03-g5-export-routes`) triển khai nền tảng identity I-EXT-05, ledger RPC 035 và API; PR #144 (`feat/enable-all-features-g5-omr`) triển khai tách tài liệu PDF (`exam_<mã>.pdf`, `answer_key.pdf`, `solutions.pdf`), phiếu OMR `omr_sheet.pdf` và mở khóa UI.
+- **Quyết định:**
+  1. Lấy PR #143 làm chuẩn cho `export_identity.py`, `private_repository.py`, `private_models.py`, `private_service.py`, `private_runtime.py`, `private_export.py` và migration `035_ext03_export_identity.sql`; loại bỏ cơ chế hash identity tự phát của PR #144.
+  2. Giữ `PACKAGER_VERSION = "w4-export-v2"` cho `legacy_default` và `ext_default` (layout W4 gộp); dùng `CONFIGURED_PACKAGER_VERSION = "ext03-configured-v2"` và domain tag `i-ext-05/configured/v2` (manifest `"format": "ext03-configured-v2"`) cho gói `configured` tách tài liệu PDF từ PR #144.
+  3. Mở rộng `ExportConfig` thêm `documents` (`exam`, `answer_key`, `solutions`), từ chối cấu hình non-PDF mang tùy chọn PDF không mặc định (`422 ERR_EXPORT_CONFIG_INVALID`), và giữ gate I-EXT-04 OMR qua `EXT03_OMR_EXPORT_ENABLED` kèm kiểm mã đề 3 chữ số (`^\d{3}$`).
+  4. Sửa `_identity_fields()` trả `effective_config: null` cho `legacy_default` và sửa RPC `035` phân biệt lượt chưa từng Export với lượt lịch sử mơ hồ (`409 ERR_EXPORT_SNAPSHOT_INVALID`).
+  5. Đồng bộ frontend `exportController.js` / `SessionExportPage.jsx` gửi explicit `config` cho luồng Export mới khi `VITE_EXT03_CONFIGURED_EXPORT_ENABLED=true`, giữ khóa riêng `GET /answer-key` CSV/JSON (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`) vì backend chưa triển khai route này.
+- **Phạm vi ảnh hưởng:** `backend/app/services/exporter/*`, `backend/app/api/routes/private_export.py`, `backend/app/core/config.py`, `backend/migrations/035_ext03_export_identity.sql`, `frontend/src/features/export/*`, `.env.example`, `docker-compose*.yml`, `frontend/Dockerfile`, tài liệu contract/task.
+
+## 05/12/2026 — Early Review, Resume và kiểm Grading EXT-04 trên PR #144
+
+- Stage 2 cho phép mở Review thủ công trong lúc sinh lazy sau khi snapshot xác nhận đã lưu biến thể của câu nguồn đầu tiên. Điều hướng kiểm tài khoản, phiên và lượt sinh. Luồng S05 tự chuyển sau khi sinh hoàn tất tiếp tục dùng điều kiện hiện hành.
+- Stage 3 khôi phục vị trí câu từ backend kể cả khi storage trình duyệt lỗi hoặc khi mở lại phiên trước lúc phiên trung gian tải xong. Dashboard tiếp tục mở phiên đang sinh ở Stage 2.
+- Test HTTP của Grading chạy qua bộ đọc snapshot chung cho hai lượt EXT với cùng mã nội bộ, mã công khai khác nhau và đáp án theo thứ tự in. Các ca kiểm gồm mã sai lượt, revision cũ, sai owner, lượt chưa duyệt và thiếu snapshot.
+- Nghiệm thu chuỗi trình duyệt có xác thực và in/tô/scan vật lý vẫn cần bằng chứng riêng. Xem [contract Grading](api/exam-grading.md) để bật pilot PDF.

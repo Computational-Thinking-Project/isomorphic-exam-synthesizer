@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isSignOutPending, registerBeforeSignOut } from '../auth/authStore.js';
 import { mockCloneSession } from '../../services/mocks/cloneMock.js';
 
 const primaryButtonClass =
@@ -36,6 +37,7 @@ export default function CloneSessionModal({
   onClose,
   onSuccess,
   onCheckLibrary,
+  isSigningOut,
   cloneFn = mockCloneSession,
 }) {
   const [title, setTitle] = useState(() => getDefaultTitle(session));
@@ -46,6 +48,7 @@ export default function CloneSessionModal({
   const inputRef = useRef(null);
   const modalBoxRef = useRef(null);
   const triggerElementRef = useRef(null);
+  const request = useRef(null);
   const activeRequestIdRef = useRef(0);
   const isMountedRef = useRef(true);
   const isSubmittingRef = useRef(false);
@@ -70,11 +73,22 @@ export default function CloneSessionModal({
     isSubmittingRef.current = false;
   }
 
+  useEffect(() => registerBeforeSignOut(() => {
+    if (!isSubmittingRef.current) return;
+    activeRequestIdRef.current += 1;
+    request.current?.abort();
+    isSubmittingRef.current = false;
+    setIsSubmitting(false);
+    setIsOutcomeUncertain(true);
+    setErrorMessage('Chưa xác nhận được kết quả nhân bản. Hãy kiểm tra thư viện trước khi tạo lại.');
+  }), []);
+
   // Ghi nhận trạng thái mount và hủy request cũ khi unmount
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      request.current?.abort();
       activeRequestIdRef.current += 1;
       isSubmittingRef.current = false;
     };
@@ -82,6 +96,7 @@ export default function CloneSessionModal({
 
   // Đóng modal và khôi phục vị trí focus bàn phím về nút đã kích hoạt
   const handleClose = useCallback(() => {
+    if (isSignOutPending()) return;
     // Hủy bỏ lượt đang chờ nếu người dùng chủ động đóng hộp thoại
     activeRequestIdRef.current += 1;
     isSubmittingRef.current = false;
@@ -219,7 +234,7 @@ export default function CloneSessionModal({
     event.preventDefault();
 
     // Chặn gửi nếu tiêu đề không hợp lệ hoặc ĐANG gửi (kiểm tra tức thì qua ref đồng bộ)
-    if (!isTitleValid || isSubmittingRef.current) {
+    if (isSignOutPending() || !isTitleValid || isOutcomeUncertain || isSubmittingRef.current) {
       return;
     }
 
@@ -229,9 +244,10 @@ export default function CloneSessionModal({
 
     const currentRequestId = activeRequestIdRef.current + 1;
     activeRequestIdRef.current = currentRequestId;
+    request.current = new AbortController();
 
     try {
-      const clonedSession = await cloneFn(session.id, title.trim());
+      const clonedSession = await cloneFn(session.id, title.trim(), { signal: request.current.signal });
 
       // Nếu modal đã đóng/ẩn (isOpen=false), unmount, hoặc đã có request mới hơn:
       // BỎ QUA HOÀN TOÀN, không gọi onSuccess, không gọi handleClose và KHÔNG mở khóa cờ submit!
@@ -306,7 +322,7 @@ export default function CloneSessionModal({
       >
         <header className="mb-4">
           <h2 id="clone-modal-title" className="text-xl font-bold text-strong">
-            Nhân bản phiên đề thi
+            Nhân bản lượt tạo đề
           </h2>
           <p className="mt-1 text-sm text-muted">
             Tạo một bản sao độc lập từ phiên{' '}
@@ -326,7 +342,9 @@ export default function CloneSessionModal({
             {isOutcomeUncertain && (
               <button
                 type="button"
+                disabled={isSigningOut}
                 onClick={() => {
+                  if (isSignOutPending()) return;
                   if (onCheckLibrary) onCheckLibrary();
                   handleClose();
                 }}
@@ -351,7 +369,7 @@ export default function CloneSessionModal({
               id="clone-session-title"
               type="text"
               required
-              disabled={isSubmitting || isOutcomeUncertain}
+              disabled={isSigningOut || isSubmitting || isOutcomeUncertain}
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
@@ -369,7 +387,7 @@ export default function CloneSessionModal({
             <button
               type="button"
               className={secondaryButtonClass}
-              disabled={isSubmitting}
+              disabled={isSigningOut || isSubmitting}
               onClick={handleClose}
             >
               Hủy
@@ -378,7 +396,7 @@ export default function CloneSessionModal({
             <button
               type="submit"
               className={primaryButtonClass}
-              disabled={!isTitleValid || isSubmitting || isOutcomeUncertain}
+              disabled={isSigningOut || !isTitleValid || isSubmitting || isOutcomeUncertain}
             >
               {isSubmitting ? (
                 <>

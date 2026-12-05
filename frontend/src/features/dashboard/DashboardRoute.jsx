@@ -1,34 +1,38 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import BankPage from '../bank/BankPage.jsx';
+import { Navigate, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { createDraftRenameStore } from './draftRenameStore.js';
-import { stage1Path } from '../../sessionPaths.js';
-import { useAuthStore } from '../auth/authStore.js';
+import { bankPath, stage1Path } from '../../sessionPaths.js';
+import { isSignOutPending, useAuthStore } from '../auth/authStore.js';
 import DashboardPage from './DashboardPage.jsx';
-import { createSession, getSessionDetail, listSessions } from '../../services/sessions.js';
-import { createSessionOpener } from './sessionDestination.js';
+import { createSession, deleteSession, getSessionDetail } from '../../services/sessions.js';
+import { listWorkspace } from '../../services/workspaceLists.js';
+import { createSessionOpener, sessionDestination } from './sessionDestination.js';
 import CloneSessionModal from './CloneSessionModal.jsx';
+import DeleteSessionModal from './DeleteSessionModal.jsx';
+import { canDeleteSession } from './DashboardSessionCard.jsx';
 import { cloneSessionForDashboard } from './cloneSessionForDashboard.js';
-import { getSupabase } from '../../services/supabase.js';
-import LibraryHeader from './LibraryHeader.jsx';
 import { createSessionEntryController } from '../stage1-ingestion/sessionEntry.js';
 import { isSourceRoutePath } from '../entry/sourceArrivalIntent.js';
 import '../../styles/library.css';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 
 const DEFAULT_DRAFT_METADATA = { title: 'Bộ đề mới', subject: 'Toán', grade: 12 };
+const deleteConflicts = {
+  ERR_SESSION_BUSY_GENERATING: 'Đang sinh đề, chưa thể xóa.',
+  ERR_REVIEW_OPERATION_ACTIVE: 'Đang có thao tác duyệt câu, chưa thể xóa.',
+};
 
-export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true', bankClient } = {}) {
+export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' } = {}) {
   const [params] = useSearchParams();
-  const accountId = useAuthStore((state) => state.user?.id ?? '');
   const accountKey = useAuthStore(
     (state) => `${state.user?.id ?? ''}:${state.sessionVersion}`,
   );
 
   if (bankEnabled && (params.get('view') === 'bank' || params.has('bank_item_id'))) {
-    return <BankPage key={accountKey} accountScope={accountId} client={bankClient} />;
+    return <Navigate to={bankPath(params.get('bank_item_id'))} replace />;
   }
-  return <DashboardContent key={`${accountKey}:${bankEnabled}`} accountKey={accountKey} bankEnabled={bankEnabled} />;
+  return <DashboardContent key={`${accountKey}:${bankEnabled}`} accountKey={accountKey}
+    bankEnabled={bankEnabled} />;
 }
 
 function DashboardContent({ accountKey, bankEnabled }) {
@@ -36,23 +40,33 @@ function DashboardContent({ accountKey, bankEnabled }) {
   const entry = useOutletContext();
   const entryRef = useRef(entry);
   entryRef.current = entry;
+  const isSigningOut = Boolean(entry?.isSigningOut);
+  const signingOutRef = useRef(isSigningOut);
+  signingOutRef.current = isSigningOut;
   const [notice, setNotice] = useState('');
   const user = useAuthStore((state) => state.user);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState('');
-  const session = useAuthStore((state) => state.session);
-  const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const [pageInfo, setPageInfo] = useState(null);
-  const [page, setPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const page = Math.min(1000000, Math.max(1, Number.parseInt(params.get('page'), 10) || 1));
+  const query = params.get('q') ?? '';
+  const requestedStatus = params.get('status');
+  const status = ['source', 'generation', 'review', 'finalize'].includes(requestedStatus) ? requestedStatus : '';
+  const setPage = useCallback((value, { replace = false } = {}) => setParams((previous) => {
+    const next = new URLSearchParams(previous);
+    next.set('page', typeof value === 'function' ? value(page) : value);
+    return next;
+  }, { replace }), [page, setParams]);
   const recoveryPage = useRef(null);
-  const [activeTab, setActiveTab] = useState('all');
   const [cloningSession, setCloningSession] = useState(null);
+  const [deletion, setDeletion] = useState(null);
+  const deleteRequest = useRef(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [createCancelled, setCreateCancelled] = useState(false);
   const createEventRef = useRef(null);
   const openEventRef = useRef(null);
 
   const isCurrent = useCallback(() => {
+    if (isSignOutPending() || signingOutRef.current) return false;
     const auth = useAuthStore.getState();
     return auth.status === 'authenticated'
       && `${auth.user?.id ?? ''}:${auth.sessionVersion}` === accountKey;
@@ -62,6 +76,16 @@ function DashboardContent({ accountKey, bankEnabled }) {
     load: getSessionDetail,
     navigate,
     isCurrent,
+    async resolveDestination(detail, { signal }) {
+      if (bankEnabled && ['approved', 'exported'].includes(detail.status)) {
+        const { items } = await listWorkspace('round', { sessionId: detail.id, signal });
+        if (items[0]?.bank_item_id) return { path: bankPath(items[0].bank_item_id), notice: '' };
+        if (import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true') {
+          return { path: null, notice: 'Chưa xác định được bộ đề đã lưu. Vui lòng tải lại danh sách.' };
+        }
+      }
+      return sessionDestination(detail);
+    },
   }));
   const opening = useSyncExternalStore(opener.subscribe, opener.getSnapshot, opener.getSnapshot);
   const [renameStore] = useState(() => createDraftRenameStore({
@@ -86,7 +110,26 @@ function DashboardContent({ accountKey, bankEnabled }) {
 
   useEffect(() => () => opener.cancel(), [opener]);
   useEffect(() => () => creator.cancel(), [creator]);
+  useEffect(() => () => deleteRequest.current?.abort(), []);
   useEffect(() => () => entryRef.current?.cancelSourceWarmup?.(), []);
+
+  useEffect(() => entry?.registerBeforeSignOut?.(() => {
+    signingOutRef.current = true;
+    const wasCreating = creator.getSnapshot().phase === 'creating';
+    opener.cancel();
+    creator.cancel();
+    if (wasCreating) setCreateCancelled(true);
+    if (deleteRequest.current) {
+      deleteRequest.current.abort();
+      deleteRequest.current = null;
+      setDeletion((current) => current?.phase === 'submitting'
+        ? { ...current, phase: 'uncertain', error: 'Chưa xác nhận được kết quả xóa. Hãy kiểm tra lại.' }
+        : current);
+    }
+    renameStore.cancel();
+    entryRef.current?.cancelSourceWarmup?.();
+    setNotice('');
+  }), [entry, opener, creator, renameStore]);
 
   useEffect(() => {
     if (creation.phase === 'error') {
@@ -98,121 +141,80 @@ function DashboardContent({ accountKey, bankEnabled }) {
     ? Math.max(1, Math.ceil(pageInfo.total / pageInfo.pageSize))
     : 1;
 
-  const isPageReady = pageInfo?.page === page && pageInfo?.tab === activeTab;
+  const isPageReady = pageInfo?.page === page && pageInfo?.query === query && pageInfo?.status === status;
 
   const loadSessions = useCallback(async ({ signal } = {}) => {
     setPageInfo(null);
 
     try {
       const readRevision = renameStore.beginRead();
-      const result = await listSessions({
-        page,
-        pageSize: 20,
-        status: activeTab === 'all' ? undefined : activeTab,
-        bucket: bankEnabled ? 'drafts' : undefined,
-        signal,
-      });
+      const result = await listWorkspace('drafts', { page, query, status: status || undefined, sort: 'updated', signal });
 
       signal?.throwIfAborted();
-      renameStore.reconcile(result.items, readRevision);
+      const items = result.items.map((item) => ({ ...item, title: item.title ?? item.display_name, user_id: user?.id }));
+      if (bankEnabled) renameStore.reconcile(items, readRevision);
 
       const lastPage = Math.max(
         1,
         Math.ceil(result.total / result.page_size),
       );
 
-      if (page > lastPage && (!bankEnabled || result.total > 0)) {
-        if (bankEnabled && recoveryPage.current === page) {
+      if (page > lastPage) {
+        if (recoveryPage.current === page) {
           recoveryPage.current = null;
           throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
         }
         recoveryPage.current = lastPage;
-        setPage(lastPage);
+        setPage(lastPage, { replace: true });
         return [];
       }
       recoveryPage.current = null;
 
       setPageInfo({
-        tab: activeTab,
+        query,
+        status,
         total: result.total,
         page: result.page,
         pageSize: result.page_size,
       });
 
-      return result.items;
+      return items;
     } catch (cause) {
       if (signal?.aborted) throw cause;
 
       const messages = {
-        403: 'Bạn không có quyền tải danh sách phiên đề.',
+        403: 'Bạn không có quyền tải danh sách lượt tạo đề.',
         429: 'Bạn thao tác quá nhanh. Hãy chờ một chút rồi thử lại.',
       };
 
       throw new Error(
         messages[cause?.response?.status]
-        ?? 'Không tải được danh sách phiên đề. Vui lòng thử lại.',
+        ?? 'Không tải được danh sách lượt tạo đề. Vui lòng thử lại.',
         { cause },
       );
     }
-  }, [page, activeTab, bankEnabled, renameStore]);
+  }, [page, bankEnabled, query, status, renameStore, setPage, user?.id]);
 
   function handleCloneSuccess(newSession) {
+    if (!isCurrent()) return;
     setCloningSession(null);
     setPageInfo(null);
-    setPage(1);
-    setActiveTab('all');
+    setParams({}, { replace: true });
     setRefreshKey((value) => value + 1);
     setNotice(`Đã nhân bản thành công: ${newSession.title}.`);
   }
 
   function handleCheckSessions() {
+    if (isSignOutPending() || signingOutRef.current || isSigningOut) return;
     creator.cancel();
     setCreateCancelled(false);
     setCreator(makeCreator());
     setPageInfo(null);
-    setPage(1);
-    setActiveTab('all');
     setRefreshKey((value) => value + 1);
   }
 
-  const displayName = user?.name?.trim() || user?.email || 'Tài khoản';
-
-  const metadata =
-    user?.id && session?.user?.id === user.id
-      ? session.user.user_metadata
-      : null;
-
-  const avatarUrl = [metadata?.avatar_url, metadata?.picture].find(
-    (value) =>
-      typeof value === 'string' &&
-      value.trim().startsWith('https://'),
-  )?.trim() || '';
-
-  async function handleSignOut() {
-    if (isSigningOut) return;
-
-    opener.cancel();
-    creator.cancel();
-    entryRef.current?.cancelSourceWarmup?.();
-    setIsSigningOut(true);
-    setSignOutError('');
-    setNotice('');
-
-    try {
-      const { error } = await getSupabase().auth.signOut({
-        scope: 'local',
-      });
-
-      if (error) throw error;
-    } catch {
-      setSignOutError('Không thể đăng xuất. Vui lòng thử lại.');
-    } finally {
-      setIsSigningOut(false);
-    }
-  }
-
   function handleCreate(event) {
-    if (creating || creation.createUncertain) return;
+    if (isSignOutPending() || signingOutRef.current || isSigningOut || creating || creation.createUncertain) return;
     opener.cancel();
     setNotice('');
     setCreateCancelled(false);
@@ -229,6 +231,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
   }
 
   function handleOpen(selected, event) {
+    if (isSignOutPending() || signingOutRef.current || isSigningOut || deleteRequest.current || deletion?.session.id === selected.id) return;
     setNotice('');
     const snapshotEvent = event ? { detail: event.detail } : null;
     openEventRef.current = snapshotEvent;
@@ -237,7 +240,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     } else {
       entryRef.current?.cancelSourceWarmup?.();
     }
-    void opener.open(selected.id, {
+    void opener.open(selected.session_id ?? selected.id, {
       onBeforeNavigate: (path) => {
         if (isSourceRoutePath(path)) {
           entryRef.current?.prepareSourceArrival?.(openEventRef.current, path);
@@ -254,6 +257,97 @@ function DashboardContent({ accountKey, bankEnabled }) {
     entryRef.current?.cancelSourceWarmup?.();
   }
 
+  function handleSelectDelete(selected) {
+    if (isSignOutPending() || signingOutRef.current || isSigningOut || !isPageReady || deletion || deleteRequest.current || cloningSession?.id === selected.id ||
+        !isCurrent() || selected.user_id !== user?.id || !canDeleteSession(selected) ||
+        selected.status === 'generating' || renameStore.entry(selected.id).getSnapshot().phase !== 'idle') return;
+    handleCancelOpen();
+    setNotice('');
+    setDeletion({ session: selected, phase: 'confirm', error: '' });
+  }
+
+  function handleCloseDelete() {
+    if (isSignOutPending() || deleteRequest.current) return;
+    if (deletion?.phase === 'uncertain') {
+      setPageInfo(null);
+      setRefreshKey((value) => value + 1);
+    }
+    setDeletion(null);
+  }
+
+  async function handleDelete({ readOnly = false } = {}) {
+    if (isSignOutPending() || signingOutRef.current || isSigningOut || deleteRequest.current || !isCurrent() ||
+        deletion?.phase !== (readOnly ? 'uncertain' : 'confirm')) return;
+    const selected = deletion.session;
+    if (renameStore.entry(selected.id).getSnapshot().phase !== 'idle') return;
+    const controller = new AbortController();
+    deleteRequest.current = controller;
+    const { signal } = controller;
+    const canApply = () => !signal.aborted && isCurrent();
+    const refresh = () => {
+      setRefreshKey((value) => value + 1);
+    };
+    const finish = (notice) => {
+      setDeletion(null);
+      setNotice(notice);
+      document.getElementById('library-heading')?.focus();
+    };
+    setDeletion({ session: selected, phase: 'submitting', error: '' });
+    try {
+      if (!readOnly) {
+        try {
+          await deleteSession(selected.id, { signal });
+          if (!canApply()) return;
+          refresh();
+          finish('Đã xóa đề nháp.');
+          return;
+        } catch (cause) {
+          if (!canApply()) return;
+          const status = cause.response?.status;
+          const data = cause.response?.data;
+          const code = data?.error_code ?? data?.detail?.code;
+          if (status === 404) {
+            refresh();
+            finish('Lượt tạo đề không còn khả dụng.');
+            return;
+          }
+          const message = {
+            400: 'Lượt tạo đề cần xóa không hợp lệ.',
+            401: 'Phiên đăng nhập cần được xác thực lại. Hãy tải lại danh sách.',
+            403: 'Bạn không có quyền xóa lượt tạo đề này.',
+            409: Object.hasOwn(deleteConflicts, code) ? deleteConflicts[code] : 'Lượt tạo đề đang có thao tác khác, chưa thể xóa.',
+            422: 'Lượt tạo đề cần xóa không hợp lệ.',
+            423: 'Lượt tạo đề đã được khóa, không thể xóa.',
+            429: 'Bạn thao tác quá nhanh. Hãy chờ một chút rồi thử lại.',
+          }[status];
+          if (message) {
+            if ([401, 409, 423].includes(status)) refresh();
+            setDeletion({ session: selected, phase: 'failed', error: message });
+            return;
+          }
+        }
+      }
+
+      let message = 'Chưa xác nhận được kết quả xóa. Bạn có thể kiểm tra lại.';
+      try {
+        await getSessionDetail(selected.id, { signal });
+        message = 'Lượt tạo đề vẫn đọc được. Kết quả yêu cầu xóa chưa được xác nhận.';
+      } catch (cause) {
+        if (canApply() && cause.response?.status === 404) {
+          refresh();
+          finish('Lượt tạo đề không còn khả dụng.');
+          return;
+        }
+      }
+      if (canApply()) {
+        refresh();
+        setDeletion({ session: selected, phase: 'uncertain', error: message });
+      }
+    } finally {
+      if (deleteRequest.current === controller) deleteRequest.current = null;
+    }
+  }
+
   const pagination = isPageReady && totalPages > 1 ? <nav aria-label="Phân trang phiên đề" className="library-pagination">
     <button type="button" disabled={page <= 1} onClick={() => { handleCancelOpen(); setPage((value) => value - 1); }}>
       <ChevronLeft size={16} aria-hidden="true" /><span>Trước</span>
@@ -265,22 +359,40 @@ function DashboardContent({ accountKey, bankEnabled }) {
   </nav> : null;
 
   return <div className="library-route paper-ui">
-    <LibraryHeader displayName={displayName} avatarUrl={avatarUrl} avatarKey={`${user?.id}:${sessionVersion}:${avatarUrl}`}
-      onCreate={handleCreate} isCreating={creating || creation.createUncertain} onSignOut={handleSignOut} isSigningOut={isSigningOut} bankEnabled={bankEnabled} />
-    <DashboardPage key={`${activeTab}:${page}:${refreshKey}`} loadSessions={loadSessions}
-      draftsOnly={bankEnabled} renameStore={renameStore} onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
-      activeTab={activeTab} total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
-      onTabChange={(tab) => {
-        if (tab === activeTab && page === 1) return;
-        handleCancelOpen(); setPageInfo(null); setPage(1); setActiveTab(tab);
+    <DashboardPage key={refreshKey} loadSessions={loadSessions}
+      allowRename={bankEnabled} showCompleted={bankEnabled} query={query} statusFilter={status} renameStore={renameStore}
+      onStatusChange={(value) => {
+        handleCancelOpen();
+        setParams((previous) => {
+          const next = new URLSearchParams(previous);
+          if (value) next.set('status', value);
+          else next.delete('status');
+          next.delete('page');
+          return next;
+        });
       }}
+      onQueryChange={(value) => {
+        handleCancelOpen();
+        setParams((previous) => {
+          const next = new URLSearchParams(previous);
+          if (value) next.set('q', value);
+          else next.delete('q');
+          next.delete('page');
+          return next;
+        }, { replace: true });
+      }}
+      onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
+      total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
       openingSessionId={opening.phase === 'loading' ? opening.sessionId : null}
-      isCreating={creating || creation.createUncertain}
-      onCreate={handleCreate}
-      onOpen={handleOpen}
-      onClone={(selected) => { handleCancelOpen(); setNotice(''); setCloningSession(selected); }}>
-      {signOutError && <p role="alert" className="library-notice library-error">{signOutError}</p>}
-      {isSigningOut && <p role="status" className="library-notice">Đang đăng xuất…</p>}
+      isCreating={creating || creation.createUncertain || isSigningOut}
+      onCreate={isSigningOut ? undefined : handleCreate}
+      onOpen={isSigningOut ? undefined : handleOpen}
+      onDelete={handleSelectDelete}
+      deletingSessionId={deletion?.session.id}
+      onClone={(selected) => {
+        if (isSignOutPending() || signingOutRef.current || isSigningOut || !isPageReady || deleteRequest.current || deletion?.session.id === selected.id) return;
+        handleCancelOpen(); setNotice(''); setCloningSession(selected);
+      }}>
       {notice && <p role="status" className="library-notice">{notice}</p>}
       {creating && <div className="library-notice library-opening">
         <Loader2 size={16} aria-hidden="true" /><p role="status">Đang khởi tạo phiên mới…</p>
@@ -298,12 +410,18 @@ function DashboardContent({ accountKey, bankEnabled }) {
         <Loader2 size={16} aria-hidden="true" /><p role="status">Đang mở phiên…</p>
         <button type="button" onClick={handleCancelOpen}>Hủy mở phiên</button>
       </div>}
-      {opening.notice && <p role="status" className="library-notice">{opening.notice}</p>}
+      {opening.notice && <div role="alert" className="library-notice">
+        <p>{opening.notice}</p>
+        <button type="button" onClick={handleCheckSessions}>Tải lại danh sách</button>
+      </div>}
       {opening.error && <div className="library-notice library-error"><p role="alert">{opening.error}</p>
         <button type="button" onClick={() => handleOpen({ id: opening.sessionId, status: 'draft' }, openEventRef.current)}>Thử mở lại</button></div>}
     </DashboardPage>
     <CloneSessionModal isOpen={Boolean(cloningSession)} session={cloningSession}
       onClose={() => setCloningSession(null)} onSuccess={handleCloneSuccess}
-      onCheckLibrary={handleCheckSessions} cloneFn={cloneSessionForDashboard} />
+      isSigningOut={isSigningOut} onCheckLibrary={handleCheckSessions} cloneFn={cloneSessionForDashboard} />
+    <DeleteSessionModal session={deletion?.session} phase={deletion?.phase} error={deletion?.error} isSigningOut={isSigningOut}
+      onClose={handleCloseDelete} onConfirm={() => void handleDelete()}
+      onCheck={() => void handleDelete({ readOnly: true })} />
   </div>;
 }

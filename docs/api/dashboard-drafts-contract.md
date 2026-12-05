@@ -19,7 +19,26 @@ Bỏ `bucket` giữ bộ lọc, thứ tự và response của list hiện tại.
 
 Nếu PostgREST trả `416 PGRST103`, API đếm lại với cùng owner và bộ lọc, rồi trả `200` với `items: []`, tổng mới và số trang ban đầu. Ví dụ giáo viên đang ở trang 2 của 21 lượt, mỗi trang 20 lượt, rồi xóa hoặc duyệt lượt duy nhất ở trang 2. Khi tải lại trang 2, API trả `{"items":[],"total":20,"page":2,"page_size":20}`.
 
-Đề xuất cho Dashboard là tải lại một lần ở trang cuối hợp lệ khi trang hiện tại vượt phạm vi. Nếu `total=0`, UI hiển thị trạng thái rỗng. Hành vi UI chờ Hùng xác nhận tại [Q-BANK-01 trên #124](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416). [F133-01](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/133#discussion_r4778132515)
+Dashboard đọc lại một lần ở trang cuối hợp lệ khi trang hiện tại vượt phạm vi và vẫn còn dữ liệu. Khi đối soát sau xóa cho thấy `total=0`, Dashboard về trang 1 nếu cần và hiển thị trạng thái rỗng. [F133-01](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/133#discussion_r4778132515)
+
+## Xóa phiên nháp
+
+`DELETE /api/sessions/{session_id}` trả `204 No Content` khi xóa thành công. Dashboard yêu cầu xác nhận tên phiên trước khi gửi. Khi bật EXT04, backend kiểm tra owner, trạng thái khóa, job sinh đề và thao tác duyệt đang hoạt động trong RPC `delete_draft_session`.
+
+| HTTP | Xử lý trên Dashboard |
+| --- | --- |
+| `404 ERR_SESSION_NOT_FOUND` | Đọc lại danh sách và báo phiên không còn khả dụng. |
+| `423 ERR_SESSION_LOCKED` | Báo phiên đã khóa và đọc lại danh sách. |
+| `409 ERR_SESSION_BUSY_GENERATING` hoặc `ERR_REVIEW_OPERATION_ACTIVE` | Báo thao tác đang diễn ra và đọc lại trạng thái. |
+| `401` hoặc `403` | Báo vấn đề xác thực hoặc quyền truy cập. |
+
+Khi mất phản hồi, Dashboard đối soát bằng `GET /api/sessions/{session_id}` và đọc lại danh sách. Kết quả đọc danh sách chỉ dùng để cập nhật trang. Nếu lượt vẫn đọc được hoặc lần đọc chi tiết cũng lỗi, UI giữ trạng thái chưa xác nhận và cho phép kiểm tra lại bằng GET. Yêu cầu DELETE không được tự động gửi lại.
+
+## Vòng đời đề đã phê duyệt
+
+Khi bật Bank, Dashboard ở `/dashboard` hiển thị **Đề nháp**. Màn hình sau phê duyệt đọc receipt của lượt và cung cấp liên kết tới `/bank?bank_item_id=<id>` và `/session/<session_id>/export`. Các URL Bank cũ trên Dashboard chuyển tới `/bank` và giữ `bank_item_id`.
+
+Bank hiển thị các lượt theo `versions[].session_id` cùng mã đề công khai của từng lượt. Export và [Chấm bài](exam-grading.md) dùng ID của lượt đang chọn. Reuse tạo một lượt nháp mới, tách khỏi bộ đề nguồn trong Bank.
 
 ## Đổi tên và đọc lại
 

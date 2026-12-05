@@ -27,13 +27,22 @@ export const DEFAULT_EXPORT_CONFIG = {
   visible_fields: [...HEADER_VISIBLE_FIELDS, ...STUDENT_VISIBLE_FIELDS],
   answer_sheet: 'none',
   formats: ['pdf'],
+  documents: [...DEFAULT_DOCUMENTS],
 };
+
+function normalizeDocuments(docs) {
+  const raw = Array.isArray(docs) && docs.length > 0 ? docs : DEFAULT_DOCUMENTS;
+  const filtered = raw.filter((v) => typeof v === 'string' && v !== 'omr_sheet');
+  const unique = Array.from(new Set(filtered));
+  return unique.length > 0 ? unique : [...DEFAULT_DOCUMENTS];
+}
 
 function cloneDefaultConfig() {
   return {
     visible_fields: [...DEFAULT_EXPORT_CONFIG.visible_fields],
     answer_sheet: DEFAULT_EXPORT_CONFIG.answer_sheet,
     formats: [...DEFAULT_EXPORT_CONFIG.formats],
+    documents: [...DEFAULT_DOCUMENTS],
   };
 }
 
@@ -47,7 +56,8 @@ function normalizeConfigForCompare(config) {
   const formats = Array.isArray(config?.formats) && config.formats.length > 0
     ? Array.from(new Set(config.formats.filter((v) => typeof v === 'string'))).sort()
     : ['pdf'];
-  return { visibleFields, answerSheet, formats };
+  const documents = normalizeDocuments(config?.documents).sort();
+  return { visibleFields, answerSheet, formats, documents };
 }
 
 /**
@@ -61,11 +71,15 @@ export function areExportConfigsEqual(a, b) {
   if (na.answerSheet !== nb.answerSheet) return false;
   if (na.visibleFields.length !== nb.visibleFields.length) return false;
   if (na.formats.length !== nb.formats.length) return false;
+  if (na.documents.length !== nb.documents.length) return false;
   for (let i = 0; i < na.visibleFields.length; i += 1) {
     if (na.visibleFields[i] !== nb.visibleFields[i]) return false;
   }
   for (let i = 0; i < na.formats.length; i += 1) {
     if (na.formats[i] !== nb.formats[i]) return false;
+  }
+  for (let i = 0; i < na.documents.length; i += 1) {
+    if (na.documents[i] !== nb.documents[i]) return false;
   }
   return true;
 }
@@ -103,6 +117,14 @@ export function isAttemptDifferentFromConfirmed(attempt, currentState) {
 export function makeStorageKey(accountKey, sessionId) {
   const safeAccount = accountKey ? String(accountKey).trim() : 'anonymous';
   return `export_state:${safeAccount}:${sessionId}`;
+}
+
+function browserStorage(name) {
+  try {
+    return typeof window === 'undefined' ? null : window[name];
+  } catch {
+    return null;
+  }
 }
 
 function persistState(storage, accountKey, sessionId, data) {
@@ -153,22 +175,28 @@ export function formatExportError(cause, action = 'general') {
     return 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.';
   }
   if (status === 403) {
-    return 'Bạn không có quyền thực hiện thao tác xuất đề cho phiên này.';
+    return 'Bạn không có quyền thực hiện thao tác xuất đề cho lượt tạo đề này.';
   }
   if (status === 404) {
     if (code === 'ERR_EXPORT_PACKAGE_NOT_FOUND' || action === 'download' || action === 'status') {
       return 'Không tìm thấy gói xuất đề đã lưu hoặc gói đã hết hạn. Vui lòng bấm xuất bản lại.';
     }
     if (action === 'answer_key') {
-      return 'Không tìm thấy dữ liệu đáp án cho phiên hoặc phiên bản này.';
+      return 'Không tìm thấy dữ liệu đáp án cho lượt tạo đề hoặc mã đề này.';
     }
-    return 'Không tìm thấy phiên hoặc bạn không có quyền truy cập.';
+    return 'Không tìm thấy lượt tạo đề hoặc bạn không có quyền truy cập.';
   }
   if (status === 409) {
-    if (code === 'ERR_EXPORT_NOT_READY' || action === 'download') {
+    if (code === 'ERR_INVALID_SESSION_STATE') {
+      return 'Bộ đề chưa được phê duyệt cuối.';
+    }
+    if (code === 'ERR_EXPORT_SNAPSHOT_INVALID') {
+      return 'Không thể xuất bộ đề vì dữ liệu đã lưu chưa vượt qua kiểm tra tính hợp lệ.';
+    }
+    if (code === 'ERR_EXPORT_NOT_READY') {
       return 'Gói đề thi chưa sẵn sàng để tải. Vui lòng kiểm tra lại trạng thái đóng gói.';
     }
-    return 'Phiên chưa ở trạng thái duyệt cuối hoặc đang xung đột thao tác.';
+    return 'Thao tác xuất đề đang gặp xung đột. Vui lòng kiểm tra lại trạng thái.';
   }
   if (code === 'ERR_EXPORT_QUESTION_LIMIT') {
     return 'Số lượng câu hỏi vượt quá giới hạn cho phép của mẫu xuất đề.';
@@ -183,7 +211,7 @@ export function formatExportError(cause, action = 'general') {
     return 'Không thể đóng gói đề thi (lỗi tạo tệp đầu ra). Vui lòng kiểm tra dữ liệu và thử lại.';
   }
   if (status === 423) {
-    return 'Phiên đang bị khóa thao tác chỉnh sửa.';
+    return 'Lượt tạo đề đang bị khóa thao tác chỉnh sửa.';
   }
   if (status === 503 || status === 504 || !status) {
     if (action === 'export') {
@@ -239,7 +267,10 @@ export function createExportController({
   issueDownloadUrl,
   fetchAnswerKey,
   openDownload = () => {},
-  storage = (typeof window !== 'undefined' && window.sessionStorage) ? window.sessionStorage : null,
+  configuredExportEnabled = false,
+  omrExportEnabled = false,
+  storage = browserStorage('localStorage'),
+  legacyStorage = browserStorage('sessionStorage'),
   isCurrent = () => true,
   now = () => Date.now(),
   scheduleTimer = (fn, ms) => setTimeout(fn, ms),
@@ -330,6 +361,7 @@ export function createExportController({
   );
 
   const persistSnapshot = (sessionId = state.sessionId) => {
+    if (!configuredExportEnabled || !state.accountKey) return;
     persistState(storage, state.accountKey, sessionId, {
       packagingKey: state.packagingKey,
       identityKind: state.identityKind,
@@ -337,6 +369,23 @@ export function createExportController({
       selectedConfig: state.selectedConfig,
       selectedDocuments: state.selectedDocuments,
       purpose: state.purpose,
+    });
+  };
+
+  const clearPackageReference = (cause, action = 'status') => {
+    clearPersistedState(storage, state.accountKey, state.sessionId);
+    clearPersistedState(legacyStorage, state.accountKey, state.sessionId);
+    publish({
+      phase: 'ready_to_export',
+      packagingKey: null,
+      identityKind: null,
+      effectiveConfig: null,
+      lastAttemptedExport: null,
+      artifact: null,
+      downloadGrant: null,
+      error: formatExportError(cause, action),
+      errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
+      busyAction: null,
     });
   };
 
@@ -463,18 +512,7 @@ export function createExportController({
         } catch (cause) {
           if (!op.current()) return;
           if ((key || state.packagingKey) && cause?.response?.status === 404) {
-            clearPersistedState(storage, state.accountKey, sessionId);
-            publish({
-              phase: 'ready_to_export',
-              packagingKey: null,
-              identityKind: null,
-              effectiveConfig: null,
-              artifact: null,
-              downloadGrant: null,
-              error: 'Gói xuất đề không còn tồn tại trên máy chủ. Vui lòng xuất lại.',
-              errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
-              busyAction: null,
-            });
+            clearPackageReference(cause);
             return;
           }
           publish({
@@ -490,7 +528,7 @@ export function createExportController({
     scheduleNext();
   };
 
-  const executeExport = async (configToSend, { allowFromError = false } = {}) => {
+  const executeExport = async (requestedConfig, { allowFromError = false } = {}) => {
     if (
       state.busyAction !== null
       || !state.detail
@@ -502,6 +540,11 @@ export function createExportController({
       return;
     }
 
+    const configToSend = configuredExportEnabled ? requestedConfig : undefined;
+    if (configToSend?.answer_sheet === 'omr_bubbles' && !omrExportEnabled) {
+      publish({ error: 'Tính năng xuất phiếu OMR đang tắt.', errorCode: 'ERR_EXPORT_OMR_UNAVAILABLE' });
+      return;
+    }
     const sessionId = state.sessionId;
     const attempt = configToSend === undefined
       ? { hasBody: false, config: null, outcome: 'pending' }
@@ -564,6 +607,9 @@ export function createExportController({
       if (Array.isArray(patch.formats)) {
         updated.formats = [...patch.formats];
       }
+      if (Array.isArray(patch.documents)) {
+        updated.documents = normalizeDocuments(patch.documents);
+      }
       publish({ selectedConfig: updated });
       persistSnapshot();
     },
@@ -571,12 +617,18 @@ export function createExportController({
     setDocuments(nextDocuments) {
       if (!Array.isArray(nextDocuments)) return;
       const filtered = ['exam', ...nextDocuments.filter((doc) => doc !== 'exam')];
-      publish({ selectedDocuments: Array.from(new Set(filtered)) });
+      const unique = Array.from(new Set(filtered));
+      const backendDocs = normalizeDocuments(unique);
+      publish({
+        selectedDocuments: unique,
+        selectedConfig: { ...state.selectedConfig, documents: backendDocs },
+      });
       persistSnapshot();
     },
 
     setPurpose(nextPurpose) {
       if (nextPurpose !== 'standard' && nextPurpose !== 'omr') return;
+      if (nextPurpose === 'omr' && (!configuredExportEnabled || !omrExportEnabled)) return;
       const currentVisible = Array.isArray(state.selectedConfig.visible_fields)
         ? state.selectedConfig.visible_fields
         : [];
@@ -587,9 +639,12 @@ export function createExportController({
 
       if (nextPurpose === 'omr') {
         nextVisible = currentVisible.filter((field) => !studentSet.has(field));
-        nextAnswerSheet = 'none';
+        nextAnswerSheet = 'omr_bubbles';
         nextDocuments = [...nextDocuments, 'omr_sheet'];
       } else {
+        if (nextAnswerSheet === 'omr_bubbles') {
+          nextAnswerSheet = 'none';
+        }
         const hasStudent = currentVisible.some((field) => studentSet.has(field));
         if (!hasStudent) {
           nextVisible = [...currentVisible, ...STUDENT_VISIBLE_FIELDS];
@@ -624,25 +679,37 @@ export function createExportController({
       const op = beginRequest();
 
       let savedState = null;
-      if (storage) {
-        try {
-          const raw = storage.getItem(makeStorageKey(accountKey, sessionId));
-          if (raw) savedState = JSON.parse(raw);
-        } catch {
-          savedState = null;
+      if (configuredExportEnabled && accountKey) {
+        const key = makeStorageKey(accountKey, sessionId);
+        for (const store of [storage, legacyStorage]) {
+          try {
+            const raw = store?.getItem(key);
+            if (!raw) continue;
+            savedState = JSON.parse(raw);
+            break;
+          } catch {
+            // Storage can be unavailable or contain invalid JSON.
+          }
         }
       }
 
       const packagingKey = savedState?.packagingKey || null;
       const identityKind = savedState?.identityKind || null;
       const effectiveConfig = savedState?.effectiveConfig || null;
-      const selectedConfig = savedState?.selectedConfig
-        ? { ...cloneDefaultConfig(), ...savedState.selectedConfig }
-        : cloneDefaultConfig();
-      const selectedDocuments = Array.isArray(savedState?.selectedDocuments)
-        ? [...savedState.selectedDocuments]
+      const savedOmrDraft = savedState?.purpose === 'omr'
+        || savedState?.selectedConfig?.answer_sheet === 'omr_bubbles';
+      const savedDraft = savedOmrDraft && !omrExportEnabled ? null : savedState;
+      const selectedDocuments = Array.isArray(savedDraft?.selectedDocuments)
+        ? [...savedDraft.selectedDocuments]
         : [...DEFAULT_DOCUMENTS];
-      const purpose = savedState?.purpose === 'omr' ? 'omr' : 'standard';
+      const selectedConfig = savedDraft?.selectedConfig
+        ? {
+          ...cloneDefaultConfig(),
+          ...savedDraft.selectedConfig,
+          documents: normalizeDocuments(savedDraft.selectedConfig.documents || selectedDocuments),
+        }
+        : cloneDefaultConfig();
+      const purpose = savedDraft?.purpose === 'omr' ? 'omr' : 'standard';
 
       publish({
         ...initialState,
@@ -667,7 +734,7 @@ export function createExportController({
             phase: 'blocked',
             detail,
             busyAction: null,
-            error: 'Phiên chưa ở trạng thái đã duyệt cuối. Vui lòng hoàn tất duyệt đề trước khi xuất bản.',
+            error: 'Lượt tạo đề chưa ở trạng thái đã duyệt cuối. Vui lòng hoàn tất duyệt đề trước khi xuất bản.',
           });
           return;
         }
@@ -690,18 +757,7 @@ export function createExportController({
         } catch (cause) {
           if (!op.current()) return;
           if (packagingKey && cause?.response?.status === 404) {
-            clearPersistedState(storage, accountKey, sessionId);
-            publish({
-              phase: 'ready_to_export',
-              packagingKey: null,
-              identityKind: null,
-              effectiveConfig: null,
-              artifact: null,
-              downloadGrant: null,
-              error: '',
-              errorCode: null,
-              busyAction: null,
-            });
+            clearPackageReference(cause);
             return;
           }
           throw cause;
@@ -718,7 +774,7 @@ export function createExportController({
     },
 
     async startExport(customConfig) {
-      if (customConfig === null) {
+      if (!configuredExportEnabled || customConfig === null) {
         await executeExport(undefined);
         return;
       }
@@ -726,10 +782,13 @@ export function createExportController({
         await executeExport(customConfig);
         return;
       }
-      // F116-11 / I-EXT-05: Unmodified default config MUST send no body so backend
-      // resolves default identity (legacy_default / ext_default) and works on dev before G5.
-      const isDefault = areExportConfigsEqual(state.selectedConfig, DEFAULT_EXPORT_CONFIG);
-      await executeExport(isDefault ? undefined : state.selectedConfig);
+      // G5 I-EXT-05: Always send explicit config when configuredExportEnabled is true
+      // so the backend selects `configured` identity and runs the split-PDF pipeline.
+      const backendDocs = normalizeDocuments(state.selectedDocuments);
+      await executeExport({
+        ...state.selectedConfig,
+        documents: backendDocs,
+      });
     },
 
     async replayExport() {
@@ -750,15 +809,25 @@ export function createExportController({
         return;
       }
       if (state.identityKind === 'configured') {
-        await executeExport(state.effectiveConfig || state.selectedConfig);
+        const fallback = {
+          ...state.selectedConfig,
+          documents: normalizeDocuments(state.selectedDocuments),
+        };
+        await executeExport(state.effectiveConfig || fallback);
         return;
       }
-      const isDefault = areExportConfigsEqual(state.selectedConfig, DEFAULT_EXPORT_CONFIG);
-      await executeExport(isDefault ? undefined : state.selectedConfig);
+      if (!configuredExportEnabled) {
+        await executeExport(undefined);
+        return;
+      }
+      await executeExport({
+        ...state.selectedConfig,
+        documents: normalizeDocuments(state.selectedDocuments),
+      });
     },
 
     async startOtherFormatExport(format) {
-      if (format !== 'tex' && format !== 'md') return;
+      if (!configuredExportEnabled || (format !== 'tex' && format !== 'md')) return;
       // Per I-EXT-05 / print_layout.py, non-PDF requests cannot customize PDF options;
       // pass formats only so backend applies MVP layout cleanly without ERR_EXPORT_CONFIG_INVALID.
       await executeExport({ formats: [format] });
@@ -797,19 +866,7 @@ export function createExportController({
       } catch (cause) {
         if (!op.current()) return;
         if (state.packagingKey && cause?.response?.status === 404) {
-          clearPersistedState(storage, state.accountKey, sessionId);
-          publish({
-            phase: 'ready_to_export',
-            packagingKey: null,
-            identityKind: null,
-            effectiveConfig: null,
-            lastAttemptedExport: null,
-            artifact: null,
-            downloadGrant: null,
-            error: 'Gói xuất đề không còn tồn tại trên máy chủ. Vui lòng xuất lại.',
-            errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
-            busyAction: null,
-          });
+          clearPackageReference(cause);
           return;
         }
         publish({
@@ -840,19 +897,7 @@ export function createExportController({
       } catch (cause) {
         if (!op.current()) return;
         if (cause?.response?.status === 404) {
-          clearPersistedState(storage, state.accountKey, sessionId);
-          publish({
-            phase: 'ready_to_export',
-            packagingKey: null,
-            identityKind: null,
-            effectiveConfig: null,
-            lastAttemptedExport: null,
-            artifact: null,
-            downloadGrant: null,
-            error: 'Gói xuất đề trước đó không còn tồn tại trên máy chủ. Vui lòng xuất lại.',
-            errorCode: 'ERR_EXPORT_PACKAGE_NOT_FOUND',
-            busyAction: null,
-          });
+          clearPackageReference(cause);
           return;
         }
         publish({
@@ -916,6 +961,10 @@ export function createExportController({
         openDownload(grant.url, grant.filename);
       } catch (cause) {
         if (!op.current()) return;
+        if (state.packagingKey && cause?.response?.status === 404) {
+          clearPackageReference(cause, 'download');
+          return;
+        }
         publish({
           busyAction: null,
           downloadGrant: null,

@@ -1,4 +1,6 @@
-import { createClient } from '@supabase/supabase-js';
+import { useAuthStore } from '../features/auth/authStore.js';
+import { protectLocalSignOut } from './protectLocalSignOut.js';
+import { createClient, navigatorLock } from '@supabase/supabase-js';
 
 let client;
 
@@ -19,8 +21,10 @@ export function getSupabase() {
             persistSession: true,
             autoRefreshToken: true,
             detectSessionInUrl: true,
+            ...(globalThis.navigator?.locks ? { lock: navigatorLock } : {}),
         },
     });
 
+    protectLocalSignOut(client.auth, useAuthStore.getState);
     return client;
 }

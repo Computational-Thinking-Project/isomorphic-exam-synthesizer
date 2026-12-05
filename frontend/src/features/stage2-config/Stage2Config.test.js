@@ -78,25 +78,28 @@ function getCheckedRadio(container) {
   return getRadios(container).find((input) => Boolean(input.checked));
 }
 
-test('Stage2ConfigCard hiển thị đúng Stepper S04 3 bước đồng bộ Stage1, header Xem đề gốc, #config-heading và badge đơn giản', async () => {
+test('Stage2ConfigCard hiển thị đúng Stepper S04 4 bước đồng bộ Stage1, header Xem đề gốc, #config-heading và badge đơn giản', async () => {
   const harness = renderCard({ session: sampleSession });
   await harness.render();
 
   const text = harness.container.textContent;
   assert.ok(text.includes('Xem đề gốc'), 'Phải có nút Xem đề gốc');
-  assert.ok(text.includes('Chuẩn bị đề gốc'), 'Phải có bước 01 Chuẩn bị đề gốc');
-  assert.ok(text.includes('02'), 'Phải có số 02 ở bước Cấu hình và tạo mã');
-  assert.ok(text.includes('Cấu hình và tạo mã'), 'Phải có bước 02 Cấu hình và tạo mã');
-  assert.ok(text.includes('03'), 'Phải có số 03 ở bước Duyệt và sử dụng');
-  assert.ok(text.includes('Duyệt và sử dụng'), 'Phải có bước 03 Duyệt và sử dụng');
+  assert.ok(text.includes('Nhập đề gốc'), 'Phải có bước 01 Nhập đề gốc');
+  assert.ok(text.includes('02'), 'Phải có số 02 ở bước Cấu hình và sinh đề');
+  assert.ok(text.includes('Cấu hình và sinh đề'), 'Phải có bước 02 Cấu hình và sinh đề');
+  assert.ok(text.includes('03'), 'Phải có số 03 ở bước Kiểm duyệt');
+  assert.ok(text.includes('Kiểm duyệt'), 'Phải có bước 03 Kiểm duyệt');
   assert.equal(text.includes('Duyệt & xuất PDF'), false);
   assert.equal(text.includes('câu đã xác nhận'), false);
 
-  const stepperItems = [...harness.container.querySelectorAll('.s04-stepper-item')];
-  assert.equal(stepperItems.length, 3);
+  const stepperItems = [...harness.container.querySelectorAll('.exam-flow-step')];
+  assert.equal(stepperItems.length, 4);
   assert.equal(stepperItems[0].getAttribute('aria-current'), null);
   assert.equal(stepperItems[1].getAttribute('aria-current'), 'step');
   assert.equal(stepperItems[2].getAttribute('aria-current'), null);
+  assert.equal(stepperItems[3].getAttribute('aria-current'), null);
+  assert.ok(stepperItems[0].querySelector('.exam-flow-check'));
+  assert.equal(stepperItems[1].querySelector('.exam-flow-pill-num')?.textContent, '02');
 
   const sourcePill = harness.container.querySelector('.s04-source-pill');
   assert.ok(sourcePill);
@@ -109,7 +112,7 @@ test('Stage2ConfigCard hiển thị đúng Stepper S04 3 bước đồng bộ St
 
   const heading = harness.container.querySelector('#config-heading');
   assert.ok(heading, 'Phải có #config-heading');
-  assert.equal(heading.textContent.trim(), 'Tạo mã đề');
+  assert.equal(heading.textContent.trim(), 'Bước 2/4 Cấu hình và sinh đề');
   assert.equal(text.includes('\u00b7'), false, 'UI S04 tuyệt đối không dùng ký tự U+00B7');
 
   await harness.unmount();
@@ -284,7 +287,7 @@ test('s04ConfigModel chuẩn hóa khoảng [1, 4] và Stage2ConfigCard hỗ tr�
   await harness.unmount();
 });
 
-test('Stage2ConfigCard khóa fieldset + submit và giữ Quay về Giai đoạn 1 mở khi Blueprint chưa sẵn sàng', async () => {
+test('Stage2ConfigCard khóa fieldset + submit và giữ Quay về Nhập đề gốc mở khi Blueprint chưa sẵn sàng', async () => {
   let returned = false;
   const sessionUnready = {
     ...sampleSession,
@@ -312,9 +315,9 @@ test('Stage2ConfigCard khóa fieldset + submit và giữ Quay về Giai đoạn 
   assert.equal(submitBtn.getAttribute('disabled') !== null, true);
 
   const returnBtn = Array.from(harness.container.querySelectorAll('button')).find((b) =>
-    b.textContent.includes('Quay về Giai đoạn 1')
+    b.textContent.includes('Quay về Nhập đề gốc')
   );
-  assert.ok(returnBtn, 'Phải có nút Quay về Giai đoạn 1');
+  assert.ok(returnBtn, 'Phải có nút Quay về Nhập đề gốc');
   assert.equal(returnBtn.getAttribute('disabled'), null);
   await act(async () => {
     returnBtn.click();

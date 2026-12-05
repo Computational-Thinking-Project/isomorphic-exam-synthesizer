@@ -7,10 +7,26 @@ import { auth } from './test-support/supabase.stub.js';
 
 // Dùng service/client/store thật; chỉ giả lập Auth và đường truyền HTTP.
 register('./test-support/auth-loader.js', import.meta.url);
-const { listSessions, cloneSession, createSession, getSessionDetail, updateSession, renameDraft } = await import('./sessions.js');
+const { listSessions, cloneSession, createSession, deleteSession, getSessionDetail, updateSession, renameDraft } = await import('./sessions.js');
 const { api } = await import('./api.js');
 
 const options = { timeout: 3000 };
+
+test('deleteSession encodes the target, accepts a bodyless 204 and never replays', options, async () => {
+    const calls = [];
+    const controller = new AbortController();
+    api.defaults.adapter = async (config) => {
+        calls.push(config);
+        return { ...response(config, undefined), status: 204 };
+    };
+    assert.equal(await deleteSession(' draft/a ', { signal: controller.signal }), undefined);
+    assert.equal(calls[0].url, '/sessions/draft%2Fa');
+    assert.equal(calls[0].method, 'delete');
+    assert.equal(calls[0].authReplay, false);
+    assert.equal(calls[0].signal, controller.signal);
+    for (const id of [null, '', 'new', '..']) await assert.rejects(deleteSession(id));
+    assert.equal(calls.length, 1);
+});
 
 test('draft listing requires owner-projected management name and excludes locked rows', options, async () => {
     let row = { ...item, display_name: 'Tên quản lý' };

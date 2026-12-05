@@ -5,10 +5,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.services.exporter.bundle_models import ApprovedExportSnapshot
+from app.services.exporter.bundle_models import ApprovedExportSnapshot, is_valid_public_exam_code
+from app.services.exporter.omr_sheet import MAX_QUESTIONS, OMR_TEMPLATE_VERSION
 
 MAX_PAGES = 100
-MAX_QUESTIONS = 20
 Choice = Literal["A", "B", "C", "D"]
 MarkStatus = Literal["SINGLE_MARK", "BLANK", "MULTIPLE_MARKS", "AMBIGUOUS", "INVALID"]
 IssueCode = Literal[
@@ -84,18 +84,24 @@ def grade_pages(snapshot: ApprovedExportSnapshot, batch: GradingBatch) -> Gradin
     keys = {
         version.code: {question.question_no: question.correct_key for question in version.questions}
         for version in snapshot.versions
+        if is_valid_public_exam_code(version.code)
     }
     student_ids = Counter(page.student_id for page in batch.pages if page.student_id)
     results: list[PageResult] = []
     for page in batch.pages:
         issues: list[GradingIssue] = []
         student_id = page.student_id or ""
-        if not student_id or not student_id.isascii() or not student_id.isdecimal():
+        if (
+            not student_id.isascii()
+            or not student_id.isdecimal()
+            or (batch.template_version == OMR_TEMPLATE_VERSION and len(student_id) != 6)
+        ):
             issues.append(GradingIssue(code="INVALID_STUDENT_ID"))
         if student_ids[student_id] > 1:
             issues.append(GradingIssue(code="DUPLICATE_STUDENT_ID"))
 
-        key = keys.get(page.exam_code or "")
+        exam_code = page.exam_code or ""
+        key = keys.get(exam_code) if is_valid_public_exam_code(exam_code) else None
         answers = {answer.question_no: answer for answer in page.answers}
         if key is None:
             issues.append(GradingIssue(code="UNKNOWN_EXAM_CODE"))
@@ -116,6 +122,6 @@ def grade_pages(snapshot: ApprovedExportSnapshot, batch: GradingBatch) -> Gradin
 
     return GradingResult(
         revision=snapshot.revision,
-        can_export=all(result.correct_count is not None for result in results),
+        can_export=any(result.correct_count is not None for result in results),
         pages=results,
     )

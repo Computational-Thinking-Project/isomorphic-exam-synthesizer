@@ -138,6 +138,25 @@ function findVariantInSession(session, versionIndex, questionNo) {
   return null;
 }
 
+function findReadySlot(session, sourceNumbers, preferredVersion, preferredQuestion) {
+  if (!session || !Array.isArray(sourceNumbers) || sourceNumbers.length === 0) return null;
+  const versions = Array.isArray(session.exam_versions) ? session.exam_versions : [];
+  const checkQuestion = (qNo) => {
+    if (qNo == null) return null;
+    if (preferredVersion && findVariantInSession(session, preferredVersion, qNo)) {
+      return { version: preferredVersion, questionNo: qNo };
+    }
+    for (let idx = 0; idx < versions.length; idx++) {
+      const vIdx = versions[idx].version_index ?? versions[idx].index ?? idx + 1;
+      if (findVariantInSession(session, vIdx, qNo)) {
+        return { version: vIdx, questionNo: qNo };
+      }
+    }
+    return null;
+  };
+  return checkQuestion(preferredQuestion) || sourceNumbers.map(checkQuestion).find(Boolean) || null;
+}
+
 function findNextUnreviewed(session, version, number) {
   const versions = session.config?.n_versions || session.exam_versions.length;
   const questions = session.source_questions.length;
@@ -216,6 +235,8 @@ export default function Stage3ReviewPage({
   const location = useLocation();
   const navigationType = useNavigationType();
   const accountKey = useAuthStore(state => `${state.user?.id ?? ''}:${state.sessionVersion}`);
+  const currentAccountRef = useRef(accountKey);
+  currentAccountRef.current = accountKey;
   const arrivalVisit = useRef(null);
   const arrivalInteracted = useRef(false);
   const arrivalFocused = useRef(false);
@@ -267,18 +288,20 @@ export default function Stage3ReviewPage({
   const [activeRecovery, setActiveRecovery] = useState(false);
   const actionKeysRef = useRef(new Map());
   const focusCommandsRef = useRef(null);
+  const restoredViewRef = useRef(null);
 
   const loadData = useCallback(async ({ background = false, recover = true, quiet = false } = {}) => {
     if (!sessionId) {
       if (isMountedRef.current) {
         setIsLoading(false);
-        setError('Không có mã phiên làm việc hợp lệ.');
+        setError('Không có mã lượt tạo đề hợp lệ.');
       }
       return;
     }
 
     const currentOp = ++loadOperationRef.current;
     const targetSessionId = sessionId;
+    const targetAccountKey = currentAccountRef.current;
 
     if (!background) setIsLoading(true);
     setError(null);
@@ -290,7 +313,8 @@ export default function Stage3ReviewPage({
       if (
         !isMountedRef.current ||
         loadOperationRef.current !== currentOp ||
-        activeSessionIdRef.current !== targetSessionId
+        activeSessionIdRef.current !== targetSessionId ||
+        currentAccountRef.current !== targetAccountKey
       ) {
         return;
       }
@@ -299,7 +323,8 @@ export default function Stage3ReviewPage({
       if (active && recover && !data.read_only && data.generation_mode !== 'shuffle_only') {
         const response = await recoverSession(targetSessionId);
         if (!isMountedRef.current || loadOperationRef.current !== currentOp ||
-            activeSessionIdRef.current !== targetSessionId) return;
+            activeSessionIdRef.current !== targetSessionId ||
+            currentAccountRef.current !== targetAccountKey) return;
         data = adaptReviewSnapshot(response.snapshot);
         active = response.has_active_operation;
       }
@@ -335,7 +360,7 @@ export default function Stage3ReviewPage({
 
       if (isShuffle409) {
         setIsShuffle409(true);
-        setError('Phiên làm việc đã chốt thứ tự đề thi. Vui lòng chuyển sang màn hình Xem trước & Phê duyệt.');
+        setError('Lượt tạo đề đã chốt thứ tự đề thi. Vui lòng chuyển sang màn hình Xem trước & Phê duyệt.');
         setIsLoading(false);
         return;
       }
@@ -369,7 +394,7 @@ export default function Stage3ReviewPage({
           setError(
             extractErrorString(
               detailErr,
-              extractErrorString(err, 'Không thể tải chi tiết phiên làm việc.'),
+              extractErrorString(err, 'Không thể tải chi tiết lượt tạo đề.'),
             ),
           );
           setIsLoading(false);
@@ -381,7 +406,7 @@ export default function Stage3ReviewPage({
         setReviewSyncRequired(true);
         setActionMessage({ type: 'error', text: 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.' });
       }
-      else setError(extractErrorString(err, 'Không thể tải chi tiết phiên làm việc.'));
+      else setError(extractErrorString(err, 'Không thể tải chi tiết lượt tạo đề.'));
       setIsLoading(false);
     }
   }, [sessionId, loadSession, loadSessionDetail, recoverSession]);
@@ -417,6 +442,7 @@ export default function Stage3ReviewPage({
     setPendingActions(new Map());
     actionKeysRef.current.clear();
     focusCommandsRef.current = null;
+    restoredViewRef.current = null;
     pendingRef.current.clear();
     setActiveRecovery(false);
 
@@ -432,7 +458,7 @@ export default function Stage3ReviewPage({
         navigationTimerRef.current = null;
       }
     };
-  }, [loadData, sessionId]);
+  }, [loadData, sessionId, accountKey]);
 
   const handleOpenSolutionModal = (_variant, qNo, versionIndex, initialConfirmation = null) => {
     setSelectedQuestionNo(qNo);
@@ -453,7 +479,8 @@ export default function Stage3ReviewPage({
     if (action === 'reject' && (variant.result_kind === 'ORIGINAL_CLONE' || activeRecovery || [...pendingRef.current.values()].includes('reject'))) return;
     const op = mutationOperationRef.current;
     const epoch = navigationEpoch.current;
-    const current = () => isMountedRef.current && activeSessionIdRef.current === sessionId && mutationOperationRef.current === op;
+    const targetAccountKey = currentAccountRef.current;
+    const current = () => isMountedRef.current && activeSessionIdRef.current === sessionId && currentAccountRef.current === targetAccountKey && mutationOperationRef.current === op;
     const binding = JSON.stringify([action, id]);
     const previousAttempt = actionKeysRef.current.get(binding);
     const attempt = previousAttempt || { key: generateClientUUID(), reasons };
@@ -615,9 +642,10 @@ export default function Stage3ReviewPage({
   })[generationState(version, number)] ?? 'Thiếu câu';
 
   const changeFocus = useCallback((focus, position, retry = false) => {
+    const targetAccountKey = currentAccountRef.current;
     let commands = focusCommandsRef.current;
-    if (commands?.snapshot !== focus.snapshot_id || commands?.sessionId !== sessionId) {
-      commands = { snapshot: focus.snapshot_id, sessionId, focus, sequence: 0, tail: Promise.resolve() };
+    if (commands?.snapshot !== focus.snapshot_id || commands?.sessionId !== sessionId || commands?.accountKey !== targetAccountKey) {
+      commands = { snapshot: focus.snapshot_id, sessionId, accountKey: targetAccountKey, focus, sequence: 0, tail: Promise.resolve() };
       focusCommandsRef.current = commands;
     }
     if (focus.revision > commands.focus.revision) commands.focus = focus;
@@ -625,7 +653,8 @@ export default function Stage3ReviewPage({
     commands.pending = true;
     commands.tail = commands.tail.then(async () => {
       if (focusCommandsRef.current !== commands || sequence !== commands.sequence
-          || !isMountedRef.current || activeSessionIdRef.current !== sessionId) return;
+          || !isMountedRef.current || activeSessionIdRef.current !== sessionId
+          || currentAccountRef.current !== targetAccountKey) return;
       try {
         commands.focus = await updateGenerationFocusFn(sessionId, commands.focus, position, retry);
       } catch (err) {
@@ -634,7 +663,7 @@ export default function Stage3ReviewPage({
           commands.focus = latest;
         }
         if (sequence === commands.sequence && isMountedRef.current
-            && activeSessionIdRef.current === sessionId) {
+            && activeSessionIdRef.current === sessionId && currentAccountRef.current === targetAccountKey) {
           setActionMessage({ type: 'error', text: latest
             ? 'Một tab khác đã đổi vị trí sinh câu. Chọn lại câu để tiếp tục.'
             : extractErrorString(err) });
@@ -716,33 +745,36 @@ export default function Stage3ReviewPage({
     if (generationFocus) changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1);
   };
 
-  const restoredViewRef = useRef(null);
   useEffect(() => {
-    if (!session || session.id !== sessionId || restoredViewRef.current === sessionId) return;
-    restoredViewRef.current = sessionId;
+    const viewKey = `${accountKey}:${sessionId}`;
+    if (!session || session.id !== sessionId || restoredViewRef.current === viewKey) return;
+    restoredViewRef.current = viewKey;
+    let saved;
     try {
-      const saved = JSON.parse(sessionStorage.getItem(`review-view:${sessionId}`) || 'null');
-      if (Number.isInteger(saved?.version) && saved.version >= 1 && saved.version <= numVersions) setActiveVersionTab(saved.version);
-      if (session.status === 'generating' && session.generation_focus) {
-        const number = sourceNumbers[session.generation_focus.source_position - 1];
-        if (number !== undefined) {
-          setSelectedQuestionNo(number);
-          if (!findVariantInSession(session, saved?.version ?? 1, number)) {
-            const ready = session.exam_versions.find(version => version.questions.some(question => question.question_no === number));
-            if (ready) setActiveVersionTab(ready.version_index);
-          }
-        }
-      } else if (sourceNumbers.includes(saved?.question)) setSelectedQuestionNo(saved.question);
-    } catch { /* View restoration is optional; server data remains authoritative. */ }
-  }, [session, sessionId, numVersions, sourceNumbers]);
+      saved = JSON.parse(sessionStorage.getItem(`review-view:${sessionId}`) || 'null');
+    } catch { /* The saved view is optional. */ }
+    const preferredVersion = Number.isInteger(saved?.version) && saved.version >= 1 && saved.version <= numVersions
+      ? saved.version : 1;
+    setActiveVersionTab(preferredVersion);
+    if (session.status === 'generating' && session.generation_focus) {
+      const focusNumber = sourceNumbers[session.generation_focus.source_position - 1];
+      const readySlot = findReadySlot(session, sourceNumbers, preferredVersion, focusNumber);
+      if (readySlot) {
+        setSelectedQuestionNo(readySlot.questionNo);
+        setActiveVersionTab(readySlot.version);
+      } else if (focusNumber !== undefined) {
+        setSelectedQuestionNo(focusNumber);
+      }
+    } else if (sourceNumbers.includes(saved?.question)) setSelectedQuestionNo(saved.question);
+  }, [session, sessionId, accountKey, numVersions, sourceNumbers]);
   useEffect(() => {
-    if (!session || session.id !== sessionId || restoredViewRef.current !== sessionId) return;
+    if (!session || session.id !== sessionId || restoredViewRef.current !== `${accountKey}:${sessionId}`) return;
     try {
       sessionStorage.setItem(`review-view:${sessionId}`, JSON.stringify({
         version: activeVersionTab, question: currentQuestionNo,
       }));
     } catch { /* Storage may be unavailable. */ }
-  }, [session, sessionId, activeVersionTab, currentQuestionNo]);
+  }, [session, sessionId, accountKey, activeVersionTab, currentQuestionNo]);
 
   useEffect(() => {
     if (approvalFocus === null || selectedSolution) return;
@@ -806,7 +838,7 @@ export default function Stage3ReviewPage({
             <p className="mt-2 text-sm font-medium text-approved-ink">{lockedDetail.title}</p>
           )}
           <p className="mt-2 text-sm text-ink">
-            Phiên làm việc đang ở trạng thái khóa duyệt ({lockedDetail.status}). Mọi thao tác duyệt hoặc tạo lại biến thể đã được khóa; bạn có thể chuyển sang màn hình Xuất bản để tải gói đề thi.
+            Lượt tạo đề đã được phê duyệt. Mọi thao tác duyệt hoặc tạo lại biến thể đã được khóa; bạn có thể chuyển sang màn hình Xuất đề để tải gói đề thi.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button type="button" data-testid="stage3-btn-goto-export" onClick={() => navigate(exportPath(sessionId))}
@@ -828,7 +860,7 @@ export default function Stage3ReviewPage({
               className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Về Dashboard
+              Về Tổng quan
             </button>
           </div>
         </div>
@@ -876,7 +908,7 @@ export default function Stage3ReviewPage({
                 className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Về Dashboard
+                Về Tổng quan
               </button>
             </div>
           </div>
@@ -934,7 +966,11 @@ export default function Stage3ReviewPage({
       onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
       <ReviewArrivalLayer lease={currentArrival?.lease} />
       <main className="stage3-shell">
-      <Stage3ReviewHeader title={session?.title} badge={headerBadge} />
+      <Stage3ReviewHeader
+        title={session?.title}
+        badge={headerBadge}
+        generatingInBackground={session?.status === 'generating'}
+      />
 
       <Stage3ReviewNotifications key={sessionId} message={actionMessage} />
       <ShuffleOnlyConfirmRetry session={session} sessionId={sessionId} onConfirmed={loadData} loadDetail={loadSessionDetail}
@@ -1240,7 +1276,7 @@ export default function Stage3ReviewPage({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-highlight">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Thư viện đề
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Tổng quan
             </Link>
             <span className="stage3-review-progress">
               <span aria-hidden="true"

@@ -34,7 +34,10 @@ from typing import Any, Dict
 from unittest.mock import MagicMock, patch
 from uuid import UUID, uuid4
 
+from types import SimpleNamespace
+
 import pytest
+
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -1124,12 +1127,31 @@ async def test_preview_and_export_parity_with_gapped_canonical_labels():
 # ==============================================================================
 
 
+class BankPreviewClient(MockSupabaseClient):
+    def rpc(self, name, params):
+        if name != "ext04_preview_context":
+            return super().rpc(name, params)
+        assert params == {"p_session_id": MOCK_SESSION_ID}
+        return SimpleNamespace(execute=lambda: SimpleNamespace(data={
+            "title": "Đề thi thử",
+            "metadata": {},
+            "bank_item_id": None,
+            "bank_display_name": "Đề thi thử",
+            "save_action": "create_new",
+            "version_mapping": [
+                {"version_id": version["id"], "public_version_code": f"{code:03d}"}
+                for code, version in zip((101, 999), self.state["exam_versions"], strict=True)
+            ],
+            "preview_revision": "fixture-revision",
+        }))
+
+
 def test_preview_router_integration_success(
-    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict
+    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict,
 ):
     """Full HTTP GET test via FastAPI TestClient returning 200 OK."""
     db_state = _build_valid_preview_db_state()
-    mock_db = MockSupabaseClient(db_state)
+    mock_db = BankPreviewClient(db_state)
 
     app.dependency_overrides[get_current_user] = lambda: mock_current_user
     app.dependency_overrides[get_user_db] = lambda: mock_db
@@ -1148,7 +1170,8 @@ def test_preview_router_integration_success(
             assert data["is_finalized"] is True
             assert len(data["versions"]) == 2
             assert len(data["matrix"]) == 3
-            assert data["matrix"][0]["answers"] == {"101": "A", "102": "A"}
+            assert data["matrix"][0]["answers"] == {"101": "A", "999": "A"}
+            assert data["preview_revision"] == "fixture-revision"
     finally:
         app.dependency_overrides.clear()
 
@@ -1518,12 +1541,12 @@ async def test_preview_rejects_empty_solution_when_canonical_solution_is_nonempt
 
 
 def test_preview_router_q01_fallback_and_ai_rejection(
-    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict
+    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict,
 ):
     """HTTP router enforces Q01 ledger check: 200 on verified fallback, 409 on AI_RESULT mismatch."""
     db_state = _build_q01_fallback_preview_state()
-    mock_user_db = MockSupabaseClient(db_state)
-    mock_service_db = MockSupabaseClient(db_state)
+    mock_user_db = BankPreviewClient(db_state)
+    mock_service_db = BankPreviewClient(db_state)
 
     app.dependency_overrides[get_current_user] = lambda: mock_current_user
     app.dependency_overrides[get_user_db] = lambda: mock_user_db
@@ -1632,12 +1655,12 @@ async def test_preview_shuffler_to_preview_on_on_empty_solution_fallback():
 
 
 def test_preview_router_lazy_provenance_db_resolution(
-    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict
+    client: TestClient, mock_current_user: CurrentUser, auth_headers: dict,
 ):
     """Non-empty previews avoid get_service_db completely; empty solutions resolve it lazily and fail closed."""
     db_state_full = _build_valid_preview_db_state()
     app.dependency_overrides[get_current_user] = lambda: mock_current_user
-    app.dependency_overrides[get_user_db] = lambda: MockSupabaseClient(db_state_full)
+    app.dependency_overrides[get_user_db] = lambda: BankPreviewClient(db_state_full)
 
     try:
         with (
@@ -1655,7 +1678,7 @@ def test_preview_router_lazy_provenance_db_resolution(
             mock_service_db_fn.assert_not_called()
 
             db_state_fallback = _build_q01_fallback_preview_state()
-            app.dependency_overrides[get_user_db] = lambda: MockSupabaseClient(db_state_fallback)
+            app.dependency_overrides[get_user_db] = lambda: BankPreviewClient(db_state_fallback)
             with pytest.raises(RuntimeError, match="SUPABASE_SERVICE_ROLE_KEY"):
                 client.get(
                     f"/api/sessions/{MOCK_SESSION_ID}/finalize/preview",

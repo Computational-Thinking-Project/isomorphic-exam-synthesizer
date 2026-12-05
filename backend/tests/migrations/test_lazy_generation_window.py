@@ -312,7 +312,7 @@ async def test_twenty_source_window_never_sends_beyond_focus_plus_three(db, vers
 
 async def test_http_generate_starts_review_while_the_runner_is_sending_next_source(db, ai_case, monkeypatch):
     await migrate(db)
-    await apply_chain(db, ("030", "031", "032", "033", "034"))
+    await apply_chain(db, ("032", "033", "034"))
     await save(db, await publish(db), versions=1)
     uid = str(await db.owner.fetchval("SELECT auth.uid()"))
 

@@ -1,15 +1,19 @@
 export const stages = [
   {
-    title: 'Stage 1 · Nhập và xác nhận đề',
-    description: 'Dán nội dung hoặc tải tệp DOCX, TeX, Markdown. Kiểm tra câu hỏi, phương án, đáp án và lời giải nếu có. Xác nhận đề nguồn rồi chờ cấu trúc đề (Blueprint) sẵn sàng.',
+    title: 'Bước 1 · Nhập đề gốc',
+    description: 'Nhập nội dung đề Toán theo định dạng được hỗ trợ. Kiểm tra câu hỏi, phương án và đáp án, rồi xác nhận đề nguồn.',
   },
   {
-    title: 'Stage 2 · Cấu hình và sinh đề',
+    title: 'Bước 2 · Cấu hình và sinh đề',
     description: 'Chọn 1–4 mã đề rồi bắt đầu sinh. Theo dõi tiến trình và kiểm tra câu còn thiếu.',
   },
   {
-    title: 'Stage 3 · Duyệt, xem trước và xuất đề',
-    description: 'Duyệt câu hoặc tạo lại khi có thể. Tại Final Preview, chọn giữ nguyên hoặc xáo trộn thứ tự câu hỏi, chốt và xem lại bản cuối. Phê duyệt rồi tạo và tải ZIP.',
+    title: 'Bước 3 · Kiểm duyệt',
+    description: 'Kiểm tra câu hỏi, đáp án, lời giải và cảnh báo. Sửa hoặc sinh lại câu khi cần rồi duyệt từng câu.',
+  },
+  {
+    title: 'Bước 4 · Rà soát và phê duyệt',
+    description: 'Kiểm tra toàn bộ các mã đề, thứ tự in và đáp án. Phê duyệt để khóa bộ đề, sau đó mở bộ đề đã lưu hoặc xuất tài liệu.',
   },
 ];
 
@@ -20,7 +24,7 @@ export const questions = [
   },
   {
     title: 'Có thể tải PDF lên làm đề nguồn không?',
-    answer: 'PDF chỉ có ở đầu ra. Nếu đề nguồn ở dạng PDF, hãy chuyển nội dung sang một định dạng được hỗ trợ và kiểm tra lại câu hỏi, công thức và đáp án sau khi nhập.',
+    answer: 'Khi Bước 1 có lựa chọn tải PDF, hãy kiểm tra lại câu hỏi, công thức và đáp án đã trích xuất trước khi xác nhận. Bạn cũng có thể chuyển nội dung sang Word, LaTeX hoặc Markdown.',
   },
   {
     title: 'Một lần có thể tạo tối đa bao nhiêu mã đề?',
@@ -28,7 +32,7 @@ export const questions = [
   },
   {
     title: 'Có thể thay đổi số mã đề đã chọn trước khi sinh không?',
-    answer: 'Có, khi màn cấu hình ở Stage 2 vẫn cho chỉnh sửa. Chọn số mã đề mong muốn trước khi bấm Bắt đầu sinh đề.',
+    answer: 'Có, khi Bước 2 vẫn cho chỉnh sửa. Chọn số mã đề mong muốn trước khi bấm Bắt đầu sinh đề.',
   },
   {
     title: 'Vì sao không thể bắt đầu sinh đề?',
@@ -36,7 +40,7 @@ export const questions = [
   },
   {
     title: 'Có thể tiếp tục phiên đang làm sau khi tải lại trang không?',
-    answer: 'Có. Mở lại phiên trong Thư viện đề để tiếp tục từ trạng thái đã lưu. Nếu phiên đang sinh đề, bạn có thể tiếp tục theo dõi tiến trình.',
+    answer: 'Có. Mở từ Tổng quan để tiếp tục ở bước đã lưu.',
   },
   {
     title: 'Nếu một số câu sinh thất bại thì xử lý thế nào?',
@@ -44,7 +48,7 @@ export const questions = [
   },
   {
     title: 'Có thể xáo trộn thứ tự câu hỏi không?',
-    answer: 'Có. Tại Final Preview của Stage 3, chọn giữ nguyên hoặc xáo trộn thứ tự câu hỏi trước khi chốt thứ tự. Kiểm tra kết quả trên bản xem trước rồi phê duyệt.',
+    answer: 'Có. Trong Rà soát và phê duyệt, kiểm tra thứ tự câu hỏi và phương án trên từng mã trước khi phê duyệt.',
   },
   {
     title: 'Vì sao cần kiểm tra và duyệt đề trước khi xuất?',
@@ -52,7 +56,15 @@ export const questions = [
   },
   {
     title: 'File ZIP sau khi xuất chứa những gì?',
-    answer: 'Bạn tải một gói ZIP. Trong gói, mỗi mã đề có tài liệu PDF, LaTeX và Markdown, mỗi tài liệu gồm đề, bảng đáp án và phần lời giải theo dữ liệu có sẵn. Hãy tách phần đề học sinh trước khi chia sẻ.',
+    answer: 'Gói tải xuống chứa tài liệu theo tùy chọn xuất và cấu hình đang bật. Kiểm tra đề, đáp án, lời giải hoặc phiếu trả lời trước khi in và chia sẻ.',
+  },
+  {
+    title: 'Tái sử dụng bộ đề như thế nào?',
+    answer: 'Mở Chi tiết bộ đề trong Ngân hàng đề, chọn đề nguồn và chọn Tạo đề tương đương hoặc Chỉ xáo trộn đề. Hệ thống tạo lượt mới.',
+  },
+  {
+    title: 'Chấm phiếu trắc nghiệm như thế nào?',
+    answer: 'Chọn đúng lượt trong Chấm bài hoặc Chi tiết bộ đề, tải PDF phiếu đã scan, kiểm tra SBD, mã đề và các ô tô, rồi xác nhận tập phiếu. Sau khi chấm, tải CSV kết quả.',
   },
 ];
 

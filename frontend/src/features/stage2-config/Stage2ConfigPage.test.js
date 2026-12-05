@@ -90,7 +90,7 @@ test('blocked intent storage leaves gate-off MVP untouched and asks for explicit
   await mvp.unmount();
   const bank = renderPage('storage-target', { ...props, bankEnabled: true });
   await bank.render();
-  assert.match(bank.container.textContent, /Đã tải được phiên nhưng không đọc được chế độ Reuse/);
+  assert.match(bank.container.textContent, /Đã tải được lượt tạo đề nhưng không đọc được chế độ tái sử dụng đề/);
   assert.equal(bank.container.querySelector('form'), null);
   await act(async () => bank.container.querySelectorAll('button').find((node) => node.textContent === 'Chỉ xáo trộn, không dùng AI').click());
   assert.equal(bank.container.querySelector('[data-generation-mode="shuffle_only"]').checked, true);
@@ -303,9 +303,9 @@ test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hi
   await harness.render();
 
   const text = harness.container.textContent;
-  assert.ok(text.includes('Chưa có thông tin cấu trúc đề khả dụng'));
+  assert.ok(text.includes('Cấu trúc đề chưa sẵn sàng'));
   assert.ok(text.includes('Đề nguồn chưa hoàn tất phân tích cấu trúc đề'));
-  assert.ok(text.includes('Quay về Giai đoạn 1'));
+  assert.ok(text.includes('Quay về Nhập đề gốc'));
 
   const submitBtn = harness.container.querySelector('button[type="submit"]');
   assert.ok(submitBtn);
@@ -316,7 +316,7 @@ test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hi
   assert.equal(fieldset.getAttribute('disabled') !== null, true);
 
   const buttons = Array.from(harness.container.querySelectorAll('button'));
-  const returnBtn = buttons.find((b) => b.textContent.includes('Quay về Giai đoạn 1'));
+  const returnBtn = buttons.find((b) => b.textContent.includes('Quay về Nhập đề gốc'));
   assert.ok(returnBtn, 'Phải tìm thấy nút Quay về Giai đoạn 1');
   let fieldsetParent = returnBtn.parentElement;
   while (fieldsetParent && fieldsetParent.tagName !== 'FIELDSET') {
@@ -357,8 +357,8 @@ test('Phillip F02: Khi Blueprint đã ready, footer hiển thị nút Quay về 
   await harness.render();
 
   const buttons = Array.from(harness.container.querySelectorAll('button'));
-  const footerBackBtn = buttons.find((b) => b.textContent.includes('Quay về Thư viện đề'));
-  assert.ok(footerBackBtn, 'Phải có nút Quay về Thư viện đề ở footer (Phillip F02)');
+  const footerBackBtn = buttons.find((b) => b.textContent.includes('Quay về Tổng quan'));
+  assert.ok(footerBackBtn, 'Phải có nút Quay về Tổng quan ở footer (Phillip F02)');
   assert.equal(footerBackBtn.getAttribute('disabled'), null);
 
   await act(async () => {
@@ -527,7 +527,8 @@ test('Stage2ConfigPage xử lý lỗi Axios 400 có ERR_CONFIG_CONFLICT: đọc 
 
   const alertBox = harness.container.querySelector('[role="alert"]');
   assert.ok(alertBox, 'Phải xuất hiện alert box thông báo lỗi');
-  assert.ok(alertBox.textContent.includes('ERR_CONFIG_CONFLICT'), 'Phải nhận diện được mã lỗi ERR_CONFIG_CONFLICT từ Axios response');
+  assert.ok(alertBox.textContent.includes('ma trận đề'), 'Phải hiển thị thông báo xung đột ma trận đề');
+  assert.ok(!alertBox.textContent.includes('ERR_CONFIG_CONFLICT'), 'Không hiển thị mã lỗi kỹ thuật ERR_CONFIG_CONFLICT');
   assert.ok(alertBox.textContent.includes('không tương thích với Blueprint'), 'Phải hiển thị nội dung detail hướng dẫn');
   assert.equal(alertBox.textContent.includes('status code 400'), false, 'Không được hiển thị lỗi thô status code 400');
 
@@ -2834,6 +2835,87 @@ test('S05 reduced motion skips the wait but keeps a one-use focus handoff after 
   assert.match(h.getState().s05ReviewArrival.runKey, /s05-reduced/);
   assert.equal(typeof h.getState().s05ReviewArrival.token, 'number');
 });
+
+test('F144-10: Lazy Early Review stays locked when SSE says done without persisted snapshot data, and opens for any persisted variant', async t => {
+  const clock = installS05Clock();
+  const progress = { hasData: true, completedCount: 0, totalCount: 4 };
+  let saved = {};
+  const h = renderPage('lazy-early', {
+    loadSession: async id => ({ id, status: 'generating', lazy: true, progress, config: { n_versions: 2 } }),
+    fetchGenSnapshot: async () => ({ session_status: 'generating', progress,
+      source_question_numbers: [7, 13], generation_focus: { lease_active: true }, question_statuses: saved }),
+    useSSEHook: () => ({ connectionState: 'connected', isDone: true, questionStatuses: { '1-7': { status: 'done' } } }),
+  });
+  t.after(async () => { await h.unmount(); clock.restore(); });
+  const review = () => h.container.querySelector('.s05-review-button');
+  await h.render();
+  await clock.advance(0);
+  assert.notEqual(review().getAttribute('disabled'), null, 'SSE-only done must not unlock early review before snapshot persistence');
+  await act(async () => review().click());
+  assert.equal(h.getLocation(), '/session/lazy-early/stage2');
+
+  // Second source question (13) persisted while first (7) is not yet saved -> unlocks early review
+  saved = { '1-13': { status: 'done' } };
+  await clock.advance(2000);
+  assert.equal(h.getLocation(), '/session/lazy-early/stage2');
+  assert.equal(review().getAttribute('disabled'), null);
+  await act(async () => review().click());
+  assert.equal(h.getLocation(), '/session/lazy-early/stage3');
+  assert.equal(h.getState(), null);
+});
+
+for (const [status, buttonText, expected] of [
+  ['generating', 'Bắt đầu duyệt', 'stage2'],
+  ['generated', 'Bắt đầu duyệt', 'stage3'],
+  ['partial_generated', 'Xem phần đã tạo', 'stage3'],
+]) {
+  test(`Non-lazy ${status} preserves its Stage 2 review route behavior`, async t => {
+    const progress = { hasData: true, completedCount: 1, totalCount: 2 };
+    const questionStatuses = { '1-1': { status: 'done' } };
+    const h = renderPage('regular-review', {
+      loadSession: async id => ({ id, status, progress, question_statuses: questionStatuses,
+        source_questions: [{ question_no: 1 }, { question_no: 2 }], config: { n_versions: 1 } }),
+      useSSEHook: () => ({ connectionState: 'connected', questionStatuses }),
+    });
+    t.after(() => h.unmount());
+    await h.render();
+    const button = [...h.container.querySelectorAll('button')].find(node => node.textContent === buttonText);
+    if (expected === 'stage2') assert.equal(button, undefined);
+    else await act(async () => button.click());
+    assert.equal(h.getLocation(), `/session/regular-review/${expected}`);
+  });
+}
+
+for (const change of ['session visit', 'account']) {
+  test(`Lazy Early Review ignores a callback from the previous ${change}`, async t => {
+    const clock = installS05Clock();
+    useAuthStore.getState().setUser({ id: 'lazy-owner' });
+    const progress = { hasData: true, completedCount: 1, totalCount: 2 };
+    const questionStatuses = { '1-7': { status: 'done' } };
+    const h = renderPage('lazy-stale', {
+      loadSession: async id => ({ id, status: 'generating', lazy: true, progress, config: { n_versions: 1 },
+        source_question_numbers: [7, 13], question_statuses: questionStatuses }),
+      fetchGenSnapshot: async () => ({ session_status: 'generating', progress,
+        source_question_numbers: [7, 13], generation_focus: { lease_active: true }, question_statuses: questionStatuses }),
+      useSSEHook: () => ({ connectionState: 'connected' }),
+    });
+    t.after(async () => { await h.unmount(); clock.restore(); useAuthStore.getState().setChecking(); });
+    const review = () => h.container.querySelector('.s05-review-button');
+    await h.render();
+    assert.equal(review().getAttribute('disabled'), null);
+    const previousButton = review();
+    const previousClick = previousButton[Object.keys(previousButton).find(key => key.startsWith('__reactProps$'))].onClick;
+    if (change === 'account') await act(async () => useAuthStore.getState().setUser({ id: 'another-lazy-owner' }));
+    else {
+      await h.navigate('other-session');
+      await h.navigate('lazy-stale');
+    }
+    await act(async () => previousClick());
+    assert.equal(h.getLocation(), '/session/lazy-stale/stage2');
+    await act(async () => review().click());
+    assert.equal(h.getLocation(), '/session/lazy-stale/stage3');
+  });
+}
 
 for (const terminal of ['reviewed', 'approved', 'exported']) {
   for (const recovery of ['done', 'error-snapshot', 'error-session']) {

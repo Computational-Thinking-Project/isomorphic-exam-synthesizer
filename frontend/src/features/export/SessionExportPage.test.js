@@ -45,7 +45,12 @@ async function mountExportPage(props, initialPath = '/session/s1/export') {
           null,
           React.createElement(Route, {
             path: '/session/:sessionId/export',
-            element: React.createElement(SessionExportPage, props),
+            element: React.createElement(SessionExportPage, {
+              privateExportEnabled: true,
+              configuredExportEnabled: true,
+              omrExportEnabled: true,
+              ...props,
+            }),
           }),
           React.createElement(Route, {
             path: '/dashboard',
@@ -70,9 +75,8 @@ async function mountExportPage(props, initialPath = '/session/s1/export') {
 }
 
 beforeEach(() => {
-  if (typeof window !== 'undefined' && window.sessionStorage) {
-    window.sessionStorage.clear();
-  }
+  window.sessionStorage?.clear();
+  window.localStorage?.clear();
   useAuthStore.getState().setSession({ user: { id: 'account-a' }, access_token: 'token-a' });
   useAuthStore.getState().setProfile(
     { id: 'account-a', email: 'teacher@example.test' },
@@ -99,8 +103,8 @@ test('SessionExportPage hiển thị trạng thái unwired khi chưa truyền Q1
   });
 
   assert.match(view.container.textContent, /Đề Đại số 12/);
-  assert.match(view.container.textContent, /chưa được nối vào giao diện/);
-  assert.match(view.container.textContent, /Thư viện đề/);
+  assert.match(view.container.textContent, /chưa được kết nối/);
+  assert.match(view.container.textContent, /Tổng quan/);
   await view.unmount();
 });
 
@@ -118,7 +122,20 @@ test('SessionExportPage chặn phiên chưa approved/exported', async () => {
     },
   });
 
-  assert.match(view.container.textContent, /Phiên chưa ở trạng thái đã duyệt cuối/);
+  assert.match(view.container.textContent, /Lượt tạo đề chưa ở trạng thái đã duyệt cuối/);
+  await view.unmount();
+});
+
+test('SessionExportPage khóa Export và OMR khi thiếu feature flags', async () => {
+  const view = await mountExportPage({
+    privateExportEnabled: undefined,
+    configuredExportEnabled: undefined,
+    omrExportEnabled: undefined,
+    loadSession: async () => ({ id: 's1', status: 'approved' }),
+    getStatus: async () => assert.fail('Private Export is disabled'),
+  });
+  assert.match(view.container.textContent, /Tính năng xuất đề đang tắt/);
+  assert.equal(view.container.querySelector('[data-testid="purpose-omr"]'), null);
   await view.unmount();
 });
 
@@ -323,8 +340,11 @@ test('SessionExportPage chạy trọn luồng qua exportService mặc định v�
       'POST /sessions/s1/export/download-url',
     ],
   );
-  // F116-11: lần xuất mặc định gửi no-body (undefined) để chạy trực tiếp với dev hiện tại trước G5
-  assert.equal(requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export').data, undefined);
+  // G5 enabled: lần xuất mặc định gửi explicit config với documents để backend dùng pipeline tách tài liệu
+  assert.deepEqual(
+    JSON.parse(requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export').data),
+    { config: DEFAULT_EXPORT_CONFIG },
+  );
   const downloadReq = requests.find((r) => r.method === 'post' && r.url === '/sessions/s1/export/download-url');
   assert.equal(downloadReq.data, undefined);
   assert.deepEqual(opened, [{
@@ -335,7 +355,7 @@ test('SessionExportPage chạy trọn luồng qua exportService mặc định v�
   await view.unmount();
 });
 
-test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, danh sách tài liệu, dung lượng ZIP và không rò rỉ signed URL', async () => {
+test('SessionExportPage: hiển thị Xuất tài liệu, link preview URL-encoded, danh sách tài liệu, dung lượng ZIP và không rò rỉ signed URL', async () => {
   const signedUrl = 'https://storage.example.test/signed/exam_bundle_special.zip?token=secret-sig';
   const opened = [];
   const view = await mountExportPage(
@@ -369,7 +389,7 @@ test('SessionExportPage: hiển thị Bước 3/3, link preview URL-encoded, dan
   });
 
   const textBeforeDownload = view.container.textContent;
-  assert.ok(textBeforeDownload.includes('Bước 3/3 · Xuất đề & In ấn'));
+  assert.ok(textBeforeDownload.includes('Xuất tài liệu') && !textBeforeDownload.includes('Bước 3/3'));
   assert.ok(textBeforeDownload.includes('Đã xuất gói đề'));
   assert.ok(textBeforeDownload.includes('5.0 KB'));
   assert.ok(!textBeforeDownload.includes(signedUrl), 'Không được lộ signed URL trực tiếp trong DOM');
@@ -567,31 +587,45 @@ test('SessionExportPage: mở Tùy chỉnh (G5 enabled), test Chọn tất cả 
         await Promise.resolve();
       });
 
-      assert.ok(view.container.querySelector('[data-testid="documents-g5-notice"]'));
-      assert.ok(view.container.querySelector('[data-testid="toggle-doc-answer-key"]').getAttribute('disabled') !== null);
-      assert.ok(view.container.querySelector('[data-testid="toggle-doc-solutions"]').getAttribute('disabled') !== null);
+      assert.equal(view.container.querySelector('[data-testid="documents-g5-notice"]'), null);
+      assert.equal(view.container.querySelector('[data-testid="toggle-doc-answer-key"]').getAttribute('disabled'), null);
+      assert.equal(view.container.querySelector('[data-testid="toggle-doc-solutions"]').getAttribute('disabled'), null);
 
       const docList = view.container.querySelector('[data-testid="output-documents-list"]');
-      assert.ok(view.container.querySelector('[data-testid="current-bundle-structure"]'));
-      assert.ok(view.container.querySelector('[data-testid="current-bundle-print-warning"]'));
-      assert.ok(view.container.querySelector('[data-testid="planned-g5-structure"]'));
-      assert.ok(docList.textContent.includes('Đề thi → Bảng đáp án của mã đó → Lời giải chi tiết'));
+      assert.equal(view.container.querySelector('[data-testid="current-bundle-structure"]'), null);
+      assert.equal(view.container.querySelector('[data-testid="current-bundle-print-warning"]'), null);
+      assert.equal(view.container.querySelector('[data-testid="planned-g5-structure"]'), null);
+      assert.ok(docList.textContent.includes('Đề thi cho học sinh (không kèm đáp án hay lời giải)'));
       assert.ok(docList.textContent.includes('answer_key.pdf'));
       assert.ok(docList.textContent.includes('solutions.pdf'));
-      assert.ok(!docList.textContent.includes('không kèm đáp án hay lời giải'));
+
+      // Bỏ chọn answer_key và solutions -> danh sách đầu ra cập nhật theo đúng config
+      await act(async () => {
+        view.container.querySelector('[data-testid="toggle-doc-answer-key"]').click();
+        await Promise.resolve();
+      });
+      await act(async () => {
+        view.container.querySelector('[data-testid="toggle-doc-solutions"]').click();
+        await Promise.resolve();
+      });
+      const updatedDocList = view.container.querySelector('[data-testid="output-documents-list"]');
+      assert.ok(!updatedDocList.textContent.includes('answer_key.pdf'));
+      assert.ok(!updatedDocList.textContent.includes('solutions.pdf'));
 
       await act(async () => {
         view.container.querySelector('[data-testid="primary-export-btn"]').click();
         await Promise.resolve();
       });
       assert.equal(exportedConfig.answer_sheet, 'written_boxes');
+      assert.deepEqual(exportedConfig.documents, ['exam']);
     }
 
     await view.unmount();
   }
 });
 
-test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-a4-v2, ẩn khung thí sinh trên đề và khóa nút xuất theo I-EXT-04', async () => {
+test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-a4-v2, ẩn khung thí sinh trên đề và cho phép xuất OMR', async () => {
+  let exportedOmrConfig = null;
   const view = await mountExportPage({
     loadSession: async () => ({
       id: 's-omr',
@@ -603,8 +637,9 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
       status: 'approved',
     }),
     getStatus: async () => ({ status: 'idle' }),
-    triggerExport: async () => {
-      throw new Error('Must not call triggerExport while OMR is locked');
+    triggerExport: async (_sessionId, config) => {
+      exportedOmrConfig = config;
+      return { status: 'ready', filename: 'exam_bundle_omr.zip' };
     },
   });
 
@@ -617,17 +652,23 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
     await Promise.resolve();
   });
 
-  // Hiện phiếu tô OMR độc lập ext03-omr-a4-v2
+  // Hiện phiếu tô OMR độc lập chuẩn A4
   const omrSheet = view.container.querySelector('[data-testid="omr-sheet-preview"]');
   assert.ok(omrSheet, 'Phải hiển thị phiếu tô OMR độc lập');
-  assert.ok(omrSheet.textContent.includes('ext03-omr-a4-v2'));
+  assert.ok(omrSheet.textContent.includes('Mẫu phiếu OMR chuẩn A4'));
   assert.ok(omrSheet.textContent.includes('Số câu: 15'));
 
-  // Danh sách đầu ra có omr_sheet.pdf, nút tải bị khóa kèm thông báo I-EXT-04
+  // Danh sách đầu ra có omr_sheet.pdf, nút tải được mở khóa
   assert.ok(view.container.querySelector('[data-testid="output-documents-list"]').textContent.includes('omr_sheet.pdf'));
-  assert.ok(view.container.querySelector('[data-testid="omr-lock-notice"]'));
+  assert.equal(view.container.querySelector('[data-testid="omr-lock-notice"]'), null);
   const exportBtn = view.container.querySelector('[data-testid="primary-export-btn"]');
-  assert.ok(exportBtn.disabled || exportBtn.getAttribute('disabled') !== null);
+  assert.ok(!exportBtn.disabled && exportBtn.getAttribute('disabled') === null);
+
+  await act(async () => {
+    exportBtn.click();
+    await Promise.resolve();
+  });
+  assert.equal(exportedOmrConfig?.answer_sheet, 'omr_bubbles');
 
   // Chuyển tab sang Đề thi: không in khung thí sinh, có câu nhắc tô vào phiếu
   await act(async () => {
@@ -640,9 +681,7 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
   await view.unmount();
 });
 
-test('SessionExportPage: mở Tải định dạng khác (G5 enabled) hỗ trợ xuất .tex/.md và tải bảng đáp án CSV/JSON theo contract original/version (F116-02)', async () => {
-  const opened = [];
-  const answerKeyCalls = [];
+test('SessionExportPage: mục Định dạng nâng cao mặc định thu gọn, mở rộng cho phép tích chọn thêm .tex/.md cùng PDF và không có xuất CSV/JSON rời', async () => {
   const exportedConfigs = [];
 
   const view = await mountExportPage({
@@ -664,70 +703,63 @@ test('SessionExportPage: mở Tải định dạng khác (G5 enabled) hỗ trợ
       exportedConfigs.push(config);
       return { status: 'preparing', identity_kind: 'configured' };
     },
-    fetchAnswerKey: async (id, opts) => {
-      answerKeyCalls.push({ id, ...opts });
-      if (opts.format === 'csv') return 'ma_de,cau,dap_an\nDE_GOC,1,A\nDE_GOC,2,C';
-      return { target: opts.target, version_id: opts.versionId ?? null, questions: [{ question_no: 1, correct_key: 'A' }] };
-    },
-    openDownload: (url, filename) => opened.push({ url, filename }),
   });
 
   await act(async () => {
     await Promise.resolve();
   });
 
-  // Mở ngăn Tải định dạng khác
+  // Mặc định thu gọn
+  assert.equal(view.container.querySelector('[data-testid="toggle-format-tex"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="toggle-format-md"]'), null);
+  assert.match(view.container.querySelector('[data-testid="toggle-other-formats"]').textContent, /Định dạng nâng cao/);
+
+  // Mở mục Định dạng nâng cao
   await act(async () => {
     view.container.querySelector('[data-testid="toggle-other-formats"]').click();
     await Promise.resolve();
   });
 
-  // Mặc định tải CSV cho Đề gốc (target=original)
+  // Không có nút tải đáp án CSV/JSON rời
+  assert.equal(view.container.querySelector('[data-testid="download-answer-key-csv"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="download-answer-key-json"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="answer-key-target-select"]'), null);
+
+  // Tích chọn thêm LaTeX (.tex) và Markdown (.md)
   await act(async () => {
-    view.container.querySelector('[data-testid="download-answer-key-csv"]').click();
+    view.container.querySelector('[data-testid="toggle-format-tex"]').click();
     await Promise.resolve();
   });
-  assert.equal(answerKeyCalls[0].target, 'original');
-  assert.equal(answerKeyCalls[0].format, 'csv');
-  assert.equal(opened[0].filename, 'answer_key_s1_original.csv');
-
-  // Chọn Mã đề 102 (target=version, versionId=ver-102) và tải JSON
-  const targetSelect = view.container.querySelector('[data-testid="answer-key-target-select"]');
-  assert.ok(targetSelect);
   await act(async () => {
-    targetSelect.value = 'version:ver-102';
-    const reactPropsKey = Object.keys(targetSelect).find((k) => k.startsWith('__reactProps$'));
-    if (reactPropsKey && typeof targetSelect[reactPropsKey]?.onChange === 'function') {
-      targetSelect[reactPropsKey].onChange({ target: targetSelect, currentTarget: targetSelect });
-    } else {
-      targetSelect.dispatchEvent({ type: 'change', bubbles: true });
-    }
+    view.container.querySelector('[data-testid="toggle-format-md"]').click();
     await Promise.resolve();
   });
 
+  // Xuất đề gửi PDF kèm tex và md
   await act(async () => {
-    view.container.querySelector('[data-testid="download-answer-key-json"]').click();
+    view.container.querySelector('[data-testid="primary-export-btn"]').click();
     await Promise.resolve();
   });
-  assert.equal(answerKeyCalls[1].target, 'version');
-  assert.equal(answerKeyCalls[1].versionId, 'ver-102');
-  assert.equal(answerKeyCalls[1].format, 'json');
-  assert.equal(opened[1].filename, 'answer_key_s1_v_ver-102.json');
-
-  // Xuất XeLaTeX (.tex) chỉ gửi formats: ['tex']
-  await act(async () => {
-    view.container.querySelector('[data-testid="export-other-tex"]').click();
-    await Promise.resolve();
-  });
-  assert.deepEqual(exportedConfigs[0], { formats: ['tex'] });
+  assert.deepEqual(exportedConfigs[0].formats, ['pdf', 'tex', 'md']);
 
   await view.unmount();
 });
 
-test('SessionExportPage: hiển thị badge định danh gói (configured) và giữ notice chờ G5 cho file lẻ (F116-03)', async () => {
+test('SessionExportPage lists the OMR PDF from the configured package', async () => {
+  const calls = [];
+  api.defaults.adapter = async (config) => {
+    calls.push(config);
+    return {
+      status: 200,
+      statusText: 'OK',
+      config,
+      headers: {},
+      data: { files: [{ filename: 'omr_sheet.pdf', size_bytes: 100 }] },
+    };
+  };
   const view = await mountExportPage({
     loadSession: async () => ({
-      id: 's_identity',
+      id: 's1',
       title: 'Đề Sinh 12',
       question_count: 10,
       public_version_codes: ['101'],
@@ -738,7 +770,7 @@ test('SessionExportPage: hiển thị badge định danh gói (configured) và g
       filename: 'bundle.zip',
       packaging_key: 'pkg_conf_999',
       identity_kind: 'configured',
-      effective_config: DEFAULT_EXPORT_CONFIG,
+      effective_config: { ...DEFAULT_EXPORT_CONFIG, answer_sheet: 'omr_bubbles' },
     }),
   });
 
@@ -748,8 +780,9 @@ test('SessionExportPage: hiển thị badge định danh gói (configured) và g
 
   assert.ok(view.container.textContent.includes('Gói xuất tùy chỉnh'));
   assert.ok(view.container.textContent.includes('pkg_conf_999'));
-  assert.ok(view.container.querySelector('[data-testid="configured-files-g5-notice"]'));
-  assert.equal(findButtons(view.container, 'Tải exam_101.pdf').length, 0);
+  assert.equal(findButtons(view.container, 'Tải omr_sheet.pdf').length, 1);
+  assert.equal(calls[0].url, '/sessions/s1/export/files');
+  assert.deepEqual(calls[0].params, { format: 'pdf', packaging_key: 'pkg_conf_999' });
 
   await view.unmount();
 });
@@ -793,8 +826,9 @@ test('SessionExportPage F116-05: snapshot thiếu public_version_code / số câ
   }
 });
 
-test('SessionExportPage F116-04: bảng tài liệu phản ánh đúng định dạng TEX hiện hành và tách cấu trúc dự kiến G5', async () => {
+test('SessionExportPage: bảng tài liệu không hiển thị card lộ trình nội bộ hay manifest.json', async () => {
   const view = await mountExportPage({
+    configuredExportEnabled: false,
     loadSession: async () => ({
       id: 's-tex',
       title: 'Đề XeLaTeX',
@@ -819,10 +853,10 @@ test('SessionExportPage F116-04: bảng tài liệu phản ánh đúng định d
   assert.ok(currentCard.textContent.includes('latex/exam_101.tex'));
   assert.ok(currentCard.textContent.includes('latex/exam_102.tex'));
   assert.ok(!currentCard.textContent.includes('pdf/exam_101.pdf'));
+  assert.ok(!currentCard.textContent.includes('manifest.json'));
   assert.ok(view.container.querySelector('[data-testid="current-bundle-print-warning"]'));
-
-  const plannedCard = view.container.querySelector('[data-testid="planned-g5-structure"]');
-  assert.ok(plannedCard.textContent.includes('Chưa kích hoạt'));
+  assert.equal(view.container.querySelector('[data-testid="planned-g5-structure"]'), null);
+  assert.doesNotMatch(view.container.textContent, /G5|I-EXT-04|I-EXT-05|w4-export-v2|manifest\.json/);
   await view.unmount();
 });
 
@@ -965,12 +999,13 @@ test('SessionExportPage F116-04: phân biệt cấu hình nháp (draft) với ef
   await view.unmount();
 });
 
-test('SessionExportPage F116-11 (mặc định trước G5): gửi no-body khi bấm xuất chính và tạm khóa điều khiển G5', async () => {
+test('SessionExportPage F116-11 (chế độ khóa G5 khi truyền configuredExportEnabled=false): gửi no-body khi bấm xuất chính và tạm khóa điều khiển G5', async () => {
   const seenConfigs = [];
   const view = await mountExportPage({
+    configuredExportEnabled: false,
     loadSession: async () => ({
       id: 's-pre-g5',
-      title: 'Đề chuẩn trước G5',
+      title: 'Đề chuẩn mặc định',
       question_count: 15,
       public_version_codes: ['101', '102'],
       versions: [{ version_id: 'ver-101', public_version_code: '101' }],
@@ -998,17 +1033,15 @@ test('SessionExportPage F116-11 (mặc định trước G5): gửi no-body khi b
   assert.ok(view.container.querySelector('[data-testid="toggle-field-title"]').getAttribute('disabled') !== null);
   assert.ok(view.container.querySelector('[data-testid="toggle-written-boxes"]').getAttribute('disabled') !== null);
 
-  // Mở ngăn Tải định dạng khác: các route G5 (.tex/.md config, /answer-key) phải bị khóa kèm thông báo
+  // Mở mục Định dạng nâng cao: checkbox .tex/.md phải bị khóa kèm thông báo thân thiện
   await act(async () => {
     view.container.querySelector('[data-testid="toggle-other-formats"]').click();
     await Promise.resolve();
   });
   assert.ok(view.container.querySelector('[data-testid="g5-other-formats-lock-notice"]'));
-  assert.ok(view.container.querySelector('[data-testid="export-other-tex"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="export-other-md"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="download-answer-key-csv"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="download-answer-key-json"]').getAttribute('disabled') !== null);
-  assert.ok(view.container.querySelector('[data-testid="answer-key-target-select"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="toggle-format-tex"]').getAttribute('disabled') !== null);
+  assert.ok(view.container.querySelector('[data-testid="toggle-format-md"]').getAttribute('disabled') !== null);
+  assert.doesNotMatch(view.container.textContent, /G5|I-EXT-05/);
 
   // Bấm nút xuất chính: truyền triggerExport(sessionId, undefined, { signal }) (no body)
   await act(async () => {
@@ -1023,63 +1056,17 @@ test('SessionExportPage F116-11 (mặc định trước G5): gửi no-body khi b
   await view.unmount();
 });
 
-test('SessionExportPage giữ link Chấm phiếu (#123) đúng điều kiện gradingEnabled và trạng thái phiên', async () => {
-  const approvedView = await mountExportPage(
-    {
-      gradingEnabled: true,
-      loadSession: async (id) => ({
-        id,
-        title: 'Đề kiểm tra',
-        status: 'approved',
-      }),
+test('Export has no Grading entry for approved or exported rounds', async () => {
+  for (const status of ['approved', 'exported']) {
+    const view = await mountExportPage({
+      loadSession: async (id) => ({ id, title: 'Đề kiểm tra', status }),
       getStatus: async () => ({ status: 'idle' }),
-    },
-    '/session/s-grade-1/export',
-  );
-  const approvedLink = approvedView.container.querySelector('[data-testid="export-link-grading"]');
-  assert.ok(approvedLink);
-  assert.equal(approvedLink.textContent.trim(), 'Chấm phiếu');
-  assert.equal(approvedLink.getAttribute('href'), '/session/s-grade-1/grading');
-  await approvedView.unmount();
-
-  const exportedView = await mountExportPage(
-    {
-      gradingEnabled: true,
-      loadSession: async (id) => ({
-        id,
-        title: 'Đề đã xuất',
-        status: 'exported',
-      }),
-      getStatus: async () => ({ status: 'ready', filename: 'exam.zip' }),
-    },
-    '/session/s-grade-2/export',
-  );
-  const exportedLink = exportedView.container.querySelector('[data-testid="export-link-grading"]');
-  assert.ok(exportedLink);
-  assert.equal(exportedLink.getAttribute('href'), '/session/s-grade-2/grading');
-  await exportedView.unmount();
-
-  const disabledView = await mountExportPage({
-    gradingEnabled: false,
-    loadSession: async (id) => ({
-      id,
-      title: 'Đề tắt pilot',
-      status: 'approved',
-    }),
-    getStatus: async () => ({ status: 'idle' }),
-  });
-  assert.equal(disabledView.container.querySelector('[data-testid="export-link-grading"]'), null);
-  await disabledView.unmount();
-
-  const draftView = await mountExportPage({
-    gradingEnabled: true,
-    loadSession: async (id) => ({
-      id,
-      title: 'Đề nháp',
-      status: 'draft',
-    }),
-    getStatus: async () => ({ status: 'idle' }),
-  });
-  assert.equal(draftView.container.querySelector('[data-testid="export-link-grading"]'), null);
-  await draftView.unmount();
+    }, '/session/s-grade-1/export');
+    try {
+      assert.equal(view.container.querySelector('[data-testid="export-link-grading"]'), null);
+      assert.equal(view.container.querySelector('a[href="/session/s-grade-1/grading"]'), null);
+    } finally {
+      await view.unmount();
+    }
+  }
 });

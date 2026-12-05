@@ -39,7 +39,7 @@ const STATUS_META = {
 const UNKNOWN_META = {
   badge: 'Đang kiểm tra',
   heading: 'Đang kiểm tra trạng thái chuẩn bị cấu trúc đề',
-  guidance: 'Hệ thống đang đồng bộ trạng thái Blueprint từ máy chủ.',
+  guidance: 'Hệ thống đang đồng bộ trạng thái ma trận đề từ máy chủ.',
   cardClass: 'border-[#1d1813]/10 bg-[#f7f3e8]',
   iconBoxClass: 'bg-[#efe8d9] border border-[#1d1813]/10 text-[#8c5828]',
   badgeClass: 'border-[#1d1813]/10 bg-[#fbf7ee] text-[#6f685b]',

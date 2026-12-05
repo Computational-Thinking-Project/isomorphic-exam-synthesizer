@@ -2828,7 +2828,7 @@ test('ISSUE-95 Review UX: chọn câu trên navigator giữ trạng thái rõ v�
 
   try {
     await harness.render();
-    assert.match(harness.container.querySelector('[aria-current="step"]').textContent, /03Duyệt và sử dụng/);
+    assert.match(harness.container.querySelector('[aria-current="step"]').textContent, /03Kiểm duyệt/);
 
     const nav1 = harness.container.querySelector('[data-review-nav-q="1"]');
     const nav2 = harness.container.querySelector('[data-review-nav-q="2"]');
@@ -2962,6 +2962,58 @@ test('UI109: khôi phục câu và mã đã chọn, bỏ qua filter lưu từ ph
     await harness.unmount();
     if (previousStorage) Object.defineProperty(globalThis, 'sessionStorage', previousStorage);
     else delete globalThis.sessionStorage;
+  }
+});
+
+test('lazy review restores the server focus even if saved browser state is unavailable', async t => {
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  for (const [name, getItem] of [
+    ['storage read blocked', () => { throw new Error('storage blocked'); }],
+    ['invalid saved JSON', () => '{'],
+  ]) {
+    await t.test(name, async () => {
+      const data = comparisonSession('lazy-server-focus');
+      data.status = 'generating';
+      data.generation_focus = {
+        snapshot_id: 'generation-snapshot', source_position: 2, revision: 4, window_end: 2, lease_active: true,
+      };
+      Object.defineProperty(globalThis, 'sessionStorage', {
+        configurable: true, value: { getItem, setItem() {} },
+      });
+      const harness = renderStage3Page(data.id, { loadSession: async () => data });
+      try {
+        await harness.render();
+        assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+      } finally {
+        await harness.unmount();
+        if (storage) Object.defineProperty(globalThis, 'sessionStorage', storage);
+        else delete globalThis.sessionStorage;
+      }
+    });
+  }
+});
+
+test('lazy review restores fresh server focus when returning to A before B loads', async () => {
+  const data = comparisonSession('lazy-view-a');
+  data.status = 'generating';
+  data.generation_focus = {
+    snapshot_id: 'generation-snapshot', source_position: 1, revision: 1, window_end: 2, lease_active: true,
+  };
+  let finishB;
+  const pendingB = new Promise(resolve => { finishB = resolve; });
+  const harness = renderStage3Page(data.id, {
+    loadSession: async id => id === data.id ? structuredClone(data) : pendingB,
+  });
+  try {
+    await harness.render();
+    await harness.navigate('lazy-view-b');
+    data.generation_focus.source_position = 2;
+    data.generation_focus.revision = 2;
+    await harness.navigate(data.id);
+    await act(async () => finishB(comparisonSession('lazy-view-b')));
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+  } finally {
+    await harness.unmount();
   }
 });
 
@@ -3602,7 +3654,7 @@ test('S06 không hiển thị badge Chỉ đọc trên card nguồn và nút Xem
     assert.equal(harness.container.querySelector('.stage3-readonly-badge'), null);
     assert.doesNotMatch(harness.container.textContent, /Chỉ đọc/);
     assert.doesNotMatch(harness.container.textContent, /Xem thông tin lần sinh/);
-    assert.match(harness.container.textContent, /Thư viện đề/);
+    assert.match(harness.container.textContent, /Tổng quan/);
   } finally { await harness.unmount(); }
 });
 
@@ -3614,21 +3666,189 @@ test('S06 hiển thị thanh tiến độ đồng bộ với Stage 1 và Stage 2
   const harness = renderStage3Page(snapshot.session_id, { loadSession: async () => snapshot });
   try {
     await harness.render();
-    const stepper = harness.container.querySelector('.stage3-flow-stepper');
+    const stepper = harness.container.querySelector('.exam-flow-stepper');
     assert.ok(stepper);
     assert.equal(stepper.tagName.toLowerCase(), 'ol');
     assert.equal(stepper.getAttribute('aria-label'), 'Tiến trình tạo đề');
     const items = [...stepper.querySelectorAll('li')];
-    assert.equal(items.length, 3);
-    assert.match(items[0].textContent, /Chuẩn bị đề gốc/);
-    assert.match(items[1].textContent, /Cấu hình và tạo mã/);
-    assert.match(items[2].textContent, /03Duyệt và sử dụng/);
+    assert.equal(items.length, 4);
+    assert.match(items[0].textContent, /Nhập đề gốc/);
+    assert.match(items[1].textContent, /Cấu hình và sinh đề/);
+    assert.match(items[2].textContent, /03Kiểm duyệt/);
+    assert.match(items[3].textContent, /04\s*Rà soát và phê duyệt/);
     assert.equal(items[0].getAttribute('aria-current'), null);
     assert.equal(items[1].getAttribute('aria-current'), null);
     assert.equal(items[2].getAttribute('aria-current'), 'step');
-    assert.ok(items[0].querySelector('.stage3-step-check'));
-    assert.ok(items[1].querySelector('.stage3-step-check'));
-    assert.ok(items[2].querySelector('.stage3-step-pill'));
-    assert.equal(items[2].querySelector('.stage3-step-pill-num')?.textContent, '03');
+    assert.equal(items[3].getAttribute('aria-current'), null);
+    assert.ok(items[0].querySelector('.exam-flow-check'));
+    assert.ok(items[1].querySelector('.exam-flow-check'));
+    assert.ok(items[2].querySelector('.exam-flow-pill'));
+    assert.equal(items[2].querySelector('.exam-flow-pill-num')?.textContent, '03');
   } finally { await harness.unmount(); }
+});
+
+test('F144-08: khi kiểm duyệt sớm song song với generating, bước 02 hiển thị đang xử lý thay vì đã hoàn tất', async () => {
+  const data = comparisonSession('early-stepper');
+  data.status = 'generating';
+  data.generation_focus = { snapshot_id: 'snap', source_position: 1, revision: 0, window_end: 2, lease_active: true };
+  const harness = renderStage3Page(data.id, { loadSession: async () => data });
+  try {
+    await harness.render();
+    const stepper = harness.container.querySelector('.exam-flow-stepper');
+    assert.ok(stepper);
+    const items = [...stepper.querySelectorAll('li')];
+    assert.equal(items.length, 4);
+    assert.ok(items[0].getAttribute('class').includes('is-completed'));
+    assert.ok(items[1].getAttribute('class').includes('is-processing'));
+    assert.equal(items[1].querySelector('.exam-flow-check'), null);
+    assert.match(items[1].textContent, /đang sinh song song/);
+    assert.equal(items[2].getAttribute('aria-current'), 'step');
+  } finally { await harness.unmount(); }
+});
+
+test('F144-10: khi mở kiểm duyệt sớm mà câu 1 chưa xong, ưu tiên mở câu 2 đã lưu, cho duyệt biến thể hợp lệ và khóa ô thiếu', async () => {
+  const acceptCalls = [];
+  const snapshot = {
+    id: 'early-q2',
+    status: 'generating',
+    generation_mode: 'ai_generation',
+    generation_focus: { snapshot_id: 'snap-1', source_position: 1, revision: 1, window_end: 2, lease_active: true },
+    progress: { expected_slots: 2, current_slots: 1, approved_slots: 0, missing_slots: 1, ready: false },
+    source_questions: [
+      { id: 'src-1', question_no: 1, raw_content: 'Câu nguồn 1' },
+      { id: 'src-2', question_no: 2, raw_content: 'Câu nguồn 2' },
+    ],
+    exam_versions: [{
+      version_index: 1,
+      version_code: '101',
+      questions: [{
+        id: 'cand-2-1', question_no: 2, status: 'pending_review', content: 'Biến thể câu 2 sẵn sàng',
+        correct_key: 'A', options: { A: '1', B: '2', C: '3', D: '4' }, solution_md: 'Lời giải 2',
+      }],
+      slots: [
+        { question_no: 1, generation_state: 'generating' },
+        { question_no: 2, generation_state: 'done' },
+      ],
+    }],
+  };
+  const harness = renderStage3Page('early-q2', {
+    loadSession: async () => structuredClone(snapshot),
+    acceptQuestionFn: async (_sid, qId) => {
+      acceptCalls.push(qId);
+      snapshot.exam_versions[0].questions[0].status = 'approved';
+      snapshot.progress.approved_slots = 1;
+      return { question_id: qId };
+    },
+  });
+  try {
+    await harness.render();
+    // Ưu tiên mở câu 2 đã sẵn sàng thay vì câu 1 đang sinh
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    assert.match(harness.container.textContent, /Biến thể câu 2 sẵn sàng/);
+    assert.notEqual(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+
+    // Duyệt được biến thể câu 2 trong lúc session đang generating
+    const approveBtn = harness.container.querySelector('[data-review-inline-approve]');
+    assert.equal(approveBtn.getAttribute('disabled'), null);
+    await act(async () => approveBtn.click());
+    assert.deepEqual(acceptCalls, ['cand-2-1']);
+    assert.match(harness.container.querySelector('[data-review-inline-approve]').textContent, /Đã duyệt/);
+
+    // Chuyển sang câu 1 đang sinh: không cho phép duyệt biến thể chưa tồn tại
+    await act(async () => harness.container.querySelector('[data-review-nav-q="1"]').click());
+    assert.match(harness.container.textContent, /Đang sinh/);
+    assert.notEqual(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
+    assert.notEqual(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('F144-10: polling trong generating cập nhật câu mới, bảo toàn kết quả duyệt cũ và chặn callback khi đổi tài khoản', async () => {
+  const originalAuth = useAuthStore.getState();
+  let resolvePoll;
+  let loadCalls = 0;
+  const base = {
+    id: 'early-poll',
+    status: 'generating',
+    generation_mode: 'ai_generation',
+    generation_focus: { snapshot_id: 'snap-poll', source_position: 1, revision: 0, window_end: 2, lease_active: true },
+    progress: { expected_slots: 2, current_slots: 1, approved_slots: 1, missing_slots: 1, ready: false },
+    source_questions: [
+      { id: 'src-1', question_no: 1, raw_content: 'Nguồn 1' },
+      { id: 'src-2', question_no: 2, raw_content: 'Nguồn 2' },
+    ],
+    exam_versions: [{
+      version_index: 1,
+      version_code: '101',
+      questions: [{
+        id: 'cand-1', question_no: 1, status: 'approved', content: 'Biến thể 1 đã duyệt',
+        correct_key: 'A', options: { A: '1', B: '2', C: '3', D: '4' }, solution_md: 'Lời giải 1',
+      }],
+      slots: [
+        { question_no: 1, generation_state: 'done' },
+        { question_no: 2, generation_state: 'generating' },
+      ],
+    }],
+  };
+  const harness = renderStage3Page('early-poll', {
+    loadSession: async () => {
+      loadCalls += 1;
+      if (loadCalls === 1) return structuredClone(base);
+      if (loadCalls === 2) {
+        return {
+          ...structuredClone(base),
+          progress: { expected_slots: 2, current_slots: 2, approved_slots: 1, missing_slots: 0, ready: false },
+          exam_versions: [{
+            version_index: 1,
+            version_code: '101',
+            questions: [
+              base.exam_versions[0].questions[0],
+              {
+                id: 'cand-2', question_no: 2, status: 'pending_review', content: 'Biến thể 2 mới xuất hiện',
+                correct_key: 'B', options: { A: '1', B: '2', C: '3', D: '4' }, solution_md: 'Lời giải 2',
+              },
+            ],
+            slots: [
+              { question_no: 1, generation_state: 'done' },
+              { question_no: 2, generation_state: 'done' },
+            ],
+          }],
+        };
+      }
+      if (loadCalls === 3) {
+        return new Promise((resolve) => { resolvePoll = resolve; });
+      }
+      return { ...structuredClone(base), title: 'NEW_ACCOUNT_TITLE' };
+    },
+  });
+  try {
+    await harness.render();
+    assert.match(harness.container.textContent, /Biến thể 1 đã duyệt/);
+    assert.match(harness.container.textContent, /Đã duyệt 1\/2 câu/);
+
+    // Đợi poll lần 2 (timer 0ms / 2000ms) cập nhật câu 2 mới xuất hiện nhưng giữ câu 1 đã duyệt
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    assert.match(harness.container.textContent, /Đã sinh 2\/2 biến thể/);
+    assert.match(harness.container.textContent, /Đã duyệt 1\/2 câu/);
+    await act(async () => harness.container.querySelector('[data-review-nav-q="2"]').click());
+    assert.match(harness.container.textContent, /Biến thể 2 mới xuất hiện/);
+
+    // Đổi tài khoản -> hủy tác động của response tài khoản cũ
+    await act(async () => useAuthStore.setState({
+      user: { id: 'another-review-teacher' },
+      sessionVersion: originalAuth.sessionVersion + 1,
+    }));
+    if (resolvePoll) {
+      await act(async () => resolvePoll({
+        ...structuredClone(base),
+        title: 'LEAKED_OLD_ACCOUNT_TITLE',
+      }));
+    }
+    assert.equal(harness.container.textContent.includes('LEAKED_OLD_ACCOUNT_TITLE'), false);
+    assert.match(harness.container.textContent, /NEW_ACCOUNT_TITLE/);
+  } finally {
+    await harness.unmount();
+    useAuthStore.setState(originalAuth);
+  }
 });

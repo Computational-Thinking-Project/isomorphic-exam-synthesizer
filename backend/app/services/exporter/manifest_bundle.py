@@ -8,10 +8,16 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from .bundle_builder import MAX_BUNDLE_BYTES
 from .bundle_models import ApprovedExportSnapshot, BundleArtifact, BundleBuildError
 from .export_pipeline import build_compiled_bundle
+from .print_layout import ExamMetadata, ExportConfig
 from .private_models import PACKAGER_VERSION
 
 
-def with_manifest(snapshot: ApprovedExportSnapshot, artifact: BundleArtifact) -> BundleArtifact:
+def with_manifest(
+    snapshot: ApprovedExportSnapshot,
+    artifact: BundleArtifact,
+    *,
+    format_version: str = PACKAGER_VERSION,
+) -> BundleArtifact:
     root = f"exam_bundle_{snapshot.session_id}/"
     if (
         len(artifact.data) > MAX_BUNDLE_BYTES
@@ -36,7 +42,7 @@ def with_manifest(snapshot: ApprovedExportSnapshot, artifact: BundleArtifact) ->
                 raise BundleBuildError("EXPORT_BUNDLE_INVALID")
             entries[name] = archive.read(entry)
     manifest = {
-        "format": PACKAGER_VERSION,
+        "format": format_version,
         "session_id": str(snapshot.session_id),
         "revision": snapshot.revision,
         "files": [
@@ -66,5 +72,12 @@ def with_manifest(snapshot: ApprovedExportSnapshot, artifact: BundleArtifact) ->
     return BundleArtifact(artifact.filename, payload, hashlib.sha256(payload).hexdigest())
 
 
-def build_private_bundle(snapshot: ApprovedExportSnapshot) -> BundleArtifact:
-    return with_manifest(snapshot, build_compiled_bundle(snapshot))
+def build_private_bundle(
+    snapshot: ApprovedExportSnapshot,
+    *,
+    config: ExportConfig | None = None,
+    metadata: ExamMetadata | None = None,
+) -> BundleArtifact:
+    return with_manifest(
+        snapshot, build_compiled_bundle(snapshot, config=config, metadata=metadata)
+    )

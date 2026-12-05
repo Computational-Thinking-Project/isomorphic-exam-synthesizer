@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { listExportFiles, downloadExportFile } from '../../services/exportService.js';
 
-export default function ExportFiles({ sessionId, packagingKey = null, isCurrent }) {
+export default function ExportFiles({ sessionId, packagingKey = null, isCurrent, checkPackage }) {
   const [format, setFormat] = useState('pdf');
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -19,10 +19,14 @@ export default function ExportFiles({ sessionId, packagingKey = null, isCurrent 
     setLoading(true);
     listExportFiles(sessionId, format, { packagingKey, signal: abort.signal })
       .then((items) => { if (!abort.signal.aborted && isCurrent()) setFiles(items); })
-      .catch(() => { if (!abort.signal.aborted && isCurrent()) setError('Không tải được danh sách tài liệu. Vui lòng thử lại.'); })
+      .catch((cause) => {
+        if (abort.signal.aborted || !isCurrent()) return;
+        setError('Không tải được danh sách tài liệu. Vui lòng thử lại.');
+        if (packagingKey && cause?.response?.status === 404) void checkPackage?.();
+      })
       .finally(() => { if (!abort.signal.aborted && isCurrent()) setLoading(false); });
     return () => abort.abort();
-  }, [sessionId, packagingKey, format, isCurrent, reload]);
+  }, [sessionId, packagingKey, format, isCurrent, checkPackage, reload]);
 
   async function download(filename) {
     const abort = request.current;
@@ -42,8 +46,11 @@ export default function ExportFiles({ sessionId, packagingKey = null, isCurrent 
       link.download = filename;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      if (current()) setError('Không tải được tài liệu. Vui lòng thử lại.');
+    } catch (cause) {
+      if (current()) {
+        setError('Không tải được tài liệu. Vui lòng thử lại.');
+        if (packagingKey && cause?.response?.status === 404) void checkPackage?.();
+      }
     } finally {
       if (current()) setBusy(null);
     }

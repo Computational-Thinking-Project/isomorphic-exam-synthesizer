@@ -69,7 +69,8 @@ def _render(config, metadata=FULL_METADATA, count=3, title="Đề Toán — lớ
 def _exam_part(source, *, raw=False):
     """Printed exam page only: after the preamble (document title is metadata), before the
     teacher part. Unless ``raw``, Typst escapes are removed so tests read printed text."""
-    exam = source[source.index("#set par(") : source.index("#pagebreak()")]
+    end = source.index("#pagebreak()") if "#pagebreak()" in source else len(source)
+    exam = source[source.index("#set par(") : end]
     return exam if raw else re.sub(r"\\(.)", r"\1", exam)
 
 
@@ -131,10 +132,17 @@ def test_non_pdf_formats_with_default_pdf_options_are_accepted():
     assert parse_export_config({"formats": ["tex"]}).formats == ("tex",)
 
 
-def test_omr_stays_closed_until_i_ext_04():
+def test_omr_bubbles_is_accepted_when_unlocked(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", False)
     with pytest.raises(ExportConfigError) as caught:
         parse_export_config({"answer_sheet": "omr_bubbles"})
     assert caught.value.code == "ERR_EXPORT_OMR_UNAVAILABLE"
+
+    monkeypatch.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", True)
+    config = parse_export_config({"answer_sheet": "omr_bubbles"})
+    assert config.answer_sheet == "omr_bubbles"
 
 
 # --- metadata ---------------------------------------------------------------------
@@ -319,7 +327,7 @@ def test_configured_pdf_uses_metadata_and_keeps_tex_md_on_the_mvp_layout(snapsho
     )
     plain, *_ = _bundle(snapshot)
     _, compiler, names, _ = _bundle(snapshot, config=config, metadata=FULL_METADATA)
-    source = compiler.compile_document.call_args.args[0]
+    source = compiler.compile_document.call_args_list[0].args[0]
     assert "TRƯỜNG THPT LÊ QUÝ ĐÔN" in source and "PHIẾU TRẢ LỜI" in source
     assert compiler.render_configured_document.call_count == 1
     with ZipFile(BytesIO(plain.data)) as archive:
@@ -333,16 +341,16 @@ def test_configured_pdf_uses_metadata_and_keeps_tex_md_on_the_mvp_layout(snapsho
 @pytest.mark.parametrize(
     "formats, expected",
     [
-        (["pdf"], {"pdf/exam_101.pdf"}),
+        (["pdf"], {"pdf/exam_101.pdf", "pdf/answer_key.pdf", "pdf/solutions.pdf"}),
         (["tex"], {"latex/exam_101.tex", "latex/README_huong_dan_bien_dich.txt"}),
         (["md"], {"markdown/exam_101.md"}),
-        (["pdf", "md"], {"pdf/exam_101.pdf", "markdown/exam_101.md"}),
+        (["pdf", "md"], {"pdf/exam_101.pdf", "pdf/answer_key.pdf", "pdf/solutions.pdf", "markdown/exam_101.md"}),
     ],
 )
 def test_only_chosen_formats_are_packaged(snapshot, formats, expected):
     _, compiler, names, readme = _bundle(snapshot, config=parse_export_config({"formats": formats}))
     assert names == expected | {"README.txt"}
-    assert compiler.compile_document.call_count == ("pdf" in formats)
+    assert compiler.compile_document.call_count == (3 if "pdf" in formats else 0)
     assert ", ".join(formats) in readme
 
 

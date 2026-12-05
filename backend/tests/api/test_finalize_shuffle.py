@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
+from postgrest.exceptions import APIError
 from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_current_user, get_service_db, get_user_db
@@ -72,8 +73,8 @@ def test_session_direct_write_maps_database_content_lock_to_423(method):
     table.update.return_value.eq.return_value.execute.side_effect = RuntimeError(
         "ERR_SESSION_LOCKED"
     )
-    table.delete.return_value.eq.return_value.execute.side_effect = RuntimeError(
-        "ERR_SESSION_LOCKED"
+    db.rpc.return_value.execute.side_effect = APIError(
+        {"message": "ERR_SESSION_LOCKED", "code": "55000"}
     )
     app.dependency_overrides[get_current_user] = lambda: user
     app.dependency_overrides[get_user_db] = lambda: db
@@ -85,5 +86,7 @@ def test_session_direct_write_maps_database_content_lock_to_423(method):
             )
         assert response.status_code == 423, response.text
         assert response.json()["error_code"] == "ERR_SESSION_LOCKED"
+        if method == "delete":
+            db.rpc.assert_called_once_with("delete_draft_session", {"p_session_id": session})
     finally:
         app.dependency_overrides.clear()

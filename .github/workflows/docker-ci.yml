@@ -46,6 +46,8 @@ jobs:
         shell: pwsh
         run: ./scripts/dev.ps1 down
       - name: Build and check static Nginx stack
+        env:
+          VITE_PDF_GRADING_PILOT: "true"
         run: |
           docker compose up --build --detach --wait --wait-timeout 120
           curl --fail --retry 3 http://127.0.0.1:3000/
@@ -56,6 +58,10 @@ jobs:
           test "$metrics_status" = 401
           grep -qiE '^www-authenticate:[[:space:]]*Bearer([[:space:]]|$)' "$metrics_headers"
           curl --fail http://127.0.0.1:3000/login
+          pdf_worker="$(docker compose exec -T frontend sh -c 'find /usr/share/nginx/html/assets -name "pdf.worker*.mjs" -print -quit')"
+          test -n "$pdf_worker"
+          curl --fail --silent --show-error --head "http://127.0.0.1:3000/assets/${pdf_worker##*/}" |
+            grep -qiE '^content-type:[[:space:]]*(text|application)/javascript([[:space:];]|$)'
       - name: Collect container logs
         if: always()
         run: |

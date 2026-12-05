@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import React, { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { reuseDestination } from './reuseDestination.js';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
@@ -12,12 +12,13 @@ import { useAuthStore } from '../auth/authStore.js';
 ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
 const { default: BankPage } = await import('./BankPage.jsx');
-const { default: DashboardRoute } = await import('../dashboard/DashboardRoute.jsx');
+const { default: BankRoute } = await import('./BankRoute.jsx');
 const bank = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
 const session = '20000000-0000-4000-8000-000000000001';
 const nextSession = '40000000-0000-4000-8000-000000000001';
 const detail = { bank_item_id: bank, display_name: 'Bộ đã lưu', tags: [], metadata: { school: null }, created_at: '2026-12-01',
+  rounds: [{ session_id: session, round_number: 1, created_at: '2026-12-01', versions: [{ code: 'A01', question_count: 1 }] }],
   original: { session_id: session, questions: [{ question_no: 1, content: 'Đề gốc', options: ['Một', 'Hai'], correct_key: 'A', solution_md: null }] },
   versions: [{ version_id: '30000000-0000-4000-8000-000000000001', session_id: session, public_version_code: 'A01', questions: [] }] };
 function memory() {
@@ -25,15 +26,22 @@ function memory() {
   return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value), removeItem: (key) => map.delete(key) };
 }
 function Location() { return React.createElement('output', { id: 'location' }, useLocation().pathname); }
-async function mount(client, storage = memory()) {
+async function mount(client, storage = memory(), gradingEnabled = false) {
   const container = document.createElement('div');
   const root = createRoot(container);
   await act(async () => root.render(React.createElement(StrictMode, null,
-    React.createElement(MemoryRouter, { initialEntries: [`/dashboard?bank_item_id=${bank}`] },
-      React.createElement(BankPage, { client, storage, accountScope: 'teacher-a', makeKey: () => 'durable-key' }),
+    React.createElement(MemoryRouter, { initialEntries: [`/bank?bank_item_id=${bank}`] },
+      bankRoutes(React.createElement(BankPage, { client, storage, gradingEnabled, accountScope: 'teacher-a', makeKey: () => 'durable-key' })),
       React.createElement(Location)))));
   return { container, root, storage, close: () => act(async () => root.unmount()) };
 }
+function bankRoutes(element) {
+  return React.createElement(Routes, null,
+    React.createElement(Route, { path: '/bank', element }),
+    React.createElement(Route, { path: '/bank/:bankItemId', element }),
+    React.createElement(Route, { path: '*', element: null }));
+}
+const back = (container) => container.querySelectorAll('a').find((node) => node.textContent === 'Về Ngân hàng đề');
 const button = (container, label) => container.querySelectorAll('button').find((node) => node.textContent === label);
 const click = (node) => act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0 }));
 const defaults = () => ({ list: async () => ({ page: 1, page_size: 20, total: 0, items: [] }), detail: async () => detail });
@@ -44,8 +52,29 @@ test('receipt deep link loads detail outside filters and exports the exact round
     assert.match(view.container.textContent, /Bộ đã lưu/);
     assert.equal(document.activeElement?.textContent, 'Bộ đã lưu');
     assert.match(view.container.textContent, /A\. Một/);
-    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Mở Export lượt này');
+    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Xuất tài liệu');
     assert.equal(link.getAttribute('href'), `/session/${session}/export`);
+    assert.equal(view.container.querySelectorAll('a').some((node) => node.textContent === 'Chấm bài'), false);
+  } finally { await view.close(); }
+});
+test('each round owns its codes and Export and Grading destinations', async () => {
+  const client = { ...defaults(), detail: async () => ({ ...detail, rounds: [...detail.rounds,
+    { session_id: nextSession, round_number: 2, created_at: '2026-12-02', versions: [{ code: '102', question_count: 1 }] }], versions: [
+    ...detail.versions,
+    { ...detail.versions[0], version_id: 'second-version', session_id: nextSession, public_version_code: '102' },
+  ] }) };
+  const view = await mount(client, memory(), true);
+  try {
+    const exportLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xuất tài liệu');
+    assert.deepEqual(exportLinks.map((node) => node.getAttribute('href')), [
+      `/session/${session}/export`, `/session/${nextSession}/export`,
+    ]);
+    assert.match(exportLinks[0].parentNode.parentNode.textContent, /A01 \(1 câu\)/);
+    assert.match(exportLinks[1].parentNode.parentNode.textContent, /102 \(1 câu\)/);
+    const gradeLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Chấm bài');
+    assert.deepEqual(gradeLinks.map((node) => node.getAttribute('href')), [
+      `/session/${session}/grading`, `/session/${nextSession}/grading`,
+    ]);
   } finally { await view.close(); }
 });
 test('StrictMode reuse loss then detail reload retains key/body and navigates once', async () => {
@@ -62,12 +91,12 @@ test('StrictMode reuse loss then detail reload retains key/body and navigates on
     assert.equal(calls.length, 1);
     await click(button(view.container, 'Đọc lại bộ đề để xác minh'));
     assert.equal(calls.length, 1);
-    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
     await view.close();
     const resumed = await mount(client, view.storage);
     try {
       lose = false;
-      await click(button(resumed.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+      await click(button(resumed.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
       assert.equal(calls.length, 2); assert.deepEqual(calls[1], calls[0]);
       assert.equal(resumed.container.querySelector('#location').textContent, `/session/${nextSession}/stage1`);
       assert.equal(reuseAttemptStore('teacher-a', bank, view.storage).read(), null);
@@ -76,33 +105,23 @@ test('StrictMode reuse loss then detail reload retains key/body and navigates on
   } catch (error) { try { await view.close(); } catch { /* already unmounted */ } throw error; }
 });
 
-test('tag edits and filters preserve comma-containing array elements; rename stays sparse', async () => {
-  const patches = [], filters = [];
+test('Bank displays saved metadata read-only and keeps comma-containing search tags', async () => {
+  const filters = [];
   const client = { ...defaults(), detail: async () => ({ ...detail, tags: ['Đề, HSG', 'Khác'] }),
     list: async (value) => { filters.push(value); return { page: 1, page_size: 20, total: 0, items: [] }; },
-    patch: async (_id, value) => { patches.push(value); } };
+    patch: async () => assert.fail('Locked bank item must not be edited') };
   const view = await mount(client);
-  const change = (input, value) => act(async () => {
-    input.value = value;
-    const props = Object.keys(input).find((key) => key.startsWith('__reactProps$'));
-    input[props].onChange({ target: input });
-  });
-  const submit = (form) => act(async () => form.dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
   try {
-    const editor = view.container.querySelectorAll('form').at(-1);
-    await change(editor.querySelector('input'), 'Tên mới');
-    await submit(editor);
-    assert.deepEqual(patches[0], { display_name: 'Tên mới' });
-    await click(button(view.container, 'Thêm tags bộ đề'));
-    await change(view.container.querySelector('[aria-label="Tags bộ đề 3"]'), 'Lớp 12');
-    await submit(view.container.querySelectorAll('form').at(-1));
-    assert.deepEqual(patches[1].tags, ['Đề, HSG', 'Khác', 'Lớp 12']);
-    await click(view.container.querySelector('[aria-label="Xóa Tags bộ đề 2"]'));
-    await submit(view.container.querySelectorAll('form').at(-1));
-    assert.deepEqual(patches[2].tags, ['Đề, HSG']);
+    assert.match(view.container.textContent, /Tags: Đề, HSG, Khác/);
+    assert.equal(view.container.querySelector('form'), null);
+    assert.equal(button(view.container, 'Lưu tên/tag'), undefined);
+    await click(back(view.container));
     await click(button(view.container, 'Thêm tags lọc'));
-    await change(view.container.querySelector('[aria-label="Tags lọc 1"]'), 'A,B');
-    await submit(view.container.querySelector('form'));
+    const input = view.container.querySelector('[aria-label="Tags lọc 1"]');
+    const props = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+    await act(async () => props.onChange({ target: { value: 'A,B' } }));
+    await act(async () => view.container.querySelector('form')
+      .dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
     assert.deepEqual(filters.at(-1).tags, ['A,B']);
   } finally { await view.close(); }
 });
@@ -155,10 +174,10 @@ test('lost commit followed by forbidden retry keeps the original key and body', 
   } });
   try {
     await click(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
-    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
     assert.equal(calls.length, 2); assert.deepEqual(calls[1], calls[0]);
     assert.ok(reuseAttemptStore('teacher-a', bank, view.storage).read());
-    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    assert.ok(button(view.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
   } finally { await view.close(); }
 });
 test('cancelled detail read cannot replace a newly selected bank', async () => {
@@ -169,23 +188,25 @@ test('cancelled detail read cannot replace a newly selected bank', async () => {
   detail: async (id) => id === bank ? pending : { ...detail, bank_item_id: other, display_name: 'Bộ khác' } };
   const view = await mount(client);
   try {
+    await click(back(view.container));
     await click(button(view.container, 'Bộ khác'));
     await act(async () => resolveOld(detail));
     assert.doesNotMatch(view.container.textContent, /Bộ đã lưu/);
     assert.match(view.container.textContent, /Bộ khác/);
   } finally { await view.close(); }
 });
-test('switching banks never initializes the new editor with the previous name or tags', async () => {
+test('switching banks displays only the selected locked record name and tags', async () => {
   const client = { ...defaults(), list: async () => ({ page: 1, page_size: 20, total: 1,
     items: [{ ...detail, bank_item_id: other, display_name: 'Tên bộ thứ hai', version_count: 1 }] }),
   detail: async (id) => id === bank ? { ...detail, tags: ['A,B'] }
     : { ...detail, bank_item_id: other, display_name: 'Tên bộ thứ hai', tags: ['Chỉ bộ hai'] } };
   const view = await mount(client);
   try {
+    await click(back(view.container));
     await click(button(view.container, 'Tên bộ thứ hai'));
-    const inputs = view.container.querySelectorAll('input');
-    assert.equal(inputs.at(-2).value, 'Tên bộ thứ hai');
-    assert.equal(inputs.at(-1).value, 'Chỉ bộ hai');
+    assert.match(view.container.textContent, /Tên bộ thứ hai/);
+    assert.match(view.container.textContent, /Tags: Chỉ bộ hai/);
+    assert.doesNotMatch(view.container.textContent, /A,B/);
   } finally { await view.close(); }
 });
 test('reuse request storage is isolated by account and malformed state fails closed', () => {
@@ -221,7 +242,7 @@ test('resumed version/shuffle controls match saved request even if source vanish
     const selects = view.container.querySelectorAll('select');
     assert.equal(selects.at(-2).options.find((option) => option.selected)?.value, missingVersion);
     assert.equal(selects.at(-1).options.find((option) => option.selected)?.value, 'shuffle_only');
-    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu Reuse'));
+    await click(button(view.container, 'Kiểm tra lại cùng yêu cầu tái sử dụng đề'));
     assert.equal(calls, 1);
     assert.equal(view.container.querySelector('#location').textContent, `/session/${nextSession}/stage2`);
   } finally { await view.close(); }
@@ -242,7 +263,7 @@ test('denied sessionStorage getter is deferred until the guarded read', () => {
     else delete globalThis.sessionStorage;
   }
 });
-test('Dashboard account boundary drops displayed Bank content on account switch', async () => {
+test('Bank route drops displayed content on account switch', async () => {
   const container = document.createElement('div'); const root = createRoot(container);
   const client = { ...defaults(), detail: async () => {
     if (useAuthStore.getState().user?.id === 'a') return detail;
@@ -251,12 +272,147 @@ test('Dashboard account boundary drops displayed Bank content on account switch'
   try {
     useAuthStore.getState().setUser({ id: 'a' });
     await act(async () => root.render(React.createElement(MemoryRouter,
-      { initialEntries: [`/dashboard?bank_item_id=${bank}`] },
-      React.createElement(DashboardRoute, { bankEnabled: true, bankClient: client }))));
+      { initialEntries: [`/bank?bank_item_id=${bank}`] },
+      bankRoutes(React.createElement(BankRoute, { client })))));
     assert.match(container.textContent, /Bộ đã lưu/);
     await act(async () => useAuthStore.getState().setUser({ id: 'b' }));
     assert.doesNotMatch(container.textContent, /Bộ đã lưu/);
-    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Mở Export lượt này'), false);
+    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Xuất tài liệu'), false);
     assert.match(container.textContent, /Không hoàn tất được yêu cầu/);
   } finally { await act(async () => root.unmount()); useAuthStore.getState().setUser(null); }
+});
+
+test('view and reuse labels distinguish repeated codes, and Xem lại selects its own round', async () => {
+  const versions = [session, nextSession].map((session_id, index) => ({
+    ...detail.versions[0], session_id, version_id: `version-${index}`, public_version_code: '101',
+    questions: [{ ...detail.original.questions[0], content: `Nội dung lượt ${index + 1}`,
+      correct_key: index ? 'B' : 'A', solution_md: `Lời giải lượt ${index + 1}` }],
+  }));
+  const rounds = [session, nextSession, 'empty-round'].map((session_id, index) => ({
+    session_id, round_number: index + 1, created_at: '2026-12-02',
+    versions: index < 2 ? [{ code: '101', question_count: 1 }] : [],
+  }));
+  const reused = [];
+  const view = await mount({
+    ...defaults(),
+    detail: async () => ({ ...detail, versions, rounds }),
+    reuse: async (_id, body) => {
+      reused.push(body.source_version_id);
+      return { session_id: nextSession, next_step: 'confirm_source' };
+    },
+  });
+  try {
+    const selects = view.container.querySelectorAll('select').filter((node) =>
+      node.querySelectorAll('option').some((option) => option.value === 'version-1'));
+    assert.equal(selects.length, 2);
+    for (const select of selects) {
+      assert.deepEqual(select.querySelectorAll('option').map((option) => option.textContent),
+        ['Đề gốc', 'Mã đề 101 · Lượt 1', 'Mã đề 101 · Lượt 2']);
+    }
+    const viewLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xem lại');
+    assert.equal(viewLinks.length, 2);
+    const content = view.container.querySelector('[aria-label="Nội dung nguồn"]');
+    for (const index of [1, 0]) {
+      await click(viewLinks[index]);
+      assert.match(content.textContent, new RegExp(`Nội dung lượt ${index + 1}.*Đáp án: ${index ? 'B' : 'A'}.*Lời giải lượt ${index + 1}`));
+    }
+    assert.match(view.container.textContent, /Chưa có mã đề để xem/);
+    await act(async () => {
+      selects[0].value = 'original';
+      selects[0].dispatchEvent({ type: 'change', bubbles: true });
+      selects[1].value = 'version-1';
+      selects[1].dispatchEvent({ type: 'change', bubbles: true });
+    });
+    assert.match(content.textContent, /Đề gốc/);
+    await click(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
+    assert.deepEqual(reused, ['version-1']);
+  } finally { await view.close(); }
+});
+
+test('logout aborts reuse and a failed logout requires a read before replaying the same key', async () => {
+  let finishReuse;
+  let finishLogout;
+  let reads = 0;
+  const calls = [];
+  const view = await mount({
+    ...defaults(),
+    detail: async () => { reads++; return detail; },
+    reuse: async (id, body, key, { signal }) => {
+      calls.push({ id, body, key, signal });
+      if (calls.length === 1) return new Promise((resolve) => { finishReuse = resolve; });
+      return { session_id: nextSession, next_step: 'confirm_source' };
+    },
+  });
+  try {
+    await click(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
+    let logout;
+    await act(async () => {
+      logout = useAuthStore.getState().signOut(() => new Promise((resolve) => { finishLogout = resolve; }));
+    });
+    assert.equal(calls[0].signal.aborted, true);
+    await act(async () => {
+      finishLogout({ error: new Error('unavailable') });
+      await logout;
+      finishReuse({ session_id: nextSession, next_step: 'confirm_source' });
+    });
+    assert.equal(view.container.querySelector('#location').textContent, '/bank/' + bank);
+    const retryLabel = 'Kiểm tra lại cùng yêu cầu tái sử dụng đề';
+    assert.equal(button(view.container, retryLabel).getAttribute('disabled'), '');
+    await click(button(view.container, retryLabel));
+    assert.equal(calls.length, 1);
+    const previousReads = reads;
+    await click(button(view.container, 'Đọc lại bộ đề để xác minh'));
+    assert.ok(reads > previousReads);
+    await click(button(view.container, retryLabel));
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].key, calls[0].key);
+    assert.deepEqual(calls[1].body, calls[0].body);
+    assert.equal(view.container.querySelector('#location').textContent, '/session/' + nextSession + '/stage1');
+  } finally {
+    await view.close();
+    useAuthStore.setState({ signOutStatus: 'idle' });
+  }
+});
+
+test('Bank history restores applied filters while pagination keeps the draft', async () => {
+  const filtersSeen = [];
+  const client = {
+    ...defaults(),
+    list: async (filters) => {
+      filtersSeen.push(filters);
+      return { page: filters.page, page_size: 20, total: 50, items: [] };
+    },
+  };
+  let navigate;
+  function Navigator() { navigate = useNavigate(); return null; }
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const search = () => container.querySelector('input[type="search"]');
+  await act(async () => root.render(React.createElement(MemoryRouter, {
+    initialEntries: ['/bank?q=old', '/bank?q=current&tags=Toan%2C+12'],
+  }, bankRoutes(React.createElement(BankPage, { client })), React.createElement(Navigator))));
+  try {
+    assert.equal(search().value, 'current');
+    await act(async () => {
+      search().value = 'draft';
+      const props = Object.keys(search()).find((key) => key.startsWith('__reactProps$'));
+      search()[props].onChange({ target: search() });
+    });
+    await click(button(container, 'Trang sau'));
+    assert.equal(search().value, 'draft');
+    assert.equal(filtersSeen.at(-1).page, 2);
+    assert.equal(filtersSeen.at(-1).q, 'current');
+    assert.deepEqual(filtersSeen.at(-1).tags, ['Toan, 12']);
+    await act(async () => navigate(-1));
+    assert.equal(search().value, 'draft');
+    await act(async () => navigate(-1));
+    assert.equal(search().value, 'old');
+    assert.equal(filtersSeen.at(-1).q, 'old');
+    await act(async () => navigate(1));
+    assert.equal(search().value, 'current');
+    await click(button(container, 'Xóa bộ lọc'));
+    assert.equal(search().value, '');
+    assert.deepEqual(filtersSeen.at(-1).tags, []);
+    assert.equal(filtersSeen.at(-1).q, undefined);
+  } finally { await act(async () => root.unmount()); }
 });

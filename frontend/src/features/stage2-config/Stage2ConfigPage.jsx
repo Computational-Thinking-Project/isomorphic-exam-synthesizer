@@ -69,6 +69,7 @@ export default function Stage2ConfigPage({
   currentAccountRef.current = accountKey;
   const [automaticReview, setAutomaticReview] = useState(false);
   const [runNonce, setRunNonce] = useState(0);
+  const reviewNavigationRef = useRef(null);
   const [completionError, setCompletionError] = useState(null);
   const doneChecked = useRef(false);
   const {
@@ -137,7 +138,7 @@ export default function Stage2ConfigPage({
     async function load() {
       if (!sessionId) {
         setIsLoadingSession(false);
-        setSessionError('Không có mã phiên làm việc hợp lệ.');
+        setSessionError('Không có mã lượt tạo đề hợp lệ.');
         return;
       }
 
@@ -229,7 +230,7 @@ export default function Stage2ConfigPage({
         if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
-        setSessionError(err?.message || 'Không thể tải thông tin phiên làm việc.');
+        setSessionError(err?.message || 'Không thể tải thông tin lượt tạo đề.');
       } finally {
         if (active && isMountedRef.current && sessionOpRef.current === thisOp && activeSessionIdRef.current === sessionId) {
           setIsLoadingSession(false);
@@ -673,7 +674,7 @@ export default function Stage2ConfigPage({
       Array.isArray(session?.blueprint_summary?.supported_modes),
     );
     if (!isBlueprintReady) {
-      setConfigError('Đề nguồn chưa hoàn tất phân tích Blueprint. Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc.');
+      setConfigError('Đề nguồn chưa hoàn tất phân tích ma trận đề. Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc.');
       return;
     }
 
@@ -708,7 +709,12 @@ export default function Stage2ConfigPage({
       ) {
         return;
       }
-      setSession((prev) => (prev ? { ...prev, status: 'generating', lazy: accepted?.lazy === true } : prev));
+      setSession((prev) => (prev ? {
+        ...prev,
+        status: 'generating',
+        lazy: accepted?.lazy === true,
+        ...(accepted?.lazy === true ? { question_statuses: {} } : {}),
+      } : prev));
       setIsNewRunActive(true);
       setAutomaticReview(true);
       setRunNonce(value => value + 1);
@@ -733,7 +739,7 @@ export default function Stage2ConfigPage({
 
       if (!configSaved && errorCode === 'ERR_CONFIG_CONFLICT') {
         setConfigError(
-          `Cấu hình xung đột với Blueprint của đề bài (ERR_CONFIG_CONFLICT): ${
+          `Cấu hình xung đột với ma trận đề bài: ${
             typeof errorDetail === 'string'
               ? errorDetail
               : 'Vui lòng bỏ chọn các chế độ không tương thích.'
@@ -756,17 +762,29 @@ export default function Stage2ConfigPage({
 
   const sessionVisit = sessionOpRef.current;
   const currentRunKey = accountKey + ':' + sessionId + ':' + sessionVisit + ':' + runNonce;
+  const restoredStatuses = session?.question_statuses || {};
+  // Snapshot rows represent persisted variants. SSE state is also used for display and can outlive a run.
+  const hasPersistedVariant = Object.values(restoredStatuses).some(
+    (value) => value?.status === 'done',
+  );
+  const earlyReviewReady = Boolean(
+    session?.status === 'generating' && isLazyGeneration && hasPersistedVariant,
+  );
+  reviewNavigationRef.current = { runKey: currentRunKey, status: session?.status, earlyReviewReady };
+
   const handleCompleteRedirect = useCallback((options) => {
-    if (activeSessionIdRef.current !== sessionId || currentAccountRef.current !== accountKey
-      || sessionOpRef.current !== sessionVisit
-      || !['generated', 'partial_generated'].includes(session?.status)) return;
-    if (options?.automatic && session.status !== 'generated') return;
-    if (options?.automatic && options.runKey !== currentRunKey) return;
+    const { runKey, status, earlyReviewReady } = reviewNavigationRef.current;
+    if (!isMountedRef.current || activeSessionIdRef.current !== sessionId
+      || currentAccountRef.current !== accountKey || sessionOpRef.current !== sessionVisit
+      || runKey !== currentRunKey) return;
+    if (options?.automatic) {
+      if (status !== 'generated' || options.runKey !== runKey) return;
+    } else if (!earlyReviewReady && !['generated', 'partial_generated'].includes(status)) return;
     // Reduced motion skips CSS animation but still transfers focus through the intent.
     const state = options?.automatic
       ? prepareS05ReviewArrival(sessionId, accountKey, location.key, { runKey: options.runKey, lease: options.lease }) : null;
     navigate(stage3Path(sessionId), { replace: Boolean(options?.automatic), state });
-  }, [navigate, sessionId, session?.status, accountKey, location.key, sessionVisit, currentRunKey]);
+  }, [navigate, sessionId, accountKey, location.key, sessionVisit, currentRunKey]);
 
   const handleRetryGeneration = useCallback(async () => {
     if (isRetryingGeneration || isPostStage2Locked) return;
@@ -831,14 +849,6 @@ export default function Stage2ConfigPage({
 
 
   // Trích xuất số lượng mã đề thật, không võ đoán mặc định 2 khi F5/reload
-  const restoredStatuses = session?.question_statuses || {};
-  const firstSourceNumber = session?.source_question_numbers?.[0] ??
-    session?.source_questions?.[0]?.question_no ?? 1;
-  const lazyFirstReady = [restoredStatuses, sseState.questionStatuses ?? {}].some(statuses =>
-    Object.entries(statuses).some(([key, value]) =>
-      Number(key.split('-')[1]) === firstSourceNumber && value.status === 'done'
-    )
-  );
   const focusedSourceNumber = session?.source_question_numbers?.[session?.generation_focus?.source_position - 1];
   const focusedSourceFailed = Object.entries(restoredStatuses).some(([key, value]) =>
     Number(key.split('-')[1]) === focusedSourceNumber && value.status === 'failed'
@@ -894,7 +904,7 @@ export default function Stage2ConfigPage({
           <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
             <Loader2 className="h-10 w-10 animate-spin text-ink" />
             <p className="mt-4 text-sm font-medium text-ink">
-              Đang tải thông tin đề thi và cấu trúc Blueprint...
+              Đang tải thông tin đề thi và cấu trúc ma trận đề...
             </p>
           </div>
         </div>
@@ -913,7 +923,7 @@ export default function Stage2ConfigPage({
           >
             <AlertCircle className="mx-auto h-10 w-10 text-danger" />
             <h2 className="mt-3 text-lg font-bold text-strong">
-              Không thể tải phiên làm việc
+              Không thể tải lượt tạo đề
             </h2>
             <p className="mt-1 text-sm text-danger">{sessionError}</p>
             <div className="mt-6 flex justify-center gap-3">
@@ -931,7 +941,7 @@ export default function Stage2ConfigPage({
                 className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Về Dashboard
+                Về Tổng quan
               </button>
             </div>
           </div>
@@ -966,7 +976,7 @@ export default function Stage2ConfigPage({
                 onClick={() => navigate('/dashboard')}
                 className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
               >
-                Về Dashboard
+                Về Tổng quan
               </button>
             </div>
           </div>
@@ -991,8 +1001,8 @@ export default function Stage2ConfigPage({
           </h2>
           <p className="mt-2 text-sm text-ink">
             {isFinalExportLocked
-              ? 'Phiên làm việc đã chốt ở bước phê duyệt cuối cùng. Không thể thay đổi cấu hình hay khởi chạy lại quá trình sinh đề.'
-              : 'Toàn bộ biến thể của phiên này đã được duyệt. Hãy chuyển sang màn hình Rà soát cuối để xáo trộn và phê duyệt đề.'}
+              ? 'Lượt tạo đề đã chốt ở bước phê duyệt cuối cùng. Không thể thay đổi cấu hình hay khởi chạy lại quá trình sinh đề.'
+              : 'Toàn bộ biến thể của lượt tạo đề này đã được duyệt. Hãy chuyển sang màn hình Rà soát cuối để xáo trộn và phê duyệt đề.'}
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <button
@@ -1009,7 +1019,7 @@ export default function Stage2ConfigPage({
               onClick={() => navigate('/dashboard')}
               className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
             >
-              Về Dashboard
+              Về Tổng quan
             </button>
           </div>
         </div>
@@ -1019,7 +1029,7 @@ export default function Stage2ConfigPage({
 
   if (reuseModeError && !activeConfig && !session?.config && !isGenerating) {
     return <main className="paper-ui min-h-screen bg-canvas p-8 text-ink">
-      <div role="alert">Đã tải được phiên nhưng không đọc được chế độ Reuse lưu trong tab này. Chọn lại chế độ để tiếp tục; chưa lưu cấu hình hoặc gọi AI.</div>
+      <div role="alert">Đã tải được lượt tạo đề nhưng không đọc được chế độ tái sử dụng đề lưu trong tab này. Chọn lại chế độ để tiếp tục; chưa lưu cấu hình hoặc gọi AI.</div>
       {[
         ['shuffle_only', 'Chỉ xáo trộn, không dùng AI'],
         ['ai_generation', 'Sinh đề tương tự bằng AI'],
@@ -1056,7 +1066,7 @@ export default function Stage2ConfigPage({
     totalSourceQuestions={session?.source_question_numbers?.length || session?.source_questions?.length || session?.blueprint_summary?.total_questions || null}
     progress={mergedProgress}
     questionStatuses={isLazyGeneration ? restoredStatuses : mergedStatuses}
-    earlyReviewReady={isLazyGeneration ? lazyFirstReady : null}
+    earlyReviewReady={isLazyGeneration ? earlyReviewReady : null}
     serverStatus={session?.status}
     generationMode={initialConfig?.generation_mode} config={initialConfig} automatic={automaticReview}
     runKey={currentRunKey}

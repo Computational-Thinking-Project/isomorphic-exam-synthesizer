@@ -103,10 +103,17 @@ def test_title_is_printed_as_literal_text():
     assert source.startswith('#page(paper: "a4", margin: 0pt')
 
 
-def test_omr_bubbles_stays_closed_for_requests():
+def test_omr_bubbles_is_accepted_for_requests(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", False)
     with pytest.raises(ExportConfigError) as caught:
         parse_export_config({"answer_sheet": "omr_bubbles"})
     assert caught.value.code == "ERR_EXPORT_OMR_UNAVAILABLE"
+
+    monkeypatch.setattr(settings, "EXT03_OMR_EXPORT_ENABLED", True)
+    config = parse_export_config({"answer_sheet": "omr_bubbles"})
+    assert config.answer_sheet == "omr_bubbles"
 
 
 def _questions(count):
@@ -282,3 +289,10 @@ def test_rendered_page_matches_the_template(tmp_path):
         # Filled disc or empty outline, the ink is centred where the template says.
         found = _ink_centroid_mm(image, center, BUBBLE_RADIUS_MM + 0.9)
         assert math.dist(found, center) < 0.3, (key, found, center)
+
+
+def test_omr_document_uses_standard_exam_code_field_without_alias_table():
+    source = render_omr_document(title="Đề", question_count=20)
+    assert "MÃ ĐỀ" in source
+    assert "MÃ TÔ" not in source
+    assert "Mã đề → Mã tô" not in source

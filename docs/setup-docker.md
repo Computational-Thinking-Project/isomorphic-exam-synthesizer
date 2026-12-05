@@ -263,6 +263,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml down
 ~~~
 
 For the static Nginx build, use docker compose up --build --detach --wait.
+
 Stop dev before switching: both configurations use the same project and ports.
 The static stack is for build verification/demo, not a complete production deployment:
 TLS and production secret management are not configured.
@@ -284,8 +285,40 @@ login, persistence or Gemini generation.
 - OAuth callbacks must use the browser-visible host/port. Confirm callbacks and CORS
   with TV1/TV3/TV4 when enabling real authentication.
 
+Both Compose modes and host `npm run dev` builds use the root `.env` defaults
+for integrated Exam Mirror features. By default in `.env.example`, `docker-compose*.yml`,
+`frontend/Dockerfile`, and `backend/app/core/config.py`, the integrated EXT features are
+enabled (`true`), except `VITE_EXT03_ANSWER_KEY_API_ENABLED=false`. Ensure DB migrations
+(`030`–`037`, including `033`–`037`) and the Private Export Storage bucket
+(`exam-export-bundles`) are ready on Supabase before running or deploying against a live
+environment. If updating an existing `.env`, keep its credentials and copy the needed
+settings from `.env.example` by hand:
+
+| Setting | Effect |
+| --- | --- |
+| `LAZY_GENERATION_ENABLED` | Enables lazy generation window and concurrent early review (needs migrations `033`, `034`) |
+| `EXT04_REHEARSAL_ENABLED` | Enables EXT-04 Bank, Finalize, and workspace read models in backend (needs migrations `030`, `031`, `036` and `037` for the consolidated Dashboard) |
+| `PRIVATE_EXPORT_ENABLED` | Enables Private Export (`VITE_PRIVATE_EXPORT_ENABLED` in frontend) |
+| `EXT03_CONFIGURED_EXPORT_ENABLED` | Enables configured G5 export with Private Export (needs migration `035`; `VITE_EXT03_CONFIGURED_EXPORT_ENABLED` in frontend) |
+| `EXT03_OMR_EXPORT_ENABLED` | Enables OMR sheet export when Private Export and configured export are enabled (`VITE_EXT03_OMR_EXPORT_ENABLED` in frontend) |
+| `VITE_EXT04_FINALIZE_ENABLED` / `VITE_EXT04_BANK_ENABLED` | Enables EXT-04 Finalize and Bank routes in frontend (falls back to `EXT04_REHEARSAL_ENABLED` in Compose) |
+| `VITE_PDF_GRADING_PILOT` | Enables the standalone PDF/OMR browser grading workspace (`/grading`) |
+| `VITE_EXT03_ANSWER_KEY_API_ENABLED` | Remains `false` until backend `GET /api/sessions/{session_id}/answer-key` is implemented |
+
+Check for shell overrides before rebuilding. `./scripts/dev.ps1 test` explicitly passes
+`=false` overrides for isolated backend container unit tests where required.
+
+Private Export also requires the approved private bucket and Supabase credentials.
+Add `PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS=30` and
+`PRIVATE_EXPORT_STORAGE_TIMEOUT_SECONDS=120` to an existing `.env` when enabling it.
+These are suggested, unbenchmarked per-operation budgets. The accepted integer
+ranges are 1–120 seconds for RPC and 1–300 seconds for Storage. A healthy
+`/health` response can coexist with `ERR_EXPORT_UNAVAILABLE` on export requests
+when Private Export configuration is incomplete.
+
 Run up again after changing .env. Restart alone does not apply new environment values.
-The static Vite bundle requires rebuilding after changes to public configuration.
+Use `./scripts/dev.ps1 up` for development or
+`docker compose up --build --detach --wait` for the static build.
 Do not paste docker compose config output: it expands secrets. Use config --quiet.
 
 ## Source and dependency changes

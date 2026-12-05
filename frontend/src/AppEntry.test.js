@@ -6,12 +6,13 @@ import { useAuthStore } from './features/auth/authStore.js';
 import { auth } from './services/test-support/supabase.stub.js';
 import { ensureDomEnvironment } from './test-support/domHarness.js';
 import { peekLibraryLogin } from './features/entry/libraryArrivalIntent.js';
+import { workspaceLoginTarget } from './features/auth/workspaceLoginTarget.js';
 
 ensureDomEnvironment();
 register('./test-loader.mjs', import.meta.url);
 register('./services/test-support/auth-loader.js', import.meta.url);
 const { createRoot } = await import('react-dom/client');
-const { MemoryRouter, useLocation } = await import('react-router-dom');
+const { createMemoryRouter, RouterProvider, useLocation } = await import('react-router-dom');
 const { AppRoutes } = await import('./App.jsx');
 const { api } = await import('./services/api.js');
 
@@ -40,7 +41,7 @@ beforeEach(() => {
   };
   auth.signInWithOAuth = async () => { oauthCalls += 1; return { error: null }; };
   api.defaults.adapter = async (config) => {
-    requests.push({ url: config.url, method: config.method });
+    requests.push({ url: config.url, method: config.method, params: config.params });
     const data = config.url === '/users/me' ? await readProfile() : { items: [], total: 0, page: 1, page_size: 20 };
     return { config, data, status: 200, headers: {} };
   };
@@ -57,36 +58,133 @@ function LocationProbe() {
   return createElement('output', null, location.pathname + location.search + location.hash);
 }
 
-async function mount(t, path = '/', strict = false) {
+async function mount(t, path = '/', strict = false, flags) {
   const container = document.createElement('div');
   const root = createRoot(container);
-  t.after(() => act(() => root.unmount()));
-  const children = createElement(MemoryRouter, {
-    initialEntries: [path], future: { v7_startTransition: true, v7_relativeSplatPath: true },
-  }, createElement(AppRoutes), createElement(LocationProbe));
+  const router = createMemoryRouter([{ path: '*', element: createElement(
+    'div', null, createElement(AppRoutes, flags), createElement(LocationProbe),
+  ) }], { initialEntries: [path], future: { v7_relativeSplatPath: true } });
+  t.after(async () => { await act(() => root.unmount()); router.dispose(); });
+  const children = createElement(RouterProvider, { router, future: { v7_startTransition: true } });
   await act(async () => root.render(strict ? createElement(StrictMode, null, children) : children));
   return container;
 }
+
+test('Bank deep links and legacy URLs resolve outside the Dashboard shell', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const id = '10000000-0000-4000-8000-000000000001';
+  for (const [input, expected] of [
+    ['/dashboard?view=bank', '/bank'],
+    [`/dashboard?view=bank&bank_item_id=${id}`, `/bank/${id}`],
+    [`/bank?bank_item_id=${id}`, `/bank/${id}`],
+  ]) {
+    const container = await mount(t, input, false, { bankEnabled: true });
+    assert.equal(container.querySelector('output').textContent, expected);
+    assert.equal(container.querySelectorAll('main').length, 1);
+    assert.equal(container.querySelectorAll('header').length, 1);
+    assert.equal(container.querySelector('.entry-route-frame'), null);
+  }
+  assert.ok(requests.some(({ url }) => url === `/exam-bank/${id}`));
+});
+
+test('legacy Bank links stay on Dashboard when Bank is disabled', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const container = await mount(t, '/dashboard?view=bank', false, { bankEnabled: false });
+  assert.match(container.querySelector('output').textContent, /^\/dashboard(?:\?|$)/);
+  assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
+  assert.equal(requests.some(({ url }) => url === '/exam-bank'), false);
+});
+
+test('Tổng quan is the dedicated draft workspace', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const container = await mount(t, '/dashboard', false, { bankEnabled: true });
+  assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
+  assert.equal(container.querySelector('a[href="/dashboard/drafts"]'), null);
+  assert.ok(container.querySelector('input[type="search"]'));
+  assert.ok(requests.some(({ params }) => params?.view === 'drafts' && params.sort === 'updated'));
+  assert.doesNotMatch(container.textContent, /Mới chỉnh sửa|Mới tạo|Xem toàn bộ đề/);
+});
+
+test('Old draft bookmarks preserve allowed list state through login and redirect', async (t) => {
+  const guest = await mount(t, '/drafts?status=review&page=2&q=de&sort=created');
+  assert.equal(guest.querySelector('output').textContent, '/login');
+  readSession = async () => ({ data: { session }, error: null });
+  await act(async () => listener('SIGNED_IN', session));
+  assert.equal(guest.querySelector('output').textContent, '/dashboard?q=de&status=review&page=2');
+  assert.equal(guest.querySelector('h1').textContent, 'Tổng quan');
+  assert.equal(guest.querySelector('[aria-current="page"]').textContent, 'Tổng quan');
+});
+
+test('Grading is protected and available from Dashboard with its own feature gate', async (t) => {
+  const guest = await mount(t, '/grading', false, { gradingEnabled: true });
+  assert.equal(guest.querySelector('output').textContent, '/login');
+  assert.equal(requests.some(({ url }) => url === '/sessions'), false);
+  readSession = async () => ({ data: { session }, error: null });
+  await act(async () => listener('SIGNED_IN', session));
+  assert.equal(guest.querySelector('output').textContent, '/grading');
+  assert.equal(guest.querySelector('h1').textContent, 'Chấm bài');
+  assert.equal(guest.querySelector('.entry-route-frame'), null);
+});
+
+test('Dashboard exposes Grading only with the pilot flag', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const enabled = await mount(t, '/dashboard', false, { gradingEnabled: true });
+  assert.ok(enabled.querySelector('a[href="/grading"]'));
+  const disabled = await mount(t, '/dashboard', false, { gradingEnabled: false });
+  assert.equal(disabled.querySelector('a[href="/grading"]'), null);
+});
+
+test('Bank login stores the requested item when starting OAuth', async (t) => {
+  ticketEnvironment(t);
+  const { readWorkspaceLoginTarget } = await import('./features/auth/workspaceLoginTarget.js');
+  window.sessionStorage = globalThis.sessionStorage;
+  t.after(() => { delete window.sessionStorage; });
+  const item = '10000000-0000-4000-8000-000000000001';
+  const target = `/bank?bank_item_id=${item}`;
+  const guest = await mount(t, target, false, { bankEnabled: true });
+  assert.equal(guest.querySelector('output').textContent, '/login');
+  assert.equal(requests.some(({ url }) => url.startsWith('/exam-bank')), false);
+  await click(guest.querySelector('[data-entry-cta]'));
+  assert.equal(readWorkspaceLoginTarget(), `/bank/${item}`);
+});
+
+test('OAuth callback opens the saved Bank deep link once', async (t) => {
+  ticketEnvironment(t);
+  const { readWorkspaceLoginTarget, saveWorkspaceLoginTarget } = await import('./features/auth/workspaceLoginTarget.js');
+  window.sessionStorage = globalThis.sessionStorage;
+  t.after(() => { delete window.sessionStorage; });
+  const target = '/bank?bank_item_id=10000000-0000-4000-8000-000000000001';
+  saveWorkspaceLoginTarget(target);
+  readSession = async () => ({ data: { session }, error: null });
+  const callback = await mount(t, '/login?code=fixture', false, { bankEnabled: true });
+  assert.equal(callback.querySelector('output').textContent, target.replace('?bank_item_id=', '/'));
+  assert.equal(readWorkspaceLoginTarget(), null);
+});
 
 async function click(node) {
   assert.ok(node, 'Expected an interactive element');
   await act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 0, preventDefault() {} }));
 }
 
-test('PR128: create route has one main landmark and library drawer closes via explicit button or Escape', async t => {
+test('create has one main landmark and the shared mobile menu closes and restores focus', async (t) => {
   readSession = async () => ({ data: { session }, error: null });
   const create = await mount(t, '/session/new/stage1');
-  assert.equal(create.querySelectorAll('main').length, 1, 'Create form must not nest a main inside the shell');
-  const library = await mount(t, '/dashboard');
+  assert.equal(create.querySelectorAll('main').length, 1);
+  const library = await mount(t, '/dashboard/drafts');
   const menu = library.querySelector('button[aria-label="Mở menu điều hướng"]');
+  const dialog = library.querySelector('dialog');
+  // The lightweight DOM harness does not implement the native dialog methods.
+  dialog.showModal = () => dialog.setAttribute('open', '');
+  dialog.close = () => {
+    dialog.removeAttribute('open');
+    dialog.dispatchEvent({ type: 'close', bubbles: false });
+  };
   await click(menu);
-  const scrim = library.querySelector('.library-drawer-scrim');
-  assert.equal(scrim.getAttribute('type'), 'button');
-  await click(scrim);
-  assert.equal(library.querySelector('.library-drawer'), null);
-  await click(menu);
-  await act(async () => document.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault() {} }));
-  assert.equal(library.querySelector('.library-drawer'), null);
+  assert.equal(menu.getAttribute('aria-expanded'), 'true');
+  assert.equal(dialog.querySelector('[aria-current="page"]').textContent, 'Tổng quan');
+  await click(dialog.querySelector('button[aria-label="Đóng menu"]'));
+  assert.equal(menu.getAttribute('aria-expanded'), 'false');
+  assert.equal(document.activeElement, menu);
 });
 
 function ticketEnvironment(t, navigation = 'navigate') {
@@ -124,7 +222,8 @@ test('explicit pointer OAuth keeps its intent through profile_pending and replac
   assert.equal(requests.some((request) => request.url === '/sessions'), false);
   await act(async () => pendingProfile.resolve(profile));
   assert.equal(container.querySelector('output').textContent, '/dashboard');
-  assert.equal(host, container.querySelector('main'), 'the paper shell survives the protected route boundary');
+  assert.ok(container.querySelector('header').querySelector('nav[aria-label="Điều hướng chính"]'));
+  assert.equal(host, container.querySelector('main'));
   assert.equal(host.getAttribute('data-entry-motion'), 'true');
   assert.equal(peekLibraryLogin(), null);
   assert.equal(container.querySelectorAll('main').length, 1);
@@ -148,7 +247,7 @@ test('guest entry has real Login navigation without starting OAuth or creating a
   assert.equal(container.querySelector('output').textContent, '/');
   assert.match(container.querySelector('h1').textContent, /Thêm nhiều mã đềtừ một đề gốc/);
   assert.equal(container.querySelectorAll('h1').length, 1);
-  assert.equal(container.querySelector('a[href="/login"]').textContent, 'Bắt đầu ‘mirroring’ nào!');
+  assert.equal(container.querySelector('a[href="/login"]').textContent, 'Đăng nhập');
   assert.deepEqual(requests, []);
   assert.equal(oauthCalls, 0);
   assert.equal(sessionCalls, 1);
@@ -174,7 +273,7 @@ test('entry waits for restored profile before reaching the library, without flas
   assert.equal(useAuthStore.getState().status, 'profile_pending');
   await act(async () => profileRead.resolve(profile));
   assert.equal(container.querySelector('output').textContent, '/dashboard');
-  assert.equal(container.querySelector('h1').textContent, 'Thư viện đề');
+  assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
   assert.equal(activeSubscriptions, 1);
 });
 
@@ -327,4 +426,137 @@ test('changing reduced motion during arrival cancels presentation without restar
   assert.equal(container.querySelector('output').textContent, '/login');
   assert.equal(sessionCalls, 1);
   assert.equal(oauthCalls, 0);
+});
+
+test('F04: Grading filter query restores after sign-in and OAuth callback while respecting feature gate', async (t) => {
+  const filteredTarget = '/grading?q=GiuaKy&status=exported&page=2';
+
+  await t.test('sign-in restores /grading with q, status, and page', async (sub) => {
+    useAuthStore.getState().setSession(null);
+    readSession = async () => ({ data: { session: null }, error: null });
+    const queryCalls = [];
+    api.defaults.adapter = async (config) => {
+      requests.push({ url: config.url, method: config.method });
+      if (config.url === '/sessions/workspace-list') queryCalls.push(config.params);
+      const data = config.url === '/users/me'
+        ? await readProfile()
+        : { items: [], total: 25, page: config.params?.page ?? 1, page_size: 20 };
+      return { config, data, status: 200, headers: {} };
+    };
+    const guest = await mount(sub, filteredTarget, false, { gradingEnabled: true });
+    assert.equal(guest.querySelector('output').textContent, '/login');
+    readSession = async () => ({ data: { session }, error: null });
+    await act(async () => listener('SIGNED_IN', session));
+    assert.equal(guest.querySelector('output').textContent, filteredTarget);
+    assert.deepEqual(queryCalls.at(-1), {
+      view: 'grading',
+      sort: undefined,
+      q: 'GiuaKy',
+      status: 'exported',
+      page: 2,
+      session_id: undefined,
+    });
+  });
+
+  await t.test('OAuth callback restores saved /grading filter URL once', async (sub) => {
+    ticketEnvironment(sub);
+    useAuthStore.getState().setSession(null);
+    const { readWorkspaceLoginTarget, saveWorkspaceLoginTarget } = await import('./features/auth/workspaceLoginTarget.js');
+    window.sessionStorage = globalThis.sessionStorage;
+    sub.after(() => { delete window.sessionStorage; });
+    api.defaults.adapter = async (config) => {
+      const data = config.url === '/users/me'
+        ? await readProfile()
+        : { items: [], total: 25, page: config.params?.page ?? 1, page_size: 20 };
+      return { config, data, status: 200, headers: {} };
+    };
+    saveWorkspaceLoginTarget(filteredTarget);
+    readSession = async () => ({ data: { session }, error: null });
+    const callback = await mount(sub, '/login?code=fixture', false, { gradingEnabled: true });
+    assert.equal(callback.querySelector('output').textContent, filteredTarget);
+    assert.equal(readWorkspaceLoginTarget(), null);
+  });
+
+  await t.test('sign-in restores session grading route', async (sub) => {
+    useAuthStore.getState().setSession(null);
+    readSession = async () => ({ data: { session: null }, error: null });
+    const sessionGuest = await mount(sub, '/session/session-42/grading', false, { gradingEnabled: true });
+    assert.equal(sessionGuest.querySelector('output').textContent, '/login');
+    readSession = async () => ({ data: { session }, error: null });
+    await act(async () => listener('SIGNED_IN', session));
+    assert.equal(sessionGuest.querySelector('output').textContent, '/session/session-42/grading');
+  });
+
+  await t.test('disabled grading flag falls back to /dashboard instead of restoring /grading', async (sub) => {
+    useAuthStore.getState().setSession(null);
+    readSession = async () => ({ data: { session: null }, error: null });
+    const disabledGuest = await mount(sub, filteredTarget, false, { gradingEnabled: false });
+    assert.equal(disabledGuest.querySelector('output').textContent, '/login');
+    readSession = async () => ({ data: { session }, error: null });
+    await act(async () => listener('SIGNED_IN', session));
+    assert.equal(disabledGuest.querySelector('output').textContent, '/dashboard');
+  });
+});
+
+test('F04: workspaceLoginTarget preserves valid grading routes and rejects disabled or external targets', () => {
+  assert.equal(
+    workspaceLoginTarget('/grading?q=GiuaKy&status=exported&page=2', { bankEnabled: false, gradingEnabled: true }),
+    '/grading?q=GiuaKy&status=exported&page=2',
+  );
+  assert.equal(
+    workspaceLoginTarget('/grading', { bankEnabled: false, gradingEnabled: true }),
+    '/grading',
+  );
+  assert.equal(
+    workspaceLoginTarget('/session/session-42/grading', { bankEnabled: false, gradingEnabled: true }),
+    '/session/session-42/grading',
+  );
+  assert.equal(
+    workspaceLoginTarget('/grading?q=GiuaKy&status=exported&page=2', { bankEnabled: true, gradingEnabled: false }),
+    null,
+  );
+  assert.equal(
+    workspaceLoginTarget('/session/session-42/grading', { bankEnabled: true, gradingEnabled: false }),
+    null,
+  );
+  assert.equal(
+    workspaceLoginTarget('https://evil.com/grading', { bankEnabled: true, gradingEnabled: true }),
+    null,
+  );
+  assert.equal(
+    workspaceLoginTarget('//evil.com/grading', { bankEnabled: true, gradingEnabled: true }),
+    null,
+  );
+  assert.equal(
+    workspaceLoginTarget('/grading/invalid-route', { bankEnabled: true, gradingEnabled: true }),
+    null,
+  );
+});
+
+test('F144-07 & F144-09: Landing scope copy distinguishes AI support from MVP Algebra scope and CTA bridge matches both transition directions', async (t) => {
+  const originalRect = HTMLElement.prototype.getBoundingClientRect;
+  HTMLElement.prototype.getBoundingClientRect = () => ({ left: 100, top: 200, width: 180, height: 48, right: 280, bottom: 248 });
+  t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
+
+  const container = await mount(t, '/');
+  assert.match(container.textContent, /Exam Mirror hỗ trợ giáo viên tạo các mã đề Toán tương đương từ một đề gốc bằng AI, với quy trình kiểm duyệt do giáo viên kiểm soát\./);
+  assert.match(container.textContent, /Phiên bản hiện tại tập trung hỗ trợ các bài toán Đại số không yêu cầu hình ảnh\./);
+  assert.equal(container.textContent.includes('mirroring'), false);
+
+  await act(async () => container.querySelector('a[href="/login"]').dispatchEvent({
+    type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
+  }));
+  assert.equal(container.querySelector('output').textContent, '/login');
+  const toLoginBridge = container.querySelector('[data-entry-bridge]');
+  assert.ok(toLoginBridge);
+  assert.equal(toLoginBridge.textContent, 'Đăng nhập bằng Google');
+
+  await act(async () => container.querySelector('.login-back').dispatchEvent({
+    type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
+  }));
+  assert.equal(container.querySelector('output').textContent, '/');
+  const toLandingBridge = container.querySelector('[data-entry-bridge]');
+  assert.ok(toLandingBridge);
+  assert.equal(toLandingBridge.textContent, 'Đăng nhập');
+  assert.equal(container.textContent.includes('mirroring'), false);
 });

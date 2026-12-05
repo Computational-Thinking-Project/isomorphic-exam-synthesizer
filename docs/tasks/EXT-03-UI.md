@@ -50,3 +50,15 @@
 - **Phase 2: Giao diện 6 bước Preview-First** — Triển khai [ExamPdfPreview.jsx](../../frontend/src/features/export/ExamPdfPreview.jsx) và [SessionExportPage.jsx](../../frontend/src/features/export/SessionExportPage.jsx) theo đúng mẫu đã chốt.
 - **Phase 3: Bộ kiểm thử 3 tầng** — Unit/component tests ([exportService.test.js](../../frontend/src/services/exportService.test.js), [exportController.test.js](../../frontend/src/features/export/exportController.test.js), [SessionExportPage.test.js](../../frontend/src/features/export/SessionExportPage.test.js)), lint/build/diff-check, và smoke test trực quan trên trình duyệt local.
 - **Phase 4: Nối G5 & Đối soát bản in OMR thật (`I-EXT-04`)** — In A4 100% `omr_sheet.pdf`, tô 3 mã `101`–`103` và chấm thử qua bộ đọc web `#123` để mở khóa chế độ OMR.
+
+---
+
+## 4. Cập nhật 04/12 — Nối G5 và tách tài liệu trên PR #144
+
+- **Luồng Export mặc định (I-EXT-05):** Khi `VITE_EXT03_CONFIGURED_EXPORT_ENABLED=true`, nút xuất chính gửi tường minh `config` (bao gồm `visible_fields`, `answer_sheet`, `formats`, `documents` lọc bỏ `omr_sheet`) để backend dùng `configured` identity và pipeline tách tài liệu PDF. Chỉ gửi no-body khi `configuredExportEnabled=false` hoặc khi replay `legacy_default`/`ext_default` (`F113-02`).
+- **Chuẩn hóa & khôi phục:** `normalizeConfigForCompare()`, `areExportConfigsEqual()`, `isAttemptDifferentFromConfirmed()` và `isDraftDirty` bổ sung `documents` (không phụ thuộc thứ tự, thiếu trường tương đương mặc định). Trạng thái khôi phục lưu theo `userId:sessionId` trong `sessionStorage` (không lưu signed URL hay token).
+- **Cập nhật UI & feature gates:**
+  - `VITE_EXT03_CONFIGURED_EXPORT_ENABLED` đồng bộ với `EXT03_CONFIGURED_EXPORT_ENABLED` của backend.
+  - `VITE_EXT03_OMR_EXPORT_ENABLED` điều khiển gate OMR trên UI; khi bật pilot cho phép xuất `omr_sheet.pdf` kèm đề thi sạch.
+  - `VITE_EXT03_ANSWER_KEY_API_ENABLED` mặc định `false`: giữ khóa nút tải đáp án CSV/JSON và dropdown `target` cho tới khi backend triển khai `GET /api/sessions/{session_id}/answer-key`, trong khi `.tex`/`.md` và `answer_key.pdf` trong ZIP hoạt động bình thường.
+  - Loại bỏ thông báo cũ ("chờ G5", "PDF gộp đáp án/lời giải", "OMR chưa có trong ZIP") khi flag tương ứng đã bật; danh sách tài liệu dự kiến phản ánh đúng cấu hình đang chọn.

@@ -7,18 +7,18 @@ export const markStatuses = {
   INVALID: 'Không đọc được',
 };
 
-export function pdfPageIssues(page, versions) {
-  const issues = [];
-  if (!/^[0-9]{6}$/.test(page.student_id ?? '')) {
-    issues.push('Số báo danh phải gồm đúng 6 chữ số.');
-  }
-  if (!versions.some(({ code }) => code === page.exam_code)) {
-    issues.push('Mã đề phải thuộc lượt này.');
-  }
-  if (page.answers.some(({ status }) => status === 'INVALID' || status === 'AMBIGUOUS')) {
-    issues.push('Đối chiếu ảnh để sửa ô chưa rõ hoặc scan lại.');
-  }
-  return issues;
+export function isValidExamCode(code) {
+  return typeof code === 'string' && /^[0-9]{3}$/.test(code) && Number(code) >= 101 && Number(code) <= 999;
+}
+
+export function supportsPdfGrading(versions) {
+  if (!versions?.length) return false;
+  const count = versions[0].question_count;
+  const codes = versions.map(({ code }) => code);
+  return Number.isInteger(count) && count >= 1 && count <= 20
+    && codes.every((code) => isValidExamCode(code))
+    && new Set(codes).size === versions.length
+    && versions.every(({ question_count }) => question_count === count);
 }
 
 export function parseGradingBatch(text) {
@@ -44,15 +44,38 @@ export function parseGradingBatch(text) {
   return batch;
 }
 
+export function gradingResultsByPage(pages, result) {
+  if (!Array.isArray(result?.pages) || !pages.length || result.pages.length !== pages.length) return null;
+  const expected = new Set(pages.map(({ page }) => page));
+  const entries = new Map();
+  for (const score of result.pages) {
+    if (!expected.delete(score?.page) || !Array.isArray(score.issues)
+        || (score.correct_count !== null && (!Number.isInteger(score.correct_count) || score.correct_count < 0
+          || score.issues.length))) return null;
+    entries.set(score.page, score);
+  }
+  return entries;
+}
+
 export function gradingCsv(pages, result) {
-  if (!result?.can_export || !pages.length || result.pages.length !== pages.length) return null;
-  const scores = new Map(result.pages.map(({ page, correct_count }) => [page, correct_count]));
-  if (pages.some(({ page, student_id }) =>
-    typeof student_id !== 'string' || !/^[0-9]+$/.test(student_id)
-    || !Number.isInteger(scores.get(page)))) return null;
-  const rows = [...pages].sort((a, b) => a.student_id.localeCompare(b.student_id, 'en'));
+  if (!result?.can_export) return null;
+  const byPage = gradingResultsByPage(pages, result);
+  if (!byPage) return null;
+
+  const rows = [];
+  const studentIds = new Set();
+  for (const { page, student_id } of pages) {
+    const score = byPage.get(page);
+    if (score.correct_count === null) continue;
+    if (typeof student_id !== 'string' || !/^[0-9]+$/.test(student_id)
+        || studentIds.has(student_id)) return null;
+    studentIds.add(student_id);
+    rows.push({ student_id, correct_count: score.correct_count });
+  }
+  if (!rows.length) return null;
+  rows.sort((a, b) => a.student_id.localeCompare(b.student_id, 'en'));
   return ['student_id,correct_count',
-    ...rows.map(({ page, student_id }) => `${student_id},${scores.get(page)}`),
+    ...rows.map(({ student_id, correct_count }) => student_id + ',' + correct_count),
     '',
   ].join('\r\n');
 }

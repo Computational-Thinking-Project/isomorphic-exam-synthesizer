@@ -28,16 +28,20 @@ from pydantic import ValidationError
 
 from app.models.schemas import ReviewDomainException
 from app.services.exporter.bundle_models import (
+    EXAM_CODE_MAX,
+    EXAM_CODE_MIN,
+    EXAM_CODE_PATTERN,
     ApprovedExportSnapshot,
     DisplayQuestion,
     DisplayVersion,
+    is_valid_public_exam_code,
 )
 from app.services.exporter.print_layout import ExamMetadata
 from app.services.exporter.snapshot_common import LOCKED_STATUSES, valid_timestamp
 from app.services.exporter.snapshot_provenance import is_empty, is_missing_solution
 
-PUBLIC_CODE = re.compile(r"^[0-9]{3}$")
-PUBLIC_CODE_MIN, PUBLIC_CODE_MAX = 101, 999
+PUBLIC_CODE = EXAM_CODE_PATTERN
+PUBLIC_CODE_MIN, PUBLIC_CODE_MAX = EXAM_CODE_MIN, EXAM_CODE_MAX
 REVISION = re.compile(r"^\S{1,128}$")
 PAYLOAD_KEYS = frozenset({"session_id", "bank_item_id", "title", "metadata", "versions"})
 VERSION_KEYS = frozenset({"version_id", "public_version_code", "questions"})
@@ -218,11 +222,7 @@ def build_bank_snapshot(
     for index, raw in enumerate(raw_versions, start=1):
         v = _keys(raw, VERSION_KEYS, f"Mã đề thứ {index}")
         code = v["public_version_code"]
-        if (
-            not isinstance(code, str)
-            or not PUBLIC_CODE.fullmatch(code)
-            or not PUBLIC_CODE_MIN <= int(code) <= PUBLIC_CODE_MAX
-        ):
+        if not is_valid_public_exam_code(code):
             raise _invalid(f"Mã đề thứ {index}: public_version_code ngoài miền 101–999")
         version_id = _uuid(v["version_id"], f"Mã đề {code}: version_id")
         if code in version_ids or version_id in version_ids.values():
