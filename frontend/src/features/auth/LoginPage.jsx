@@ -14,8 +14,8 @@ export default function LoginPage({ profileState, bankEnabled, gradingEnabled })
   const [notice, setNotice] = useState('');
   const [noticeIsError, setNoticeIsError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState('');
+  const isSigningOut = useAuthStore((state) => state.signOutStatus === 'pending');
+  const signOutError = useAuthStore((state) => state.signOutError);
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
   const requested = workspaceLoginTarget(location.state?.from, { bankEnabled, gradingEnabled });
@@ -43,7 +43,6 @@ export default function LoginPage({ profileState, bankEnabled, gradingEnabled })
   async function handleGoogleSignIn(event) {
     if (isSubmitting || isSigningOut) return;
 
-    setSignOutError('');
     setNoticeIsError(false);
     setIsSubmitting(true);
     setNotice('Đang chuyển đến Google…');
@@ -78,31 +77,13 @@ export default function LoginPage({ profileState, bankEnabled, gradingEnabled })
   async function handleSignOut() {
     if (isSubmitting || isSigningOut) return;
 
-    setIsSigningOut(true);
-    setSignOutError('');
     setNotice('');
     setNoticeIsError(false);
     clearLibraryLogin();
     saveWorkspaceLoginTarget(null);
     entry?.cancelOAuth?.();
 
-    try {
-      const { error } = await getSupabase().auth.signOut({
-        scope: 'local',
-      });
-
-      if (error) throw error;
-
-      setNotice('Đã đăng xuất.');
-    } catch (cause) {
-      setSignOutError(
-        cause instanceof Error
-          ? cause.message
-          : 'Không thể đăng xuất. Vui lòng thử lại.',
-      );
-    } finally {
-      setIsSigningOut(false);
-    }
+    await useAuthStore.getState().signOut(() => getSupabase().auth.signOut({ scope: 'local' }));
   }
 
   const isButtonDisabled =

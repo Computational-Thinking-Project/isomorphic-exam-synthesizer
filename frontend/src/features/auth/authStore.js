@@ -1,29 +1,43 @@
 import { create } from 'zustand';
 
+export function supabaseSessionId(token) {
+    try {
+        const payload = token?.split('.')[1];
+        if (!payload) return null;
+        const { session_id } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+        return typeof session_id === 'string' && session_id ? session_id : null;
+    } catch {
+        return null;
+    }
+}
+
+const idleSignOut = { signOutStatus: 'idle', signOutOperation: null, signOutError: '' };
+
 export const useAuthStore = create((set, get) => ({
     status: 'checking',
     session: null,
     user: null,
     sessionVersion: 0,
-    signOutStatus: 'idle',
+    ...idleSignOut,
 
     async signOut(request, beforeSignOut) {
         if (get().signOutStatus === 'pending') return;
-        const accountId = get().session?.user.id;
-        set({ signOutStatus: 'pending' });
+        const operation = { version: get().sessionVersion };
+        const isCurrent = () => get().sessionVersion === operation.version && get().signOutOperation === operation;
         try {
+            set({ ...idleSignOut, signOutStatus: 'pending', signOutOperation: operation });
             beforeSignOut?.();
+            if (!isCurrent()) return;
             const { error } = await request();
+            if (!isCurrent()) return;
             if (error) throw error;
-            if (get().session?.user.id === accountId && get().status !== 'unauthenticated') {
-                get().setSession(null);
+            get().setSession(null);
+        } catch (error) {
+            if (isCurrent()) {
+                set({ ...idleSignOut, signOutStatus: 'error', signOutError: error?.message || 'Không thể đăng xuất. Vui lòng thử lại.' });
             }
-            set({ signOutStatus: 'idle' });
-        } catch {
-            set({ signOutStatus: get().session?.user.id === accountId ? 'error' : 'idle' });
         }
     },
-
 
     setChecking: () => {
         set((state) => ({
@@ -31,6 +45,7 @@ export const useAuthStore = create((set, get) => ({
             session: null,
             user: null,
             sessionVersion: state.sessionVersion + 1,
+            ...idleSignOut,
         }));
     },
 
@@ -48,6 +63,7 @@ export const useAuthStore = create((set, get) => ({
                 status: 'reauth_required',
                 user: null,
                 sessionVersion: state.sessionVersion + 1,
+                ...idleSignOut,
             };
         });
     },
@@ -67,6 +83,7 @@ export const useAuthStore = create((set, get) => ({
                 session: null,
                 user: null,
                 sessionVersion: state.sessionVersion + 1,
+                ...idleSignOut,
             }));
             return;
         }
@@ -79,7 +96,12 @@ export const useAuthStore = create((set, get) => ({
 
             if (sameRejectedSession) return state;
 
-            const keepProfile =
+            const previousSessionId = supabaseSessionId(state.session?.access_token);
+            const nextSessionId = supabaseSessionId(session.access_token);
+            const newSession = state.session?.user.id !== session.user.id ||
+                Boolean(previousSessionId && nextSessionId && previousSessionId !== nextSessionId);
+
+            const keepProfile = !newSession &&
                 state.status === 'authenticated' &&
                 state.session?.user.id === session.user.id &&
                 state.user?.id === session.user.id;
@@ -88,9 +110,8 @@ export const useAuthStore = create((set, get) => ({
                 status: keepProfile ? 'authenticated' : 'profile_pending',
                 session,
                 user: keepProfile ? state.user : null,
-                sessionVersion:
-                    state.sessionVersion +
-                    (state.session?.user.id !== session.user.id ? 1 : 0),
+                sessionVersion: state.sessionVersion + Number(newSession),
+                ...(newSession ? idleSignOut : {}),
             };
         });
     },
@@ -126,6 +147,7 @@ export const useAuthStore = create((set, get) => ({
             session: null,
             user: validUser ? user : null,
             sessionVersion: state.sessionVersion + 1,
+            ...idleSignOut,
         }));
     },
 }));

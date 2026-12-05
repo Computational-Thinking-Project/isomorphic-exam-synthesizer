@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerBeforeSignOut, useAuthStore } from './authStore.js';
@@ -289,4 +290,29 @@ test('failed logout keeps the current session and permits an explicit retry', as
     assert.equal(useAuthStore.getState().status, 'authenticated');
     await useAuthStore.getState().signOut(async () => ({ error: null }));
     assert.equal(useAuthStore.getState().status, 'unauthenticated');
+});
+
+test('new same-user login invalidates old logout but refreshing the old login does not', async () => {
+    const store = useAuthStore;
+    const jwt = (sid, nonce) => ['header', Buffer.from(JSON.stringify({ session_id: sid, nonce })).toString('base64url'), 'sig'].join('.');
+    store.getState().setSession(sessionFor('teacher', jwt('first', 1)));
+    const version = store.getState().sessionVersion;
+    let finish;
+    const pending = store.getState().signOut(() => new Promise((resolve) => { finish = resolve; }));
+    store.getState().setSession(sessionFor('teacher', jwt('first', 2)));
+    assert.equal(store.getState().sessionVersion, version);
+    assert.equal(store.getState().signOutStatus, 'pending');
+    const newer = sessionFor('teacher', jwt('second', 1));
+    store.getState().setSession(newer);
+    assert.equal(store.getState().sessionVersion, version + 1);
+    let finishNew;
+    const pendingNew = store.getState().signOut(() => new Promise((resolve) => { finishNew = resolve; }));
+    finish({ error: null });
+    await pending;
+    assert.equal(store.getState().session, newer);
+    assert.equal(store.getState().signOutStatus, 'pending');
+    finishNew({ error: new Error('network') });
+    await pendingNew;
+    assert.equal(store.getState().session, newer);
+    assert.equal(store.getState().signOutStatus, 'error');
 });
