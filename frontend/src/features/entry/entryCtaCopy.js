@@ -1,4 +1,4 @@
 export const ENTRY_CTA_COPY = {
-  landingToLogin: 'Đăng nhập',
+  landingToLogin: 'Bắt đầu',
   loginWithGoogle: 'Đăng nhập bằng Google',
 };

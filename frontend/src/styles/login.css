@@ -5,8 +5,8 @@
   align-items: center;
   gap: clamp(24px, 3.5vw, 52px);
   width: 100%;
-  min-height: 620px;
-  padding: clamp(76px, 11vh, 108px) clamp(36px, 5.5vw, 84px) clamp(24px, 4vh, 44px);
+  min-height: 0;
+  padding: clamp(24px, 4vh, 44px) clamp(36px, 5.5vw, 84px) clamp(24px, 4vh, 44px);
 }
 .login-story-column {
   grid-column: span 7;
@@ -15,7 +15,7 @@
   align-self: stretch;
   min-width: 0;
   gap: clamp(45px, 5.5vh, 60px);
-  padding-top: clamp(24px, 4vh, 40px);
+  padding-top: clamp(12px, 2vh, 24px);
   z-index: 10;
 }
 .exam-entry .entry-story--login { max-width: 540px; gap: clamp(14px, 2.2vh, 22px); }
@@ -25,9 +25,8 @@
 .exam-entry .entry-story--login p { max-width: 470px; font-size: 16px; line-height: 1.6; color: #48443b; }
 .login-paper-anchor { min-height: 64px; width: 100%; }
 .login-back {
-  position: absolute; top: clamp(18px, 3vh, 34px); right: clamp(28px, 5vw, 72px);
-  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
-  z-index: 30; color: #48443b; font-size: 14px; font-weight: 500; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 44px;
+  color: #efe8d9; font-size: 14px; font-weight: 600; text-decoration: none;
 }
 .login-card-column { grid-column: span 5; display: flex; justify-content: flex-end; min-width: 0; z-index: 20; }
 .login-card-stack { position: relative; width: 100%; max-width: 460px; }
@@ -67,7 +66,8 @@
 .login-feedback--error { background: #f8e5e0; border-color: #b43c2e40; color: #8f2e22; }
 .login-profile-error { flex-direction: column; }
 .login-profile-error > div { display: flex; gap: 8px; }
-.login-back:focus-visible, .login-card a:focus-visible, .login-card button:focus-visible, #login-title:focus-visible { outline: 2px solid #304c9d; outline-offset: 4px; }
+.login-back:focus-visible { outline: 2px solid #e6ad5c; outline-offset: 2px; }
+.login-card a:focus-visible, .login-card button:focus-visible, #login-title:focus-visible { outline: 2px solid #304c9d; outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .exam-entry .animate-spin { animation: none; }
   .login-card-sheet,

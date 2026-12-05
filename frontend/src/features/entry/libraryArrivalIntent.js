@@ -35,3 +35,27 @@ export function committedLibraryIntent(intent, previousKey, location, navigation
     || location.pathname !== '/dashboard' || location.key === previousKey || navigationType !== 'REPLACE') return null;
   return { ...intent, key: location.key, instant: intent.instant || reduced };
 }
+
+export function makeHeroLibraryIntent({ event, from, fromKey, accountKey, paper, logo, story, now }) {
+  if (from !== '/' || event?.defaultPrevented
+    || event?.button > 0 || event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey) {
+    return null;
+  }
+  return {
+    kind: 'hero-to-library',
+    from: '/',
+    fromKey,
+    accountKey,
+    startedAt: now(),
+    instant: event?.detail === 0,
+    paper,
+    logo,
+    story,
+  };
+}
+
+export function committedHeroLibraryIntent(intent, previousKey, location, navigationType, accountKey, reduced) {
+  if (intent?.kind !== 'hero-to-library' || intent.fromKey !== previousKey || intent.accountKey !== accountKey
+    || location.pathname !== '/dashboard' || location.key === previousKey || navigationType !== 'PUSH') return null;
+  return { ...intent, key: location.key, instant: intent.instant || reduced };
+}

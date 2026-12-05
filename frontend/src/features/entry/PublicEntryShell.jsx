@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
+import { getSupabase } from '../../services/supabase.js';
 import { useAuthStore } from '../auth/authStore.js';
+import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
+import UserAvatar from '../auth/UserAvatar.jsx';
 import { entryLayoutRect } from './entryPaperGeometry.js';
 import { mountEntryPaper, visibleEntryRect } from './entryPaperPlacement.js';
 import { committedEntryIntent, makeEntryIntent } from './entryNavigation.js';
@@ -13,9 +17,16 @@ import LibraryPaperLayer from '../paper-motion/LibraryPaperLayer.jsx';
 import SourcePaperLayer from '../paper-motion/SourcePaperLayer.jsx';
 import ConfigMotionLayer from '../paper-motion/ConfigMotionLayer.jsx';
 import S04Background from '../paper-motion/S04Background.jsx';
-import useLibraryFrames from '../paper-motion/useLibraryFrames.js';
 import useSourceFrames from '../paper-motion/useSourceFrames.js';
-import { beginLibraryLogin, clearLibraryLogin, peekLibraryLogin, takeLibraryLogin, committedLibraryIntent } from './libraryArrivalIntent.js';
+import {
+  beginLibraryLogin,
+  clearLibraryLogin,
+  peekLibraryLogin,
+  takeLibraryLogin,
+  committedLibraryIntent,
+  makeHeroLibraryIntent,
+  committedHeroLibraryIntent,
+} from './libraryArrivalIntent.js';
 import { committedSourceIntent, isSourceNewPath, isSourceRoutePath, makeSourceArrivalIntent } from './sourceArrivalIntent.js';
 import { committedConfigIntent, isConfigRoutePath, makeConfigArrivalIntent } from './configArrivalIntent.js';
 import '../../styles/entry.css';
@@ -53,6 +64,14 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
             ? 'login'
             : 'hero';
   const status = useAuthStore((state) => state.status);
+  const user = useAuthStore((state) => state.user);
+  const session = useAuthStore((state) => state.session);
+  const signOutStatus = useAuthStore((state) => state.signOutStatus);
+  const signOutError = useAuthStore((state) => state.signOutError);
+  const authenticated = status === 'authenticated' && Boolean(user);
+  const isSigningOut = signOutStatus === 'pending';
+  const accountName = user?.name?.trim() || user?.email || 'Tài khoản';
+  const avatar = googleAvatarUrl(user?.id, session?.user);
   const accountKey = useAuthStore((state) => `${state.user?.id ?? ''}:${state.sessionVersion}`);
   const restoring = mode === 'hero' && status === 'checking' && !bootstrapFailed;
   const rootRef = useRef(null);
@@ -67,7 +86,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const configMotionRef = useRef(null);
   const reduced = useEntryReducedMotion();
   const [bridgeFinished, setBridgeFinished] = useState(null);
-  const [warming, setWarming] = useState(() => mode === 'login' && peekLibraryLogin()?.input === 'pointer');
   const [sourceWarming, setSourceWarming] = useState(false);
   const [arrivalFinished, setArrivalFinished] = useState(null);
   const [revealFinished, setRevealFinished] = useState(null);
@@ -89,6 +107,10 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const mountVersion = useRef({ generation: 0 });
 
   const transition = useMemo(() => {
+    if (pending.current?.kind === 'hero-to-library') {
+      return status === 'authenticated'
+        && committedHeroLibraryIntent(pending.current, previousKey.current, location, navigationType, accountKey, reduced);
+    }
     if (pending.current?.kind === 'verified-login') {
       return status === 'authenticated'
         && committedLibraryIntent(pending.current, previousKey.current, location, navigationType, accountKey, reduced);
@@ -112,7 +134,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const sourceRevealing = mode === 'source' && moving && transition.kind === 'source-arrival' && sourceRevealFinished !== transition.key;
   const configMoving = mode === 'config' && moving && transition.kind === 'config-arrival' && configSurfaceActive;
 
-  const framesRef = useLibraryFrames(!reduced && (mode === 'login' && warming || libraryMoving));
   const sourceFramesRef = useSourceFrames(!reduced && status === 'authenticated' && (mode === 'library' && sourceWarming || sourceMoving));
   const finishLibrary = useCallback(() => setArrivalFinished(transition?.key), [transition]);
   const finishSource = useCallback(() => setSourceArrivalFinished(transition?.key), [transition]);
@@ -141,10 +162,9 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   };
 
   const beginOAuth = useCallback((event) => {
-    const ticket = beginLibraryLogin(event);
-    setWarming(ticket?.input === 'pointer');
+    beginLibraryLogin(event);
   }, []);
-  const cancelOAuth = useCallback(() => { clearLibraryLogin(); setWarming(false); }, []);
+  const cancelOAuth = useCallback(() => { clearLibraryLogin(); }, []);
   const prepareLibraryArrival = useCallback(() => {
     const ticket = takeLibraryLogin();
     const host = rootRef.current;
@@ -163,16 +183,40 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     };
   }, [status, location.key, accountKey]);
 
+  const prepareHeroLibraryArrival = useCallback((event) => {
+    const host = rootRef.current;
+    const paper = visibleEntryRect(paperRef.current, host);
+    if (status !== 'authenticated' || !paper) { pending.current = null; return; }
+    const intent = makeHeroLibraryIntent({
+      event,
+      from: pathname,
+      fromKey: location.key,
+      accountKey,
+      now: () => performance.now(),
+      paper,
+      logo: visibleEntryRect(logoRef.current, host),
+      story: visibleEntryRect(host?.querySelector('[data-entry-story]'), host),
+    });
+    if (intent) pending.current = intent;
+  }, [status, pathname, location.key, accountKey]);
+
+  const cancelSourceWarmup = useCallback(() => {
+    setSourceWarming(false);
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    void useAuthStore.getState().signOut(
+      () => getSupabase().auth.signOut({ scope: 'local' }),
+      cancelSourceWarmup,
+    );
+  }, [cancelSourceWarmup]);
+
   const beginSourceWarmup = useCallback((event) => {
     if (reduced || mode !== 'library' || status !== 'authenticated' || !lastLibraryReadyRef.current || event?.detail === 0) {
       return;
     }
     setSourceWarming(true);
   }, [reduced, mode, status]);
-
-  const cancelSourceWarmup = useCallback(() => {
-    setSourceWarming(false);
-  }, []);
 
   const prepareConfigArrival = useCallback((event, targetPath) => {
     if (status !== 'authenticated' || mode !== 'source' || !isConfigRoutePath(targetPath)) {
@@ -224,7 +268,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   useEffect(() => {
     if (mode !== 'login' || status === 'reauth_required' || !peekLibraryLogin()) {
       clearLibraryLogin();
-      setWarming(false);
     }
   }, [mode, status]);
 
@@ -300,11 +343,10 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     const rect = logo ? entryLayoutRect(logo, host) : null;
     const elapsed = transition ? Math.max(0, performance.now() - transition.startedAt) : ENTRY_LOGO_MS;
     let animation;
-    if (moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival' && transition.logo && rect && logo?.animate && elapsed < ENTRY_LOGO_MS) {
-      const scale = mode === 'library' ? 0.4875 : mode === 'login' ? 0.6125 : 1;
+    if (moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival' && transition.logo && rect && rect.width > 0 && rect.height > 0 && logo?.animate && elapsed < ENTRY_LOGO_MS && (Math.abs(transition.logo.left - rect.left) > 1 || Math.abs(transition.logo.top - rect.top) > 1)) {
       animation = logo.animate([
-        { transform: `translate(${transition.logo.left - rect.left}px, ${transition.logo.top - rect.top}px) scale(${transition.logo.width / 320}, ${transition.logo.height / 132})` },
-        { transform: `scale(${scale})` },
+        { transform: `translate(${transition.logo.left - rect.left}px, ${transition.logo.top - rect.top}px) scale(${transition.logo.width / rect.width}, ${transition.logo.height / rect.height})` },
+        { transform: 'none' },
       ], { duration: ENTRY_LOGO_MS, easing: ENTRY_EASE });
       animation.currentTime = elapsed;
     }
@@ -330,6 +372,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     beginOAuth,
     cancelOAuth,
     prepareLibraryArrival,
+    prepareHeroLibraryArrival,
     libraryArrival: libraryRevealing ? transition : null,
     beginSourceWarmup,
     cancelSourceWarmup,
@@ -346,6 +389,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     beginOAuth,
     cancelOAuth,
     prepareLibraryArrival,
+    prepareHeroLibraryArrival,
     libraryRevealing,
     transition,
     beginSourceWarmup,
@@ -389,6 +433,62 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       }
     >
       <div className="entry-ambient" aria-hidden="true" />
+      {showBrandLogo && (
+        <header className="entry-header">
+          <div className="entry-header-inner">
+            <Link
+              ref={logoRef}
+              to="/"
+              replace={mode === 'hero'}
+              onClick={(event) => prepareNavigation(event, '/')}
+              className="entry-brand"
+              aria-label="Trang giới thiệu Exam Mirror"
+            >
+              <BrandLogoSvg className="entry-brand-svg" variant="light" aria-hidden="true" />
+            </Link>
+            {mode === 'hero' && !restoring && !authenticated && (
+              <nav className="entry-header-nav" aria-label="Điều hướng giới thiệu">
+                <Link to="/help" className="entry-header-link">Trợ giúp</Link>
+                <Link
+                  to="/login"
+                  className="entry-header-action"
+                  onClick={(event) => prepareNavigation(event, '/login')}
+                >
+                  Đăng nhập
+                </Link>
+              </nav>
+            )}
+            {mode === 'hero' && !restoring && authenticated && (
+              <div className="entry-header-account">
+                <Link to="/help" className="entry-header-link">Trợ giúp</Link>
+                <UserAvatar key={`${user?.id}:${avatar}`} src={avatar} name={accountName} />
+                <span className="entry-header-user" title={accountName}>{accountName}</span>
+                <button
+                  type="button"
+                  className="entry-header-signout"
+                  disabled={isSigningOut}
+                  onClick={handleSignOut}
+                >
+                  {isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+                </button>
+              </div>
+            )}
+            {mode === 'hero' && !restoring && authenticated && signOutStatus === 'error' && (
+              <p role="alert" className="entry-header-error">{signOutError || 'Không thể đăng xuất. Vui lòng thử lại.'}</p>
+            )}
+            {mode === 'login' && (
+              <Link
+                to="/"
+                className="login-back entry-header-back"
+                onClick={(event) => prepareNavigation(event, '/')}
+              >
+                <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
+                Quay lại trang giới thiệu
+              </Link>
+            )}
+          </div>
+        </header>
+      )}
       {showEntryPaper && (
         <EntryPaperArtwork
           ref={paperRef}
@@ -402,7 +502,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           key={`${location.key}:${accountKey}`}
           hostRef={rootRef}
           transition={entryMoving ? transition : null}
-          framesRef={framesRef}
           onComplete={finishLibrary}
           onRect={onLibraryRect}
         />
@@ -439,18 +538,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
         />
       )}
       <div className="entry-stage">
-        {showBrandLogo && (
-          <Link
-            ref={logoRef}
-            to="/"
-            replace={mode === 'hero'}
-            onClick={(event) => prepareNavigation(event, '/')}
-            className="entry-brand"
-            aria-label="Trang giới thiệu Exam Mirror"
-          >
-            <BrandLogoSvg className="entry-brand-svg" aria-hidden="true" />
-          </Link>
-        )}
         <Outlet context={outletContext} />
       </div>
       {entryMoving && <EntryExitStory key={`story-${transition.key}`} transition={transition} />}
