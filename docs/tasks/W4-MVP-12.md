@@ -34,6 +34,34 @@
   read-ACL observations are recorded below. Keep #73 Draft; these increments do
   not close the full matrix.
 
+### Post-cutover ledger ACL regression: isolated PostgreSQL — 05/12/2026
+
+- Continue from `1419a98`; the running FE `75afdb3` / BE `168710f` pair was not
+  changed. Added `test_post_cutover_client_ledger_writes_and_mutation_rpcs_denied`
+  in `backend/tests/migrations/test_private_export_pg.py` to extend the earlier
+  pre-030 SQL evidence through migrations **030, 031 and 032**. These three SQL
+  files and the pre-existing test module match the pinned BE commit before the
+  test addition. This is a migration/ACL regression, not full EXT writer coverage.
+- A successful service-role claim is the positive control: the test operates on
+  a real existing ledger row. Owner, foreign user and anonymous PostgreSQL roles
+  each attempt direct INSERT/UPDATE/DELETE and all five mutation RPC actions
+  (`claim`, `checkpoint`, `complete`, `fail`, `restart`). Each fails at permission
+  enforcement, before command payload validation; complete ledger/session JSON
+  snapshots remain unchanged after every attempt. An accidental EXECUTE grant
+  plus forged JWT role claim is separately rejected by the actual-invoker guard.
+- Author and independent GPT-6.1 Sol High each ran the focused test in disposable
+  PostgreSQL 15: **1 passed, 24 subtests passed, 22 deselected, 1 warning**
+  (`anyio` pytest assert-rewrite). Ruff and diff checks passed. The database and
+  network were internal-only, test transport replaced Docker/SQL invocation, and
+  settings were synthetic. Both runs removed their exact temporary resources;
+  no app container, shared DB, migration on Supabase or environment file was used.
+- Re-run using the existing PostgreSQL opt-in instructions below and
+  `pytest backend/tests/migrations/test_private_export_pg.py -q -rs -k post_cutover_client`.
+  The local SQL-wire adapter is test infrastructure, not hosted JWT/PostgREST proof.
+  **Live receipt stays 129/129; generation reservations stay 2/10.** Direct hosted
+  ledger writes/mutation RPCs still need a separately approved disposable fixture
+  and cleanup path. Genuine expiry stays deferred; #73 remains Draft.
+
 ### Storage write ACL: approved disposable ZIP fixtures — 05/12/2026
 
 - Author continuation from PR head `29c6135` (6/6 CI PASS), same pinned FE
@@ -840,7 +868,7 @@ checkpoint above; it does not replace the remaining tests in any whole SEC12 cas
 | SEC12-11 | Mất response upload/complete: giữ unknown checkpoint, reconcile; không báo rollback giả hoặc upload mù | `test_private_export_pg.py` response-loss/recovery tests; `exporter/test_private_http.py::test_lost_upload_response_requires_status_reconciliation` | PASS SQL/fake Storage; BLOCKED Storage thật |
 | SEC12-12 | Upload lỗi/Storage 404 mơ hồ: không publish ready hay rebuild sai; RPC hoàn tất lỗi rollback ledger | `test_private_export_pg.py` ambiguous404, recovery network, lifecycle rollback; `test_private_export.py` upload failure | PASS SQL/fake Storage; BLOCKED SDK/Storage deployment |
 | SEC12-13 | Thiếu config export/service key: fail closed, không mở HTTP client hay tạo privileged client | `security/test_w4_negative_baseline.py::test_w4_incomplete_export_config_never_opens_privileged_transport` (6 cấu hình: disabled, thiếu từng timeout, sai bucket, thiếu URL/key) | PASS local; thiếu service-role trên target chưa kiểm |
-| SEC12-14 | Client không gọi privileged RPC/ghi ledger/ghi đè object export được | `test_private_export_pg.py` RPC ACL/forged-role/ledger RLS + restrictive Storage mutation policy | PASS PG policy fixture; hosted ledger SELECT/read-RPC denial and known-object read isolation verified at 115/115; disposable Storage mutation checks verified at 129/129 (two authenticated DELETEs are proven no-ops, not explicit denials). Direct ledger writes/privileged mutation RPCs remain NOT RUN |
+| SEC12-14 | Client không gọi privileged RPC/ghi ledger/ghi đè object export được | `test_private_export_pg.py` RPC ACL/forged-role/ledger RLS + restrictive Storage mutation policy; `test_post_cutover_client_ledger_writes_and_mutation_rpcs_denied` extends SQL ACL through 032 | PASS PG policy fixture, including post-cutover real-row DML/mutation-RPC denials and unchanged snapshots; hosted ledger SELECT/read-RPC denial and known-object read isolation verified at 115/115; disposable Storage mutation checks verified at 129/129 (two authenticated DELETEs are proven no-ops, not explicit denials). Direct hosted ledger writes/privileged mutation RPCs remain NOT RUN |
 | SEC12-15 | Mỗi lần cấp link đều kiểm owner; TTL 3600, no-store; bucket private và URL hết hạn bị từ chối | Private service/HTTP tests kiểm reauthorize/TTL/header; SEC12-03 kiểm B không xin link | PARTIAL hosted issuance/known-object read verified; actual signed-URL expiry remains NOT RUN. URL đã cấp là bearer, không kiểm lại user khi mở |
 | SEC12-16 | SSE ticket single-use, owner thay đổi 403, stale/future cursor 409/resync, reconnect không leak stream | `api/test_generation_stream.py` | PASS fixture; BLOCKED proxy/browser/Supabase live |
 | SEC12-17 | Fallback/revert warning, provenance/flags và thiếu solution phải hiện đúng, không xuất đề sai | `exporter/test_private_q01.py`, `migrations/test_export_q01_pg.py`, `migrations/test_private_export_q01_pg.py`: AI thiếu solution fail closed; fallback/clone rỗng chỉ khi provenance hợp lệ; giữ mục lời giải rỗng | PASS consumer/SQL và Typst fixture; producer code/022 đã tích hợp. **PARTIAL toàn case**: chưa chứng minh toàn chuỗi producer → review → preview → export trên runtime chung |
