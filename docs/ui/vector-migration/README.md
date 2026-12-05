@@ -48,7 +48,7 @@ Nâu/giấy/bạc phải đối chiếu token và CSS đúng vùng trong source.
 
 1. Đọc [AGENTS](../../../AGENTS.md), [CONTRIBUTING](../../../CONTRIBUTING.md), [WORKFLOW](../../review/WORKFLOW.md) và [M4/M5](../../review/TEMPLATES.md#m4). Workflow hiện giữ trạng thái proposed/pilot như nguồn, không tự nâng thành policy mới.
 2. Đọc baseline và quyết định trong file này.
-3. Đọc technical review packet và danh mục thư viện đi kèm khi đã được bổ sung vào gói.
+3. Đọc [technical review packet](TECHNICAL_REVIEW.md) và [danh mục thư viện](LIBRARIES.md).
 4. Review độc lập; phân biệt quan sát source, quan sát browser, đề xuất và phần chưa kiểm. Kết luận review không phải GitHub Approve hoặc user nghiệm thu.
 
 ## Những gì đã có / còn thiếu
