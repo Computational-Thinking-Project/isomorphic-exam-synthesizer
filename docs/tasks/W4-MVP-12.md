@@ -29,8 +29,54 @@
   the original TASK-12 ten-run ceiling nor UI-10's three-round limit is reset here.
 - The bounded new-baseline main flow below is now executed. Legitimately signed
   expired JWT, partial/retry-generation and producer fallback, ambiguous export/
-  Storage recovery, privileged RPC/ACL, URL expiry and multi-worker coverage remain
-  NOT RUN live. Keep #73 Draft; this increment does not close the full matrix.
+  Storage recovery, privileged write/object-mutation ACL, URL expiry and multi-worker
+  coverage remain NOT RUN live. Direct read-ACL observations are recorded below. Keep #73 Draft; this increment does not close the full matrix.
+
+### Direct read ACL: hosted PostgREST/RPC/Storage — 05/12/2026
+
+- PR checkpoint `212c6b9` reached **6/6 CI PASS**, with no new peer conversation
+  response at the continuation check. Docker Engine and the two existing EXT
+  containers were stopped; restarted them without rebuilding or changing config.
+  Exact FE `75afdb3` / BE `168710f` image hashes, EXT enabled and Gemini keys OFF
+  were reverified. Legacy MVP containers stayed stopped. Existing isolated A/B
+  Chrome profiles were reopened and both identities matched the receipt pins.
+- Supabase public origin/key were obtained only from served same-origin frontend
+  JavaScript, matched to the authenticated session issuer and memory-only download
+  grant origin. Only an unambiguous publishable/anon key was accepted. No
+  environment file or service-role credential was read; keys/access tokens and
+  signed URLs were not saved in QA evidence or published.
+- The independently reviewed one-shot increment passed **14/14 assertions**:
+  **115/115 cumulative live HTTP/invariant assertions**, not whole requirements.
+  A/B direct PostgREST controls returned 200; the owner's exact synthetic session
+  produced one matching row, while B saw an empty result under RLS.
+- Direct ledger SELECT on that one session and RPC
+  `private_export_ledger_command` with **only `p_action='read'`** returned
+  **403 / PostgreSQL `42501`** for both A and B; anonymous returned
+  **401 / `42501`** for both. No absent-function/table response was counted as
+  ACL acceptance. The pinned SQL read branch performs no DML or row lock; no
+  claim/checkpoint/complete/fail/restart or direct table write was attempted.
+- Direct authenticated Storage GET for the known fixture object returned
+  **200 for A**, with exact downloaded size/SHA matching the verified ZIP.
+  This is intentional owner SELECT policy, not a leak. B received HTTP 400 with
+  structured `NoSuchKey` / storage status 404; anonymous received HTTP 400 with
+  `AccessDenied` / storage status 403. The owner-positive control distinguishes
+  cross-owner concealment from an actually missing fixture. These observations
+  cover this object/read path, not general Storage mutation ACL or signed expiry.
+- An owner download grant and final ready-artifact/preview reads accounted for
+  the other three assertions; immutable artifact metadata and full preview stayed
+  unchanged. No hosted export-build request, Blueprint/Gemini request, shared-DB
+  write or hosted migration. All Gemini keys remained OFF, total generation
+  reservations **2/10**. The preflight harness initially reported a generic image
+  failure when Docker was off; engine/image/state checks established runtime
+  unavailability, not an actual image change or product failure.
+- Hùng chose **defer genuine JWT/signed-URL expiry** and finish ACL first. No token/
+  URL retention or timed expiry run was started. Signed-expired JWT, actual URL
+  expiry, privileged write/object-mutation ACL, partial/retry-generation,
+  producer fallback, real Storage outcome faults, multi-worker and G1/G2 remain
+  open. Read-denial observations do not imply write ACL acceptance. Keep #73 Draft.
+- Independent GPT-6.1 Sol High reconciled the runner, completed 115/115 receipt
+  and this documentation; author/reviewer agree there is no blocker to publishing
+  this bounded read-ACL checkpoint. This is not full TASK-12 acceptance or GitHub Approve.
 
 ### A/B restored: read-only artifact checks — 04/12/2026
 
@@ -707,7 +753,7 @@ Bảng này là nơi tổng hợp input TASK-12. Các ID dưới đây đã **Re
 
 | ID | Người cung cấp / nhận | Điều kiện đủ dùng | Hiện có / còn thiếu |
 |---|---|---|---|
-| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. Current separate receipt 101/101 assertions, bounded main flow and read-only artifact checks completed above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
+| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. Current separate receipt 115/115 assertions, bounded main flow, artifact and direct read-ACL checks completed above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
 | I-W412-02 | Đạt OPS, Duy auth/RPC → Hùng | Controlled A/B and safe fault fixtures | A/B distinct authentication independently verified; two fresh EXT drafts created and negative matrix passed. Existing scope/budget is not re-requested. Approved bounded preparation (caps 6+3, actual requests unmeasured) and one new generation are completed above; total TASK-12 generation runs 2/10. No migration/direct DB repair. |
 | I-W412-03 | Quỳnh SSE, Hùng consumer | SSE/recovery results on one agreed baseline | Historical G0 and UI-08 remain 2190c0e-only. New EXT baseline covers ticket single-use/session/cursor/epoch/expiry (10/10); new generation reconnect is observed in the main-flow checkpoint; partial/retry-generation and producer fallback remain NOT RUN. Quỳnh must align G1 with the selected EXT pair and the eventual full TASK-12 baseline. |
 | Q13 / Q20 (ID gốc W4_TASK_DETAIL) | Hùng + Duy + Đạt; người nghiệm thu theo phân công | Chốt nơi lưu, quyền xem, retention/consent và hình thức evidence sanitized | Q20 **Decided/Accepted** theo [Duy 16/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595): raw ở `.artifacts/<run-id>/` ignored local, commit testcase synthetic và summary sanitized; không cần shared evidence store/HTTPS để chạy Golden local. Không lưu token/link còn hạn; private bucket thật vẫn cần khi kiểm Storage. |
@@ -738,8 +784,8 @@ checkpoint above; it does not replace the remaining tests in any whole SEC12 cas
 | SEC12-11 | Mất response upload/complete: giữ unknown checkpoint, reconcile; không báo rollback giả hoặc upload mù | `test_private_export_pg.py` response-loss/recovery tests; `exporter/test_private_http.py::test_lost_upload_response_requires_status_reconciliation` | PASS SQL/fake Storage; BLOCKED Storage thật |
 | SEC12-12 | Upload lỗi/Storage 404 mơ hồ: không publish ready hay rebuild sai; RPC hoàn tất lỗi rollback ledger | `test_private_export_pg.py` ambiguous404, recovery network, lifecycle rollback; `test_private_export.py` upload failure | PASS SQL/fake Storage; BLOCKED SDK/Storage deployment |
 | SEC12-13 | Thiếu config export/service key: fail closed, không mở HTTP client hay tạo privileged client | `security/test_w4_negative_baseline.py::test_w4_incomplete_export_config_never_opens_privileged_transport` (6 cấu hình: disabled, thiếu từng timeout, sai bucket, thiếu URL/key) | PASS local; thiếu service-role trên target chưa kiểm |
-| SEC12-14 | Client không gọi privileged RPC/ghi ledger/ghi đè object export được | `test_private_export_pg.py` RPC ACL/forged-role/ledger RLS + restrictive Storage mutation policy | PASS PG policy fixture; BLOCKED Supabase/PostgREST/Storage ACL thật |
-| SEC12-15 | Mỗi lần cấp link đều kiểm owner; TTL 3600, no-store; bucket private và URL hết hạn bị từ chối | Private service/HTTP tests kiểm reauthorize/TTL/header; SEC12-03 kiểm B không xin link | PASS local issuance; BLOCKED direct-object/TTL enforcement thật. URL đã cấp là bearer, không kiểm lại user khi mở |
+| SEC12-14 | Client không gọi privileged RPC/ghi ledger/ghi đè object export được | `test_private_export_pg.py` RPC ACL/forged-role/ledger RLS + restrictive Storage mutation policy | PASS PG policy fixture; hosted ledger SELECT/read-RPC denial and known-object read isolation verified in the 115/115 checkpoint; direct mutation ACL remains NOT RUN |
+| SEC12-15 | Mỗi lần cấp link đều kiểm owner; TTL 3600, no-store; bucket private và URL hết hạn bị từ chối | Private service/HTTP tests kiểm reauthorize/TTL/header; SEC12-03 kiểm B không xin link | PARTIAL hosted issuance/known-object read verified; actual signed-URL expiry remains NOT RUN. URL đã cấp là bearer, không kiểm lại user khi mở |
 | SEC12-16 | SSE ticket single-use, owner thay đổi 403, stale/future cursor 409/resync, reconnect không leak stream | `api/test_generation_stream.py` | PASS fixture; BLOCKED proxy/browser/Supabase live |
 | SEC12-17 | Fallback/revert warning, provenance/flags và thiếu solution phải hiện đúng, không xuất đề sai | `exporter/test_private_q01.py`, `migrations/test_export_q01_pg.py`, `migrations/test_private_export_q01_pg.py`: AI thiếu solution fail closed; fallback/clone rỗng chỉ khi provenance hợp lệ; giữ mục lời giải rỗng | PASS consumer/SQL và Typst fixture; producer code/022 đã tích hợp. **PARTIAL toàn case**: chưa chứng minh toàn chuỗi producer → review → preview → export trên runtime chung |
 | SEC12-18 / RENDER12-01 | Fixture Golden gốc phải tạo đủ PDF/TeX/MD/manifest cho cả solution đầy đủ/rỗng | `security/test_golden_renderer_regression.py` (Typst thật, positive assertions và kiểm checksum/entry) | **PASS renderer/bundle local 20/11**; lỗi compiler cũ đã hết sau tích hợp82. Chưa phải Golden E2E hoặc bằng chứng glyph92 |
