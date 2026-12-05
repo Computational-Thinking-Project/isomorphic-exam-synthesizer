@@ -1,5 +1,7 @@
 # Quy tắc thiết kế và triển khai component
 
+> **Lượt vector migration05/12/2026:** Đọc [điểm vào review hiện hành](../../docs/ui/vector-migration/README.md) trước phần lịch sử bên dưới. Palette vàng–zinc, Inter body, flow và preview tháng10 không phải chỉ dẫn áp dụng cho lượt Paper Atelier mới. Gói hiện chỉ giao review kỹ thuật; không tự đổi giao diện hoặc contract. Các link workspace bên dưới là nguồn lịch sử tùy chọn, không phải đầu vào bắt buộc cho người clone repo.
+
 Cập nhật: **19/10/2026**. Căn cứ: [brief người dùng SRC-001](../../../../context/design/notes/SRC-001-component-brief.md) và yêu cầu lập plan trước triển khai ngày 19/10. Dùng khi thiết kế, review hoặc viết component theo brief này; đặc tả màn cụ thể và chỉ dẫn mới của người dùng được ưu tiên.
 
 ## Vai trò và mục tiêu

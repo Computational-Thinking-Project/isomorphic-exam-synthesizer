@@ -1,6 +1,9 @@
 ---
-name: "Đề Toán — redesigned preview"
-description: "Implemented preview03 system: approved light gold, blue-gray, navy and zinc palette; dark mapping remains a preview proposal."
+name: "Đề Toán — historical preview03"
+description: "Historical October preview03 tokens, not authoritative for the December Paper Atelier vector migration."
+status: "historical-preview03"
+authoritative_for_vector_migration: false
+superseded_for_vector_migration_by: "../../docs/ui/vector-migration/README.md"
 colors:
   canvas: "#fafafa"
   surface: "#fff"
@@ -209,6 +212,8 @@ components:
 ---
 
 # Design System: Đề Toán — redesigned preview
+
+> **Nguồn lịch sử:** YAML và thông số preview03 trong file này được giữ để đối chiếu, không dùng làm theme hiện hành của vector migration05/12/2026. Đọc [baseline và quyết định migration](../../docs/ui/vector-migration/README.md). Gói này chưa giao implementation; không suy ngày commit tài liệu là ngày user chọn lại palette/font cũ. Các link workspace bên dưới không phải đầu vào bắt buộc trên máy reviewer.
 
 Vị trí hiện hành từ 19/10/2026: `agents/philip_kkk/DESIGN.md` trong repo sản phẩm, theo yêu cầu người dùng. Các đường dẫn nguồn dạng code như `ui-draft/`, `PRODUCT.md` và `.impeccable/` trong nội dung vẫn tính từ [thư mục project của workspace](../../../); các liên kết Markdown đã được cập nhật theo vị trí mới. Chuyển tài liệu không có nghĩa theme đã được triển khai vào frontend sản phẩm.
 
