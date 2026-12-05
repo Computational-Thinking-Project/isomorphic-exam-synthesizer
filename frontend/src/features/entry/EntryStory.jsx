@@ -9,7 +9,12 @@ export default function EntryStory({ mode = 'hero', visualOnly = false }) {
       </Heading>
       <p>{login
         ? 'Tải đề gốc một lần, sinh nhiều mã đề đồng cấu và xuất bộ PDF sẵn sàng in cho lớp học.'
-        : 'Exam Mirror hỗ trợ giáo viên tạo các mã đề Toán tương đương từ một đề gốc.'}</p>
+        : 'Exam Mirror hỗ trợ giáo viên tạo các mã đề Toán tương đương từ một đề gốc bằng AI, với quy trình kiểm duyệt do giáo viên kiểm soát.'}</p>
+      {!login && (
+        <p className="entry-scope-note">
+          Phiên bản hiện tại tập trung hỗ trợ các bài toán Đại số không yêu cầu hình ảnh.
+        </p>
+      )}
     </div>
   );
 }

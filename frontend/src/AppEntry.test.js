@@ -531,3 +531,31 @@ test('F04: workspaceLoginTarget preserves valid grading routes and rejects disab
     null,
   );
 });
+
+test('F144-07 & F144-09: Landing scope copy distinguishes AI support from MVP Algebra scope and CTA bridge matches both transition directions', async (t) => {
+  const originalRect = HTMLElement.prototype.getBoundingClientRect;
+  HTMLElement.prototype.getBoundingClientRect = () => ({ left: 100, top: 200, width: 180, height: 48, right: 280, bottom: 248 });
+  t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
+
+  const container = await mount(t, '/');
+  assert.match(container.textContent, /Exam Mirror hỗ trợ giáo viên tạo các mã đề Toán tương đương từ một đề gốc bằng AI, với quy trình kiểm duyệt do giáo viên kiểm soát\./);
+  assert.match(container.textContent, /Phiên bản hiện tại tập trung hỗ trợ các bài toán Đại số không yêu cầu hình ảnh\./);
+  assert.equal(container.textContent.includes('mirroring'), false);
+
+  await act(async () => container.querySelector('a[href="/login"]').dispatchEvent({
+    type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
+  }));
+  assert.equal(container.querySelector('output').textContent, '/login');
+  const toLoginBridge = container.querySelector('[data-entry-bridge]');
+  assert.ok(toLoginBridge);
+  assert.equal(toLoginBridge.textContent, 'Đăng nhập bằng Google');
+
+  await act(async () => container.querySelector('.login-back').dispatchEvent({
+    type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
+  }));
+  assert.equal(container.querySelector('output').textContent, '/');
+  const toLandingBridge = container.querySelector('[data-entry-bridge]');
+  assert.ok(toLandingBridge);
+  assert.equal(toLandingBridge.textContent, 'Đăng nhập');
+  assert.equal(container.textContent.includes('mirroring'), false);
+});

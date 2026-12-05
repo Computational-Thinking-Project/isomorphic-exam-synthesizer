@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { entryLayoutRect } from './entryPaperGeometry.js';
 import { entryCtaKeyframes } from './entryPaperTiming.js';
+import { ENTRY_CTA_COPY } from './entryCtaCopy.js';
 
 export default function EntryCtaBridge({ transition, hostRef }) {
   const ref = useRef(null);
@@ -29,7 +30,7 @@ export default function EntryCtaBridge({ transition, hostRef }) {
   }, [transition, hostRef]);
   return (
     <div ref={ref} className="entry-cta entry-cta-bridge" data-entry-bridge="" aria-hidden="true" inert="" style={{ visibility: 'hidden' }}>
-      <span>{transition.to === '/login' ? 'Đăng nhập bằng Google' : 'Bắt đầu ‘mirroring’ nào!'}</span>
+      <span>{transition.to === '/login' ? ENTRY_CTA_COPY.loginWithGoogle : ENTRY_CTA_COPY.landingToLogin}</span>
     </div>
   );
 }

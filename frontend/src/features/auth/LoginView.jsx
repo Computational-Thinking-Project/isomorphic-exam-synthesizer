@@ -1,6 +1,7 @@
 import { Link, useOutletContext } from 'react-router-dom';
 import { AlertCircle, AlertTriangle, ArrowLeft, Info, Loader2, LogOut, RefreshCw } from 'lucide-react';
 import EntryStory from '../entry/EntryStory.jsx';
+import { ENTRY_CTA_COPY } from '../entry/entryCtaCopy.js';
 import GoogleMark from './GoogleMark.jsx';
 import '../../styles/login.css';
 
@@ -31,7 +32,7 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
                 onFocus={() => entry?.finishCtaBridge?.()} onPointerDown={() => entry?.finishCtaBridge?.()}>
                 <span className="login-google-mark">{isSubmitting
                   ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <GoogleMark />}</span>
-                <span>{isSubmitting ? 'Đang chuyển đến Google…' : 'Đăng nhập bằng Google'}</span>
+                <span>{isSubmitting ? 'Đang chuyển đến Google…' : ENTRY_CTA_COPY.loginWithGoogle}</span>
               </button>
               <div className="login-card-help"><span>Chưa muốn đăng nhập?</span><Link to="/help">Trung tâm trợ giúp</Link></div>
               {(status === 'profile_pending' || status === 'reauth_required') && (
