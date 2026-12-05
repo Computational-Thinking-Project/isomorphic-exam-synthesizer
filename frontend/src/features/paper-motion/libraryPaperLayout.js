@@ -3,12 +3,16 @@ import { entryLayoutRect } from '../entry/entryPaperGeometry.js';
 export function fitLibraryPaper({ width, height, columnLeft, columnWidth, listLeft, safeTop }) {
   if (![width, height, columnLeft, columnWidth, listLeft, safeTop].every(Number.isFinite)
     || width <= 0 || columnWidth <= 0 || height <= 0) return null;
-  const contentLeft = Math.max(0, (width - 1440) / 2);
-  const paperLeft = columnLeft - Math.min(24, Math.max(0, columnLeft - contentLeft - 44));
-  const bottom = Math.min(24, Math.max(14, height * .025));
-  const scale = Math.min(1.1, (listLeft - 16 - paperLeft) / 542, (height - bottom - safeTop - 24) / 290);
+  const paperLeft = columnLeft;
+  const bottom = Math.min(28, Math.max(16, height * .03));
+  const maxArtworkWidth = Math.min(columnWidth, listLeft - 48 - paperLeft);
+  const scale = Math.min(.74, maxArtworkWidth / 542, (height - bottom - safeTop - 24) / 290);
   if (scale <= 0) return null;
-  return { left: paperLeft - 110 * scale, top: height - bottom - 350 * scale, width: 1440 * scale, height: 350 * scale };
+  const maxTop = height - bottom - 350 * scale;
+  const minTop = safeTop + 24 - 60 * scale;
+  const preferredTop = safeTop + 52 - 21 * scale;
+  const top = Math.min(maxTop, Math.max(minTop, preferredTop));
+  return { left: paperLeft - 110 * scale, top, width: 1440 * scale, height: 350 * scale };
 }
 
 export function fitLibraryLanding(rect) {
