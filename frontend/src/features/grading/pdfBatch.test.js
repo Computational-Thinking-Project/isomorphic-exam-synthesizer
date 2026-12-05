@@ -67,7 +67,7 @@ function validPageResult(page) {
   };
 }
 
-test('F144-20: continues batch when one page fails inside OMR worker', async (t) => {
+test('continues batch when one page fails inside OMR worker', async (t) => {
   withCanvasContext(t);
   const pdf = fakeOpenPdf(3);
   const progress = [];
@@ -84,7 +84,11 @@ test('F144-20: continues batch when one page fails inside OMR worker', async (t)
         return {
           onmessage: null,
           onerror: null,
-          postMessage({ page }) {
+          postMessage({ init, page }) {
+            if (init) {
+              queueMicrotask(() => this.onmessage?.({ data: { ready: true } }));
+              return;
+            }
             queueMicrotask(() => {
               if (page === 2) this.onmessage?.({ data: { failed: true } });
               else this.onmessage?.({ data: { result: validPageResult(page) } });
@@ -107,11 +111,11 @@ test('F144-20: continues batch when one page fails inside OMR worker', async (t)
   assert.equal(batch.readIssues[1], undefined);
   assert.equal(batch.readIssues[3], undefined);
   assert.deepEqual(progress, [[0, 3], [1, 3], [2, 3], [3, 3]]);
-  assert.equal(terminated, 1);
+  assert.equal(terminated, 2);
   assert.equal(pdf.isClosed(), true);
 });
 
-test('F144-20: restarts worker after page timeout so stale responses cannot leak to next page', async (t) => {
+test('restarts worker after page timeout so stale responses cannot leak to next page', async (t) => {
   withCanvasContext(t);
   const pdf = fakeOpenPdf(3);
   const workers = [];
@@ -129,7 +133,11 @@ test('F144-20: restarts worker after page timeout so stale responses cannot leak
           terminated: false,
           onmessage: null,
           onerror: null,
-          postMessage({ page }) {
+          postMessage({ init, page }) {
+            if (init) {
+              queueMicrotask(() => this.onmessage?.({ data: { ready: true } }));
+              return;
+            }
             if (page === 2) {
               // Simulate a late response arriving after timeout/termination.
               setTimeout(() => {
@@ -161,7 +169,7 @@ test('F144-20: restarts worker after page timeout so stale responses cannot leak
   assert.equal(pdf.isClosed(), true);
 });
 
-test('F144-20: does not swallow abort signal during worker execution', async (t) => {
+test('does not swallow abort signal during worker execution', async (t) => {
   withCanvasContext(t);
   const pdf = fakeOpenPdf(2);
   const controller = new AbortController();
@@ -179,7 +187,11 @@ test('F144-20: does not swallow abort signal during worker execution', async (t)
           return {
             onmessage: null,
             onerror: null,
-            postMessage() {
+            postMessage({ init }) {
+              if (init) {
+                queueMicrotask(() => this.onmessage?.({ data: { ready: true } }));
+                return;
+              }
               queueMicrotask(() => controller.abort(new DOMException('Cancelled', 'AbortError')));
             },
             terminate() {
@@ -196,7 +208,7 @@ test('F144-20: does not swallow abort signal during worker execution', async (t)
   assert.equal(pdf.isClosed(), true);
 });
 
-test('F144-20: aborts batch on fatal worker initialization error', async (t) => {
+test('aborts batch on fatal worker initialization error', async (t) => {
   withCanvasContext(t);
   const pdf = fakeOpenPdf(3);
   let terminated = 0;
@@ -223,9 +235,67 @@ test('F144-20: aborts batch on fatal worker initialization error', async (t) => 
         },
       },
     ),
-    /Không khởi tạo được bộ đọc phiếu/,
+    /Không thể tiếp tục đọc phiếu OMR/,
   );
 
   assert.equal(terminated, 1);
   assert.equal(pdf.isClosed(), true);
+});
+
+for (const failure of ['timeout', 'crash']) {
+  test('stops after three consecutive worker ' + failure + ' failures in a 100-page PDF', async (t) => {
+    withCanvasContext(t);
+    const pdf = fakeOpenPdf(100);
+    const harness = workerHarness((worker) => {
+      if (failure === 'crash') queueMicrotask(() => worker.onerror?.());
+    });
+    await assert.rejects(
+      () => readPdfBatch(fakePdfFile(), 1, new AbortController().signal, () => {}, {
+        openPdf: pdf.openPdf, createWorker: harness.createWorker, pageTimeoutMs: 15,
+      }),
+      /Không thể tiếp tục đọc phiếu OMR/,
+    );
+    assert.deepEqual(harness.pages, [1, 2, 3]);
+    assert.equal(harness.created(), 3);
+    assert.equal(harness.terminated(), 3);
+    assert.ok(pdf.isClosed());
+  });
+}
+
+function workerHarness(onPage) {
+  let created = 0;
+  let terminated = 0;
+  const pages = [];
+  return {
+    pages,
+    created: () => created,
+    terminated: () => terminated,
+    createWorker() {
+      created++;
+      const worker = {
+        postMessage({ init, page }) {
+          if (init) queueMicrotask(() => this.onmessage?.({ data: { ready: true } }));
+          else { pages.push(page); onPage(worker, page); }
+        },
+        terminate() { terminated++; },
+      };
+      return worker;
+    },
+  };
+}
+
+test('a completed invalid sheet resets recovery and final-page timeout creates no replacement', async (t) => {
+  withCanvasContext(t);
+  const pdf = fakeOpenPdf(5);
+  const harness = workerHarness((worker, page) => {
+    if (page === 3) queueMicrotask(() => worker.onmessage?.({ data: { result: null } }));
+  });
+  const batch = await readPdfBatch(fakePdfFile(), 1, new AbortController().signal, () => {}, {
+    openPdf: pdf.openPdf, createWorker: harness.createWorker, pageTimeoutMs: 15,
+  });
+  assert.deepEqual(harness.pages, [1, 2, 3, 4, 5]);
+  assert.equal(harness.created(), 4);
+  assert.equal(harness.terminated(), 4);
+  assert.deepEqual(Object.keys(batch.readIssues), ['1', '2', '3', '4', '5']);
+  assert.ok(pdf.isClosed());
 });

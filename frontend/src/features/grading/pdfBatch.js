@@ -8,6 +8,8 @@ const maxPdfBytes = 32 * 1024 * 1024;
 const maxPixels = 8_800_000;
 const renderScale = 200 / 72;
 const timeoutMs = 30_000;
+const workerFailureLimit = 3;
+const workerSystemMessage = 'Không thể tiếp tục đọc phiếu OMR do lỗi bộ nhận diện. Vui lòng thử lại.';
 
 function withTimeout(operation, message, signal, duration = timeoutMs) {
   let timer;
@@ -51,10 +53,15 @@ function drawPage(page, scale) {
   }
   canvas.width = width;
   canvas.height = height;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  // The raster is used for grading or preview, even when the tab is in the background.
-  const render = page.render({ canvasContext: context, viewport, intent: 'print' });
-  return { canvas, context, render };
+  try {
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    // The raster is used for grading or preview, even when the tab is in the background.
+    const render = page.render({ canvasContext: context, viewport, intent: 'print' });
+    return { canvas, context, render };
+  } catch (error) {
+    canvas.width = 0;
+    throw error;
+  }
 }
 
 async function finishRender(render, signal) {
@@ -91,13 +98,14 @@ export async function renderPreview(file, number, signal) {
   }
 }
 
-function readPage(worker, pixels, template, page, signal, duration = timeoutMs) {
+function requestWorker(worker, message, transfer, signal, duration) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     function cleanup() {
       clearTimeout(timer);
       worker.onmessage = null;
       worker.onerror = null;
+      worker.onmessageerror = null;
       signal.removeEventListener('abort', abort);
     }
     const abort = () => {
@@ -109,19 +117,18 @@ function readPage(worker, pixels, template, page, signal, duration = timeoutMs) 
       reject(error);
     };
     const timer = setTimeout(
-      () => fail(Object.assign(new DOMException('Quá thời gian nhận diện phiếu OMR.', 'TimeoutError'), { restartWorker: true })),
+      () => fail(new DOMException('Quá thời gian nhận diện phiếu OMR.', 'TimeoutError')),
       duration,
     );
     signal.addEventListener('abort', abort, { once: true });
-    worker.onerror = () => fail(Object.assign(new Error('Không khởi tạo hoặc chạy được bộ đọc phiếu.'), { restartWorker: true }));
+    worker.onerror = () => fail(new Error(workerSystemMessage));
+    worker.onmessageerror = worker.onerror;
     worker.onmessage = ({ data }) => {
-      if (data?.fatal) return fail(Object.assign(new Error('Không khởi tạo được bộ đọc phiếu.'), { fatal: true }));
-      if (data?.failed) return fail(new Error('Không khởi tạo hoặc chạy được bộ đọc phiếu.'));
       cleanup();
-      resolve(data.result);
+      resolve(data);
     };
     try {
-      worker.postMessage({ pixels, template, page }, [pixels.data.buffer]);
+      worker.postMessage(message, transfer);
     } catch (error) {
       cleanup();
       reject(error);
@@ -147,10 +154,10 @@ export async function readPdfBatch(
   signal.throwIfAborted();
   const pdf = openDocument(bytes);
   let worker;
+  let consecutiveWorkerFailures = 0;
   try {
     const doc = await withTimeout(pdf.document, 'Quá thời gian mở PDF.', signal, pageTimeoutMs);
     if (doc.numPages < 1 || doc.numPages > 100) throw new Error('PDF phải có từ 1 đến 100 trang.');
-    worker = createWorker();
     const pages = [];
     const readIssues = {};
     onProgress(0, doc.numPages);
@@ -176,19 +183,37 @@ export async function readPdfBatch(
       }
       let result = null;
       if (pixels) {
+        if (!worker) {
+          try {
+            worker = createWorker();
+            const ready = await requestWorker(worker, { init: true }, [], signal, pageTimeoutMs);
+            signal.throwIfAborted();
+            if (ready?.ready !== true) throw new Error(workerSystemMessage);
+          } catch (error) {
+            signal.throwIfAborted();
+            throw new Error(workerSystemMessage, { cause: error });
+          }
+        }
         try {
-          result = await readPage(worker, pixels, template, number, signal, pageTimeoutMs);
+          const response = await requestWorker(
+            worker, { pixels, template, page: number }, [pixels.data.buffer], signal, pageTimeoutMs,
+          );
+          signal.throwIfAborted();
+          if (!Object.hasOwn(response ?? {}, 'result')) throw new Error(workerSystemMessage);
+          consecutiveWorkerFailures = 0;
+          result = response.result;
           if (!result) readIssues[number] = 'Không nhận diện được bố cục phiếu OMR.';
         } catch (error) {
           signal.throwIfAborted();
-          if (error?.fatal) throw error;
-          if (error?.restartWorker) {
-            worker.terminate();
-            worker = createWorker();
+          worker.terminate();
+          worker = undefined;
+          consecutiveWorkerFailures++;
+          if (consecutiveWorkerFailures >= workerFailureLimit) {
+            throw new Error(workerSystemMessage, { cause: error });
           }
           readIssues[number] = error?.name === 'TimeoutError'
             ? 'Quá thời gian nhận diện phiếu OMR.'
-            : 'Không nhận diện được bố cục phiếu OMR.';
+            : 'Không đọc được phiếu OMR ở trang này.';
         }
       }
       pages.push(result ?? {
@@ -197,6 +222,7 @@ export async function readPdfBatch(
       });
       onProgress(number, doc.numPages);
     }
+    signal.throwIfAborted();
     return { template_version: templateVersion, pages, readIssues };
   } catch (error) {
     if (error.name === 'PasswordException') throw new Error('PDF được bảo vệ bằng mật khẩu.', { cause: error });
