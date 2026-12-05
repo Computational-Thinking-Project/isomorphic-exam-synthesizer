@@ -362,6 +362,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       const input = dashboard.container.querySelector('input');
       const props = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
       await act(async () => props.onChange({ target: { value: 'ngoài trang đầu' } }));
+      await act(async () => new Promise((done) => setTimeout(done, 350)));
       assert.equal(listCalls.at(-1).config.params.q, 'ngoài trang đầu');
       assert.equal(listCalls.at(-1).page, 1);
       assert.match(dashboard.container.textContent, /Chỉ khớp ngoài trang đầu/);
@@ -381,6 +382,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       const input = dashboard.container.querySelector('input[type="search"]');
       const props = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
       await act(async () => props.onChange({ target: { value: 'bo dang soan' } }));
+      await act(async () => new Promise((done) => setTimeout(done, 350)));
       assert.match(dashboard.container.textContent, /Bộ đang soạn/);
       await act(async () => release());
       assert.doesNotMatch(dashboard.container.textContent, /Danh sách cũ/);
@@ -435,6 +437,47 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       assert.equal(listCalls.at(-1).page, 1);
       assert.equal(listCalls.at(-1).config.params.status, 'review');
 
+    } finally {
+      await dashboard.unmount();
+    }
+  });
+
+  it('F144-26: debounces rapid search typing, replaces query history, resets page to 1, and syncs on Back/Forward', async () => {
+    const dashboard = await mountDashboard(25, undefined, true, undefined, { initialEntry: '/dashboard?page=2' });
+    try {
+      const requestsBefore = listCalls.length;
+      const input = dashboard.container.querySelector('input[type="search"]');
+      const inputProps = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+      await act(async () => {
+        inputProps.onChange({ target: { value: 'Đ' } });
+        inputProps.onChange({ target: { value: 'Đề' } });
+        inputProps.onChange({ target: { value: 'Đề kiểm' } });
+      });
+      assert.equal(dashboard.container.querySelector('input[type="search"]').value, 'Đề kiểm');
+      assert.equal(listCalls.length, requestsBefore, 'Typing does not fire immediate per-keystroke requests');
+      await act(async () => new Promise((done) => setTimeout(done, 350)));
+      assert.equal(listCalls.length, requestsBefore + 1);
+      assert.equal(listCalls.at(-1).config.params.q, 'Đề kiểm');
+      assert.equal(listCalls.at(-1).page, 1);
+
+      await act(async () => inputProps.onChange({ target: { value: '' } }));
+      await act(async () => new Promise((done) => setTimeout(done, 350)));
+      assert.equal(listCalls.length, requestsBefore + 2);
+      assert.equal(listCalls.at(-1).config.params.q, undefined);
+
+      // Going back skips intermediate search states because query updates use replace.
+      const select = dashboard.container.querySelector('select');
+      const selectProps = select[Object.keys(select).find((key) => key.startsWith('__reactProps$'))];
+      await act(async () => selectProps.onChange({ target: { value: 'review' } }));
+      await act(async () => inputProps.onChange({ target: { value: 'toán' } }));
+      await act(async () => new Promise((done) => setTimeout(done, 350)));
+      assert.equal(dashboard.container.querySelector('input[type="search"]').value, 'toán');
+      await dashboard.visit(-1);
+      assert.equal(dashboard.container.querySelector('input[type="search"]').value, '');
+      assert.equal(listCalls.at(-1).config.params.status, undefined);
+      await dashboard.visit(1);
+      assert.equal(dashboard.container.querySelector('input[type="search"]').value, 'toán');
+      assert.equal(listCalls.at(-1).config.params.status, 'review');
     } finally {
       await dashboard.unmount();
     }

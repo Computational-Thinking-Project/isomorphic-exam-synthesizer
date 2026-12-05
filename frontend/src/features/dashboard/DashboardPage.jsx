@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, FolderOpen, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { bankPath } from '../../sessionPaths.js';
@@ -9,7 +9,22 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
   isCreating = false, total = null, pagination, children, arrival,
   allowRename = false, showCompleted = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore }) {
   const [requestKey, setRequestKey] = useState(0);
+  const [searchInput, setSearchInput] = useState(query);
+  const onQueryChangeRef = useRef(onQueryChange);
+  onQueryChangeRef.current = onQueryChange;
   const [{ status, items, error }, setState] = useState({ status: 'loading', items: [], error: '' });
+
+  useEffect(() => {
+    setSearchInput(query);
+  }, [query]);
+
+  useEffect(() => {
+    if (searchInput === query) return undefined;
+    const timer = setTimeout(() => {
+      onQueryChangeRef.current?.(searchInput);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, query]);
 
   useEffect(() => {
     let active = true;
@@ -50,7 +65,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             <label className="library-search">
               <Search size={17} aria-hidden="true" />
               <input type="search" maxLength={255} aria-label="Tìm đề đang thực hiện" placeholder="Tìm theo tên bộ đề…"
-                value={query} onChange={(event) => onQueryChange?.(event.target.value)} />
+                value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
             </label>
             <label>
               Bước hiện tại

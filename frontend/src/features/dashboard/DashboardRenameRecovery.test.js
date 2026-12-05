@@ -44,6 +44,7 @@ for (const outcome of ['pending', 'lost']) test(`F03: search hide/show preserves
   const button = (name) => container.querySelectorAll('button').find((item) => item.textContent === name);
   async function search(value) {
     await act(async () => props(container.querySelector('input[type="search"]')).onChange({ target: { value } }));
+    await act(async () => new Promise((done) => setTimeout(done, 350)));
   }
   try {
     await act(async () => { root.render(React.createElement(React.StrictMode, null,

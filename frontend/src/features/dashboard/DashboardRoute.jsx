@@ -379,7 +379,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
           else next.delete('q');
           next.delete('page');
           return next;
-        });
+        }, { replace: true });
       }}
       onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
       total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
