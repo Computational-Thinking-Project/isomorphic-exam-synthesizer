@@ -16,7 +16,7 @@ const MIRROR_ROWS = [
   { id: 'q3', tag: 'Câu 3’', meta: 'Δ = 25 > 0', eq: '3x² - 7x + 2 = 0' },
 ];
 
-const LENS_HEIGHT_PCT = 29;
+const LENS_HEIGHT_PCT = 27.5;
 
 function ExamSheetFace({ variant }) {
   const isMirror = variant === 'mirror';
@@ -24,15 +24,11 @@ function ExamSheetFace({ variant }) {
   return (
     <div className={`epa-sheet epa-sheet--${variant}`}>
       <div className="epa-head">
-        <span className={`epa-pill epa-pill--${variant}`}>
-          {isMirror ? 'MÃ 102' : 'ĐỀ GỐC'}
-        </span>
-        <span className="epa-subject">
-          {isMirror ? 'Biến thể đồng cấu' : 'Toán Đại số'}
-        </span>
-        <span className="epa-head-right">
-          {isMirror ? 'Đã duyệt cấu trúc' : '3 câu mẫu'}
-        </span>
+        <div className="epa-dots">
+          <span className="epa-dot epa-dot--1" />
+          <span className="epa-dot epa-dot--2" />
+          <span className="epa-dot epa-dot--3" />
+        </div>
       </div>
       <div className="epa-divider" />
       <div className="epa-rows">
@@ -47,6 +43,57 @@ function ExamSheetFace({ variant }) {
         ))}
       </div>
     </div>
+  );
+}
+
+function PaperClipSvg({ layer }) {
+  const isFront = layer === 'front';
+  return (
+    <svg
+      className={`epa-clip epa-clip--${layer}`}
+      viewBox="0 0 36 72"
+      fill="none"
+      aria-hidden="true"
+    >
+      {isFront ? (
+        <>
+          <path
+            d="M12.5 23 L12.5 46 A5.5 5.5 0 0 0 23.5 46 L23.5 23"
+            stroke="rgba(29, 24, 19, 0.18)"
+            strokeWidth="4"
+            strokeLinecap="round"
+            transform="translate(1.1, 2)"
+          />
+          <path
+            d="M12.5 18 A5.5 5.5 0 0 1 23.5 18 L23.5 46 A5.5 5.5 0 0 1 12.5 46 L12.5 18"
+            stroke="#6C665E"
+            strokeWidth="3.1"
+            strokeLinecap="round"
+          />
+          <path
+            d="M12.5 18 A5.5 5.5 0 0 1 23.5 18 L23.5 46 A5.5 5.5 0 0 1 12.5 46 L12.5 18"
+            stroke="#E2DED5"
+            strokeWidth="1.15"
+            strokeLinecap="round"
+          />
+        </>
+      ) : (
+        <>
+          <path
+            d="M5.5 32 L5.5 17 A12.5 12.5 0 0 1 30.5 17 L30.5 32"
+            stroke="#5C564E"
+            strokeWidth="3.1"
+            strokeLinecap="round"
+          />
+          <path
+            d="M5.5 32 L5.5 17 A12.5 12.5 0 0 1 30.5 17 L30.5 32"
+            stroke="#D2CCC1"
+            strokeWidth="1.1"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -110,14 +157,15 @@ const EntryPaperArtwork = forwardRef(function EntryPaperArtwork(
       };
 
       if (reducedMotion) {
-        applyLens(41.2);
+        applyLens(40.2);
         return;
       }
 
       const isLogin = mode === 'login';
-      const state = { top: isLogin ? 32 : 16.5 };
+      const state = { top: isLogin ? 28 : 11.5 };
       applyLens(state.top);
 
+      const master = gsap.timeline();
       const glint = stage.querySelector('.epa-lens-glint');
       const tl = gsap.timeline({
         repeat: -1,
@@ -125,13 +173,14 @@ const EntryPaperArtwork = forwardRef(function EntryPaperArtwork(
       });
 
       if (isLogin) {
-        tl.to(state, { top: 52, duration: 2.8, ease: 'sine.inOut' })
-          .to(state, { top: 32, duration: 2.8, ease: 'sine.inOut' });
+        tl.to(state, { top: 54, duration: 2.8, ease: 'sine.inOut' })
+          .to(state, { top: 28, duration: 2.8, ease: 'sine.inOut' });
       } else {
-        tl.to(state, { top: 41.2, duration: 1.35, ease: 'power2.inOut' }, '+=0.9')
-          .to(state, { top: 66.2, duration: 1.35, ease: 'power2.inOut' }, '+=1.0')
-          .to(state, { top: 16.5, duration: 1.65, ease: 'power2.inOut' }, '+=1.0');
+        tl.to(state, { top: 40.2, duration: 1.35, ease: 'power2.inOut' }, '+=0.9')
+          .to(state, { top: 68.8, duration: 1.35, ease: 'power2.inOut' }, '+=1.0')
+          .to(state, { top: 11.5, duration: 1.65, ease: 'power2.inOut' }, '+=1.0');
       }
+      master.add(tl, 0);
 
       if (glint) {
         const glintLoop = gsap.timeline({ repeat: -1, yoyo: true });
@@ -140,10 +189,10 @@ const EntryPaperArtwork = forwardRef(function EntryPaperArtwork(
           { xPercent: -24, opacity: 0.32 },
           { xPercent: 28, opacity: 0.78, duration: 3.6, ease: 'sine.inOut' },
         );
-        tl.add(glintLoop, 0);
+        master.add(glintLoop, 0);
       }
 
-      timelineRef.current = tl;
+      timelineRef.current = master;
       syncPlayback();
     },
     {
@@ -163,20 +212,19 @@ const EntryPaperArtwork = forwardRef(function EntryPaperArtwork(
       <div
         ref={stageRef}
         className="epa-stage"
-        style={{ '--lens-top': '41.2%', '--lens-bottom': '29.8%' }}
+        style={{ '--lens-top': '40.2%', '--lens-bottom': '32.3%' }}
       >
         <div className="epa-shadow" />
         <div className="epa-back epa-back--far" />
         <div className="epa-back epa-back--near" />
 
+        <PaperClipSvg layer="back" />
         <ExamSheetFace variant="original" />
         <ExamSheetFace variant="mirror" />
-
-        <div className="epa-lens-frame">
+        <div className="epa-lens-glass">
           <div className="epa-lens-glint" />
-          <div className="epa-lens-scan" />
-          <span className="epa-lens-pill">Gương đồng cấu - Mã 102</span>
         </div>
+        <PaperClipSvg layer="front" />
       </div>
     </div>
   );
