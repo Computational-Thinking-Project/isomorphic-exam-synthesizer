@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, FolderOpen, Plus, Search } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { bankPath } from '../../sessionPaths.js';
 import { listWorkspace } from '../../services/workspaceLists.js';
 import DashboardSessionCard from './DashboardSessionCard.jsx';
@@ -8,22 +8,34 @@ import DashboardSessionCard from './DashboardSessionCard.jsx';
 export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, openingSessionId = null,
   isCreating = false, total = null, pagination, children, arrival,
   allowRename = false, showCompleted = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore }) {
+  const location = useLocation();
   const [requestKey, setRequestKey] = useState(0);
   const [searchInput, setSearchInput] = useState(query);
+  const debounceTimer = useRef(null);
   const onQueryChangeRef = useRef(onQueryChange);
   onQueryChangeRef.current = onQueryChange;
   const [{ status, items, error }, setState] = useState({ status: 'loading', items: [], error: '' });
 
-  useEffect(() => {
-    setSearchInput(query);
-  }, [query]);
+  function cancelPendingSearch() {
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current);
+      debounceTimer.current = null;
+    }
+  }
 
   useEffect(() => {
+    cancelPendingSearch();
+    setSearchInput(query);
+  }, [location.key, location.search, query]);
+
+  useEffect(() => {
+    cancelPendingSearch();
     if (searchInput === query) return undefined;
-    const timer = setTimeout(() => {
+    debounceTimer.current = setTimeout(() => {
+      debounceTimer.current = null;
       onQueryChangeRef.current?.(searchInput);
     }, 300);
-    return () => clearTimeout(timer);
+    return cancelPendingSearch;
   }, [searchInput, query]);
 
   useEffect(() => {
@@ -95,7 +107,12 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             {status === 'success' && items.length > 0 && <ul className="library-folios" aria-label="Danh sách bộ đề"
               style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>
               {items.map((session) => <li key={session.id}><DashboardSessionCard session={session}
-                onOpen={onOpen} onClone={onClone} onDelete={onDelete} deleting={deletingSessionId === session.id}
+                onOpen={onOpen ? (selected, event) => {
+                  cancelPendingSearch();
+                  setSearchInput(query);
+                  return onOpen(selected, event);
+                } : undefined}
+                onClone={onClone} onDelete={onDelete} deleting={deletingSessionId === session.id}
                 openingSessionId={openingSessionId} onRefresh={onRefresh}
                 renameController={allowRename ? renameStore?.entry(session.id) : undefined} /></li>)}
             </ul>}

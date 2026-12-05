@@ -483,4 +483,68 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     }
   });
 
+  it('F144-27: opening a session cancels pending search debounce and does not abort opening', async () => {
+    const dashboard = await mountDashboard(1, undefined, true);
+    try {
+      const baseAdapter = api.defaults.adapter;
+      let openAborted = false;
+      let releaseOpen;
+      const openPending = new Promise((resolve) => { releaseOpen = resolve; });
+      api.defaults.adapter = async (config) => {
+        if (config.url === '/sessions/s-1' && config.method === 'get') {
+          config.signal?.addEventListener('abort', () => { openAborted = true; }, { once: true });
+          await openPending;
+          return { status: 200, headers: {}, config, data: { id: 's-1', title: 'Đề thi số 1', status: 'draft' } };
+        }
+        return baseAdapter(config);
+      };
+
+      const requestsBefore = listCalls.length;
+      const input = dashboard.container.querySelector('input[type="search"]');
+      const inputProps = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+      await act(async () => inputProps.onChange({ target: { value: 'tìm dở' } }));
+      assert.equal(dashboard.container.querySelector('input[type="search"]').value, 'tìm dở');
+
+      await act(async () => {
+        dashboard.container.querySelector('.library-title').click();
+      });
+      assert.equal(dashboard.container.querySelector('input[type="search"]').value, '');
+      await act(async () => new Promise((done) => setTimeout(done, 350)));
+      assert.equal(openAborted, false, 'Cancelled search debounce must not abort opening');
+      assert.equal(listCalls.length, requestsBefore, 'Cancelled debounce must not fire search request');
+      releaseOpen();
+      await act(async () => {});
+    } finally {
+      await dashboard.unmount();
+    }
+  });
+
+  it('F144-28: Back/Forward cancels pending search debounce even when q is unchanged', async () => {
+    const dashboard = await mountDashboard(25, undefined, true, undefined, { initialEntry: '/dashboard?page=1&q=toan' });
+    try {
+      await dashboard.clickNext();
+      assert.equal(listCalls.at(-1).page, 2);
+      assert.equal(listCalls.at(-1).config.params.q, 'toan');
+
+      const requestsBefore = listCalls.length;
+      const input = dashboard.container.querySelector('input[type="search"]');
+      const inputProps = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+      await act(async () => inputProps.onChange({ target: { value: 'lý' } }));
+      assert.equal(dashboard.container.querySelector('input[type="search"]').value, 'lý');
+
+      await dashboard.visit(-1);
+      assert.equal(dashboard.container.querySelector('input[type="search"]').value, 'toan');
+      assert.equal(listCalls.at(-1).page, 1);
+      assert.equal(listCalls.at(-1).config.params.q, 'toan');
+
+      await act(async () => new Promise((done) => setTimeout(done, 350)));
+      assert.equal(listCalls.length, requestsBefore + 1, 'Pending debounce from before Back must not fire');
+      assert.equal(listCalls.at(-1).page, 1);
+      assert.equal(listCalls.at(-1).config.params.q, 'toan');
+      assert.equal(dashboard.container.querySelector('input[type="search"]').value, 'toan');
+    } finally {
+      await dashboard.unmount();
+    }
+  });
+
 });
