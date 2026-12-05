@@ -152,13 +152,10 @@ function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradin
 }
 
 function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, storage, gradingEnabled, exportEnabled, bankSearch }) {
-  const [name, setName] = useState(detail.display_name);
-  const [tags, setTags] = useState(detail.tags);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const signingOut = useAuthStore((state) => state.signOutStatus === 'pending');
   const [reuseNeedsRead, setReuseNeedsRead] = useState(false);
-  const [uncertain, setUncertain] = useState(false);
   const alive = useRef(true);
   const heading = useRef(null);
   const inFlight = useRef(false);
@@ -184,17 +181,16 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
     request.current = null;
     inFlight.current = false;
     setBusy(false);
-    if (active.kind === 'metadata') setUncertain(true);
-    if (active.kind === 'reuse') setReuseNeedsRead(true);
+    setReuseNeedsRead(true);
   }), []);
 
-  async function act(kind, task) {
+  async function act(task) {
     if (isSignOutPending() || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError('');
     const controller = new AbortController();
-    const active = { controller, kind };
+    const active = { controller };
     request.current = active;
     const { signal } = controller;
     const canApply = () => alive.current && !signal.aborted && !isSignOutPending();
@@ -224,23 +220,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
     <p>{new Date(detail.created_at).toLocaleString('vi-VN')}</p>
     <dl className="grid grid-cols-2 gap-2">{Object.entries(detail.metadata).map(([key, value]) =>
       <div key={key} className="break-words"><dt>{metadataLabels[key] ?? key}</dt><dd>{value ?? 'Chưa có thông tin'}</dd></div>)}</dl>
-    <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(event) => { event.preventDefault(); if (uncertain) return;
-      act('metadata', async (signal, canApply) => {
-        const patch = {};
-        if (name !== detail.display_name) patch.display_name = name;
-        const updatedTags = cleanTags(tags);
-        if (JSON.stringify(updatedTags) !== JSON.stringify(detail.tags)) patch.tags = updatedTags;
-        if (Object.keys(patch).length === 0) return;
-        try { await client.patch(detail.bank_item_id, patch, { signal }); }
-        catch (cause) { if (canApply()) setUncertain(true); throw cause; }
-        if (canApply()) reload();
-      });
-    }}>
-      <label className="flex-1">Tên quản lý<input className={inputClass} required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} disabled={signingOut || busy || uncertain} /></label>
-      <TagFields label="Tags bộ đề" values={tags} onChange={setTags} disabled={signingOut || busy || uncertain} />
-      <button className={buttonClass} disabled={signingOut || busy || uncertain}>Lưu tên/tag</button>
-    </form>
-    {uncertain && <p role="alert">Cần tải lại để xác minh tên/tag đã lưu trước khi sửa tiếp. <button className={buttonClass} onClick={reload}>Đọc lại bộ đề</button></p>}
+    {detail.tags.length > 0 && <p>Tags: {detail.tags.join(', ')}</p>}
     <h3 className="text-xl font-bold">Các lượt đã lưu</h3>
     {rounds.map(({ session_id: sessionId, round_number: number, created_at: created, versions }) => {
       const firstVersion = detail.versions.find((version) => version.session_id === sessionId);
@@ -283,7 +263,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
     {savedAttempt.error && <p role="alert">Không đọc được yêu cầu tái sử dụng đề đã lưu. Hãy kiểm tra Tổng quan trước khi tiếp tục; chưa gửi yêu cầu mới.</p>}
     <button className={buttonClass} disabled={signingOut || busy || reuseNeedsRead || (!chosen && !reuseAttempt.current) || savedAttempt.error} onClick={() => {
       if (reuseNeedsRead) return;
-      void act('reuse', async (signal, canApply) => {
+      void act(async (signal, canApply) => {
         // Keep this key and body after an uncertain outcome. Explicit retry replays the same receipt.
         reuseAttempt.current ??= { key: makeKey(), sourceSessionId: chosen.session_id, body: {
           source_type: source === 'original' ? 'original' : 'version',

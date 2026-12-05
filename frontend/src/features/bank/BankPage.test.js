@@ -105,34 +105,23 @@ test('StrictMode reuse loss then detail reload retains key/body and navigates on
   } catch (error) { try { await view.close(); } catch { /* already unmounted */ } throw error; }
 });
 
-test('tag edits and filters preserve comma-containing array elements; rename stays sparse', async () => {
-  const patches = [], filters = [];
+test('Bank displays saved metadata read-only and keeps comma-containing search tags', async () => {
+  const filters = [];
   const client = { ...defaults(), detail: async () => ({ ...detail, tags: ['Đề, HSG', 'Khác'] }),
     list: async (value) => { filters.push(value); return { page: 1, page_size: 20, total: 0, items: [] }; },
-    patch: async (_id, value) => { patches.push(value); } };
+    patch: async () => assert.fail('Locked bank item must not be edited') };
   const view = await mount(client);
-  const change = (input, value) => act(async () => {
-    input.value = value;
-    const props = Object.keys(input).find((key) => key.startsWith('__reactProps$'));
-    input[props].onChange({ target: input });
-  });
-  const submit = (form) => act(async () => form.dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
   try {
-    const editor = view.container.querySelectorAll('form').at(-1);
-    await change(editor.querySelector('input'), 'Tên mới');
-    await submit(editor);
-    assert.deepEqual(patches[0], { display_name: 'Tên mới' });
-    await click(button(view.container, 'Thêm tags bộ đề'));
-    await change(view.container.querySelector('[aria-label="Tags bộ đề 3"]'), 'Lớp 12');
-    await submit(view.container.querySelectorAll('form').at(-1));
-    assert.deepEqual(patches[1].tags, ['Đề, HSG', 'Khác', 'Lớp 12']);
-    await click(view.container.querySelector('[aria-label="Xóa Tags bộ đề 2"]'));
-    await submit(view.container.querySelectorAll('form').at(-1));
-    assert.deepEqual(patches[2].tags, ['Đề, HSG']);
+    assert.match(view.container.textContent, /Tags: Đề, HSG, Khác/);
+    assert.equal(view.container.querySelector('form'), null);
+    assert.equal(button(view.container, 'Lưu tên/tag'), undefined);
     await click(back(view.container));
     await click(button(view.container, 'Thêm tags lọc'));
-    await change(view.container.querySelector('[aria-label="Tags lọc 1"]'), 'A,B');
-    await submit(view.container.querySelector('form'));
+    const input = view.container.querySelector('[aria-label="Tags lọc 1"]');
+    const props = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+    await act(async () => props.onChange({ target: { value: 'A,B' } }));
+    await act(async () => view.container.querySelector('form')
+      .dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
     assert.deepEqual(filters.at(-1).tags, ['A,B']);
   } finally { await view.close(); }
 });
@@ -206,7 +195,7 @@ test('cancelled detail read cannot replace a newly selected bank', async () => {
     assert.match(view.container.textContent, /Bộ khác/);
   } finally { await view.close(); }
 });
-test('switching banks never initializes the new editor with the previous name or tags', async () => {
+test('switching banks displays only the selected locked record name and tags', async () => {
   const client = { ...defaults(), list: async () => ({ page: 1, page_size: 20, total: 1,
     items: [{ ...detail, bank_item_id: other, display_name: 'Tên bộ thứ hai', version_count: 1 }] }),
   detail: async (id) => id === bank ? { ...detail, tags: ['A,B'] }
@@ -215,9 +204,9 @@ test('switching banks never initializes the new editor with the previous name or
   try {
     await click(back(view.container));
     await click(button(view.container, 'Tên bộ thứ hai'));
-    const inputs = view.container.querySelectorAll('input');
-    assert.equal(inputs.at(-2).value, 'Tên bộ thứ hai');
-    assert.equal(inputs.at(-1).value, 'Chỉ bộ hai');
+    assert.match(view.container.textContent, /Tên bộ thứ hai/);
+    assert.match(view.container.textContent, /Tags: Chỉ bộ hai/);
+    assert.doesNotMatch(view.container.textContent, /A,B/);
   } finally { await view.close(); }
 });
 test('reuse request storage is isolated by account and malformed state fails closed', () => {

@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { AlertCircle, FolderOpen, Plus, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { bankPath } from '../../sessionPaths.js';
+import { listWorkspace } from '../../services/workspaceLists.js';
 import DashboardSessionCard from './DashboardSessionCard.jsx';
-import { DRAFTS_ROUTE } from '../../sessionPaths.js';
-
-const draftTabs = [['all', 'Tất cả'], ['source', 'Nhập đề gốc'], ['generation', 'Cấu hình và sinh đề'],
-  ['review', 'Kiểm duyệt'], ['finalize', 'Rà soát và phê duyệt']];
-const recentTabs = [['updated', 'Mới chỉnh sửa'], ['created', 'Mới tạo']];
 
 export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, openingSessionId = null,
-  isCreating = false, activeTab = 'all', onTabChange, total = null, pagination, children, arrival,
-  drafts = false, draftsOnly = false, query = '', onQueryChange, onRefresh, renameStore }) {
+  isCreating = false, total = null, pagination, children, arrival,
+  allowRename = false, showCompleted = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore }) {
   const [requestKey, setRequestKey] = useState(0);
   const [{ status, items, error }, setState] = useState({ status: 'loading', items: [], error: '' });
 
@@ -33,39 +30,42 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
   }, [loadSessions, requestKey]);
 
   const search = query.trim();
-  const filtered = drafts && (search || activeTab !== 'all');
-  const emptyTitle = filtered ? 'Không có kết quả phù hợp'
-    : drafts ? 'Chưa có đề đang thực hiện' : 'Chưa có đề nào';
+  const emptyTitle = search || statusFilter ? 'Không có kết quả phù hợp' : 'Chưa có đề đang thực hiện';
 
   return (
     <section className="atelier-library" aria-labelledby="library-heading">
       <div className="library-layout">
         <div className="library-column" data-library-column>
           <div className="library-controls" data-library-controls>
-            <h1 id="library-heading" tabIndex={-1}>{drafts ? 'Đề đang thực hiện' : 'Tổng quan'}</h1>
+            <h1 id="library-heading" tabIndex={-1}>Tổng quan</h1>
             <button type="button" className="library-primary library-create" disabled={!onCreate || isCreating} onClick={onCreate}>
               <Plus size={18} aria-hidden="true" /><span>Tạo bộ đề mới</span>
             </button>
-            {!drafts && <Link to={DRAFTS_ROUTE} className="library-secondary">Xem toàn bộ đề đang thực hiện</Link>}
           </div>
           <div className="library-paper-anchor" aria-hidden="true" />
         </div>
         <div className="library-list" data-library-list>
+          <h2 className="library-section-title">Đề đang thực hiện</h2>
           <div className="library-toolbar">
-            {!drafts && <h2>Đề gần đây</h2>}
-            {drafts && <label className="library-search">
+            <label className="library-search">
               <Search size={17} aria-hidden="true" />
-              <input type="search" maxLength={255} aria-label="Tìm đề đang thực hiện" placeholder="Tìm đề đang thực hiện…"
+              <input type="search" maxLength={255} aria-label="Tìm đề đang thực hiện" placeholder="Tìm theo tên bộ đề…"
                 value={query} onChange={(event) => onQueryChange?.(event.target.value)} />
-            </label>}
-            <div className="library-tabs" role="group" aria-label={drafts ? 'Lọc trạng thái' : 'Sắp xếp đề gần đây'}>
-              {(drafts ? draftTabs : recentTabs).map(([id, label]) => <button key={id} type="button" aria-pressed={activeTab === id}
-                onClick={() => onTabChange?.(id)}>{label}</button>)}
-            </div>
+            </label>
+            <label>
+              Bước hiện tại
+              <select value={statusFilter} onChange={(event) => onStatusChange?.(event.target.value)}>
+                <option value="">Tất cả các bước</option>
+                <option value="source">Nhập đề gốc</option>
+                <option value="generation">Cấu hình và sinh đề</option>
+                <option value="review">Kiểm duyệt</option>
+                <option value="finalize">Rà soát và phê duyệt</option>
+              </select>
+            </label>
           </div>
           <p className="library-count" role="status">{status === 'loading' ? 'Đang tải danh sách đề…'
             : status === 'error' ? 'Chưa tải được danh sách'
-              : `${total ?? items.length} ${drafts ? 'lượt' : 'đề'}`}</p>
+              : `${total ?? items.length} bộ đề`}</p>
           {children}
           <div className="library-results" aria-label="Danh sách lượt tạo đề" aria-busy={status === 'loading'}>
             {status === 'loading' && <div className="library-state" aria-hidden="true"><span className="library-loading-line" /></div>}
@@ -76,20 +76,54 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             {status === 'success' && items.length === 0 && <div className="library-state" role="status">
               <FolderOpen size={32} aria-hidden="true" /><h2>{emptyTitle}</h2>
               {search && <button type="button" className="library-secondary" onClick={() => onQueryChange?.('')}>Xóa tìm kiếm</button>}
-              {drafts && activeTab !== 'all' && <button type="button" className="library-secondary" onClick={() => onTabChange?.('all')}>Bỏ bộ lọc</button>}
             </div>}
             {status === 'success' && items.length > 0 && <ul className="library-folios" aria-label="Danh sách bộ đề"
               style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>
               {items.map((session) => <li key={session.id}><DashboardSessionCard session={session}
-                sort={activeTab}
                 onOpen={onOpen} onClone={onClone} onDelete={onDelete} deleting={deletingSessionId === session.id}
-                openingSessionId={openingSessionId} draftsOnly={draftsOnly} onRefresh={onRefresh}
-                renameController={draftsOnly ? renameStore?.entry(session.id) : undefined} /></li>)}
+                openingSessionId={openingSessionId} onRefresh={onRefresh}
+                renameController={allowRename ? renameStore?.entry(session.id) : undefined} /></li>)}
             </ul>}
           </div>
           {pagination}
+          {showCompleted && <RecentCompleted />}
         </div>
       </div>
     </section>
   );
+}
+
+function RecentCompleted() {
+  const [attempt, setAttempt] = useState(0);
+  const [{ status, items }, setState] = useState({ status: 'loading', items: [] });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listWorkspace('recent', { sort: 'updated', status: 'completed', signal: controller.signal })
+      .then(({ items: nextItems }) => {
+        if (!controller.signal.aborted) setState({ status: 'success', items: nextItems });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState({ status: 'error', items: [] });
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
+  return <section className="library-completed" aria-labelledby="completed-heading">
+    <h2 id="completed-heading" className="library-section-title">Đề đã hoàn thành gần đây</h2>
+    {status === 'loading' && <p role="status">Đang tải đề đã hoàn thành…</p>}
+    {status === 'error' && <div className="library-state" role="alert">
+      <p>Không tải được đề đã hoàn thành.</p>
+      <button type="button" className="library-secondary" onClick={() => {
+        setState({ status: 'loading', items: [] });
+        setAttempt((value) => value + 1);
+      }}>Tải lại đề đã hoàn thành</button>
+    </div>}
+    {status === 'success' && items.length === 0 && <p role="status">Chưa có bộ đề đã hoàn thành.</p>}
+    {items.length > 0 && <ul className="library-folios">
+      {items.map(({ bank_item_id: id, display_name: name }) => <li className="library-folio" key={id}>
+        <Link to={bankPath(id)} className="library-title">{name}</Link>
+      </li>)}
+    </ul>}
+  </section>;
 }

@@ -10,14 +10,12 @@ const labels = {
   partial_generated: 'Bước 3/4 · Kiểm duyệt · Sinh đề chưa đầy đủ',
   generated: 'Bước 3/4 · Kiểm duyệt',
   reviewed: 'Bước 4/4 · Rà soát và phê duyệt',
-  approved: 'Đã phê duyệt',
-  exported: 'Đã xuất tài liệu',
 };
 
-function formatCreatedAt(value) {
-  if (!value) return 'Chưa có ngày tạo';
+function formatUpdatedAt(value) {
+  if (!value) return 'Chưa có thời gian cập nhật';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Chưa có ngày tạo' : date.toLocaleDateString('vi-VN');
+  return Number.isNaN(date.getTime()) ? 'Chưa có thời gian cập nhật' : date.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 }
 
 const idleRename = { phase: 'idle' };
@@ -28,29 +26,26 @@ export function canDeleteSession(session) {
   return !['approved', 'exported'].includes(session.status) && !session.approved_at;
 }
 
-export default function DashboardSessionCard({ session, onOpen, onClone, onDelete, deleting, openingSessionId = null, draftsOnly = false, onRefresh, renameController, sort }) {
+export default function DashboardSessionCard({ session, onOpen, onClone, onDelete, deleting, openingSessionId = null, onRefresh, renameController }) {
   const name = session.display_name ?? session.title;
-  const isReadOnly = ['approved', 'exported'].includes(session.status);
   const isOpening = openingSessionId === session.id;
   const rename = useSyncExternalStore(renameController?.subscribe ?? noopSubscribe, renameController?.getSnapshot ?? getIdleRename);
   const label = session.status === 'blueprinted' ? labels[session.source_ready ? 'configured' : 'draft']
     : Object.hasOwn(labels, session.status) ? labels[session.status] : 'Chưa xác định';
-  const action = isReadOnly ? 'Mở bộ đề' : ['partial_generated', 'generated'].includes(session.status) ? 'Tiếp tục duyệt' : 'Tiếp tục';
-  const date = sort === 'updated' ? session.updated_at : session.created_at;
+  const date = session.updated_at;
   return <article className="library-folio" data-status={session.status}>
     <div className="library-folio-copy">
       <h2><button type="button" className="library-title" title={name || 'Đề chưa đặt tên'}
         disabled={!onOpen || deleting || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>{name || 'Đề chưa đặt tên'}</button></h2>
-      {draftsOnly && <fieldset disabled={deleting}><DraftNameEditor session={session} onRefresh={onRefresh} controller={renameController} /></fieldset>}
+      {renameController && <fieldset disabled={deleting}><DraftNameEditor session={session} onRefresh={onRefresh} controller={renameController} /></fieldset>}
       <div className="library-metadata">
         <span className="library-status"><span aria-hidden="true" />{label}</span>
-        <time dateTime={date}>{formatCreatedAt(date)}</time>
-        {isReadOnly && <span>Chỉ xem</span>}
+        <time dateTime={date}>{formatUpdatedAt(date)}</time>
       </div>
     </div>
     <div className="library-row-actions">
       <button type="button" className="library-open" disabled={!onOpen || deleting || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>
-        {isOpening ? <><Loader2 size={15} aria-hidden="true" /><span>Đang mở…</span></> : <><span>{action}</span><ArrowRight size={15} aria-hidden="true" /></>}
+        {isOpening ? <><Loader2 size={15} aria-hidden="true" /><span>Đang mở…</span></> : <><span>Tiếp tục</span><ArrowRight size={15} aria-hidden="true" /></>}
       </button>
       {onClone && <button type="button" className="library-copy" aria-label={`Nhân bản ${session.title || 'đề chưa đặt tên'}`} title="Nhân bản phiên này"
         disabled={deleting} onClick={() => onClone(session)}><Copy size={16} aria-hidden="true" /></button>}

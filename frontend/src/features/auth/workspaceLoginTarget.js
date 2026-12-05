@@ -1,4 +1,4 @@
-import { BANK_ROUTE, DRAFTS_ROUTE, GRADING_INDEX_ROUTE, bankPath } from '../../sessionPaths.js';
+import { BANK_ROUTE, LEGACY_DRAFT_ROUTES, legacyDraftDestination, GRADING_INDEX_ROUTE, bankPath } from '../../sessionPaths.js';
 
 const storageKey = 'exam-mirror:workspace-login-target';
 
@@ -11,7 +11,8 @@ export function workspaceLoginTarget(value, { bankEnabled, gradingEnabled }) {
   }
   if (bankEnabled && /^\/bank\/[\w-]+$/.test(path)) return value;
   if (gradingEnabled && (path === GRADING_INDEX_ROUTE || /^\/session\/[\w-]+\/grading$/.test(path))) return value;
-  if (['/dashboard', DRAFTS_ROUTE, '/statistics', '/settings'].includes(path)) return value;
+  if (LEGACY_DRAFT_ROUTES.includes(path)) return legacyDraftDestination(query);
+  if (['/dashboard', '/statistics', '/settings'].includes(path)) return value;
   if (/^\/session\/[\w-]+\/(stage1|stage2|stage3(?:\/preview)?|export)$/.test(path)) return path;
   return null;
 }

@@ -12,7 +12,7 @@ document.body = document.createElement('body');
 document.getElementById = (id) => document.body.querySelector(`#${id}`);
 
 const { createRoot } = await import('react-dom/client');
-const { MemoryRouter } = await import('react-router-dom');
+const { MemoryRouter, useNavigate } = await import('react-router-dom');
 register('../../test-loader.mjs', import.meta.url);
 register('../../services/test-support/auth-loader.js', import.meta.url);
 
@@ -52,17 +52,20 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
   });
 
   async function mountDashboard(totalItems = 25, loadResponse, bankEnabled = false, mutate, {
-    drafts = true,
-    initialEntry = drafts ? '/dashboard/drafts' : '/dashboard',
+    initialEntry = '/dashboard', loadRecent,
   } = {}) {
     const container = document.createElement('div');
     const root = createRoot(container);
 
     api.defaults.adapter = async (config) => {
       if (mutate && (config.method === 'delete' || config.url !== '/sessions/workspace-list')) return mutate(config);
+      if (config.params?.view === 'recent') {
+        if (loadRecent) return loadRecent(config);
+        return { status: 200, headers: {}, config, data: { items: [], total: 0, page: 1, page_size: 10 } };
+      }
       if (config.url?.includes('/sessions') && config.method === 'get') {
         const page = config.params?.page || 1;
-        const pageSize = config.params?.view === 'recent' ? 10 : (config.params?.page_size || 20);
+        const pageSize = config.params?.page_size || 20;
         listCalls.push({ page, pageSize, config });
 
         if (loadResponse) return loadResponse(config);
@@ -88,12 +91,15 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       return { status: 200, data: {}, headers: {}, config };
     };
 
+    let navigate;
+    function Navigator() { navigate = useNavigate(); return null; }
     await act(async () => {
       root.render(
         React.createElement(
           MemoryRouter,
           { initialEntries: [initialEntry] },
-          React.createElement(DashboardRoute, { bankEnabled, drafts }),
+          React.createElement(DashboardRoute, { bankEnabled }),
+          React.createElement(Navigator),
         ),
       );
       // Wait for initial session loading
@@ -156,6 +162,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       container,
       root,
       getPaginationElements,
+      visit: (delta) => act(async () => navigate(delta)),
       clickNext,
       clickPrev,
       unmount,
@@ -231,7 +238,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
         (element) => /Tạo bộ đề/.test(element.textContent),
       );
       assert.equal(createButtons.length, 1);
-      assert.equal(dashboard.container.querySelector('select'), null);
+      assert.ok(dashboard.container.querySelector('select'));
       assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm đề đang thực hiện');
       await dashboard.unmount();
     }
@@ -363,100 +370,74 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     }
   });
 
-  it('Duy F128-01: selecting the active tab preserves page-one totals and can still navigate', async () => {
-    for (const label of ['Tất cả', 'Rà soát và phê duyệt']) {
-      const dashboard = await mountDashboard(25);
-      try {
-        const selectTab = () => dashboard.container.querySelectorAll('button').find(button => button.textContent === label).click();
-        if (label !== 'Tất cả') await act(async () => selectTab());
-        const requests = listCalls.length;
-        await act(async () => selectTab());
-        assert.equal(listCalls.length, requests, 'Reselecting page one is a no-op');
-        assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 2/);
-        assert.match(dashboard.getPaginationElements().pageInfoText, /Tổng 25 phiên/);
-        await dashboard.clickNext();
-        assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 2 \/ 2/);
-        await act(async () => selectTab());
-        assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 2/);
-        assert.equal(listCalls.at(-1).page, 1);
-      } finally {
-        await dashboard.unmount();
-      }
-    }
-  });
-
-  it('A late response for a previous tab cannot replace the current filtered list', async () => {
+  it('A late response for the old query cannot replace the current search results', async () => {
     let release;
     const late = new Promise((resolve) => { release = resolve; });
     const reply = (config, title) => ({ config, status: 200, headers: {},
       data: { items: [createSampleSession(title, title)], total: 1, page: 1, page_size: 20 } });
-    const dashboard = await mountDashboard(1, async (config) => config.params.status
-      ? reply(config, 'Bộ đã chốt') : (await late, reply(config, 'Danh sách cũ')));
-    const tab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Rà soát và phê duyệt');
-    await act(async () => { tab.click(); await new Promise((resolve) => setTimeout(resolve, 60)); });
-    assert.match(dashboard.container.textContent, /Bộ đã chốt/);
-    await act(async () => release());
-    assert.doesNotMatch(dashboard.container.textContent, /Danh sách cũ/);
-    await dashboard.unmount();
-  });
-
-  it('F02: Tổng quan không render phân trang và chỉ hiển thị tối đa 10 mục khi tổng số đề vượt quá 10', async () => {
-    const dashboard = await mountDashboard(15, (config) => ({
-      status: 200,
-      headers: {},
-      config,
-      data: {
-        items: Array.from({ length: 12 }, (_, index) =>
-          createSampleSession(`recent-${index + 1}`, `Đề gần đây ${index + 1}`)),
-        total: 15,
-        page: 1,
-        page_size: 10,
-      },
-    }), true, undefined, { drafts: false, initialEntry: '/dashboard?page=2' });
+    const dashboard = await mountDashboard(1, async (config) => config.params.q
+      ? reply(config, 'Bộ đang soạn') : (await late, reply(config, 'Danh sách cũ')));
     try {
-      assert.equal(listCalls[0].config.params.view, 'recent');
-      assert.equal(listCalls[0].page, 1);
-      assert.equal(dashboard.getPaginationElements().nav, null);
-      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 10);
-      assert.match(dashboard.container.textContent, /10 đề/);
+      const input = dashboard.container.querySelector('input[type="search"]');
+      const props = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+      await act(async () => props.onChange({ target: { value: 'bo dang soan' } }));
+      assert.match(dashboard.container.textContent, /Bộ đang soạn/);
+      await act(async () => release());
+      assert.doesNotMatch(dashboard.container.textContent, /Danh sách cũ/);
     } finally {
       await dashboard.unmount();
     }
   });
 
-  it('F02: Chuyển chế độ sắp xếp trên Tổng quan cập nhật đúng danh sách và giữ nguyên ẩn phân trang', async () => {
-    const dashboard = await mountDashboard(15, (config) => {
-      const sort = config.params.sort;
-      const prefix = sort === 'created' ? 'Mới tạo' : 'Mới sửa';
-      return {
-        status: 200,
-        headers: {},
-        config,
-        data: {
-          items: Array.from({ length: 10 }, (_, index) =>
-            createSampleSession(`${sort}-${index + 1}`, `${prefix} ${index + 1}`)),
-          total: 15,
-          page: 1,
-          page_size: 10,
-        },
-      };
-    }, true, undefined, { drafts: false, initialEntry: '/dashboard' });
+  it('Tổng quan requests only drafts in updated order and honors a page bookmark', async () => {
+    const dashboard = await mountDashboard(25, undefined, true, undefined, { initialEntry: '/dashboard?page=2' });
     try {
+      assert.equal(listCalls.at(-1).config.params.view, 'drafts');
       assert.equal(listCalls.at(-1).config.params.sort, 'updated');
-      assert.match(dashboard.container.textContent, /Mới sửa 1/);
-      assert.equal(dashboard.getPaginationElements().nav, null);
-
-      const createdTab = dashboard.container.querySelectorAll('button').find((button) => button.textContent === 'Mới tạo');
-      await act(async () => {
-        createdTab.click();
-        await new Promise((resolve) => setTimeout(resolve, 60));
-      });
-      assert.equal(listCalls.at(-1).config.params.sort, 'created');
-      assert.match(dashboard.container.textContent, /Mới tạo 1/);
-      assert.doesNotMatch(dashboard.container.textContent, /Mới sửa 1/);
-      assert.equal(dashboard.getPaginationElements().nav, null);
+      assert.equal(listCalls.at(-1).page, 2);
+      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 5);
+      assert.doesNotMatch(dashboard.container.textContent, /Mới chỉnh sửa|Mới tạo/);
     } finally {
       await dashboard.unmount();
     }
   });
+  it('keeps draft browsing available when recent fails and retries only recent', async () => {
+    let attempts = 0;
+    const dashboard = await mountDashboard(25, undefined, true, undefined, {
+      initialEntry: '/dashboard?page=2&q=de',
+      loadRecent(config) {
+        assert.equal(config.params.status, 'completed');
+        assert.equal(config.params.sort, 'updated');
+        if (++attempts === 1) throw new Error('recent offline');
+        return { status: 200, headers: {}, config, data: {
+          items: [{ bank_item_id: 'bank-completed', display_name: 'Bộ vừa khóa' }], total: 1, page: 1, page_size: 10,
+        } };
+      },
+    });
+    try {
+      assert.match(dashboard.container.textContent, /Không tải được đề đã hoàn thành/);
+      assert.match(dashboard.container.textContent, /Đề thi số 21/);
+      const draftRequests = listCalls.length;
+      await act(async () => dashboard.container.querySelectorAll('button')
+        .find((button) => button.textContent === 'Tải lại đề đã hoàn thành').click());
+      assert.equal(listCalls.length, draftRequests);
+      assert.equal(dashboard.container.querySelector('a[href="/bank/bank-completed"]').textContent, 'Bộ vừa khóa');
+      const select = dashboard.container.querySelector('select');
+      const props = select[Object.keys(select).find((key) => key.startsWith('__reactProps$'))];
+      await act(async () => props.onChange({ target: { value: 'review' } }));
+      assert.equal(listCalls.at(-1).config.params.status, 'review');
+      assert.equal(listCalls.at(-1).config.params.q, 'de');
+      assert.equal(listCalls.at(-1).page, 1);
+      await dashboard.visit(-1);
+      assert.equal(listCalls.at(-1).page, 2);
+      assert.equal(listCalls.at(-1).config.params.status, undefined);
+      await dashboard.visit(1);
+      assert.equal(listCalls.at(-1).page, 1);
+      assert.equal(listCalls.at(-1).config.params.status, 'review');
+
+    } finally {
+      await dashboard.unmount();
+    }
+  });
+
 });

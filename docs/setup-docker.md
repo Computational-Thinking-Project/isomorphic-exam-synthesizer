@@ -289,7 +289,7 @@ Both Compose modes and host `npm run dev` builds use the root `.env` defaults
 for integrated Exam Mirror features. By default in `.env.example`, `docker-compose*.yml`,
 `frontend/Dockerfile`, and `backend/app/core/config.py`, the integrated EXT features are
 enabled (`true`), except `VITE_EXT03_ANSWER_KEY_API_ENABLED=false`. Ensure DB migrations
-(`030`–`036`, including `033`–`036`) and the Private Export Storage bucket
+(`030`–`037`, including `033`–`037`) and the Private Export Storage bucket
 (`exam-export-bundles`) are ready on Supabase before running or deploying against a live
 environment. If updating an existing `.env`, keep its credentials and copy the needed
 settings from `.env.example` by hand:
@@ -297,7 +297,7 @@ settings from `.env.example` by hand:
 | Setting | Effect |
 | --- | --- |
 | `LAZY_GENERATION_ENABLED` | Enables lazy generation window and concurrent early review (needs migrations `033`, `034`) |
-| `EXT04_REHEARSAL_ENABLED` | Enables EXT-04 Bank, Finalize, and workspace read models in backend (needs migrations `030`, `031`, `036`) |
+| `EXT04_REHEARSAL_ENABLED` | Enables EXT-04 Bank, Finalize, and workspace read models in backend (needs migrations `030`, `031`, `036` and `037` for the consolidated Dashboard) |
 | `PRIVATE_EXPORT_ENABLED` | Enables Private Export (`VITE_PRIVATE_EXPORT_ENABLED` in frontend) |
 | `EXT03_CONFIGURED_EXPORT_ENABLED` | Enables configured G5 export with Private Export (needs migration `035`; `VITE_EXT03_CONFIGURED_EXPORT_ENABLED` in frontend) |
 | `EXT03_OMR_EXPORT_ENABLED` | Enables OMR sheet export when Private Export and configured export are enabled (`VITE_EXT03_OMR_EXPORT_ENABLED` in frontend) |

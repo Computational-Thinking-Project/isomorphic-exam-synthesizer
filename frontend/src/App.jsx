@@ -29,7 +29,8 @@ import {
   GRADING_INDEX_ROUTE,
   BANK_ROUTE,
   BANK_DETAIL_ROUTE,
-  DRAFTS_ROUTE,
+  LEGACY_DRAFT_ROUTES,
+  legacyDraftDestination,
 } from './sessionPaths.js';
 import Stage3ReviewPage from './features/stage3-review/Stage3ReviewPage.jsx';
 import Stage3PreviewPage from './features/stage3-preview/Stage3PreviewPage.jsx';
@@ -61,8 +62,8 @@ export function AppRoutes({
 }
 
 function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
-  const path = useLocation().pathname;
-  const isLibrary = path === '/dashboard' || path === DRAFTS_ROUTE;
+  const { pathname: path, search } = useLocation();
+  const isLibrary = path === '/dashboard';
   const isEntry = ['/', '/login'].includes(path)
     || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
   const [authMessage, setAuthMessage] = useState(null);
@@ -195,7 +196,8 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
           <Route element={<ProtectedRoute profileState={profileState} />}>
             <Route element={<ApplicationShell bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />}>
               <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} />} />
-              <Route path={DRAFTS_ROUTE} element={<DashboardRoute drafts bankEnabled={bankEnabled} />} />
+              {LEGACY_DRAFT_ROUTES.map((path) => <Route key={path} path={path}
+                element={<Navigate to={legacyDraftDestination(search)} replace />} />)}
             </Route>
             <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
             <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />

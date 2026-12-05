@@ -242,7 +242,7 @@ def workspace_list(
     view: Literal["recent", "drafts", "grading", "round"],
     sort: Literal["updated", "created"] = "created",
     q: str | None = Query(None, max_length=255),
-    status: Literal["source", "generation", "review", "finalize", "approved", "exported"] | None = None,
+    status: Literal["source", "generation", "review", "finalize", "approved", "exported", "completed"] | None = None,
     page: int = Query(1, ge=1, le=1_000_000),
     page_size: int = Query(20, ge=1, le=100),
     session_id: UUID | None = None,
@@ -254,7 +254,7 @@ def workspace_list(
     if view == "grading" and status in {"approved", "exported"}:
         statuses = [status]
     return exam_bank_rpc(db, "workspace_exam_list", {
-        "p_view": view,
+        "p_view": "recent_completed" if view == "recent" and status == "completed" else view,
         "p_bank": settings.EXT04_REHEARSAL_ENABLED,
         "p_sort": sort,
         "p_query": (q.strip() or None) if q else None,

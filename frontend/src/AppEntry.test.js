@@ -41,7 +41,7 @@ beforeEach(() => {
   };
   auth.signInWithOAuth = async () => { oauthCalls += 1; return { error: null }; };
   api.defaults.adapter = async (config) => {
-    requests.push({ url: config.url, method: config.method });
+    requests.push({ url: config.url, method: config.method, params: config.params });
     const data = config.url === '/users/me' ? await readProfile() : { items: [], total: 0, page: 1, page_size: 20 };
     return { config, data, status: 200, headers: {} };
   };
@@ -95,23 +95,24 @@ test('legacy Bank links stay on Dashboard when Bank is disabled', async (t) => {
   assert.equal(requests.some(({ url }) => url === '/exam-bank'), false);
 });
 
-test('Tổng quan links to the full drafts list', async (t) => {
+test('Tổng quan is the dedicated draft workspace', async (t) => {
   readSession = async () => ({ data: { session }, error: null });
   const container = await mount(t, '/dashboard', false, { bankEnabled: true });
   assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
-  assert.ok(container.querySelector('a[href="/dashboard/drafts"]'));
-  assert.match(container.textContent, /Mới chỉnh sửa.*Mới tạo/);
+  assert.equal(container.querySelector('a[href="/dashboard/drafts"]'), null);
+  assert.ok(container.querySelector('input[type="search"]'));
+  assert.ok(requests.some(({ params }) => params?.view === 'drafts' && params.sort === 'updated'));
+  assert.doesNotMatch(container.textContent, /Mới chỉnh sửa|Mới tạo|Xem toàn bộ đề/);
 });
 
-test('Drafts restores its search context after signing in', async (t) => {
-  const drafts = '/dashboard/drafts?status=review&page=2';
-  const guest = await mount(t, drafts);
+test('Old draft bookmarks preserve allowed list state through login and redirect', async (t) => {
+  const guest = await mount(t, '/drafts?status=review&page=2&q=de&sort=created');
   assert.equal(guest.querySelector('output').textContent, '/login');
   readSession = async () => ({ data: { session }, error: null });
   await act(async () => listener('SIGNED_IN', session));
-  assert.equal(guest.querySelector('output').textContent, drafts);
-  assert.equal(guest.querySelector('h1').textContent, 'Đề đang thực hiện');
-  assert.equal(guest.querySelector('[aria-current="page"]').textContent, 'Đề đang thực hiện');
+  assert.equal(guest.querySelector('output').textContent, '/dashboard?q=de&status=review&page=2');
+  assert.equal(guest.querySelector('h1').textContent, 'Tổng quan');
+  assert.equal(guest.querySelector('[aria-current="page"]').textContent, 'Tổng quan');
 });
 
 test('Grading is protected and available from Dashboard with its own feature gate', async (t) => {
@@ -180,7 +181,7 @@ test('create has one main landmark and the shared mobile menu closes and restore
   };
   await click(menu);
   assert.equal(menu.getAttribute('aria-expanded'), 'true');
-  assert.equal(dialog.querySelector('[aria-current="page"]').textContent, 'Đề đang thực hiện');
+  assert.equal(dialog.querySelector('[aria-current="page"]').textContent, 'Tổng quan');
   await click(dialog.querySelector('button[aria-label="Đóng menu"]'));
   assert.equal(menu.getAttribute('aria-expanded'), 'false');
   assert.equal(document.activeElement, menu);

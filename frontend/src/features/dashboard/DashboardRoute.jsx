@@ -22,7 +22,7 @@ const deleteConflicts = {
   ERR_REVIEW_OPERATION_ACTIVE: 'Đang có thao tác duyệt câu, chưa thể xóa.',
 };
 
-export default function DashboardRoute({ drafts = false, bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' } = {}) {
+export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' } = {}) {
   const [params] = useSearchParams();
   const accountKey = useAuthStore(
     (state) => `${state.user?.id ?? ''}:${state.sessionVersion}`,
@@ -31,11 +31,11 @@ export default function DashboardRoute({ drafts = false, bankEnabled = import.me
   if (bankEnabled && (params.get('view') === 'bank' || params.has('bank_item_id'))) {
     return <Navigate to={bankPath(params.get('bank_item_id'))} replace />;
   }
-  return <DashboardContent key={`${accountKey}:${bankEnabled}:${drafts}`} accountKey={accountKey}
-    drafts={drafts} bankEnabled={bankEnabled} />;
+  return <DashboardContent key={`${accountKey}:${bankEnabled}`} accountKey={accountKey}
+    bankEnabled={bankEnabled} />;
 }
 
-function DashboardContent({ accountKey, drafts, bankEnabled }) {
+function DashboardContent({ accountKey, bankEnabled }) {
   const navigate = useNavigate();
   const entry = useOutletContext();
   const entryRef = useRef(entry);
@@ -47,14 +47,15 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   const user = useAuthStore((state) => state.user);
   const [pageInfo, setPageInfo] = useState(null);
   const [params, setParams] = useSearchParams();
-  const page = drafts ? Math.min(1000000, Math.max(1, Number.parseInt(params.get('page'), 10) || 1)) : 1;
-  const query = drafts ? params.get('q') ?? '' : '';
-  const activeTab = drafts ? params.get('status') ?? 'all' : params.get('sort') === 'created' ? 'created' : 'updated';
-  const setPage = useCallback((value) => setParams((previous) => {
+  const page = Math.min(1000000, Math.max(1, Number.parseInt(params.get('page'), 10) || 1));
+  const query = params.get('q') ?? '';
+  const requestedStatus = params.get('status');
+  const status = ['source', 'generation', 'review', 'finalize'].includes(requestedStatus) ? requestedStatus : '';
+  const setPage = useCallback((value, { replace = false } = {}) => setParams((previous) => {
     const next = new URLSearchParams(previous);
     next.set('page', typeof value === 'function' ? value(page) : value);
     return next;
-  }, { replace: true }), [page, setParams]);
+  }, { replace }), [page, setParams]);
   const recoveryPage = useRef(null);
   const [cloningSession, setCloningSession] = useState(null);
   const [deletion, setDeletion] = useState(null);
@@ -140,21 +141,18 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
     ? Math.max(1, Math.ceil(pageInfo.total / pageInfo.pageSize))
     : 1;
 
-  const isPageReady = pageInfo?.page === page && pageInfo?.tab === activeTab;
+  const isPageReady = pageInfo?.page === page && pageInfo?.query === query && pageInfo?.status === status;
 
   const loadSessions = useCallback(async ({ signal } = {}) => {
     setPageInfo(null);
 
     try {
       const readRevision = renameStore.beginRead();
-      const result = await listWorkspace(drafts ? 'drafts' : 'recent', {
-        page, query, status: drafts && ['source', 'generation', 'review', 'finalize'].includes(activeTab)
-          ? activeTab : undefined, sort: drafts ? 'updated' : activeTab, signal,
-      });
+      const result = await listWorkspace('drafts', { page, query, status: status || undefined, sort: 'updated', signal });
 
       signal?.throwIfAborted();
       const items = result.items.map((item) => ({ ...item, title: item.title ?? item.display_name, user_id: user?.id }));
-      if (drafts && bankEnabled) renameStore.reconcile(items, readRevision);
+      if (bankEnabled) renameStore.reconcile(items, readRevision);
 
       const lastPage = Math.max(
         1,
@@ -162,24 +160,25 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
       );
 
       if (page > lastPage) {
-        if (bankEnabled && recoveryPage.current === page) {
+        if (recoveryPage.current === page) {
           recoveryPage.current = null;
           throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
         }
         recoveryPage.current = lastPage;
-        setPage(lastPage);
+        setPage(lastPage, { replace: true });
         return [];
       }
       recoveryPage.current = null;
 
       setPageInfo({
-        tab: activeTab,
+        query,
+        status,
         total: result.total,
         page: result.page,
         pageSize: result.page_size,
       });
 
-      return drafts ? items : items.slice(0, 10);
+      return items;
     } catch (cause) {
       if (signal?.aborted) throw cause;
 
@@ -194,7 +193,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
         { cause },
       );
     }
-  }, [page, activeTab, bankEnabled, drafts, query, renameStore, setPage, user?.id]);
+  }, [page, bankEnabled, query, status, renameStore, setPage, user?.id]);
 
   function handleCloneSuccess(newSession) {
     if (!isCurrent()) return;
@@ -234,10 +233,6 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   function handleOpen(selected, event) {
     if (isSignOutPending() || signingOutRef.current || isSigningOut || deleteRequest.current || deletion?.session.id === selected.id) return;
     setNotice('');
-    if (bankEnabled && selected.bank_item_id) {
-      navigate(bankPath(selected.bank_item_id));
-      return;
-    }
     const snapshotEvent = event ? { detail: event.detail } : null;
     openEventRef.current = snapshotEvent;
     if (['draft', 'blueprinted'].includes(selected.status)) {
@@ -353,7 +348,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
     }
   }
 
-  const pagination = drafts && isPageReady && totalPages > 1 ? <nav aria-label="Phân trang phiên đề" className="library-pagination">
+  const pagination = isPageReady && totalPages > 1 ? <nav aria-label="Phân trang phiên đề" className="library-pagination">
     <button type="button" disabled={page <= 1} onClick={() => { handleCancelOpen(); setPage((value) => value - 1); }}>
       <ChevronLeft size={16} aria-hidden="true" /><span>Trước</span>
     </button>
@@ -365,36 +360,39 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
 
   return <div className="library-route paper-ui">
     <DashboardPage key={refreshKey} loadSessions={loadSessions}
-      drafts={drafts} draftsOnly={drafts && bankEnabled} query={query} renameStore={renameStore}
-      onQueryChange={(value) => setParams((previous) => {
-        const next = new URLSearchParams(previous);
-        if (value) next.set('q', value);
-        else next.delete('q');
-        next.delete('page');
-        return next;
-      }, { replace: true })}
-      onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
-      activeTab={activeTab} total={drafts && isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
-      onTabChange={(tab) => {
-        if (tab === activeTab && page === 1) return;
-        handleCancelOpen(); setPageInfo(null);
+      allowRename={bankEnabled} showCompleted={bankEnabled} query={query} statusFilter={status} renameStore={renameStore}
+      onStatusChange={(value) => {
+        handleCancelOpen();
         setParams((previous) => {
           const next = new URLSearchParams(previous);
+          if (value) next.set('status', value);
+          else next.delete('status');
           next.delete('page');
-          next.set(drafts ? 'status' : 'sort', tab);
           return next;
-        }, { replace: true });
+        });
       }}
+      onQueryChange={(value) => {
+        handleCancelOpen();
+        setParams((previous) => {
+          const next = new URLSearchParams(previous);
+          if (value) next.set('q', value);
+          else next.delete('q');
+          next.delete('page');
+          return next;
+        });
+      }}
+      onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
+      total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
       openingSessionId={opening.phase === 'loading' ? opening.sessionId : null}
       isCreating={creating || creation.createUncertain || isSigningOut}
       onCreate={isSigningOut ? undefined : handleCreate}
       onOpen={isSigningOut ? undefined : handleOpen}
-      onDelete={drafts ? handleSelectDelete : undefined}
+      onDelete={handleSelectDelete}
       deletingSessionId={deletion?.session.id}
-      onClone={drafts ? (selected) => {
+      onClone={(selected) => {
         if (isSignOutPending() || signingOutRef.current || isSigningOut || !isPageReady || deleteRequest.current || deletion?.session.id === selected.id) return;
         handleCancelOpen(); setNotice(''); setCloningSession(selected);
-      } : undefined}>
+      }}>
       {notice && <p role="status" className="library-notice">{notice}</p>}
       {creating && <div className="library-notice library-opening">
         <Loader2 size={16} aria-hidden="true" /><p role="status">Đang khởi tạo phiên mới…</p>

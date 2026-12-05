@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
-import { BANK_ROUTE, DRAFTS_ROUTE, GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
+import { BANK_ROUTE, GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
 import { getSupabase } from '../../services/supabase.js';
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
 import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
@@ -15,7 +15,6 @@ function guardNavigation(event) {
 function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNavigate }) {
   const links = [
     ['/dashboard', 'Tổng quan'],
-    [DRAFTS_ROUTE, 'Đề đang thực hiện'],
     ...(bankEnabled ? [[BANK_ROUTE, 'Ngân hàng đề']] : []),
     ...(gradingEnabled ? [[GRADING_INDEX_ROUTE, 'Chấm bài']] : []),
     ['/statistics', 'Thống kê'],

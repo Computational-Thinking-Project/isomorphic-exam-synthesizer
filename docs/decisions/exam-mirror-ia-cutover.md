@@ -8,12 +8,12 @@
 - Chuyển hoàn toàn sang kiến trúc mới; **không duy trì Dashboard cũ** và **không tạo feature flag riêng cho Dashboard legacy**.
 - Đổi thuật ngữ điều hướng chính từ **"Thư viện đề"** sang **"Tổng quan"** (giữ route `/dashboard` để tránh gãy deep-link).
 - Các không gian chính trong `ApplicationShell`:
-  1. **Tổng quan** (`/dashboard`): đề gần đây (tối đa 10 mục sau khi gộp theo bộ đề ở `recent`), nút tạo bộ đề mới, lối vào `Đề đang thực hiện`.
-  2. **Đề đang thực hiện** (`/drafts`): lọc theo 4 bước tiến trình (`source`, `generation`, `review`, `finalize`), tìm kiếm, đổi tên nháp, nhân bản và xóa.
-  3. **Ngân hàng đề** (`/bank`, `/bank/:bankItemId`): quản lý bộ đề đã phê duyệt, sửa tên/tag, xem các lượt đã lưu (`rounds`), tái sử dụng (`reuse`), xuất tài liệu và mở chấm bài.
-  4. **Chấm bài** (`/grading`, `/session/:sessionId/grading`): danh sách độc lập ưu tiên lượt đã xuất, hỗ trợ chấm bài trên web.
-  5. **Thống kê** (`/statistics`), **Cài đặt** (`/settings`), **Trợ giúp** (`/help`).
-- Nguồn dữ liệu danh sách workspace chuẩn: `GET /api/sessions/workspace-list` qua RPC `workspace_exam_list` (`backend/migrations/036_workspace_read_models.sql`). Mọi lỗi API phải hiển thị thông báo lỗi và cho phép thử lại, không diễn giải thành danh sách rỗng.
+  1. **Tổng quan** (`/dashboard`): nút tạo bộ đề mới, khu vực **Đề đang thực hiện** và **Đề đã hoàn thành gần đây**. Đề đang thực hiện hỗ trợ quản lý nháp, tìm kiếm và lọc theo bốn bước. URL giữ từ khóa, bước và trang. Khu vực hoàn thành mở trực tiếp tối đa 10 bộ đã khóa trong Ngân hàng đề, gộp theo bộ trước khi áp giới hạn.
+  2. **Ngân hàng đề** (`/bank`, `/bank/:bankItemId`): quản lý bộ đề đã phê duyệt, hiển thị tên/tag chỉ đọc, xem các lượt đã lưu (`rounds`), tái sử dụng (`reuse`), xuất tài liệu và mở chấm bài.
+  3. **Chấm bài** (`/grading`, `/session/:sessionId/grading`): danh sách độc lập ưu tiên lượt đã xuất, hỗ trợ chấm bài trên web.
+  4. **Thống kê** (`/statistics`), **Cài đặt** (`/settings`), **Trợ giúp** (`/help`).
+- Deep link cũ `/drafts` và `/dashboard/drafts` chuyển về Tổng quan, giữ bộ lọc hợp lệ qua đăng nhập.
+- Nguồn dữ liệu danh sách workspace chuẩn: `GET /api/sessions/workspace-list` qua RPC `workspace_exam_list` (`backend/migrations/036_workspace_read_models.sql`). Migration 037 lọc tìm kiếm nháp và bộ đã hoàn thành ở server. Tổng quan dùng hai lượt tải độc lập, với lỗi và retry riêng.
 
 ## 2. Quy trình tạo đề 4 bước & Stepper dùng chung
 

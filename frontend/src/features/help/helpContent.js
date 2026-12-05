@@ -40,7 +40,7 @@ export const questions = [
   },
   {
     title: 'Có thể tiếp tục phiên đang làm sau khi tải lại trang không?',
-    answer: 'Có. Mở từ Tổng quan hoặc Đề đang thực hiện để tiếp tục ở bước đã lưu.',
+    answer: 'Có. Mở từ Tổng quan để tiếp tục ở bước đã lưu.',
   },
   {
     title: 'Nếu một số câu sinh thất bại thì xử lý thế nào?',

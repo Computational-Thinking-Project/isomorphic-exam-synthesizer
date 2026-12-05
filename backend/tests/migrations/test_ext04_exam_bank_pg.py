@@ -108,6 +108,59 @@ class TestExt04ExamBank(PostgresCase):
         self.assertEqual(recent["total"], 15)
         self.assertEqual(len(recent["items"]), 10)
 
+    def test_dashboard_folds_vietnamese_before_paging_and_moves_approved_round_to_bank_and_grading(self):
+        self.migrate_bank()
+        for migration in ("036_workspace_read_models.sql", "037_workspace_draft_search.sql"):
+            self.sql(SCHEMA_SQL.with_name(migration).read_text(encoding="utf-8"))
+        self.sql(f"""
+            UPDATE public.exam_sessions
+            SET title = 'ĐỀ THỬ ĐIỆN HỌC', updated_at = '2020-01-01'
+            WHERE id = '{self.draft}';
+            INSERT INTO public.exam_sessions (user_id, title)
+            SELECT '{OWNER}', 'Other draft ' || i FROM generate_series(1, 25) AS i;
+        """)
+
+        def workspace(view, query="NULL"):
+            return json.loads(self.value(auth() + f"""
+                SELECT public.workspace_exam_list('{view}', true, 'updated', {query}, NULL, 1, 20);
+            """))
+
+        before = json.loads(self.value(auth() +
+            "SELECT public.workspace_exam_list('recent_completed', true, 'updated', NULL, NULL, 1, 10);"))
+        self.assertEqual(before["total"], 2)
+        self.assertTrue(all(row["bank_item_id"] for row in before["items"]))
+        self.assertEqual(workspace("drafts")["total"], 26)
+        self.assertNotIn(str(self.draft), [item["id"] for item in workspace("drafts")["items"]])
+        for query in ("'de thu dien hoc'", "'đề thử ĐIỆN HỌC'", "'DIEN'"):
+            items = workspace("drafts", query)
+            self.assertEqual(items["total"], 1)
+            self.assertEqual(items["items"][0]["id"], str(self.draft))
+        bank_id = uuid4()
+        previous_bank = json.loads(self.value(auth() + "SELECT public.ext04_bank_list('{}');"))
+        self.assertNotIn(str(bank_id), [item["bank_item_id"] for item in previous_bank["items"]])
+        self.assertNotIn(str(self.draft), [item["id"] for item in workspace("grading")["items"]])
+        self.sql(f"""
+            UPDATE public.exam_sessions SET status='approved', approved_at=now() WHERE id='{self.draft}';
+            INSERT INTO public.exam_bank_items (id, owner_id, first_session_id, display_name, metadata)
+            VALUES ('{bank_id}', '{OWNER}', '{self.draft}', 'Đề Điện học', public._ext04_bank_metadata('{{}}'));
+            INSERT INTO public.exam_bank_rounds (session_id, bank_item_id, owner_id)
+            VALUES ('{self.draft}', '{bank_id}', '{OWNER}');
+        """)
+        self.assertEqual(workspace("drafts", "'DIEN'")["total"], 0)
+        self.assertIn(str(self.draft), [item["id"] for item in workspace("grading")["items"]])
+        listed = json.loads(self.value(auth() + "SELECT public.ext04_bank_list('{}');"))
+        self.assertIn(str(bank_id), [item["bank_item_id"] for item in listed["items"]])
+        # An approved legacy round without a Bank link cannot consume a recent slot.
+        self.sql(f"""
+            INSERT INTO public.exam_sessions (user_id, title, status, approved_at)
+            VALUES ('{OWNER}', 'Unlinked approved', 'approved', now());
+        """)
+        after = json.loads(self.value(auth() +
+            "SELECT public.workspace_exam_list('recent_completed', true, 'updated', NULL, NULL, 1, 10);"))
+        self.assertEqual(after["total"], 3)
+        self.assertIn(str(bank_id), [item["bank_item_id"] for item in after["items"]])
+
+
     def table_rows(self, table):
         return json.loads(self.value(
             f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)), '[]') FROM public.{table} t;"

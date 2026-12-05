@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuthStore } from '../auth/authStore.js';
-import { DRAFTS_ROUTE } from '../../sessionPaths.js';
 import { entryAssets } from './entryAssets.js';
 import { entryLayoutRect } from './entryPaperGeometry.js';
 import { mountEntryPaper, visibleEntryRect } from './entryPaperPlacement.js';
@@ -47,7 +46,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       ? 'source'
       : isSourceNewPath(pathname)
         ? 'source-new'
-        : pathname === '/dashboard' || pathname === DRAFTS_ROUTE
+        : pathname === '/dashboard'
           ? 'library'
           : pathname === '/login'
             ? 'login'

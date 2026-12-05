@@ -357,7 +357,7 @@ function StatisticsData() {
               Tổng số lượt tạo đề bao gồm {remainder.join(' và ')}.
             </p>
             <p className="mt-1 text-xs text-danger/80">
-              Mở Đề đang thực hiện để kiểm tra các lượt gặp sự cố.
+              Mở Tổng quan để kiểm tra các lượt gặp sự cố.
             </p>
           </div>
         </div>
