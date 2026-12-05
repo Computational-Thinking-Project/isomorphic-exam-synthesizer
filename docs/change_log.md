@@ -1433,6 +1433,18 @@ giới hạn. Các chữ ký RPC và semantics hiện hành ở [contract08](api
   của snapshot cũ. Thêm HTTP/SQL/Typst regression; private Storage/live Golden
   chưa được nghiệm thu. Không thay migration/API hay bật runtime.
 
+## DEC-TASK12-WORKERS — Isolate process entrypoint imports
+
+- Date: 2026-12-02; author Hùng, local timeout follow-up in PR #73.
+- Cold worker imports could exhaust PDF/validator deadlines before useful work.
+  Move PDF inspection and four-tier worker entrypoints into modules without
+  API/model-client/blueprint initialization. Keep old PDF exports as aliases.
+- No API/schema, inspection algorithm, validation policy, deadline, cancellation
+  or cleanup contract changes. Parser/generation owners can inspect the internal
+  module split in #73; hosted integration and candidate selection remain separate.
+- Verify cold-import dependencies, PDF rejection/boundary cases, real spawn
+  cancellation and generation batches. Actual results are recorded in #73.
+
 ## DEC-ISSUE80 — Optional source explanations
 
 - Date: 2026-11-16; authority: Issue #80 product decision.

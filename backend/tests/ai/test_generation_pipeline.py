@@ -494,7 +494,7 @@ async def test_candidate_validator_passes_frozen_blueprint_to_four_tiers(pipelin
             checks=[CheckResult(check_name="parameter_bounds", passed=False, status="failed")],
         )
 
-    monkeypatch.setattr("app.services.validator.pipeline.validate_question", fake_validate)
+    monkeypatch.setattr("app.services.validator.worker.validate_question", fake_validate)
     def run_in_test_process(target, *, args=(), **kwargs):
         return ProcessResult(success=True, data=target(*args))
 
