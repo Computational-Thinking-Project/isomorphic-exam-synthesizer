@@ -1,10 +1,29 @@
 import { create } from 'zustand';
 
-export const useAuthStore = create((set) => ({
+export const useAuthStore = create((set, get) => ({
     status: 'checking',
     session: null,
     user: null,
     sessionVersion: 0,
+    signOutStatus: 'idle',
+
+    async signOut(request, beforeSignOut) {
+        if (get().signOutStatus === 'pending') return;
+        const accountId = get().session?.user.id;
+        set({ signOutStatus: 'pending' });
+        try {
+            beforeSignOut?.();
+            const { error } = await request();
+            if (error) throw error;
+            if (get().session?.user.id === accountId && get().status !== 'unauthenticated') {
+                get().setSession(null);
+            }
+            set({ signOutStatus: 'idle' });
+        } catch {
+            set({ signOutStatus: get().session?.user.id === accountId ? 'error' : 'idle' });
+        }
+    },
+
 
     setChecking: () => {
         set((state) => ({
@@ -110,3 +129,12 @@ export const useAuthStore = create((set) => ({
         }));
     },
 }));
+export function isSignOutPending() {
+    return useAuthStore.getState().signOutStatus === 'pending';
+}
+
+export function registerBeforeSignOut(handler) {
+    return useAuthStore.subscribe((state, previous) => {
+        if (state.signOutStatus === 'pending' && previous.signOutStatus !== 'pending') handler();
+    });
+}

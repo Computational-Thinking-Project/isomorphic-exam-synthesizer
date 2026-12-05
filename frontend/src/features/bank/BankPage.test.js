@@ -339,3 +339,48 @@ test('view and reuse labels distinguish repeated codes, and Xem lại selects it
     assert.deepEqual(reused, ['version-1']);
   } finally { await view.close(); }
 });
+
+test('logout aborts reuse and a failed logout requires a read before replaying the same key', async () => {
+  let finishReuse;
+  let finishLogout;
+  let reads = 0;
+  const calls = [];
+  const view = await mount({
+    ...defaults(),
+    detail: async () => { reads++; return detail; },
+    reuse: async (id, body, key, { signal }) => {
+      calls.push({ id, body, key, signal });
+      if (calls.length === 1) return new Promise((resolve) => { finishReuse = resolve; });
+      return { session_id: nextSession, next_step: 'confirm_source' };
+    },
+  });
+  try {
+    await click(button(view.container, 'Tạo lượt mới từ nguồn đã chọn'));
+    let logout;
+    await act(async () => {
+      logout = useAuthStore.getState().signOut(() => new Promise((resolve) => { finishLogout = resolve; }));
+    });
+    assert.equal(calls[0].signal.aborted, true);
+    await act(async () => {
+      finishLogout({ error: new Error('unavailable') });
+      await logout;
+      finishReuse({ session_id: nextSession, next_step: 'confirm_source' });
+    });
+    assert.equal(view.container.querySelector('#location').textContent, '/bank/' + bank);
+    const retryLabel = 'Kiểm tra lại cùng yêu cầu tái sử dụng đề';
+    assert.equal(button(view.container, retryLabel).getAttribute('disabled'), '');
+    await click(button(view.container, retryLabel));
+    assert.equal(calls.length, 1);
+    const previousReads = reads;
+    await click(button(view.container, 'Đọc lại bộ đề để xác minh'));
+    assert.ok(reads > previousReads);
+    await click(button(view.container, retryLabel));
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].key, calls[0].key);
+    assert.deepEqual(calls[1].body, calls[0].body);
+    assert.equal(view.container.querySelector('#location').textContent, '/session/' + nextSession + '/stage1');
+  } finally {
+    await view.close();
+    useAuthStore.setState({ signOutStatus: 'idle' });
+  }
+});

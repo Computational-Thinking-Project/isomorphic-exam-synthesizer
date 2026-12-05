@@ -1,3 +1,4 @@
+import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { bankError, examBankClient, optionEntries, reuseRejectedWithoutWrite } from '../../services/examBankService.js';
@@ -24,9 +25,11 @@ const metadataLabels = { school: 'Trường', subject: 'Môn học', exam_type: 
 export default function BankPage({ client = examBankClient, makeKey = () => crypto.randomUUID(), accountScope = '', storage,
   gradingEnabled = false, exportEnabled = true }) {
   const { bankItemId } = useParams();
+  const signingOut = useAuthStore((state) => state.signOutStatus === 'pending');
   const [params] = useSearchParams();
   if (bankItemId) return <BankDetailPage key={bankItemId}
     {...{ bankId: bankItemId, client, makeKey, accountScope, storage, gradingEnabled, exportEnabled }} />;
+  if (signingOut && params.has('bank_item_id')) return null;
   if (params.has('bank_item_id')) return <Navigate to={bankPath(params.get('bank_item_id'))} replace />;
   return <BankList client={client} />;
 }
@@ -145,6 +148,8 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
   const [tags, setTags] = useState(detail.tags);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const signingOut = useAuthStore((state) => state.signOutStatus === 'pending');
+  const [reuseNeedsRead, setReuseNeedsRead] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const alive = useRef(true);
   const heading = useRef(null);
@@ -162,15 +167,38 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
   useEffect(() => {
     alive.current = true;
     heading.current?.focus();
-    return () => { alive.current = false; request.current?.abort(); };
+    return () => { alive.current = false; request.current?.controller.abort(); };
   }, []);
-  async function act(task) {
-    if (inFlight.current) return;
-    inFlight.current = true; setBusy(true); setError('');
-    request.current = new AbortController();
-    try { await task(request.current.signal); }
-    catch (cause) { if (alive.current) setError(bankError(cause)); }
-    finally { inFlight.current = false; if (alive.current) setBusy(false); }
+  useEffect(() => registerBeforeSignOut(() => {
+    const active = request.current;
+    if (!active) return;
+    active.controller.abort();
+    request.current = null;
+    inFlight.current = false;
+    setBusy(false);
+    if (active.kind === 'metadata') setUncertain(true);
+    if (active.kind === 'reuse') setReuseNeedsRead(true);
+  }), []);
+
+  async function act(kind, task) {
+    if (isSignOutPending() || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError('');
+    const controller = new AbortController();
+    const active = { controller, kind };
+    request.current = active;
+    const { signal } = controller;
+    const canApply = () => alive.current && !signal.aborted && !isSignOutPending();
+    try { await task(signal, canApply); }
+    catch (cause) { if (canApply()) setError(bankError(cause)); }
+    finally {
+      if (request.current === active) {
+        request.current = null;
+        inFlight.current = false;
+        if (alive.current) setBusy(false);
+      }
+    }
   }
   const chosen = source === 'original' ? detail.original : detail.versions.find((v) => v.version_id === source);
   const viewed = viewSource === 'original' ? detail.original : detail.versions.find((v) => v.version_id === viewSource);
@@ -189,20 +217,20 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
     <dl className="grid grid-cols-2 gap-2">{Object.entries(detail.metadata).map(([key, value]) =>
       <div key={key} className="break-words"><dt>{metadataLabels[key] ?? key}</dt><dd>{value ?? 'Chưa có thông tin'}</dd></div>)}</dl>
     <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(event) => { event.preventDefault(); if (uncertain) return;
-      act(async (signal) => {
+      act('metadata', async (signal, canApply) => {
         const patch = {};
         if (name !== detail.display_name) patch.display_name = name;
         const updatedTags = cleanTags(tags);
         if (JSON.stringify(updatedTags) !== JSON.stringify(detail.tags)) patch.tags = updatedTags;
         if (Object.keys(patch).length === 0) return;
         try { await client.patch(detail.bank_item_id, patch, { signal }); }
-        catch (cause) { if (alive.current) setUncertain(true); throw cause; }
-        if (alive.current) reload();
+        catch (cause) { if (canApply()) setUncertain(true); throw cause; }
+        if (canApply()) reload();
       });
     }}>
-      <label className="flex-1">Tên quản lý<input className={inputClass} required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} disabled={busy || uncertain} /></label>
-      <TagFields label="Tags bộ đề" values={tags} onChange={setTags} disabled={busy || uncertain} />
-      <button className={buttonClass} disabled={busy || uncertain}>Lưu tên/tag</button>
+      <label className="flex-1">Tên quản lý<input className={inputClass} required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} disabled={signingOut || busy || uncertain} /></label>
+      <TagFields label="Tags bộ đề" values={tags} onChange={setTags} disabled={signingOut || busy || uncertain} />
+      <button className={buttonClass} disabled={signingOut || busy || uncertain}>Lưu tên/tag</button>
     </form>
     {uncertain && <p role="alert">Cần tải lại để xác minh tên/tag đã lưu trước khi sửa tiếp. <button className={buttonClass} onClick={reload}>Đọc lại bộ đề</button></p>}
     <h3 className="text-xl font-bold">Các lượt đã lưu</h3>
@@ -245,35 +273,38 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       <option value="ai_generation">Tạo đề tương đương</option><option value="shuffle_only">Chỉ xáo trộn đề</option>
     </select></label>
     {savedAttempt.error && <p role="alert">Không đọc được yêu cầu tái sử dụng đề đã lưu. Hãy kiểm tra Tổng quan trước khi tiếp tục; chưa gửi yêu cầu mới.</p>}
-    <button className={buttonClass} disabled={busy || (!chosen && !reuseAttempt.current) || savedAttempt.error} onClick={() => act(async (signal) => {
-      // Keep this key and body after an uncertain outcome. Explicit retry replays the same receipt.
-      reuseAttempt.current ??= { key: makeKey(), sourceSessionId: chosen.session_id, body: {
-        source_type: source === 'original' ? 'original' : 'version',
-        ...(source === 'original' ? {} : { source_version_id: source }), generation_mode: mode,
-      } };
-      const attempt = reuseAttempt.current;
-      attemptStore.write(attempt);
-      let result;
-      try {
-        result = await client.reuse(detail.bank_item_id, attempt.body, attempt.key,
-          { signal, sourceSessionId: attempt.sourceSessionId });
-      } catch (cause) {
-        if (alive.current && reuseRejectedWithoutWrite(cause)) {
-          attemptStore.clear(); reuseAttempt.current = null;
+    <button className={buttonClass} disabled={signingOut || busy || reuseNeedsRead || (!chosen && !reuseAttempt.current) || savedAttempt.error} onClick={() => {
+      if (reuseNeedsRead) return;
+      void act('reuse', async (signal, canApply) => {
+        // Keep this key and body after an uncertain outcome. Explicit retry replays the same receipt.
+        reuseAttempt.current ??= { key: makeKey(), sourceSessionId: chosen.session_id, body: {
+          source_type: source === 'original' ? 'original' : 'version',
+          ...(source === 'original' ? {} : { source_version_id: source }), generation_mode: mode,
+        } };
+        const attempt = reuseAttempt.current;
+        attemptStore.write(attempt);
+        let result;
+        try {
+          result = await client.reuse(detail.bank_item_id, attempt.body, attempt.key,
+            { signal, sourceSessionId: attempt.sourceSessionId });
+        } catch (cause) {
+          if (canApply() && reuseRejectedWithoutWrite(cause)) {
+            attemptStore.clear(); reuseAttempt.current = null;
+          }
+          throw cause;
         }
-        throw cause;
-      }
-      if (alive.current) {
-        const destination = reuseDestination(result);
-        // Persist before clearing the receipt key. If storage fails, replay the same
-        // request later rather than navigating with a potentially paid AI default.
-        reuseModeIntent(accountScope, result.session_id, storage).write(attempt.body.generation_mode);
-        attemptStore.clear();
-        navigate(destination);
-      }
-    })}>{busy ? 'Đang xử lý…' : reuseAttempt.current ? 'Kiểm tra lại cùng yêu cầu tái sử dụng đề' : 'Tạo lượt mới từ nguồn đã chọn'}</button>
+        if (canApply()) {
+          const destination = reuseDestination(result);
+          // Persist before clearing the receipt key. If storage fails, replay the same
+          // request later rather than navigating with a potentially paid AI default.
+          reuseModeIntent(accountScope, result.session_id, storage).write(attempt.body.generation_mode);
+          attemptStore.clear();
+          navigate(destination);
+        }
+      });
+    }}>{busy ? 'Đang xử lý…' : reuseAttempt.current ? 'Kiểm tra lại cùng yêu cầu tái sử dụng đề' : 'Tạo lượt mới từ nguồn đã chọn'}</button>
     {reuseAttempt.current && <div><p>Giữ nguyên yêu cầu khi kiểm tra lại để tránh tạo lượt trùng. Nguồn: {reuseAttempt.current.body.source_type === 'original' ? 'đề gốc' : reuseAttempt.current.body.source_version_id}; chế độ: {reuseAttempt.current.body.generation_mode === 'ai_generation' ? 'sinh bằng AI' : 'chỉ hoán vị'}. Yêu cầu được giữ khi tải lại trong tab này. Nếu mở tab khác, hãy kiểm tra Tổng quan trước khi tạo lượt mới.</p>
-      <button className={buttonClass} disabled={busy} onClick={reload}>Đọc lại bộ đề để xác minh</button></div>}
+      <button className={buttonClass} disabled={signingOut || busy} onClick={reload}>Đọc lại bộ đề để xác minh</button></div>}
     {error && <p role="alert">{error}</p>}
   </>;
 }

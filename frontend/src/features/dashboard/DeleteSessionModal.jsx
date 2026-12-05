@@ -2,9 +2,10 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 
-export default function DeleteSessionModal({ session, phase, error, onClose, onConfirm, onCheck }) {
+export default function DeleteSessionModal({ session, phase, error, isSigningOut, onClose, onConfirm, onCheck }) {
   const busy = phase === 'submitting';
-  const dialogRef = useDialogFocus(Boolean(session), busy, onClose);
+  const disabled = busy || isSigningOut;
+  const dialogRef = useDialogFocus(Boolean(session), disabled, onClose);
   useEffect(() => {
     if (busy) dialogRef.current?.focus();
   }, [busy, dialogRef]);
@@ -21,13 +22,13 @@ export default function DeleteSessionModal({ session, phase, error, onClose, onC
         {error && <p role="alert" className="text-danger">{error}</p>}
         {busy && <p role="status">Đang xử lý yêu cầu xóa…</p>}
         <div className="flex flex-wrap justify-end gap-3">
-          <button type="button" className="library-secondary" disabled={busy} onClick={onClose}>
+          <button type="button" className="library-secondary" disabled={disabled} onClick={onClose}>
             {phase === 'confirm' ? 'Hủy' : 'Đóng'}
           </button>
           {phase === 'confirm' && <button type="button" className="library-secondary text-danger"
-            onClick={onConfirm}>Xóa đề nháp</button>}
+            disabled={disabled} onClick={onConfirm}>Xóa đề nháp</button>}
           {phase === 'uncertain' && <button type="button" className="library-secondary"
-            onClick={onCheck}>Kiểm tra lại</button>}
+            disabled={disabled} onClick={onCheck}>Kiểm tra lại</button>}
         </div>
       </div>
     </div>, document.body,

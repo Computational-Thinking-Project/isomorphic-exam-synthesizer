@@ -1,3 +1,4 @@
+import { isSignOutPending } from '../auth/authStore.js';
 import { renameDraft } from '../../services/sessions.js';
 
 // Owned by the account-scoped Dashboard, not by a searchable/paginated card.
@@ -18,7 +19,7 @@ export function createDraftRenameStore({ write = renameDraft, onSaved = () => {}
       getSnapshot: () => state,
       subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
       async save(name) {
-        if (disposed || state.phase !== 'idle') return;
+        if (disposed || isSignOutPending() || state.phase !== 'idle') return;
         controller = new AbortController();
         const operationGeneration = generation;
         revision += 1;
@@ -40,12 +41,15 @@ export function createDraftRenameStore({ write = renameDraft, onSaved = () => {}
           update({ phase: 'idle', submittedName: '', error: '' });
         }
       },
-      dispose() {
+      cancel() {
         controller?.abort();
         if (state.phase === 'saving') {
           settledAt = ++revision;
           update({ ...state, phase: 'reread', error: 'Chưa xác nhận được kết quả đổi tên. Hãy tải lại danh sách trước khi sửa tiếp.' });
         }
+      },
+      dispose() {
+        item.cancel();
         listeners.clear();
       },
     };
@@ -59,6 +63,7 @@ export function createDraftRenameStore({ write = renameDraft, onSaved = () => {}
     reconcile(items, readRevision) {
       if (!disposed) items.forEach((item) => entries.get(item.id)?.reconcile(readRevision));
     },
+    cancel() { generation += 1; entries.forEach((item) => item.cancel()); },
     dispose() { disposed = true; generation += 1; entries.forEach((item) => item.dispose()); },
   };
 }

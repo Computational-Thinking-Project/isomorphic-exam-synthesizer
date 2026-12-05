@@ -151,7 +151,7 @@ export async function renameDraft(sessionId, name, { signal } = {}) {
         { new_display_name: value }, { signal, authReplay: false });
 }
 
-export async function cloneSession(sessionId, title) {
+export async function cloneSession(sessionId, title, options) {
     if (typeof sessionId !== 'string' || !sessionId.trim()) {
         throw new Error('Phiên cần nhân bản không hợp lệ.');
     }
@@ -166,6 +166,7 @@ export async function cloneSession(sessionId, title) {
     const { data } = await api.post(
         `/sessions/${encodeURIComponent(sourceId)}/clone`,
         { new_title: newTitle },
+        ...(options ? [options] : []),
     );
 
     if (
