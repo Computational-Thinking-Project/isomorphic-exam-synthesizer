@@ -1,43 +1,73 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import EntryPaperSvg from './EntryPaperSvg.jsx';
-import { computeCanvasBackingSize, drawEntryPaperFrame } from './entryPaperCanvas.js';
 
 gsap.registerPlugin(useGSAP);
 
+const ORIGINAL_ROWS = [
+  { id: 'q1', tag: 'Câu 1', meta: 'Nghiệm: x₁ = 1 ; x₂ = 2', eq: 'x² - 3x + 2 = 0' },
+  { id: 'q2', tag: 'Câu 2', meta: 'Điều kiện: x ≠ 2', eq: 'f(x) = (2x + 1) / (x - 2)' },
+  { id: 'q3', tag: 'Câu 3', meta: 'Δ = 9 > 0', eq: '2x² - 5x + 2 = 0' },
+];
+
+const MIRROR_ROWS = [
+  { id: 'q1', tag: 'Câu 1’', meta: 'Nghiệm: x₁ = 2 ; x₂ = 3', eq: 'x² - 5x + 6 = 0' },
+  { id: 'q2', tag: 'Câu 2’', meta: 'Điều kiện: x ≠ -4', eq: 'f(x) = (3x - 1) / (x + 4)' },
+  { id: 'q3', tag: 'Câu 3’', meta: 'Δ = 25 > 0', eq: '3x² - 7x + 2 = 0' },
+];
+
+const LENS_HEIGHT_PCT = 29;
+
+function ExamSheetFace({ variant }) {
+  const isMirror = variant === 'mirror';
+  const rows = isMirror ? MIRROR_ROWS : ORIGINAL_ROWS;
+  return (
+    <div className={`epa-sheet epa-sheet--${variant}`}>
+      <div className="epa-head">
+        <span className={`epa-pill epa-pill--${variant}`}>
+          {isMirror ? 'MÃ 102' : 'ĐỀ GỐC'}
+        </span>
+        <span className="epa-subject">
+          {isMirror ? 'Biến thể đồng cấu' : 'Toán Đại số'}
+        </span>
+        <span className="epa-head-right">
+          {isMirror ? 'Đã duyệt cấu trúc' : '3 câu mẫu'}
+        </span>
+      </div>
+      <div className="epa-divider" />
+      <div className="epa-rows">
+        {rows.map((row) => (
+          <div key={row.id} className="epa-row">
+            <div className="epa-row-top">
+              <span className="epa-row-tag">{row.tag}</span>
+              <span className="epa-row-meta">{row.meta}</span>
+            </div>
+            <div className="epa-row-eq">{row.eq}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
- * Mirror Lens paper artwork for S00 / S01 (Canvas 2D `ctx.clip()` + static SVG fallback).
- * Two-layer ownership:
- *  - Outer shell (`ref`) is owned exclusively by `mountEntryPaper` (780ms Hermite FLIP & geometry).
- *  - Inner `<canvas>` redraws at native DPR (up to 3x); GSAP glides the warm-silver mirror lens
- *    across Câu 1 -> Câu 2 -> Câu 3 to reveal isomorphic Mã 102 variants, pausing when
- *    offscreen, tab-hidden, or under `prefers-reduced-motion: reduce`.
+ * Mirror Lens artwork for S00 / S01 rendered in native DOM + CSS `clip-path` + GSAP.
+ * Upright `0deg` foreground sheets guarantee razor-sharp ClearType typography at 100%-400% zoom,
+ * while outer `shellRef` preserves `mountEntryPaper` (`780ms` FLIP) and `visibleEntryRect` (`S01 -> S02`).
  */
 const EntryPaperArtwork = forwardRef(function EntryPaperArtwork(
   { mode = 'hero', reducedMotion = false, className = 'entry-paper' },
   ref,
 ) {
   const shellRef = useRef(null);
-  const canvasRef = useRef(null);
-  const ctxRef = useRef(null);
+  const stageRef = useRef(null);
   const timelineRef = useRef(null);
   const intersectingRef = useRef(true);
-  const animStateRef = useRef({ lensProgress: 0.5, shimmer: 0, floatY: 0 });
-  const [canvasFailed, setCanvasFailed] = useState(false);
 
   const canAnimateInBrowser = typeof window !== 'undefined'
-    && typeof window.getComputedStyle === 'function'
-    && typeof HTMLCanvasElement !== 'undefined';
-  const useCanvas = canAnimateInBrowser && !canvasFailed;
+    && typeof window.getComputedStyle === 'function';
 
   useImperativeHandle(ref, () => shellRef.current, []);
-
-  const renderFrame = useCallback(() => {
-    const ctx = ctxRef.current;
-    if (!ctx) return;
-    drawEntryPaperFrame(ctx, animStateRef.current);
-  }, []);
 
   const syncPlayback = useCallback(() => {
     const tl = timelineRef.current;
@@ -48,98 +78,79 @@ const EntryPaperArtwork = forwardRef(function EntryPaperArtwork(
   }, [reducedMotion]);
 
   useEffect(() => {
-    if (!useCanvas) return undefined;
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
+    if (!canAnimateInBrowser) return undefined;
+    const node = stageRef.current;
+    if (!node) return undefined;
 
-    const ctx = canvas.getContext?.('2d');
-    if (!ctx) {
-      setCanvasFailed(true);
-      return undefined;
-    }
-    ctxRef.current = ctx;
-
-    const fitAndDraw = () => {
-      const rect = canvas.getBoundingClientRect?.();
-      if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      const metrics = computeCanvasBackingSize(rect.width, rect.height, window.devicePixelRatio || 1);
-      if (!metrics) return;
-      if (canvas.width !== metrics.width || canvas.height !== metrics.height) {
-        canvas.width = metrics.width;
-        canvas.height = metrics.height;
-      }
-      ctx.setTransform(metrics.scaleX, 0, 0, metrics.scaleY, 0, 0);
-      renderFrame();
-    };
-
-    fitAndDraw();
-
-    const resizeObserver = typeof ResizeObserver !== 'undefined'
-      ? new ResizeObserver(fitAndDraw)
-      : null;
-    resizeObserver?.observe(canvas);
-    if (shellRef.current) resizeObserver?.observe(shellRef.current);
-
-    const intersectionObserver = typeof IntersectionObserver !== 'undefined'
+    const observer = typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver((entries) => {
           intersectingRef.current = entries.some((entry) => entry.isIntersecting);
           syncPlayback();
         })
       : null;
-    intersectionObserver?.observe(canvas);
+    observer?.observe(node);
 
-    window.addEventListener('resize', fitAndDraw);
-    window.visualViewport?.addEventListener('resize', fitAndDraw);
     document.addEventListener('visibilitychange', syncPlayback);
-
     return () => {
-      ctxRef.current = null;
-      resizeObserver?.disconnect();
-      intersectionObserver?.disconnect();
-      window.removeEventListener('resize', fitAndDraw);
-      window.visualViewport?.removeEventListener('resize', fitAndDraw);
+      observer?.disconnect();
       document.removeEventListener('visibilitychange', syncPlayback);
     };
-  }, [useCanvas, renderFrame, syncPlayback]);
+  }, [canAnimateInBrowser, syncPlayback]);
 
   useGSAP(
     () => {
       timelineRef.current = null;
-      if (!useCanvas) return;
+      const stage = stageRef.current;
+      if (!canAnimateInBrowser || !stage) return;
 
-      const state = animStateRef.current;
+      const applyLens = (topPct) => {
+        const bottomPct = Math.max(0, 100 - topPct - LENS_HEIGHT_PCT);
+        stage.style.setProperty('--lens-top', `${topPct.toFixed(2)}%`);
+        stage.style.setProperty('--lens-bottom', `${bottomPct.toFixed(2)}%`);
+      };
+
       if (reducedMotion) {
-        state.lensProgress = 0.5;
-        state.shimmer = 0;
-        state.floatY = 0;
-        renderFrame();
+        applyLens(41.2);
         return;
       }
 
       const isLogin = mode === 'login';
-      state.lensProgress = isLogin ? 0.34 : 0.1;
-      state.shimmer = -0.6;
-      state.floatY = 0;
-      renderFrame();
+      const state = { top: isLogin ? 32 : 16.5 };
+      applyLens(state.top);
 
+      const glint = stage.querySelector('.epa-lens-glint');
       const tl = gsap.timeline({
         repeat: -1,
-        onUpdate: renderFrame,
+        onUpdate: () => applyLens(state.top),
       });
 
       if (isLogin) {
-        tl.to(state, { lensProgress: 0.66, shimmer: 0.7, floatY: 1.5, duration: 2.8, ease: 'sine.inOut' })
-          .to(state, { lensProgress: 0.34, shimmer: -0.6, floatY: 0, duration: 2.8, ease: 'sine.inOut' });
+        tl.to(state, { top: 52, duration: 2.8, ease: 'sine.inOut' })
+          .to(state, { top: 32, duration: 2.8, ease: 'sine.inOut' });
       } else {
-        tl.to(state, { lensProgress: 0.5, shimmer: 0.25, floatY: 2.6, duration: 1.35, ease: 'power2.inOut' }, '+=0.9')
-          .to(state, { lensProgress: 0.9, shimmer: 0.9, floatY: 0.8, duration: 1.35, ease: 'power2.inOut' }, '+=1.0')
-          .to(state, { lensProgress: 0.1, shimmer: -0.6, floatY: 0, duration: 1.65, ease: 'power2.inOut' }, '+=1.0');
+        tl.to(state, { top: 41.2, duration: 1.35, ease: 'power2.inOut' }, '+=0.9')
+          .to(state, { top: 66.2, duration: 1.35, ease: 'power2.inOut' }, '+=1.0')
+          .to(state, { top: 16.5, duration: 1.65, ease: 'power2.inOut' }, '+=1.0');
+      }
+
+      if (glint) {
+        const glintLoop = gsap.timeline({ repeat: -1, yoyo: true });
+        glintLoop.fromTo(
+          glint,
+          { xPercent: -24, opacity: 0.32 },
+          { xPercent: 28, opacity: 0.78, duration: 3.6, ease: 'sine.inOut' },
+        );
+        tl.add(glintLoop, 0);
       }
 
       timelineRef.current = tl;
       syncPlayback();
     },
-    { scope: useCanvas ? shellRef : undefined, dependencies: [useCanvas, mode, reducedMotion], revertOnUpdate: true },
+    {
+      scope: canAnimateInBrowser ? stageRef : undefined,
+      dependencies: [canAnimateInBrowser, mode, reducedMotion],
+      revertOnUpdate: true,
+    },
   );
 
   return (
@@ -147,14 +158,25 @@ const EntryPaperArtwork = forwardRef(function EntryPaperArtwork(
       ref={shellRef}
       className={className}
       aria-hidden="true"
-      data-paper-artwork={useCanvas ? 'canvas' : 'vector'}
+      data-paper-artwork="dom"
     >
-      <div className="entry-paper-inner">
-        {useCanvas ? (
-          <canvas ref={canvasRef} className="entry-paper-canvas" />
-        ) : (
-          <EntryPaperSvg className="entry-paper-svg" />
-        )}
+      <div
+        ref={stageRef}
+        className="epa-stage"
+        style={{ '--lens-top': '41.2%', '--lens-bottom': '29.8%' }}
+      >
+        <div className="epa-shadow" />
+        <div className="epa-back epa-back--far" />
+        <div className="epa-back epa-back--near" />
+
+        <ExamSheetFace variant="original" />
+        <ExamSheetFace variant="mirror" />
+
+        <div className="epa-lens-frame">
+          <div className="epa-lens-glint" />
+          <div className="epa-lens-scan" />
+          <span className="epa-lens-pill">Gương đồng cấu - Mã 102</span>
+        </div>
       </div>
     </div>
   );

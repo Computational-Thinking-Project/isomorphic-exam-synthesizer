@@ -314,13 +314,13 @@ test('direct Login/callback and unknown URLs do not replay entry', async (t) => 
   }
 });
 
-test('entry renders inline SVG vector paper and brand logo without raster images and keeps CTA usable', async (t) => {
+test('entry renders sharp DOM Mirror Lens and inline SVG brand logo without raster images and keeps CTA usable', async (t) => {
   const container = await mount(t);
   const paper = container.querySelector('.entry-paper');
   assert.ok(paper);
-  assert.ok(['vector', 'canvas'].includes(paper.getAttribute('data-paper-artwork')));
-  assert.ok(paper.querySelector('svg, canvas'));
+  assert.equal(paper.getAttribute('data-paper-artwork'), 'dom');
   assert.equal(paper.querySelector('img'), null);
+  assert.equal(paper.querySelector('canvas'), null);
   const brand = container.querySelector('.entry-brand');
   assert.ok(brand);
   assert.equal(brand.getAttribute('aria-label'), 'Trang giới thiệu Exam Mirror');
