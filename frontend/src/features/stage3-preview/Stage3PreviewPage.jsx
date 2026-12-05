@@ -1,6 +1,7 @@
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import ExamFlowStepper from '../../components/ExamFlowStepper.jsx';
 import {
   ArrowLeft,
   Check,
@@ -402,9 +403,7 @@ export default function Stage3PreviewPage({
               </button>
             )}
             <span className="text-line" aria-hidden="true">/</span>
-            <span className="inline-flex shrink-0 items-center rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-xs font-semibold text-highlight">
-              Bước 4/4 · Rà soát và phê duyệt
-            </span>
+            <ExamFlowStepper currentStep={4} />
             <h1 className="text-base sm:text-lg font-bold text-strong">
               Xem trước và phê duyệt
             </h1>

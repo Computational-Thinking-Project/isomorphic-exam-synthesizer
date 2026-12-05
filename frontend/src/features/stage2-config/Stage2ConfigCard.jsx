@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import ExamFlowStepper from '../../components/ExamFlowStepper.jsx';
 import S04ConfirmDialog from './S04ConfirmDialog.jsx';
 import { configSummary, normalizeVersions } from './s04ConfigModel.js';
 
@@ -128,34 +129,7 @@ export default function Stage2ConfigCard({
             <span>Xem đề gốc</span>
           </button>
 
-          <ol className="s04-stepper" aria-label="Tiến trình tạo đề">
-            <li className="s04-stepper-item is-completed">
-              <span className="s04-stepper-check" aria-hidden="true">
-                <Check size={12} strokeWidth={2.5} />
-              </span>
-              <span className="s04-sr-only">01 </span>
-              <span>Nhập đề gốc</span>
-            </li>
-            <li className="s04-stepper-line" role="presentation" aria-hidden="true" />
-            <li className="s04-stepper-item" aria-current="step">
-              <span className="s04-stepper-pill">
-                <span className="s04-stepper-pill-num">02</span>
-                <span>Cấu hình và sinh đề</span>
-              </span>
-            </li>
-            <li className="s04-stepper-line" role="presentation" aria-hidden="true" />
-            <li className="s04-stepper-item">
-              <span className="s04-stepper-upcoming-num">
-                03
-              </span>
-              <span>Kiểm duyệt</span>
-            </li>
-            <li className="s04-stepper-line" role="presentation" aria-hidden="true" />
-            <li className="s04-stepper-item">
-              <span className="s04-stepper-upcoming-num">04</span>
-              <span>Rà soát và phê duyệt</span>
-            </li>
-          </ol>
+          <ExamFlowStepper currentStep={2} />
         </div>
 
         <div

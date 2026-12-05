@@ -92,11 +92,14 @@ test('Stage2ConfigCard hiển thị đúng Stepper S04 4 bước đồng bộ St
   assert.equal(text.includes('Duyệt & xuất PDF'), false);
   assert.equal(text.includes('câu đã xác nhận'), false);
 
-  const stepperItems = [...harness.container.querySelectorAll('.s04-stepper-item')];
+  const stepperItems = [...harness.container.querySelectorAll('.exam-flow-step')];
   assert.equal(stepperItems.length, 4);
   assert.equal(stepperItems[0].getAttribute('aria-current'), null);
   assert.equal(stepperItems[1].getAttribute('aria-current'), 'step');
   assert.equal(stepperItems[2].getAttribute('aria-current'), null);
+  assert.equal(stepperItems[3].getAttribute('aria-current'), null);
+  assert.ok(stepperItems[0].querySelector('.exam-flow-check'));
+  assert.equal(stepperItems[1].querySelector('.exam-flow-pill-num')?.textContent, '02');
 
   const sourcePill = harness.container.querySelector('.s04-source-pill');
   assert.ok(sourcePill);

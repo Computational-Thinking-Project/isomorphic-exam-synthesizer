@@ -114,7 +114,10 @@ test('Stage3PreviewPage: Xử lý lỗi 409 ERR_SHUFFLE_REQUIRED hiển thị th
   const harness = renderPreviewPage('session-needs-shuffle');
   try {
     await harness.render();
-    assert.match(harness.container.textContent, /Bước 4\/4 · Rà soát và phê duyệt/);
+    const stepper = harness.container.querySelector('.exam-flow-stepper');
+    assert.ok(stepper, 'Phải hiển thị stepper 4 bước dùng chung');
+    assert.equal(stepper.getAttribute('aria-label'), 'Tiến trình tạo đề');
+    assert.equal(stepper.querySelector('[aria-current="step"]')?.textContent, '04Rà soát và phê duyệt');
     assert.match(harness.container.textContent, /Toàn bộ câu hỏi đã được duyệt thành công/);
     assert.match(harness.container.textContent, /Chờ chốt thứ tự/);
 
@@ -2297,5 +2300,33 @@ test('F105-01: Cold-load phiên đã approved (locked) với shuffle_options=tru
     api.patch = originalPatch;
     api.post = originalPost;
     await harnessB.unmount();
+  }
+});
+
+test('F144-08: Stage3PreviewPage sử dụng stepper 4 bước dùng chung với bước 04 là hiện tại', async () => {
+  const originalGet = api.get;
+  api.get = async (url) => {
+    if (url.includes('/finalize/preview')) {
+      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'session-stepper-4', status: 'reviewed' } };
+    }
+    return { data: { id: 'session-stepper-4', status: 'reviewed', generation_config: {} } };
+  };
+  const harness = renderPreviewPage('session-stepper-4');
+  try {
+    await harness.render();
+    const stepper = harness.container.querySelector('.exam-flow-stepper');
+    assert.ok(stepper);
+    assert.equal(stepper.getAttribute('aria-label'), 'Tiến trình tạo đề');
+    const items = [...stepper.querySelectorAll('li')];
+    assert.equal(items.length, 4);
+    assert.ok(items[0].getAttribute('class').includes('is-completed'));
+    assert.ok(items[1].getAttribute('class').includes('is-completed'));
+    assert.ok(items[2].getAttribute('class').includes('is-completed'));
+    assert.equal(items[3].getAttribute('aria-current'), 'step');
+    assert.equal(items[3].querySelector('.exam-flow-pill-num')?.textContent, '04');
+    assert.match(items[3].textContent, /Rà soát và phê duyệt/);
+  } finally {
+    api.get = originalGet;
+    await harness.unmount();
   }
 });
