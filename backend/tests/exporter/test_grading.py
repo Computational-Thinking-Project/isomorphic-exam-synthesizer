@@ -159,22 +159,21 @@ async def test_route_uses_actual_snapshot_reader_and_checks_revision(grading_cli
     assert response.json() == retry.json()
 
 
-async def test_legacy_round_exposes_bubble_alias_and_grades_its_public_code(grading_client):
+async def test_grading_exposes_no_omr_alias_and_rejects_legacy_or_out_of_range_codes(grading_client):
     client, db, _ = grading_client
     db.data["versions"][0]["version_code"] = "A01"
-    db.data["versions"][1]["version_code"] = "000"
+    db.data["versions"][1]["version_code"] = "007"
 
     response = await client.get(ENDPOINT)
     assert response.status_code == 200
     metadata = response.json()
-    assert {version["code"]: version.get("omr_code") for version in metadata["versions"]} == {
-        "A01": "001", "000": None,
-    }
+    assert all("omr_code" not in version for version in metadata["versions"])
 
-    response = await client.post(ENDPOINT, json=ext_batch(metadata["revision"], "A01", "ABC"))
-    assert response.status_code == 200
-    assert response.json()["can_export"]
-    assert response.json()["pages"][0]["correct_count"] == 3
+    for code in ("A01", "007"):
+        graded = await client.post(ENDPOINT, json=ext_batch(metadata["revision"], code, "ABC"))
+        assert graded.status_code == 200
+        assert graded.json()["can_export"] is False
+        assert graded.json()["pages"][0]["issues"] == [{"code": "UNKNOWN_EXAM_CODE", "question_no": None}]
 
 
 async def test_route_rejects_unauthorized_unapproved_and_missing_snapshots(grading_client, sample_batch):

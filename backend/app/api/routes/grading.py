@@ -10,7 +10,6 @@ from app.core.config import settings
 from app.core.database import get_service_role_client
 from app.models.schemas import CurrentUser, ReviewDomainException
 from app.services.exporter.bundle_models import ApprovedExportSnapshot
-from app.services.exporter.omr_sheet import omr_code_mapping
 from app.services.exporter.private_service import user_snapshot_loader
 from app.services.grading import (
     GradingBatch,
@@ -43,7 +42,7 @@ def load_grading_snapshot(db: Client, session_id: str, user_id: str) -> Approved
         ) from exc
 
 
-@router.get("/{session_id}/grading", response_model_exclude_none=True)
+@router.get("/{session_id}/grading")
 def get_grading_session(
     session_id: str,
     response: Response,
@@ -52,16 +51,11 @@ def get_grading_session(
 ) -> GradingSession:
     snapshot = load_grading_snapshot(db, session_id, user.id)
     response.headers["Cache-Control"] = "no-store"
-    codes = omr_code_mapping(version.code for version in snapshot.versions)
     return GradingSession(
         title=snapshot.title,
         revision=snapshot.revision,
         versions=[
-            GradingVersion(
-                code=version.code,
-                question_count=len(version.questions),
-                omr_code=codes[version.code] if codes[version.code] != version.code else None,
-            )
+            GradingVersion(code=version.code, question_count=len(version.questions))
             for version in snapshot.versions
         ],
     )

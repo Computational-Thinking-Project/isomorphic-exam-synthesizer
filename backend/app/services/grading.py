@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.services.exporter.bundle_models import ApprovedExportSnapshot
+from app.services.exporter.bundle_models import ApprovedExportSnapshot, is_valid_public_exam_code
 from app.services.exporter.omr_sheet import MAX_QUESTIONS
 
 MAX_PAGES = 100
@@ -55,7 +55,6 @@ class GradingBatch(GradingInput):
 class GradingVersion(BaseModel):
     code: str
     question_count: int
-    omr_code: str | None = None
 
 
 class GradingSession(BaseModel):
@@ -85,6 +84,7 @@ def grade_pages(snapshot: ApprovedExportSnapshot, batch: GradingBatch) -> Gradin
     keys = {
         version.code: {question.question_no: question.correct_key for question in version.questions}
         for version in snapshot.versions
+        if is_valid_public_exam_code(version.code)
     }
     student_ids = Counter(page.student_id for page in batch.pages if page.student_id)
     results: list[PageResult] = []
@@ -96,7 +96,8 @@ def grade_pages(snapshot: ApprovedExportSnapshot, batch: GradingBatch) -> Gradin
         if student_ids[student_id] > 1:
             issues.append(GradingIssue(code="DUPLICATE_STUDENT_ID"))
 
-        key = keys.get(page.exam_code or "")
+        exam_code = page.exam_code or ""
+        key = keys.get(exam_code) if is_valid_public_exam_code(exam_code) else None
         answers = {answer.question_no: answer for answer in page.answers}
         if key is None:
             issues.append(GradingIssue(code="UNKNOWN_EXAM_CODE"))

@@ -23,7 +23,6 @@ from app.services.exporter.omr_sheet import (
     OMR_TEMPLATE_VERSION,
     PAGE_MM,
     iter_bubbles,
-    omr_code_mapping,
     omr_template,
     render_omr_document,
     render_omr_sheet,
@@ -292,11 +291,8 @@ def test_rendered_page_matches_the_template(tmp_path):
         assert math.dist(found, center) < 0.3, (key, found, center)
 
 
-def test_legacy_omr_codes_preserve_numeric_codes_and_render_alias_table():
-    mapping = omr_code_mapping(["A01", "000", "007", "X02"])
-    assert mapping == {"000": "000", "007": "007", "A01": "001", "X02": "002"}
-    assert mapping == omr_code_mapping(reversed(["A01", "000", "007", "X02"]))
-    source = render_omr_document(title="Đề", question_count=20, code_mapping=mapping)
-    assert "A01 → 001" in source
-    assert "X02 → 002" in source
-    assert "007 → 007" not in source
+def test_omr_document_uses_standard_exam_code_field_without_alias_table():
+    source = render_omr_document(title="Đề", question_count=20)
+    assert "MÃ ĐỀ" in source
+    assert "MÃ TÔ" not in source
+    assert "Mã đề → Mã tô" not in source

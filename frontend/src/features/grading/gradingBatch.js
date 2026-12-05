@@ -7,13 +7,17 @@ export const markStatuses = {
   INVALID: 'Không đọc được',
 };
 
+export function isValidExamCode(code) {
+  return typeof code === 'string' && /^[0-9]{3}$/.test(code) && Number(code) >= 101 && Number(code) <= 999;
+}
+
 export function supportsPdfGrading(versions) {
   if (!versions?.length) return false;
   const count = versions[0].question_count;
-  const omrCodes = versions.map(({ code, omr_code }) => omr_code ?? code);
+  const codes = versions.map(({ code }) => code);
   return Number.isInteger(count) && count >= 1 && count <= 20
-    && omrCodes.every((code) => typeof code === 'string' && /^[0-9]{3}$/.test(code))
-    && new Set(omrCodes).size === versions.length
+    && codes.every((code) => isValidExamCode(code))
+    && new Set(codes).size === versions.length
     && versions.every(({ question_count }) => question_count === count);
 }
 
@@ -22,8 +26,8 @@ export function pdfPageIssues(page, versions) {
   if (!/^[0-9]{6}$/.test(page.student_id ?? '')) {
     issues.push('Số báo danh phải gồm đúng 6 chữ số.');
   }
-  if (!versions.some(({ code }) => code === page.exam_code)) {
-    issues.push('Mã đề phải thuộc lượt này.');
+  if (!isValidExamCode(page.exam_code) || !versions.some(({ code }) => code === page.exam_code)) {
+    issues.push('Mã đề phải gồm 3 chữ số từ 101 đến 999 và thuộc lượt này.');
   }
   if (page.answers.some(({ status }) => status === 'INVALID' || status === 'AMBIGUOUS')) {
     issues.push('Đối chiếu ảnh để sửa ô chưa rõ hoặc scan lại.');

@@ -25,12 +25,14 @@ from .bundle_models import (
     ApprovedExportSnapshot,
     BundleArtifact,
     BundleBuildError,
+    is_valid_public_exam_code,
     revalidate_snapshot,
 )
 from .exceptions import TypstCompilationError, TypstNotFoundError, TypstTimeoutError
 from .export_identity import IdentityKind, resolve_identity
 from .export_pipeline import build_compiled_bundle
 from .manifest_bundle import build_private_bundle, with_manifest
+from .omr_sheet import MAX_QUESTIONS as OMR_MAX_QUESTIONS
 from .print_layout import ExamMetadata, ExportConfig, ExportConfigError, parse_export_config
 from .private_models import (
     CONFIGURED_PACKAGER_VERSION,
@@ -91,6 +93,24 @@ def user_snapshot_loader(
 def object_prefix(identity: ExportIdentity) -> str:
     # Session-first path preserves schema.sql's existing owner RLS convention.
     return f"{identity.session_id}/{identity.packaging_key}/"
+
+
+def _validate_omr_snapshot(snapshot: ApprovedExportSnapshot) -> None:
+    """Ensure the approved snapshot satisfies OMR sheet geometry and grading constraints."""
+    if not snapshot.versions:
+        raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
+    counts = {len(version.questions) for version in snapshot.versions}
+    if len(counts) != 1:
+        raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
+    question_count = next(iter(counts))
+    if not 1 <= question_count <= OMR_MAX_QUESTIONS:
+        raise ExportFailure("ERR_EXPORT_QUESTION_LIMIT", 422)
+    for version in snapshot.versions:
+        if not is_valid_public_exam_code(version.code):
+            raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
+        for question in version.questions:
+            if question.correct_key not in {"A", "B", "C", "D"}:
+                raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
 
 
 class PrivateExportService:
@@ -181,6 +201,8 @@ class PrivateExportService:
             snapshot, identity = self._snapshot(session_id, owner_id)
             return snapshot, identity, None, None
         source, snapshot, owner = self._source(session_id, owner_id)
+        if config is not None and config.answer_sheet == "omr_bubbles":
+            _validate_omr_snapshot(snapshot)
         version_ids = source.bank.version_ids if source.bank else None
         legacy_version = None
         packager_version = PACKAGER_VERSION
