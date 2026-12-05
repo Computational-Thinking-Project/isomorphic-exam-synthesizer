@@ -30,6 +30,9 @@ for (const outcome of ['pending', 'lost']) test(`F03: search hide/show preserves
       await pending;
       throw new Error('Lost response after commit');
     }
+    if (config.params?.view === 'recent') {
+      return { status: 200, headers: {}, config, data: { items: [], total: 0, page: 1, page_size: 10 } };
+    }
     if (config.params?.q) return { status: 200, config, data: { items: [], total: 0, page: 1, page_size: 20 } };
     gets += 1;
     return { status: 200, headers: {}, config, data: { items: [{ id: 'draft-a', user_id: 'owner-a', title: 'Tiêu đề in',
