@@ -284,3 +284,131 @@ test('logout on S03 immediately tears down source view and paper motion', async 
   assert.equal(container.querySelector('[data-source-paper]'), null);
   assert.ok(FakeImage.active.every((im) => im.src === ''));
 });
+
+test('F144-13: sign-out cancels pending open and warmup before signOut resolves without navigating', async (t) => {
+  let openSignal;
+  let releaseOpen;
+  let releaseSignOut;
+  const origAdapter = api.defaults.adapter;
+  api.defaults.adapter = async (config) => {
+    if (config.url === '/sessions/session-draft' && config.method === 'get') {
+      openSignal = config.signal;
+      return new Promise((resolve) => {
+        releaseOpen = () => resolve({ config, status: 200, headers: {}, data: detailFor('session-draft') });
+      });
+    }
+    return origAdapter(config);
+  };
+  auth.signOut = () => new Promise((resolve) => {
+    releaseSignOut = () => {
+      useAuthStore.getState().setSession(null);
+      resolve({ error: null });
+    };
+  });
+
+  const { container } = await mountApp(t, '/dashboard');
+  await click(container.querySelector('.library-open'), 1);
+  assert.equal(openSignal.aborted, false);
+
+  const signOutBtn = container.querySelectorAll('button').find((el) => el.textContent === 'Đăng xuất');
+  await click(signOutBtn, 1);
+
+  assert.equal(openSignal.aborted, true);
+  assert.ok(FakeImage.active.every((im) => im.src === ''), 'Source warmup must be cancelled immediately');
+  assert.equal(container.querySelector('.library-create').getAttribute('disabled') !== null, true);
+
+  await act(async () => releaseOpen());
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  assert.equal(container.querySelector('[data-source-paper]'), null);
+
+  await act(async () => releaseSignOut());
+  assert.equal(container.querySelector('output').textContent, '/login');
+});
+
+test('F144-13: sign-out cancels pending create, blocks new operations while pending, and blocks stale navigation', async (t) => {
+  let createSignal;
+  let releaseCreate;
+  let releaseSignOut;
+  let createCalls = 0;
+  let openCalls = 0;
+  const origAdapter = api.defaults.adapter;
+  api.defaults.adapter = async (config) => {
+    if (config.url === '/sessions' && config.method === 'post') {
+      createCalls += 1;
+      createSignal = config.signal;
+      return new Promise((resolve) => {
+        releaseCreate = () => resolve({ config, status: 201, headers: {}, data: detailFor('session-created', { title: 'Bộ đề mới' }) });
+      });
+    }
+    if (config.url === '/sessions/session-draft' && config.method === 'get') {
+      openCalls += 1;
+    }
+    return origAdapter(config);
+  };
+  auth.signOut = () => new Promise((resolve) => {
+    releaseSignOut = () => {
+      useAuthStore.getState().setSession(null);
+      resolve({ error: null });
+    };
+  });
+
+  const { container } = await mountApp(t, '/dashboard');
+  await click(container.querySelector('.library-create'), 1);
+  assert.equal(createCalls, 1);
+  assert.equal(createSignal.aborted, false);
+
+  const signOutBtn = container.querySelectorAll('button').find((el) => el.textContent === 'Đăng xuất');
+  await click(signOutBtn, 1);
+
+  assert.equal(createSignal.aborted, true);
+  assert.ok(FakeImage.active.every((im) => im.src === ''));
+
+  // Trying to trigger create or open while sign-out is pending must be ignored.
+  await click(container.querySelector('.library-create'), 1);
+  await click(container.querySelector('.library-open'), 1);
+  assert.equal(createCalls, 1);
+  assert.equal(openCalls, 0);
+
+  await act(async () => releaseCreate());
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  assert.equal(container.querySelector('[data-source-paper]'), null);
+
+  await act(async () => releaseSignOut());
+  assert.equal(container.querySelector('output').textContent, '/login');
+});
+
+test('F144-13: failed sign-out keeps user on dashboard and allows recovery/normal operations', async (t) => {
+  let releaseCreate;
+  let releaseSignOut;
+  const origAdapter = api.defaults.adapter;
+  api.defaults.adapter = async (config) => {
+    if (config.url === '/sessions' && config.method === 'post') {
+      return new Promise((resolve) => {
+        releaseCreate = () => resolve({ config, status: 201, headers: {}, data: detailFor('session-created', { title: 'Bộ đề mới' }) });
+      });
+    }
+    return origAdapter(config);
+  };
+  auth.signOut = () => new Promise((resolve) => {
+    releaseSignOut = () => resolve({ error: new Error('network error') });
+  });
+
+  const { container } = await mountApp(t, '/dashboard');
+  await click(container.querySelector('.library-create'), 1);
+  const signOutBtn = container.querySelectorAll('button').find((el) => el.textContent === 'Đăng xuất');
+  await click(signOutBtn, 1);
+
+  await act(async () => releaseCreate());
+  await act(async () => releaseSignOut());
+
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  assert.match(container.textContent, /Không thể đăng xuất\. Vui lòng thử lại\./);
+  assert.doesNotMatch(container.textContent, /Đang khởi tạo phiên mới…/);
+
+  // Dashboard remains usable: teacher can reload list and open an existing draft normally.
+  const reloadBtn = container.querySelectorAll('button').find((el) => el.textContent === 'Tải lại danh sách');
+  assert.ok(reloadBtn);
+  await click(reloadBtn, 1);
+  await click(container.querySelector('.library-open'), 1);
+  assert.equal(container.querySelector('output').textContent, '/session/session-draft/stage1');
+});

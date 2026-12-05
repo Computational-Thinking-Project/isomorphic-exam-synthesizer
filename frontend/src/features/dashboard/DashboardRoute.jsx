@@ -40,6 +40,9 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   const entry = useOutletContext();
   const entryRef = useRef(entry);
   entryRef.current = entry;
+  const isSigningOut = Boolean(entry?.isSigningOut);
+  const signingOutRef = useRef(isSigningOut);
+  signingOutRef.current = isSigningOut;
   const [notice, setNotice] = useState('');
   const user = useAuthStore((state) => state.user);
   const [pageInfo, setPageInfo] = useState(null);
@@ -62,6 +65,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   const openEventRef = useRef(null);
 
   const isCurrent = useCallback(() => {
+    if (signingOutRef.current) return false;
     const auth = useAuthStore.getState();
     return auth.status === 'authenticated'
       && `${auth.user?.id ?? ''}:${auth.sessionVersion}` === accountKey;
@@ -107,6 +111,17 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   useEffect(() => () => creator.cancel(), [creator]);
   useEffect(() => () => deleteRequest.current?.abort(), []);
   useEffect(() => () => entryRef.current?.cancelSourceWarmup?.(), []);
+
+  useEffect(() => entry?.registerBeforeSignOut?.(() => {
+    signingOutRef.current = true;
+    const wasCreating = creator.getSnapshot().phase === 'creating';
+    opener.cancel();
+    creator.cancel();
+    if (wasCreating) setCreateCancelled(true);
+    deleteRequest.current?.abort();
+    entryRef.current?.cancelSourceWarmup?.();
+    setNotice('');
+  }), [entry, opener, creator]);
 
   useEffect(() => {
     if (creation.phase === 'error') {
@@ -183,6 +198,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   }
 
   function handleCheckSessions() {
+    if (signingOutRef.current || isSigningOut) return;
     creator.cancel();
     setCreateCancelled(false);
     setCreator(makeCreator());
@@ -191,7 +207,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   }
 
   function handleCreate(event) {
-    if (creating || creation.createUncertain) return;
+    if (signingOutRef.current || isSigningOut || creating || creation.createUncertain) return;
     opener.cancel();
     setNotice('');
     setCreateCancelled(false);
@@ -208,7 +224,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   }
 
   function handleOpen(selected, event) {
-    if (deleteRequest.current || deletion?.session.id === selected.id) return;
+    if (signingOutRef.current || isSigningOut || deleteRequest.current || deletion?.session.id === selected.id) return;
     setNotice('');
     if (bankEnabled && selected.bank_item_id) {
       navigate(bankPath(selected.bank_item_id));
@@ -239,7 +255,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   }
 
   function handleSelectDelete(selected) {
-    if (deletion || deleteRequest.current || cloningSession?.id === selected.id ||
+    if (signingOutRef.current || isSigningOut || deletion || deleteRequest.current || cloningSession?.id === selected.id ||
         !isCurrent() || selected.user_id !== user?.id || !canDeleteSession(selected) ||
         selected.status === 'generating' || renameStore.entry(selected.id).getSnapshot().phase !== 'idle') return;
     handleCancelOpen();
@@ -252,7 +268,7 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
   }
 
   async function handleDelete({ readOnly = false } = {}) {
-    if (deleteRequest.current || !isCurrent() ||
+    if (signingOutRef.current || isSigningOut || deleteRequest.current || !isCurrent() ||
         deletion?.phase !== (readOnly ? 'uncertain' : 'confirm')) return;
     const selected = deletion.session;
     if (renameStore.entry(selected.id).getSnapshot().phase !== 'idle') return;
@@ -357,13 +373,13 @@ function DashboardContent({ accountKey, drafts, bankEnabled }) {
         }, { replace: true });
       }}
       openingSessionId={opening.phase === 'loading' ? opening.sessionId : null}
-      isCreating={creating || creation.createUncertain}
-      onCreate={handleCreate}
-      onOpen={handleOpen}
+      isCreating={creating || creation.createUncertain || isSigningOut}
+      onCreate={isSigningOut ? undefined : handleCreate}
+      onOpen={isSigningOut ? undefined : handleOpen}
       onDelete={drafts ? handleSelectDelete : undefined}
       deletingSessionId={deletion?.session.id}
       onClone={drafts ? (selected) => {
-        if (deleteRequest.current || deletion?.session.id === selected.id) return;
+        if (signingOutRef.current || isSigningOut || deleteRequest.current || deletion?.session.id === selected.id) return;
         handleCancelOpen(); setNotice(''); setCloningSession(selected);
       } : undefined}>
       {notice && <p role="status" className="library-notice">{notice}</p>}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
@@ -67,20 +67,39 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
   const user = useAuthStore((state) => state.user);
   const session = useAuthStore((state) => state.session);
   const [signOut, setSignOut] = useState('idle');
+  const mountedRef = useRef(true);
+  const beforeSignOutHandlers = useRef(new Set());
   const name = user?.name?.trim() || user?.email || 'Tài khoản';
   const avatar = googleAvatarUrl(user?.id, session?.user);
   const navigation = { bankEnabled, gradingEnabled };
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
   async function handleSignOut() {
+    if (signOut === 'pending') return;
+    for (const handler of [...beforeSignOutHandlers.current]) handler();
+    entryContext?.cancelSourceWarmup?.();
     setSignOut('pending');
     try {
       const { error } = await getSupabase().auth.signOut({ scope: 'local' });
       if (error) throw error;
-      setSignOut('idle');
+      if (mountedRef.current) setSignOut('idle');
     } catch {
-      setSignOut('error');
+      if (mountedRef.current) setSignOut('error');
     }
   }
+
+  const outletContext = useMemo(() => ({
+    ...(entryContext ?? {}),
+    isSigningOut: signOut === 'pending',
+    registerBeforeSignOut(handler) {
+      beforeSignOutHandlers.current.add(handler);
+      return () => { beforeSignOutHandlers.current.delete(handler); };
+    },
+  }), [entryContext, signOut]);
 
   return <div className="application-shell paper-ui min-h-dvh bg-canvas text-ink">
     <header className="border-b border-line bg-surface">
@@ -103,6 +122,6 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
         {signOut === 'error' && <p role="alert" className="w-full text-sm text-danger">Không thể đăng xuất. Vui lòng thử lại.</p>}
       </div>
     </header>
-    <Outlet context={entryContext} />
+    <Outlet context={outletContext} />
   </div>;
 }
