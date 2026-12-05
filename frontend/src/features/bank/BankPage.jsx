@@ -37,14 +37,14 @@ export default function BankPage({ client = examBankClient, makeKey = () => cryp
 function BankList({ client }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const filters = useMemo(() => ({
+  const filterKey = JSON.stringify({
     ...Object.fromEntries(fields.filter(([key]) => params.has(key)).map(([key]) => [key, params.get(key)])),
     generation_mode: params.get('generation_mode') || '',
     tags: params.getAll('tags'),
-    page: Math.max(1, Math.min(1000000, Number.parseInt(params.get('page'), 10) || 1)),
-    page_size: 20,
-  }), [params]);
-  const [form, setForm] = useState(filters);
+  });
+  const applied = useMemo(() => JSON.parse(filterKey), [filterKey]);
+  const page = Math.max(1, Math.min(1000000, Number.parseInt(params.get('page'), 10) || 1));
+  const filters = useMemo(() => ({ ...applied, page, page_size: 20 }), [applied, page]);
   function setFilters(next) {
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(next)) {
@@ -76,23 +76,10 @@ function BankList({ client }) {
   return <main className="paper-ui bg-canvas px-4 py-6 text-ink sm:px-8">
     <div className="mx-auto max-w-[1160px] space-y-5 [overflow-wrap:anywhere]">
       <h1 className="text-3xl font-bold">Ngân hàng đề</h1>
-      <form className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3" onSubmit={(event) => {
-        event.preventDefault(); setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
-      }}>
-        {fields.map(([key, label, type]) => <label key={key}>{label}<input className={inputClass}
-          type={type} value={form[key] ?? ''} min={type === 'number' ? 1 : undefined}
-          max={key === 'grade' ? 12 : key === 'semester' ? 2 : undefined}
-          onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></label>)}
-        <TagFields label="Tags lọc" values={form.tags ?? []} onChange={(tags) => setForm({ ...form, tags })} />
-        <label>Chế độ sinh<select className={inputClass} value={form.generation_mode ?? ''}
-          onChange={(event) => setForm({ ...form, generation_mode: event.target.value })}>
-          <option value="">Tất cả</option><option value="ai_generation">Sinh bằng AI</option>
-          <option value="shuffle_only">Chỉ hoán vị</option></select></label>
-        <div className="flex flex-wrap items-end gap-2"><button className={buttonClass}>Áp dụng bộ lọc</button>
-          <button type="button" className={buttonClass} onClick={() => {
-            setForm({}); setFilters({ page: 1, page_size: 20 });
-          }}>Xóa bộ lọc</button></div>
-      </form>
+      <BankFiltersForm key={filterKey} applied={applied} setFilters={setFilters} onClear={() => {
+        setFilters({ page: 1 });
+        setRefresh((value) => value + 1);
+      }} />
       {listError && <p role="alert">{listError} <button className={buttonClass} onClick={() => setRefresh((v) => v + 1)}>Tải lại</button></p>}
       {!list && !listError && <p role="status">Đang tải Ngân hàng đề…</p>}
       {list && <section aria-label="Các bộ đề" className="rounded-xl border border-line bg-surface p-4 space-y-3">
@@ -112,6 +99,27 @@ function BankList({ client }) {
       </section>}
     </div>
   </main>;
+}
+
+function BankFiltersForm({ applied, setFilters, onClear }) {
+  const [form, setForm] = useState(applied);
+  return <form className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3" onSubmit={(event) => {
+        event.preventDefault(); setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
+      }}>
+        {fields.map(([key, label, type]) => <label key={key}>{label}<input className={inputClass}
+          type={type} value={form[key] ?? ''} min={type === 'number' ? 1 : undefined}
+          max={key === 'grade' ? 12 : key === 'semester' ? 2 : undefined}
+          onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></label>)}
+        <TagFields label="Tags lọc" values={form.tags ?? []} onChange={(tags) => setForm({ ...form, tags })} />
+        <label>Chế độ sinh<select className={inputClass} value={form.generation_mode ?? ''}
+          onChange={(event) => setForm({ ...form, generation_mode: event.target.value })}>
+          <option value="">Tất cả</option><option value="ai_generation">Sinh bằng AI</option>
+          <option value="shuffle_only">Chỉ hoán vị</option></select></label>
+        <div className="flex flex-wrap items-end gap-2"><button className={buttonClass}>Áp dụng bộ lọc</button>
+          <button type="button" className={buttonClass} onClick={() => {
+            setForm({}); onClear();
+          }}>Xóa bộ lọc</button></div>
+      </form>;
 }
 
 function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradingEnabled, exportEnabled }) {

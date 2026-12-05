@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import React, { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { reuseDestination } from './reuseDestination.js';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
@@ -383,4 +383,47 @@ test('logout aborts reuse and a failed logout requires a read before replaying t
     await view.close();
     useAuthStore.setState({ signOutStatus: 'idle' });
   }
+});
+
+test('Bank history restores applied filters while pagination keeps the draft', async () => {
+  const filtersSeen = [];
+  const client = {
+    ...defaults(),
+    list: async (filters) => {
+      filtersSeen.push(filters);
+      return { page: filters.page, page_size: 20, total: 50, items: [] };
+    },
+  };
+  let navigate;
+  function Navigator() { navigate = useNavigate(); return null; }
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const search = () => container.querySelector('input[type="search"]');
+  await act(async () => root.render(React.createElement(MemoryRouter, {
+    initialEntries: ['/bank?q=old', '/bank?q=current&tags=Toan%2C+12'],
+  }, bankRoutes(React.createElement(BankPage, { client })), React.createElement(Navigator))));
+  try {
+    assert.equal(search().value, 'current');
+    await act(async () => {
+      search().value = 'draft';
+      const props = Object.keys(search()).find((key) => key.startsWith('__reactProps$'));
+      search()[props].onChange({ target: search() });
+    });
+    await click(button(container, 'Trang sau'));
+    assert.equal(search().value, 'draft');
+    assert.equal(filtersSeen.at(-1).page, 2);
+    assert.equal(filtersSeen.at(-1).q, 'current');
+    assert.deepEqual(filtersSeen.at(-1).tags, ['Toan, 12']);
+    await act(async () => navigate(-1));
+    assert.equal(search().value, 'draft');
+    await act(async () => navigate(-1));
+    assert.equal(search().value, 'old');
+    assert.equal(filtersSeen.at(-1).q, 'old');
+    await act(async () => navigate(1));
+    assert.equal(search().value, 'current');
+    await click(button(container, 'Xóa bộ lọc'));
+    assert.equal(search().value, '');
+    assert.deepEqual(filtersSeen.at(-1).tags, []);
+    assert.equal(filtersSeen.at(-1).q, undefined);
+  } finally { await act(async () => root.unmount()); }
 });
