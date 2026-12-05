@@ -138,6 +138,25 @@ function findVariantInSession(session, versionIndex, questionNo) {
   return null;
 }
 
+function findReadySlot(session, sourceNumbers, preferredVersion, preferredQuestion) {
+  if (!session || !Array.isArray(sourceNumbers) || sourceNumbers.length === 0) return null;
+  const versions = Array.isArray(session.exam_versions) ? session.exam_versions : [];
+  const checkQuestion = (qNo) => {
+    if (qNo == null) return null;
+    if (preferredVersion && findVariantInSession(session, preferredVersion, qNo)) {
+      return { version: preferredVersion, questionNo: qNo };
+    }
+    for (let idx = 0; idx < versions.length; idx++) {
+      const vIdx = versions[idx].version_index ?? versions[idx].index ?? idx + 1;
+      if (findVariantInSession(session, vIdx, qNo)) {
+        return { version: vIdx, questionNo: qNo };
+      }
+    }
+    return null;
+  };
+  return checkQuestion(preferredQuestion) || sourceNumbers.map(checkQuestion).find(Boolean) || null;
+}
+
 function findNextUnreviewed(session, version, number) {
   const versions = session.config?.n_versions || session.exam_versions.length;
   const questions = session.source_questions.length;
@@ -216,6 +235,8 @@ export default function Stage3ReviewPage({
   const location = useLocation();
   const navigationType = useNavigationType();
   const accountKey = useAuthStore(state => `${state.user?.id ?? ''}:${state.sessionVersion}`);
+  const currentAccountRef = useRef(accountKey);
+  currentAccountRef.current = accountKey;
   const arrivalVisit = useRef(null);
   const arrivalInteracted = useRef(false);
   const arrivalFocused = useRef(false);
@@ -280,6 +301,7 @@ export default function Stage3ReviewPage({
 
     const currentOp = ++loadOperationRef.current;
     const targetSessionId = sessionId;
+    const targetAccountKey = currentAccountRef.current;
 
     if (!background) setIsLoading(true);
     setError(null);
@@ -291,7 +313,8 @@ export default function Stage3ReviewPage({
       if (
         !isMountedRef.current ||
         loadOperationRef.current !== currentOp ||
-        activeSessionIdRef.current !== targetSessionId
+        activeSessionIdRef.current !== targetSessionId ||
+        currentAccountRef.current !== targetAccountKey
       ) {
         return;
       }
@@ -300,7 +323,8 @@ export default function Stage3ReviewPage({
       if (active && recover && !data.read_only && data.generation_mode !== 'shuffle_only') {
         const response = await recoverSession(targetSessionId);
         if (!isMountedRef.current || loadOperationRef.current !== currentOp ||
-            activeSessionIdRef.current !== targetSessionId) return;
+            activeSessionIdRef.current !== targetSessionId ||
+            currentAccountRef.current !== targetAccountKey) return;
         data = adaptReviewSnapshot(response.snapshot);
         active = response.has_active_operation;
       }
@@ -434,7 +458,7 @@ export default function Stage3ReviewPage({
         navigationTimerRef.current = null;
       }
     };
-  }, [loadData, sessionId]);
+  }, [loadData, sessionId, accountKey]);
 
   const handleOpenSolutionModal = (_variant, qNo, versionIndex, initialConfirmation = null) => {
     setSelectedQuestionNo(qNo);
@@ -455,7 +479,8 @@ export default function Stage3ReviewPage({
     if (action === 'reject' && (variant.result_kind === 'ORIGINAL_CLONE' || activeRecovery || [...pendingRef.current.values()].includes('reject'))) return;
     const op = mutationOperationRef.current;
     const epoch = navigationEpoch.current;
-    const current = () => isMountedRef.current && activeSessionIdRef.current === sessionId && mutationOperationRef.current === op;
+    const targetAccountKey = currentAccountRef.current;
+    const current = () => isMountedRef.current && activeSessionIdRef.current === sessionId && currentAccountRef.current === targetAccountKey && mutationOperationRef.current === op;
     const binding = JSON.stringify([action, id]);
     const previousAttempt = actionKeysRef.current.get(binding);
     const attempt = previousAttempt || { key: generateClientUUID(), reasons };
@@ -617,9 +642,10 @@ export default function Stage3ReviewPage({
   })[generationState(version, number)] ?? 'Thiếu câu';
 
   const changeFocus = useCallback((focus, position, retry = false) => {
+    const targetAccountKey = currentAccountRef.current;
     let commands = focusCommandsRef.current;
-    if (commands?.snapshot !== focus.snapshot_id || commands?.sessionId !== sessionId) {
-      commands = { snapshot: focus.snapshot_id, sessionId, focus, sequence: 0, tail: Promise.resolve() };
+    if (commands?.snapshot !== focus.snapshot_id || commands?.sessionId !== sessionId || commands?.accountKey !== targetAccountKey) {
+      commands = { snapshot: focus.snapshot_id, sessionId, accountKey: targetAccountKey, focus, sequence: 0, tail: Promise.resolve() };
       focusCommandsRef.current = commands;
     }
     if (focus.revision > commands.focus.revision) commands.focus = focus;
@@ -627,7 +653,8 @@ export default function Stage3ReviewPage({
     commands.pending = true;
     commands.tail = commands.tail.then(async () => {
       if (focusCommandsRef.current !== commands || sequence !== commands.sequence
-          || !isMountedRef.current || activeSessionIdRef.current !== sessionId) return;
+          || !isMountedRef.current || activeSessionIdRef.current !== sessionId
+          || currentAccountRef.current !== targetAccountKey) return;
       try {
         commands.focus = await updateGenerationFocusFn(sessionId, commands.focus, position, retry);
       } catch (err) {
@@ -636,7 +663,7 @@ export default function Stage3ReviewPage({
           commands.focus = latest;
         }
         if (sequence === commands.sequence && isMountedRef.current
-            && activeSessionIdRef.current === sessionId) {
+            && activeSessionIdRef.current === sessionId && currentAccountRef.current === targetAccountKey) {
           setActionMessage({ type: 'error', text: latest
             ? 'Một tab khác đã đổi vị trí sinh câu. Chọn lại câu để tiếp tục.'
             : extractErrorString(err) });
@@ -719,32 +746,35 @@ export default function Stage3ReviewPage({
   };
 
   useEffect(() => {
-    if (!session || session.id !== sessionId || restoredViewRef.current === sessionId) return;
-    restoredViewRef.current = sessionId;
+    const viewKey = `${accountKey}:${sessionId}`;
+    if (!session || session.id !== sessionId || restoredViewRef.current === viewKey) return;
+    restoredViewRef.current = viewKey;
     let saved;
     try {
       saved = JSON.parse(sessionStorage.getItem(`review-view:${sessionId}`) || 'null');
     } catch { /* The saved view is optional. */ }
-    if (Number.isInteger(saved?.version) && saved.version >= 1 && saved.version <= numVersions) setActiveVersionTab(saved.version);
+    const preferredVersion = Number.isInteger(saved?.version) && saved.version >= 1 && saved.version <= numVersions
+      ? saved.version : 1;
+    setActiveVersionTab(preferredVersion);
     if (session.status === 'generating' && session.generation_focus) {
-      const number = sourceNumbers[session.generation_focus.source_position - 1];
-      if (number !== undefined) {
-        setSelectedQuestionNo(number);
-        if (!findVariantInSession(session, saved?.version ?? 1, number)) {
-          const ready = session.exam_versions.find(version => version.questions.some(question => question.question_no === number));
-          if (ready) setActiveVersionTab(ready.version_index);
-        }
+      const focusNumber = sourceNumbers[session.generation_focus.source_position - 1];
+      const readySlot = findReadySlot(session, sourceNumbers, preferredVersion, focusNumber);
+      if (readySlot) {
+        setSelectedQuestionNo(readySlot.questionNo);
+        setActiveVersionTab(readySlot.version);
+      } else if (focusNumber !== undefined) {
+        setSelectedQuestionNo(focusNumber);
       }
     } else if (sourceNumbers.includes(saved?.question)) setSelectedQuestionNo(saved.question);
-  }, [session, sessionId, numVersions, sourceNumbers]);
+  }, [session, sessionId, accountKey, numVersions, sourceNumbers]);
   useEffect(() => {
-    if (!session || session.id !== sessionId || restoredViewRef.current !== sessionId) return;
+    if (!session || session.id !== sessionId || restoredViewRef.current !== `${accountKey}:${sessionId}`) return;
     try {
       sessionStorage.setItem(`review-view:${sessionId}`, JSON.stringify({
         version: activeVersionTab, question: currentQuestionNo,
       }));
     } catch { /* Storage may be unavailable. */ }
-  }, [session, sessionId, activeVersionTab, currentQuestionNo]);
+  }, [session, sessionId, accountKey, activeVersionTab, currentQuestionNo]);
 
   useEffect(() => {
     if (approvalFocus === null || selectedSolution) return;
@@ -936,7 +966,11 @@ export default function Stage3ReviewPage({
       onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
       <ReviewArrivalLayer lease={currentArrival?.lease} />
       <main className="stage3-shell">
-      <Stage3ReviewHeader title={session?.title} badge={headerBadge} />
+      <Stage3ReviewHeader
+        title={session?.title}
+        badge={headerBadge}
+        generatingInBackground={session?.status === 'generating'}
+      />
 
       <Stage3ReviewNotifications key={sessionId} message={actionMessage} />
       <ShuffleOnlyConfirmRetry session={session} sessionId={sessionId} onConfirmed={loadData} loadDetail={loadSessionDetail}

@@ -763,11 +763,13 @@ export default function Stage2ConfigPage({
   const sessionVisit = sessionOpRef.current;
   const currentRunKey = accountKey + ':' + sessionId + ':' + sessionVisit + ':' + runNonce;
   const restoredStatuses = session?.question_statuses || {};
-  const firstSourceNumber = session?.source_question_numbers?.[0] ?? session?.source_questions?.[0]?.question_no;
   // Snapshot rows represent persisted variants. SSE state is also used for display and can outlive a run.
-  const earlyReviewReady = session?.status === 'generating' && isLazyGeneration && firstSourceNumber != null &&
-    Object.entries(restoredStatuses).some(([key, value]) =>
-      Number(key.split('-')[1]) === firstSourceNumber && value.status === 'done');
+  const hasPersistedVariant = Object.values(restoredStatuses).some(
+    (value) => value?.status === 'done',
+  );
+  const earlyReviewReady = Boolean(
+    session?.status === 'generating' && isLazyGeneration && hasPersistedVariant,
+  );
   reviewNavigationRef.current = { runKey: currentRunKey, status: session?.status, earlyReviewReady };
 
   const handleCompleteRedirect = useCallback((options) => {

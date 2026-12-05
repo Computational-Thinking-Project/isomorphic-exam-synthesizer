@@ -2836,25 +2836,26 @@ test('S05 reduced motion skips the wait but keeps a one-use focus handoff after 
   assert.equal(typeof h.getState().s05ReviewArrival.token, 'number');
 });
 
-test('Lazy Early Review opens Stage 3 only after the snapshot confirms the first source question', async t => {
+test('F144-10: Lazy Early Review stays locked when SSE says done without persisted snapshot data, and opens for any persisted variant', async t => {
   const clock = installS05Clock();
-  const progress = { hasData: true, completedCount: 1, totalCount: 4 };
-  let saved = { '1-13': { status: 'done' } };
+  const progress = { hasData: true, completedCount: 0, totalCount: 4 };
+  let saved = {};
   const h = renderPage('lazy-early', {
     loadSession: async id => ({ id, status: 'generating', lazy: true, progress, config: { n_versions: 2 } }),
     fetchGenSnapshot: async () => ({ session_status: 'generating', progress,
       source_question_numbers: [7, 13], generation_focus: { lease_active: true }, question_statuses: saved }),
-    useSSEHook: () => ({ connectionState: 'connected', questionStatuses: { '1-7': { status: 'done' } } }),
+    useSSEHook: () => ({ connectionState: 'connected', isDone: true, questionStatuses: { '1-7': { status: 'done' } } }),
   });
   t.after(async () => { await h.unmount(); clock.restore(); });
   const review = () => h.container.querySelector('.s05-review-button');
   await h.render();
   await clock.advance(0);
-  assert.notEqual(review().getAttribute('disabled'), null);
+  assert.notEqual(review().getAttribute('disabled'), null, 'SSE-only done must not unlock early review before snapshot persistence');
   await act(async () => review().click());
   assert.equal(h.getLocation(), '/session/lazy-early/stage2');
 
-  saved = { ...saved, '2-7': { status: 'done' } };
+  // Second source question (13) persisted while first (7) is not yet saved -> unlocks early review
+  saved = { '1-13': { status: 'done' } };
   await clock.advance(2000);
   assert.equal(h.getLocation(), '/session/lazy-early/stage2');
   assert.equal(review().getAttribute('disabled'), null);
