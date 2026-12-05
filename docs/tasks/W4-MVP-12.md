@@ -29,8 +29,64 @@
   the original TASK-12 ten-run ceiling nor UI-10's three-round limit is reset here.
 - The bounded new-baseline main flow below is now executed. Legitimately signed
   expired JWT, partial/retry-generation and producer fallback, ambiguous export/
-  Storage recovery, privileged write/object-mutation ACL, URL expiry and multi-worker
-  coverage remain NOT RUN live. Direct read-ACL observations are recorded below. Keep #73 Draft; this increment does not close the full matrix.
+  Storage recovery, direct ledger writes/privileged mutation RPCs, URL expiry and
+  multi-worker coverage remain NOT RUN live. Bounded Storage mutation and direct
+  read-ACL observations are recorded below. Keep #73 Draft; these increments do
+  not close the full matrix.
+
+### Storage write ACL: approved disposable ZIP fixtures — 05/12/2026
+
+- Author continuation from PR head `29c6135` (6/6 CI PASS), same pinned FE
+  `75afdb3` / BE `168710f`. Hùng explicitly approved six valid synthetic ZIP
+  fixtures, nine fresh exact paths for A/B/anonymous × INSERT/UPDATE/DELETE,
+  and exact cleanup. All paths belong to one new random subprefix under the
+  existing synthetic session; the current export object is outside this allowlist.
+- The privileged fixture helper used only the existing backend container's
+  service-role credential in process memory. No environment file was read;
+  credentials, access tokens and signed URLs were not persisted or published.
+  Its transport allows only exact fixture GET/create/cleanup requests and the
+  original-artifact positive GET; no SQL, ledger/RPC write or migration.
+- Before any write, the original ZIP matched its recorded size/SHA and all nine
+  fixture paths were absent. Six ZIPs were created without upsert; three INSERT
+  targets stayed absent. Authenticated A/B `/users/me` controls were checked
+  before every probe; existing targets also had owner-positive Storage GETs.
+  Each probe compared privileged before/after bytes, size and selected object
+  headers (`etag`, `last-modified`, `content-type`, `cache-control`).
+- **14/14 new assertions PASS; 129/129 cumulative unique live HTTP/invariant
+  assertions**, not completed requirements. Actual responses:
+
+  | Principal | INSERT | UPDATE | DELETE |
+  |---|---|---|---|
+  | A (owner) | HTTP 400, `AccessDenied`, storage 403 | HTTP 400, `AccessDenied`, storage 403 | HTTP 200, empty array, object unchanged |
+  | B | HTTP 400, `AccessDenied`, storage 403 | HTTP 400, `AccessDenied`, storage 403 | HTTP 200, empty array, object unchanged |
+  | Anonymous | HTTP 400, `AccessDenied`, storage 403 | HTTP 400, `AccessDenied`, storage 403 | HTTP 400, `AccessDenied`, storage 403 |
+
+  All nine targets remained unchanged by client probes. The two authenticated
+  DELETE responses prove **functional no-op for these existing fixtures**, not
+  explicit permission denial or acceptance of all Storage mutation paths.
+- Exact privileged cleanup completed and verified **all nine paths absent**.
+  No unresolved mutation, pending cleanup or evidence-save failure remained.
+  Original ready-artifact metadata and full finalize preview stayed unchanged;
+  no export rebuild or Gemini/Blueprint request. Runtime pins and keys OFF were
+  rechecked; generation accounting remains **2/10**.
+- The local harness persists reservations and unsettled writes before dispatch,
+  stops on unexpected/uncertain outcomes, and has cleanup-only recovery. Cleanup
+  still runs if evidence saving fails; an absent read cannot clear an unresolved
+  possibly late write. Offline safety checks: **Node 9/9 + Python 11/11 PASS**
+  (Python in pinned image, network disabled). GPT-6.1 Sol High independently
+  reran both suites and reviewed the harness before live execution.
+- Post-run, the same reviewer independently reconciled the 129-case receipt,
+  exact responses, unchanged targets, successful cleanup and sanitized checkpoint;
+  author/reviewer agree to publish this bounded result. This is not GitHub Approve.
+- A post-run conservative HTTP 500/408 guard also keeps a dispatched write
+  unresolved. Its offline safety suites passed **Node 10/10 + Python 12/12**,
+  independently rerun by the same reviewer. No live rerun was performed or needed:
+  actual fixture creates were HTTP 200; client probes were only HTTP 200/400.
+- Direct ledger writes/privileged mutation RPCs remain **NOT RUN** and require
+  their own disposable fixture/scope; this Storage-only approval does not cover
+  them. Genuine JWT/signed-URL expiry remains deferred by Hùng. Partial/retry
+  generation, producer fallback, ambiguous Storage faults, multi-worker, G1/G2
+  and the remaining full matrix are still open. Keep #73 Draft.
 
 ### Direct read ACL: hosted PostgREST/RPC/Storage — 05/12/2026
 
@@ -753,7 +809,7 @@ Bảng này là nơi tổng hợp input TASK-12. Các ID dưới đây đã **Re
 
 | ID | Người cung cấp / nhận | Điều kiện đủ dùng | Hiện có / còn thiếu |
 |---|---|---|---|
-| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. Current separate receipt 115/115 assertions, bounded main flow, artifact and direct read-ACL checks completed above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
+| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. Current separate receipt 129/129 assertions, bounded main flow, artifact, direct read-ACL and disposable Storage mutation checks completed above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
 | I-W412-02 | Đạt OPS, Duy auth/RPC → Hùng | Controlled A/B and safe fault fixtures | A/B distinct authentication independently verified; two fresh EXT drafts created and negative matrix passed. Existing scope/budget is not re-requested. Approved bounded preparation (caps 6+3, actual requests unmeasured) and one new generation are completed above; total TASK-12 generation runs 2/10. No migration/direct DB repair. |
 | I-W412-03 | Quỳnh SSE, Hùng consumer | SSE/recovery results on one agreed baseline | Historical G0 and UI-08 remain 2190c0e-only. New EXT baseline covers ticket single-use/session/cursor/epoch/expiry (10/10); new generation reconnect is observed in the main-flow checkpoint; partial/retry-generation and producer fallback remain NOT RUN. Quỳnh must align G1 with the selected EXT pair and the eventual full TASK-12 baseline. |
 | Q13 / Q20 (ID gốc W4_TASK_DETAIL) | Hùng + Duy + Đạt; người nghiệm thu theo phân công | Chốt nơi lưu, quyền xem, retention/consent và hình thức evidence sanitized | Q20 **Decided/Accepted** theo [Duy 16/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595): raw ở `.artifacts/<run-id>/` ignored local, commit testcase synthetic và summary sanitized; không cần shared evidence store/HTTPS để chạy Golden local. Không lưu token/link còn hạn; private bucket thật vẫn cần khi kiểm Storage. |
@@ -784,7 +840,7 @@ checkpoint above; it does not replace the remaining tests in any whole SEC12 cas
 | SEC12-11 | Mất response upload/complete: giữ unknown checkpoint, reconcile; không báo rollback giả hoặc upload mù | `test_private_export_pg.py` response-loss/recovery tests; `exporter/test_private_http.py::test_lost_upload_response_requires_status_reconciliation` | PASS SQL/fake Storage; BLOCKED Storage thật |
 | SEC12-12 | Upload lỗi/Storage 404 mơ hồ: không publish ready hay rebuild sai; RPC hoàn tất lỗi rollback ledger | `test_private_export_pg.py` ambiguous404, recovery network, lifecycle rollback; `test_private_export.py` upload failure | PASS SQL/fake Storage; BLOCKED SDK/Storage deployment |
 | SEC12-13 | Thiếu config export/service key: fail closed, không mở HTTP client hay tạo privileged client | `security/test_w4_negative_baseline.py::test_w4_incomplete_export_config_never_opens_privileged_transport` (6 cấu hình: disabled, thiếu từng timeout, sai bucket, thiếu URL/key) | PASS local; thiếu service-role trên target chưa kiểm |
-| SEC12-14 | Client không gọi privileged RPC/ghi ledger/ghi đè object export được | `test_private_export_pg.py` RPC ACL/forged-role/ledger RLS + restrictive Storage mutation policy | PASS PG policy fixture; hosted ledger SELECT/read-RPC denial and known-object read isolation verified in the 115/115 checkpoint; direct mutation ACL remains NOT RUN |
+| SEC12-14 | Client không gọi privileged RPC/ghi ledger/ghi đè object export được | `test_private_export_pg.py` RPC ACL/forged-role/ledger RLS + restrictive Storage mutation policy | PASS PG policy fixture; hosted ledger SELECT/read-RPC denial and known-object read isolation verified at 115/115; disposable Storage mutation checks verified at 129/129 (two authenticated DELETEs are proven no-ops, not explicit denials). Direct ledger writes/privileged mutation RPCs remain NOT RUN |
 | SEC12-15 | Mỗi lần cấp link đều kiểm owner; TTL 3600, no-store; bucket private và URL hết hạn bị từ chối | Private service/HTTP tests kiểm reauthorize/TTL/header; SEC12-03 kiểm B không xin link | PARTIAL hosted issuance/known-object read verified; actual signed-URL expiry remains NOT RUN. URL đã cấp là bearer, không kiểm lại user khi mở |
 | SEC12-16 | SSE ticket single-use, owner thay đổi 403, stale/future cursor 409/resync, reconnect không leak stream | `api/test_generation_stream.py` | PASS fixture; BLOCKED proxy/browser/Supabase live |
 | SEC12-17 | Fallback/revert warning, provenance/flags và thiếu solution phải hiện đúng, không xuất đề sai | `exporter/test_private_q01.py`, `migrations/test_export_q01_pg.py`, `migrations/test_private_export_q01_pg.py`: AI thiếu solution fail closed; fallback/clone rỗng chỉ khi provenance hợp lệ; giữ mục lời giải rỗng | PASS consumer/SQL và Typst fixture; producer code/022 đã tích hợp. **PARTIAL toàn case**: chưa chứng minh toàn chuỗi producer → review → preview → export trên runtime chung |
