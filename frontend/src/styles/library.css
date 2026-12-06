@@ -99,7 +99,8 @@
   border-radius: 10px 10px 0 0;
   border-top: 2px solid #9c6b42;
   background:
-    repeating-linear-gradient(90deg, rgba(255, 232, 200, 0.03) 0 8px, rgba(35, 19, 8, 0.05) 8px 16px),
+    repeating-linear-gradient(-22deg, rgba(255, 232, 200, 0.04) 0 4px, transparent 4px 11px, rgba(35, 19, 8, 0.07) 11px 16px, transparent 16px 24px),
+    repeating-linear-gradient(-15deg, rgba(255, 224, 186, 0.022) 0 2px, transparent 2px 14px, rgba(24, 12, 4, 0.05) 14px 18px),
     linear-gradient(180deg, #5d381c 0%, #472913 100%);
   box-shadow: inset 0 10px 22px rgba(28, 15, 6, 0.45);
 }
@@ -110,7 +111,7 @@
   width: 3.4%;
   border-radius: 5px 5px 0 0;
   background:
-    repeating-linear-gradient(180deg, rgba(255, 236, 208, 0.04) 0 10px, rgba(35, 19, 8, 0.06) 10px 20px),
+    repeating-linear-gradient(-32deg, rgba(255, 236, 208, 0.055) 0 3px, transparent 3px 9px, rgba(35, 19, 8, 0.08) 9px 14px, transparent 14px 21px),
     linear-gradient(90deg, #b07b4e 0%, #8f5e36 55%, #6d4323 100%);
   box-shadow: 0 6px 14px rgba(44, 27, 14, 0.22), inset 1px 1px 0 rgba(255, 238, 210, 0.28);
   z-index: 3;
@@ -304,7 +305,9 @@
   height: 28%;
   margin-inline: 0.6%;
   border-radius: 4px 4px 0 0;
-  background: linear-gradient(180deg, #b88558 0%, #9b6b41 100%);
+  background:
+    repeating-linear-gradient(-16deg, rgba(255, 238, 210, 0.045) 0 3px, transparent 3px 10px, rgba(44, 24, 10, 0.05) 10px 14px, transparent 14px 22px),
+    linear-gradient(180deg, #b88558 0%, #9b6b41 100%);
   border-top: 1px solid rgba(255, 238, 210, 0.48);
 }
 .lbs-plank-front {
@@ -315,7 +318,8 @@
   align-items: center;
   justify-content: center;
   background:
-    repeating-linear-gradient(90deg, rgba(255, 232, 200, 0.03) 0 12px, rgba(35, 19, 8, 0.06) 12px 24px),
+    repeating-linear-gradient(-14deg, rgba(255, 232, 200, 0.045) 0 4px, transparent 4px 12px, rgba(35, 19, 8, 0.08) 12px 18px, transparent 18px 28px),
+    repeating-linear-gradient(-20deg, rgba(255, 224, 186, 0.025) 0 2px, transparent 2px 16px, rgba(24, 12, 4, 0.055) 16px 20px),
     linear-gradient(180deg, #8a5a33 0%, #724624 58%, #5b3519 100%);
   border-top: 1px solid rgba(255, 232, 200, 0.24);
   box-shadow: 0 8px 18px rgba(44, 27, 14, 0.28), inset 0 -1px 0 rgba(35, 19, 8, 0.45);
