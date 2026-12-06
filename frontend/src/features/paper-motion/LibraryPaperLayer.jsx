@@ -2,9 +2,42 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { mountLibraryPlacement } from './libraryPaperLayout.js';
-import { PAPER_TRANSITION_MS } from './paperTiming.js';
 
 gsap.registerPlugin(useGSAP);
+
+export const LIBRARY_SHELF_TRANSITION_MS = 1180;
+
+// Continuous 3-phase Banana S-Curve adapted for 2-element morph (dossier -> binder spine):
+// 0..30% slow launch & compress (~20%), 30%..68% whip & 3D fold (~62%), 68%..100% cushion settle (~18%).
+const SHELF_FLIGHT_STOPS = [[0, 0], [0.30, 0.20], [0.68, 0.82], [1, 1]];
+const SHELF_FLIGHT_SLOPES = SHELF_FLIGHT_STOPS.slice(1).map(
+  ([t, p], i) => (p - SHELF_FLIGHT_STOPS[i][1]) / (t - SHELF_FLIGHT_STOPS[i][0]),
+);
+const SHELF_FLIGHT_CURVE = SHELF_FLIGHT_STOPS.map(([at, progress], i) => {
+  let velocity = 0;
+  if (i > 0 && i < SHELF_FLIGHT_STOPS.length - 1) {
+    const a = at - SHELF_FLIGHT_STOPS[i - 1][0];
+    const b = SHELF_FLIGHT_STOPS[i + 1][0] - at;
+    const w1 = 2 * b + a;
+    const w2 = b + 2 * a;
+    velocity = (w1 + w2) / (w1 / SHELF_FLIGHT_SLOPES[i - 1] + w2 / SHELF_FLIGHT_SLOPES[i]);
+  }
+  return { at, progress, velocity };
+});
+
+export function bananaEaseProgress(u) {
+  if (u <= 0) return 0;
+  if (u >= 1) return 1;
+  const idx = Math.max(0, SHELF_FLIGHT_CURVE.findIndex((pt) => pt.at > u) - 1);
+  const a = SHELF_FLIGHT_CURVE[idx];
+  const b = SHELF_FLIGHT_CURVE[idx + 1];
+  const dt = b.at - a.at;
+  const s = (u - a.at) / dt;
+  return (2 * s ** 3 - 3 * s ** 2 + 1) * a.progress
+    + (s ** 3 - 2 * s ** 2 + s) * dt * a.velocity
+    + (-2 * s ** 3 + 3 * s ** 2) * b.progress
+    + (s ** 3 - s ** 2) * dt * b.velocity;
+}
 
 function readReducedMotion() {
   return typeof window !== 'undefined'
@@ -26,13 +59,18 @@ function clampOffset(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+function computeStartScale(paperRect) {
+  if (!paperRect?.width || paperRect.width <= 0) return 2.2;
+  return clampOffset((paperRect.width * 0.56) / 132, 1.8, 2.6);
+}
+
 function computeIncomingOffset(paperRect, shelfRect) {
-  if (!paperRect || !shelfRect) return { startX: 110, startY: -85 };
-  const rawX = (paperRect.left + paperRect.width * 0.5) - (shelfRect.left + shelfRect.width * 0.28);
-  const rawY = (paperRect.top + paperRect.height * 0.5) - (shelfRect.top + shelfRect.height * 0.52);
+  if (!paperRect || !shelfRect) return { startX: 460, startY: -180 };
+  const rawX = (paperRect.left + paperRect.width * 0.58) - (shelfRect.left + shelfRect.width * 0.255);
+  const rawY = (paperRect.top + paperRect.height * 0.5) - (shelfRect.top + shelfRect.height * 0.50);
   return {
-    startX: clampOffset(Number.isFinite(rawX) ? rawX : 110, -200, 220),
-    startY: clampOffset(Number.isFinite(rawY) ? rawY : -85, -150, 90),
+    startX: clampOffset(Number.isFinite(rawX) ? rawX : 460, -900, 900),
+    startY: clampOffset(Number.isFinite(rawY) ? rawY : -180, -500, 500),
   };
 }
 
@@ -116,7 +154,7 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
 
   useEffect(() => {
     if (!requested) return undefined;
-    const remaining = Math.max(0, transition.startedAt + PAPER_TRANSITION_MS - performance.now());
+    const remaining = Math.max(0, transition.startedAt + LIBRARY_SHELF_TRANSITION_MS - performance.now());
     const timer = setTimeout(notifyComplete, remaining);
     return () => clearTimeout(timer);
   }, [requested, transition, notifyComplete]);
@@ -159,99 +197,84 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
 
       if (requested) {
         const { startX, startY } = computeIncomingOffset(transition?.paper, shelfRectRef.current);
+        const startScale = computeStartScale(transition?.paper);
 
         if (cabinet) {
           master.fromTo(
             cabinet,
-            { y: 16, opacity: 0 },
-            { y: 0, opacity: 1, duration: 0.34, ease: 'power2.out' },
+            { y: 14, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.44, ease: 'power2.out' },
             0,
           );
         }
         if (staticBinders.length) {
           master.fromTo(
             staticBinders,
-            { y: 16, opacity: 0 },
-            { y: 0, opacity: 1, duration: 0.34, stagger: 0.02, ease: 'power2.out' },
-            0,
+            { y: 14, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.40, stagger: 0.018, ease: 'power2.out' },
+            0.04,
           );
         }
 
-        if (incomingCover) {
-          master.fromTo(
-            incomingCover,
-            {
-              x: startX,
-              y: startY,
-              rotationY: 0,
-              scale: 1.15,
-              opacity: 1,
-              autoAlpha: 1,
-            },
-            {
-              x: startX * 0.32,
-              y: -34,
-              rotationY: -88,
-              scale: 1.06,
-              opacity: 0,
-              duration: 0.42,
-              ease: 'power2.in',
-            },
-            0,
-          );
-          master.set(incomingCover, { autoAlpha: 0 }, 0.43);
-        }
+        const applyFlight = (u) => {
+          const p = bananaEaseProgress(u);
+          const x = startX * (1 - p);
+          const y = startY * (1 - p) - Math.sin(Math.PI * p) * 32;
+          const coverScale = startScale + (1.06 - startScale) * clampOffset(u / 0.52, 0, 1);
+          const bookScale = 1 + 0.14 * (1 - clampOffset((u - 0.47) / 0.53, 0, 1));
 
-        if (incomingBook) {
-          master.fromTo(
-            incomingBook,
-            {
-              x: startX * 0.48,
-              y: -38,
-              rotationY: 86,
-              scale: 1.08,
-              opacity: 0,
-            },
-            {
-              x: startX * 0.16,
-              y: -26,
-              rotationY: 0,
-              scale: 1.04,
-              opacity: 1,
-              duration: 0.28,
-              ease: 'power2.out',
-            },
-            0.2,
-          );
-          master.to(
-            incomingBook,
-            {
-              x: 0,
-              y: 0,
-              scale: 1,
-              duration: 0.46,
-              ease: 'power3.out',
-            },
-            0.42,
-          );
-        }
+          if (incomingCover) {
+            if (u <= 0.517) {
+              const rotationY = u <= 0.30
+                ? -16 * (u / 0.30)
+                : -16 - 72 * clampOffset((u - 0.30) / 0.217, 0, 1);
+              const coverAlpha = u <= 0.46 ? 1 : 1 - clampOffset((u - 0.46) / 0.057, 0, 1);
+              gsap.set(incomingCover, { x, y, scale: coverScale, rotationY, autoAlpha: coverAlpha });
+            } else {
+              gsap.set(incomingCover, { autoAlpha: 0 });
+            }
+          }
+
+          if (incomingBook) {
+            if (u >= 0.475) {
+              const rotationY = u <= 0.68 ? 84 * (1 - clampOffset((u - 0.475) / 0.205, 0, 1)) : 0;
+              const bookAlpha = u <= 0.54 ? clampOffset((u - 0.475) / 0.065, 0, 1) : 1;
+              gsap.set(incomingBook, { x, y, scale: bookScale, rotationY, autoAlpha: bookAlpha });
+            } else {
+              gsap.set(incomingBook, { autoAlpha: 0 });
+            }
+          }
+        };
+
+        applyFlight(0);
+        const flight = { u: 0 };
+        master.to(
+          flight,
+          {
+            u: 1,
+            duration: LIBRARY_SHELF_TRANSITION_MS / 1000,
+            ease: 'none',
+            onUpdate: () => applyFlight(flight.u),
+          },
+          0,
+        );
 
         if (neighborLeft) {
           master.to(
             neighborLeft,
-            { x: -2, duration: 0.14, yoyo: true, repeat: 1, ease: 'sine.inOut' },
-            0.84,
+            { x: -2, duration: 0.11, yoyo: true, repeat: 1, ease: 'sine.inOut' },
+            0.96,
           );
         }
         if (neighborRight) {
           master.to(
             neighborRight,
-            { x: 2, duration: 0.14, yoyo: true, repeat: 1, ease: 'sine.inOut' },
-            0.84,
+            { x: 2, duration: 0.11, yoyo: true, repeat: 1, ease: 'sine.inOut' },
+            0.96,
           );
         }
 
-        master.call(notifyComplete, null, PAPER_TRANSITION_MS / 1000);
+        master.call(notifyComplete, null, LIBRARY_SHELF_TRANSITION_MS / 1000);
       }
 
       if (glint) {
@@ -261,7 +284,7 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
           { xPercent: -45, opacity: 0.25 },
           { xPercent: 55, opacity: 0.8, duration: 4.8, ease: 'sine.inOut' },
         );
-        master.add(ambient, requested ? 1.0 : 0);
+        master.add(ambient, requested ? LIBRARY_SHELF_TRANSITION_MS / 1000 : 0);
       }
 
       timelineRef.current = master;
@@ -302,8 +325,12 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
                   style={{ '--binder-h': binder.height, '--binder-w': binder.width }}
                 >
                   <div className="lbs-incoming-cover">
+                    <div className="lbs-cover-dots">
+                      <span />
+                      <span />
+                      <span />
+                    </div>
                     <div className="lbs-cover-foil" />
-                    <div className="lbs-cover-badge" />
                     <div className="lbs-cover-lines">
                       <span />
                       <span />

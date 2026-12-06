@@ -143,7 +143,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
 
   useEffect(() => {
     if (mode !== 'library' || !moving || transition.kind === 'source-arrival') return;
-    const timer = setTimeout(() => setRevealFinished(transition.key), Math.max(0, transition.startedAt + 1340 - performance.now()));
+    const timer = setTimeout(() => setRevealFinished(transition.key), Math.max(0, transition.startedAt + 1280 - performance.now()));
     return () => clearTimeout(timer);
   }, [mode, moving, transition]);
 
@@ -196,6 +196,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       paper,
       logo: visibleEntryRect(logoRef.current, host),
       story: visibleEntryRect(host?.querySelector('[data-entry-story]'), host),
+      cta: visibleEntryRect(host?.querySelector('[data-entry-cta]'), host),
     });
     if (intent) pending.current = intent;
   }, [status, pathname, location.key, accountKey]);
