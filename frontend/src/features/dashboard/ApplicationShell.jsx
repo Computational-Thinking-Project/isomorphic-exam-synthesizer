@@ -93,7 +93,7 @@ function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNav
     ['/help', 'Trợ giúp'],
   ];
   const linkClasses = tone === 'dark'
-    ? `relative z-10 flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-[#efe8d9] transition-colors duration-200 hover:bg-white/10 hover:text-[#fbf7ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:text-[#fbf7ee] aria-[current=page]:hover:bg-transparent ${indicator.visible ? '' : 'aria-[current=page]:bg-white/15'}`
+    ? `relative z-10 flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-[13px] xl:px-3 xl:text-sm font-semibold text-[#efe8d9] transition-colors duration-200 hover:bg-white/10 hover:text-[#fbf7ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:text-[#fbf7ee] aria-[current=page]:hover:bg-transparent ${indicator.visible ? '' : 'aria-[current=page]:bg-white/15'}`
     : 'flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold hover:bg-rail focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight aria-[current=page]:bg-rail aria-[current=page]:text-highlight';
   const indicatorStyle = {
     transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
@@ -105,7 +105,7 @@ function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNav
       : 'opacity 200ms ease',
   };
 
-  return <nav ref={navRef} aria-label="Điều hướng chính" className="relative flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-1">
+  return <nav ref={navRef} aria-label="Điều hướng chính" className="relative flex flex-col gap-1 min-[900px]:flex-row min-[900px]:items-center min-[900px]:gap-0.5 xl:gap-1">
     {tone === 'dark' && (
       <span
         aria-hidden="true"
@@ -130,12 +130,12 @@ function MobileNavigation({ pathname, ...props }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { dialog.current?.close?.(); }, [pathname]);
   useEffect(() => {
-    const desktop = window.matchMedia?.('(min-width: 1024px)');
+    const desktop = window.matchMedia?.('(min-width: 900px)');
     const closeOnDesktop = (event) => { if (event.matches) dialog.current?.close(); };
     desktop?.addEventListener('change', closeOnDesktop);
     return () => desktop?.removeEventListener('change', closeOnDesktop);
   }, []);
-  return <div className="lg:hidden">
+  return <div className="min-[900px]:hidden">
     <button ref={trigger} type="button" aria-label="Mở menu điều hướng" aria-expanded={open} aria-haspopup="dialog" disabled={props.isSigningOut}
       className="grid size-11 place-items-center rounded-lg text-[#efe8d9] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]"
       onClick={() => { dialog.current.showModal(); setOpen(true); }}>
@@ -183,13 +183,13 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
 
   return <div className="application-shell paper-ui min-h-dvh bg-canvas text-ink">
     <header className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
-      <div className="flex min-h-[72px] w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 lg:flex-nowrap lg:gap-x-6 lg:px-10">
+      <div className="flex min-h-[72px] w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 min-[900px]:flex-nowrap min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
         <MobileNavigation pathname={location.pathname} {...navigation} />
         <Link to="/" onClick={guardNavigation} aria-disabled={isSigningOut}
           tabIndex={isSigningOut ? -1 : undefined} aria-label="Trang giới thiệu Exam Mirror" className="min-w-0 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
-          <BrandLogo size="sm" variant="light" className="!w-28 sm:!w-44" />
+          <BrandLogo size="sm" variant="light" className="!w-28 min-[900px]:!w-32 xl:!w-44" />
         </Link>
-        <div className="hidden min-w-0 items-center lg:flex">
+        <div className="hidden min-w-0 items-center min-[900px]:flex">
           <ManagementNavigation {...navigation} tone="dark" />
         </div>
         <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">

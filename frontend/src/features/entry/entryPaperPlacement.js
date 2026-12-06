@@ -16,6 +16,37 @@ export function mountEntryPaper({ host, image, mode, transition, now = () => per
   const anchor = host.querySelector('[data-login-paper-anchor]');
   const story = host.querySelector('[data-entry-story]');
   const cancel = () => { animation?.cancel(); animation = null; };
+  const syncHeroMetrics = (rect) => {
+    if (mode !== 'hero' || !host.style?.setProperty || !rect) return;
+    const stage = host.querySelector?.('.entry-stage');
+    const stageRect = stage?.getBoundingClientRect?.();
+    const hostRect = host.getBoundingClientRect?.();
+    const sheetEl = image.querySelector?.('.epa-sheet--original');
+    const sheetRect = sheetEl?.getBoundingClientRect?.();
+    const row3Tag = image.querySelector?.('.epa-sheet--original .epa-row:nth-child(3) .epa-row-tag');
+    const row3Rect = row3Tag?.getBoundingClientRect?.();
+    const headlineTop = host.querySelector?.('.entry-headline-top');
+    const headlineRect = headlineTop?.getBoundingClientRect?.();
+
+    const stageTop = stage?.offsetTop || 0;
+    const sheetTop = sheetRect && stageRect && sheetRect.height > 0
+      ? Math.max(0, sheetRect.top - stageRect.top)
+      : Math.max(0, rect.top + rect.height * 0.055 - stageTop);
+    const sheetHeight = sheetRect && sheetRect.height > 0 ? sheetRect.height : rect.height * 0.89;
+    const row3Bottom = row3Rect && stageRect && row3Rect.height > 0
+      ? Math.max(0, row3Rect.bottom - stageRect.top)
+      : sheetTop + sheetHeight * 0.775;
+    const sheetLeft = sheetRect && hostRect && sheetRect.width > 0
+      ? Math.max(0, sheetRect.left - hostRect.left)
+      : rect.left + rect.width * 0.33;
+
+    host.style.setProperty('--hero-sheet-top', `${sheetTop.toFixed(2)}px`);
+    host.style.setProperty('--hero-row3-bottom', `${row3Bottom.toFixed(2)}px`);
+    host.style.setProperty('--hero-sheet-left', `${sheetLeft.toFixed(2)}px`);
+    if (headlineRect && headlineRect.width > 0) {
+      host.style.setProperty('--hero-headline-width', `${headlineRect.width.toFixed(2)}px`);
+    }
+  };
   const measure = () => {
     if (disposed) return;
     const anchorRect = entryLayoutRect(anchor, host);
@@ -28,9 +59,13 @@ export function mountEntryPaper({ host, image, mode, transition, now = () => per
       ? anchorRect && storyRect && fitEntryLoginPaper({ ...anchorRect, hostHeight, copyBottom: storyRect.top + storyRect.height })
       : fitEntryHeroPaper(host.clientWidth, host.clientHeight);
     if (!rect) { cancel(); target = null; first = false; image.style.visibility = 'hidden'; return; }
-    if (target && ['left', 'top', 'width', 'height'].every((key) => Math.abs(target[key] - rect[key]) < .1)) return;
+    if (target && ['left', 'top', 'width', 'height'].every((key) => Math.abs(target[key] - rect[key]) < .1)) {
+      syncHeroMetrics(rect);
+      return;
+    }
     cancel(); target = rect;
     Object.assign(image.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, visibility: 'visible' });
+    syncHeroMetrics(rect);
     const elapsed = transition ? Math.max(0, now() - transition.startedAt) : ENTRY_PAPER_MS;
     if (first && transition?.paper && !transition.instant && image.animate && elapsed < ENTRY_PAPER_MS && !doc?.hidden) {
       animation = image.animate(entryPaperKeyframes(transition.paper, rect), { duration: ENTRY_PAPER_MS, easing: 'linear' });
@@ -48,6 +83,12 @@ export function mountEntryPaper({ host, image, mode, transition, now = () => per
     }
   };
   measure();
+  doc?.fonts?.ready?.then?.(() => {
+    if (!disposed) {
+      target = null;
+      measure();
+    }
+  });
   const observer = Observer ? new Observer(measure) : null;
   observer?.observe(host);
   if (anchor) observer?.observe(anchor);
@@ -58,6 +99,10 @@ export function mountEntryPaper({ host, image, mode, transition, now = () => per
   doc?.addEventListener('visibilitychange', visibility);
   return () => {
     disposed = true; cancel(); observer?.disconnect();
+    host.style?.removeProperty?.('--hero-sheet-top');
+    host.style?.removeProperty?.('--hero-row3-bottom');
+    host.style?.removeProperty?.('--hero-sheet-left');
+    host.style?.removeProperty?.('--hero-headline-width');
     win?.removeEventListener('resize', measure); doc?.removeEventListener('visibilitychange', visibility);
     win?.removeEventListener('scroll', measure, true);
     win?.visualViewport?.removeEventListener('resize', measure);

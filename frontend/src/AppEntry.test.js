@@ -556,14 +556,20 @@ test('F04: workspaceLoginTarget preserves valid grading routes and rejects disab
   );
 });
 
-test('F144-07 & F144-09: Landing scope copy distinguishes AI support from MVP Algebra scope and CTA bridge matches both transition directions', async (t) => {
+test('F144-07 & F144-09: Landing uses concise intro copy, arrow workflow steps, no duplicate bottom Help link, and preserves CTA bridge', async (t) => {
   const originalRect = HTMLElement.prototype.getBoundingClientRect;
   HTMLElement.prototype.getBoundingClientRect = () => ({ left: 100, top: 200, width: 180, height: 48, right: 280, bottom: 248 });
   t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
 
   const container = await mount(t, '/');
-  assert.match(container.textContent, /Exam Mirror hỗ trợ giáo viên tạo các mã đề Toán tương đương từ một đề gốc bằng AI, với quy trình kiểm duyệt do giáo viên kiểm soát\./);
-  assert.match(container.textContent, /Phiên bản hiện tại tập trung hỗ trợ các bài toán Đại số không yêu cầu hình ảnh\./);
+  assert.match(container.textContent, /Tạo nhiều mã đề Toán tương đương từ một đề gốc với sự hỗ trợ của AI, giúp giáo viên tiết kiệm thời gian biên soạn mà vẫn đảm bảo nội dung và độ chính xác của đề thi\./);
+  assert.equal(container.textContent.includes('Phiên bản hiện tại'), false);
+  const workflowList = container.querySelector('ol[aria-label="Quy trình hoạt động"]');
+  assert.ok(workflowList);
+  const stepTexts = Array.from(workflowList.querySelectorAll('li')).map((item) => item.textContent.replace(/^\d+/, '').trim());
+  assert.deepEqual(stepTexts, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bản PDF']);
+  assert.equal(container.querySelector('.entry-actions').querySelector('a[href="/help"]'), null);
+  assert.ok(container.querySelector('.entry-header').querySelector('a[href="/help"]'));
   assert.equal(container.textContent.includes('mirroring'), false);
 
   await act(async () => container.querySelector('a[href="/login"]').dispatchEvent({
