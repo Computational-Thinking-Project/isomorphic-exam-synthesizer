@@ -64,6 +64,7 @@ export function AppRoutes({
 
 function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
   const { pathname: path, search } = useLocation();
+  const isHero = path === '/';
   const isLibrary = path === '/dashboard';
   const isEntry = ['/', '/login'].includes(path)
     || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
@@ -168,7 +169,17 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className={isLibrary ? 'entry-route-frame entry-route-frame-library flex-1' : isEntry ? 'entry-route-frame' : 'flex flex-1 flex-col'}>
+      <div
+        className={
+          isLibrary
+            ? 'entry-route-frame entry-route-frame-library flex-1'
+            : isHero
+              ? 'entry-route-frame entry-route-frame-hero flex-1'
+              : isEntry
+                ? 'entry-route-frame'
+                : 'flex flex-1 flex-col'
+        }
+      >
         {authMessage && (
           <div
             role={authMessage.kind === 'error' ? 'alert' : 'status'}
