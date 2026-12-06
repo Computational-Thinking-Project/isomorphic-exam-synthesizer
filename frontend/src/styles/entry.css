@@ -225,7 +225,7 @@
   max-width: 1440px;
   min-height: 0;
   margin-inline: auto;
-  padding: clamp(28px, 5vh, 56px) clamp(36px, 5vw, 72px) clamp(24px, 4vh, 48px);
+  padding: clamp(28px, 5vh, 56px) clamp(24px, 4vw, 72px) clamp(24px, 4vh, 48px);
 }
 
 .entry-brand {
@@ -556,8 +556,35 @@
   letter-spacing: -.015em;
 }
 
-.entry-story p,
-.entry-workflow-note {
+.entry-mode-hero .entry-stage {
+  align-items: flex-start;
+  padding-top: max(20px, calc(var(--hero-sheet-top, 180px) - clamp(20.5px, 2.2vw, 34.2px)));
+  padding-bottom: clamp(20px, 3.5vh, 40px);
+}
+
+.entry-mode-hero .entry-copy {
+  justify-content: space-between;
+  gap: clamp(14px, 2.2vh, 26px);
+  min-height: calc(var(--hero-row3-bottom, 520px) - var(--hero-sheet-top, 180px) + clamp(20.5px, 2.2vw, 34.2px));
+  max-width: min(560px, calc(var(--hero-sheet-left, 54vw) - clamp(36px, 4.5vw, 84px)));
+}
+
+.entry-mode-hero .entry-story {
+  gap: clamp(28px, 4vh, 44px);
+}
+
+.entry-mode-hero .entry-story .entry-headline {
+  font-size: clamp(36px, 3.85vw, 60px);
+  line-height: 1.14;
+}
+
+.entry-mode-hero .entry-story p {
+  max-width: min(var(--hero-headline-width, 420px), 100%);
+  font-size: clamp(14px, 1.15vw, 17.5px);
+  line-height: 1.54;
+}
+
+.entry-story p {
   max-width: 460px;
   margin: 0;
   font-size: clamp(16px, 1.25vw, 19px);
@@ -566,9 +593,71 @@
   color: var(--entry-ink);
 }
 
-.entry-story .entry-scope-note {
-  font-size: clamp(14.5px, 1.08vw, 16px);
-  color: #5b5145;
+.entry-bottom-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(12px, 1.8vh, 18px);
+}
+
+.entry-workflow-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: clamp(3px, 0.35vw, 5px);
+  max-width: 100%;
+}
+
+.entry-workflow-item {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(3px, 0.35vw, 5px);
+  flex-shrink: 0;
+}
+
+.entry-workflow-step {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(4px, 0.4vw, 5px);
+  padding: clamp(3.5px, 0.42vw, 5px) clamp(6px, 0.7vw, 9px);
+  border-radius: 999px;
+  border: 1px solid rgba(175, 142, 104, 0.34);
+  background: rgba(251, 247, 238, 0.92);
+  box-shadow: 0 1px 3px rgba(29, 24, 19, 0.04);
+  font-size: clamp(9.5px, 0.8vw, 12px);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--entry-ink);
+  white-space: nowrap;
+}
+
+.entry-workflow-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(14px, 1.25vw, 16px);
+  height: clamp(14px, 1.25vw, 16px);
+  border-radius: 50%;
+  background: rgba(154, 91, 19, 0.13);
+  color: var(--entry-ochre);
+  font-size: clamp(9px, 0.75vw, 10px);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.entry-workflow-arrow {
+  color: #8c5828;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+  .entry-workflow-steps {
+    flex-wrap: wrap;
+  }
 }
 
 .entry-actions {
@@ -578,27 +667,8 @@
   gap: 14px 22px;
 }
 
-.entry-help-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding-inline: 4px;
-  color: var(--entry-cobalt);
-  font-size: clamp(15px, 1.1vw, 16.5px);
-  font-weight: 600;
-  line-height: 1.4;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.entry-help-link:hover {
-  color: var(--entry-cobalt-hover);
-}
-
-.entry-help-link:focus-visible {
-  outline: 2px solid var(--entry-cobalt);
-  outline-offset: 4px;
-  border-radius: 6px;
+.entry-mode-hero .entry-actions {
+  margin-top: 0;
 }
 
 .entry-cta {
