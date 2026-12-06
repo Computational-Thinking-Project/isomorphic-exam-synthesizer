@@ -248,7 +248,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                 {state.mode === 'text' && (
                   <div className="flex flex-col gap-2">
                     <div>
-                      <label htmlFor={inputId} className="text-[13px] font-semibold text-[#1d1813]">
+                      <label htmlFor={inputId} className="sr-only">
                         Nhập trực tiếp
                       </label>
                       <p id={`${inputId}-help`} className="sr-only">
@@ -265,7 +265,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       aria-describedby={`${inputId}-help${state.error ? ` ${inputId}-error` : ''}`}
                       aria-invalid={state.cause?.code === 'ERR_INGEST_INPUT'}
                       placeholder="Dán hoặc nhập đề thi (1–20 câu, kèm phương án A–D và đáp án đúng) tại đây…"
-                      className="source-scrollbar max-h-[24vh] min-h-[120px] w-full resize-none rounded-[14px] border border-[#1d1813]/15 bg-[#fbf7ee] p-3.5 text-[14px] leading-[1.55] text-[#1d1813] outline-none focus:border-[#aa6627]"
+                      className="source-scrollbar max-h-[24vh] min-h-[120px] w-full resize-none rounded-[12px] border border-[#1d1813]/15 bg-[#fbf7ee] p-3.5 text-[14px] leading-[1.55] text-[#1d1813] outline-none focus:border-[#aa6627]"
                     />
                     <details className="rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee]/80 px-3 py-2 text-xs text-[#6f685b]">
                       <summary className="cursor-pointer font-semibold text-[#48443b] select-none">
@@ -326,7 +326,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     type="file"
                     accept=".docx,.tex,.md,.pdf"
                     disabled={inputDisabled}
-                    className="w-full min-w-0 rounded-xl border border-[#1d1813]/12 bg-[#fbf7ee] p-1.5 text-xs text-[#6f685b] file:mr-2.5 file:min-h-9 file:py-1 file:px-3 file:rounded-full file:border-0 file:bg-[#efe8d9] file:text-xs file:font-semibold file:text-[#1d1813] hover:file:bg-[#e5dccb] cursor-pointer"
+                    className="w-full min-w-0 bg-transparent p-0 text-xs text-[#6f685b] file:mr-2.5 file:min-h-9 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:bg-[#efe8d9] file:text-xs file:font-semibold file:text-[#1d1813] hover:file:bg-[#e5dccb] cursor-pointer"
                     aria-describedby={`${inputId}-file-help${state.error ? ` ${inputId}-error` : ''}`}
                     aria-invalid={state.cause?.code === 'ERR_INGEST_INPUT'}
                     onChange={(event) => {
@@ -356,7 +356,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                         </div>
                         <button
                           type="button"
-                          className="shrink-0 rounded-full bg-[#efe8d9] px-3 py-1 text-xs font-semibold text-[#48443b] hover:bg-[#e5dccb] hover:text-[#1d1813] disabled:opacity-50"
+                          className="shrink-0 min-h-9 rounded-full bg-[#efe8d9] px-3.5 py-1.5 text-xs font-semibold text-[#48443b] hover:bg-[#e5dccb] hover:text-[#1d1813] disabled:opacity-50"
                           disabled={inputDisabled}
                           onClick={() => controller.clearFile()}
                         >

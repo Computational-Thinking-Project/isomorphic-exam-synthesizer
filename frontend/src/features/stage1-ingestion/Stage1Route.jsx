@@ -292,7 +292,7 @@ function SessionEntry({ sessionId, accountKey }) {
                   setMetaError('');
                   setEditingTitle(true);
                 }}
-                className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[#6f685b] hover:bg-[#efe8d9] hover:text-[#1d1813] transition-colors"
+                className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[#6f685b] hover:bg-[#efe8d9] hover:text-[#1d1813] transition-colors"
               >
                 <Pencil className="h-[15px] w-[15px]" aria-hidden="true" />
               </button>
@@ -359,7 +359,7 @@ function SessionEntry({ sessionId, accountKey }) {
               className="source-paper-card border border-[#1d1813]/10 p-5 sm:p-8"
             >
               <span className="inline-flex items-center rounded-full bg-[#efe8d9] px-3 py-1 text-xs font-semibold text-[#8c5828]">
-                Bước 1/4 · Nhập đề gốc
+                Bước 1/4 — Nhập đề gốc
               </span>
               <h1 id="create-title" className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#1d1813]">
                 Tạo bộ đề mới
