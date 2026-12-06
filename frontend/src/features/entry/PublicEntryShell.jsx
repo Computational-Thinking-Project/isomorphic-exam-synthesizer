@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { getSupabase } from '../../services/supabase.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
@@ -30,9 +30,11 @@ import {
 import { committedSourceIntent, isSourceNewPath, isSourceRoutePath, makeSourceArrivalIntent } from './sourceArrivalIntent.js';
 import { committedConfigIntent, isConfigRoutePath, makeConfigArrivalIntent } from './configArrivalIntent.js';
 import '../../styles/entry.css';
+import '../../styles/entry-extended.css';
 import '../../styles/library.css';
 import '../../styles/source.css';
 import '../../styles/config.css';
+import S00ExtendedSections from './landing/S00ExtendedSections.jsx';
 
 
 function useEntryReducedMotion() {
@@ -307,6 +309,9 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const finishCtaBridge = useCallback(() => setBridgeFinished(transition?.key), [transition]);
 
   useLayoutEffect(() => {
+    if (mode !== 'hero' && window.scrollY > 0) {
+      window.scrollTo?.(0, 0);
+    }
     if (mode !== 'config') setConfigSurfaceActive(true);
     if (mode !== 'source' && mode !== 'config') setConfigPreload(null);
   }, [mode]);
@@ -551,7 +556,26 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       )}
       <div className="entry-stage">
         <Outlet context={outletContext} />
+        {mode === 'hero' && !restoring && (
+          <a
+            href="#s00-pain-points"
+            className="s00-scroll-cue"
+            onClick={(event) => {
+              const target = rootRef.current?.querySelector('#s00-pain-points');
+              if (target?.scrollIntoView) {
+                event.preventDefault();
+                target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+              }
+            }}
+          >
+            <span>Khám phá chi tiết</span>
+            <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
+          </a>
+        )}
       </div>
+      {mode === 'hero' && !restoring && (
+        <S00ExtendedSections authenticated={authenticated} reducedMotion={reduced} />
+      )}
       {entryMoving && <EntryExitStory key={`story-${transition.key}`} transition={transition} />}
       {entryMoving && transition.cta && bridgeFinished !== transition.key && (
         <EntryCtaBridge key={`cta-${transition.key}`} transition={transition} hostRef={rootRef} />

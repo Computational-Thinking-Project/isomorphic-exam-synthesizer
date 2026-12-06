@@ -7,6 +7,11 @@
   background: #f7f3e8;
 }
 
+.entry-route-frame-hero {
+  height: auto;
+  min-height: 100dvh;
+}
+
 .entry-route-frame > [role='alert'],
 .entry-route-frame > [role='status'] {
   flex-shrink: 0;
@@ -43,6 +48,27 @@
 .exam-entry.entry-mode-hero,
 .exam-entry.entry-mode-login {
   flex-direction: column;
+}
+
+.exam-entry.entry-mode-hero {
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+.exam-entry.entry-mode-hero .entry-ambient {
+  height: max(100dvh, 620px);
+  bottom: auto;
+}
+
+.exam-entry.entry-mode-hero .entry-stage {
+  flex: 0 0 auto;
+  height: max(calc(100dvh - 73px), 547px);
+}
+
+@media (min-width: 640px) {
+  .exam-entry.entry-mode-hero .entry-stage {
+    height: max(calc(100dvh - 77px), 543px);
+  }
 }
 
 .entry-header {

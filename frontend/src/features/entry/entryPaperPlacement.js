@@ -55,9 +55,14 @@ export function mountEntryPaper({ host, image, mode, transition, now = () => per
     const hostTop = host.getBoundingClientRect?.().top ?? 0;
     const hostHeight = Number.isFinite(viewportHeight)
       ? Math.min(host.clientHeight, Math.max(0, viewportHeight - hostTop)) : host.clientHeight;
+    const stage = mode === 'hero' ? host.querySelector?.('.entry-stage') : null;
+    const header = mode === 'hero' ? host.querySelector?.('.entry-header') : null;
+    const heroHeight = stage && stage.offsetHeight > 0
+      ? stage.offsetHeight + (header?.offsetHeight || 0)
+      : host.clientHeight;
     const rect = mode === 'login'
       ? anchorRect && storyRect && fitEntryLoginPaper({ ...anchorRect, hostHeight, copyBottom: storyRect.top + storyRect.height })
-      : fitEntryHeroPaper(host.clientWidth, host.clientHeight);
+      : fitEntryHeroPaper(host.clientWidth, heroHeight);
     if (!rect) { cancel(); target = null; first = false; image.style.visibility = 'hidden'; return; }
     if (target && ['left', 'top', 'width', 'height'].every((key) => Math.abs(target[key] - rect[key]) < .1)) {
       syncHeroMetrics(rect);
