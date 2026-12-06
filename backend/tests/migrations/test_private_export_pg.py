@@ -274,6 +274,7 @@ class PrivateExportPostgresTests(ExportSnapshotPostgresFixture):
 
         from app.api.dependencies import get_current_user, get_user_db
         from app.api.routes import private_export
+        from app.core.config import settings
         from app.models.schemas import CurrentUser
 
         app = FastAPI()
@@ -290,7 +291,12 @@ class PrivateExportPostgresTests(ExportSnapshotPostgresFixture):
             )
             return getattr(service, operation)(sid, uid)
 
-        with patch.object(private_export, "run_private_export", run), TestClient(app) as client:
+        # The W4 (flag-off) boundary; G5 responses are covered in test_private_export_035_pg.
+        with (
+            patch.object(settings, "EXT03_CONFIGURED_EXPORT_ENABLED", False),
+            patch.object(private_export, "run_private_export", run),
+            TestClient(app) as client,
+        ):
             path = f"/api/sessions/{self.sid}/export"
             self.assertEqual(client.get(path).json(), {"state": "idle"})
             for _ in range(2):
