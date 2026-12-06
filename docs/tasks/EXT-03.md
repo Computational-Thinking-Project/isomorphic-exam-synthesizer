@@ -140,5 +140,5 @@ ETA triển khai/tích hợp/review/sửa ước lượng lại theo thời đi�
 - **Sửa contract từ #143:** `_identity_fields()` trả `effective_config: null` cho `legacy_default`; `private_export_ledger_command` (`legacy`) phân biệt lượt chưa từng Export với lượt có nhiều dòng lịch sử mơ hồ (`409 ERR_EXPORT_SNAPSHOT_INVALID`).
 - **OMR & API answer-key:**
   - Giữ gate OMR qua `EXT03_OMR_EXPORT_ENABLED` (mặc định `false` trong code; bật `true` trong `.env` pilot) và kiểm mã đề 3 chữ số (`^\d{3}$`), 1–20 câu, đáp án A–D. Phần mềm sinh và kiểm pixel/geometry `ext03-omr-a4-v2` đã hoàn tất; nghiệm thu in/tô/scan vật lý thực tế vẫn cần xác nhận riêng.
-  - `GET /api/sessions/{session_id}/answer-key` (CSV/JSON) chưa triển khai; UI giữ khóa mục này (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`).
+  - `GET /api/sessions/{session_id}/answer-key` (CSV/JSON): **không làm** (trưởng nhóm chốt 06/12/2026). Đáp án riêng dùng `pdf/answer_key.pdf` trong gói export `configured`; EXT-03 coi như xong. UI giữ khóa mục này (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`). Bản thử đã đóng ở #148, branch `feat/ext-03-answer-key` giữ lại nếu cần mở lại.
 - **Migration 035:** Đã kiểm trên PostgreSQL 15 Docker (`test_private_export_035_pg.py`); trên Supabase hosted cần người quản lý chạy `backend/migrations/035_ext03_export_identity.sql` trước khi bật `EXT03_CONFIGURED_EXPORT_ENABLED=true`.
