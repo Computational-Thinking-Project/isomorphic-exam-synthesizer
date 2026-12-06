@@ -64,9 +64,11 @@ test('S00 -> S02 PUSH transition only animates for the matching authenticated ac
     paper: { left: 100, top: 80, width: 640, height: 360 },
     logo: { left: 32, top: 8, width: 176, height: 38 },
     story: null,
+    cta: { left: 72, top: 680, width: 140, height: 48 },
   });
   assert.equal(intent.kind, 'hero-to-library');
   assert.equal(intent.instant, false);
+  assert.deepEqual(intent.cta, { left: 72, top: 680, width: 140, height: 48 });
   const location = { pathname: '/dashboard', key: 'library' };
   assert.equal(committedHeroLibraryIntent(intent, 'hero', location, 'PUSH', 'A:2', false).instant, false);
   assert.equal(committedHeroLibraryIntent(intent, 'hero', location, 'PUSH', 'A:2', true).instant, true);

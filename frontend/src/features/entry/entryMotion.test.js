@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { committedEntryIntent, makeEntryIntent } from './entryNavigation.js';
 import { entryLayoutRect, fitEntryLoginPaper } from './entryPaperGeometry.js';
-import { ENTRY_PAPER_PROFILE, entryPaperKeyframes, entryCtaKeyframes } from './entryPaperTiming.js';
+import {
+  BANANA_EASE,
+  ENTRY_PAPER_PROFILE,
+  HERO_TO_LIBRARY_CTA_MS,
+  entryPaperKeyframes,
+  entryCtaKeyframes,
+  heroToLibraryCtaKeyframes,
+} from './entryPaperTiming.js';
 import { mountEntryPaper } from './entryPaperPlacement.js';
 
 test('only committed entry-pair PUSH intents animate; keyboard/reduced are instant', () => {
@@ -32,6 +39,13 @@ test('paper has the source timing stops; Login preserves alpha registration and 
   assert.equal(bridge.at(-1).opacity, 0);
   assert.equal(bridge.at(-1).transform, 'translate(0px, 0px) scale(1, 1)');
   assert.ok(bridge.every((frame) => !frame.transform.includes('NaN')));
+  assert.ok(HERO_TO_LIBRARY_CTA_MS >= 350 && HERO_TO_LIBRARY_CTA_MS <= 450);
+  assert.equal(HERO_TO_LIBRARY_CTA_MS, 420);
+  assert.equal(BANANA_EASE, 'cubic-bezier(0.65, 0, 0.18, 1)');
+  const heroToLibrary = heroToLibraryCtaKeyframes(from, to);
+  assert.equal(heroToLibrary.length, 2);
+  assert.equal(heroToLibrary.at(-1).transform, 'translate(0px, 0px) scale(1, 1)');
+  assert.ok(heroToLibrary.every((frame) => !frame.transform.includes('NaN')));
   for (const [hostHeight, copyBottom, top] of [[650, 283.1, 328.1], [915, 329, 379.3], [1080, 341.8, 401.2]]) {
     const rect = fitEntryLoginPaper({ left: 80, top, width: 726, hostHeight, copyBottom });
     assert.ok(rect.top + 2 * rect.width / 960 >= copyBottom + 32 - 1e-8);

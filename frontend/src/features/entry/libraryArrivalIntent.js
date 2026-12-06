@@ -36,7 +36,7 @@ export function committedLibraryIntent(intent, previousKey, location, navigation
   return { ...intent, key: location.key, instant: intent.instant || reduced };
 }
 
-export function makeHeroLibraryIntent({ event, from, fromKey, accountKey, paper, logo, story, now }) {
+export function makeHeroLibraryIntent({ event, from, fromKey, accountKey, paper, logo, story, cta = null, now }) {
   if (from !== '/' || event?.defaultPrevented
     || event?.button > 0 || event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey) {
     return null;
@@ -51,6 +51,7 @@ export function makeHeroLibraryIntent({ event, from, fromKey, accountKey, paper,
     paper,
     logo,
     story,
+    cta,
   };
 }
 

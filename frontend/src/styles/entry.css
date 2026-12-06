@@ -632,6 +632,8 @@
 .exam-entry[data-entry-motion='true'] .login-card-stack { animation: entry-card-reveal 520ms cubic-bezier(.22,1,.36,1) var(--entry-delay, 0ms) both; }
 .entry-exit-story { position: absolute; z-index: 10; pointer-events: none; animation: entry-copy-exit 320ms cubic-bezier(.22,1,.36,1) both; }
 .entry-cta-bridge { position: absolute; z-index: 40; pointer-events: none; transform-origin: top left; justify-content: center; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-size: 15px; }
+.entry-cta-bridge-stack { display: inline-grid; align-items: center; justify-items: center; }
+.entry-cta-bridge-label { grid-area: 1 / 1; }
 @keyframes entry-copy-exit { to { opacity: 0; transform: translateX(-26px); } }
 @keyframes entry-card-reveal { from { opacity: 0; transform: translateY(22px) scale(.975); } to { opacity: 1; transform: none; } }
 
