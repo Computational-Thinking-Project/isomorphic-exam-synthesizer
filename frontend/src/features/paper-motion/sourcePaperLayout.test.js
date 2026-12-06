@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   fitSourcePaperRect,
+  fitSourceTrayRect,
   mountSourcePaperPlacement,
   sourcePlacementKeyframes,
 } from './sourcePaperLayout.js';
@@ -116,4 +117,17 @@ test('mountSourcePaperPlacement animates on initial arrival, ignores unchanged o
   dispose();
   assert.equal(disconnected, true);
   assert.equal(events.size, 0);
+});
+
+test('fitSourceTrayRect aligns flush with left controls column and hides when vertical room < 88px', () => {
+  const controlsRect = { left: 64, top: 28, width: 420, height: 520 };
+  const rect = fitSourceTrayRect({ hostWidth: 1440, hostHeight: 915, controlsRect });
+  assert.equal(rect.left, 64);
+  assert.equal(rect.width, 420);
+  assert.ok(rect.top >= controlsRect.top + controlsRect.height + 16 - 0.001);
+  assert.ok(rect.height >= 112 && rect.height <= 205);
+
+  // Tight short viewport hides tray cleanly to prevent overlap.
+  const tight = fitSourceTrayRect({ hostWidth: 1366, hostHeight: 650, controlsRect: { left: 48, top: 24, width: 390, height: 540 } });
+  assert.equal(tight, null);
 });

@@ -17,7 +17,6 @@ import LibraryPaperLayer from '../paper-motion/LibraryPaperLayer.jsx';
 import SourcePaperLayer from '../paper-motion/SourcePaperLayer.jsx';
 import ConfigMotionLayer from '../paper-motion/ConfigMotionLayer.jsx';
 import S04Background from '../paper-motion/S04Background.jsx';
-import useSourceFrames from '../paper-motion/useSourceFrames.js';
 import {
   beginLibraryLogin,
   clearLibraryLogin,
@@ -86,7 +85,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const configMotionRef = useRef(null);
   const reduced = useEntryReducedMotion();
   const [bridgeFinished, setBridgeFinished] = useState(null);
-  const [sourceWarming, setSourceWarming] = useState(false);
   const [arrivalFinished, setArrivalFinished] = useState(null);
   const [revealFinished, setRevealFinished] = useState(null);
   const [sourceArrivalFinished, setSourceArrivalFinished] = useState(null);
@@ -134,7 +132,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const sourceRevealing = mode === 'source' && moving && transition.kind === 'source-arrival' && sourceRevealFinished !== transition.key;
   const configMoving = mode === 'config' && moving && transition.kind === 'config-arrival' && configSurfaceActive;
 
-  const sourceFramesRef = useSourceFrames(!reduced && status === 'authenticated' && (mode === 'library' && sourceWarming || sourceMoving));
   const finishLibrary = useCallback(() => setArrivalFinished(transition?.key), [transition]);
   const finishSource = useCallback(() => setSourceArrivalFinished(transition?.key), [transition]);
   const onLibraryRect = useCallback((rect) => { libraryRectRef.current = rect; }, []);
@@ -201,9 +198,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     if (intent) pending.current = intent;
   }, [status, pathname, location.key, accountKey]);
 
-  const cancelSourceWarmup = useCallback(() => {
-    setSourceWarming(false);
-  }, []);
+  const cancelSourceWarmup = useCallback(() => {}, []);
 
   const handleSignOut = useCallback(() => {
     void useAuthStore.getState().signOut(
@@ -212,12 +207,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     );
   }, [cancelSourceWarmup]);
 
-  const beginSourceWarmup = useCallback((event) => {
-    if (reduced || mode !== 'library' || status !== 'authenticated' || !lastLibraryReadyRef.current || event?.detail === 0) {
-      return;
-    }
-    setSourceWarming(true);
-  }, [reduced, mode, status]);
+  const beginSourceWarmup = useCallback(() => {}, []);
 
   const prepareConfigArrival = useCallback((event, targetPath) => {
     if (status !== 'authenticated' || mode !== 'source' || !isConfigRoutePath(targetPath)) {
@@ -251,7 +241,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const prepareSourceArrival = useCallback((event, targetPath) => {
     if (status !== 'authenticated' || mode !== 'library' || !isSourceRoutePath(targetPath)) {
       pending.current = null;
-      setSourceWarming(false);
       return;
     }
     const instant = Boolean(reduced || !lastLibraryReadyRef.current || event?.detail === 0 || !libraryRectRef.current);
@@ -271,12 +260,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       clearLibraryLogin();
     }
   }, [mode, status]);
-
-  useEffect(() => {
-    if (mode !== 'library' || status !== 'authenticated') {
-      setSourceWarming(false);
-    }
-  }, [mode, status, accountKey]);
 
   useEffect(() => {
     const lifetime = mountVersion.current;
@@ -523,7 +506,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           key={`${location.key}:${accountKey}`}
           hostRef={rootRef}
           transition={sourceMoving ? transition : null}
-          framesRef={sourceFramesRef}
           onComplete={finishSource}
           onRect={onSourceRect}
         />
