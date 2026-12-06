@@ -332,7 +332,7 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
       </div>
       {signOut === 'error' && <p role="alert" className="w-full border-t border-white/10 px-4 py-2 text-sm text-[#fda4af] sm:px-6 lg:px-10">Không thể đăng xuất. Vui lòng thử lại.</p>}
     </header>
-    <div inert={isSigningOut ? "" : undefined} aria-busy={isSigningOut}>
+    <div inert={isSigningOut ? "" : undefined} aria-busy={isSigningOut} className="application-shell-body">
       <Outlet context={outletContext} />
     </div>
   </div>;

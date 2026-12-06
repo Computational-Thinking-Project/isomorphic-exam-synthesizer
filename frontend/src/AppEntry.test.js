@@ -750,3 +750,26 @@ test('header nav indicator slides cross-shell via WAAPI ease-in-out and ignores 
   assert.equal(String(dashboardIndicator.style.opacity), '1');
   assert.equal(dashboardIndicator.style.transition, 'none');
 });
+
+test('all authenticated stage, export, and grading routes render ApplicationShell header', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  for (const path of [
+    '/session/new/stage1',
+    '/session/s1/stage1',
+    '/session/s1/stage2',
+    '/session/s1/stage3',
+    '/session/s1/stage3/preview',
+    '/session/s1/export',
+    '/session/s1/grading',
+  ]) {
+    const container = await mount(t, path, false, { bankEnabled: true, gradingEnabled: true, exportEnabled: true });
+    const shell = container.querySelector('.application-shell');
+    assert.ok(shell, `Expected .application-shell on ${path}`);
+    const header = shell.querySelector('header');
+    assert.ok(header && header.parentNode === shell, `Expected .application-shell > header on ${path}`);
+    assert.ok(
+      header.querySelector('nav[aria-label="Điều hướng chính"]'),
+      `Expected primary navigation in header on ${path}`,
+    );
+  }
+});

@@ -13,6 +13,21 @@
   min-height: 0;
 }
 
+.entry-mode-source .application-shell,
+.entry-mode-source-new .application-shell {
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.entry-mode-source .application-shell-body,
+.entry-mode-source-new .application-shell-body {
+  flex: 1;
+  min-height: 0;
+}
+
 .source-route {
   position: relative;
   height: 100%;
@@ -48,6 +63,8 @@
 
 /* Pass pointer events through empty S03 layout space to the bottom intake tray. */
 .entry-mode-source .entry-stage,
+.entry-mode-source .application-shell,
+.entry-mode-source .application-shell-body,
 .entry-mode-source .source-route,
 .entry-mode-source .source-stage,
 .entry-mode-source .source-stage > section,
@@ -56,6 +73,12 @@
 .entry-mode-source .source-controls-column,
 .entry-mode-source .source-reader-column {
   pointer-events: none;
+}
+
+.entry-mode-source .application-shell > header {
+  position: relative;
+  z-index: 20;
+  pointer-events: auto;
 }
 
 .entry-mode-source [data-source-controls],

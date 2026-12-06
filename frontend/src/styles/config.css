@@ -51,6 +51,28 @@
   min-height: 100%;
 }
 
+.entry-mode-config .application-shell {
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.entry-mode-config .application-shell-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.entry-mode-config.entry-mode-config-flow .application-shell {
+  height: auto;
+  min-height: 100%;
+}
+
+.entry-mode-config.entry-mode-config-flow .application-shell-body {
+  flex: 1 0 auto;
+}
+
 /* Shared S03 -> S04 native video canvas & S04 PNG fallback layer */
 .config-motion-layer {
   position: absolute;

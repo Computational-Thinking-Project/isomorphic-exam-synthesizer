@@ -212,9 +212,9 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
                 <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} />} />
                 {LEGACY_DRAFT_ROUTES.map((path) => <Route key={path} path={path}
                   element={<Navigate to={legacyDraftDestination(search)} replace />} />)}
+                <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
+                <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
               </Route>
-              <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
-              <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
             </Route>
           </Route>
 
@@ -226,13 +226,13 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
               <Route path="/settings" element={<SettingsPage />} />
               {gradingEnabled && <Route path={GRADING_INDEX_ROUTE} element={<GradingIndexPage bankEnabled={bankEnabled} />} />}
               {authenticated && <Route path="/help" element={<HelpPage insideShell />} />}
+              <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
+              <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
+                ? <ExtFinalizePage bankEnabled={bankEnabled} exportEnabled={exportEnabled} />
+                : <Stage3PreviewPage exportEnabled={exportEnabled} />} />
+              <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
+              {gradingEnabled && <Route path={GRADING_ROUTE} element={<GradingPage />} />}
             </Route>
-            <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
-            <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
-              ? <ExtFinalizePage bankEnabled={bankEnabled} exportEnabled={exportEnabled} />
-              : <Stage3PreviewPage exportEnabled={exportEnabled} />} />
-            <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
-            {gradingEnabled && <Route path={GRADING_ROUTE} element={<GradingPage />} />}
           </Route>
 
           {!authenticated && <Route path="/help" element={<HelpPage />} />}
