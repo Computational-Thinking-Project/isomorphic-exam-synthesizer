@@ -46,6 +46,7 @@ import LandingRoute from './features/entry/LandingRoute.jsx';
 import PublicEntryShell from './features/entry/PublicEntryShell.jsx';
 import { isSourceNewPath, isSourceRoutePath } from './features/entry/sourceArrivalIntent.js';
 import { isConfigRoutePath } from './features/entry/configArrivalIntent.js';
+import WorkspacePrototypePreview from './features/prototype/WorkspacePrototypePreview.jsx';
 
 let browserRouter;
 
@@ -236,6 +237,7 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
           </Route>
 
           {!authenticated && <Route path="/help" element={<HelpPage />} />}
+          {import.meta.env?.DEV && <Route path="/prototype/*" element={<WorkspacePrototypePreview />} />}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </div>

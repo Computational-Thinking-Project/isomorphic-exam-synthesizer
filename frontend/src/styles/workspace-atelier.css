@@ -1,0 +1,534 @@
+/* Paper Atelier Workspace Design System (Bank · Grading · Statistics · Help) */
+
+.ws-canvas {
+  --ws-cream: #f7f3e8;
+  --ws-linen: #efe8d9;
+  --ws-paper: #fbf7ee;
+  --ws-walnut: #3d291a;
+  --ws-walnut-deep: #2a1c12;
+  --ws-walnut-edge: #5a3d28;
+  --ws-ink: #1d1813;
+  --ws-umber: #5b5145;
+  --ws-cobalt: #304c9d;
+  --ws-cobalt-deep: #304c70;
+  --ws-ochre: #9a5b13;
+  --ws-amber: #c8832b;
+  --ws-gold: #e6ad5c;
+  --ws-green: #255c3b;
+  --ws-green-soft: #eaf5ed;
+  --ws-green-border: #b7d8c1;
+  --ws-carmine: #a32b32;
+  --ws-carmine-soft: #fff1f2;
+  --ws-seam: rgba(140, 88, 40, 0.22);
+  --ws-seam-strong: rgba(140, 88, 40, 0.36);
+
+  background-color: var(--ws-cream);
+  color: var(--ws-ink);
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  position: relative;
+  overflow-x: clip;
+}
+
+.ws-serif-italic {
+  font-family: 'Newsreader', Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+}
+
+.ws-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ws-ochre);
+}
+
+.ws-eyebrow--light {
+  color: var(--ws-gold);
+}
+
+.ws-eyebrow::before {
+  content: '';
+  width: 1.15rem;
+  height: 1.5px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* Band Transitions & Archival Seams */
+.ws-band-linen {
+  background: var(--ws-linen);
+  border-bottom: 1px solid var(--ws-seam);
+}
+
+.ws-band-walnut {
+  background: radial-gradient(circle at 82% 24%, rgba(230, 173, 92, 0.14), transparent 48%),
+    linear-gradient(135deg, var(--ws-walnut-deep) 0%, var(--ws-walnut) 62%, #4a3221 100%);
+  color: var(--ws-paper);
+  border-bottom: 1px solid var(--ws-walnut-edge);
+  position: relative;
+}
+
+.ws-seam-top {
+  border-top: 1px solid var(--ws-seam);
+}
+
+.ws-crop-marks {
+  position: relative;
+}
+
+.ws-crop-marks::before,
+.ws-crop-marks::after {
+  content: '+';
+  position: absolute;
+  top: -0.625rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: rgba(154, 91, 19, 0.46);
+  pointer-events: none;
+}
+
+.ws-crop-marks::before {
+  left: 0;
+}
+
+.ws-crop-marks::after {
+  right: 0;
+}
+
+/* Sculptural Shapes & Containers */
+.ws-arch-window {
+  position: relative;
+  border-radius: 140px 140px 24px 24px;
+  border: 1px solid var(--ws-seam-strong);
+  background: radial-gradient(circle at 50% 42%, rgba(251, 247, 238, 0.96), var(--ws-cream));
+  box-shadow:
+    inset 0 0 0 6px rgba(251, 247, 238, 0.72),
+    0 14px 30px rgba(42, 28, 18, 0.08);
+  padding: 1.5rem 1.5rem 1.125rem;
+  overflow: hidden;
+}
+
+.ws-arch-top {
+  border-radius: 28px 28px 18px 18px;
+  border: 1px solid var(--ws-seam);
+  background: var(--ws-linen);
+  box-shadow: 0 8px 24px rgba(42, 28, 18, 0.05);
+}
+
+.ws-pedestal-arch {
+  border-radius: 26px 26px 16px 16px;
+  border: 1px solid var(--ws-seam);
+  background: var(--ws-paper);
+  box-shadow: 0 4px 14px rgba(42, 28, 18, 0.04);
+}
+
+.ws-hero-monolith {
+  border-radius: 28px 28px 18px 18px;
+  border: 1px solid var(--ws-walnut-edge);
+  background: radial-gradient(circle at 86% 18%, rgba(230, 173, 92, 0.16), transparent 52%),
+    linear-gradient(155deg, var(--ws-walnut) 0%, var(--ws-walnut-deep) 100%);
+  color: var(--ws-paper);
+  box-shadow: 0 14px 32px rgba(29, 24, 19, 0.16);
+}
+
+.ws-dome-panel {
+  border-radius: 44px 44px 20px 20px;
+  border: 1px solid var(--ws-walnut-edge);
+  background: radial-gradient(circle at 85% 18%, rgba(230, 173, 92, 0.14), transparent 50%),
+    linear-gradient(160deg, var(--ws-walnut) 0%, var(--ws-walnut-deep) 100%);
+  color: var(--ws-paper);
+  box-shadow: 0 16px 34px rgba(29, 24, 19, 0.14);
+  position: relative;
+  overflow: hidden;
+}
+
+.ws-paper-sheet {
+  border-radius: 18px;
+  border: 1px solid var(--ws-seam);
+  background: var(--ws-paper);
+  box-shadow:
+    0 2px 6px rgba(42, 28, 18, 0.04),
+    0 12px 26px rgba(42, 28, 18, 0.05);
+}
+
+.ws-medallion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1.5px solid var(--ws-seam-strong);
+  background: var(--ws-paper);
+  box-shadow:
+    inset 0 0 0 3px var(--ws-cream),
+    0 4px 10px rgba(42, 28, 18, 0.06);
+  color: var(--ws-walnut);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-medallion--walnut {
+  border-color: rgba(230, 173, 92, 0.45);
+  background: var(--ws-walnut);
+  box-shadow: inset 0 0 0 3px rgba(230, 173, 92, 0.18);
+  color: var(--ws-gold);
+}
+
+/* 3D-Shaded Cylindrical Gauge Tubes */
+.ws-cylinder-track {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(140, 88, 40, 0.16) 0%, rgba(239, 232, 217, 0.95) 60%, rgba(251, 247, 238, 0.9) 100%);
+  box-shadow: inset 0 1px 2px rgba(42, 28, 18, 0.14);
+}
+
+.ws-cylinder-fill {
+  position: relative;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.ws-cylinder-vertical-track {
+  position: relative;
+  width: 0.75rem;
+  height: 5.25rem;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  background: linear-gradient(90deg, rgba(140, 88, 40, 0.18) 0%, rgba(239, 232, 217, 0.95) 58%, rgba(251, 247, 238, 0.9) 100%);
+  box-shadow: inset 1px 0 2px rgba(42, 28, 18, 0.14);
+}
+
+.ws-cylinder-vertical-fill {
+  width: 100%;
+  border-radius: 999px;
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.45);
+  transition: height 500ms ease-out;
+}
+
+/* Interactive Archival Dossier Rows & OMR Strips */
+.ws-dossier-row {
+  position: relative;
+  border-radius: 16px;
+  border: 1px solid var(--ws-seam);
+  background: var(--ws-paper);
+  padding: 1rem 1.25rem;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ws-dossier-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  width: 3px;
+  border-radius: 0 999px 999px 0;
+  background: var(--ws-amber);
+  opacity: 0.55;
+  transition: opacity 180ms ease;
+}
+
+.ws-dossier-row:hover {
+  transform: translateX(3px);
+  border-color: var(--ws-seam-strong);
+  box-shadow: 0 8px 20px rgba(42, 28, 18, 0.06);
+}
+
+.ws-dossier-row:hover::before {
+  opacity: 1;
+}
+
+.ws-omr-ticket {
+  position: relative;
+  border-radius: 18px;
+  border: 1px solid var(--ws-seam);
+  background: var(--ws-paper);
+  box-shadow: 0 4px 12px rgba(42, 28, 18, 0.04);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.ws-omr-ticket:hover {
+  transform: translateY(-1px);
+  border-color: var(--ws-seam-strong);
+  box-shadow: 0 10px 24px rgba(42, 28, 18, 0.07);
+}
+
+.ws-filter-capsule {
+  position: relative;
+  z-index: 10;
+  border-radius: 26px;
+  border: 1px solid var(--ws-seam-strong);
+  background: var(--ws-paper);
+  box-shadow: 0 12px 28px rgba(42, 28, 18, 0.09);
+}
+
+/* Tactile Paper Atelier Inputs & Pill Controls */
+.ws-input {
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--ws-seam-strong);
+  background: var(--ws-paper);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--ws-ink);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ws-input:focus {
+  outline: none;
+  border-color: var(--ws-cobalt);
+  box-shadow: 0 0 0 3px rgba(48, 76, 157, 0.14);
+}
+
+.ws-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--ws-seam-strong);
+  background: var(--ws-paper);
+  padding: 0.5rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ws-walnut);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.ws-pill-btn:hover:not(:disabled) {
+  background: var(--ws-linen);
+  border-color: rgba(61, 41, 26, 0.42);
+}
+
+.ws-pill-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ws-pill-btn--primary {
+  border-color: var(--ws-walnut);
+  background: var(--ws-walnut);
+  color: var(--ws-paper);
+  box-shadow: 0 4px 12px rgba(42, 28, 18, 0.14);
+}
+
+.ws-pill-btn--primary:hover:not(:disabled) {
+  background: var(--ws-walnut-deep);
+  border-color: var(--ws-walnut-deep);
+}
+
+.ws-pill-btn--cobalt {
+  border-color: var(--ws-cobalt);
+  background: var(--ws-cobalt);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(48, 76, 157, 0.18);
+}
+
+.ws-pill-btn--cobalt:hover:not(:disabled) {
+  background: var(--ws-cobalt-deep);
+  border-color: var(--ws-cobalt-deep);
+}
+
+.ws-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--ws-seam);
+  background: var(--ws-linen);
+  padding: 0.18rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ws-umber);
+}
+
+@media (max-width: 1024px) {
+  .ws-arch-top,
+  .ws-hero-monolith {
+    border-radius: 22px 22px 16px 16px;
+  }
+
+  .ws-dome-panel {
+    border-radius: 30px 30px 18px 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ws-filter-capsule {
+    border-radius: 20px;
+  }
+
+  .ws-dossier-row {
+    padding: 0.9rem 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-dossier-row,
+  .ws-ledger-row,
+  .ws-omr-ticket,
+  .ws-cylinder-vertical-fill,
+  .ws-pill-btn {
+    transition: none !important;
+  }
+
+  .ws-dossier-row:hover,
+  .ws-ledger-row:hover,
+  .ws-omr-ticket:hover {
+    transform: none !important;
+  }
+}
+
+/* Tiered Search-First Command Console (Ngân hàng đề) */
+.ws-search-console {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--ws-seam-strong);
+  background: var(--ws-paper);
+  padding: 0.45rem 0.5rem 0.45rem 1.25rem;
+  box-shadow:
+    0 4px 12px rgba(42, 28, 18, 0.05),
+    0 14px 32px rgba(42, 28, 18, 0.07);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ws-search-console:focus-within {
+  border-color: var(--ws-cobalt);
+  box-shadow:
+    0 0 0 3px rgba(48, 76, 157, 0.14),
+    0 14px 32px rgba(42, 28, 18, 0.09);
+}
+
+.ws-search-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.15rem;
+  border: 0;
+  background: transparent;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ws-ink);
+}
+
+.ws-search-input::placeholder {
+  color: rgba(91, 81, 69, 0.72);
+}
+
+.ws-search-input:focus {
+  outline: none;
+}
+
+.ws-ledger-row {
+  position: relative;
+  border-radius: 20px;
+  border: 1px solid var(--ws-seam);
+  background: var(--ws-paper);
+  padding: 1.25rem 1.5rem;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ws-ledger-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 1rem;
+  bottom: 1rem;
+  width: 3.5px;
+  border-radius: 0 999px 999px 0;
+  background: var(--ws-amber);
+  opacity: 0.6;
+  transition: opacity 180ms ease;
+}
+
+.ws-ledger-row:hover {
+  transform: translateX(3px);
+  border-color: var(--ws-seam-strong);
+  box-shadow: 0 10px 24px rgba(42, 28, 18, 0.07);
+}
+
+.ws-ledger-row:hover::before {
+  opacity: 1;
+}
+
+@media (max-width: 640px) {
+  .ws-search-console {
+    border-radius: 22px;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .ws-search-input {
+    min-height: 2.75rem;
+    font-size: 0.95rem;
+  }
+
+  .ws-ledger-row {
+    padding: 1rem 1.1rem;
+  }
+}
+
+/* Editorial Magazine Typography & Compass Plate (Trợ giúp) */
+.ws-compass-plate {
+  position: relative;
+  border-radius: 28px;
+  border: 1px solid var(--ws-seam-strong);
+  background: radial-gradient(circle at 50% 48%, rgba(251, 247, 238, 0.96), var(--ws-cream));
+  box-shadow:
+    inset 0 0 0 6px rgba(251, 247, 238, 0.72),
+    0 14px 30px rgba(42, 28, 18, 0.07);
+  padding: 1rem;
+  overflow: hidden;
+}
+
+.ws-editorial-step {
+  position: relative;
+  border-top: 1px solid var(--ws-seam);
+  padding-block: clamp(1.75rem, 3vw, 2.5rem);
+}
+
+.ws-numeral-crop {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  min-width: 5.5rem;
+  height: clamp(4.75rem, 8vw, 7rem);
+  overflow: hidden;
+  padding-top: 0.35rem;
+  border-bottom: 1.5px solid var(--ws-seam-strong);
+  user-select: none;
+}
+
+.ws-editorial-numeral {
+  font-family: 'Newsreader', Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: clamp(5rem, 9vw, 8rem);
+  line-height: 0.74;
+  letter-spacing: -0.05em;
+  color: var(--ws-walnut);
+  transform: translateY(0.08em);
+}
+
+@media (max-width: 640px) {
+  .ws-numeral-crop {
+    min-width: 4.25rem;
+    height: 4.5rem;
+  }
+
+  .ws-editorial-numeral {
+    font-size: 4.75rem;
+  }
+}
