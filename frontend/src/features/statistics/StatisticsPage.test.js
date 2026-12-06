@@ -87,7 +87,9 @@ test('renders the private overview, chart values, fallback, and return link', as
   assert.deepEqual(requests.map(({ url }) => url), ['/users/me/statistics']);
   assert.equal(requests[0].headers.get('Authorization'), 'Bearer token-teacher-a');
   assert.ok(requests[0].signal);
-  assert.equal(container.querySelector('a').getAttribute('href'), '/dashboard');
+  const links = Array.from(container.querySelectorAll('a'));
+  assert.equal(links[0].getAttribute('href'), '/');
+  assert.ok(links.some((link) => link.getAttribute('href') === '/dashboard'));
   assert.match(container.textContent, /2 lượt sinh đề gặp lỗi và 1 lượt chưa xác định trạng thái/);
   const chart = container.querySelector('section');
   assert.equal(chart.querySelectorAll('dt').length, 11);
