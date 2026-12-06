@@ -35,54 +35,65 @@ export default function BrandLogoSvg({ className = '', variant = 'default', layo
     <>
       {/* Geometric Emblem (E X V M) */}
       <g id="emblem-top">
-        {/* Mirrored / angled geometric E in warm ochre */}
-        <path
-          d="M12 18L46 31L26 42L47 50L14 66L9 56L28 46L10 38L30 29L9 23Z"
-          fill={ochre}
-        />
-        <path
-          d="M11 21L44 31L42 35L11 25Z"
-          fill={ochreHighlight}
-          opacity="0.85"
-        />
+        {/* Scaled E and X group: slightly smaller while staying larger than V and M */}
+        <g transform="translate(9.2, 4.5) scale(0.91)">
+          {/* Mirrored / angled geometric E in warm ochre */}
+          <g transform="translate(6.5, 0)">
+            <path
+              d="M12.5 14.5L48 29L48 35.5L32 41L48 48.5L48 55.5L13 66.5L8.5 57L27 49.5L11.5 46.5L8.5 39L29 30.5L8.5 23.5Z"
+              fill={ochre}
+            />
+          </g>
 
-        {/* Crossed ruler X in ink with tick marks */}
-        <g>
-          <path d="M59 16L69 11L103 58L93 64Z" fill={ink} />
-          <path d="M92 12L102 17L68 64L58 58Z" fill={ink} />
-          <g stroke={tick} strokeWidth="1.4" strokeLinecap="round" opacity="0.85">
-            <line x1="65" y1="21" x2="70" y2="18" />
-            <line x1="70" y1="28" x2="74" y2="25" />
-            <line x1="75" y1="35" x2="80" y2="32" />
-            <line x1="87" y1="51" x2="92" y2="48" />
-            <line x1="92" y1="58" x2="97" y2="55" />
-            <line x1="91" y1="20" x2="96" y2="23" />
-            <line x1="86" y1="27" x2="91" y2="30" />
-            <line x1="69" y1="51" x2="74" y2="54" />
-            <line x1="64" y1="58" x2="69" y2="61" />
+          {/* Crossed ruler X in ink with tick marks (top / ruler passes over \ ruler) */}
+          <g>
+            <path d="M58.5 16L68.5 11L102.5 59L92.5 64Z" fill={ink} />
+            <g stroke={tick} strokeWidth="1.5" strokeLinecap="round" opacity="0.85">
+              <line x1="62.1" y1="20.6" x2="65.9" y2="17.9" />
+              <line x1="65.5" y1="25.4" x2="69.3" y2="22.7" />
+              <line x1="68.9" y1="30.2" x2="72.7" y2="27.5" />
+              <line x1="72.3" y1="35.0" x2="76.1" y2="32.3" />
+              <line x1="82.5" y1="49.4" x2="86.3" y2="46.7" />
+              <line x1="85.9" y1="54.2" x2="89.7" y2="51.5" />
+              <line x1="89.3" y1="59.0" x2="93.1" y2="56.3" />
+            </g>
+            <path d="M102.5 16L92.5 11L58.5 59L68.5 64Z" fill={ink} />
+            <g stroke={tick} strokeWidth="1.5" strokeLinecap="round" opacity="0.85">
+              <line x1="98.9" y1="20.6" x2="95.1" y2="17.9" />
+              <line x1="95.5" y1="25.4" x2="91.7" y2="22.7" />
+              <line x1="92.1" y1="30.2" x2="88.3" y2="27.5" />
+              <line x1="88.7" y1="35.0" x2="84.9" y2="32.3" />
+              <line x1="85.3" y1="39.8" x2="81.5" y2="37.1" />
+              <line x1="81.9" y1="44.6" x2="78.1" y2="41.9" />
+              <line x1="78.5" y1="49.4" x2="74.7" y2="46.7" />
+              <line x1="75.1" y1="54.2" x2="71.3" y2="51.5" />
+              <line x1="71.7" y1="59.0" x2="67.9" y2="56.3" />
+            </g>
           </g>
         </g>
 
-        {/* Bold V / inverted A in warm ochre */}
+        {/* Bold V / inverted A in warm ochre with top-left head cut parallel to X */}
         <path
-          d="M104 20L117 20L128 48L142 20L155 20L132 63L122 63Z"
+          d="M101.8 31.6L110 20L121 48L135 20L148 20L125 63L115 63Z"
           fill={ochre}
         />
         <path
-          d="M104 20L117 20L128 48L122 63Z"
+          d="M101.8 31.6L110 20L121 48L115 63Z"
           fill={ochreHighlight}
           opacity="0.7"
         />
 
-        {/* Geometric M in ink */}
+        {/* Geometric M in ink: slanted first stroke parallel to V, symmetric inner strokes, vertical final stroke */}
         <path
-          d="M148 63L153 19L165 19L179 44L194 19L206 19L211 63L199 63L196 36L183 58L175 58L162 36L159 63Z"
+          d="M132.5 63L156 19L162.5 19L174.4 41.2L186.2 19L200 19L200 63L189 63L189 36L177.3 58L171.4 58L159.6 35.8L145 63Z"
           fill={ink}
         />
       </g>
 
       {/* Bottom Emblem Wordmark: M I R Я (mirror O) Я */}
       <g
+        id="emblem-bottom"
+        transform="translate(2, 0)"
         fill={ink}
         fontFamily="Georgia, 'Times New Roman', serif"
         fontSize="27"
@@ -95,9 +106,11 @@ export default function BrandLogoSvg({ className = '', variant = 'default', layo
           <text x="0" y="102">R</text>
         </g>
         {/* Warm silver circular mirror O */}
-        <circle cx="174" cy="92" r="14.5" fill={`url(#${mirrorGradId})`} stroke={ink} strokeWidth="4.2" />
-        <path d="M165 86L179 81L171 102L163 97Z" fill={`url(#${glintGradId})`} />
-        <g transform="translate(215, 0) scale(-1, 1)">
+        <g transform="translate(-16, 0)">
+          <circle cx="174" cy="92.5" r="11" fill={`url(#${mirrorGradId})`} stroke={ink} strokeWidth="3.6" />
+          <path d="M167.0 87.7L177.6 83.9L171.8 100.0L165.7 96.2Z" fill={`url(#${glintGradId})`} />
+        </g>
+        <g transform="translate(203, 0) scale(-1, 1)">
           <text x="0" y="102">R</text>
         </g>
       </g>
@@ -115,12 +128,12 @@ export default function BrandLogoSvg({ className = '', variant = 'default', layo
       {...props}
     >
       <defs>
-        <linearGradient id={mirrorGradId} x1="162" y1="74" x2="188" y2="108" gradientUnits="userSpaceOnUse">
+        <linearGradient id={mirrorGradId} x1="163" y1="81" x2="185" y2="104" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#F3F2EE" />
           <stop offset="48%" stopColor="#D1CFC8" />
           <stop offset="100%" stopColor="#EEECE6" />
         </linearGradient>
-        <linearGradient id={glintGradId} x1="164" y1="76" x2="186" y2="104" gradientUnits="userSpaceOnUse">
+        <linearGradient id={glintGradId} x1="164" y1="82" x2="183" y2="102" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
           <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.1" />
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.55" />
@@ -141,7 +154,7 @@ export default function BrandLogoSvg({ className = '', variant = 'default', layo
 
       {isStacked ? (
         <>
-          <g transform="translate(68, 4)">{emblemMarkup}</g>
+          <g transform="translate(68.5, 4)">{emblemMarkup}</g>
           <line x1="56" y1="126" x2="304" y2="126" stroke={ink} strokeWidth="1.4" opacity="0.38" />
           <g fontFamily="Georgia, 'Times New Roman', serif" fontSize="34" letterSpacing="2" textAnchor="middle">
             <text x="180" y="168" fill={wordmark} fontWeight="500">
