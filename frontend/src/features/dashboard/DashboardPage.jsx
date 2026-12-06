@@ -65,7 +65,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
         <div className="library-column" data-library-column>
           <div className="library-controls" data-library-controls>
             <h1 id="library-heading" tabIndex={-1}>Tổng quan</h1>
-            <button type="button" className="library-primary library-create" disabled={!onCreate || isCreating} onClick={onCreate}>
+            <button type="button" className="library-primary library-create" data-entry-cta="" disabled={!onCreate || isCreating} onClick={onCreate}>
               <Plus size={18} aria-hidden="true" /><span>Tạo bộ đề mới</span>
             </button>
           </div>

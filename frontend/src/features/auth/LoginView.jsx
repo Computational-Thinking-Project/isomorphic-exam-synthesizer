@@ -1,5 +1,5 @@
 import { Link, useOutletContext } from 'react-router-dom';
-import { AlertCircle, AlertTriangle, ArrowLeft, Info, Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Info, Loader2, LogOut, RefreshCw } from 'lucide-react';
 import EntryStory from '../entry/EntryStory.jsx';
 import { ENTRY_CTA_COPY } from '../entry/entryCtaCopy.js';
 import GoogleMark from './GoogleMark.jsx';
@@ -10,9 +10,6 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
   const entry = useOutletContext();
   return (
     <div className="entry-login-view">
-      <Link to="/" className="login-back" onClick={(event) => entry?.prepareNavigation?.(event, '/')}>
-        <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />Quay lại trang giới thiệu
-      </Link>
       <div className="entry-login-layout">
         <div className="login-story-column">
           <EntryStory mode="login" />

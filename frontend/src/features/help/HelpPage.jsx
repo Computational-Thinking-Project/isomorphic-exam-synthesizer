@@ -45,12 +45,12 @@ export default function HelpPage({ insideShell = false }) {
       >
         Chuyển đến nội dung chính
       </a>
-      {!insideShell && <header className="border-b border-line bg-surface">
-        <div className={`${frameClass} flex flex-wrap items-center justify-between gap-3 py-3`}>
-          <Link to="/" aria-label="Về Trang chủ"><BrandLogo size="md" className="max-[360px]:!w-[180px]" /></Link>
+      {!insideShell && <header className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
+        <div className="flex min-h-[72px] w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 lg:px-10">
+          <Link to="/" aria-label="Về Trang chủ" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]"><BrandLogo size="sm" variant="light" className="!w-28 sm:!w-44" /></Link>
           <Link
             to="/login"
-            className="inline-flex items-center rounded-lg border border-control-border bg-surface px-4 py-2 text-sm font-semibold text-highlight hover:bg-rail"
+            className="inline-flex items-center rounded-lg border border-[#e6ad5c]/60 bg-white/10 px-4 py-2 text-sm font-semibold text-[#fbf7ee] hover:bg-[#fbf7ee] hover:text-[#1d1813]"
           >
             Đăng nhập
           </Link>

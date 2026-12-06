@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beginLibraryLogin, peekLibraryLogin, takeLibraryLogin, committedLibraryIntent, LIBRARY_TICKET_TTL } from './libraryArrivalIntent.js';
+import {
+  beginLibraryLogin,
+  peekLibraryLogin,
+  takeLibraryLogin,
+  committedLibraryIntent,
+  makeHeroLibraryIntent,
+  committedHeroLibraryIntent,
+  LIBRARY_TICKET_TTL,
+} from './libraryArrivalIntent.js';
 
 function memory() {
   const data = new Map();
@@ -44,4 +52,28 @@ test('Only a verified Login REPLACE for the current account and location may ani
   assert.equal(committedLibraryIntent(intent, 'login', location, 'REPLACE', 'B:3', false), null);
   assert.equal(committedLibraryIntent(intent, 'old', location, 'REPLACE', 'A:2', false), null);
   assert.equal(committedLibraryIntent(intent, 'login', { ...location, pathname: '/settings' }, 'REPLACE', 'A:2', false), null);
+});
+
+test('S00 -> S02 PUSH transition only animates for the matching authenticated account and route', () => {
+  const intent = makeHeroLibraryIntent({
+    event: { detail: 1, button: 0, defaultPrevented: false },
+    from: '/',
+    fromKey: 'hero',
+    accountKey: 'A:2',
+    now: () => 12,
+    paper: { left: 100, top: 80, width: 640, height: 360 },
+    logo: { left: 32, top: 8, width: 176, height: 38 },
+    story: null,
+    cta: { left: 72, top: 680, width: 140, height: 48 },
+  });
+  assert.equal(intent.kind, 'hero-to-library');
+  assert.equal(intent.instant, false);
+  assert.deepEqual(intent.cta, { left: 72, top: 680, width: 140, height: 48 });
+  const location = { pathname: '/dashboard', key: 'library' };
+  assert.equal(committedHeroLibraryIntent(intent, 'hero', location, 'PUSH', 'A:2', false).instant, false);
+  assert.equal(committedHeroLibraryIntent(intent, 'hero', location, 'PUSH', 'A:2', true).instant, true);
+  assert.equal(committedHeroLibraryIntent(intent, 'hero', location, 'POP', 'A:2', false), null);
+  assert.equal(committedHeroLibraryIntent(intent, 'hero', location, 'PUSH', 'B:3', false), null);
+  assert.equal(committedHeroLibraryIntent(intent, 'other', location, 'PUSH', 'A:2', false), null);
+  assert.equal(committedHeroLibraryIntent(intent, 'hero', { ...location, pathname: '/settings' }, 'PUSH', 'A:2', false), null);
 });
