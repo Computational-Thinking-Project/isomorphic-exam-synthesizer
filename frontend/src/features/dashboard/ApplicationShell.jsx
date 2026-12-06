@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
@@ -8,11 +8,83 @@ import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/a
 import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
 import UserAvatar from '../auth/UserAvatar.jsx';
 
+const NAV_SLIDE_EASE = 'cubic-bezier(0.65, 0, 0.18, 1)';
+let lastDarkNavSnapshot = null;
+
 function guardNavigation(event) {
   if (isSignOutPending()) event.preventDefault();
 }
 
 function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNavigate, tone = 'light' }) {
+  const { pathname } = useLocation();
+  const navRef = useRef(null);
+  const hasMeasuredRef = useRef(false);
+  const [indicator, setIndicator] = useState({ left: 0, top: 0, width: 0, height: 0, visible: false, animate: false });
+
+  useLayoutEffect(() => {
+    if (tone !== 'dark') return undefined;
+    const nav = navRef.current;
+    if (!nav) return undefined;
+
+    let rafId = 0;
+
+    const readActiveRect = () => {
+      const active = nav.querySelector('[aria-current="page"]');
+      if (!active || active.offsetWidth <= 0 || active.offsetHeight <= 0) return null;
+      return {
+        left: active.offsetLeft,
+        top: active.offsetTop,
+        width: active.offsetWidth,
+        height: active.offsetHeight,
+      };
+    };
+
+    const syncIndicator = (shouldAnimate) => {
+      const next = readActiveRect();
+      if (!next) {
+        hasMeasuredRef.current = false;
+        lastDarkNavSnapshot = null;
+        setIndicator((prev) => (prev.visible ? { ...prev, visible: false, animate: false } : prev));
+        return;
+      }
+
+      const recentCrossShell = !hasMeasuredRef.current
+        && lastDarkNavSnapshot
+        && lastDarkNavSnapshot.pathname !== pathname
+        && (performance.now() - lastDarkNavSnapshot.time) < 500;
+
+      if (recentCrossShell && typeof requestAnimationFrame === 'function') {
+        const prevSnap = lastDarkNavSnapshot;
+        hasMeasuredRef.current = true;
+        setIndicator({ left: prevSnap.left, top: prevSnap.top, width: prevSnap.width, height: prevSnap.height, visible: true, animate: false });
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          lastDarkNavSnapshot = { ...next, pathname, time: performance.now() };
+          setIndicator({ ...next, visible: true, animate: true });
+        });
+        return;
+      }
+
+      const animate = shouldAnimate && hasMeasuredRef.current;
+      hasMeasuredRef.current = true;
+      lastDarkNavSnapshot = { ...next, pathname, time: performance.now() };
+      setIndicator({ ...next, visible: true, animate });
+    };
+
+    syncIndicator(true);
+
+    const handleResize = () => syncIndicator(false);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    observer?.observe(nav);
+    window?.addEventListener?.('resize', handleResize);
+
+    return () => {
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      window?.removeEventListener?.('resize', handleResize);
+    };
+  }, [tone, pathname, bankEnabled, gradingEnabled]);
+
   const links = [
     ['/dashboard', 'Tổng quan'],
     ...(bankEnabled ? [[BANK_ROUTE, 'Ngân hàng đề']] : []),
@@ -21,9 +93,27 @@ function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNav
     ['/help', 'Trợ giúp'],
   ];
   const linkClasses = tone === 'dark'
-    ? 'flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-[#efe8d9] hover:bg-white/10 hover:text-[#fbf7ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:bg-white/15 aria-[current=page]:text-[#fbf7ee]'
+    ? `relative z-10 flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-[#efe8d9] transition-colors duration-200 hover:bg-white/10 hover:text-[#fbf7ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:text-[#fbf7ee] aria-[current=page]:hover:bg-transparent ${indicator.visible ? '' : 'aria-[current=page]:bg-white/15'}`
     : 'flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold hover:bg-rail focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight aria-[current=page]:bg-rail aria-[current=page]:text-highlight';
-  return <nav aria-label="Điều hướng chính" className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-1">
+  const indicatorStyle = {
+    transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+    width: `${indicator.width}px`,
+    height: `${indicator.height}px`,
+    opacity: indicator.visible ? 1 : 0,
+    transition: indicator.animate
+      ? `transform 320ms ${NAV_SLIDE_EASE}, width 320ms ${NAV_SLIDE_EASE}, opacity 200ms ease`
+      : 'opacity 200ms ease',
+  };
+
+  return <nav ref={navRef} aria-label="Điều hướng chính" className="relative flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-1">
+    {tone === 'dark' && (
+      <span
+        aria-hidden="true"
+        data-nav-indicator=""
+        style={indicatorStyle}
+        className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] motion-reduce:transition-none"
+      />
+    )}
     {links.map(([path, label]) => (
       <NavLink key={path} to={path} end={path !== BANK_ROUTE} aria-disabled={isSigningOut} tabIndex={isSigningOut ? -1 : undefined}
         onClick={(event) => { guardNavigation(event); if (!event.defaultPrevented) onNavigate?.(); }}
@@ -95,8 +185,8 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
     <header className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
       <div className="flex min-h-[72px] w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 lg:flex-nowrap lg:gap-x-6 lg:px-10">
         <MobileNavigation pathname={location.pathname} {...navigation} />
-        <Link to="/dashboard" onClick={guardNavigation} aria-disabled={isSigningOut}
-          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="min-w-0 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
+        <Link to="/" onClick={guardNavigation} aria-disabled={isSigningOut}
+          tabIndex={isSigningOut ? -1 : undefined} aria-label="Trang giới thiệu Exam Mirror" className="min-w-0 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
           <BrandLogo size="sm" variant="light" className="!w-28 sm:!w-44" />
         </Link>
         <div className="hidden min-w-0 items-center lg:flex">

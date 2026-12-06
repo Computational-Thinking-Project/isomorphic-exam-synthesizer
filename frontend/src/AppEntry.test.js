@@ -592,6 +592,7 @@ test('header moves Settings from primary nav to top-right Account trigger in App
   assert.ok(header);
   const nav = header.querySelector('nav[aria-label="Điều hướng chính"]');
   assert.ok(nav);
+  assert.ok(nav.querySelector('[data-nav-indicator]'));
   assert.equal(nav.querySelector('a[href="/settings"]'), null);
   assert.equal(nav.textContent.includes('Cài đặt'), false);
 
@@ -607,4 +608,30 @@ test('header moves Settings from primary nav to top-right Account trigger in App
   assert.match(landingAccount.textContent, /Giáo viên/);
   await click(landingAccount);
   assert.equal(landing.querySelector('output').textContent, '/settings');
+});
+
+test('authenticated S00 "Bắt đầu" triggers 420ms CTA bridge to S02 "+ Tạo bộ đề mới"', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const originalRect = HTMLElement.prototype.getBoundingClientRect;
+  HTMLElement.prototype.getBoundingClientRect = () => ({ left: 120, top: 220, width: 180, height: 48, right: 300, bottom: 268 });
+  t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
+
+  const container = await mount(t, '/');
+  assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Bắt đầu');
+  await act(async () => container.querySelector('[data-entry-cta]').dispatchEvent({
+    type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
+  }));
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  const bridge = container.querySelector('[data-entry-bridge]');
+  assert.ok(bridge, 'expected EntryCtaBridge to mount on hero-to-library transition');
+  assert.match(bridge.textContent, /Bắt đầu/);
+  assert.match(bridge.textContent, /Tạo bộ đề mới/);
+  const createTarget = container.querySelector('[data-entry-cta]');
+  assert.ok(createTarget);
+  assert.match(createTarget.textContent, /Tạo bộ đề mới/);
+
+  const brandLink = container.querySelector('header').querySelector('a[aria-label="Trang giới thiệu Exam Mirror"]');
+  assert.ok(brandLink);
+  await click(brandLink);
+  assert.equal(container.querySelector('output').textContent, '/');
 });
