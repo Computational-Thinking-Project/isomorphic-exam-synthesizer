@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { mountLibraryPlacement } from './libraryPaperLayout.js';
@@ -116,6 +116,11 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
   const canAnimateInBrowser = typeof window !== 'undefined'
     && typeof window.getComputedStyle === 'function';
   const requested = Boolean(transition && !transition.instant && !reducedMotion);
+  const [transitioning, setTransitioning] = useState(requested);
+
+  useEffect(() => {
+    setTransitioning(requested);
+  }, [requested]);
 
   const handleRect = useCallback(
     (rect) => {
@@ -126,6 +131,7 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
   );
 
   const notifyComplete = useCallback(() => {
+    setTransitioning(false);
     const key = transition?.key ?? '__static__';
     if (completedKeyRef.current === key) return;
     completedKeyRef.current = key;
@@ -274,7 +280,14 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
           );
         }
 
-        master.call(notifyComplete, null, LIBRARY_SHELF_TRANSITION_MS / 1000);
+        master.call(
+          () => {
+            gsap.set([...staticBinders, incomingBook].filter(Boolean), { clearProps: 'transform' });
+            notifyComplete();
+          },
+          null,
+          LIBRARY_SHELF_TRANSITION_MS / 1000,
+        );
       }
 
       if (glint) {
@@ -303,6 +316,7 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
       className="library-paper"
       aria-hidden="true"
       data-library-artwork="dom"
+      data-shelf-transitioning={transitioning ? 'true' : undefined}
       style={{ visibility: 'hidden' }}
     >
       <div ref={shelfRef} className="lbs-stage">
@@ -315,7 +329,15 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
           <div className="lbs-row">
             {SHELF_BINDERS.map((binder) => {
               if (!binder.incoming) {
-                return <BinderSpine key={binder.id} binder={binder} />;
+                return (
+                  <div
+                    key={binder.id}
+                    className={`lbs-binder-slot${binder.leaned ? ' lbs-binder-slot--leaned' : ''}`}
+                    style={{ '--binder-h': binder.height, '--binder-w': binder.width }}
+                  >
+                    <BinderSpine binder={binder} />
+                  </div>
+                );
               }
 
               return (

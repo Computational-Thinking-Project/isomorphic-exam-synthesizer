@@ -22,6 +22,9 @@ test('LibraryPaperLayer renders Warm Wooden Archival Bookshelf DOM with blank sp
   assert.doesNotMatch(html, /f\(x\)/);
   assert.ok(html.includes('THƯ VIỆN ĐỀ'), 'missing THƯ VIỆN ĐỀ nameplate');
   assert.match(html, /lbs-cover-dots/);
+  assert.equal((html.match(/class="lbs-binder-slot\b/g) || []).length, 7);
+  assert.equal((html.match(/class="lbs-slot-incoming\b/g) || []).length, 1);
+  assert.ok(html.includes('lbs-binder-slot--leaned'));
   for (const code of ['GỐC', '101', '102', '103', '201', '202', '203', '301']) {
     assert.ok(!html.includes(code), `unexpected spine title: ${code}`);
   }

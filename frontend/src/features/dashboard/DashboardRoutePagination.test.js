@@ -238,7 +238,10 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
         (element) => /Tạo bộ đề/.test(element.textContent),
       );
       assert.equal(createButtons.length, 1);
-      assert.ok(dashboard.container.querySelector('select'));
+      assert.equal(dashboard.container.querySelector('select'), null);
+      assert.ok(dashboard.container.querySelector('[data-filter-toggle]'));
+      assert.equal(dashboard.container.querySelector('[data-filter-dot]'), null);
+      assert.ok(!dashboard.container.textContent.includes('Bước hiện tại'));
       assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm đề đang thực hiện');
       await dashboard.unmount();
     }
@@ -424,9 +427,13 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
         .find((button) => button.textContent === 'Tải lại đề đã hoàn thành').click());
       assert.equal(listCalls.length, draftRequests);
       assert.equal(dashboard.container.querySelector('a[href="/bank/bank-completed"]').textContent, 'Bộ vừa khóa');
-      const select = dashboard.container.querySelector('select');
-      const props = select[Object.keys(select).find((key) => key.startsWith('__reactProps$'))];
-      await act(async () => props.onChange({ target: { value: 'review' } }));
+      const filterToggle = dashboard.container.querySelector('[data-filter-toggle]');
+      assert.equal(filterToggle.getAttribute('aria-expanded'), 'false');
+      await act(async () => filterToggle.click());
+      assert.equal(filterToggle.getAttribute('aria-expanded'), 'true');
+      const reviewTag = dashboard.container.querySelector('[data-stage-tag="review"]');
+      await act(async () => reviewTag.click());
+      assert.ok(dashboard.container.querySelector('[data-filter-dot]'));
       assert.equal(listCalls.at(-1).config.params.status, 'review');
       assert.equal(listCalls.at(-1).config.params.q, 'de');
       assert.equal(listCalls.at(-1).page, 1);
@@ -466,9 +473,11 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       assert.equal(listCalls.at(-1).config.params.q, undefined);
 
       // Going back skips intermediate search states because query updates use replace.
-      const select = dashboard.container.querySelector('select');
-      const selectProps = select[Object.keys(select).find((key) => key.startsWith('__reactProps$'))];
-      await act(async () => selectProps.onChange({ target: { value: 'review' } }));
+      const filterToggle = dashboard.container.querySelector('[data-filter-toggle]');
+      if (filterToggle.getAttribute('aria-expanded') !== 'true') {
+        await act(async () => filterToggle.click());
+      }
+      await act(async () => dashboard.container.querySelector('[data-stage-tag="review"]').click());
       await act(async () => inputProps.onChange({ target: { value: 'toán' } }));
       await act(async () => new Promise((done) => setTimeout(done, 350)));
       assert.equal(dashboard.container.querySelector('input[type="search"]').value, 'toán');
