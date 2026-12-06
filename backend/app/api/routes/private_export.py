@@ -10,6 +10,7 @@ from supabase import Client
 
 from app.api.dependencies import get_current_user, get_user_db
 from app.models.schemas import CurrentUser, ReviewDomainException
+from app.services.exporter.answer_key import parse_target
 from app.services.exporter.export_identity import (
     MAX_BODY_BYTES,
     parse_download_body,
@@ -21,6 +22,7 @@ from app.services.exporter.private_models import DownloadGrant, ExportFailure, E
 from app.services.exporter.private_runtime import (
     ExportOperation,
     configured_export_enabled,
+    run_answer_key,
     run_private_export,
 )
 
@@ -193,6 +195,36 @@ async def export_files_endpoint(
         return Response(
             selected[filename], media_type=media[format],
             headers={**NO_STORE, "Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except ReviewDomainException as exc:
+        return JSONResponse({"error_code": exc.error_code}, exc.status_code, headers=NO_STORE)
+    except ExportFailure as exc:
+        return JSONResponse({"error_code": exc.code}, exc.http_status, headers=NO_STORE)
+    except Exception:
+        return JSONResponse({"error_code": "ERR_EXPORT_UNAVAILABLE"}, 503, headers=NO_STORE)
+
+
+@router.get("/{session_id}/answer-key")
+async def answer_key_endpoint(
+    session_id: str,
+    target: str = "original",
+    version_id: str | None = None,
+    format: str = "json",
+    user: CurrentUser = Depends(get_current_user),
+    db: Client = Depends(get_user_db),
+) -> Response:
+    """EXT-03 separate answer key as JSON or a UTF-8 BOM CSV. Never cached."""
+    try:
+        if format not in {"json", "csv"}:
+            raise ExportFailure("ERR_EXPORT_ANSWER_KEY_TARGET_INVALID", 422)
+        parsed, vid = parse_target(target, version_id)
+        key = await asyncio.to_thread(run_answer_key, session_id, user.id, db, parsed, vid)
+        if format == "json":
+            return JSONResponse(key.as_json(), headers=NO_STORE)
+        return Response(
+            key.as_csv(),
+            media_type="text/csv; charset=utf-8",
+            headers={**NO_STORE, "Content-Disposition": f'attachment; filename="{key.filename()}"'},
         )
     except ReviewDomainException as exc:
         return JSONResponse({"error_code": exc.error_code}, exc.status_code, headers=NO_STORE)

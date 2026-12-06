@@ -11,6 +11,7 @@ from supabase import Client, ClientOptions, create_client
 
 from app.core.config import settings
 
+from .answer_key import AnswerKey, Target, build_answer_key
 from .print_layout import ExportConfig
 from .private_models import DownloadGrant, ExportFailure, ExportResult
 from .private_repository import SupabaseExportLedger
@@ -89,3 +90,30 @@ def run_private_export(
         if packaging_key is not None:
             return getattr(service, operation)(session_id, owner_id, packaging_key)
         return getattr(service, operation)(session_id, owner_id)
+
+
+def run_answer_key(
+    session_id: str,
+    owner_id: str,
+    user_db: Client,
+    target: Target,
+    version_id: str | None,
+) -> AnswerKey:
+    """Read-only answer key (G5 only). The privileged client is provenance-only, as in Export."""
+    rpc_timeout = settings.PRIVATE_EXPORT_RPC_TIMEOUT_SECONDS
+    key = settings.SUPABASE_SERVICE_ROLE_KEY.get_secret_value()
+    if not configured_export_enabled() or rpc_timeout is None or not settings.SUPABASE_URL or not key:
+        raise ExportFailure("ERR_EXPORT_UNAVAILABLE")
+    with httpx.Client(timeout=rpc_timeout) as rpc_http:
+        provenance = create_client(
+            settings.SUPABASE_URL,
+            key,
+            options=ClientOptions(
+                httpx_client=rpc_http, auto_refresh_token=False, persist_session=False
+            ),
+        )
+
+        def source_loader(sid: str, uid: str) -> ExportSource:
+            return load_export_source(user_db, sid, uid, provenance_db=provenance)
+
+        return build_answer_key(source_loader, user_db, session_id, owner_id, target, version_id)

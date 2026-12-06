@@ -1,3 +1,12 @@
+## EXT-03 · `GET /answer-key` (CSV/JSON) · 06/12/2026
+
+- Backend trả đáp án riêng theo mã đề (`target=version&version_id=…`) hoặc theo đề gốc (`target=original`), dạng JSON hoặc CSV UTF-8 có BOM (`ma_de,cau,dap_an`). [Contract](api/private-export-contract.md)
+- Chỉ đọc: dùng client RLS của người dùng và cùng nguồn với Export, không ghi ledger, không dùng Storage. Chạy khi `EXT03_CONFIGURED_EXPORT_ENABLED=true`, không cần migration mới.
+- Đề gốc lấy từ `source_questions` đã xác nhận. Thiếu đáp án hoặc lệch số câu so với các mã đề đã duyệt thì trả 409, không trả đáp án thiếu.
+- `VITE_EXT03_ANSWER_KEY_API_ENABLED` vẫn để `false`; phía frontend bật sau khi kiểm trên giao diện.
+
+---
+
 ## DEC-PR144-CUTOVER-01 — Chuyển hoàn toàn sang kiến trúc Exam Mirror và xử lý Review PR #144 · 05/12/2026
 
 - **Ngữ cảnh:** PR #144 (`feat/enable-all-features-g5-omr`) tích hợp toàn bộ EXT-03 G5/OMR, EXT-04 Bank/Finalize, Grading và Information Architecture mới của Exam Mirror. Review phát hiện lệch cấu hình mặc định giữa backend/frontend/Compose, giới hạn dữ liệu MVP cũ thiếu Bank link, mất chi tiết trên màn xác nhận phê duyệt, copy phạm vi sản phẩm và CTA chuyển cảnh cũ, stepper 4 bước chưa thống nhất, và giới hạn điều kiện mở kiểm duyệt sớm (Lazy Early Review).

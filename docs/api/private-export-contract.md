@@ -20,7 +20,7 @@ Hùng accepted it for Bank → Export
 ([29/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7258020391)).
 Product rules come from EXT v3.1 §EXT-03.
 
-When `EXT03_CONFIGURED_EXPORT_ENABLED=false`, the runtime keeps the W4 boundary below (rejecting request bodies and non-default keys). When `EXT03_CONFIGURED_EXPORT_ENABLED=true` (after migration `035_ext03_export_identity.sql`), configured Export and EXT-04 `approved_exam_snapshots` routing take effect. `GET /api/sessions/{session_id}/answer-key` (CSV/JSON) is **not yet implemented** in this revision and remains disabled on the UI (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`).
+When `EXT03_CONFIGURED_EXPORT_ENABLED=false`, the runtime keeps the W4 boundary below (rejecting request bodies and non-default keys). When `EXT03_CONFIGURED_EXPORT_ENABLED=true` (after migration `035_ext03_export_identity.sql`), configured Export and EXT-04 `approved_exam_snapshots` routing take effect. `GET /api/sessions/{session_id}/answer-key` (CSV/JSON) is served only while `EXT03_CONFIGURED_EXPORT_ENABLED=true`; the UI keeps it behind `VITE_EXT03_ANSWER_KEY_API_ENABLED` (see below).
 
 ### Identifiers
 
@@ -152,19 +152,35 @@ All responses use `Cache-Control: no-store`.
   account, indistinguishable from a missing key); `409 ERR_EXPORT_NOT_READY`
   (download before ready). Existing Private Export codes are unchanged.
 
-### Separate answer key (not yet implemented)
+### Separate answer key
 
 `GET /api/sessions/{session_id}/answer-key?target=version&version_id=…` or
-`?target=original` is **not yet implemented** in the backend routes. The UI keeps CSV/JSON
-answer-key download disabled (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`), while `answer_key.pdf`
-inside configured ZIP bundles is available.
+`?target=original` (the default), with `&format=json` (default) or `&format=csv`.
+Read-only: no ledger row, no Storage object, `Cache-Control: no-store`. The UI enables
+the download with `VITE_EXT03_ANSWER_KEY_API_ENABLED`; `answer_key.pdf` inside configured
+ZIP bundles is unchanged.
 
+- Access: the caller's RLS client and the same source as Export (`load_export_source`):
+  owner only, locked `approved`/`exported` session, a valid snapshot. Errors from that
+  read (`404 ERR_SESSION_NOT_FOUND`, `409 ERR_EXPORT_SNAPSHOT_INVALID`, ...) pass through
+  unchanged, so a round without a Bank link fails closed as in Export.
+- `target=version`: the display order and keys of one approved version. `version_id`
+  comes from the Bank snapshot for EXT rounds and from `exam_versions` for MVP rounds.
+- `target=original`: the confirmed source exam (`source_questions`) in its own
+  `question_no` order and `correct_key`, with `version_id` and `public_version_code`
+  set to `null`. The source must match the approved versions one to one.
 - JSON: `{session_id, target, version_id, public_version_code, questions: [{question_no, correct_key}]}`.
-  The original exam uses canonical order and keys, with `version_id` and
-  `public_version_code` set to `null`.
-- `&format=csv`: UTF-8 attachment with BOM, columns `ma_de,cau,dap_an`, named
-  `dap-an_<public_version_code>.csv` or `dap-an_de-goc.csv`. The OMR import format
-  is decided separately after I-EXT-04.
+- `&format=csv`: UTF-8 attachment with BOM and CRLF, columns `ma_de,cau,dap_an`, named
+  `dap-an_<public_version_code>.csv` or `dap-an_de-goc.csv` (`ma_de` is empty for the
+  original). The OMR import format is decided separately after I-EXT-04.
+
+| Status | `error_code` | When |
+|---|---|---|
+| 422 | `ERR_EXPORT_ANSWER_KEY_TARGET_INVALID` | `target` not `original`/`version`, `version` without `version_id`, `original` with one, or `format` not `json`/`csv` |
+| 404 | `ERR_EXPORT_VERSION_NOT_FOUND` | `version_id` malformed or not a version of this round (indistinguishable) |
+| 409 | `ERR_EXPORT_SNAPSHOT_INVALID` | Source questions do not match the approved versions one to one |
+| 409 | `ERR_EXPORT_ANSWER_KEY_UNAVAILABLE` | A source question has no valid key (`has_missing_answer` or not A–D) |
+| 503 | `ERR_EXPORT_UNAVAILABLE` | G5 flag off, runtime config incomplete, or an unexpected error (details never returned) |
 
 ### Reload and recovery (UI)
 
