@@ -8,8 +8,46 @@ import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/a
 import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
 import UserAvatar from '../auth/UserAvatar.jsx';
 
-const NAV_SLIDE_EASE = 'cubic-bezier(0.65, 0, 0.18, 1)';
+const NAV_SLIDE_MS = 360;
+const NAV_SLIDE_EASE = 'cubic-bezier(0.645, 0.045, 0.355, 1)';
+const CROSS_SHELL_WINDOW_MS = 1200;
+const HEADER_FONT_FAMILY = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif";
 let lastDarkNavSnapshot = null;
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+}
+
+function readActiveRect(nav) {
+  const active = nav?.querySelector('[aria-current="page"]');
+  if (!active || active.offsetWidth <= 0 || active.offsetHeight <= 0) return null;
+  return {
+    left: active.offsetLeft,
+    top: active.offsetTop,
+    width: active.offsetWidth,
+    height: active.offsetHeight,
+  };
+}
+
+function isSameRect(a, b) {
+  return Boolean(a && b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height);
+}
+
+function captureNavSnapshot(nav, pathname) {
+  const rect = readActiveRect(nav);
+  if (rect) lastDarkNavSnapshot = { ...rect, pathname, time: performance.now() };
+}
+
+function readCrossShellSnapshot(pathname, now = performance.now()) {
+  if (
+    lastDarkNavSnapshot
+    && lastDarkNavSnapshot.pathname !== pathname
+    && (now - lastDarkNavSnapshot.time) < CROSS_SHELL_WINDOW_MS
+  ) {
+    return lastDarkNavSnapshot;
+  }
+  return null;
+}
 
 function guardNavigation(event) {
   if (isSignOutPending()) event.preventDefault();
@@ -18,70 +56,140 @@ function guardNavigation(event) {
 function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNavigate, tone = 'light' }) {
   const { pathname } = useLocation();
   const navRef = useRef(null);
-  const hasMeasuredRef = useRef(false);
-  const [indicator, setIndicator] = useState({ left: 0, top: 0, width: 0, height: 0, visible: false, animate: false });
+  const indicatorRef = useRef(null);
+  const activeAnimationRef = useRef(null);
+  const prevRectRef = useRef(null);
+  const lastNavWidthRef = useRef(null);
+  const [indicator, setIndicator] = useState(() => {
+    if (tone === 'dark') {
+      const snapshot = readCrossShellSnapshot(pathname);
+      if (snapshot) {
+        return {
+          left: snapshot.left,
+          top: snapshot.top,
+          width: snapshot.width,
+          height: snapshot.height,
+          visible: true,
+          animate: false,
+        };
+      }
+    }
+    return { left: 0, top: 0, width: 0, height: 0, visible: false, animate: false };
+  });
+
+  const captureSnapshot = () => {
+    if (tone === 'dark') captureNavSnapshot(navRef.current, pathname);
+  };
 
   useLayoutEffect(() => {
     if (tone !== 'dark') return undefined;
     const nav = navRef.current;
     if (!nav) return undefined;
 
-    let rafId = 0;
+    let raf1 = 0;
+    let raf2 = 0;
+    let currentSlide = null;
 
-    const readActiveRect = () => {
-      const active = nav.querySelector('[aria-current="page"]');
-      if (!active || active.offsetWidth <= 0 || active.offsetHeight <= 0) return null;
-      return {
-        left: active.offsetLeft,
-        top: active.offsetTop,
-        width: active.offsetWidth,
-        height: active.offsetHeight,
-      };
+    const cancelPendingFrames = () => {
+      if (raf1 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf1);
+      if (raf2 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf2);
+      raf1 = 0;
+      raf2 = 0;
     };
 
-    const syncIndicator = (shouldAnimate) => {
-      const next = readActiveRect();
+    const syncIndicator = (allowSlide) => {
+      cancelPendingFrames();
+      const next = readActiveRect(nav);
       if (!next) {
-        hasMeasuredRef.current = false;
+        prevRectRef.current = null;
         lastDarkNavSnapshot = null;
+        currentSlide = null;
+        activeAnimationRef.current?.cancel?.();
+        activeAnimationRef.current = null;
         setIndicator((prev) => (prev.visible ? { ...prev, visible: false, animate: false } : prev));
         return;
       }
 
-      const recentCrossShell = !hasMeasuredRef.current
-        && lastDarkNavSnapshot
-        && lastDarkNavSnapshot.pathname !== pathname
-        && (performance.now() - lastDarkNavSnapshot.time) < 500;
+      const prevRectBefore = prevRectRef.current;
+      const now = performance.now();
 
-      if (recentCrossShell && typeof requestAnimationFrame === 'function') {
-        const prevSnap = lastDarkNavSnapshot;
-        hasMeasuredRef.current = true;
-        setIndicator({ left: prevSnap.left, top: prevSnap.top, width: prevSnap.width, height: prevSnap.height, visible: true, animate: false });
-        rafId = requestAnimationFrame(() => {
-          rafId = 0;
-          lastDarkNavSnapshot = { ...next, pathname, time: performance.now() };
-          setIndicator({ ...next, visible: true, animate: true });
-        });
-        return;
+      let from = null;
+      if (allowSlide) {
+        if (prevRectBefore) {
+          from = prevRectBefore;
+        } else {
+          from = readCrossShellSnapshot(pathname, now);
+        }
       }
 
-      const animate = shouldAnimate && hasMeasuredRef.current;
-      hasMeasuredRef.current = true;
-      lastDarkNavSnapshot = { ...next, pathname, time: performance.now() };
-      setIndicator({ ...next, visible: true, animate });
+      prevRectRef.current = next;
+
+      if (from && !isSameRect(from, next) && !prefersReducedMotion()) {
+        currentSlide = { prevRectBefore };
+        activeAnimationRef.current?.cancel?.();
+        activeAnimationRef.current = null;
+
+        if (typeof indicatorRef.current?.animate === 'function') {
+          const scaleX = next.width > 0 ? from.width / next.width : 1;
+          const scaleY = next.height > 0 ? from.height / next.height : 1;
+          setIndicator({ ...next, visible: true, animate: false });
+          activeAnimationRef.current = indicatorRef.current.animate(
+            [
+              {
+                transform: `translate3d(${from.left}px, ${from.top}px, 0) scaleX(${scaleX}) scaleY(${scaleY})`,
+              },
+              {
+                transform: `translate3d(${next.left}px, ${next.top}px, 0) scaleX(1) scaleY(1)`,
+              },
+            ],
+            { duration: NAV_SLIDE_MS, easing: NAV_SLIDE_EASE },
+          );
+          return;
+        }
+
+        setIndicator({ left: from.left, top: from.top, width: from.width, height: from.height, visible: true, animate: false });
+        if (typeof requestAnimationFrame === 'function') {
+          raf1 = requestAnimationFrame(() => {
+            raf1 = 0;
+            raf2 = requestAnimationFrame(() => {
+              raf2 = 0;
+              setIndicator({ ...next, visible: true, animate: true });
+            });
+          });
+          return;
+        }
+      } else {
+        currentSlide = null;
+      }
+
+      setIndicator({ ...next, visible: true, animate: false });
     };
 
     syncIndicator(true);
+    lastNavWidthRef.current = nav.clientWidth;
 
-    const handleResize = () => syncIndicator(false);
+    const handleResize = () => {
+      if (nav.clientWidth === lastNavWidthRef.current) return;
+      lastNavWidthRef.current = nav.clientWidth;
+      syncIndicator(false);
+    };
+    const handleWindowResize = () => syncIndicator(false);
+    const handlePopState = () => captureNavSnapshot(nav, pathname);
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
     observer?.observe(nav);
-    window?.addEventListener?.('resize', handleResize);
+    window?.addEventListener?.('resize', handleWindowResize);
+    window?.addEventListener?.('popstate', handlePopState);
 
     return () => {
-      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      if (currentSlide) {
+        prevRectRef.current = currentSlide.prevRectBefore;
+      }
+      cancelPendingFrames();
+      activeAnimationRef.current?.cancel?.();
+      activeAnimationRef.current = null;
       observer?.disconnect();
-      window?.removeEventListener?.('resize', handleResize);
+      window?.removeEventListener?.('resize', handleWindowResize);
+      window?.removeEventListener?.('popstate', handlePopState);
     };
   }, [tone, pathname, bankEnabled, gradingEnabled]);
 
@@ -93,32 +201,43 @@ function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNav
     ['/help', 'Trợ giúp'],
   ];
   const linkClasses = tone === 'dark'
-    ? `relative z-10 flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-[13px] xl:px-3 xl:text-sm font-semibold text-[#efe8d9] transition-colors duration-200 hover:bg-white/10 hover:text-[#fbf7ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:text-[#fbf7ee] aria-[current=page]:hover:bg-transparent ${indicator.visible ? '' : 'aria-[current=page]:bg-white/15'}`
+    ? `group relative z-10 flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-[13px] xl:px-3 xl:text-sm font-semibold text-[#efe8d9] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] hover:text-[#fbf7ee] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:text-[#fbf7ee] aria-[current=page]:hover:bg-transparent ${indicator.visible ? '' : 'aria-[current=page]:bg-[#fbf7ee]/[0.18]'}`
     : 'flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold hover:bg-rail focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight aria-[current=page]:bg-rail aria-[current=page]:text-highlight';
   const indicatorStyle = {
     transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+    transformOrigin: 'left top',
+    willChange: 'transform',
     width: `${indicator.width}px`,
     height: `${indicator.height}px`,
     opacity: indicator.visible ? 1 : 0,
     transition: indicator.animate
-      ? `transform 320ms ${NAV_SLIDE_EASE}, width 320ms ${NAV_SLIDE_EASE}, opacity 200ms ease`
-      : 'opacity 200ms ease',
+      ? `transform ${NAV_SLIDE_MS}ms ${NAV_SLIDE_EASE}, width ${NAV_SLIDE_MS}ms ${NAV_SLIDE_EASE}, opacity 200ms ease`
+      : 'none',
   };
 
   return <nav ref={navRef} aria-label="Điều hướng chính" className="relative flex flex-col gap-1 min-[900px]:flex-row min-[900px]:items-center min-[900px]:gap-0.5 xl:gap-1">
     {tone === 'dark' && (
       <span
+        ref={indicatorRef}
         aria-hidden="true"
         data-nav-indicator=""
         style={indicatorStyle}
-        className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] motion-reduce:transition-none"
-      />
+        className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg border border-[#fbf7ee]/25 bg-[#fbf7ee]/[0.18] shadow-[inset_0_1px_0_rgba(255,248,236,0.32),0_2px_10px_rgba(18,10,4,0.28)] motion-reduce:transition-none"
+      >
+        <span className="absolute bottom-[3px] left-1/2 h-[2px] w-[52%] -translate-x-1/2 rounded-full bg-[#e6ad5c] shadow-[0_0_8px_rgba(230,173,92,0.55)]" />
+      </span>
     )}
     {links.map(([path, label]) => (
       <NavLink key={path} to={path} end={path !== BANK_ROUTE} aria-disabled={isSigningOut} tabIndex={isSigningOut ? -1 : undefined}
-        onClick={(event) => { guardNavigation(event); if (!event.defaultPrevented) onNavigate?.(); }}
+        onClick={(event) => {
+          guardNavigation(event);
+          if (!event.defaultPrevented) {
+            captureSnapshot();
+            onNavigate?.();
+          }
+        }}
         className={linkClasses}>
-        {label}
+        <span className={tone === 'dark' ? 'inline-block transition-transform duration-150 ease-out group-hover:-translate-y-px motion-reduce:transform-none' : undefined}>{label}</span>
       </NavLink>
     ))}
   </nav>;
@@ -142,6 +261,7 @@ function MobileNavigation({ pathname, ...props }) {
       <Menu size={21} aria-hidden="true" />
     </button>
     <dialog ref={dialog} aria-labelledby="management-menu-title"
+      style={{ fontFamily: HEADER_FONT_FAMILY }}
       className="management-menu paper-ui fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-72 max-w-full border-r border-line bg-surface p-4 text-ink backdrop:bg-black/40"
       onClose={() => { setOpen(false); trigger.current?.focus(); }}
       onClick={(event) => { if (event.target === event.currentTarget) dialog.current.close(); }}>
@@ -182,7 +302,7 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
   }), [entryContext, isSigningOut]);
 
   return <div className="application-shell paper-ui min-h-dvh bg-canvas text-ink">
-    <header className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
+    <header style={{ fontFamily: HEADER_FONT_FAMILY }} className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
       <div className="flex min-h-[72px] w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 min-[900px]:flex-nowrap min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
         <MobileNavigation pathname={location.pathname} {...navigation} />
         <Link to="/" onClick={guardNavigation} aria-disabled={isSigningOut}

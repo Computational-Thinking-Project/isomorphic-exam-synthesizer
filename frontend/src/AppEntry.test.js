@@ -641,3 +641,112 @@ test('authenticated S00 "Bắt đầu" triggers 420ms CTA bridge to S02 "+ Tạo
   await click(brandLink);
   assert.equal(container.querySelector('output').textContent, '/');
 });
+
+test('header nav indicator slides cross-shell via WAAPI ease-in-out and ignores initial ResizeObserver callback', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+
+  const linkMetrics = {
+    '/dashboard': { left: 8, top: 4, width: 96, height: 44 },
+    '/statistics': { left: 112, top: 4, width: 88, height: 44 },
+    '/help': { left: 208, top: 4, width: 80, height: 44 },
+  };
+  const savedDescriptors = {};
+  for (const prop of ['offsetLeft', 'offsetTop', 'offsetWidth', 'offsetHeight', 'clientWidth']) {
+    savedDescriptors[prop] = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
+  }
+  const originalAnimate = HTMLElement.prototype.animate;
+  const originalResizeObserver = globalThis.ResizeObserver;
+
+  const metricFor = (el) => {
+    if (el.tagName === 'A') return linkMetrics[el.getAttribute('href')] || null;
+    return null;
+  };
+  Object.defineProperties(HTMLElement.prototype, {
+    offsetLeft: { configurable: true, get() { return metricFor(this)?.left ?? 0; } },
+    offsetTop: { configurable: true, get() { return metricFor(this)?.top ?? 0; } },
+    offsetWidth: { configurable: true, get() { return metricFor(this)?.width ?? 0; } },
+    offsetHeight: { configurable: true, get() { return metricFor(this)?.height ?? 0; } },
+    clientWidth: { configurable: true, get() { return this.tagName === 'NAV' ? 420 : 0; } },
+  });
+
+  const animateCalls = [];
+  HTMLElement.prototype.animate = function mockAnimate(keyframes, options) {
+    const entry = {
+      targetAttr: this.getAttribute?.('data-nav-indicator'),
+      keyframes,
+      options,
+      cancelled: false,
+    };
+    animateCalls.push(entry);
+    return {
+      cancel() { entry.cancelled = true; },
+      finished: Promise.resolve(),
+    };
+  };
+
+  globalThis.ResizeObserver = class MockResizeObserver {
+    constructor(callback) { this.callback = callback; }
+    observe() { this.callback(); }
+    disconnect() {}
+  };
+
+  t.after(() => {
+    for (const [prop, desc] of Object.entries(savedDescriptors)) {
+      if (desc) Object.defineProperty(HTMLElement.prototype, prop, desc);
+      else delete HTMLElement.prototype[prop];
+    }
+    if (originalAnimate) HTMLElement.prototype.animate = originalAnimate;
+    else delete HTMLElement.prototype.animate;
+    if (originalResizeObserver) globalThis.ResizeObserver = originalResizeObserver;
+    else delete globalThis.ResizeObserver;
+  });
+
+  const container = await mount(t, '/dashboard', true);
+  const header = container.querySelector('header');
+  assert.ok(header);
+  assert.ok(String(header.style.fontFamily).includes('Plus Jakarta Sans'));
+  const initialIndicator = header.querySelector('[data-nav-indicator]');
+  assert.ok(initialIndicator);
+  assert.equal(String(initialIndicator.style.opacity), '1');
+  assert.equal(initialIndicator.style.transform, 'translate3d(8px, 4px, 0)');
+  assert.equal(initialIndicator.style.transformOrigin, 'left top');
+  assert.equal(initialIndicator.style.transition, 'none');
+  assert.equal(animateCalls.length, 0);
+
+  const helpLink = container.querySelector('header').querySelector('a[href="/help"]');
+  assert.ok(helpLink);
+  await click(helpLink);
+  assert.equal(container.querySelector('output').textContent, '/help');
+
+  const toHelpLive = animateCalls.filter((call) => !call.cancelled);
+  assert.equal(toHelpLive.length, 1);
+  assert.equal(toHelpLive[0].targetAttr, '');
+  assert.deepEqual(toHelpLive[0].options, {
+    duration: 360,
+    easing: 'cubic-bezier(0.645, 0.045, 0.355, 1)',
+  });
+  assert.deepEqual(toHelpLive[0].keyframes, [
+    { transform: `translate3d(8px, 4px, 0) scaleX(${96 / 80}) scaleY(1)` },
+    { transform: 'translate3d(208px, 4px, 0) scaleX(1) scaleY(1)' },
+  ]);
+
+  const dashboardLink = container.querySelector('header').querySelector('a[href="/dashboard"]');
+  assert.ok(dashboardLink);
+  await click(dashboardLink);
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+
+  const toDashboardLive = animateCalls.filter((call) => !call.cancelled);
+  assert.equal(toDashboardLive.length, 1);
+  assert.deepEqual(toDashboardLive[0].options, {
+    duration: 360,
+    easing: 'cubic-bezier(0.645, 0.045, 0.355, 1)',
+  });
+  assert.deepEqual(toDashboardLive[0].keyframes, [
+    { transform: `translate3d(208px, 4px, 0) scaleX(${80 / 96}) scaleY(1)` },
+    { transform: 'translate3d(8px, 4px, 0) scaleX(1) scaleY(1)' },
+  ]);
+  const dashboardIndicator = container.querySelector('header').querySelector('[data-nav-indicator]');
+  assert.ok(dashboardIndicator);
+  assert.equal(String(dashboardIndicator.style.opacity), '1');
+  assert.equal(dashboardIndicator.style.transition, 'none');
+});
