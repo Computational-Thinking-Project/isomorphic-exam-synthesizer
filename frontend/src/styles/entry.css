@@ -556,21 +556,25 @@
   letter-spacing: -.015em;
 }
 
+.entry-mode-hero .epa-stage {
+  top: 0%;
+}
+
 .entry-mode-hero .entry-stage {
   align-items: flex-start;
-  padding-top: max(20px, calc(var(--hero-sheet-top, 180px) - clamp(20.5px, 2.2vw, 34.2px)));
+  padding-top: max(20px, var(--hero-sheet-top, 180px));
   padding-bottom: clamp(20px, 3.5vh, 40px);
 }
 
 .entry-mode-hero .entry-copy {
   justify-content: space-between;
   gap: clamp(14px, 2.2vh, 26px);
-  min-height: calc(var(--hero-row3-bottom, 520px) - var(--hero-sheet-top, 180px) + clamp(20.5px, 2.2vw, 34.2px));
+  min-height: calc(var(--hero-row3-bottom, 520px) - var(--hero-sheet-top, 180px));
   max-width: min(560px, calc(var(--hero-sheet-left, 54vw) - clamp(36px, 4.5vw, 84px)));
 }
 
 .entry-mode-hero .entry-story {
-  gap: clamp(28px, 4vh, 44px);
+  gap: clamp(22px, 3.2vh, 38px);
 }
 
 .entry-mode-hero .entry-story .entry-headline {
@@ -597,7 +601,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: clamp(12px, 1.8vh, 18px);
+  gap: clamp(16px, 2.2vh, 26px);
 }
 
 .entry-workflow-steps {
