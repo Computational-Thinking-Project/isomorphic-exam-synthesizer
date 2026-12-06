@@ -1,56 +1,39 @@
 import { useId } from 'react';
 
-export default function BrandLogoSvg({ className = '', variant = 'default', ...props }) {
+export default function BrandLogoSvg({ className = '', variant = 'default', layout = 'horizontal', ...props }) {
   const uid = useId().replace(/:/g, '');
   const mirrorGradId = `em-mirror-${uid}`;
   const glintGradId = `em-glint-${uid}`;
   const reflectGradId = `em-reflect-${uid}`;
   const isLight = variant === 'light';
+  const isWarm = variant === 'warm';
+  const isStacked = layout === 'stacked';
 
-  const ink = isLight ? '#FBF7EE' : '#332E29';
-  const wordmark = isLight ? '#FBF7EE' : '#1D1813';
-  const tick = isLight ? '#3D291A' : '#FBF7EE';
+  const ink = isLight ? '#FBF7EE' : isWarm ? '#332418' : '#332E29';
+  const wordmark = isLight ? '#FBF7EE' : isWarm ? '#2A1E15' : '#1D1813';
+  const tick = isLight ? '#3D291A' : isWarm ? '#F7F3E8' : '#FBF7EE';
   const ochre = isLight ? '#E6AD5C' : '#9A5B13';
-  const ochreHighlight = isLight ? '#F0BF78' : '#AA6627';
+  const ochreHighlight = isLight ? '#F0BF78' : isWarm ? '#B46F22' : '#AA6627';
   const reflectStops = isLight
     ? [
         { offset: '0%', color: '#FFFFFF', opacity: '0.62' },
         { offset: '55%', color: '#FFFFFF', opacity: '0.32' },
         { offset: '100%', color: '#FFFFFF', opacity: '0.16' },
       ]
-    : [
-        { offset: '0%', color: '#ACA394', opacity: '0.55' },
-        { offset: '100%', color: '#DDD6C8', opacity: '0.15' },
-      ];
+    : isWarm
+      ? [
+          { offset: '0%', color: '#6F5A45', opacity: '0.48' },
+          { offset: '55%', color: '#8A735C', opacity: '0.22' },
+          { offset: '100%', color: '#B5A089', opacity: '0.04' },
+        ]
+      : [
+          { offset: '0%', color: '#ACA394', opacity: '0.55' },
+          { offset: '100%', color: '#DDD6C8', opacity: '0.15' },
+        ];
 
-  return (
-    <svg
-      viewBox="0 0 594 128"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      data-brand-variant={variant}
-      {...props}
-    >
-      <defs>
-        <linearGradient id={mirrorGradId} x1="162" y1="74" x2="188" y2="108" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#F3F2EE" />
-          <stop offset="48%" stopColor="#D1CFC8" />
-          <stop offset="100%" stopColor="#EEECE6" />
-        </linearGradient>
-        <linearGradient id={glintGradId} x1="164" y1="76" x2="186" y2="104" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
-          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.1" />
-          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.55" />
-        </linearGradient>
-        <linearGradient id={reflectGradId} x1="0" y1="0" x2="0" y2="34" gradientUnits="userSpaceOnUse">
-          {reflectStops.map((stop) => (
-            <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} stopOpacity={stop.opacity} />
-          ))}
-        </linearGradient>
-      </defs>
-
-      {/* Left Geometric Emblem (E X V M) */}
+  const emblemMarkup = (
+    <>
+      {/* Geometric Emblem (E X V M) */}
       <g id="emblem-top">
         {/* Mirrored / angled geometric E in warm ochre */}
         <path
@@ -118,21 +101,79 @@ export default function BrandLogoSvg({ className = '', variant = 'default', ...p
           <text x="0" y="102">R</text>
         </g>
       </g>
+    </>
+  );
 
-      {/* Center vertical hairline divider */}
-      <line x1="238" y1="12" x2="238" y2="116" stroke={ink} strokeWidth="1.8" />
+  return (
+    <svg
+      viewBox={isStacked ? '0 0 360 228' : '0 0 594 128'}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      data-brand-variant={variant}
+      data-brand-layout={layout}
+      {...props}
+    >
+      <defs>
+        <linearGradient id={mirrorGradId} x1="162" y1="74" x2="188" y2="108" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F3F2EE" />
+          <stop offset="48%" stopColor="#D1CFC8" />
+          <stop offset="100%" stopColor="#EEECE6" />
+        </linearGradient>
+        <linearGradient id={glintGradId} x1="164" y1="76" x2="186" y2="104" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
+          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.55" />
+        </linearGradient>
+        <linearGradient
+          id={reflectGradId}
+          x1="0"
+          y1={isStacked ? '170' : '0'}
+          x2="0"
+          y2={isStacked ? '144' : '34'}
+          gradientUnits="userSpaceOnUse"
+        >
+          {reflectStops.map((stop) => (
+            <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} stopOpacity={stop.opacity} />
+          ))}
+        </linearGradient>
+      </defs>
 
-      {/* Right Wordmark + Mirror Reflection */}
-      <g fontFamily="Georgia, 'Times New Roman', serif" fontSize="42" letterSpacing="1.5">
-        <text x="260" y="65" fill={wordmark} fontWeight="500">
-          EXAM MIRROR
-        </text>
-        <g transform="translate(0, 140) scale(1, -1)">
-          <text x="260" y="68" fill={`url(#${reflectGradId})`} fontWeight="500">
-            EXAM MIRROR
-          </text>
-        </g>
-      </g>
+      {isStacked ? (
+        <>
+          <g transform="translate(68, 4)">{emblemMarkup}</g>
+          <line x1="56" y1="126" x2="304" y2="126" stroke={ink} strokeWidth="1.4" opacity="0.38" />
+          <g fontFamily="Georgia, 'Times New Roman', serif" fontSize="34" letterSpacing="2" textAnchor="middle">
+            <text x="180" y="168" fill={wordmark} fontWeight="500">
+              EXAM MIRROR
+            </text>
+            <g transform="translate(0, 344) scale(1, -1)">
+              <text x="180" y="170" fill={`url(#${reflectGradId})`} fontWeight="500">
+                EXAM MIRROR
+              </text>
+            </g>
+          </g>
+        </>
+      ) : (
+        <>
+          {emblemMarkup}
+
+          {/* Center vertical hairline divider */}
+          <line x1="238" y1="12" x2="238" y2="116" stroke={ink} strokeWidth="1.8" />
+
+          {/* Right Wordmark + Mirror Reflection */}
+          <g fontFamily="Georgia, 'Times New Roman', serif" fontSize="42" letterSpacing="1.5">
+            <text x="260" y="65" fill={wordmark} fontWeight="500">
+              EXAM MIRROR
+            </text>
+            <g transform="translate(0, 140) scale(1, -1)">
+              <text x="260" y="68" fill={`url(#${reflectGradId})`} fontWeight="500">
+                EXAM MIRROR
+              </text>
+            </g>
+          </g>
+        </>
+      )}
     </svg>
   );
 }

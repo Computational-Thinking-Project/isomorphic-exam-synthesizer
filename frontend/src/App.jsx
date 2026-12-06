@@ -17,6 +17,7 @@ import StatisticsPage from './features/statistics/StatisticsPage.jsx';
 import SettingsPage from './features/settings/SettingsPage.jsx';
 import HelpPage from './features/help/HelpPage.jsx';
 import ApplicationShell from './features/dashboard/ApplicationShell.jsx';
+import AppFooter from './components/AppFooter.jsx';
 import Stage1Route from './features/stage1-ingestion/Stage1Route.jsx';
 import Stage2ConfigPage from './features/stage2-config/Stage2ConfigPage.jsx';
 import {
@@ -71,6 +72,7 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
   const setChecking = useAuthStore((state) => state.setChecking);
   const setSession = useAuthStore((state) => state.setSession);
   const authenticated = useAuthStore((state) => state.status === 'authenticated');
+  const isSigningOut = useAuthStore((state) => state.signOutStatus === 'pending');
   const profileState = useAuthProfile();
 
   useEffect(() => {
@@ -165,65 +167,73 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
   }, [authAttempt, setChecking, setSession]);
 
   return (
-    <div className={isLibrary ? 'entry-route-frame entry-route-frame-library' : isEntry ? 'entry-route-frame' : undefined}>
-      {authMessage && (
-        <div
-          role={authMessage.kind === 'error' ? 'alert' : 'status'}
-          className={`p-4 border-b border-line bg-surface ${
-            authMessage.kind === 'error'
-              ? 'border-danger-border bg-danger-soft text-danger'
-              : 'border-support-line bg-support-bg text-ink'
-          }`}
-        >
-          <p>{authMessage.text}</p>
+    <div className="flex min-h-dvh flex-col">
+      <div className={isLibrary ? 'entry-route-frame entry-route-frame-library flex-1' : isEntry ? 'entry-route-frame' : 'flex flex-1 flex-col'}>
+        {authMessage && (
+          <div
+            role={authMessage.kind === 'error' ? 'alert' : 'status'}
+            className={`p-4 border-b border-line bg-surface ${
+              authMessage.kind === 'error'
+                ? 'border-danger-border bg-danger-soft text-danger'
+                : 'border-support-line bg-support-bg text-ink'
+            }`}
+          >
+            <p>{authMessage.text}</p>
 
-          {authMessage.retry && (
-            <button
-              type="button"
-              onClick={() => setAuthAttempt((attempt) => attempt + 1)}
-              className="mt-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-rail"
-            >
-              Thử lại
-            </button>
-          )}
-        </div>
-      )}
+            {authMessage.retry && (
+              <button
+                type="button"
+                onClick={() => setAuthAttempt((attempt) => attempt + 1)}
+                className="mt-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-rail"
+              >
+                Thử lại
+              </button>
+            )}
+          </div>
+        )}
 
-      <Routes>
-        <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
-          <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
-          <Route path="/login" element={<LoginPage profileState={profileState} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
+        <Routes>
+          <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
+            <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
+            <Route path="/login" element={<LoginPage profileState={profileState} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
+            <Route element={<ProtectedRoute profileState={profileState} />}>
+              <Route element={<ApplicationShell bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />}>
+                <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} />} />
+                {LEGACY_DRAFT_ROUTES.map((path) => <Route key={path} path={path}
+                  element={<Navigate to={legacyDraftDestination(search)} replace />} />)}
+              </Route>
+              <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
+              <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
+            </Route>
+          </Route>
+
           <Route element={<ProtectedRoute profileState={profileState} />}>
             <Route element={<ApplicationShell bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />}>
-              <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} />} />
-              {LEGACY_DRAFT_ROUTES.map((path) => <Route key={path} path={path}
-                element={<Navigate to={legacyDraftDestination(search)} replace />} />)}
+              {bankEnabled && <Route path={BANK_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
+              {bankEnabled && <Route path={BANK_DETAIL_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
+              <Route path="/statistics" element={<StatisticsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              {gradingEnabled && <Route path={GRADING_INDEX_ROUTE} element={<GradingIndexPage bankEnabled={bankEnabled} />} />}
+              {authenticated && <Route path="/help" element={<HelpPage insideShell />} />}
             </Route>
-            <Route path={STAGE1_ROUTE} element={<Stage1Route />} />
-            <Route path={STAGE2_ROUTE} element={<Stage2ConfigPage />} />
+            <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
+            <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
+              ? <ExtFinalizePage bankEnabled={bankEnabled} exportEnabled={exportEnabled} />
+              : <Stage3PreviewPage exportEnabled={exportEnabled} />} />
+            <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
+            {gradingEnabled && <Route path={GRADING_ROUTE} element={<GradingPage />} />}
           </Route>
-        </Route>
 
-        <Route element={<ProtectedRoute profileState={profileState} />}>
-          <Route element={<ApplicationShell bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />}>
-            {bankEnabled && <Route path={BANK_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
-            {bankEnabled && <Route path={BANK_DETAIL_ROUTE} element={<BankRoute gradingEnabled={gradingEnabled} exportEnabled={exportEnabled} />} />}
-            <Route path="/statistics" element={<StatisticsPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            {gradingEnabled && <Route path={GRADING_INDEX_ROUTE} element={<GradingIndexPage bankEnabled={bankEnabled} />} />}
-            {authenticated && <Route path="/help" element={<HelpPage insideShell />} />}
-          </Route>
-          <Route path={STAGE3_ROUTE} element={<Stage3ReviewPage />} />
-          <Route path={STAGE3_PREVIEW_ROUTE} element={import.meta.env?.VITE_EXT04_FINALIZE_ENABLED === 'true'
-            ? <ExtFinalizePage bankEnabled={bankEnabled} exportEnabled={exportEnabled} />
-            : <Stage3PreviewPage exportEnabled={exportEnabled} />} />
-          <Route path={EXPORT_ROUTE} element={<SessionExportPage />} />
-          {gradingEnabled && <Route path={GRADING_ROUTE} element={<GradingPage />} />}
-        </Route>
-
-        {!authenticated && <Route path="/help" element={<HelpPage />} />}
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+          {!authenticated && <Route path="/help" element={<HelpPage />} />}
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </div>
+      <AppFooter
+        authenticated={authenticated}
+        bankEnabled={bankEnabled}
+        gradingEnabled={gradingEnabled}
+        isSigningOut={isSigningOut}
+      />
     </div>
   );
 }
