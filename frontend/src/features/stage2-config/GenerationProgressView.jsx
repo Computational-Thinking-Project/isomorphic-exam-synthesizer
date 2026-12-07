@@ -59,7 +59,13 @@ export default function GenerationProgressView({
     data-s05-ready={complete ? 'true' : 'false'} data-s05-run={runKey} aria-labelledby="s05-heading">
     <div className="s05-brand"><img src={entryAssets.logo} alt="Exam Mirror" draggable="false" /></div>
     <div className="s05-center" inert={leaving ? '' : undefined}>
-      <S05ArtworkLoop reduced={reduced} paused={recovering} />
+      <S05ArtworkLoop
+        reduced={reduced}
+        paused={recovering}
+        numVersions={numVersions}
+        generationMode={generationMode}
+        complete={complete}
+      />
       <h1 id="s05-heading" ref={headingRef} tabIndex={-1} className="s05-heading">
         <span>{complete && !automatic ? 'Đã tạo đủ mã đề' : 'Mirroring'}</span>
         {!(complete && !automatic) && <span className="s05-heading-dots" aria-hidden="true">{recovering ? '...' : dots}</span>}
