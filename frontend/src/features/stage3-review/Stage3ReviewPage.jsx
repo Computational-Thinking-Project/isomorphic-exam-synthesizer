@@ -3,7 +3,6 @@ import { Link, useParams, useNavigate, useLocation, useNavigationType } from 're
 import { useAuthStore } from '../auth/authStore.js';
 import { consumeS05ReviewArrival } from '../stage2-config/s05ReviewArrival.js';
 import { useReviewArrival } from './arrival/useReviewArrival.js';
-import ReviewArrivalLayer from './arrival/ReviewArrivalLayer.jsx';
 import { exportPath, stage2Path, stage3PreviewPath } from '../../sessionPaths.js';
 import {
   AlertCircle,
@@ -26,6 +25,7 @@ import { getVariantWarningFlags, reviewPairPresentation, summarizeReviewQuestion
 import Stage3Comparison, { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
 import ShuffleOnlyConfirmRetry from './ShuffleOnlyConfirmRetry.jsx';
 import './stage3Review.css';
+import './arrival/reviewArrival.css';
 import { getSessionDetail } from '../../services/sessions.js';
 import { retryGeneration, updateGenerationFocus } from '../../services/stage2Service.js';
 import {
@@ -794,8 +794,7 @@ export default function Stage3ReviewPage({
   const arrival = useReviewArrival({ rootRef: workspaceRef,
     visitKey: `${location.key}:${sessionId}:${accountKey}`,
     requested: Boolean(currentArrival), ready: !isLoading && Boolean(session) && !activeRecovery,
-    blocked: Boolean(error || lockedDetail || reviewSyncRequired || session && session.status !== 'generated'),
-    lease: currentArrival?.lease });
+    blocked: Boolean(error || lockedDetail || reviewSyncRequired || session && session.status !== 'generated') });
   const settleArrival = () => {
     arrivalInteracted.current = true;
     if (arrival.phase !== 'complete') arrival.settle();
@@ -964,7 +963,6 @@ export default function Stage3ReviewPage({
       data-review-reason={arrival.reason ?? ''}
       data-review-shells={arrival.shellsVisible ? 'true' : 'false'}
       onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
-      <ReviewArrivalLayer lease={currentArrival?.lease} />
       <main className="stage3-shell">
       <Stage3ReviewHeader
         title={session?.title}

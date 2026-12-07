@@ -45,14 +45,14 @@
 .stage3-nav-controls button { width: 52px; height: 52px; display: grid; place-items: center; border: 1px solid #1d18131a; border-radius: 8px; background: var(--surface); }
 .stage3-comparison { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 37px; perspective: 1400px; perspective-origin: 50% 50%; min-width: 0; }
 .stage3-shell > .stage3-comparison { height: clamp(350px,calc(100dvh - 330px),534px); flex: 1 0 350px; max-height: 620px; margin-top: 8px; }
-.stage3-paper-card { transform: rotateY(8deg); transform-origin: 50% 50%; box-shadow: 0 14px 26px -8px #70583b29, inset 0 1px 0 #ffffffcc; }
+.stage3-paper-card { transform-origin: 50% 50%; box-shadow: 0 10px 24px -8px #70583b24, inset 0 1px 0 #ffffffcc; }
 .stage3-read-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; background: var(--surface); border: 1px solid #e8dbc5; border-radius: 12px; }
 .stage3-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto; min-height: 70px; padding: 16px 28px; border-bottom: 1px solid #af8e6840; }
 .stage3-panel-heading h2 { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 600; color: var(--stage3-brown); }
 .stage3-panel-heading h2 span + span { padding-left: 12px; border-left: 1px solid #af8e6840; }
 .stage3-panel-body { position: relative; z-index: 2; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; padding: 24px 28px; overscroll-behavior: contain; scrollbar-width: thin; }
 .stage3-reading-content { min-width: 0; animation: stage3-content-enter 140ms cubic-bezier(.22,1,.36,1); }
-.stage3-mirror-pose { transform: rotateY(-8deg); min-width: 0; min-height: 0; }
+.stage3-mirror-pose { transform-origin: 50% 50%; min-width: 0; min-height: 0; }
 .stage3-mirror-content { position: relative; z-index: 2; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
 .stage3-mirror-shell { padding: 4px; height: 100%; border-radius: 24px; background: linear-gradient(138deg,#fffef8,#b8b2a8 25%,#eeece6 48%,#a8a195 77%,#ded9cf); box-shadow: 0 12px 26px -8px #33292029, inset 0 1px 0 #ffffffe6; }
 .stage3-variant-panel { position: relative; border: 0; border-radius: 20px; background: linear-gradient(138deg,#f3f2ee,#d8d6cf 20%,#eeede8 47%,#d1cfc8 72%,#eeeae2); }
@@ -149,8 +149,6 @@
   .stage3-flow-stepper li + li::before { width: 12px; margin-right: 0; }
   .stage3-step-pill { padding: 4px 10px; font-size: 11px; }
   .stage3-comparison { gap: 20px; }
-  .stage3-paper-card { transform: rotateY(4deg); }
-  .stage3-mirror-pose { transform: rotateY(-4deg); }
   .stage3-question-options { grid-template-columns: minmax(0,1fr); }
   .stage3-mutation-actions { gap: 8px; }
 }

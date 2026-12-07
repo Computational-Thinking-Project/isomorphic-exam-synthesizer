@@ -38,38 +38,37 @@ test('arrival card surfaces gate reading independently without removing real con
 });
 
 test('automatic REPLACE retains arrival through snapshot loading and fails open without native animation APIs', async () => {
-  const account=useAuthStore.getState();
-  const accountKey=`${account.user?.id ?? ''}:${account.sessionVersion}`;
-  let resolve,disposed=0;
-  const loading=new Promise(done=>{resolve=done;});
-  const lease={transfer(){return this;},dispose(){disposed++;}};
-  const arrivalState=prepareS05ReviewArrival('arrival-A',accountKey,'s05-visit',{runKey:'run1',lease});
-  const h=renderStage3Page('arrival-A',{arrivalState,loadSession:()=>loading});
+  const account = useAuthStore.getState();
+  const accountKey = `${account.user?.id ?? ''}:${account.sessionVersion}`;
+  let resolve;
+  const loading = new Promise((done) => { resolve = done; });
+  const arrivalState = prepareS05ReviewArrival('arrival-A', accountKey, 's05-visit', { runKey: 'run1' });
+  const h = renderStage3Page('arrival-A', { arrivalState, loadSession: () => loading });
   try {
     await h.render();
-    assert.equal(h.getLocation(),'/session/arrival-A/stage3');
-    assert.equal(h.container.querySelector('[data-review-scene]'),null);
-    assert.equal(disposed,0,'intent resource must survive while the real snapshot loads');
-    await act(async()=>resolve(comparisonSession('arrival-A')));
+    assert.equal(h.getLocation(), '/session/arrival-A/stage3');
+    assert.equal(h.container.querySelector('[data-review-scene]'), null);
+    await act(async () => resolve(comparisonSession('arrival-A')));
     assert.ok(h.container.querySelector('[data-review-scene]'));
-    assert.equal(h.container.querySelector('[data-review-phase]').getAttribute('data-review-phase'),'complete');
-    assert.ok(disposed>0,'missing native animation APIs must reveal static UI and release media');
+    assert.equal(h.container.querySelector('[data-review-phase]').getAttribute('data-review-phase'), 'complete');
   } finally { await h.unmount(); }
 });
 
 test('changing review session cancels an arrival waiting for the old snapshot', async () => {
-  const account=useAuthStore.getState(),accountKey=`${account.user?.id ?? ''}:${account.sessionVersion}`;
-  let resolve,disposed=0;
-  const loading=new Promise(done=>{resolve=done;});
-  const lease={transfer(){return this;},dispose(){disposed++;}};
-  const arrivalState=prepareS05ReviewArrival('arrival-old',accountKey,'visit',{runKey:'run1',lease});
-  const h=renderStage3Page('arrival-old',{arrivalState,loadSession:id=>id==='arrival-old'?loading:Promise.resolve(comparisonSession(id))});
+  const account = useAuthStore.getState(), accountKey = `${account.user?.id ?? ''}:${account.sessionVersion}`;
+  let resolve;
+  const loading = new Promise((done) => { resolve = done; });
+  const arrivalState = prepareS05ReviewArrival('arrival-old', accountKey, 'visit', { runKey: 'run1' });
+  const h = renderStage3Page('arrival-old', {
+    arrivalState,
+    loadSession: (id) => (id === 'arrival-old' ? loading : Promise.resolve(comparisonSession(id))),
+  });
   try {
-    await h.render();await h.navigate('arrival-new');
-    assert.ok(disposed>0);
-    await act(async()=>resolve(comparisonSession('arrival-old')));
-    assert.equal(h.getLocation(),'/session/arrival-new/stage3');
-    assert.equal(h.container.querySelector('[data-review-phase]').getAttribute('data-review-phase'),'complete');
+    await h.render();
+    await h.navigate('arrival-new');
+    await act(async () => resolve(comparisonSession('arrival-old')));
+    assert.equal(h.getLocation(), '/session/arrival-new/stage3');
+    assert.equal(h.container.querySelector('[data-review-phase]').getAttribute('data-review-phase'), 'complete');
   } finally { await h.unmount(); }
 });
 

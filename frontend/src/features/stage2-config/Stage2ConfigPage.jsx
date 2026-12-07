@@ -853,7 +853,7 @@ export default function Stage2ConfigPage({
     } else if (!earlyReviewReady && !['generated', 'partial_generated'].includes(status)) return;
     // Reduced motion skips CSS animation but still transfers focus through the intent.
     const state = options?.automatic
-      ? prepareS05ReviewArrival(sessionId, accountKey, location.key, { runKey: options.runKey, lease: options.lease }) : null;
+      ? prepareS05ReviewArrival(sessionId, accountKey, location.key, { runKey: options.runKey }) : null;
     navigate(stage3Path(sessionId), { replace: Boolean(options?.automatic), state });
   }, [navigate, sessionId, accountKey, location.key, sessionVisit, currentRunKey]);
 
