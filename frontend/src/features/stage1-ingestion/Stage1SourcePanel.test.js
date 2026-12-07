@@ -1014,7 +1014,7 @@ test('Stage 1 compact header preserves metadata, accessible input guidance, coun
   assert.match(app.container.textContent, /10 \/ 100\.000 ký tự/);
   await app.unmount();
 
-  // New session uncertain error stays inside max-w-xl wrapper and provides dashboard recovery link.
+  // New session uncertain error renders inside top-right AtelierToastStack and provides dashboard recovery link.
   api.defaults.adapter = async (config) => {
     throw Object.assign(new Error('Network timeout'), { config, code: 'ECONNABORTED' });
   };
@@ -1026,8 +1026,8 @@ test('Stage 1 compact header preserves metadata, accessible input guidance, coun
     titleInput.dispatchEvent({ type: 'input', bubbles: true });
   });
   await act(async () => submit(newApp.container));
-  const alertEl = newApp.container.querySelector('.max-w-xl')?.querySelector('[role="alert"]');
-  assert.ok(alertEl, 'Alert must be aligned inside the max-w-xl form container');
+  const alertEl = newApp.container.querySelector('[data-atelier-toast-stack]')?.querySelector('[role="alert"]');
+  assert.ok(alertEl, 'Alert must render inside the top-right AtelierToastStack');
   const dashboardLink = Array.from(alertEl.querySelectorAll('a')).find((a) => a.getAttribute('href') === '/dashboard');
   assert.ok(dashboardLink, 'Uncertain create error should include a Dashboard check link');
   await newApp.unmount();

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import {
-  AlertCircle,
   ArrowLeft,
   BookOpen,
   Check,
@@ -13,6 +12,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { stage1Path, stage2Path } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { createSession, getSessionDetail, updateSession } from '../../services/sessions.js';
@@ -24,9 +24,9 @@ import SessionMetadataFields from './SessionMetadataFields.jsx';
 import '../../styles/source.css';
 
 const buttonClass =
-  'inline-flex items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2.5 text-sm font-semibold text-white ' +
-  'shadow-sm focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all';
+  'source-cta-cobalt inline-flex items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2.5 text-sm font-semibold text-white ' +
+  'focus-visible:outline-none focus-visible:ring-2 ' +
+  'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
 const GRADES = Array.from({ length: 12 }, (_, index) => index + 1);
 
@@ -332,12 +332,6 @@ function SessionEntry({ sessionId, accountKey }) {
           </>
         )}
       </div>
-
-      {metaError && (
-        <p role="alert" className="m-0 rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] px-3 py-2 text-xs font-medium text-[#8f2e22]">
-          {metaError}
-        </p>
-      )}
     </div>
   );
 
@@ -398,33 +392,6 @@ function SessionEntry({ sessionId, accountKey }) {
                     </button>
                   </div>
                 </fieldset>
-
-                {creating && (
-                  <p role="status" className="text-xs text-[#6f685b] flex items-center gap-1.5">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#304c9d]" aria-hidden="true" />
-                    <span>Đang lưu thông tin phiên…</span>
-                  </p>
-                )}
-
-                {state.error && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-3.5 text-xs text-[#8f2e22] flex items-start gap-2.5"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <div className="space-y-1.5">
-                      <p className="font-medium">{state.error}</p>
-                      {state.createUncertain && (
-                        <Link
-                          to="/dashboard"
-                          className="inline-block font-semibold text-[#304c9d] underline"
-                        >
-                          Mở Tổng quan để kiểm tra
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                )}
               </form>
             </section>
           </div>
@@ -450,29 +417,6 @@ function SessionEntry({ sessionId, accountKey }) {
               <div className="source-controls-column md:col-span-4 z-10 min-h-0">
                 <div data-source-controls className="flex flex-col gap-4">
                   {sessionHeader}
-
-                  {state.error && (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-4 text-xs text-[#8f2e22] flex items-start gap-2.5"
-                    >
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{state.error}</span>
-                    </div>
-                  )}
-
-                  {state.phase === 'error' && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        className="source-pill-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold cursor-pointer"
-                        onClick={() => void controller.load(sessionId)}
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Thử tải lại</span>
-                      </button>
-                    </div>
-                  )}
                 </div>
               </div>
 
@@ -490,6 +434,49 @@ function SessionEntry({ sessionId, accountKey }) {
           )}
         </section>
       )}
+      <AtelierToastStack>
+        {metaError && (
+          <AtelierToast tone="error" role="alert">
+            <p>{metaError}</p>
+          </AtelierToast>
+        )}
+        {isNew && creating && (
+          <AtelierToast tone="loading">
+            <p>Đang lưu thông tin phiên…</p>
+          </AtelierToast>
+        )}
+        {isNew && state.error && (
+          <AtelierToast
+            tone="error"
+            role="alert"
+            actions={state.createUncertain ? (
+              <Link to="/dashboard" className="atelier-toast-action">
+                Mở Tổng quan để kiểm tra
+              </Link>
+            ) : null}
+          >
+            <p>{state.error}</p>
+          </AtelierToast>
+        )}
+        {!isNew && (!detail || !['draft', 'blueprinted'].includes(detail.status)) && state.error && (
+          <AtelierToast
+            tone="error"
+            role="alert"
+            actions={state.phase === 'error' ? (
+              <button
+                type="button"
+                className="atelier-toast-action"
+                onClick={() => void controller.load(sessionId)}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Thử tải lại</span>
+              </button>
+            ) : null}
+          >
+            <p>{state.error}</p>
+          </AtelierToast>
+        )}
+      </AtelierToastStack>
     </div>
   );
 }

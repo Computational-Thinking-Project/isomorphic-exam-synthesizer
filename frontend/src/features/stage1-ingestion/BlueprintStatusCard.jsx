@@ -140,12 +140,12 @@ export default function BlueprintStatusCard({
           )}
           <button
             type="button"
-            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+            className="source-cta-cobalt inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             disabled={busy || !ready}
             onClick={onProceed}
           >
             <span>Tiếp tục cấu hình</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRight className="source-cta-arrow h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>

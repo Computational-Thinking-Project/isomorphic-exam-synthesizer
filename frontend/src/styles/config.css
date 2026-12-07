@@ -909,7 +909,20 @@
   background: #fbf7ee2e;
 }
 
-.s04-primary:focus-visible,
+.s04-arrow svg {
+  flex-shrink: 0;
+  transition: transform 200ms ease;
+}
+
+.atelier-btn-cobalt:hover:not(:disabled) .s04-arrow svg {
+  transform: translateX(4px);
+}
+
+.atelier-btn-cobalt:focus-visible {
+  outline: 2px solid var(--accent-cobalt);
+  outline-offset: 5px;
+}
+
 .s04-back:focus-visible,
 .s04-cancel:focus-visible,
 .s04-header-back:focus-visible {
@@ -1053,7 +1066,12 @@
   background: #e5dccb;
 }
 
-.s04-primary:disabled,
+.s04-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+}
+
 .s04-cancel:disabled {
   cursor: not-allowed;
   opacity: 0.65;
@@ -1077,8 +1095,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .s04-choice-body,
-  .atelier-btn-cobalt {
+  .atelier-btn-cobalt,
+  .s04-arrow svg {
     transition: none;
+  }
+  .atelier-btn-cobalt,
+  .atelier-btn-cobalt:hover:not(:disabled),
+  .atelier-btn-cobalt:active:not(:disabled),
+  .s04-arrow svg,
+  .atelier-btn-cobalt:hover:not(:disabled) .s04-arrow svg {
+    transform: none;
   }
   .s04-tray[data-config-reveal='true'],
   .s04-modal-backdrop,
