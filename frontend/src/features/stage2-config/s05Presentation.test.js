@@ -2,11 +2,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { canLeaveS05, s05PresentationAt, summarizeS05 } from './s05Presentation.js';
 
-test('script accumulates rows at exact boundaries; only the dual gate can leave', () => {
+test('script cycles single active row in sequence at exact boundaries; only the dual gate can leave', () => {
+  assert.equal(s05PresentationAt(0).rows.length, 1);
+  assert.equal(s05PresentationAt(0).rows[0].key, 0);
+  assert.equal(s05PresentationAt(2399).rows.length, 1);
   assert.equal(s05PresentationAt(2399).rows[0].settled, false);
+  assert.equal(s05PresentationAt(2400).rows.length, 1);
+  assert.equal(s05PresentationAt(2400).rows[0].key, 0);
   assert.equal(s05PresentationAt(2400).rows[0].settled, true);
-  assert.equal(s05PresentationAt(3120).rows.length, 2);
-  assert.equal(s05PresentationAt(9360).rows.length, 4);
+  assert.equal(s05PresentationAt(3120).rows.length, 1);
+  assert.equal(s05PresentationAt(3120).rows[0].key, 1);
+  assert.equal(s05PresentationAt(3120).rows[0].settled, false);
+  assert.equal(s05PresentationAt(6240).rows.length, 1);
+  assert.equal(s05PresentationAt(6240).rows[0].key, 2);
+  assert.equal(s05PresentationAt(9360).rows.length, 1);
+  assert.equal(s05PresentationAt(9360).rows[0].key, 3);
+  assert.equal(s05PresentationAt(9360).rows[0].settled, false);
   assert.equal(s05PresentationAt(12359).holdDone, false);
   assert.equal(s05PresentationAt(12360).holdDone, true);
   const ready = { status: 'generated', holdDone: true, visible: true, detailsOpen: false, automatic: true };

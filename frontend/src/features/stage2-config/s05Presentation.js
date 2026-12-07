@@ -15,15 +15,20 @@ const CLONE_STEPS = [
 export function s05PresentationAt(elapsed, mode = 'ai_generation', reduced = false) {
   const time = Math.max(0, elapsed);
   const steps = mode === 'shuffle_only' ? CLONE_STEPS : AI_STEPS;
-  const rows = [];
-  for (let index = 0; index < steps.length; index++) {
-    const start = index * (S05_TIMING.running + S05_TIMING.complete);
-    if (time < start) break;
-    const settled = time - start >= S05_TIMING.running;
-    rows.push({ key: index, settled, text: steps[index] });
+  const stepDuration = S05_TIMING.running + S05_TIMING.complete;
+  let activeRow;
+  if (time >= steps.length * stepDuration) {
+    activeRow = {
+      key: steps.length,
+      settled: false,
+      text: mode === 'shuffle_only' ? 'Đang chuẩn bị bộ đề…' : 'Đang hoàn thiện bộ đề…',
+    };
+  } else {
+    const index = Math.floor(time / stepDuration);
+    const settled = time - index * stepDuration >= S05_TIMING.running;
+    activeRow = { key: index, settled, text: steps[index] };
   }
-  if (time >= 9360) rows.push({ key: 3, settled: false, text: mode === 'shuffle_only' ? 'Đang chuẩn bị bộ đề…' : 'Đang hoàn thiện bộ đề…' });
-  return { rows, holdDone: reduced || time >= S05_MINIMUM_MS, dots: reduced ? '...' : '.'.repeat(1 + Math.floor(time / S05_TIMING.dots) % 3) };
+  return { rows: [activeRow], holdDone: reduced || time >= S05_MINIMUM_MS, dots: reduced ? '...' : '.'.repeat(1 + Math.floor(time / S05_TIMING.dots) % 3) };
 }
 
 export function canLeaveS05({ status, holdDone, visible, detailsOpen, automatic }) {
