@@ -1576,3 +1576,102 @@ test('S03: chỉ hiện nút Thử lại màu đỏ kèm icon xoay vòng khi n�
     await app.unmount();
   }
 });
+
+test('S03: ẩn nút Thử lại/Đối soát/Đọc lại trạng thái khi đang xử lý hoặc lỗi nhập cục bộ; chỉ hiện khi có lỗi thật và bấm được', async () => {
+  let savedRevision = confirmRevision;
+  let resolvePost;
+  let resolveReload;
+  let resolveConfirm;
+  let holdReload = false;
+
+  const waitUntil = async (predicate) => {
+    for (let i = 0; i < 40; i += 1) {
+      if (predicate()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error('Timed out waiting for async test condition');
+  };
+
+  api.defaults.adapter = async (config) => {
+    if (config.method === 'get' && !config.url.endsWith('/source-artifacts')) {
+      if (holdReload) {
+        return await new Promise((resolve) => {
+          resolveReload = () => resolve(response(config, { ...confirmDetail('draft'), source_revision: savedRevision }));
+        });
+      }
+      return response(config, { ...confirmDetail('draft'), source_revision: savedRevision });
+    }
+    if (config.url.endsWith('/confirm-source')) {
+      return await new Promise((resolve, reject) => {
+        resolveConfirm = { resolve: () => resolve(confirmedResponse(config)), reject };
+      });
+    }
+    return await new Promise((resolve) => {
+      resolvePost = () => {
+        savedRevision = '20000000-0000-4000-8000-000000000010';
+        resolve(response(config, {
+          session_id: confirmSessionId,
+          source_revision: savedRevision,
+          total_questions: 1,
+          questions: [question('qb', confirmSessionId)],
+        }));
+      };
+    });
+  };
+
+  const app = mount(confirmSessionId);
+  try {
+    await app.render();
+
+    // 1. Lỗi validation cục bộ (ERR_INGEST_INPUT): không hiện nút đỏ "Thử lại"
+    await act(async () => button(app.container, 'Nhập trực tiếp').click());
+    await act(async () => input(app.container, '   '));
+    await act(async () => submit(app.container));
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false, 'Lỗi nhập rỗng cục bộ không được hiện nút Thử lại');
+    assert.equal(Boolean(button(app.container, 'Đọc lại trạng thái phiên')), false);
+
+    // 2. Trong lúc submitting (và PDF submitting) lẫn post-ingest reloading: không hiện nút đỏ bị khóa
+    await act(async () => button(app.container, 'Tải tệp').click());
+    const pdfFile = new File(['%PDF-1.4'], 'de-thi.pdf', { type: 'application/pdf' });
+    await act(async () => { selectFile(app.container, [pdfFile]); });
+    holdReload = true;
+    await act(async () => {
+      submit(app.container);
+      await waitUntil(() => Boolean(resolvePost));
+    });
+    assert.equal(Boolean(button(app.container, 'Đối soát lượt nạp PDF')), false, 'Không hiện nút đỏ Đối soát khi đang tải PDF');
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false, 'Không hiện nút đỏ Thử lại khi đang tải PDF');
+
+    await act(async () => {
+      resolvePost();
+      await waitUntil(() => Boolean(resolveReload));
+    });
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false, 'Không hiện nút đỏ Thử lại khi đang reloading sau khi nạp');
+    assert.equal(Boolean(button(app.container, 'Đối soát lượt nạp PDF')), false);
+
+    await act(async () => {
+      resolveReload();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    holdReload = false;
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false);
+
+    // 3. Trong lúc confirming: không hiện nút đỏ Đọc lại trạng thái phiên khi đang khóa; khi confirm lỗi mạng về idle thì hiện và bấm được
+    await act(async () => {
+      button(app.container, confirmLabel).click();
+      await waitUntil(() => Boolean(resolveConfirm));
+    });
+    assert.equal(Boolean(button(app.container, 'Đọc lại trạng thái phiên')), false, 'Không hiện nút đỏ Đọc lại trạng thái phiên khi đang confirming');
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false);
+
+    await act(async () => {
+      resolveConfirm.reject(new Error('Network timeout during confirm'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const statusRetryBtn = button(app.container, 'Đọc lại trạng thái phiên');
+    assert.ok(statusRetryBtn, 'Phải hiện nút Đọc lại trạng thái phiên khi confirm lỗi thật');
+    assert.equal(statusRetryBtn.getAttribute('disabled'), null, 'Nút Đọc lại trạng thái phiên khi hiện phải ở trạng thái bấm được');
+  } finally {
+    await app.unmount();
+  }
+});

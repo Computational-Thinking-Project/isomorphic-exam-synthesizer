@@ -122,12 +122,15 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
   const nearCharLimit = charCount > Math.floor(MAX_INGEST_TEXT_LENGTH * 0.9);
   const overCharLimit = charCount > MAX_INGEST_TEXT_LENGTH;
   const missingRevision = !readOnly && questionCount > 0 && !isSourceUuid(state.detail.source_revision);
-  const shouldShowReload = Boolean(
+  const hasServerOrSyncError = Boolean(
+    state.error && state.cause?.code !== 'ERR_INGEST_INPUT'
+  );
+  const shouldShowReload = !busy && Boolean(
     state.uncertain
     || state.requiresReload
     || state.unavailable
     || state.confirmationPending
-    || state.error
+    || hasServerOrSyncError
     || state.confirmationError
     || state.pdfPending
     || missingRevision
@@ -597,7 +600,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
           <AtelierToast
             tone="error"
             role="alert"
-            actions={state.unavailable ? (
+            actions={state.unavailable && !busy ? (
               <button
                 type="button"
                 className="atelier-toast-action"
