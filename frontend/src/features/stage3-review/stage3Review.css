@@ -72,8 +72,13 @@
 .stage3-reading-veil { background: linear-gradient(90deg,#ffffff0a,transparent 30%,#ffffff14 70%,transparent); }
 .stage3-variant-panel > .stage3-panel-body { background: var(--stage3-veil); }
 .stage3-version-tabs { position: relative; z-index: 2; display: flex; flex: 0 0 auto; min-height: 70px; gap: 8px; padding: 12px 20px; overflow-x: auto; border-bottom: 1px solid #af8e6840; scrollbar-width: thin; }
-.stage3-version-tabs button { display: inline-flex; align-items: center; justify-content: center; flex: 1 0 92px; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.stage3-version-slider { position: absolute; top: 0; left: 0; z-index: 0; border-radius: 999px; background: var(--stage3-brown); box-shadow: 0 2px 8px rgba(140, 88, 40, 0.24); pointer-events: none; opacity: 0; will-change: transform, width; }
+.stage3-version-tabs[data-slider-ready=true] .stage3-version-slider { opacity: 1; }
+.stage3-version-tabs[data-slider-ready=true][data-slider-animated=true] .stage3-version-slider { transition: transform 280ms cubic-bezier(.22,1,.36,1), width 280ms cubic-bezier(.22,1,.36,1), height 220ms cubic-bezier(.22,1,.36,1); }
+.stage3-version-tabs button { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; flex: 1 0 92px; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: 999px; background: transparent; font-size: 13px; white-space: nowrap; cursor: pointer; transition: color 200ms cubic-bezier(.22,1,.36,1), background-color 150ms ease-out; }
+.stage3-version-tabs button:hover:not([aria-selected=true]):not(:disabled) { background: rgba(140, 88, 40, 0.08); }
 .stage3-version-tabs button[aria-selected=true] { background: var(--stage3-brown); color: #fbf7ee; }
+.stage3-version-tabs[data-slider-ready=true] button[aria-selected=true] { background: transparent; }
 .stage3-tab-count { font-size: 11px; }
 .stage3-variant-card { min-width: 0; }
 .stage3-variant-card > .stage3-question-content { margin-top: 16px; }
@@ -175,5 +180,11 @@
   .stage3-question-nav button,
   .stage3-question-nav button::after,
   .stage3-nav-prefix,
-  .stage3-nav-prefix > span { transition: none; }
+  .stage3-nav-prefix > span,
+  .stage3-version-slider,
+  .stage3-version-tabs button { transition: none; }
 }
+.stage3-skeleton-stepper { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.stage3-skeleton-tab { flex: 1 0 92px; }
+.stage3-skeleton-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.stage3-skeleton-arrival-stage { pointer-events: none; }
