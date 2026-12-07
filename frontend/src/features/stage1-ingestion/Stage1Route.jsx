@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
+import { SkeletonBlock, SkeletonRegion, SkeletonText } from '../../components/AtelierSkeleton.jsx';
 import { stage1Path, stage2Path } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { createSession, getSessionDetail, updateSession } from '../../services/sessions.js';
@@ -278,9 +279,14 @@ function SessionEntry({ sessionId, accountKey }) {
               id="source-heading"
               ref={headingRef}
               tabIndex={-1}
-              className="m-0 min-w-0 break-words text-[clamp(26px,2.1vw,32px)] font-bold leading-[1.15] tracking-[-0.022em] text-[#1d1813]"
+              className="m-0 min-w-0 flex-1 break-words text-[clamp(26px,2.1vw,32px)] font-bold leading-[1.15] tracking-[-0.022em] text-[#1d1813]"
             >
-              {detail ? detail.title : 'Đang tải…'}
+              {detail ? detail.title : state.error ? 'Không tải được phiên' : (
+                <>
+                  <SkeletonBlock width="78%" height={30} radius={8} />
+                  <span className="atelier-sr-only">Đang tải…</span>
+                </>
+              )}
             </h1>
             {canEditMeta && (
               <button
@@ -302,6 +308,12 @@ function SessionEntry({ sessionId, accountKey }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-[#6f685b]">
+        {!detail && !state.error && (
+          <>
+            <SkeletonBlock width={76} height={18} radius={6} />
+            <SkeletonBlock width={84} height={18} radius={6} />
+          </>
+        )}
         {detail && (
           <>
             <span className="inline-flex items-center gap-1 text-[#48443b]">
@@ -422,10 +434,18 @@ function SessionEntry({ sessionId, accountKey }) {
 
               <div className="source-reader-column md:col-span-8 min-h-0 z-10">
                 {(state.phase === 'idle' || state.phase === 'loading') && !detail && !state.error && (
-                  <div className="source-reader flex h-56 items-center justify-center gap-2 text-sm text-[#6f685b]">
-                    <Loader2 className="h-4 w-4 animate-spin text-[#304c9d]" aria-hidden="true" />
-                    <p role="status">Đang tải phiên…</p>
-                  </div>
+                  <SkeletonRegion label="Đang tải phiên…" className="stage1-skeleton-panel">
+                    <div className="stage1-skeleton-tabs">
+                      <SkeletonBlock width={96} height={34} radius={999} />
+                      <SkeletonBlock width={116} height={34} radius={999} />
+                    </div>
+                    <div className="stage1-skeleton-dropzone">
+                      <SkeletonBlock width={44} height={44} radius={12} />
+                      <SkeletonBlock width="48%" height={18} radius={7} />
+                      <SkeletonBlock width="34%" height={13} radius={6} />
+                    </div>
+                    <SkeletonText lines={['62%', '44%']} height={13} gap={8} />
+                  </SkeletonRegion>
                 )}
 
                 {detail && <Stage1NonDraftStatus detail={detail} />}

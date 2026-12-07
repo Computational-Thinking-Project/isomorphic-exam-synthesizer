@@ -9,10 +9,10 @@ import {
   ArrowLeft,
   ArrowRight,
   FileQuestion,
-  Loader2,
   Lock,
   RefreshCw,
 } from 'lucide-react';
+import { SkeletonBlock, SkeletonRegion, SkeletonText } from '../../components/AtelierSkeleton.jsx';
 import Stage2ConfigCard from './Stage2ConfigCard.jsx';
 import GenerationProgressView from './GenerationProgressView.jsx';
 import { prepareS05ReviewArrival } from './s05ReviewArrival.js';
@@ -972,12 +972,38 @@ export default function Stage2ConfigPage({
     return (
       <div className="s04-screen" data-config-screen="true">
         <div className="s04-content">
-          <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
-            <Loader2 className="h-10 w-10 animate-spin text-ink" />
-            <p className="mt-4 text-sm font-medium text-ink">
-              Đang tải thông tin đề thi và cấu trúc ma trận đề...
-            </p>
-          </div>
+          <SkeletonRegion
+            label="Đang tải thông tin đề thi và cấu trúc ma trận đề…"
+            className="s04-skeleton-shell"
+          >
+            <div className="s04-skeleton-topbar">
+              <SkeletonBlock width={132} height={36} radius={999} />
+              <SkeletonBlock width={260} height={28} radius={999} />
+            </div>
+            <div className="s04-tray">
+              <div className="s04-inner">
+                <div className="s04-sheet-header">
+                  <div className="s04-title-row">
+                    <SkeletonBlock width="52%" height={30} radius={8} />
+                    <SkeletonBlock width={148} height={30} radius={999} />
+                  </div>
+                  <SkeletonBlock width="38%" height={18} radius={6} />
+                </div>
+                <div className="s04-divider" />
+                <SkeletonBlock width={170} height={16} radius={6} />
+                <div className="s04-skeleton-pills">
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                </div>
+                <SkeletonText lines={['78%', '56%']} height={14} gap={10} />
+                <div className="s04-skeleton-footer">
+                  <SkeletonBlock width={210} height={46} radius={999} />
+                </div>
+              </div>
+            </div>
+          </SkeletonRegion>
         </div>
       </div>
     );

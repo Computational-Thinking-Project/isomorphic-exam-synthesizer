@@ -2,6 +2,28 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Filter, FolderOpen, Plus, Search } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import DashboardSessionCard from './DashboardSessionCard.jsx';
+import { SkeletonBlock, SkeletonRegion } from '../../components/AtelierSkeleton.jsx';
+
+const DASHBOARD_SKELETON_WIDTHS = ['62%', '74%', '54%', '68%'];
+
+function DashboardListSkeleton() {
+  return (
+    <SkeletonRegion label="Đang tải danh sách đề…" className="library-skeleton-list">
+      {DASHBOARD_SKELETON_WIDTHS.map((titleWidth, index) => (
+        <div key={index} className="library-skeleton-card">
+          <div className="library-skeleton-row">
+            <SkeletonBlock width={titleWidth} height={18} radius={7} />
+            <SkeletonBlock width={88} height={24} radius={999} />
+          </div>
+          <div className="library-skeleton-row">
+            <SkeletonBlock width="42%" height={13} radius={6} />
+            <SkeletonBlock width={64} height={24} radius={8} />
+          </div>
+        </div>
+      ))}
+    </SkeletonRegion>
+  );
+}
 
 const STAGE_FILTER_OPTIONS = [
   { value: '', label: 'Tất cả' },
@@ -145,7 +167,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
               : `${total ?? items.length} bộ đề`}</p>
           {children}
           <div className="library-results" aria-label="Danh sách lượt tạo đề" aria-busy={status === 'loading'}>
-            {status === 'loading' && <div className="library-state" aria-hidden="true"><span className="library-loading-line" /></div>}
+            {status === 'loading' && <DashboardListSkeleton />}
             {status === 'error' && <div className="library-state" role="alert">
               <AlertCircle size={28} aria-hidden="true" /><h2>Không tải được danh sách đề</h2><p>{error}</p>
               <button type="button" className="library-secondary" onClick={() => setRequestKey((key) => key + 1)}>Thử lại</button>
