@@ -24,6 +24,7 @@ import Stage3QuestionIndexBar from './Stage3QuestionIndexBar.jsx';
 import { getVariantWarningFlags, reviewPairPresentation, summarizeReviewQuestion } from './stage3ReviewPresentation.js';
 import Stage3Comparison, { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
 import ShuffleOnlyConfirmRetry from './ShuffleOnlyConfirmRetry.jsx';
+import Stage3ReviewSkeleton from './Stage3ReviewSkeleton.jsx';
 import './stage3Review.css';
 import './arrival/reviewArrival.css';
 import { getSessionDetail } from '../../services/sessions.js';
@@ -811,14 +812,7 @@ export default function Stage3ReviewPage({
 
 
   if (isLoading) {
-    return (
-      <main className="paper-ui stage3-review-workspace stage3-review-state">
-        <div className="flex flex-col items-center justify-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-highlight" />
-          <p className="text-xs text-muted">Đang tải chi tiết đề thi và các câu hỏi biến thể...</p>
-        </div>
-      </main>
-    );
+    return <Stage3ReviewSkeleton arrivalPending={Boolean(currentArrival)} />;
   }
 
   if (lockedDetail) {
