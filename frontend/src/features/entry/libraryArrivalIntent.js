@@ -13,7 +13,11 @@ export function beginLibraryLogin(event, { storage, now = Date.now } = {}) {
   catch { return null; }
 }
 
-export function peekLibraryLogin({ storage, now = Date.now, navigation = globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type } = {}) {
+function defaultNavigationType() {
+  return globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type;
+}
+
+export function peekLibraryLogin({ storage, now = Date.now, navigation = defaultNavigationType() } = {}) {
   try {
     const ticket = JSON.parse(storageFor(storage)?.getItem(KEY) ?? 'null');
     if (navigation !== 'navigate' || ticket?.version !== 1 || !['pointer', 'keyboard'].includes(ticket.input)
