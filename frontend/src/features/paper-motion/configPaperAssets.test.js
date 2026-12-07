@@ -11,8 +11,6 @@ const { CONFIG_DURATION_MS, CONFIG_FRAME_COUNT, CONFIG_END_FRAME } = await impor
 const {
   configMotionStart,
   configMotionEnd,
-  configFallbackIncoming,
-  configFallbackRoller,
   configMotionFrames,
   loadConfigMotionVideo,
 } = await import('./configPaperAssets.js');
@@ -24,7 +22,7 @@ function sha256File(filePath) {
   return { bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
 }
 
-test('S03-S04 and S04 runtime assets exist and match manifests verbatim without extra frames', async () => {
+test('S03-S04 runtime assets exist and S04 uses dom-vector mode without fallback PNGs', async () => {
   const motionManifest = JSON.parse(
     fs.readFileSync(path.join(assetsRoot, 's03-s04/manifest.json'), 'utf8'),
   );
@@ -39,7 +37,8 @@ test('S03-S04 and S04 runtime assets exist and match manifests verbatim without 
   assert.equal(motionManifest.files.find(item => item.role === 'poster-end').slot, CONFIG_END_FRAME);
   assert.equal(configMotionFrames.length, CONFIG_FRAME_COUNT);
   assert.equal(motionManifest.files.length, 3);
-  assert.equal(s04Manifest.files.length, 2);
+  assert.equal(s04Manifest.mode, 'dom-vector');
+  assert.equal(s04Manifest.files.length, 0);
 
   for (const item of motionManifest.files) {
     const stats = sha256File(path.join(assetsRoot, 's03-s04', item.name));
@@ -47,19 +46,13 @@ test('S03-S04 and S04 runtime assets exist and match manifests verbatim without 
     assert.equal(stats.sha256, item.sha256, `${item.name} sha256 mismatch`);
   }
 
-  for (const item of s04Manifest.files) {
-    const stats = sha256File(path.join(assetsRoot, 's04', item.name));
-    assert.equal(stats.bytes, item.bytes, `${item.name} size mismatch`);
-    assert.equal(stats.sha256, item.sha256, `${item.name} sha256 mismatch`);
-  }
-
   assert.equal(fs.readdirSync(path.join(assetsRoot, 's03-s04')).length, 4);
-  assert.equal(fs.readdirSync(path.join(assetsRoot, 's04')).length, 3);
+  assert.equal(fs.readdirSync(path.join(assetsRoot, 's04')).length, 1);
+  assert.equal(fs.existsSync(path.join(assetsRoot, 's04/s04-incoming-algebra-paper.png')), false);
+  assert.equal(fs.existsSync(path.join(assetsRoot, 's04/s04-roller-fanning-paper.png')), false);
 
   assert.ok(configMotionStart.endsWith('/pose-0000.webp'));
   assert.ok(configMotionEnd.endsWith('/pose-0224.webp'));
-  assert.ok(configFallbackIncoming.endsWith('/s04-incoming-algebra-paper.png'));
-  assert.ok(configFallbackRoller.endsWith('/s04-roller-fanning-paper.png'));
   assert.equal(configMotionFrames[0], configMotionStart);
   assert.equal(configMotionFrames[224], configMotionEnd);
   assert.equal(configMotionFrames[150], undefined);

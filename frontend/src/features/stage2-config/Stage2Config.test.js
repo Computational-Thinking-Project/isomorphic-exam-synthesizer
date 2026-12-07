@@ -606,3 +606,59 @@ test('C1: nút Xem đề gốc (.s04-header-back) gọi callback khi cho phép v
   assert.notEqual(missingBtn.getAttribute('disabled'), null);
   await missingHandler.unmount();
 });
+
+test('S04FolioDeskPreview hiển thị cùng .s04-tray, không chứa chữ và cập nhật theo số mã + chế độ', async () => {
+  const activeSheetCount = (root) => Array.from(root.querySelectorAll('.s04-folio-sheet'))
+    .filter((el) => (el.attributes?.class || '').split(/\s+/).includes('is-active'))
+    .length;
+
+  const harness = renderCard({
+    session: sampleSession,
+    initialNumVersions: 2,
+  });
+  await harness.render();
+
+  const desk = harness.container.querySelector('.s04-desk-preview');
+  const tray = harness.container.querySelector('.s04-tray');
+  assert.ok(desk, 'Phải render .s04-desk-preview bên cạnh .s04-tray');
+  assert.ok(tray, 'Phải render .s04-tray');
+  assert.equal(desk.textContent.trim(), '', 'Element S04 phải hoàn toàn không chứa chữ');
+  assert.equal(desk.querySelector('.s04-handoff-stamp'), null, 'Không hiển thị con dấu khi ở trạng thái nghỉ');
+  assert.equal(desk.getAttribute('data-folio-versions'), '2');
+  assert.equal(desk.getAttribute('data-folio-mode'), 'ai_generation');
+  assert.equal(activeSheetCount(desk), 2);
+
+  const radio4 = Array.from(harness.container.querySelectorAll('input[name="s04-versions"]'))
+    .find((input) => input.value === '4');
+  assert.ok(radio4);
+  await act(async () => {
+    radio4.click();
+  });
+  assert.equal(desk.getAttribute('data-folio-versions'), '4');
+  assert.equal(activeSheetCount(desk), 4);
+
+  await act(async () => {
+    chooseMode(harness, 'shuffle_only');
+  });
+  assert.equal(desk.getAttribute('data-folio-mode'), 'shuffle_only');
+  assert.equal(desk.textContent.trim(), '');
+
+  const radio1 = Array.from(harness.container.querySelectorAll('input[name="s04-versions"]'))
+    .find((input) => input.value === '1');
+  await act(async () => {
+    radio1.click();
+  });
+  assert.equal(desk.getAttribute('data-folio-versions'), '1');
+  assert.equal(activeSheetCount(desk), 1);
+
+  await harness.render({
+    session: sampleSession,
+    initialNumVersions: 3,
+    handoffStamping: true,
+  });
+  assert.ok(desk.querySelector('.s04-handoff-stamp'), 'Phải mount con dấu khi handoffStamping=true');
+  assert.equal(desk.querySelectorAll('.s04-sheet-approved-seal').length, 4);
+  assert.equal(desk.textContent.trim(), '');
+
+  await harness.unmount();
+});

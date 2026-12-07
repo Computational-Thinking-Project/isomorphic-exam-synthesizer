@@ -50,6 +50,15 @@ function extractErrorString(err, fallback = 'Không thể thực hiện thao tá
   return fallback;
 }
 
+function canAnimateS04Handoff() {
+  return Boolean(
+    typeof window !== 'undefined'
+      && typeof window.HTMLElement === 'function'
+      && typeof window.getComputedStyle === 'function'
+      && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,
+  );
+}
+
 export default function Stage2ConfigPage({
   loadSession = fetchSessionDetail,
   fetchGenSnapshot = fetchGenerationSnapshot,
@@ -87,6 +96,7 @@ export default function Stage2ConfigPage({
   const [configError, setConfigError] = useState(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [handoffPhase, setHandoffPhase] = useState('idle');
   const [activeConfig, setActiveConfig] = useState(null);
   const [reuseMode, setReuseMode] = useState(null);
   const [reuseModeError, setReuseModeError] = useState(false);
@@ -95,6 +105,8 @@ export default function Stage2ConfigPage({
   const [isNewRunActive, setIsNewRunActive] = useState(false);
   const [isReadingStatus, setIsReadingStatus] = useState(false);
   const readStatusOperationRef = useRef(null);
+  const pendingStartRef = useRef(null);
+  const handoffTimerRef = useRef(0);
 
   const submitOperationRef = useRef(0);
   const retryOperationRef = useRef(0);
@@ -123,6 +135,12 @@ export default function Stage2ConfigPage({
     setIsReadingStatus(false);
 
     // Reset sạch sẽ trạng thái của container theo sessionId hiện tại
+    if (handoffTimerRef.current) {
+      window.clearTimeout(handoffTimerRef.current);
+      handoffTimerRef.current = 0;
+    }
+    pendingStartRef.current = null;
+    setHandoffPhase('idle');
     setSession(null);
     setAutomaticReview(false);
     setCompletionError(null);
@@ -247,6 +265,12 @@ export default function Stage2ConfigPage({
       retryOperationRef.current += 1;
       sseErrorOpRef.current += 1;
       readStatusOperationRef.current = null;
+      if (handoffTimerRef.current) {
+        window.clearTimeout(handoffTimerRef.current);
+        handoffTimerRef.current = 0;
+      }
+      pendingStartRef.current = null;
+      setHandoffPhase('idle');
       setIsSubmittingConfig(false);
       setIsRetryingGeneration(false);
     };
@@ -664,9 +688,61 @@ export default function Stage2ConfigPage({
     return () => setConfigSurfaceActive?.(true);
   }, [setConfigSurfaceActive, isS04Surface]);
 
+  const commitGenerationTransition = useCallback((accepted) => {
+    setSession((prev) => (prev ? {
+      ...prev,
+      status: 'generating',
+      lazy: accepted?.lazy === true,
+      ...(accepted?.lazy === true ? { question_statuses: {} } : {}),
+    } : prev));
+    setIsNewRunActive(true);
+    setAutomaticReview(true);
+    setRunNonce(value => value + 1);
+    setCompletionError(null);
+    setIsGenerating(true);
+  }, []);
+
+  const handleStampComplete = useCallback(() => {
+    const pending = pendingStartRef.current;
+    if (
+      !pending
+      || !isMountedRef.current
+      || submitOperationRef.current !== pending.opId
+      || activeSessionIdRef.current !== pending.sessionId
+    ) {
+      pendingStartRef.current = null;
+      setHandoffPhase('idle');
+      return;
+    }
+
+    setHandoffPhase('fadeout');
+    if (handoffTimerRef.current) window.clearTimeout(handoffTimerRef.current);
+    handoffTimerRef.current = window.setTimeout(() => {
+      const latest = pendingStartRef.current;
+      pendingStartRef.current = null;
+      handoffTimerRef.current = 0;
+      if (
+        !latest
+        || !isMountedRef.current
+        || submitOperationRef.current !== latest.opId
+        || activeSessionIdRef.current !== latest.sessionId
+      ) {
+        setHandoffPhase('idle');
+        return;
+      }
+
+      commitGenerationTransition(latest.accepted);
+      setHandoffPhase('fadein');
+      handoffTimerRef.current = window.setTimeout(() => {
+        handoffTimerRef.current = 0;
+        if (isMountedRef.current) setHandoffPhase('idle');
+      }, 420);
+    }, 500);
+  }, [commitGenerationTransition]);
+
   // Xử lý nộp form cấu hình
   async function handleConfigSubmit(payload) {
-    if (isSubmittingConfig || isPostStage2Locked) return;
+    if (isSubmittingConfig || handoffPhase !== 'idle' || isPostStage2Locked) return;
 
     const isBlueprintReady = Boolean(
       session?.status !== 'draft' &&
@@ -709,17 +785,12 @@ export default function Stage2ConfigPage({
       ) {
         return;
       }
-      setSession((prev) => (prev ? {
-        ...prev,
-        status: 'generating',
-        lazy: accepted?.lazy === true,
-        ...(accepted?.lazy === true ? { question_statuses: {} } : {}),
-      } : prev));
-      setIsNewRunActive(true);
-      setAutomaticReview(true);
-      setRunNonce(value => value + 1);
-      setCompletionError(null);
-      setIsGenerating(true);
+      if (canAnimateS04Handoff()) {
+        pendingStartRef.current = { accepted, opId: thisOpId, sessionId: targetSessionId };
+        setHandoffPhase('stamping');
+      } else {
+        commitGenerationTransition(accepted);
+      }
     } catch (err) {
       if (
         !isMountedRef.current ||
@@ -1042,39 +1113,53 @@ export default function Stage2ConfigPage({
     ? initialConfig?.n_versions ?? initialConfig?.num_versions
     : session.savedNumVersions;
 
+  const handoffVeil = (handoffPhase === 'fadeout' || handoffPhase === 'fadein')
+    ? <div className={`s04-handoff-veil is-${handoffPhase}`} aria-hidden="true" />
+    : null;
+
   if (isS04Surface) {
     return (
-      <Stage2ConfigCard
-        key={sessionId}
-        session={session}
-        initialConfig={initialConfig}
-        initialNumVersions={savedNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS}
-        onSubmit={handleConfigSubmit}
-        isSubmitting={isSubmittingConfig}
-        error={configError}
-        onBack={() => navigate('/dashboard')}
-        onReturnToStage1={() => navigate(stage1Path(sessionId))}
-        configArrival={Boolean(configArrival)}
-        onOpenConfirmModal={settleConfigMotion}
-      />
+      <>
+        <Stage2ConfigCard
+          key={sessionId}
+          session={session}
+          initialConfig={initialConfig}
+          initialNumVersions={savedNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS}
+          onSubmit={handleConfigSubmit}
+          isSubmitting={isSubmittingConfig}
+          handoffStamping={handoffPhase !== 'idle'}
+          onStampComplete={handleStampComplete}
+          error={configError}
+          onBack={() => navigate('/dashboard')}
+          onReturnToStage1={() => navigate(stage1Path(sessionId))}
+          configArrival={Boolean(configArrival)}
+          onOpenConfirmModal={settleConfigMotion}
+        />
+        {handoffVeil}
+      </>
     );
   }
 
-  return <GenerationProgressView
-    key={sessionId + ':' + accountKey}
-    sessionId={sessionId} sessionTitle={session?.title} numVersions={derivedNumVersions}
-    totalSourceQuestions={session?.source_question_numbers?.length || session?.source_questions?.length || session?.blueprint_summary?.total_questions || null}
-    progress={mergedProgress}
-    questionStatuses={isLazyGeneration ? restoredStatuses : mergedStatuses}
-    earlyReviewReady={isLazyGeneration ? earlyReviewReady : null}
-    serverStatus={session?.status}
-    generationMode={initialConfig?.generation_mode} config={initialConfig} automatic={automaticReview}
-    runKey={currentRunKey}
-    connectionState={isConfirmedTerminalRun && session?.status === 'generated' ? 'completed' : sseState.connectionState}
-    error={session?.status === 'generated' ? null : completionError || retryError || sseState.error || session?.generation_error_code || null}
-    reconnectCount={sseState.reconnectCount} onReconnect={handleReadStatus} isReadingStatus={isReadingStatus}
-    onRetryGeneration={!isLazyGeneration || focusedSourceFailed ? handleRetryGeneration : undefined}
-    isRetrying={isRetryingGeneration}
-    onComplete={handleCompleteRedirect} onBackToDashboard={() => navigate('/dashboard')}
-  />;
+  return (
+    <>
+      <GenerationProgressView
+        key={sessionId + ':' + accountKey}
+        sessionId={sessionId} sessionTitle={session?.title} numVersions={derivedNumVersions}
+        totalSourceQuestions={session?.source_question_numbers?.length || session?.source_questions?.length || session?.blueprint_summary?.total_questions || null}
+        progress={mergedProgress}
+        questionStatuses={isLazyGeneration ? restoredStatuses : mergedStatuses}
+        earlyReviewReady={isLazyGeneration ? earlyReviewReady : null}
+        serverStatus={session?.status}
+        generationMode={initialConfig?.generation_mode} config={initialConfig} automatic={automaticReview}
+        runKey={currentRunKey}
+        connectionState={isConfirmedTerminalRun && session?.status === 'generated' ? 'completed' : sseState.connectionState}
+        error={session?.status === 'generated' ? null : completionError || retryError || sseState.error || session?.generation_error_code || null}
+        reconnectCount={sseState.reconnectCount} onReconnect={handleReadStatus} isReadingStatus={isReadingStatus}
+        onRetryGeneration={!isLazyGeneration || focusedSourceFailed ? handleRetryGeneration : undefined}
+        isRetrying={isRetryingGeneration}
+        onComplete={handleCompleteRedirect} onBackToDashboard={() => navigate('/dashboard')}
+      />
+      {handoffVeil}
+    </>
+  );
 }

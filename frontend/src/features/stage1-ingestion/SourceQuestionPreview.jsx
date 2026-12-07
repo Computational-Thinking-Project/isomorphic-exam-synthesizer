@@ -10,18 +10,18 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
   const invalidKeyCount = questions.filter((q) => !VALID_OPTION_KEYS.includes(q.correct_key)).length;
 
   const content = questions.length === 0 ? (
-    <div className="flex h-full min-h-[16rem] flex-col items-center justify-center rounded-2xl border border-dashed border-[#af8e68]/45 bg-[#f7f3e8]/65 p-6 text-center">
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#1d1813]/10 bg-[#efe8d9] text-[#aa6627]">
+    <div className="flex h-full min-h-[16rem] flex-col items-center justify-center px-4 py-8 text-center">
+      <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#efe8d9] text-[#aa6627]">
         <FileText className="h-5 w-5" aria-hidden="true" />
       </div>
-      <p className="mt-3 text-base font-semibold text-[#1d1813]">
+      <p className="mt-3.5 text-base font-semibold text-[#1d1813]">
         Phiên chưa có câu nguồn đã lưu.
       </p>
       <p className="mt-1 max-w-sm text-sm leading-relaxed text-[#6f685b]">
         Chọn tệp hoặc nhập trực tiếp ở khung bên cạnh để nạp đề.
       </p>
-      <ol className="mt-4 w-full max-w-sm space-y-1.5 rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee] p-3.5 text-left text-xs text-[#48443b]">
-        <li>1. Chọn tệp DOCX, TeX, MD hoặc dán đề kèm 4 phương án A–D và đáp án.</li>
+      <ol className="mt-5 w-full max-w-md space-y-2 border-t border-[#1d1813]/[0.08] pt-4 text-left text-xs leading-relaxed text-[#48443b]">
+        <li>1. Chọn tệp DOCX, TeX, MD, PDF hoặc dán đề kèm 4 phương án A–D và đáp án.</li>
         <li>2. Bấm <strong>Nạp nguồn</strong> để kiểm tra hiển thị công thức và đáp án.</li>
         <li>3. Bấm <strong>Xác nhận đề gốc và tiếp tục</strong> khi bản đọc đã chính xác.</li>
       </ol>
@@ -37,14 +37,14 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="rounded-lg border border-[#aa6627]/25 bg-[#efe8d9] px-2.5 py-0.5 text-xs font-bold text-[#8c5828]">
+                <span className="rounded-[8px] border border-[#aa6627]/25 bg-[#efe8d9] px-2.5 py-0.5 text-xs font-bold text-[#8c5828]">
                   {Number.isInteger(question.question_no)
                     ? `Câu ${question.question_no}`
                     : 'Câu nguồn'}
                 </span>
               </div>
               {!hasValidKey && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
+                <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
                   <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                   Chưa xác định đáp án
                 </span>
@@ -68,7 +68,7 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
                   <li
                     key={key}
                     aria-label={isKey ? `Phương án ${key} đúng` : undefined}
-                    className={`flex items-start justify-between gap-2 rounded-[10px] border px-3 py-2 transition-colors ${
+                    className={`flex items-start justify-between gap-2 rounded-[12px] border px-3 py-2 transition-colors ${
                       isKey
                         ? 'border-[#2a5e4b]/25 bg-approved-bg text-approved-ink font-semibold'
                         : 'border-[#1d1813]/[0.08] bg-[#f7f3e8]/65 text-[#48443b]'
@@ -98,7 +98,7 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
                       </div>
                     </div>
                     {isKey && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#2a5e4b]/25 bg-[#fbf7ee] px-2 py-0.5 text-[11px] font-semibold text-approved-ink">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] border border-[#2a5e4b]/25 bg-[#fbf7ee] px-2 py-0.5 text-[11px] font-semibold text-approved-ink">
                         <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                         Đúng
                       </span>

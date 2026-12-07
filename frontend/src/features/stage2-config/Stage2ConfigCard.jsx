@@ -2,7 +2,9 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import ExamFlowStepper from '../../components/ExamFlowStepper.jsx';
 import S04ConfirmDialog from './S04ConfirmDialog.jsx';
+import S04FolioDeskPreview from './S04FolioDeskPreview.jsx';
 import { configSummary, normalizeVersions } from './s04ConfigModel.js';
+import './s04FolioDesk.css';
 
 /**
  * Stage2ConfigCard: Màn S04 cấu hình số mã đề Đại số theo chuẩn Paper Atelier.
@@ -15,6 +17,8 @@ export default function Stage2ConfigCard({
   initialNumVersions = undefined,
   onSubmit,
   isSubmitting = false,
+  handoffStamping = false,
+  onStampComplete = null,
   error = null,
   onBack = null,
   onReturnToStage1 = null,
@@ -68,13 +72,14 @@ export default function Stage2ConfigCard({
     }
   }, []);
 
+  const locked = isSubmitting || handoffStamping;
   const selectVersion = useCallback(
     (nextVersions) => {
-      if (!isBlueprintReady || isSubmitting) return;
+      if (!isBlueprintReady || locked) return;
       setSubmitError(null);
       setNumVersions(normalizeVersions(nextVersions));
     },
-    [isBlueprintReady, isSubmitting]
+    [isBlueprintReady, locked]
   );
 
   const handleCloseConfirm = useCallback(() => {
@@ -82,11 +87,11 @@ export default function Stage2ConfigCard({
   }, []);
 
   const handleOpenConfirm = useCallback(() => {
-    if (!isBlueprintReady || isSubmitting) return;
+    if (!isBlueprintReady || locked) return;
     setSubmitError(null);
     onOpenConfirmModal?.();
     setConfirmOpen(true);
-  }, [isBlueprintReady, isSubmitting, onOpenConfirmModal]);
+  }, [isBlueprintReady, locked, onOpenConfirmModal]);
 
   const handleConfirmGeneration = useCallback(
     async (confirmedVersions) => {
@@ -122,7 +127,7 @@ export default function Stage2ConfigCard({
           <button
             type="button"
             className="s04-header-back"
-            disabled={isSubmitting || !onReturnToStage1}
+            disabled={locked || !onReturnToStage1}
             onClick={onReturnToStage1 || undefined}
           >
             <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
@@ -132,11 +137,20 @@ export default function Stage2ConfigCard({
           <ExamFlowStepper currentStep={2} />
         </div>
 
-        <div
-          className="s04-tray"
-          data-config-reveal={configArrival ? 'true' : 'false'}
-          data-max-versions={String(summary.n === 4)}
-        >
+        <div className="s04-workspace-grid">
+          <S04FolioDeskPreview
+            numVersions={summary.n}
+            generationMode={generationMode}
+            totalQuestions={summary.questions}
+            handoffStamping={handoffStamping}
+            onStampComplete={onStampComplete}
+          />
+
+          <div
+            className="s04-tray"
+            data-config-reveal={configArrival ? 'true' : 'false'}
+            data-max-versions={String(summary.n === 4)}
+          >
           <form
             className="s04-inner"
             onSubmit={(event) => {
@@ -193,7 +207,7 @@ export default function Stage2ConfigCard({
 
             <fieldset
               className="s04-mode-fieldset"
-              disabled={!isBlueprintReady || isSubmitting}
+              disabled={!isBlueprintReady || locked}
               aria-describedby="generation-mode-hint"
             >
               <legend>Cách tạo mã đề</legend>
@@ -205,7 +219,7 @@ export default function Stage2ConfigCard({
                     value="ai_generation"
                     data-generation-mode="ai_generation"
                     checked={!isShuffleOnly}
-                    disabled={!isBlueprintReady || isSubmitting}
+                    disabled={!isBlueprintReady || locked}
                     onChange={() => setGenerationMode('ai_generation')}
                   />
                   <span>Sinh đề tương tự</span>
@@ -217,7 +231,7 @@ export default function Stage2ConfigCard({
                     value="shuffle_only"
                     data-generation-mode="shuffle_only"
                     checked={isShuffleOnly}
-                    disabled={!isBlueprintReady || isSubmitting}
+                    disabled={!isBlueprintReady || locked}
                     onChange={() => setGenerationMode('shuffle_only')}
                   />
                   <span>Chỉ xáo trộn</span>
@@ -230,7 +244,7 @@ export default function Stage2ConfigCard({
               </p>
             </fieldset>
 
-            <fieldset className="s04-selector" disabled={!isBlueprintReady || isSubmitting}>
+            <fieldset className="s04-selector" disabled={!isBlueprintReady || locked}>
               <legend>Số mã đề cần tạo (1 – 4 mã)</legend>
               <div className="s04-selector-row">
                 <div className="s04-number-tile" aria-live="polite" aria-atomic="true">
@@ -256,7 +270,7 @@ export default function Stage2ConfigCard({
                         name="s04-versions"
                         value={n}
                         checked={summary.n === n}
-                        disabled={!isBlueprintReady || isSubmitting}
+                        disabled={!isBlueprintReady || locked}
                         aria-label={`${n} mã đề, ${configSummary(n, summary.questions).range}`}
                         onChange={() => selectVersion(n)}
                         onClick={() => selectVersion(n)}
@@ -315,7 +329,7 @@ export default function Stage2ConfigCard({
               <button
                 type="button"
                 className="s04-back"
-                disabled={isSubmitting || !onBack}
+                disabled={locked || !onBack}
                 onClick={onBack || undefined}
               >
                 Quay về Tổng quan
@@ -324,7 +338,7 @@ export default function Stage2ConfigCard({
                 ref={triggerRef}
                 type="submit"
                 className="atelier-btn-cobalt s04-primary"
-                disabled={!isBlueprintReady || isSubmitting}
+                disabled={!isBlueprintReady || locked}
               >
                 <span>{isSubmitting ? 'Đang khởi tạo...' : `Tạo ${summary.n} mã đề`}</span>
                 <span className="s04-arrow">
@@ -333,6 +347,7 @@ export default function Stage2ConfigCard({
               </button>
             </div>
           </form>
+        </div>
         </div>
       </div>
 

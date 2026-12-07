@@ -26,9 +26,8 @@ export default function LoginPage({ profileState, bankEnabled, gradingEnabled })
     redirected.current = true;
     const destination = requested ?? workspaceLoginTarget(readWorkspaceLoginTarget(), { bankEnabled, gradingEnabled });
     saveWorkspaceLoginTarget(null);
-    if (destination) entry?.cancelOAuth?.();
-    else entry?.prepareLibraryArrival?.();
-    navigate(destination ?? '/dashboard', { replace: true });
+    entry?.cancelOAuth?.();
+    navigate(destination ?? '/', { replace: true });
   }, [status, user, navigate, entry, requested, bankEnabled, gradingEnabled]);
 
   const sessionNotice =

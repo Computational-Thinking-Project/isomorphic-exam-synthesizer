@@ -221,6 +221,18 @@ test('explicit pointer OAuth keeps its intent through profile_pending and replac
   assert.equal(peekLibraryLogin()?.input, 'pointer', 'pending profile must not clear a valid OAuth presentation ticket');
   assert.equal(requests.some((request) => request.url === '/sessions'), false);
   await act(async () => pendingProfile.resolve(profile));
+  assert.equal(container.querySelector('output').textContent, '/');
+  const entryHeader = container.querySelector('.entry-header');
+  assert.match(entryHeader.textContent, /Giáo viên/);
+  assert.match(entryHeader.textContent, /Đăng xuất/);
+  assert.equal(entryHeader.querySelector('a[href="/login"]'), null);
+  const heroCta = container.querySelector('[data-entry-cta]');
+  assert.ok(heroCta);
+  assert.equal(heroCta.textContent, 'Bắt đầu');
+  assert.equal(heroCta.getAttribute('href'), '/dashboard');
+  container.querySelector('.entry-paper').getBoundingClientRect = () => ({ left: 260, top: 120, width: 800, height: 450 });
+  container.querySelector('.entry-brand').getBoundingClientRect = () => ({ left: 32, top: 8, width: 176, height: 38 });
+  await act(async () => heroCta.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {} }));
   assert.equal(container.querySelector('output').textContent, '/dashboard');
   assert.ok(container.querySelector('header').querySelector('nav[aria-label="Điều hướng chính"]'));
   assert.equal(host, container.querySelector('main'));
@@ -247,7 +259,8 @@ test('guest entry has real Login navigation without starting OAuth or creating a
   assert.equal(container.querySelector('output').textContent, '/');
   assert.match(container.querySelector('h1').textContent, /Thêm nhiều mã đềtừ một đề gốc/);
   assert.equal(container.querySelectorAll('h1').length, 1);
-  assert.equal(container.querySelector('a[href="/login"]').textContent, 'Đăng nhập');
+  assert.equal(container.querySelector('.entry-header').querySelector('a[href="/login"]').textContent, 'Đăng nhập');
+  assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Bắt đầu');
   assert.deepEqual(requests, []);
   assert.equal(oauthCalls, 0);
   assert.equal(sessionCalls, 1);
@@ -272,6 +285,10 @@ test('entry waits for restored profile before reaching the library, without flas
   assert.equal(container.querySelector('.entry-copy'), null);
   assert.equal(useAuthStore.getState().status, 'profile_pending');
   await act(async () => profileRead.resolve(profile));
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.match(container.querySelector('.entry-header').textContent, /Giáo viên/);
+  assert.match(container.querySelector('.entry-header').textContent, /Đăng xuất/);
+  await click(container.querySelector('[data-entry-cta]'));
   assert.equal(container.querySelector('output').textContent, '/dashboard');
   assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
   assert.equal(activeSubscriptions, 1);
@@ -314,20 +331,26 @@ test('direct Login/callback and unknown URLs do not replay entry', async (t) => 
   }
 });
 
-test('paper and logo errors fall back once and leave the CTA usable', async (t) => {
+test('entry renders sharp DOM Mirror Lens and inline SVG brand logo without raster images and keeps CTA usable', async (t) => {
   const container = await mount(t);
   const paper = container.querySelector('.entry-paper');
-  const primary = paper.getAttribute('src');
-  await act(async () => paper.dispatchEvent({ type: 'error', bubbles: false }));
-  assert.notEqual(paper.getAttribute('src'), primary);
-  assert.match(paper.getAttribute('src'), /s00-paper-spiral\.png$/);
-  await act(async () => paper.dispatchEvent({ type: 'error', bubbles: false }));
-  assert.equal(container.querySelector('.entry-paper'), null);
-  const logo = container.querySelector('.entry-brand').querySelector('img');
-  await act(async () => logo.dispatchEvent({ type: 'error', bubbles: false }));
-  assert.equal(container.querySelector('.entry-brand').textContent, 'Exam Mirror');
+  assert.ok(paper);
+  assert.equal(paper.getAttribute('data-paper-artwork'), 'dom');
+  assert.equal(paper.querySelector('img'), null);
+  assert.equal(paper.querySelector('canvas'), null);
+  const header = container.querySelector('.entry-header');
+  assert.ok(header);
+  assert.equal(header.tagName.toLowerCase(), 'header');
+  const brand = header.querySelector('.entry-brand');
+  assert.ok(brand);
+  assert.equal(brand.getAttribute('aria-label'), 'Trang giới thiệu Exam Mirror');
+  assert.ok(brand.querySelector('svg'));
+  assert.equal(brand.querySelector('img'), null);
   await click(container.querySelector('a[href="/login"]'));
   assert.equal(container.querySelector('output').textContent, '/login');
+  const loginHeader = container.querySelector('.entry-header');
+  assert.ok(loginHeader);
+  assert.equal(loginHeader.querySelector('.entry-brand'), brand);
 });
 
 test('StrictMode cleanup retains only one active Auth subscription', async (t) => {
@@ -362,7 +385,7 @@ test('Login profile failure can retry without bypassing verification', async (t)
   assert.match(container.textContent, /Chưa thể tải hồ sơ/);
   readProfile = async () => profile;
   await click(container.querySelectorAll('button').find((button) => button.textContent.includes('Thử lại tải hồ sơ')));
-  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  assert.equal(container.querySelector('output').textContent, '/');
   assert.equal(activeSubscriptions, 1);
 });
 
@@ -487,14 +510,14 @@ test('F04: Grading filter query restores after sign-in and OAuth callback while 
     assert.equal(sessionGuest.querySelector('output').textContent, '/session/session-42/grading');
   });
 
-  await t.test('disabled grading flag falls back to /dashboard instead of restoring /grading', async (sub) => {
+  await t.test('disabled grading flag falls back to / instead of restoring /grading', async (sub) => {
     useAuthStore.getState().setSession(null);
     readSession = async () => ({ data: { session: null }, error: null });
     const disabledGuest = await mount(sub, filteredTarget, false, { gradingEnabled: false });
     assert.equal(disabledGuest.querySelector('output').textContent, '/login');
     readSession = async () => ({ data: { session }, error: null });
     await act(async () => listener('SIGNED_IN', session));
-    assert.equal(disabledGuest.querySelector('output').textContent, '/dashboard');
+    assert.equal(disabledGuest.querySelector('output').textContent, '/');
   });
 });
 
@@ -533,14 +556,20 @@ test('F04: workspaceLoginTarget preserves valid grading routes and rejects disab
   );
 });
 
-test('F144-07 & F144-09: Landing scope copy distinguishes AI support from MVP Algebra scope and CTA bridge matches both transition directions', async (t) => {
+test('F144-07 & F144-09: Landing uses concise intro copy, arrow workflow steps, no duplicate bottom Help link, and preserves CTA bridge', async (t) => {
   const originalRect = HTMLElement.prototype.getBoundingClientRect;
   HTMLElement.prototype.getBoundingClientRect = () => ({ left: 100, top: 200, width: 180, height: 48, right: 280, bottom: 248 });
   t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
 
   const container = await mount(t, '/');
-  assert.match(container.textContent, /Exam Mirror hỗ trợ giáo viên tạo các mã đề Toán tương đương từ một đề gốc bằng AI, với quy trình kiểm duyệt do giáo viên kiểm soát\./);
-  assert.match(container.textContent, /Phiên bản hiện tại tập trung hỗ trợ các bài toán Đại số không yêu cầu hình ảnh\./);
+  assert.match(container.textContent, /Tạo nhiều mã đề Toán tương đương từ một đề gốc với sự hỗ trợ của AI, giúp giáo viên tiết kiệm thời gian biên soạn mà vẫn đảm bảo nội dung và độ chính xác của đề thi\./);
+  assert.equal(container.textContent.includes('Phiên bản hiện tại'), false);
+  const workflowList = container.querySelector('ol[aria-label="Quy trình hoạt động"]');
+  assert.ok(workflowList);
+  const stepTexts = Array.from(workflowList.querySelectorAll('li')).map((item) => item.textContent.replace(/^\d+/, '').trim());
+  assert.deepEqual(stepTexts, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bản PDF']);
+  assert.equal(container.querySelector('.entry-actions').querySelector('a[href="/help"]'), null);
+  assert.ok(container.querySelector('.entry-header').querySelector('a[href="/help"]'));
   assert.equal(container.textContent.includes('mirroring'), false);
 
   await act(async () => container.querySelector('a[href="/login"]').dispatchEvent({
@@ -557,6 +586,190 @@ test('F144-07 & F144-09: Landing scope copy distinguishes AI support from MVP Al
   assert.equal(container.querySelector('output').textContent, '/');
   const toLandingBridge = container.querySelector('[data-entry-bridge]');
   assert.ok(toLandingBridge);
-  assert.equal(toLandingBridge.textContent, 'Đăng nhập');
+  assert.equal(toLandingBridge.textContent, 'Bắt đầu');
   assert.equal(container.textContent.includes('mirroring'), false);
+});
+
+test('header moves Settings from primary nav to top-right Account trigger in ApplicationShell and S00', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+
+  const shell = await mount(t, '/dashboard/drafts');
+  const header = shell.querySelector('header');
+  assert.ok(header);
+  const nav = header.querySelector('nav[aria-label="Điều hướng chính"]');
+  assert.ok(nav);
+  assert.ok(nav.querySelector('[data-nav-indicator]'));
+  assert.equal(nav.querySelector('a[href="/settings"]'), null);
+  assert.equal(nav.textContent.includes('Cài đặt'), false);
+
+  const accountLink = header.querySelector('a[href="/settings"]');
+  assert.ok(accountLink);
+  assert.match(accountLink.textContent, /Giáo viên/);
+  await click(accountLink);
+  assert.equal(shell.querySelector('output').textContent, '/settings');
+
+  const landing = await mount(t, '/');
+  const landingAccount = landing.querySelector('.entry-header').querySelector('a[href="/settings"]');
+  assert.ok(landingAccount);
+  assert.match(landingAccount.textContent, /Giáo viên/);
+  await click(landingAccount);
+  assert.equal(landing.querySelector('output').textContent, '/settings');
+});
+
+test('authenticated S00 "Bắt đầu" triggers 420ms CTA bridge to S02 "+ Tạo bộ đề mới"', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const originalRect = HTMLElement.prototype.getBoundingClientRect;
+  HTMLElement.prototype.getBoundingClientRect = () => ({ left: 120, top: 220, width: 180, height: 48, right: 300, bottom: 268 });
+  t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
+
+  const container = await mount(t, '/');
+  assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Bắt đầu');
+  await act(async () => container.querySelector('[data-entry-cta]').dispatchEvent({
+    type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
+  }));
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+  const bridge = container.querySelector('[data-entry-bridge]');
+  assert.ok(bridge, 'expected EntryCtaBridge to mount on hero-to-library transition');
+  assert.match(bridge.textContent, /Bắt đầu/);
+  assert.match(bridge.textContent, /Tạo bộ đề mới/);
+  const createTarget = container.querySelector('[data-entry-cta]');
+  assert.ok(createTarget);
+  assert.match(createTarget.textContent, /Tạo bộ đề mới/);
+
+  const brandLink = container.querySelector('header').querySelector('a[aria-label="Trang giới thiệu Exam Mirror"]');
+  assert.ok(brandLink);
+  await click(brandLink);
+  assert.equal(container.querySelector('output').textContent, '/');
+});
+
+test('header nav indicator slides cross-shell via WAAPI ease-in-out and ignores initial ResizeObserver callback', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+
+  const linkMetrics = {
+    '/dashboard': { left: 8, top: 4, width: 96, height: 44 },
+    '/statistics': { left: 112, top: 4, width: 88, height: 44 },
+    '/help': { left: 208, top: 4, width: 80, height: 44 },
+  };
+  const savedDescriptors = {};
+  for (const prop of ['offsetLeft', 'offsetTop', 'offsetWidth', 'offsetHeight', 'clientWidth']) {
+    savedDescriptors[prop] = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
+  }
+  const originalAnimate = HTMLElement.prototype.animate;
+  const originalResizeObserver = globalThis.ResizeObserver;
+
+  const metricFor = (el) => {
+    if (el.tagName === 'A') return linkMetrics[el.getAttribute('href')] || null;
+    return null;
+  };
+  Object.defineProperties(HTMLElement.prototype, {
+    offsetLeft: { configurable: true, get() { return metricFor(this)?.left ?? 0; } },
+    offsetTop: { configurable: true, get() { return metricFor(this)?.top ?? 0; } },
+    offsetWidth: { configurable: true, get() { return metricFor(this)?.width ?? 0; } },
+    offsetHeight: { configurable: true, get() { return metricFor(this)?.height ?? 0; } },
+    clientWidth: { configurable: true, get() { return this.tagName === 'NAV' ? 420 : 0; } },
+  });
+
+  const animateCalls = [];
+  HTMLElement.prototype.animate = function mockAnimate(keyframes, options) {
+    const entry = {
+      targetAttr: this.getAttribute?.('data-nav-indicator'),
+      keyframes,
+      options,
+      cancelled: false,
+    };
+    animateCalls.push(entry);
+    return {
+      cancel() { entry.cancelled = true; },
+      finished: Promise.resolve(),
+    };
+  };
+
+  globalThis.ResizeObserver = class MockResizeObserver {
+    constructor(callback) { this.callback = callback; }
+    observe() { this.callback(); }
+    disconnect() {}
+  };
+
+  t.after(() => {
+    for (const [prop, desc] of Object.entries(savedDescriptors)) {
+      if (desc) Object.defineProperty(HTMLElement.prototype, prop, desc);
+      else delete HTMLElement.prototype[prop];
+    }
+    if (originalAnimate) HTMLElement.prototype.animate = originalAnimate;
+    else delete HTMLElement.prototype.animate;
+    if (originalResizeObserver) globalThis.ResizeObserver = originalResizeObserver;
+    else delete globalThis.ResizeObserver;
+  });
+
+  const container = await mount(t, '/dashboard', true);
+  const header = container.querySelector('header');
+  assert.ok(header);
+  assert.ok(String(header.style.fontFamily).includes('Plus Jakarta Sans'));
+  const initialIndicator = header.querySelector('[data-nav-indicator]');
+  assert.ok(initialIndicator);
+  assert.equal(String(initialIndicator.style.opacity), '1');
+  assert.equal(initialIndicator.style.transform, 'translate3d(8px, 4px, 0)');
+  assert.equal(initialIndicator.style.transformOrigin, 'left top');
+  assert.equal(initialIndicator.style.transition, 'none');
+  assert.equal(animateCalls.length, 0);
+
+  const helpLink = container.querySelector('header').querySelector('a[href="/help"]');
+  assert.ok(helpLink);
+  await click(helpLink);
+  assert.equal(container.querySelector('output').textContent, '/help');
+
+  const toHelpLive = animateCalls.filter((call) => !call.cancelled);
+  assert.equal(toHelpLive.length, 1);
+  assert.equal(toHelpLive[0].targetAttr, '');
+  assert.deepEqual(toHelpLive[0].options, {
+    duration: 360,
+    easing: 'cubic-bezier(0.645, 0.045, 0.355, 1)',
+  });
+  assert.deepEqual(toHelpLive[0].keyframes, [
+    { transform: `translate3d(8px, 4px, 0) scaleX(${96 / 80}) scaleY(1)` },
+    { transform: 'translate3d(208px, 4px, 0) scaleX(1) scaleY(1)' },
+  ]);
+
+  const dashboardLink = container.querySelector('header').querySelector('a[href="/dashboard"]');
+  assert.ok(dashboardLink);
+  await click(dashboardLink);
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
+
+  const toDashboardLive = animateCalls.filter((call) => !call.cancelled);
+  assert.equal(toDashboardLive.length, 1);
+  assert.deepEqual(toDashboardLive[0].options, {
+    duration: 360,
+    easing: 'cubic-bezier(0.645, 0.045, 0.355, 1)',
+  });
+  assert.deepEqual(toDashboardLive[0].keyframes, [
+    { transform: `translate3d(208px, 4px, 0) scaleX(${80 / 96}) scaleY(1)` },
+    { transform: 'translate3d(8px, 4px, 0) scaleX(1) scaleY(1)' },
+  ]);
+  const dashboardIndicator = container.querySelector('header').querySelector('[data-nav-indicator]');
+  assert.ok(dashboardIndicator);
+  assert.equal(String(dashboardIndicator.style.opacity), '1');
+  assert.equal(dashboardIndicator.style.transition, 'none');
+});
+
+test('all authenticated stage, export, and grading routes render ApplicationShell header', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  for (const path of [
+    '/session/new/stage1',
+    '/session/s1/stage1',
+    '/session/s1/stage2',
+    '/session/s1/stage3',
+    '/session/s1/stage3/preview',
+    '/session/s1/export',
+    '/session/s1/grading',
+  ]) {
+    const container = await mount(t, path, false, { bankEnabled: true, gradingEnabled: true, exportEnabled: true });
+    const shell = container.querySelector('.application-shell');
+    assert.ok(shell, `Expected .application-shell on ${path}`);
+    const header = shell.querySelector('header');
+    assert.ok(header && header.parentNode === shell, `Expected .application-shell > header on ${path}`);
+    assert.ok(
+      header.querySelector('nav[aria-label="Điều hướng chính"]'),
+      `Expected primary navigation in header on ${path}`,
+    );
+  }
 });

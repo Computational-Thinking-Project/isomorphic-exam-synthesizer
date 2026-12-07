@@ -136,3 +136,86 @@ export function mountSourcePaperPlacement({
     animation?.cancel();
   };
 }
+
+/**
+ * Anchors the S03 Warm Wooden Desk Intake Tray inside the bottom-left 4-column pocket
+ * aligned flush with `[data-source-controls]`, leaving the 8-column right reader full-height.
+ */
+export function fitSourceTrayRect({ hostWidth, hostHeight, controlsRect }) {
+  if (![hostWidth, hostHeight].every(Number.isFinite) || hostWidth <= 0 || hostHeight <= 0) {
+    return null;
+  }
+  const bottom = Math.min(28, Math.max(16, hostHeight * 0.025));
+  const hasControls = controlsRect
+    && [controlsRect.left, controlsRect.top, controlsRect.width, controlsRect.height].every(Number.isFinite)
+    && controlsRect.width > 0;
+  const left = hasControls ? controlsRect.left : Math.min(64, Math.max(28, hostWidth * 0.045));
+  const width = hasControls ? controlsRect.width : Math.min(440, hostWidth * 0.31);
+  const safeTop = hasControls ? controlsRect.top + controlsRect.height : hostHeight * 0.58;
+  const available = hostHeight - bottom - safeTop - 16;
+  if (available < 88) return null;
+  const trayHeight = Math.min(205, Math.max(112, available));
+  return {
+    left,
+    top: hostHeight - bottom - trayHeight,
+    width,
+    height: trayHeight,
+  };
+}
+
+export function mountSourceTrayPlacement({
+  host,
+  element,
+  onRect = () => {},
+  Observer = globalThis.ResizeObserver,
+  win = globalThis.window,
+}) {
+  let lastTarget = null;
+  let disposed = false;
+
+  const measure = () => {
+    if (disposed || !host || !element) return;
+    const viewportHeight = win?.visualViewport?.height ?? win?.innerHeight;
+    const hostTop = host.getBoundingClientRect?.().top ?? 0;
+    const hostHeight = Number.isFinite(viewportHeight)
+      ? Math.min(host.clientHeight, Math.max(0, viewportHeight - hostTop))
+      : host.clientHeight;
+    const controlsRect = entryLayoutRect(host.querySelector?.('[data-source-controls]'), host);
+    const rect = fitSourceTrayRect({ hostWidth: host.clientWidth, hostHeight, controlsRect });
+    if (!rect) {
+      lastTarget = null;
+      element.style.visibility = 'hidden';
+      return;
+    }
+    if (lastTarget && ['left', 'top', 'width', 'height'].every((key) => Math.abs(lastTarget[key] - rect[key]) < 0.1)) {
+      return;
+    }
+    lastTarget = rect;
+    Object.assign(element.style, {
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      visibility: 'visible',
+      transformOrigin: '0 0',
+    });
+    onRect(rect);
+  };
+
+  measure();
+  const observer = Observer ? new Observer(measure) : null;
+  observer?.observe(host);
+  const controls = host?.querySelector?.('[data-source-controls]');
+  if (controls) observer?.observe(controls);
+  win?.addEventListener('resize', measure);
+  win?.addEventListener('scroll', measure, true);
+  win?.visualViewport?.addEventListener('resize', measure);
+
+  return () => {
+    disposed = true;
+    observer?.disconnect();
+    win?.removeEventListener('resize', measure);
+    win?.removeEventListener('scroll', measure, true);
+    win?.visualViewport?.removeEventListener('resize', measure);
+  };
+}
