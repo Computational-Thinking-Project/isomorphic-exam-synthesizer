@@ -25,7 +25,7 @@ const INITIAL_PROTOTYPE_METADATA = {
   grade: 12,
   semester: 1,
   academic_year: '2026-2027',
-  exam_date: '2026-12-15',
+  exam_date: '2026-11-12',
   duration_minutes: 90,
 };
 
@@ -352,6 +352,7 @@ export default function WorkspacePrototypePreview() {
   const { pathname } = useLocation();
   const [statScenario, setStatScenario] = useState('normal');
   const [adapterReady, setAdapterReady] = useState(false);
+  const activeProfileName = useAuthStore((state) => state.user?.name) || MOCK_PROTOTYPE_TEACHER.name;
   const prototypeMetadataRef = useRef({ ...INITIAL_PROTOTYPE_METADATA });
   const bankClient = useMemo(() => createPrototypeBankClient(), []);
   const profileMetadataClient = useMemo(() => ({
@@ -454,7 +455,7 @@ export default function WorkspacePrototypePreview() {
             </span>
             <NavLink
               to="/prototype/profile"
-              aria-label={`Hồ sơ ${MOCK_PROTOTYPE_TEACHER.name}`}
+              aria-label={`Hồ sơ ${activeProfileName}`}
               className={({ isActive }) =>
                 `inline-flex min-h-[40px] items-center gap-2 rounded-full border p-1 sm:pr-3 text-xs font-semibold transition-colors sm:text-sm ${
                   isActive
@@ -463,8 +464,8 @@ export default function WorkspacePrototypePreview() {
                 }`
               }
             >
-              <UserAvatar name={MOCK_PROTOTYPE_TEACHER.name} size="sm" />
-              <span className="hidden sm:inline">{MOCK_PROTOTYPE_TEACHER.name}</span>
+              <UserAvatar name={activeProfileName} size="sm" />
+              <span className="hidden sm:inline">{activeProfileName}</span>
             </NavLink>
           </div>
         </div>

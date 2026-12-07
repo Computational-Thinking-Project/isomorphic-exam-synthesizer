@@ -5,10 +5,16 @@ import { useAuthStore } from '../auth/authStore.js';
 import CreatableCombobox from './CreatableCombobox.jsx';
 import {
   ACADEMIC_YEAR_PRESETS,
-  EXAM_TYPE_PRESETS,
   addCustomOption,
   readCustomOptions,
 } from './k12ProfileCatalog.js';
+import {
+  getExamTypePresetsForSemester,
+  inferSemesterFromExamType,
+  isValidCalendarDate,
+  reconcileOnSemesterChange,
+  validateExamStructureAndSchedule,
+} from './examScheduleLogic.js';
 import {
   EDUCATION_LEVELS,
   findSchoolByName,
@@ -62,7 +68,13 @@ function mergeUniqueOptions(customList, presetList) {
   return merged;
 }
 
-export default function ExamMetadataForm({ client, accountId, sessionVersion, onSummaryChange }) {
+export default function ExamMetadataForm({
+  client,
+  accountId,
+  sessionVersion,
+  onSummaryChange,
+  onDirtyChange,
+}) {
   const [controller] = useState(() => createMetadataController({
     client,
     isCurrent: () => {
@@ -86,7 +98,9 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
   const [classTouched, setClassTouched] = useState(false);
   const [pendingNewSchool, setPendingNewSchool] = useState(null);
   const [hierarchyErrors, setHierarchyErrors] = useState({});
+  const [scheduleErrors, setScheduleErrors] = useState({});
   const [reconcileNotice, setReconcileNotice] = useState('');
+  const [scheduleNotice, setScheduleNotice] = useState('');
   const [submitAlert, setSubmitAlert] = useState('');
 
   const [customOptions, setCustomOptions] = useState(() => ({
@@ -148,6 +162,10 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
     });
   }, [state.draft.grade, localClass, state.draft.school, onSummaryChange]);
 
+  useEffect(() => {
+    onDirtyChange?.(Boolean(dirty));
+  }, [dirty, onDirtyChange]);
+
   const schoolOptions = useMemo(() => (
     Object.values(hierarchy.schools ?? {}).map((school) => ({
       value: school.name,
@@ -179,10 +197,15 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
     }));
   }, [activeSchool, hasSchool, hasValidGrade, state.draft.grade]);
 
-  const examTypeOptions = useMemo(
-    () => mergeUniqueOptions(customOptions.exam_type, EXAM_TYPE_PRESETS),
-    [customOptions.exam_type],
-  );
+  const examTypeOptions = useMemo(() => {
+    const sem = state.draft.semester.trim();
+    const compatibleCustom = customOptions.exam_type.filter((item) => {
+      if (sem !== '1' && sem !== '2') return true;
+      const inferred = inferSemesterFromExamType(item);
+      return !inferred || inferred === sem;
+    });
+    return mergeUniqueOptions(compatibleCustom, getExamTypePresetsForSemester(sem));
+  }, [customOptions.exam_type, state.draft.semester]);
 
   const academicYearOptions = useMemo(
     () => mergeUniqueOptions(customOptions.academic_year, ACADEMIC_YEAR_PRESETS),
@@ -429,6 +452,75 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
     setReconcileNotice('');
   }
 
+  function handleSemesterChange(nextSem) {
+    controller.edit('semester', nextSem);
+    setSubmitAlert('');
+
+    const trimmedSem = String(nextSem ?? '').trim();
+    const res = reconcileOnSemesterChange({
+      nextSemester: trimmedSem,
+      currentExamType: state.draft.exam_type,
+      currentExamDate: state.draft.exam_date,
+    });
+
+    if (res.updatedExamType) {
+      controller.edit('exam_type', res.examType);
+    }
+
+    setScheduleErrors((prev) => ({ ...prev, exam_type: undefined }));
+    setScheduleNotice(res.notice);
+  }
+
+  function handleAcademicYearChange(nextYear) {
+    controller.edit('academic_year', nextYear);
+    setSubmitAlert('');
+    setScheduleNotice('');
+  }
+
+  function validateCandidateExamType(candidateType) {
+    const sem = state.draft.semester.trim();
+    const inferred = inferSemesterFromExamType(candidateType);
+    if ((sem === '1' || sem === '2') && inferred && inferred !== sem) {
+      return `Loại bài kiểm tra "${candidateType}" không thuộc Học kỳ ${sem}.`;
+    }
+    return '';
+  }
+
+  function handleExamTypeChange(nextType) {
+    controller.edit('exam_type', nextType);
+    setSubmitAlert('');
+
+    const sem = state.draft.semester.trim();
+    const inferred = inferSemesterFromExamType(nextType);
+    if ((sem === '1' || sem === '2') && inferred && inferred !== sem) {
+      setScheduleErrors((prev) => ({
+        ...prev,
+        exam_type: `Loại bài kiểm tra "${nextType}" không khớp với Học kỳ ${sem}.`,
+      }));
+      setScheduleNotice('');
+      return;
+    }
+
+    setScheduleErrors((prev) => ({ ...prev, exam_type: undefined }));
+    setScheduleNotice('');
+  }
+
+  function handleExamDateChange(nextDate) {
+    controller.edit('exam_date', nextDate);
+    setSubmitAlert('');
+    setScheduleNotice('');
+
+    const trimmedDate = String(nextDate ?? '').trim();
+    if (trimmedDate && !isValidCalendarDate(trimmedDate)) {
+      setScheduleErrors((prev) => ({
+        ...prev,
+        exam_date: 'Nhập ngày hợp lệ theo định dạng năm-tháng-ngày.',
+      }));
+    } else {
+      setScheduleErrors((prev) => ({ ...prev, exam_date: undefined }));
+    }
+  }
+
   function handleSubmit(event) {
     event.preventDefault();
 
@@ -441,7 +533,7 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
       return;
     }
 
-    const validation = validateSchoolGradeClass({
+    const schoolValidation = validateSchoolGradeClass({
       schoolName: state.draft.school,
       gradeValue: state.draft.grade,
       className: localClass,
@@ -450,13 +542,21 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
       baselineSchool: state.baseline?.school,
     });
 
-    if (!validation.valid) {
-      setHierarchyErrors(validation.errors);
-      setSubmitAlert('Tổ hợp Trường – Khối – Lớp chưa hợp lệ. Vui lòng kiểm tra các mục được đánh dấu.');
+    const scheduleValidation = validateExamStructureAndSchedule({
+      semester: state.draft.semester,
+      examType: state.draft.exam_type,
+      examDate: state.draft.exam_date,
+    });
+
+    if (!schoolValidation.valid || !scheduleValidation.valid) {
+      setHierarchyErrors(schoolValidation.errors);
+      setScheduleErrors(scheduleValidation.errors);
+      setSubmitAlert('Thông tin học vụ hoặc lịch kiểm tra chưa hợp lệ. Vui lòng kiểm tra các mục được đánh dấu.');
       return;
     }
 
     setHierarchyErrors({});
+    setScheduleErrors({});
     setSubmitAlert('');
 
     if (localClass.trim() && trimmedSchool && state.draft.grade.trim()) {
@@ -479,6 +579,7 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
       fieldKey === 'duration_minutes' && legacyDuration ? 'metadata-duration-legacy' : '',
       state.errors[fieldKey] ? `metadata-${fieldKey}-error` : '',
       hierarchyErrors[fieldKey] ? `metadata-${fieldKey}-hierarchy-error` : '',
+      scheduleErrors[fieldKey] ? `metadata-${fieldKey}-schedule-error` : '',
     ].filter(Boolean).join(' ') || undefined;
   }
 
@@ -493,11 +594,17 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
   const schoolError = state.errors.school || hierarchyErrors.school || '';
   const gradeError = state.errors.grade || hierarchyErrors.grade || '';
   const classError = hierarchyErrors.local_class || '';
+  const examTypeError = state.errors.exam_type || scheduleErrors.exam_type || '';
+  const examDateError = state.errors.exam_date || scheduleErrors.exam_date || '';
+  const hasBlockingErrors = Boolean(
+    Object.values(hierarchyErrors).some(Boolean)
+    || Object.values(scheduleErrors).some(Boolean),
+  );
 
   return (
     <section aria-labelledby="settings-metadata-heading" className="ws-crop-marks pt-4">
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-12">
-        <div className="lg:sticky lg:top-24 lg:self-start">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-9">
+        <div className="xl:sticky xl:top-24 xl:self-start">
           <span aria-hidden="true" className="ws-chapter-numeral">01</span>
           <p className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
             Phần 1 · Thông tin trường học
@@ -547,7 +654,7 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
               <legend className="sr-only">Thông tin trường học và cấu hình đề mặc định</legend>
 
               {/* Cluster 1: Trường học -> Khối lớp -> Lớp học */}
-              <div>
+              <div id="profile-school" data-profile-section="true" className="scroll-mt-28">
                 <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
                     Thông tin trường học &amp; Lớp
@@ -559,8 +666,8 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
                   )}
                 </div>
 
-                <div className="space-y-4">
-                  <div>
+                <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
                     <CreatableCombobox
                       id="metadata-school"
                       name="school"
@@ -645,108 +752,164 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
                     <p
                       role="status"
                       data-testid="hierarchy-reconcile-notice"
-                      className="rounded-xl border border-[#c8832b]/35 bg-[#fff6e7] px-3.5 py-2 text-xs font-medium text-[#9a5b13]"
+                      className="sm:col-span-2 rounded-xl border border-[#c8832b]/35 bg-[#fff6e7] px-3.5 py-2 text-xs font-medium text-[#9a5b13]"
                     >
                       {reconcileNotice}
                     </p>
                   )}
 
-                  <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
-                    <div>
-                      <CreatableCombobox
-                        id="metadata-grade"
-                        name="grade"
-                        label={gradeMeta.label}
-                        value={state.draft.grade}
-                        onChange={handleGradeChange}
-                        onSelectOption={(entry) => handleGradeChange(entry.value)}
-                        onClear={() => handleGradeChange('')}
-                        options={gradeOptions}
-                        creatable={false}
-                        placeholder={
-                          !hasSchool
-                            ? 'Chọn Trường học trước…'
-                            : pendingNewSchool
-                              ? 'Xác nhận cấp học trường mới…'
-                              : 'Chọn khối phù hợp…'
-                        }
-                        disabled={busy || !hasSchool || Boolean(pendingNewSchool)}
-                        error={gradeError}
-                        ariaInvalid={Boolean(gradeError)}
-                        ariaDescribedBy={getFieldDescribedBy('grade')}
-                        inputType="number"
-                        inputAttributes={{ min: gradeMeta.min, max: gradeMeta.max, step: 1 }}
-                      />
-                      {state.errors.grade && (
-                        <p id="metadata-grade-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
-                          {state.errors.grade}
-                        </p>
-                      )}
-                      {hierarchyErrors.grade && (
-                        <p id="metadata-grade-hierarchy-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
-                          {hierarchyErrors.grade}
-                        </p>
-                      )}
-                    </div>
+                  <div>
+                    <CreatableCombobox
+                      id="metadata-grade"
+                      name="grade"
+                      label={gradeMeta.label}
+                      value={state.draft.grade}
+                      onChange={handleGradeChange}
+                      onSelectOption={(entry) => handleGradeChange(entry.value)}
+                      onClear={() => handleGradeChange('')}
+                      options={gradeOptions}
+                      creatable={false}
+                      placeholder={
+                        !hasSchool
+                          ? 'Chọn Trường học trước…'
+                          : pendingNewSchool
+                            ? 'Xác nhận cấp học trường mới…'
+                            : 'Chọn khối phù hợp…'
+                      }
+                      disabled={busy || !hasSchool || Boolean(pendingNewSchool)}
+                      error={gradeError}
+                      ariaInvalid={Boolean(gradeError)}
+                      ariaDescribedBy={getFieldDescribedBy('grade')}
+                      inputType="number"
+                      inputAttributes={{ min: gradeMeta.min, max: gradeMeta.max, step: 1 }}
+                    />
+                    {state.errors.grade && (
+                      <p id="metadata-grade-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                        {state.errors.grade}
+                      </p>
+                    )}
+                    {hierarchyErrors.grade && (
+                      <p id="metadata-grade-hierarchy-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                        {hierarchyErrors.grade}
+                      </p>
+                    )}
+                  </div>
 
-                    <div>
-                      <CreatableCombobox
-                        id="profile-local-class"
-                        name="local_class"
-                        label="Lớp học"
-                        badgeLabel="Lưu trình duyệt"
-                        value={localClass}
-                        onChange={handleLocalClassChange}
-                        onSelectOption={(entry) => handleLocalClassChange(entry.value)}
-                        onClear={() => handleLocalClassChange('')}
-                        options={classOptions}
-                        creatable
-                        validateCreate={validateCandidateClass}
-                        placeholder={
-                          !hasValidGrade
-                            ? 'Chọn Trường và Khối trước…'
-                            : `Chọn hoặc tạo lớp Khối ${state.draft.grade}…`
-                        }
-                        disabled={busy || !hasSchool || !hasValidGrade}
-                        error={classError}
-                        ariaInvalid={Boolean(classError)}
-                        onCreateOption={handleCreateLocalClass}
-                      />
-                      {classError && (
-                        <p id="profile-local-class-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
-                          {classError}
-                        </p>
-                      )}
-                    </div>
+                  <div>
+                    <CreatableCombobox
+                      id="profile-local-class"
+                      name="local_class"
+                      label="Lớp học"
+                      badgeLabel="Lưu trình duyệt"
+                      value={localClass}
+                      onChange={handleLocalClassChange}
+                      onSelectOption={(entry) => handleLocalClassChange(entry.value)}
+                      onClear={() => handleLocalClassChange('')}
+                      options={classOptions}
+                      creatable
+                      validateCreate={validateCandidateClass}
+                      placeholder={
+                        !hasValidGrade
+                          ? 'Chọn Trường và Khối trước…'
+                          : `Chọn hoặc tạo lớp Khối ${state.draft.grade}…`
+                      }
+                      disabled={busy || !hasSchool || !hasValidGrade}
+                      error={classError}
+                      ariaInvalid={Boolean(classError)}
+                      onCreateOption={handleCreateLocalClass}
+                    />
+                    {classError && (
+                      <p id="profile-local-class-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                        {classError}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
 
               {/* Cluster 2: Cấu trúc đề */}
-              <div className="border-t border-[#8c5828]/15 pt-6">
+              <div id="profile-exam-structure" data-profile-section="true" className="scroll-mt-28 border-t border-[#8c5828]/15 pt-6">
                 <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
                     Cấu trúc đề
                   </p>
                   <span className="text-xs text-[#5b5145]">
-                    Phân loại đề kiểm tra, năm học và học kỳ mặc định
+                    Học kỳ là gốc xác định loại bài kiểm tra phù hợp
                   </span>
                 </div>
 
-                <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
                   <div>
+                    <CreatableCombobox
+                      id="metadata-semester"
+                      name="semester"
+                      label={semesterMeta.label}
+                      value={state.draft.semester}
+                      onChange={handleSemesterChange}
+                      onSelectOption={(entry) => handleSemesterChange(entry.value)}
+                      onClear={() => handleSemesterChange('')}
+                      options={SEMESTER_OPTIONS}
+                      creatable={false}
+                      placeholder="Chọn học kỳ (1 hoặc 2)…"
+                      disabled={busy}
+                      error={state.errors.semester}
+                      ariaInvalid={Boolean(state.errors.semester)}
+                      ariaDescribedBy={getFieldDescribedBy('semester')}
+                      inputType="number"
+                      inputAttributes={{ min: semesterMeta.min, max: semesterMeta.max, step: 1 }}
+                    />
+                    {state.errors.semester && (
+                      <p id="metadata-semester-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                        {state.errors.semester}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <CreatableCombobox
+                      id="metadata-academic_year"
+                      name="academic_year"
+                      label={academicYearMeta.label}
+                      value={state.draft.academic_year}
+                      onChange={handleAcademicYearChange}
+                      onSelectOption={(entry) => handleAcademicYearChange(entry.value)}
+                      onClear={() => handleAcademicYearChange('')}
+                      options={academicYearOptions}
+                      creatable
+                      placeholder={academicYearMeta.placeholder || '2026-2027'}
+                      disabled={busy}
+                      error={state.errors.academic_year}
+                      ariaInvalid={Boolean(state.errors.academic_year)}
+                      ariaDescribedBy={getFieldDescribedBy('academic_year')}
+                      onCreateOption={(value) => handleCreateMetadataOption('academic_year', value)}
+                    />
+                    {state.errors.academic_year && (
+                      <p id="metadata-academic_year-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                        {state.errors.academic_year}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="sm:col-span-2">
                     <CreatableCombobox
                       id="metadata-exam_type"
                       name="exam_type"
                       label={examTypeMeta.label}
                       value={state.draft.exam_type}
-                      onChange={(next) => controller.edit('exam_type', next)}
+                      onChange={handleExamTypeChange}
+                      onSelectOption={(entry) => handleExamTypeChange(entry.value)}
+                      onClear={() => handleExamTypeChange('')}
                       options={examTypeOptions}
                       creatable
-                      placeholder="Chọn loại bài kiểm tra…"
+                      validateCreate={validateCandidateExamType}
+                      placeholder={
+                        state.draft.semester.trim()
+                          ? `Chọn loại đề thuộc Học kỳ ${state.draft.semester.trim()}…`
+                          : 'Chọn loại bài kiểm tra…'
+                      }
                       disabled={busy}
-                      error={state.errors.exam_type}
-                      ariaInvalid={Boolean(state.errors.exam_type)}
+                      error={examTypeError}
+                      ariaInvalid={Boolean(examTypeError)}
                       ariaDescribedBy={getFieldDescribedBy('exam_type')}
                       onCreateOption={(value) => handleCreateMetadataOption('exam_type', value)}
                     />
@@ -755,61 +918,17 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
                         {state.errors.exam_type}
                       </p>
                     )}
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
-                    <div>
-                      <CreatableCombobox
-                        id="metadata-academic_year"
-                        name="academic_year"
-                        label={academicYearMeta.label}
-                        value={state.draft.academic_year}
-                        onChange={(next) => controller.edit('academic_year', next)}
-                        options={academicYearOptions}
-                        creatable
-                        placeholder={academicYearMeta.placeholder || '2026-2027'}
-                        disabled={busy}
-                        error={state.errors.academic_year}
-                        ariaInvalid={Boolean(state.errors.academic_year)}
-                        ariaDescribedBy={getFieldDescribedBy('academic_year')}
-                        onCreateOption={(value) => handleCreateMetadataOption('academic_year', value)}
-                      />
-                      {state.errors.academic_year && (
-                        <p id="metadata-academic_year-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
-                          {state.errors.academic_year}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <CreatableCombobox
-                        id="metadata-semester"
-                        name="semester"
-                        label={semesterMeta.label}
-                        value={state.draft.semester}
-                        onChange={(next) => controller.edit('semester', next)}
-                        options={SEMESTER_OPTIONS}
-                        creatable={false}
-                        placeholder="Chọn học kỳ (1 hoặc 2)…"
-                        disabled={busy}
-                        error={state.errors.semester}
-                        ariaInvalid={Boolean(state.errors.semester)}
-                        ariaDescribedBy={getFieldDescribedBy('semester')}
-                        inputType="number"
-                        inputAttributes={{ min: semesterMeta.min, max: semesterMeta.max, step: 1 }}
-                      />
-                      {state.errors.semester && (
-                        <p id="metadata-semester-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
-                          {state.errors.semester}
-                        </p>
-                      )}
-                    </div>
+                    {scheduleErrors.exam_type && (
+                      <p id="metadata-exam_type-schedule-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                        {scheduleErrors.exam_type}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
 
               {/* Cluster 3: Lịch kiểm tra */}
-              <div className="border-t border-[#8c5828]/15 pt-6">
+              <div id="profile-exam-schedule" data-profile-section="true" className="scroll-mt-28 border-t border-[#8c5828]/15 pt-6">
                 <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
                     Lịch kiểm tra
@@ -818,6 +937,16 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
                     Ngày thi dự kiến và thời lượng làm bài mặc định
                   </span>
                 </div>
+
+                {scheduleNotice && (
+                  <p
+                    role="status"
+                    data-testid="schedule-reconcile-notice"
+                    className="mb-4 rounded-xl border border-[#c8832b]/35 bg-[#fff6e7] px-3.5 py-2 text-xs font-medium text-[#9a5b13]"
+                  >
+                    {scheduleNotice}
+                  </p>
+                )}
 
                 <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
                   <div className="min-w-0">
@@ -829,11 +958,11 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
                       name="exam_date"
                       type="date"
                       value={state.draft.exam_date}
-                      onChange={(event) => controller.edit('exam_date', event.target.value)}
-                      aria-invalid={Boolean(state.errors.exam_date)}
+                      onChange={(event) => handleExamDateChange(event.target.value)}
+                      aria-invalid={Boolean(examDateError)}
                       aria-describedby={getFieldDescribedBy('exam_date')}
                       className={`ws-input mt-2 block min-w-0 disabled:bg-[#efe8d9]/70 disabled:text-[#5b5145] ${
-                        state.errors.exam_date ? '!border-[#a32b32] !bg-[#fff8f8]' : ''
+                        examDateError ? '!border-[#a32b32] !bg-[#fff8f8]' : ''
                       }`}
                     />
                     <p id="metadata-exam_date-hint" className="mt-1.5 text-xs leading-relaxed text-[#5b5145]">
@@ -844,6 +973,11 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
                     {state.errors.exam_date && (
                       <p id="metadata-exam_date-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
                         {state.errors.exam_date}
+                      </p>
+                    )}
+                    {scheduleErrors.exam_date && (
+                      <p id="metadata-exam_date-schedule-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                        {scheduleErrors.exam_date}
                       </p>
                     )}
                   </div>
@@ -919,7 +1053,7 @@ export default function ExamMetadataForm({ client, accountId, sessionVersion, on
               )}
               <button
                 type="submit"
-                disabled={busy || (!dirty && !Object.keys(hierarchyErrors).length && !pendingNewSchool)}
+                disabled={busy || (!dirty && !hasBlockingErrors && !pendingNewSchool)}
                 className="ws-pill-btn ws-pill-btn--primary"
               >
                 {state.phase === 'saving' ? 'Đang lưu…' : 'Lưu thông tin đề mặc định'}
