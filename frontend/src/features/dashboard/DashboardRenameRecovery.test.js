@@ -42,6 +42,8 @@ for (const outcome of ['pending', 'lost']) test(`F03: search hide/show preserves
   const container = document.createElement('div');
   const root = createRoot(container);
   const button = (name) => container.querySelectorAll('button').find((item) => item.textContent === name);
+  const renameButton = () => container.querySelectorAll('button')
+    .find((item) => (item.getAttribute('aria-label') || '').startsWith('Đổi tên quản lý'));
   async function search(value) {
     await act(async () => props(container.querySelector('input[type="search"]')).onChange({ target: { value } }));
     await act(async () => new Promise((done) => setTimeout(done, 350)));
@@ -50,9 +52,10 @@ for (const outcome of ['pending', 'lost']) test(`F03: search hide/show preserves
     await act(async () => { root.render(React.createElement(React.StrictMode, null,
       React.createElement(MemoryRouter, null, React.createElement(DashboardRoute, { bankEnabled: true, drafts: true })))); await tick(); });
     await act(async () => { await tick(); });
-    assert.ok(button('Đổi tên'), container.textContent);
+    assert.equal(button('Đổi tên'), undefined, 'Không còn nút chữ Đổi tên');
+    assert.ok(renameButton(), 'Phải có nút icon bút đổi tên');
     const initialGets = gets;
-    await act(async () => button('Đổi tên').click());
+    await act(async () => renameButton().click());
     await act(async () => props(container.querySelector('form').querySelector('input')).onChange({ target: { value: 'Tên mới' } }));
     await act(async () => { void props(container.querySelector('form')).onSubmit({ preventDefault() {} }); await tick(); });
     if (outcome === 'lost') await act(async () => { release(); await tick(); });
@@ -60,20 +63,20 @@ for (const outcome of ['pending', 'lost']) test(`F03: search hide/show preserves
     assert.equal(container.querySelector('form'), null);
     if (outcome === 'lost') {
       await search('');
-      assert.ok(button('Đổi tên'), 'An explicit server read after settlement reconciles the rename');
+      assert.ok(renameButton(), 'An explicit server read after settlement reconciles the rename');
       assert.equal(writes, 1);
       return;
     }
     await search('');
     assert.notEqual(container.querySelector('form').querySelector('input').getAttribute('disabled'), null);
-    assert.equal(button('Đổi tên'), undefined);
+    assert.equal(renameButton(), undefined);
     await act(async () => props(container.querySelector('form')).onSubmit({ preventDefault() {} }));
     assert.equal(writes, 1);
     assert.equal(gets, initialGets + 1, 'Clearing search reads the server without replaying the write');
     if (outcome === 'pending') await act(async () => { release(); await tick(); });
     await act(async () => { button('Tải lại danh sách').click(); await tick(); });
     assert.equal(gets, initialGets + 2);
-    assert.ok(button('Đổi tên'));
+    assert.ok(renameButton());
     assert.equal(writes, 1);
   } finally { release(); await act(async () => root.unmount()); }
 });

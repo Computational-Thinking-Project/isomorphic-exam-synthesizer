@@ -33,11 +33,17 @@ export default function DashboardSessionCard({ session, onOpen, onClone, onDelet
   const label = session.status === 'blueprinted' ? labels[session.source_ready ? 'configured' : 'draft']
     : Object.hasOwn(labels, session.status) ? labels[session.status] : 'Chưa xác định';
   const date = session.updated_at;
+  const titleButton = <h2><button type="button" className="library-title" title={name || 'Đề chưa đặt tên'}
+    disabled={!onOpen || deleting || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>{name || 'Đề chưa đặt tên'}</button></h2>;
   return <article className="library-folio" data-status={session.status}>
     <div className="library-folio-copy">
-      <h2><button type="button" className="library-title" title={name || 'Đề chưa đặt tên'}
-        disabled={!onOpen || deleting || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>{name || 'Đề chưa đặt tên'}</button></h2>
-      {renameController && <fieldset disabled={deleting}><DraftNameEditor session={session} onRefresh={onRefresh} controller={renameController} /></fieldset>}
+      {renameController ? (
+        <fieldset disabled={deleting} className="library-rename-slot">
+          <DraftNameEditor session={session} onRefresh={onRefresh} controller={renameController}>
+            {titleButton}
+          </DraftNameEditor>
+        </fieldset>
+      ) : titleButton}
       <div className="library-metadata">
         <span className="library-status"><span aria-hidden="true" />{label}</span>
         <time dateTime={date}>{formatUpdatedAt(date)}</time>

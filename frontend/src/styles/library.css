@@ -139,6 +139,13 @@
 .library-folios { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .library-folio { border-radius: 18px; background: #fbf7ee; padding: clamp(18px,2.4vh,24px) 28px; box-shadow: 0 2px 8px #1d18130a,0 12px 32px -10px #af8e6826,inset 0 1px #fffffff2; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 94px; }
 .library-folio-copy { min-width: 0; flex: 1; }
+.library-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.library-title-row > h2 { min-width: 0; max-width: calc(100% - 36px); }
+.library-rename-slot { display: block; width: 100%; border: 0; padding: 0; margin: 0; min-width: 0; }
+.library-rename-trigger { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #6f685b; cursor: pointer; flex-shrink: 0; transition: background-color 140ms ease, color 140ms ease; }
+.library-rename-trigger:hover:not(:disabled) { background: #efe8d9; color: #304c9d; }
+.library-rename-trigger:focus-visible { outline: 2px solid #304c9d; outline-offset: 2px; }
+.library-rename-trigger:disabled { opacity: .5; cursor: not-allowed; }
 .library-route .library-folio h2 { font-size: 18px; line-height: 1.3; font-weight: 600; letter-spacing: -.006em; }
 .library-title { display: block; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; border: 0; background: transparent; text-align: left; color: #1d1813; padding: 0; }
 .library-title:hover { color: #304c9d; }
@@ -525,12 +532,18 @@
   .lbs-slot-incoming:hover .lbs-incoming-book { transform: none !important; filter: none; }
   .lbs-binder-slot:hover .lbs-binder--leaned { transform: rotateZ(-7deg) !important; filter: none; }
 }
-.library-draft-name { margin: .65rem 0; max-width: 32rem; display: flex; flex-wrap: wrap; gap: .5rem; }
-.library-draft-name label { width: 100%; font-size: .85rem; }
-.library-draft-name input { display: block; width: 100%; border: 1px solid #a99c88; padding: .5rem; border-radius: .4rem; background: #fffdf7; }
-.library-draft-name p { width: 100%; font-size: .8rem; overflow-wrap: anywhere; }
-.library-draft-name button { padding: .4rem .7rem; border: 1px solid #a99c88; border-radius: .4rem; }
-.library-draft-name :is(input,button):focus-visible { outline: 2px solid #304c9d; outline-offset: 3px; }
+.library-draft-name { margin: 0; width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.library-draft-name-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+.library-draft-name input { flex: 1; min-width: 0; height: 34px; border: 1px solid rgba(170, 102, 39, .45); padding: 4px 10px; border-radius: 10px; background: #fbf7ee; font-size: 16px; font-weight: 600; color: #1d1813; outline: none; }
+.library-draft-name input:focus { border-color: #304c9d; }
+.library-draft-save { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: #304c9d; color: #fbf7ee; cursor: pointer; }
+.library-draft-save:hover:not(:disabled) { background: #263f86; }
+.library-draft-cancel { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: #efe8d9; color: #48443b; cursor: pointer; }
+.library-draft-cancel:hover:not(:disabled) { background: #e5dccb; }
+.library-draft-reread { height: 34px; padding: 0 12px; border: 1px solid #a99c88; border-radius: 10px; background: #fbf7ee; color: #1d1813; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.library-draft-error { margin: 0; font-size: 12px; color: #a12c24; overflow-wrap: anywhere; }
+.library-draft-name :is(input,button):disabled { opacity: .55; cursor: not-allowed; }
+.library-draft-name :is(input,button):focus-visible { outline: 2px solid #304c9d; outline-offset: 2px; }
 
 @media (max-width: 767px) {
   .library-layout { display: flex; flex-direction: column; }
