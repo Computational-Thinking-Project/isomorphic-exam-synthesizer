@@ -1,0 +1,15 @@
+{
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": [
+      "/assets/*",
+      "/*.{js,mjs,css,map,png,jpg,jpeg,webp,svg,ico,woff,woff2,ttf,eot,wasm,json,pdf,txt}"
+    ]
+  },
+  "mimeTypes": {
+    ".mjs": "application/javascript",
+    ".wasm": "application/wasm",
+    ".webp": "image/webp",
+    ".woff2": "font/woff2"
+  }
+}

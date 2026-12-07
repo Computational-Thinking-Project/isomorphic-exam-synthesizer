@@ -3,9 +3,10 @@ import { getSupabase } from './supabase.js';
 import { refreshSessionOnce } from './authRefresh.js';
 import { useAuthStore } from '../features/auth/authStore.js';
 import { classifyAuthError } from './authErrors.js';
+import { API_BASE_URL } from './apiBaseUrl.js';
 
 export const api = axios.create({
-    baseURL: '/api',
+    baseURL: API_BASE_URL,
     timeout: 15000,
     allowAbsoluteUrls: false,
 });

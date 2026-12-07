@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { requestEventTicket } from '../services/stage2Service.js';
+import { API_BASE_URL } from '../services/apiBaseUrl.js';
 
 /**
  * Custom Hook quản lý kết nối Server-Sent Events (SSE) cho tiến trình sinh đề bất đồng bộ.
@@ -374,7 +375,7 @@ export function useSSE(sessionId, {
       return;
     }
 
-    let url = `/api/sessions/${encodeURIComponent(sessionId)}/events?ticket=${encodeURIComponent(ticket)}`;
+    let url = `${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}/events?ticket=${encodeURIComponent(ticket)}`;
     if (lastEventIdRef.current !== null && lastEventIdRef.current !== undefined) {
       url += `&last_event_id=${encodeURIComponent(lastEventIdRef.current)}`;
     }
