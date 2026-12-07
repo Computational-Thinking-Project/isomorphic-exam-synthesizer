@@ -95,6 +95,29 @@ Khi review các PR frontend mới hoặc mở rộng màn hình sau S04, FE deve
 3. **Đúng phân loại `elapsed time` và không đòi hỏi tự tắt:** Không gắn nút đóng `×` thủ công; tuân thủ bảng `TOAST_DURATIONS_MS` (`loading` không tự tắt, `success` `3500 ms`, `info` `4500 ms`, `warning` `6000 ms`, `error` `7000 ms`, có `actions` `10000 ms`), truyền `resetKey` nếu toast tái sử dụng cùng slot khi nội dung đổi.
 4. **Tạm dừng, dọn timer và A11y:** Phải tạm dừng khi `hover` / `focus-within`, dọn timer khi unmount, giữ `role="alert"` / `role="status"`, `aria-describedby` và hỗ trợ `prefers-reduced-motion: reduce`.
 5. **Nút CTA Cobalt chuẩn S00:** Dùng pill `999px`, `Plus Jakarta Sans` weight `600` (sentence case), màu `#304c9d` / hover `#263f86`, nhấc `-1px` + icon mũi tên đi tiếp trượt phải `4px`, focus ring `#304c9d` (`offset: 5px`), guard `:disabled` và `prefers-reduced-motion: reduce`.
+6. **Skeleton Loader cho màn tải dữ liệu (không chặn bằng spinner toàn màn):** Màn hình đang tải dữ liệu lần đầu hoặc F5 phải dùng `AtelierSkeleton` (`SkeletonBlock` / `SkeletonText` / `SkeletonRegion`, nền giấy ấm `#ece4d3`, anti-flash `120ms`, `prefers-reduced-motion: reduce`, `aria-busy="true"` + `aria-hidden="true"` trên khối trang trí). Không thay spinner trong nút mutation hay tiến trình AI/upload (`S05`, `BlueprintStatusCard`); khi đụng vào màn thuộc Giai đoạn 2–3 thì phải rà và thay spinner toàn màn bằng skeleton khớp bố cục.
+
+## Quy luật Skeleton Loader chuẩn Paper Atelier (và Heads-up Giai đoạn 2–3)
+
+Thay vì khóa cả màn hình bằng icon quay `Loader2` / `RefreshCw` giữa trang gây nhảy bố cục khi dữ liệu về, dùng thống nhất bộ primitive [AtelierSkeleton.jsx](../../../frontend/src/components/AtelierSkeleton.jsx), stylesheet [skeleton.css](../../../frontend/src/styles/skeleton.css) và test [AtelierSkeleton.test.js](../../../frontend/src/components/AtelierSkeleton.test.js):
+
+- **Bề mặt và chuyển động giấy ấm:** Nền khối `#ece4d3`, dải shimmer `1.5s` theo tông `#fbf7ee`, kèm fade-in trễ `120ms` (`atelierSkeletonReveal`) để phản hồi dưới `120ms` không bị chớp tắt. Khi `@media (prefers-reduced-motion: reduce)`, tắt toàn bộ animation và giữ khối tĩnh dịu mắt.
+- **Khớp hình học và khả năng tiếp cận:** Bo góc skeleton khớp với thẻ thật; mỗi cụm bọc bằng `<SkeletonRegion label="...">` (`role="status"`, `aria-busy="true"`, chữ trạng thái ẩn `.atelier-sr-only`) và gắn `aria-hidden="true"` cho mọi khối trang trí.
+- **Phân tách phạm vi Skeleton vs Spinner:**
+  - **Dùng Skeleton:** màn đọc dữ liệu (danh sách bộ đề, chi tiết phiên S03, ma trận cấu hình S04, đối chiếu S06, xem trước S07, xuất tệp, ngân hàng đề, thống kê, cài đặt, auth guard).
+  - **Giữ Spinner / Progress / Motion:** nút đang ghi dữ liệu (`Tạo bộ đề`, `Lưu`, `Nhân bản`, `Xóa`, OAuth) để khóa double-submit; tiến trình AI S05 (`Stage2ProgressPage`), phân tích blueprint (`BlueprintStatusCard`) và tải tệp có `%` (`Stage1SourcePanel`).
+
+### Lộ trình triển khai & Heads-up cho FE Dev
+
+| Giai đoạn | Trạng thái | Màn hình / File đích | Yêu cầu bố cục skeleton (Heads-up) |
+|---|---|---|---|
+| **Giai đoạn 1** | Đã triển khai | Nền tảng ([AtelierSkeleton.jsx](../../../frontend/src/components/AtelierSkeleton.jsx)) + **S02** (`DashboardPage.jsx`), **S03** (`Stage1Route.jsx`), **S04** (`Stage2ConfigPage.jsx`) | 4 thẻ folio S02; tiêu đề + pill + panel tab/dropzone S03; double-bezel `.s04-tray` + 4 pill chọn mã đề S04 |
+| **Giai đoạn 2** | **Chưa làm (Heads-up)** | **S06** ([Stage3ReviewPage.jsx](../../../frontend/src/features/stage3-review/Stage3ReviewPage.jsx)) | Mô phỏng thanh chọn mã đề, dải số câu hỏi và **hai mặt giấy đối chiếu song song**; giữ `aria-busy="true"` trong lúc chờ chi tiết câu |
+| **Giai đoạn 2** | **Chưa làm (Heads-up)** | **S07** ([Stage3PreviewPage.jsx](../../../frontend/src/features/stage3-preview/Stage3PreviewPage.jsx)) | Mô phỏng thanh điều khiển phía trên và khung tờ đề A4 bên dưới thay cho spinner giữa màn |
+| **Giai đoạn 2** | **Chưa làm (Heads-up)** | **Xuất PDF** ([SessionExportPage.jsx](../../../frontend/src/features/export/SessionExportPage.jsx), [ExportFiles.jsx](../../../frontend/src/features/export/ExportFiles.jsx)) | Mô phỏng thẻ tóm tắt phiên và 3–4 hàng tệp PDF tải xuống; giữ nguyên nút spin khi đang nhấn tải hoặc đóng gói |
+| **Giai đoạn 3** | **Chưa làm (Heads-up)** | **Ngân hàng đề** ([BankPage.jsx](../../../frontend/src/features/bank/BankPage.jsx)), **Thống kê** ([StatisticsPage.jsx](../../../frontend/src/features/statistics/StatisticsPage.jsx)), **Cài đặt** (`ExamMetadataForm.jsx`), **Auth Guard** ([ProtectedRoute.jsx](../../../frontend/src/features/auth/ProtectedRoute.jsx)) | Grid/bảng ngân hàng đề + chi tiết đề gốc/biến thể ở Bank; các ô KPI + biểu đồ ở Thống kê; form 2 cột ở Cài đặt; khung app shell nhẹ khi `checking` phiên đăng nhập |
+
+> **Lưu ý cho FE dev khi mở rộng Giai đoạn 2–3:** Kiểm tra trước toàn bộ unit test hiện hành tìm chữ `Đang tải…` / `role="status"` / `aria-busy` ở file đích (như `Stage3Review.test.js`, `Stage3PreviewPage.test.js`, `SessionExportPage.test.js`) trước khi thay spinner, bảo toàn label ẩn qua `<SkeletonRegion label="...">` và tránh dùng `.className` trong test chạy trên `domHarness.js`.
 
 ## Cách bắt đầu
 
