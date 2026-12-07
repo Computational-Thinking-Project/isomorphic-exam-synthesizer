@@ -22,7 +22,6 @@
 .stage3-review-workspace .text-highlight { color: var(--highlight); }
 .stage3-review-workspace .bg-surface { background-color: var(--surface); }
 .stage3-session-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 64px; margin-bottom: 20px; }
-.stage3-session-header > .stage3-brand { width: 180px; flex: 0 0 180px; }
 .stage3-library-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; min-height: 46px; border-radius: 999px; background: var(--stage3-brown); color: #fff; font-size: 13.5px; font-weight: 500; white-space: nowrap; box-shadow: 0 4px 14px #1d181329; }
 .stage3-library-pill:hover { background: #77491f; }
 .stage3-flow-stepper { display: flex; align-items: center; gap: 12px; list-style: none; margin: 0; padding: 0; font-size: 13px; font-weight: 500; color: #6f685b; }
@@ -144,7 +143,6 @@
 @media (max-width: 1120px) {
   .stage3-shell { padding-inline: 24px; }
   .stage3-session-header { flex-wrap: wrap; gap: 12px; }
-  .stage3-session-header > .stage3-brand { width: 140px; flex-basis: 140px; }
   .stage3-flow-stepper { gap: 8px; font-size: 11px; }
   .stage3-flow-stepper li + li::before { width: 12px; margin-right: 0; }
   .stage3-step-pill { padding: 4px 10px; font-size: 11px; }
@@ -156,7 +154,6 @@
   .stage3-comparison { grid-template-columns: minmax(0,1fr); }
   .stage3-shell > .stage3-comparison { height: auto; max-height: none; flex: 0 0 auto; }
   .stage3-paper-card,.stage3-mirror-pose { height: 460px; transform: none; }
-  .stage3-session-header > .stage3-brand { display: none; }
   .stage3-flow-stepper { flex-wrap: wrap; }
   .stage3-inspection-columns { grid-template-columns: minmax(0,1fr); }
   .stage3-inspection-body,.stage3-inspection-header,.stage3-inspection-actions { padding: 16px; }

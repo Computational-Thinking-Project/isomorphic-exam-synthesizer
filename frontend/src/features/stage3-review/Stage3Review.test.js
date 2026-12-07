@@ -3665,6 +3665,12 @@ test('S06 hiển thị thanh tiến độ đồng bộ với Stage 1 và Stage 2
   const harness = renderStage3Page(snapshot.session_id, { loadSession: async () => snapshot });
   try {
     await harness.render();
+    const header = harness.container.querySelector('.stage3-session-header');
+    assert.ok(header);
+    assert.equal(header.tagName.toLowerCase(), 'header');
+    assert.equal(header.querySelector('.stage3-brand'), null);
+    assert.equal(header.querySelector('[aria-label="EXAM MIRROR"]'), null);
+    assert.doesNotMatch(header.textContent, /EXAM MIRROR/i);
     const stepper = harness.container.querySelector('.exam-flow-stepper');
     assert.ok(stepper);
     assert.equal(stepper.tagName.toLowerCase(), 'ol');
