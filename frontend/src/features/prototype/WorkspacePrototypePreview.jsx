@@ -1,12 +1,54 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import { api } from '../../services/api.js';
 import { normalStatisticsFixture, emptyStatisticsFixture } from '../../../dev-mocks/statistics.js';
+import { useAuthStore } from '../auth/authStore.js';
+import UserAvatar from '../auth/UserAvatar.jsx';
 import BankPage from '../bank/BankPage.jsx';
 import GradingIndexPage from '../grading/GradingIndexPage.jsx';
 import StatisticsPage from '../statistics/StatisticsPage.jsx';
 import HelpPage from '../help/HelpPage.jsx';
+import SettingsPage from '../settings/SettingsPage.jsx';
+
+const MOCK_PROTOTYPE_TEACHER = {
+  id: 'proto-teacher-01',
+  name: 'Cô Nguyễn Minh Anh',
+  email: 'minhanh.toan@thptlehongphong.edu.vn',
+  created_at: '2026-09-05T08:00:00Z',
+};
+
+const INITIAL_PROTOTYPE_METADATA = {
+  school: 'THPT Chuyên Lê Hồng Phong',
+  subject: null,
+  exam_type: 'Giữa học kỳ I',
+  grade: 12,
+  semester: 1,
+  academic_year: '2026-2027',
+  exam_date: '2026-12-15',
+  duration_minutes: 90,
+};
+
+function PrototypeProfileRoute({ metadataClient }) {
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    const previousAuth = useAuthStore.getState();
+    useAuthStore.setState({
+      status: 'authenticated',
+      user: MOCK_PROTOTYPE_TEACHER,
+      session: { user: { id: MOCK_PROTOTYPE_TEACHER.id, user_metadata: {} } },
+      sessionVersion: (previousAuth.sessionVersion ?? 0) + 1,
+    });
+    setAuthReady(true);
+
+    return () => {
+      useAuthStore.setState(previousAuth);
+    };
+  }, []);
+
+  return authReady ? <SettingsPage metadataClient={metadataClient} /> : null;
+}
 
 const PROTOTYPE_TABS = [
   { to: '/prototype/bank', label: 'Ngân hàng đề' },
@@ -310,7 +352,17 @@ export default function WorkspacePrototypePreview() {
   const { pathname } = useLocation();
   const [statScenario, setStatScenario] = useState('normal');
   const [adapterReady, setAdapterReady] = useState(false);
+  const prototypeMetadataRef = useRef({ ...INITIAL_PROTOTYPE_METADATA });
   const bankClient = useMemo(() => createPrototypeBankClient(), []);
+  const profileMetadataClient = useMemo(() => ({
+    async load() {
+      return { ...prototypeMetadataRef.current };
+    },
+    async save(patch) {
+      prototypeMetadataRef.current = { ...prototypeMetadataRef.current, ...patch };
+      return { ...prototypeMetadataRef.current };
+    },
+  }), []);
 
   useEffect(() => {
     const originalAdapter = api.defaults.adapter;
@@ -400,6 +452,20 @@ export default function WorkspacePrototypePreview() {
             <span className="hidden rounded-full border border-[#e6ad5c]/35 bg-white/5 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#e6ad5c] xl:inline-flex">
               UI Prototype Mode
             </span>
+            <NavLink
+              to="/prototype/profile"
+              aria-label={`Hồ sơ ${MOCK_PROTOTYPE_TEACHER.name}`}
+              className={({ isActive }) =>
+                `inline-flex min-h-[40px] items-center gap-2 rounded-full border p-1 sm:pr-3 text-xs font-semibold transition-colors sm:text-sm ${
+                  isActive
+                    ? 'border-[#e6ad5c] bg-[#e6ad5c] text-[#1d1813] shadow-sm'
+                    : 'border-[#e6ad5c]/35 bg-white/5 text-[#fbf7ee] hover:bg-white/15'
+                }`
+              }
+            >
+              <UserAvatar name={MOCK_PROTOTYPE_TEACHER.name} size="sm" />
+              <span className="hidden sm:inline">{MOCK_PROTOTYPE_TEACHER.name}</span>
+            </NavLink>
           </div>
         </div>
       </header>
@@ -432,6 +498,7 @@ export default function WorkspacePrototypePreview() {
             <Route path="grading" element={<GradingIndexPage bankEnabled />} />
             <Route path="statistics" element={<StatisticsPage key={statScenario} />} />
             <Route path="help" element={<HelpPage insideShell />} />
+            <Route path="profile" element={<PrototypeProfileRoute metadataClient={profileMetadataClient} />} />
             <Route path="*" element={<Navigate to="/prototype/bank" replace />} />
           </Routes>
         )}
