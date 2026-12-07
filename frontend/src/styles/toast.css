@@ -15,6 +15,7 @@
 .atelier-toast {
   pointer-events: auto;
   position: relative;
+  overflow: hidden;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -146,36 +147,63 @@
   background: #f8e5e0;
 }
 
-.atelier-toast-dismiss {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  margin: -2px -4px 0 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  opacity: 0.72;
-  cursor: pointer;
-  transition: background-color 140ms ease, opacity 140ms ease;
-}
-
-.atelier-toast-dismiss:hover {
-  background: #efe8d9;
-  opacity: 1;
-}
-
-.atelier-toast-action:focus-visible,
-.atelier-toast-dismiss:focus-visible {
+.atelier-toast-action:focus-visible {
   outline: 2px solid #304c9d;
   outline-offset: 2px;
 }
 
+.atelier-toast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: #304c9d;
+  opacity: 0.55;
+  transform-origin: left center;
+  pointer-events: none;
+  animation: atelierToastCountdown var(--toast-duration, 4500ms) linear forwards;
+}
+
+.atelier-toast--success .atelier-toast-progress {
+  background: #2a5e4b;
+}
+
+.atelier-toast--warning .atelier-toast-progress {
+  background: #aa6627;
+}
+
+.atelier-toast--error .atelier-toast-progress {
+  background: #b43c2e;
+}
+
+.atelier-toast-progress.is-paused {
+  animation-play-state: paused;
+}
+
+.atelier-toast.is-exiting {
+  animation: atelierToastOut 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
 .atelier-toast-spin {
   animation: atelierToastSpin 1s linear infinite;
+}
+
+@keyframes atelierToastCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes atelierToastOut {
+  to {
+    opacity: 0;
+    transform: translate3d(18px, -2px, 0) scale(0.98);
+  }
 }
 
 @keyframes atelierToastSpin {
@@ -196,7 +224,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .atelier-toast {
+  .atelier-toast,
+  .atelier-toast.is-exiting {
     animation: none;
   }
 

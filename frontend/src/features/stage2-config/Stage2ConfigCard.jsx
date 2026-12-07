@@ -345,7 +345,7 @@ export default function Stage2ConfigCard({
 
       <AtelierToastStack>
         {displayError && (
-          <AtelierToast tone="error" role="alert" title="Không thể bắt đầu sinh mã đề">
+          <AtelierToast tone="error" role="alert" title="Không thể bắt đầu sinh mã đề" resetKey={displayError}>
             <p>{displayError}</p>
           </AtelierToast>
         )}

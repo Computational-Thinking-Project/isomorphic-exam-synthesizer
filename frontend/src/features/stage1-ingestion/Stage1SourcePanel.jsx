@@ -565,7 +565,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
       <AtelierToastStack>
         {(statusText || state.upload) && (
-          <AtelierToast tone={busy ? 'loading' : 'success'}>
+          <AtelierToast tone={busy ? 'loading' : 'success'} resetKey={statusText}>
             <p>{statusText}</p>
             {state.upload && (
               <progress
@@ -582,6 +582,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
             id={`${inputId}-error`}
             tone="error"
             role="alert"
+            resetKey={state.error}
             ariaHidden={dialogOpen || undefined}
           >
             <p>{state.error}</p>

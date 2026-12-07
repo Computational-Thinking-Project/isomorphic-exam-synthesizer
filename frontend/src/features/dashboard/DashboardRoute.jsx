@@ -471,7 +471,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
       }} />
     <AtelierToastStack>
       {notice && (
-        <AtelierToast tone="success" onDismiss={() => setNotice('')}>
+        <AtelierToast tone="success" resetKey={notice} onDismiss={() => setNotice('')}>
           <p>{notice}</p>
         </AtelierToast>
       )}
