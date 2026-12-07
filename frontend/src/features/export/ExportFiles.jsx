@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { listExportFiles, downloadExportFile } from '../../services/exportService.js';
+import { useAuthStore } from '../auth/authStore.js';
+import {
+  readDefaultOutputFormat,
+  SYSTEM_DEFAULT_OUTPUT_FORMAT,
+} from '../settings/defaultOutputFormatPreference.js';
 
 export default function ExportFiles({ sessionId, packagingKey = null, isCurrent, checkPackage }) {
-  const [format, setFormat] = useState('pdf');
+  const userId = useAuthStore((state) => state.user?.id || state.session?.user?.id);
+  const [format, setFormat] = useState(
+    () => readDefaultOutputFormat(userId) ?? SYSTEM_DEFAULT_OUTPUT_FORMAT,
+  );
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(null);
