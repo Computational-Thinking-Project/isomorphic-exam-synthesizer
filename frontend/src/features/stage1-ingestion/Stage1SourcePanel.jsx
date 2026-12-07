@@ -33,6 +33,10 @@ const primaryButtonClass =
   'inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-5 py-2.5 text-sm font-semibold text-white ' +
   'disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
 
+const retryButtonClass =
+  'inline-flex items-center justify-center gap-1.5 rounded-full border border-[#b43c2e]/35 bg-[#b43c2e] px-4 py-2 text-sm font-semibold text-white ' +
+  'hover:bg-[#993024] disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
+
 function fileExtensionBadge(filename) {
   if (typeof filename !== 'string') return 'FILE';
   const dot = filename.lastIndexOf('.');
@@ -118,8 +122,16 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
   const nearCharLimit = charCount > Math.floor(MAX_INGEST_TEXT_LENGTH * 0.9);
   const overCharLimit = charCount > MAX_INGEST_TEXT_LENGTH;
   const missingRevision = !readOnly && questionCount > 0 && !isSourceUuid(state.detail.source_revision);
-  const shouldShowReload = !readOnly || state.uncertain || state.requiresReload
-    || state.unavailable || state.confirmationPending || state.error || missingRevision;
+  const shouldShowReload = Boolean(
+    state.uncertain
+    || state.requiresReload
+    || state.unavailable
+    || state.confirmationPending
+    || state.error
+    || state.confirmationError
+    || state.pdfPending
+    || missingRevision
+  );
 
   const statusText = state.phase === 'submitting' ? state.upload
     ? state.upload.complete ? (isPdfIngestFile(state.file) ? 'Đã tải tệp lên. Đang đọc PDF…' : 'Đã tải tệp lên. Đang xử lý nguồn…')
@@ -383,12 +395,18 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   {shouldShowReload && (
                     <button
                       type="button"
-                      className={buttonClass}
+                      className={retryButtonClass}
                       disabled={busy}
                       onClick={() => void controller.reload()}
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{state.pdfPending ? 'Đối soát lượt nạp PDF' : state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
+                      <span>
+                        {state.pdfPending
+                          ? 'Đối soát lượt nạp PDF'
+                          : state.confirmationPending
+                            ? 'Đọc lại trạng thái phiên'
+                            : 'Thử lại'}
+                      </span>
                     </button>
                   )}
 
@@ -410,12 +428,18 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className={buttonClass}
+                  className={retryButtonClass}
                   disabled={busy}
                   onClick={() => void controller.reload()}
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{state.pdfPending ? 'Đối soát lượt nạp PDF' : state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
+                  <span>
+                    {state.pdfPending
+                      ? 'Đối soát lượt nạp PDF'
+                      : state.confirmationPending
+                        ? 'Đọc lại trạng thái phiên'
+                        : 'Thử lại'}
+                  </span>
                 </button>
               </div>
             )}
