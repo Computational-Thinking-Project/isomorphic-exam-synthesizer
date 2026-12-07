@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import ExamFlowStepper from '../../components/ExamFlowStepper.jsx';
 import S04ConfirmDialog from './S04ConfirmDialog.jsx';
 import S04FolioDeskPreview from './S04FolioDeskPreview.jsx';
@@ -196,15 +197,6 @@ export default function Stage2ConfigCard({
               </div>
             )}
 
-            {displayError && (
-              <div className="s04-notice is-error" role="alert">
-                <div>
-                  <p className="m-0 font-semibold">Không thể bắt đầu sinh mã đề</p>
-                  <p className="mt-1 mb-0">{displayError}</p>
-                </div>
-              </div>
-            )}
-
             <fieldset
               className="s04-mode-fieldset"
               disabled={!isBlueprintReady || locked}
@@ -350,6 +342,14 @@ export default function Stage2ConfigCard({
         </div>
         </div>
       </div>
+
+      <AtelierToastStack>
+        {displayError && (
+          <AtelierToast tone="error" role="alert" title="Không thể bắt đầu sinh mã đề">
+            <p>{displayError}</p>
+          </AtelierToast>
+        )}
+      </AtelierToastStack>
 
       {confirmOpen && (
         <S04ConfirmDialog

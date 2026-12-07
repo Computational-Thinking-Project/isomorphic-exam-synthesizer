@@ -12,6 +12,7 @@ import { ENTRY_EASE, ENTRY_LOGO_MS } from './entryPaperTiming.js';
 import EntryCtaBridge from './EntryCtaBridge.jsx';
 import EntryExitStory from './EntryExitStory.jsx';
 import BrandLogoSvg from '../../components/vector/BrandLogoSvg.jsx';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import EntryPaperArtwork from './artwork/EntryPaperArtwork.jsx';
 import LibraryPaperLayer from '../paper-motion/LibraryPaperLayer.jsx';
 import SourcePaperLayer from '../paper-motion/SourcePaperLayer.jsx';
@@ -473,9 +474,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
                 </button>
               </div>
             )}
-            {mode === 'hero' && !restoring && authenticated && signOutStatus === 'error' && (
-              <p role="alert" className="entry-header-error">{signOutError || 'Không thể đăng xuất. Vui lòng thử lại.'}</p>
-            )}
             {mode === 'login' && (
               <Link
                 to="/"
@@ -489,6 +487,13 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           </div>
         </header>
       )}
+      <AtelierToastStack>
+        {mode === 'hero' && !restoring && authenticated && signOutStatus === 'error' && (
+          <AtelierToast tone="error" role="alert">
+            <p>{signOutError || 'Không thể đăng xuất. Vui lòng thử lại.'}</p>
+          </AtelierToast>
+        )}
+      </AtelierToastStack>
       {showEntryPaper && (
         <EntryPaperArtwork
           ref={paperRef}

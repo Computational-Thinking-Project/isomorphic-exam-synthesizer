@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { BANK_ROUTE, GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
 import { getSupabase } from '../../services/supabase.js';
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
@@ -330,8 +331,14 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
           </button>
         </div>
       </div>
-      {signOut === 'error' && <p role="alert" className="w-full border-t border-white/10 px-4 py-2 text-sm text-[#fda4af] sm:px-6 lg:px-10">Không thể đăng xuất. Vui lòng thử lại.</p>}
     </header>
+    <AtelierToastStack>
+      {signOut === 'error' && (
+        <AtelierToast tone="error" role="alert">
+          <p>Không thể đăng xuất. Vui lòng thử lại.</p>
+        </AtelierToast>
+      )}
+    </AtelierToastStack>
     <div inert={isSigningOut ? "" : undefined} aria-busy={isSigningOut} className="application-shell-body">
       <Outlet context={outletContext} />
     </div>

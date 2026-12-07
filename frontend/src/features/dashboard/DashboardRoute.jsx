@@ -14,7 +14,8 @@ import { cloneSessionForDashboard } from './cloneSessionForDashboard.js';
 import { createSessionEntryController } from '../stage1-ingestion/sessionEntry.js';
 import { isSourceRoutePath } from '../entry/sourceArrivalIntent.js';
 import '../../styles/library.css';
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 
 const DEFAULT_DRAFT_METADATA = { title: 'Bộ đề mới', subject: 'Toán', grade: 12 };
 const deleteConflicts = {
@@ -467,31 +468,65 @@ function DashboardContent({ accountKey, bankEnabled }) {
       onClone={(selected) => {
         if (isSignOutPending() || signingOutRef.current || isSigningOut || !isPageReady || deleteRequest.current || deletion?.session.id === selected.id) return;
         handleCancelOpen(); setNotice(''); setCloningSession(selected);
-      }}>
-      {notice && <p role="status" className="library-notice">{notice}</p>}
-      {creating && <div className="library-notice library-opening">
-        <Loader2 size={16} aria-hidden="true" /><p role="status">Đang khởi tạo phiên mới…</p>
-        <button type="button" onClick={handleCancelCreate}>Hủy</button>
-      </div>}
-      {createCancelled && <div className="library-notice library-opening">
-        <p role="status">Đã dừng chờ khởi tạo phiên mới. Hãy tải lại danh sách để kiểm tra trước khi tạo lại.</p>
-        <button type="button" onClick={handleCheckSessions}>Tải lại danh sách</button>
-      </div>}
-      {creation.phase === 'error' && creation.error && <div className="library-notice library-error library-opening">
-        <p role="alert">{creation.error}</p>
-        <button type="button" onClick={handleCheckSessions}>Tải lại danh sách</button>
-      </div>}
-      {opening.phase === 'loading' && <div className="library-notice library-opening">
-        <Loader2 size={16} aria-hidden="true" /><p role="status">Đang mở phiên…</p>
-        <button type="button" onClick={handleCancelOpen}>Hủy mở phiên</button>
-      </div>}
-      {opening.notice && <div role="alert" className="library-notice">
-        <p>{opening.notice}</p>
-        <button type="button" onClick={handleCheckSessions}>Tải lại danh sách</button>
-      </div>}
-      {opening.error && <div className="library-notice library-error"><p role="alert">{opening.error}</p>
-        <button type="button" onClick={() => handleOpen({ id: opening.sessionId, status: 'draft' }, openEventRef.current)}>Thử mở lại</button></div>}
-    </DashboardPage>
+      }} />
+    <AtelierToastStack>
+      {notice && (
+        <AtelierToast tone="success" onDismiss={() => setNotice('')}>
+          <p>{notice}</p>
+        </AtelierToast>
+      )}
+      {creating && (
+        <AtelierToast
+          tone="loading"
+          actions={<button type="button" className="atelier-toast-action" onClick={handleCancelCreate}>Hủy</button>}
+        >
+          <p>Đang khởi tạo phiên mới…</p>
+        </AtelierToast>
+      )}
+      {createCancelled && (
+        <AtelierToast
+          tone="warning"
+          actions={<button type="button" className="atelier-toast-action" onClick={handleCheckSessions}>Tải lại danh sách</button>}
+        >
+          <p>Đã dừng chờ khởi tạo phiên mới. Hãy tải lại danh sách để kiểm tra trước khi tạo lại.</p>
+        </AtelierToast>
+      )}
+      {creation.phase === 'error' && creation.error && (
+        <AtelierToast
+          tone="error"
+          role="alert"
+          actions={<button type="button" className="atelier-toast-action" onClick={handleCheckSessions}>Tải lại danh sách</button>}
+        >
+          <p>{creation.error}</p>
+        </AtelierToast>
+      )}
+      {opening.phase === 'loading' && (
+        <AtelierToast
+          tone="loading"
+          actions={<button type="button" className="atelier-toast-action" onClick={handleCancelOpen}>Hủy mở phiên</button>}
+        >
+          <p>Đang mở phiên…</p>
+        </AtelierToast>
+      )}
+      {opening.notice && (
+        <AtelierToast
+          tone="warning"
+          role="alert"
+          actions={<button type="button" className="atelier-toast-action" onClick={handleCheckSessions}>Tải lại danh sách</button>}
+        >
+          <p>{opening.notice}</p>
+        </AtelierToast>
+      )}
+      {opening.error && (
+        <AtelierToast
+          tone="error"
+          role="alert"
+          actions={<button type="button" className="atelier-toast-action" onClick={() => handleOpen({ id: opening.sessionId, status: 'draft' }, openEventRef.current)}>Thử mở lại</button>}
+        >
+          <p>{opening.error}</p>
+        </AtelierToast>
+      )}
+    </AtelierToastStack>
     <CloneSessionModal isOpen={Boolean(cloningSession)} session={cloningSession}
       onClose={() => setCloningSession(null)} onSuccess={handleCloneSuccess}
       isSigningOut={isSigningOut} onCheckLibrary={handleCheckSessions} cloneFn={cloneSessionForDashboard} />

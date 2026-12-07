@@ -1,5 +1,6 @@
 import { Link, useOutletContext } from 'react-router-dom';
-import { AlertCircle, AlertTriangle, Info, Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import EntryStory from '../entry/EntryStory.jsx';
 import { ENTRY_CTA_COPY } from '../entry/entryCtaCopy.js';
 import GoogleMark from './GoogleMark.jsx';
@@ -8,6 +9,12 @@ import '../../styles/login.css';
 export default function LoginView({ status, profileState, sessionNotice, notice, noticeIsError, isSubmitting,
   isSigningOut, signOutError, isButtonDisabled, onGoogle, onSignOut }) {
   const entry = useOutletContext();
+  const noticeTone = noticeIsError
+    ? 'error'
+    : isSubmitting || isSigningOut || status === 'checking' || profileState?.isLoading
+      ? 'loading'
+      : 'info';
+
   return (
     <div className="entry-login-view">
       <div className="entry-login-layout">
@@ -37,30 +44,45 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
                   <LogOut size={15} aria-hidden="true" />{isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất tài khoản hiện tại'}
                 </button>
               )}
-              {(sessionNotice || notice) && (
-                <div role={noticeIsError ? 'alert' : 'status'} aria-live={noticeIsError ? 'assertive' : 'polite'}
-                  className={`login-feedback ${noticeIsError ? 'login-feedback--error' : ''}`}>
-                  {noticeIsError ? <AlertCircle size={16} aria-hidden="true" />
-                    : isSubmitting || isSigningOut || status === 'checking' || profileState?.isLoading
-                      ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Info size={16} aria-hidden="true" />}
-                  <p>{sessionNotice || notice}</p>
-                </div>
-              )}
-              {profileState?.error && (
-                <div role="alert" className="login-feedback login-feedback--error login-profile-error">
-                  <div><AlertCircle size={16} aria-hidden="true" /><p>{profileState.error}</p></div>
-                  {profileState.retry && <button type="button" className="login-secondary" onClick={profileState.retry} disabled={isSubmitting || isSigningOut}>
-                    <RefreshCw size={14} aria-hidden="true" />Thử lại tải hồ sơ
-                  </button>}
-                </div>
-              )}
-              {signOutError && <div role="alert" className="login-feedback login-feedback--error">
-                <AlertTriangle size={16} aria-hidden="true" /><p>{signOutError}</p>
-              </div>}
             </section>
           </div>
         </div>
       </div>
+      <AtelierToastStack>
+        {(sessionNotice || notice) && (
+          <AtelierToast
+            tone={noticeTone}
+            role={noticeIsError ? 'alert' : 'status'}
+            ariaLive={noticeIsError ? 'assertive' : 'polite'}
+          >
+            <p>{sessionNotice || notice}</p>
+          </AtelierToast>
+        )}
+        {profileState?.error && (
+          <AtelierToast
+            tone="error"
+            role="alert"
+            actions={profileState.retry ? (
+              <button
+                type="button"
+                className="atelier-toast-action"
+                onClick={profileState.retry}
+                disabled={isSubmitting || isSigningOut}
+              >
+                <RefreshCw size={13} aria-hidden="true" />
+                <span>Thử lại tải hồ sơ</span>
+              </button>
+            ) : null}
+          >
+            <p>{profileState.error}</p>
+          </AtelierToast>
+        )}
+        {signOutError && (
+          <AtelierToast tone="error" role="alert">
+            <p>{signOutError}</p>
+          </AtelierToast>
+        )}
+      </AtelierToastStack>
     </div>
   );
 }
