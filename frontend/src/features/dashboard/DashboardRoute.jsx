@@ -22,6 +22,23 @@ const deleteConflicts = {
   ERR_REVIEW_OPERATION_ACTIVE: 'Đang có thao tác duyệt câu, chưa thể xóa.',
 };
 
+function normalizeCompletedItem(item, userId) {
+  return {
+    ...item,
+    id: item.id ?? item.bank_item_id ?? item.session_id,
+    title: item.title ?? item.display_name,
+    status: item.status ?? 'approved',
+    isCompleted: true,
+    user_id: userId,
+  };
+}
+
+function updatedTimestamp(value) {
+  if (!value) return Number.NEGATIVE_INFINITY;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+}
+
 export default function DashboardRoute({ bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true' } = {}) {
   const [params] = useSearchParams();
   const accountKey = useAuthStore(
@@ -50,7 +67,9 @@ function DashboardContent({ accountKey, bankEnabled }) {
   const page = Math.min(1000000, Math.max(1, Number.parseInt(params.get('page'), 10) || 1));
   const query = params.get('q') ?? '';
   const requestedStatus = params.get('status');
-  const status = ['source', 'generation', 'review', 'finalize'].includes(requestedStatus) ? requestedStatus : '';
+  const status = ['source', 'generation', 'review', 'finalize', 'completed'].includes(requestedStatus)
+    ? requestedStatus
+    : '';
   const setPage = useCallback((value, { replace = false } = {}) => setParams((previous) => {
     const next = new URLSearchParams(previous);
     next.set('page', typeof value === 'function' ? value(page) : value);
@@ -147,16 +166,52 @@ function DashboardContent({ accountKey, bankEnabled }) {
     setPageInfo(null);
 
     try {
+      if (status === 'completed') {
+        const result = bankEnabled
+          ? await listWorkspace('recent', { sort: 'updated', status: 'completed', query, signal })
+          : await listWorkspace('grading', { page, query, sort: 'updated', signal });
+
+        signal?.throwIfAborted();
+        const items = result.items.map((item) => normalizeCompletedItem(item, user?.id));
+        const pageSize = result.page_size || 20;
+        const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
+
+        if (!bankEnabled && page > lastPage) {
+          if (recoveryPage.current === page) {
+            recoveryPage.current = null;
+            throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
+          }
+          recoveryPage.current = lastPage;
+          setPage(lastPage, { replace: true });
+          return [];
+        }
+        recoveryPage.current = null;
+
+        setPageInfo({
+          query,
+          status,
+          total: result.total,
+          page: result.page,
+          pageSize,
+        });
+
+        return items;
+      }
+
       const readRevision = renameStore.beginRead();
-      const result = await listWorkspace('drafts', { page, query, status: status || undefined, sort: 'updated', signal });
+      const draftsPromise = listWorkspace('drafts', { page, query, status: status || undefined, sort: 'updated', signal });
+      const completedPromise = status === '' && bankEnabled && page === 1
+        ? listWorkspace('recent', { sort: 'updated', status: 'completed', query, signal }).catch(() => null)
+        : Promise.resolve(null);
+      const [draftsResult, completedResult] = await Promise.all([draftsPromise, completedPromise]);
 
       signal?.throwIfAborted();
-      const items = result.items.map((item) => ({ ...item, title: item.title ?? item.display_name, user_id: user?.id }));
-      if (bankEnabled) renameStore.reconcile(items, readRevision);
+      const draftItems = draftsResult.items.map((item) => ({ ...item, title: item.title ?? item.display_name, user_id: user?.id }));
+      if (bankEnabled) renameStore.reconcile(draftItems, readRevision);
 
       const lastPage = Math.max(
         1,
-        Math.ceil(result.total / result.page_size),
+        Math.ceil(draftsResult.total / draftsResult.page_size),
       );
 
       if (page > lastPage) {
@@ -170,12 +225,27 @@ function DashboardContent({ accountKey, bankEnabled }) {
       }
       recoveryPage.current = null;
 
+      let items = draftItems;
+      let total = draftsResult.total;
+      if (completedResult?.items?.length > 0) {
+        const completedItems = completedResult.items.map((item) => normalizeCompletedItem(item, user?.id));
+        const seenIds = new Set(draftItems.map((item) => item.id));
+        const uniqueCompleted = completedItems.filter((item) => !seenIds.has(item.id));
+        items = [...draftItems, ...uniqueCompleted].sort((a, b) => {
+          const tb = updatedTimestamp(b.updated_at);
+          const ta = updatedTimestamp(a.updated_at);
+          if (tb === ta) return 0;
+          return tb > ta ? 1 : -1;
+        });
+        total = draftsResult.total + (Number.isInteger(completedResult.total) ? completedResult.total : completedItems.length);
+      }
+
       setPageInfo({
         query,
         status,
-        total: result.total,
-        page: result.page,
-        pageSize: result.page_size,
+        total,
+        page: draftsResult.page,
+        pageSize: draftsResult.page_size,
       });
 
       return items;
@@ -233,6 +303,11 @@ function DashboardContent({ accountKey, bankEnabled }) {
   function handleOpen(selected, event) {
     if (isSignOutPending() || signingOutRef.current || isSigningOut || deleteRequest.current || deletion?.session.id === selected.id) return;
     setNotice('');
+    if (bankEnabled && selected.bank_item_id && (selected.isCompleted || ['approved', 'exported'].includes(selected.status))) {
+      entryRef.current?.cancelSourceWarmup?.();
+      navigate(bankPath(selected.bank_item_id));
+      return;
+    }
     const snapshotEvent = event ? { detail: event.detail } : null;
     openEventRef.current = snapshotEvent;
     if (['draft', 'blueprinted'].includes(selected.status)) {
@@ -360,7 +435,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
 
   return <div className="library-route paper-ui">
     <DashboardPage key={refreshKey} loadSessions={loadSessions}
-      allowRename={bankEnabled} showCompleted={bankEnabled} query={query} statusFilter={status} renameStore={renameStore}
+      allowRename={bankEnabled} query={query} statusFilter={status} renameStore={renameStore}
       onStatusChange={(value) => {
         handleCancelOpen();
         setParams((previous) => {

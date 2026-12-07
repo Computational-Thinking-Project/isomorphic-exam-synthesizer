@@ -27,7 +27,6 @@
 }
 .library-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding-bottom: 4px; border-bottom: 1px solid #1d18131a; flex-shrink: 0; }
 .library-route .library-section-title { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
-.library-completed { margin-top: 24px; }
 .library-filter-toggle {
   position: relative;
   display: inline-flex;

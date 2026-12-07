@@ -10,6 +10,8 @@ const labels = {
   partial_generated: 'Bước 3/4 · Kiểm duyệt · Sinh đề chưa đầy đủ',
   generated: 'Bước 3/4 · Kiểm duyệt',
   reviewed: 'Bước 4/4 · Rà soát và phê duyệt',
+  approved: 'Đã hoàn thành',
+  exported: 'Đã xuất bản',
 };
 
 function formatUpdatedAt(value) {
@@ -28,6 +30,7 @@ export function canDeleteSession(session) {
 
 export default function DashboardSessionCard({ session, onOpen, onClone, onDelete, deleting, openingSessionId = null, onRefresh, renameController }) {
   const name = session.display_name ?? session.title;
+  const isCompleted = Boolean(session.isCompleted) || ['approved', 'exported'].includes(session.status);
   const isOpening = openingSessionId === session.id;
   const rename = useSyncExternalStore(renameController?.subscribe ?? noopSubscribe, renameController?.getSnapshot ?? getIdleRename);
   const label = session.status === 'blueprinted' ? labels[session.source_ready ? 'configured' : 'draft']
@@ -37,7 +40,7 @@ export default function DashboardSessionCard({ session, onOpen, onClone, onDelet
     disabled={!onOpen || deleting || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>{name || 'Đề chưa đặt tên'}</button></h2>;
   return <article className="library-folio" data-status={session.status}>
     <div className="library-folio-copy">
-      {renameController ? (
+      {renameController && !isCompleted ? (
         <fieldset disabled={deleting} className="library-rename-slot">
           <DraftNameEditor session={session} onRefresh={onRefresh} controller={renameController}>
             {titleButton}
@@ -51,11 +54,11 @@ export default function DashboardSessionCard({ session, onOpen, onClone, onDelet
     </div>
     <div className="library-row-actions">
       <button type="button" className="library-open" disabled={!onOpen || deleting || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>
-        {isOpening ? <><Loader2 size={15} aria-hidden="true" /><span>Đang mở…</span></> : <><span>Tiếp tục</span><ArrowRight size={15} aria-hidden="true" /></>}
+        {isOpening ? <><Loader2 size={15} aria-hidden="true" /><span>Đang mở…</span></> : <><span>{isCompleted ? 'Xem bộ đề' : 'Tiếp tục'}</span><ArrowRight size={15} aria-hidden="true" /></>}
       </button>
-      {onClone && <button type="button" className="library-copy" aria-label={`Nhân bản ${session.title || 'đề chưa đặt tên'}`} title="Nhân bản phiên này"
+      {onClone && !isCompleted && <button type="button" className="library-copy" aria-label={`Nhân bản ${session.title || 'đề chưa đặt tên'}`} title="Nhân bản phiên này"
         disabled={deleting} onClick={() => onClone(session)}><Copy size={16} aria-hidden="true" /></button>}
-      {onDelete && canDeleteSession(session) && <button type="button" className="library-copy library-delete"
+      {onDelete && !isCompleted && canDeleteSession(session) && <button type="button" className="library-copy library-delete"
         aria-label={`Xóa ${session.display_name || session.title || 'đề chưa đặt tên'}`} title="Xóa đề nháp"
         disabled={deleting || session.status === 'generating' || rename.phase !== 'idle'}
         onClick={() => onDelete(session)}><Trash2 size={16} aria-hidden="true" /></button>}

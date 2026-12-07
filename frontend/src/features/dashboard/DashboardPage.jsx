@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Filter, FolderOpen, Plus, Search } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
-import { bankPath } from '../../sessionPaths.js';
-import { listWorkspace } from '../../services/workspaceLists.js';
+import { useLocation } from 'react-router-dom';
 import DashboardSessionCard from './DashboardSessionCard.jsx';
 
 const STAGE_FILTER_OPTIONS = [
@@ -11,11 +9,12 @@ const STAGE_FILTER_OPTIONS = [
   { value: 'generation', label: 'Cấu hình và sinh đề' },
   { value: 'review', label: 'Kiểm duyệt' },
   { value: 'finalize', label: 'Rà soát và phê duyệt' },
+  { value: 'completed', label: 'Đã hoàn thành' },
 ];
 
 export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, openingSessionId = null,
   isCreating = false, total = null, pagination, children, arrival,
-  allowRename = false, showCompleted = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore }) {
+  allowRename = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore }) {
   const location = useLocation();
   const [requestKey, setRequestKey] = useState(0);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -75,7 +74,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
   }, [loadSessions, requestKey]);
 
   const search = query.trim();
-  const emptyTitle = search || statusFilter ? 'Không có kết quả phù hợp' : 'Chưa có đề đang thực hiện';
+  const emptyTitle = search || statusFilter ? 'Không có kết quả phù hợp' : 'Chưa có bộ đề nào';
 
   return (
     <section className="atelier-library" aria-labelledby="library-heading">
@@ -90,21 +89,21 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
           <div className="library-paper-anchor" aria-hidden="true" />
         </div>
         <div className="library-list" data-library-list>
-          <h2 className="library-section-title">Đề đang thực hiện</h2>
+          <h2 className="library-section-title">Danh sách bộ đề</h2>
           <div className="library-toolbar">
             <label className="library-search">
               <Search size={17} aria-hidden="true" />
-              <input type="search" maxLength={255} aria-label="Tìm đề đang thực hiện" placeholder="Tìm theo tên bộ đề…"
+              <input type="search" maxLength={255} aria-label="Tìm bộ đề" placeholder="Tìm theo tên bộ đề…"
                 value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
             </label>
             <button
               type="button"
               className={`library-filter-toggle${filterOpen ? ' is-open' : ''}${statusFilter ? ' has-filter' : ''}`}
               data-filter-toggle=""
-              aria-label="Lọc theo bước thực hiện"
+              aria-label="Lọc theo trạng thái"
               aria-expanded={filterOpen}
               aria-controls="library-stage-tags"
-              title="Lọc theo bước thực hiện"
+              title="Lọc theo trạng thái"
               onClick={() => setFilterOpen((open) => !open)}
             >
               <span className="library-filter-toggle-icon" aria-hidden="true">
@@ -120,7 +119,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             aria-hidden={!filterOpen}
           >
             <div className="library-filter-drawer-inner">
-              <div className="library-stage-tags" role="group" aria-label="Lọc theo bước thực hiện">
+              <div className="library-stage-tags" role="group" aria-label="Lọc theo trạng thái">
                 {STAGE_FILTER_OPTIONS.map((option, index) => {
                   const active = statusFilter === option.value;
                   return (
@@ -169,44 +168,8 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             </ul>}
           </div>
           {pagination}
-          {showCompleted && <RecentCompleted />}
         </div>
       </div>
     </section>
   );
-}
-
-function RecentCompleted() {
-  const [attempt, setAttempt] = useState(0);
-  const [{ status, items }, setState] = useState({ status: 'loading', items: [] });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    listWorkspace('recent', { sort: 'updated', status: 'completed', signal: controller.signal })
-      .then(({ items: nextItems }) => {
-        if (!controller.signal.aborted) setState({ status: 'success', items: nextItems });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ status: 'error', items: [] });
-      });
-    return () => controller.abort();
-  }, [attempt]);
-
-  return <section className="library-completed" aria-labelledby="completed-heading">
-    <h2 id="completed-heading" className="library-section-title">Đề đã hoàn thành gần đây</h2>
-    {status === 'loading' && <p role="status">Đang tải đề đã hoàn thành…</p>}
-    {status === 'error' && <div className="library-state" role="alert">
-      <p>Không tải được đề đã hoàn thành.</p>
-      <button type="button" className="library-secondary" onClick={() => {
-        setState({ status: 'loading', items: [] });
-        setAttempt((value) => value + 1);
-      }}>Tải lại đề đã hoàn thành</button>
-    </div>}
-    {status === 'success' && items.length === 0 && <p role="status">Chưa có bộ đề đã hoàn thành.</p>}
-    {items.length > 0 && <ul className="library-folios">
-      {items.map(({ bank_item_id: id, display_name: name }) => <li className="library-folio" key={id}>
-        <Link to={bankPath(id)} className="library-title">{name}</Link>
-      </li>)}
-    </ul>}
-  </section>;
 }
