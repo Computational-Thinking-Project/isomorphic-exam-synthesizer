@@ -112,7 +112,7 @@ test('Stage2ConfigCard hiển thị đúng Stepper S04 4 bước đồng bộ St
 
   const heading = harness.container.querySelector('#config-heading');
   assert.ok(heading, 'Phải có #config-heading');
-  assert.equal(heading.textContent.trim(), 'Bước 2/4 Cấu hình và sinh đề');
+  assert.equal(heading.textContent.trim(), 'Cấu hình và sinh đề');
   assert.equal(text.includes('\u00b7'), false, 'UI S04 tuyệt đối không dùng ký tự U+00B7');
 
   await harness.unmount();

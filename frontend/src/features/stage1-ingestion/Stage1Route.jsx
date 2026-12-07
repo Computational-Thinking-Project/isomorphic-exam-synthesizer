@@ -365,7 +365,7 @@ function SessionEntry({ sessionId, accountKey }) {
               className="source-paper-card border border-[#1d1813]/10 p-5 sm:p-8"
             >
               <span className="inline-flex items-center rounded-full bg-[#efe8d9] px-3 py-1 text-xs font-semibold text-[#8c5828]">
-                Bước 1/4 — Nhập đề gốc
+                Nhập đề gốc
               </span>
               <h1 id="create-title" className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#1d1813]">
                 Tạo bộ đề mới

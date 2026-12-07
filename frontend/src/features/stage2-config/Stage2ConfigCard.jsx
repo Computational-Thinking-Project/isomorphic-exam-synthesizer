@@ -162,7 +162,7 @@ export default function Stage2ConfigCard({
             <div className="s04-sheet-header">
               <div className="s04-title-row">
                 <h1 id="config-heading" ref={headingRef} tabIndex={-1}>
-                  Bước 2/4 Cấu hình và sinh đề
+                  Cấu hình và sinh đề
                 </h1>
                 <div className="s04-source-pill">
                   <span className="s04-source-dot" aria-hidden="true" />
