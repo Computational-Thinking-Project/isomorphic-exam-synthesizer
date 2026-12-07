@@ -94,11 +94,11 @@ test('outgoing ribbons spread cleanly across N=1..4 and differentiate ai_generat
   assert.equal(shuffleMesh.bars.length, 6);
   for (const bar of [...aiMesh.bars, ...shuffleMesh.bars]) {
     assert.ok(['inkStrong', 'ink', 'inkSoft'].includes(bar.tone));
-    assert.ok(bar.u1 > bar.u0, 'pill exam lines span left-to-right along u');
+    assert.ok(bar.v1 > bar.v0, 'pill exam lines span across sheet width along v');
   }
   assert.notDeepEqual(
-    aiMesh.bars.map((b) => b.u1),
-    shuffleMesh.bars.map((b) => b.u1),
+    aiMesh.bars.map((b) => b.v1),
+    shuffleMesh.bars.map((b) => b.v1),
   );
 });
 
@@ -239,11 +239,18 @@ test('bars are tessellated per paper slice and stay flush inside curved parent s
 
       for (const mesh of candidates) {
         if (!mesh.slices.length) continue;
-        // A full sheet span must subdivide its bars into multiple curved slices.
+        // A full sheet span must subdivide its bars into multiple curved slices and emit one start/end cap per bar.
         if (mesh.sEnd - mesh.sStart >= SHEET_LENGTH * 0.8) {
           assert.ok(mesh.bars.length > 0);
           for (const bar of mesh.bars) {
+            assert.ok(bar.v1 > bar.v0 && bar.v1 - bar.v0 >= 0.8, `bar ${bar.id} must span sheet width`);
             assert.ok(bar.segments.length >= 2, `bar ${bar.id} must tessellate across curved slices at phase ${phase}`);
+            const startCaps = bar.segments.filter((seg) => seg.capStart);
+            const endCaps = bar.segments.filter((seg) => seg.capEnd);
+            assert.equal(startCaps.length, 1, `bar ${bar.id} must emit exactly one start cap`);
+            assert.equal(endCaps.length, 1, `bar ${bar.id} must emit exactly one end cap`);
+            assert.ok(startCaps[0].capStart.r > 0 && Number.isFinite(startCaps[0].capStart.x) && Number.isFinite(startCaps[0].capStart.y));
+            assert.ok(endCaps[0].capEnd.r > 0 && Number.isFinite(endCaps[0].capEnd.x) && Number.isFinite(endCaps[0].capEnd.y));
           }
         }
         for (const slice of mesh.slices) {
@@ -251,9 +258,18 @@ test('bars are tessellated per paper slice and stay flush inside curved parent s
           const maxX = Math.max(slice.tl.x, slice.tr.x, slice.br.x, slice.bl.x) + 1.5;
           const minY = Math.min(slice.tl.y, slice.tr.y, slice.br.y, slice.bl.y) - 1.5;
           const maxY = Math.max(slice.tl.y, slice.tr.y, slice.br.y, slice.bl.y) + 1.5;
+          const wvx = slice.bl.x - slice.tl.x;
+          const wvy = slice.bl.y - slice.tl.y;
+          const wvLen = Math.hypot(wvx, wvy) || 1;
           for (const seg of slice.barQuads) {
             assert.ok(seg.s0 >= mesh.sStart - 1e-9 && seg.s1 <= mesh.sEnd + 1e-9);
             assert.ok(seg.s0 >= slice.s0 - 1e-9 && seg.s1 <= slice.s1 + 1e-9);
+            assert.ok(seg.s1 - seg.s0 <= SHEET_LENGTH * 0.06, `bar segment thickness ${seg.s1 - seg.s0} must stay thin along length`);
+            const bvx = seg.quad[1].x - seg.quad[0].x;
+            const bvy = seg.quad[1].y - seg.quad[0].y;
+            const bvLen = Math.hypot(bvx, bvy) || 1;
+            const cosSim = (bvx * wvx + bvy * wvy) / (bvLen * wvLen);
+            assert.ok(cosSim > 0.92, `bar orientation cosine ${cosSim} must align with sheet width at phase ${phase}`);
             for (const pt of seg.quad) {
               assert.ok(pt.x >= minX && pt.x <= maxX, `bar vertex x=${pt.x} drifted outside slice [${minX}, ${maxX}]`);
               assert.ok(pt.y >= minY && pt.y <= maxY, `bar vertex y=${pt.y} drifted outside slice [${minY}, ${maxY}]`);

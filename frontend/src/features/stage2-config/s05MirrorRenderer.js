@@ -74,21 +74,14 @@ function drawPaperRibbon(ctx, mesh) {
         ctx.stroke();
 
         if (typeof ctx.arc === 'function') {
-          const [q0, q1, q2, q3] = barSeg.quad;
           if (barSeg.capStart) {
-            const cx = (q0.x + q3.x) * 0.5;
-            const cy = (q0.y + q3.y) * 0.5;
-            const r = Math.max(0.5, Math.hypot(q3.x - q0.x, q3.y - q0.y) * 0.5);
             ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.arc(barSeg.capStart.x, barSeg.capStart.y, barSeg.capStart.r, 0, Math.PI * 2);
             ctx.fill();
           }
           if (barSeg.capEnd) {
-            const cx = (q1.x + q2.x) * 0.5;
-            const cy = (q1.y + q2.y) * 0.5;
-            const r = Math.max(0.5, Math.hypot(q2.x - q1.x, q2.y - q1.y) * 0.5);
             ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.arc(barSeg.capEnd.x, barSeg.capEnd.y, barSeg.capEnd.r, 0, Math.PI * 2);
             ctx.fill();
           }
         }

@@ -61,34 +61,36 @@ const OUTGOING_SPREAD_OFFSETS = Object.freeze({
   4: [-0.78, -0.26, 0.26, 0.78],
 });
 
-const LINE_VS = Object.freeze([-0.68, -0.41, -0.14, 0.14, 0.41, 0.68]);
-const LINE_HALF_THICK_V = 0.044;
+const LINE_US = Object.freeze([0.14, 0.28, 0.42, 0.56, 0.70, 0.84]);
+const LINE_HALF_THICK_U = 0.020;
+const LINE_START_V = -0.78;
+const BAR_V_STEPS = 3;
 const LINE_TONES = Object.freeze(['inkStrong', 'ink', 'inkSoft', 'inkStrong', 'ink', 'inkSoft']);
 
-const INCOMING_LINE_ENDS = Object.freeze([0.84, 0.66, 0.76, 0.80, 0.60, 0.72]);
+const INCOMING_LINE_ENDS_V = Object.freeze([0.76, 0.36, 0.60, 0.70, 0.22, 0.52]);
 
 const INCOMING_BARS = Object.freeze(
-  LINE_VS.map((v, lineIdx) => ({
+  LINE_US.map((u, lineIdx) => ({
     id: `bar-${lineIdx + 1}`,
-    u0: 0.12,
-    u1: INCOMING_LINE_ENDS[lineIdx],
-    v,
+    u,
+    v0: LINE_START_V,
+    v1: INCOMING_LINE_ENDS_V[lineIdx],
     tone: LINE_TONES[lineIdx],
   })),
 );
 
-const AI_LINE_ENDS = Object.freeze([
-  [0.82, 0.62, 0.78, 0.72, 0.58, 0.74],
-  [0.74, 0.84, 0.60, 0.78, 0.68, 0.56],
-  [0.86, 0.58, 0.74, 0.66, 0.82, 0.62],
-  [0.70, 0.78, 0.54, 0.84, 0.64, 0.72],
+const AI_LINE_ENDS_V = Object.freeze([
+  [0.72, 0.30, 0.64, 0.50, 0.20, 0.58],
+  [0.56, 0.76, 0.24, 0.66, 0.42, 0.18],
+  [0.78, 0.22, 0.58, 0.38, 0.70, 0.32],
+  [0.46, 0.64, 0.18, 0.76, 0.34, 0.54],
 ]);
 
-const SHUFFLE_LINE_ENDS = Object.freeze([
-  [0.78, 0.60, 0.74, 0.84, 0.64, 0.70],
-  [0.68, 0.76, 0.58, 0.72, 0.84, 0.62],
-  [0.80, 0.64, 0.72, 0.60, 0.76, 0.82],
-  [0.72, 0.82, 0.66, 0.74, 0.56, 0.78],
+const SHUFFLE_LINE_ENDS_V = Object.freeze([
+  [0.66, 0.26, 0.54, 0.76, 0.36, 0.48],
+  [0.44, 0.62, 0.22, 0.52, 0.76, 0.30],
+  [0.70, 0.34, 0.56, 0.24, 0.64, 0.72],
+  [0.50, 0.72, 0.38, 0.58, 0.20, 0.66],
 ]);
 
 /**
@@ -296,13 +298,13 @@ export function buildMirrorGeometry(
 function buildStructuralBars(side, index, generationMode) {
   if (side === 'in') return INCOMING_BARS;
 
-  const palette = generationMode === 'shuffle_only' ? SHUFFLE_LINE_ENDS : AI_LINE_ENDS;
+  const palette = generationMode === 'shuffle_only' ? SHUFFLE_LINE_ENDS_V : AI_LINE_ENDS_V;
   const ends = palette[index % palette.length];
-  return LINE_VS.map((v, lineIdx) => ({
+  return LINE_US.map((u, lineIdx) => ({
     id: `out-${index}-${lineIdx}`,
-    u0: 0.12,
-    u1: ends[lineIdx],
-    v,
+    u,
+    v0: LINE_START_V,
+    v1: ends[lineIdx],
     tone: LINE_TONES[lineIdx],
   }));
 }
@@ -439,21 +441,28 @@ export function buildPaperRibbonMesh({
   let depthSum = 0;
 
   const barsSpec = buildStructuralBars(side, index, generationMode);
-  const barRanges = barsSpec.map((bar) => ({
-    id: bar.id,
-    tone: bar.tone,
-    v: bar.v,
-    u0: bar.u0,
-    u1: bar.u1,
-    barS0: effectiveTail + bar.u0 * effectiveLen,
-    barS1: effectiveTail + bar.u1 * effectiveLen,
-  }));
+  const barRanges = barsSpec.map((bar) => {
+    const barS0 = effectiveTail + (bar.u - LINE_HALF_THICK_U) * effectiveLen;
+    const barS1 = effectiveTail + (bar.u + LINE_HALF_THICK_U) * effectiveLen;
+    const barSMid = effectiveTail + bar.u * effectiveLen;
+    return {
+      id: bar.id,
+      tone: bar.tone,
+      u: bar.u,
+      v0: bar.v0,
+      v1: bar.v1,
+      barS0,
+      barS1,
+      barSMid,
+      fullOnSide: barS0 >= clippedStart - 1e-6 && barS1 <= clippedEnd + 1e-6,
+    };
+  });
   const barBuckets = barRanges.map((bar) => ({
     id: bar.id,
     tone: bar.tone,
-    v: bar.v,
-    u0: bar.u0,
-    u1: bar.u1,
+    u: bar.u,
+    v0: bar.v0,
+    v1: bar.v1,
     segments: [],
   }));
 
@@ -488,42 +497,97 @@ export function buildPaperRibbonMesh({
       const segS1 = Math.min(s1, bar.barS1);
       if (segS1 - segS0 <= 0.004) continue;
 
-      const p0a = project3D(
-        sampleRibbonPointAtS({ side, s: segS0, v: bar.v - LINE_HALF_THICK_V, targetY, phase, complete, index }),
-        width,
-        height,
-        yawRad,
-      );
-      const p1a = project3D(
-        sampleRibbonPointAtS({ side, s: segS1, v: bar.v - LINE_HALF_THICK_V, targetY, phase, complete, index }),
-        width,
-        height,
-        yawRad,
-      );
-      const p1b = project3D(
-        sampleRibbonPointAtS({ side, s: segS1, v: bar.v + LINE_HALF_THICK_V, targetY, phase, complete, index }),
-        width,
-        height,
-        yawRad,
-      );
-      const p0b = project3D(
-        sampleRibbonPointAtS({ side, s: segS0, v: bar.v + LINE_HALF_THICK_V, targetY, phase, complete, index }),
-        width,
-        height,
-        yawRad,
-      );
-      const segment = {
-        id: bar.id,
-        tone: bar.tone,
-        s0: segS0,
-        s1: segS1,
-        capStart: Math.abs(segS0 - bar.barS0) < 1e-6,
-        capEnd: Math.abs(segS1 - bar.barS1) < 1e-6,
-        quad: [p0a, p1a, p1b, p0b],
-        diffuse: lighting.diffuse,
-      };
-      barQuads.push(segment);
-      barBuckets[bIdx].segments.push(segment);
+      const hasMidCap =
+        bar.fullOnSide &&
+        bar.barSMid >= s0 - 1e-6 &&
+        bar.barSMid < s1 + (sIdx === sliceCount - 1 ? 1e-6 : 0);
+
+      for (let vIdx = 0; vIdx < BAR_V_STEPS; vIdx += 1) {
+        const subV0 = bar.v0 + ((bar.v1 - bar.v0) * vIdx) / BAR_V_STEPS;
+        const subV1 = bar.v0 + ((bar.v1 - bar.v0) * (vIdx + 1)) / BAR_V_STEPS;
+
+        const p0a = project3D(
+          sampleRibbonPointAtS({ side, s: segS0, v: subV0, targetY, phase, complete, index }),
+          width,
+          height,
+          yawRad,
+        );
+        const p1a = project3D(
+          sampleRibbonPointAtS({ side, s: segS0, v: subV1, targetY, phase, complete, index }),
+          width,
+          height,
+          yawRad,
+        );
+        const p1b = project3D(
+          sampleRibbonPointAtS({ side, s: segS1, v: subV1, targetY, phase, complete, index }),
+          width,
+          height,
+          yawRad,
+        );
+        const p0b = project3D(
+          sampleRibbonPointAtS({ side, s: segS1, v: subV0, targetY, phase, complete, index }),
+          width,
+          height,
+          yawRad,
+        );
+
+        let capStart = null;
+        if (hasMidCap && vIdx === 0) {
+          const c0 = project3D(
+            sampleRibbonPointAtS({ side, s: bar.barS0, v: bar.v0, targetY, phase, complete, index }),
+            width,
+            height,
+            yawRad,
+          );
+          const c1 = project3D(
+            sampleRibbonPointAtS({ side, s: bar.barS1, v: bar.v0, targetY, phase, complete, index }),
+            width,
+            height,
+            yawRad,
+          );
+          capStart = {
+            x: (c0.x + c1.x) * 0.5,
+            y: (c0.y + c1.y) * 0.5,
+            r: Math.max(0.5, Math.hypot(c1.x - c0.x, c1.y - c0.y) * 0.5),
+          };
+        }
+
+        let capEnd = null;
+        if (hasMidCap && vIdx === BAR_V_STEPS - 1) {
+          const c0 = project3D(
+            sampleRibbonPointAtS({ side, s: bar.barS0, v: bar.v1, targetY, phase, complete, index }),
+            width,
+            height,
+            yawRad,
+          );
+          const c1 = project3D(
+            sampleRibbonPointAtS({ side, s: bar.barS1, v: bar.v1, targetY, phase, complete, index }),
+            width,
+            height,
+            yawRad,
+          );
+          capEnd = {
+            x: (c0.x + c1.x) * 0.5,
+            y: (c0.y + c1.y) * 0.5,
+            r: Math.max(0.5, Math.hypot(c1.x - c0.x, c1.y - c0.y) * 0.5),
+          };
+        }
+
+        const segment = {
+          id: bar.id,
+          tone: bar.tone,
+          s0: segS0,
+          s1: segS1,
+          v0: subV0,
+          v1: subV1,
+          capStart,
+          capEnd,
+          quad: [p0a, p1a, p1b, p0b],
+          diffuse: lighting.diffuse,
+        };
+        barQuads.push(segment);
+        barBuckets[bIdx].segments.push(segment);
+      }
     }
 
     depthSum += (tl.depth + tr.depth + br.depth + bl.depth) * 0.25;
