@@ -362,13 +362,7 @@ export default function S04FolioDeskPreview({
           )}
         </div>
 
-        <div className="s04-folio-front">
-          <div className="s04-folio-plate">
-            <span className="s04-plate-rivet" />
-            <span className="s04-plate-groove" />
-            <span className="s04-plate-rivet" />
-          </div>
-        </div>
+        <div className="s04-folio-front" />
       </div>
     </aside>
   );
