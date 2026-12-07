@@ -45,6 +45,7 @@ class AIBatchInputs(BaseModel):
     confirmation_id: UUID | None = None
     frozen_sources: dict[str, dict[str, Any]] = Field(default_factory=dict)
     committed_fallbacks: frozenset[tuple[int, str]] = frozenset()
+    mapping_version: str = "1.2"
     source_variation_modes: dict[str, tuple[StrictStr, ...]] | None = None
     clone_source_ids: frozenset[str] = frozenset()
 
@@ -68,7 +69,7 @@ def _check_plan_inputs(plan: GenerationPlan, inputs: AIBatchInputs) -> None:
         from app.services.generation.mode_mapper import question_policy
 
         expected = {
-            key: tuple(question_policy(blueprint)["canonical_dimensions"])
+            key: tuple(question_policy(blueprint, inputs.mapping_version)["canonical_dimensions"])
             for key, blueprint in inputs.blueprints.items()
         }
         if inputs.source_variation_modes != expected or inputs.clone_source_ids != {
@@ -169,6 +170,8 @@ class AIBatchAdapter:
                     "source_variation_modes": snapshot.source_variation_modes,
                     "clone_source_ids": snapshot.clone_source_ids,
                 }
+                if snapshot.mapping_version == "1.3":
+                    policy_args["mapping_version"] = snapshot.mapping_version
                 if selected is not None:
                     policy_args["selected_slots"] = frozenset(
                         (target.version_index, str(target.source_question_id)) for target in targets

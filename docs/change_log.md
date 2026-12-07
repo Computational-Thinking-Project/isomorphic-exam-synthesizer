@@ -1,3 +1,11 @@
+## Union variation policy — 07/12/2026
+
+- User decision: replace the intersection with `B union {values, context}` while preserving every Blueprint invariant and forbidden change.
+- Local implementation on `codex/generation-union-policy`: mapping 1.3, forward migration 038, versioned prompt 2.1.0; config, generation, targeted regeneration, finalize and export agree on the frozen policy.
+- Historical 1.0–1.2 jobs and shuffle-only retain their previous semantics. No hosted migration or live AI test is implied. See [contract](api/generation-config-endpoint.md#union-policy--mapping-13-local-implementation-pending-deployment) and [plan](tasks/GENERATION_UNION_POLICY.md).
+
+---
+
 ## DEC-PR144-CUTOVER-01 — Chuyển hoàn toàn sang kiến trúc Exam Mirror và xử lý Review PR #144 · 05/12/2026
 
 - **Ngữ cảnh:** PR #144 (`feat/enable-all-features-g5-omr`) tích hợp toàn bộ EXT-03 G5/OMR, EXT-04 Bank/Finalize, Grading và Information Architecture mới của Exam Mirror. Review phát hiện lệch cấu hình mặc định giữa backend/frontend/Compose, giới hạn dữ liệu MVP cũ thiếu Bank link, mất chi tiết trên màn xác nhận phê duyệt, copy phạm vi sản phẩm và CTA chuyển cảnh cũ, stepper 4 bước chưa thống nhất, và giới hạn điều kiện mở kiểm duyệt sớm (Lazy Early Review).

@@ -35,7 +35,7 @@ from app.services.blueprint.input_adapter import Contracts
 from app.services.blueprint.service import source_fingerprint
 from app.services.validator.pipeline import CandidateValidator
 
-from .prompts import PROMPT_VERSION, SYSTEM, build_prompt
+from .prompts import PROMPT_VERSION, SYSTEM, UNION_PROMPT_VERSION, UNION_SYSTEM, build_prompt
 
 ResultCallback = Callable[[QuestionResult], Awaitable[None]]
 AcceptCandidate = Callable[[CandidatePayload], Awaitable[bool]]
@@ -63,7 +63,8 @@ class GenerationService:
         self.contracts = Contracts(self.schema)
 
     def _prepare(
-        self, source: SourceQuestion, blueprint: dict[str, Any], variation_modes: list[str]
+        self, source: SourceQuestion, blueprint: dict[str, Any], variation_modes: list[str],
+        *, mapping_version: str = "1.2",
     ) -> dict[str, Any]:
         item = source_to_item(source)
         validate_math_blueprint(blueprint, item, self.contracts, self.schema)
@@ -71,26 +72,35 @@ class GenerationService:
             transform["dimension"]
             for transform in blueprint["requirement"]["variation_policy"]["allowed_transformations"]
         }
+        # Profile 1.3 adds dimension permissions, never exceptions to constraints.
+        from .mode_mapper import UNION_MAPPING_VERSION, question_policy
+        if mapping_version not in {"1.0", "1.1", "1.2", "1.3"}:
+            raise ToolError("ERR_CONFIG_CONFLICT", "Unknown generation mapping version.")
+        if mapping_version == UNION_MAPPING_VERSION:
+            supported = set(question_policy(blueprint, mapping_version)["canonical_dimensions"])
         if not set(variation_modes) <= supported:
             raise ToolError("ERR_CONFIG_CONFLICT", "Chế độ biến thể không được Blueprint hỗ trợ.")
         return item
 
     def _request_fingerprint(
-        self, item: dict[str, Any], blueprint: dict[str, Any], seed: int, variation_modes: list[str]
+        self, item: dict[str, Any], blueprint: dict[str, Any], seed: int, variation_modes: list[str],
+        *, mapping_version: str = "1.2",
     ) -> str:
         return fingerprint({
             "source": item, "blueprint": blueprint, "seed": seed,
             "variation_modes": sorted(set(variation_modes)),
-            "model": self.gateway.model, "prompt_version": PROMPT_VERSION,
+            "model": self.gateway.model,
+            "prompt_version": UNION_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION,
         })
 
     async def _request_candidate(
         self, prompt: str, context: RequestContext, repair: CandidatePayload | None,
+        *, mapping_version: str = "1.2",
     ) -> CandidatePayload:
         response = await self.gateway.generate_content(
             contents=prompt,
             config=types.GenerateContentConfig(
-                system_instruction=SYSTEM, response_mime_type="application/json",
+                system_instruction=UNION_SYSTEM if mapping_version == "1.3" else SYSTEM, response_mime_type="application/json",
                 response_json_schema=(
                     StepByStepSolution if repair else CandidatePayload
                 ).model_json_schema(),
@@ -106,7 +116,7 @@ class GenerationService:
     async def _request_versions(
         self, blueprint: dict[str, Any], modes: list[str], seeds: dict[int, int],
         context: RequestContext,
-        *, feedback: list[dict[str, str]] | None = None,
+        *, feedback: list[dict[str, str]] | None = None, mapping_version: str = "1.2",
     ) -> dict[int, CandidatePayload]:
         prompt = build_prompt(
             blueprint=blueprint, seed=next(iter(seeds.values())), variation_modes=modes,
@@ -123,7 +133,7 @@ class GenerationService:
         response = await self.gateway.generate_content(
             contents=prompt, context=context,
             config=types.GenerateContentConfig(
-                system_instruction=SYSTEM, response_mime_type="application/json",
+                system_instruction=UNION_SYSTEM if mapping_version == "1.3" else SYSTEM, response_mime_type="application/json",
                 response_json_schema=QuestionCandidates.model_json_schema(), max_output_tokens=32768,
             ),
         )
@@ -153,11 +163,14 @@ class GenerationService:
         excluded_identities: set[str] | None = None, max_math_retries: int | None = None,
         initial_candidate: CandidatePayload | None = None,
         initial_attempt: int = 1,
+        mapping_version: str = "1.2",
         teacher_feedback: list[dict[str, str]] | None = None,
     ) -> QuestionResult:
         result = QuestionResult(
             version_index=version_index, source_question_id=source.id,
-            request_fingerprint=self._request_fingerprint(item, blueprint, seed, variation_modes),
+            request_fingerprint=self._request_fingerprint(
+                item, blueprint, seed, variation_modes, mapping_version=mapping_version,
+            ),
         )
         original_identity = fingerprint([
             normalized_text(source.question_text),
@@ -184,7 +197,10 @@ class GenerationService:
                         if attempt == initial_attempt and initial_candidate is not None:
                             candidate = initial_candidate
                         else:
-                            candidate = await self._request_candidate(prompt, context, repair_candidate)
+                            candidate = await self._request_candidate(
+                                prompt, context, repair_candidate,
+                                **({"mapping_version": mapping_version} if mapping_version == "1.3" else {}),
+                            )
                     except (GatewayError, ProviderError) as exc:
                         last_code = exc.code
                         result._exhausted_attempts = exc.retryable and attempt == self.MAX_ATTEMPTS
@@ -256,18 +272,18 @@ class GenerationService:
         confirmed_source_hash: str, context: RequestContext,
         excluded_identities: set[str],
         teacher_feedback: list[dict[str, str]] | None = None,
-        variation_modes: list[str] | None = None,
+        variation_modes: list[str] | None = None, mapping_version: str = "1.2",
     ) -> QuestionResult:
         """Regenerate persisted content without inventing old structured solutions."""
         source = source.model_copy(deep=True)
         blueprint = deepcopy(blueprint)
         modes = list(variation_modes or [])
-        item = self._prepare(source, blueprint, modes)
+        item = self._prepare(source, blueprint, modes, mapping_version=mapping_version)
         if not confirmed_source_hash or source_fingerprint([item]) != confirmed_source_hash:
             raise ToolError("SOURCE_NOT_CONFIRMED", "Nguồn chưa được xác nhận hoặc đã thay đổi.")
         return await self._generate(
             source, item, blueprint, context, secrets.randbelow(2 ** 31), 1, modes,
-            excluded_identities=set(excluded_identities), max_math_retries=2, teacher_feedback=teacher_feedback,
+            excluded_identities=set(excluded_identities), max_math_retries=2, teacher_feedback=teacher_feedback, mapping_version=mapping_version,
         )
 
     async def regenerate_question(
@@ -307,6 +323,7 @@ class GenerationService:
         completed: list[QuestionResult] | None = None, on_result: ResultCallback | None = None,
         committed_fallbacks: frozenset[tuple[int, str]] = frozenset(),
         source_variation_modes: dict[str, tuple[str, ...]] | None = None,
+        mapping_version: str = "1.2",
         clone_source_ids: frozenset[str] = frozenset(),
         selected_slots: frozenset[tuple[int, str]] | None = None,
         reserve_versions: Callable[[tuple[int, ...]], Awaitable[None]] | None = None,
@@ -322,7 +339,7 @@ class GenerationService:
             from app.services.generation.mode_mapper import question_policy
 
             expected_policies = {
-                key: question_policy(value)["canonical_dimensions"]
+                key: question_policy(value, mapping_version)["canonical_dimensions"]
                 for key, value in blueprints.items()
             }
             if (
@@ -341,7 +358,7 @@ class GenerationService:
         if set(blueprints) != {source.id for source in sources}:
             raise ToolError("BLUEPRINTS_NOT_READY", "Cần đủ Blueprint cho toàn bộ đề nguồn.")
         for source in sources:
-            self._prepare(source, blueprints[source.id], per_source_modes[source.id])
+            self._prepare(source, blueprints[source.id], per_source_modes[source.id], mapping_version=mapping_version)
         slots = [
             (version, index, source, base_seed + version * 1000 + index)
             for index, source in enumerate(sources)
@@ -363,7 +380,7 @@ class GenerationService:
         for version, index, source, seed in slots:
             saved = cached.get((version, source.id))
             if saved:
-                expected = self._request_fingerprint(items[index], blueprints[source.id], seed, per_source_modes[source.id])
+                expected = self._request_fingerprint(items[index], blueprints[source.id], seed, per_source_modes[source.id], mapping_version=mapping_version)
                 if (
                     saved.request_fingerprint != expected or saved.candidate is None or saved.error_code
                     or saved.candidate.source_question_id != source.id
@@ -422,6 +439,7 @@ class GenerationService:
                                     {version: seed for _, version, seed in pending},
                                     request_context(tuple(version for _, version, _ in pending)),
                                     feedback=batch_feedback,
+                                    **({"mapping_version": mapping_version} if mapping_version == "1.3" else {}),
                                 )
                                 batch_error = None
                                 break
@@ -454,6 +472,7 @@ class GenerationService:
                         version_index=version, source_question_id=source.id,
                         request_fingerprint=self._request_fingerprint(
                             items[index], blueprints[source.id], seed, per_source_modes[source.id],
+                            mapping_version=mapping_version,
                         ), error_code=batch_error, attempts=batch_attempt,
                     )
                     result._exhausted_attempts = batch_exhausted
@@ -463,6 +482,7 @@ class GenerationService:
                         seed, version, per_source_modes[source.id], accept=accept,
                         initial_candidate=initial.get(version),
                         initial_attempt=batch_attempt,
+                        mapping_version=mapping_version,
                     )
                 if on_result:
                     await on_result(result.model_copy(deep=True))

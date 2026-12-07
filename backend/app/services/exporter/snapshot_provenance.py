@@ -102,7 +102,7 @@ def _frozen_slot_kind(job: Mapping[str, Any], source: Mapping[str, Any]) -> str 
         return None
     try:
         kind = mode_mapper.slot_result_kind(job, str(source_id))
-        expected = mode_mapper.question_policy(blueprint)
+        expected = mode_mapper.question_policy(blueprint, str(job.get("mapping_version")))
         if mode_mapper.job_generation_mode(job) == "shuffle_only":
             expected = {"canonical_dimensions": [], "result_kind": "ORIGINAL_CLONE"}
     except (ValueError, KeyError, TypeError):
@@ -118,7 +118,7 @@ def _verified_revert(rows: RawSnapshotRows, question: Mapping[str, Any]) -> bool
     report = question.get("validation_report")
     if (
         job is None
-        or job.get("mapping_version") not in ("1.0", "1.1", "1.2")
+        or job.get("mapping_version") not in ("1.0", "1.1", "1.2", "1.3")
         or not isinstance(report, Mapping)
         or report.get("reason") != "REVERT"
     ):
@@ -199,7 +199,7 @@ def verified_empty_solution(rows: RawSnapshotRows, question: Mapping[str, Any]) 
             and job.get("public_modes") == []
             and job.get("canonical_dimensions") == []
         )
-    if version not in ("1.1", "1.2"):
+    if version not in ("1.1", "1.2", "1.3"):
         return False
     source = _frozen_source(job, question)
     if source is None or not _frozen_solution_missing(source):

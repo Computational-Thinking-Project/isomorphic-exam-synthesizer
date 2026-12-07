@@ -102,6 +102,8 @@ def frozen_inputs(receipt: ReservationReceipt) -> dict[str, Any]:
         }
         if receipt.variation_dimensions is not None:
             inputs["variation_modes"] = receipt.variation_dimensions
+        if receipt.variation_mapping_version == "1.3":
+            inputs["mapping_version"] = "1.3"
         return inputs
     except (ValueError, KeyError, TypeError, AttributeError, ToolError) as exc:
         raise ReviewDomainException(

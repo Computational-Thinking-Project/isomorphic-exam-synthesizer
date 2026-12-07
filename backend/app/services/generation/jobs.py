@@ -38,7 +38,7 @@ def _is_shuffle_only(plan: GenerationPlan) -> bool:
     inputs = plan.inputs
     return (
         isinstance(inputs, CloneJobInputs)
-        and inputs.context.get("mapping_version") == "1.2"
+        and inputs.context.get("mapping_version") in {"1.2", "1.3"}
         and inputs.context.get("generation_mode") == "shuffle_only"
     )
 
