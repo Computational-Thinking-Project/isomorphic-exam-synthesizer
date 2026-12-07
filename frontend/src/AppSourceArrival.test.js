@@ -122,6 +122,27 @@ async function click(node, detail = 1) {
   });
 }
 
+async function fillAndSubmitCreateModal(container, title = 'Bộ đề mới', detail = 1) {
+  const modal = container.querySelector('[role="dialog"]');
+  assert.equal(Boolean(modal), true, 'Expected CreateSessionModal popup to open');
+  const titleInput = modal.querySelector('input');
+  assert.ok(titleInput, 'Expected title input inside CreateSessionModal');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(titleInput), 'value').set.call(titleInput, title);
+    titleInput.dispatchEvent({ type: 'input', bubbles: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  const submitBtn = modal.querySelector('button[type="submit"]');
+  const form = modal.querySelector('form');
+  await click(submitBtn, detail);
+  if (form) {
+    await act(async () => {
+      form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, detail, preventDefault() {} });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+  }
+}
+
 beforeEach(() => {
   FakeImage.active = [];
   globalThis.Image = FakeImage;
@@ -143,6 +164,23 @@ beforeEach(() => {
 
   api.defaults.adapter = async (config) => {
     if (config.url === '/users/me') return { config, status: 200, headers: {}, data: profile };
+    if (config.url === '/users/me/settings' && config.method === 'get') {
+      return {
+        config,
+        status: 200,
+        headers: {},
+        data: {
+          school: null,
+          subject: null,
+          exam_type: null,
+          grade: null,
+          semester: null,
+          academic_year: null,
+          exam_date: null,
+          duration_minutes: null,
+        },
+      };
+    }
     if (config.url === '/sessions/workspace-list' && config.method === 'get') {
       return {
         config,
@@ -210,7 +248,7 @@ test('pointer click on draft card in S02 plays S02->S03 motion and opens S03 wit
   );
 });
 
-test('pointer click on + Tạo bộ đề skips popup modal, creates draft via POST, runs S02->S03 motion, and supports inline rename', async (t) => {
+test('pointer click on + Tạo bộ đề opens large CreateSessionModal, creates draft via POST, runs S02->S03 motion, and supports inline rename', async (t) => {
   const patches = [];
   const origAdapter = api.defaults.adapter;
   api.defaults.adapter = async (config) => {
@@ -221,10 +259,11 @@ test('pointer click on + Tạo bộ đề skips popup modal, creates draft via P
   const { container } = await mountApp(t, '/dashboard');
   const createBtn = container.querySelector('.library-create');
   await click(createBtn, 1);
+  await fillAndSubmitCreateModal(container, 'Bộ đề mới', 1);
 
-  assert.equal(container.querySelector('[role="dialog"]'), null, 'No CreateSessionModal popup should appear');
+  assert.equal(Boolean(container.querySelector('[role="dialog"]')), false, 'CreateSessionModal should close after navigation');
   assert.equal(container.querySelector('output').textContent, '/session/session-created/stage1');
-  assert.ok(container.querySelector('[data-source-paper]'), 'Direct create from S02 triggers S02->S03 motion');
+  assert.ok(container.querySelector('[data-source-paper]'), 'Create from S02 triggers S02->S03 motion');
   assert.equal(container.querySelector('h1').textContent, 'Bộ đề mới');
 
   // Interactive controls remain usable while S02->S03 motion is running.
@@ -354,6 +393,7 @@ test('F144-13: sign-out cancels pending create, blocks new operations while pend
 
   const { container } = await mountApp(t, '/dashboard');
   await click(container.querySelector('.library-create'), 1);
+  await fillAndSubmitCreateModal(container, 'Bộ đề mới', 1);
   assert.equal(createCalls, 1);
   assert.equal(createSignal.aborted, false);
 
@@ -395,6 +435,7 @@ test('F144-13: failed sign-out keeps user on dashboard and allows recovery/norma
 
   const { container } = await mountApp(t, '/dashboard');
   await click(container.querySelector('.library-create'), 1);
+  await fillAndSubmitCreateModal(container, 'Bộ đề mới', 1);
   const signOutBtn = container.querySelectorAll('button').find((el) => el.textContent === 'Đăng xuất');
   await click(signOutBtn, 1);
 
@@ -402,13 +443,11 @@ test('F144-13: failed sign-out keeps user on dashboard and allows recovery/norma
   await act(async () => releaseSignOut());
 
   assert.equal(container.querySelector('output').textContent, '/dashboard');
+  assert.equal(Boolean(container.querySelector('[role="dialog"]')), false);
   assert.match(container.textContent, /Không thể đăng xuất\. Vui lòng thử lại\./);
-  assert.doesNotMatch(container.textContent, /Đang khởi tạo phiên mới…/);
+  assert.doesNotMatch(container.textContent, /Đang khởi tạo…/);
 
-  // Dashboard remains usable: teacher can reload list and open an existing draft normally.
-  const reloadBtn = container.querySelectorAll('button').find((el) => el.textContent === 'Tải lại danh sách');
-  assert.ok(reloadBtn);
-  await click(reloadBtn, 1);
+  // Dashboard remains usable: teacher can open an existing draft normally.
   await click(container.querySelector('.library-open'), 1);
   assert.equal(container.querySelector('output').textContent, '/session/session-draft/stage1');
 });

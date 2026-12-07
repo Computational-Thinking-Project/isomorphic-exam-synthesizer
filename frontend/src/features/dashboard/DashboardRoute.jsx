@@ -4,20 +4,19 @@ import { createDraftRenameStore } from './draftRenameStore.js';
 import { bankPath, stage1Path } from '../../sessionPaths.js';
 import { isSignOutPending, useAuthStore } from '../auth/authStore.js';
 import DashboardPage from './DashboardPage.jsx';
-import { createSession, deleteSession, getSessionDetail } from '../../services/sessions.js';
+import { deleteSession, getSessionDetail } from '../../services/sessions.js';
 import { listWorkspace } from '../../services/workspaceLists.js';
 import { createSessionOpener, sessionDestination } from './sessionDestination.js';
 import CloneSessionModal from './CloneSessionModal.jsx';
+import CreateSessionModal from './CreateSessionModal.jsx';
 import DeleteSessionModal from './DeleteSessionModal.jsx';
 import { canDeleteSession } from './DashboardSessionCard.jsx';
 import { cloneSessionForDashboard } from './cloneSessionForDashboard.js';
-import { createSessionEntryController } from '../stage1-ingestion/sessionEntry.js';
 import { isSourceRoutePath } from '../entry/sourceArrivalIntent.js';
 import '../../styles/library.css';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 
-const DEFAULT_DRAFT_METADATA = { title: 'Bộ đề mới', subject: 'Toán', grade: 12 };
 const deleteConflicts = {
   ERR_SESSION_BUSY_GENERATING: 'Đang sinh đề, chưa thể xóa.',
   ERR_REVIEW_OPERATION_ACTIVE: 'Đang có thao tác duyệt câu, chưa thể xóa.',
@@ -81,7 +80,9 @@ function DashboardContent({ accountKey, bankEnabled }) {
   const [deletion, setDeletion] = useState(null);
   const deleteRequest = useRef(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [createCancelled, setCreateCancelled] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createModalKey, setCreateModalKey] = useState(0);
+  const [createWarning, setCreateWarning] = useState('');
   const createEventRef = useRef(null);
   const openEventRef = useRef(null);
 
@@ -113,32 +114,14 @@ function DashboardContent({ accountKey, bankEnabled }) {
   }));
   useEffect(() => { renameStore.activate(); return () => renameStore.dispose(); }, [renameStore]);
 
-  const makeCreator = useCallback(() => createSessionEntryController({
-    create: createSession,
-    load: () => Promise.resolve(null),
-    isCurrent,
-    onCreated: (newId) => {
-      const target = stage1Path(newId);
-      entryRef.current?.prepareSourceArrival?.(createEventRef.current, target);
-      navigate(target);
-    },
-  }), [isCurrent, navigate]);
-
-  const [creator, setCreator] = useState(makeCreator);
-  const creation = useSyncExternalStore(creator.subscribe, creator.getSnapshot, creator.getSnapshot);
-  const creating = !createCancelled && (creation.phase === 'creating' || creation.phase === 'created');
-
   useEffect(() => () => opener.cancel(), [opener]);
-  useEffect(() => () => creator.cancel(), [creator]);
   useEffect(() => () => deleteRequest.current?.abort(), []);
   useEffect(() => () => entryRef.current?.cancelSourceWarmup?.(), []);
 
   useEffect(() => entry?.registerBeforeSignOut?.(() => {
     signingOutRef.current = true;
-    const wasCreating = creator.getSnapshot().phase === 'creating';
     opener.cancel();
-    creator.cancel();
-    if (wasCreating) setCreateCancelled(true);
+    setCreateModalOpen(false);
     if (deleteRequest.current) {
       deleteRequest.current.abort();
       deleteRequest.current = null;
@@ -149,13 +132,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
     renameStore.cancel();
     entryRef.current?.cancelSourceWarmup?.();
     setNotice('');
-  }), [entry, opener, creator, renameStore]);
-
-  useEffect(() => {
-    if (creation.phase === 'error') {
-      entryRef.current?.cancelSourceWarmup?.();
-    }
-  }, [creation.phase]);
+    setCreateWarning('');
+  }), [entry, opener, renameStore]);
 
   const totalPages = pageInfo
     ? Math.max(1, Math.ceil(pageInfo.total / pageInfo.pageSize))
@@ -277,28 +255,20 @@ function DashboardContent({ accountKey, bankEnabled }) {
 
   function handleCheckSessions() {
     if (isSignOutPending() || signingOutRef.current || isSigningOut) return;
-    creator.cancel();
-    setCreateCancelled(false);
-    setCreator(makeCreator());
+    setCreateModalOpen(false);
+    setCreateModalKey((value) => value + 1);
     setPageInfo(null);
     setRefreshKey((value) => value + 1);
   }
 
   function handleCreate(event) {
-    if (isSignOutPending() || signingOutRef.current || isSigningOut || creating || creation.createUncertain) return;
+    if (isSignOutPending() || signingOutRef.current || isSigningOut) return;
     opener.cancel();
     setNotice('');
-    setCreateCancelled(false);
+    setCreateWarning('');
     const snapshotEvent = event ? { detail: event.detail } : null;
     createEventRef.current = snapshotEvent;
-    entryRef.current?.beginSourceWarmup?.(snapshotEvent);
-    void creator.submit(DEFAULT_DRAFT_METADATA);
-  }
-
-  function handleCancelCreate() {
-    creator.cancel();
-    entryRef.current?.cancelSourceWarmup?.();
-    setCreateCancelled(true);
+    setCreateModalOpen(true);
   }
 
   function handleOpen(selected, event) {
@@ -435,7 +405,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
   </nav> : null;
 
   return <div className="library-route paper-ui">
-    <DashboardPage key={refreshKey} loadSessions={loadSessions}
+    <DashboardPage key={`page-${refreshKey}`} loadSessions={loadSessions}
       allowRename={bankEnabled} query={query} statusFilter={status} renameStore={renameStore}
       onStatusChange={(value) => {
         handleCancelOpen();
@@ -460,7 +430,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
       onRefresh={() => { handleCancelOpen(); setRefreshKey((value) => value + 1); }}
       total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
       openingSessionId={opening.phase === 'loading' ? opening.sessionId : null}
-      isCreating={creating || creation.createUncertain || isSigningOut}
+      isCreating={createModalOpen || isSigningOut}
       onCreate={isSigningOut ? undefined : handleCreate}
       onOpen={isSigningOut ? undefined : handleOpen}
       onDelete={handleSelectDelete}
@@ -475,29 +445,9 @@ function DashboardContent({ accountKey, bankEnabled }) {
           <p>{notice}</p>
         </AtelierToast>
       )}
-      {creating && (
-        <AtelierToast
-          tone="loading"
-          actions={<button type="button" className="atelier-toast-action" onClick={handleCancelCreate}>Hủy</button>}
-        >
-          <p>Đang khởi tạo phiên mới…</p>
-        </AtelierToast>
-      )}
-      {createCancelled && (
-        <AtelierToast
-          tone="warning"
-          actions={<button type="button" className="atelier-toast-action" onClick={handleCheckSessions}>Tải lại danh sách</button>}
-        >
-          <p>Đã dừng chờ khởi tạo phiên mới. Hãy tải lại danh sách để kiểm tra trước khi tạo lại.</p>
-        </AtelierToast>
-      )}
-      {creation.phase === 'error' && creation.error && (
-        <AtelierToast
-          tone="error"
-          role="alert"
-          actions={<button type="button" className="atelier-toast-action" onClick={handleCheckSessions}>Tải lại danh sách</button>}
-        >
-          <p>{creation.error}</p>
+      {createWarning && (
+        <AtelierToast tone="warning" role="alert" resetKey={createWarning} onDismiss={() => setCreateWarning('')}>
+          <p>{createWarning}</p>
         </AtelierToast>
       )}
       {opening.phase === 'loading' && (
@@ -527,6 +477,28 @@ function DashboardContent({ accountKey, bankEnabled }) {
         </AtelierToast>
       )}
     </AtelierToastStack>
+    <CreateSessionModal
+      key={`create-modal-${createModalKey}`}
+      isOpen={createModalOpen}
+      onClose={() => setCreateModalOpen(false)}
+      accountKey={accountKey}
+      isSigningOut={isSigningOut}
+      onWarning={(message) => setCreateWarning(message)}
+      onCreatingStart={(submitEvent) => {
+        if (submitEvent) createEventRef.current = submitEvent;
+        entryRef.current?.beginSourceWarmup?.(createEventRef.current);
+      }}
+      onCreatingEnd={() => {
+        entryRef.current?.cancelSourceWarmup?.();
+      }}
+      onCheckSessions={handleCheckSessions}
+      onCreated={(newId) => {
+        setCreateModalOpen(false);
+        const targetPath = stage1Path(newId);
+        entryRef.current?.prepareSourceArrival?.(createEventRef.current, targetPath);
+        navigate(targetPath);
+      }}
+    />
     <CloneSessionModal isOpen={Boolean(cloningSession)} session={cloningSession}
       onClose={() => setCloningSession(null)} onSuccess={handleCloneSuccess}
       isSigningOut={isSigningOut} onCheckLibrary={handleCheckSessions} cloneFn={cloneSessionForDashboard} />
