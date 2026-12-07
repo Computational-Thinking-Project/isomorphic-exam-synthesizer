@@ -81,6 +81,10 @@ api.interceptors.request.use(async (config) => {
 
     const session = await getCurrentSession(config);
     config.headers.delete('Authorization');
+    if (/^https?:\/\//i.test(config.baseURL ?? '')) {
+        // Backend CORS allow_headers only permits Authorization, Content-Type, Idempotency-Key.
+        config.headers.delete('Cache-Control');
+    }
     config._authToken = session?.access_token ?? null;
 
     if (config._authToken) {
