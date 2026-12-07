@@ -44,6 +44,37 @@ Các giá trị dưới đây chép từ [config.css](../../../frontend/src/styl
 
 Nâu/giấy/bạc phải đối chiếu token và CSS đúng vùng trong source. Không dùng palette trắng–zinc/vàng hoặc Inter body của preview03 tháng10 để ghi đè hướng trên. Trước triển khai, Designer cần giao gallery vật liệu đã chọn và token đầy đủ; thiếu đầu vào thì ghi rõ, không tự sáng tác contract.
 
+## Quy luật nút CTA chính (chuẩn từ S00)
+
+Áp dụng thống nhất mẫu nút CTA chính của màn S00 (`.entry-cta` trong [S00Hero.jsx](../../../frontend/src/features/entry/S00Hero.jsx) và [entry.css](../../../frontend/src/styles/entry.css)) cho các nút hành động chính, chuyển bước hoặc khởi tạo tác vụ ở các màn hình tiếp theo trên nền sáng Paper Atelier (`#f7f3e8` / `#fbf7ee`). Mỗi vùng tác vụ chỉ có một CTA chính nổi bật theo quy chuẩn dưới đây:
+
+- **Phạm vi và ngoại lệ:** Dùng cho CTA chính trên nền sáng; không áp dụng cho nút phụ dạng viền/giấy, nút cảnh báo hoặc thử lại màu đỏ (`#b43c2e`), và CTA đặt trên nền tối Walnut (`#3d291a`, vốn dùng nền sáng `#fbf7ee` chữ `#1d1813` như `.s00-final-cta-btn`).
+- **Hình khối, kích thước và chữ:** Bo tròn dạng pill (`border-radius: 999px`), chiều cao chạm tối thiểu `48px` cho CTA nổi bật (hoặc tối thiểu `40–44px` với biến thể gọn trong card/form), `padding: clamp(12px, 1.8vh, 15px) 26px`, bố cục `inline-flex; align-items: center; gap: 12px`. Font `Plus Jakarta Sans`, `font-weight: 600`, `line-height: 1.3`, giữ sentence case tự nhiên (không viết in hoa toàn bộ).
+- **Màu sắc và chiều sâu:** Nền Cobalt `#304c9d`, chữ ngà `#fbf7ee`, đổ bóng hai lớp `0 3px 8px #1d181324, 0 10px 22px #304c9d47`.
+- **Tương tác và chuyển động:**
+  - Transition: `transform 200ms cubic-bezier(.2, .8, .2, 1)` trên nút và `transform 200ms ease` trên icon `<svg>`.
+  - Hover: nền chuyển `#263f86`, nút nhấc nhẹ `translateY(-1px)`; với icon mũi tên đi tiếp (`ArrowRight` đặt sau nhãn), icon trượt sang phải `translateX(4px)`.
+  - Active: nén nhẹ `translateY(0) scale(.985)`.
+  - Focus: `outline: 2px solid #304c9d; outline-offset: 5px` trên `:focus-visible`.
+  - Disabled: giảm độ mờ (`opacity: 0.45–0.5`), tắt nhấc/trượt icon và không cho nhấn.
+  - Reduced motion (`@media (prefers-reduced-motion: reduce)`): tắt `transition` và `transform` trên cả nút lẫn `<svg>`.
+- **Điều hướng theo trạng thái đăng nhập (CTA mở đầu luồng):** Khi CTA đưa người dùng từ vùng công khai vào không gian làm việc, đích phải gắn động theo phiên (`authenticated ? '/dashboard' : '/login'`), không đưa người dùng đã đăng nhập quay lại qua màn Login.
+
+## Quy luật thông báo pop-up góc phải trên (Toast chuẩn từ S00–S04)
+
+Áp dụng thống nhất hệ thống thông báo pop-up nổi góc phải trên qua component dùng chung [AtelierToast.jsx](../../../frontend/src/components/AtelierToast.jsx) (`AtelierToastStack` / `AtelierToast`) và [toast.css](../../../frontend/src/styles/toast.css) cho toàn bộ thông báo phản hồi/trạng thái ngắn từ S00–S04 và các màn hình sau, tuyệt đối không chèn thông báo inline làm xô đẩy hay nhảy bố cục trang:
+
+- **Vị trí, kích thước và tầng hiển thị:** `.atelier-toast-stack` dùng `position: fixed; top: 88px; right: clamp(16px, 2.2vw, 32px); z-index: 90; width: min(380px, calc(100vw - 32px));` — nằm ngay dưới header Walnut (`76px`) và nằm dưới modal dialog (`z-index: 100+`). Container stack đặt `pointer-events: none`, từng thẻ `.atelier-toast` đặt `pointer-events: auto` để không cản click vào vùng làm việc xung quanh; đặt `<AtelierToastStack>` ở cấp ngoài cùng màn hình (ngoài các khối có `transform` hoặc `animation`) để `position: fixed` luôn căn theo viewport.
+- **5 tone màu Paper Atelier:** Nền mặc định giấy ngà `#fbf7ee`, viền trái nhấn `3px`, font `Plus Jakarta Sans` (`13px`), bo góc `14px`, đổ bóng ấm Paper Atelier:
+  - `loading` và `info`: viền trái và icon Cobalt `#304c9d`.
+  - `success`: viền `#2a5e4b`, icon Forest `#2a5e4b`.
+  - `warning`: nền `#fdf8ee`, viền Ochre `#aa6627`, chữ `#48443b`, icon `#aa6627`.
+  - `error`: nền `#fdf2ef`, viền Crimson `#b43c2e`, chữ `#8f2e22`, icon `#b43c2e`.
+- **Phân tách phạm vi Toast vs Inline:**
+  - **Dùng toast pop-up:** thông báo tiến trình ngắn ("Đang chuyển đến Google…", "Đang khôi phục phiên đăng nhập…", "Đang mở phiên…", "Đang tải tệp lên…", "Đang lưu thông tin phiên…"), phản hồi kết quả thao tác ("Đã xóa đề nháp.", "Đã nạp … câu nguồn."), và lỗi thao tác/xác thực/đăng xuất kèm nút phục hồi gọn (`.atelier-toast-action` như `Hủy`, `Thử lại`, `Tải lại danh sách`, `Thử mở lại`, `Kiểm tra trạng thái`).
+  - **Giữ inline trong nội dung:** cảnh báo ngữ cảnh gắn trực tiếp với dữ liệu/form hoặc gate chặn chuyển bước (`BlueprintStatusCard`, cảnh báo bản đọc chưa cập nhật `state.isInputDirty`, gate `!isBlueprintReady`, cảnh báo trùng mã đề `identicalVersionsWarning`, ghi chú `hadShuffleOptions`, trạng thái rỗng/lỗi toàn vùng danh sách và hộp thoại xác nhận).
+- **Chuyển động và khả năng tiếp cận:** Trượt nhẹ vào từ bên phải (`atelierToastIn`, `220ms cubic-bezier(0.22, 1, 0.36, 1)`); tắt animation khi `@media (prefers-reduced-motion: reduce)`. Giữ `role="alert"` cho lỗi, `role="status"` và `aria-live="polite"` cho tiến trình/thông báo thường, giữ `id` liên kết `aria-describedby` khi lỗi gắn với trường nhập liệu, và không dùng `createPortal` hoặc timer tự ẩn gây mất thông báo hành động/trở ngại kiểm thử.
+
 ## Cách bắt đầu
 
 1. Đọc [AGENTS](../../../AGENTS.md), [CONTRIBUTING](../../../CONTRIBUTING.md), [WORKFLOW](../../review/WORKFLOW.md) và [M4/M5](../../review/TEMPLATES.md#m4). Workflow hiện giữ trạng thái proposed/pilot như nguồn, không tự nâng thành policy mới.
