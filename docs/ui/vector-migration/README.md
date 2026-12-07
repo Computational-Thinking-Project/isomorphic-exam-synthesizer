@@ -73,7 +73,28 @@ Nâu/giấy/bạc phải đối chiếu token và CSS đúng vùng trong source.
 - **Phân tách phạm vi Toast vs Inline:**
   - **Dùng toast pop-up:** thông báo tiến trình ngắn ("Đang chuyển đến Google…", "Đang khôi phục phiên đăng nhập…", "Đang mở phiên…", "Đang tải tệp lên…", "Đang lưu thông tin phiên…"), phản hồi kết quả thao tác ("Đã xóa đề nháp.", "Đã nạp … câu nguồn."), và lỗi thao tác/xác thực/đăng xuất kèm nút phục hồi gọn (`.atelier-toast-action` như `Hủy`, `Thử lại`, `Tải lại danh sách`, `Thử mở lại`, `Kiểm tra trạng thái`).
   - **Giữ inline trong nội dung:** cảnh báo ngữ cảnh gắn trực tiếp với dữ liệu/form hoặc gate chặn chuyển bước (`BlueprintStatusCard`, cảnh báo bản đọc chưa cập nhật `state.isInputDirty`, gate `!isBlueprintReady`, cảnh báo trùng mã đề `identicalVersionsWarning`, ghi chú `hadShuffleOptions`, trạng thái rỗng/lỗi toàn vùng danh sách và hộp thoại xác nhận).
-- **Chuyển động và khả năng tiếp cận:** Trượt nhẹ vào từ bên phải (`atelierToastIn`, `220ms cubic-bezier(0.22, 1, 0.36, 1)`); tắt animation khi `@media (prefers-reduced-motion: reduce)`. Giữ `role="alert"` cho lỗi, `role="status"` và `aria-live="polite"` cho tiến trình/thông báo thường, giữ `id` liên kết `aria-describedby` khi lỗi gắn với trường nhập liệu, và không dùng `createPortal` hoặc timer tự ẩn gây mất thông báo hành động/trở ngại kiểm thử.
+- **Chuyển động và khả năng tiếp cận:** Trượt nhẹ vào từ bên phải (`atelierToastIn`, `220ms cubic-bezier(0.22, 1, 0.36, 1)`) và trượt ẩn (`atelierToastOut`, `180ms`) khi hết elapsed time; tắt animation khi `@media (prefers-reduced-motion: reduce)`. Không dùng nút đóng `×` bắt người dùng tự tắt. Timer chỉ kích hoạt trong môi trường trình duyệt, tự dọn khi unmount, và tự tạm dừng bộ đếm lẫn thanh tiến trình `2.5px` sát đáy khi rê chuột (`hover`) hoặc đặt focus (`focus-within`). Giữ `role="alert"` cho lỗi, `role="status"` và `aria-live="polite"` cho tiến trình/thông báo thường, giữ `id` liên kết `aria-describedby` khi lỗi gắn với trường nhập liệu.
+
+### Phân loại thời gian tồn tại theo loại thông báo (`TOAST_DURATIONS_MS`)
+
+| Loại / Tone | Ngữ cảnh sử dụng | Thời gian tồn tại | Quy tắc thanh đếm ngược & tạm dừng |
+|---|---|---|---|
+| `loading` | Tiến trình đang chạy ("Đang chuyển…", "Đang mở phiên…", "Đang tải tệp lên…") | Không tự tắt (`null`) | Không hiện thanh đếm ngược; tự tắt khi tác vụ hoàn tất hoặc hủy |
+| `success` | Xác nhận hoàn tất ngắn ("Đã xóa đề nháp.", "Đã nạp … câu nguồn.") | `3500 ms` | Thanh `#2a5e4b` sát đáy; tạm dừng khi `hover` / `focus-within` |
+| `info` | Thông báo thông tin chung ("Phiên đăng nhập đã kết thúc…") | `4500 ms` | Thanh `#304c9d` sát đáy; tạm dừng khi `hover` / `focus-within` |
+| `warning` | Cảnh báo nhẹ ("Đã dừng chờ khởi tạo phiên mới…") | `6000 ms` | Thanh `#aa6627` sát đáy; tạm dừng khi `hover` / `focus-within` |
+| `error` | Lỗi thao tác / nhập liệu không kèm nút phục hồi | `7000 ms` | Thanh `#b43c2e` sát đáy; tạm dừng khi `hover` / `focus-within` |
+| Toast có `actions` | Lỗi/cảnh báo kèm nút phục hồi (`Thử lại`, `Tải lại danh sách`, `Thử mở lại`, `Kiểm tra trạng thái`) | `10000 ms` | Thanh đếm ngược theo màu tone; tạm dừng khi `hover` / `focus-within` để không mất nút khi bấm |
+
+### Checklist review PR (căn cứ ghi Finding M4)
+
+Khi review các PR frontend mới hoặc mở rộng màn hình sau S04, FE developer / reviewer dùng các tiêu chí dưới đây để đối chiếu và lập finding theo mẫu M4 nếu phát hiện vi phạm:
+
+1. **Hiển thị đúng vị trí, không xô đẩy bố cục:** Thông báo trạng thái ngắn hoặc lỗi thao tác phải dùng `AtelierToastStack` / `AtelierToast` nổi góc phải trên (`z-index: 90`, `pointer-events: none` trên stack), không chèn banner inline đẩy nội dung xuống dòng.
+2. **Phân tách đúng Toast vs Inline:** Cảnh báo ngữ cảnh gắn dữ liệu/form hoặc gate chặn bước (`BlueprintStatusCard`, bản đọc chưa cập nhật, `!isBlueprintReady`, trạng thái rỗng/lỗi toàn danh sách, modal xác nhận) phải giữ inline.
+3. **Đúng phân loại `elapsed time` và không đòi hỏi tự tắt:** Không gắn nút đóng `×` thủ công; tuân thủ bảng `TOAST_DURATIONS_MS` (`loading` không tự tắt, `success` `3500 ms`, `info` `4500 ms`, `warning` `6000 ms`, `error` `7000 ms`, có `actions` `10000 ms`), truyền `resetKey` nếu toast tái sử dụng cùng slot khi nội dung đổi.
+4. **Tạm dừng, dọn timer và A11y:** Phải tạm dừng khi `hover` / `focus-within`, dọn timer khi unmount, giữ `role="alert"` / `role="status"`, `aria-describedby` và hỗ trợ `prefers-reduced-motion: reduce`.
+5. **Nút CTA Cobalt chuẩn S00:** Dùng pill `999px`, `Plus Jakarta Sans` weight `600` (sentence case), màu `#304c9d` / hover `#263f86`, nhấc `-1px` + icon mũi tên đi tiếp trượt phải `4px`, focus ring `#304c9d` (`offset: 5px`), guard `:disabled` và `prefers-reduced-motion: reduce`.
 
 ## Cách bắt đầu
 

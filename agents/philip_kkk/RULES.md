@@ -4,6 +4,14 @@
 
 Cập nhật: **19/10/2026**. Căn cứ: [brief người dùng SRC-001](../../../../context/design/notes/SRC-001-component-brief.md) và yêu cầu lập plan trước triển khai ngày 19/10. Dùng khi thiết kế, review hoặc viết component theo brief này; đặc tả màn cụ thể và chỉ dẫn mới của người dùng được ưu tiên.
 
+## Quy chuẩn Paper Atelier hiện hành (tham chiếu review PR)
+
+Với các màn hình đang triển khai và review trên nhánh `feat/frontend-vector-migration-v2` (từ S00–S04 trở đi), mọi nút CTA Cobalt chính và thông báo trạng thái ngắn phải tuân thủ quy chuẩn tại [README vector-migration](../../docs/ui/vector-migration/README.md#quy-luật-nút-cta-chính-chuẩn-từ-s00):
+
+- **Nút CTA Cobalt chính (chuẩn S00):** Pill `999px`, font `Plus Jakarta Sans` weight `600` (sentence case), nền `#304c9d` (hover `#263f86`), nhấc `-1px` kèm trượt icon mũi tên đi tiếp sang phải `4px`, bóng 2 lớp, focus ring `#304c9d` (`offset: 5px`), giữ guard `:disabled` và `prefers-reduced-motion: reduce`.
+- **Thông báo pop-up góc phải trên (`AtelierToast`):** Không đặt banner trạng thái ngắn inline làm đẩy layout; không dùng nút `×` bắt người dùng tự tắt. Áp dụng bảng thời gian tự ẩn (`TOAST_DURATIONS_MS`): `loading` không tự tắt (`null`), `success` `3500 ms`, `info` `4500 ms`, `warning` `6000 ms`, `error` `7000 ms`, toast kèm nút phục hồi `10000 ms`; có thanh đếm ngược `2.5px` và tạm dừng khi `hover` / `focus-within`.
+- **Áp dụng khi review PR (Finding M4):** FE developer / reviewer đối chiếu trực tiếp [Checklist review PR](../../docs/ui/vector-migration/README.md#checklist-review-pr-căn-cứ-ghi-finding-m4); nếu PR còn chèn banner thông báo ngắn inline đẩy dòng, sai phân loại elapsed time, thiếu tạm dừng `hover` / `focus-within`, thiếu guard `loading` hoặc thiếu hiệu ứng CTA Cobalt chuẩn S00 thì lập finding M4 tương ứng để tác giả khắc phục trước khi merge.
+
 ## Vai trò và mục tiêu
 
 ### Tham chiếu flow hiện hành
