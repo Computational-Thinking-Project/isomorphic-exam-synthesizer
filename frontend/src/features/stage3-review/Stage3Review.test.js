@@ -3857,3 +3857,41 @@ test('F144-10: polling trong generating cập nhật câu mới, bảo toàn k�
     useAuthStore.setState(originalAuth);
   }
 });
+
+test('S06 question index renders compact prefix/num wrappers and switches aria-current cleanly on click and keyboard', async () => {
+  const data = comparisonSession('s06-compact-index');
+  data.source_questions = Array.from({ length: 5 }, (_, i) => ({
+    id: `src-${i + 1}`, question_no: i + 1, content: `Nguồn ${i + 1}`,
+  }));
+  const harness = renderStage3Page(data.id, { loadSession: async () => data });
+  try {
+    await harness.render();
+    const navButtons = Array.from(harness.container.querySelectorAll('[data-review-nav-q]'));
+    assert.equal(navButtons.length, 5);
+    navButtons.forEach((btn, idx) => {
+      const qNo = String(idx + 1);
+      assert.ok(btn.querySelector('.stage3-nav-prefix'), `Câu ${qNo} thiếu .stage3-nav-prefix`);
+      assert.equal(btn.querySelector('.stage3-nav-num')?.textContent, qNo);
+      assert.match(btn.getAttribute('aria-label'), new RegExp(`^Câu ${qNo}: `));
+    });
+    assert.deepEqual(
+      navButtons.map((btn) => btn.getAttribute('aria-current') === 'true'),
+      [true, false, false, false, false],
+    );
+
+    await act(async () => harness.container.querySelector('[data-review-nav-q="3"]').click());
+    assert.deepEqual(
+      navButtons.map((btn) => btn.getAttribute('aria-current') === 'true'),
+      [false, false, true, false, false],
+    );
+
+    const third = harness.container.querySelector('[data-review-nav-q="3"]');
+    await act(async () => third.dispatchEvent({ type: 'keydown', key: 'ArrowRight', bubbles: true, preventDefault() {} }));
+    assert.deepEqual(
+      navButtons.map((btn) => btn.getAttribute('aria-current') === 'true'),
+      [false, false, false, true, false],
+    );
+  } finally {
+    await harness.unmount();
+  }
+});
