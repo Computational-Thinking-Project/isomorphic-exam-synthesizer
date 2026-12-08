@@ -27,7 +27,7 @@ import {
   triggerFinalizeShuffle,
   triggerFinalizeApprove,
 } from '../../services/stage3PreviewService.js';
-import { stage3Path, exportPath } from '../../sessionPaths.js';
+import { exportPath } from '../../sessionPaths.js';
 import { patchSessionMetadata } from '../../services/sessions.js';
 import Stage3PreviewMetadataCard from './Stage3PreviewMetadataCard.jsx';
 import Stage3PreviewSheet from './Stage3PreviewSheet.jsx';
@@ -400,7 +400,7 @@ export default function Stage3PreviewPage({
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               <span>Tổng quan</span>
             </Link>
-            {isLocked && exportEnabled ? (
+            {isLocked && exportEnabled && (
               <button
                 type="button"
                 data-testid="btn-back"
@@ -409,16 +409,6 @@ export default function Stage3PreviewPage({
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Đi tới Xuất tài liệu</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                data-testid="btn-back"
-                onClick={() => navigate(stage3Path(sessionId))}
-                className="s07-back-pill"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Quay lại duyệt từng câu</span>
               </button>
             )}
           </div>
