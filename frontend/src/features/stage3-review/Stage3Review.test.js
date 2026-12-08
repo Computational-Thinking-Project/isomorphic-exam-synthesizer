@@ -4005,3 +4005,94 @@ test('S06 inspection dialog sets data-dialog-mode for inspect vs confirm and ren
     await harness.unmount();
   }
 });
+
+test('S06 direct card regenerate closes modal after confirmed snapshot and prevents duplicate confirm click', async () => {
+  const data = comparisonSession('s06-card-regen-close');
+  let resolveRegen;
+  const calls = [];
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    regenerateQuestionFn: async (session, candidate, key, options) => {
+      calls.push({ session, candidate, key, options });
+      return new Promise((resolve) => {
+        resolveRegen = () => {
+          data.exam_versions[0].questions[0].id = 'candidate-1-1-regen';
+          data.exam_versions[0].questions[0].content = 'Biến thể mới đã xác nhận';
+          resolve({ question_id: 'candidate-1-1-regen' });
+        };
+      });
+    },
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-card-regenerate]').click());
+    const modal = harness.container.querySelector('[role="dialog"]');
+    assert.equal(modal.getAttribute('data-dialog-mode'), 'confirm');
+    const confirmBtn = modal.querySelector('[data-review-confirm]');
+    await act(async () => {
+      confirmBtn.click();
+      confirmBtn.click();
+    });
+    assert.equal(calls.length, 1);
+    assert.notEqual(confirmBtn.getAttribute('disabled'), null);
+    await act(async () => resolveRegen());
+    assert.equal(harness.container.querySelector('[role="dialog"]'), null);
+    assert.match(harness.container.textContent, /Biến thể mới đã xác nhận/);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S06 direct card revert closes modal after confirmed snapshot and updates reverted badge', async () => {
+  const data = comparisonSession('s06-card-revert-close');
+  data.confirmation_id = 'confirmed';
+  data.job_snapshot_id = 'job';
+  const calls = [];
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    revertQuestionFn: async (session, candidate, key) => {
+      calls.push({ session, candidate, key });
+      Object.assign(data.exam_versions[0].questions[0], {
+        id: 'candidate-1-1-reverted',
+        content: 'Câu đã khôi phục đề gốc',
+        is_reverted: true,
+        origin: 'reverted',
+      });
+      return { question_id: 'candidate-1-1-reverted' };
+    },
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-card-revert]').click());
+    const modal = harness.container.querySelector('[role="dialog"]');
+    assert.equal(modal.getAttribute('data-dialog-mode'), 'confirm');
+    await confirmInspection(harness);
+    assert.equal(calls.length, 1);
+    assert.equal(harness.container.querySelector('[role="dialog"]'), null);
+    assert.match(harness.container.textContent, /Đã khôi phục đề gốc — cần duyệt lại/);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S06 direct card confirmation keeps modal open with alert when mutation fails', async () => {
+  const data = comparisonSession('s06-card-confirm-error');
+  data.confirmation_id = 'confirmed';
+  data.job_snapshot_id = 'job';
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    revertQuestionFn: async () => {
+      throw { response: { status: 503, data: { error_message: 'Không thể khôi phục lúc này' } } };
+    },
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-card-revert]').click());
+    await confirmInspection(harness);
+    const modal = harness.container.querySelector('[role="dialog"]');
+    assert.ok(modal, 'Modal phải giữ mở khi thao tác thất bại');
+    assert.match(modal.querySelector('[role="alert"]')?.textContent || '', /Không thể khôi phục lúc này/);
+  } finally {
+    await harness.unmount();
+  }
+});

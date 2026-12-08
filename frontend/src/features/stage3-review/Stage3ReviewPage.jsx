@@ -552,6 +552,8 @@ export default function Stage3ReviewPage({
             if (nextPos > 0) changeFocus(latest.generation_focus, nextPos);
           }
         } else if (latest.progress?.ready && latest.status === 'reviewed') setApprovalFocus('finalize');
+      } else if (action === 'reject' || action === 'revert') {
+        setInspection((prev) => (prev?.initialConfirmation ? null : prev));
       }
     } finally {
       if (current()) {

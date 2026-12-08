@@ -15,6 +15,8 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
   const dialog = useRef(null);
   const heading = useRef(null);
   const mounted = useRef(false);
+  const confirmingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState(initialConfirmation);
   const [selectedReasons, setSelectedReasons] = useState([]);
   const { variant, qNo } = selection;
@@ -36,10 +38,19 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
     };
   }, []);
   useEffect(() => { heading.current?.focus(); }, [confirmation, candidateId]);
-  const close = () => { if (!busy) onClose(); };
+  const isBusy = Boolean(busy) || submitting;
+  const close = () => { if (!isBusy) onClose(); };
   const confirm = async () => {
-    await (confirmation === 'revert' ? onRevert() : onRegenerate(selectedReasons));
-    if (mounted.current) setConfirmation(null);
+    if (isBusy || confirmingRef.current) return;
+    confirmingRef.current = true;
+    setSubmitting(true);
+    try {
+      await (confirmation === 'revert' ? onRevert() : onRegenerate(selectedReasons));
+      if (mounted.current) setConfirmation(null);
+    } finally {
+      confirmingRef.current = false;
+      if (mounted.current) setSubmitting(false);
+    }
   };
   const keyDown = (event) => {
     if (event.key === 'Escape') { event.preventDefault(); close(); }
@@ -58,7 +69,7 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
   return (
     <dialog ref={dialog} role="dialog" aria-modal="true" aria-labelledby="stage3-inspection-title"
       id={`solution-${selection.versionIndex}-${qNo}`} className="stage3-inspection"
-      data-dialog-mode={dialogMode} aria-busy={busy}
+      data-dialog-mode={dialogMode} aria-busy={isBusy}
       onKeyDown={keyDown} onCancel={event => { event.preventDefault(); close(); }}
       onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <header className="stage3-inspection-header">
@@ -71,7 +82,7 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
             {confirmation ? (confirmation === 'revert' ? 'Xác nhận khôi phục đề gốc' : 'Xác nhận tạo lại') : 'Kiểm tra đáp án'}
           </h2>
         </div>
-        <button type="button" className="stage3-inspection-close" aria-label="Đóng kiểm tra đáp án" disabled={busy} onClick={close}>
+        <button type="button" className="stage3-inspection-close" aria-label="Đóng kiểm tra đáp án" disabled={isBusy} onClick={close}>
           <X size={18} aria-hidden="true" />
         </button>
       </header>
@@ -113,7 +124,7 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
           </div>
         )}
         {confirmation === 'regenerate' && (
-          <fieldset className="stage3-reason-fieldset" disabled={busy || Boolean(boundReasons)}>
+          <fieldset className="stage3-reason-fieldset" disabled={isBusy || Boolean(boundReasons)}>
             <legend className="stage3-reason-legend">
               Lý do tạo lại{' '}
               <span className="stage3-reason-hint">
@@ -139,35 +150,35 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
       </div>
       <footer className="stage3-inspection-actions">
         {!readOnly && (confirmation ? <div className="stage3-primary-actions">
-          <button type="button" className="stage3-dialog-secondary" disabled={busy} onClick={() => setConfirmation(null)}>
+          <button type="button" className="stage3-dialog-secondary" disabled={isBusy} onClick={() => setConfirmation(null)}>
             Hủy {confirmation === 'revert' ? 'khôi phục' : 'tạo lại'}
           </button>
           <button type="button" className="stage3-dialog-primary" data-review-confirm
-            disabled={busy || (confirmation === 'regenerate' && !canRegenerate)} onClick={() => void confirm()}>
-            {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+            disabled={isBusy || (confirmation === 'regenerate' && !canRegenerate)} onClick={() => void confirm()}>
+            {isBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" />
               : confirmation === 'revert' ? <RotateCcw size={15} aria-hidden="true" /> : <RefreshCw size={15} aria-hidden="true" />}
-            <span>{busy ? 'Đang xử lý…' : confirmation === 'revert' ? 'Khôi phục đúng cặp' : 'Tạo lại đúng cặp'}</span>
+            <span>{isBusy ? 'Đang xử lý…' : confirmation === 'revert' ? 'Khôi phục đúng cặp' : 'Tạo lại đúng cặp'}</span>
           </button>
         </div> : <>
           {canRevert && (
-            <button type="button" className="stage3-revert" data-review-revert disabled={busy} onClick={() => setConfirmation('revert')}>
+            <button type="button" className="stage3-revert" data-review-revert disabled={isBusy} onClick={() => setConfirmation('revert')}>
               <RotateCcw size={14} aria-hidden="true" />
               <span>Khôi phục đề gốc</span>
             </button>
           )}
           <div className="stage3-primary-actions">
             {canRegenerate && (
-              <button type="button" className="stage3-dialog-secondary" data-review-regenerate disabled={busy || rejectBusy || !candidateId} onClick={() => setConfirmation('regenerate')}>
+              <button type="button" className="stage3-dialog-secondary" data-review-regenerate disabled={isBusy || rejectBusy || !candidateId} onClick={() => setConfirmation('regenerate')}>
                 <RefreshCw size={14} aria-hidden="true" />
                 <span>Tạo lại</span>
               </button>
             )}
-            <button type="button" className="stage3-dialog-primary" data-review-approve disabled={busy || approved || !candidateId} onClick={() => void onApprove()}>
-              {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
-              <span>{busy ? 'Đang xử lý…' : approved ? 'Đã duyệt' : 'Duyệt biến thể'}</span>
+            <button type="button" className="stage3-dialog-primary" data-review-approve disabled={isBusy || approved || !candidateId} onClick={() => void onApprove()}>
+              {isBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
+              <span>{isBusy ? 'Đang xử lý…' : approved ? 'Đã duyệt' : 'Duyệt biến thể'}</span>
             </button>
             {approved && (
-              <button type="button" className="stage3-dialog-secondary" onClick={onNext} disabled={busy}>
+              <button type="button" className="stage3-dialog-secondary" onClick={onNext} disabled={isBusy}>
                 <span>Đến câu chưa duyệt tiếp theo</span>
                 <ArrowRight size={14} aria-hidden="true" />
               </button>
