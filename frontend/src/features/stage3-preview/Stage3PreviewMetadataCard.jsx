@@ -177,14 +177,32 @@ export default function Stage3PreviewMetadataCard({
           </div>
         </form>
       ) : (
-        <dl className="s07-metadata-grid grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
-          {Object.entries(READ_METADATA_LABELS).map(([key, label]) => (
-            <div key={key} className="s07-metadata-item">
-              <dt className="text-muted">{label}</dt>
-              <dd className="text-strong font-medium">{metadata?.[key] ?? 'Chưa có thông tin'}</dd>
-            </div>
-          ))}
-        </dl>
+        (() => {
+          const filledEntries = Object.entries(READ_METADATA_LABELS).filter(([key]) => {
+            const val = metadata?.[key];
+            return val !== null && val !== undefined && String(val).trim() !== '';
+          });
+
+          if (filledEntries.length === 0) {
+            return (
+              <p className="text-xs text-muted">
+                Chưa bổ sung thông tin đầu đề.
+                {!readOnly && typeof onSave === 'function' ? ' Bấm Chỉnh sửa để cập nhật.' : ''}
+              </p>
+            );
+          }
+
+          return (
+            <dl className="s07-metadata-grid grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+              {filledEntries.map(([key, label]) => (
+                <div key={key} className="s07-metadata-item">
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="text-strong font-medium">{metadata[key]}</dd>
+                </div>
+              ))}
+            </dl>
+          );
+        })()
       )}
 
       <p className="s07-provisional-note text-sm text-accent-ink">

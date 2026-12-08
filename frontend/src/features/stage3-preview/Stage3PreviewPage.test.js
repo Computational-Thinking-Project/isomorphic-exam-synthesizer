@@ -2157,3 +2157,105 @@ test('S07 metadata card stays read-only without edit button when session is lock
     await harness.unmount();
   }
 });
+
+test('S07 Full Proofing Desk: Mini-Index nhảy câu, bỏ nhãn Đã duyệt lặp trên từng câu và hiển thị S07ApprovalSeal khi khóa', async () => {
+  const harness = renderPreviewWithProps('sess-desk-m2', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-desk-m2',
+      status: 'reviewed',
+      is_finalized: true,
+    }),
+  });
+
+  try {
+    await harness.render();
+
+    // Không lặp nhãn "Đã duyệt" trên từng câu hỏi
+    const q1 = harness.container.querySelector('[data-testid="question-card-1"]');
+    assert.ok(q1);
+    assert.equal(q1.textContent.includes('Đã duyệt'), false, 'Không lặp filler badge Đã duyệt trong từng câu hỏi');
+
+    // Mini-Index hiển thị đầy đủ số câu và jump đánh dấu active + focused
+    const miniIndex = harness.container.querySelector('[data-testid="s07-mini-index"]');
+    assert.ok(miniIndex, 'Phải hiển thị s07-mini-index');
+    const jumpQ2 = harness.container.querySelector('[data-testid="s07-jump-q-2"]');
+    assert.ok(jumpQ2);
+    assert.equal(jumpQ2.textContent, '02');
+
+    await act(async () => {
+      jumpQ2.click();
+    });
+
+    assert.ok(jumpQ2.getAttribute('class').includes('is-active'));
+    assert.equal(jumpQ2.getAttribute('aria-current'), 'true');
+    assert.ok(
+      harness.container.querySelector('[data-testid="question-card-2"]').getAttribute('class').includes('is-focused-question'),
+      'Câu 2 phải được đánh dấu is-focused-question sau khi nhảy từ Mini-Index',
+    );
+  } finally {
+    await harness.unmount();
+  }
+
+  // Kiểm tra S07ApprovalSeal khi phiên đã khóa (approved)
+  const lockedHarness = renderPreviewWithProps('sess-desk-locked', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-desk-locked',
+      status: 'approved',
+      is_finalized: true,
+    }),
+  });
+  try {
+    await lockedHarness.render();
+    const lockedBanner = lockedHarness.container.querySelector('[data-testid="banner-locked"]');
+    assert.ok(lockedBanner);
+    assert.ok(lockedBanner.querySelector('[data-testid="s07-approval-seal"]'), 'Phải hiển thị S07ApprovalSeal trong banner khóa đề');
+  } finally {
+    await lockedHarness.unmount();
+  }
+});
+
+test('S07 Answer Ledger Matrix: bảng đáp án căn phải số câu và hỗ trợ hover cross-highlight an toàn', async () => {
+  const harness = renderPreviewWithProps('sess-matrix-cross', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-matrix-cross',
+      status: 'reviewed',
+      is_finalized: true,
+    }),
+  });
+
+  try {
+    await harness.render();
+    await act(async () => {
+      harness.container.querySelector('[data-testid="btn-toggle-view-mode"]').click();
+    });
+    await act(async () => {
+      harness.container.querySelector('[data-testid="tab-matrix"]').click();
+    });
+
+    const table = harness.container.querySelector('[data-testid="matrix-table"]');
+    assert.ok(table);
+    assert.ok(table.querySelector('.s07-matrix-qno'));
+
+    const rows = table.querySelector('tbody').querySelectorAll('tr');
+    const secondCell = rows[1].querySelectorAll('td')[1]; // Câu 2, Mã đề 101
+    const cellPropsKey = Object.keys(secondCell).find((key) => key.startsWith('__reactProps$'));
+    await act(async () => {
+      secondCell[cellPropsKey].onMouseEnter();
+    });
+
+    assert.ok(rows[1].getAttribute('class').includes('is-cross-row'));
+    assert.ok(secondCell.getAttribute('class').includes('is-cross-cell'));
+    assert.ok(table.querySelector('thead').querySelectorAll('th')[1].getAttribute('class').includes('is-cross-col'));
+
+    const tablePropsKey = Object.keys(table).find((key) => key.startsWith('__reactProps$'));
+    await act(async () => {
+      table[tablePropsKey].onMouseLeave();
+    });
+    assert.equal(rows[1].getAttribute('class').includes('is-cross-row'), false);
+  } finally {
+    await harness.unmount();
+  }
+});

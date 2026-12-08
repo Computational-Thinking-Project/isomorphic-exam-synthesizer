@@ -31,6 +31,7 @@ import { stage3Path, exportPath } from '../../sessionPaths.js';
 import { patchSessionMetadata } from '../../services/sessions.js';
 import Stage3PreviewMetadataCard from './Stage3PreviewMetadataCard.jsx';
 import Stage3PreviewSheet from './Stage3PreviewSheet.jsx';
+import S07ApprovalSeal from './S07ApprovalSeal.jsx';
 
 export default function Stage3PreviewPage({
   loadPreview = fetchFinalizePreview,
@@ -60,9 +61,11 @@ export default function Stage3PreviewPage({
   const [sessionStatus, setSessionStatus] = useState('reviewed');
   const [isTeacherMode, setIsTeacherMode] = useState(false);
   const [savingMetadata, setSavingMetadata] = useState(false);
+  const [activeQuestionNo, setActiveQuestionNo] = useState(null);
   const isMountedRef = useRef(true);
   const requestIdRef = useRef(0);
   const activeSessionIdRef = useRef(sessionId);
+  const shellRef = useRef(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -88,6 +91,7 @@ export default function Stage3PreviewPage({
     setShuffleOptions(false);
     setSessionStatus('reviewed');
     setSavingMetadata(false);
+    setActiveQuestionNo(null);
   }, [sessionId]);
 
   const showToast = useCallback((message, type = 'success') => {
@@ -363,8 +367,21 @@ export default function Stage3PreviewPage({
 
   const currentVersion = previewData?.versions?.find((v) => v.version_code === selectedTab);
 
+  useEffect(() => {
+    setActiveQuestionNo(null);
+  }, [selectedTab]);
+
+  const handleJumpToQuestion = (qNo) => {
+    setActiveQuestionNo(qNo);
+    const root = shellRef.current || (typeof document?.querySelector === 'function' ? document : null);
+    const target = root?.querySelector?.(`[data-testid="question-card-${qNo}"]`);
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
-    <div className="paper-ui stage3-preview-workspace">
+    <div ref={shellRef} className="paper-ui stage3-preview-workspace">
       {toast && (
         <AtelierToastStack>
           <AtelierToast
@@ -576,14 +593,17 @@ export default function Stage3PreviewPage({
                       </div>
                       <div
                         data-testid="banner-locked"
-                        className="p-3.5 rounded-xl bg-approved-bg border border-approved-border text-approved-ink space-y-1"
+                        className="s07-locked-banner-inner p-3.5 rounded-xl bg-approved-bg border border-approved-border text-approved-ink"
                       >
-                        <h3 className="text-xs font-semibold text-approved-ink">
-                          Đề thi đã được phê duyệt và khóa nội dung vĩnh viễn
-                        </h3>
-                        <p className="text-xs text-approved-ink leading-relaxed">
-                          Nội dung đề thi và ma trận đáp án không thể thay đổi. Bạn có thể xem bản in hoặc chuyển sang bước xuất bản.
-                        </p>
+                        <S07ApprovalSeal />
+                        <div className="space-y-1 min-w-0">
+                          <h3 className="text-xs font-semibold text-approved-ink">
+                            Đề thi đã được phê duyệt và khóa nội dung vĩnh viễn
+                          </h3>
+                          <p className="text-xs text-approved-ink leading-relaxed">
+                            Nội dung đề thi và ma trận đáp án không thể thay đổi. Bạn có thể xem bản in hoặc chuyển sang bước xuất bản.
+                          </p>
+                        </div>
                       </div>
                       {exportEnabled && (
                         <button
@@ -624,6 +644,33 @@ export default function Stage3PreviewPage({
                     </>
                   ) : null}
                 </section>
+
+                {selectedTab !== 'matrix' && currentVersion?.questions?.length > 0 && (
+                  <section
+                    className="s07-folio-card"
+                    data-testid="s07-mini-index"
+                    aria-label="Mục lục câu hỏi"
+                  >
+                    <h3 className="s07-mini-heading">Mục lục câu hỏi</h3>
+                    <div className="s07-mini-grid">
+                      {currentVersion.questions.map((q) => {
+                        const isActive = activeQuestionNo === q.question_no;
+                        return (
+                          <button
+                            key={q.id || q.question_no}
+                            type="button"
+                            data-testid={`s07-jump-q-${q.question_no}`}
+                            aria-current={isActive ? 'true' : undefined}
+                            onClick={() => handleJumpToQuestion(q.question_no)}
+                            className={`s07-mini-btn ${isActive ? 'is-active' : ''}`}
+                          >
+                            {String(q.question_no).padStart(2, '0')}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
               </aside>
 
               <Stage3PreviewSheet
@@ -640,13 +687,14 @@ export default function Stage3PreviewPage({
                   setIsTeacherMode((prev) => !prev);
                 }}
                 currentVersion={currentVersion}
+                activeQuestionNo={activeQuestionNo}
               />
             </div>
           )}
         </main>
       </div>
 
-      {/* Confirmation Modal for Final Approval */}
+      {/* Confirmation Modal for Final Approval (Paper Atelier) */}
       {isApproveModalOpen && (
         <div
           ref={approveDialogRef}
@@ -654,19 +702,19 @@ export default function Stage3PreviewPage({
           role="dialog"
           aria-modal="true"
           aria-labelledby="approve-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+          className="s07-modal-backdrop"
         >
-          <div className="max-h-[90dvh] overflow-y-auto w-full max-w-lg rounded-2xl bg-surface border border-line p-6 shadow-paper space-y-6">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-approved-bg border border-approved-border text-approved-ink flex items-center justify-center shrink-0">
-                  <Lock className="w-5 h-5" />
+          <div className="s07-modal-panel">
+            <div className="s07-modal-head">
+              <div className="flex items-center gap-3">
+                <div className="s07-modal-icon">
+                  <Lock className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
                   <h3 id="approve-dialog-title" className="text-base font-bold text-strong">
                     Xác nhận phê duyệt & Khóa đề thi
                   </h3>
-                  <p className="text-xs text-muted">Kiểm tra kỹ trước khi xác nhận.</p>
+                  <p className="text-xs text-muted mt-0.5">Kiểm tra kỹ trước khi xác nhận.</p>
                 </div>
               </div>
               <button
@@ -674,16 +722,16 @@ export default function Stage3PreviewPage({
                 onClick={() => setIsApproveModalOpen(false)}
                 disabled={approving}
                 aria-label="Đóng"
-                className="text-muted hover:text-ink p-1 rounded-lg hover:bg-rail transition-colors"
+                className="s07-modal-close"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-4 rounded-xl bg-accent-soft border border-accent-border text-accent-ink text-xs leading-relaxed flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-accent-ink shrink-0 mt-0.5" />
+            <div className="s07-modal-warn">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <p className="font-semibold text-accent-ink mb-1">
+                <p className="font-semibold mb-1">
                   Hành động này không thể hoàn tác!
                 </p>
                 <p>
@@ -695,9 +743,9 @@ export default function Stage3PreviewPage({
             </div>
 
             {approveError && (
-              <div className="p-3.5 rounded-lg bg-danger-soft border border-danger-border text-danger text-xs flex flex-col gap-2">
+              <div className="mt-4 p-3.5 rounded-xl bg-danger-soft border border-danger-border text-danger text-xs flex flex-col gap-2">
                 <div className="flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" />
+                  <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" aria-hidden="true" />
                   <p className="flex-1">{approveError}</p>
                 </div>
                 <button
@@ -717,20 +765,20 @@ export default function Stage3PreviewPage({
                       if (exportEnabled) navigate(exportPath(targetSessionId));
                     }
                   }}
-                  className="self-start rounded-md border border-danger-border bg-surface px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10 transition-colors disabled:opacity-50"
+                  className="self-start rounded-full border border-danger-border bg-surface px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10 transition-colors disabled:opacity-50"
                 >
                   Kiểm tra trạng thái
                 </button>
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="s07-modal-actions">
               <button
                 type="button"
                 data-testid="btn-cancel-approve"
                 disabled={approving}
                 onClick={() => setIsApproveModalOpen(false)}
-                className="px-4 py-2 rounded-lg border border-line hover:bg-rail text-ink text-sm font-medium transition-colors disabled:opacity-50"
+                className="s07-btn-ghost"
               >
                 Hủy bỏ
               </button>
@@ -739,16 +787,16 @@ export default function Stage3PreviewPage({
                 data-testid="btn-confirm-approve"
                 disabled={approving || !canApprove}
                 onClick={handleApprove}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-approved-ink hover:bg-approved-ink text-white text-sm font-semibold transition-colors shadow-md disabled:opacity-50"
+                className="s07-gate-primary-btn s07-modal-confirm"
               >
                 {approving ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                     <span>Đang khóa đề thi...</span>
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-4 h-4" />
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                     <span>Xác nhận & Khóa đề</span>
                   </>
                 )}
