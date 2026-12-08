@@ -228,6 +228,7 @@ test('accept keeps the selected source when lazy generation finishes during the 
     await harness.render();
     await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
     assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
     assert.equal(data.exam_versions[0].questions[0].status, 'approved');
   } finally {
     await harness.unmount();
@@ -3016,7 +3017,7 @@ test('lazy review restores fresh server focus when returning to A before B loads
   }
 });
 
-test('C2: thao tác đến cặp chưa duyệt tiếp theo ưu tiên cùng mã và bỏ qua ô thiếu', async () => {
+test('C2: thao tác đến cặp chưa duyệt tiếp theo ưu tiên cùng câu qua các mã và bỏ qua ô thiếu', async () => {
   const data = comparisonSession('comparison-next');
   data.exam_versions[0].questions[0].status = 'approved';
   // Ô kế tiếp trong thứ tự đúng là Câu 1/Mã 2, dù chưa có candidate.
@@ -3065,7 +3066,7 @@ test('C3: xác nhận tạo lại không gọi API khi hủy, busy khóa đóng,
   } finally { await harness.unmount(); }
 });
 
-test('C3: accept đúng candidate đóng popup, duyệt trong mã hiện tại và không tự chuyển S07', async () => {
+test('C3: accept đúng candidate đóng popup, duyệt hết các mã của từng câu trước khi sang câu kế và không tự chuyển S07', async () => {
   const data = comparisonSession('dialog-next');
   data.source_questions.push({ id: 'source-3', question_no: 3, content: 'Nguồn riêng 3' });
   for (const version of data.exam_versions) version.questions.push({
@@ -3083,14 +3084,14 @@ test('C3: accept đúng candidate đóng popup, duyệt trong mã hiện tại v
   });
   try {
     await harness.render();
-    for (const [question, version] of [[1,1],[2,1],[3,1],[1,2],[2,2],[3,2]]) {
+    for (const [question, version] of [[1,1],[1,2],[2,1],[2,2],[3,1],[3,2]]) {
       assert.equal(harness.container.querySelector(`[data-review-nav-q="${question}"]`).getAttribute('aria-current'), 'true');
       assert.equal(harness.container.querySelector(`[data-review-version="${version}"]`).getAttribute('aria-selected'), 'true');
       await act(async () => harness.container.querySelector('[data-review-inspect]').click());
       await act(async () => harness.container.querySelector('[data-review-approve]').click());
       assert.ok(harness.container.querySelector('[role="dialog"]') === null, 'Duyệt đúng candidate phải đóng popup');
     }
-    assert.deepEqual(calls, ['candidate-1-1','candidate-1-2','candidate-1-3','candidate-2-1','candidate-2-2','candidate-2-3']);
+    assert.deepEqual(calls, ['candidate-1-1','candidate-2-1','candidate-1-2','candidate-2-2','candidate-1-3','candidate-2-3']);
     assert.equal(harness.getLocation(), '/session/dialog-next/stage3');
     assert.equal(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
   } finally { await harness.unmount(); }
@@ -3232,8 +3233,10 @@ test('R1: evidence và provenance không tự cấm Accept, warning vẫn hiển
       assert.equal(approve.getAttribute('disabled'), null, origin);
       await act(async () => approve.click());
       assert.equal(calls, 1, 'Accept phải được gửi tới BE theo guard hiện hành');
+      assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+      assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+      await act(async () => harness.container.querySelector('[data-review-version="1"]').click());
       assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-label'), 'Câu 1: Đã duyệt');
-      assert.equal(harness.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
     } finally { await harness.unmount(); }
   }
 });
@@ -3891,6 +3894,82 @@ test('S06 question index renders compact prefix/num wrappers and switches aria-c
       navButtons.map((btn) => btn.getAttribute('aria-current') === 'true'),
       [false, false, false, true, false],
     );
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S06 inline accept auto-advances across all codes per question (101 -> 102 -> 103 -> Q2 101) and focuses finalize when done', async () => {
+  const data = {
+    id: 's06-question-first-queue',
+    status: 'generated',
+    generation_focus: { snapshot_id: 'snap-queue', source_position: 1, revision: 0, window_end: 2, lease_active: false },
+    config: { n_versions: 3 },
+    progress: { ready: false, expected_slots: 6, approved_slots: 0 },
+    source_questions: [1, 2].map((number) => ({
+      id: `source-${number}`, question_no: number, content: `Nguồn ${number}`,
+      options: ['Một', 'Hai', 'Ba', 'Bốn'], correct_key: 'A',
+    })),
+    exam_versions: [1, 2, 3].map((version) => ({
+      version_index: version,
+      version_code: String(100 + version),
+      questions: [1, 2].map((number) => ({
+        id: `candidate-${version}-${number}`,
+        source_question_id: `source-${number}`,
+        question_no: number,
+        status: 'pending_review',
+        content: `Biến thể câu ${number} mã ${100 + version}`,
+        options: ['Một', 'Hai', 'Ba', 'Bốn'],
+        correct_key: 'B',
+        solution_md: 'Lời giải',
+      })),
+    })),
+  };
+  const approvedCalls = [];
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async (_sid, id) => {
+      approvedCalls.push(id);
+      for (const version of data.exam_versions) {
+        for (const q of version.questions) {
+          if (q.id === id) q.status = 'approved';
+        }
+      }
+      data.progress.approved_slots = approvedCalls.length;
+      if (approvedCalls.length === 6) {
+        data.status = 'reviewed';
+        data.progress.ready = true;
+      }
+      return { question_id: id, question_status: 'approved' };
+    },
+  });
+  try {
+    await harness.render();
+    const expectedSteps = [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [2, 1],
+      [2, 2],
+      [2, 3],
+    ];
+    for (const [qNo, vIdx] of expectedSteps) {
+      assert.equal(harness.container.querySelector(`[data-review-nav-q="${qNo}"]`).getAttribute('aria-current'), 'true');
+      assert.equal(harness.container.querySelector(`[data-review-version="${vIdx}"]`).getAttribute('aria-selected'), 'true');
+      assert.match(harness.container.querySelector('[data-review-variant]').textContent, new RegExp(`Biến thể câu ${qNo} mã ${100 + vIdx}`));
+      await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    }
+    assert.deepEqual(approvedCalls, [
+      'candidate-1-1',
+      'candidate-2-1',
+      'candidate-3-1',
+      'candidate-1-2',
+      'candidate-2-2',
+      'candidate-3-2',
+    ]);
+    const finalizeBtn = harness.container.querySelector('[data-review-finalize]');
+    assert.equal(finalizeBtn.getAttribute('disabled'), null);
+    assert.equal(document.activeElement, finalizeBtn);
   } finally {
     await harness.unmount();
   }
