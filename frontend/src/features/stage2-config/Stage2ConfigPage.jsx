@@ -1,3 +1,4 @@
+import { takeSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
@@ -20,6 +21,7 @@ import { useSSE } from '../../hooks/useSSE.js';
 import {
   fetchGenerationSnapshot,
   fetchSessionDetail,
+  normalizeSessionDetail,
   retryGeneration,
   saveSessionConfig,
   startGeneration,
@@ -164,7 +166,8 @@ export default function Stage2ConfigPage({
       setSessionError(null);
 
       try {
-        const data = await loadSession(sessionId);
+        const handed = takeSessionHandoff(location, sessionId);
+        const data = handed ? await normalizeSessionDetail(handed, sessionId) : await loadSession(sessionId);
         if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
@@ -274,7 +277,7 @@ export default function Stage2ConfigPage({
       setIsSubmittingConfig(false);
       setIsRetryingGeneration(false);
     };
-  }, [sessionId, accountKey, userId, intentStorage, bankEnabled, loadSession, fetchGenSnapshot]);
+  }, [sessionId, accountKey, userId, intentStorage, bankEnabled, loadSession, fetchGenSnapshot, location]);
 
   // F04 / F06 / P2: Callback tải lại snapshot phiên khi mất lịch sử SSE / nhận tín hiệu resync
   const handleResyncSnapshot = useCallback(

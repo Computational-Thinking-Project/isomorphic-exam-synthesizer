@@ -17,8 +17,10 @@ export async function fetchSessionDetail(sessionId) {
   }
 
   const response = await api.get(`/sessions/${encodeURIComponent(sessionId)}`);
-  const data = response.data;
+  return normalizeSessionDetail(response.data, sessionId);
+}
 
+export async function normalizeSessionDetail(data, sessionId) {
   // Lấy cấu hình đã lưu (nếu có) từ backend để phục hồi state khi F5/reload
   const rawConfig = data.generation_config || data.config || null;
   // Track a real saved count separately from the normalized progress fallback.

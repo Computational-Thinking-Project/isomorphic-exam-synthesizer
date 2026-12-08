@@ -1,3 +1,4 @@
+import { sessionDataRevision } from '../../services/sessionHandoff.js';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
@@ -34,6 +35,7 @@ import Stage3PreviewSheet from './Stage3PreviewSheet.jsx';
 import S07ApprovalSeal from './S07ApprovalSeal.jsx';
 
 export default function Stage3PreviewPage({
+  initialSession,
   loadPreview = fetchFinalizePreview,
   loadPreferences = fetchOrderingPreferences,
   finalizeShuffle = triggerFinalizeShuffle,
@@ -44,6 +46,7 @@ export default function Stage3PreviewPage({
 } = {}) {
   const { sessionId } = useParams();
   const navigate = useNavigate();
+  const initialSessionRef = useRef(initialSession);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -107,6 +110,9 @@ export default function Stage3PreviewPage({
   const loadData = useCallback(async (recovery = null) => {
     if (!sessionId) return null;
     const targetSessionId = sessionId;
+    const initial = initialSessionRef.current;
+    initialSessionRef.current = null;
+    const dataRevision = sessionDataRevision();
     const currentRequestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
@@ -174,7 +180,13 @@ export default function Stage3PreviewPage({
       if (data.status) {
         setSessionStatus(data.status);
       }
-      const previewPrefs = extractReliableOrderingPreferences(data.ordering_preferences);
+      // A complete session response also establishes absence of saved preferences;
+      // use the existing false/false fallback without rereading that same response.
+      const handedPrefs = !recovery && initial?.id === targetSessionId && dataRevision === sessionDataRevision()
+        ? extractReliableOrderingPreferences(initial.generation_config?.ordering_preferences ?? initial.ordering_preferences)
+          ?? { shuffle_questions: false, shuffle_options: false } : null;
+      const previewPrefs = extractReliableOrderingPreferences(data.ordering_preferences)
+        ?? extractReliableOrderingPreferences(handedPrefs);
       if (previewPrefs) {
         setShuffleQuestions(previewPrefs.shuffle_questions);
         setShuffleOptions(previewPrefs.shuffle_options);

@@ -1,5 +1,6 @@
+import { loadNavigationSession } from '../../services/sessionHandoff.js';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useLocation } from 'react-router-dom';
 import Stage3PreviewPage from './Stage3PreviewPage.jsx';
 import { createFinalizeController } from './finalizeController.js';
 import { finalizeReceiptClient } from '../../services/finalizeReceiptService.js';
@@ -23,17 +24,20 @@ export default function ExtFinalizePage({ client = finalizeReceiptClient,
 }
 
 function RoundFinalization({ sessionId, client, loadRound, bankEnabled, exportEnabled }) {
+  const location = useLocation();
   const controller = useRef(null);
   const [state, setState] = useState({ phase: 'loading' });
   const [roundState, setRoundState] = useState({ status: 'idle', round: null, error: '' });
   const [roundAttempt, setRoundAttempt] = useState(0);
   useEffect(() => {
-    const instance = createFinalizeController(client, sessionId);
+    const instance = createFinalizeController({ ...client,
+      session: (id, config) => loadNavigationSession(client.session, id, location, config),
+    }, sessionId);
     controller.current = instance;
     const unsubscribe = instance.subscribe(() => setState(instance.getSnapshot()));
     instance.load();
     return () => { unsubscribe(); instance.dispose(); };
-  }, [client, sessionId]);
+  }, [client, sessionId, location]);
   const savedSessionId = state.phase === 'saved' ? state.receipt.session_id : null;
   useEffect(() => {
     if (!savedSessionId) {
@@ -70,7 +74,7 @@ function RoundFinalization({ sessionId, client, loadRound, bankEnabled, exportEn
 
   if (state.phase === 'preview') return <>
     {state.error && <p role="alert" className="p-4 bg-accent-soft text-strong">{state.error}</p>}
-    <Stage3PreviewPage loadPreview={client.preview}
+    <Stage3PreviewPage initialSession={state.session} loadPreview={client.preview}
       approveSession={(_id, { previewRevision }) => controller.current.approve(previewRevision)}
       afterApprove={stayHere} exportEnabled={exportEnabled} />
   </>;
