@@ -674,6 +674,28 @@ export default function Stage2ConfigPage({
 
   const isPostStage2Locked = ['reviewed', 'approved', 'exported'].includes(session?.status);
   const isFinalExportLocked = ['approved', 'exported'].includes(session?.status);
+  const isShuffleOnlyMode =
+    (activeConfig?.generation_mode || session?.config?.generation_mode) === 'shuffle_only';
+  const shouldAutoRedirectShuffleOnly = Boolean(
+    isShuffleOnlyMode &&
+      automaticReview &&
+      session?.status === 'reviewed' &&
+      !isGenerating &&
+      !isNewRunActive,
+  );
+
+  useEffect(() => {
+    if (!shouldAutoRedirectShuffleOnly) return;
+    if (
+      !isMountedRef.current ||
+      activeSessionIdRef.current !== sessionId ||
+      currentAccountRef.current !== accountKey
+    ) {
+      return;
+    }
+    navigate(stage3PreviewPath(sessionId), { replace: true });
+  }, [shouldAutoRedirectShuffleOnly, navigate, sessionId, accountKey]);
+
   const isS04Surface = Boolean(
     !isGenerating &&
       !sessionError &&
@@ -1077,6 +1099,20 @@ export default function Stage2ConfigPage({
               </button>
             </div>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Chuyển thẳng sang Rà soát và phê duyệt khi luồng Chỉ xáo trộn vừa hoàn tất
+  if (shouldAutoRedirectShuffleOnly) {
+    return (
+      <div className="paper-ui mx-auto max-w-2xl p-6">
+        <div
+          role="status"
+          className="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-muted shadow-paper"
+        >
+          Đang chuyển sang Rà soát và phê duyệt...
         </div>
       </div>
     );
