@@ -399,7 +399,64 @@ perf/resolve-p0-bottlenecks
 
 ---
 
-## 9. Definition of Done (Checklist nghiệm thu P0)
+## 9. Ràng buộc kỹ thuật và quy trình thực hiện
+
+### 9.1. Bảo toàn UI/UX (không thay đổi giao diện)
+
+- Không thay đổi CSS, layout, typography, màu sắc, hình ảnh, icon, animation hoặc hiệu ứng chuyển cảnh.
+- Không thêm, xóa hoặc thay đổi vị trí các thành phần UI.
+- Tái sử dụng loading state và error state hiện có.
+- Chỉ sửa logic data fetching, quản lý dữ liệu và điều hướng trong phạm vi P0-03.
+- Giữ nguyên thiết kế trực quan và luồng nghiệp vụ.
+
+### 9.2. Ràng buộc concurrency
+
+- Ưu tiên thread pool được FastAPI/Starlette quản lý.
+- Không tự tạo thread pool riêng cho mỗi request.
+- Không tăng số lượng thread hoặc Uvicorn worker để che giấu blocking I/O.
+- Không chia sẻ Supabase client chứa mutable authentication state giữa các request.
+- Kiểm tra timeout, thread pool saturation và request cancellation.
+- Không chuyển các tác vụ phụ thuộc event loop sang sync endpoint một cách máy móc.
+- Giữ nguyên thứ tự thực thi các thao tác ghi và RPC.
+
+### 9.3. Quy tắc tái sử dụng session detail
+
+- Ưu tiên tái sử dụng dữ liệu vừa tải trong cùng một lần điều hướng.
+- Dữ liệu phải thuộc đúng session ID và tài khoản hiện tại.
+- Không coi navigation state hoặc cache là nguồn dữ liệu vĩnh viễn.
+- Refresh, truy cập URL trực tiếp hoặc dữ liệu không còn hợp lệ phải gọi backend để lấy dữ liệu chính xác.
+- Không loại bỏ các request cung cấp dữ liệu nghiệp vụ khác nhau.
+- Vô hiệu hóa dữ liệu khi logout hoặc khi mutation liên quan làm thay đổi session.
+- Response từ request cũ không được cập nhật state của session hoặc tài khoản mới.
+
+### 9.4. Kiểm chứng event-loop blocking
+
+- Bổ sung regression test với blocking I/O giả lập có kiểm soát.
+- Trong lúc một request đang chờ blocking I/O, xác nhận endpoint không liên quan vẫn được xử lý.
+- Test phải thất bại trên implementation cũ và thành công sau khi sửa.
+- Benchmark thực tế phải giữ nguyên số lượng backend worker.
+- Đo lại baseline median/P95 trước khi sửa để so sánh với median/P95 sau khi sửa.
+- P95 dưới 20 ms của `/health` là mục tiêu tham khảo, không phải ngưỡng tuyệt đối trong mọi môi trường.
+- Ghi nhận riêng HTTP 401 mong đợi và lỗi hệ thống ngoài dự kiến.
+
+### 9.5. Quy trình thực hiện từng commit
+
+1. Xác nhận vấn đề còn tồn tại trên HEAD hiện tại.
+2. Xác định phạm vi và dependency liên quan.
+3. Viết regression test tương ứng.
+4. Triển khai phương án sửa nhỏ nhất.
+5. Chạy test liên quan.
+6. Kiểm tra diff và loại bỏ thay đổi ngoài phạm vi.
+7. Commit khi các kiểm tra đạt yêu cầu.
+8. Tiếp tục task kế tiếp.
+
+- Không dồn toàn bộ regression test vào C08.
+- Không tạo commit hình thức nếu nhóm endpoint không có lỗi.
+- Không giới hạn cứng số lượng commit nếu cần tách thay đổi để bảo đảm khả năng review và rollback.
+
+---
+
+## 10. Definition of Done (Checklist nghiệm thu P0)
 
 - [ ] P0-01 đã được xử lý và benchmark lại.
 - [ ] P0-02 đã rà soát đầy đủ các nhóm endpoint.
