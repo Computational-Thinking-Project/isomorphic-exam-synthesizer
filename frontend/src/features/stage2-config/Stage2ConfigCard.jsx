@@ -16,6 +16,7 @@ export default function Stage2ConfigCard({
   session,
   initialConfig = null,
   initialNumVersions = undefined,
+  initialOrderingPreferences = null,
   onSubmit,
   isSubmitting = false,
   handoffStamping = false,
@@ -38,7 +39,8 @@ export default function Stage2ConfigCard({
     session?.source_filename ||
     session?.filename ||
     'Đề Đại số đã xác nhận';
-  const hadShuffleOptions = Boolean(initialConfig?.ordering_preferences?.shuffle_options);
+  const resolvedOrderingPreferences = initialConfig?.ordering_preferences ?? initialOrderingPreferences;
+  const hadShuffleOptions = Boolean(resolvedOrderingPreferences?.shuffle_options);
 
   const [numVersions, setNumVersions] = useState(() =>
     normalizeVersions(initialNumVersions ?? initialConfig?.n_versions ?? 2)
@@ -52,8 +54,8 @@ export default function Stage2ConfigCard({
   const identicalVersionsWarning =
     isShuffleOnly &&
     numVersions > 1 &&
-    !initialConfig?.ordering_preferences?.shuffle_questions &&
-    !initialConfig?.ordering_preferences?.shuffle_options;
+    !resolvedOrderingPreferences?.shuffle_questions &&
+    !resolvedOrderingPreferences?.shuffle_options;
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -105,10 +107,10 @@ export default function Stage2ConfigCard({
           generation_mode: generationMode,
           ordering_preferences: {
             shuffle_questions: Boolean(
-              initialConfig?.ordering_preferences?.shuffle_questions ?? false
+              resolvedOrderingPreferences?.shuffle_questions ?? false
             ),
             shuffle_options: Boolean(
-              initialConfig?.ordering_preferences?.shuffle_options ?? false
+              resolvedOrderingPreferences?.shuffle_options ?? false
             ),
           },
         });
@@ -118,7 +120,7 @@ export default function Stage2ConfigCard({
         );
       }
     },
-    [onSubmit, summary.n, initialConfig, generationMode]
+    [onSubmit, summary.n, resolvedOrderingPreferences, generationMode]
   );
 
   return (

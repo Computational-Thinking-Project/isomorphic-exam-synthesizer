@@ -3,6 +3,10 @@ import { useLocation, useNavigate, useOutletContext, useParams } from 'react-rou
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, SYSTEM_DEFAULT_NUM_VERSIONS } from '../settings/defaultVersionsPreference.js';
+import {
+  readDefaultShufflePreferences,
+  SYSTEM_DEFAULT_SHUFFLE_PREFERENCES,
+} from '../settings/defaultShufflePreferences.js';
 import { reuseModeIntent } from '../bank/reuseModeIntent.js';
 import {
   AlertCircle,
@@ -1151,6 +1155,11 @@ export default function Stage2ConfigPage({
           session={session}
           initialConfig={initialConfig}
           initialNumVersions={savedNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS}
+          initialOrderingPreferences={
+            initialConfig?.ordering_preferences
+            ?? readDefaultShufflePreferences(userId)
+            ?? SYSTEM_DEFAULT_SHUFFLE_PREFERENCES
+          }
           onSubmit={handleConfigSubmit}
           isSubmitting={isSubmittingConfig}
           handoffStamping={handoffPhase !== 'idle'}

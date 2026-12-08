@@ -12,11 +12,11 @@ const statuses = {
 };
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
-export default function GradingIndexPage({ bankEnabled }) {
+export default function GradingIndexPage({ bankEnabled, resolveGradingPath = gradingPath }) {
   const accountVersion = useAuthStore((state) => state.sessionVersion);
   return (
     <div className="paper-ui ws-canvas min-h-full pb-12">
-      <GradingIndex key={accountVersion} bankEnabled={bankEnabled} />
+      <GradingIndex key={accountVersion} bankEnabled={bankEnabled} resolveGradingPath={resolveGradingPath} />
     </div>
   );
 }
@@ -57,7 +57,7 @@ function OmrReticleGraphic({ count, loading }) {
   );
 }
 
-function GradingIndex({ bankEnabled }) {
+function GradingIndex({ bankEnabled, resolveGradingPath }) {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
   const status = Object.hasOwn(statuses, params.get('status')) ? params.get('status') : 'all';
@@ -261,7 +261,7 @@ function GradingIndex({ bankEnabled }) {
                   <div className="flex shrink-0 items-center pl-2 sm:pl-0">
                     <Link
                       className="ws-pill-btn ws-pill-btn--cobalt"
-                      to={gradingPath(round.session_id)}
+                      to={resolveGradingPath(round.session_id)}
                       state={{ gradingSearch: params.toString() }}
                     >
                       <span>Chấm bài</span>

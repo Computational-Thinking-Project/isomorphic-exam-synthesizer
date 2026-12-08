@@ -13,6 +13,7 @@ import {
   buildPhaseSummary,
   getStatusMeta,
 } from './statisticsConfig.js';
+import { OVERVIEW_RING_COLORS } from './chartTokens.js';
 
 const number = new Intl.NumberFormat('vi-VN');
 
@@ -23,9 +24,9 @@ export const OVERVIEW_RING_SPECS = [
     shortLabel: 'Đang xử lý',
     subtitle: 'Khởi tạo đến chờ chốt',
     radius: 88,
-    color: '#e6ad5c',
-    trackColor: 'rgba(230, 173, 92, 0.18)',
-    textAccent: '#e6ad5c',
+    color: OVERVIEW_RING_COLORS.in_progress_sessions.color,
+    trackColor: OVERVIEW_RING_COLORS.in_progress_sessions.track,
+    textAccent: OVERVIEW_RING_COLORS.in_progress_sessions.text,
   },
   {
     key: 'approved_not_exported_sessions',
@@ -33,9 +34,9 @@ export const OVERVIEW_RING_SPECS = [
     shortLabel: 'Sẵn sàng xuất',
     subtitle: 'Sẵn sàng đóng gói xuất',
     radius: 65,
-    color: '#6fc28f',
-    trackColor: 'rgba(111, 194, 143, 0.18)',
-    textAccent: '#86d9a6',
+    color: OVERVIEW_RING_COLORS.approved_not_exported_sessions.color,
+    trackColor: OVERVIEW_RING_COLORS.approved_not_exported_sessions.track,
+    textAccent: OVERVIEW_RING_COLORS.approved_not_exported_sessions.text,
   },
   {
     key: 'exported_sessions',
@@ -43,9 +44,9 @@ export const OVERVIEW_RING_SPECS = [
     shortLabel: 'Đã xuất gói',
     subtitle: 'Đã hoàn tất gói đề',
     radius: 42,
-    color: '#8fb0ff',
-    trackColor: 'rgba(143, 176, 255, 0.2)',
-    textAccent: '#b4cbff',
+    color: OVERVIEW_RING_COLORS.exported_sessions.color,
+    trackColor: OVERVIEW_RING_COLORS.exported_sessions.track,
+    textAccent: OVERVIEW_RING_COLORS.exported_sessions.text,
   },
 ];
 
@@ -75,7 +76,7 @@ function ConcentricOverviewVisual({
         <div
           role="status"
           aria-live="polite"
-          className={`pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#e6ad5c]/40 bg-[#2a1c12]/95 px-2.5 py-1 text-[11px] font-semibold text-[#fbf7ee] shadow-sm transition-opacity duration-100 ${
+          className={`pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#8c5828]/35 bg-[#fbf7ee] px-2.5 py-1 text-[11px] font-semibold text-[#3d291a] shadow-sm transition-opacity duration-100 ${
             activeSpec && total > 0 ? 'opacity-100' : 'opacity-0'
           }`}
         >
@@ -86,10 +87,10 @@ function ConcentricOverviewVisual({
                 style={{ backgroundColor: activeSpec.color }}
               />
               <span>{activeSpec.shortLabel}:</span>
-              <span className="font-mono font-bold tabular-nums text-[#e6ad5c]">
+              <span className="font-mono font-bold tabular-nums text-[#7A5200]">
                 {number.format(centerCount)} ({centerPct}%)
               </span>
-              {isPinned && <span className="text-[10px] text-[#fbf7ee]/70">· Đã ghim</span>}
+              {isPinned && <span className="text-[10px] text-[#5b5145]">· Đã ghim</span>}
             </>
           ) : (
             <span aria-hidden="true">&nbsp;</span>
@@ -155,7 +156,7 @@ function ConcentricOverviewVisual({
                   stroke={spec.trackColor}
                   strokeWidth={total > 0 ? 11 : 2}
                   strokeDasharray={total > 0 ? undefined : '4 5'}
-                  style={{ opacity: isDimmed ? 0.45 : 1, transition: 'opacity 120ms ease' }}
+                  style={{ opacity: isDimmed ? 0.7 : 1, transition: 'opacity 120ms ease' }}
                 />
                 {total > 0 && count > 0 && (
                   <circle
@@ -169,7 +170,7 @@ function ConcentricOverviewVisual({
                     strokeDasharray={circumference}
                     strokeDashoffset={dashOffset}
                     className="ws-stat-ring-arc"
-                    style={{ opacity: isDimmed ? 0.28 : 1 }}
+                    style={{ opacity: isDimmed ? 0.5 : 1 }}
                   />
                 )}
               </g>
@@ -435,10 +436,10 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                   aria-pressed={isSelected}
                   aria-label={`${phase.label}: ${number.format(phase.count)} lượt (${phase.pct}%)`}
                   title={`${phase.label}: ${number.format(phase.count)} lượt (${phase.pct}%)`}
-                  className={`flex h-full !min-h-0 min-w-[2.75rem] items-center justify-center rounded-xl px-2 font-mono text-xs font-bold leading-none text-[#fbf7ee] transition-opacity duration-100 ${
-                    selectedPhase !== 'all' && !isSelected ? 'opacity-45' : 'opacity-100 hover:opacity-90'
+                  className={`flex h-full !min-h-0 min-w-[2.75rem] items-center justify-center rounded-xl px-2 font-mono text-xs font-bold leading-none transition duration-100 ${
+                    selectedPhase !== 'all' && !isSelected ? 'opacity-60' : 'opacity-100 hover:brightness-110'
                   }`}
-                  style={{ width: `${widthPct}%`, backgroundColor: phase.accent }}
+                  style={{ width: `${widthPct}%`, backgroundColor: phase.accent, color: phase.onAccent }}
                 >
                   <span className="truncate">
                     {phase.pct >= 12 ? `${phase.shortLabel} · ${phase.pct}%` : `${phase.pct}%`}
@@ -495,7 +496,7 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                 <div className="min-w-0 flex-1">
                   <span
                     className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-                    style={{ backgroundColor: phase.softBg, color: phase.accent }}
+                    style={{ backgroundColor: phase.softBg, color: phase.textHex }}
                   >
                     {phase.shortLabel}
                   </span>
@@ -506,7 +507,7 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                     <span className="font-mono text-3xl font-extrabold tracking-tight tabular-nums text-[#1d1813]">
                       {number.format(phase.count)}
                     </span>
-                    <span className="font-mono text-xs font-bold tabular-nums" style={{ color: phase.accent }}>
+                    <span className="font-mono text-xs font-bold tabular-nums" style={{ color: phase.textHex }}>
                       {phase.pct}%
                     </span>
                   </div>
@@ -560,31 +561,31 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
         <div
           className="relative mt-6 flex flex-col gap-3 overflow-hidden rounded-2xl border p-4 pl-6 text-sm shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5 sm:pl-6"
           style={{
-            backgroundColor: '#fff1f2',
-            borderColor: '#f4bec3',
-            color: '#7f1d23',
+            backgroundColor: '#FBE5DB',
+            borderColor: '#EDB6A5',
+            color: '#86250D',
           }}
         >
-          <span aria-hidden="true" className="absolute bottom-0 left-0 top-0 w-1.5 bg-[#a32b32]" />
+          <span aria-hidden="true" className="absolute bottom-0 left-0 top-0 w-1.5 bg-[#B03A1A]" />
           <div className="flex items-start gap-3.5">
-            <div className="ws-medallion h-10 w-10 shrink-0 !border-[#f4bec3] !bg-white !text-[#7f1d23]">
+            <div className="ws-medallion h-10 w-10 shrink-0 !border-[#EDB6A5] !bg-white !text-[#86250D]">
               <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#7f1d23]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#86250D]">
                 Lưu ý trạng thái lượt tạo đề
               </h3>
-              <p className="mt-1 text-sm font-semibold leading-relaxed text-[#7f1d23]">
+              <p className="mt-1 text-sm font-semibold leading-relaxed text-[#86250D]">
                 Tổng số lượt tạo đề bao gồm {remainder.join(' và ')}.
               </p>
-              <p className="mt-0.5 text-xs text-[#7f1d23]/90">
+              <p className="mt-0.5 text-xs text-[#86250D]/90">
                 Mở Tổng quan để kiểm tra các lượt gặp sự cố.
               </p>
             </div>
           </div>
           <Link
             to="/dashboard"
-            className="ws-pill-btn shrink-0 !min-h-[40px] !border-[#f4bec3] !bg-white !text-xs !text-[#7f1d23] hover:!bg-[#fff8f8]"
+            className="ws-pill-btn shrink-0 !min-h-[40px] !border-[#EDB6A5] !bg-white !text-xs !text-[#86250D] hover:!bg-[#FDF1EC]"
           >
             <span>Kiểm tra ở Tổng quan</span>
           </Link>
@@ -738,7 +739,7 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
                         stroke={slice.meta.hex}
                         strokeWidth={42}
                         className="ws-donut-slice cursor-pointer outline-none"
-                        style={{ opacity: isDimmed ? 0.34 : 1 }}
+                        style={{ opacity: isDimmed ? 0.55 : 1 }}
                         tabIndex={0}
                         onMouseEnter={() => setHoveredKey(slice.key)}
                         onMouseLeave={() => setHoveredKey(null)}
@@ -759,7 +760,7 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
                       stroke="#fbf7ee"
                       strokeWidth={isActive ? 2.5 : 0}
                       className="ws-donut-slice cursor-pointer outline-none"
-                      style={{ opacity: isDimmed ? 0.34 : 1 }}
+                      style={{ opacity: isDimmed ? 0.55 : 1 }}
                       tabIndex={0}
                       onMouseEnter={() => setHoveredKey(slice.key)}
                       onMouseLeave={() => setHoveredKey(null)}

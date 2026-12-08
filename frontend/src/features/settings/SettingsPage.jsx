@@ -30,6 +30,11 @@ import {
   SYSTEM_DEFAULT_OUTPUT_FORMAT,
   writeDefaultOutputFormat,
 } from './defaultOutputFormatPreference.js';
+import {
+  readDefaultShufflePreferences,
+  SYSTEM_DEFAULT_SHUFFLE_PREFERENCES,
+  writeDefaultShufflePreferences,
+} from './defaultShufflePreferences.js';
 
 const MISSING = 'Chưa có thông tin';
 const DISPLAY_NAME_PREFIX = 'exam-mirror.profile.display-name.v1:';
@@ -115,10 +120,15 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
   const [nameError, setNameError] = useState('');
   const [nameNotice, setNameNotice] = useState('');
 
-  const [savedLocalPrefs, setSavedLocalPrefs] = useState(() => ({
-    outputFormat: readDefaultOutputFormat(profile.id) ?? SYSTEM_DEFAULT_OUTPUT_FORMAT,
-    numVersions: readDefaultNumVersions(profile.id) ?? SYSTEM_DEFAULT_NUM_VERSIONS,
-  }));
+  const [savedLocalPrefs, setSavedLocalPrefs] = useState(() => {
+    const savedShuffle = readDefaultShufflePreferences(profile.id) ?? SYSTEM_DEFAULT_SHUFFLE_PREFERENCES;
+    return {
+      outputFormat: readDefaultOutputFormat(profile.id) ?? SYSTEM_DEFAULT_OUTPUT_FORMAT,
+      numVersions: readDefaultNumVersions(profile.id) ?? SYSTEM_DEFAULT_NUM_VERSIONS,
+      shuffleQuestions: savedShuffle.shuffle_questions,
+      shuffleOptions: savedShuffle.shuffle_options,
+    };
+  });
   const [draftLocalPrefs, setDraftLocalPrefs] = useState(savedLocalPrefs);
   const [localFeedback, setLocalFeedback] = useState(null);
 
@@ -163,7 +173,7 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
   const tocSections = useMemo(() => [
     { id: 'profile-overview', label: 'Tổng quan hồ sơ', icon: User, hasUnsaved: Boolean(editingTarget) },
     { id: 'profile-account', label: 'Thông tin tài khoản', icon: UserCheck, hasUnsaved: false },
-    { id: 'profile-school', label: 'Thông tin trường học', icon: Building2, hasUnsaved: metadataDirty },
+    { id: 'profile-school', label: 'Thông tin trường học & Lớp', icon: Building2, hasUnsaved: metadataDirty },
     { id: 'profile-exam-structure', label: 'Cấu trúc đề', icon: Layers, hasUnsaved: false },
     { id: 'profile-exam-schedule', label: 'Lịch kiểm tra', icon: Calendar, hasUnsaved: false },
     { id: 'profile-defaults', label: 'Tùy chọn mặc định', icon: SlidersHorizontal, hasUnsaved: hasLocalChanges },
@@ -198,9 +208,19 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
       { rootMargin: '-18% 0px -65% 0px', threshold: 0 },
     );
 
+    const handleScrollBottom = () => {
+      if (scrollingLockedRef.current) return;
+      const doc = document.documentElement;
+      if (window.innerHeight + window.scrollY >= doc.scrollHeight - 24) {
+        setActiveSectionId('profile-defaults');
+      }
+    };
+
     elements.forEach((el) => observer.observe(el));
+    window.addEventListener('scroll', handleScrollBottom, { passive: true });
     return () => {
       observer.disconnect();
+      window.removeEventListener('scroll', handleScrollBottom);
       if (scrollLockTimerRef.current) {
         clearTimeout(scrollLockTimerRef.current);
       }
@@ -306,7 +326,7 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
     if (!hasLocalChanges) return;
 
     let nextSavedOutputFormat = savedLocalPrefs.outputFormat;
-    const nextSavedNumVersions = savedLocalPrefs.numVersions;
+    let nextSavedNumVersions = savedLocalPrefs.numVersions;
 
     if (draftLocalPrefs.outputFormat !== savedLocalPrefs.outputFormat) {
       if (!writeDefaultOutputFormat(profile.id, draftLocalPrefs.outputFormat)) {
@@ -318,7 +338,32 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
 
     if (draftLocalPrefs.numVersions !== savedLocalPrefs.numVersions) {
       if (!writeDefaultNumVersions(profile.id, draftLocalPrefs.numVersions)) {
-        setSavedLocalPrefs({ outputFormat: nextSavedOutputFormat, numVersions: nextSavedNumVersions });
+        setSavedLocalPrefs({
+          ...savedLocalPrefs,
+          outputFormat: nextSavedOutputFormat,
+          numVersions: nextSavedNumVersions,
+        });
+        setLocalFeedback('error');
+        return;
+      }
+      nextSavedNumVersions = draftLocalPrefs.numVersions;
+    }
+
+    if (
+      draftLocalPrefs.shuffleQuestions !== savedLocalPrefs.shuffleQuestions
+      || draftLocalPrefs.shuffleOptions !== savedLocalPrefs.shuffleOptions
+    ) {
+      if (
+        !writeDefaultShufflePreferences(profile.id, {
+          shuffle_questions: draftLocalPrefs.shuffleQuestions,
+          shuffle_options: draftLocalPrefs.shuffleOptions,
+        })
+      ) {
+        setSavedLocalPrefs({
+          ...savedLocalPrefs,
+          outputFormat: nextSavedOutputFormat,
+          numVersions: nextSavedNumVersions,
+        });
         setLocalFeedback('error');
         return;
       }
@@ -752,6 +797,97 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                         })}
                       </div>
                     </fieldset>
+
+                    {/* Module 2C: Tùy chọn xáo trộn mặc định */}
+                    <div className="border-t border-[#8c5828]/20 pt-8">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                          Tùy chọn xáo trộn mặc định
+                        </h3>
+                        <span className="text-xs font-medium text-[#5b5145]">
+                          Áp dụng cho lần tạo đề tiếp theo
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm text-[#5b5145]">
+                        Thiết lập trạng thái bật/tắt mặc định khi khởi tạo phiên sinh đề mới. Không áp dụng ngược lại cho các đề đã tạo trước đó.
+                      </p>
+
+                      <div className="mt-4 divide-y divide-[#8c5828]/15 overflow-hidden rounded-2xl border border-[#8c5828]/25 bg-[#fbf7ee]">
+                        {[
+                          {
+                            key: 'shuffleQuestions',
+                            id: 'default-shuffle-questions',
+                            label: 'Xáo trộn câu hỏi',
+                            description: 'Thay đổi thứ tự các câu hỏi giữa các mã đề khi tạo đề mới.',
+                          },
+                          {
+                            key: 'shuffleOptions',
+                            id: 'default-shuffle-options',
+                            label: 'Xáo trộn câu trả lời',
+                            description: 'Đảo thứ tự các phương án trả lời (A, B, C, D) trong từng câu hỏi.',
+                          },
+                        ].map((item) => {
+                          const enabled = Boolean(draftLocalPrefs[item.key]);
+                          const isSaved = Boolean(savedLocalPrefs[item.key]);
+                          return (
+                            <div
+                              key={item.key}
+                              className="flex min-h-[68px] items-center justify-between gap-4 px-4 py-3.5 sm:px-5"
+                            >
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <label
+                                    htmlFor={item.id}
+                                    className="cursor-pointer text-sm font-bold text-[#1d1813]"
+                                  >
+                                    {item.label}
+                                  </label>
+                                  {isSaved && (
+                                    <span className="rounded-full border border-[#f0d26b] bg-[#fef7dd] px-2 py-0.5 text-[11px] font-bold text-[#5e4a12]">
+                                      Đang bật mặc định
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs leading-relaxed text-[#5b5145]">
+                                  {item.description}
+                                </p>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-2.5 self-center">
+                                <span
+                                  aria-hidden="true"
+                                  className={`w-6 text-right font-mono text-xs font-semibold ${
+                                    enabled ? 'text-[#9a5b13]' : 'text-[#5b5145]'
+                                  }`}
+                                >
+                                  {enabled ? 'Bật' : 'Tắt'}
+                                </span>
+                                <button
+                                  id={item.id}
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={enabled}
+                                  aria-label={item.label}
+                                  onClick={() => updateLocalPref(item.key, !enabled)}
+                                  className={`relative inline-flex h-5 w-9 !min-h-0 !min-w-0 shrink-0 cursor-pointer items-center rounded-full border p-[1px] transition-colors duration-150 ease-out focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-[#9a5b13] ${
+                                    enabled
+                                      ? 'border-[#9a5b13]/70 bg-[#c8832b] hover:bg-[#b57423]'
+                                      : 'border-[#8c5828]/30 bg-[#d6cfc2] hover:bg-[#c9c0b1]'
+                                  }`}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className={`inline-block h-4 w-4 rounded-full bg-[#fbf7ee] shadow-[0_1px_2px_rgba(29,24,19,0.22)] transition-transform duration-150 ease-out ${
+                                      enabled ? 'translate-x-4' : 'translate-x-0'
+                                    }`}
+                                  />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
 
                     {/* Một nút Lưu duy nhất ở cuối Phần 2 cho toàn bộ tùy chọn */}
                     <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3 border-t border-[#8c5828]/20 pt-5">

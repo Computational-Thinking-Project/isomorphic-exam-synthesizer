@@ -348,20 +348,20 @@ function StatisticsData() {
         <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-8">
           <div
             className="rounded-[24px] border p-8 text-center shadow-sm"
-            style={{ backgroundColor: '#fff1f2', borderColor: '#f4bec3' }}
+            style={{ backgroundColor: '#FBE5DB', borderColor: '#EDB6A5' }}
           >
-            <div className="ws-medallion mx-auto mb-3 h-12 w-12 !border-[#f4bec3] !bg-white !text-[#7f1d23]">
+            <div className="ws-medallion mx-auto mb-3 h-12 w-12 !border-[#EDB6A5] !bg-white !text-[#86250D]">
               <AlertCircle className="h-6 w-6" aria-hidden="true" />
             </div>
-            <p role="alert" className="text-base font-bold text-[#7f1d23]">
+            <p role="alert" className="text-base font-bold text-[#86250D]">
               Không tải được thống kê.
             </p>
-            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[#7f1d23]/90">
+            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[#86250D]/90">
               Không thể lấy dữ liệu thống kê từ hệ thống. Kiểm tra kết nối mạng và thử lại.
             </p>
             <button
               type="button"
-              className="ws-pill-btn mt-5 min-h-[44px] !border-[#a32b32] !bg-[#a32b32] !text-white hover:!bg-[#8c2329]"
+              className="ws-pill-btn mt-5 min-h-[44px] !border-[#B03A1A] !bg-[#B03A1A] !text-white hover:!bg-[#8E2F14]"
               onClick={() => {
                 setResult({ state: 'loading' });
                 setRequestKey((key) => key + 1);

@@ -7,6 +7,7 @@ import { useAuthStore } from '../auth/authStore.js';
 import UserAvatar from '../auth/UserAvatar.jsx';
 import BankPage from '../bank/BankPage.jsx';
 import GradingIndexPage from '../grading/GradingIndexPage.jsx';
+import GradingPage from '../grading/GradingPage.jsx';
 import StatisticsPage from '../statistics/StatisticsPage.jsx';
 import HelpPage from '../help/HelpPage.jsx';
 import SettingsPage from '../settings/SettingsPage.jsx';
@@ -292,9 +293,9 @@ const MOCK_GRADING_ROUNDS = [
     status: 'exported',
     created_at: '2026-12-03T08:30:00Z',
     versions: [
-      { code: '201', question_count: 25 },
-      { code: '202', question_count: 25 },
-      { code: '203', question_count: 25 },
+      { code: '201', question_count: 20 },
+      { code: '202', question_count: 20 },
+      { code: '203', question_count: 20 },
     ],
   },
   {
@@ -412,9 +413,85 @@ function createPrototypeBankClient() {
   };
 }
 
+function createPrototypeOmrDemo(session) {
+  if (!session?.versions?.length) return null;
+  const count = session.versions[0].question_count;
+  const codes = session.versions.map((v) => v.code);
+  const choices = ['A', 'B', 'C', 'D'];
+  const buildAnswers = (seed, unresolvedAt = null) =>
+    Array.from({ length: count }, (_, idx) => {
+      const qNo = idx + 1;
+      if (qNo === unresolvedAt) {
+        return { question_no: qNo, status: 'AMBIGUOUS', choice: null };
+      }
+      return { question_no: qNo, status: 'SINGLE_MARK', choice: choices[(seed + idx) % 4] };
+    });
+
+  return {
+    source: { name: 'phieu-cham-lop-12A1-dot-1.pdf', size: 184320 },
+    batch: {
+      template_version: 'omr-v2',
+      pages: [
+        { page: 1, student_id: '260101', exam_code: codes[0], answers: buildAnswers(0) },
+        { page: 2, student_id: '260102', exam_code: codes[1] ?? codes[0], answers: buildAnswers(1) },
+        { page: 3, student_id: '260103', exam_code: codes[2] ?? codes[0], answers: buildAnswers(2) },
+        { page: 4, student_id: null, exam_code: codes[0], answers: buildAnswers(0) },
+        { page: 5, student_id: '260105', exam_code: codes[1] ?? codes[0], answers: buildAnswers(3) },
+        { page: 6, student_id: '260106', exam_code: codes[0], answers: buildAnswers(1) },
+        { page: 7, student_id: '260107', exam_code: codes[2] ?? codes[0], answers: buildAnswers(2, Math.min(12, count)) },
+        { page: 8, student_id: '260108', exam_code: codes[1] ?? codes[0], answers: buildAnswers(0) },
+      ],
+    },
+  };
+}
+
+function renderPrototypeOmrPreview(_source, page) {
+  const isErrPage = page === 4 || page === 7;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="820" viewBox="0 0 640 820">
+    <rect width="640" height="820" fill="#fbf7ee"/>
+    <rect x="24" y="24" width="20" height="20" fill="#1d1813"/>
+    <rect x="596" y="24" width="20" height="20" fill="#1d1813"/>
+    <rect x="24" y="776" width="20" height="20" fill="#1d1813"/>
+    <rect x="596" y="776" width="20" height="20" fill="#1d1813"/>
+    <text x="64" y="64" font-family="monospace" font-size="18" font-weight="bold" fill="#1d1813">EXAM MIRROR · PHIẾU OMR A4 · TRANG ${page}</text>
+    <rect x="64" y="88" width="240" height="112" rx="10" fill="#efe8d9" stroke="${page === 4 ? '#a32b32' : '#8c5828'}" stroke-width="2"/>
+    <text x="80" y="114" font-family="sans-serif" font-size="13" font-weight="bold" fill="#3d291a">SỐ BÁO DANH: ${page === 4 ? 'KHÔNG ĐỌC ĐƯỢC' : `26010${page}`}</text>
+    <text x="80" y="142" font-family="monospace" font-size="12" fill="#5b5145">MÃ ĐỀ: 20${((page - 1) % 3) + 1}</text>
+    <rect x="330" y="88" width="246" height="112" rx="10" fill="#efe8d9" stroke="#8c5828" stroke-width="1.5"/>
+    <text x="348" y="114" font-family="sans-serif" font-size="13" font-weight="bold" fill="#3d291a">GHI CHÚ QUÉT</text>
+    <text x="348" y="142" font-family="sans-serif" font-size="12" fill="${isErrPage ? '#a32b32' : '#255c3b'}">${page === 4 ? 'Thiếu ô tô SBD hợp lệ' : page === 7 ? 'Câu 12: Tô mờ / chưa rõ ô' : 'Nhận dạng hợp lệ 100%'}</text>
+    <line x1="64" y1="224" x2="576" y2="224" stroke="#8c5828" stroke-opacity="0.35"/>
+    ${Array.from({ length: 10 }, (_, r) => {
+      const y = 264 + r * 48;
+      const highlightErr = page === 7 && r === 1;
+      return `<text x="72" y="${y + 5}" font-family="monospace" font-size="14" font-weight="bold" fill="${highlightErr ? '#a32b32' : '#1d1813'}">${String(r + 1).padStart(2, '0')}.</text>`
+        + ['A', 'B', 'C', 'D'].map((opt, c) => {
+          const cx = 140 + c * 48;
+          const filled = (r + page + c) % 4 === 0;
+          return `<circle cx="${cx}" cy="${y}" r="13" fill="${filled ? (highlightErr ? '#a32b32' : '#1d1813') : '#fff'}" stroke="${highlightErr ? '#a32b32' : '#5b5145'}" stroke-width="1.5"/>
+                  <text x="${cx}" y="${y + 4}" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="${filled ? '#fbf7ee' : '#5b5145'}">${opt}</text>`;
+        }).join('');
+    }).join('')}
+  </svg>`;
+  return Promise.resolve(new Blob([svg], { type: 'image/svg+xml' }));
+}
+
+function PrototypeGradingRoute({ gradingScenario }) {
+  return (
+    <GradingPage
+      key={gradingScenario}
+      resolveBackToBank={(id) => (id ? `/prototype/bank/${id}` : '/prototype/bank')}
+      resolveGradingIndex={() => '/prototype/grading'}
+      renderPreview={renderPrototypeOmrPreview}
+      initialDemoLoader={gradingScenario === 'empty' ? undefined : createPrototypeOmrDemo}
+    />
+  );
+}
+
 export default function WorkspacePrototypePreview() {
   const { pathname } = useLocation();
   const [statScenario, setStatScenario] = useState('normal');
+  const [gradingScenario, setGradingScenario] = useState('mixed');
   const [adapterReady, setAdapterReady] = useState(false);
   const activeProfileName = useAuthStore((state) => state.user?.name) || MOCK_PROTOTYPE_TEACHER.name;
   const prototypeMetadataRef = useRef({ ...INITIAL_PROTOTYPE_METADATA });
@@ -551,6 +628,81 @@ export default function WorkspacePrototypePreview() {
         return { status: 200, config, data, headers: {} };
       }
 
+      if (config.url === '/sessions/workspace-list' && config.params?.view === 'round') {
+        const sid = config.params.session_id;
+        const found = MOCK_GRADING_ROUNDS.find((item) => item.session_id === sid)
+          ?? (() => {
+            for (const item of MOCK_BANK_ITEMS) {
+              const r = item.rounds.find((entry) => entry.session_id === sid);
+              if (r) {
+                return {
+                  session_id: sid,
+                  display_name: item.display_name,
+                  round_number: r.round_number,
+                  created_at: r.created_at,
+                  bank_item_id: item.bank_item_id,
+                  versions: r.versions,
+                };
+              }
+            }
+            return null;
+          })();
+        return {
+          status: 200,
+          config,
+          data: { items: found ? [found] : [], total: found ? 1 : 0, page: 1, page_size: 20 },
+          headers: {},
+        };
+      }
+
+      const gradingMatch = typeof config.url === 'string' && config.url.match(/^\/sessions\/([^/]+)\/grading$/);
+      if (gradingMatch) {
+        const sid = decodeURIComponent(gradingMatch[1]);
+        const round = MOCK_GRADING_ROUNDS.find((item) => item.session_id === sid) ?? MOCK_GRADING_ROUNDS[0];
+        if ((config.method || 'get').toLowerCase() === 'get') {
+          return {
+            status: 200,
+            config,
+            data: {
+              title: round.display_name,
+              revision: 'proto-rev-1',
+              versions: round.versions,
+            },
+            headers: {},
+          };
+        }
+        const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+        const validCodes = new Set(round.versions.map((v) => v.code));
+        const idCounts = new Map();
+        for (const p of body.pages ?? []) {
+          if (p.student_id) idCounts.set(p.student_id, (idCounts.get(p.student_id) ?? 0) + 1);
+        }
+        const gradedPages = (body.pages ?? []).map((p) => {
+          const issues = [];
+          if (!p.student_id || !/^[0-9]{6}$/.test(p.student_id)) issues.push({ code: 'INVALID_STUDENT_ID' });
+          if (p.student_id && (idCounts.get(p.student_id) ?? 0) > 1) issues.push({ code: 'DUPLICATE_STUDENT_ID' });
+          if (!p.exam_code || !validCodes.has(p.exam_code)) issues.push({ code: 'UNKNOWN_EXAM_CODE' });
+          for (const ans of p.answers ?? []) {
+            if (ans.status === 'AMBIGUOUS' || ans.status === 'INVALID') {
+              issues.push({ code: 'UNRESOLVED_MARK', question_no: ans.question_no });
+            }
+          }
+          const totalQ = round.versions[0]?.question_count ?? 20;
+          const correctCount = issues.length ? null : Math.max(8, totalQ - ((p.page * 2) % 7));
+          return { page: p.page, correct_count: correctCount, issues };
+        });
+        return {
+          status: 200,
+          config,
+          data: {
+            revision: body.revision,
+            can_export: gradedPages.some((p) => p.correct_count !== null),
+            pages: gradedPages,
+          },
+          headers: {},
+        };
+      }
+
       if (config.url === '/sessions/workspace-list' && config.params?.view === 'grading') {
         const q = (config.params.q ?? config.params.query ?? '').trim().toLowerCase();
         const status = config.params.status;
@@ -579,6 +731,7 @@ export default function WorkspacePrototypePreview() {
   }, [statScenario]);
 
   const isStatistics = pathname.startsWith('/prototype/statistics');
+  const isGradingSession = pathname.startsWith('/prototype/session/') && pathname.endsWith('/grading');
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f7f3e8]">
@@ -610,6 +763,19 @@ export default function WorkspacePrototypePreview() {
           </div>
 
           <div className="flex items-center gap-3">
+            {isGradingSession && (
+              <label className="inline-flex items-center gap-2 text-xs text-[#fbf7ee]/80">
+                <span>Trạng thái mẫu:</span>
+                <select
+                  value={gradingScenario}
+                  onChange={(e) => setGradingScenario(e.target.value)}
+                  className="rounded-lg border border-[#e6ad5c]/40 bg-[#2a1c12] px-2.5 py-1 text-xs font-semibold text-[#fbf7ee]"
+                >
+                  <option value="mixed">8 phiếu (6 đạt · 2 lỗi)</option>
+                  <option value="empty">Chưa nạp PDF</option>
+                </select>
+              </label>
+            )}
             {isStatistics && (
               <label className="inline-flex items-center gap-2 text-xs text-[#fbf7ee]/80">
                 <span>Dữ liệu:</span>
@@ -676,7 +842,19 @@ export default function WorkspacePrototypePreview() {
               path="session/:sessionId/export"
               element={<PrototypeExportRoute adapters={prototypeExportAdapters} />}
             />
-            <Route path="grading" element={<GradingIndexPage bankEnabled />} />
+            <Route
+              path="session/:sessionId/grading"
+              element={<PrototypeGradingRoute gradingScenario={gradingScenario} />}
+            />
+            <Route
+              path="grading"
+              element={(
+                <GradingIndexPage
+                  bankEnabled
+                  resolveGradingPath={(sid) => `/prototype/session/${encodeURIComponent(sid)}/grading`}
+                />
+              )}
+            />
             <Route path="statistics" element={<StatisticsPage key={statScenario} />} />
             <Route path="help" element={<HelpPage insideShell />} />
             <Route path="profile" element={<PrototypeProfileRoute metadataClient={profileMetadataClient} />} />
