@@ -225,7 +225,7 @@
 
 .s04-folio-sheet.is-active {
   pointer-events: auto;
-  cursor: pointer;
+  cursor: default;
 }
 
 .s04-folio-sheet.is-hovered {

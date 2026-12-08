@@ -3,15 +3,15 @@ import { isSignOutPending, registerBeforeSignOut } from '../auth/authStore.js';
 import { mockCloneSession } from '../../services/mocks/cloneMock.js';
 
 const primaryButtonClass =
-  'rounded-xl bg-highlight px-5 py-2.5 text-sm font-semibold text-white ' +
-  'hover:bg-[#253b57] focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-highlight focus-visible:ring-offset-2 ' +
-  'disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm transition-all';
+  'rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] ' +
+  'hover:bg-[#243a7a] focus-visible:outline-none focus-visible:ring-2 ' +
+  'focus-visible:ring-[#304c9d] focus-visible:ring-offset-2 ' +
+  'disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(48,76,157,0.2)] transition-all';
 
 const secondaryButtonClass =
-  'rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-medium text-strong ' +
-  'hover:bg-rail focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-highlight focus-visible:ring-offset-2 ' +
+  'rounded-full border border-[#3d291a]/20 bg-[#fbf7ee] px-4 py-2.5 text-sm font-semibold text-[#1d1813] ' +
+  'hover:bg-[#efe8d9] focus-visible:outline-none focus-visible:ring-2 ' +
+  'focus-visible:ring-[#304c9d] focus-visible:ring-offset-2 ' +
   'disabled:cursor-not-allowed disabled:opacity-50 transition-all';
 
 function getDefaultTitle(session) {
@@ -313,102 +313,104 @@ export default function CloneSessionModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="clone-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]"
       onClick={handleBackdropClick}
     >
-      <div
-        ref={modalBoxRef}
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface p-6 sm:p-8 shadow-2xl"
-      >
-        <header className="mb-4">
-          <h2 id="clone-modal-title" className="text-xl font-bold text-strong">
-            Nhân bản lượt tạo đề
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            Tạo một bản sao độc lập từ phiên{' '}
-            <span className="font-semibold text-strong">
-              “{session.title || 'Chưa đặt tên'}”
-            </span>
-            .
-          </p>
-        </header>
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
+        <div
+          ref={modalBoxRef}
+          className="max-h-[calc(100dvh-2.75rem)] w-full overflow-y-auto rounded-[18px] border border-[#3d291a]/10 bg-[#fbf7ee] p-6 sm:p-7 text-[#1d1813]"
+        >
+          <header className="mb-4">
+            <h2 id="clone-modal-title" className="text-xl font-bold text-[#1d1813]">
+              Nhân bản lượt tạo đề
+            </h2>
+            <p className="mt-1 text-sm text-[#5b5145]">
+              Tạo một bản sao độc lập từ phiên{' '}
+              <span className="font-semibold text-[#1d1813]">
+                “{session.title || 'Chưa đặt tên'}”
+              </span>
+              .
+            </p>
+          </header>
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="mb-4 rounded-xl border border-danger-border bg-danger-soft p-3.5 text-sm text-danger"
-          >
-            <p>{errorMessage}</p>
-            {isOutcomeUncertain && (
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-[#a32b32]/25 bg-[#fff1f2] p-3.5 text-sm text-[#a32b32]"
+            >
+              <p>{errorMessage}</p>
+              {isOutcomeUncertain && (
+                <button
+                  type="button"
+                  disabled={isSigningOut}
+                  onClick={() => {
+                    if (isSignOutPending()) return;
+                    if (onCheckLibrary) onCheckLibrary();
+                    handleClose();
+                  }}
+                  className="mt-3 inline-flex items-center rounded-full border border-[#a32b32]/30 bg-[#fbf7ee] px-3.5 py-1.5 text-xs font-semibold text-[#a32b32] hover:bg-[#ffe4e6] transition-colors"
+                >
+                  Kiểm tra thư viện
+                </button>
+              )}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label
+                htmlFor="clone-session-title"
+                className="block text-sm font-semibold text-[#1d1813] mb-1.5"
+              >
+                Tiêu đề phiên mới <span className="text-[#a32b32]">*</span>
+              </label>
+              <input
+                ref={inputRef}
+                id="clone-session-title"
+                type="text"
+                required
+                disabled={isSigningOut || isSubmitting || isOutcomeUncertain}
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (errorMessage) {
+                    setErrorMessage('');
+                    setIsOutcomeUncertain(false);
+                  }
+                }}
+                placeholder="Nhập tiêu đề cho phiên nhân bản..."
+                className="w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 transition-all disabled:opacity-50"
+              />
+            </div>
+
+            <footer className="mt-6 flex flex-wrap justify-end gap-3 border-t border-[rgba(140,88,40,0.22)] pt-4">
               <button
                 type="button"
-                disabled={isSigningOut}
-                onClick={() => {
-                  if (isSignOutPending()) return;
-                  if (onCheckLibrary) onCheckLibrary();
-                  handleClose();
-                }}
-                className="mt-3 inline-flex items-center rounded-lg border border-danger bg-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10 transition-colors"
+                className={secondaryButtonClass}
+                disabled={isSigningOut || isSubmitting}
+                onClick={handleClose}
               >
-                Kiểm tra thư viện
+                Hủy
               </button>
-            )}
-          </div>
-        )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="clone-session-title"
-              className="block text-sm font-semibold text-strong mb-1.5"
-            >
-              Tiêu đề phiên mới <span className="text-danger">*</span>
-            </label>
-            <input
-              ref={inputRef}
-              id="clone-session-title"
-              type="text"
-              required
-              disabled={isSigningOut || isSubmitting || isOutcomeUncertain}
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                if (errorMessage) {
-                  setErrorMessage('');
-                  setIsOutcomeUncertain(false);
-                }
-              }}
-              placeholder="Nhập tiêu đề cho phiên nhân bản..."
-              className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-strong placeholder-muted focus:border-highlight focus:outline-none focus:ring-2 focus:ring-highlight/20 transition-all disabled:opacity-50"
-            />
-          </div>
-
-          <footer className="mt-6 flex flex-wrap justify-end gap-3 border-t border-line pt-4">
-            <button
-              type="button"
-              className={secondaryButtonClass}
-              disabled={isSigningOut || isSubmitting}
-              onClick={handleClose}
-            >
-              Hủy
-            </button>
-
-            <button
-              type="submit"
-              className={primaryButtonClass}
-              disabled={isSigningOut || !isTitleValid || isSubmitting || isOutcomeUncertain}
-            >
-              {isSubmitting ? (
-                <>
-                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Đang nhân bản…
-                </>
-              ) : (
-                'Nhân bản'
-              )}
-            </button>
-          </footer>
-        </form>
+              <button
+                type="submit"
+                className={primaryButtonClass}
+                disabled={isSigningOut || !isTitleValid || isSubmitting || isOutcomeUncertain}
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    Đang nhân bản…
+                  </>
+                ) : (
+                  'Nhân bản'
+                )}
+              </button>
+            </footer>
+          </form>
+        </div>
       </div>
     </div>
   );

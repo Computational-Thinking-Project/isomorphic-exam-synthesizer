@@ -285,21 +285,15 @@ test('Stage3PreviewPage: Khi phiên đã khóa (approved/exported), không tự 
   }
 });
 
-test('Stage3PreviewPage: Bấm nút "Quay lại duyệt từng câu" điều hướng về /session/:id/stage3', async () => {
+test('Stage3PreviewPage: Không hiển thị nút "Quay lại duyệt từng câu" khi phiên chưa khóa ở S07', async () => {
   const originalGet = api.get;
   api.get = async () => ({ data: GOLDEN_PREVIEW_FIXTURE });
 
   const harness = renderPreviewPage('sess-nav-back');
   try {
     await harness.render();
-    const backBtn = harness.container.querySelector('[data-testid="btn-back"]');
-    assert.ok(backBtn);
-
-    await act(async () => {
-      backBtn.click();
-    });
-
-    assert.equal(harness.getLocation(), '/session/sess-nav-back/stage3');
+    assert.equal(harness.container.querySelector('[data-testid="btn-back"]'), null);
+    assert.doesNotMatch(harness.container.textContent, /Quay lại duyệt từng câu/);
   } finally {
     api.get = originalGet;
     await harness.unmount();

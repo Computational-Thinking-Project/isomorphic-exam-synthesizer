@@ -27,7 +27,7 @@ import {
   triggerFinalizeShuffle,
   triggerFinalizeApprove,
 } from '../../services/stage3PreviewService.js';
-import { stage3Path, exportPath } from '../../sessionPaths.js';
+import { exportPath } from '../../sessionPaths.js';
 import { patchSessionMetadata } from '../../services/sessions.js';
 import Stage3PreviewMetadataCard from './Stage3PreviewMetadataCard.jsx';
 import Stage3PreviewSheet from './Stage3PreviewSheet.jsx';
@@ -400,7 +400,7 @@ export default function Stage3PreviewPage({
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               <span>Tổng quan</span>
             </Link>
-            {isLocked && exportEnabled ? (
+            {isLocked && exportEnabled && (
               <button
                 type="button"
                 data-testid="btn-back"
@@ -409,16 +409,6 @@ export default function Stage3PreviewPage({
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Đi tới Xuất tài liệu</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                data-testid="btn-back"
-                onClick={() => navigate(stage3Path(sessionId))}
-                className="s07-back-pill"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Quay lại duyệt từng câu</span>
               </button>
             )}
           </div>
@@ -479,7 +469,7 @@ export default function Stage3PreviewPage({
                 data-testid="btn-check-status"
                 onClick={() => loadData(shuffleRecovery)}
                 disabled={loading}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-highlight hover:opacity-90 text-white text-sm font-semibold transition-opacity disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#304c9d] hover:bg-[#243a7a] text-[#fbf7ee] text-sm font-semibold transition-colors disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                 <span>Kiểm tra trạng thái</span>
@@ -515,7 +505,7 @@ export default function Stage3PreviewPage({
                 data-testid="btn-shuffle"
                 onClick={handleRetryFinalizeShuffle}
                 disabled={shuffling || isLocked}
-                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-highlight text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#304c9d] hover:bg-[#243a7a] text-[#fbf7ee] text-sm font-semibold transition-colors disabled:opacity-50"
               >
                 {shuffling ? (
                   <>
@@ -593,7 +583,7 @@ export default function Stage3PreviewPage({
                       </div>
                       <div
                         data-testid="banner-locked"
-                        className="s07-locked-banner-inner p-3.5 rounded-xl bg-approved-bg border border-approved-border text-approved-ink"
+                        className="s07-locked-banner-inner p-3.5 rounded-xl bg-[#eaf5ed] border border-[#2f6b4f]/30 text-[#1f4d32]"
                       >
                         <S07ApprovalSeal />
                         <div className="space-y-1 min-w-0">
@@ -765,7 +755,7 @@ export default function Stage3PreviewPage({
                       if (exportEnabled) navigate(exportPath(targetSessionId));
                     }
                   }}
-                  className="self-start rounded-full border border-danger-border bg-surface px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10 transition-colors disabled:opacity-50"
+                  className="self-start rounded-full border border-[#a32b32]/30 bg-[#fbf7ee] px-3 py-1 text-xs font-semibold text-[#a32b32] hover:bg-[#fff1f2] transition-colors disabled:opacity-50"
                 >
                   Kiểm tra trạng thái
                 </button>
