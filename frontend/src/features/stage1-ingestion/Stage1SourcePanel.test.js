@@ -276,7 +276,7 @@ test('timeout hiện cảnh báo, đọc lại nguồn không tự gửi hoặc 
   await act(async () => submit(app.container));
   assert(app.container.textContent.includes('Chưa xác nhận được kết quả'));
   assert.notEqual(button(app.container, 'Nạp nguồn').getAttribute('disabled'), null);
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+  await act(async () => button(app.container, 'Thử lại').click());
   assert(app.container.textContent.includes('Chưa xác nhận được kết quả'));
   assert.notEqual(button(app.container, 'Nạp nguồn').getAttribute('disabled'), null);
   assert.deepEqual(calls, ['get', 'post', 'get']);
@@ -299,24 +299,58 @@ test('route mount/F5 đọc nguồn qua GET, preview/count/key khớp và không
   assert.deepEqual(calls, ['get', 'get']);
 });
 
-test('đọc lại cập nhật preview nháp; lần đọc thấy confirmed bàn giao Stage 2', async () => {
-  const app = mount();
-  await app.render();
+test('đọc lại cập nhật preview nháp khi có lỗi nạp; lần đọc thấy confirmed bàn giao Stage 2', async () => {
+  const validRevision = '20000000-0000-4000-8000-000000000002';
   api.defaults.adapter = async (config) => {
     calls.push(config.method);
-    return response(config, detail('session-a', [question('qb'), { ...question('qc'), question_no: 2 }]));
+    return response(config, { ...detail('session-a', [question('qa', 'session-a')]), source_revision: validRevision });
   };
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+  const app = mount();
+  await app.render();
+  assert.equal(button(app.container, 'Đọc lại nguồn đã lưu'), undefined);
+  assert.equal(button(app.container, 'Thử lại'), undefined);
+
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
+  await act(async () => input(app.container, 'Nguồn B'));
+  api.defaults.adapter = async (config) => {
+    calls.push(config.method);
+    if (config.method === 'post') return response(config, { session_id: 'session-a', total_questions: 2, questions: [question('qb'), { ...question('qc'), question_no: 2 }] });
+    throw { config, response: { status: 500 } };
+  };
+  await act(async () => submit(app.container));
+  const retryButton = button(app.container, 'Thử lại');
+  assert.ok(retryButton, 'Hiện nút Thử lại khi đọc bản mới thất bại');
+  assert.match(retryButton.getAttribute('class') || '', /bg-\[#b43c2e\]/);
+  assert.ok(retryButton.querySelector('svg'), 'Nút Thử lại có biểu tượng xoay vòng');
+
+  api.defaults.adapter = async (config) => {
+    calls.push(config.method);
+    return response(config, {
+      ...detail('session-a', [question('qb'), { ...question('qc'), question_no: 2 }]),
+      source_revision: '20000000-0000-4000-8000-000000000003',
+    });
+  };
+  await act(async () => button(app.container, 'Thử lại').click());
   assert(app.container.textContent.includes('2 câu nguồn'), JSON.stringify({ text: app.container.textContent, calls }));
   assert(!app.container.textContent.includes('Nguồn qa'));
   assert(app.container.textContent.includes('Nguồn qb'));
+  assert.equal(button(app.container, 'Thử lại'), undefined, 'Ẩn nút Thử lại sau khi nạp thành công');
+
+  await act(async () => input(app.container, 'Nguồn C'));
   api.defaults.adapter = async (config) => {
     calls.push(config.method);
-    return response(config, detail('session-a', [question('qb')], 'configured'));
+    if (config.method === 'post') return response(config, { session_id: 'session-a', total_questions: 1, questions: [question('qb')] });
+    throw { config, response: { status: 500 } };
   };
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+  await act(async () => submit(app.container));
+  assert.ok(button(app.container, 'Thử lại'));
+
+  api.defaults.adapter = async (config) => {
+    calls.push(config.method);
+    return response(config, { ...detail('session-a', [question('qb')], 'configured'), source_revision: validRevision });
+  };
+  await act(async () => button(app.container, 'Thử lại').click());
   assert.equal(app.container.textContent, 'Stage 2 · session-a');
-  assert.deepEqual(calls, ['get', 'get', 'get']);
   await app.unmount();
 });
 
@@ -509,6 +543,7 @@ test('204: confirm pending ở lại Stage 1, sau khi ready bấm tiếp tục m
   assert.match(app.container.textContent, /Cấu trúc đề đã sẵn sàng/);
   assert.equal(app.container.querySelector('progress[aria-label="Tiến độ chuẩn bị cấu trúc đề"]').getAttribute('value'), '100');
   assert.equal(button(app.container, 'Đọc lại nguồn đã lưu'), undefined);
+  assert.equal(button(app.container, 'Thử lại'), undefined);
 
   const continueButtons = Array.from(app.container.querySelectorAll('button')).filter(
     (b) => b.textContent.includes('Tiếp tục cấu hình')
@@ -634,14 +669,16 @@ test('Issue 44: canonical failed hiển thị nút thử lại, bấm thử lạ
 
 test('F02: reload after another tab confirmed navigates without POST', async () => {
   let status = 'draft';
+  let revision = null;
   api.defaults.adapter = async (config) => {
     assert.equal(config.method, 'get');
-    return response(config, confirmDetail(status));
+    return response(config, { ...confirmDetail(status), source_revision: revision });
   };
   const app = mount(confirmSessionId);
   await app.render();
   status = 'configured';
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+  revision = confirmRevision;
+  await act(async () => button(app.container, 'Thử lại').click());
   assert.equal(app.container.textContent, `Stage 2 · ${confirmSessionId}`);
   await app.unmount();
 });
@@ -840,7 +877,7 @@ test('203b: lỗi GET có envelope422 không mở nhầm dialog hoặc che cản
   api.defaults.adapter = async config => { calls.push(config.method); throw { config, response: incompleteResponse() }; };
   await act(async () => submit(app.container));
   await act(async () => dialogButton(app.container, 'Đóng').click());
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+  await act(async () => button(app.container, 'Thử lại').click());
   assert.equal(dialog(app.container), null);
   assert(app.container.textContent.includes('Chưa đọc lại được phiên'));
   assert.notEqual(button(app.container, 'Nạp nguồn').getAttribute('disabled'), null);
@@ -977,7 +1014,7 @@ test('Stage 1 compact header preserves metadata, accessible input guidance, coun
   assert.match(app.container.textContent, /10 \/ 100\.000 ký tự/);
   await app.unmount();
 
-  // New session uncertain error stays inside max-w-xl wrapper and provides dashboard recovery link.
+  // New session uncertain error renders inside top-right AtelierToastStack and provides dashboard recovery link.
   api.defaults.adapter = async (config) => {
     throw Object.assign(new Error('Network timeout'), { config, code: 'ECONNABORTED' });
   };
@@ -989,8 +1026,8 @@ test('Stage 1 compact header preserves metadata, accessible input guidance, coun
     titleInput.dispatchEvent({ type: 'input', bubbles: true });
   });
   await act(async () => submit(newApp.container));
-  const alertEl = newApp.container.querySelector('.max-w-xl')?.querySelector('[role="alert"]');
-  assert.ok(alertEl, 'Alert must be aligned inside the max-w-xl form container');
+  const alertEl = newApp.container.querySelector('[data-atelier-toast-stack]')?.querySelector('[role="alert"]');
+  assert.ok(alertEl, 'Alert must render inside the top-right AtelierToastStack');
   const dashboardLink = Array.from(alertEl.querySelectorAll('a')).find((a) => a.getAttribute('href') === '/dashboard');
   assert.ok(dashboardLink, 'Uncertain create error should include a Dashboard check link');
   await newApp.unmount();
@@ -1115,13 +1152,14 @@ test('Issue #55 UI: recovery marker -> submit B with failed/stale GET -> manual 
     assert.notEqual(button(app.container, confirmLabel).getAttribute('disabled'), null);
 
     // First manual reload still reads stale revA -> keep fence & preserve receipt.
-    await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+    await act(async () => button(app.container, 'Thử lại').click());
     assert.match(app.container.textContent, /Không khôi phục được mã xác nhận cũ/);
     assert.notEqual(button(app.container, confirmLabel).getAttribute('disabled'), null);
 
     // Second manual reload observes revB -> clear recovery fence & confirm without another POST.
-    await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+    await act(async () => button(app.container, 'Thử lại').click());
     assert.match(app.container.textContent, /Nguồn qb/);
+    assert.equal(button(app.container, 'Thử lại'), undefined);
     assert.equal(button(app.container, confirmLabel).getAttribute('disabled'), null);
 
     await act(async () => button(app.container, confirmLabel).click());
@@ -1499,5 +1537,141 @@ test('S03 ẩn 4 nhãn phụ đã bỏ ở trạng thái sẵn sàng và khi đ�
     assert.equal(badgeLabels.includes('Đề gốc'), false);
   } finally {
     await readyApp.unmount();
+  }
+});
+
+test('S03: chỉ hiện nút Thử lại màu đỏ kèm icon xoay vòng khi nạp thất bại, ẩn khi nạp thành công', async () => {
+  let failPost = false;
+  let savedRevision = confirmRevision;
+  api.defaults.adapter = async (config) => {
+    if (config.method === 'get') {
+      return response(config, { ...confirmDetail('draft'), source_revision: savedRevision });
+    }
+    if (failPost) throw { config, response: { status: 422, data: { detail: { message: 'Nguồn chưa hợp lệ.' } } } };
+    savedRevision = '20000000-0000-4000-8000-000000000009';
+    return response(config, { session_id: confirmSessionId, total_questions: 1, questions: [question('qb', confirmSessionId)] });
+  };
+  const app = mount(confirmSessionId);
+  try {
+    await app.render();
+    assert.equal(button(app.container, 'Đọc lại nguồn đã lưu'), undefined);
+    assert.equal(button(app.container, 'Thử lại'), undefined);
+
+    await act(async () => button(app.container, 'Nhập trực tiếp').click());
+    await act(async () => input(app.container, 'Nguồn mới'));
+    await act(async () => submit(app.container));
+    assert.equal(button(app.container, 'Thử lại'), undefined, 'Nạp thành công không hiện nút Thử lại');
+
+    failPost = true;
+    await act(async () => input(app.container, 'Nguồn bị lỗi'));
+    await act(async () => submit(app.container));
+    const retryBtn = button(app.container, 'Thử lại');
+    assert.ok(retryBtn, 'Nạp thất bại phải hiện nút Thử lại');
+    assert.match(retryBtn.getAttribute('class') || '', /bg-\[#b43c2e\]/);
+    assert.ok(retryBtn.querySelector('svg'), 'Nút Thử lại phải kèm biểu tượng RefreshCw');
+
+    await act(async () => retryBtn.click());
+    assert.equal(button(app.container, 'Thử lại'), undefined, 'Đọc lại thành công phải ẩn nút Thử lại');
+  } finally {
+    await app.unmount();
+  }
+});
+
+test('S03: ẩn nút Thử lại/Đối soát/Đọc lại trạng thái khi đang xử lý hoặc lỗi nhập cục bộ; chỉ hiện khi có lỗi thật và bấm được', async () => {
+  let savedRevision = confirmRevision;
+  let resolvePost;
+  let resolveReload;
+  let resolveConfirm;
+  let holdReload = false;
+
+  const waitUntil = async (predicate) => {
+    for (let i = 0; i < 40; i += 1) {
+      if (predicate()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error('Timed out waiting for async test condition');
+  };
+
+  api.defaults.adapter = async (config) => {
+    if (config.method === 'get' && !config.url.endsWith('/source-artifacts')) {
+      if (holdReload) {
+        return await new Promise((resolve) => {
+          resolveReload = () => resolve(response(config, { ...confirmDetail('draft'), source_revision: savedRevision }));
+        });
+      }
+      return response(config, { ...confirmDetail('draft'), source_revision: savedRevision });
+    }
+    if (config.url.endsWith('/confirm-source')) {
+      return await new Promise((resolve, reject) => {
+        resolveConfirm = { resolve: () => resolve(confirmedResponse(config)), reject };
+      });
+    }
+    return await new Promise((resolve) => {
+      resolvePost = () => {
+        savedRevision = '20000000-0000-4000-8000-000000000010';
+        resolve(response(config, {
+          session_id: confirmSessionId,
+          source_revision: savedRevision,
+          total_questions: 1,
+          questions: [question('qb', confirmSessionId)],
+        }));
+      };
+    });
+  };
+
+  const app = mount(confirmSessionId);
+  try {
+    await app.render();
+
+    // 1. Lỗi validation cục bộ (ERR_INGEST_INPUT): không hiện nút đỏ "Thử lại"
+    await act(async () => button(app.container, 'Nhập trực tiếp').click());
+    await act(async () => input(app.container, '   '));
+    await act(async () => submit(app.container));
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false, 'Lỗi nhập rỗng cục bộ không được hiện nút Thử lại');
+    assert.equal(Boolean(button(app.container, 'Đọc lại trạng thái phiên')), false);
+
+    // 2. Trong lúc submitting (và PDF submitting) lẫn post-ingest reloading: không hiện nút đỏ bị khóa
+    await act(async () => button(app.container, 'Tải tệp').click());
+    const pdfFile = new File(['%PDF-1.4'], 'de-thi.pdf', { type: 'application/pdf' });
+    await act(async () => { selectFile(app.container, [pdfFile]); });
+    holdReload = true;
+    await act(async () => {
+      submit(app.container);
+      await waitUntil(() => Boolean(resolvePost));
+    });
+    assert.equal(Boolean(button(app.container, 'Đối soát lượt nạp PDF')), false, 'Không hiện nút đỏ Đối soát khi đang tải PDF');
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false, 'Không hiện nút đỏ Thử lại khi đang tải PDF');
+
+    await act(async () => {
+      resolvePost();
+      await waitUntil(() => Boolean(resolveReload));
+    });
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false, 'Không hiện nút đỏ Thử lại khi đang reloading sau khi nạp');
+    assert.equal(Boolean(button(app.container, 'Đối soát lượt nạp PDF')), false);
+
+    await act(async () => {
+      resolveReload();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    holdReload = false;
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false);
+
+    // 3. Trong lúc confirming: không hiện nút đỏ Đọc lại trạng thái phiên khi đang khóa; khi confirm lỗi mạng về idle thì hiện và bấm được
+    await act(async () => {
+      button(app.container, confirmLabel).click();
+      await waitUntil(() => Boolean(resolveConfirm));
+    });
+    assert.equal(Boolean(button(app.container, 'Đọc lại trạng thái phiên')), false, 'Không hiện nút đỏ Đọc lại trạng thái phiên khi đang confirming');
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false);
+
+    await act(async () => {
+      resolveConfirm.reject(new Error('Network timeout during confirm'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const statusRetryBtn = button(app.container, 'Đọc lại trạng thái phiên');
+    assert.ok(statusRetryBtn, 'Phải hiện nút Đọc lại trạng thái phiên khi confirm lỗi thật');
+    assert.equal(statusRetryBtn.getAttribute('disabled'), null, 'Nút Đọc lại trạng thái phiên khi hiện phải ở trạng thái bấm được');
+  } finally {
+    await app.unmount();
   }
 });

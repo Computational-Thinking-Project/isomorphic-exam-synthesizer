@@ -7,7 +7,7 @@ import { auth } from './test-support/supabase.stub.js';
 
 // Dùng service/client/store thật; chỉ giả lập Auth và đường truyền HTTP.
 register('./test-support/auth-loader.js', import.meta.url);
-const { listSessions, cloneSession, createSession, deleteSession, getSessionDetail, updateSession, renameDraft } = await import('./sessions.js');
+const { listSessions, cloneSession, createSession, deleteSession, getSessionDetail, updateSession, renameDraft, patchSessionMetadata } = await import('./sessions.js');
 const { api } = await import('./api.js');
 
 const options = { timeout: 3000 };
@@ -668,4 +668,73 @@ test('updateSession giữ nguyên lỗi 423 locked và từ chối response sai 
 
     api.defaults.adapter = async (config) => response(config, createdItem({ id: 'other-session' }));
     await assert.rejects(updateSession(item.id, { title: 'Mới' }), /Phản hồi cập nhật phiên không hợp lệ/);
+});
+
+test('patchSessionMetadata gửi đúng title, metadata và chuẩn hóa/lọc trùng new_tags', options, async () => {
+    const calls = [];
+    const metadata = {
+        school: 'THPT Lê Hồng Phong',
+        subject: 'Toán',
+        exam_type: 'Giữa kỳ I',
+        grade: 12,
+        semester: 1,
+        academic_year: '2026-2027',
+        exam_date: '2026-11-15',
+        duration_minutes: 90,
+    };
+    api.defaults.adapter = async (config) => {
+        calls.push(config);
+        return response(config, {
+            title: 'Đề giữa kỳ I',
+            metadata,
+            new_tags: ['Đại số', 'Học kỳ 1'],
+        });
+    };
+
+    const result = await patchSessionMetadata(' session-a ', {
+        title: '  Đề giữa kỳ I  ',
+        metadata,
+        new_tags: [' Đại số ', 'Học kỳ 1', 'Đại số', '   '],
+    });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, 'patch');
+    assert.equal(calls[0].url, '/sessions/session-a/metadata');
+    assert.equal(calls[0].authReplay, false);
+    assert.deepEqual(JSON.parse(calls[0].data), {
+        title: 'Đề giữa kỳ I',
+        metadata,
+        new_tags: ['Đại số', 'Học kỳ 1'],
+    });
+    assert.deepEqual(result.new_tags, ['Đại số', 'Học kỳ 1']);
+});
+
+test('patchSessionMetadata chặn ID hoặc payload không hợp lệ trước Auth/HTTP', options, async () => {
+    let calls = 0;
+    auth.getSession = async () => { calls += 1; throw new Error('Unexpected Auth'); };
+    api.defaults.adapter = async () => { calls += 1; throw new Error('Unexpected HTTP'); };
+
+    for (const badId of [undefined, null, '', 'new', '..', '.']) {
+        await assert.rejects(patchSessionMetadata(badId, { title: 'Đề A' }), /Phiên cần cập nhật không hợp lệ/);
+    }
+    for (const badPatch of [
+        undefined,
+        null,
+        [],
+        {},
+        { title: '   ' },
+        { title: 'a'.repeat(256) },
+        { metadata: null },
+        { metadata: [] },
+        { new_tags: 'tag' },
+        { new_tags: [123] },
+        { new_tags: ['t'.repeat(65)] },
+        { new_tags: Array.from({ length: 21 }, (_, idx) => `tag-${idx}`) },
+    ]) {
+        await assert.rejects(
+            patchSessionMetadata('session-a', badPatch),
+            /Thông tin cập nhật|Không có thông tin|Tiêu đề phiên|Thông tin cấu hình|thẻ phân loại/,
+        );
+    }
+    assert.equal(calls, 0);
 });

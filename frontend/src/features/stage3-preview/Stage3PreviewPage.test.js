@@ -86,57 +86,7 @@ test('Stage3PreviewPage: Hiển thị trạng thái chờ khi đang tải dữ l
   }
 });
 
-test('Stage3PreviewPage: Xử lý lỗi 409 ERR_SHUFFLE_REQUIRED hiển thị thẻ Chờ chốt thứ tự, chỉ có 1 điều khiển shuffle_questions mặc định OFF và nút "Áp dụng & Xem trước"', async () => {
-  const originalGet = api.get;
-  api.get = async (url) => {
-    if (url.includes('/finalize/preview')) {
-      const error = new Error('Cần thực hiện xáo trộn đề trước khi xem bản chiếu');
-      error.response = {
-        status: 409,
-        data: {
-          error_code: 'ERR_SHUFFLE_REQUIRED',
-          detail: 'Cần thực hiện xáo trộn đề trước khi xem bản chiếu',
-        },
-      };
-      throw error;
-    }
-    return {
-      data: {
-        id: 'session-needs-shuffle',
-        status: 'reviewed',
-        generation_config: {
-          ordering_preferences: { shuffle_questions: false, shuffle_options: false },
-        },
-      },
-    };
-  };
-
-  const harness = renderPreviewPage('session-needs-shuffle');
-  try {
-    await harness.render();
-    const stepper = harness.container.querySelector('.exam-flow-stepper');
-    assert.ok(stepper, 'Phải hiển thị stepper 4 bước dùng chung');
-    assert.equal(stepper.getAttribute('aria-label'), 'Tiến trình tạo đề');
-    assert.equal(stepper.querySelector('[aria-current="step"]')?.textContent, '04Rà soát và phê duyệt');
-    assert.match(harness.container.textContent, /Toàn bộ câu hỏi đã được duyệt thành công/);
-    assert.match(harness.container.textContent, /Chờ chốt thứ tự/);
-
-    const qCheckbox = harness.container.querySelector('#shuffle-questions-checkbox');
-    const optCheckbox = harness.container.querySelector('#shuffle-options-checkbox');
-    assert.ok(qCheckbox, 'Checkbox xáo trộn thứ tự câu hỏi phải hiển thị');
-    assert.equal(optCheckbox, null, 'ISSUE-95: Không được hiển thị điều khiển shuffle_options ở Stage 3');
-    assert.equal(qCheckbox.checked, false, 'Checkbox câu hỏi mặc định OFF (false)');
-
-    const shuffleBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    assert.ok(shuffleBtn, 'Nút Áp dụng & Xem trước phải hiển thị');
-    assert.match(shuffleBtn.textContent, /Áp dụng & Xem trước/);
-  } finally {
-    api.get = originalGet;
-    await harness.unmount();
-  }
-});
-
-test('Stage3PreviewPage: Tổ hợp 1 (OFF/OFF) - Bấm "Áp dụng & Xem trước" với mặc định false/false gửi PATCH false/false và POST shuffle, sau đó nạp lại bản xem trước (Golden Baseline)', async () => {
+test('Stage3PreviewPage: Khi 409 ERR_SHUFFLE_REQUIRED tự động gọi POST /finalize/shuffle (0 PATCH), không hiện màn hình trung gian và mở thẳng bản xem trước S07', async () => {
   const originalGet = api.get;
   const originalPatch = api.patch;
   const originalPost = api.post;
@@ -145,21 +95,34 @@ test('Stage3PreviewPage: Tổ hợp 1 (OFF/OFF) - Bấm "Áp dụng & Xem trư�
   const calls = [];
 
   api.get = async (url) => {
+    calls.push({ type: 'get', url });
     if (url.includes('/finalize/preview')) {
       previewGetCalls += 1;
       if (previewGetCalls === 1) {
-        const error = new Error('Shuffle required');
-        error.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
+        const error = new Error('Cần thực hiện xáo trộn đề trước khi xem bản chiếu');
+        error.response = {
+          status: 409,
+          data: {
+            error_code: 'ERR_SHUFFLE_REQUIRED',
+            detail: 'Cần thực hiện xáo trộn đề trước khi xem bản chiếu',
+          },
+        };
         throw error;
       }
-      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'session-off-test' } };
+      return {
+        data: {
+          ...GOLDEN_PREVIEW_FIXTURE,
+          session_id: 'session-auto-shuffle',
+          ordering_preferences: { shuffle_questions: true, shuffle_options: false },
+        },
+      };
     }
     return {
       data: {
-        id: 'session-off-test',
+        id: 'session-auto-shuffle',
         status: 'reviewed',
         generation_config: {
-          ordering_preferences: { shuffle_questions: false, shuffle_options: false },
+          ordering_preferences: { shuffle_questions: true, shuffle_options: false },
         },
       },
     };
@@ -172,30 +135,30 @@ test('Stage3PreviewPage: Tổ hợp 1 (OFF/OFF) - Bấm "Áp dụng & Xem trư�
 
   api.post = async (url, payload) => {
     calls.push({ type: 'post', url, payload });
-    return { data: { session_id: 'session-off-test', is_finalized: true } };
+    return { data: { session_id: 'session-auto-shuffle', is_finalized: true } };
   };
 
-  const harness = renderPreviewPage('session-off-test');
+  const harness = renderPreviewPage('session-auto-shuffle');
   try {
     await harness.render();
-    const qCheckbox = harness.container.querySelector('#shuffle-questions-checkbox');
-    assert.equal(qCheckbox.checked, false);
+    const stepper = harness.container.querySelector('.exam-flow-stepper');
+    assert.ok(stepper, 'Phải hiển thị stepper 4 bước dùng chung');
+    assert.equal(stepper.getAttribute('aria-label'), 'Tiến trình tạo đề');
+    assert.equal(stepper.querySelector('[aria-current="step"]')?.textContent, '04Rà soát và phê duyệt');
+
+    assert.equal(harness.container.querySelector('#shuffle-questions-checkbox'), null, 'Không hiện màn hình checkbox trung gian');
     assert.equal(harness.container.querySelector('#shuffle-options-checkbox'), null);
-
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    assert.ok(applyBtn, 'Nút Áp dụng & Xem trước phải hiển thị');
-
-    await act(async () => {
-      applyBtn.click();
-    });
-
-    assert.equal(calls.length, 2);
-    assert.equal(calls[0].type, 'patch');
-    assert.deepEqual(calls[0].payload, { shuffle_questions: false, shuffle_options: false });
-    assert.equal(calls[1].type, 'post');
-    assert.equal(calls[1].url, '/sessions/session-off-test/finalize/shuffle');
+    assert.equal(calls.filter((c) => c.type === 'patch').length, 0, 'Không gọi PATCH /ordering-preferences tại S07');
+    assert.deepEqual(
+      calls.filter((c) => c.type === 'post').map((c) => c.url),
+      ['/sessions/session-auto-shuffle/finalize/shuffle'],
+      'Phải tự động gọi POST /finalize/shuffle đúng 1 lần',
+    );
 
     assert.match(harness.container.textContent, /Bản xem trước — Mã đề 101/);
+    assert.match(harness.container.textContent, /Đã xáo trộn thứ tự câu hỏi/);
+    assert.match(harness.container.textContent, /Sẵn sàng phê duyệt/);
+    assert.ok(harness.container.querySelector('[data-testid="btn-open-approve"]'));
   } finally {
     api.get = originalGet;
     api.patch = originalPatch;
@@ -204,7 +167,7 @@ test('Stage3PreviewPage: Tổ hợp 1 (OFF/OFF) - Bấm "Áp dụng & Xem trư�
   }
 });
 
-test('ISSUE-95: Phiên cũ có shuffle_options: true hiển thị thông báo chỉ đọc, không có checkbox đáp án và bảo toàn true khi bật shuffle_questions', async () => {
+test('ISSUE-95: Tự động chốt thứ tự bảo toàn shuffle_options: true từ backend (0 PATCH) và hiển thị nhãn chỉ đọc trong S07', async () => {
   const originalGet = api.get;
   const originalPatch = api.patch;
   const originalPost = api.post;
@@ -213,6 +176,7 @@ test('ISSUE-95: Phiên cũ có shuffle_options: true hiển thị thông báo ch
   const calls = [];
 
   api.get = async (url) => {
+    calls.push({ type: 'get', url });
     if (url.includes('/finalize/preview')) {
       previewGetCalls += 1;
       if (previewGetCalls === 1) {
@@ -220,7 +184,13 @@ test('ISSUE-95: Phiên cũ có shuffle_options: true hiển thị thông báo ch
         error.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
         throw error;
       }
-      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'session-legacy-on' } };
+      return {
+        data: {
+          ...GOLDEN_PREVIEW_FIXTURE,
+          session_id: 'session-legacy-on',
+          ordering_preferences: { shuffle_questions: false, shuffle_options: true },
+        },
+      };
     }
     return {
       data: {
@@ -246,33 +216,12 @@ test('ISSUE-95: Phiên cũ có shuffle_options: true hiển thị thông báo ch
   const harness = renderPreviewPage('session-legacy-on');
   try {
     await harness.render();
-    assert.equal(calls.length, 0, 'F5/mở trang không được tự ý PATCH/POST');
-
-    const qCheckbox = harness.container.querySelector('#shuffle-questions-checkbox');
-    assert.ok(qCheckbox);
-    assert.equal(qCheckbox.checked, false);
-    assert.equal(harness.container.querySelector('#shuffle-options-checkbox'), null);
+    assert.equal(calls.filter((c) => c.type === 'patch').length, 0);
+    assert.equal(calls.filter((c) => c.type === 'post').length, 1);
 
     const readonlyNotice = harness.container.querySelector('[data-testid="readonly-shuffle-options-notice"]');
-    assert.ok(readonlyNotice, 'Phải hiển thị thông báo chỉ đọc khi phiên cũ đang bật shuffle_options');
-    assert.match(readonlyNotice.textContent, /xáo trộn thứ tự đáp án/i);
-
-    await act(async () => {
-      qCheckbox.click();
-    });
-    assert.equal(qCheckbox.checked, true);
-
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    await act(async () => {
-      applyBtn.click();
-    });
-
-    assert.equal(calls.length, 2);
-    assert.equal(calls[0].type, 'patch');
-    assert.deepEqual(calls[0].payload, { shuffle_questions: true, shuffle_options: true });
-    assert.equal(calls[1].type, 'post');
-    assert.equal(calls[1].url, '/sessions/session-legacy-on/finalize/shuffle');
-
+    assert.ok(readonlyNotice, 'Phải hiển thị nhãn chỉ đọc Đang bật xáo trộn đáp án');
+    assert.match(readonlyNotice.textContent, /Đang bật xáo trộn đáp án \(chỉ đọc\)/);
     assert.match(harness.container.textContent, /Bản xem trước — Mã đề 101/);
     assert.match(harness.container.textContent, /Sẵn sàng phê duyệt/);
   } finally {
@@ -283,283 +232,11 @@ test('ISSUE-95: Phiên cũ có shuffle_options: true hiển thị thông báo ch
   }
 });
 
-test('Stage3PreviewPage: Tổ hợp 2 (ON/OFF) - Chỉ bật checkbox câu hỏi rồi bấm "Áp dụng & Xem trước" gửi PATCH true/false và POST shuffle', async () => {
+test('Stage3PreviewPage: Khi phiên đã khóa (approved/exported), không tự động gọi shuffle POST/PATCH và hiển thị trạng thái đã khóa', async () => {
   const originalGet = api.get;
   const originalPatch = api.patch;
   const originalPost = api.post;
-
-  let previewGetCalls = 0;
-  const calls = [];
-
-  api.get = async (url) => {
-    if (url.includes('/finalize/preview')) {
-      previewGetCalls += 1;
-      if (previewGetCalls === 1) {
-        const error = new Error('Shuffle required');
-        error.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
-        throw error;
-      }
-      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'session-on-off' } };
-    }
-    return {
-      data: {
-        id: 'session-on-off',
-        status: 'reviewed',
-        generation_config: {
-          ordering_preferences: { shuffle_questions: false, shuffle_options: false },
-        },
-      },
-    };
-  };
-
-  api.patch = async (url, payload) => {
-    calls.push({ type: 'patch', url, payload });
-    return { data: { success: true } };
-  };
-
-  api.post = async (url, payload) => {
-    calls.push({ type: 'post', url, payload });
-    return { data: { session_id: 'session-on-off', is_finalized: true } };
-  };
-
-  const harness = renderPreviewPage('session-on-off');
-  try {
-    await harness.render();
-    const qCheckbox = harness.container.querySelector('#shuffle-questions-checkbox');
-    assert.equal(harness.container.querySelector('#shuffle-options-checkbox'), null);
-
-    await act(async () => {
-      qCheckbox.click();
-    });
-    assert.equal(qCheckbox.checked, true);
-
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    await act(async () => {
-      applyBtn.click();
-    });
-
-    assert.equal(calls.length, 2);
-    assert.equal(calls[0].type, 'patch');
-    assert.deepEqual(calls[0].payload, { shuffle_questions: true, shuffle_options: false });
-    assert.equal(calls[1].type, 'post');
-    assert.equal(calls[1].url, '/sessions/session-on-off/finalize/shuffle');
-  } finally {
-    api.get = originalGet;
-    api.patch = originalPatch;
-    api.post = originalPost;
-    await harness.unmount();
-  }
-});
-
-test('ISSUE-95: Không đọc được shuffle_options đáng tin cậy phải khóa thao tác ghi và yêu cầu đối soát lại trước', async () => {
-  const originalGet = api.get;
-  const originalPatch = api.patch;
-  const originalPost = api.post;
-
-  let serverHasPrefs = false;
-  const writes = [];
-
-  api.get = async (url) => {
-    if (url.includes('/finalize/preview')) {
-      const error = new Error('Shuffle required');
-      error.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
-      throw error;
-    }
-    return serverHasPrefs
-      ? {
-          data: {
-            id: 'session-unreliable-prefs',
-            status: 'reviewed',
-            generation_config: {
-              ordering_preferences: { shuffle_questions: false, shuffle_options: true },
-            },
-          },
-        }
-      : { data: { id: 'session-unreliable-prefs', status: 'reviewed' } };
-  };
-
-  api.patch = async (url, payload) => {
-    writes.push({ type: 'patch', payload });
-    return { data: { success: true } };
-  };
-  api.post = async () => {
-    writes.push({ type: 'post' });
-    return { data: {} };
-  };
-
-  const harness = renderPreviewPage('session-unreliable-prefs');
-  try {
-    await harness.render();
-    assert.ok(
-      harness.container.querySelector('[data-testid="unreliable-prefs-notice"]'),
-      'Phải cảnh báo khi chưa đọc được ordering_preferences đáng tin cậy',
-    );
-    assert.equal(harness.container.querySelector('[data-testid="btn-shuffle"]'), null);
-    assert.equal(harness.container.querySelector('#shuffle-questions-checkbox'), null);
-    assert.deepEqual(writes, []);
-
-    const reconcileBtn = harness.container.querySelector('[data-testid="btn-reconcile-prefs"]');
-    assert.ok(reconcileBtn, 'Phải có nút Kiểm tra trạng thái để đối soát');
-
-    serverHasPrefs = true;
-    await act(async () => {
-      reconcileBtn.click();
-    });
-
-    assert.ok(harness.container.querySelector('[data-testid="readonly-shuffle-options-notice"]'));
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    assert.ok(applyBtn);
-    await act(async () => {
-      applyBtn.click();
-    });
-    assert.deepEqual(writes, [
-      { type: 'patch', payload: { shuffle_questions: false, shuffle_options: true } },
-      { type: 'post' },
-    ]);
-  } finally {
-    api.get = originalGet;
-    api.patch = originalPatch;
-    api.post = originalPost;
-    await harness.unmount();
-  }
-});
-
-test('Stage3PreviewPage: Khôi phục cấu hình ordering_preferences đã lưu ở backend (ví dụ ON/OFF)', async () => {
-  const originalGet = api.get;
-  const originalPatch = api.patch;
-  const originalPost = api.post;
-
-  let previewGetCalls = 0;
-  const calls = [];
-
-  api.get = async (url) => {
-    if (url.includes('/finalize/preview')) {
-      previewGetCalls += 1;
-      if (previewGetCalls === 1) {
-        const error = new Error('Shuffle required');
-        error.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
-        throw error;
-      }
-      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'session-restored' } };
-    }
-    return {
-      data: {
-        id: 'session-restored',
-        status: 'reviewed',
-        generation_config: {
-          ordering_preferences: {
-            shuffle_questions: true,
-            shuffle_options: false,
-          },
-        },
-      },
-    };
-  };
-
-  api.patch = async (url, payload) => {
-    calls.push({ type: 'patch', url, payload });
-    return { data: { success: true } };
-  };
-
-  api.post = async (url, payload) => {
-    calls.push({ type: 'post', url, payload });
-    return { data: { session_id: 'session-restored', is_finalized: true } };
-  };
-
-  const harness = renderPreviewPage('session-restored');
-  try {
-    await harness.render();
-    const qCheckbox = harness.container.querySelector('#shuffle-questions-checkbox');
-    assert.equal(harness.container.querySelector('#shuffle-options-checkbox'), null);
-    assert.equal(qCheckbox.checked, true, 'shuffle_questions phải được khôi phục là true');
-
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    await act(async () => {
-      applyBtn.click();
-    });
-
-    assert.equal(calls.length, 2);
-    assert.equal(calls[0].type, 'patch');
-    assert.deepEqual(calls[0].payload, { shuffle_questions: true, shuffle_options: false });
-  } finally {
-    api.get = originalGet;
-    api.patch = originalPatch;
-    api.post = originalPost;
-    await harness.unmount();
-  }
-});
-
-test('ISSUE-95: Sửa shuffle_questions trên phiên cũ không làm ghi đè shuffle_options: true đã lưu', async () => {
-  const originalGet = api.get;
-  const originalPatch = api.patch;
-  const originalPost = api.post;
-
-  let previewGetCalls = 0;
-  const calls = [];
-
-  api.get = async (url) => {
-    if (url.includes('/finalize/preview')) {
-      previewGetCalls += 1;
-      if (previewGetCalls === 1) {
-        const error = new Error('Shuffle required');
-        error.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
-        throw error;
-      }
-      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'session-no-overwrite' } };
-    }
-    return {
-      data: {
-        id: 'session-no-overwrite',
-        status: 'reviewed',
-        generation_config: {
-          ordering_preferences: {
-            shuffle_questions: true,
-            shuffle_options: true,
-          },
-        },
-      },
-    };
-  };
-
-  api.patch = async (url, payload) => {
-    calls.push({ type: 'patch', url, payload });
-    return { data: { success: true } };
-  };
-
-  api.post = async (url, payload) => {
-    calls.push({ type: 'post', url, payload });
-    return { data: { session_id: 'session-no-overwrite', is_finalized: true } };
-  };
-
-  const harness = renderPreviewPage('session-no-overwrite');
-  try {
-    await harness.render();
-    const qCheckbox = harness.container.querySelector('#shuffle-questions-checkbox');
-    assert.equal(qCheckbox.checked, true);
-    assert.ok(harness.container.querySelector('[data-testid="readonly-shuffle-options-notice"]'));
-
-    // Tắt shuffle_questions -> shuffle_options: true vẫn phải được bảo toàn
-    await act(async () => {
-      qCheckbox.click();
-    });
-    assert.equal(qCheckbox.checked, false);
-
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    await act(async () => {
-      applyBtn.click();
-    });
-
-    assert.deepEqual(calls[0].payload, { shuffle_questions: false, shuffle_options: true });
-  } finally {
-    api.get = originalGet;
-    api.patch = originalPatch;
-    api.post = originalPost;
-    await harness.unmount();
-  }
-});
-
-test('Stage3PreviewPage: Khi phiên bị khóa (approved/exported), các tùy chọn xáo trộn và nút áp dụng đều bị vô hiệu hóa (disabled)', async () => {
-  const originalGet = api.get;
+  let mutationCount = 0;
 
   api.get = async (url) => {
     if (url.includes('/finalize/preview')) {
@@ -569,6 +246,10 @@ test('Stage3PreviewPage: Khi phiên bị khóa (approved/exported), các tùy ch
           session_id: 'session-locked-pref',
           status: 'approved',
           is_finalized: false,
+          ordering_preferences: {
+            shuffle_questions: true,
+            shuffle_options: false,
+          },
         },
       };
     }
@@ -576,37 +257,30 @@ test('Stage3PreviewPage: Khi phiên bị khóa (approved/exported), các tùy ch
       data: {
         id: 'session-locked-pref',
         status: 'approved',
-        generation_config: {
-          ordering_preferences: {
-            shuffle_questions: true,
-            shuffle_options: false,
-          },
-        },
       },
     };
+  };
+  api.patch = async () => {
+    mutationCount += 1;
+    return { data: {} };
+  };
+  api.post = async () => {
+    mutationCount += 1;
+    return { data: {} };
   };
 
   const harness = renderPreviewPage('session-locked-pref');
   try {
     await harness.render();
-    const qCheckbox = harness.container.querySelector('#shuffle-questions-checkbox');
-    const optCheckbox = harness.container.querySelector('#shuffle-options-checkbox');
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-
-    assert.ok(qCheckbox, 'Checkbox câu hỏi phải tồn tại');
-    assert.equal(optCheckbox, null, 'Không hiển thị checkbox đáp án');
-    assert.ok(applyBtn, 'Nút Áp dụng phải tồn tại');
-
-    assert.ok(
-      qCheckbox.getAttribute('disabled') !== null || Boolean(qCheckbox.disabled),
-      'Checkbox câu hỏi phải bị disable khi phiên đã approved'
-    );
-    assert.ok(
-      applyBtn.getAttribute('disabled') !== null || Boolean(applyBtn.disabled),
-      'Nút Áp dụng phải bị disable khi phiên đã approved'
-    );
+    assert.equal(mutationCount, 0, 'Phiên đã approved tuyệt đối không được gọi shuffle/patch');
+    assert.ok(harness.container.querySelector('[data-testid="badge-status-locked"]'));
+    assert.ok(harness.container.querySelector('[data-testid="banner-locked"]'));
+    assert.equal(harness.container.querySelector('[data-testid="btn-shuffle"]'), null);
+    assert.equal(harness.container.querySelector('[data-testid="btn-open-approve"]'), null);
   } finally {
     api.get = originalGet;
+    api.patch = originalPatch;
+    api.post = originalPost;
     await harness.unmount();
   }
 });
@@ -1186,7 +860,7 @@ test('R1: Đổi sessionId từ A sang B khi modal phê duyệt đang mở, moda
   }
 });
 
-test('F02: Khi handleShuffle hoặc handleApprove của session A đang chạy dở, chuyển sang session B thì kết quả của A không tác động lên B', async () => {
+test('F02: Khi tự động finalize shuffle của session A đang chạy dở, chuyển sang session B thì kết quả của A không tác động lên B', async () => {
   const originalGet = api.get;
   const originalPatch = api.patch;
   const originalPost = api.post;
@@ -1195,15 +869,26 @@ test('F02: Khi handleShuffle hoặc handleApprove của session A đang chạy d
   const shuffleAPromise = new Promise((resolve) => {
     resolveShuffleA = resolve;
   });
+  let sessionAPreviewReads = 0;
 
   api.get = async (url) => {
     if (url.includes('session-A')) {
+      sessionAPreviewReads += 1;
+      if (sessionAPreviewReads === 1) {
+        return {
+          data: {
+            ...GOLDEN_PREVIEW_FIXTURE,
+            session_id: 'session-A',
+            is_finalized: false,
+            ordering_preferences: { shuffle_questions: false, shuffle_options: false },
+          },
+        };
+      }
       return {
         data: {
           ...GOLDEN_PREVIEW_FIXTURE,
           session_id: 'session-A',
-          is_finalized: false,
-          ordering_preferences: { shuffle_questions: false, shuffle_options: false },
+          is_finalized: true,
         },
       };
     }
@@ -1212,7 +897,7 @@ test('F02: Khi handleShuffle hoặc handleApprove của session A đang chạy d
         data: {
           ...GOLDEN_PREVIEW_FIXTURE,
           session_id: 'session-B',
-          is_finalized: false,
+          is_finalized: true,
           ordering_preferences: { shuffle_questions: false, shuffle_options: false },
         },
       };
@@ -1233,27 +918,20 @@ test('F02: Khi handleShuffle hoặc handleApprove của session A đang chạy d
   try {
     await harness.render();
 
-    // 1. Session A cần shuffle, bấm nút shuffle
-    const shuffleBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    assert.ok(shuffleBtn);
-
-    // Bấm shuffle phiên A nhưng chưa resolve promise
-    let clickPromise;
-    await act(async () => {
-      clickPromise = shuffleBtn.click();
-    });
-
-    // 2. Chuyển sang session B ngay khi A đang chạy
+    // Chuyển sang session B ngay khi auto-shuffle của A đang chờ resolve
     await harness.navigate('/session/session-B/stage3/preview');
+    assert.ok(harness.container.querySelector('[data-testid="btn-open-approve"]'), 'Session B đã tải preview');
 
-    // 3. Resolve promise cho A
+    // Resolve promise cho A
     await act(async () => {
       resolveShuffleA();
-      await clickPromise;
+      await shuffleAPromise;
     });
 
-    // 4. Session B vẫn phải giữ đúng dữ liệu của session B, không bị loadData của A ghi đè
-    assert.ok(harness.container.querySelector('[data-testid="btn-shuffle"]'), 'Session B vẫn phải ở trạng thái cần shuffle');
+    // Session B vẫn giữ đúng dữ liệu của session B, không bị A ghi đè và A không đọc lại preview
+    assert.equal(sessionAPreviewReads, 1);
+    assert.equal(harness.getLocation(), '/session/session-B/stage3/preview');
+    assert.ok(harness.container.querySelector('[data-testid="btn-open-approve"]'));
   } finally {
     api.get = originalGet;
     api.patch = originalPatch;
@@ -1263,45 +941,26 @@ test('F02: Khi handleShuffle hoặc handleApprove của session A đang chạy d
 });
 
 for (const network of [false, true]) {
-  test(`R78-01: ${network ? 'network' : 'HTTP 500'} preference failure blocks writes; retry restores ON/OFF`, async () => {
+  test(`R78-01: ${network ? 'network' : 'HTTP 500'} fallback preference read on finalized preview stays non-blocking and mutation-free`, async () => {
     const original = { get: api.get, patch: api.patch, post: api.post };
     const writes = [];
-    let failed = true;
-    let finalized = false;
-    api.get = async url => {
+    api.get = async (url) => {
       if (url.endsWith('/finalize/preview')) {
-        if (finalized) return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'recovery' } };
-        const err = new Error('Shuffle required');
-        err.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
-        throw err;
+        return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'recovery', is_finalized: true } };
       }
-      if (failed) {
-        const err = new Error('Read failed');
-        if (!network) err.response = { status: 500 };
-        throw err;
-      }
-      return { data: { status: 'reviewed', generation_config: {
-        ordering_preferences: { shuffle_questions: true, shuffle_options: false },
-      } } };
+      const err = new Error('Read failed');
+      if (!network) err.response = { status: 500 };
+      throw err;
     };
-    api.patch = async (url, payload) => { writes.push({ type: 'patch', payload }); return { data: {} }; };
-    api.post = async () => { writes.push({ type: 'post' }); finalized = true; return { data: {} }; };
+    api.patch = async () => { writes.push('patch'); return { data: {} }; };
+    api.post = async () => { writes.push('post'); return { data: {} }; };
     const harness = renderPreviewPage('recovery');
     try {
       await harness.render();
-      assert.match(harness.container.textContent, /Không thể tải cấu hình xáo trộn đã lưu/);
-      assert.equal(harness.container.querySelector('[data-testid="btn-shuffle"]'), null);
-      assert.equal(harness.container.querySelector('#shuffle-questions-checkbox'), null);
+      assert.match(harness.container.textContent, /Bản xem trước — Mã đề 101/);
+      assert.equal(harness.container.querySelector('[data-testid="readonly-shuffle-options-notice"]'), null);
+      assert.ok(harness.container.querySelector('[data-testid="btn-open-approve"]'));
       assert.deepEqual(writes, []);
-      failed = false;
-      await act(async () => { harness.container.querySelector('[data-testid="btn-retry"]').click(); });
-      assert.equal(harness.container.querySelector('#shuffle-questions-checkbox').checked, true);
-      assert.equal(harness.container.querySelector('#shuffle-options-checkbox'), null);
-      await act(async () => { harness.container.querySelector('[data-testid="btn-shuffle"]').click(); });
-      assert.deepEqual(writes, [
-        { type: 'patch', payload: { shuffle_questions: true, shuffle_options: false } },
-        { type: 'post' },
-      ]);
     } finally { Object.assign(api, original); await harness.unmount(); }
   });
 }
@@ -1310,12 +969,10 @@ for (const rejectLate of [false, true]) {
   test(`R78-01: late preference ${rejectLate ? 'rejection' : 'response'} from A cannot change B`, async () => {
     const originalGet = api.get;
     let settleA;
-    api.get = async url => {
-      if (url.includes('session-B')) return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'session-B' } };
+    api.get = async (url) => {
+      if (url.includes('session-B')) return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'session-B', ordering_preferences: { shuffle_questions: false, shuffle_options: false } } };
       if (url.endsWith('/finalize/preview')) {
-        const err = new Error('Shuffle required');
-        err.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
-        throw err;
+        return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'session-A', is_finalized: true } };
       }
       return new Promise((resolve, reject) => {
         settleA = () => rejectLate ? reject(new Error('Stale read')) : resolve({ data: {
@@ -1330,41 +987,60 @@ for (const rejectLate of [false, true]) {
       await harness.navigate('/session/session-B/stage3/preview');
       await act(async () => { settleA(); });
       assert.ok(harness.container.querySelector('[data-testid="btn-open-approve"]'));
+      assert.equal(harness.container.querySelector('[data-testid="readonly-shuffle-options-notice"]'), null);
       assert.equal(harness.container.querySelector('[data-testid="btn-retry"]'), null);
       assert.equal(harness.container.querySelector('[data-testid="btn-shuffle"]'), null);
     } finally { api.get = originalGet; await harness.unmount(); }
   });
 }
 
-test('R78-01: authoritative preferences in shuffle-required response avoid another GET', async () => {
+test('R78-01: 409 ERR_SHUFFLE_REQUIRED triggers single POST finalize/shuffle without redundant preference GET', async () => {
   const originalGet = api.get;
-  const calls = [];
-  api.get = async url => {
-    calls.push(url);
-    const err = new Error('Shuffle required');
-    err.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED',
-      ordering_preferences: { shuffle_questions: false, shuffle_options: true },
-    } };
-    throw err;
+  const originalPost = api.post;
+  const getCalls = [];
+  const postCalls = [];
+  let finalized = false;
+  api.get = async (url) => {
+    getCalls.push(url);
+    if (!finalized) {
+      const err = new Error('Shuffle required');
+      err.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED',
+        ordering_preferences: { shuffle_questions: false, shuffle_options: true },
+      } };
+      throw err;
+    }
+    return {
+      data: {
+        ...GOLDEN_PREVIEW_FIXTURE,
+        session_id: 'inline-prefs',
+        ordering_preferences: { shuffle_questions: false, shuffle_options: true },
+      },
+    };
+  };
+  api.post = async (url) => {
+    postCalls.push(url);
+    finalized = true;
+    return { data: { session_id: 'inline-prefs', is_finalized: true } };
   };
   const harness = renderPreviewPage('inline-prefs');
   try {
     await harness.render();
-    assert.equal(calls.length, 1);
-    assert.equal(harness.container.querySelector('#shuffle-questions-checkbox').checked, false);
-    assert.equal(harness.container.querySelector('#shuffle-options-checkbox'), null);
+    assert.deepEqual(getCalls, ['/sessions/inline-prefs/finalize/preview', '/sessions/inline-prefs/finalize/preview']);
+    assert.deepEqual(postCalls, ['/sessions/inline-prefs/finalize/shuffle']);
     assert.ok(harness.container.querySelector('[data-testid="readonly-shuffle-options-notice"]'));
-  } finally { api.get = originalGet; await harness.unmount(); }
+  } finally {
+    api.get = originalGet;
+    api.post = originalPost;
+    await harness.unmount();
+  }
 });
 
 test('R78-01: preference rejection after unmount is ignored', async () => {
   const originalGet = api.get;
   let rejectPreferences;
-  api.get = async url => {
+  api.get = async (url) => {
     if (url.endsWith('/finalize/preview')) {
-      const err = new Error('Shuffle required');
-      err.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
-      throw err;
+      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'unmount-prefs', is_finalized: true } };
     }
     return new Promise((resolve, reject) => { rejectPreferences = reject; });
   };
@@ -1663,7 +1339,7 @@ test('F84-05: Student Mode DOM isolation — không có badge-correct, lời gi�
   }
 });
 
-test('F91-04 / S86-A: GET ban đầu 409 ERR_SHUFFLE_REQUIRED; PATCH thành công; POST đã commit nhưng response timeout; GET đối soát trả 200 is_finalized=true => UI chuyển preview finalized; 1 PATCH, 1 POST, không lặp mutation', async () => {
+test('F91-04 / S86-A: GET ban đầu 409 ERR_SHUFFLE_REQUIRED; auto POST đã commit nhưng response timeout; GET đối soát trả 200 is_finalized=true => UI chuyển preview finalized; 0 PATCH, 1 POST, không lặp mutation', async () => {
   const originalGet = api.get;
   const originalPatch = api.patch;
   const originalPost = api.post;
@@ -1720,21 +1396,14 @@ test('F91-04 / S86-A: GET ban đầu 409 ERR_SHUFFLE_REQUIRED; PATCH thành côn
   try {
     await harness.render();
 
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    assert.ok(applyBtn, 'Nút Áp dụng & Xem trước phải hiển thị khi 409 ERR_SHUFFLE_REQUIRED');
-
-    await act(async () => {
-      applyBtn.click();
-    });
-
     // 1. Kiểm tra UI đã tự đối chiếu authoritative preview và hiển thị preview thành công
     assert.match(harness.container.textContent, /Bản xem trước — Mã đề 101/);
     assert.match(harness.container.textContent, /Sẵn sàng phê duyệt/);
 
-    // 2. Đúng 1 PATCH, 1 POST
+    // 2. Đúng 0 PATCH, 1 POST
     const patchCalls = calls.filter((c) => c.type === 'patch');
     const postCalls = calls.filter((c) => c.type === 'post');
-    assert.equal(patchCalls.length, 1, 'Chỉ được gọi PATCH đúng 1 lần');
+    assert.equal(patchCalls.length, 0, 'Không được gọi PATCH');
     assert.equal(postCalls.length, 1, 'Chỉ được gọi POST shuffle đúng 1 lần');
   } finally {
     api.get = originalGet;
@@ -1744,7 +1413,7 @@ test('F91-04 / S86-A: GET ban đầu 409 ERR_SHUFFLE_REQUIRED; PATCH thành côn
   }
 });
 
-test('F91-04 / S86-B: POST timeout và GET đối soát cũng 503 => UI hiển thị chưa xác định kết quả, có nút Kiểm tra trạng thái, không cho bấm PATCH/POST', async () => {
+test('F91-04 / S86-B: auto POST timeout và GET đối soát cũng 503 => UI hiển thị chưa xác định kết quả, có nút Kiểm tra trạng thái, không lặp mutation', async () => {
   const originalGet = api.get;
   const originalPatch = api.patch;
   const originalPost = api.post;
@@ -1806,19 +1475,12 @@ test('F91-04 / S86-B: POST timeout và GET đối soát cũng 503 => UI hiển t
   try {
     await harness.render();
 
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    assert.ok(applyBtn);
-
-    await act(async () => {
-      applyBtn.click();
-    });
-
     // 1. Phải hiển thị màn hình outcome-unknown-view
     const unknownView = harness.container.querySelector('[data-testid="outcome-unknown-view"]');
     assert.ok(unknownView, 'Phải hiển thị outcome-unknown-view khi reconciliation không thể kết luận');
     assert.match(harness.container.textContent, /Chưa xác định được kết quả chốt thứ tự/);
 
-    // 2. Nút btn-shuffle KHÔNG được xuất hiện để ngăn người dùng bấm lặp PATCH/POST
+    // 2. Nút btn-shuffle KHÔNG được xuất hiện để ngăn người dùng bấm lặp POST
     const shuffleBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
     assert.equal(shuffleBtn, null, 'Nút bấm shuffle không được hiển thị khi outcome chưa xác định');
 
@@ -1826,8 +1488,8 @@ test('F91-04 / S86-B: POST timeout và GET đối soát cũng 503 => UI hiển t
     const checkStatusBtn = harness.container.querySelector('[data-testid="btn-check-status"]');
     assert.ok(checkStatusBtn, 'Phải có nút Kiểm tra trạng thái');
 
-    // Số mutations tại thời điểm này: 1 patch, 1 post
-    assert.equal(calls.filter((c) => c.type === 'patch').length, 1);
+    // Số mutations tại thời điểm này: 0 patch, 1 post
+    assert.equal(calls.filter((c) => c.type === 'patch').length, 0);
     assert.equal(calls.filter((c) => c.type === 'post').length, 1);
 
     // 4. Bấm "Kiểm tra trạng thái" -> CHỈ gọi GET, KHÔNG gọi thêm mutation nào
@@ -1836,7 +1498,7 @@ test('F91-04 / S86-B: POST timeout và GET đối soát cũng 503 => UI hiển t
     });
 
     // Không có thêm PATCH hay POST nào
-    assert.equal(calls.filter((c) => c.type === 'patch').length, 1, 'Không được gọi thêm PATCH');
+    assert.equal(calls.filter((c) => c.type === 'patch').length, 0, 'Không được gọi PATCH');
     assert.equal(calls.filter((c) => c.type === 'post').length, 1, 'Không được gọi thêm POST');
 
     // Sau khi GET trả finalized, màn hình chuyển sang preview finalized thành công
@@ -1850,7 +1512,7 @@ test('F91-04 / S86-B: POST timeout và GET đối soát cũng 503 => UI hiển t
   }
 });
 
-test('F91-04 / S86-C: POST trả lỗi, GET đối soát xác nhận 409 ERR_SHUFFLE_REQUIRED => cho phép retry, giữ đúng 2 flags, số mutations đúng', async () => {
+test('F91-04 / S86-C: auto POST trả lỗi, GET đối soát xác nhận 409 ERR_SHUFFLE_REQUIRED => dừng auto-loop, cho phép bấm Thử hoàn tất lại', async () => {
   const originalGet = api.get;
   const originalPatch = api.patch;
   const originalPost = api.post;
@@ -1911,34 +1573,22 @@ test('F91-04 / S86-C: POST trả lỗi, GET đối soát xác nhận 409 ERR_SHU
   try {
     await harness.render();
 
-    // 1. Kiểm tra cờ được hydrate đúng (ON/OFF) và không hiển thị checkbox đáp án
-    const qCheckbox = harness.container.querySelector('[data-testid="checkbox-shuffle-questions"]');
-    const optCheckbox = harness.container.querySelector('[data-testid="checkbox-shuffle-options"]');
-    assert.equal(qCheckbox.checked, true);
-    assert.equal(optCheckbox, null);
-
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    assert.ok(applyBtn);
-
-    // Lần 1: click và gặp lỗi POST
-    await act(async () => {
-      applyBtn.click();
-    });
-
-    // 2. Vì GET đối soát xác nhận vẫn là 409 ERR_SHUFFLE_REQUIRED, nút thử lại vẫn hiển thị
+    // 1. Auto POST lần 1 lỗi + GET đối soát vẫn 409 => không lặp vô hạn, hiển thị nút Thử hoàn tất lại (không có checkbox)
+    assert.equal(harness.container.querySelector('#shuffle-questions-checkbox'), null);
+    assert.ok(harness.container.querySelector('[data-testid="shuffle-retry-view"]'));
     const retryBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    assert.ok(retryBtn, 'Nút Áp dụng & Xem trước vẫn còn để người dùng thử lại');
-    assert.equal(qCheckbox.checked, true, 'Giữ nguyên cờ shuffle_questions');
-    assert.equal(harness.container.querySelector('[data-testid="checkbox-shuffle-options"]'), null);
+    assert.ok(retryBtn, 'Nút Thử hoàn tất lại phải hiển thị để người dùng retry');
+    assert.match(retryBtn.textContent, /Thử hoàn tất lại/);
+    assert.equal(calls.filter((c) => c.type === 'post').length, 1);
 
-    // 3. Người dùng bấm thử lại lần 2
+    // 2. Người dùng bấm thử lại lần 2
     await act(async () => {
       retryBtn.click();
     });
 
     // Lần 2 thành công và chuyển sang preview
     assert.match(harness.container.textContent, /Bản xem trước — Mã đề 101/);
-    assert.equal(calls.filter((c) => c.type === 'patch').length, 2);
+    assert.equal(calls.filter((c) => c.type === 'patch').length, 0);
     assert.equal(calls.filter((c) => c.type === 'post').length, 2);
   } finally {
     api.get = originalGet;
@@ -1949,7 +1599,7 @@ test('F91-04 / S86-C: POST trả lỗi, GET đối soát xác nhận 409 ERR_SHU
 });
 
 for (const finalStatus of ['reviewed', 'approved']) {
-  test(`F91-R04: successful shuffle keeps recovery read-only until ${finalStatus} preview loads`, async () => {
+  test(`F91-R04: successful auto shuffle keeps recovery read-only until ${finalStatus} preview loads`, async () => {
     const { get, patch, post } = api;
     const sessionId = 'session-r04';
     const calls = [];
@@ -1998,13 +1648,11 @@ for (const finalStatus of ['reviewed', 'approved']) {
     const previewRead = ['GET', `/sessions/${sessionId}/finalize/preview`];
     const expectedCalls = [
       previewRead,
-      ['PATCH', `/sessions/${sessionId}/ordering-preferences`],
       ['POST', `/sessions/${sessionId}/finalize/shuffle`],
       previewRead,
     ];
     try {
       await harness.render();
-      await act(async () => find('btn-shuffle').click());
       for (let reads = 2; reads <= 5; reads++) {
         assert.deepEqual(calls, expectedCalls);
         assert.ok(!find('btn-shuffle'), 'Recovery must hide the shuffle button');
@@ -2015,6 +1663,7 @@ for (const finalStatus of ['reviewed', 'approved']) {
         await act(async () => find('btn-check-status').click());
         expectedCalls.push(previewRead);
       }
+      expectedCalls.push(['GET', `/sessions/${sessionId}`]);
       assert.deepEqual(calls, expectedCalls);
       assert.equal(find('btn-check-status'), null);
       assert.equal(find('btn-shuffle'), null);
@@ -2035,7 +1684,17 @@ test('F91-R04: late preview recovery for session A leaves session B unchanged', 
   let sessionAReads = 0;
   api.get = async (url) => {
     if (url === '/sessions/session-A/finalize/preview') {
-      if (++sessionAReads === 2) {
+      if (++sessionAReads === 1) {
+        return {
+          data: {
+            session_id: 'session-A',
+            status: 'reviewed',
+            is_finalized: false,
+            ordering_preferences: { shuffle_questions: false, shuffle_options: false },
+          },
+        };
+      }
+      if (sessionAReads === 2) {
         throw Object.assign(new Error('Preview temporarily unavailable'), { response: { status: 503 } });
       }
       if (sessionAReads === 3) {
@@ -2046,9 +1705,10 @@ test('F91-R04: late preview recovery for session A leaves session B unchanged', 
     const sessionId = url.split('/')[2];
     return {
       data: {
+        ...GOLDEN_PREVIEW_FIXTURE,
         session_id: sessionId,
         status: 'reviewed',
-        is_finalized: false,
+        is_finalized: true,
         ordering_preferences: { shuffle_questions: false, shuffle_options: false },
       },
     };
@@ -2060,7 +1720,6 @@ test('F91-R04: late preview recovery for session A leaves session B unchanged', 
   const find = (testId) => harness.container.querySelector(`[data-testid="${testId}"]`);
   try {
     await harness.render();
-    await act(async () => find('btn-shuffle').click());
     await act(async () => find('btn-check-status').click());
     await recoveryStarted.promise;
 
@@ -2073,8 +1732,7 @@ test('F91-R04: late preview recovery for session A leaves session B unchanged', 
 
     assert.equal(harness.getLocation(), '/session/session-B/stage3/preview');
     assert.equal(harness.container.textContent, sessionBView);
-    assert.equal(find('btn-shuffle').getAttribute('disabled'), null);
-    assert.equal(find('btn-open-approve'), null);
+    assert.ok(find('btn-open-approve'));
   } finally {
     Object.assign(api, { get, patch, post });
     await harness.unmount();
@@ -2105,10 +1763,10 @@ test('F91-04 / S86-D: late shuffle POST for session A leaves session B unchanged
     }
     return {
       data: {
+        ...GOLDEN_PREVIEW_FIXTURE,
         session_id: 'session-B',
         status: 'reviewed',
-        is_finalized: false,
-        exam_versions: [],
+        is_finalized: true,
         ordering_preferences: { shuffle_questions: false, shuffle_options: false },
       },
     };
@@ -2124,18 +1782,11 @@ test('F91-04 / S86-D: late shuffle POST for session A leaves session B unchanged
   const harness = renderPreviewPage('session-A');
   try {
     await harness.render();
-
-    const applyBtn = harness.container.querySelector('[data-testid="btn-shuffle"]');
-    assert.ok(applyBtn);
-
-    await act(async () => {
-      applyBtn.click();
-    });
     assert.equal(await postStarted.promise, '/sessions/session-A/finalize/shuffle');
 
     await harness.navigate('/session/session-B/stage3/preview');
     const sessionBView = harness.container.textContent;
-    assert.ok(harness.container.querySelector('[data-testid="btn-shuffle"]'));
+    assert.ok(harness.container.querySelector('[data-testid="btn-open-approve"]'));
 
     // Resolve and flush the response inside act so its async handler can run.
     await act(async () => {
@@ -2145,7 +1796,7 @@ test('F91-04 / S86-D: late shuffle POST for session A leaves session B unchanged
 
     assert.equal(harness.getLocation(), '/session/session-B/stage3/preview');
     assert.equal(harness.container.textContent, sessionBView);
-    assert.equal(harness.container.querySelector('[data-testid="btn-shuffle"]').getAttribute('disabled'), null);
+    assert.ok(harness.container.querySelector('[data-testid="btn-open-approve"]'));
     assert.deepEqual(previewReads, [
       '/sessions/session-A/finalize/preview',
       '/sessions/session-B/finalize/preview',
@@ -2327,6 +1978,284 @@ test('F144-08: Stage3PreviewPage sử dụng stepper 4 bước dùng chung với
     assert.match(items[3].textContent, /Rà soát và phê duyệt/);
   } finally {
     api.get = originalGet;
+    await harness.unmount();
+  }
+});
+
+function renderPreviewWithProps(sessionId, props = {}) {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  return {
+    container,
+    async render() {
+      await act(async () => {
+        root.render(
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: [`/session/${sessionId}/stage3/preview`] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: '/session/:sessionId/stage3/preview',
+                element: React.createElement(Stage3PreviewPage, props),
+              }),
+            ),
+          ),
+        );
+      });
+    },
+    async unmount() {
+      await act(async () => {
+        root.unmount();
+      });
+    },
+  };
+}
+
+function setDomInputValue(input, value) {
+  const propsKey = Object.keys(input).find((key) => key.startsWith('__reactProps$'));
+  input[propsKey].onChange({ target: { value } });
+}
+
+test('S07 metadata edit saves patch, refreshes preview_revision, and passes updated revision on approve', async () => {
+  let revision = 'rev-1';
+  let currentMetadata = {
+    school: 'THPT A',
+    subject: 'Toán',
+    exam_type: 'Giữa kỳ I',
+    grade: 12,
+    semester: 1,
+    academic_year: '2026-2027',
+    exam_date: '2026-10-15',
+    duration_minutes: 45,
+  };
+  const saveCalls = [];
+  const approveCalls = [];
+  let previewReads = 0;
+
+  const harness = renderPreviewWithProps('sess-meta-1', {
+    loadPreview: async () => {
+      previewReads += 1;
+      return {
+        ...GOLDEN_PREVIEW_FIXTURE,
+        session_id: 'sess-meta-1',
+        status: 'reviewed',
+        is_finalized: true,
+        preview_revision: revision,
+        title: 'Đề kiểm tra Đại số',
+        save_action: 'create_new',
+        bank_display_name: 'Ngân hàng Đại số',
+        metadata: { ...currentMetadata },
+      };
+    },
+    saveMetadata: async (sid, patch) => {
+      saveCalls.push({ sid, patch });
+      currentMetadata = { ...currentMetadata, ...patch.metadata };
+      revision = 'rev-2';
+      return { session_id: sid, metadata: currentMetadata };
+    },
+    approveSession: async (sid, opts) => {
+      approveCalls.push({ sid, opts });
+      return { session_id: sid, status: 'approved' };
+    },
+    afterApprove: () => {},
+  });
+
+  try {
+    await harness.render();
+    assert.equal(previewReads, 1);
+    assert.match(harness.container.textContent, /THPT A/);
+
+    await act(async () => harness.container.querySelector('[data-testid="btn-edit-metadata"]').click());
+    const form = harness.container.querySelector('[data-testid="metadata-edit-form"]');
+    assert.ok(form);
+
+    await act(async () => {
+      setDomInputValue(harness.container.querySelector('[data-testid="metadata-input-school"]'), 'THPT Chuyên B');
+      setDomInputValue(harness.container.querySelector('[data-testid="metadata-input-duration_minutes"]'), '60');
+    });
+    await act(async () => {
+      form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} });
+    });
+
+    assert.equal(saveCalls.length, 1);
+    assert.deepEqual(saveCalls[0], {
+      sid: 'sess-meta-1',
+      patch: { metadata: { school: 'THPT Chuyên B', duration_minutes: 60 } },
+    });
+    assert.equal(previewReads, 2);
+    assert.equal(harness.container.querySelector('[data-testid="metadata-edit-form"]'), null);
+    assert.match(harness.container.textContent, /THPT Chuyên B/);
+    assert.match(harness.container.textContent, /60/);
+
+    await act(async () => harness.container.querySelector('[data-testid="btn-open-approve"]').click());
+    await act(async () => harness.container.querySelector('[data-testid="btn-confirm-approve"]').click());
+    assert.deepEqual(approveCalls, [{ sid: 'sess-meta-1', opts: { previewRevision: 'rev-2' } }]);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S07 metadata form shows validation error for invalid academic_year and skips saveMetadata', async () => {
+  const saveCalls = [];
+  const harness = renderPreviewWithProps('sess-meta-invalid', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-meta-invalid',
+      status: 'reviewed',
+      is_finalized: true,
+      preview_revision: 'rev-1',
+      title: 'Đề kiểm tra',
+      save_action: 'create_new',
+      bank_display_name: 'Bộ đề 1',
+      metadata: { academic_year: '2026-2027' },
+    }),
+    saveMetadata: async (sid, patch) => {
+      saveCalls.push({ sid, patch });
+    },
+  });
+
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-testid="btn-edit-metadata"]').click());
+    const form = harness.container.querySelector('[data-testid="metadata-edit-form"]');
+    await act(async () => {
+      setDomInputValue(harness.container.querySelector('[data-testid="metadata-input-academic_year"]'), '2026-2029');
+    });
+    await act(async () => {
+      form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} });
+    });
+
+    assert.equal(saveCalls.length, 0);
+    assert.match(form.textContent, /Nhập hai năm liên tiếp/);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S07 metadata card stays read-only without edit button when session is locked', async () => {
+  const harness = renderPreviewWithProps('sess-meta-locked', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-meta-locked',
+      status: 'approved',
+      is_finalized: true,
+      preview_revision: 'rev-locked',
+      title: 'Đề đã khóa',
+      save_action: 'create_new',
+      bank_display_name: 'Ngân hàng A',
+      metadata: { school: 'THPT C' },
+    }),
+  });
+
+  try {
+    await harness.render();
+    assert.match(harness.container.textContent, /THPT C/);
+    assert.equal(harness.container.querySelector('[data-testid="btn-edit-metadata"]'), null);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S07 Full Proofing Desk: Mini-Index nhảy câu, bỏ nhãn Đã duyệt lặp trên từng câu và hiển thị S07ApprovalSeal khi khóa', async () => {
+  const harness = renderPreviewWithProps('sess-desk-m2', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-desk-m2',
+      status: 'reviewed',
+      is_finalized: true,
+    }),
+  });
+
+  try {
+    await harness.render();
+
+    // Không lặp nhãn "Đã duyệt" trên từng câu hỏi
+    const q1 = harness.container.querySelector('[data-testid="question-card-1"]');
+    assert.ok(q1);
+    assert.equal(q1.textContent.includes('Đã duyệt'), false, 'Không lặp filler badge Đã duyệt trong từng câu hỏi');
+
+    // Mini-Index hiển thị đầy đủ số câu và jump đánh dấu active + focused
+    const miniIndex = harness.container.querySelector('[data-testid="s07-mini-index"]');
+    assert.ok(miniIndex, 'Phải hiển thị s07-mini-index');
+    const jumpQ2 = harness.container.querySelector('[data-testid="s07-jump-q-2"]');
+    assert.ok(jumpQ2);
+    assert.equal(jumpQ2.textContent, '02');
+
+    await act(async () => {
+      jumpQ2.click();
+    });
+
+    assert.ok(jumpQ2.getAttribute('class').includes('is-active'));
+    assert.equal(jumpQ2.getAttribute('aria-current'), 'true');
+    assert.ok(
+      harness.container.querySelector('[data-testid="question-card-2"]').getAttribute('class').includes('is-focused-question'),
+      'Câu 2 phải được đánh dấu is-focused-question sau khi nhảy từ Mini-Index',
+    );
+  } finally {
+    await harness.unmount();
+  }
+
+  // Kiểm tra S07ApprovalSeal khi phiên đã khóa (approved)
+  const lockedHarness = renderPreviewWithProps('sess-desk-locked', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-desk-locked',
+      status: 'approved',
+      is_finalized: true,
+    }),
+  });
+  try {
+    await lockedHarness.render();
+    const lockedBanner = lockedHarness.container.querySelector('[data-testid="banner-locked"]');
+    assert.ok(lockedBanner);
+    assert.ok(lockedBanner.querySelector('[data-testid="s07-approval-seal"]'), 'Phải hiển thị S07ApprovalSeal trong banner khóa đề');
+  } finally {
+    await lockedHarness.unmount();
+  }
+});
+
+test('S07 Answer Ledger Matrix: bảng đáp án căn phải số câu và hỗ trợ hover cross-highlight an toàn', async () => {
+  const harness = renderPreviewWithProps('sess-matrix-cross', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-matrix-cross',
+      status: 'reviewed',
+      is_finalized: true,
+    }),
+  });
+
+  try {
+    await harness.render();
+    await act(async () => {
+      harness.container.querySelector('[data-testid="btn-toggle-view-mode"]').click();
+    });
+    await act(async () => {
+      harness.container.querySelector('[data-testid="tab-matrix"]').click();
+    });
+
+    const table = harness.container.querySelector('[data-testid="matrix-table"]');
+    assert.ok(table);
+    assert.ok(table.querySelector('.s07-matrix-qno'));
+
+    const rows = table.querySelector('tbody').querySelectorAll('tr');
+    const secondCell = rows[1].querySelectorAll('td')[1]; // Câu 2, Mã đề 101
+    const cellPropsKey = Object.keys(secondCell).find((key) => key.startsWith('__reactProps$'));
+    await act(async () => {
+      secondCell[cellPropsKey].onMouseEnter();
+    });
+
+    assert.ok(rows[1].getAttribute('class').includes('is-cross-row'));
+    assert.ok(secondCell.getAttribute('class').includes('is-cross-cell'));
+    assert.ok(table.querySelector('thead').querySelectorAll('th')[1].getAttribute('class').includes('is-cross-col'));
+
+    const tablePropsKey = Object.keys(table).find((key) => key.startsWith('__reactProps$'));
+    await act(async () => {
+      table[tablePropsKey].onMouseLeave();
+    });
+    assert.equal(rows[1].getAttribute('class').includes('is-cross-row'), false);
+  } finally {
     await harness.unmount();
   }
 });

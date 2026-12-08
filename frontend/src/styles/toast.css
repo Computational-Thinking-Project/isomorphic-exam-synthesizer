@@ -1,0 +1,235 @@
+.atelier-toast-stack {
+  position: fixed;
+  top: 88px;
+  right: clamp(16px, 2.2vw, 32px);
+  z-index: 90;
+  width: min(380px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.atelier-toast {
+  pointer-events: auto;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(29, 24, 19, 0.14);
+  border-left-width: 3px;
+  border-left-color: #304c9d;
+  background: #fbf7ee;
+  color: #1d1813;
+  font-size: 13px;
+  line-height: 1.48;
+  box-shadow:
+    0 4px 12px rgba(29, 24, 19, 0.08),
+    0 16px 34px -8px rgba(61, 41, 26, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  animation: atelierToastIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.atelier-toast--info,
+.atelier-toast--loading {
+  border-left-color: #304c9d;
+}
+
+.atelier-toast--info .atelier-toast-icon,
+.atelier-toast--loading .atelier-toast-icon {
+  color: #304c9d;
+}
+
+.atelier-toast--success {
+  border-color: rgba(42, 94, 75, 0.28);
+  border-left-color: #2a5e4b;
+}
+
+.atelier-toast--success .atelier-toast-icon {
+  color: #2a5e4b;
+}
+
+.atelier-toast--warning {
+  background: #fdf8ee;
+  border-color: rgba(170, 102, 39, 0.34);
+  border-left-color: #aa6627;
+  color: #48443b;
+}
+
+.atelier-toast--warning .atelier-toast-icon {
+  color: #aa6627;
+}
+
+.atelier-toast--error {
+  background: #fdf2ef;
+  border-color: rgba(180, 60, 46, 0.32);
+  border-left-color: #b43c2e;
+  color: #8f2e22;
+}
+
+.atelier-toast--error .atelier-toast-icon {
+  color: #b43c2e;
+}
+
+.atelier-toast-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.atelier-toast-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.atelier-toast-body p {
+  margin: 0;
+}
+
+.atelier-toast-title {
+  margin: 0;
+  font-weight: 700;
+  color: inherit;
+}
+
+.atelier-toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.atelier-toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(29, 24, 19, 0.16);
+  background: #f7f3e8;
+  color: #304c9d;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.atelier-toast-action:hover:not(:disabled) {
+  background: #efe8d9;
+}
+
+.atelier-toast-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.atelier-toast--error .atelier-toast-action {
+  border-color: rgba(180, 60, 46, 0.28);
+  background: #fbf7ee;
+  color: #8f2e22;
+}
+
+.atelier-toast--error .atelier-toast-action:hover:not(:disabled) {
+  background: #f8e5e0;
+}
+
+.atelier-toast-action:focus-visible {
+  outline: 2px solid #304c9d;
+  outline-offset: 2px;
+}
+
+.atelier-toast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: #304c9d;
+  opacity: 0.55;
+  transform-origin: left center;
+  pointer-events: none;
+  animation: atelierToastCountdown var(--toast-duration, 4500ms) linear forwards;
+}
+
+.atelier-toast--success .atelier-toast-progress {
+  background: #2a5e4b;
+}
+
+.atelier-toast--warning .atelier-toast-progress {
+  background: #aa6627;
+}
+
+.atelier-toast--error .atelier-toast-progress {
+  background: #b43c2e;
+}
+
+.atelier-toast-progress.is-paused {
+  animation-play-state: paused;
+}
+
+.atelier-toast.is-exiting {
+  animation: atelierToastOut 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+.atelier-toast-spin {
+  animation: atelierToastSpin 1s linear infinite;
+}
+
+@keyframes atelierToastCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes atelierToastOut {
+  to {
+    opacity: 0;
+    transform: translate3d(18px, -2px, 0) scale(0.98);
+  }
+}
+
+@keyframes atelierToastSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes atelierToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, -4px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atelier-toast,
+  .atelier-toast.is-exiting {
+    animation: none;
+  }
+
+  .atelier-toast-spin {
+    animation: none;
+  }
+}

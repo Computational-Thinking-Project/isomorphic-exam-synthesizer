@@ -6,11 +6,11 @@ import {
   CheckCircle2,
   FileText,
   KeyRound,
-  Loader2,
   RefreshCw,
   Upload,
   X,
 } from 'lucide-react';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { ingestFile, ingestText, isPdfIngestFile, MAX_INGEST_TEXT_LENGTH, reconcilePdfIngest, validateIngestFile, validateIngestText } from '../../services/ingestion.js';
 import { getSessionDetail } from '../../services/sessions.js';
 import { confirmSource, getSourceArtifactStatus, isSourceUuid, retrySourceArtifacts } from '../../services/sourceConfirmation.js';
@@ -30,8 +30,12 @@ const buttonClass =
   'disabled:cursor-not-allowed disabled:opacity-50';
 
 const primaryButtonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-5 py-2.5 text-sm font-semibold text-white ' +
-  'disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
+  'source-cta-cobalt inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-5 py-2.5 text-sm font-semibold text-white ' +
+  'disabled:cursor-not-allowed disabled:opacity-50';
+
+const retryButtonClass =
+  'inline-flex items-center justify-center gap-1.5 rounded-full border border-[#b43c2e]/35 bg-[#b43c2e] px-4 py-2 text-sm font-semibold text-white ' +
+  'hover:bg-[#993024] disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
 
 function fileExtensionBadge(filename) {
   if (typeof filename !== 'string') return 'FILE';
@@ -118,8 +122,19 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
   const nearCharLimit = charCount > Math.floor(MAX_INGEST_TEXT_LENGTH * 0.9);
   const overCharLimit = charCount > MAX_INGEST_TEXT_LENGTH;
   const missingRevision = !readOnly && questionCount > 0 && !isSourceUuid(state.detail.source_revision);
-  const shouldShowReload = !readOnly || state.uncertain || state.requiresReload
-    || state.unavailable || state.confirmationPending || state.error || missingRevision;
+  const hasServerOrSyncError = Boolean(
+    state.error && state.cause?.code !== 'ERR_INGEST_INPUT'
+  );
+  const shouldShowReload = !busy && Boolean(
+    state.uncertain
+    || state.requiresReload
+    || state.unavailable
+    || state.confirmationPending
+    || hasServerOrSyncError
+    || state.confirmationError
+    || state.pdfPending
+    || missingRevision
+  );
 
   const statusText = state.phase === 'submitting' ? state.upload
     ? state.upload.complete ? (isPdfIngestFile(state.file) ? 'Đã tải tệp lên. Đang đọc PDF…' : 'Đã tải tệp lên. Đang xử lý nguồn…')
@@ -383,12 +398,18 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   {shouldShowReload && (
                     <button
                       type="button"
-                      className={buttonClass}
+                      className={retryButtonClass}
                       disabled={busy}
                       onClick={() => void controller.reload()}
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{state.pdfPending ? 'Đối soát lượt nạp PDF' : state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
+                      <span>
+                        {state.pdfPending
+                          ? 'Đối soát lượt nạp PDF'
+                          : state.confirmationPending
+                            ? 'Đọc lại trạng thái phiên'
+                            : 'Thử lại'}
+                      </span>
                     </button>
                   )}
 
@@ -410,52 +431,19 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className={buttonClass}
+                  className={retryButtonClass}
                   disabled={busy}
                   onClick={() => void controller.reload()}
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{state.pdfPending ? 'Đối soát lượt nạp PDF' : state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
+                  <span>
+                    {state.pdfPending
+                      ? 'Đối soát lượt nạp PDF'
+                      : state.confirmationPending
+                        ? 'Đọc lại trạng thái phiên'
+                        : 'Thử lại'}
+                  </span>
                 </button>
-              </div>
-            )}
-
-            {state.error && (
-              <div
-                role="alert"
-                aria-hidden={dialogOpen || undefined}
-                id={`${inputId}-error`}
-                className="flex items-start gap-2 rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-3 text-xs font-medium text-[#8f2e22]"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{state.error}</span>
-              </div>
-            )}
-
-            {state.confirmationError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-3 text-xs font-medium text-[#8f2e22]"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{state.confirmationError}</span>
-              </div>
-            )}
-
-            {(statusText || state.upload) && (
-              <div className="space-y-1.5 rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee] px-3.5 py-2.5">
-                <p role="status" aria-live="polite" className="m-0 flex items-center gap-2 text-xs font-medium text-[#48443b]">
-                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#304c9d] shrink-0" aria-hidden="true" />}
-                  <span>{statusText}</span>
-                </p>
-                {state.upload && (
-                  <progress
-                    aria-label="Tiến độ tải tệp lên"
-                    className="w-full h-1.5 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#efe8d9] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
-                    max="100"
-                    value={uploadPercent}
-                  />
-                )}
               </div>
             )}
 
@@ -506,7 +494,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Xác nhận đề gốc và tiếp tục</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <ArrowRight className="source-cta-arrow h-3.5 w-3.5" aria-hidden="true" />
                     </>
                   )}
                 </button>
@@ -535,26 +523,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   onRetry={() => void controller.retryCanonical()}
                   onProceed={(event) => controller.proceedToStage2(event)}
                 />
-              )}
-
-              {state.canonicalError && (
-                <div role="alert" className="shrink-0 rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-3.5 text-sm text-[#8f2e22] flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <p className="m-0 font-medium">{state.canonicalError}</p>
-                  </div>
-                  {state.unavailable && (
-                    <button
-                      type="button"
-                      className={buttonClass}
-                      disabled={busy}
-                      onClick={() => void controller.checkCanonicalStatus()}
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Kiểm tra trạng thái</span>
-                    </button>
-                  )}
-                </div>
               )}
 
               {state.unavailable ? (
@@ -597,6 +565,57 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
           </div>
         </div>
       </div>
+
+      <AtelierToastStack>
+        {(statusText || state.upload) && (
+          <AtelierToast tone={busy ? 'loading' : 'success'} resetKey={statusText}>
+            <p>{statusText}</p>
+            {state.upload && (
+              <progress
+                aria-label="Tiến độ tải tệp lên"
+                className="w-full h-1.5 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#efe8d9] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
+                max="100"
+                value={uploadPercent}
+              />
+            )}
+          </AtelierToast>
+        )}
+        {state.error && (
+          <AtelierToast
+            id={`${inputId}-error`}
+            tone="error"
+            role="alert"
+            resetKey={state.error}
+            ariaHidden={dialogOpen || undefined}
+          >
+            <p>{state.error}</p>
+          </AtelierToast>
+        )}
+        {state.confirmationError && (
+          <AtelierToast tone="error" role="alert">
+            <p>{state.confirmationError}</p>
+          </AtelierToast>
+        )}
+        {state.canonicalError && (
+          <AtelierToast
+            tone="error"
+            role="alert"
+            actions={state.unavailable && !busy ? (
+              <button
+                type="button"
+                className="atelier-toast-action"
+                disabled={busy}
+                onClick={() => void controller.checkCanonicalStatus()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Kiểm tra trạng thái</span>
+              </button>
+            ) : null}
+          >
+            <p>{state.canonicalError}</p>
+          </AtelierToast>
+        )}
+      </AtelierToastStack>
 
       <IncompleteContentDialog
         open={dialogOpen}

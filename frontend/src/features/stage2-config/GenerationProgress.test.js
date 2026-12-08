@@ -109,17 +109,28 @@ test('PR139 partial unknown stays unknown in notices and dialog; partial 3/4 kee
   assert.equal(row.textContent.includes('Ít nhất'), false);
 });
 
-test('PR139 timed rows retain neutral copy, muted phases and no completion ticks while generating', async t => {
+test('PR139 timed rows appear sequentially in one slot without stacking and keep neutral copy while generating', async t => {
   const clock = installS05Clock(); t.after(() => clock.restore());
   const h = mount(t, {});
   for (const mode of ['ai_generation', 'shuffle_only']) {
     await h.render({ sessionId: 'copy', runKey: mode, generationMode: mode, serverStatus: 'generating',
       progress: { hasData: true, completedCount: 4, totalCount: 4, percent: 100 }, automatic: true });
-    await clock.advance(9360);
-    const status = h.container.querySelector('.s05-status');
-    assert.equal(status.querySelectorAll('.s05-status-row').length, 4);
+    let status = h.container.querySelector('.s05-status');
+    assert.equal(status.querySelectorAll('.s05-status-row').length, 1);
+    assert.equal(status.querySelector('.s05-status-row').getAttribute('data-status-phase'), 'running');
+    await clock.advance(2400);
+    status = h.container.querySelector('.s05-status');
+    assert.equal(status.querySelectorAll('.s05-status-row').length, 1);
+    assert.equal(status.querySelector('.s05-status-row').getAttribute('data-status-phase'), 'settled');
+    await clock.advance(720);
+    status = h.container.querySelector('.s05-status');
+    assert.equal(status.querySelectorAll('.s05-status-row').length, 1);
+    assert.equal(status.querySelector('.s05-status-row').getAttribute('data-status-phase'), 'running');
+    await clock.advance(6240);
+    status = h.container.querySelector('.s05-status');
+    assert.equal(status.querySelectorAll('.s05-status-row').length, 1);
     assert.equal(status.querySelectorAll('.s05-tick').length, 0);
-    assert.equal(status.querySelectorAll('[data-status-phase="settled"]').length, 3);
+    assert.equal(status.querySelector('.s05-status-row').getAttribute('data-status-phase'), 'running');
     assert.equal(/Đã |thế số|đối chiếu đáp án/.test(status.textContent), false);
     assert.ok(status.textContent.includes(mode === 'ai_generation' ? 'Đang hoàn thiện bộ đề…' : 'Đang chuẩn bị bộ đề…'));
     assert.equal(h.container.querySelector('[data-s05-ready]').getAttribute('data-s05-ready'), 'false');

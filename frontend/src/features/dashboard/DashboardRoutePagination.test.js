@@ -12,7 +12,7 @@ document.body = document.createElement('body');
 document.getElementById = (id) => document.body.querySelector(`#${id}`);
 
 const { createRoot } = await import('react-dom/client');
-const { MemoryRouter, useNavigate } = await import('react-router-dom');
+const { MemoryRouter, useLocation, useNavigate } = await import('react-router-dom');
 register('../../test-loader.mjs', import.meta.url);
 register('../../services/test-support/auth-loader.js', import.meta.url);
 
@@ -92,7 +92,12 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     };
 
     let navigate;
-    function Navigator() { navigate = useNavigate(); return null; }
+    let currentPath = initialEntry;
+    function Navigator() {
+      navigate = useNavigate();
+      currentPath = useLocation().pathname;
+      return null;
+    }
     await act(async () => {
       root.render(
         React.createElement(
@@ -162,6 +167,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       container,
       root,
       getPaginationElements,
+      getPath: () => currentPath,
       visit: (delta) => act(async () => navigate(delta)),
       clickNext,
       clickPrev,
@@ -242,7 +248,9 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       assert.ok(dashboard.container.querySelector('[data-filter-toggle]'));
       assert.equal(dashboard.container.querySelector('[data-filter-dot]'), null);
       assert.ok(!dashboard.container.textContent.includes('Bước hiện tại'));
-      assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm đề đang thực hiện');
+      assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm bộ đề');
+      assert.equal(dashboard.container.querySelector('.library-completed'), null);
+      assert.equal(dashboard.container.querySelector('.library-section-title')?.textContent, 'Danh sách bộ đề');
       await dashboard.unmount();
     }
   });
@@ -406,44 +414,98 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       await dashboard.unmount();
     }
   });
-  it('keeps draft browsing available when recent fails and retries only recent', async () => {
+  it('keeps draft browsing available when recent fails and filters completed in the unified list', async () => {
     let attempts = 0;
     const dashboard = await mountDashboard(25, undefined, true, undefined, {
-      initialEntry: '/dashboard?page=2&q=de',
+      initialEntry: '/dashboard?q=de',
       loadRecent(config) {
         assert.equal(config.params.status, 'completed');
         assert.equal(config.params.sort, 'updated');
         if (++attempts === 1) throw new Error('recent offline');
         return { status: 200, headers: {}, config, data: {
-          items: [{ bank_item_id: 'bank-completed', display_name: 'Bộ vừa khóa' }], total: 1, page: 1, page_size: 10,
+          items: [{ bank_item_id: 'bank-completed', display_name: 'Bộ vừa khóa', status: 'approved', updated_at: '2026-12-05T10:00:00Z' }],
+          total: 1, page: 1, page_size: 10,
         } };
       },
     });
     try {
-      assert.match(dashboard.container.textContent, /Không tải được đề đã hoàn thành/);
-      assert.match(dashboard.container.textContent, /Đề thi số 21/);
-      const draftRequests = listCalls.length;
-      await act(async () => dashboard.container.querySelectorAll('button')
-        .find((button) => button.textContent === 'Tải lại đề đã hoàn thành').click());
-      assert.equal(listCalls.length, draftRequests);
-      assert.equal(dashboard.container.querySelector('a[href="/bank/bank-completed"]').textContent, 'Bộ vừa khóa');
+      assert.equal(dashboard.container.querySelector('.library-completed'), null);
+      assert.match(dashboard.container.textContent, /Đề thi số 1/);
       const filterToggle = dashboard.container.querySelector('[data-filter-toggle]');
       assert.equal(filterToggle.getAttribute('aria-expanded'), 'false');
       await act(async () => filterToggle.click());
       assert.equal(filterToggle.getAttribute('aria-expanded'), 'true');
+      const completedTag = dashboard.container.querySelector('[data-stage-tag="completed"]');
+      assert.ok(completedTag, 'Phải có tag Đã hoàn thành trong bộ lọc');
+      assert.equal(completedTag.textContent.trim(), 'Đã hoàn thành');
+      await act(async () => {
+        completedTag.click();
+        await new Promise((done) => setTimeout(done, 40));
+      });
+      assert.equal(attempts, 2);
+      assert.equal(dashboard.container.querySelectorAll('.library-folio').length, 1);
+      assert.equal(dashboard.container.querySelector('.library-title').textContent, 'Bộ vừa khóa');
+      assert.match(dashboard.container.textContent, /Đã hoàn thành/);
+      assert.match(dashboard.container.textContent, /Xem bộ đề/);
+      const completedButtons = dashboard.container.querySelectorAll('button');
+      assert.equal(completedButtons.find((b) => (b.getAttribute('aria-label') || '').startsWith('Đổi tên')), undefined);
+      assert.equal(completedButtons.find((b) => (b.getAttribute('aria-label') || '').startsWith('Nhân bản')), undefined);
+      assert.equal(completedButtons.find((b) => (b.getAttribute('aria-label') || '').startsWith('Xóa')), undefined);
+
       const reviewTag = dashboard.container.querySelector('[data-stage-tag="review"]');
       await act(async () => reviewTag.click());
       assert.ok(dashboard.container.querySelector('[data-filter-dot]'));
       assert.equal(listCalls.at(-1).config.params.status, 'review');
       assert.equal(listCalls.at(-1).config.params.q, 'de');
       assert.equal(listCalls.at(-1).page, 1);
-      await dashboard.visit(-1);
-      assert.equal(listCalls.at(-1).page, 2);
+      await dashboard.visit(-2);
+      assert.equal(listCalls.at(-1).page, 1);
       assert.equal(listCalls.at(-1).config.params.status, undefined);
-      await dashboard.visit(1);
+      await dashboard.visit(2);
       assert.equal(listCalls.at(-1).page, 1);
       assert.equal(listCalls.at(-1).config.params.status, 'review');
 
+    } finally {
+      await dashboard.unmount();
+    }
+  });
+
+  it('merges completed items into unified list on Tất cả and navigates to bank detail on click', async () => {
+    const dashboard = await mountDashboard(1, (config) => ({
+      status: 200,
+      headers: {},
+      config,
+      data: {
+        items: [{ ...createSampleSession('draft-1', 'Đề đang soạn'), display_name: 'Đề đang soạn', updated_at: '2026-12-04T09:00:00Z' }],
+        total: 1,
+        page: 1,
+        page_size: 20,
+      },
+    }), true, undefined, {
+      initialEntry: '/dashboard',
+      loadRecent(config) {
+        return {
+          status: 200,
+          headers: {},
+          config,
+          data: {
+            items: [{ bank_item_id: 'bank-merged', display_name: 'Bộ đã duyệt', status: 'exported', updated_at: '2026-12-06T09:00:00Z' }],
+            total: 1,
+            page: 1,
+            page_size: 10,
+          },
+        };
+      },
+    });
+    try {
+      const titles = dashboard.container.querySelectorAll('.library-title').map((el) => el.textContent);
+      assert.deepEqual(titles, ['Bộ đã duyệt', 'Đề đang soạn']);
+      assert.equal(dashboard.container.querySelector('.library-completed'), null);
+      assert.match(dashboard.container.textContent, /2 bộ đề/);
+      await act(async () => {
+        dashboard.container.querySelectorAll('.library-title')[0].click();
+      });
+      assert.equal(dashboard.getPath(), '/bank/bank-merged');
     } finally {
       await dashboard.unmount();
     }

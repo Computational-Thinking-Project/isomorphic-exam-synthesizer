@@ -52,8 +52,13 @@
 .login-card-intro { display: flex; flex-direction: column; gap: 10px; }
 .login-card h2 { margin: 0; font-size: clamp(24px, 1.9vw, 28px); line-height: 1.18; font-weight: 700; letter-spacing: -.018em; }
 .login-card-intro p { margin: 0; font-size: 15px; line-height: 1.55; color: #48443b; }
-.login-google { justify-content: center; width: 100%; min-height: 52px; border: 0; padding: 12px 24px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.login-google:disabled { opacity: .65; cursor: not-allowed; transform: none; }
+.login-google { justify-content: center; width: 100%; min-height: 52px; border: 0; padding: 12px 24px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 200ms cubic-bezier(.2, .8, .2, 1), background-color 200ms ease; }
+.login-google:disabled,
+.login-google:disabled:hover,
+.login-google:disabled:active { opacity: .5; cursor: not-allowed; background: var(--entry-cobalt); transform: none; }
+.login-google .login-google-mark svg:not(.animate-spin),
+.login-google:hover .login-google-mark svg:not(.animate-spin) { transition: none; transform: none; }
+.login-google:focus-visible { outline: 2px solid #304c9d; outline-offset: 5px; }
 .login-google-mark { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: #fbf7ee; color: #304c9d; }
 .login-card-help { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 6px; padding-top: 14px; border-top: 1px solid #1d18131a; font-size: 14px; color: #48443b; }
 .login-card-help a { color: #304c9d; font-weight: 600; text-decoration: none; }

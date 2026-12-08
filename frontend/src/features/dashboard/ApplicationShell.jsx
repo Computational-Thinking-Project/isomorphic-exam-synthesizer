@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { BANK_ROUTE, GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
 import { getSupabase } from '../../services/supabase.js';
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
@@ -305,8 +306,8 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
     <header style={{ fontFamily: HEADER_FONT_FAMILY }} className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
       <div className="flex min-h-[72px] w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 min-[900px]:flex-nowrap min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
         <MobileNavigation pathname={location.pathname} {...navigation} />
-        <Link to="/" onClick={guardNavigation} aria-disabled={isSigningOut}
-          tabIndex={isSigningOut ? -1 : undefined} aria-label="Trang giới thiệu Exam Mirror" className="min-w-0 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
+        <Link to="/dashboard" onClick={guardNavigation} aria-disabled={isSigningOut}
+          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="min-w-0 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
           <BrandLogo size="sm" variant="light" className="!w-28 min-[900px]:!w-32 xl:!w-44" />
         </Link>
         <div className="hidden min-w-0 items-center min-[900px]:flex">
@@ -330,8 +331,14 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
           </button>
         </div>
       </div>
-      {signOut === 'error' && <p role="alert" className="w-full border-t border-white/10 px-4 py-2 text-sm text-[#fda4af] sm:px-6 lg:px-10">Không thể đăng xuất. Vui lòng thử lại.</p>}
     </header>
+    <AtelierToastStack>
+      {signOut === 'error' && (
+        <AtelierToast tone="error" role="alert">
+          <p>Không thể đăng xuất. Vui lòng thử lại.</p>
+        </AtelierToast>
+      )}
+    </AtelierToastStack>
     <div inert={isSigningOut ? "" : undefined} aria-busy={isSigningOut} className="application-shell-body">
       <Outlet context={outletContext} />
     </div>

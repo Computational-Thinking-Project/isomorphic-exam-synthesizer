@@ -3,7 +3,6 @@ import { Link, useParams, useNavigate, useLocation, useNavigationType } from 're
 import { useAuthStore } from '../auth/authStore.js';
 import { consumeS05ReviewArrival } from '../stage2-config/s05ReviewArrival.js';
 import { useReviewArrival } from './arrival/useReviewArrival.js';
-import ReviewArrivalLayer from './arrival/ReviewArrivalLayer.jsx';
 import { exportPath, stage2Path, stage3PreviewPath } from '../../sessionPaths.js';
 import {
   AlertCircle,
@@ -25,7 +24,9 @@ import Stage3QuestionIndexBar from './Stage3QuestionIndexBar.jsx';
 import { getVariantWarningFlags, reviewPairPresentation, summarizeReviewQuestion } from './stage3ReviewPresentation.js';
 import Stage3Comparison, { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
 import ShuffleOnlyConfirmRetry from './ShuffleOnlyConfirmRetry.jsx';
+import Stage3ReviewSkeleton from './Stage3ReviewSkeleton.jsx';
 import './stage3Review.css';
+import './arrival/reviewArrival.css';
 import { getSessionDetail } from '../../services/sessions.js';
 import { retryGeneration, updateGenerationFocus } from '../../services/stage2Service.js';
 import {
@@ -158,16 +159,28 @@ function findReadySlot(session, sourceNumbers, preferredVersion, preferredQuesti
 }
 
 function findNextUnreviewed(session, version, number) {
-  const versions = session.config?.n_versions || session.exam_versions.length;
-  const questions = session.source_questions.length;
-  for (let dv = 0; dv < versions; dv++) {
-    const nextVersion = (version - 1 + dv) % versions + 1;
-    for (let dq = 0; dq < questions; dq++) {
-      const nextNumber = ((dv === 0 ? number : 0) + dq) % questions + 1;
-      const candidate = findVariantInSession(session, nextVersion, nextNumber);
-      if (candidate && !['approved', 'regenerating', 'rejected'].includes(candidate.status)) {
-        return { version: nextVersion, number: nextNumber };
-      }
+  if (!session) return null;
+  const versions = session.config?.n_versions || session.exam_versions?.length || 0;
+  const sourceNumbers = (session.source_questions ?? []).map(
+    (source, index) => source.question_no ?? source.number ?? index + 1
+  );
+  const questions = sourceNumbers.length;
+  if (versions <= 0 || questions <= 0) return null;
+
+  const qIdx = sourceNumbers.indexOf(number);
+  const startQ = qIdx >= 0 ? qIdx : 0;
+  const startV = version >= 1 && version <= versions ? version - 1 : 0;
+  const total = questions * versions;
+  const startSlot = startQ * versions + startV;
+
+  for (let step = 1; step < total; step++) {
+    const slot = (startSlot + step) % total;
+    const nextQIdx = Math.floor(slot / versions);
+    const nextVersion = (slot % versions) + 1;
+    const nextNumber = sourceNumbers[nextQIdx];
+    const candidate = findVariantInSession(session, nextVersion, nextNumber);
+    if (candidate && !['approved', 'regenerating', 'rejected'].includes(candidate.status)) {
+      return { version: nextVersion, number: nextNumber };
     }
   }
   return null;
@@ -524,14 +537,23 @@ export default function Stage3ReviewPage({
         return;
       }
       actionKeysRef.current.delete(binding);
-      if (action === 'accept' && epoch === navigationEpoch.current && !latest.read_only && !latest.generation_focus) {
+      if (action === 'accept' && epoch === navigationEpoch.current && !latest.read_only) {
         setInspection(null);
         const next = findNextUnreviewed(latest, versionIndex, qNo);
         if (next) {
           setActiveVersionTab(next.version);
           setSelectedQuestionNo(next.number);
-          setApprovalFocus(next.number);
+          setApprovalFocus(next.number === qNo ? { version: next.version } : next.number);
+          if (latest.status === 'generating' && latest.generation_focus && next.number !== qNo) {
+            const latestSourceNumbers = (latest.source_questions ?? []).map(
+              (source, index) => source.question_no ?? source.number ?? index + 1
+            );
+            const nextPos = latestSourceNumbers.indexOf(next.number) + 1;
+            if (nextPos > 0) changeFocus(latest.generation_focus, nextPos);
+          }
         } else if (latest.progress?.ready && latest.status === 'reviewed') setApprovalFocus('finalize');
+      } else if (action === 'reject' || action === 'revert') {
+        setInspection((prev) => (prev?.initialConfirmation ? null : prev));
       }
     } finally {
       if (current()) {
@@ -723,17 +745,24 @@ export default function Stage3ReviewPage({
   };
   const goToNextUnreviewed = () => {
     ++navigationEpoch.current;
-    if (session?.generation_focus) {
-      const next = sourceNumbers[sourceNumbers.indexOf(currentQuestionNo) + 1];
-      if (next !== undefined) handleSelectNavigatorQuestion(next);
-      return;
-    }
-    const next = findNextUnreviewed(session, activeVersionTab, currentQuestionNo ?? 1);
+    const next = findNextUnreviewed(session, activeVersionTab, currentQuestionNo ?? sourceNumbers[0] ?? 1);
     if (next) {
+      const changedQuestion = next.number !== currentQuestionNo;
       setSelectedQuestionNo(next.number);
       setActiveVersionTab(next.version);
       setInspection(null);
+      if (generationFocus && changedQuestion) {
+        const nextPos = sourceNumbers.indexOf(next.number) + 1;
+        if (nextPos > 0) changeFocus(generationFocus, nextPos);
+      }
       return;
+    }
+    if (generationFocus) {
+      const nextFallback = sourceNumbers[sourceNumbers.indexOf(currentQuestionNo) + 1];
+      if (nextFallback !== undefined) {
+        handleSelectNavigatorQuestion(nextFallback);
+        return;
+      }
     }
     setActionMessage({ type: 'success', text: 'Không còn câu chưa duyệt.' });
   };
@@ -778,7 +807,11 @@ export default function Stage3ReviewPage({
 
   useEffect(() => {
     if (approvalFocus === null || selectedSolution) return;
-    const selector = approvalFocus === 'finalize' ? '[data-review-finalize]' : `[data-review-nav-q="${approvalFocus}"]`;
+    const selector = approvalFocus === 'finalize'
+      ? '[data-review-finalize]'
+      : typeof approvalFocus === 'object' && approvalFocus.version
+      ? `[data-review-version="${approvalFocus.version}"]`
+      : `[data-review-nav-q="${approvalFocus}"]`;
     workspaceRef.current?.querySelector(selector)?.focus();
     setApprovalFocus(null);
   }, [approvalFocus, selectedSolution]);
@@ -794,8 +827,7 @@ export default function Stage3ReviewPage({
   const arrival = useReviewArrival({ rootRef: workspaceRef,
     visitKey: `${location.key}:${sessionId}:${accountKey}`,
     requested: Boolean(currentArrival), ready: !isLoading && Boolean(session) && !activeRecovery,
-    blocked: Boolean(error || lockedDetail || reviewSyncRequired || session && session.status !== 'generated'),
-    lease: currentArrival?.lease });
+    blocked: Boolean(error || lockedDetail || reviewSyncRequired || session && session.status !== 'generated') });
   const settleArrival = () => {
     arrivalInteracted.current = true;
     if (arrival.phase !== 'complete') arrival.settle();
@@ -812,14 +844,7 @@ export default function Stage3ReviewPage({
 
 
   if (isLoading) {
-    return (
-      <main className="paper-ui stage3-review-workspace stage3-review-state">
-        <div className="flex flex-col items-center justify-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-highlight" />
-          <p className="text-xs text-muted">Đang tải chi tiết đề thi và các câu hỏi biến thể...</p>
-        </div>
-      </main>
-    );
+    return <Stage3ReviewSkeleton arrivalPending={Boolean(currentArrival)} />;
   }
 
   if (lockedDetail) {
@@ -964,7 +989,6 @@ export default function Stage3ReviewPage({
       data-review-reason={arrival.reason ?? ''}
       data-review-shells={arrival.shellsVisible ? 'true' : 'false'}
       onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
-      <ReviewArrivalLayer lease={currentArrival?.lease} />
       <main className="stage3-shell">
       <Stage3ReviewHeader
         title={session?.title}
@@ -1323,13 +1347,9 @@ export default function Stage3ReviewPage({
                 )}
               </button>
             )}
-            {isFinalizeDisabled ? (
+            {isFinalizeDisabled && (
               <p className="text-xs sm:text-sm text-muted" role="status">
                 {reviewSyncRequired ? 'Cần đọc lại trạng thái review.' : isReviewReadOnly ? 'Phiên đang chỉ xem hoặc đã khóa.' : totalExpectedSlots === 0 ? 'Chưa có đủ dữ liệu câu hỏi.' : isPartial ? 'Cần sinh đủ câu và duyệt tất cả câu hỏi.' : approvedCount === totalExpectedSlots ? 'Đang chờ phiên sẵn sàng xem trước.' : `Còn ${Math.max(0, totalExpectedSlots - approvedCount)} câu chưa duyệt.`}
-              </p>
-            ) : (
-              <p className="text-xs font-semibold text-approved-ink" role="status">
-                Đã duyệt đủ {approvedCount}/{totalExpectedSlots} câu — sẵn sàng xem trước.
               </p>
             )}
             <button

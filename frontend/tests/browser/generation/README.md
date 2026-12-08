@@ -59,3 +59,10 @@ bản sao / bản xem. Không tick hoặc “Đã…” theo timer;3dòng dịu 
 - Chưa xác minh true zoom200%, native reduced/hidden matrix hoặc Auth/API thật.
   Viewport override không thay browserzoom. Deferred recovery isolation dùng unit
   controller, không nhận đã tái hiện race native. [Packet](../../../../docs/tasks/evidence/ui-v2-s05/README.md#pr-139-follow-up--04122026).
+
+## CSS 3D S05 → S06 & dọn video nền cũ — 07/12/2026
+
+- Sau migration S05 sang Canvas 2D (`44a473a`) và S06 sang 2 thẻ phẳng CSS 3D (`0755e9f`,
+  `e4d3cff`), không còn MP4/lease ở `GenerationProgressView` hay `s05-s06-transition/`.
+- Nhịp scene arrival S06 mới: `4400ms` (xoay CSS 3D `0–2200ms`, trái `2200–2560ms`,
+  sweep phải `2700–4100ms`, kết thúc phẳng `transform: none`).

@@ -66,3 +66,18 @@ trên nhánh `feat/integrate-ui-walkthrough-v2-stage2`:
   `badge`) ẩn hoàn toàn trên màn hình.
 - Giới hạn fixture: mock snapshot local, chưa kiểm trên live API/Auth hoặc true zoom `200%`. Server
   `3020` đã tắt sau khi kiểm.
+
+## S06 2 thẻ phẳng & CSS 3D arrival — 07/12/2026
+
+Commits C1 `0755e9f` và C2 `e4d3cff` trên nhánh `feat/frontend-vector-migration-v2`:
+- Hai thẻ S06 nằm phẳng ở trạng thái nghỉ (`transform: none`, bỏ `rotateY(±8deg)` / `±4deg`);
+  S05 → S06 arrival chạy hoàn toàn bằng CSS 3D (`strategy: "css-cards"`, bỏ toàn bộ video MP4
+  và `ReviewArrivalLayer`), tổng scene `4400ms`: xoay mượt `0–2200ms` (+108°/-102° → 0°),
+  fade thẻ trái `2200–2560ms`, sweep gương phải `2700–4100ms`, hoàn tất `4400ms`.
+- `arrivalObservations.js` cập nhật các mốc `[0, 1200, 2200, 2600, 2700, 3400, 4100]`.
+- Đã kiểm trên `127.0.0.1:3020` ở `1366×650`, `1440×915`, `1920×1080` (tĩnh) và `1440×915`
+  (`?arrival=1` full run + interrupt click giữa pha xoay + chuyển tab `#ALG-B`): `0` console
+  error, `0` request `.mp4`, `[data-review-arrival-media]` = `0`, thẻ settle phẳng hoàn toàn.
+- Ghi chú sandbox: browser sandbox dải `<script>` nên đọc DOM/style trực tiếp thay cho
+  `script[data-arrival-observations]`; chưa kiểm trên live API/Auth hoặc true zoom `200%`.
+  Server `3020` đã tắt sau kiểm.

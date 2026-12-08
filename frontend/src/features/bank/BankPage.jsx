@@ -1,7 +1,13 @@
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Calendar, Layers, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Calendar, Check, ChevronDown, Download, Layers, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag } from 'lucide-react';
+import {
+  ACADEMIC_YEAR_PRESETS,
+  ALL_GRADE_OPTIONS,
+  ALL_SCHOOL_PRESETS,
+  EXAM_TYPE_PRESETS,
+} from '../settings/k12ProfileCatalog.js';
 import { bankError, examBankClient, optionEntries, reuseRejectedWithoutWrite } from '../../services/examBankService.js';
 import { bankPath, exportPath, gradingPath } from '../../sessionPaths.js';
 import { reuseDestination } from './reuseDestination.js';
@@ -30,6 +36,77 @@ const dateFields = [
 ];
 const allFields = [...primaryFields, ...quickAcademicFields, ...extraAcademicFields, ...dateFields];
 
+const GENERATION_MODE_OPTIONS = [
+  { value: 'ai_generation', label: 'Sinh bằng AI' },
+  { value: 'shuffle_only', label: 'Chỉ hoán vị' },
+];
+const SEMESTER_OPTIONS = [
+  { value: '1', label: 'Học kỳ 1' },
+  { value: '2', label: 'Học kỳ 2' },
+];
+
+const EMPTY_KNOWN_OPTIONS = {
+  school: [],
+  exam_type: [],
+  academic_year: [],
+  duration_minutes: [],
+};
+
+function collectKnownFilterOptions(prev, items = []) {
+  const next = {
+    school: [...prev.school],
+    exam_type: [...prev.exam_type],
+    academic_year: [...prev.academic_year],
+    duration_minutes: [...prev.duration_minutes],
+  };
+  let changed = false;
+
+  for (const item of items) {
+    const meta = item?.metadata;
+    if (!meta || typeof meta !== 'object') continue;
+    for (const key of ['school', 'exam_type', 'academic_year', 'duration_minutes']) {
+      const raw = meta[key];
+      const value = raw === null || raw === undefined ? '' : String(raw).trim();
+      if (value && !next[key].includes(value)) {
+        next[key].push(value);
+        changed = true;
+      }
+    }
+  }
+
+  return changed ? next : prev;
+}
+
+function mergeTextFilterOptions(observed, presets, currentValue) {
+  const seen = new Set();
+  const result = [];
+  for (const raw of [...observed, ...presets, currentValue]) {
+    const value = String(raw ?? '').trim();
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    result.push({ value, label: value });
+  }
+  return result;
+}
+
+export const BANK_DURATION_PRESETS = [15, 30, 45, 60, 90, 120];
+const CUSTOM_DURATION_VALUE = '__custom__';
+
+export function validateCustomDuration(rawValue) {
+  const trimmed = String(rawValue ?? '').trim();
+  if (!trimmed) {
+    return { valid: false, value: '', error: 'Vui lòng nhập số phút (số nguyên dương).' };
+  }
+  if (!/^[0-9]+$/.test(trimmed)) {
+    return { valid: false, value: '', error: 'Chỉ nhập số nguyên dương hợp lệ (ví dụ: 20, 35, 75).' };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    return { valid: false, value: '', error: 'Thời lượng phải là số nguyên lớn hơn 0.' };
+  }
+  return { valid: true, value: String(parsed), error: '' };
+}
+
 const cleanTags = (values) => values.map((value) => value.trim()).filter(Boolean);
 const metadataLabels = {
   school: 'Trường',
@@ -42,6 +119,43 @@ const metadataLabels = {
   duration_minutes: 'Thời lượng (phút)',
 };
 
+export function resolveBankExportTarget(detail, viewSource = 'original') {
+  const unavailableReason = 'Bộ đề này chưa có mã đề hoặc câu hỏi hợp lệ để xuất tài liệu. Vui lòng tạo lượt mới hoặc kiểm tra lại dữ liệu.';
+  if (!detail || typeof detail !== 'object') {
+    return { valid: false, sessionId: null, reason: unavailableReason };
+  }
+
+  const rounds = Array.isArray(detail.rounds) ? detail.rounds : [];
+  const versions = Array.isArray(detail.versions) ? detail.versions : [];
+  const hasOriginalQuestions = Array.isArray(detail.original?.questions) && detail.original.questions.length > 0;
+
+  if (viewSource && viewSource !== 'original') {
+    const selectedVersion = versions.find((entry) => entry?.version_id === viewSource);
+    const matchingRound = rounds.find((round) => round?.session_id === selectedVersion?.session_id);
+    const hasRoundVersions = Array.isArray(matchingRound?.versions) && matchingRound.versions.length > 0;
+    const hasVersionQuestions = Array.isArray(selectedVersion?.questions) && selectedVersion.questions.length > 0;
+    if (selectedVersion?.session_id && (hasRoundVersions || hasVersionQuestions || hasOriginalQuestions)) {
+      return { valid: true, sessionId: selectedVersion.session_id, reason: '' };
+    }
+  }
+
+  const orderedRounds = [...rounds].sort((a, b) => (b?.round_number ?? 0) - (a?.round_number ?? 0));
+  for (const round of orderedRounds) {
+    if (!round?.session_id) continue;
+    const hasRoundVersions = Array.isArray(round.versions) && round.versions.length > 0;
+    const hasMatchingVersion = versions.some((entry) => entry?.session_id === round.session_id);
+    if (hasRoundVersions || hasMatchingVersion || hasOriginalQuestions) {
+      return { valid: true, sessionId: round.session_id, reason: '' };
+    }
+  }
+
+  if (detail.original?.session_id && hasOriginalQuestions) {
+    return { valid: true, sessionId: detail.original.session_id, reason: '' };
+  }
+
+  return { valid: false, sessionId: null, reason: unavailableReason };
+}
+
 export default function BankPage({
   client = examBankClient,
   makeKey = () => crypto.randomUUID(),
@@ -50,6 +164,7 @@ export default function BankPage({
   gradingEnabled = false,
   exportEnabled = true,
   resolveBankPath = bankPath,
+  resolveExportPath = exportPath,
 }) {
   const { bankItemId } = useParams();
   const signingOut = useAuthStore((state) => state.signOutStatus === 'pending');
@@ -59,7 +174,7 @@ export default function BankPage({
     return (
       <BankDetailPage
         key={bankItemId}
-        {...{ bankId: bankItemId, client, makeKey, accountScope, storage, gradingEnabled, exportEnabled, resolveBankPath }}
+        {...{ bankId: bankItemId, client, makeKey, accountScope, storage, gradingEnabled, exportEnabled, resolveBankPath, resolveExportPath }}
       />
     );
   }
@@ -95,6 +210,7 @@ function BankList({ client, resolveBankPath }) {
   const [list, setList] = useState(null);
   const [listError, setListError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const [knownOptions, setKnownOptions] = useState(EMPTY_KNOWN_OPTIONS);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,6 +228,7 @@ function BankList({ client, resolveBankPath }) {
         }, { replace: true });
       } else {
         setList(result);
+        setKnownOptions((prev) => collectKnownFilterOptions(prev, result.items));
       }
     }).catch((error) => {
       if (active) setListError(bankError(error));
@@ -123,11 +240,15 @@ function BankList({ client, resolveBankPath }) {
   }, [client, filters, refresh, setParams]);
 
   const totalPages = list ? Math.max(1, Math.ceil(list.total / list.page_size)) : 1;
+  const openItemDetail = (bankItemId) => navigate(
+    resolveBankPath(bankItemId),
+    { state: { bankSearch: params.toString() } },
+  );
 
   return (
     <main className="paper-ui ws-canvas min-h-full pb-12 [overflow-wrap:anywhere]">
       {/* Tier 1 & 2: Warm Linen Search Command Stage */}
-      <div className="ws-band-linen pb-8 pt-7 sm:pb-10 sm:pt-9">
+      <div className="ws-band-linen relative z-20 pb-8 pt-7 sm:pb-10 sm:pt-9">
         <div className="mx-auto max-w-[1160px] space-y-6 px-4 sm:px-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
@@ -158,6 +279,7 @@ function BankList({ client, resolveBankPath }) {
           <BankFiltersForm
             key={filterKey}
             applied={applied}
+            knownOptions={knownOptions}
             setFilters={setFilters}
             onClear={() => {
               setFilters({ page: 1 });
@@ -261,7 +383,7 @@ function BankList({ client, resolveBankPath }) {
                         <button
                           type="button"
                           className="break-words text-left font-extrabold text-[#304c9d] underline decoration-[#304c9d]/35 underline-offset-4 transition-colors hover:text-[#1d1813] hover:decoration-[#9a5b13]"
-                          onClick={() => navigate(resolveBankPath(item.bank_item_id), { state: { bankSearch: params.toString() } })}
+                          onClick={() => openItemDetail(item.bank_item_id)}
                         >
                           {item.display_name}
                         </button>
@@ -285,10 +407,17 @@ function BankList({ client, resolveBankPath }) {
                       )}
                     </div>
 
-                    <div className="hidden shrink-0 items-center text-[#9a5b13] md:flex" aria-hidden="true">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8c5828]/25 bg-[#f7f3e8]">
-                        <ArrowRight className="h-4 w-4" />
-                      </span>
+                    <div className="flex shrink-0 items-center justify-end md:justify-center">
+                      <button
+                        type="button"
+                        aria-label={`Xem chi tiết ${item.display_name}`}
+                        title="Xem chi tiết bộ đề"
+                        data-testid={`bank-item-arrow-${item.bank_item_id}`}
+                        onClick={() => openItemDetail(item.bank_item_id)}
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-[#8c5828]/25 bg-[#f7f3e8] text-[#9a5b13] transition-colors hover:border-[#3d291a]/45 hover:bg-[#efe8d9] hover:text-[#3d291a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#304c9d] focus-visible:ring-offset-2"
+                      >
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
                     </div>
                   </article>
                 ))}
@@ -325,14 +454,309 @@ function BankList({ client, resolveBankPath }) {
   );
 }
 
-function BankFiltersForm({ applied, setFilters, onClear }) {
+function BankFilterDropdown({
+  id,
+  label,
+  labelClassName,
+  value,
+  displayLabelOverride,
+  options,
+  placeholder = 'Tất cả',
+  onChange,
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const listboxRef = useRef(null);
+  const currentValue = String(value ?? '');
+  const allOptions = useMemo(() => [{ value: '', label: placeholder }, ...options], [options, placeholder]);
+  const selectedOption = allOptions.find((opt) => opt.value === currentValue);
+  const displayLabel = displayLabelOverride ?? (selectedOption ? selectedOption.label : currentValue);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function handlePointerDown(event) {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    }
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  function focusOptionAt(index) {
+    const items = listboxRef.current?.querySelectorAll('[role="option"]');
+    if (!items || items.length === 0) return;
+    const bounded = Math.max(0, Math.min(items.length - 1, index));
+    items[bounded]?.focus();
+  }
+
+  function handleTriggerKeyDown(event) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+        requestAnimationFrame(() => focusOptionAt(event.key === 'ArrowDown' ? 0 : allOptions.length - 1));
+      } else {
+        focusOptionAt(event.key === 'ArrowDown' ? 0 : allOptions.length - 1);
+      }
+    }
+  }
+
+  function handleOptionKeyDown(event, index) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      focusOptionAt(index + 1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (index === 0) {
+        setOpen(false);
+        triggerRef.current?.focus();
+      } else {
+        focusOptionAt(index - 1);
+      }
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      focusOptionAt(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      focusOptionAt(allOptions.length - 1);
+    }
+  }
+
+  return (
+    <div ref={containerRef} className={`relative space-y-1 ${open ? 'z-40' : 'z-auto'}`}>
+      <label htmlFor={id} className={`block ${labelClassName}`}>
+        {label}
+      </label>
+      <button
+        ref={triggerRef}
+        id={id}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`${id}-listbox`}
+        onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={handleTriggerKeyDown}
+        className="ws-input relative flex w-full items-center justify-between gap-2 !pr-10 text-left font-medium"
+      >
+        <span className={`min-w-0 truncate ${currentValue ? 'text-[#1d1813]' : 'text-[#5b5145]'}`}>
+          {displayLabel}
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5b5145] transition-transform duration-150 ${
+            open ? 'rotate-180 text-[#3d291a]' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <ul
+          ref={listboxRef}
+          id={`${id}-listbox`}
+          role="listbox"
+          aria-label={label}
+          className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-[#8c5828]/25 bg-[#fbf7ee] p-1 shadow-[0_14px_32px_rgba(42,28,18,0.14)]"
+        >
+          {allOptions.map((option, index) => {
+            const selected = option.value === currentValue;
+            return (
+              <li
+                key={option.value || '__all__'}
+                role="presentation"
+                className={option.dividerBefore ? 'mt-1 border-t border-[#8c5828]/15 pt-1' : undefined}
+              >
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    onChange(option.value);
+                    setOpen(false);
+                    triggerRef.current?.focus();
+                  }}
+                  onKeyDown={(event) => handleOptionKeyDown(event, index)}
+                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors ${
+                    selected
+                      ? 'bg-[#efe8d9] font-semibold text-[#3d291a]'
+                      : 'font-normal text-[#1d1813] hover:bg-[#efe8d9]/75'
+                  }`}
+                >
+                  <span className="min-w-0 truncate">{option.label}</span>
+                  {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#9a5b13]" aria-hidden="true" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function BankDurationFilter({
+  id,
+  label,
+  labelClassName,
+  mode,
+  value,
+  customDraft,
+  error,
+  onSelectPreset,
+  onSelectCustom,
+  onCustomDraftChange,
+}) {
+  const customInputRef = useRef(null);
+  const durationOptions = useMemo(
+    () => [
+      ...BANK_DURATION_PRESETS.map((minutes) => ({ value: String(minutes), label: `${minutes} phút` })),
+      { value: CUSTOM_DURATION_VALUE, label: 'Tùy chỉnh', dividerBefore: true },
+    ],
+    [],
+  );
+
+  const validCustom = mode === 'custom' ? validateCustomDuration(customDraft) : null;
+  const triggerDisplayLabel = mode === 'custom'
+    ? (validCustom.valid ? `Tùy chỉnh · ${validCustom.value} phút` : 'Tùy chỉnh')
+    : undefined;
+
+  return (
+    <div className="space-y-1.5">
+      <BankFilterDropdown
+        id={id}
+        label={label}
+        labelClassName={labelClassName}
+        value={mode === 'custom' ? CUSTOM_DURATION_VALUE : String(value ?? '')}
+        displayLabelOverride={triggerDisplayLabel}
+        options={durationOptions}
+        onChange={(selected) => {
+          if (selected === CUSTOM_DURATION_VALUE) {
+            onSelectCustom();
+            setTimeout(() => customInputRef.current?.focus(), 0);
+          } else {
+            onSelectPreset(selected);
+          }
+        }}
+      />
+
+      {mode === 'custom' && (
+        <div>
+          <div className="relative">
+            <input
+              ref={customInputRef}
+              id={`${id}-custom-input`}
+              type="text"
+              inputMode="numeric"
+              aria-label="Nhập thời lượng tùy chỉnh (phút)"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? `${id}-custom-error` : undefined}
+              value={customDraft}
+              placeholder="Nhập số phút (vd: 20, 35, 75)"
+              onChange={(event) => onCustomDraftChange(event.target.value)}
+              className={`ws-input !pr-14 ${error ? '!border-[#a32b32] !bg-[#fff8f8]' : ''}`}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5b5145]"
+            >
+              phút
+            </span>
+          </div>
+          {error && (
+            <p id={`${id}-custom-error`} role="alert" className="mt-1 text-xs font-semibold text-[#a32b32]">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilters, onClear }) {
+  const initialDuration = String(applied.duration_minutes ?? '').trim();
+  const isPresetDuration = BANK_DURATION_PRESETS.some((minutes) => String(minutes) === initialDuration);
+  const startsInCustomDuration = Boolean(initialDuration && !isPresetDuration);
+
   const [form, setForm] = useState(applied);
+  const [durationMode, setDurationMode] = useState(startsInCustomDuration ? 'custom' : 'preset');
+  const [customDurationDraft, setCustomDurationDraft] = useState(startsInCustomDuration ? initialDuration : '');
+  const [durationError, setDurationError] = useState('');
+  const [advancedOpen, setAdvancedOpen] = useState(() => Boolean(
+    applied.semester
+    || applied.academic_year
+    || applied.duration_minutes
+    || applied.exam_date_from
+    || applied.exam_date_to
+    || applied.created_from
+    || applied.created_to,
+  ));
+
+  const schoolOptions = useMemo(
+    () => mergeTextFilterOptions(knownOptions.school, ALL_SCHOOL_PRESETS, form.school),
+    [knownOptions.school, form.school],
+  );
+  const examTypeOptions = useMemo(
+    () => mergeTextFilterOptions(knownOptions.exam_type, EXAM_TYPE_PRESETS, form.exam_type),
+    [knownOptions.exam_type, form.exam_type],
+  );
+  const academicYearOptions = useMemo(
+    () => mergeTextFilterOptions(knownOptions.academic_year, ACADEMIC_YEAR_PRESETS, form.academic_year),
+    [knownOptions.academic_year, form.academic_year],
+  );
+
+  function handleSelectDurationPreset(nextValue) {
+    setDurationMode('preset');
+    setDurationError('');
+    setForm((prev) => ({ ...prev, duration_minutes: nextValue }));
+  }
+
+  function handleSelectDurationCustom() {
+    setDurationMode('custom');
+    setDurationError('');
+    const check = validateCustomDuration(customDurationDraft);
+    setForm((prev) => ({ ...prev, duration_minutes: check.valid ? check.value : '' }));
+  }
+
+  function handleCustomDurationDraftChange(nextRaw) {
+    setCustomDurationDraft(nextRaw);
+    const check = validateCustomDuration(nextRaw);
+    if (check.valid) {
+      setDurationError('');
+      setForm((prev) => ({ ...prev, duration_minutes: check.value }));
+    } else {
+      setDurationError(check.error);
+      setForm((prev) => ({ ...prev, duration_minutes: '' }));
+    }
+  }
 
   return (
     <form
       className="space-y-3.5"
       onSubmit={(event) => {
         event.preventDefault();
+        if (durationMode === 'custom') {
+          const check = validateCustomDuration(customDurationDraft);
+          if (!check.valid) {
+            setDurationError(check.error);
+            return;
+          }
+          setDurationError('');
+          setFilters({ ...form, duration_minutes: check.value, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
+          return;
+        }
+        setDurationError('');
         setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
       }}
     >
@@ -349,74 +773,89 @@ function BankFiltersForm({ applied, setFilters, onClear }) {
             onChange={(event) => setForm({ ...form, q: event.target.value })}
           />
         </label>
-        <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
-          <button className="ws-pill-btn ws-pill-btn--primary w-full !px-6 sm:w-auto">Áp dụng bộ lọc</button>
-        </div>
       </div>
 
       {/* Tier 2 Structured Quick Filters & Expandable Advanced Tray */}
-      <div className="rounded-2xl border border-[#8c5828]/20 bg-[#fbf7ee]/85 p-4 shadow-sm space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[190px_1fr_1fr_110px_auto] lg:items-end">
-          <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[#5b5145]">
-            <span>Chế độ sinh</span>
-            <select
-              className="ws-input"
-              value={form.generation_mode ?? ''}
-              onChange={(event) => setForm({ ...form, generation_mode: event.target.value })}
-            >
-              <option value="">Tất cả</option>
-              <option value="ai_generation">Sinh bằng AI</option>
-              <option value="shuffle_only">Chỉ hoán vị</option>
-            </select>
-          </label>
+      <div className="space-y-3.5 rounded-2xl border border-[#8c5828]/20 bg-[#fbf7ee]/85 p-4 shadow-sm sm:p-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.45fr)_minmax(0,1.25fr)_minmax(0,0.85fr)]">
+          <BankFilterDropdown
+            id="bank-filter-generation_mode"
+            label="Chế độ sinh"
+            labelClassName="text-xs font-bold uppercase tracking-wide text-[#5b5145]"
+            value={form.generation_mode ?? ''}
+            options={GENERATION_MODE_OPTIONS}
+            onChange={(generation_mode) => setForm({ ...form, generation_mode })}
+          />
 
-          {quickAcademicFields.map(([key, label, type]) => (
-            <label key={key} className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[#5b5145]">
-              <span>{label}</span>
-              <input
-                className="ws-input"
-                type={type}
-                value={form[key] ?? ''}
-                min={type === 'number' ? 1 : undefined}
-                max={key === 'grade' ? 12 : undefined}
-                onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-              />
-            </label>
-          ))}
+          <BankFilterDropdown
+            id="bank-filter-school"
+            label="Trường"
+            labelClassName="text-xs font-bold uppercase tracking-wide text-[#5b5145]"
+            value={form.school ?? ''}
+            options={schoolOptions}
+            onChange={(school) => setForm({ ...form, school })}
+          />
 
-          <button
-            type="button"
-            className="ws-pill-btn"
-            onClick={() => {
-              setForm({});
-              onClear();
-            }}
-          >
-            Xóa bộ lọc
-          </button>
+          <BankFilterDropdown
+            id="bank-filter-exam_type"
+            label="Loại bài thi"
+            labelClassName="text-xs font-bold uppercase tracking-wide text-[#5b5145]"
+            value={form.exam_type ?? ''}
+            options={examTypeOptions}
+            onChange={(exam_type) => setForm({ ...form, exam_type })}
+          />
+
+          <BankFilterDropdown
+            id="bank-filter-grade"
+            label="Khối"
+            labelClassName="text-xs font-bold uppercase tracking-wide text-[#5b5145]"
+            value={form.grade ?? ''}
+            options={ALL_GRADE_OPTIONS}
+            onChange={(grade) => setForm({ ...form, grade })}
+          />
         </div>
 
-        <TagFields label="Tags lọc" values={form.tags ?? []} onChange={(tags) => setForm({ ...form, tags })} />
-
-        <details className="rounded-xl border border-[#8c5828]/15 bg-[#f7f3e8]/80 px-3.5 py-2.5">
+        <details
+          open={advancedOpen}
+          onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
+          className="rounded-xl border border-[#8c5828]/15 bg-[#f7f3e8]/80 px-3.5 py-2.5"
+        >
           <summary className="flex cursor-pointer items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#3d291a]">
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#9a5b13]" aria-hidden="true" />
             <span>Bộ lọc nâng cao &amp; mốc thời gian</span>
           </summary>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {extraAcademicFields.map(([key, label, type]) => (
-              <label key={key} className="block space-y-1 text-xs font-semibold text-[#5b5145]">
-                <span>{label}</span>
-                <input
-                  className="ws-input"
-                  type={type}
-                  value={form[key] ?? ''}
-                  min={type === 'number' ? 1 : undefined}
-                  max={key === 'semester' ? 2 : undefined}
-                  onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-                />
-              </label>
-            ))}
+            <BankFilterDropdown
+              id="bank-filter-semester"
+              label="Học kỳ"
+              labelClassName="text-xs font-semibold text-[#5b5145]"
+              value={form.semester ?? ''}
+              options={SEMESTER_OPTIONS}
+              onChange={(semester) => setForm({ ...form, semester })}
+            />
+
+            <BankFilterDropdown
+              id="bank-filter-academic_year"
+              label="Năm học (YYYY-YYYY)"
+              labelClassName="text-xs font-semibold text-[#5b5145]"
+              value={form.academic_year ?? ''}
+              options={academicYearOptions}
+              onChange={(academic_year) => setForm({ ...form, academic_year })}
+            />
+
+            <BankDurationFilter
+              id="bank-filter-duration_minutes"
+              label="Thời lượng (phút)"
+              labelClassName="text-xs font-semibold text-[#5b5145]"
+              mode={durationMode}
+              value={form.duration_minutes ?? ''}
+              customDraft={customDurationDraft}
+              error={durationError}
+              onSelectPreset={handleSelectDurationPreset}
+              onSelectCustom={handleSelectDurationCustom}
+              onCustomDraftChange={handleCustomDurationDraftChange}
+            />
+
             {dateFields.map(([key, label, type]) => (
               <label key={key} className="block space-y-1 text-xs font-semibold text-[#5b5145]">
                 <span>{label}</span>
@@ -430,12 +869,31 @@ function BankFiltersForm({ applied, setFilters, onClear }) {
             ))}
           </div>
         </details>
+
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#8c5828]/15 pt-3.5">
+          <button
+            type="button"
+            className="ws-pill-btn w-full sm:w-auto"
+            onClick={() => {
+              setForm({});
+              setDurationMode('preset');
+              setCustomDurationDraft('');
+              setDurationError('');
+              onClear();
+            }}
+          >
+            Xóa bộ lọc
+          </button>
+          <button type="submit" className="ws-pill-btn ws-pill-btn--primary w-full !px-6 sm:w-auto">
+            Áp dụng bộ lọc
+          </button>
+        </div>
       </div>
     </form>
   );
 }
 
-function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradingEnabled, exportEnabled, resolveBankPath }) {
+function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradingEnabled, exportEnabled, resolveBankPath, resolveExportPath }) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [read, setRead] = useState({});
@@ -495,7 +953,7 @@ function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradin
         {read.detail && (
           <BankDetail
             detail={read.detail}
-            {...{ client, makeKey, navigate, accountScope, storage, gradingEnabled, exportEnabled, reload }}
+            {...{ client, makeKey, navigate, accountScope, storage, gradingEnabled, exportEnabled, reload, resolveBankPath, resolveExportPath }}
             bankSearch={state?.bankSearch}
           />
         )}
@@ -504,9 +962,10 @@ function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradin
   );
 }
 
-function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, storage, gradingEnabled, exportEnabled, bankSearch }) {
+function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, storage, gradingEnabled, exportEnabled, bankSearch, resolveBankPath, resolveExportPath }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [exportNotice, setExportNotice] = useState('');
   const signingOut = useAuthStore((state) => state.signOutStatus === 'pending');
   const [reuseNeedsRead, setReuseNeedsRead] = useState(false);
   const alive = useRef(true);
@@ -587,7 +1046,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       {/* Top Dossier Summary Card */}
       <div className="ws-paper-sheet p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#8c5828]/20 pb-4">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 ref={heading} tabIndex={-1} className="break-words text-2xl font-extrabold text-[#1d1813] focus:outline-none">
               {detail.display_name}
             </h2>
@@ -595,12 +1054,50 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
               {new Date(detail.created_at).toLocaleString('vi-VN')}
             </p>
           </div>
-          {detail.tags.length > 0 && (
-            <p className="rounded-full border border-[#8c5828]/25 bg-[#efe8d9] px-3.5 py-1 text-xs font-semibold text-[#3d291a]">
-              Tags: {detail.tags.join(', ')}
-            </p>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {detail.tags.length > 0 && (
+              <p className="rounded-full border border-[#8c5828]/25 bg-[#efe8d9] px-3.5 py-1 text-xs font-semibold text-[#3d291a]">
+                Tags: {detail.tags.join(', ')}
+              </p>
+            )}
+            {exportEnabled && (
+              <button
+                type="button"
+                data-testid="bank-detail-export-btn"
+                disabled={signingOut || busy}
+                onClick={() => {
+                  const target = resolveBankExportTarget(detail, viewSource);
+                  if (!target.valid) {
+                    setExportNotice(target.reason);
+                    return;
+                  }
+                  setExportNotice('');
+                  navigate(resolveExportPath(target.sessionId), {
+                    state: {
+                      bankItemId: detail.bank_item_id,
+                      bankSearch,
+                      returnPath: resolveBankPath(detail.bank_item_id),
+                    },
+                  });
+                }}
+                className="ws-pill-btn ws-pill-btn--primary !min-h-[42px] !px-4 text-sm"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>Export</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {exportNotice && (
+          <p
+            role="alert"
+            data-testid="bank-detail-export-error"
+            className="mt-3 rounded-xl border border-[#a32b32]/30 bg-[#fff1f2] px-3.5 py-2.5 text-xs font-semibold text-[#a32b32]"
+          >
+            {exportNotice}
+          </p>
+        )}
 
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {Object.entries(detail.metadata).map(([key, value]) => (
@@ -649,8 +1146,12 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                       {exportEnabled && (
                         <Link
                           className="ws-pill-btn ws-pill-btn--primary !min-h-[38px] !px-3.5 !py-1 text-xs"
-                          to={exportPath(sessionId)}
-                          state={{ bankItemId: detail.bank_item_id, bankSearch }}
+                          to={resolveExportPath(sessionId)}
+                          state={{
+                            bankItemId: detail.bank_item_id,
+                            bankSearch,
+                            returnPath: resolveBankPath(detail.bank_item_id),
+                          }}
                         >
                           Xuất tài liệu
                         </Link>
@@ -831,41 +1332,5 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
         </aside>
       </div>
     </div>
-  );
-}
-
-function TagFields({ label, values, onChange, disabled = false }) {
-  return (
-    <fieldset className="min-w-0 rounded-xl border border-[#8c5828]/15 bg-[#f7f3e8]/70 px-3.5 py-2.5" disabled={disabled}>
-      <legend className="px-1 text-xs font-bold uppercase tracking-wider text-[#5b5145]">{label}</legend>
-      <div className="flex flex-wrap items-end gap-2.5">
-        {values.map((value, index) => (
-          <div key={index} className="flex min-w-[200px] items-end gap-1.5">
-            <label className="min-w-0 flex-1 space-y-1 text-xs font-semibold text-[#5b5145]">
-              <span>Tag {index + 1}</span>
-              <input
-                className="ws-input !min-h-[40px]"
-                aria-label={`${label} ${index + 1}`}
-                value={value}
-                onChange={(event) => onChange(values.map((item, i) => (i === index ? event.target.value : item)))}
-              />
-            </label>
-            <button
-              type="button"
-              className="ws-pill-btn !min-h-[40px] !px-2.5"
-              aria-label={`Xóa ${label} ${index + 1}`}
-              onClick={() => onChange(values.filter((_, i) => i !== index))}
-            >
-              <span className="sr-only">Xóa</span>
-              <Trash2 className="h-4 w-4 text-[#a32b32]" aria-hidden="true" />
-            </button>
-          </div>
-        ))}
-        <button type="button" className="ws-pill-btn !min-h-[40px] !text-xs" onClick={() => onChange([...values, ''])}>
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          Thêm {label.toLowerCase()}
-        </button>
-      </div>
-    </fieldset>
   );
 }

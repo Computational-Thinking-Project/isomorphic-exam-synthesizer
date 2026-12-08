@@ -377,33 +377,6 @@
   justify-content: center;
 }
 
-.s04-folio-plate {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 7px 14px;
-  border-radius: 6px;
-  border: 1px solid rgba(110, 72, 22, 0.55);
-  background: linear-gradient(180deg, #f3cd85 0%, #d49c46 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 246, 220, 0.65), 0 2px 6px rgba(15, 8, 3, 0.28);
-}
-
-.s04-plate-groove {
-  width: 56px;
-  height: 3px;
-  border-radius: 999px;
-  background: rgba(90, 56, 18, 0.52);
-  box-shadow: 0 1px 0 rgba(255, 244, 214, 0.45);
-}
-
-.s04-plate-rivet {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #6d4716;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 204, 0.5);
-}
-
 /* Ephemeral diagonal brass stamp during S04 -> S05 handoff */
 .s04-handoff-stamp {
   position: absolute;
