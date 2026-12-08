@@ -1,5 +1,7 @@
 """Negative RPC boundaries using the actual production repository/parser."""
 
+import asyncio
+
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import uuid4
@@ -17,14 +19,7 @@ from app.services.review.repository import ReviewRepository
 
 
 def immediate(coroutine):
-    try:
-        coroutine.send(None)
-    except StopIteration as result:
-        return result.value
-    else:
-        raise AssertionError("Unexpected external await")
-    finally:
-        coroutine.close()
+    return asyncio.run(coroutine)
 
 
 def progress(**updates):

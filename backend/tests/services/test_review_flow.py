@@ -1,6 +1,6 @@
 """Caller/RPC contract tests with explicit in-memory receipts.
 
-These drive immediate coroutines and stub scheduling, not concurrency or SQL.
+These run coroutines with stubbed AI scheduling, not real SQL concurrency.
 No sockets, credentials, Gemini or real database are used.
 """
 
@@ -26,14 +26,7 @@ from app.services.review.validation import frozen_inputs
 
 
 def immediate(coroutine):
-    try:
-        coroutine.send(None)
-    except StopIteration as result:
-        return result.value
-    else:
-        raise AssertionError("Unexpected scheduling in immediate contract test")
-    finally:
-        coroutine.close()
+    return asyncio.run(coroutine)
 
 
 def counts(approved=0):
@@ -610,8 +603,8 @@ def test_late_completion_cannot_replace_new_operation(state):
         result = await state.provider(**kwargs)
         old = str(kwargs["operation_id"])
         state.operations[old]["expires_at"] = "2000-01-01T00:00:00+00:00"
-        immediate(state.service().repo.recover_stale_operations(state.sid))
-        immediate(state.service().repo.reserve_regeneration(state.sid, state.qid, UUID(newer)))
+        await state.service().repo.recover_stale_operations(state.sid)
+        await state.service().repo.reserve_regeneration(state.sid, state.qid, UUID(newer))
         return result
 
     key = str(uuid4())

@@ -7,8 +7,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
-from supabase import Client
 from starlette.concurrency import run_in_threadpool
+from supabase import Client
 
 from app.api.dependencies import assert_ownership, get_current_user, get_service_db, get_user_db
 from app.models.schemas import ConfirmSourceResponse, CurrentUser, ReviewDomainException

@@ -21,8 +21,8 @@ from pydantic import (
     StrictStr,
     model_validator,
 )
-from supabase import Client
 from starlette.concurrency import run_in_threadpool
+from supabase import Client
 
 from app.models.schemas import ReviewDomainException, SourceQuestion
 from app.services.ai.gateway import RequestContext
