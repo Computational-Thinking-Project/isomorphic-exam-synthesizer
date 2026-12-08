@@ -3439,11 +3439,11 @@ test('F02 allows editing reasons and uses a new key after a pre-reservation fail
     await act(async () => harness.container.querySelector('[data-review-regenerate]').click());
     const fieldset = harness.container.querySelector('fieldset');
     assert.equal(fieldset.getAttribute('disabled'), null);
-    const [, noCorrectAnswer] = fieldset.querySelectorAll('input');
-    await act(async () => noCorrectAnswer.click());
+    const [, multipleCorrectAnswers] = fieldset.querySelectorAll('input');
+    await act(async () => multipleCorrectAnswers.click());
     await confirmInspection(harness);
 
-    assert.deepEqual(calls[1].reasons, ['NO_CORRECT_ANSWER']);
+    assert.deepEqual(calls[1].reasons, ['MULTIPLE_CORRECT_ANSWERS']);
     assert.notEqual(calls[1].key, calls[0].key);
   } finally { await harness.unmount(); }
 });
@@ -3483,12 +3483,12 @@ test('F05 keeps the original binding after a timeout and a pre-reservation retry
     await openRegenerate();
     const editableFieldset = harness.container.querySelector('fieldset');
     assert.equal(editableFieldset.getAttribute('disabled'), null);
-    const [incorrectAnswer, noCorrectAnswer] = editableFieldset.querySelectorAll('input');
+    const [incorrectAnswer, multipleCorrectAnswers] = editableFieldset.querySelectorAll('input');
     await act(async () => incorrectAnswer.click());
-    await act(async () => noCorrectAnswer.click());
+    await act(async () => multipleCorrectAnswers.click());
     await confirmInspection(harness);
     assert.notEqual(calls[3].key, calls[0].key);
-    assert.deepEqual(calls[3].reasons, ['NO_CORRECT_ANSWER']);
+    assert.deepEqual(calls[3].reasons, ['MULTIPLE_CORRECT_ANSWERS']);
   } finally { await harness.unmount(); }
 });
 
@@ -3970,6 +3970,37 @@ test('S06 inline accept auto-advances across all codes per question (101 -> 102 
     const finalizeBtn = harness.container.querySelector('[data-review-finalize]');
     assert.equal(finalizeBtn.getAttribute('disabled'), null);
     assert.equal(document.activeElement, finalizeBtn);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S06 inspection dialog sets data-dialog-mode for inspect vs confirm and renders Paper Atelier reason cards', async () => {
+  const data = comparisonSession('dialog-paper-atelier-ui');
+  const harness = renderStage3Page(data.id, { loadSession: async () => data });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    const dialog = harness.container.querySelector('[role="dialog"]');
+    assert.equal(dialog.getAttribute('data-dialog-mode'), 'inspect');
+    assert.ok(dialog.querySelector('.stage3-answer-pill')?.textContent.includes('Đáp án đúng: C'));
+    assert.equal(dialog.querySelectorAll('.stage3-inspection-card').length, 2);
+
+    await act(async () => dialog.querySelector('[data-review-regenerate]').click());
+    assert.equal(dialog.getAttribute('data-dialog-mode'), 'confirm');
+    assert.ok(dialog.querySelector('.stage3-confirm-scope'));
+    const grid = dialog.querySelector('.stage3-reason-grid');
+    assert.ok(grid);
+    const options = Array.from(grid.querySelectorAll('.stage3-reason-option'));
+    assert.equal(options.length, 6);
+    assert.equal(options[0].getAttribute('data-checked'), 'false');
+
+    await act(async () => options[0].querySelector('input').click());
+    assert.equal(options[0].getAttribute('data-checked'), 'true');
+    assert.match(dialog.querySelector('.stage3-reason-hint').textContent, /đã chọn 1/);
+
+    await act(async () => Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Hủy tạo lại').click());
+    assert.equal(dialog.getAttribute('data-dialog-mode'), 'inspect');
   } finally {
     await harness.unmount();
   }
