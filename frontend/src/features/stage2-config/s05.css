@@ -182,7 +182,7 @@
   font-weight: 500;
   line-height: 24px;
   color: var(--text-secondary);
-  cursor: pointer;
+  cursor: default;
   text-align: left;
   transition: color 160ms ease;
 }
@@ -217,12 +217,12 @@
 .s05-status-row { animation: s05-row-enter 240ms cubic-bezier(.22,1,.36,1) both; }
 .s05-status-row[data-status-phase='settled'] { animation: s05-row-exit 420ms cubic-bezier(.4,0,.2,1) forwards; }
 .s05-screen[data-s05-leaving='true'] { animation: s05-leave 220ms cubic-bezier(.22,1,.36,1) both; pointer-events: none; }
-.s05-details-link { position: absolute; right: 72px; bottom: 56px; height: 44px; background: transparent; border: 0; color: #48443b; font-size: 14px; cursor: pointer; }
+.s05-details-link { position: absolute; right: 72px; bottom: 56px; height: 44px; background: transparent; border: 0; color: #48443b; font-size: 14px; cursor: default; }
 .s05-notices { width: min(680px,100%); max-height: max(64px, calc(100dvh - 650px)); overflow: auto; font-size: 13px; line-height: 1.6; text-align: center; }
 .s05-notices:empty { display: none; }
 .s05-notices p { margin: 4px 0; }
 .s05-notices ul { text-align: left; }
-.s05-notices button, .s05-details button { border: 1px solid #cbbba4; border-radius: 20px; padding: 8px 16px; margin: 6px; background: #fbf7ee; color: #48443b; cursor: pointer; font: inherit; }
+.s05-notices button, .s05-details button { border: 1px solid #cbbba4; border-radius: 20px; padding: 8px 16px; margin: 6px; background: #fbf7ee; color: #48443b; cursor: default; font: inherit; }
 .s05-notices .s05-review-button { background: #304c9d; color: white; }
 .s05-screen button:focus-visible, .s05-details button:focus-visible, .s05-details-reader:focus-visible { outline: 2px solid #304c9d; outline-offset: 3px; }
 .s05-screen button:disabled { opacity: .55; cursor: default; }

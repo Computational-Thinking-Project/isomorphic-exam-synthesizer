@@ -328,7 +328,7 @@ function SessionEntry({ sessionId, accountKey }) {
                   value={detail.grade}
                   disabled={savingMeta}
                   onChange={(event) => void saveMetaUpdate({ grade: Number(event.target.value) })}
-                  className="rounded-lg border border-[#1d1813]/15 bg-[#fbf7ee] px-2 py-0.5 text-[12px] font-semibold text-[#1d1813] cursor-pointer"
+                  className="rounded-lg border border-[#1d1813]/15 bg-[#fbf7ee] px-2 py-0.5 text-[12px] font-semibold text-[#1d1813] cursor-default"
                 >
                   {GRADES.map((g) => (
                     <option key={g} value={g}>{`Khối ${g}`}</option>

@@ -215,7 +215,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   <div role="group" aria-label="Cách nhập nguồn" className="flex items-end gap-6">
                     <button
                       type="button"
-                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-pointer disabled:opacity-50"
+                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-default disabled:opacity-50"
                       aria-pressed={state.mode === 'file'}
                       disabled={inputDisabled}
                       onClick={() => controller.setMode('file')}
@@ -231,7 +231,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
                     <button
                       type="button"
-                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-pointer disabled:opacity-50"
+                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-default disabled:opacity-50"
                       aria-pressed={state.mode === 'text'}
                       disabled={inputDisabled}
                       onClick={() => {
@@ -283,7 +283,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       className="source-scrollbar max-h-[24vh] min-h-[120px] w-full resize-none rounded-[12px] border border-[#1d1813]/15 bg-[#fbf7ee] p-3.5 text-[14px] leading-[1.55] text-[#1d1813] outline-none focus:border-[#aa6627]"
                     />
                     <details className="rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee]/80 px-3 py-2 text-xs text-[#6f685b]">
-                      <summary className="cursor-pointer font-semibold text-[#48443b] select-none">
+                      <summary className="cursor-default font-semibold text-[#48443b] select-none">
                         Gợi ý định dạng đề nguồn chuẩn
                       </summary>
                       <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-[#1d1813]/10 bg-[#f7f3e8] p-2.5 font-mono text-[11px] leading-relaxed text-[#1d1813]">
@@ -341,7 +341,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     type="file"
                     accept=".docx,.tex,.md,.pdf"
                     disabled={inputDisabled}
-                    className="w-full min-w-0 bg-transparent p-0 text-xs text-[#6f685b] file:mr-2.5 file:min-h-9 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:bg-[#efe8d9] file:text-xs file:font-semibold file:text-[#1d1813] hover:file:bg-[#e5dccb] cursor-pointer"
+                    className="w-full min-w-0 bg-transparent p-0 text-xs text-[#6f685b] file:mr-2.5 file:min-h-9 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:bg-[#efe8d9] file:text-xs file:font-semibold file:text-[#1d1813] hover:file:bg-[#e5dccb] cursor-default"
                     aria-describedby={`${inputId}-file-help${state.error ? ` ${inputId}-error` : ''}`}
                     aria-invalid={state.cause?.code === 'ERR_INGEST_INPUT'}
                     onChange={(event) => {

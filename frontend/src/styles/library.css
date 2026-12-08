@@ -5,7 +5,7 @@
 .library-paper-anchor { width: 100%; aspect-ratio: 16 / 9; min-height: 220px; max-height: 36vh; }
 .library-route { position: relative; width: 100%; min-height: 0; color: #1d1813; font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif; }
 .library-route button, .library-route input, .library-route a { font: inherit; }
-.library-route button { cursor: pointer; }
+.library-route button { cursor: default; }
 .library-route button:disabled { opacity: .45; cursor: default; }
 .library-route :is(button,a,input):focus-visible { outline: 2px solid #304c9d; outline-offset: 4px; }
 .library-route #library-heading:focus { outline: none; }
@@ -143,7 +143,7 @@
 .library-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .library-title-row > h2 { min-width: 0; max-width: calc(100% - 36px); }
 .library-rename-slot { display: block; width: 100%; border: 0; padding: 0; margin: 0; min-width: 0; }
-.library-rename-trigger { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #6f685b; cursor: pointer; flex-shrink: 0; transition: background-color 140ms ease, color 140ms ease; }
+.library-rename-trigger { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #6f685b; cursor: default; flex-shrink: 0; transition: background-color 140ms ease, color 140ms ease; }
 .library-rename-trigger:hover:not(:disabled) { background: #efe8d9; color: #304c9d; }
 .library-rename-trigger:focus-visible { outline: 2px solid #304c9d; outline-offset: 2px; }
 .library-rename-trigger:disabled { opacity: .5; cursor: not-allowed; }
@@ -365,7 +365,7 @@
   perspective: 420px;
   transform-style: preserve-3d;
   pointer-events: auto;
-  cursor: pointer;
+  cursor: default;
   z-index: 1;
 }
 .lbs-binder-slot--leaned {
@@ -531,11 +531,11 @@
 .library-draft-name-row { display: flex; align-items: center; gap: 6px; width: 100%; }
 .library-draft-name input { flex: 1; min-width: 0; height: 34px; border: 1px solid rgba(170, 102, 39, .45); padding: 4px 10px; border-radius: 10px; background: #fbf7ee; font-size: 16px; font-weight: 600; color: #1d1813; outline: none; }
 .library-draft-name input:focus { border-color: #304c9d; }
-.library-draft-save { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: #304c9d; color: #fbf7ee; cursor: pointer; }
+.library-draft-save { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: #304c9d; color: #fbf7ee; cursor: default; }
 .library-draft-save:hover:not(:disabled) { background: #263f86; }
-.library-draft-cancel { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: #efe8d9; color: #48443b; cursor: pointer; }
+.library-draft-cancel { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 10px; background: #efe8d9; color: #48443b; cursor: default; }
 .library-draft-cancel:hover:not(:disabled) { background: #e5dccb; }
-.library-draft-reread { height: 34px; padding: 0 12px; border: 1px solid #a99c88; border-radius: 10px; background: #fbf7ee; color: #1d1813; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.library-draft-reread { height: 34px; padding: 0 12px; border: 1px solid #a99c88; border-radius: 10px; background: #fbf7ee; color: #1d1813; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: default; }
 .library-draft-error { margin: 0; font-size: 12px; color: #a12c24; overflow-wrap: anywhere; }
 .library-draft-name :is(input,button):disabled { opacity: .55; cursor: not-allowed; }
 .library-draft-name :is(input,button):focus-visible { outline: 2px solid #304c9d; outline-offset: 2px; }

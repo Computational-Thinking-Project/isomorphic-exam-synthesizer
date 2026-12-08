@@ -120,7 +120,7 @@ function ConcentricOverviewVisual({
               <g
                 key={spec.key}
                 transform="rotate(-90 110 110)"
-                className={total > 0 ? 'cursor-pointer outline-none' : 'outline-none'}
+                className={total > 0 ? 'cursor-default outline-none' : 'outline-none'}
                 tabIndex={total > 0 ? 0 : -1}
                 onMouseEnter={total > 0 ? () => onHoverRing(spec.key) : undefined}
                 onMouseLeave={total > 0 ? () => onHoverRing(null) : undefined}
@@ -306,7 +306,7 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
                     : undefined
                 }
                 className={`rounded-xl px-3 py-3 transition-colors duration-100 ${
-                  total > 0 ? 'cursor-pointer' : 'cursor-default'
+                  total > 0 ? 'cursor-default' : 'cursor-default'
                 } ${
                   isSelected
                     ? 'bg-white/15 ring-1 ring-[#e6ad5c]/45'
@@ -737,7 +737,7 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
                         fill="none"
                         stroke={slice.meta.hex}
                         strokeWidth={42}
-                        className="ws-donut-slice cursor-pointer outline-none"
+                        className="ws-donut-slice cursor-default outline-none"
                         style={{ opacity: isDimmed ? 0.34 : 1 }}
                         tabIndex={0}
                         onMouseEnter={() => setHoveredKey(slice.key)}
@@ -758,7 +758,7 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
                       fill={slice.meta.hex}
                       stroke="#fbf7ee"
                       strokeWidth={isActive ? 2.5 : 0}
-                      className="ws-donut-slice cursor-pointer outline-none"
+                      className="ws-donut-slice cursor-default outline-none"
                       style={{ opacity: isDimmed ? 0.34 : 1 }}
                       tabIndex={0}
                       onMouseEnter={() => setHoveredKey(slice.key)}

@@ -360,7 +360,7 @@
   perspective: 520px;
   transform-style: preserve-3d;
   pointer-events: auto;
-  cursor: pointer;
+  cursor: default;
 }
 
 .source-paper-layer[data-source-transitioning='true'] .sit-folder-slot {

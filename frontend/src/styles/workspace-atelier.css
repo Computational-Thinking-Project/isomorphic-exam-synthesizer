@@ -629,7 +629,7 @@
   border: 1.5px solid var(--ws-seam);
   background: var(--ws-paper);
   padding: 1rem;
-  cursor: pointer;
+  cursor: default;
   transition:
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 180ms ease,
@@ -791,7 +791,7 @@
   background: var(--ws-paper);
   padding: 1rem 1.05rem;
   text-align: left;
-  cursor: pointer;
+  cursor: default;
   transition:
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 180ms ease,
