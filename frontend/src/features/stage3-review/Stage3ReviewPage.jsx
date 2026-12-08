@@ -853,21 +853,21 @@ export default function Stage3ReviewPage({
         <div
           role="status"
           data-testid="stage3-banner-locked"
-          className="rounded-2xl border border-approved-border bg-approved-bg p-8 text-center shadow-paper"
+          className="rounded-2xl border border-[#2f6b4f]/30 bg-[#eaf5ed] p-8 text-center shadow-[0_14px_34px_rgba(61,41,26,0.07)]"
         >
-          <Lock className="mx-auto h-12 w-12 text-approved-ink" />
-          <h2 className="mt-4 text-xl font-bold text-strong">
+          <Lock className="mx-auto h-12 w-12 text-[#255c3b]" />
+          <h2 className="mt-4 text-xl font-bold text-[#1d1813]">
             Đề thi đã được phê duyệt và khóa nội dung vĩnh viễn
           </h2>
           {lockedDetail.title && (
-            <p className="mt-2 text-sm font-medium text-approved-ink">{lockedDetail.title}</p>
+            <p className="mt-2 text-sm font-medium text-[#255c3b]">{lockedDetail.title}</p>
           )}
-          <p className="mt-2 text-sm text-ink">
+          <p className="mt-2 text-sm text-[#5b5145]">
             Lượt tạo đề đã được phê duyệt. Mọi thao tác duyệt hoặc tạo lại biến thể đã được khóa; bạn có thể chuyển sang màn hình Xuất đề để tải gói đề thi.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button type="button" data-testid="stage3-btn-goto-export" onClick={() => navigate(exportPath(sessionId))}
-              className="rounded-xl bg-highlight px-5 py-2.5 text-sm font-semibold text-white">
+              className="rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] hover:bg-[#243a7a] transition-colors">
               Đi đến xuất đề
             </button>
 
@@ -875,14 +875,14 @@ export default function Stage3ReviewPage({
               type="button"
               data-testid="stage3-btn-goto-preview"
               onClick={() => navigate(stage3PreviewPath(sessionId))}
-              className="inline-flex items-center gap-2 rounded-xl border border-approved-border px-4 py-2 text-xs font-medium text-approved-ink hover:bg-approved-bg"
+              className="inline-flex items-center gap-2 rounded-full border border-[#2f6b4f]/35 bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#255c3b] hover:bg-[#dfeee4] transition-colors"
             >
               Xem lại bản rà soát (chỉ đọc)
             </button>
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
+              className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Về Tổng quan
@@ -899,18 +899,18 @@ export default function Stage3ReviewPage({
         <div className="mx-auto max-w-xl">
           <div
             role="alert"
-            className="rounded-2xl border border-danger-border bg-danger-soft p-6 text-center shadow-paper"
+            className="rounded-2xl border border-[#a32b32]/25 bg-[#fff1f2] p-6 text-center shadow-[0_14px_34px_rgba(61,41,26,0.07)]"
           >
-            <AlertCircle className="mx-auto h-10 w-10 text-danger" />
-            <h2 className="mt-3 text-lg font-bold text-strong">Không thể tải đề thi</h2>
-            <p className="mt-1 text-sm text-danger">{error}</p>
-            <div className="mt-6 flex justify-center gap-3">
+            <AlertCircle className="mx-auto h-10 w-10 text-[#a32b32]" />
+            <h2 className="mt-3 text-lg font-bold text-[#1d1813]">Không thể tải đề thi</h2>
+            <p className="mt-1 text-sm text-[#a32b32]">{error}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               {isShuffle409 ? (
                 <button
                   type="button"
                   data-testid="stage3-btn-goto-preview-409"
                   onClick={() => navigate(stage3PreviewPath(sessionId))}
-                  className="inline-flex items-center gap-2 rounded-xl bg-highlight px-4 py-2 text-xs font-semibold text-white hover:bg-highlight shadow-sm"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#304c9d] px-4 py-2 text-xs font-semibold text-[#fbf7ee] hover:bg-[#243a7a] shadow-sm transition-colors"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   Chuyển tới Xem trước & Phê duyệt
@@ -919,7 +919,7 @@ export default function Stage3ReviewPage({
                 <button
                   type="button"
                   onClick={loadData}
-                  className="inline-flex items-center gap-2 rounded-xl bg-rail px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
+                  className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Thử lại
@@ -930,7 +930,7 @@ export default function Stage3ReviewPage({
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
+                className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Về Tổng quan
@@ -944,14 +944,14 @@ export default function Stage3ReviewPage({
 
   const isAllApproved = !isFinalizeDisabled;
   const headerBadge = isFinalLocked
-    ? { label: 'Đã phê duyệt & Khóa đề', className: 'border-approved-border bg-approved-bg text-approved-ink' }
+    ? { label: 'Đã phê duyệt & Khóa đề', className: 'border-[#2f6b4f]/30 bg-[#eaf5ed] text-[#255c3b]' }
     : isReviewReadOnly
-    ? { label: 'Chỉ xem', className: 'border-line bg-rail text-ink' }
+    ? { label: 'Chỉ xem', className: 'border-[rgba(140,88,40,0.25)] bg-[#efe8d9] text-[#3d291a]' }
     : isPartial
-    ? { label: 'Thiếu câu hỏi', className: 'border-accent-border bg-accent-soft text-accent-ink' }
+    ? { label: 'Thiếu câu hỏi', className: 'border-[#9a5b13]/25 bg-[#fdf5e6] text-[#9a5b13]' }
     : isAllApproved
-    ? { label: 'Đủ điều kiện xem trước', className: 'border-approved-border bg-approved-bg text-approved-ink' }
-    : { label: 'Đang duyệt', className: 'border-support-line bg-support-bg text-highlight' };
+    ? { label: 'Đủ điều kiện xem trước', className: 'border-[#2f6b4f]/30 bg-[#eaf5ed] text-[#255c3b]' }
+    : { label: 'Đang duyệt', className: 'border-[#304c9d]/25 bg-[#eef2fb] text-[#304c9d]' };
 
   const currentCandidateId = currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id;
   const currentBusy = Boolean(currentCandidateId && pendingActions.has(currentCandidateId)) || currentVariant?.status === 'regenerating';
@@ -962,7 +962,7 @@ export default function Stage3ReviewPage({
           aria-expanded={Boolean(inspectionOpen)}
           aria-controls={currentVariant ? `solution-${activeVersionTab}-${currentQuestionNo}` : undefined}
           onClick={() => inspectionOpen ? setInspection(null) : handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab)}
-          className="inline-flex items-center gap-2 rounded-lg border border-accent-border bg-accent px-4 py-2 text-sm font-semibold text-strong hover:opacity-90 disabled:opacity-50">
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#304c9d] hover:opacity-85 disabled:opacity-50">
           <Eye className="h-4 w-4" aria-hidden="true" />
           {inspectionOpen ? 'Đóng đối chiếu' : 'Kiểm tra đáp án'}
           <span className="sr-only"> (Xem lời giải)</span>
@@ -1011,15 +1011,15 @@ export default function Stage3ReviewPage({
         <div
           role="status"
           data-testid="stage3-banner-locked"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-approved-border bg-approved-bg p-4 text-approved-ink"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#2f6b4f]/30 bg-[#eaf5ed] p-4 text-[#255c3b]"
         >
           <div className="flex items-center gap-3">
-            <Lock className="h-5 w-5 shrink-0 text-approved-ink" />
+            <Lock className="h-5 w-5 shrink-0 text-[#255c3b]" />
             <div>
-              <h3 className="text-sm font-semibold text-strong">
+              <h3 className="text-sm font-semibold text-[#1d1813]">
                 Đề thi đã được phê duyệt và khóa nội dung vĩnh viễn
               </h3>
-              <p className="text-xs text-approved-ink">
+              <p className="text-xs text-[#255c3b]">
                 Mọi thao tác duyệt hoặc tạo lại biến thể đã bị khóa ở chế độ chỉ xem.
               </p>
             </div>
@@ -1033,15 +1033,15 @@ export default function Stage3ReviewPage({
       {isPartial && (
         <div
           role="alert"
-          className="stage3-session-notice rounded-xl border border-accent-border bg-accent-soft text-accent-ink"
+          className="stage3-session-notice rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] text-[#9a5b13]"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-accent-ink" />
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[#9a5b13]" />
             <div>
-              <h3 className="text-base font-bold text-strong">
+              <h3 className="text-base font-bold text-[#1d1813]">
                 Đề thi còn thiếu câu hỏi
               </h3>
-              <p className="mt-1 text-xs text-accent-ink leading-relaxed">
+              <p className="mt-1 text-xs text-[#9a5b13] leading-relaxed">
                 Một số câu hỏi chưa được tạo thành công. Bạn có thể duyệt các câu đã có
                 và sinh bù các câu còn thiếu trước khi xem trước toàn bộ đề.
               </p>
@@ -1052,12 +1052,12 @@ export default function Stage3ReviewPage({
 
       {/* Thông báo khi backend chưa nạp dữ liệu chi tiết câu hỏi */}
       {!hasLoadedAnyVariants && (
-        <div className="stage3-session-notice rounded-xl border border-line bg-surface text-center text-ink">
-          <Info className="mx-auto h-8 w-8 text-highlight" />
-          <h3 className="mt-3 text-base font-semibold text-strong">
+        <div className="stage3-session-notice rounded-xl border border-[#dfd5c4] bg-[#fbf7ee] text-center text-[#332920]">
+          <Info className="mx-auto h-8 w-8 text-[#304c9d]" />
+          <h3 className="mt-3 text-base font-semibold text-[#1d1813]">
             Đang tải nội dung các mã đề
           </h3>
-          <p className="mt-1 text-xs text-muted max-w-md mx-auto">
+          <p className="mt-1 text-xs text-[#71695e] max-w-md mx-auto">
             {isPartial
               ? 'Đang tải các câu đã tạo. Vui lòng chờ trước khi sinh bù câu còn thiếu.'
               : 'Các mã đề đã được tạo. Đang tải nội dung từng câu hỏi.'}
@@ -1188,60 +1188,60 @@ export default function Stage3ReviewPage({
               style={{scrollMarginTop: 24}} id={`review-${activeVersionTab}-${qNo}`}
               className="stage3-variant-card"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dfd5c4] pb-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-support-bg text-xs font-bold text-highlight border border-support-line">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#eef2fb] text-xs font-bold text-[#304c9d] border border-[#304c9d]/25">
                     {qNo}
                   </span>
-                  <span className="text-xs font-semibold text-strong">
+                  <span className="text-xs font-semibold text-[#1d1813]">
                     Câu {qNo} ({versionLabel(session, activeVersionTab)})
                   </span>
 
                   {/* Badge trạng thái duyệt */}
                   {isCardBusy ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-[11px] font-medium text-highlight">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 text-[11px] font-medium text-[#304c9d]">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       {busyAction === 'reject' || variant.status === 'regenerating' ? 'Đang tạo lại' : busyAction === 'revert' ? 'Đang khôi phục' : 'Đang duyệt'}
                     </span>
                   ) : isApproved ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-approved-border bg-approved-bg px-2.5 py-0.5 text-[11px] font-medium text-approved-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#2f6b4f]/30 bg-[#eaf5ed] px-2.5 py-0.5 text-[11px] font-medium text-[#255c3b]">
                       <CheckCircle className="h-3 w-3" />
                       Đã duyệt
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-rail px-2.5 py-0.5 text-[11px] font-medium text-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[rgba(140,88,40,0.22)] bg-[#efe8d9] px-2.5 py-0.5 text-[11px] font-medium text-[#332920]">
                       Chưa duyệt
                     </span>
                   )}
 
                   {/* Provenance badges */}
                   {variant.origin === 'original_clone' && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-[11px] font-medium text-highlight">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 text-[11px] font-medium text-[#304c9d]">
                       <Info className="h-3 w-3" />
                       Giữ nguyên từ đề gốc
                     </span>
                   )}
                   {(variant.is_reverted || variant.origin === 'reverted') && !isApproved && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-accent-border bg-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-accent-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#9a5b13]/25 bg-[#fdf5e6] px-2.5 py-0.5 text-[11px] font-medium text-[#9a5b13]">
                       <RotateCcw className="h-3 w-3" />
                       Đã khôi phục đề gốc — cần duyệt lại
                     </span>
                   )}
                   {(variant.is_reverted || variant.origin === 'reverted') && isApproved && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-[11px] font-medium text-highlight">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 text-[11px] font-medium text-[#304c9d]">
                       <RotateCcw className="h-3 w-3" />
                       Đã khôi phục từ đề gốc
                     </span>
                   )}
                   {variant.origin === 'unknown' && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-rail px-2.5 py-0.5 text-[11px] font-medium text-muted">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[rgba(140,88,40,0.22)] bg-[#efe8d9] px-2.5 py-0.5 text-[11px] font-medium text-[#71695e]">
                       Chưa xác định nguồn tạo câu
                     </span>
                   )}
 
                   {/* Badge phản ánh chất lượng thẩm định nếu chưa duyệt */}
                   {!isApproved && hasWarning && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-accent-border bg-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-accent-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#9a5b13]/25 bg-[#fdf5e6] px-2.5 py-0.5 text-[11px] font-medium text-[#9a5b13]">
                       <AlertTriangle className="h-3 w-3" />
                       Cần thẩm định (Có cảnh báo)
                     </span>
@@ -1253,8 +1253,8 @@ export default function Stage3ReviewPage({
 
               {/* Badge Fallback */}
               {isFallback && variant.origin !== 'original_clone' && (
-                <div className="mt-3 rounded-xl border border-accent-border bg-accent-soft p-2.5 text-xs text-accent-ink flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-accent-ink" />
+                <div className="mt-3 rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-2.5 text-xs text-[#9a5b13] flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#9a5b13]" />
                   <span className="font-semibold">
                     Không tạo được biến thể hợp lệ; đã dùng đề gốc đã xác nhận
                   </span>
@@ -1264,8 +1264,8 @@ export default function Stage3ReviewPage({
 
               {/* Thông báo chi tiết cảnh báo nếu có và không phải fallback */}
               {!isFallback && hasWarning && (
-                <div className="mt-3 rounded-xl border border-accent-border bg-accent-soft p-2.5 text-xs text-accent-ink flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-accent-ink mt-0.5" />
+                <div className="mt-3 rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-2.5 text-xs text-[#9a5b13] flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#9a5b13] mt-0.5" />
                   <span>{warningMsg}</span>
                 </div>
               )}
@@ -1299,27 +1299,27 @@ export default function Stage3ReviewPage({
       <footer className="stage3-footer" data-review-chrome="bottom">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-highlight">
+            <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.22)] px-3 py-2 text-sm text-[#48443b]">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />Tổng quan
             </Link>
             <span className="stage3-review-progress">
               <span aria-hidden="true"
                 className={`flex h-2.5 w-2.5 rounded-full ${
                   approvedCount === totalExpectedSlots && totalExpectedSlots > 0
-                    ? 'bg-approved-ink'
-                    : 'bg-accent'
+                    ? 'bg-[#255c3b]'
+                    : 'bg-[#304c9d]'
                 }`}
               />
-              <span className="text-sm font-medium text-ink">
+              <span className="text-sm font-medium text-[#332920]">
                 Đã duyệt{' '}
-                <strong className="font-bold text-strong">
+                <strong className="font-bold text-[#1d1813]">
                   {approvedCount}/{totalExpectedSlots}
                 </strong>{' '}
                 câu
               </span>
             </span>
             {generationFocus && (
-              <span className="text-sm font-medium text-ink">
+              <span className="text-sm font-medium text-[#332920]">
                 Đã sinh <strong>{session.progress?.current_slots ?? totalLoadedVariants}/{totalExpectedSlots}</strong> biến thể
               </span>
             )}
@@ -1331,7 +1331,7 @@ export default function Stage3ReviewPage({
                 type="button"
                 disabled={isRetryingAll}
                 onClick={handleRetryAllMissing}
-                className="inline-flex items-center gap-2 rounded-xl border border-accent-border bg-accent-soft px-4 py-2.5 text-xs font-semibold text-accent-ink hover:bg-accent hover:text-strong transition-all disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-full border border-[#9a5b13]/25 bg-[#fdf5e6] px-4 py-2.5 text-xs font-semibold text-[#9a5b13] hover:bg-[#f5e7cb] transition-all disabled:opacity-50"
               >
                 {isRetryingAll ? (
                   <>
@@ -1348,7 +1348,7 @@ export default function Stage3ReviewPage({
               </button>
             )}
             {isFinalizeDisabled && (
-              <p className="text-xs sm:text-sm text-muted" role="status">
+              <p className="text-xs sm:text-sm text-[#71695e]" role="status">
                 {reviewSyncRequired ? 'Cần đọc lại trạng thái review.' : isReviewReadOnly ? 'Phiên đang chỉ xem hoặc đã khóa.' : totalExpectedSlots === 0 ? 'Chưa có đủ dữ liệu câu hỏi.' : isPartial ? 'Cần sinh đủ câu và duyệt tất cả câu hỏi.' : approvedCount === totalExpectedSlots ? 'Đang chờ phiên sẵn sàng xem trước.' : `Còn ${Math.max(0, totalExpectedSlots - approvedCount)} câu chưa duyệt.`}
               </p>
             )}
@@ -1357,7 +1357,7 @@ export default function Stage3ReviewPage({
               data-review-finalize={true}
               disabled={isFinalizeDisabled}
               onClick={() => navigate(stage3PreviewPath(sessionId))}
-              className="inline-flex items-center gap-2 rounded-lg border border-accent-border bg-accent px-6 py-2.5 text-sm font-semibold text-strong hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full border border-[#304c9d] bg-[#304c9d] px-6 py-2.5 text-sm font-semibold text-[#fbf7ee] hover:bg-[#243a7a] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Rà bộ đề
               <ArrowRight className="h-4 w-4" />
