@@ -293,21 +293,6 @@ function AnswerBubbleColumn({ startQ, endQ, questionCount }) {
   );
 }
 
-function PreviewUnavailable({ missingLabel }) {
-  return (
-    <div
-      data-testid="preview-unavailable"
-      role="status"
-      className="mx-auto w-full max-w-[700px] rounded-xl border border-dashed border-line bg-surface p-6 text-center text-xs text-muted space-y-1.5"
-    >
-      <p className="font-semibold text-strong">Chưa đủ dữ liệu snapshot để dựng bản xem trước</p>
-      <p>
-        Thiếu thông tin {missingLabel} từ phiên đã phê duyệt. Giao diện không tự suy đoán mã đề hay số câu mặc định.
-      </p>
-    </div>
-  );
-}
-
 /**
  * Preview of standalone ext03-omr-a4-v2 sheet (omr_sheet.pdf).
  */
@@ -316,7 +301,7 @@ export function OmrSheetPreview({ detail }) {
   const title = nonEmptyText(detail?.title) || 'Phiếu trả lời trắc nghiệm';
 
   if (questionCount === null) {
-    return <PreviewUnavailable missingLabel="số câu hỏi" />;
+    return null;
   }
 
   return (
@@ -386,12 +371,7 @@ export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
   const questionCount = resolveQuestionCount(detail);
 
   if (repCode === null || questionCount === null) {
-    const missingLabel = repCode === null && questionCount === null
-      ? 'mã đề công khai và số câu hỏi'
-      : repCode === null
-        ? 'mã đề công khai'
-        : 'số câu hỏi';
-    return <PreviewUnavailable missingLabel={missingLabel} />;
+    return null;
   }
 
   const visibleFields = config?.visible_fields || [];

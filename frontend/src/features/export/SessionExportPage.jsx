@@ -271,6 +271,9 @@ function SessionExportView({
   const tierCount = questionCount ? Math.ceil(questionCount / 10) : null;
   const versionCodes = resolveVersionCodes(state.detail);
   const repCode = selectRepresentativeCode(state.detail);
+  const canRenderExamPreview = repCode !== null && questionCount !== null;
+  const canRenderOmrPreview = questionCount !== null;
+  const showPdfPreviewSection = canRenderExamPreview || (isOmrMode && omrPreviewTab === 'sheet' && canRenderOmrPreview);
 
   const hasBuiltPackage = state.phase === 'ready_to_download';
   const hasEffectiveConfig = Boolean(state.effectiveConfig);
@@ -474,66 +477,40 @@ function SessionExportView({
 
             {showExportWorkspace && (
               <>
-                {/* 2. Purpose Switcher: In đề kiểm tra vs In đề và chấm tự động (OMR) */}
+                {/* 2. Supplementary OMR Sheet Checkbox: Giấy làm bài kiểm tra */}
                 <div className="space-y-2.5">
                   <span className="block text-xs font-semibold text-muted uppercase tracking-wider">
-                    Mục đích xuất đề
+                    Tài liệu bổ sung khi in phát
                   </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <button
-                      type="button"
-                      data-testid="purpose-standard"
-                      onClick={() => handleSelectPurpose('standard')}
-                      className={`text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${!isOmrMode
-                          ? 'border-highlight bg-highlight/5 ring-1 ring-highlight text-strong'
-                          : 'border-line bg-canvas/50 text-ink hover:bg-rail'
-                        }`}
-                    >
-                      <div className="space-y-1.5 w-full">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-sm text-strong">In đề kiểm tra</span>
-                          <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${!isOmrMode ? 'border-highlight bg-highlight' : 'border-muted'
-                              }`}
-                          >
-                            {!isOmrMode && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-muted leading-relaxed">
-                          Phát đề cho học sinh làm trực tiếp và chấm thủ công. Trên đề có khung thông tin thí sinh và tùy chọn bảng ô điền A/B/C/D.
-                        </p>
+                  <label
+                    className={`rounded-xl border p-4 flex items-start gap-3 transition-all ${
+                      !omrExportEnabled || isBusy
+                        ? 'border-line bg-surface/40 text-muted opacity-65 cursor-not-allowed'
+                        : isOmrMode
+                          ? 'border-highlight bg-highlight/5 ring-1 ring-highlight text-strong cursor-pointer'
+                          : 'border-line bg-canvas/50 text-ink hover:bg-rail cursor-pointer'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      data-testid="toggle-omr-sheet"
+                      checked={isOmrMode}
+                      disabled={!omrExportEnabled || isBusy}
+                      onChange={(e) => handleSelectPurpose(e.target.checked ? 'omr' : 'standard')}
+                      className="mt-0.5 rounded border-line text-highlight focus:ring-highlight h-4 w-4 shrink-0 disabled:cursor-not-allowed"
+                    />
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-strong">Giấy làm bài kiểm tra</span>
+                        <span className="inline-flex items-center rounded-md border border-approved-border bg-approved-bg px-2 py-0.5 text-[10px] font-semibold text-approved-ink w-fit">
+                          {isOmrMode ? 'Đã kèm phiếu OMR (omr_sheet.pdf)' : 'Tùy chọn bổ sung (OMR)'}
+                        </span>
                       </div>
-                      <span className="inline-flex items-center rounded-md border border-approved-border bg-approved-bg px-2 py-0.5 text-[10px] font-semibold text-approved-ink w-fit">
-                        Sẵn sàng xuất PDF
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="purpose-omr"
-                      disabled={!omrExportEnabled}
-                      onClick={() => handleSelectPurpose('omr')}
-                      className={`text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition-all ${isOmrMode
-                          ? 'border-highlight bg-highlight/5 ring-1 ring-highlight text-strong'
-                          : 'border-line bg-canvas/50 text-ink hover:bg-rail'
-                        }`}
-                    >
-                      <div className="space-y-1.5 w-full">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-sm text-strong">In đề và chấm tự động (OMR)</span>
-                          <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${isOmrMode ? 'border-highlight bg-highlight' : 'border-muted'
-                              }`}
-                          >
-                            {isOmrMode && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-muted leading-relaxed">
-                          Tách riêng 1 tờ phiếu tô tròn A4 dùng chung để scan chấm trên web. Đề thi gọn hơn, không lặp khung thí sinh.
-                        </p>
-                      </div>
-                    </button>
-                  </div>
+                      <p className="text-[11px] text-muted leading-relaxed">
+                        Kèm thêm 1 tờ phiếu tô tròn A4 dùng chung (<code>omr_sheet.pdf</code>) để quét chấm tự động trên web. Khi bật, đề thi giữ gọn và không lặp khung thí sinh hay bảng ô điền.
+                      </p>
+                    </div>
+                  </label>
                 </div>
 
                 {/* 3. Collapsible Customization Panel (Collapsed by default) */}
@@ -765,74 +742,156 @@ function SessionExportView({
                   )}
                 </div>
 
-                {/* 4. Representative PDF Preview (code 101 or first public code, NO dropdown) */}
-                <div
-                  data-testid="export-pdf-preview"
-                  className="rounded-xl border border-line bg-canvas/60 p-4 sm:p-5 space-y-4"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-line pb-3">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-xs font-bold text-strong">
+                {/* 4. Representative PDF Preview (only shown when snapshot data is sufficient) */}
+                {showPdfPreviewSection && (
+                  <div
+                    data-testid="export-pdf-preview"
+                    className="rounded-xl border border-line bg-canvas/60 p-4 sm:p-5 space-y-4"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-line pb-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-xs font-bold text-strong">
+                            {isOmrMode && omrPreviewTab === 'sheet'
+                              ? 'Xem trước Phiếu tô OMR độc lập · omr_sheet.pdf'
+                              : repCode
+                                ? `Xem trước bản PDF đại diện · Mã đề ${repCode}`
+                                : 'Xem trước bản PDF đại diện'}
+                          </h3>
+                          {isDraftDirty && (
+                            <span
+                              data-testid="preview-draft-badge"
+                              className="inline-flex items-center rounded-full border border-accent-border bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-ink"
+                            >
+                              Đang xem cấu hình nháp mới
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-muted">
                           {isOmrMode && omrPreviewTab === 'sheet'
-                            ? 'Xem trước Phiếu tô OMR độc lập · omr_sheet.pdf'
-                            : repCode
-                              ? `Xem trước bản PDF đại diện · Mã đề ${repCode}`
-                              : 'Xem trước bản PDF đại diện'}
-                        </h3>
-                        {isDraftDirty && (
-                          <span
-                            data-testid="preview-draft-badge"
-                            className="inline-flex items-center rounded-full border border-accent-border bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-ink"
-                          >
-                            Đang xem cấu hình nháp mới
-                          </span>
-                        )}
+                            ? 'Một trang A4 riêng dùng chung cho mọi mã đề; thí sinh tự tô SBD và Mã đề.'
+                            : versionCodes.length > 0
+                              ? `Gói tải về gồm đầy đủ ${versionCodes.length} mã đã duyệt (${versionCodes.join(', ')}) theo cùng bố cục này.`
+                              : 'Bản xem trước bố cục đề thi — tệp PDF chính thức sẽ được tạo khi bấm tải gói đề.'}
+                        </p>
                       </div>
-                      <p className="text-[11px] text-muted">
-                        {isOmrMode && omrPreviewTab === 'sheet'
-                          ? 'Một trang A4 riêng dùng chung cho mọi mã đề; thí sinh tự tô SBD và Mã đề.'
-                          : versionCodes.length > 0
-                            ? `Gói tải về gồm đầy đủ ${versionCodes.length} mã đã duyệt (${versionCodes.join(', ')}) theo cùng bố cục này.`
-                            : 'Bản xem trước bố cục đề thi — tệp PDF chính thức sẽ được tạo khi bấm tải gói đề.'}
-                      </p>
+
+                      {isOmrMode && canRenderExamPreview && (
+                        <div className="inline-flex items-center rounded-lg border border-line bg-surface p-0.5 text-xs shrink-0 self-start">
+                          <button
+                            type="button"
+                            data-testid="omr-tab-exam"
+                            onClick={() => setOmrPreviewTab('exam')}
+                            className={`px-2.5 py-1 rounded-md font-medium transition-colors ${omrPreviewTab === 'exam' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                              }`}
+                          >
+                            {repCode ? `Đề thi (exam_${repCode}.pdf)` : 'Đề thi (PDF đại diện)'}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="omr-tab-sheet"
+                            onClick={() => setOmrPreviewTab('sheet')}
+                            className={`px-2.5 py-1 rounded-md font-medium transition-colors ${omrPreviewTab === 'sheet' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
+                              }`}
+                          >
+                            Phiếu tô OMR (omr_sheet.pdf)
+                          </button>
+                        </div>
+                      )}
                     </div>
 
-                    {isOmrMode && (
-                      <div className="inline-flex items-center rounded-lg border border-line bg-surface p-0.5 text-xs shrink-0 self-start">
-                        <button
-                          type="button"
-                          data-testid="omr-tab-exam"
-                          onClick={() => setOmrPreviewTab('exam')}
-                          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${omrPreviewTab === 'exam' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
-                            }`}
-                        >
-                          {repCode ? `Đề thi (exam_${repCode}.pdf)` : 'Đề thi (PDF đại diện)'}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="omr-tab-sheet"
-                          onClick={() => setOmrPreviewTab('sheet')}
-                          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${omrPreviewTab === 'sheet' ? 'bg-highlight text-white' : 'text-muted hover:text-strong'
-                            }`}
-                        >
-                          Phiếu tô OMR (omr_sheet.pdf)
-                        </button>
-                      </div>
-                    )}
+                    <div className="overflow-x-auto pb-1">
+                      {isOmrMode && omrPreviewTab === 'sheet' ? (
+                        <OmrSheetPreview detail={state.detail} />
+                      ) : (
+                        <ExamPdfPreview
+                          detail={state.detail}
+                          config={configuredExportEnabled ? selectedConfig : DEFAULT_EXPORT_CONFIG}
+                          purpose={purpose}
+                        />
+                      )}
+                    </div>
                   </div>
+                )}
 
-                  <div className="overflow-x-auto pb-1">
-                    {isOmrMode && omrPreviewTab === 'sheet' ? (
-                      <OmrSheetPreview detail={state.detail} />
-                    ) : (
-                      <ExamPdfPreview
-                        detail={state.detail}
-                        config={configuredExportEnabled ? selectedConfig : DEFAULT_EXPORT_CONFIG}
-                        purpose={purpose}
-                      />
-                    )}
-                  </div>
+                {/* 5. Secondary Drawer: Định dạng nâng cao (LaTeX, Markdown) placed above Package Download */}
+                <div
+                  data-testid="other-formats-drawer"
+                  className="rounded-xl border border-line bg-canvas/60 overflow-hidden"
+                >
+                  <button
+                    type="button"
+                    data-testid="toggle-other-formats"
+                    onClick={() => setOtherFormatsOpen((prev) => !prev)}
+                    aria-expanded={otherFormatsOpen}
+                    className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-semibold text-muted hover:text-strong hover:bg-rail transition-colors"
+                  >
+                    <span>Định dạng nâng cao</span>
+                    <span className="inline-flex items-center gap-1 shrink-0">
+                      <span>{otherFormatsOpen ? 'Thu gọn' : 'Mở rộng'}</span>
+                      {otherFormatsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </span>
+                  </button>
+
+                  {otherFormatsOpen && (
+                    <div className="border-t border-line p-4 space-y-3 bg-surface/60">
+                      {!configuredExportEnabled && (
+                        <div
+                          data-testid="g5-other-formats-lock-notice"
+                          role="status"
+                          className="rounded-xl border border-accent-border bg-accent-soft p-3 text-xs text-accent-ink flex items-start gap-2.5"
+                        >
+                          <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                          <p>
+                            Tùy chọn thêm định dạng nâng cao hiện chưa khả dụng. Sau khi tải gói PDF ở trên, thầy cô vẫn có thể tải từng tệp LaTeX hoặc Markdown riêng lẻ tại mục <strong>Định dạng tài liệu</strong>.
+                          </p>
+                        </div>
+                      )}
+                      <p className="text-[11px] text-muted">
+                        Chọn thêm định dạng nguồn để đóng gói cùng bản PDF mặc định khi tải về:
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        {[
+                          {
+                            id: 'tex',
+                            label: 'LaTeX (.tex)',
+                            description: 'Phục vụ chỉnh sửa công thức và bố cục đề thi.',
+                          },
+                          {
+                            id: 'md',
+                            label: 'Markdown (.md)',
+                            description: 'Phục vụ chỉnh sửa nội dung dưới dạng văn bản.',
+                          },
+                        ].map((fmt) => {
+                          const checked = (Array.isArray(selectedConfig.formats) ? selectedConfig.formats : ['pdf']).includes(fmt.id);
+                          return (
+                            <label
+                              key={fmt.id}
+                              className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${!configuredExportEnabled
+                                  ? 'border-line bg-surface/40 text-muted opacity-60 cursor-not-allowed'
+                                  : checked
+                                    ? 'border-highlight bg-surface text-strong cursor-pointer'
+                                    : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
+                                }`}
+                            >
+                              <input
+                                type="checkbox"
+                                data-testid={`toggle-format-${fmt.id}`}
+                                disabled={!configuredExportEnabled || isBusy}
+                                checked={checked}
+                                onChange={() => handleToggleAdvancedFormat(fmt.id)}
+                                className="mt-0.5 rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 disabled:cursor-not-allowed"
+                              />
+                              <span className="space-y-0.5">
+                                <span className="block font-semibold text-strong">{fmt.label}</span>
+                                <span className="block text-[11px] text-muted">{fmt.description}</span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -932,7 +991,7 @@ function SessionExportView({
                           role="status"
                           className="rounded-md border border-accent-border bg-accent-soft px-2.5 py-1.5 text-[11px] text-accent-ink leading-snug"
                         >
-                          Chế độ xuất phiếu OMR hiện chưa khả dụng. Vui lòng chọn &ldquo;In đề kiểm tra&rdquo; để tiếp tục.
+                          Chế độ xuất phiếu OMR hiện chưa khả dụng. Vui lòng bỏ chọn &ldquo;Giấy làm bài kiểm tra&rdquo; để tiếp tục.
                         </div>
                       )}
                     </div>
@@ -1282,88 +1341,6 @@ function SessionExportView({
                 </div>
               )}
             </div>
-
-            {/* 6. Secondary Drawer: Định dạng nâng cao (LaTeX, Markdown) */}
-            {showExportWorkspace && (
-              <div
-                data-testid="other-formats-drawer"
-                className="rounded-xl border border-line bg-canvas/60 overflow-hidden"
-              >
-                <button
-                  type="button"
-                  data-testid="toggle-other-formats"
-                  onClick={() => setOtherFormatsOpen((prev) => !prev)}
-                  aria-expanded={otherFormatsOpen}
-                  className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-semibold text-muted hover:text-strong hover:bg-rail transition-colors"
-                >
-                  <span>Định dạng nâng cao</span>
-                  <span className="inline-flex items-center gap-1 shrink-0">
-                    <span>{otherFormatsOpen ? 'Thu gọn' : 'Mở rộng'}</span>
-                    {otherFormatsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  </span>
-                </button>
-
-                {otherFormatsOpen && (
-                  <div className="border-t border-line p-4 space-y-3 bg-surface/60">
-                    {!configuredExportEnabled && (
-                      <div
-                        data-testid="g5-other-formats-lock-notice"
-                        role="status"
-                        className="rounded-xl border border-accent-border bg-accent-soft p-3 text-xs text-accent-ink flex items-start gap-2.5"
-                      >
-                        <Lock className="w-4 h-4 shrink-0 mt-0.5" />
-                        <p>
-                          Tùy chọn thêm định dạng nâng cao hiện chưa khả dụng. Sau khi tải gói PDF ở trên, thầy cô vẫn có thể tải từng tệp LaTeX hoặc Markdown riêng lẻ tại mục <strong>Định dạng tài liệu</strong>.
-                        </p>
-                      </div>
-                    )}
-                    <p className="text-[11px] text-muted">
-                      Chọn thêm định dạng nguồn để đóng gói cùng bản PDF mặc định khi tải về:
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                      {[
-                        {
-                          id: 'tex',
-                          label: 'LaTeX (.tex)',
-                          description: 'Phục vụ chỉnh sửa công thức và bố cục đề thi.',
-                        },
-                        {
-                          id: 'md',
-                          label: 'Markdown (.md)',
-                          description: 'Phục vụ chỉnh sửa nội dung dưới dạng văn bản.',
-                        },
-                      ].map((fmt) => {
-                        const checked = (Array.isArray(selectedConfig.formats) ? selectedConfig.formats : ['pdf']).includes(fmt.id);
-                        return (
-                          <label
-                            key={fmt.id}
-                            className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${!configuredExportEnabled
-                                ? 'border-line bg-surface/40 text-muted opacity-60 cursor-not-allowed'
-                                : checked
-                                  ? 'border-highlight bg-surface text-strong cursor-pointer'
-                                  : 'border-line bg-surface/70 text-ink hover:bg-rail cursor-pointer'
-                              }`}
-                          >
-                            <input
-                              type="checkbox"
-                              data-testid={`toggle-format-${fmt.id}`}
-                              disabled={!configuredExportEnabled || isBusy}
-                              checked={checked}
-                              onChange={() => handleToggleAdvancedFormat(fmt.id)}
-                              className="mt-0.5 rounded border-line text-highlight focus:ring-highlight h-3.5 w-3.5 disabled:cursor-not-allowed"
-                            />
-                            <span className="space-y-0.5">
-                              <span className="block font-semibold text-strong">{fmt.label}</span>
-                              <span className="block text-[11px] text-muted">{fmt.description}</span>
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </section>
         )}
 
