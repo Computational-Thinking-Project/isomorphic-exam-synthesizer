@@ -11,7 +11,7 @@ import { reuseModeIntent } from './reuseModeIntent.js';
 import { useAuthStore } from '../auth/authStore.js';
 ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
-const { default: BankPage } = await import('./BankPage.jsx');
+const { default: BankPage, BANK_DURATION_PRESETS, validateCustomDuration } = await import('./BankPage.jsx');
 const { default: BankRoute } = await import('./BankRoute.jsx');
 const bank = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
@@ -39,6 +39,7 @@ function bankRoutes(element) {
   return React.createElement(Routes, null,
     React.createElement(Route, { path: '/bank', element }),
     React.createElement(Route, { path: '/bank/:bankItemId', element }),
+    React.createElement(Route, { path: '/session/:sessionId/export', element: React.createElement('div', null, 'Export Route') }),
     React.createElement(Route, { path: '*', element: null }));
 }
 const back = (container) => container.querySelectorAll('a').find((node) => node.textContent === 'Về Ngân hàng đề');
@@ -116,14 +117,21 @@ test('Bank displays saved metadata read-only and keeps comma-containing search t
     assert.equal(view.container.querySelector('form'), null);
     assert.equal(button(view.container, 'Lưu tên/tag'), undefined);
     await click(back(view.container));
-    await click(button(view.container, 'Thêm tags lọc'));
-    const input = view.container.querySelector('[aria-label="Tags lọc 1"]');
-    const props = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
-    await act(async () => props.onChange({ target: { value: 'A,B' } }));
-    await act(async () => view.container.querySelector('form')
+    assert.equal(button(view.container, 'Thêm tags lọc'), undefined);
+    assert.equal(view.container.querySelector('[aria-label="Tags lọc 1"]'), null);
+  } finally { await view.close(); }
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => root.render(React.createElement(StrictMode, null,
+    React.createElement(MemoryRouter, { initialEntries: ['/bank?tags=A%2CB'] },
+      bankRoutes(React.createElement(BankPage, { client, accountScope: 'teacher-a' }))))));
+  try {
+    assert.equal(button(container, 'Thêm tags lọc'), undefined);
+    await act(async () => container.querySelector('form')
       .dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }));
     assert.deepEqual(filters.at(-1).tags, ['A,B']);
-  } finally { await view.close(); }
+  } finally { await act(async () => root.unmount()); }
 });
 
 test('reuse mode storage survives remount and is isolated by account and target session', () => {
@@ -415,4 +423,168 @@ test('Bank history restores applied filters while pagination keeps the draft', a
     assert.deepEqual(filtersSeen.at(-1).tags, []);
     assert.equal(filtersSeen.at(-1).q, undefined);
   } finally { await act(async () => root.unmount()); }
+});
+
+test('validateCustomDuration accepts positive integers and rejects empty, zero, negative, or invalid input', () => {
+  assert.deepEqual(BANK_DURATION_PRESETS, [15, 30, 45, 60, 90, 120]);
+  assert.deepEqual(validateCustomDuration('20'), { valid: true, value: '20', error: '' });
+  assert.deepEqual(validateCustomDuration(' 75 '), { valid: true, value: '75', error: '' });
+  assert.deepEqual(validateCustomDuration('045'), { valid: true, value: '45', error: '' });
+
+  for (const invalid of ['', '   ', '0', '-15', '45.5', 'abc', '30p']) {
+    const res = validateCustomDuration(invalid);
+    assert.equal(res.valid, false, `Expected "${invalid}" to be invalid`);
+    assert.ok(res.error.length > 0);
+  }
+});
+
+test('Bank duration filter supports presets, custom positive minutes validation, mode switching preservation, and URL initialization', async () => {
+  const filtersSeen = [];
+  const client = {
+    ...defaults(),
+    list: async (filters) => {
+      filtersSeen.push(filters);
+      return { page: 1, page_size: 20, total: 0, items: [] };
+    },
+  };
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const trigger = () => container.querySelector('#bank-filter-duration_minutes');
+  const optionByText = (text) => container.querySelectorAll('[role="option"]').find((node) => node.textContent.includes(text));
+  const customInput = () => container.querySelector('#bank-filter-duration_minutes-custom-input');
+  const submit = () => act(async () => container.querySelector('form')
+    .dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} }));
+
+  await act(async () => root.render(React.createElement(StrictMode, null,
+    React.createElement(MemoryRouter, { initialEntries: ['/bank'] },
+      bankRoutes(React.createElement(BankPage, { client }))))));
+  try {
+    // 1. Preset selection passes value directly
+    await click(trigger());
+    const options = Array.from(container.querySelectorAll('[role="option"]')).map((node) => node.textContent);
+    assert.deepEqual(options, ['Tất cả', '15 phút', '30 phút', '45 phút', '60 phút', '90 phút', '120 phút', 'Tùy chỉnh']);
+    await click(optionByText('45 phút'));
+    await submit();
+    assert.equal(filtersSeen.at(-1).duration_minutes, '45');
+
+    // 2. Custom empty blocks submit with alert error
+    await click(trigger());
+    await click(optionByText('Tùy chỉnh'));
+    assert.ok(customInput());
+    const initialCalls = filtersSeen.length;
+    await submit();
+    assert.equal(filtersSeen.length, initialCalls);
+    assert.ok(container.querySelector('#bank-filter-duration_minutes-custom-error'));
+
+    // 3. Invalid inputs (0, negative, text) block submit
+    const setDraft = async (val) => {
+      const input = customInput();
+      const props = input[Object.keys(input).find((key) => key.startsWith('__reactProps$'))];
+      await act(async () => props.onChange({ target: { value: val } }));
+    };
+    for (const bad of ['0', '-10', 'abc']) {
+      await setDraft(bad);
+      await submit();
+      assert.equal(filtersSeen.length, initialCalls);
+      assert.ok(container.querySelector('#bank-filter-duration_minutes-custom-error'));
+    }
+
+    // 4. Valid custom duration submits exact minutes
+    await setDraft('75');
+    assert.equal(container.querySelector('#bank-filter-duration_minutes-custom-error'), null);
+    await submit();
+    assert.equal(filtersSeen.at(-1).duration_minutes, '75');
+    assert.match(trigger().textContent, /Tùy chỉnh · 75 phút/);
+
+    // 5. Switching preset -> back to custom preserves entered custom draft
+    await click(trigger());
+    await click(optionByText('90 phút'));
+    assert.equal(customInput(), null);
+    await click(trigger());
+    await click(optionByText('Tùy chỉnh'));
+    assert.equal(customInput().value, '75');
+  } finally { await act(async () => root.unmount()); }
+
+  // 6. Deep-linking with custom duration initializes directly in custom mode
+  const deepContainer = document.createElement('div');
+  const deepRoot = createRoot(deepContainer);
+  await act(async () => deepRoot.render(React.createElement(StrictMode, null,
+    React.createElement(MemoryRouter, { initialEntries: ['/bank?duration_minutes=50'] },
+      bankRoutes(React.createElement(BankPage, { client }))))));
+  try {
+    assert.match(deepContainer.querySelector('#bank-filter-duration_minutes').textContent, /Tùy chỉnh · 50 phút/);
+    assert.equal(deepContainer.querySelector('#bank-filter-duration_minutes-custom-input').value, '50');
+  } finally { await act(async () => deepRoot.unmount()); }
+});
+
+test('trailing arrow button navigates to each exact bank detail item just like clicking its title', async () => {
+  const client = {
+    ...defaults(),
+    list: async () => ({
+      page: 1,
+      page_size: 20,
+      total: 2,
+      items: [
+        { ...detail, bank_item_id: bank, display_name: 'Bộ đề thứ nhất', version_count: 1 },
+        { ...detail, bank_item_id: other, display_name: 'Bộ đề thứ hai', version_count: 2 },
+      ],
+    }),
+    detail: async (id) => (
+      id === bank
+        ? { ...detail, bank_item_id: bank, display_name: 'Bộ đề thứ nhất' }
+        : { ...detail, bank_item_id: other, display_name: 'Bộ đề thứ hai' }
+    ),
+  };
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => root.render(React.createElement(StrictMode, null,
+    React.createElement(MemoryRouter, { initialEntries: ['/bank'] },
+      bankRoutes(React.createElement(BankPage, { client })),
+      React.createElement(Location)))));
+
+  try {
+    await click(container.querySelector(`[data-testid="bank-item-arrow-${other}"]`));
+    assert.equal(container.querySelector('#location').textContent, `/bank/${other}`);
+    assert.match(container.textContent, /Bộ đề thứ hai/);
+
+    await click(back(container));
+    await click(container.querySelector(`[data-testid="bank-item-arrow-${bank}"]`));
+    assert.equal(container.querySelector('#location').textContent, `/bank/${bank}`);
+    assert.match(container.textContent, /Bộ đề thứ nhất/);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('Bank detail Export button navigates directly for valid exams and warns cleanly when export data is missing', async () => {
+  const validView = await mount(defaults());
+  try {
+    const exportBtn = validView.container.querySelector('[data-testid="bank-detail-export-btn"]');
+    assert.ok(exportBtn);
+    await click(exportBtn);
+    assert.equal(validView.container.querySelector('#location').textContent, `/session/${session}/export`);
+  } finally {
+    await validView.close();
+  }
+
+  const emptyDetailClient = {
+    ...defaults(),
+    detail: async () => ({
+      ...detail,
+      rounds: [{ session_id: session, round_number: 1, created_at: '2026-12-01', versions: [] }],
+      original: { session_id: session, questions: [] },
+      versions: [],
+    }),
+  };
+  const emptyView = await mount(emptyDetailClient);
+  try {
+    const exportBtn = emptyView.container.querySelector('[data-testid="bank-detail-export-btn"]');
+    await click(exportBtn);
+    assert.equal(emptyView.container.querySelector('#location').textContent, `/bank/${bank}`);
+    assert.ok(emptyView.container.querySelector('[data-testid="bank-detail-export-error"]'));
+    assert.match(emptyView.container.textContent, /chưa có mã đề hoặc câu hỏi hợp lệ/);
+  } finally {
+    await emptyView.close();
+  }
 });

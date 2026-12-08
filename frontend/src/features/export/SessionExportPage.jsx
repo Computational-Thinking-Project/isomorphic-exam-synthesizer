@@ -170,6 +170,8 @@ export default function SessionExportPage({
   issueDownloadUrl = defaultIssueDownloadUrl,
   fetchAnswerKey = defaultFetchAnswerKey,
   openDownload = defaultOpenDownload,
+  listExportFiles,
+  downloadExportFile,
   privateExportEnabled = PRIVATE_EXPORT_ENABLED,
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
@@ -191,6 +193,8 @@ export default function SessionExportPage({
       issueDownloadUrl={issueDownloadUrl}
       fetchAnswerKey={fetchAnswerKey}
       openDownload={openDownload}
+      listExportFiles={listExportFiles}
+      downloadExportFile={downloadExportFile}
       privateExportEnabled={privateExportEnabled}
       configuredExportEnabled={privateExportEnabled && configuredExportEnabled}
       omrExportEnabled={privateExportEnabled && configuredExportEnabled && omrExportEnabled}
@@ -208,6 +212,8 @@ function SessionExportView({
   issueDownloadUrl,
   fetchAnswerKey,
   openDownload,
+  listExportFiles,
+  downloadExportFile,
   privateExportEnabled,
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
@@ -387,7 +393,7 @@ function SessionExportView({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Link
-                to={origin?.bankItemId ? bankPath(origin.bankItemId) : '/dashboard'}
+                to={origin?.returnPath || (origin?.bankItemId ? bankPath(origin.bankItemId) : '/dashboard')}
                 state={origin?.bankItemId ? { bankSearch: origin.bankSearch } : undefined}
                 className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-highlight hover:bg-support-bg transition-colors"
               >
@@ -1175,6 +1181,8 @@ function SessionExportView({
                       packagingKey={state.packagingKey}
                       isCurrent={isCurrent}
                       checkPackage={controller.inspectConfirmedPackage}
+                      listFiles={listExportFiles}
+                      downloadFile={downloadExportFile}
                     />
                   </div>
                 </div>

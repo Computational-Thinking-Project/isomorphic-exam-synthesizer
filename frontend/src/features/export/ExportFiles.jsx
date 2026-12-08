@@ -6,7 +6,14 @@ import {
   SYSTEM_DEFAULT_OUTPUT_FORMAT,
 } from '../settings/defaultOutputFormatPreference.js';
 
-export default function ExportFiles({ sessionId, packagingKey = null, isCurrent, checkPackage }) {
+export default function ExportFiles({
+  sessionId,
+  packagingKey = null,
+  isCurrent,
+  checkPackage,
+  listFiles = listExportFiles,
+  downloadFile = downloadExportFile,
+}) {
   const userId = useAuthStore((state) => state.user?.id || state.session?.user?.id);
   const [format, setFormat] = useState(
     () => readDefaultOutputFormat(userId) ?? SYSTEM_DEFAULT_OUTPUT_FORMAT,
@@ -25,7 +32,7 @@ export default function ExportFiles({ sessionId, packagingKey = null, isCurrent,
     setFiles([]);
     setError('');
     setLoading(true);
-    listExportFiles(sessionId, format, { packagingKey, signal: abort.signal })
+    listFiles(sessionId, format, { packagingKey, signal: abort.signal })
       .then((items) => { if (!abort.signal.aborted && isCurrent()) setFiles(items); })
       .catch((cause) => {
         if (abort.signal.aborted || !isCurrent()) return;
@@ -34,7 +41,7 @@ export default function ExportFiles({ sessionId, packagingKey = null, isCurrent,
       })
       .finally(() => { if (!abort.signal.aborted && isCurrent()) setLoading(false); });
     return () => abort.abort();
-  }, [sessionId, packagingKey, format, isCurrent, checkPackage, reload]);
+  }, [sessionId, packagingKey, format, isCurrent, checkPackage, listFiles, reload]);
 
   async function download(filename) {
     const abort = request.current;
@@ -43,7 +50,7 @@ export default function ExportFiles({ sessionId, packagingKey = null, isCurrent,
     setBusy(filename);
     setError('');
     try {
-      const blob = await downloadExportFile(sessionId, format, filename, {
+      const blob = await downloadFile(sessionId, format, filename, {
         packagingKey,
         signal: abort.signal,
       });

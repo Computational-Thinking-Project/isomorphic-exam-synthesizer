@@ -282,6 +282,10 @@
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
+.ws-input:hover:not(:disabled) {
+  border-color: rgba(61, 41, 26, 0.45);
+}
+
 .ws-input:focus {
   outline: none;
   border-color: var(--ws-cobalt);
@@ -384,7 +388,10 @@
   .ws-toc-item,
   .ws-profile-shell,
   .ws-profile-main,
-  .ws-sidebar-toggle {
+  .ws-sidebar-toggle,
+  .ws-stat-ring-arc,
+  .ws-donut-slice,
+  .ws-phase-module {
     transition: none !important;
   }
 
@@ -412,7 +419,7 @@
   border-radius: 999px;
   border: 1.5px solid var(--ws-seam-strong);
   background: var(--ws-paper);
-  padding: 0.45rem 0.5rem 0.45rem 1.25rem;
+  padding: 0.35rem 1.25rem;
   box-shadow:
     0 4px 12px rgba(42, 28, 18, 0.05),
     0 14px 32px rgba(42, 28, 18, 0.07);
@@ -924,4 +931,35 @@
 .ws-sidebar-toggle:focus-visible {
   outline: 2px solid var(--ws-cobalt);
   outline-offset: 2px;
+}
+
+/* Statistics Editorial Charts & Phase Modules */
+.ws-stat-ring-arc {
+  transition:
+    opacity 120ms ease,
+    stroke-dashoffset 260ms ease-out;
+}
+
+.ws-donut-slice {
+  transition: opacity 120ms ease;
+}
+
+.ws-phase-module {
+  border-width: 1px;
+  border-style: solid;
+  background: var(--ws-paper);
+  box-shadow: 0 3px 10px rgba(42, 28, 18, 0.04);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.ws-phase-module:hover {
+  box-shadow: 0 10px 24px rgba(42, 28, 18, 0.07);
+}
+
+.ws-phase-module--active {
+  box-shadow:
+    0 0 0 2px rgba(200, 131, 43, 0.24),
+    0 12px 26px rgba(42, 28, 18, 0.09);
 }
