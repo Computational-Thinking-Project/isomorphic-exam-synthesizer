@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Shuffle } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import ExamFlowStepper from '../../components/ExamFlowStepper.jsx';
 import S04ConfirmDialog from './S04ConfirmDialog.jsx';
@@ -47,13 +47,16 @@ export default function Stage2ConfigCard({
   const [generationMode, setGenerationMode] = useState(
     initialConfig?.generation_mode === 'shuffle_only' ? 'shuffle_only' : 'ai_generation'
   );
+  const [shuffleQuestions, setShuffleQuestions] = useState(
+    Boolean(initialConfig?.ordering_preferences?.shuffle_questions ?? false)
+  );
   const isShuffleOnly = generationMode === 'shuffle_only';
   // Both flags off in shuffle-only mode: every code would be an identical copy.
   const identicalVersionsWarning =
     isShuffleOnly &&
     numVersions > 1 &&
-    !initialConfig?.ordering_preferences?.shuffle_questions &&
-    !initialConfig?.ordering_preferences?.shuffle_options;
+    !shuffleQuestions &&
+    !hadShuffleOptions;
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -104,9 +107,7 @@ export default function Stage2ConfigCard({
           active_variation_modes: [],
           generation_mode: generationMode,
           ordering_preferences: {
-            shuffle_questions: Boolean(
-              initialConfig?.ordering_preferences?.shuffle_questions ?? false
-            ),
+            shuffle_questions: shuffleQuestions,
             shuffle_options: Boolean(
               initialConfig?.ordering_preferences?.shuffle_options ?? false
             ),
@@ -118,7 +119,7 @@ export default function Stage2ConfigCard({
         );
       }
     },
-    [onSubmit, summary.n, initialConfig, generationMode]
+    [onSubmit, summary.n, initialConfig, generationMode, shuffleQuestions]
   );
 
   return (
@@ -231,7 +232,7 @@ export default function Stage2ConfigCard({
               </div>
               <p id="generation-mode-hint" className="s04-mode-hint">
                 {isShuffleOnly
-                  ? 'Mỗi mã đề giữ nguyên câu hỏi gốc; thứ tự theo tùy chọn xáo trộn đã lưu. Không dùng AI.'
+                  ? 'Mỗi mã đề giữ nguyên câu hỏi gốc; thứ tự theo tùy chọn xáo trộn bên dưới. Không dùng AI.'
                   : 'AI tạo câu hỏi tương tự cho từng mã đề; bạn duyệt từng câu ở bước sau.'}
               </p>
             </fieldset>
@@ -288,10 +289,33 @@ export default function Stage2ConfigCard({
               )}
             </fieldset>
 
+            <fieldset className="s04-ordering-fieldset" disabled={!isBlueprintReady || locked}>
+              <legend>Thứ tự câu hỏi</legend>
+              <label className="s04-ordering-option" htmlFor="s04-shuffle-questions">
+                <input
+                  type="checkbox"
+                  id="s04-shuffle-questions"
+                  data-testid="s04-shuffle-questions"
+                  checked={shuffleQuestions}
+                  disabled={!isBlueprintReady || locked}
+                  onChange={(event) => setShuffleQuestions(event.target.checked)}
+                />
+                <span className="s04-ordering-copy">
+                  <span className="s04-ordering-title">
+                    <span>Xáo trộn thứ tự câu hỏi giữa các mã đề</span>
+                    <Shuffle size={14} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  <small>
+                    Đổi vị trí câu hỏi giữa các mã đề và tự động áp dụng khi chuyển sang Rà bộ đề.
+                  </small>
+                </span>
+              </label>
+            </fieldset>
+
             {identicalVersionsWarning && (
               <div className="s04-notice is-readonly" role="note" data-identical-versions-warning>
                 <span>
-                  <strong>Các mã đề sẽ giống nhau:</strong> xáo trộn câu hỏi và xáo trộn đáp án đang tắt, nên {summary.n} mã đề có cùng thứ tự câu và phương án. Bạn có thể bật xáo trộn ở bước Rà bộ đề trước khi chốt.
+                  <strong>Các mã đề sẽ giống nhau:</strong> xáo trộn câu hỏi và xáo trộn đáp án đang tắt, nên {summary.n} mã đề có cùng thứ tự câu và phương án. Hãy bật tùy chọn xáo trộn thứ tự câu hỏi ở trên nếu muốn mỗi mã đề có thứ tự khác nhau.
                 </span>
               </div>
             )}
@@ -356,6 +380,7 @@ export default function Stage2ConfigCard({
           summary={summary}
           fileName={fileName}
           isShuffleOnly={isShuffleOnly}
+          shuffleQuestions={shuffleQuestions}
           restoreTarget={triggerRef.current ? triggerRef : headingRef}
           isSubmitting={isSubmitting}
           onCancel={handleCloseConfirm}

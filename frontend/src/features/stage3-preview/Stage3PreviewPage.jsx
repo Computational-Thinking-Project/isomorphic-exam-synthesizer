@@ -10,11 +10,9 @@ import {
   Eye,
   FileText,
   Grid,
-  Info,
   Loader2,
   Lock,
   RefreshCw,
-  Sparkles,
   AlertCircle,
   AlertTriangle,
   Shuffle,
@@ -26,7 +24,7 @@ import {
   fetchOrderingPreferences,
   extractReliableOrderingPreferences,
   hasReliableOrderingPreferences,
-  executeFinalizeShuffle,
+  triggerFinalizeShuffle,
   triggerFinalizeApprove,
 } from '../../services/stage3PreviewService.js';
 import { stage3Path, exportPath } from '../../sessionPaths.js';
@@ -34,6 +32,7 @@ import { stage3Path, exportPath } from '../../sessionPaths.js';
 export default function Stage3PreviewPage({
   loadPreview = fetchFinalizePreview,
   loadPreferences = fetchOrderingPreferences,
+  finalizeShuffle = triggerFinalizeShuffle,
   approveSession = triggerFinalizeApprove,
   afterApprove,
   exportEnabled = true,
@@ -54,13 +53,11 @@ export default function Stage3PreviewPage({
   const [shuffleRecovery, setShuffleRecovery] = useState(null);
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
   const [shuffleOptions, setShuffleOptions] = useState(false);
-  const [hasReliablePrefs, setHasReliablePrefs] = useState(false);
   const [sessionStatus, setSessionStatus] = useState('reviewed');
   const [isTeacherMode, setIsTeacherMode] = useState(false);
   const isMountedRef = useRef(true);
   const requestIdRef = useRef(0);
   const activeSessionIdRef = useRef(sessionId);
-  const reliablePrefsSessionRef = useRef(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -72,7 +69,7 @@ export default function Stage3PreviewPage({
   // F05, R1 & F02: Reset trạng thái, đóng modal và hủy cờ khi sessionId thay đổi để tránh stale data và approve/shuffle nhầm phiên
   useEffect(() => {
     activeSessionIdRef.current = sessionId;
-    reliablePrefsSessionRef.current = null;
+    requestIdRef.current += 1;
     setPreviewData(null);
     setSelectedTab('');
     setError(null);
@@ -84,131 +81,135 @@ export default function Stage3PreviewPage({
     setApproving(false);
     setShuffleQuestions(false);
     setShuffleOptions(false);
-    setHasReliablePrefs(false);
     setSessionStatus('reviewed');
   }, [sessionId]);
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => {
       if (isMountedRef.current) {
         setToast(null);
       }
     }, 4000);
-  };
+  }, []);
 
   // requestIdRef loại bỏ phản hồi cũ khi đổi phiên hoặc bắt đầu lượt đọc mới.
   const loadData = useCallback(async (recovery = null) => {
     if (!sessionId) return null;
+    const targetSessionId = sessionId;
     const currentRequestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
 
+    const isStale = () =>
+      !isMountedRef.current ||
+      currentRequestId !== requestIdRef.current ||
+      activeSessionIdRef.current !== targetSessionId;
+
+    const runAutoFinalizeShuffle = async () => {
+      setShuffling(true);
+      setNeedsShuffle(false);
+      try {
+        await finalizeShuffle(targetSessionId);
+      } catch (shuffleErr) {
+        if (isStale()) return null;
+        setShuffling(false);
+        setShuffleRecovery('unknown');
+        const reconciled = await loadData('unknown');
+        if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return null;
+        if (reconciled?.is_finalized) {
+          showToast('Đã hoàn tất sắp xếp đề thi (đã xác thực trạng thái từ máy chủ).', 'success');
+        } else if (reconciled?.is_finalized === false) {
+          const msg = shuffleErr.message || 'Không thể thực hiện hoàn tất sắp xếp đề thi.';
+          setError(msg);
+          showToast(msg, 'error');
+        }
+        return null;
+      }
+
+      if (isStale()) return null;
+      setShuffling(false);
+      setShuffleRecovery('confirmed');
+      setNeedsShuffle(false);
+      return await loadData('confirmed');
+    };
+
     try {
-      const data = await loadPreview(sessionId);
-      if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return null;
+      const data = await loadPreview(targetSessionId);
+      if (isStale()) return null;
       if (recovery && (
-        data?.session_id !== sessionId ||
-        (data.is_finalized !== true && (recovery === 'confirmed' || !data.ordering_preferences))
+        data?.session_id !== targetSessionId ||
+        (data.is_finalized !== true && recovery === 'confirmed')
       )) {
         setError('Chưa thể tải bản xem trước nhất quán với trạng thái chốt thứ tự.');
         return null;
       }
+
+      if (recovery === 'unknown' && data.is_finalized !== true) {
+        setShuffleRecovery(null);
+        setNeedsShuffle(true);
+        setError('Chưa hoàn tất sắp xếp đề thi trên máy chủ.');
+        return { is_finalized: false };
+      }
+
+      const nextStatus = data.status || 'reviewed';
+      const isReviewedSession = nextStatus === 'reviewed';
+      if (!recovery && data.is_finalized !== true && isReviewedSession) {
+        return await runAutoFinalizeShuffle();
+      }
+
       setShuffleRecovery(null);
       setPreviewData(data);
-      setNeedsShuffle(!data.is_finalized);
+      setNeedsShuffle(false);
       if (data.status) {
         setSessionStatus(data.status);
       }
       const previewPrefs = extractReliableOrderingPreferences(data.ordering_preferences);
       if (previewPrefs) {
-        reliablePrefsSessionRef.current = sessionId;
         setShuffleQuestions(previewPrefs.shuffle_questions);
         setShuffleOptions(previewPrefs.shuffle_options);
-        setHasReliablePrefs(true);
-      } else if (data.is_finalized && reliablePrefsSessionRef.current === sessionId) {
-        setHasReliablePrefs(true);
       } else if (typeof loadPreferences === 'function') {
         try {
-          const prefs = await loadPreferences(sessionId);
-          if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return null;
+          const prefs = await loadPreferences(targetSessionId);
+          if (isStale()) return null;
           if (hasReliableOrderingPreferences(prefs)) {
-            reliablePrefsSessionRef.current = sessionId;
             setShuffleQuestions(Boolean(prefs.shuffle_questions ?? false));
             setShuffleOptions(Boolean(prefs.shuffle_options));
-            setHasReliablePrefs(true);
           } else {
-            reliablePrefsSessionRef.current = null;
+            setShuffleQuestions(false);
             setShuffleOptions(false);
-            setHasReliablePrefs(false);
           }
           if (!data.status && prefs?.status) {
             setSessionStatus(prefs.status);
           }
         } catch {
-          if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return null;
-          reliablePrefsSessionRef.current = null;
+          if (isStale()) return null;
+          setShuffleQuestions(false);
           setShuffleOptions(false);
-          setHasReliablePrefs(false);
         }
       } else {
-        reliablePrefsSessionRef.current = null;
+        setShuffleQuestions(false);
         setShuffleOptions(false);
-        setHasReliablePrefs(false);
       }
       if (data.versions?.length > 0) {
         setSelectedTab((prev) => prev || data.versions[0].version_code);
       }
       return data;
     } catch (err) {
-      if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return null;
-      // F03: Chỉ kích hoạt needsShuffle khi mã lỗi là ERR_SHUFFLE_REQUIRED
+      if (isStale()) return null;
+      // F03: Chỉ kích hoạt luồng chốt thứ tự khi mã lỗi là ERR_SHUFFLE_REQUIRED
       if (err.errorCode === 'ERR_SHUFFLE_REQUIRED' || err.data?.error_code === 'ERR_SHUFFLE_REQUIRED') {
         if (recovery === 'confirmed') {
           setError('Chưa thể tải bản xem trước nhất quán với trạng thái chốt thứ tự.');
           return null;
         }
-
-        // Khôi phục ordering_preferences đáng tin cậy từ backend (Issue #45 / Issue #95)
-        const errPrefs = extractReliableOrderingPreferences(
-          err.response?.data?.ordering_preferences || err.data?.ordering_preferences,
-        );
-        if (errPrefs) {
-          reliablePrefsSessionRef.current = sessionId;
-          setShuffleQuestions(errPrefs.shuffle_questions);
-          setShuffleOptions(errPrefs.shuffle_options);
-          setHasReliablePrefs(true);
-        } else if (typeof loadPreferences === 'function') {
-          try {
-            const prefs = await loadPreferences(sessionId);
-            if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return null;
-            if (hasReliableOrderingPreferences(prefs)) {
-              reliablePrefsSessionRef.current = sessionId;
-              setShuffleQuestions(Boolean(prefs.shuffle_questions ?? false));
-              setShuffleOptions(Boolean(prefs.shuffle_options));
-              setHasReliablePrefs(true);
-            } else {
-              reliablePrefsSessionRef.current = null;
-              setHasReliablePrefs(false);
-            }
-            if (prefs?.status) {
-              setSessionStatus(prefs.status);
-            }
-          } catch {
-            if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return null;
-            reliablePrefsSessionRef.current = null;
-            setHasReliablePrefs(false);
-            setNeedsShuffle(false);
-            setError('Không thể tải cấu hình xáo trộn đã lưu. Vui lòng thử lại.');
-            return null;
-          }
-        } else {
-          reliablePrefsSessionRef.current = null;
-          setHasReliablePrefs(false);
+        if (recovery === 'unknown') {
+          setShuffleRecovery(null);
+          setNeedsShuffle(true);
+          setError(err.message || 'Không thể hoàn tất sắp xếp đề thi.');
+          return { is_finalized: false };
         }
-        setShuffleRecovery(null);
-        setNeedsShuffle(true);
-        return { is_finalized: false };
+        return await runAutoFinalizeShuffle();
       } else if (err.status === 423 && err.errorCode === 'ERR_SESSION_LOCKED') {
         setShuffleRecovery(null);
         setNeedsShuffle(false);
@@ -224,25 +225,21 @@ export default function Stage3PreviewPage({
         setLoading(false);
       }
     }
-  }, [sessionId, loadPreview, loadPreferences]);
+  }, [sessionId, loadPreview, loadPreferences, finalizeShuffle, showToast]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  // Xử lý hoàn tất sắp xếp / xáo trộn mã đề (chỉ cho chỉnh shuffle_questions, bảo toàn shuffle_options đã lưu theo Issue #95)
-  const handleShuffle = async (preferences = { shuffle_questions: false, shuffle_options: false }) => {
+  // Thử hoàn tất chốt thứ tự lại khi lượt tự động chốt trước đó bị máy chủ từ chối (S86-C).
+  const handleRetryFinalizeShuffle = async () => {
     const targetSessionId = sessionId;
-    if (shuffling || shuffleRecovery || !hasReliablePrefs || activeSessionIdRef.current !== targetSessionId) return;
-    const sanitizedPrefs = {
-      shuffle_questions: Boolean(preferences.shuffle_questions),
-      shuffle_options: Boolean(preferences.shuffle_options),
-    };
+    if (shuffling || shuffleRecovery || activeSessionIdRef.current !== targetSessionId) return;
     setShuffling(true);
     setError(null);
     try {
       try {
-        await executeFinalizeShuffle(targetSessionId, sanitizedPrefs);
+        await finalizeShuffle(targetSessionId);
       } catch (err) {
         if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
 
@@ -254,23 +251,15 @@ export default function Stage3PreviewPage({
         if (reconciled?.is_finalized) {
           showToast('Đã hoàn tất sắp xếp đề thi (đã xác thực trạng thái từ máy chủ).', 'success');
         } else if (reconciled?.is_finalized === false) {
-          showToast(err.message || 'Không thể thực hiện hoàn tất sắp xếp đề thi.', 'error');
+          const msg = err.message || 'Không thể thực hiện hoàn tất sắp xếp đề thi.';
+          setError(msg);
+          showToast(msg, 'error');
         }
         return;
       }
 
       if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
-      let toastMsg = 'Đã áp dụng cấu hình xáo trộn đề thi.';
-      if (!sanitizedPrefs.shuffle_questions && !sanitizedPrefs.shuffle_options) {
-        toastMsg = 'Đã giữ nguyên thứ tự câu hỏi và đáp án.';
-      } else if (sanitizedPrefs.shuffle_questions && sanitizedPrefs.shuffle_options) {
-        toastMsg = 'Đã xáo trộn câu hỏi và đáp án.';
-      } else if (sanitizedPrefs.shuffle_questions && !sanitizedPrefs.shuffle_options) {
-        toastMsg = 'Đã xáo trộn thứ tự câu hỏi (giữ nguyên đáp án).';
-      } else if (!sanitizedPrefs.shuffle_questions && sanitizedPrefs.shuffle_options) {
-        toastMsg = 'Đã xáo trộn thứ tự đáp án (giữ nguyên câu hỏi).';
-      }
-      showToast(toastMsg, 'success');
+      showToast('Đã hoàn tất sắp xếp đề thi.', 'success');
       setShuffleRecovery('confirmed');
       setNeedsShuffle(false);
       await loadData('confirmed');
@@ -423,19 +412,6 @@ export default function Stage3PreviewPage({
                   </span>
                   <span className="text-[11px] text-muted mt-0.5">Đề đã khóa</span>
                 </>
-              ) : needsShuffle && !shuffleRecovery ? (
-                <>
-                  <span
-                    data-testid="badge-status-pending"
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-accent-soft text-accent-ink border border-accent-border"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Chờ chốt thứ tự
-                  </span>
-                  <span className="text-[11px] text-accent-ink mt-0.5">
-                    {shuffling ? 'Đã lưu lựa chọn; đang chờ xác nhận áp dụng' : 'Chưa áp dụng thứ tự cuối'}
-                  </span>
-                </>
               ) : canApprove ? (
                 <>
                   <span
@@ -502,7 +478,11 @@ export default function Stage3PreviewPage({
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center text-muted gap-4">
             <Loader2 className="w-8 h-8 animate-spin text-highlight" />
-            <p className="text-sm">Đang tải bản chiếu xem trước đề thi...</p>
+            <p className="text-sm">
+              {shuffling
+                ? 'Đang hoàn tất thứ tự và tải bản xem trước đề thi...'
+                : 'Đang tải bản chiếu xem trước đề thi...'}
+            </p>
           </div>
         ) : shuffleRecovery ? (
           <div
@@ -547,125 +527,38 @@ export default function Stage3PreviewPage({
             </button>
           </div>
         ) : needsShuffle ? (
-          /* Trạng thái chưa chốt thứ tự: Issue #95 chỉ chọn shuffle_questions, bảo toàn shuffle_options */
-          <div className="max-w-xl mx-auto my-12 p-6 sm:p-8 rounded-2xl bg-surface border border-line shadow-paper">
-            <div className="w-14 h-14 rounded-2xl bg-accent-soft border border-accent-border text-accent-ink flex items-center justify-center mx-auto mb-5">
-              <Sparkles className="w-7 h-7" />
-            </div>
-            <h2 className="text-xl font-bold text-strong text-center mb-2">
-              Toàn bộ câu hỏi đã được duyệt thành công
+          /* Fallback gọn khi tự động chốt thứ tự gặp lỗi 409 ERR_SHUFFLE_REQUIRED ở bước đối soát */
+          <div
+            className="max-w-md mx-auto my-16 p-8 rounded-2xl bg-surface border border-danger-border text-center shadow-paper"
+            data-testid="shuffle-retry-view"
+          >
+            <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />
+            <h2 className="text-lg font-semibold mb-2 text-strong">
+              Chưa thể hoàn tất thứ tự đề thi
             </h2>
-            <p className="text-sm text-muted text-center leading-relaxed mb-6">
-              Chọn có xáo trộn thứ tự câu hỏi giữa các mã đề hay không trước khi xem trước và phê duyệt bản cuối.
+            <p className="text-sm text-muted mb-6">
+              {error || 'Không thể hoàn tất sắp xếp đề thi. Vui lòng thử lại.'}
             </p>
-
-            {!hasReliablePrefs ? (
-              <div
-                role="alert"
-                data-testid="unreliable-prefs-notice"
-                className="rounded-xl border border-accent-border bg-accent-soft p-4 text-xs text-accent-ink space-y-3"
-              >
-                <div className="flex items-start gap-2.5">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-accent-ink mt-0.5" />
-                  <div>
-                    <p className="font-semibold">
-                      Chưa đọc được cấu hình xáo trộn đáp án đáng tin cậy từ máy chủ.
-                    </p>
-                    <p className="mt-1 leading-relaxed">
-                      Thao tác lưu/chốt thứ tự tạm khóa để tránh ghi đè cấu hình đã lưu. Hãy kiểm tra lại trạng thái phiên trước khi tiếp tục.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex justify-center pt-1">
-                  <button
-                    type="button"
-                    data-testid="btn-reconcile-prefs"
-                    disabled={loading}
-                    onClick={() => loadData()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-highlight px-5 py-2 text-xs font-semibold text-white hover:bg-[#253b57] transition-colors disabled:opacity-50"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                    <span>Kiểm tra trạng thái</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="space-y-3 mb-6">
-                  <div className="rounded-xl border border-line bg-rail p-4">
-                    <label className="flex cursor-pointer items-start gap-3">
-                      <input
-                        type="checkbox"
-                        id="shuffle-questions-checkbox"
-                        data-testid="checkbox-shuffle-questions"
-                        checked={shuffleQuestions}
-                        disabled={shuffling || isLocked}
-                        onChange={(e) => setShuffleQuestions(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-line bg-surface text-highlight focus:ring-highlight focus:ring-offset-surface disabled:opacity-50"
-                      />
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-strong">
-                            Xáo trộn thứ tự câu hỏi giữa các mã đề
-                          </span>
-                          <Shuffle className="h-3.5 w-3.5 text-muted" />
-                        </div>
-                        <p className="mt-0.5 text-xs text-muted">
-                          Đổi vị trí câu hỏi giữa các mã đề thi độc lập trước khi xem trước bản cuối.
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-
-                  {shuffleOptions && (
-                    <div
-                      role="status"
-                      data-testid="readonly-shuffle-options-notice"
-                      className="rounded-xl border border-support-line bg-support-bg p-3.5 text-xs text-highlight flex items-start gap-2.5"
-                    >
-                      <Info className="h-4 w-4 shrink-0 text-highlight mt-0.5" />
-                      <div>
-                        <p className="font-semibold">
-                          Xáo trộn thứ tự đáp án (A, B, C, D) đang được bật từ cấu hình đã lưu của phiên này.
-                        </p>
-                        <p className="mt-0.5 text-muted">
-                          Thiết lập này được giữ nguyên ở chế độ chỉ đọc và sẽ được bảo toàn khi bạn áp dụng thứ tự câu hỏi.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Nút hành động duy nhất: Áp dụng & Xem trước */}
-                <div className="flex justify-center">
-                  <button
-                    type="button"
-                    id="btn-apply-shuffle"
-                    data-testid="btn-shuffle"
-                    onClick={() =>
-                      handleShuffle({
-                        shuffle_questions: shuffleQuestions,
-                        shuffle_options: shuffleOptions,
-                      })
-                    }
-                    disabled={shuffling || isLocked || !hasReliablePrefs}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-xl bg-highlight hover:bg-[#253b57] text-white font-semibold text-sm transition-all shadow-md disabled:opacity-50"
-                  >
-                    {shuffling ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Đang hoàn tất...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4" />
-                        <span>Áp dụng & Xem trước</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </>
-            )}
+            <button
+              type="button"
+              id="btn-apply-shuffle"
+              data-testid="btn-shuffle"
+              onClick={handleRetryFinalizeShuffle}
+              disabled={shuffling || isLocked}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-highlight hover:bg-[#253b57] text-white text-sm font-semibold transition-colors disabled:opacity-50"
+            >
+              {shuffling ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Đang hoàn tất...</span>
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Thử hoàn tất lại</span>
+                </>
+              )}
+            </button>
           </div>
         ) : (
           /* Bản xem trước hoàn chỉnh khi đã xáo trộn */
@@ -678,6 +571,15 @@ export default function Stage3PreviewPage({
                 </span>
                 <span>·</span>
                 <span>{previewData?.total_questions || previewData?.versions?.[0]?.questions?.length || 0} câu/mã</span>
+                {shuffleQuestions && (
+                  <>
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-rail px-2.5 py-0.5 font-medium text-strong">
+                      <Shuffle className="w-3 h-3 text-highlight" aria-hidden="true" />
+                      Đã xáo trộn thứ tự câu hỏi
+                    </span>
+                  </>
+                )}
                 {shuffleOptions && (
                   <>
                     <span>·</span>

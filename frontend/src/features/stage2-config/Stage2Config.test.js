@@ -165,17 +165,19 @@ test('Stage2ConfigCard hiển thị numeral tile, 4 Radio Cards (1-4), ghi chú 
   await harness.unmount();
 });
 
-test('Stage2ConfigCard TUYỆT ĐỐI KHÔNG có checkbox shuffle hay variation mode selector trên UI (Issue #94)', async () => {
+test('Stage2ConfigCard hiển thị đúng 1 checkbox shuffle_questions (mặc định OFF), không có shuffle_options hay variation mode selector', async () => {
   const harness = renderCard({ session: sampleSession });
   await harness.render();
 
-  assert.equal(harness.container.querySelector('#shuffle-questions-checkbox'), null);
+  const shuffleQuestionsCheckbox = harness.container.querySelector('[data-testid="s04-shuffle-questions"]');
+  assert.ok(shuffleQuestionsCheckbox, 'Phải có tùy chọn xáo trộn thứ tự câu hỏi tại S04');
+  assert.equal(shuffleQuestionsCheckbox.checked, false, 'Mặc định tắt xáo trộn câu hỏi');
   assert.equal(harness.container.querySelector('#shuffle-options-checkbox'), null);
   assert.equal(
     Array.from(harness.container.querySelectorAll('input')).filter(
       (i) => (i.type || i.getAttribute?.('type')) === 'checkbox'
     ).length,
-    0
+    1
   );
   assert.equal(harness.container.querySelectorAll('[id^="mode-badge-"]').length, 0);
 
@@ -239,12 +241,8 @@ test('Stage2ConfigCard hiển thị thông báo chỉ đọc khi phiên cũ có 
     String(el.className || el.getAttribute?.('class') || '').includes('is-readonly')
   );
   assert.ok(readonlyNotice, 'Phải có thông báo chỉ đọc khi phiên cũ bật shuffle_options');
-  assert.equal(
-    Array.from(harness.container.querySelectorAll('input')).some(
-      (i) => (i.type || i.getAttribute?.('type')) === 'checkbox'
-    ),
-    false
-  );
+  assert.equal(harness.container.querySelector('#shuffle-options-checkbox'), null);
+  assert.equal(harness.container.querySelector('[data-testid="s04-shuffle-questions"]').checked, true);
 
   const form = harness.container.querySelector('form');
   await act(async () => {
@@ -310,6 +308,8 @@ test('Stage2ConfigCard khóa fieldset + submit và giữ Quay về Nhập đề 
 
   const fieldset = harness.container.querySelector('fieldset');
   assert.ok(fieldset && fieldset.getAttribute('disabled') !== null, 'Fieldset phải bị disabled');
+  const shuffleQuestionsCheckbox = harness.container.querySelector('[data-testid="s04-shuffle-questions"]');
+  assert.ok(shuffleQuestionsCheckbox && shuffleQuestionsCheckbox.getAttribute('disabled') !== null, 'Checkbox xáo trộn câu hỏi phải bị disabled');
 
   const submitBtn = harness.container.querySelector('button[type="submit"]');
   assert.equal(submitBtn.getAttribute('disabled') !== null, true);
@@ -482,7 +482,7 @@ for (const generationMode of ['ai_generation', 'shuffle_only']) {
         if (generationMode === 'shuffle_only') {
           assert.match(workload, /Khối lượng tạo bản sao/);
           assert.doesNotMatch(workload, /biến thể|sinh tự động/);
-          assert.match(harness.container.querySelector('#generation-mode-hint').textContent, /tùy chọn xáo trộn đã lưu/);
+          assert.match(harness.container.querySelector('#generation-mode-hint').textContent, /tùy chọn xáo trộn bên dưới/);
         } else assert.match(workload, /biến thể/);
         await act(async () => harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true }));
         const modal = document.body.querySelector('.flow-modal');
@@ -555,6 +555,36 @@ test('EXT-02: không cảnh báo khi N=1 hoặc đã bật xáo trộn, và khô
   await shuffled.render();
   assert.equal(shuffled.container.querySelector('[data-identical-versions-warning]'), null);
   await shuffled.unmount();
+
+  let toggleSubmitted = null;
+  const toggled = renderCard({
+    session: sampleSession,
+    onSubmit: async (payload) => { toggleSubmitted = payload; },
+  });
+  await toggled.render();
+  await act(async () => {
+    chooseMode(toggled, 'shuffle_only');
+  });
+  assert.ok(toggled.container.querySelector('[data-identical-versions-warning]'));
+  const checkbox = toggled.container.querySelector('[data-testid="s04-shuffle-questions"]');
+  await act(async () => {
+    checkbox.click();
+  });
+  assert.equal(checkbox.checked, true);
+  assert.equal(toggled.container.querySelector('[data-identical-versions-warning]'), null);
+  await act(async () => {
+    toggled.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
+  });
+  const modal = document.body.querySelector('.flow-modal');
+  assert.match(modal.textContent, /Xáo trộn giữa các mã đề/);
+  await act(async () => {
+    modal.querySelector('.button-primary').click();
+  });
+  assert.deepEqual(toggleSubmitted.ordering_preferences, {
+    shuffle_questions: true,
+    shuffle_options: false,
+  });
+  await toggled.unmount();
 
   const unknown = renderCard({ session: sampleSession, initialConfig: { n_versions: 2, generation_mode: 'bogus' } });
   await unknown.render();
