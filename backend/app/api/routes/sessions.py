@@ -98,7 +98,7 @@ router = APIRouter()
     status_code=status.HTTP_201_CREATED,
     summary="Create a new exam session",
 )
-async def create_session(
+def create_session(
     payload: SessionCreate,
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
@@ -155,7 +155,7 @@ def _session_list_query(
     response_model=DashboardDraftListResponse | SessionListResponse,
     summary="List exam sessions for current user",
 )
-async def list_sessions(
+def list_sessions(
     response: Response,
     page: int = Query(1, ge=1, description="Page number (1-indexed)"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
@@ -275,6 +275,12 @@ async def get_session_detail(
     session_id: str,
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
+) -> SessionDetailResponse:
+    return await run_in_threadpool(_get_session_detail, session_id, current_user, db)
+
+
+def _get_session_detail(
+    session_id: str, current_user: CurrentUser, db: Client,
 ) -> SessionDetailResponse:
     """Read source rows and their UUID revision under one RPC-held parent lock.
 
@@ -415,7 +421,7 @@ def patch_bank_draft_metadata(
     response_model=SessionItem,
     summary="Update session metadata",
 )
-async def update_session(
+def update_session(
     session_id: str,
     payload: SessionUpdate,
     current_user: CurrentUser = Depends(get_current_user),
@@ -461,7 +467,7 @@ async def update_session(
     status_code=status.HTTP_200_OK,
     include_in_schema=False,
 )
-async def update_ordering_preferences(
+def update_ordering_preferences(
     session_id: str,
     payload: OrderingPreferencesPayload,
     current_user: CurrentUser = Depends(get_current_user),
@@ -560,7 +566,7 @@ async def update_ordering_preferences(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete an exam session and cascade all related data",
 )
-async def delete_session(
+def delete_session(
     session_id: str,
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
@@ -590,7 +596,7 @@ async def delete_session(
     status_code=status.HTTP_201_CREATED,
     summary="Clone an existing session (deep copy source questions and blueprints)",
 )
-async def clone_session(
+def clone_session(
     session_id: str,
     payload: Optional[SessionCloneRequest] = None,
     current_user: CurrentUser = Depends(get_current_user),
