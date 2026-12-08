@@ -28,12 +28,15 @@ import {
   triggerFinalizeApprove,
 } from '../../services/stage3PreviewService.js';
 import { stage3Path, exportPath } from '../../sessionPaths.js';
+import { patchSessionMetadata } from '../../services/sessions.js';
+import Stage3PreviewMetadataCard from './Stage3PreviewMetadataCard.jsx';
 
 export default function Stage3PreviewPage({
   loadPreview = fetchFinalizePreview,
   loadPreferences = fetchOrderingPreferences,
   finalizeShuffle = triggerFinalizeShuffle,
   approveSession = triggerFinalizeApprove,
+  saveMetadata = patchSessionMetadata,
   afterApprove,
   exportEnabled = true,
 } = {}) {
@@ -55,6 +58,7 @@ export default function Stage3PreviewPage({
   const [shuffleOptions, setShuffleOptions] = useState(false);
   const [sessionStatus, setSessionStatus] = useState('reviewed');
   const [isTeacherMode, setIsTeacherMode] = useState(false);
+  const [savingMetadata, setSavingMetadata] = useState(false);
   const isMountedRef = useRef(true);
   const requestIdRef = useRef(0);
   const activeSessionIdRef = useRef(sessionId);
@@ -82,6 +86,7 @@ export default function Stage3PreviewPage({
     setShuffleQuestions(false);
     setShuffleOptions(false);
     setSessionStatus('reviewed');
+    setSavingMetadata(false);
   }, [sessionId]);
 
   const showToast = useCallback((message, type = 'success') => {
@@ -284,9 +289,29 @@ export default function Stage3PreviewPage({
     !shuffleRecovery &&
     !needsShuffle &&
     !isLocked &&
+    !savingMetadata &&
     previewData?.session_id === sessionId &&
     previewData?.status === 'reviewed' &&
     previewData?.is_finalized === true;
+
+  const handleSaveMetadata = async (metadataPatch) => {
+    const targetSessionId = sessionId;
+    if (isLocked || activeSessionIdRef.current !== targetSessionId || typeof saveMetadata !== 'function') {
+      return;
+    }
+    setSavingMetadata(true);
+    try {
+      await saveMetadata(targetSessionId, { metadata: metadataPatch });
+      if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
+      await loadData();
+      if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
+      showToast('Đã lưu thông tin đề thi và cập nhật bản xem trước.', 'success');
+    } finally {
+      if (isMountedRef.current && activeSessionIdRef.current === targetSessionId) {
+        setSavingMetadata(false);
+      }
+    }
+  };
 
   // Xử lý Phê duyệt cuối cùng & Khóa đề - F02
   const handleApprove = async () => {
@@ -434,7 +459,7 @@ export default function Stage3PreviewPage({
                 type="button"
                 data-testid="btn-open-approve"
                 onClick={() => setIsApproveModalOpen(true)}
-                disabled={shuffling || approving}
+                disabled={shuffling || approving || savingMetadata}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-approved-ink hover:opacity-90 text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
@@ -460,20 +485,15 @@ export default function Stage3PreviewPage({
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {!loading && !error && previewData?.preview_revision && (
-          <section aria-label="Thông tin trước khi duyệt" className="mb-6 p-5 rounded-xl border border-line bg-surface space-y-3 break-words">
-            <h2 className="font-semibold text-lg">{previewData.title}</h2>
-            <p>{previewData.save_action === 'append_existing' ? 'Thêm vào bộ đề: ' : 'Tạo bộ đề mới: '}
-              <strong>{previewData.bank_display_name}</strong></p>
-            <dl className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
-              {Object.entries({ school: 'Trường học', subject: 'Môn học', exam_type: 'Loại bài kiểm tra',
-                grade: 'Khối lớp', semester: 'Học kỳ', academic_year: 'Năm học',
-                exam_date: 'Ngày thi', duration_minutes: 'Thời gian làm bài (phút)' }).map(([key, label]) => (
-                <div key={key}><dt className="text-muted">{label}</dt>
-                  <dd>{previewData.metadata?.[key] ?? 'Chưa có thông tin'}</dd></div>
-              ))}
-            </dl>
-            <p className="text-sm text-accent-ink">Mã đề đang xem là dự kiến. Mã chính thức chỉ được xác nhận sau khi duyệt và lưu.</p>
-          </section>
+          <Stage3PreviewMetadataCard
+            title={previewData.title}
+            saveAction={previewData.save_action}
+            bankDisplayName={previewData.bank_display_name}
+            metadata={previewData.metadata}
+            readOnly={isLocked}
+            disabled={shuffling || approving || savingMetadata}
+            onSave={handleSaveMetadata}
+          />
         )}
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center text-muted gap-4">

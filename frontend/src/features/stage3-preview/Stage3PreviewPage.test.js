@@ -1981,3 +1981,179 @@ test('F144-08: Stage3PreviewPage sử dụng stepper 4 bước dùng chung với
     await harness.unmount();
   }
 });
+
+function renderPreviewWithProps(sessionId, props = {}) {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  return {
+    container,
+    async render() {
+      await act(async () => {
+        root.render(
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: [`/session/${sessionId}/stage3/preview`] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: '/session/:sessionId/stage3/preview',
+                element: React.createElement(Stage3PreviewPage, props),
+              }),
+            ),
+          ),
+        );
+      });
+    },
+    async unmount() {
+      await act(async () => {
+        root.unmount();
+      });
+    },
+  };
+}
+
+function setDomInputValue(input, value) {
+  const propsKey = Object.keys(input).find((key) => key.startsWith('__reactProps$'));
+  input[propsKey].onChange({ target: { value } });
+}
+
+test('S07 metadata edit saves patch, refreshes preview_revision, and passes updated revision on approve', async () => {
+  let revision = 'rev-1';
+  let currentMetadata = {
+    school: 'THPT A',
+    subject: 'Toán',
+    exam_type: 'Giữa kỳ I',
+    grade: 12,
+    semester: 1,
+    academic_year: '2026-2027',
+    exam_date: '2026-10-15',
+    duration_minutes: 45,
+  };
+  const saveCalls = [];
+  const approveCalls = [];
+  let previewReads = 0;
+
+  const harness = renderPreviewWithProps('sess-meta-1', {
+    loadPreview: async () => {
+      previewReads += 1;
+      return {
+        ...GOLDEN_PREVIEW_FIXTURE,
+        session_id: 'sess-meta-1',
+        status: 'reviewed',
+        is_finalized: true,
+        preview_revision: revision,
+        title: 'Đề kiểm tra Đại số',
+        save_action: 'create_new',
+        bank_display_name: 'Ngân hàng Đại số',
+        metadata: { ...currentMetadata },
+      };
+    },
+    saveMetadata: async (sid, patch) => {
+      saveCalls.push({ sid, patch });
+      currentMetadata = { ...currentMetadata, ...patch.metadata };
+      revision = 'rev-2';
+      return { session_id: sid, metadata: currentMetadata };
+    },
+    approveSession: async (sid, opts) => {
+      approveCalls.push({ sid, opts });
+      return { session_id: sid, status: 'approved' };
+    },
+    afterApprove: () => {},
+  });
+
+  try {
+    await harness.render();
+    assert.equal(previewReads, 1);
+    assert.match(harness.container.textContent, /THPT A/);
+
+    await act(async () => harness.container.querySelector('[data-testid="btn-edit-metadata"]').click());
+    const form = harness.container.querySelector('[data-testid="metadata-edit-form"]');
+    assert.ok(form);
+
+    await act(async () => {
+      setDomInputValue(harness.container.querySelector('[data-testid="metadata-input-school"]'), 'THPT Chuyên B');
+      setDomInputValue(harness.container.querySelector('[data-testid="metadata-input-duration_minutes"]'), '60');
+    });
+    await act(async () => {
+      form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} });
+    });
+
+    assert.equal(saveCalls.length, 1);
+    assert.deepEqual(saveCalls[0], {
+      sid: 'sess-meta-1',
+      patch: { metadata: { school: 'THPT Chuyên B', duration_minutes: 60 } },
+    });
+    assert.equal(previewReads, 2);
+    assert.equal(harness.container.querySelector('[data-testid="metadata-edit-form"]'), null);
+    assert.match(harness.container.textContent, /THPT Chuyên B/);
+    assert.match(harness.container.textContent, /60/);
+
+    await act(async () => harness.container.querySelector('[data-testid="btn-open-approve"]').click());
+    await act(async () => harness.container.querySelector('[data-testid="btn-confirm-approve"]').click());
+    assert.deepEqual(approveCalls, [{ sid: 'sess-meta-1', opts: { previewRevision: 'rev-2' } }]);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S07 metadata form shows validation error for invalid academic_year and skips saveMetadata', async () => {
+  const saveCalls = [];
+  const harness = renderPreviewWithProps('sess-meta-invalid', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-meta-invalid',
+      status: 'reviewed',
+      is_finalized: true,
+      preview_revision: 'rev-1',
+      title: 'Đề kiểm tra',
+      save_action: 'create_new',
+      bank_display_name: 'Bộ đề 1',
+      metadata: { academic_year: '2026-2027' },
+    }),
+    saveMetadata: async (sid, patch) => {
+      saveCalls.push({ sid, patch });
+    },
+  });
+
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-testid="btn-edit-metadata"]').click());
+    const form = harness.container.querySelector('[data-testid="metadata-edit-form"]');
+    await act(async () => {
+      setDomInputValue(harness.container.querySelector('[data-testid="metadata-input-academic_year"]'), '2026-2029');
+    });
+    await act(async () => {
+      form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} });
+    });
+
+    assert.equal(saveCalls.length, 0);
+    assert.match(form.textContent, /Nhập hai năm liên tiếp/);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S07 metadata card stays read-only without edit button when session is locked', async () => {
+  const harness = renderPreviewWithProps('sess-meta-locked', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-meta-locked',
+      status: 'approved',
+      is_finalized: true,
+      preview_revision: 'rev-locked',
+      title: 'Đề đã khóa',
+      save_action: 'create_new',
+      bank_display_name: 'Ngân hàng A',
+      metadata: { school: 'THPT C' },
+    }),
+  });
+
+  try {
+    await harness.render();
+    assert.match(harness.container.textContent, /THPT C/);
+    assert.equal(harness.container.querySelector('[data-testid="btn-edit-metadata"]'), null);
+  } finally {
+    await harness.unmount();
+  }
+});
