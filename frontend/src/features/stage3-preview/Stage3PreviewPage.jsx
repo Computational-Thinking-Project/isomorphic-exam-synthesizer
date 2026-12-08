@@ -564,15 +564,15 @@ export default function Stage3PreviewPage({
                 <section className="s07-gate-card" aria-label="Quyết định phê duyệt">
                   {isLocked ? (
                     <>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="s07-status-row">
                         <span
                           data-testid="badge-status-locked"
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-approved-bg text-approved-ink border border-approved-border"
+                          className="s07-status-pill is-locked"
                         >
                           <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                           Đã phê duyệt & Khóa đề
                         </span>
-                        <span className="text-[11px] text-muted">Đề đã khóa</span>
+                        <span className="text-xs text-muted">Đề đã khóa</span>
                       </div>
                       <div
                         data-testid="banner-locked"
@@ -602,7 +602,7 @@ export default function Stage3PreviewPage({
                       <div className="space-y-1">
                         <span
                           data-testid="badge-status-ready"
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-support-bg text-highlight border border-support-line"
+                          className="s07-status-pill is-ready"
                         >
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
                           Sẵn sàng phê duyệt

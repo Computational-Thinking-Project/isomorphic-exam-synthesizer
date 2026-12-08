@@ -231,7 +231,7 @@ export default function Stage3PreviewSheet({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="s07-matrix-scroll">
             <table data-testid="matrix-table" className="s07-matrix-table">
               <thead>
                 <tr>

@@ -138,12 +138,12 @@ function RoundFinalization({ sessionId, client, loadRound, bankEnabled, exportEn
               Mã đề {v.public_version_code}
             </li>)}
           </ul>
-          <div className="flex flex-wrap gap-3 pt-2">
+          <div className="s07-receipt-actions">
             {bankEnabled && <Link to={bankPath(receipt.bank_item_id)}
               className="s07-back-pill">Xem trong Ngân hàng đề</Link>}
             {exportEnabled && <Link to={exportPath(receipt.session_id)}
               state={bankEnabled ? { bankItemId: receipt.bank_item_id } : undefined}
-              className="inline-flex items-center justify-center rounded-full bg-highlight text-white px-5 py-2.5 text-sm font-semibold hover:opacity-90">
+              className="s07-primary-pill">
               Xuất tài liệu
             </Link>}
           </div>
@@ -155,7 +155,7 @@ function RoundFinalization({ sessionId, client, loadRound, bankEnabled, exportEn
           <h1 className="text-2xl font-bold text-strong">Chưa khôi phục được kết quả duyệt</h1>
           <p role="alert" className="text-sm text-danger">{state.error}</p>
           <button type="button" onClick={() => controller.current.load()}
-            className="inline-flex items-center justify-center rounded-full bg-highlight text-white px-5 py-2.5 text-sm font-semibold">Tải lại kết quả</button>
+            className="s07-primary-pill">Tải lại kết quả</button>
         </> : <p role="status" className="text-sm text-muted">{state.phase === 'approving'
           ? 'Đang xác nhận và đọc kết quả đã lưu…' : 'Đang khôi phục lượt tạo đề…'}</p>}
       </section>
