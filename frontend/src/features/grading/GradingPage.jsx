@@ -7,7 +7,8 @@ import { api } from '../../services/api.js';
 import { listWorkspace } from '../../services/workspaceLists.js';
 import { gradingCsv, gradingResultsByPage, maxBatchBytes, supportsPdfGrading } from './gradingBatch.js';
 
-const buttonClass = 'rounded-lg border border-line px-3 py-2 font-semibold disabled:opacity-50';
+const buttonClass = 'ws-pill-btn text-xs sm:text-sm';
+const primaryButtonClass = 'ws-pill-btn ws-pill-btn--cobalt text-xs sm:text-sm';
 const discardMessage = 'Đợt chấm chưa được tải kết quả. Dữ liệu của đợt sẽ mất nếu bạn rời đi.';
 const issueLabels = {
   INVALID_STUDENT_ID: 'Thiếu hoặc không đọc được số báo danh hợp lệ.',
@@ -346,93 +347,153 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
   const results = new Map(result?.pages.map((page) => [page.page, page]));
   const gradedCount = result?.pages.filter(({ correct_count }) => Number.isInteger(correct_count)).length ?? 0;
   return (
-    <main className="mx-auto max-w-4xl space-y-5 p-5 text-ink">
-      <Link className="text-sm font-semibold text-highlight underline"
-        to={backToBank ? bankPath(round.bank_item_id) : {
-          pathname: GRADING_INDEX_ROUTE, search: origin?.gradingSearch,
-        }} state={backToBank ? { bankSearch: origin.bankSearch } : undefined}>
-        {backToBank ? 'Về chi tiết bộ đề' : 'Danh sách chấm bài'}</Link>
-      <h1 className="text-2xl font-bold text-strong">Chấm phiếu trắc nghiệm</h1>
-      {isRoundReady && (
-        <div className="[overflow-wrap:anywhere]">
-          <h2 className="font-semibold">{round.display_name ?? session.title}</h2>
-          {(round.round_number != null || round.created_at) && <p>
-            {round.round_number != null && <>Lượt tạo đề {round.round_number}{round.created_at ? ' · ' : ''}</>}
-            {round.created_at && <time dateTime={round.created_at}>{new Date(round.created_at).toLocaleString('vi-VN')}</time>}
-          </p>}
-          <p>Mã đề hợp lệ: {session.versions.map(({ code, question_count }) =>
-            `${code} (${question_count} câu)`).join(', ')}</p>
-        </div>
-      )}
-      {error && <p role="alert" className="text-danger">{error}</p>}
-      {!isRoundReady && (loading ? (
-        <p role="status">Đang tải thông tin lượt đề…</p>
-      ) : (
-        error && <button className={buttonClass} onClick={() => {
-          setError('');
-          setSession(null);
-          setRound(null);
-          setLoading(true);
-          setLoadAttempt((attempt) => attempt + 1);
-        }}>Tải lại thông tin lượt</button>
-      ))}
-      {isRoundReady && (
-        <div className="flex flex-wrap items-center gap-3">
-          {supportsPdf ? (
-            <label className="flex flex-wrap items-center gap-2">
-              PDF phiếu đã scan
-              <input type="file" accept=".pdf,application/pdf" onChange={importPdf} />
-            </label>
-          ) : (
-            <p>Phiếu OMR dùng mã đề gồm ba chữ số từ 101 đến 999 và cùng số câu trên mọi mã, từ 1 đến 20 câu.</p>
-          )}
-          {progress && <><p role="status">{progress}</p>
-            <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button></>}
-          {busy && <p role="status">Đang chấm các phiếu…</p>}
-          {gradingInterrupted && batch && !result && (
-            <button className={buttonClass} disabled={busy || checkingCsv || isSigningOut} onClick={retryGrade}>
-              Thử chấm lại
-            </button>
-          )}
-          <button className={buttonClass} disabled={!csv || checkingCsv} onClick={exportCsv}>
-            {checkingCsv ? 'Đang kiểm tra lượt…' : 'Xuất CSV'}
-          </button>
-          {batch && <button className={buttonClass} onClick={() => {
-            if (hasUnsavedBatch && !window.confirm(discardMessage)) return;
-            resetPdf();
-          }}>Đợt mới</button>}
-        </div>
-      )}
-      {result && batch && <section aria-label="Kết quả chấm" className="space-y-3">
-        <p role="status">Tổng số phiếu: {batch.pages.length} · Chấm thành công: {gradedCount} · Phiếu lỗi: {batch.pages.length - gradedCount}</p>
-        {csv && gradedCount < batch.pages.length && <p>CSV không bao gồm {batch.pages.length - gradedCount} phiếu lỗi.</p>}
-        {batch.pages.filter(({ page }) => results.get(page)?.correct_count === null).map(({ page }) => (
-          <details key={page} className="rounded-xl border border-line bg-surface p-4">
-            <summary className="cursor-pointer font-semibold">Trang {page}</summary>
-            {batch.readIssues?.[page] ? <p>{batch.readIssues[page]}</p> : (
-              <ul className="mt-2 list-disc pl-5 text-danger">
-                {results.get(page).issues.map(({ code, question_no }, index) => (
-                  <li key={index}>{issueLabels[code] ?? 'Không chấm được phiếu.'}{question_no != null && ' ' + question_no + '.'}</li>
+    <main className="paper-ui ws-canvas min-h-screen text-[#1d1813]">
+      <div className="ws-band-linen px-4 py-7 sm:px-6 lg:px-10">
+        <div className="mx-auto max-w-4xl space-y-3">
+          <div>
+            <Link
+              className="ws-pill-btn text-xs"
+              to={backToBank ? bankPath(round.bank_item_id) : {
+                pathname: GRADING_INDEX_ROUTE, search: origin?.gradingSearch,
+              }}
+              state={backToBank ? { bankSearch: origin.bankSearch } : undefined}
+            >
+              {backToBank ? 'Về chi tiết bộ đề' : 'Danh sách chấm bài'}
+            </Link>
+          </div>
+          <span className="ws-eyebrow">Chấm phiếu OMR</span>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-3xl">
+            Chấm phiếu <span className="ws-serif-italic font-normal text-[#3d291a]">trắc nghiệm</span>
+          </h1>
+          {isRoundReady && (
+            <div className="space-y-2 pt-1 [overflow-wrap:anywhere]">
+              <h2 className="text-base font-bold text-[#1d1813]">{round.display_name ?? session.title}</h2>
+              {(round.round_number != null || round.created_at) && (
+                <p className="text-sm text-[#5b5145]">
+                  {round.round_number != null && <>Lượt tạo đề {round.round_number}{round.created_at ? ' · ' : ''}</>}
+                  {round.created_at && <time dateTime={round.created_at}>{new Date(round.created_at).toLocaleString('vi-VN')}</time>}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#5b5145]">
+                <span className="font-semibold text-[#1d1813]">Mã đề hợp lệ:</span>
+                {session.versions.map(({ code, question_count }) => (
+                  <span key={code} className="ws-chip">{`${code} (${question_count} câu)`}</span>
                 ))}
-              </ul>
-            )}
-            {source && <button className={buttonClass} onClick={() => showPreview(page)}>Xem trang scan</button>}
-            {preview?.page === page && <img src={preview.url} alt={'Ảnh scan trang ' + page} />}
-          </details>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-7 sm:px-6 lg:px-10">
+        {error && (
+          <p role="alert" className="rounded-2xl border border-[#a32b32]/25 bg-[#fff1f2] p-4 text-sm font-medium text-[#a32b32]">
+            {error}
+          </p>
+        )}
+        {!isRoundReady && (loading ? (
+          <div className="ws-paper-sheet p-6">
+            <p role="status" className="text-sm font-medium text-[#5b5145]">Đang tải thông tin lượt đề…</p>
+          </div>
+        ) : (
+          error && (
+            <div>
+              <button className={buttonClass} onClick={() => {
+                setError('');
+                setSession(null);
+                setRound(null);
+                setLoading(true);
+                setLoadAttempt((attempt) => attempt + 1);
+              }}>Tải lại thông tin lượt</button>
+            </div>
+          )
         ))}
-      </section>}
-      {blocker.state === 'blocked' && <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/60 p-4">
-        <div ref={prompt} role="alertdialog" aria-modal="true" aria-labelledby="grading-leave-title"
-          aria-describedby="grading-leave-description" tabIndex={-1}
-          className="w-full max-w-lg space-y-4 rounded-xl border border-line bg-surface p-6 shadow-2xl">
-          <h2 id="grading-leave-title" className="text-lg font-bold">Rời đợt chấm?</h2>
-          <p id="grading-leave-description">{discardMessage}</p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className={buttonClass} onClick={blocker.reset}>Ở lại</button>
-            <button type="button" className={`${buttonClass} text-danger`} onClick={blocker.proceed}>Rời đợt chấm</button>
+        {isRoundReady && (
+          <section className="ws-paper-sheet p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              {supportsPdf ? (
+                <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-[#1d1813]">
+                  <span>PDF phiếu đã scan</span>
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    onChange={importPdf}
+                    className="block rounded-xl border border-[rgba(140,88,40,0.25)] bg-[#f7f3e8] px-3 py-2 text-xs text-[#1d1813] file:mr-3 file:rounded-full file:border-0 file:bg-[#efe8d9] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#3d291a] hover:file:bg-[#e5dcc7]"
+                  />
+                </label>
+              ) : (
+                <p className="rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 px-4 py-3 text-sm text-[#5b5145]">
+                  Phiếu OMR dùng mã đề gồm ba chữ số từ 101 đến 999 và cùng số câu trên mọi mã, từ 1 đến 20 câu.
+                </p>
+              )}
+              {progress && (
+                <>
+                  <p role="status" className="text-sm font-medium text-[#5b5145]">{progress}</p>
+                  <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button>
+                </>
+              )}
+              {busy && <p role="status" className="text-sm font-medium text-[#304c9d]">Đang chấm các phiếu…</p>}
+              {gradingInterrupted && batch && !result && (
+                <button className={buttonClass} disabled={busy || checkingCsv || isSigningOut} onClick={retryGrade}>
+                  Thử chấm lại
+                </button>
+              )}
+              <button className={primaryButtonClass} disabled={!csv || checkingCsv} onClick={exportCsv}>
+                {checkingCsv ? 'Đang kiểm tra lượt…' : 'Xuất CSV'}
+              </button>
+              {batch && (
+                <button className={buttonClass} onClick={() => {
+                  if (hasUnsavedBatch && !window.confirm(discardMessage)) return;
+                  resetPdf();
+                }}>Đợt mới</button>
+              )}
+            </div>
+          </section>
+        )}
+        {result && batch && (
+          <section aria-label="Kết quả chấm" className="ws-paper-sheet p-5 sm:p-6 space-y-4">
+            <p role="status" className="text-sm font-semibold text-[#1d1813]">
+              Tổng số phiếu: {batch.pages.length} · Chấm thành công: {gradedCount} · Phiếu lỗi: {batch.pages.length - gradedCount}
+            </p>
+            {csv && gradedCount < batch.pages.length && (
+              <p className="text-sm text-[#5b5145]">CSV không bao gồm {batch.pages.length - gradedCount} phiếu lỗi.</p>
+            )}
+            {batch.pages.filter(({ page }) => results.get(page)?.correct_count === null).map(({ page }) => (
+              <details key={page} className="rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/70 p-4">
+                <summary className="cursor-pointer font-semibold text-[#1d1813]">Trang {page}</summary>
+                {batch.readIssues?.[page] ? (
+                  <p className="mt-2 text-sm text-[#a32b32]">{batch.readIssues[page]}</p>
+                ) : (
+                  <ul className="mt-2 list-disc pl-5 text-sm text-[#a32b32]">
+                    {results.get(page).issues.map(({ code, question_no }, index) => (
+                      <li key={index}>{issueLabels[code] ?? 'Không chấm được phiếu.'}{question_no != null && ' ' + question_no + '.'}</li>
+                    ))}
+                  </ul>
+                )}
+                {source && <button className={`${buttonClass} mt-3`} onClick={() => showPreview(page)}>Xem trang scan</button>}
+                {preview?.page === page && <img className="mt-3 rounded-lg border border-[rgba(140,88,40,0.22)]" src={preview.url} alt={'Ảnh scan trang ' + page} />}
+              </details>
+            ))}
+          </section>
+        )}
+      </div>
+
+      {blocker.state === 'blocked' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]">
+          <div className="w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
+            <div ref={prompt} role="alertdialog" aria-modal="true" aria-labelledby="grading-leave-title"
+              aria-describedby="grading-leave-description" tabIndex={-1}
+              className="w-full space-y-4 rounded-[18px] border border-[#3d291a]/10 bg-[#fbf7ee] p-6 text-[#1d1813]">
+              <h2 id="grading-leave-title" className="text-lg font-bold text-[#1d1813]">Rời đợt chấm?</h2>
+              <p id="grading-leave-description" className="text-sm text-[#5b5145]">{discardMessage}</p>
+              <div className="flex flex-wrap justify-end gap-2 border-t border-[rgba(140,88,40,0.22)] pt-4">
+                <button type="button" className={buttonClass} onClick={blocker.reset}>Ở lại</button>
+                <button type="button" className="rounded-full border border-[#a32b32]/30 bg-[#a32b32] px-4 py-2 text-sm font-semibold text-[#fbf7ee] hover:bg-[#872228] transition-colors" onClick={blocker.proceed}>Rời đợt chấm</button>
+              </div>
+            </div>
           </div>
         </div>
-      </div>}
+      )}
     </main>
   );
 }
