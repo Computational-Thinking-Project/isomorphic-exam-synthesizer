@@ -1,7 +1,6 @@
 """Negative RPC boundaries using the actual production repository/parser."""
 
 import asyncio
-
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import uuid4
