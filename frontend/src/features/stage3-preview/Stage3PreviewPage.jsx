@@ -7,9 +7,7 @@ import {
   Check,
   CheckCircle2,
   ChevronLeft,
-  Eye,
   FileText,
-  Grid,
   Loader2,
   Lock,
   RefreshCw,
@@ -18,7 +16,9 @@ import {
   Shuffle,
   X,
 } from 'lucide-react';
-import MathRenderer from '../../components/MathRenderer.jsx';
+import { SkeletonBlock, SkeletonRegion, SkeletonText } from '../../components/AtelierSkeleton.jsx';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
+import './stage3Preview.css';
 import {
   fetchFinalizePreview,
   fetchOrderingPreferences,
@@ -30,6 +30,7 @@ import {
 import { stage3Path, exportPath } from '../../sessionPaths.js';
 import { patchSessionMetadata } from '../../services/sessions.js';
 import Stage3PreviewMetadataCard from './Stage3PreviewMetadataCard.jsx';
+import Stage3PreviewSheet from './Stage3PreviewSheet.jsx';
 
 export default function Stage3PreviewPage({
   loadPreview = fetchFinalizePreview,
@@ -363,46 +364,33 @@ export default function Stage3PreviewPage({
   const currentVersion = previewData?.versions?.find((v) => v.version_code === selectedTab);
 
   return (
-    <div className="paper-ui min-h-screen bg-canvas text-strong flex flex-col font-sans">
-      {/* Toast Notification */}
+    <div className="paper-ui stage3-preview-workspace">
       {toast && (
-        <div
-          role="status"
-          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-lg shadow-soft border text-sm transition-all animate-in fade-in slide-in-from-top-2 ${
-            toast.type === 'error'
-              ? 'bg-danger-soft border-danger-border text-danger'
-              : 'bg-approved-bg border-approved-border text-approved-ink'
-          }`}
-        >
-          {toast.type === 'error' ? (
-            <AlertCircle className="w-5 h-5 text-danger shrink-0" />
-          ) : (
-            <CheckCircle2 className="w-5 h-5 text-approved-ink shrink-0" />
-          )}
-          <p>{toast.message}</p>
-        </div>
+        <AtelierToastStack>
+          <AtelierToast
+            tone={toast.type === 'error' ? 'error' : 'success'}
+            onDismiss={() => setToast(null)}
+          >
+            <p>{toast.message}</p>
+          </AtelierToast>
+        </AtelierToastStack>
       )}
 
-      {/* Header bar (đồng bộ PR #100 + ui-walkthrough S07) */}
-      <header className="border-b border-line bg-surface sticky top-0 z-20 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-3 flex flex-wrap gap-3 items-center justify-between">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              to="/dashboard"
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-highlight hover:bg-support-bg transition-colors"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+      <div className="s07-shell">
+        <header className="s07-header">
+          <div className="s07-header-nav">
+            <Link to="/dashboard" className="s07-library-pill">
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               <span>Tổng quan</span>
             </Link>
-            <span className="text-line" aria-hidden="true">/</span>
             {isLocked && exportEnabled ? (
               <button
                 type="button"
                 data-testid="btn-back"
                 onClick={() => navigate(exportPath(sessionId))}
-                className="inline-flex items-center gap-1.5 text-xs text-highlight hover:underline py-1.5 px-2.5 rounded-lg hover:bg-rail font-semibold"
+                className="s07-back-pill"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Đi tới Xuất tài liệu</span>
               </button>
             ) : (
@@ -410,469 +398,253 @@ export default function Stage3PreviewPage({
                 type="button"
                 data-testid="btn-back"
                 onClick={() => navigate(stage3Path(sessionId))}
-                className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-ink transition-colors py-1.5 px-2.5 rounded-lg border border-line bg-surface hover:bg-rail font-semibold"
+                className="s07-back-pill"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Quay lại duyệt từng câu</span>
               </button>
             )}
-            <span className="text-line" aria-hidden="true">/</span>
-            <ExamFlowStepper currentStep={4} />
-            <h1 className="text-base sm:text-lg font-bold text-strong">
-              Xem trước và phê duyệt
-            </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Status badge & authoritative server status text */}
-            <div className="flex flex-col items-end">
-              {isLocked ? (
-                <>
-                  <span
-                    data-testid="badge-status-locked"
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-approved-bg text-approved-ink border border-approved-border"
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    Đã phê duyệt & Khóa đề
-                  </span>
-                  <span className="text-[11px] text-muted mt-0.5">Đề đã khóa</span>
-                </>
-              ) : canApprove ? (
-                <>
-                  <span
-                    data-testid="badge-status-ready"
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-support-bg text-highlight border border-support-line"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    Sẵn sàng phê duyệt
-                  </span>
-                  <span className="text-[11px] text-approved-ink font-medium mt-0.5">
-                    Đã áp dụng thứ tự cuối — bản đang xem đã được xác nhận
-                  </span>
-                </>
-              ) : null}
-            </div>
+          <ExamFlowStepper currentStep={4} />
+          <h1 className="sr-only">Xem trước và phê duyệt</h1>
+        </header>
 
-            {/* Header Action Buttons: F01 bỏ reshuffle; F02 chỉ render khi canApprove */}
-            {canApprove && (
-              <button
-                type="button"
-                data-testid="btn-open-approve"
-                onClick={() => setIsApproveModalOpen(true)}
-                disabled={shuffling || approving || savingMetadata}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-approved-ink hover:opacity-90 text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-50"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Phê duyệt & Khóa đề</span>
-              </button>
-            )}
-
-            {isLocked && exportEnabled && (
-              <button
-                type="button"
-                data-testid="btn-goto-export"
-                onClick={() => navigate(exportPath(sessionId))}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-highlight hover:bg-[#253b57] text-white font-semibold text-sm transition-colors shadow-sm"
-              >
-                <FileText className="w-4 h-4" />
-                <span>Đi đến xuất đề</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {!loading && !error && previewData?.preview_revision && (
-          <Stage3PreviewMetadataCard
-            title={previewData.title}
-            saveAction={previewData.save_action}
-            bankDisplayName={previewData.bank_display_name}
-            metadata={previewData.metadata}
-            readOnly={isLocked}
-            disabled={shuffling || approving || savingMetadata}
-            onSave={handleSaveMetadata}
-          />
-        )}
-        {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center text-muted gap-4">
-            <Loader2 className="w-8 h-8 animate-spin text-highlight" />
-            <p className="text-sm">
-              {shuffling
+        <main className="flex-1 min-w-0">
+          {loading ? (
+            <SkeletonRegion
+              label={shuffling
                 ? 'Đang hoàn tất thứ tự và tải bản xem trước đề thi...'
                 : 'Đang tải bản chiếu xem trước đề thi...'}
-            </p>
-          </div>
-        ) : shuffleRecovery ? (
-          <div
-            className="max-w-md mx-auto my-16 p-8 rounded-2xl bg-surface border border-accent-border text-center shadow-paper"
-            data-testid={shuffleRecovery === 'confirmed' ? 'preview-recovery-view' : 'outcome-unknown-view'}
-          >
-            <AlertCircle className="w-10 h-10 text-accent-ink mx-auto mb-3" />
-            <h2 className="text-lg font-semibold mb-2 text-strong">
-              {shuffleRecovery === 'confirmed'
-                ? 'Đã chốt thứ tự, chưa tải được bản xem trước'
-                : 'Chưa xác định được kết quả chốt thứ tự'}
-            </h2>
-            <p className="text-sm text-muted mb-6">
-              {shuffleRecovery === 'confirmed'
-                ? 'Kiểm tra lại trạng thái để tải bản xem trước trước khi phê duyệt.'
-                : 'Yêu cầu hoàn tất đã được gửi tới máy chủ nhưng chưa nhận được phản hồi xác nhận. Vui lòng kiểm tra lại trạng thái trước khi thực hiện lại thao tác.'}
-            </p>
-            <button
-              type="button"
-              data-testid="btn-check-status"
-              onClick={() => loadData(shuffleRecovery)}
-              disabled={loading}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-highlight hover:bg-[#253b57] text-white text-sm font-semibold transition-colors disabled:opacity-50"
+              className="py-6 space-y-6"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              <span>Kiểm tra trạng thái</span>
-            </button>
-          </div>
-        ) : error && !needsShuffle ? (
-          <div className="p-6 rounded-xl bg-danger-soft border border-danger-border text-danger max-w-2xl mx-auto my-12 text-center">
-            <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />
-            <h2 className="text-lg font-semibold mb-2">Không thể tải bản xem trước</h2>
-            <p className="text-sm text-danger mb-6">{error}</p>
-            <button
-              type="button"
-              data-testid="btn-retry"
-              onClick={() => loadData()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-danger hover:bg-danger text-white text-sm font-medium transition-colors"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>Thử lại</span>
-            </button>
-          </div>
-        ) : needsShuffle ? (
-          /* Fallback gọn khi tự động chốt thứ tự gặp lỗi 409 ERR_SHUFFLE_REQUIRED ở bước đối soát */
-          <div
-            className="max-w-md mx-auto my-16 p-8 rounded-2xl bg-surface border border-danger-border text-center shadow-paper"
-            data-testid="shuffle-retry-view"
-          >
-            <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />
-            <h2 className="text-lg font-semibold mb-2 text-strong">
-              Chưa thể hoàn tất thứ tự đề thi
-            </h2>
-            <p className="text-sm text-muted mb-6">
-              {error || 'Không thể hoàn tất sắp xếp đề thi. Vui lòng thử lại.'}
-            </p>
-            <button
-              type="button"
-              id="btn-apply-shuffle"
-              data-testid="btn-shuffle"
-              onClick={handleRetryFinalizeShuffle}
-              disabled={shuffling || isLocked}
-              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-highlight hover:bg-[#253b57] text-white text-sm font-semibold transition-colors disabled:opacity-50"
-            >
-              {shuffling ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang hoàn tất...</span>
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="w-4 h-4" />
-                  <span>Thử hoàn tất lại</span>
-                </>
-              )}
-            </button>
-          </div>
-        ) : (
-          /* Bản xem trước hoàn chỉnh khi đã xáo trộn */
-          <div className="space-y-6">
-            {/* Tóm tắt bản rà cuối theo mẫu S07 */}
-            <div className="rounded-2xl border border-line bg-surface p-4 shadow-soft flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                <span className="font-semibold text-strong">
-                  {previewData?.n_versions || previewData?.versions?.length || 0} mã đề
-                </span>
-                <span>·</span>
-                <span>{previewData?.total_questions || previewData?.versions?.[0]?.questions?.length || 0} câu/mã</span>
-                {shuffleQuestions && (
-                  <>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-rail px-2.5 py-0.5 font-medium text-strong">
-                      <Shuffle className="w-3 h-3 text-highlight" aria-hidden="true" />
-                      Đã xáo trộn thứ tự câu hỏi
-                    </span>
-                  </>
-                )}
-                {shuffleOptions && (
-                  <>
-                    <span>·</span>
-                    <span
-                      data-testid="readonly-shuffle-options-notice"
-                      className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 font-medium text-highlight"
-                    >
-                      Đang bật xáo trộn đáp án (chỉ đọc)
-                    </span>
-                  </>
-                )}
-              </div>
-              <span className="text-xs text-muted">
-                {isTeacherMode
-                  ? 'Đang xem chế độ Giáo viên (hiện đáp án, lời giải & bảng đáp án)'
-                  : 'Đang xem chế độ Đề học sinh (ẩn đáp án & lời giải)'}
-              </span>
-            </div>
-
-            {/* Locked Notice Banner */}
-            {isLocked && (
-              <div
-                data-testid="banner-locked"
-                className="p-4 rounded-xl bg-approved-bg border border-approved-border flex items-center justify-between text-approved-ink"
-              >
-                <div className="flex flex-wrap items-center gap-3">
-                  <Lock className="w-5 h-5 text-approved-ink shrink-0" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-approved-ink">
-                      Đề thi đã được phê duyệt và khóa nội dung vĩnh viễn
-                    </h3>
-                    <p className="text-xs text-approved-ink">
-                      Nội dung đề thi và ma trận đáp án không thể thay đổi. Bạn có thể xem bản in hoặc chuyển sang bước xuất bản.
-                    </p>
+              <p className="text-sm text-muted text-center">
+                {shuffling
+                  ? 'Đang hoàn tất thứ tự và tải bản xem trước đề thi...'
+                  : 'Đang tải bản chiếu xem trước đề thi...'}
+              </p>
+              <div className="s07-skeleton-grid">
+                <div className="space-y-4">
+                  <div className="s07-folio-card space-y-3">
+                    <SkeletonBlock width="65%" height={20} />
+                    <SkeletonText lines={['90%', '78%', '52%']} />
+                  </div>
+                  <div className="s07-gate-card space-y-3">
+                    <SkeletonBlock width="55%" height={18} />
+                    <SkeletonBlock width="100%" height={42} radius={999} />
                   </div>
                 </div>
-
-              </div>
-            )}
-
-            {/* Navigation Tabs (Version Codes + Answers Matrix) + Student/Teacher View Mode Toggle */}
-            <div className="border-b border-line flex flex-wrap items-center justify-between gap-3 pb-px">
-              <nav
-                role="tablist"
-                aria-label="Các mã đề thi và bảng đáp án"
-                onKeyDown={handleTabKeyDown}
-                className="flex gap-2 overflow-x-auto"
-              >
-                {previewData?.versions?.map((ver) => (
-                  <button
-                    key={ver.version_code}
-                    role="tab"
-                    id={`tab-version-${ver.version_code}`}
-                    aria-controls={`tabpanel-version-${ver.version_code}`}
-                    data-testid={`tab-version-${ver.version_code}`}
-                    aria-selected={selectedTab === ver.version_code}
-                    onClick={() => setSelectedTab(ver.version_code)}
-                    className={`inline-flex items-center gap-2 py-3 px-4 border-b-2 font-medium text-sm whitespace-nowrap transition-colors ${
-                      selectedTab === ver.version_code
-                        ? 'border-support-line text-highlight bg-support-bg'
-                        : 'border-transparent text-muted hover:text-ink hover:border-line'
-                    }`}
-                  >
-                    <FileText className="w-4 h-4" />
-                    <span>Mã đề {ver.version_code}</span>
-                    <span className="text-xs py-0.5 px-2 rounded-full bg-rail text-muted">
-                      {ver.total_questions || ver.questions?.length || 0} câu
-                    </span>
-                  </button>
-                ))}
-
-                {isTeacherMode && (
-                  <button
-                    role="tab"
-                    id="tab-matrix"
-                    aria-controls="tabpanel-matrix"
-                    data-testid="tab-matrix"
-                    aria-selected={selectedTab === 'matrix'}
-                    onClick={() => setSelectedTab('matrix')}
-                    className={`inline-flex items-center gap-2 py-3 px-4 border-b-2 font-medium text-sm whitespace-nowrap transition-colors ${
-                      selectedTab === 'matrix'
-                        ? 'border-support-line text-highlight bg-support-bg'
-                        : 'border-transparent text-muted hover:text-ink hover:border-line'
-                    }`}
-                  >
-                    <Grid className="w-4 h-4" />
-                    <span>Bảng đáp án</span>
-                  </button>
-                )}
-              </nav>
-
-              <div className="flex items-center gap-2 py-2">
-                <button
-                  type="button"
-                  data-testid="btn-toggle-view-mode"
-                  onClick={() => {
-                    if (isTeacherMode && selectedTab === 'matrix') {
-                      const firstCode = previewData?.versions?.[0]?.version_code;
-                      if (firstCode) setSelectedTab(firstCode);
-                    }
-                    setIsTeacherMode((prev) => !prev);
-                  }}
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-rail text-xs font-semibold text-strong transition-colors shadow-sm"
-                >
-                  <Eye className="w-3.5 h-3.5 text-highlight" />
-                  <span>{isTeacherMode ? 'Đề học sinh' : 'Hiện đáp án và lời giải'}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Tab Content: Version Exam Viewer */}
-            {selectedTab !== 'matrix' && currentVersion && (
-              <div
-                role="tabpanel"
-                id={`tabpanel-version-${currentVersion.version_code}`}
-                aria-labelledby={`tab-version-${currentVersion.version_code}`}
-                tabIndex={0}
-                className="space-y-6 focus:outline-none"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-strong">
-                      Bản xem trước — Mã đề {currentVersion.version_code}
-                    </h2>
-                    <p className="text-xs text-muted mt-0.5">
-                      {isTeacherMode
-                        ? 'Chế độ giáo viên: kiểm tra nội dung, đáp án và lời giải trước khi phê duyệt.'
-                        : 'Chế độ học sinh: xem cấu trúc đề thi thực tế (ẩn đáp án và lời giải).'}
-                    </p>
-                  </div>
+                <div className="s07-paper-sheet p-7 space-y-6">
+                  <SkeletonBlock width="45%" height={22} />
+                  <SkeletonText lines={['96%', '88%', '64%']} />
+                  <SkeletonText lines={['92%', '84%', '56%']} />
                 </div>
-
-                <div className="space-y-6">
-                  {currentVersion.questions?.map((q) => (
-                    <article
-                      key={q.id || q.question_no}
-                      data-testid={`question-card-${q.question_no}`}
-                      className="p-6 rounded-xl bg-surface border border-line space-y-4"
-                    >
-                      <div className="flex items-center justify-between border-b border-line pb-3">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <span className="px-2.5 py-1 rounded bg-rail text-highlight font-bold text-sm">
-                            Câu {q.question_no}
-                          </span>
-                          <span className={`text-xs text-muted ${isTeacherMode ? 'inline' : 'hidden'}`}>
-                            [Gốc: #{q.canonical_question_no}]
-                          </span>
-                        </div>
-                        <span className="text-xs text-muted flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-approved-ink" />
-                          Đã duyệt
+              </div>
+            </SkeletonRegion>
+          ) : shuffleRecovery ? (
+            <div
+              className="s07-state-card"
+              data-testid={shuffleRecovery === 'confirmed' ? 'preview-recovery-view' : 'outcome-unknown-view'}
+            >
+              <AlertCircle className="w-10 h-10 text-accent-ink mx-auto mb-3" />
+              <h2 className="text-lg font-semibold mb-2 text-strong">
+                {shuffleRecovery === 'confirmed'
+                  ? 'Đã chốt thứ tự, chưa tải được bản xem trước'
+                  : 'Chưa xác định được kết quả chốt thứ tự'}
+              </h2>
+              <p className="text-sm text-muted mb-6">
+                {shuffleRecovery === 'confirmed'
+                  ? 'Kiểm tra lại trạng thái để tải bản xem trước trước khi phê duyệt.'
+                  : 'Yêu cầu hoàn tất đã được gửi tới máy chủ nhưng chưa nhận được phản hồi xác nhận. Vui lòng kiểm tra lại trạng thái trước khi thực hiện lại thao tác.'}
+              </p>
+              <button
+                type="button"
+                data-testid="btn-check-status"
+                onClick={() => loadData(shuffleRecovery)}
+                disabled={loading}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-highlight hover:opacity-90 text-white text-sm font-semibold transition-opacity disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                <span>Kiểm tra trạng thái</span>
+              </button>
+            </div>
+          ) : error && !needsShuffle ? (
+            <div className="s07-state-card border-danger-border bg-danger-soft text-danger">
+              <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />
+              <h2 className="text-lg font-semibold mb-2">Không thể tải bản xem trước</h2>
+              <p className="text-sm text-danger mb-6">{error}</p>
+              <button
+                type="button"
+                data-testid="btn-retry"
+                onClick={() => loadData()}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-danger text-white text-sm font-semibold hover:opacity-90"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>Thử lại</span>
+              </button>
+            </div>
+          ) : needsShuffle ? (
+            <div className="s07-state-card border-danger-border" data-testid="shuffle-retry-view">
+              <AlertCircle className="w-10 h-10 text-danger mx-auto mb-3" />
+              <h2 className="text-lg font-semibold mb-2 text-strong">
+                Chưa thể hoàn tất thứ tự đề thi
+              </h2>
+              <p className="text-sm text-muted mb-6">
+                {error || 'Không thể hoàn tất sắp xếp đề thi. Vui lòng thử lại.'}
+              </p>
+              <button
+                type="button"
+                id="btn-apply-shuffle"
+                data-testid="btn-shuffle"
+                onClick={handleRetryFinalizeShuffle}
+                disabled={shuffling || isLocked}
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-highlight text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+              >
+                {shuffling ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Đang hoàn tất...</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Thử hoàn tất lại</span>
+                  </>
+                )}
+              </button>
+            </div>
+          ) : (
+            <div className="s07-desk">
+              <aside className="s07-folio" aria-label="Hồ sơ phê duyệt bộ đề">
+                <section className="s07-folio-card space-y-3">
+                  <div className="s07-summary-stats">
+                    <span className="font-semibold text-strong">
+                      {previewData?.n_versions || previewData?.versions?.length || 0} mã đề
+                    </span>
+                    <span>·</span>
+                    <span>{previewData?.total_questions || previewData?.versions?.[0]?.questions?.length || 0} câu/mã</span>
+                  </div>
+                  {(shuffleQuestions || shuffleOptions) && (
+                    <div className="flex flex-wrap gap-2">
+                      {shuffleQuestions && (
+                        <span className="s07-summary-chip">
+                          <Shuffle className="w-3 h-3 text-highlight" aria-hidden="true" />
+                          Đã xáo trộn thứ tự câu hỏi
                         </span>
-                      </div>
-
-                      {/* Question Content */}
-                      <div className="text-ink text-base leading-relaxed min-w-0 overflow-x-auto">
-                        <MathRenderer content={q.content} />
-                      </div>
-
-                      {/* Shuffled Options Grid */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                        {q.options?.map((opt, idx) => {
-                          const optionLabel = String.fromCharCode(65 + idx);
-                          const isCorrect = optionLabel === q.correct_key;
-
-                          return (
-                            <div
-                              key={optionLabel}
-                              className={`p-3.5 rounded-lg border flex items-start gap-3 transition-colors ${
-                                isCorrect && isTeacherMode
-                                  ? 'bg-approved-bg border-approved-border text-approved-ink'
-                                  : 'bg-surface border-line text-ink'
-                              }`}
-                            >
-                              <span
-                                className={`w-6 h-6 rounded flex items-center justify-center text-xs font-bold shrink-0 ${
-                                  isCorrect && isTeacherMode
-                                    ? 'bg-approved-ink text-white'
-                                    : 'bg-rail text-muted'
-                                }`}
-                              >
-                                {optionLabel}
-                              </span>
-                              <div className="flex-1 min-w-0 overflow-x-auto text-sm pt-0.5">
-                                <MathRenderer content={String(opt)} inline />
-                              </div>
-                              {isTeacherMode && isCorrect && (
-                                <span
-                                  data-testid="badge-correct"
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-approved-bg text-approved-ink shrink-0"
-                                >
-                                  <Check className="w-3 h-3" />
-                                  Đáp án đúng
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* Detailed Solution */}
-                      {isTeacherMode && q.solution_md && (
-                        <div className="mt-4 pt-3 border-t border-line min-w-0 overflow-x-auto">
-                          <h4 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">
-                            Lời giải chi tiết
-                          </h4>
-                          <div className="p-4 rounded-lg bg-surface border border-line text-ink text-sm leading-relaxed">
-                            <MathRenderer content={q.solution_md} />
-                          </div>
-                        </div>
                       )}
-                    </article>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Tab Content: Answers Matrix Table */}
-            {isTeacherMode && selectedTab === 'matrix' && (
-              <div
-                role="tabpanel"
-                id="tabpanel-matrix"
-                aria-labelledby="tab-matrix"
-                tabIndex={0}
-                className="space-y-4 focus:outline-none"
-              >
-                <div>
-                  <h2 className="text-lg font-bold text-strong">
-                    Bảng đáp án các mã đề
-                  </h2>
-                  <p className="text-xs text-muted mt-0.5">
-                    Đối chiếu đáp án đúng của từng câu hỏi giữa các mã đề.
+                      {shuffleOptions && (
+                        <span
+                          data-testid="readonly-shuffle-options-notice"
+                          className="s07-summary-chip s07-summary-chip-accent"
+                        >
+                          Đang bật xáo trộn đáp án (chỉ đọc)
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-xs text-muted">
+                    {isTeacherMode
+                      ? 'Đang xem chế độ Giáo viên (hiện đáp án, lời giải & bảng đáp án)'
+                      : 'Đang xem chế độ Đề học sinh (ẩn đáp án & lời giải)'}
                   </p>
-                </div>
+                </section>
 
-                <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-                  <table data-testid="matrix-table" className="w-full text-left text-sm border-collapse">
-                    <thead>
-                      <tr className="border-b border-line bg-surface text-muted text-xs uppercase font-medium">
-                        <th className="py-3 px-4 w-28">Câu số</th>
-                        {previewData?.versions?.map((v) => (
-                          <th key={v.version_code} className="py-3 px-4">
-                            Mã đề {v.version_code}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {previewData?.matrix?.map((row) => (
-                        <tr key={row.question_no} className="hover:bg-surface transition-colors">
-                          <td className="py-3 px-4 font-semibold text-ink">
-                            Câu {row.question_no}
-                          </td>
-                          {previewData?.versions?.map((v) => {
-                            const ans = row.answers?.[v.version_code] || '-';
-                            return (
-                              <td key={v.version_code} className="py-3 px-4">
-                                <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-approved-bg text-approved-ink font-bold border border-approved-border">
-                                  {ans}
-                                </span>
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </main>
+                {previewData?.preview_revision && (
+                  <Stage3PreviewMetadataCard
+                    title={previewData.title}
+                    saveAction={previewData.save_action}
+                    bankDisplayName={previewData.bank_display_name}
+                    metadata={previewData.metadata}
+                    readOnly={isLocked}
+                    disabled={shuffling || approving || savingMetadata}
+                    onSave={handleSaveMetadata}
+                  />
+                )}
+
+                <section className="s07-gate-card" aria-label="Quyết định phê duyệt">
+                  {isLocked ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          data-testid="badge-status-locked"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-approved-bg text-approved-ink border border-approved-border"
+                        >
+                          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                          Đã phê duyệt & Khóa đề
+                        </span>
+                        <span className="text-[11px] text-muted">Đề đã khóa</span>
+                      </div>
+                      <div
+                        data-testid="banner-locked"
+                        className="p-3.5 rounded-xl bg-approved-bg border border-approved-border text-approved-ink space-y-1"
+                      >
+                        <h3 className="text-xs font-semibold text-approved-ink">
+                          Đề thi đã được phê duyệt và khóa nội dung vĩnh viễn
+                        </h3>
+                        <p className="text-xs text-approved-ink leading-relaxed">
+                          Nội dung đề thi và ma trận đáp án không thể thay đổi. Bạn có thể xem bản in hoặc chuyển sang bước xuất bản.
+                        </p>
+                      </div>
+                      {exportEnabled && (
+                        <button
+                          type="button"
+                          data-testid="btn-goto-export"
+                          onClick={() => navigate(exportPath(sessionId))}
+                          className="s07-gate-primary-btn is-export"
+                        >
+                          <FileText className="w-4 h-4" aria-hidden="true" />
+                          <span>Đi đến xuất đề</span>
+                        </button>
+                      )}
+                    </>
+                  ) : canApprove ? (
+                    <>
+                      <div className="space-y-1">
+                        <span
+                          data-testid="badge-status-ready"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-support-bg text-highlight border border-support-line"
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          Sẵn sàng phê duyệt
+                        </span>
+                        <p className="text-xs text-approved-ink font-medium pt-1">
+                          Đã áp dụng thứ tự cuối — bản đang xem đã được xác nhận
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="btn-open-approve"
+                        onClick={() => setIsApproveModalOpen(true)}
+                        disabled={shuffling || approving || savingMetadata}
+                        className="s07-gate-primary-btn"
+                      >
+                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                        <span>Phê duyệt & Khóa đề</span>
+                      </button>
+                    </>
+                  ) : null}
+                </section>
+              </aside>
+
+              <Stage3PreviewSheet
+                previewData={previewData}
+                selectedTab={selectedTab}
+                onSelectTab={setSelectedTab}
+                onTabKeyDown={handleTabKeyDown}
+                isTeacherMode={isTeacherMode}
+                onToggleViewMode={() => {
+                  if (isTeacherMode && selectedTab === 'matrix') {
+                    const firstCode = previewData?.versions?.[0]?.version_code;
+                    if (firstCode) setSelectedTab(firstCode);
+                  }
+                  setIsTeacherMode((prev) => !prev);
+                }}
+                currentVersion={currentVersion}
+              />
+            </div>
+          )}
+        </main>
+      </div>
 
       {/* Confirmation Modal for Final Approval */}
       {isApproveModalOpen && (
