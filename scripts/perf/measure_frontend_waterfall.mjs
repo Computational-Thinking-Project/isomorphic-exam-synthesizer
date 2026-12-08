@@ -507,6 +507,10 @@ function summarizeRequests(requests) {
   const endMs = requests.length ? Math.max(...requests.map((r) => r.endMs)) : 0;
   return {
     totalApiCalls: requests.length,
+    unexpectedHttpErrors: requests.filter((r) => r.status >= 400
+      && !(r.status === 404 && r.path.endsWith('/finalize/receipt'))).length,
+    expectedMissingReceipts: requests.filter((r) => r.status === 404
+      && r.path.endsWith('/finalize/receipt')).length,
     sessionDetailGetCount: sessionGets.length,
     duplicateSessionDetailGets: Math.max(0, sessionGets.length - 1),
     waterfallSpanMs: Number((endMs - startMs).toFixed(2)),
@@ -822,6 +826,15 @@ async function runBrowserFlows(runs, apiDelayMs) {
         medianNavMs: median(samples.map((s) => s.navMs)),
         p95NavMs: percentile(samples.map((s) => s.navMs), 95),
         totalApiCalls: samples[0].totalApiCalls,
+        totalApiCallsAcrossRuns: samples.reduce((sum, s) => sum + s.totalApiCalls, 0),
+        minApiCalls: Math.min(...samples.map((s) => s.totalApiCalls)),
+        maxApiCalls: Math.max(...samples.map((s) => s.totalApiCalls)),
+        minSessionDetailGetCount: Math.min(...samples.map((s) => s.sessionDetailGetCount)),
+        maxSessionDetailGetCount: Math.max(...samples.map((s) => s.sessionDetailGetCount)),
+        unexpectedHttpErrors: samples.reduce((sum, s) => sum + s.unexpectedHttpErrors, 0),
+        httpErrorRate: samples.reduce((sum, s) => sum + s.unexpectedHttpErrors, 0)
+          / Math.max(1, samples.reduce((sum, s) => sum + s.totalApiCalls, 0)),
+        expectedMissingReceipts: samples.reduce((sum, s) => sum + s.expectedMissingReceipts, 0),
         sessionDetailGetCount: samples[0].sessionDetailGetCount,
         duplicateSessionDetailGets: samples[0].duplicateSessionDetailGets,
         medianWaterfallSpanMs: median(samples.map((s) => s.waterfallSpanMs)),
