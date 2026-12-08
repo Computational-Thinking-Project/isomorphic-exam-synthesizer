@@ -713,6 +713,22 @@ def clone_session(
     return SessionItem(**new_session)
 
 
+def _require_draft_ingestion(db: Client, session_id: str, actor_id: str) -> None:
+    assert_ownership("exam_sessions", session_id, actor_id, db=db)
+    # State precondition for legacy parsers.
+    s_res = db.table("exam_sessions").select("status").eq("id", session_id).execute()
+    s_rows = cast(List[dict[str, Any]], s_res.data or [])
+    if not s_rows:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    session_status = str(s_rows[0].get("status", ""))
+    if session_status != "draft":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot ingest questions: session is in '{session_status}' state (must be 'draft')",
+        )
+
+
+
 @router.post(
     "/{session_id}/ingest-file",
     response_model=PdfIngestSuccessResponse | IngestSuccessResponse,
@@ -752,41 +768,34 @@ async def ingest_file(
             # The database may already have committed. Let the client reconcile.
             raise HTTPException(504, "Could not verify PDF ingestion outcome") from None
 
-    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db)
-    # State precondition for legacy parsers.
-    s_res = db.table("exam_sessions").select("status").eq("id", session_id).execute()
-    s_rows = cast(List[dict[str, Any]], s_res.data or [])
-    if not s_rows:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
-    session_status = str(s_rows[0].get("status", ""))
-    if session_status != "draft":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Cannot ingest questions: session is in '{session_status}' state (must be 'draft')",
-        )
+    await run_in_threadpool(_require_draft_ingestion, db, session_id, current_user.id)
 
     file_bytes = await file.read(settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024 + 1)
 
-    # SEC-04 File Security Validation (extension, size, zip bomb, magic bytes)
-    ext = validate_file_security(filename, file_bytes)
+    def prepare_file():
+        # SEC-04 File Security Validation (extension, size, zip bomb, magic bytes)
+        ext = validate_file_security(filename, file_bytes)
 
-    # In-Memory Parsing
-    if ext == ".docx":
-        parsed_questions, parser_errors = parse_docx(file_bytes)
-    elif ext == ".tex":
-        text_content = file_bytes.decode("utf-8-sig", errors="replace")
-        parsed_questions, parser_errors = parse_latex(text_content)
-    elif ext == ".md":
-        text_content = file_bytes.decode("utf-8-sig", errors="replace")
-        parsed_questions, parser_errors = parse_markdown(text_content)
-    else:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported file format: {ext}",
-        )
+        # In-Memory Parsing
+        if ext == ".docx":
+            parsed_questions, parser_errors = parse_docx(file_bytes)
+        elif ext == ".tex":
+            text_content = file_bytes.decode("utf-8-sig", errors="replace")
+            parsed_questions, parser_errors = parse_latex(text_content)
+        elif ext == ".md":
+            text_content = file_bytes.decode("utf-8-sig", errors="replace")
+            parsed_questions, parser_errors = parse_markdown(text_content)
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported file format: {ext}",
+            )
 
-    # Zero Mutation Guard: In-Memory Pre-validation
-    assert_zero_mutation_or_raise(parsed_questions, parser_errors)
+        # Zero Mutation Guard: In-Memory Pre-validation
+        assert_zero_mutation_or_raise(parsed_questions, parser_errors)
+        return parsed_questions, parser_errors
+
+    parsed_questions, parser_errors = await run_in_threadpool(prepare_file)
 
     # Upload to Supabase Storage (Method 1C: only after 100% valid)
     await upload_exam_file_to_storage(
@@ -957,37 +966,29 @@ async def ingest_text(
     Validates ownership, performs 100% in-memory parsing, raises HTTP 422 if incomplete,
     and executes atomic DB replacement on success.
     """
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(_require_draft_ingestion, db, session_id, current_user.id)
 
-    # State Precondition check: must be in 'draft' status
-    s_res = db.table("exam_sessions").select("status").eq("id", session_id).execute()
-    s_rows = cast(List[dict[str, Any]], s_res.data or [])
-    if not s_rows:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
-    session_status = str(s_rows[0].get("status", ""))
-    if session_status != "draft":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Cannot ingest questions: session is in '{session_status}' state (must be 'draft')",
+    def prepare_text():
+        raw_text = payload.raw_text.replace("\ufeff", "")
+
+        # Parse with markdown parser or latex parser with intelligent detection and dual fallback
+        is_latex = any(
+            k in raw_text for k in ["\\begin{", "\\item", "\\textbf{", "\\documentclass", "\\section{"]
         )
-
-    raw_text = payload.raw_text.replace("\ufeff", "")
-
-    # Parse with markdown parser or latex parser with intelligent detection and dual fallback
-    is_latex = any(
-        k in raw_text for k in ["\\begin{", "\\item", "\\textbf{", "\\documentclass", "\\section{"]
-    )
-    if is_latex:
-        parsed_questions, parser_errors = parse_latex(raw_text)
-        if not parsed_questions and not parser_errors:
-            parsed_questions, parser_errors = parse_markdown(raw_text)
-    else:
-        parsed_questions, parser_errors = parse_markdown(raw_text)
-        if not parsed_questions and not parser_errors:
+        if is_latex:
             parsed_questions, parser_errors = parse_latex(raw_text)
+            if not parsed_questions and not parser_errors:
+                parsed_questions, parser_errors = parse_markdown(raw_text)
+        else:
+            parsed_questions, parser_errors = parse_markdown(raw_text)
+            if not parsed_questions and not parser_errors:
+                parsed_questions, parser_errors = parse_latex(raw_text)
 
-    # Zero Mutation Guard: In-Memory Pre-validation
-    assert_zero_mutation_or_raise(parsed_questions, parser_errors)
+        # Zero Mutation Guard: In-Memory Pre-validation
+        assert_zero_mutation_or_raise(parsed_questions, parser_errors)
+        return parsed_questions, parser_errors
+
+    parsed_questions, parser_errors = await run_in_threadpool(prepare_text)
 
     # Atomic Database Replacement
     saved_questions = await replace_source_questions_atomically(

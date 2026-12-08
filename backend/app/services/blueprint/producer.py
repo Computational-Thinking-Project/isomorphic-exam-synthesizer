@@ -22,6 +22,7 @@ from pydantic import (
     model_validator,
 )
 from supabase import Client
+from starlette.concurrency import run_in_threadpool
 
 from app.models.schemas import ReviewDomainException, SourceQuestion
 from app.services.ai.gateway import RequestContext
@@ -156,7 +157,9 @@ class SourceArtifactRepository:
         if self.worker is None or not callable(getattr(self.worker, "rpc", None)):
             raise ReviewDomainException(503, "ERR_ARTIFACT_UNAVAILABLE", "Artifact worker unavailable")
         try:
-            result = self.worker.rpc(name, deepcopy(parameters)).execute()
+            result = await run_in_threadpool(
+                lambda: self.worker.rpc(name, deepcopy(parameters)).execute()
+            )
         except Exception as exc:
             raise artifact_error(exc, confirmation=name == "confirm_source_artifacts") from exc
         return rpc_object(result.data)
