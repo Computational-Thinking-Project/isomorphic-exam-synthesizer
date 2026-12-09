@@ -4,6 +4,7 @@ Unit tests for SymPy Mathematical Evaluator (VAL-03 / TASK-107b).
 
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -460,4 +461,7 @@ assert any(c.check_name == 'sympy_evaluator' and c.passed for c in right.checks)
 assert 'sympy.parsing.latex' not in sys.modules
 assert 'antlr4' not in sys.modules
 """
-    subprocess.run([sys.executable, "-c", code], check=True, timeout=45)
+    subprocess.run(
+        [sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2],
+        check=True, timeout=45,
+    )

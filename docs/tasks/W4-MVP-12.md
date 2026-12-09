@@ -155,6 +155,28 @@
   for peer review; this is not GitHub Approve. Full TASK-12, live generation,
   Golden and frozen-head acceptance remain open; keep PR73 Draft.
 
+### CI working-directory follow-up — 09/12/2026
+
+- Initial publication `1ba52db` passed five GitHub checks but failed Backend:
+  **3192 PASS / 2 FAIL / 519 SKIP**. The new cold-process test could not import
+  `app` because CI invokes pytest from the repository root. Its child now uses
+  the explicit backend directory derived from `__file__`; the product code and
+  wrong/right-answer / no-LaTeX-import assertions are unchanged.
+- The other failure was the existing workspace-list performance control:
+  health p95 about 191.82ms against 50ms, with all worker and health responses
+  200. The two-sample p95 is the maximum observation; the route does not invoke
+  the changed validator. This is not sufficient to identify load/noise or prove
+  the original performance failure's cause. The 50ms assertion is retained.
+- A full offline run from the repository root using `python -m pytest
+  backend/tests scripts/blueprint/tests -q -p no:cacheprovider` completed:
+  **3217 PASS / 496 SKIP**, exit0 (154.69s,43 warnings), including both failing
+  CI cases. A separate root-invoked cold-process test passed (1 PASS,4.42s).
+  Raw output stays ignored in `e2e-ci-root.log`; skips remain uncovered and the
+  container's available optional dependencies differ from GitHub's environment.
+  This retest does not establish the cause of the earlier performance outlier.
+  A new GitHub run on the follow-up commit is still required; the earlier
+  328-test PASS alone is not repository-root or full-CI evidence.
+
 ### Deterministic overlap / timeout regression fix — 09/12/2026
 
 - Test-only follow-up to head `2656b61`; no product, API, SQL, schema or timeout
