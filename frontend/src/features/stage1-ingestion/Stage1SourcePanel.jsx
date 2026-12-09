@@ -115,7 +115,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
   }, [controller, state.mode, dismissedCause]);
   const retryInProgress = state.retryAccepted || state.retryOutcomeUnknown;
   const preparing = state.detail.status === 'blueprinted' && !state.canonicalReady
-    && (!state.canonicalStatus || ['pending', 'running'].includes(state.canonicalStatus) || retryInProgress)
+    && (!state.canonicalStatus || ['pending', 'running'].includes(state.canonicalStatus) || retryInProgress || state.retryUnresolved)
     && !state.unavailable;
   useEffect(() => {
     if (!preparing) return;
@@ -169,7 +169,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
       : state.phase === 'confirming' ? 'Đang xác nhận đề nguồn…'
         : state.phase === 'reconciling_pdf' ? 'Đang đối soát lượt nạp PDF…'
           : state.phase === 'reconciling' ? 'Đang kiểm tra kết quả xác nhận…'
-          : state.phase === 'checking_status' ? 'Đang kiểm tra cấu trúc đề…'
             : state.phase === 'retrying_canonical' ? 'Đang yêu cầu chuẩn bị lại cấu trúc đề…' : state.message;
 
   const canConfirmReady = controller.canConfirm();
@@ -548,6 +547,8 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   status={state.canonicalStatus}
                   ready={state.canonicalReady}
                   retryAccepted={state.retryAccepted}
+                  retryOutcomeUnresolved={state.retryUnresolved}
+                  retrySending={state.phase === 'retrying_canonical'}
                   retryOutcomeUnknown={state.retryOutcomeUnknown}
                   progress={state.canonicalProgress}
                   busy={busy}
@@ -614,7 +615,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
       <AtelierToastStack>
         {(statusText || state.upload) && (
-          <AtelierToast tone={busy ? 'loading' : 'success'} resetKey={statusText}>
+          <AtelierToast tone={busy && state.phase !== 'checking_status' ? 'loading' : 'success'} resetKey={statusText}>
             <p>{statusText}</p>
             {state.upload && (
               <progress

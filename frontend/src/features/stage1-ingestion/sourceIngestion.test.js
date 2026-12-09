@@ -956,12 +956,14 @@ test('F91-R06: accepted retry survives stale failed polls before running and rea
 
 for (const responseLost of [false, true]) {
   const retryFlag = responseLost ? 'retryOutcomeUnknown' : 'retryAccepted';
-  test(`F91-R06: ${retryFlag} expires on the sixth unresolved poll`, async () => {
+  test(`F91-R06: ${retryFlag} becomes unresolved after elapsed observation window`, async () => {
     let posts = 0;
+    let clock = 0;
     let status = 'failed';
     const { controller } = confirmationFixture({
       initialDetail: detail({ status: 'blueprinted', source_revision: revA }),
       readArtifacts: async () => ({ session_id: 'session-a', canonical_status: status, ready: false }),
+      now: () => clock,
       retryArtifacts: async () => {
         posts++;
         if (responseLost) throw new Error('Retry response lost');
@@ -982,7 +984,10 @@ for (const responseLost of [false, true]) {
       await controller.retryCanonical();
     }
 
+    clock = 30_000;
     await controller.checkCanonicalStatus();
+    assert.equal(controller.getSnapshot().retryUnresolved, true);
+    assert.match(controller.getSnapshot().canonicalError, /Chưa xác định/);
     assert.equal(controller.getSnapshot().retryAccepted, false);
     assert.equal(controller.getSnapshot().retryOutcomeUnknown, false);
     assert.equal(controller.getSnapshot().retryPendingCycles, 0);
@@ -1085,10 +1090,12 @@ test('F91-R01: timed-out retry stays hidden through pending polls, then running 
   assert.deepEqual(controller.getSnapshot().detail.blueprint_summary.supported_modes, ['NUMERICAL']);
 });
 
-test('F91-R01: timed-out retry becomes available on the sixth pending poll', async () => {
+test('FIX-04: timed-out retry becomes recoverable after elapsed observation window', async () => {
   let posts = 0;
+  let clock = 0;
   const { controller } = confirmationFixture({
     initialDetail: detail({ status: 'blueprinted', source_revision: revA }),
+    now: () => clock,
     retryArtifacts: async () => {
       posts++;
       throw new Error('POST retry timed out');
@@ -1102,7 +1109,9 @@ test('F91-R01: timed-out retry becomes available on the sixth pending poll', asy
     await controller.checkCanonicalStatus();
     assert.equal(controller.getSnapshot().retryOutcomeUnknown, true);
   }
+  clock = 30_000;
   await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().retryUnresolved, true);
   assert.equal(controller.getSnapshot().retryOutcomeUnknown, false);
   assert.equal(controller.getSnapshot().canonicalStatus, 'pending');
   await controller.retryCanonical();
@@ -1168,10 +1177,12 @@ test('F91-03 / S87-B: Sau retry, polling GET running -> ready: retryAccepted fal
   assert.equal(controller.getSnapshot().retryAccepted, false);
 });
 
-test('F91-03 / S87-C: Pending kéo dài quá 5 chu kỳ polling: retryAccepted reset về false', async () => {
+test('F91-03 / S87-C: FIX-04: pending has an elapsed-time observation limit', async () => {
+  let clock = 0;
   const { controller } = confirmationFixture({
     initialDetail: detail({ status: 'blueprinted', source_revision: revA }),
     readArtifacts: async () => ({ session_id: 'session-a', ready: false, canonical_status: 'pending', supported_modes: null }),
+    now: () => clock,
     retryArtifacts: async () => ({ session_id: 'session-a', ready: false, canonical_status: 'pending', supported_modes: null }),
   });
 
@@ -1185,7 +1196,8 @@ test('F91-03 / S87-C: Pending kéo dài quá 5 chu kỳ polling: retryAccepted r
     assert.equal(controller.getSnapshot().retryAccepted, true, `Chu kỳ ${i} retryAccepted phải là true`);
   }
 
-  // Chu kỳ thứ 6: quá 5 chu kỳ -> retryAccepted reset về false
+  clock = 30_000;
+  // Elapsed observation limit allows recovery without claiming production failed.
   await controller.checkCanonicalStatus();
   assert.equal(controller.getSnapshot().retryAccepted, false, 'Chu kỳ 6 phải reset retryAccepted về false để cho phép thử lại');
 });
@@ -1608,4 +1620,96 @@ test('F99-R01: immediate GET returning stale A inside submit() preserves receipt
   assert.equal(stored, null);
   assert.equal(dirtyAfterStale.controller.getSnapshot().isInputDirty, true);
   assert.equal(dirtyAfterStale.controller.canConfirm(), false);
+});
+
+
+test('FIX-03: reopening a confirmed session does not announce a new confirmation', async () => {
+  const { controller } = confirmationFixture({
+    initialDetail: detail({ status: 'blueprinted' }),
+    load: async () => detail({ status: 'blueprinted' }),
+    readArtifacts: async () => ({ canonical_status: 'running', ready: false }),
+  });
+  await controller.reload();
+  assert.equal(controller.getSnapshot().message, '');
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().message, '');
+});
+
+test('FIX-04: ready retry response is authoritative without an additional GET', async () => {
+  let reads = 0;
+  const { controller } = confirmationFixture({
+    initialDetail: detail({ status: 'blueprinted' }),
+    retryArtifacts: async () => ({ canonical_status: 'ready', ready: true, completed_count: 2,
+      total_questions: 2, supported_modes: [] }),
+    readArtifacts: async () => { reads++; throw new Error('offline'); },
+  });
+  await controller.retryCanonical();
+  assert.equal(reads, 0);
+  assert.equal(controller.getSnapshot().canonicalReady, true);
+  assert.equal(controller.getSnapshot().retryAccepted, false);
+});
+
+test('FIX-04: offline observation releases retry as unknown and later recovers', async () => {
+  let clock = 0;
+  let offline = true;
+  const { controller } = confirmationFixture({
+    initialDetail: detail({ status: 'blueprinted' }), now: () => clock,
+    retryArtifacts: async () => ({ canonical_status: 'failed', ready: false }),
+    readArtifacts: async () => { if (offline) throw new Error('offline'); return { canonical_status: 'running', ready: false }; },
+  });
+  await controller.retryCanonical();
+  clock = 30_000;
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().retryAccepted, false);
+  assert.equal(controller.getSnapshot().retryUnresolved, true);
+  assert.equal(controller.getSnapshot().canonicalReady, false);
+  offline = false;
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().retryUnresolved, false);
+  assert.equal(controller.getSnapshot().canonicalStatus, 'running');
+});
+
+
+test('FIX-04: old running work cannot resolve retry of a different failed question', async () => {
+  let production = [
+    { source_question_id: 'old', status: 'running' },
+    { source_question_id: 'retry-target', status: 'failed' },
+  ];
+  const snapshot = () => ({ canonical_status: production.some(p => p.status === 'running') ? 'running' : 'failed',
+    ready: false, production: production.map(p => ({ ...p })) });
+  const { controller } = confirmationFixture({
+    initialDetail: detail({ status: 'blueprinted' }),
+    retryArtifacts: async () => snapshot(), readArtifacts: async () => snapshot(),
+  });
+  await controller.retryCanonical();
+  assert.equal(controller.getSnapshot().retryAccepted, true);
+  production[0].status = 'ready';
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().retryAccepted, true);
+  assert.equal(controller.getSnapshot().canonicalStatus, 'failed');
+  production[1].status = 'running';
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().retryAccepted, false);
+  production[1].status = 'failed';
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().canonicalStatus, 'failed');
+  assert.equal(controller.getSnapshot().retryUnresolved, false);
+});
+
+test('FIX-04: reload of canonical ready clears unresolved retry guidance', async () => {
+  let clock = 0;
+  const { controller } = confirmationFixture({
+    initialDetail: detail({ status: 'blueprinted' }), now: () => clock,
+    retryArtifacts: async () => ({ canonical_status: 'failed', ready: false }),
+    readArtifacts: async () => ({ canonical_status: 'failed', ready: false }),
+    load: async () => detail({ status: 'blueprinted', blueprint_summary: { is_ready: true, supported_modes: [] } }),
+  });
+  await controller.retryCanonical();
+  clock = 30_000;
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().retryUnresolved, true);
+  await controller.reload();
+  assert.equal(controller.getSnapshot().canonicalReady, true);
+  assert.equal(controller.getSnapshot().retryUnresolved, false);
+  assert.equal(controller.getSnapshot().canonicalError, '');
 });
