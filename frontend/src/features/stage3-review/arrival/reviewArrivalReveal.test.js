@@ -158,3 +158,48 @@ test('reveal.readGeometry preserves 596x534 fallback, performs reads before writ
   assert.equal(mirror.style.maskImage, undefined);
   assert.equal(sweep.style.background, undefined);
 });
+
+test('reveal recomputes sweepPaint when mirror geometry changes mid-sweep even at identical progress', () => {
+  let w = 600, h = 500;
+  const log = [];
+  const paper = instrumentedSurface(596, 534, log, 'paper');
+  const sweep = instrumentedSurface(600, 500, log, 'sweep');
+  const styleBacking = {};
+  const mirror = {
+    get offsetWidth() {
+      log.push('read:mirror:offsetWidth');
+      return w;
+    },
+    get offsetHeight() {
+      log.push('read:mirror:offsetHeight');
+      return h;
+    },
+    style: new Proxy({
+      setProperty(name, value) { styleBacking[name] = value; },
+      removeProperty(name) { delete styleBacking[name]; },
+    }, {
+      set(t, p, v) { log.push(`write:mirror:${String(p)}`); styleBacking[p] = v; return true; },
+      get(t, p) { return p in t ? t[p] : styleBacking[p]; },
+    }),
+  };
+  const root = {
+    dataset: {},
+    querySelectorAll: () => [paper],
+    querySelector: (selector) => (selector.includes('mirror-content') ? mirror : sweep),
+  };
+  const reveal = createReviewReveal(root);
+  reveal.update(3400, reveal.readGeometry());
+  assert.equal(mirror.style.maskImage, sweepPaint(0.5, 600, 500).mask);
+
+  // Dimension change (e.g., zoom/container resize) recomputes angle/mask/light cleanly.
+  w = 480;
+  h = 640;
+  log.length = 0;
+  reveal.update(3400, reveal.readGeometry());
+  assert.equal(mirror.style.maskImage, sweepPaint(0.5, 480, 640).mask);
+  assert.equal(sweep.style.background, sweepPaint(0.5, 480, 640).light);
+  const firstWrite = log.findIndex((entry) => entry.startsWith('write:'));
+  const lastRead = log.reduce((acc, entry, idx) => (entry.startsWith('read:') ? idx : acc), -1);
+  assert.ok(lastRead >= 0 && firstWrite > lastRead);
+  reveal.dispose();
+});

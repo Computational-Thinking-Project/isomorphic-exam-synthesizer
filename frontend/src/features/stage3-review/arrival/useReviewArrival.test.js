@@ -403,3 +403,187 @@ test('interruption and dispose mid-rotation clear all transient styles including
   assert.equal(mirrorContent.style.maskImage, undefined);
   assert.equal(sweep.style.background, undefined);
 });
+
+test('React hook unmount, dynamic reduced-motion, and StrictMode remount mid-scene clean up all styles and listeners', async (t) => {
+  const { DOMElement } = await import('../../../test-support/domHarness.js');
+  ensureDomEnvironment();
+  const origMatchMedia = window.matchMedia;
+  const origRaf = window.requestAnimationFrame;
+  const origCaf = window.cancelAnimationFrame;
+  const origGlobalRaf = globalThis.requestAnimationFrame;
+  const origGlobalCaf = globalThis.cancelAnimationFrame;
+  const hasGlobalRaf = Object.prototype.hasOwnProperty.call(globalThis, 'requestAnimationFrame');
+  const hasGlobalCaf = Object.prototype.hasOwnProperty.call(globalThis, 'cancelAnimationFrame');
+  const origAnimate = DOMElement.prototype.animate;
+  const origInnerWidth = window.innerWidth;
+  const origInnerHeight = window.innerHeight;
+
+  const listeners = new Set();
+  let reducedMatches = false;
+  let nowMs = 0;
+  let rafSeq = 0;
+  const rafs = new Map();
+  let chromeFinishers = [];
+
+  window.innerWidth = 1440;
+  window.innerHeight = 900;
+  window.matchMedia = () => ({
+    get matches() { return reducedMatches; },
+    addEventListener: (_type, fn) => listeners.add(fn),
+    removeEventListener: (_type, fn) => listeners.delete(fn),
+  });
+  const fakeRaf = (fn) => {
+    const id = ++rafSeq;
+    rafs.set(id, fn);
+    return id;
+  };
+  const fakeCaf = (id) => {
+    rafs.delete(id);
+  };
+  window.requestAnimationFrame = fakeRaf;
+  window.cancelAnimationFrame = fakeCaf;
+  globalThis.requestAnimationFrame = fakeRaf;
+  globalThis.cancelAnimationFrame = fakeCaf;
+  DOMElement.prototype.animate = () => ({
+    finished: new Promise((resolve) => chromeFinishers.push(resolve)),
+    pause() {},
+    play() {},
+    cancel() {},
+  });
+  const origNow = performance.now;
+  performance.now = () => nowMs;
+
+  t.after(() => {
+    window.matchMedia = origMatchMedia;
+    window.requestAnimationFrame = origRaf;
+    window.cancelAnimationFrame = origCaf;
+    if (hasGlobalRaf) globalThis.requestAnimationFrame = origGlobalRaf;
+    else delete globalThis.requestAnimationFrame;
+    if (hasGlobalCaf) globalThis.cancelAnimationFrame = origGlobalCaf;
+    else delete globalThis.cancelAnimationFrame;
+    DOMElement.prototype.animate = origAnimate;
+    window.innerWidth = origInnerWidth;
+    window.innerHeight = origInnerHeight;
+    performance.now = origNow;
+  });
+
+  function makeMockArrivalTree() {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    function SceneHarness() {
+      const rootRef = React.useRef(null);
+      const setRootRef = React.useCallback((el) => {
+        if (el && !el.dataset) el.dataset = {};
+        rootRef.current = el;
+      }, []);
+      const arrival = useReviewArrival({
+        rootRef,
+        visitKey: 'strict-scene-visit',
+        requested: true,
+        ready: true,
+        blocked: false,
+      });
+      return React.createElement(
+        'div',
+        { ref: setRootRef, 'data-review-phase': arrival.phase },
+        React.createElement('div', { 'data-review-chrome': 'header' }),
+        React.createElement('div', { 'data-review-chrome': 'index' }),
+        React.createElement('div', { 'data-review-chrome': 'bottom' }),
+        React.createElement(
+          'div',
+          { 'data-review-scene': true },
+          React.createElement('section', { 'data-review-pose': 'paper' },
+            React.createElement('div', { 'data-review-paper-content': true })),
+          React.createElement('section', { 'data-review-pose': 'mirror' },
+            React.createElement('div', { className: 'stage3-mirror-specular' }),
+            React.createElement('div', { 'data-review-sweep': true }),
+            React.createElement('div', { 'data-review-mirror-content': true })),
+        ),
+      );
+    }
+    return { container, root, SceneHarness };
+  }
+
+  // 1. StrictMode mount + route unmount mid-scene clears transient styles and cancels rAF.
+  chromeFinishers = [];
+  const run1 = makeMockArrivalTree();
+  await act(async () => run1.root.render(React.createElement(React.StrictMode, null, React.createElement(run1.SceneHarness))));
+  await act(async () => {
+    chromeFinishers.forEach((fn) => fn());
+    await Promise.resolve();
+  });
+  const activeEl = run1.container.querySelector('[data-review-phase]');
+  assert.equal(activeEl.getAttribute('data-review-phase'), 'scene');
+  assert.equal(rafs.size, 1, 'StrictMode must leave only one active rAF loop');
+
+  nowMs = 420;
+  await act(async () => {
+    const cbs = [...rafs.values()];
+    rafs.clear();
+    cbs.forEach((fn) => fn(nowMs));
+  });
+  const specular = run1.container.querySelector('.stage3-mirror-specular');
+  const paper = run1.container.querySelector('[data-review-pose="paper"]');
+  assert.match(paper.style.transform, /rotateY\(/);
+  assert.match(specular.style.getPropertyValue('--review-glint-x'), /%$/);
+
+  await act(async () => run1.root.unmount());
+  assert.equal(rafs.size, 0, 'Route unmount mid-scene must cancel all rAF callbacks');
+  assert.equal(listeners.size, 0, 'Route unmount must remove matchMedia listener');
+  assert.equal(paper.style.transform, undefined);
+  assert.equal(specular.style.getPropertyValue('--review-glint-x'), '');
+
+  // 2. Dynamic reduced-motion toggle mid-scene settles immediately and cleans up styles.
+  chromeFinishers = [];
+  nowMs = 0;
+  reducedMatches = false;
+  const run2 = makeMockArrivalTree();
+  await act(async () => run2.root.render(React.createElement(run2.SceneHarness)));
+  await act(async () => {
+    chromeFinishers.forEach((fn) => fn());
+    await Promise.resolve();
+  });
+  nowMs = 420;
+  await act(async () => {
+    const cbs = [...rafs.values()];
+    rafs.clear();
+    cbs.forEach((fn) => fn(nowMs));
+  });
+  assert.equal(run2.container.querySelector('[data-review-phase]').getAttribute('data-review-phase'), 'scene');
+  reducedMatches = true;
+  await act(async () => {
+    [...listeners].forEach((fn) => fn({ matches: true }));
+  });
+  assert.equal(run2.container.querySelector('[data-review-phase]').getAttribute('data-review-phase'), 'complete');
+  assert.equal(rafs.size, 0);
+  assert.equal(run2.container.querySelector('[data-review-pose="paper"]').style.transform, undefined);
+  assert.equal(run2.container.querySelector('.stage3-mirror-specular').style.getPropertyValue('--review-glint-x'), '');
+  await act(async () => run2.root.unmount());
+
+  // 3. Window resize / zoom mid-scene settles and removes transient styles.
+  chromeFinishers = [];
+  nowMs = 0;
+  reducedMatches = false;
+  const run3 = makeMockArrivalTree();
+  await act(async () => run3.root.render(React.createElement(run3.SceneHarness)));
+  await act(async () => {
+    chromeFinishers.forEach((fn) => fn());
+    await Promise.resolve();
+  });
+  nowMs = 420;
+  await act(async () => {
+    const cbs = [...rafs.values()];
+    rafs.clear();
+    cbs.forEach((fn) => fn(nowMs));
+  });
+  assert.equal(run3.container.querySelector('[data-review-phase]').getAttribute('data-review-phase'), 'scene');
+  window.innerWidth = 1024;
+  await act(async () => {
+    window.dispatchEvent({ type: 'resize' });
+  });
+  assert.equal(run3.container.querySelector('[data-review-phase]').getAttribute('data-review-phase'), 'complete');
+  assert.equal(rafs.size, 0);
+  assert.equal(run3.container.querySelector('[data-review-pose="paper"]').style.transform, undefined);
+  assert.equal(run3.container.querySelector('.stage3-mirror-specular').style.getPropertyValue('--review-glint-x'), '');
+  await act(async () => run3.root.unmount());
+});

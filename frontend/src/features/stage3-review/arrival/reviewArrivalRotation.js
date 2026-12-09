@@ -36,7 +36,7 @@ const TRANSIENT_PROPS = [
 export function createReviewRotation({ root, viewportWidth }) {
   const poses = ['paper', 'mirror'].map((side) => root.querySelector(`[data-review-pose="${side}"]`));
   if (poses.some((pose) => !pose)) throw Error('missing-shell');
-  const glintTarget = root.querySelector('.stage3-mirror-specular') || poses[1];
+  const glintTarget = poses[1].querySelector?.('.stage3-mirror-specular') || root.querySelector('.stage3-mirror-specular') || poses[1];
   const clearTransient = () => {
     poses.forEach((pose) => {
       for (const name of TRANSIENT_PROPS) pose.style.removeProperty(name);

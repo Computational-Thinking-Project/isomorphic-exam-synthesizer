@@ -912,9 +912,15 @@ const delay = (ms, signal) =>
     signal?.addEventListener('abort', onAbort, { once: true });
   });
 
-function withTimeout(promise, ms, label, abortController = null) {
+function withTimeout(promise, ms, label, abortController = null, signal = null) {
+  if (signal?.aborted) {
+    return Promise.reject(signal.reason || new Error(`Aborted in: ${label}`));
+  }
   let timer;
+  let onAbort;
   const timeoutPromise = new Promise((_, reject) => {
+    onAbort = () => reject(signal.reason || new Error(`Aborted in: ${label}`));
+    signal?.addEventListener('abort', onAbort, { once: true });
     timer = setTimeout(() => {
       const err = new Error(`Timeout (${ms}ms) in: ${label}`);
       if (abortController && !abortController.signal.aborted) {
@@ -923,7 +929,10 @@ function withTimeout(promise, ms, label, abortController = null) {
       reject(err);
     }, ms);
   });
-  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
+  });
 }
 
 async function until(fn, label, timeoutMs = TIMEOUTS.readinessMs, signal = null) {
@@ -933,7 +942,7 @@ async function until(fn, label, timeoutMs = TIMEOUTS.readinessMs, signal = null)
       throw signal.reason || new Error(`Aborted waiting for: ${label}`);
     }
     const remaining = Math.max(1, deadline - Date.now());
-    const val = await withTimeout(Promise.resolve().then(fn), remaining, `${label} [eval]`);
+    const val = await withTimeout(Promise.resolve().then(fn), remaining, `${label} [eval]`, null, signal);
     if (val) return val;
     const sleepMs = Math.min(50, Math.max(1, deadline - Date.now()));
     await delay(sleepMs, signal);
@@ -1137,8 +1146,12 @@ function createP1ProbeScript(enableDiagnostics) {
       if (!hit || (hit !== el && !el.contains(hit))) {
         return { ready: false, reason: 'occluded', hitTag: hit?.tagName || null };
       }
+      const prevActive = document.activeElement;
       el.focus({ preventScroll: true });
       const focused = document.activeElement === el;
+      if (focused && prevActive && prevActive !== el && prevActive !== document.body && typeof prevActive.focus === 'function') {
+        prevActive.focus({ preventScroll: true });
+      }
       return { ready: focused, reason: focused ? 'ok' : 'focus-failed' };
     };
 
@@ -1634,7 +1647,12 @@ async function createCdpSession(
     }
   };
 
-  const init = async () => {
+  const onBatchAbortPending = () => {
+    rejectAllPending(batchSignal?.reason || new Error('Batch aborted'));
+  };
+  batchSignal?.addEventListener('abort', onBatchAbortPending, { once: true });
+
+  const init = async (initSignal) => {
     const port = await until(async () => {
       try {
         const txt = await readFile(path.join(profileDir, 'DevToolsActivePort'), 'utf8');
@@ -1642,11 +1660,14 @@ async function createCdpSession(
       } catch {
         return null;
       }
-    }, 'DevToolsActivePort', TIMEOUTS.initMs, batchSignal);
+    }, 'DevToolsActivePort', TIMEOUTS.initMs, initSignal);
 
+    const fetchSignal = initSignal
+      ? AbortSignal.any([initSignal, AbortSignal.timeout(TIMEOUTS.cdpCommandMs)])
+      : AbortSignal.timeout(TIMEOUTS.cdpCommandMs);
     const targetRes = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, {
       method: 'PUT',
-      signal: AbortSignal.timeout(TIMEOUTS.cdpCommandMs),
+      signal: fetchSignal,
     });
     const target = await targetRes.json();
 
@@ -1718,8 +1739,26 @@ async function createCdpSession(
     });
 
     await new Promise((resolve, reject) => {
-      ws.addEventListener('open', resolve, { once: true });
-      ws.addEventListener('error', reject, { once: true });
+      if (initSignal?.aborted) {
+        reject(initSignal.reason || new Error('Aborted during WebSocket connect'));
+        return;
+      }
+      const onOpen = () => {
+        initSignal?.removeEventListener('abort', onAbort);
+        resolve();
+      };
+      const onError = (err) => {
+        initSignal?.removeEventListener('abort', onAbort);
+        reject(err);
+      };
+      const onAbort = () => {
+        ws.removeEventListener('open', onOpen);
+        ws.removeEventListener('error', onError);
+        reject(initSignal.reason || new Error('Aborted during WebSocket connect'));
+      };
+      ws.addEventListener('open', onOpen, { once: true });
+      ws.addEventListener('error', onError, { once: true });
+      initSignal?.addEventListener('abort', onAbort, { once: true });
     });
 
     await call('Page.enable');
@@ -1749,7 +1788,7 @@ async function createCdpSession(
     });
 
     await call('Page.navigate', { url: `${mockServer.baseUrl}/login` });
-    await until(() => evaluate('document.readyState === "complete"'), 'login page', TIMEOUTS.initMs, batchSignal);
+    await until(() => evaluate('document.readyState === "complete"'), 'login page', TIMEOUTS.initMs, initSignal);
 
     const storageKey = projectRef ? `sb-${projectRef}-auth-token` : 'sb-mock-auth-token';
     const sessionValue = JSON.stringify({
@@ -1847,9 +1886,11 @@ async function createCdpSession(
     return collected;
   };
 
-  await withTimeout(init(), TIMEOUTS.initMs, 'browser/CDP initialization');
-
+  let cleaned = false;
   const cleanup = async () => {
+    if (cleaned) return;
+    cleaned = true;
+    batchSignal?.removeEventListener('abort', onBatchAbortPending);
     const doCleanup = async () => {
       if (tracingActive && ws?.readyState === WebSocket.OPEN) {
         await stopTracing().catch(() => {});
@@ -1878,14 +1919,32 @@ async function createCdpSession(
       });
       await waitExit;
       killSpawnedBrowser(browser);
-      await rm(profileDir, { recursive: true, force: true }).catch(() => {});
+      await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
     };
 
     await withTimeout(doCleanup(), TIMEOUTS.cleanupMs, 'graceful resource cleanup').catch(async () => {
       killSpawnedBrowser(browser);
-      await rm(profileDir, { recursive: true, force: true }).catch(() => {});
+      await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
     });
   };
+
+  const initController = new AbortController();
+  const onInitBatchAbort = () => initController.abort(batchSignal?.reason);
+  batchSignal?.addEventListener('abort', onInitBatchAbort, { once: true });
+  try {
+    await withTimeout(
+      init(initController.signal),
+      TIMEOUTS.initMs,
+      'browser/CDP initialization',
+      initController,
+      batchSignal,
+    );
+  } catch (err) {
+    await cleanup();
+    throw err;
+  } finally {
+    batchSignal?.removeEventListener('abort', onInitBatchAbort);
+  }
 
   return {
     browserPath,
@@ -2829,7 +2888,7 @@ async function captureVisualSetForBuild({ distDir, viewportWidth, viewportHeight
       domSnapshots[label] = await evaluate(`(async () => {
         window.__p1Visual.stepS06To(${baseVirtual + offset});
         await window.__p1Visual.waitRealFrames(2);
-        const scene = document.querySelector('[data-review-scene]');
+        const arrivalRoot = document.querySelector('[data-review-phase]');
         const paperPose = document.querySelector('[data-review-pose="paper"]');
         const mirrorPose = document.querySelector('[data-review-pose="mirror"]');
         const specular = document.querySelector('.stage3-mirror-specular');
@@ -2838,8 +2897,8 @@ async function captureVisualSetForBuild({ distDir, viewportWidth, viewportHeight
         const sweep = document.querySelector('[data-review-sweep]');
         const rect = (el) => el ? (() => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x * 100) / 100, y: Math.round(r.y * 100) / 100, w: Math.round(r.width * 100) / 100, h: Math.round(r.height * 100) / 100 }; })() : null;
         return {
-          phase: document.querySelector('[data-review-phase]')?.getAttribute('data-review-phase') || '',
-          sceneTime: scene?.dataset?.reviewSceneTime || '',
+          phase: arrivalRoot?.getAttribute('data-review-phase') || '',
+          sceneTime: arrivalRoot?.dataset?.reviewSceneTime || '',
           paperTransform: paperPose ? getComputedStyle(paperPose).transform : '',
           mirrorTransform: mirrorPose ? getComputedStyle(mirrorPose).transform : '',
           paperOpacity: paperContent ? getComputedStyle(paperContent).opacity : '',
