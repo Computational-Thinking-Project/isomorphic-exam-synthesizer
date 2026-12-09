@@ -155,6 +155,49 @@
   for peer review; this is not GitHub Approve. Full TASK-12, live generation,
   Golden and frozen-head acceptance remain open; keep PR73 Draft.
 
+### Duplicate-ID preparation follow-up — 10/12/2026
+
+- Runtime2c146e1 emitted `BLUEPRINT_INVALID`, rule `duplicate_id`, at01:25:18
+  UTC+7 in extraction. All7 diagnostic/validator files matched the checkout.
+  The persisted failed source is still the two-round enterprise question; its
+  1540-character input passes source/schema validation. The old invalid output
+  was not retained: the exact duplicated identifier/locations remain unknown.
+- Static review confirms uniqueness counts `id` declarations globally after
+  source assembly; repeated reference strings are legitimate and not counted.
+  Source validation precedes extraction. No evidence of an assembly-created
+  collision or validator false positive was found. Model/model and model/source
+  declaration collisions both correctly fail; neither may be auto-renamed.
+- Repair feedback previously supplied only the duplicated ID. It now includes
+  at most8 declaration locations per ID, privately in VALIDATION_ERRORS. The
+  prompt distinguishes source-owned declarations, AI-owned declarations and
+  repeatable reference fields, and requires semantically correct reference
+  updates while preserving the source, answer, invariants and prohibitions.
+  Prompt version1.0.2/hash changes normally; no schema, retry count, request
+  budget, publication/fencing or source identity changes. Logs remain rule-only;
+  no raw identifier/output/location is added to the public diagnostic logger.
+- Tests cover model/model and model/source collision repair, immutable source
+  and invariants/prohibitions, legitimate repeated references, bounded location
+  feedback and3 consecutive invalid outputs failing without any Blueprint.
+  Repair responses in these tests are mocked. Invariant/prohibition equality is
+  asserted against that fixture, not a programmatic freeze or proof that Gemini
+  always preserves their meaning. The diagnostic privacy test also verifies
+  private locations are dropped from exception details and public logs.
+  Targeted Blueprint service/producer/API and standalone CLI regression:
+  **133 PASS / 1 SKIP**, exit0,21.84s (one TestClient warning). Ruff PASS;
+  mypy144 source files PASS. This is not a new full-backend/hosted E2E result.
+- Hùng approved two live extraction-only tasks, each capped3 requests, no variant
+  generation/publication/DB repair. Before:2 reservations,42.71s, API_REQUEST then
+  one valid response. After:1 reservation,8.74s, one valid response. Both passed
+  canonical and math/answer-conflict profile checks; neither reproduced duplicate
+  IDs. The second task used the candidate Blueprint package in a separate Python
+  process on the existing backend container/runtime environment, not a server
+  restart. `Settings(_env_file=None)` was used; no environment file was read.
+- Total3 reservations within the6 approved cap; unused capacity does not authorize
+  extra tasks. These two successes are not proof that arbitrary Gemini responses
+  will always have unique IDs, nor proof of the historical duplicate's exact
+  identity. The fix improves private repair guidance; global uniqueness and
+  fail-closed behavior remain mandatory. No failed database row was rewritten.
+
 ### Additional cold-parser / deadline regression — 09/12/2026
 
 - A final offline run before this follow-up failed2, passed3233, skipped496

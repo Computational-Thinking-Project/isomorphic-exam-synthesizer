@@ -5,7 +5,7 @@ import json
 
 from .common import canonical
 
-PROMPT_VERSION = "1.0.1"
+PROMPT_VERSION = "1.0.2"
 FILES = (
     "blueprint_system.txt",
     "blueprint_extract.txt",

@@ -60,11 +60,12 @@ async def test_extractor_failure_retains_code_without_logging_payload(production
     secret = "PRIVATE_SENTINEL_do_not_log"
     p.service.extract_confirmed.return_value = ([{"error": {
         "code": code, "message": secret,
-        "details": [{"rule": "invalid_reference", "reference": secret, "pointer": secret},
+        "details": [{"rule": "invalid_reference", "reference": secret, "pointer": secret, "locations": [secret]},
                     {"rule": secret}],
     }, "blueprint": None}], [])
-    with caplog.at_level(logging.WARNING), pytest.raises(ToolError):
+    with caplog.at_level(logging.WARNING), pytest.raises(ToolError) as caught:
         await p.producer.produce(p.confirmation, p.context)
+    assert secret not in json.dumps(caught.value.details)
     assert p.repository.fail.await_args.args[-1] == code
     assert f"code={code}" in caplog.text and "stage=extract" in caplog.text
     assert "invalid_reference" in caplog.text

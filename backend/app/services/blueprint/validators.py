@@ -1,7 +1,6 @@
 """Structural and referential checks. These do not prove subject correctness."""
 
 import re
-from collections import Counter
 from fractions import Fraction
 from itertools import islice
 
@@ -58,10 +57,18 @@ def table_issues(value):
 
 
 def unique_id_issues(value):
-    found = Counter(
-        node["id"] for _, node in walk(value) if isinstance(node, dict) and "id" in node
-    )
-    return [{"rule": "duplicate_id", "id": key} for key, count in found.items() if count > 1]
+    # Keep declaration locations for private repair feedback. References repeat
+    # ID strings legitimately; only actual `id` declarations participate.
+    found = {}
+    for path, node in walk(value):
+        if isinstance(node, dict) and "id" in node:
+            locations = found.setdefault(node["id"], [])
+            if len(locations) < 8:
+                locations.append(pointer((*path, "id")))
+    return [
+        {"rule": "duplicate_id", "id": key, "locations": locations}
+        for key, locations in found.items() if len(locations) > 1
+    ]
 
 
 def language_hint(source):

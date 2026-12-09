@@ -1,3 +1,13 @@
+## TASK-12 · Blueprint duplicate-ID repair feedback · 10/12/2026
+
+- Prompt1.0.2 phân biệt khai báo ID duy nhất toàn cục, ID nguồn chỉ đọc và chuỗi
+  tham chiếu được phép dùng lặp. Feedback riêng cho repair thêm tối đa8 vị trí
+  khai báo mỗi ID trùng để AI sửa đúng khai báo và tham chiếu liên quan.
+- Không tự đổi ID, bỏ validation, đổi nguồn/đáp án/bất biến/điều cấm, tăng ngân
+  sách hoặc thay schema. Log công khai vẫn chỉ có rule/code đã lọc.
+- Hai lượt live trước/sau đều thành công, không tái hiện duplicate_id; không
+  nhận đã xác định ID trùng lịch sử hoặc bảo đảm mọi output AI luôn hợp lệ.
+
 ## TASK-12 · Cold quadratic parser và deadline regression · 09/12/2026
 
 - Bổ sung đường dựng SymPy trực tiếp cho đa thức một biến, hệ số nguyên thập
