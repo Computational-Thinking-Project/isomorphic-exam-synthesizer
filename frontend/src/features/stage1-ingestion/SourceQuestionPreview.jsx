@@ -1,12 +1,16 @@
 import { AlertTriangle, CheckCircle2, FileText } from 'lucide-react';
 import MathRenderer from '../../components/MathRenderer.jsx';
+import { SOURCE_OPTION_KEYS, sourceQuestionOptions } from './sourceQuestionOptions.js';
 
-const VALID_OPTION_KEYS = ['A', 'B', 'C', 'D'];
+const VALID_OPTION_KEYS = SOURCE_OPTION_KEYS;
 
 /**
  * Read-only preview of saved source questions and answers (hides canonical Blueprint metadata).
  */
-export default function SourceQuestionPreview({ questions, embedded = false }) {
+export default function SourceQuestionPreview({
+  questions, embedded = false, editable = false, disabled = false,
+  onEdit, editingQuestionId = null, renderEditor,
+}) {
   const invalidKeyCount = questions.filter((q) => !VALID_OPTION_KEYS.includes(q.correct_key)).length;
 
   const content = questions.length === 0 ? (
@@ -30,6 +34,8 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
     <ol className="space-y-5">
       {questions.map((question, idx) => {
         const hasValidKey = VALID_OPTION_KEYS.includes(question.correct_key);
+        const options = sourceQuestionOptions(question.options);
+        const editing = editingQuestionId === question.id && renderEditor;
         return (
           <li
             key={question.id}
@@ -42,6 +48,15 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
                     ? `Câu ${question.question_no}`
                     : 'Câu nguồn'}
                 </span>
+                {editable && (
+                  <button
+                    type="button"
+                    aria-label={`Chỉnh sửa câu ${question.question_no ?? idx + 1}`}
+                    disabled={disabled || editingQuestionId !== null}
+                    onClick={(event) => onEdit?.(question.id, event)}
+                    className="rounded-md border border-[#aa6627]/25 px-2 py-0.5 text-xs font-semibold text-[#8c5828] focus:outline focus:outline-2 focus:outline-[#aa6627] disabled:opacity-50"
+                  >Chỉnh sửa</button>
+                )}
               </div>
               {!hasValidKey && (
                 <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
@@ -51,6 +66,7 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
               )}
             </div>
 
+            {editing ? renderEditor(question) : <>
             <div className="min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-[15.5px] leading-[1.6] text-[#1d1813]">
               <MathRenderer
                 content={
@@ -62,8 +78,10 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
             </div>
 
             <ol className="grid grid-cols-1 gap-2 pt-0.5 sm:grid-cols-2">
-              {VALID_OPTION_KEYS.map((key) => {
+              {VALID_OPTION_KEYS.map((key, optionIndex) => {
                 const isKey = question.correct_key === key;
+                const storedOption = Array.isArray(question.options)
+                  ? question.options[optionIndex] : question.options?.[key];
                 return (
                   <li
                     key={key}
@@ -90,8 +108,8 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
                         <MathRenderer
                           inline
                           content={
-                            typeof question.options?.[key] === 'string'
-                              ? question.options[key]
+                            typeof storedOption === 'string'
+                              ? options[key]
                               : 'Chưa có phương án.'
                           }
                         />
@@ -121,6 +139,7 @@ export default function SourceQuestionPreview({ questions, embedded = false }) {
                 </div>
               </div>
             )}
+            </>}
           </li>
         );
       })}
