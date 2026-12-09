@@ -150,7 +150,7 @@ const StatusLedgerSection = memo(function StatusLedgerSection({
                         onClick={() => onSelectPhase(chip.id)}
                         className={`inline-flex min-h-[36px] items-center rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                           active
-                            ? 'border-[#3d291a] bg-[#3d291a] text-[#fbf7ee]'
+                            ? 'border-[#3d291a] bg-[#3d291a] text-[#1d1813]'
                             : 'border-[#8c5828]/25 bg-[#f7f3e8] text-[#5b5145] hover:bg-[#efe8d9] hover:text-[#1d1813]'
                         }`}
                       >
@@ -257,25 +257,25 @@ function EditorialMasthead({ children }) {
     <div
       role="region"
       aria-label="Tổng quan số liệu"
-      className="ws-band-walnut"
+      className="ws-band-linen"
     >
       <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-8 sm:py-10">
-        <div className="flex flex-col gap-4 border-b border-[#e6ad5c]/20 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 border-b border-[#8c5828]/20 pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="ws-eyebrow ws-eyebrow--light">Nhật ký khối lượng đề thi</span>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#fbf7ee] sm:text-[40px] sm:leading-[1.1]">
+            <span className="ws-eyebrow">Nhật ký khối lượng đề thi</span>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#1d1813] sm:text-[40px] sm:leading-[1.1]">
               Thống kê
             </h1>
-            <p className="mt-1.5 text-sm text-[#fbf7ee]/75">
+            <p className="mt-1.5 text-sm text-[#5b5145]">
               Các lượt tạo đề hiện đang lưu trong tài khoản của bạn.
             </p>
           </div>
 
           <div className="flex flex-col items-start gap-1.5 sm:items-end">
-            <span className="rounded-full border border-[#e6ad5c]/35 bg-[#2a1c12]/80 px-3.5 py-1 font-mono text-xs font-semibold text-[#e6ad5c]">
+            <span className="rounded-full border border-[#8c5828]/25 bg-[#efe8d9] px-3.5 py-1 font-mono text-xs font-semibold text-[#3d291a]">
               Số liệu tại thời điểm tải trang
             </span>
-            <span className="font-mono text-xs text-[#fbf7ee]/70">
+            <span className="font-mono text-xs text-[#5b5145]">
               Cập nhật theo tài khoản cá nhân
             </span>
           </div>
