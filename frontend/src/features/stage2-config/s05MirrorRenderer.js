@@ -10,15 +10,18 @@ import {
 } from './s05MirrorGeometry.js';
 
 const BAR_TONES = Object.freeze({
-  inkStrong: [29, 24, 19, 0.44],
-  ink: [29, 24, 19, 0.31],
-  inkSoft: [29, 24, 19, 0.22],
+  inkStrong: [29, 24, 19],
+  ink: [45, 38, 31],
+  inkSoft: [66, 57, 48],
 });
 
 function barFillStyle(tone, diffuse = 0.6) {
-  const [r, g, b, baseAlpha] = BAR_TONES[tone] || BAR_TONES.ink;
-  const litAlpha = baseAlpha * (0.84 + 0.16 * diffuse);
-  return `rgba(${r}, ${g}, ${b}, ${litAlpha.toFixed(3)})`;
+  const [r, g, b] = BAR_TONES[tone] || BAR_TONES.ink;
+  const lift = Math.max(0, diffuse - 0.35) * 0.14;
+  const lr = Math.min(255, Math.round(r + (235 - r) * lift));
+  const lg = Math.min(255, Math.round(g + (226 - g) * lift));
+  const lb = Math.min(255, Math.round(b + (210 - b) * lift));
+  return `rgb(${lr}, ${lg}, ${lb})`;
 }
 
 function tracePoly(ctx, points) {
@@ -70,20 +73,16 @@ function drawPaperRibbon(ctx, mesh) {
         ctx.fillStyle = barFill;
         ctx.fill();
         ctx.strokeStyle = barFill;
-        ctx.lineWidth = 0.55;
+        ctx.lineWidth = 0.3;
         ctx.stroke();
 
-        if (typeof ctx.arc === 'function') {
-          if (barSeg.capStart) {
-            ctx.beginPath();
-            ctx.arc(barSeg.capStart.x, barSeg.capStart.y, barSeg.capStart.r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          if (barSeg.capEnd) {
-            ctx.beginPath();
-            ctx.arc(barSeg.capEnd.x, barSeg.capEnd.y, barSeg.capEnd.r, 0, Math.PI * 2);
-            ctx.fill();
-          }
+        if (barSeg.capStart?.poly?.length) {
+          tracePoly(ctx, barSeg.capStart.poly);
+          ctx.fill();
+        }
+        if (barSeg.capEnd?.poly?.length) {
+          tracePoly(ctx, barSeg.capEnd.poly);
+          ctx.fill();
         }
       }
     }
