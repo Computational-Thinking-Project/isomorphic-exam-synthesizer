@@ -177,6 +177,43 @@
   bounded authorization; it differs from isolated extraction because successful
   canonical publication and normal request-accounting writes may occur.
 
+### UI-12 bounded real retry — 10/12/2026
+
+- Hùng approved one actual Stage1 retry, capped at3 Gemini requests for the one
+  missing source; ordinary canonical publication/accounting was permitted.
+  No variant generation, export, migration or source edit was authorized.
+- Baseline3548989, existing failed session with3 questions and2 completed.
+  The first harness click was blocked by the earlier UI-11 launcher context's
+  GET-only API guard: resource responseStatus0/duration16.4ms, no matching
+  backend POST/provider log and unchanged failed state on reconciliation.
+  Its raw TimeoutError receipt is retained; it is not a production PASS.
+  A subsequent independent Chrome setup stopped before clicking because CDP
+  storageState omitted the existing auth origin (post_count0). Neither setup
+  attempt is counted as an effective production retry.
+- Final runner used a separate visible Chrome process, one app auth entry in
+  RAM only (no token file/cookie copy/trace/HAR), a context guard permitting only
+  one exact-origin/path retry POST, and a fresh owner/state/source-hash check.
+  Original A/B Chrome windows were preserved. No environment file was read.
+- The runner clicked at02:02:26 UTC+7; the single POST returned202. State moved running2/3 to
+  failed2/3 at02:02:57. Gateway logged two APIError warnings with HTTP503 on
+  credential ordinals1 and3; final extraction code API_REQUEST, rules empty.
+  These warnings are not an exact SDK-call count; the approved bound remains3.
+  This retry observed upstream HTTP503 failures; no duplicate_id or local
+  validation timeout was reported for this retry. It does not identify the HTTP status of the earlier
+  historical failure or establish the provider's internal reason for503.
+- Source-question hash stayed equal; the two previously ready entries retained
+  their source_revision_id and ready status. This is not a comparison of stored
+  Blueprint bytes/revision IDs. UI continued to show preparation failed with
+  Continue disabled. No second actual retry or additional Gemini task was run.
+- Private ignored receipts: ui12-retry-receipt.json (client-blocked),
+  ui12-effective-retry-receipt.json (setup posts0), and
+  ui12-effective-retry-v2-receipt.json (actual202 then failed) under the existing
+  task12-refresh-20261209 scratch folder. This is a reproduced live failure,
+  not successful Blueprint/E2E acceptance. Independent GPT-6.1 Sol High
+  verified the receipt/logs and agrees with these conclusions and limits.
+  PR73 remains Draft; current dev's
+  later source-edit integration is outside this tested3548989 baseline.
+
 ### Duplicate-ID preparation follow-up — 10/12/2026
 
 - Runtime2c146e1 emitted `BLUEPRINT_INVALID`, rule `duplicate_id`, at01:25:18
