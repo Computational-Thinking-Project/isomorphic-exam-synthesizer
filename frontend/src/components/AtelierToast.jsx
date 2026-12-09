@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Info,
   Loader2,
+  X,
 } from 'lucide-react';
 import '../styles/toast.css';
 
@@ -80,6 +81,7 @@ export function AtelierToast({
   duration,
   resetKey,
   onDismiss,
+  dismissible = true,
 }) {
   const resolvedDuration = resolveToastDuration({
     tone,
@@ -133,6 +135,17 @@ export function AtelierToast({
 
   if (dismissed) return null;
 
+  const handleManualDismiss = () => {
+    if (exiting || dismissed) return;
+    remainingRef.current = 0;
+    if (!canScheduleToastTimer() || prefersReducedMotion()) {
+      setDismissed(true);
+      onDismissRef.current?.();
+      return;
+    }
+    setExiting(true);
+  };
+
   const resolvedRole = role ?? (tone === 'error' ? 'alert' : 'status');
   const resolvedLive = ariaLive ?? (resolvedRole === 'alert' ? undefined : 'polite');
   const classes = [
@@ -173,6 +186,16 @@ export function AtelierToast({
         {children}
         {actions && <div className="atelier-toast-actions">{actions}</div>}
       </div>
+      {dismissible && (
+        <button
+          type="button"
+          className="atelier-toast-close"
+          aria-label="Đóng thông báo"
+          onClick={handleManualDismiss}
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
       {hasTimedDismiss && (
         <span
           key={`${tone}:${resolvedDuration}:${resetKey ?? ''}`}

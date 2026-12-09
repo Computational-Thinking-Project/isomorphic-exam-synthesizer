@@ -1,4 +1,5 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Loader2, RefreshCw } from 'lucide-react';
+import S03BlueprintCanvas from './S03BlueprintCanvas.jsx';
 
 const STATUS_META = {
   pending: {
@@ -65,6 +66,7 @@ export default function BlueprintStatusCard({
   retrySending,
   retryOutcomeUnknown,
   progress,
+  questionCount,
   busy,
   onRetry,
   onProceed,
@@ -159,12 +161,20 @@ export default function BlueprintStatusCard({
         </div>
       </div>
 
-      <div className="mt-4 space-y-1.5">
+      <div className="mt-4 space-y-2">
         <progress
           aria-label="Tiến độ chuẩn bị cấu trúc đề"
           max="100"
           value={status === 'failed' && !retryInProgress && !retryOutcomeUnresolved ? (progressPercent ?? 0) : progressPercent}
-          className="h-2 w-full overflow-hidden rounded-full accent-[#304c9d] [&::-webkit-progress-bar]:bg-[#fbf7ee] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
+          className="sr-only"
+        />
+        <S03BlueprintCanvas
+          status={displayStatus}
+          ready={ready}
+          retryInProgress={retryInProgress}
+          progress={progress}
+          questionCount={questionCount}
+          progressPercent={progressPercent}
         />
         {ready ? (
           <p role="status" className="sr-only">Chuẩn bị cấu trúc đề hoàn tất.</p>

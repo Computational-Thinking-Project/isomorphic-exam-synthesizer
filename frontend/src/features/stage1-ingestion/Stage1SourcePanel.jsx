@@ -551,6 +551,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   retrySending={state.phase === 'retrying_canonical'}
                   retryOutcomeUnknown={state.retryOutcomeUnknown}
                   progress={state.canonicalProgress}
+                  questionCount={questionCount}
                   busy={busy}
                   onRetry={() => void controller.retryCanonical()}
                   onProceed={(event) => controller.proceedToStage2(event)}

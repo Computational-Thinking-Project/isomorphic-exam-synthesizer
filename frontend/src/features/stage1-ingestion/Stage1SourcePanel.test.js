@@ -1101,6 +1101,10 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
     assert.equal(continueBtn.getAttribute('disabled') !== null, expectContinueDisabled, `Continue disabled state for ${status}`);
     assert.doesNotMatch(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
     const card = app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]');
+    const blueprintCanvas = card.querySelector('[data-testid="s03-blueprint-canvas-stage"]');
+    assert.ok(blueprintCanvas, `S03 3D Blueprint canvas renders for ${status}`);
+    assert.ok(blueprintCanvas.querySelector('canvas'), 'S03 Blueprint stage contains canvas element');
+    assert.equal(blueprintCanvas.getAttribute('data-blueprint-state'), status);
     if (status === 'running') {
       assert.doesNotMatch(card.textContent, /Hệ thống đang phân tích cấu trúc đề từ các câu nguồn/);
       assert.match(card.textContent, /2\/4 câu đã chuẩn bị/);

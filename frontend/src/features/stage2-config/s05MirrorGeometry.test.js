@@ -90,8 +90,8 @@ test('outgoing ribbons spread cleanly across N=1..4 and differentiate ai_generat
     generationMode: 'shuffle_only',
   });
 
-  assert.equal(aiMesh.bars.length, 6);
-  assert.equal(shuffleMesh.bars.length, 6);
+  assert.equal(aiMesh.bars.length, 9);
+  assert.equal(shuffleMesh.bars.length, 9);
   for (const bar of [...aiMesh.bars, ...shuffleMesh.bars]) {
     assert.ok(['inkStrong', 'ink', 'inkSoft'].includes(bar.tone));
     assert.ok(bar.v1 > bar.v0, 'pill exam lines span across sheet width along v');
@@ -251,6 +251,11 @@ test('bars are tessellated per paper slice and stay flush inside curved parent s
             assert.equal(endCaps.length, 1, `bar ${bar.id} must emit exactly one end cap`);
             assert.ok(startCaps[0].capStart.r > 0 && Number.isFinite(startCaps[0].capStart.x) && Number.isFinite(startCaps[0].capStart.y));
             assert.ok(endCaps[0].capEnd.r > 0 && Number.isFinite(endCaps[0].capEnd.x) && Number.isFinite(endCaps[0].capEnd.y));
+            assert.equal(startCaps[0].capStart.poly.length, 6);
+            assert.equal(endCaps[0].capEnd.poly.length, 6);
+            for (const pt of [...startCaps[0].capStart.poly, ...endCaps[0].capEnd.poly]) {
+              assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.y));
+            }
           }
         }
         for (const slice of mesh.slices) {
