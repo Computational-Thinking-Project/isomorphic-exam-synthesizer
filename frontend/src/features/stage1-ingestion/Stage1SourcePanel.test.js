@@ -938,7 +938,7 @@ test('203b: đổi route bỏ incomplete trả muộn; logout khi dialog đang m
 });
 
 test('F91-R06: Stage 1 keeps polling stale failed status before restoring Retry', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
   const artifact = { session_id: confirmSessionId, ready: false, canonical_status: 'failed', supported_modes: null };
   let retryCalls = 0;
   let artifactReads = 0;
@@ -947,7 +947,7 @@ test('F91-R06: Stage 1 keeps polling stale failed status before restoring Retry'
       retryCalls++;
       return {
         status: 202,
-        data: { session_id: confirmSessionId, canonical_status: 'running', ready: false, supported_modes: null },
+        data: { session_id: confirmSessionId, canonical_status: 'failed', ready: false, supported_modes: null },
         headers: {},
         config,
       };
@@ -969,18 +969,20 @@ test('F91-R06: Stage 1 keeps polling stale failed status before restoring Retry'
     assert.equal(button(app.container, 'Thử lại'), undefined);
     assert.equal(button(app.container, 'Kiểm tra trạng thái'), undefined);
 
-    for (let cycle = 1; cycle <= 5; cycle++) {
+    for (let cycle = 1; cycle <= 14; cycle++) {
       await act(async () => t.mock.timers.tick(2000));
       assert.equal(artifactReads, 2 + cycle);
       assert.ok(!button(app.container, 'Thử lại'), `Hide Retry on poll ${cycle}`);
     }
 
     await act(async () => t.mock.timers.tick(2000));
-    assert.equal(artifactReads, 8);
+    assert.equal(artifactReads, 17);
     assert.equal(button(app.container, 'Thử lại').getAttribute('disabled'), null);
     await act(async () => t.mock.timers.tick(2000));
-    assert.equal(artifactReads, 8);
+    assert.equal(artifactReads, 18);
     assert.equal(retryCalls, 1);
+    assert.doesNotMatch(app.container.textContent, /Chưa chuẩn bị được cấu trúc đề|Đang kiểm tra cấu trúc đề…|Đã xác nhận đề nguồn/);
+    assert.match(app.container.textContent, /Chưa xác định được kết quả tạo lại/);
   } finally {
     await app.unmount();
   }
@@ -1699,4 +1701,34 @@ test('S03: ẩn nút Thử lại/Đối soát/Đọc lại trạng thái khi đa
   } finally {
     await app.unmount();
   }
+});
+
+
+test('FIX-03: automatic Blueprint polls preserve the confirmation toast without loading notifications', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let resolvePoll;
+  let polling = false;
+  api.defaults.adapter = async config => {
+    if (config.url.endsWith('/source-artifacts')) {
+      if (polling) return new Promise(resolve => { resolvePoll = () => resolve(response(config,
+        { session_id: confirmSessionId, canonical_status: 'running', ready: false, supported_modes: null, total_questions: 1, completed_count: 0 })); });
+      return response(config, { session_id: confirmSessionId, canonical_status: 'pending', ready: false });
+    }
+    return config.method === 'get' ? response(config, confirmDetail()) : confirmedResponse(config);
+  };
+  const app = mount(confirmSessionId);
+  try {
+    await app.render();
+    await act(async () => button(app.container, confirmLabel).click());
+    const toast = app.container.querySelector('.atelier-toast--success');
+    assert.match(toast.textContent, /Đã xác nhận đề nguồn/);
+    polling = true;
+    await act(async () => t.mock.timers.tick(2000));
+    assert.equal(app.container.querySelector('.atelier-toast--success'), toast);
+    assert.equal(app.container.querySelector('.atelier-toast--loading'), null);
+    assert.doesNotMatch(app.container.textContent, /Đang kiểm tra cấu trúc đề…/);
+    await act(async () => { resolvePoll(); await new Promise(resolve => globalThis.setImmediate(resolve)); });
+    assert.equal(app.container.querySelector('.atelier-toast--success'), toast);
+    assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, /Đang chuẩn bị/);
+  } finally { await app.unmount(); }
 });
