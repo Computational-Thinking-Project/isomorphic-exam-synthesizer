@@ -62,6 +62,105 @@ class TestExt04ExamBank(PostgresCase):
     def migrate_bank(self):
         self.sql(SCHEMA_SQL.read_text(encoding="utf-8"))
 
+    def test_workspace_lists_use_owner_scope_and_group_before_limiting(self):
+        self.migrate_bank()
+        self.sql(SCHEMA_SQL.with_name("036_workspace_read_models.sql").read_text(encoding="utf-8"))
+        bank = self.value(f"SELECT bank_item_id FROM public.exam_bank_rounds WHERE session_id = '{self.approved}'")
+        # Create an additional approved round through the same numbering trigger as Finalize.
+        extra = uuid4()
+        self.sql(f"""
+            INSERT INTO public.exam_sessions (id, user_id, title, status, approved_at)
+            VALUES ('{extra}', '{OWNER}', 'Second round', 'approved', now());
+            INSERT INTO public.exam_bank_rounds (session_id, bank_item_id, owner_id)
+            VALUES ('{extra}', '{bank}', '{OWNER}');
+        """)
+        self.assertEqual(self.value(
+            f"SELECT round_number FROM public.exam_bank_rounds WHERE session_id = '{extra}'"
+        ), "2")
+
+        def read(actor, view, *, page=1, size=10, query="NULL"):
+            return json.loads(self.value(auth(actor) +
+                f"SELECT public.workspace_exam_list('{view}', true, 'updated', {query}, NULL, {page}, {size});"))
+
+        recent = read(OWNER, "recent", size=2)
+        self.assertEqual(recent["total"], 3)
+        self.assertEqual(len(recent["items"]), 2)
+        self.assertEqual(sum(item["bank_item_id"] == bank for item in read(OWNER, "recent")["items"]), 1)
+        second_page = read(OWNER, "grading", page=2, size=1, query="'Same name'")
+        self.assertEqual(second_page["total"], 3)
+        self.assertEqual(len(second_page["items"]), 1)
+        self.assertEqual(read(OWNER, "grading", size=1)["items"][0]["status"], "exported")
+        self.assertEqual(read(OTHER, "drafts")["total"], 0)
+        self.assertEqual(read(OTHER, "grading")["items"][0]["session_id"], str(self.foreign))
+        self.sql(f"UPDATE public.exam_sessions SET status = 'blueprinted' WHERE id = '{self.draft}';")
+        for step, expected in (("source", 1), ("generation", 0)):
+            result = json.loads(self.value(auth() +
+                "SELECT public.workspace_exam_list('drafts', true, 'updated', NULL, "
+                f"ARRAY['blueprinted'], 1, 20, p_step => '{step}');"))
+            self.assertEqual(result["total"], expected)
+            if expected:
+                self.assertIs(result["items"][0]["source_ready"], False)
+        self.sql(f"""
+            INSERT INTO public.exam_sessions (user_id, title)
+            SELECT '{OWNER}', 'New draft ' || i FROM generate_series(1, 12) AS i;
+        """)
+        recent = read(OWNER, "recent")
+        self.assertEqual(recent["total"], 15)
+        self.assertEqual(len(recent["items"]), 10)
+
+    def test_dashboard_folds_vietnamese_before_paging_and_moves_approved_round_to_bank_and_grading(self):
+        self.migrate_bank()
+        for migration in ("036_workspace_read_models.sql", "037_workspace_draft_search.sql"):
+            self.sql(SCHEMA_SQL.with_name(migration).read_text(encoding="utf-8"))
+        self.sql(f"""
+            UPDATE public.exam_sessions
+            SET title = 'ĐỀ THỬ ĐIỆN HỌC', updated_at = '2020-01-01'
+            WHERE id = '{self.draft}';
+            INSERT INTO public.exam_sessions (user_id, title)
+            SELECT '{OWNER}', 'Other draft ' || i FROM generate_series(1, 25) AS i;
+        """)
+
+        def workspace(view, query="NULL"):
+            return json.loads(self.value(auth() + f"""
+                SELECT public.workspace_exam_list('{view}', true, 'updated', {query}, NULL, 1, 20);
+            """))
+
+        before = json.loads(self.value(auth() +
+            "SELECT public.workspace_exam_list('recent_completed', true, 'updated', NULL, NULL, 1, 10);"))
+        self.assertEqual(before["total"], 2)
+        self.assertTrue(all(row["bank_item_id"] for row in before["items"]))
+        self.assertEqual(workspace("drafts")["total"], 26)
+        self.assertNotIn(str(self.draft), [item["id"] for item in workspace("drafts")["items"]])
+        for query in ("'de thu dien hoc'", "'đề thử ĐIỆN HỌC'", "'DIEN'"):
+            items = workspace("drafts", query)
+            self.assertEqual(items["total"], 1)
+            self.assertEqual(items["items"][0]["id"], str(self.draft))
+        bank_id = uuid4()
+        previous_bank = json.loads(self.value(auth() + "SELECT public.ext04_bank_list('{}');"))
+        self.assertNotIn(str(bank_id), [item["bank_item_id"] for item in previous_bank["items"]])
+        self.assertNotIn(str(self.draft), [item["id"] for item in workspace("grading")["items"]])
+        self.sql(f"""
+            UPDATE public.exam_sessions SET status='approved', approved_at=now() WHERE id='{self.draft}';
+            INSERT INTO public.exam_bank_items (id, owner_id, first_session_id, display_name, metadata)
+            VALUES ('{bank_id}', '{OWNER}', '{self.draft}', 'Đề Điện học', public._ext04_bank_metadata('{{}}'));
+            INSERT INTO public.exam_bank_rounds (session_id, bank_item_id, owner_id)
+            VALUES ('{self.draft}', '{bank_id}', '{OWNER}');
+        """)
+        self.assertEqual(workspace("drafts", "'DIEN'")["total"], 0)
+        self.assertIn(str(self.draft), [item["id"] for item in workspace("grading")["items"]])
+        listed = json.loads(self.value(auth() + "SELECT public.ext04_bank_list('{}');"))
+        self.assertIn(str(bank_id), [item["bank_item_id"] for item in listed["items"]])
+        # An approved legacy round without a Bank link cannot consume a recent slot.
+        self.sql(f"""
+            INSERT INTO public.exam_sessions (user_id, title, status, approved_at)
+            VALUES ('{OWNER}', 'Unlinked approved', 'approved', now());
+        """)
+        after = json.loads(self.value(auth() +
+            "SELECT public.workspace_exam_list('recent_completed', true, 'updated', NULL, NULL, 1, 10);"))
+        self.assertEqual(after["total"], 3)
+        self.assertIn(str(bank_id), [item["bank_item_id"] for item in after["items"]])
+
+
     def table_rows(self, table):
         return json.loads(self.value(
             f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)), '[]') FROM public.{table} t;"

@@ -17,6 +17,11 @@ from app.services.exporter.exceptions import (
     TypstNotFoundError,
     TypstTimeoutError,
 )
+from app.services.exporter.print_layout import ExamMetadata, ExportConfig, render_exam_header
+from app.services.exporter.snapshot_provenance import (
+    MISSING_SOLUTION_LABEL,
+    is_missing_solution,
+)
 from app.services.exporter.typst_converter import convert_markdown_to_typst, escape_typst_text
 
 # PDF File Header Magic Bytes
@@ -70,6 +75,44 @@ def sanitize_compiler_error(raw_stderr: str, temp_dir: Optional[str] = None) -> 
 def _clean_typst_string(s: str) -> str:
     """Escape string literal for Typst #set document(title: "...", author: "...")."""
     return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").strip()
+
+
+def _question_blocks(questions: Sequence[Dict[str, Any]]) -> str:
+    """Question blocks shared by the MVP and the configured exam layouts."""
+    q_blocks: List[str] = []
+    labels = ["A", "B", "C", "D"]
+
+    for idx, q in enumerate(questions, 1):
+        disp_no = q.get("display_no") or q.get("question_no") or q.get("display_order") or idx
+        raw_stem = q.get("content") or q.get("canonical_content") or q.get("stem") or ""
+        stem = convert_markdown_to_typst(raw_stem)
+        opts = q.get("options") or q.get("canonical_options") or ["", "", "", ""]
+
+        opts_typst = [
+            f"[*{labels[i]}.* {convert_markdown_to_typst(opt)}]" for i, opt in enumerate(opts)
+        ]
+
+        # Use 2-column or 4-column grid depending on option length
+        max_opt_len = max((len(opt) for opt in opts), default=0)
+        if max_opt_len <= 15:
+            grid_cols = "(1fr, 1fr, 1fr, 1fr)"
+        elif max_opt_len <= 45:
+            grid_cols = "(1fr, 1fr)"
+        else:
+            grid_cols = "(1fr,)"
+
+        grid_markup = f"#grid(columns: {grid_cols}, gutter: 8pt, {', '.join(opts_typst)})"
+
+        block = (
+            f"#block(breakable: false)[\n"
+            f"  *Câu {disp_no}:* {stem}\n"
+            f"  #v(4pt)\n"
+            f"  {grid_markup}\n"
+            f"]\n#v(6pt)"
+        )
+        q_blocks.append(block)
+
+    return "\n".join(q_blocks)
 
 
 class TypstCompiler:
@@ -216,40 +259,7 @@ class TypstCompiler:
         clean_version_display = escape_typst_text(str(version_code))
         total_pages_label = " / #t" if include_total_pages else ""
 
-        q_blocks: List[str] = []
-        labels = ["A", "B", "C", "D"]
-
-        for idx, q in enumerate(questions, 1):
-            disp_no = q.get("display_no") or q.get("question_no") or q.get("display_order") or idx
-            raw_stem = q.get("content") or q.get("canonical_content") or q.get("stem") or ""
-            stem = convert_markdown_to_typst(raw_stem)
-            opts = q.get("options") or q.get("canonical_options") or ["", "", "", ""]
-
-            opts_typst = [
-                f"[*{labels[i]}.* {convert_markdown_to_typst(opt)}]" for i, opt in enumerate(opts)
-            ]
-
-            # Use 2-column or 4-column grid depending on option length
-            max_opt_len = max((len(opt) for opt in opts), default=0)
-            if max_opt_len <= 15:
-                grid_cols = "(1fr, 1fr, 1fr, 1fr)"
-            elif max_opt_len <= 45:
-                grid_cols = "(1fr, 1fr)"
-            else:
-                grid_cols = "(1fr,)"
-
-            grid_markup = f"#grid(columns: {grid_cols}, gutter: 8pt, {', '.join(opts_typst)})"
-
-            block = (
-                f"#block(breakable: false)[\n"
-                f"  *Câu {disp_no}:* {stem}\n"
-                f"  #v(4pt)\n"
-                f"  {grid_markup}\n"
-                f"]\n#v(6pt)"
-            )
-            q_blocks.append(block)
-
-        questions_content = "\n".join(q_blocks)
+        questions_content = _question_blocks(questions)
 
         template = f"""// Auto-generated Exam Document
 #set document(title: "{clean_title_meta}", author: "Isomorphic Exam Synthesizer")
@@ -272,7 +282,7 @@ class TypstCompiler:
   [
     #text(weight: "bold")[SỞ GIÁO DỤC VÀ ĐÀO TẠO]\\
     #text(weight: "bold")[TRƯỜNG THPT CHUYÊN]\\
-    #text(size: 10pt, style: "italic")[(Đề thi gồm có các trang)]
+    #text(size: 10pt, style: "italic")[(Đề thi gồm có #locate(loc => counter(page).at(query(<exam-end>, loc).first().location()).first()) trang)]
   ],
   [
     #text(weight: "bold")[{clean_title_display}]\\
@@ -316,6 +326,8 @@ class TypstCompiler:
   #text(weight: "bold")[-------------------- HẾT --------------------]\\
   #text(size: 9pt, style: "italic")[Thí sinh không được sử dụng tài liệu. Cán bộ coi thi không giải thích gì thêm.]
 ]
+// The header counts exam pages up to here, so a combined PDF excludes its solution part.
+#metadata("exam-end") <exam-end>
 """
         return template
 
@@ -335,6 +347,78 @@ class TypstCompiler:
                 version_code, questions, exam_title=exam_title, include_preamble=False
             )
         )
+
+    def render_configured_document(
+        self,
+        version_code: str,
+        questions: Sequence[Dict[str, Any]],
+        *,
+        exam_title: str,
+        metadata: ExamMetadata,
+        config: ExportConfig,
+        include_solutions: bool = True,
+    ) -> str:
+        """EXT-03 configured PDF: chosen header fields, then the MVP questions and teacher part.
+
+        Null metadata and hidden fields are omitted; code and question count always print.
+        """
+        header = render_exam_header(
+            title=exam_title,
+            version_code=str(version_code),
+            question_count=len(questions),
+            metadata=metadata,
+            config=config,
+        )
+        exam = f"""// Auto-generated Configured Exam Document
+#set document(title: "{_clean_typst_string(exam_title)}", author: "Isomorphic Exam Synthesizer")
+#set page(
+  paper: "a4",
+  margin: (top: 2cm, bottom: 2cm, left: 2cm, right: 2cm),
+  footer: locate(loc => {{
+    let p = counter(page).at(loc).first()
+    align(center)[#text(size: 9pt, fill: luma(100))[Trang #p]]
+  }})
+)
+#set text(font: ("Liberation Serif", "Times New Roman", "DejaVu Serif"), size: 11pt, lang: "vi")
+#set par(justify: true, leading: 0.7em)
+
+{header}
+{_question_blocks(questions)}
+
+#v(16pt)
+#align(center)[
+  #text(weight: "bold")[-------------------- HẾT --------------------]
+]
+"""
+        if not include_solutions:
+            return exam
+        return (
+            exam
+            + "\n#pagebreak()\n"
+            + self.render_solution_document(
+                version_code, questions, exam_title=exam_title, include_preamble=False
+            )
+        )
+
+    def render_solutions_bundle_document(
+        self,
+        versions: Sequence[Dict[str, Any]],
+        exam_title: str = "HƯỚNG DẪN GIẢI VÀ BẢNG ĐÁP ÁN CHI TIẾT",
+    ) -> str:
+        """Render one combined solutions PDF across all exam versions."""
+        blocks: list[str] = []
+        for idx, version in enumerate(versions):
+            v_code = str(version.get("version_code") or version.get("code") or "101")
+            questions = version.get("questions") or []
+            blocks.append(
+                self.render_solution_document(
+                    v_code,
+                    questions,
+                    exam_title=exam_title,
+                    include_preamble=(idx == 0),
+                )
+            )
+        return "\n#pagebreak()\n".join(blocks)
 
     def render_solution_document(
         self,
@@ -401,7 +485,11 @@ class TypstCompiler:
             raw_sol = (
                 q.get("solution_md") or q.get("canonical_solution_md") or q.get("solution") or ""
             )
-            sol_typst = convert_markdown_to_typst(raw_sol)
+            sol_typst = (
+                convert_markdown_to_typst(raw_sol)
+                if not is_missing_solution(raw_sol)
+                else f'#text(style: "italic")[{MISSING_SOLUTION_LABEL}]'
+            )
 
             sol_block = (
                 f"#block(breakable: false)[\n"

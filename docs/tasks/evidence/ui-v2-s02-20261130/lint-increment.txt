@@ -1,0 +1,9 @@
+
+> isomorphic-exam-synthesizer-frontend@1.0.0 lint
+> eslint . --max-warnings 0
+
+
+E:\HCMUS\Tu_duy_tinh_toan\project\isomorphic-exam-synthesizer\frontend\src\features\entry\PublicEntryShell.jsx
+  94:47  error  The ref value 'mountVersion.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'mountVersion.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+
+✖ 1 problem (1 error, 0 warnings)

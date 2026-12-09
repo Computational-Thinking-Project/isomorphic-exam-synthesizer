@@ -11,6 +11,7 @@ from typing import Any, Optional, cast
 
 import httpx
 from fastapi import Depends, Header, HTTPException, Request, status
+from starlette.concurrency import run_in_threadpool
 from supabase import AuthApiError, AuthRetryableError, Client
 
 from app.core.database import get_authenticated_client, get_service_role_client, get_supabase_client
@@ -59,7 +60,7 @@ async def get_current_user(
     token = parts[1].strip()
 
     try:
-        supabase = get_supabase_client()
+        supabase = await run_in_threadpool(get_supabase_client)
     except RuntimeError as exc:
         logger.error("Supabase client configuration error: %s", exc)
         raise HTTPException(
@@ -74,7 +75,7 @@ async def get_current_user(
         ) from exc
 
     try:
-        user_response = supabase.auth.get_user(token)
+        user_response = await run_in_threadpool(supabase.auth.get_user, token)
         if not user_response or not getattr(user_response, "user", None):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -138,7 +139,7 @@ async def get_user_db(
     current_user: CurrentUser = Depends(get_current_user),
 ) -> Client:
     """Dependency that returns an authenticated Supabase client for the current user."""
-    return get_authenticated_client(current_user.access_token)
+    return await run_in_threadpool(get_authenticated_client, current_user.access_token)
 
 
 async def get_current_admin_user(

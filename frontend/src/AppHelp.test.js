@@ -78,12 +78,12 @@ async function clickLink(container, href) {
   });
 }
 
-test('public Help renders the guidance and anchors without starting auth', async (t) => {
+test('public Help renders the guidance and anchors during the shared auth bootstrap', async (t) => {
   const container = await mount(t, '/help');
   assert.equal(container.querySelector('h1').textContent, 'Trung tâm trợ giúp');
   const stages = container.querySelector('section[aria-labelledby="bat-dau"]');
-  assert.deepEqual(stages.querySelectorAll('h3').map((node) => node.textContent.slice(0, 7)), ['Stage 1', 'Stage 2', 'Stage 3']);
-  assert.equal(container.querySelectorAll('details').length, 10);
+  assert.deepEqual(stages.querySelectorAll('h3').map((node) => node.textContent.slice(0, 6)), ['Bước 1', 'Bước 2', 'Bước 3', 'Bước 4']);
+  assert.equal(container.querySelectorAll('details').length, 12);
   assert.equal(container.querySelector('section[aria-labelledby="xu-ly-loi"]').querySelectorAll('li').length, 7);
   assert.equal(container.querySelector('section[aria-labelledby="gioi-han-ai"]').querySelectorAll('li').length, 4);
 
@@ -91,11 +91,11 @@ test('public Help renders the guidance and anchors without starting auth', async
   const anchors = toc.querySelectorAll('a').map((link) => link.getAttribute('href'));
   assert.deepEqual(anchors, ['#bat-dau', '#faq', '#xu-ly-loi', '#gioi-han-ai']);
   for (const anchor of anchors) assert.ok(container.querySelector(anchor));
-  assert.deepEqual(authCalls, []);
+  assert.ok(authCalls.includes('getSession'));
   assert.deepEqual(requests, []);
 });
 
-test('public Help also bypasses session and profile reads for signed-in states', async (t) => {
+test('authenticated Help uses workspace navigation without exposing profile data', async (t) => {
   for (const status of ['checking', 'profile_pending', 'authenticated']) {
     await t.test(status, async (caseContext) => {
       storedSession = session;
@@ -104,8 +104,9 @@ test('public Help also bypasses session and profile reads for signed-in states',
       assert.equal(container.querySelector('output').textContent, '/help');
       assert.equal(container.querySelector('h1').textContent, 'Trung tâm trợ giúp');
       assert.ok(!container.textContent.includes(profile.email));
-      assert.deepEqual(authCalls, []);
-      assert.deepEqual(requests, []);
+      assert.ok(authCalls.includes('getSession'));
+      assert.ok(container.querySelector('nav[aria-label="Điều hướng chính"]'));
+      assert.ok(requests.every((url) => url === '/users/me'));
     });
   }
 });
@@ -124,15 +125,15 @@ test('a guest can open Help from Login and return to Login', async (t) => {
 test('an authenticated teacher can open Help from the library and return there', async (t) => {
   storedSession = session;
   const container = await mount(t, '/dashboard');
-  assert.equal(container.querySelector('h1').textContent, 'Thư viện đề');
+  assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
   const before = { auth: [...authCalls], requests: [...requests] };
   await clickLink(container, '/help');
   assert.equal(container.querySelector('output').textContent, '/help');
-  assert.equal(container.querySelector('a[href="/dashboard"]').textContent, 'Về Thư viện đề');
+  assert.match(container.querySelector('nav[aria-label="Điều hướng chính"]').textContent, /Tổng quan/);
   assert.deepEqual(authCalls, before.auth);
   assert.deepEqual(requests, before.requests);
   await clickLink(container, '/dashboard');
-  assert.equal(container.querySelector('h1').textContent, 'Thư viện đề');
+  assert.equal(container.querySelector('h1').textContent, 'Tổng quan');
 });
 
 test('a guest is still redirected away from protected routes', async (t) => {

@@ -204,7 +204,7 @@ async def upload_exam_file_to_storage(
         if pdf_operation_id is not None:
             await asyncio.to_thread(upload, bucket)
         else:
-            upload(bucket)
+            await asyncio.to_thread(upload, bucket)
 
     try:
         # Attempt upload to primary bucket (exam-sources), fallback only if bucket not found

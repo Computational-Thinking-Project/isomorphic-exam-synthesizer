@@ -7,6 +7,22 @@ import { fileURLToPath } from 'node:url';
  * và bỏ qua các file .css trong môi trường Node runner.
  */
 export async function load(url, context, nextLoad) {
+  if (/\.(png|webp|svg|mp4)(\?url)?$/.test(url) || url.endsWith('?url')) {
+    return {
+      format: 'module',
+      shortCircuit: true,
+      source: `export default ${JSON.stringify(url)};`,
+    };
+  }
+
+  if (url.endsWith('.json') && !context.importAttributes?.type) {
+    return {
+      format: 'module',
+      shortCircuit: true,
+      source: `export default ${fs.readFileSync(fileURLToPath(url), 'utf8')};`,
+    };
+  }
+
   if (url.endsWith('.css')) {
     return {
       format: 'module',

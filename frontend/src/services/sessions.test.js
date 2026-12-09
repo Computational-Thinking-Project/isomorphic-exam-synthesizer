@@ -7,10 +7,52 @@ import { auth } from './test-support/supabase.stub.js';
 
 // Dùng service/client/store thật; chỉ giả lập Auth và đường truyền HTTP.
 register('./test-support/auth-loader.js', import.meta.url);
-const { listSessions, cloneSession, createSession, getSessionDetail } = await import('./sessions.js');
+const { listSessions, cloneSession, createSession, deleteSession, getSessionDetail, updateSession, renameDraft, patchSessionMetadata } = await import('./sessions.js');
 const { api } = await import('./api.js');
 
 const options = { timeout: 3000 };
+
+test('deleteSession encodes the target, accepts a bodyless 204 and never replays', options, async () => {
+    const calls = [];
+    const controller = new AbortController();
+    api.defaults.adapter = async (config) => {
+        calls.push(config);
+        return { ...response(config, undefined), status: 204 };
+    };
+    assert.equal(await deleteSession(' draft/a ', { signal: controller.signal }), undefined);
+    assert.equal(calls[0].url, '/sessions/draft%2Fa');
+    assert.equal(calls[0].method, 'delete');
+    assert.equal(calls[0].authReplay, false);
+    assert.equal(calls[0].signal, controller.signal);
+    for (const id of [null, '', 'new', '..']) await assert.rejects(deleteSession(id));
+    assert.equal(calls.length, 1);
+});
+
+test('draft listing requires owner-projected management name and excludes locked rows', options, async () => {
+    let row = { ...item, display_name: 'Tên quản lý' };
+    api.defaults.adapter = async (config) => {
+        assert.equal(config.params.bucket, 'drafts');
+        assert.equal(config.params.status, 'reviewed');
+        return response(config, envelope({ items: [row], total: 1 }));
+    };
+    assert.equal((await listSessions({ bucket: 'drafts', status: 'reviewed' })).items[0].display_name, 'Tên quản lý');
+    for (const bad of [{ display_name: undefined }, { status: 'approved' }, { approved_at: '2026-12-03' }]) {
+        row = { ...item, display_name: 'Tên quản lý', ...bad };
+        await assert.rejects(listSessions({ bucket: 'drafts', status: 'reviewed' }), /Phản hồi/);
+    }
+});
+
+test('rename draft sends only normalized management name to exact session metadata endpoint', options, async () => {
+    const calls = [];
+    api.defaults.adapter = async (config) => { calls.push(config); return response(config, {}); };
+    await renameDraft('draft/a', '  Tên nháp  ');
+    assert.equal(calls[0].url, '/sessions/draft%2Fa/metadata');
+    assert.deepEqual(JSON.parse(calls[0].data), { new_display_name: 'Tên nháp' });
+    await renameDraft('draft/a', null);
+    assert.deepEqual(JSON.parse(calls[1].data), { new_display_name: null });
+    for (const bad of ['', ' '.repeat(3), 'a'.repeat(256), 12]) await assert.rejects(renameDraft('a', bad));
+    assert.equal(calls.length, 2);
+});
 
 const item = {
     id: 'session-a',
@@ -76,6 +118,20 @@ test('list mặc định đúng endpoint và giữ danh sách rỗng hợp lệ'
         return response(config, data);
     };
     assert.equal(await listSessions(), data);
+});
+
+test('Library status filter uses the existing server query and invalid filters never make a request', options, async () => {
+    let requests = 0;
+    api.defaults.adapter = async (config) => {
+        requests += 1;
+        assert.equal(api.getUri(config), '/api/sessions?page=1&page_size=20&status=approved');
+        return response(config, envelope());
+    };
+    await listSessions({ status: 'approved' });
+    for (const status of ['all', '', null, 'draft,approved', { value: 'draft' }]) {
+        await assert.rejects(listSessions({ status }), /Bộ lọc/);
+    }
+    assert.equal(requests, 1);
 });
 
 test('list dùng Bearer chung và giữ đủ metadata của trang có dữ liệu', options, async () => {
@@ -573,3 +629,112 @@ for (const operation of createDetailCases) {
         });
     }
 }
+
+test('updateSession gửi PATCH đúng trường hợp lệ và trả về metadata mới', options, async () => {
+    const updated = createdItem({ id: 'session?a#b', title: 'Đề mới', grade: 10 });
+    let calls = 0;
+    api.defaults.adapter = async (config) => {
+        calls += 1;
+        assert.equal(config.method, 'patch');
+        assert.equal(api.getUri(config), '/api/sessions/session%3Fa%23b');
+        assert.equal(config.headers.get('Authorization'), 'Bearer test-list-token-a');
+        assert.deepEqual(JSON.parse(config.data), { title: 'Đề mới', grade: 10 });
+        return response(config, updated);
+    };
+    assert.equal(await updateSession(' session?a#b ', { title: ' Đề mới ', grade: 10 }), updated);
+    assert.equal(calls, 1);
+});
+
+test('updateSession chặn ID, payload hoặc giá trị sai trước Auth/HTTP', options, async () => {
+    let calls = 0;
+    auth.getSession = async () => { calls += 1; throw new Error('Unexpected Auth'); };
+    api.defaults.adapter = async () => { calls += 1; throw new Error('Unexpected HTTP'); };
+    for (const badId of [undefined, null, '', 'new']) {
+        await assert.rejects(updateSession(badId, { title: 'A' }), /Phiên cần cập nhật không hợp lệ/);
+    }
+    for (const badPayload of [undefined, null, [], {}, { title: '' }, { title: 'a'.repeat(256) }, { subject: null }, { grade: 0 }, { grade: 13 }]) {
+        await assert.rejects(updateSession(item.id, badPayload), /Thông tin cập nhật|Không có thông tin|Tiêu đề phiên|Môn học|Khối lớp/);
+    }
+    assert.equal(calls, 0);
+});
+
+test('updateSession giữ nguyên lỗi 423 locked và từ chối response sai ID', options, async () => {
+    api.defaults.adapter = async (config) => {
+        throw new axios.AxiosError('Locked', 'ERR_BAD_RESPONSE', config, null, {
+            status: 423, data: { detail: 'Locked' }, headers: {}, config,
+        });
+    };
+    await assert.rejects(updateSession(item.id, { title: 'Mới' }), (err) => err.response?.status === 423);
+
+    api.defaults.adapter = async (config) => response(config, createdItem({ id: 'other-session' }));
+    await assert.rejects(updateSession(item.id, { title: 'Mới' }), /Phản hồi cập nhật phiên không hợp lệ/);
+});
+
+test('patchSessionMetadata gửi đúng title, metadata và chuẩn hóa/lọc trùng new_tags', options, async () => {
+    const calls = [];
+    const metadata = {
+        school: 'THPT Lê Hồng Phong',
+        subject: 'Toán',
+        exam_type: 'Giữa kỳ I',
+        grade: 12,
+        semester: 1,
+        academic_year: '2026-2027',
+        exam_date: '2026-11-15',
+        duration_minutes: 90,
+    };
+    api.defaults.adapter = async (config) => {
+        calls.push(config);
+        return response(config, {
+            title: 'Đề giữa kỳ I',
+            metadata,
+            new_tags: ['Đại số', 'Học kỳ 1'],
+        });
+    };
+
+    const result = await patchSessionMetadata(' session-a ', {
+        title: '  Đề giữa kỳ I  ',
+        metadata,
+        new_tags: [' Đại số ', 'Học kỳ 1', 'Đại số', '   '],
+    });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, 'patch');
+    assert.equal(calls[0].url, '/sessions/session-a/metadata');
+    assert.equal(calls[0].authReplay, false);
+    assert.deepEqual(JSON.parse(calls[0].data), {
+        title: 'Đề giữa kỳ I',
+        metadata,
+        new_tags: ['Đại số', 'Học kỳ 1'],
+    });
+    assert.deepEqual(result.new_tags, ['Đại số', 'Học kỳ 1']);
+});
+
+test('patchSessionMetadata chặn ID hoặc payload không hợp lệ trước Auth/HTTP', options, async () => {
+    let calls = 0;
+    auth.getSession = async () => { calls += 1; throw new Error('Unexpected Auth'); };
+    api.defaults.adapter = async () => { calls += 1; throw new Error('Unexpected HTTP'); };
+
+    for (const badId of [undefined, null, '', 'new', '..', '.']) {
+        await assert.rejects(patchSessionMetadata(badId, { title: 'Đề A' }), /Phiên cần cập nhật không hợp lệ/);
+    }
+    for (const badPatch of [
+        undefined,
+        null,
+        [],
+        {},
+        { title: '   ' },
+        { title: 'a'.repeat(256) },
+        { metadata: null },
+        { metadata: [] },
+        { new_tags: 'tag' },
+        { new_tags: [123] },
+        { new_tags: ['t'.repeat(65)] },
+        { new_tags: Array.from({ length: 21 }, (_, idx) => `tag-${idx}`) },
+    ]) {
+        await assert.rejects(
+            patchSessionMetadata('session-a', badPatch),
+            /Thông tin cập nhật|Không có thông tin|Tiêu đề phiên|Thông tin cấu hình|thẻ phân loại/,
+        );
+    }
+    assert.equal(calls, 0);
+});

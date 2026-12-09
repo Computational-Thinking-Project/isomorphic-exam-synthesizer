@@ -278,6 +278,8 @@ def _rpc_error(exc: APIError) -> GenerationJobError:
             pass
     if code == "22023" and message.startswith("ERR_SOURCE_NOT_READY"):
         return GenerationJobError(422, "ERR_SOURCE_NOT_READY", "The source is not ready.")
+    if code == "22023" and message == "ERR_INVALID_GENERATION_FOCUS":
+        return GenerationJobError(422, message, "The position is outside the frozen generation window.")
     if code == "22023" and message.startswith("ERR_CONFIG_CONFLICT"):
         return GenerationJobError(
             409, "ERR_CONFIG_CONFLICT", "Generation input conflicts with its snapshot."
@@ -312,14 +314,19 @@ class GenerationJobRepository:
             ) from exc
 
     async def claim(self, session_id: UUID, *, retry: bool) -> GenerationPlan:
+        receipt = await self._rpc(
+            "claim_generation_job",
+            {"p_session_id": str(session_id), "p_is_retry": retry},
+            worker=False,
+        )
+        return await self._decode_claim(session_id, receipt)
+
+    async def _decode_claim(
+        self, session_id: UUID, raw_receipt: object,
+        *, loaded: dict[str, Any] | None = None, lazy: bool = False,
+    ) -> GenerationPlan:
         try:
-            receipt = _object(
-                await self._rpc(
-                    "claim_generation_job",
-                    {"p_session_id": str(session_id), "p_is_retry": retry},
-                    worker=False,
-                )
-            )
+            receipt = _object(raw_receipt)
             if (
                 _uuid(receipt["session_id"]) != session_id
                 or receipt["status"] != "generating"
@@ -369,9 +376,10 @@ class GenerationJobRepository:
                 blueprints[str(source_id)] = _object(row["canonical_blueprint"])
                 for version in range(1, n_versions + 1):
                     targets.append(QuestionTarget(source_id, question_no, version))
-            loaded = _object(
-                await self._rpc("load_generation_completed_results", {"p_session_id": str(session_id)})
-            )
+            if loaded is None:
+                loaded = _object(
+                    await self._rpc("load_generation_completed_results", {"p_session_id": str(session_id)})
+                )
             if (
                 _uuid(loaded["session_id"]) != session_id
                 or _uuid(loaded["snapshot_id"]) != snapshot_id
@@ -457,12 +465,101 @@ class GenerationJobRepository:
                     clone_source_ids=frozenset(clone_ids),
                 )
             return GenerationPlan(
-                session_id, job_id, tuple(targets), frozenset(saved), count, inputs
+                session_id, job_id, tuple(targets), frozenset(saved), count, inputs, lazy=lazy
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise GenerationJobError(
                 503, "ERR_GENERATION_STORAGE_FAILURE", "Generation snapshot could not be verified."
             ) from exc
+
+    async def start_lazy(self, session_id: UUID, owner_id: str) -> bool:
+        return await self._rpc(
+            "start_lazy_generation", {"p_session_id": str(session_id), "p_owner_id": owner_id},
+        ) is not None
+
+    async def set_focus(
+        self, session_id: UUID, snapshot_id: UUID, position: int, revision: int, *, retry: bool
+    ) -> dict[str, Any]:
+        return _object(await self._rpc("set_generation_focus", {
+            "p_session_id": str(session_id),
+            "p_snapshot_id": str(snapshot_id),
+            "p_source_position": position,
+            "p_expected_revision": revision,
+            "p_retry": retry,
+        }, worker=False))
+
+    async def acquire_lazy(self, session_id: UUID) -> UUID | None:
+        token = await self._rpc("acquire_lazy_generation", {"p_session_id": str(session_id)})
+        return None if token is None else _uuid(token)
+
+    async def load_lazy_plan(self, session_id: UUID, job_id: UUID) -> GenerationPlan:
+        loaded = _object(await self._rpc(
+            "load_lazy_generation", {"p_session_id": str(session_id), "p_job_token": str(job_id)}
+        ))
+        context = _object(loaded["context"])
+        return await self._decode_claim(session_id, {
+            "session_id": loaded["session_id"],
+            "status": loaded["session_status"],
+            "job_id": str(job_id),
+            "snapshot_id": loaded["snapshot_id"],
+            "context": context,
+            "config": {
+                "n_versions": context["n_versions"],
+                "active_variation_modes": context["public_modes"],
+                "ordering_preferences": context["ordering_preferences"],
+                "generation_mode": context["generation_mode"],
+            },
+            "gemini_call_count": loaded["gemini_call_count"],
+            "committed_targets": loaded["completed"],
+        }, loaded=loaded, lazy=True)
+
+    async def next_lazy_targets(
+        self, session_id: UUID, job_id: UUID
+    ) -> tuple[UUID, frozenset[int]] | None:
+        value = await self._rpc(
+            "next_lazy_generation_source", {"p_session_id": str(session_id), "p_job_token": str(job_id)}
+        )
+        if value is None:
+            return None
+        receipt = _object(value)
+        versions = _array(receipt["version_indices"])
+        if not versions or any(type(version) is not int or not 1 <= version <= 4 for version in versions):
+            raise ValueError("Invalid lazy dispatch receipt.")
+        return _uuid(receipt["source_question_id"]), frozenset(versions)
+
+    async def release_lazy(self, session_id: UUID, job_id: UUID) -> None:
+        await self._rpc(
+            "release_lazy_generation", {"p_session_id": str(session_id), "p_job_token": str(job_id)}
+        )
+
+    async def reserve_lazy_call(
+        self, plan: GenerationPlan, source_id: UUID, versions: tuple[int, ...]
+    ) -> int | None:
+        try:
+            value = await self._rpc("reserve_lazy_generation_call", {
+                "p_session_id": str(plan.session_id),
+                "p_job_token": str(plan.job_id),
+                "p_source_id": str(source_id),
+                "p_versions": list(versions),
+            })
+        except GenerationJobError as exc:
+            if isinstance(exc.__cause__, APIError) and str(exc.__cause__.code) == "54000":
+                raise GenerationQuotaExceeded("Gemini session quota exhausted.") from exc
+            raise
+        if value is None:
+            return None
+        receipt = _object(value)
+        _uuid(receipt["attempt_id"])
+        count = receipt["new_total_calls"]
+        if (
+            _uuid(receipt["session_id"]) != plan.session_id
+            or _uuid(receipt["job_id"]) != plan.job_id
+            or receipt["reserved_calls"] != 1
+            or type(count) is not int
+            or not 1 <= count <= 250
+        ):
+            raise ValueError("Invalid lazy quota receipt.")
+        return count
 
     async def reserve_gemini_call(self, plan: GenerationPlan) -> int:
         try:
@@ -534,7 +631,8 @@ class GenerationJobRepository:
             "p_solution_md": draft.solution_md if draft else None,
             "p_has_warning": draft.has_warning if draft else False,
         }
-        receipt = _object(await self._rpc("persist_generation_result", params))
+        writer = "persist_lazy_generation_result" if plan.lazy else "persist_generation_result"
+        receipt = _object(await self._rpc(writer, params))
         if (
             receipt.get("success") is not True
             or _uuid(receipt.get("session_id")) != plan.session_id
@@ -582,7 +680,8 @@ class GenerationJobRepository:
             "p_has_warning": True,
         }
         try:
-            receipt = _object(await self._rpc("persist_generation_result", params))
+            writer = "persist_lazy_generation_result" if plan.lazy else "persist_generation_result"
+            receipt = _object(await self._rpc(writer, params))
             if (
                 receipt["success"] is not True
                 or type(receipt["replayed"]) is not bool
@@ -697,7 +796,7 @@ class GenerationJobRepository:
         }
         receipt = _object(
             await self._rpc(
-                "persist_generation_clone",
+                "persist_lazy_generation_clone" if plan.lazy else "persist_generation_clone",
                 {
                     "p_session_id": str(plan.session_id),
                     "p_job_token": str(plan.job_id),
@@ -705,6 +804,8 @@ class GenerationJobRepository:
                 },
             )
         )
+        if receipt.get("deferred") is True:
+            raise GenerationJobError(409, "ERR_GENERATION_DISPATCH_DEFERRED", "The requested source changed.")
         if (
             receipt.get("success") is not True
             or receipt.get("result_kind") != "ORIGINAL_CLONE"

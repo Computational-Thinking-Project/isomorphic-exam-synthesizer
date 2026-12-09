@@ -1,11 +1,12 @@
 """Strict adapter for service-only RPC020. User auth/RLS snapshot is required first."""
 
+import json
 from typing import Any, Literal
 from uuid import UUID
 
 from supabase import Client
 
-from .private_models import ExportClaim, ExportFailure, ExportIdentity, ReadyExport
+from .private_models import ExportClaim, ExportFailure, ExportIdentity, ReadyExport, StoredIdentity
 
 
 def receipt(artifact: ReadyExport) -> dict[str, Any]:
@@ -15,6 +16,21 @@ def receipt(artifact: ReadyExport) -> dict[str, Any]:
         "sha256": artifact.sha256,
         "size_bytes": artifact.size_bytes,
     }
+
+
+def wire_identity(identity: ExportIdentity) -> dict[str, Any]:
+    wire: dict[str, Any] = {
+        "revision": identity.revision,
+        "packaging_key": identity.packaging_key,
+        "packager_version": identity.packager_version,
+    }
+    if identity.identity_kind != "legacy_default":
+        # RPC020 ignores these keys; migration 035 requires them for the new kinds.
+        wire["identity_kind"] = identity.identity_kind
+        wire["effective_config"] = (
+            json.loads(identity.effective_config) if identity.effective_config else None
+        )
+    return wire
 
 
 class SupabaseExportLedger:
@@ -34,11 +50,7 @@ class SupabaseExportLedger:
             {
                 "p_session_id": str(identity.session_id),
                 "p_actor_id": str(identity.owner_id),
-                "p_identity": {
-                    "revision": identity.revision,
-                    "packaging_key": identity.packaging_key,
-                    "packager_version": identity.packager_version,
-                },
+                "p_identity": wire_identity(identity),
                 "p_action": action,
                 "p_token": str(token) if token else None,
                 "p_receipt": receipt(artifact) if artifact else None,
@@ -79,6 +91,51 @@ class SupabaseExportLedger:
 
     def read(self, identity: ExportIdentity) -> ExportClaim:
         return self._call(identity, "read")
+
+    def _raw(self, session_id: UUID, owner_id: UUID, action: str, identity: dict[str, Any]) -> Any:
+        response = self.db.rpc(
+            "private_export_ledger_command",
+            {
+                "p_session_id": str(session_id),
+                "p_actor_id": str(owner_id),
+                "p_identity": identity,
+                "p_action": action,
+                "p_token": None,
+                "p_receipt": None,
+                "p_reason": None,
+            },
+        ).execute()
+        return getattr(response, "data", None)
+
+    def lookup(self, session_id: UUID, owner_id: UUID, packaging_key: str) -> StoredIdentity | None:
+        data = self._raw(session_id, owner_id, "lookup", {"packaging_key": packaging_key})
+        try:
+            if not isinstance(data, dict) or type(data.get("found")) is not bool:
+                raise ValueError("Invalid lookup")
+            if not data["found"]:
+                return None
+            config = data.get("effective_config")
+            if config is not None and not isinstance(config, dict):
+                raise ValueError("Invalid config")
+            stored = StoredIdentity(
+                data["revision"], data["packager_version"], data["identity_kind"], config
+            )
+            if not all(isinstance(v, str) for v in (stored.revision, stored.packager_version, stored.identity_kind)):
+                raise ValueError("Invalid identity")
+            return stored
+        except (ValueError, TypeError, KeyError):
+            raise ExportFailure("ERR_EXPORT_METADATA_INVALID") from None
+
+    def legacy_version(self, session_id: UUID, owner_id: UUID, revision: str) -> str | None:
+        data = self._raw(session_id, owner_id, "legacy", {"revision": revision})
+        if not isinstance(data, dict) or "packager_version" not in data:
+            raise ExportFailure("ERR_EXPORT_METADATA_INVALID")
+        if data.get("ambiguous") is True:
+            raise ExportFailure("ERR_EXPORT_SNAPSHOT_INVALID", 409)
+        version = data["packager_version"]
+        if version is not None and not isinstance(version, str):
+            raise ExportFailure("ERR_EXPORT_METADATA_INVALID")
+        return version
 
     def claim(self, identity: ExportIdentity) -> ExportClaim:
         return self._call(identity, "claim")

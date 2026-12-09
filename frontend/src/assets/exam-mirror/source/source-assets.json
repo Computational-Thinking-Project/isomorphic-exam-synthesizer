@@ -1,0 +1,12 @@
+{
+  "artworkMode": "vector",
+  "visualApproval": "pending",
+  "files": [
+    {
+      "name": "brass-paperclip-3d.svg",
+      "bytes": 881,
+      "sha256": "2a88bc86e2df822848400d9b9b7c75d67400258600099f49f91d67f4f2ca3c66",
+      "source": "docs/ui-walkthrough_v2/assets/s03/brass-paperclip-3d.svg"
+    }
+  ]
+}

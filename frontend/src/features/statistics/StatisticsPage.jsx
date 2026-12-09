@@ -1,233 +1,296 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
-  AlertTriangle,
-  ArrowLeft,
   BarChart2,
-  CheckCircle2,
-  Clock,
   FileText,
-  Layers,
-  PackageCheck,
+  Filter,
   RefreshCw,
 } from 'lucide-react';
 import { useAuthStore } from '../auth/authStore.js';
 import { getMyStatistics } from '../../services/statistics.js';
-
-const cards = [
-  ['total_sessions', 'Tổng số phiên đề'],
-  ['in_progress_sessions', 'Đang thực hiện'],
-  ['approved_not_exported_sessions', 'Đã duyệt, chưa xuất'],
-  ['exported_sessions', 'Đã xuất'],
-];
-
-const statuses = [
-  ['draft', 'Đang chuẩn bị đề gốc'],
-  ['blueprinted', 'Đã xác nhận đề gốc'],
-  ['configured', 'Đã cấu hình sinh đề'],
-  ['generating', 'Đang sinh đề'],
-  ['partial_generated', 'Đã sinh một phần'],
-  ['generated', 'Đã sinh đề'],
-  ['reviewed', 'Đã duyệt các câu, chờ chốt'],
-  ['approved', 'Đã duyệt, chưa xuất'],
-  ['exported', 'Đã tạo gói xuất'],
-  ['failed', 'Sinh đề gặp lỗi'],
-  ['unknown', 'Chưa xác định'],
-];
+import {
+  PIPELINE_PHASES,
+  STATISTICS_STATUSES,
+  getStatusMeta,
+} from './statisticsConfig.js';
+import {
+  PhaseArchitectureSection,
+  StatisticsOverviewSection,
+  StatusDonutSection,
+} from './StatisticsVisuals.jsx';
 
 const number = new Intl.NumberFormat('vi-VN');
 
-function getStatusMeta(key) {
-  switch (key) {
-    case 'draft':
-      return {
-        barColor: 'bg-slate-500',
-        dotColor: 'bg-slate-500',
-      };
-    case 'blueprinted':
-      return {
-        barColor: 'bg-sky-500',
-        dotColor: 'bg-sky-500',
-      };
-    case 'configured':
-      return {
-        barColor: 'bg-indigo-600',
-        dotColor: 'bg-indigo-600',
-      };
-    case 'generating':
-      return {
-        barColor: 'bg-amber-500',
-        dotColor: 'bg-amber-500 animate-pulse',
-      };
-    case 'partial_generated':
-      return {
-        barColor: 'bg-amber-600',
-        dotColor: 'bg-amber-600',
-      };
-    case 'generated':
-      return {
-        barColor: 'bg-violet-600',
-        dotColor: 'bg-violet-600',
-      };
-    case 'reviewed':
-      return {
-        barColor: 'bg-teal-600',
-        dotColor: 'bg-teal-600',
-      };
-    case 'approved':
-      return {
-        barColor: 'bg-emerald-600',
-        dotColor: 'bg-emerald-600',
-      };
-    case 'exported':
-      return {
-        barColor: 'bg-[#304c70]',
-        dotColor: 'bg-[#304c70]',
-      };
-    case 'failed':
-      return {
-        barColor: 'bg-danger',
-        dotColor: 'bg-danger',
-      };
-    case 'unknown':
-    default:
-      return {
-        barColor: 'bg-muted',
-        dotColor: 'bg-muted',
-      };
-  }
-}
-
 /**
- * Phân bố chi tiết trạng thái phiên đề
+ * Section 4: Editorial Data Ledger with phase filtering & inline comparison bars.
+ * Reserved exclusively as the sole <section> landmark matching status-chart-title.
  */
-function StatusChart({ counts, total }) {
+const StatusLedgerSection = memo(function StatusLedgerSection({
+  counts,
+  total,
+  selectedPhase,
+  onSelectPhase,
+}) {
+  const [hoveredKey, setHoveredKey] = useState(null);
   const largest = Math.max(1, ...Object.values(counts));
-  const chartColumns = `minmax(0,1fr) ${number.format(largest).length + 1}ch`;
-  const visibleStatuses = statuses.filter(([key]) => key !== 'unknown' || counts.unknown > 0);
+  const chartColumns = `minmax(0,1fr) auto`;
+  const visibleStatuses = useMemo(
+    () => STATISTICS_STATUSES.filter(([key]) => key !== 'unknown' || counts.unknown > 0),
+    [counts.unknown],
+  );
+
+  const filteredStatuses = useMemo(() => {
+    if (selectedPhase === 'active_only') {
+      return visibleStatuses.filter(([key]) => (counts[key] ?? 0) > 0);
+    }
+    if (selectedPhase === 'all') {
+      return visibleStatuses;
+    }
+    const phase = PIPELINE_PHASES.find((item) => item.id === selectedPhase);
+    if (!phase) return visibleStatuses;
+    return visibleStatuses.filter(([key]) => phase.keys.includes(key));
+  }, [counts, selectedPhase, visibleStatuses]);
+
+  const filterChips = useMemo(() => {
+    const base = [
+      { id: 'all', label: `Tất cả (${visibleStatuses.length})` },
+      { id: 'active_only', label: 'Đang có lượt (> 0)' },
+    ];
+    for (const phase of PIPELINE_PHASES) {
+      if (phase.id === 'exceptions') {
+        const excCount = (counts.failed ?? 0) + (counts.unknown ?? 0);
+        if (excCount === 0) continue;
+      }
+      base.push({ id: phase.id, label: phase.shortLabel });
+    }
+    return base;
+  }, [counts.failed, counts.unknown, visibleStatuses.length]);
+
+  const hoveredEntry = filteredStatuses.find(([key]) => key === hoveredKey) ?? null;
 
   return (
     <section
       aria-labelledby="status-chart-title"
-      className="rounded-xl border border-line bg-surface p-6 shadow-paper"
+      className="mx-auto max-w-[1280px] px-4 py-9 pb-14 sm:px-8 sm:py-11 sm:pb-16"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-line mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <BarChart2 className="h-4 w-4 text-highlight" aria-hidden="true" />
-            <h2 id="status-chart-title" className="text-base font-bold text-strong">
-              Phân bố trạng thái phiên
-            </h2>
-          </div>
-          <p className="mt-0.5 text-xs text-muted">
-            Chi tiết các trạng thái dọc theo chuỗi nghiệp vụ sinh đề đẳng cấu
-          </p>
-        </div>
-
-        {total > 0 && (
-          <span className="font-mono tabular-nums text-xs text-muted bg-rail px-2.5 py-1 rounded border border-line self-start sm:self-auto">
-            {visibleStatuses.length} trạng thái
-          </span>
-        )}
-      </div>
-
-      {total === 0 ? (
-        <div className="py-12 px-4 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-rail text-muted border border-line mb-3">
-            <FileText className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <p className="text-sm font-semibold text-strong">
-            Bạn chưa có phiên đề nào trong tài khoản.
-          </p>
-          <p className="mt-1 text-xs text-muted max-w-sm mx-auto">
-            Bắt đầu bằng cách tạo phiên đề mới hoặc nạp tài liệu từ Thư viện đề.
-          </p>
-          <div className="mt-5">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-highlight px-4 py-2 text-xs font-semibold text-white shadow-soft transition-colors hover:bg-highlight/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight focus-visible:ring-offset-2 min-h-[44px]"
-            >
-              <span>Về Thư viện đề</span>
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <dl className="divide-y divide-line/60">
-          {visibleStatuses.map(([key, label]) => {
-            const meta = getStatusMeta(key);
-            const count = counts[key] ?? 0;
-            const barWidth = count > 0 ? Math.max(4, (count / largest) * 100) : 0;
-            const isZero = count === 0;
-
-            return (
-              <div
-                key={key}
-                className="group grid items-center gap-x-4 gap-y-1.5 py-2.5 px-2 rounded-lg transition-colors hover:bg-rail/50 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`inline-block h-2 w-2 rounded-full shrink-0 ${isZero ? 'bg-muted/40' : meta.dotColor}`}
-                    aria-hidden="true"
-                  />
-                  <dt className={`break-words text-sm font-medium ${isZero ? 'text-muted' : 'text-strong'}`}>
-                    {label}
-                  </dt>
-                </div>
-
-                <dd className="grid items-center gap-3.5" style={{ gridTemplateColumns: chartColumns }}>
-                  <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-rail">
-                    <span
-                      className={`block h-full rounded-full transition-all duration-500 ease-out ${meta.barColor}`}
-                      style={{ width: `${barWidth}%` }}
-                    />
-                  </span>
-                  <span className={`text-right font-mono text-sm tabular-nums ${isZero ? 'text-muted/50' : 'font-bold text-strong'}`}>
-                    {number.format(count)}
-                  </span>
-                </dd>
+      <div className="ws-crop-marks">
+        <div className="ws-paper-sheet p-5 sm:p-7">
+          <div className="flex flex-col gap-4 border-b border-[#8c5828]/20 pb-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <span className="ws-eyebrow">03 · Bảng tra cứu chi tiết</span>
+              <div className="mt-1.5 flex items-center gap-2.5">
+                <span className="ws-medallion h-8 w-8">
+                  <BarChart2 className="h-4 w-4 text-[#3d291a]" aria-hidden="true" />
+                </span>
+                <h2 id="status-chart-title" className="text-xl font-extrabold text-[#1d1813]">
+                  Phân bố trạng thái lượt tạo đề
+                </h2>
               </div>
-            );
-          })}
-        </dl>
-      )}
+              <p className="mt-1 text-xs text-[#5b5145]">
+                Đối chiếu số lượt và tỷ trọng từng trạng thái dọc theo quy trình sinh đề đẳng cấu
+              </p>
+            </div>
+
+            {total > 0 && (
+              <div className="flex min-h-[30px] flex-wrap items-center justify-end gap-2">
+                <span
+                  role="status"
+                  className={`rounded-full border border-[#8c5828]/25 bg-[#f7f3e8] px-3 py-1 font-mono text-xs font-semibold text-[#1d1813] transition-opacity duration-100 ${
+                    hoveredEntry ? 'opacity-100' : 'pointer-events-none opacity-0'
+                  }`}
+                >
+                  {hoveredEntry
+                    ? `${hoveredEntry[1]}: ${number.format(counts[hoveredEntry[0]] ?? 0)} lượt (${Math.round(((counts[hoveredEntry[0]] ?? 0) / total) * 100)}%)`
+                    : '\u00A0'}
+                </span>
+                <span className="rounded-full border border-[#8c5828]/25 bg-[#efe8d9] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[#3d291a]">
+                  {visibleStatuses.length} trạng thái
+                </span>
+              </div>
+            )}
+          </div>
+
+          {total === 0 ? (
+            <div className="px-4 py-12 text-center">
+              <div className="ws-medallion mx-auto mb-4 h-14 w-14">
+                <FileText className="h-6 w-6 text-[#3d291a]" aria-hidden="true" />
+              </div>
+              <p className="text-base font-bold text-[#1d1813]">
+                Bạn chưa có lượt tạo đề nào trong tài khoản.
+              </p>
+              <p className="mx-auto mt-1 max-w-sm text-xs text-[#5b5145]">
+                Chưa có dữ liệu thống kê.
+              </p>
+              <div className="mt-5">
+                <Link
+                  to="/dashboard"
+                  className="ws-pill-btn ws-pill-btn--primary min-h-[44px]"
+                >
+                  <span>Về Tổng quan</span>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {/* Phase & Activity Filter Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc bảng trạng thái">
+                  <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#5b5145]">
+                    <Filter className="h-3 w-3 text-[#9a5b13]" aria-hidden="true" />
+                    <span>Lọc nhanh:</span>
+                  </span>
+                  {filterChips.map((chip) => {
+                    const active = selectedPhase === chip.id;
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onSelectPhase(chip.id)}
+                        className={`inline-flex min-h-[36px] items-center rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-[#3d291a] bg-[#3d291a] text-[#fbf7ee]'
+                            : 'border-[#8c5828]/25 bg-[#f7f3e8] text-[#5b5145] hover:bg-[#efe8d9] hover:text-[#1d1813]'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="font-mono text-xs text-[#5b5145]">
+                  Hiển thị {filteredStatuses.length} / {visibleStatuses.length} mục
+                </span>
+              </div>
+
+              {filteredStatuses.length === 0 ? (
+                <div className="rounded-xl border border-[#8c5828]/20 bg-[#f7f3e8]/80 px-4 py-8 text-center">
+                  <p className="text-sm font-semibold text-[#1d1813]">
+                    Không có trạng thái nào có lượt ở nhóm đang lọc.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onSelectPhase('all')}
+                    className="ws-pill-btn mt-3 !min-h-[38px] !text-xs"
+                  >
+                    Hiển thị tất cả trạng thái
+                  </button>
+                </div>
+              ) : (
+                <dl className="divide-y divide-[#8c5828]/15">
+                  {filteredStatuses.map(([key, label]) => {
+                    const meta = getStatusMeta(key);
+                    const Icon = meta.icon;
+                    const count = counts[key] ?? 0;
+                    const barWidth = count > 0 ? Math.max(4, (count / largest) * 100) : 0;
+                    const sharePct = total > 0 ? Math.round((count / total) * 100) : 0;
+                    const isZero = count === 0;
+
+                    return (
+                      <div
+                        key={key}
+                        onMouseEnter={() => setHoveredKey(key)}
+                        onMouseLeave={() => setHoveredKey(null)}
+                        className="group grid items-center gap-x-4 gap-y-2 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-[#efe8d9]/55 sm:grid-cols-[minmax(0,19.5rem)_minmax(0,1fr)]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border"
+                            style={
+                              isZero
+                                ? { backgroundColor: '#f7f3e8', borderColor: 'rgba(140, 88, 40, 0.2)', color: 'rgba(91, 81, 69, 0.45)' }
+                                : { backgroundColor: meta.bgHex, borderColor: meta.borderHex, color: meta.textHex }
+                            }
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                          </span>
+                          <span
+                            className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${meta.pulse && !isZero ? 'animate-pulse' : ''}`}
+                            style={{ backgroundColor: isZero ? 'rgba(120, 113, 108, 0.28)' : meta.hex }}
+                            aria-hidden="true"
+                          />
+                          <dt className={`break-words text-sm font-semibold ${isZero ? 'text-[#5b5145]/75' : 'text-[#1d1813]'}`}>
+                            {label}
+                          </dt>
+                        </div>
+
+                        <dd className="grid items-center gap-3.5" style={{ gridTemplateColumns: chartColumns }}>
+                          <span
+                            aria-hidden="true"
+                            title={`${label}: ${number.format(count)} lượt (${sharePct}%)`}
+                            className="ws-cylinder-track block h-3"
+                          >
+                            <span
+                              className="ws-cylinder-fill block h-full transition-[width] duration-200 ease-out"
+                              style={{ width: `${barWidth}%`, background: meta.barBg }}
+                            />
+                          </span>
+                          <span className="flex min-w-[7.25rem] items-baseline justify-end gap-1.5 font-mono text-sm tabular-nums">
+                            <span className={isZero ? 'text-[#5b5145]/55' : 'font-extrabold text-[#1d1813]'}>
+                              {number.format(count)}
+                            </span>
+                            <span className={`w-[3.25ch] text-right text-xs ${isZero ? 'text-[#5b5145]/45' : 'text-[#5b5145]'}`}>
+                              {sharePct}%
+                            </span>
+                          </span>
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
-}
+});
 
-function getCardConfig(key) {
-  switch (key) {
-    case 'total_sessions':
-      return {
-        icon: Layers,
-        subtitle: 'Toàn bộ phiên lưu trữ',
-      };
-    case 'in_progress_sessions':
-      return {
-        icon: Clock,
-        subtitle: 'Khởi tạo đến chờ chốt',
-      };
-    case 'approved_not_exported_sessions':
-      return {
-        icon: CheckCircle2,
-        subtitle: 'Sẵn sàng đóng gói xuất',
-      };
-    case 'exported_sessions':
-      return {
-        icon: PackageCheck,
-        subtitle: 'Đã hoàn tất gói đề',
-      };
-    default:
-      return {
-        icon: FileText,
-        subtitle: '',
-      };
-  }
+/**
+ * Editorial Walnut Header Band (used across Loading, Error, Empty, and Ready states).
+ */
+function EditorialMasthead({ children }) {
+  return (
+    <div
+      role="region"
+      aria-label="Tổng quan số liệu"
+      className="ws-band-walnut"
+    >
+      <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-8 sm:py-10">
+        <div className="flex flex-col gap-4 border-b border-[#e6ad5c]/20 pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="ws-eyebrow ws-eyebrow--light">Nhật ký khối lượng đề thi</span>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#fbf7ee] sm:text-[40px] sm:leading-[1.1]">
+              Thống kê
+            </h1>
+            <p className="mt-1.5 text-sm text-[#fbf7ee]/75">
+              Các lượt tạo đề hiện đang lưu trong tài khoản của bạn.
+            </p>
+          </div>
+
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <span className="rounded-full border border-[#e6ad5c]/35 bg-[#2a1c12]/80 px-3.5 py-1 font-mono text-xs font-semibold text-[#e6ad5c]">
+              Số liệu tại thời điểm tải trang
+            </span>
+            <span className="font-mono text-xs text-[#fbf7ee]/70">
+              Cập nhật theo tài khoản cá nhân
+            </span>
+          </div>
+        </div>
+
+        {children}
+      </div>
+    </div>
+  );
 }
 
 function StatisticsData() {
   const [requestKey, setRequestKey] = useState(0);
   const [result, setResult] = useState({ state: 'loading' });
+  const [selectedPhase, setSelectedPhase] = useState('all');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -242,130 +305,111 @@ function StatisticsData() {
     return () => controller.abort();
   }, [requestKey]);
 
+  const readyData = result.state === 'ready' ? result.data : null;
+  const failedCount = readyData?.by_status?.failed ?? 0;
+  const unknownCount = readyData?.by_status?.unknown ?? 0;
+  const remainder = useMemo(
+    () => [
+      failedCount > 0 && `${number.format(failedCount)} lượt sinh đề gặp lỗi`,
+      unknownCount > 0 && `${number.format(unknownCount)} lượt chưa xác định trạng thái`,
+    ].filter(Boolean),
+    [failedCount, unknownCount],
+  );
+
   if (result.state === 'loading') {
     return (
-      <div
-        className="rounded-xl border border-line bg-surface p-12 shadow-paper text-center min-h-[400px] flex flex-col items-center justify-center"
-        aria-busy="true"
-        aria-live="polite"
-      >
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-rail text-highlight border border-line mb-3 animate-pulse">
-          <RefreshCw className="h-5 w-5 animate-spin text-highlight" aria-hidden="true" />
+      <>
+        <EditorialMasthead />
+        <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-8">
+          <div
+            className="ws-paper-sheet flex min-h-[340px] flex-col items-center justify-center p-10 text-center"
+            aria-busy="true"
+            aria-live="polite"
+          >
+            <div className="ws-medallion mb-3 h-14 w-14 animate-pulse">
+              <RefreshCw className="h-5 w-5 animate-spin text-[#3d291a]" aria-hidden="true" />
+            </div>
+            <p role="status" className="text-base font-bold text-[#1d1813]">
+              Đang tải thống kê…
+            </p>
+            <p className="mx-auto mt-1 max-w-sm text-xs text-[#5b5145]">
+              Đang truy vấn số liệu các lượt tạo đề từ hệ thống…
+            </p>
+          </div>
         </div>
-        <p role="status" className="text-base font-bold text-strong">
-          Đang tải thống kê…
-        </p>
-        <p className="mt-1 text-xs text-muted max-w-sm mx-auto">
-          Đang truy vấn số liệu các phiên đề từ hệ thống…
-        </p>
-      </div>
+      </>
     );
   }
 
   if (result.state === 'error') {
     return (
-      <div className="rounded-xl border border-danger-border bg-danger-soft p-8 shadow-paper text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-danger/10 text-danger border border-danger-border mb-3">
-          <AlertCircle className="h-6 w-6 text-danger" aria-hidden="true" />
+      <>
+        <EditorialMasthead />
+        <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-8">
+          <div
+            className="rounded-[24px] border p-8 text-center shadow-sm"
+            style={{ backgroundColor: '#fff1f2', borderColor: '#f4bec3' }}
+          >
+            <div className="ws-medallion mx-auto mb-3 h-12 w-12 !border-[#f4bec3] !bg-white !text-[#7f1d23]">
+              <AlertCircle className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <p role="alert" className="text-base font-bold text-[#7f1d23]">
+              Không tải được thống kê.
+            </p>
+            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[#7f1d23]/90">
+              Không thể lấy dữ liệu thống kê từ hệ thống. Kiểm tra kết nối mạng và thử lại.
+            </p>
+            <button
+              type="button"
+              className="ws-pill-btn mt-5 min-h-[44px] !border-[#a32b32] !bg-[#a32b32] !text-white hover:!bg-[#8c2329]"
+              onClick={() => {
+                setResult({ state: 'loading' });
+                setRequestKey((key) => key + 1);
+              }}
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Thử lại</span>
+            </button>
+          </div>
         </div>
-        <p role="alert" className="text-base font-bold text-danger">
-          Không tải được thống kê.
-        </p>
-        <p className="mt-1 text-xs text-danger/80 max-w-sm mx-auto leading-relaxed">
-          Không thể lấy dữ liệu thống kê từ hệ thống. Kiểm tra kết nối mạng và thử lại.
-        </p>
-        <button
-          type="button"
-          className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-danger px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-danger/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 min-h-[44px]"
-          onClick={() => {
-            setResult({ state: 'loading' });
-            setRequestKey((key) => key + 1);
-          }}
-        >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Thử lại</span>
-        </button>
-      </div>
+      </>
     );
   }
 
   const { data } = result;
-  const { failed = 0, unknown = 0 } = data.by_status;
-  const remainder = [
-    failed > 0 && `${number.format(failed)} phiên sinh đề gặp lỗi`,
-    unknown > 0 && `${number.format(unknown)} phiên chưa xác định trạng thái`,
-  ].filter(Boolean);
-
   const total = data.total_sessions || 0;
 
   return (
-    <div className="space-y-6">
-      {/* 4 Summary Metrics in a Single Integrated Deck */}
-      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-paper">
-        <dl className="grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4">
-          {cards.map(([key, label]) => {
-            const cfg = getCardConfig(key);
-            const count = data[key] || 0;
-            const sharePct = total > 0
-              ? (key === 'total_sessions' ? 100 : Math.round((count / total) * 100))
-              : null;
+    <div>
+      {/* Section 1: Deep Walnut Editorial Focal Overview + Concentric Orbital Rings */}
+      <EditorialMasthead>
+        <StatisticsOverviewSection data={data} />
+      </EditorialMasthead>
 
-            return (
-              <div
-                key={key}
-                className="p-5 sm:p-6 flex flex-col justify-between transition-colors hover:bg-rail/20"
-              >
-                <div>
-                  <dt className="text-xs font-bold uppercase tracking-wider text-muted">
-                    {label}
-                  </dt>
+      {/* Section 2 (Cream): Geometric Phase Architecture */}
+      {total > 0 && (
+        <PhaseArchitectureSection
+          data={data}
+          selectedPhase={selectedPhase}
+          onSelectPhase={setSelectedPhase}
+          remainder={remainder}
+        />
+      )}
 
-                  <dd className="mt-3 flex items-baseline gap-2">
-                    <span className="font-mono text-4xl sm:text-5xl font-bold tracking-tight tabular-nums text-strong">
-                      {number.format(count)}
-                    </span>
-                    <span className="text-xs font-medium text-muted">phiên đề</span>
-                  </dd>
-                </div>
-
-                {total > 0 && (
-                  <div className="mt-4 pt-3 border-t border-line/60 flex items-center justify-between text-xs text-muted">
-                    <span className="truncate">{cfg.subtitle}</span>
-                    {sharePct !== null && (
-                      <span className="font-mono font-semibold text-strong shrink-0 tabular-nums">
-                        {sharePct}%
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </dl>
-      </div>
-
-      {/* Incident Alert Banner when there are failed or unknown sessions */}
-      {remainder.length > 0 && (
-        <div className="rounded-xl border border-danger-border bg-danger-soft p-4 sm:p-5 text-sm text-danger shadow-soft flex items-start gap-3.5">
-          <div className="p-2 rounded-lg bg-danger/10 text-danger shrink-0 mt-0.5">
-            <AlertTriangle className="h-4 w-4 text-danger" aria-hidden="true" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-danger">
-              Lưu ý trạng thái phiên đề
-            </h3>
-            <p className="mt-1 text-sm text-danger/90 leading-relaxed font-medium">
-              Tổng số phiên bao gồm {remainder.join(' và ')}.
-            </p>
-            <p className="mt-1 text-xs text-danger/80">
-              Các phiên gặp sự cố có thể thử sinh lại câu hỏi hoặc nhân bản phiên mới từ Thư viện đề.
-            </p>
-          </div>
+      {/* Section 3 (Warm Linen): Interactive Donut Spotlight & Toggle Legend */}
+      {total > 0 && (
+        <div className="ws-band-linen border-t border-[#8c5828]/20">
+          <StatusDonutSection counts={data.by_status} total={total} />
         </div>
       )}
 
-      {/* Status Distribution Chart */}
-      <StatusChart counts={data.by_status} total={data.total_sessions} />
+      {/* Section 4 (Cream + Paper Ledger): Detailed Searchable/Filterable Status Ledger */}
+      <StatusLedgerSection
+        counts={data.by_status}
+        total={total}
+        selectedPhase={selectedPhase}
+        onSelectPhase={setSelectedPhase}
+      />
     </div>
   );
 }
@@ -374,41 +418,8 @@ export default function StatisticsPage() {
   const accountKey = useAuthStore((state) => `${state.user?.id ?? ''}:${state.sessionVersion}`);
 
   return (
-    <div className="paper-ui min-h-screen bg-canvas text-ink">
-      <main className="mx-auto max-w-[1160px] px-4 py-6 sm:px-8 sm:py-10">
-        {/* Navigation Bar */}
-        <nav aria-label="Điều hướng trang" className="mb-6 flex items-center justify-between">
-          <Link
-            to="/dashboard"
-            className="group inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-strong shadow-soft transition-colors hover:bg-rail hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight focus-visible:ring-offset-2 min-h-[44px]"
-          >
-            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
-            <span>Thư viện đề</span>
-          </Link>
-
-          <div className="text-xs font-mono text-muted">
-            <span>Số liệu tại thời điểm tải trang</span>
-          </div>
-        </nav>
-
-        {/* Page Heading */}
-        <div className="mb-8 border-b border-line pb-6">
-          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-strong">
-                Thống kê sử dụng
-              </h1>
-              <p className="mt-1.5 text-sm text-muted">
-                Các phiên đề hiện đang lưu trong tài khoản của bạn.
-              </p>
-            </div>
-            <div className="text-xs font-mono text-muted">
-              Cập nhật theo tài khoản cá nhân
-            </div>
-          </div>
-        </div>
-
-        {/* Dynamic Statistics Content */}
+    <div className="paper-ui ws-canvas min-h-full">
+      <main className="w-full">
         <StatisticsData key={accountKey} />
       </main>
     </div>

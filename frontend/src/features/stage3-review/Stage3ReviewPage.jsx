@@ -1,12 +1,14 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { Link, useParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
+import { useAuthStore } from '../auth/authStore.js';
+import { consumeS05ReviewArrival } from '../stage2-config/s05ReviewArrival.js';
+import { useReviewArrival } from './arrival/useReviewArrival.js';
 import { exportPath, stage2Path, stage3PreviewPath } from '../../sessionPaths.js';
 import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Check,
   CheckCircle,
   Eye,
   Info,
@@ -17,12 +19,16 @@ import {
 } from 'lucide-react';
 import Stage3InspectionDialog from './Stage3InspectionDialog.jsx';
 import Stage3ReviewNotifications from './Stage3ReviewNotifications.jsx';
-import BrandLogo from '../../components/BrandLogo.jsx';
+import Stage3ReviewHeader from './Stage3ReviewHeader.jsx';
+import Stage3QuestionIndexBar from './Stage3QuestionIndexBar.jsx';
+import { getVariantWarningFlags, reviewPairPresentation, summarizeReviewQuestion } from './stage3ReviewPresentation.js';
 import Stage3Comparison, { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
 import ShuffleOnlyConfirmRetry from './ShuffleOnlyConfirmRetry.jsx';
+import Stage3ReviewSkeleton from './Stage3ReviewSkeleton.jsx';
 import './stage3Review.css';
+import './arrival/reviewArrival.css';
 import { getSessionDetail } from '../../services/sessions.js';
-import { retryGeneration } from '../../services/stage2Service.js';
+import { retryGeneration, updateGenerationFocus } from '../../services/stage2Service.js';
 import {
   acceptQuestion,
   rejectAndRegenerateQuestion,
@@ -31,26 +37,6 @@ import {
   recoverReviewSession,
   adaptReviewSnapshot,
 } from '../../services/stage3Service.js';
-
-function getVariantWarningFlags(variant) {
-  const isFallback = Boolean(
-    variant?.is_fallback ||
-    variant?.source_fallback ||
-    variant?.warning_flag === 'fallback' ||
-    variant?.origin === 'confirmed_source_fallback' ||
-    (variant?.attempts >= 4 && variant?.is_fallback !== false)
-  ) && variant?.origin !== 'original_clone';
-
-  const hasWarning = Boolean(
-    variant?.has_warning ||
-    variant?.warning_flag ||
-    variant?.status === 'warning' ||
-    variant?.status === 'needs_review' ||
-    variant?.warning_message ||
-    (variant?.validation_report && variant?.validation_report.is_valid === false)
-  );
-  return { isFallback, hasWarning };
-}
 
 /**
  * Trích xuất an toàn chuỗi thông báo lỗi từ response HTTP
@@ -153,17 +139,48 @@ function findVariantInSession(session, versionIndex, questionNo) {
   return null;
 }
 
-function findNextUnreviewed(session, version, number) {
-  const versions = session.config?.n_versions || session.exam_versions.length;
-  const questions = session.source_questions.length;
-  for (let dv = 0; dv < versions; dv++) {
-    const nextVersion = (version - 1 + dv) % versions + 1;
-    for (let dq = 0; dq < questions; dq++) {
-      const nextNumber = ((dv === 0 ? number : 0) + dq) % questions + 1;
-      const candidate = findVariantInSession(session, nextVersion, nextNumber);
-      if (candidate && !['approved', 'regenerating', 'rejected'].includes(candidate.status)) {
-        return { version: nextVersion, number: nextNumber };
+function findReadySlot(session, sourceNumbers, preferredVersion, preferredQuestion) {
+  if (!session || !Array.isArray(sourceNumbers) || sourceNumbers.length === 0) return null;
+  const versions = Array.isArray(session.exam_versions) ? session.exam_versions : [];
+  const checkQuestion = (qNo) => {
+    if (qNo == null) return null;
+    if (preferredVersion && findVariantInSession(session, preferredVersion, qNo)) {
+      return { version: preferredVersion, questionNo: qNo };
+    }
+    for (let idx = 0; idx < versions.length; idx++) {
+      const vIdx = versions[idx].version_index ?? versions[idx].index ?? idx + 1;
+      if (findVariantInSession(session, vIdx, qNo)) {
+        return { version: vIdx, questionNo: qNo };
       }
+    }
+    return null;
+  };
+  return checkQuestion(preferredQuestion) || sourceNumbers.map(checkQuestion).find(Boolean) || null;
+}
+
+function findNextUnreviewed(session, version, number) {
+  if (!session) return null;
+  const versions = session.config?.n_versions || session.exam_versions?.length || 0;
+  const sourceNumbers = (session.source_questions ?? []).map(
+    (source, index) => source.question_no ?? source.number ?? index + 1
+  );
+  const questions = sourceNumbers.length;
+  if (versions <= 0 || questions <= 0) return null;
+
+  const qIdx = sourceNumbers.indexOf(number);
+  const startQ = qIdx >= 0 ? qIdx : 0;
+  const startV = version >= 1 && version <= versions ? version - 1 : 0;
+  const total = questions * versions;
+  const startSlot = startQ * versions + startV;
+
+  for (let step = 1; step < total; step++) {
+    const slot = (startSlot + step) % total;
+    const nextQIdx = Math.floor(slot / versions);
+    const nextVersion = (slot % versions) + 1;
+    const nextNumber = sourceNumbers[nextQIdx];
+    const candidate = findVariantInSession(session, nextVersion, nextNumber);
+    if (candidate && !['approved', 'regenerating', 'rejected'].includes(candidate.status)) {
+      return { version: nextVersion, number: nextNumber };
     }
   }
   return null;
@@ -219,6 +236,7 @@ export default function Stage3ReviewPage({
   recoverSession = recoverReviewSession,
   loadSessionDetail = getSessionDetail,
   retryGen = retryGeneration,
+  updateGenerationFocusFn = updateGenerationFocus,
   acceptQuestionFn = acceptQuestion,
   regenerateQuestionFn = rejectAndRegenerateQuestion,
   revertQuestionFn = revertQuestion,
@@ -227,6 +245,23 @@ export default function Stage3ReviewPage({
   const params = useParams();
   const sessionId = params.sessionId || params.id;
   const navigate = useNavigate();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const accountKey = useAuthStore(state => `${state.user?.id ?? ''}:${state.sessionVersion}`);
+  const currentAccountRef = useRef(accountKey);
+  currentAccountRef.current = accountKey;
+  const arrivalVisit = useRef(null);
+  const arrivalInteracted = useRef(false);
+  const arrivalFocused = useRef(false);
+  const [reviewArrival, setReviewArrival] = useState(null);
+  useLayoutEffect(() => {
+    const key = `${location.key}:${sessionId}:${accountKey}`;
+    if (arrivalVisit.current === key) return;
+    arrivalVisit.current = key;
+    arrivalInteracted.current = false;
+    arrivalFocused.current = false;
+    setReviewArrival(consumeS05ReviewArrival(sessionId, accountKey, location.state, navigationType));
+  }, [location.key, location.state, sessionId, accountKey, navigationType]);
 
   const [session, setSession] = useState(null);
   const [lockedDetail, setLockedDetail] = useState(null);
@@ -265,18 +300,21 @@ export default function Stage3ReviewPage({
   const pendingRef = useRef(new Map());
   const [activeRecovery, setActiveRecovery] = useState(false);
   const actionKeysRef = useRef(new Map());
+  const focusCommandsRef = useRef(null);
+  const restoredViewRef = useRef(null);
 
-  const loadData = useCallback(async ({ background = false, recover = true } = {}) => {
+  const loadData = useCallback(async ({ background = false, recover = true, quiet = false } = {}) => {
     if (!sessionId) {
       if (isMountedRef.current) {
         setIsLoading(false);
-        setError('Không có mã phiên làm việc hợp lệ.');
+        setError('Không có mã lượt tạo đề hợp lệ.');
       }
       return;
     }
 
     const currentOp = ++loadOperationRef.current;
     const targetSessionId = sessionId;
+    const targetAccountKey = currentAccountRef.current;
 
     if (!background) setIsLoading(true);
     setError(null);
@@ -288,7 +326,8 @@ export default function Stage3ReviewPage({
       if (
         !isMountedRef.current ||
         loadOperationRef.current !== currentOp ||
-        activeSessionIdRef.current !== targetSessionId
+        activeSessionIdRef.current !== targetSessionId ||
+        currentAccountRef.current !== targetAccountKey
       ) {
         return;
       }
@@ -297,7 +336,8 @@ export default function Stage3ReviewPage({
       if (active && recover && !data.read_only && data.generation_mode !== 'shuffle_only') {
         const response = await recoverSession(targetSessionId);
         if (!isMountedRef.current || loadOperationRef.current !== currentOp ||
-            activeSessionIdRef.current !== targetSessionId) return;
+            activeSessionIdRef.current !== targetSessionId ||
+            currentAccountRef.current !== targetAccountKey) return;
         data = adaptReviewSnapshot(response.snapshot);
         active = response.has_active_operation;
       }
@@ -312,6 +352,7 @@ export default function Stage3ReviewPage({
       setIsLoading(false);
       return data;
     } catch (err) {
+      if (quiet) return;
       if (
         !isMountedRef.current ||
         loadOperationRef.current !== currentOp ||
@@ -332,7 +373,7 @@ export default function Stage3ReviewPage({
 
       if (isShuffle409) {
         setIsShuffle409(true);
-        setError('Phiên làm việc đã chốt thứ tự đề thi. Vui lòng chuyển sang màn hình Xem trước & Phê duyệt.');
+        setError('Lượt tạo đề đã chốt thứ tự đề thi. Vui lòng chuyển sang màn hình Xem trước & Phê duyệt.');
         setIsLoading(false);
         return;
       }
@@ -366,7 +407,7 @@ export default function Stage3ReviewPage({
           setError(
             extractErrorString(
               detailErr,
-              extractErrorString(err, 'Không thể tải chi tiết phiên làm việc.'),
+              extractErrorString(err, 'Không thể tải chi tiết lượt tạo đề.'),
             ),
           );
           setIsLoading(false);
@@ -378,7 +419,7 @@ export default function Stage3ReviewPage({
         setReviewSyncRequired(true);
         setActionMessage({ type: 'error', text: 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.' });
       }
-      else setError(extractErrorString(err, 'Không thể tải chi tiết phiên làm việc.'));
+      else setError(extractErrorString(err, 'Không thể tải chi tiết lượt tạo đề.'));
       setIsLoading(false);
     }
   }, [sessionId, loadSession, loadSessionDetail, recoverSession]);
@@ -413,6 +454,8 @@ export default function Stage3ReviewPage({
     setActionMessage(null);
     setPendingActions(new Map());
     actionKeysRef.current.clear();
+    focusCommandsRef.current = null;
+    restoredViewRef.current = null;
     pendingRef.current.clear();
     setActiveRecovery(false);
 
@@ -428,11 +471,11 @@ export default function Stage3ReviewPage({
         navigationTimerRef.current = null;
       }
     };
-  }, [loadData, sessionId]);
+  }, [loadData, sessionId, accountKey]);
 
-  const handleOpenSolutionModal = (_variant, qNo, versionIndex) => {
+  const handleOpenSolutionModal = (_variant, qNo, versionIndex, initialConfirmation = null) => {
     setSelectedQuestionNo(qNo);
-    setInspection({ qNo, versionIndex });
+    setInspection({ qNo, versionIndex, initialConfirmation });
   };
 
   const isFinalLocked = ['approved', 'exported'].includes(session?.status);
@@ -449,7 +492,8 @@ export default function Stage3ReviewPage({
     if (action === 'reject' && (variant.result_kind === 'ORIGINAL_CLONE' || activeRecovery || [...pendingRef.current.values()].includes('reject'))) return;
     const op = mutationOperationRef.current;
     const epoch = navigationEpoch.current;
-    const current = () => isMountedRef.current && activeSessionIdRef.current === sessionId && mutationOperationRef.current === op;
+    const targetAccountKey = currentAccountRef.current;
+    const current = () => isMountedRef.current && activeSessionIdRef.current === sessionId && currentAccountRef.current === targetAccountKey && mutationOperationRef.current === op;
     const binding = JSON.stringify([action, id]);
     const previousAttempt = actionKeysRef.current.get(binding);
     const attempt = previousAttempt || { key: generateClientUUID(), reasons };
@@ -499,8 +543,17 @@ export default function Stage3ReviewPage({
         if (next) {
           setActiveVersionTab(next.version);
           setSelectedQuestionNo(next.number);
-          setApprovalFocus(next.number);
+          setApprovalFocus(next.number === qNo ? { version: next.version } : next.number);
+          if (latest.status === 'generating' && latest.generation_focus && next.number !== qNo) {
+            const latestSourceNumbers = (latest.source_questions ?? []).map(
+              (source, index) => source.question_no ?? source.number ?? index + 1
+            );
+            const nextPos = latestSourceNumbers.indexOf(next.number) + 1;
+            if (nextPos > 0) changeFocus(latest.generation_focus, nextPos);
+          }
         } else if (latest.progress?.ready && latest.status === 'reviewed') setApprovalFocus('finalize');
+      } else if (action === 'reject' || action === 'revert') {
+        setInspection((prev) => (prev?.initialConfirmation ? null : prev));
       }
     } finally {
       if (current()) {
@@ -563,6 +616,10 @@ export default function Stage3ReviewPage({
 
   const numVersions = session?.config?.n_versions || session?.exam_versions?.length || 1;
   const totalSourceQuestions = session?.source_questions?.length || 0;
+  const sourceNumbers = useMemo(() => (session?.source_questions ?? []).map(
+    (source, index) => source.question_no ?? source.number ?? index + 1
+  ), [session?.source_questions]);
+  const generationFocus = session?.status === 'generating' ? session.generation_focus : null;
   const totalLoadedVariants = countTotalLoadedVariants(session);
   const isPartial = session?.status === 'partial_generated';
   const hasLoadedAnyVariants = totalLoadedVariants > 0 || Boolean(session?.raw_snapshot?.versions);
@@ -579,7 +636,7 @@ export default function Stage3ReviewPage({
   const approvedCount = useMemo(() => {
     let count = 0;
     for (let vIdx = 1; vIdx <= numVersions; vIdx++) {
-      for (let qNo = 1; qNo <= totalSourceQuestions; qNo++) {
+      for (const qNo of sourceNumbers) {
         const v = findVariantInSession(session, vIdx, qNo);
         if (isVariantApproved(v, approvedVariantIds)) {
           count++;
@@ -587,18 +644,88 @@ export default function Stage3ReviewPage({
       }
     }
     return count;
-  }, [session, numVersions, totalSourceQuestions, approvedVariantIds]);
+  }, [session, numVersions, sourceNumbers, approvedVariantIds]);
 
   // All source positions stay reachable, including missing and already approved pairs.
   const currentQuestionNo = selectedSolution?.versionIndex === activeVersionTab
     ? selectedSolution.qNo
-    : selectedQuestionNo >= 1 && selectedQuestionNo <= totalSourceQuestions
-      ? selectedQuestionNo : totalSourceQuestions > 0 ? 1 : null;
+    : sourceNumbers.includes(selectedQuestionNo) ? selectedQuestionNo : sourceNumbers[0] ?? null;
   const currentVariant = findVariantInSession(session, activeVersionTab, currentQuestionNo);
   const inspectionOpen = selectedSolution?.qNo === currentQuestionNo && selectedSolution?.versionIndex === activeVersionTab;
   const currentSource = session?.source_questions?.find((source) =>
     currentVariant?.source_question_id && (source.source_question_id || source.id) === currentVariant.source_question_id
   ) || session?.source_questions?.find((source) => (source.question_no ?? source.number) === currentQuestionNo);
+  const generationState = (version, number) => session?.exam_versions?.[version - 1]?.slots
+    ?.find(slot => slot.question_no === number)?.generation_state;
+  const missingLabel = (version, number) => ({
+    waiting: 'Chưa sinh',
+    generating: 'Đang sinh',
+    failed: 'Cần thử lại',
+  })[generationState(version, number)] ?? 'Thiếu câu';
+
+  const changeFocus = useCallback((focus, position, retry = false) => {
+    const targetAccountKey = currentAccountRef.current;
+    let commands = focusCommandsRef.current;
+    if (commands?.snapshot !== focus.snapshot_id || commands?.sessionId !== sessionId || commands?.accountKey !== targetAccountKey) {
+      commands = { snapshot: focus.snapshot_id, sessionId, accountKey: targetAccountKey, focus, sequence: 0, tail: Promise.resolve() };
+      focusCommandsRef.current = commands;
+    }
+    if (focus.revision > commands.focus.revision) commands.focus = focus;
+    const sequence = ++commands.sequence;
+    commands.pending = true;
+    commands.tail = commands.tail.then(async () => {
+      if (focusCommandsRef.current !== commands || sequence !== commands.sequence
+          || !isMountedRef.current || activeSessionIdRef.current !== sessionId
+          || currentAccountRef.current !== targetAccountKey) return;
+      try {
+        commands.focus = await updateGenerationFocusFn(sessionId, commands.focus, position, retry);
+      } catch (err) {
+        const latest = err.response?.data?.detail?.focus;
+        if (latest?.snapshot_id === commands.snapshot) {
+          commands.focus = latest;
+        }
+        if (sequence === commands.sequence && isMountedRef.current
+            && activeSessionIdRef.current === sessionId && currentAccountRef.current === targetAccountKey) {
+          setActionMessage({ type: 'error', text: latest
+            ? 'Một tab khác đã đổi vị trí sinh câu. Chọn lại câu để tiếp tục.'
+            : extractErrorString(err) });
+        }
+      } finally {
+        if (sequence === commands.sequence) commands.pending = false;
+      }
+    });
+    return commands.tail;
+  }, [sessionId, updateGenerationFocusFn]);
+
+  const lazySnapshotId = generationFocus?.snapshot_id;
+  useEffect(() => {
+    if (!lazySnapshotId || session?.status !== 'generating') return;
+    let active = true;
+    let timer;
+    let wakeAfter = 0;
+    const refresh = async () => {
+      if (pendingRef.current.size === 0) {
+        const data = await loadData({ background: true, recover: false, quiet: true });
+        const focus = data?.generation_focus;
+        if (active && focus && !focus.lease_active && Date.now() >= wakeAfter) {
+          const hasWaiting = data.exam_versions.some(version => version.slots
+            .slice(focus.source_position - 1, focus.window_end)
+            .some(slot => slot.generation_state === 'waiting'));
+          const needsFinish = data.progress?.expected_slots > 0 &&
+            data.progress.current_slots === data.progress.expected_slots;
+          const commands = focusCommandsRef.current;
+          if ((hasWaiting || needsFinish) &&
+              (!commands || (!commands.pending && commands.focus.revision <= focus.revision))) {
+            wakeAfter = Date.now() + 6000;
+            await changeFocus(focus, focus.source_position);
+          }
+        }
+      }
+      if (active) timer = setTimeout(refresh, 2000);
+    };
+    timer = setTimeout(refresh, 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [changeFocus, lazySnapshotId, loadData, session?.status]);
 
   const selectVersion = (version) => {
     ++navigationEpoch.current;
@@ -618,12 +745,24 @@ export default function Stage3ReviewPage({
   };
   const goToNextUnreviewed = () => {
     ++navigationEpoch.current;
-    const next = findNextUnreviewed(session, activeVersionTab, currentQuestionNo ?? 1);
+    const next = findNextUnreviewed(session, activeVersionTab, currentQuestionNo ?? sourceNumbers[0] ?? 1);
     if (next) {
+      const changedQuestion = next.number !== currentQuestionNo;
       setSelectedQuestionNo(next.number);
       setActiveVersionTab(next.version);
       setInspection(null);
+      if (generationFocus && changedQuestion) {
+        const nextPos = sourceNumbers.indexOf(next.number) + 1;
+        if (nextPos > 0) changeFocus(generationFocus, nextPos);
+      }
       return;
+    }
+    if (generationFocus) {
+      const nextFallback = sourceNumbers[sourceNumbers.indexOf(currentQuestionNo) + 1];
+      if (nextFallback !== undefined) {
+        handleSelectNavigatorQuestion(nextFallback);
+        return;
+      }
     }
     setActionMessage({ type: 'success', text: 'Không còn câu chưa duyệt.' });
   };
@@ -632,31 +771,47 @@ export default function Stage3ReviewPage({
     ++navigationEpoch.current;
     setSelectedQuestionNo(qNo);
     setInspection(null);
+    if (generationFocus) changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1);
   };
 
-  const restoredViewRef = useRef(null);
   useEffect(() => {
-    if (!session || session.id !== sessionId || restoredViewRef.current === sessionId) return;
-    restoredViewRef.current = sessionId;
+    const viewKey = `${accountKey}:${sessionId}`;
+    if (!session || session.id !== sessionId || restoredViewRef.current === viewKey) return;
+    restoredViewRef.current = viewKey;
+    let saved;
     try {
-      const saved = JSON.parse(sessionStorage.getItem(`review-view:${sessionId}`) || 'null');
-      if (!saved) return;
-      if (Number.isInteger(saved.version) && saved.version >= 1 && saved.version <= numVersions) setActiveVersionTab(saved.version);
-      if (Number.isInteger(saved.question) && saved.question >= 1 && saved.question <= totalSourceQuestions) setSelectedQuestionNo(saved.question);
-    } catch { /* View restoration is optional; server data remains authoritative. */ }
-  }, [session, sessionId, numVersions, totalSourceQuestions]);
+      saved = JSON.parse(sessionStorage.getItem(`review-view:${sessionId}`) || 'null');
+    } catch { /* The saved view is optional. */ }
+    const preferredVersion = Number.isInteger(saved?.version) && saved.version >= 1 && saved.version <= numVersions
+      ? saved.version : 1;
+    setActiveVersionTab(preferredVersion);
+    if (session.status === 'generating' && session.generation_focus) {
+      const focusNumber = sourceNumbers[session.generation_focus.source_position - 1];
+      const readySlot = findReadySlot(session, sourceNumbers, preferredVersion, focusNumber);
+      if (readySlot) {
+        setSelectedQuestionNo(readySlot.questionNo);
+        setActiveVersionTab(readySlot.version);
+      } else if (focusNumber !== undefined) {
+        setSelectedQuestionNo(focusNumber);
+      }
+    } else if (sourceNumbers.includes(saved?.question)) setSelectedQuestionNo(saved.question);
+  }, [session, sessionId, accountKey, numVersions, sourceNumbers]);
   useEffect(() => {
-    if (!session || session.id !== sessionId || restoredViewRef.current !== sessionId) return;
+    if (!session || session.id !== sessionId || restoredViewRef.current !== `${accountKey}:${sessionId}`) return;
     try {
       sessionStorage.setItem(`review-view:${sessionId}`, JSON.stringify({
         version: activeVersionTab, question: currentQuestionNo,
       }));
     } catch { /* Storage may be unavailable. */ }
-  }, [session, sessionId, activeVersionTab, currentQuestionNo]);
+  }, [session, sessionId, accountKey, activeVersionTab, currentQuestionNo]);
 
   useEffect(() => {
     if (approvalFocus === null || selectedSolution) return;
-    const selector = approvalFocus === 'finalize' ? '[data-review-finalize]' : `[data-review-nav-q="${approvalFocus}"]`;
+    const selector = approvalFocus === 'finalize'
+      ? '[data-review-finalize]'
+      : typeof approvalFocus === 'object' && approvalFocus.version
+      ? `[data-review-version="${approvalFocus.version}"]`
+      : `[data-review-nav-q="${approvalFocus}"]`;
     workspaceRef.current?.querySelector(selector)?.focus();
     setApprovalFocus(null);
   }, [approvalFocus, selectedSolution]);
@@ -668,40 +823,51 @@ export default function Stage3ReviewPage({
     return isVariantApproved(selectedSolution?.variant, approvedVariantIds);
   }, [selectedSolution, approvedVariantIds]);
 
+  const currentArrival = reviewArrival?.sessionId === sessionId && reviewArrival?.accountKey === accountKey ? reviewArrival : null;
+  const arrival = useReviewArrival({ rootRef: workspaceRef,
+    visitKey: `${location.key}:${sessionId}:${accountKey}`,
+    requested: Boolean(currentArrival), ready: !isLoading && Boolean(session) && !activeRecovery,
+    blocked: Boolean(error || lockedDetail || reviewSyncRequired || session && session.status !== 'generated') });
+  const settleArrival = () => {
+    arrivalInteracted.current = true;
+    if (arrival.phase !== 'complete') arrival.settle();
+  };
+
+  useEffect(() => {
+    if (!currentArrival || isLoading || error || lockedDetail || arrival.phase === 'chrome') return;
+    if (!arrivalInteracted.current && !arrivalFocused.current) {
+      workspaceRef.current?.querySelector(`[data-review-nav-q="${currentQuestionNo}"]`)?.focus({ preventScroll: true });
+      arrivalFocused.current = true;
+    }
+  }, [currentArrival, isLoading, error, lockedDetail, currentQuestionNo, arrival.phase]);
+
 
 
   if (isLoading) {
-    return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink flex items-center justify-center p-8">
-        <div className="flex flex-col items-center justify-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-highlight" />
-          <p className="text-xs text-muted">Đang tải chi tiết đề thi và các câu hỏi biến thể...</p>
-        </div>
-      </div>
-    );
+    return <Stage3ReviewSkeleton arrivalPending={Boolean(currentArrival)} />;
   }
 
   if (lockedDetail) {
     return (
-      <div className="paper-ui mx-auto max-w-2xl p-6">
+      <main className="paper-ui stage3-review-workspace stage3-review-state">
         <div
           role="status"
           data-testid="stage3-banner-locked"
-          className="rounded-2xl border border-approved-border bg-approved-bg p-8 text-center shadow-paper"
+          className="rounded-2xl border border-[#2f6b4f]/30 bg-[#eaf5ed] p-8 text-center shadow-[0_14px_34px_rgba(61,41,26,0.07)]"
         >
-          <Lock className="mx-auto h-12 w-12 text-approved-ink" />
-          <h2 className="mt-4 text-xl font-bold text-strong">
+          <Lock className="mx-auto h-12 w-12 text-[#255c3b]" />
+          <h2 className="mt-4 text-xl font-bold text-[#1d1813]">
             Đề thi đã được phê duyệt và khóa nội dung vĩnh viễn
           </h2>
           {lockedDetail.title && (
-            <p className="mt-2 text-sm font-medium text-approved-ink">{lockedDetail.title}</p>
+            <p className="mt-2 text-sm font-medium text-[#255c3b]">{lockedDetail.title}</p>
           )}
-          <p className="mt-2 text-sm text-ink">
-            Phiên làm việc đang ở trạng thái khóa duyệt ({lockedDetail.status}). Mọi thao tác duyệt hoặc tạo lại biến thể đã được khóa; bạn có thể chuyển sang màn hình Xuất bản để tải gói đề thi.
+          <p className="mt-2 text-sm text-[#5b5145]">
+            Lượt tạo đề đã được phê duyệt. Mọi thao tác duyệt hoặc tạo lại biến thể đã được khóa; bạn có thể chuyển sang màn hình Xuất đề để tải gói đề thi.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button type="button" data-testid="stage3-btn-goto-export" onClick={() => navigate(exportPath(sessionId))}
-              className="rounded-xl bg-highlight px-5 py-2.5 text-sm font-semibold text-white">
+              className="rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] hover:bg-[#243a7a] transition-colors">
               Đi đến xuất đề
             </button>
 
@@ -709,42 +875,42 @@ export default function Stage3ReviewPage({
               type="button"
               data-testid="stage3-btn-goto-preview"
               onClick={() => navigate(stage3PreviewPath(sessionId))}
-              className="inline-flex items-center gap-2 rounded-xl border border-approved-border px-4 py-2 text-xs font-medium text-approved-ink hover:bg-approved-bg"
+              className="inline-flex items-center gap-2 rounded-full border border-[#2f6b4f]/35 bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#255c3b] hover:bg-[#dfeee4] transition-colors"
             >
               Xem lại bản rà soát (chỉ đọc)
             </button>
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
+              className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Về Dashboard
+              Về Tổng quan
             </button>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (error) {
     return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink p-6">
+      <main className="paper-ui stage3-review-workspace stage3-review-state">
         <div className="mx-auto max-w-xl">
           <div
             role="alert"
-            className="rounded-2xl border border-danger-border bg-danger-soft p-6 text-center shadow-paper"
+            className="rounded-2xl border border-[#a32b32]/25 bg-[#fff1f2] p-6 text-center shadow-[0_14px_34px_rgba(61,41,26,0.07)]"
           >
-            <AlertCircle className="mx-auto h-10 w-10 text-danger" />
-            <h2 className="mt-3 text-lg font-bold text-strong">Không thể tải đề thi</h2>
-            <p className="mt-1 text-sm text-danger">{error}</p>
-            <div className="mt-6 flex justify-center gap-3">
+            <AlertCircle className="mx-auto h-10 w-10 text-[#a32b32]" />
+            <h2 className="mt-3 text-lg font-bold text-[#1d1813]">Không thể tải đề thi</h2>
+            <p className="mt-1 text-sm text-[#a32b32]">{error}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               {isShuffle409 ? (
                 <button
                   type="button"
                   data-testid="stage3-btn-goto-preview-409"
                   onClick={() => navigate(stage3PreviewPath(sessionId))}
-                  className="inline-flex items-center gap-2 rounded-xl bg-highlight px-4 py-2 text-xs font-semibold text-white hover:bg-highlight shadow-sm"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#304c9d] px-4 py-2 text-xs font-semibold text-[#fbf7ee] hover:bg-[#243a7a] shadow-sm transition-colors"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   Chuyển tới Xem trước & Phê duyệt
@@ -753,53 +919,82 @@ export default function Stage3ReviewPage({
                 <button
                   type="button"
                   onClick={loadData}
-                  className="inline-flex items-center gap-2 rounded-xl bg-rail px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
+                  className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Thử lại
                 </button>
               )}
+              <button type="button" onClick={() => navigate(stage2Path(sessionId))}
+                className="stage3-return-progress">Xem tiến trình tạo đề</button>
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
+                className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Về Dashboard
+                Về Tổng quan
               </button>
             </div>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   const isAllApproved = !isFinalizeDisabled;
   const headerBadge = isFinalLocked
-    ? { label: 'Đã phê duyệt & Khóa đề', className: 'border-approved-border bg-approved-bg text-approved-ink' }
+    ? { label: 'Đã phê duyệt & Khóa đề', className: 'border-[#2f6b4f]/30 bg-[#eaf5ed] text-[#255c3b]' }
     : isReviewReadOnly
-    ? { label: 'Chỉ xem', className: 'border-line bg-rail text-ink' }
+    ? { label: 'Chỉ xem', className: 'border-[rgba(140,88,40,0.25)] bg-[#efe8d9] text-[#3d291a]' }
     : isPartial
-    ? { label: 'Thiếu câu hỏi', className: 'border-accent-border bg-accent-soft text-accent-ink' }
+    ? { label: 'Thiếu câu hỏi', className: 'border-[#9a5b13]/25 bg-[#fdf5e6] text-[#9a5b13]' }
     : isAllApproved
-    ? { label: 'Đủ điều kiện xem trước', className: 'border-approved-border bg-approved-bg text-approved-ink' }
-    : { label: 'Đang duyệt', className: 'border-support-line bg-support-bg text-highlight' };
+    ? { label: 'Đủ điều kiện xem trước', className: 'border-[#2f6b4f]/30 bg-[#eaf5ed] text-[#255c3b]' }
+    : { label: 'Đang duyệt', className: 'border-[#304c9d]/25 bg-[#eef2fb] text-[#304c9d]' };
+
+  const currentCandidateId = currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id;
+  const currentBusy = Boolean(currentCandidateId && pendingActions.has(currentCandidateId)) || currentVariant?.status === 'regenerating';
+  const currentApproved = isVariantApproved(currentVariant, approvedVariantIds);
+  const mirrorActions = <>
+        <button type="button" data-review-inspect={true}
+          disabled={!currentVariant || isRetryingAll}
+          aria-expanded={Boolean(inspectionOpen)}
+          aria-controls={currentVariant ? `solution-${activeVersionTab}-${currentQuestionNo}` : undefined}
+          onClick={() => inspectionOpen ? setInspection(null) : handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab)}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#304c9d] hover:opacity-85 disabled:opacity-50">
+          <Eye className="h-4 w-4" aria-hidden="true" />
+          {inspectionOpen ? 'Đóng đối chiếu' : 'Kiểm tra đáp án'}
+          <span className="sr-only"> (Xem lời giải)</span>
+        </button>
+    {!isReviewReadOnly && <div className="stage3-mutation-actions">
+      {currentVariant && session?.confirmation_id && session?.job_snapshot_id && <button type="button"
+        className="stage3-action-link" data-review-card-revert
+        disabled={currentBusy || reviewSyncRequired || isRetryingAll || !currentCandidateId}
+        onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'revert')}>Khôi phục đề gốc</button>}
+      {currentVariant && currentVariant.result_kind !== 'ORIGINAL_CLONE' && <button type="button" data-review-card-regenerate
+        disabled={currentBusy || reviewSyncRequired || isRetryingAll || activeRecovery || [...pendingActions.values()].includes('reject') || !currentCandidateId}
+        onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'regenerate')}>Tạo lại</button>}
+      <button type="button" data-review-inline-approve className="stage3-primary-button"
+        disabled={currentApproved || reviewSyncRequired || currentBusy || isRetryingAll || !currentCandidateId}
+        onClick={() => void mutate('accept', { variant: currentVariant, qNo: currentQuestionNo, versionIndex: activeVersionTab })}>
+        {currentApproved ? 'Đã duyệt' : currentBusy ? 'Đang xử lý…' : 'Duyệt biến thể'}
+      </button>
+    </div>}
+  </>;
 
   return (
-    <div ref={workspaceRef} className="paper-ui stage3-review-workspace bg-canvas text-ink">
+    <div ref={workspaceRef} className="paper-ui stage3-review-workspace stage3-atelier"
+      data-review-phase={arrival.phase} data-review-strategy={arrival.strategy ?? ''}
+      data-review-reason={arrival.reason ?? ''}
+      data-review-shells={arrival.shellsVisible ? 'true' : 'false'}
+      onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
       <main className="stage3-shell">
-      <header className="stage3-session-header">
-        <BrandLogo size="sm" className="stage3-brand" />
-        <div className="stage3-header-details">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="font-semibold text-strong break-words">{session?.title || 'Đối chiếu và duyệt'}</h1>
-            <span className="text-sm font-semibold text-highlight">Bước 3/3 · Duyệt câu hỏi</span>
-            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${headerBadge.className}`}>{headerBadge.label}</span>
-          </div>
-        </div>
-        {isFinalLocked && <button type="button" data-testid="stage3-btn-goto-export" onClick={() => navigate(exportPath(sessionId))}
-          className="rounded-lg bg-approved-ink px-4 py-2 text-xs font-semibold text-white">Tới màn hình Xuất bản</button>}
-      </header>
+      <Stage3ReviewHeader
+        title={session?.title}
+        badge={headerBadge}
+        generatingInBackground={session?.status === 'generating'}
+      />
 
       <Stage3ReviewNotifications key={sessionId} message={actionMessage} />
       <ShuffleOnlyConfirmRetry session={session} sessionId={sessionId} onConfirmed={loadData} loadDetail={loadSessionDetail}
@@ -816,20 +1011,21 @@ export default function Stage3ReviewPage({
         <div
           role="status"
           data-testid="stage3-banner-locked"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-approved-border bg-approved-bg p-4 text-approved-ink"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#2f6b4f]/30 bg-[#eaf5ed] p-4 text-[#255c3b]"
         >
           <div className="flex items-center gap-3">
-            <Lock className="h-5 w-5 shrink-0 text-approved-ink" />
+            <Lock className="h-5 w-5 shrink-0 text-[#255c3b]" />
             <div>
-              <h3 className="text-sm font-semibold text-strong">
+              <h3 className="text-sm font-semibold text-[#1d1813]">
                 Đề thi đã được phê duyệt và khóa nội dung vĩnh viễn
               </h3>
-              <p className="text-xs text-approved-ink">
+              <p className="text-xs text-[#255c3b]">
                 Mọi thao tác duyệt hoặc tạo lại biến thể đã bị khóa ở chế độ chỉ xem.
               </p>
             </div>
           </div>
-
+          <button type="button" data-testid="stage3-btn-goto-export" onClick={() => navigate(exportPath(sessionId))}
+            className="stage3-primary-button">Tới màn hình Xuất bản</button>
         </div>
       )}
 
@@ -837,15 +1033,15 @@ export default function Stage3ReviewPage({
       {isPartial && (
         <div
           role="alert"
-          className="stage3-session-notice rounded-xl border border-accent-border bg-accent-soft text-accent-ink"
+          className="stage3-session-notice rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] text-[#9a5b13]"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-accent-ink" />
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[#9a5b13]" />
             <div>
-              <h3 className="text-base font-bold text-strong">
+              <h3 className="text-base font-bold text-[#1d1813]">
                 Đề thi còn thiếu câu hỏi
               </h3>
-              <p className="mt-1 text-xs text-accent-ink leading-relaxed">
+              <p className="mt-1 text-xs text-[#9a5b13] leading-relaxed">
                 Một số câu hỏi chưa được tạo thành công. Bạn có thể duyệt các câu đã có
                 và sinh bù các câu còn thiếu trước khi xem trước toàn bộ đề.
               </p>
@@ -856,12 +1052,12 @@ export default function Stage3ReviewPage({
 
       {/* Thông báo khi backend chưa nạp dữ liệu chi tiết câu hỏi */}
       {!hasLoadedAnyVariants && (
-        <div className="stage3-session-notice rounded-xl border border-line bg-surface text-center text-ink">
-          <Info className="mx-auto h-8 w-8 text-highlight" />
-          <h3 className="mt-3 text-base font-semibold text-strong">
+        <div className="stage3-session-notice rounded-xl border border-[#dfd5c4] bg-[#fbf7ee] text-center text-[#332920]">
+          <Info className="mx-auto h-8 w-8 text-[#304c9d]" />
+          <h3 className="mt-3 text-base font-semibold text-[#1d1813]">
             Đang tải nội dung các mã đề
           </h3>
-          <p className="mt-1 text-xs text-muted max-w-md mx-auto">
+          <p className="mt-1 text-xs text-[#71695e] max-w-md mx-auto">
             {isPartial
               ? 'Đang tải các câu đã tạo. Vui lòng chờ trước khi sinh bù câu còn thiếu.'
               : 'Các mã đề đã được tạo. Đang tải nội dung từng câu hỏi.'}
@@ -869,69 +1065,25 @@ export default function Stage3ReviewPage({
         </div>
       )}
 
-      <section aria-label="Điều hướng mã đề và câu hỏi" className="stage3-controls">
-        {/* Điều hướng nhanh theo từng câu của mã đề đang xem (theo mẫu SourceNavigator S06) */}
-        {totalSourceQuestions > 0 && (
-            <nav aria-label="Điều hướng câu hỏi" className="stage3-question-nav">
-              {Array.from({ length: totalSourceQuestions }, (_, i) => i + 1).map((qNo) => {
-                const navVariant = findVariantInSession(session, activeVersionTab, qNo);
-                const isNavMissing = !navVariant;
-                const isNavApproved = isVariantApproved(navVariant, approvedVariantIds);
-                const { isFallback: navFallback, hasWarning: navWarning } = getVariantWarningFlags(navVariant);
-                const isNavSelected = currentQuestionNo === qNo;
-                const isNavBusy = Boolean(navVariant && pendingActions.has(navVariant.candidate_id || navVariant.id || navVariant.question_id));
+      {totalSourceQuestions > 0 && <Stage3QuestionIndexBar activeQuestion={currentQuestionNo}
+        disabled={isRetryingAll} onSelect={handleSelectNavigatorQuestion}
+        items={sourceNumbers.map((number) => {
+          const pairs = Array.from({ length: numVersions }, (_, offset) => {
+            const variant = findVariantInSession(session, offset + 1, number);
+            return reviewPairPresentation(variant, {
+              approved: isVariantApproved(variant, approvedVariantIds),
+              busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
+            });
+          });
+          const activePair = pairs[activeVersionTab - 1];
+          const label = activePair.state === 'missing' ? missingLabel(activeVersionTab, number) : activePair.label;
+          return { number, ...activePair, label, ...summarizeReviewQuestion(pairs) };
+        })} />}
 
-                const statusText = isNavMissing
-                  ? 'Thiếu câu'
-                  : isNavBusy
-                  ? 'Đang xử lý'
-                  : isNavApproved
-                  ? 'Đã duyệt'
-                  : navFallback || navWarning
-                  ? 'Có cảnh báo'
-                  : 'Chờ duyệt';
-
-                const pillTone = isNavMissing
-                  ? 'border-danger-border bg-danger-soft text-danger'
-                  : isNavBusy
-                  ? 'border-support-line bg-support-bg text-highlight'
-                  : isNavApproved
-                  ? 'border-approved-border bg-approved-bg text-approved-ink'
-                  : navFallback || navWarning
-                  ? 'border-accent-border bg-accent-soft text-accent-ink'
-                  : 'border-line bg-rail text-ink hover:bg-support-bg';
-
-                return (
-                  <button
-                    key={qNo}
-                    type="button"
-                    data-review-nav-q={qNo}
-                    aria-current={isNavSelected ? 'true' : undefined}
-                    aria-label={`Câu ${qNo}: ${statusText}`}
-                    disabled={isRetryingAll}
-                    onClick={() => handleSelectNavigatorQuestion(qNo)}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all disabled:opacity-60 ${pillTone} ${
-                      isNavSelected ? 'ring-2 ring-highlight ring-offset-1' : ''
-                    }`}
-                  >
-                    {isNavBusy ? (
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    ) : isNavApproved ? (
-                      <Check className="h-3 w-3" aria-hidden="true" />
-                    ) : isNavMissing ? (
-                      <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                    ) : navFallback || navWarning ? (
-                      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                    ) : null}
-                    <span>Câu {qNo}</span>
-                  </button>
-                );
-              })}
-            </nav>
-        )}
-      </section>
-
-      <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab} tabs={<>
+      <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab}
+        paperReadable={arrival.paperReadable} mirrorReadable={arrival.mirrorReadable}
+        contentKey={currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id || 'missing'}
+        actions={mirrorActions} tabs={<>
 {Array.from({ length: numVersions }, (_, i) => i + 1).map((vIdx) => {
             const isTabActive = activeVersionTab === vIdx;
             return (
@@ -949,7 +1101,9 @@ export default function Stage3ReviewPage({
                 aria-selected={isTabActive}
 
               >
-                {versionLabel(session, vIdx)} · {Array.from({length: totalSourceQuestions}, (_, i) => i+1).filter(n => isVariantApproved(findVariantInSession(session,vIdx,n), approvedVariantIds)).length}/{totalSourceQuestions}
+                <span>{versionLabel(session, vIdx)}</span><span className="stage3-tab-count">
+                  {Array.from({length: totalSourceQuestions}, (_, i) => i+1).filter(n => isVariantApproved(findVariantInSession(session,vIdx,n), approvedVariantIds)).length}/{totalSourceQuestions}
+                </span>
               </button>
             );
           })}
@@ -978,15 +1132,25 @@ export default function Stage3ReviewPage({
                     </span>
                     <div>
                       <h4 className="text-sm font-bold text-strong">
-                        Câu {qNo} ({versionLabel(session, activeVersionTab)}) — Chưa được sinh thành công
+                        Câu {qNo} ({versionLabel(session, activeVersionTab)}) — {generationFocus
+                          ? missingLabel(activeVersionTab, qNo)
+                          : 'Chưa được sinh thành công'}
                       </h4>
-                      <p className="mt-0.5 text-xs text-muted">
+                      {!generationFocus && <p className="mt-0.5 text-xs text-muted">
                         Chưa có câu cho vị trí này. Hãy sử dụng nút &quot;Sinh bổ sung các câu còn thiếu&quot; để sinh tiếp.
-                      </p>
+                      </p>}
                     </div>
                   </div>
 
-                  <button
+                  {generationFocus ? generationState(activeVersionTab, qNo) === 'failed' && (
+                    <button
+                      type="button"
+                      className="quiet-button"
+                      onClick={() => changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1, true)}
+                    >
+                      Thử lại câu này
+                    </button>
+                  ) : <button
                     type="button"
                     onClick={handleRetryAllMissing}
                     disabled={isRetryingAll || !canRetryPartial}
@@ -999,7 +1163,7 @@ export default function Stage3ReviewPage({
                     )}
                     <span>Sinh bổ sung các câu còn thiếu</span>
 
-                  </button>
+                  </button>}
                 </div>
               </div>
             );
@@ -1024,60 +1188,60 @@ export default function Stage3ReviewPage({
               style={{scrollMarginTop: 24}} id={`review-${activeVersionTab}-${qNo}`}
               className="stage3-variant-card"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dfd5c4] pb-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-support-bg text-xs font-bold text-highlight border border-support-line">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#eef2fb] text-xs font-bold text-[#304c9d] border border-[#304c9d]/25">
                     {qNo}
                   </span>
-                  <span className="text-xs font-semibold text-strong">
+                  <span className="text-xs font-semibold text-[#1d1813]">
                     Câu {qNo} ({versionLabel(session, activeVersionTab)})
                   </span>
 
                   {/* Badge trạng thái duyệt */}
                   {isCardBusy ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-[11px] font-medium text-highlight">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 text-[11px] font-medium text-[#304c9d]">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       {busyAction === 'reject' || variant.status === 'regenerating' ? 'Đang tạo lại' : busyAction === 'revert' ? 'Đang khôi phục' : 'Đang duyệt'}
                     </span>
                   ) : isApproved ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-approved-border bg-approved-bg px-2.5 py-0.5 text-[11px] font-medium text-approved-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#2f6b4f]/30 bg-[#eaf5ed] px-2.5 py-0.5 text-[11px] font-medium text-[#255c3b]">
                       <CheckCircle className="h-3 w-3" />
                       Đã duyệt
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-rail px-2.5 py-0.5 text-[11px] font-medium text-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[rgba(140,88,40,0.22)] bg-[#efe8d9] px-2.5 py-0.5 text-[11px] font-medium text-[#332920]">
                       Chưa duyệt
                     </span>
                   )}
 
                   {/* Provenance badges */}
                   {variant.origin === 'original_clone' && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-[11px] font-medium text-highlight">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 text-[11px] font-medium text-[#304c9d]">
                       <Info className="h-3 w-3" />
                       Giữ nguyên từ đề gốc
                     </span>
                   )}
                   {(variant.is_reverted || variant.origin === 'reverted') && !isApproved && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-accent-border bg-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-accent-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#9a5b13]/25 bg-[#fdf5e6] px-2.5 py-0.5 text-[11px] font-medium text-[#9a5b13]">
                       <RotateCcw className="h-3 w-3" />
                       Đã khôi phục đề gốc — cần duyệt lại
                     </span>
                   )}
                   {(variant.is_reverted || variant.origin === 'reverted') && isApproved && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-support-line bg-support-bg px-2.5 py-0.5 text-[11px] font-medium text-highlight">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 text-[11px] font-medium text-[#304c9d]">
                       <RotateCcw className="h-3 w-3" />
                       Đã khôi phục từ đề gốc
                     </span>
                   )}
                   {variant.origin === 'unknown' && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-rail px-2.5 py-0.5 text-[11px] font-medium text-muted">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[rgba(140,88,40,0.22)] bg-[#efe8d9] px-2.5 py-0.5 text-[11px] font-medium text-[#71695e]">
                       Chưa xác định nguồn tạo câu
                     </span>
                   )}
 
                   {/* Badge phản ánh chất lượng thẩm định nếu chưa duyệt */}
                   {!isApproved && hasWarning && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-accent-border bg-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-accent-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#9a5b13]/25 bg-[#fdf5e6] px-2.5 py-0.5 text-[11px] font-medium text-[#9a5b13]">
                       <AlertTriangle className="h-3 w-3" />
                       Cần thẩm định (Có cảnh báo)
                     </span>
@@ -1089,8 +1253,8 @@ export default function Stage3ReviewPage({
 
               {/* Badge Fallback */}
               {isFallback && variant.origin !== 'original_clone' && (
-                <div className="mt-3 rounded-xl border border-accent-border bg-accent-soft p-2.5 text-xs text-accent-ink flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-accent-ink" />
+                <div className="mt-3 rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-2.5 text-xs text-[#9a5b13] flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#9a5b13]" />
                   <span className="font-semibold">
                     Không tạo được biến thể hợp lệ; đã dùng đề gốc đã xác nhận
                   </span>
@@ -1100,21 +1264,15 @@ export default function Stage3ReviewPage({
 
               {/* Thông báo chi tiết cảnh báo nếu có và không phải fallback */}
               {!isFallback && hasWarning && (
-                <div className="mt-3 rounded-xl border border-accent-border bg-accent-soft p-2.5 text-xs text-accent-ink flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-accent-ink mt-0.5" />
+                <div className="mt-3 rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-2.5 text-xs text-[#9a5b13] flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#9a5b13] mt-0.5" />
                   <span>{warningMsg}</span>
                 </div>
               )}
 
               <ReviewQuestionContent question={variant} />
               <ReviewSolution question={variant} />
-              {!isReviewReadOnly && <button type="button" data-review-inline-approve
-                className="rounded-lg border border-accent-border bg-accent px-4 py-2"
-                disabled={isApproved || reviewSyncRequired || isCardBusy || isRetryingAll || !currentVariant || !(
-                    variant.candidate_id || variant.id || variant.question_id)}
-                onClick={() => void mutate('accept', { variant, qNo, versionIndex: activeVersionTab })}>
-                {isApproved ? 'Đã duyệt' : 'Duyệt biến thể'}
-              </button>}
+
 
 
 
@@ -1127,7 +1285,7 @@ export default function Stage3ReviewPage({
         key={`${sessionId}-${selectedSolution.versionIndex}-${selectedSolution.qNo}-${selectedSolution.variant.candidate_id || selectedSolution.variant.id}`}
         boundReasons={actionKeysRef.current.get(JSON.stringify(['reject', selectedSolution.variant.candidate_id ||
           selectedSolution.variant.id || selectedSolution.variant.question_id]))?.reasons}
-        selection={selectedSolution} versionLabel={versionLabel(session, selectedSolution.versionIndex)}
+        selection={selectedSolution} initialConfirmation={selectedSolution.initialConfirmation} versionLabel={versionLabel(session, selectedSolution.versionIndex)}
         message={actionMessage} readOnly={isReviewReadOnly || reviewSyncRequired || selectedSolution.variant.status === 'regenerating'} approved={isSelectedVariantApproved}
         busy={pendingActions.has(selectedSolution.variant.candidate_id || selectedSolution.variant.id || selectedSolution.variant.question_id)}
         canRegenerate={selectedSolution.variant.result_kind !== 'ORIGINAL_CLONE'}
@@ -1137,44 +1295,34 @@ export default function Stage3ReviewPage({
         onRegenerate={reasons => mutate('reject', selectedSolution, reasons)} onRevert={() => mutate('revert', selectedSolution)} onNext={goToNextUnreviewed}
       />}
 
-      <div className="stage3-pair-actions">
-        <button type="button" data-review-inspect={true}
-          disabled={!currentVariant || isRetryingAll}
-          aria-expanded={Boolean(inspectionOpen)}
-          aria-controls={currentVariant ? `solution-${activeVersionTab}-${currentQuestionNo}` : undefined}
-          onClick={() => inspectionOpen ? setInspection(null) : handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab)}
-          className="inline-flex items-center gap-2 rounded-lg border border-accent-border bg-accent px-4 py-2 text-sm font-semibold text-strong hover:opacity-90 disabled:opacity-50">
-          <Eye className="h-4 w-4" aria-hidden="true" />
-          {inspectionOpen ? 'Đóng đối chiếu' : 'Kiểm tra đáp án'}
-          <span className="sr-only"> (Xem lời giải)</span>
-        </button>
-      </div>
-
       {/* Thanh trạng thái dưới cùng: Tiến độ duyệt & Nút Xem trước bộ đề (PREVIEW.html layout) */}
-      <footer className="stage3-footer">
+      <footer className="stage3-footer" data-review-chrome="bottom">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-highlight">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Thư viện đề
+            <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.22)] px-3 py-2 text-sm text-[#48443b]">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Tổng quan
             </Link>
-            <button type="button" onClick={() => navigate(stage2Path(sessionId))}
-              className="rounded-lg border border-line px-3 py-2 text-sm text-highlight">Xem thông tin lần sinh</button>
             <span className="stage3-review-progress">
               <span aria-hidden="true"
                 className={`flex h-2.5 w-2.5 rounded-full ${
                   approvedCount === totalExpectedSlots && totalExpectedSlots > 0
-                    ? 'bg-approved-ink'
-                    : 'bg-accent'
+                    ? 'bg-[#255c3b]'
+                    : 'bg-[#304c9d]'
                 }`}
               />
-              <span className="text-sm font-medium text-ink">
+              <span className="text-sm font-medium text-[#332920]">
                 Đã duyệt{' '}
-                <strong className="font-bold text-strong">
+                <strong className="font-bold text-[#1d1813]">
                   {approvedCount}/{totalExpectedSlots}
                 </strong>{' '}
                 câu
               </span>
             </span>
+            {generationFocus && (
+              <span className="text-sm font-medium text-[#332920]">
+                Đã sinh <strong>{session.progress?.current_slots ?? totalLoadedVariants}/{totalExpectedSlots}</strong> biến thể
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -1183,7 +1331,7 @@ export default function Stage3ReviewPage({
                 type="button"
                 disabled={isRetryingAll}
                 onClick={handleRetryAllMissing}
-                className="inline-flex items-center gap-2 rounded-xl border border-accent-border bg-accent-soft px-4 py-2.5 text-xs font-semibold text-accent-ink hover:bg-accent hover:text-strong transition-all disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-full border border-[#9a5b13]/25 bg-[#fdf5e6] px-4 py-2.5 text-xs font-semibold text-[#9a5b13] hover:bg-[#f5e7cb] transition-all disabled:opacity-50"
               >
                 {isRetryingAll ? (
                   <>
@@ -1199,13 +1347,9 @@ export default function Stage3ReviewPage({
                 )}
               </button>
             )}
-            {isFinalizeDisabled ? (
-              <p className="text-xs sm:text-sm text-muted" role="status">
+            {isFinalizeDisabled && (
+              <p className="text-xs sm:text-sm text-[#71695e]" role="status">
                 {reviewSyncRequired ? 'Cần đọc lại trạng thái review.' : isReviewReadOnly ? 'Phiên đang chỉ xem hoặc đã khóa.' : totalExpectedSlots === 0 ? 'Chưa có đủ dữ liệu câu hỏi.' : isPartial ? 'Cần sinh đủ câu và duyệt tất cả câu hỏi.' : approvedCount === totalExpectedSlots ? 'Đang chờ phiên sẵn sàng xem trước.' : `Còn ${Math.max(0, totalExpectedSlots - approvedCount)} câu chưa duyệt.`}
-              </p>
-            ) : (
-              <p className="text-xs font-semibold text-approved-ink" role="status">
-                Đã duyệt đủ {approvedCount}/{totalExpectedSlots} câu — sẵn sàng xem trước.
               </p>
             )}
             <button
@@ -1213,7 +1357,7 @@ export default function Stage3ReviewPage({
               data-review-finalize={true}
               disabled={isFinalizeDisabled}
               onClick={() => navigate(stage3PreviewPath(sessionId))}
-              className="inline-flex items-center gap-2 rounded-lg border border-accent-border bg-accent px-6 py-2.5 text-sm font-semibold text-strong hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full border border-[#304c9d] bg-[#304c9d] px-6 py-2.5 text-sm font-semibold text-[#fbf7ee] hover:bg-[#243a7a] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Rà bộ đề
               <ArrowRight className="h-4 w-4" />

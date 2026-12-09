@@ -12,7 +12,7 @@ Provides endpoints for:
 import asyncio
 import logging
 from hashlib import sha256
-from typing import Any, List, Optional, cast
+from typing import Any, List, Literal, Optional, cast
 from uuid import UUID
 
 from anyio import CapacityLimiter, WouldBlock, fail_after
@@ -31,6 +31,8 @@ from fastapi import (
     UploadFile,
     status,
 )
+from postgrest import SyncSelectRequestBuilder
+from postgrest.exceptions import APIError
 from postgrest.types import CountMethod
 from starlette.concurrency import run_in_threadpool
 from supabase import Client
@@ -44,6 +46,8 @@ from app.models.schemas import (
     ConfirmSourceRequest,
     ConfirmSourceResponse,
     CurrentUser,
+    DashboardDraftItem,
+    DashboardDraftListResponse,
     IngestSuccessResponse,
     IngestTextRequest,
     OrderingPreferencesPayload,
@@ -94,7 +98,7 @@ router = APIRouter()
     status_code=status.HTTP_201_CREATED,
     summary="Create a new exam session",
 )
-async def create_session(
+def create_session(
     payload: SessionCreate,
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
@@ -126,12 +130,33 @@ async def create_session(
     return SessionItem(**rows[0])
 
 
+def _session_list_query(
+    db: Client,
+    owner_id: str,
+    status_filter: str | None,
+    *,
+    drafts_only: bool,
+    count_only: bool = False,
+) -> SyncSelectRequestBuilder:
+    query = (
+        db.table("exam_sessions")
+        .select("id" if count_only else "*", count=CountMethod.exact, head=count_only)
+        .eq("user_id", owner_id)
+    )
+    if drafts_only:
+        query = query.not_.in_("status", ["approved", "exported"]).is_("approved_at", "null")
+    if status_filter:
+        query = query.eq("status", status_filter)
+    return query
+
+
 @router.get(
     "",
-    response_model=SessionListResponse,
+    response_model=DashboardDraftListResponse | SessionListResponse,
     summary="List exam sessions for current user",
 )
-async def list_sessions(
+def list_sessions(
+    response: Response,
     page: int = Query(1, ge=1, description="Page number (1-indexed)"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
     status_filter: Optional[str] = Query(
@@ -139,33 +164,106 @@ async def list_sessions(
     ),
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
-) -> SessionListResponse:
-    """Retrieve paginated list of sessions owned by the current user, ordered by created_at DESC."""
-    query = (
-        db.table("exam_sessions")
-        .select("*", count=CountMethod.exact)
-        .eq("user_id", current_user.id)
-    )
-
-    if status_filter:
-        query = query.eq("status", status_filter)
+    bucket: Literal["drafts"] | None = Query(
+        None, description="List unapproved rounds with their Dashboard display names"
+    ),
+) -> DashboardDraftListResponse | SessionListResponse:
+    """List sessions for the current owner, optionally limited to Dashboard drafts."""
+    drafts_only = bucket == "drafts"
+    if drafts_only:
+        require_exam_bank_rehearsal()
 
     start = (page - 1) * page_size
     end = start + page_size - 1
 
-    query = query.order("created_at", desc=True).range(start, end)
-    response = query.execute()
+    query = _session_list_query(
+        db, current_user.id, status_filter, drafts_only=drafts_only,
+    ).order("created_at", desc=True)
+    if drafts_only:
+        query = query.order("id", desc=True)
+    try:
+        result = query.range(start, end).execute()
+    except APIError as exc:
+        if not drafts_only or exc.code != "PGRST103":
+            raise
+        # A removed draft can make the requested page disappear. Recount the same
+        # filtered set without the invalid range so the Dashboard can recover.
+        result = _session_list_query(
+            db, current_user.id, status_filter, drafts_only=True, count_only=True,
+        ).execute()
 
-    rows = cast(List[dict[str, Any]], response.data or [])
-    total_count: int = response.count if response.count is not None else len(rows)
+    rows = cast(List[dict[str, Any]], result.data or [])
+
+    if drafts_only:
+        response.headers["Cache-Control"] = "private, no-store"
+        if result.count is None:
+            raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Draft count is unavailable")
+        display_names: dict[str, str | None] = {}
+        if rows:
+            draft_response = (
+                db.table("exam_bank_drafts")
+                .select("session_id,new_display_name")
+                .eq("owner_id", current_user.id)
+                .in_("session_id", [row["id"] for row in rows])
+                .execute()
+            )
+            drafts = cast(list[dict[str, Any]], draft_response.data)
+            display_names = {draft["session_id"]: draft["new_display_name"] for draft in drafts}
+        return DashboardDraftListResponse(
+            items=[
+                DashboardDraftItem(**row, display_name=display_names.get(row["id"]) or row["title"])
+                for row in rows
+            ],
+            total=result.count,
+            page=page,
+            page_size=page_size,
+        )
 
     items = [SessionItem(**r) for r in rows]
     return SessionListResponse(
         items=items,
-        total=total_count,
+        total=result.count if result.count is not None else len(rows),
         page=page,
         page_size=page_size,
     )
+
+
+_DRAFT_STEPS = {
+    "source": ["draft", "blueprinted"],
+    "generation": ["blueprinted", "configured", "generating", "failed"],
+    "review": ["partial_generated", "generated"],
+    "finalize": ["reviewed"],
+}
+
+
+@router.get("/workspace-list")
+def workspace_list(
+    response: Response,
+    view: Literal["recent", "drafts", "grading", "round"],
+    sort: Literal["updated", "created"] = "created",
+    q: str | None = Query(None, max_length=255),
+    status: Literal["source", "generation", "review", "finalize", "approved", "exported", "completed"] | None = None,
+    page: int = Query(1, ge=1, le=1_000_000),
+    page_size: int = Query(20, ge=1, le=100),
+    session_id: UUID | None = None,
+    _user: CurrentUser = Depends(get_current_user),
+    db: Client = Depends(get_user_db),
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "private, no-store"
+    statuses = _DRAFT_STEPS.get(status or "") if view == "drafts" else None
+    if view == "grading" and status in {"approved", "exported"}:
+        statuses = [status]
+    return exam_bank_rpc(db, "workspace_exam_list", {
+        "p_view": "recent_completed" if view == "recent" and status == "completed" else view,
+        "p_bank": settings.EXT04_REHEARSAL_ENABLED,
+        "p_sort": sort,
+        "p_query": (q.strip() or None) if q else None,
+        "p_statuses": statuses,
+        "p_page": 1 if view == "recent" else page,
+        "p_size": 10 if view == "recent" else page_size,
+        "p_session_id": str(session_id) if session_id else None,
+        "p_step": status if view == "drafts" else None,
+    })
 
 
 @router.get(
@@ -177,6 +275,12 @@ async def get_session_detail(
     session_id: str,
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
+) -> SessionDetailResponse:
+    return await run_in_threadpool(_get_session_detail, session_id, current_user, db)
+
+
+def _get_session_detail(
+    session_id: str, current_user: CurrentUser, db: Client,
 ) -> SessionDetailResponse:
     """Read source rows and their UUID revision under one RPC-held parent lock.
 
@@ -317,7 +421,7 @@ def patch_bank_draft_metadata(
     response_model=SessionItem,
     summary="Update session metadata",
 )
-async def update_session(
+def update_session(
     session_id: str,
     payload: SessionUpdate,
     current_user: CurrentUser = Depends(get_current_user),
@@ -363,7 +467,7 @@ async def update_session(
     status_code=status.HTTP_200_OK,
     include_in_schema=False,
 )
-async def update_ordering_preferences(
+def update_ordering_preferences(
     session_id: str,
     payload: OrderingPreferencesPayload,
     current_user: CurrentUser = Depends(get_current_user),
@@ -462,7 +566,7 @@ async def update_ordering_preferences(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete an exam session and cascade all related data",
 )
-async def delete_session(
+def delete_session(
     session_id: str,
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
@@ -492,7 +596,7 @@ async def delete_session(
     status_code=status.HTTP_201_CREATED,
     summary="Clone an existing session (deep copy source questions and blueprints)",
 )
-async def clone_session(
+def clone_session(
     session_id: str,
     payload: Optional[SessionCloneRequest] = None,
     current_user: CurrentUser = Depends(get_current_user),
@@ -609,6 +713,22 @@ async def clone_session(
     return SessionItem(**new_session)
 
 
+def _require_draft_ingestion(db: Client, session_id: str, actor_id: str) -> None:
+    assert_ownership("exam_sessions", session_id, actor_id, db=db)
+    # State precondition for legacy parsers.
+    s_res = db.table("exam_sessions").select("status").eq("id", session_id).execute()
+    s_rows = cast(List[dict[str, Any]], s_res.data or [])
+    if not s_rows:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    session_status = str(s_rows[0].get("status", ""))
+    if session_status != "draft":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot ingest questions: session is in '{session_status}' state (must be 'draft')",
+        )
+
+
+
 @router.post(
     "/{session_id}/ingest-file",
     response_model=PdfIngestSuccessResponse | IngestSuccessResponse,
@@ -648,41 +768,34 @@ async def ingest_file(
             # The database may already have committed. Let the client reconcile.
             raise HTTPException(504, "Could not verify PDF ingestion outcome") from None
 
-    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db)
-    # State precondition for legacy parsers.
-    s_res = db.table("exam_sessions").select("status").eq("id", session_id).execute()
-    s_rows = cast(List[dict[str, Any]], s_res.data or [])
-    if not s_rows:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
-    session_status = str(s_rows[0].get("status", ""))
-    if session_status != "draft":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Cannot ingest questions: session is in '{session_status}' state (must be 'draft')",
-        )
+    await run_in_threadpool(_require_draft_ingestion, db, session_id, current_user.id)
 
     file_bytes = await file.read(settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024 + 1)
 
-    # SEC-04 File Security Validation (extension, size, zip bomb, magic bytes)
-    ext = validate_file_security(filename, file_bytes)
+    def prepare_file():
+        # SEC-04 File Security Validation (extension, size, zip bomb, magic bytes)
+        ext = validate_file_security(filename, file_bytes)
 
-    # In-Memory Parsing
-    if ext == ".docx":
-        parsed_questions, parser_errors = parse_docx(file_bytes)
-    elif ext == ".tex":
-        text_content = file_bytes.decode("utf-8-sig", errors="replace")
-        parsed_questions, parser_errors = parse_latex(text_content)
-    elif ext == ".md":
-        text_content = file_bytes.decode("utf-8-sig", errors="replace")
-        parsed_questions, parser_errors = parse_markdown(text_content)
-    else:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported file format: {ext}",
-        )
+        # In-Memory Parsing
+        if ext == ".docx":
+            parsed_questions, parser_errors = parse_docx(file_bytes)
+        elif ext == ".tex":
+            text_content = file_bytes.decode("utf-8-sig", errors="replace")
+            parsed_questions, parser_errors = parse_latex(text_content)
+        elif ext == ".md":
+            text_content = file_bytes.decode("utf-8-sig", errors="replace")
+            parsed_questions, parser_errors = parse_markdown(text_content)
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported file format: {ext}",
+            )
 
-    # Zero Mutation Guard: In-Memory Pre-validation
-    assert_zero_mutation_or_raise(parsed_questions, parser_errors)
+        # Zero Mutation Guard: In-Memory Pre-validation
+        assert_zero_mutation_or_raise(parsed_questions, parser_errors)
+        return parsed_questions, parser_errors
+
+    parsed_questions, parser_errors = await run_in_threadpool(prepare_file)
 
     # Upload to Supabase Storage (Method 1C: only after 100% valid)
     await upload_exam_file_to_storage(
@@ -853,37 +966,29 @@ async def ingest_text(
     Validates ownership, performs 100% in-memory parsing, raises HTTP 422 if incomplete,
     and executes atomic DB replacement on success.
     """
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(_require_draft_ingestion, db, session_id, current_user.id)
 
-    # State Precondition check: must be in 'draft' status
-    s_res = db.table("exam_sessions").select("status").eq("id", session_id).execute()
-    s_rows = cast(List[dict[str, Any]], s_res.data or [])
-    if not s_rows:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
-    session_status = str(s_rows[0].get("status", ""))
-    if session_status != "draft":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Cannot ingest questions: session is in '{session_status}' state (must be 'draft')",
+    def prepare_text():
+        raw_text = payload.raw_text.replace("\ufeff", "")
+
+        # Parse with markdown parser or latex parser with intelligent detection and dual fallback
+        is_latex = any(
+            k in raw_text for k in ["\\begin{", "\\item", "\\textbf{", "\\documentclass", "\\section{"]
         )
-
-    raw_text = payload.raw_text.replace("\ufeff", "")
-
-    # Parse with markdown parser or latex parser with intelligent detection and dual fallback
-    is_latex = any(
-        k in raw_text for k in ["\\begin{", "\\item", "\\textbf{", "\\documentclass", "\\section{"]
-    )
-    if is_latex:
-        parsed_questions, parser_errors = parse_latex(raw_text)
-        if not parsed_questions and not parser_errors:
-            parsed_questions, parser_errors = parse_markdown(raw_text)
-    else:
-        parsed_questions, parser_errors = parse_markdown(raw_text)
-        if not parsed_questions and not parser_errors:
+        if is_latex:
             parsed_questions, parser_errors = parse_latex(raw_text)
+            if not parsed_questions and not parser_errors:
+                parsed_questions, parser_errors = parse_markdown(raw_text)
+        else:
+            parsed_questions, parser_errors = parse_markdown(raw_text)
+            if not parsed_questions and not parser_errors:
+                parsed_questions, parser_errors = parse_latex(raw_text)
 
-    # Zero Mutation Guard: In-Memory Pre-validation
-    assert_zero_mutation_or_raise(parsed_questions, parser_errors)
+        # Zero Mutation Guard: In-Memory Pre-validation
+        assert_zero_mutation_or_raise(parsed_questions, parser_errors)
+        return parsed_questions, parser_errors
+
+    parsed_questions, parser_errors = await run_in_threadpool(prepare_text)
 
     # Atomic Database Replacement
     saved_questions = await replace_source_questions_atomically(

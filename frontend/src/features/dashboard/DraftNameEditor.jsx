@@ -1,0 +1,101 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Check, Pencil, X } from 'lucide-react';
+import { createDraftRenameStore } from './draftRenameStore.js';
+
+export default function DraftNameEditor({ session, onRefresh, controller, children }) {
+  const [ownStore] = useState(() => controller ? null : createDraftRenameStore({ onSaved: onRefresh }));
+  const item = controller ?? ownStore.entry(session.id);
+  const { phase, submittedName, error: saveError } = useSyncExternalStore(item.subscribe, item.getSnapshot, item.getSnapshot);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(session.display_name);
+  const [error, setError] = useState('');
+  useEffect(() => { ownStore?.activate(); return () => ownStore?.dispose(); }, [ownStore]);
+
+  async function save(event) {
+    event.preventDefault();
+    if (phase !== 'idle') return;
+    const value = name.trim().normalize('NFC');
+    if (!value || [...value].length > 255) {
+      setError('Tên quản lý phải có từ 1 đến 255 ký tự.'); return;
+    }
+    setError('');
+    await item.save(value);
+  }
+
+  function cancelEdit() {
+    setEditing(false);
+    setName(session.display_name);
+    setError('');
+  }
+
+  if (!editing && phase === 'idle') {
+    const trigger = (
+      <button
+        type="button"
+        className="library-rename-trigger"
+        aria-label={`Đổi tên quản lý ${session.display_name}`}
+        title="Đổi tên quản lý"
+        onClick={() => {
+          setName(session.display_name);
+          setError('');
+          setEditing(true);
+        }}
+      >
+        <Pencil size={15} strokeWidth={1.9} aria-hidden="true" />
+      </button>
+    );
+    return children ? <div className="library-title-row">{children}{trigger}</div> : trigger;
+  }
+
+  return (
+    <form onSubmit={save} className="library-draft-name">
+      <div className="library-draft-name-row">
+        <input
+          type="text"
+          autoFocus
+          aria-label="Tên quản lý"
+          maxLength={255}
+          value={phase === 'idle' ? name : submittedName}
+          disabled={phase !== 'idle'}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && phase === 'idle') {
+              event.preventDefault();
+              cancelEdit();
+            }
+          }}
+        />
+        {phase === 'reread' ? (
+          <button type="button" className="library-draft-reread" onClick={onRefresh}>
+            Tải lại danh sách
+          </button>
+        ) : (
+          <>
+            <button
+              type="submit"
+              className="library-draft-save"
+              disabled={phase !== 'idle'}
+              aria-label="Lưu tên quản lý"
+              title="Lưu tên"
+            >
+              <Check size={15} strokeWidth={2.2} aria-hidden="true" />
+              <span className="sr-only">{phase === 'saving' ? 'Đang lưu…' : 'Lưu tên'}</span>
+            </button>
+            <button
+              type="button"
+              className="library-draft-cancel"
+              disabled={phase !== 'idle'}
+              aria-label="Hủy sửa tên quản lý"
+              title="Hủy"
+              onClick={cancelEdit}
+            >
+              <X size={15} strokeWidth={2} aria-hidden="true" />
+              <span className="sr-only">Hủy</span>
+            </button>
+          </>
+        )}
+      </div>
+      {(error || saveError) && <p role="alert" className="library-draft-error">{error || saveError}</p>}
+    </form>
+  );
+}

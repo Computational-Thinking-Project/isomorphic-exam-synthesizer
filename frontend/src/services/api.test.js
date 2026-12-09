@@ -11,11 +11,73 @@ import {
 } from '@supabase/supabase-js';
 import { useAuthStore } from '../features/auth/authStore.js';
 import { auth } from './test-support/supabase.stub.js';
+import { stageSessionHandoff, takeSessionHandoff } from './sessionHandoff.js';
 
 // Đăng ký trước dynamic import để nạp source thực với Auth giả lập.
 // Mỗi test file được Node test runner chạy trong process riêng.
 register('./test-support/auth-loader.js', import.meta.url);
 const { api } = await import('./api.js');
+const { finalizeReceiptClient } = await import('./finalizeReceiptService.js');
+const { createFinalizeController } = await import('../features/stage3-preview/finalizeController.js');
+const { examSettingsClient } = await import('./examSettingsService.js');
+const { createMetadataController } = await import('../features/settings/metadataController.js');
+const { emptyDraft } = await import('../features/settings/examMetadata.js');
+
+for (const rejected of [false, true]) {
+    test(`session mutation clears handoff before dispatch and after settlement (rejected=${rejected})`, async () => {
+        const context = fixture();
+        const authState = useAuthStore.getState();
+        const owner = authState.session.user.id;
+        authState.setProfile({ id: owner, email: 'teacher@example.test' }, authState.sessionVersion);
+        const path = '/session/s/stage2';
+        const detail = { id: 's', user_id: owner, source_questions: [], exam_versions: [] };
+        const stage = () => ({ pathname: path, state: stageSessionHandoff(detail, path) });
+        const before = stage();
+        let during;
+        context.adapter((config) => {
+            assert.equal(takeSessionHandoff(before, 's'), null);
+            during = stage();
+            if (rejected) fail(config, 500);
+            return ok(config);
+        });
+        if (rejected) await assert.rejects(api.patch('/sessions/s', { title: 'New' }));
+        else await api.patch('/sessions/s', { title: 'New' });
+        assert.equal(takeSessionHandoff(during, 's'), null);
+    });
+}
+
+test('Settings 401 never replays PATCH; explicit GET refreshes auth and preserves edits before another confirmation', async () => {
+    const context = fixture();
+    const baseline = Object.fromEntries(Object.keys(emptyDraft()).map((key) => [key, null]));
+    let writes = 0;
+    let staleRead = false;
+    context.adapter((config) => {
+        if (config.method === 'patch') {
+            writes++;
+            if (writes === 1) { staleRead = true; fail(config, 401); }
+            return { ...ok(config), data: { ...baseline, subject: 'Toán' } };
+        }
+        if (staleRead && config.headers.get('Authorization') === 'Bearer token-old') fail(config, 401);
+        return { ...ok(config), data: baseline };
+    });
+    const controller = createMetadataController({ client: examSettingsClient });
+    await controller.load();
+    controller.edit('subject', 'Toán');
+    await controller.save();
+    assert.equal(writes, 1);
+    assert.equal(context.counts.refreshes, 0);
+    assert.equal(controller.getSnapshot().phase, 'uncertain');
+    await controller.save();
+    assert.equal(writes, 1);
+    await controller.load();
+    assert.equal(context.counts.refreshes, 1);
+    assert.equal(writes, 1);
+    assert.equal(controller.getSnapshot().draft.subject, 'Toán');
+    assert.equal(controller.getSnapshot().phase, 'ready');
+    await controller.save();
+    assert.equal(writes, 2);
+    assert.equal(controller.getSnapshot().baseline.subject, 'Toán');
+});
 
 const options = { timeout: 3000 };
 const makeSession = (id = 'account-a', token = 'token-old') => ({
@@ -85,6 +147,48 @@ function rejectOldToken(config) {
         fail(config, 401);
     }
     return ok(config);
+}
+
+for (const committed of [true, false]) {
+    test(`EXT Approve 401 reconciles via GET without write replay (committed=${committed})`, options, async () => {
+        const context = fixture();
+        const sessionId = '20000000-0000-4000-8000-000000000002';
+        const receipt = { session_id: sessionId, status: 'approved', approved_at: '2026-11-28T08:30:00Z',
+            bank_item_id: '20000000-0000-4000-8000-000000000100', save_action: 'create_new',
+            preview_revision: 'opaque', versions: [{ version_id: '20000000-0000-4000-8000-000000000201', public_version_code: '105' }] };
+        const requests = [];
+        let attempted = false;
+        context.adapter((config) => {
+            requests.push([config.method, config.url, config.headers.get('Authorization')]);
+            if (config.method === 'post') {
+                attempted = true;
+                // A broken interceptor would replay successfully with a refreshed token.
+                if (config.headers.get('Authorization') === 'Bearer token-old') fail(config, 401);
+                return { ...ok(config), data: receipt };
+            }
+            if (config.url.endsWith('/receipt')) {
+                if (attempted && config.headers.get('Authorization') === 'Bearer token-old') fail(config, 401);
+                if (attempted && committed) return { ...ok(config), data: receipt };
+                throw new axios.AxiosError('missing receipt', 'ERR_BAD_RESPONSE', config, null,
+                    { status: 404, data: { error_code: 'ERR_FINALIZE_RECEIPT_NOT_FOUND' }, config });
+            }
+            return { ...ok(config), data: { id: sessionId, status: 'reviewed' } };
+        });
+        const controller = createFinalizeController(finalizeReceiptClient, sessionId);
+        try {
+            await controller.load();
+            if (committed) await controller.approve('opaque');
+            else await assert.rejects(controller.approve('opaque'));
+            const writes = requests.filter(([method]) => method === 'post');
+            assert.equal(writes.length, 1);
+            assert.equal(context.counts.refreshes, 1);
+            const afterWrite = requests.slice(requests.findIndex(([method]) => method === 'post') + 1);
+            assert.ok(afterWrite.length >= 2);
+            assert.ok(afterWrite.every(([method]) => method === 'get'));
+            assert.ok(afterWrite[0][1].endsWith('/receipt'));
+            assert.equal(controller.getSnapshot().phase, committed ? 'saved' : 'preview');
+        } finally { controller.dispose(); }
+    });
 }
 
 test('gắn token hiện tại và bỏ Authorization cũ khi không có phiên', options, async () => {

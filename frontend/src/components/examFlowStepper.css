@@ -1,0 +1,147 @@
+.exam-flow-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  max-width: 100%;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #6f685b;
+}
+
+.exam-flow-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.exam-flow-step + .exam-flow-step::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 1.25px;
+  flex-shrink: 0;
+  margin-right: 5px;
+  background: rgba(175, 142, 104, 0.45);
+}
+
+.exam-flow-step.is-completed {
+  color: #48443b;
+}
+
+.exam-flow-step.is-processing {
+  color: #304c9d;
+  font-weight: 600;
+}
+
+.exam-flow-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(170, 102, 39, 0.5);
+  background: #fbf7ee;
+  color: #aa6627;
+}
+
+.exam-flow-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #221d18;
+  color: #fbf7ee;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.exam-flow-pill-num {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #e39b56;
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-flow-processing-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1.5px dashed #304c9d;
+  background: #efede7;
+  color: #304c9d;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-flow-upcoming-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(175, 142, 104, 0.4);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #6f685b;
+}
+
+.exam-flow-stepper .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 1120px) {
+  .exam-flow-stepper {
+    gap: 6px 8px;
+    font-size: 12px;
+  }
+
+  .exam-flow-step + .exam-flow-step::before {
+    width: 12px;
+    margin-right: 0;
+  }
+
+  .exam-flow-pill {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .exam-flow-stepper {
+    justify-content: flex-start;
+    gap: 6px 10px;
+  }
+
+  .exam-flow-step + .exam-flow-step::before {
+    display: none;
+  }
+}

@@ -1,0 +1,78 @@
+[
+  {
+    "file": "frontend/src/App.jsx",
+    "sha256": "65cb4af2f54eceb0b335d8f107109b1a12da319bc68ebd9890edf7d9bedbc509"
+  },
+  {
+    "file": "frontend/src/features/auth/LoginPage.jsx",
+    "sha256": "fdc3e7111ebb091fdc48a5018dfb7add83b8d210b9e90770b2b598486a12e1f6"
+  },
+  {
+    "file": "frontend/src/features/auth/LoginView.jsx",
+    "sha256": "d68e1f642d8604fd8ad7a517901a74675c6a70a8d89ca10652760330190829ed"
+  },
+  {
+    "file": "frontend/src/features/auth/GoogleMark.jsx",
+    "sha256": "c458ac4e140dacf519573e8a452cab44a59cae37861ee63cd47f47695abc1255"
+  },
+  {
+    "file": "frontend/src/features/entry/entryAssets.js",
+    "sha256": "ee310d6854829e14aeee15a631c05684a62d5f00ad1b702b54ab7a55bfa6546d"
+  },
+  {
+    "file": "frontend/src/features/entry/entryAssets.test.js",
+    "sha256": "fa250e8d007507d5452b25a66bc3879346cf9435c54a72560bbc018d9fa778a6"
+  },
+  {
+    "file": "frontend/src/features/entry/EntryCtaBridge.jsx",
+    "sha256": "364f0215de0b4a011cbfd0b85976105ce785e08256f1ffd461c9613e26c2dd8d"
+  },
+  {
+    "file": "frontend/src/features/entry/EntryExitStory.jsx",
+    "sha256": "18008a78e251944ed57ac89b9e145539fc3453f29972621f6b771e2aeb39bc8b"
+  },
+  {
+    "file": "frontend/src/features/entry/entryMotion.test.js",
+    "sha256": "383fb6da77f33ef2c5669198298c93b2904eea7ba2f0198ed31bd6d5a724aaf0"
+  },
+  {
+    "file": "frontend/src/features/entry/entryNavigation.js",
+    "sha256": "b3eeb7fab7bcd6167cd9163d11508d749447edc89e722ffc2adbd4a09ebd392d"
+  },
+  {
+    "file": "frontend/src/features/entry/entryPaperGeometry.js",
+    "sha256": "141e2289362fee5e5517b113448c36416546c6bd39b2ec83b6e376c5da89931e"
+  },
+  {
+    "file": "frontend/src/features/entry/entryPaperPlacement.js",
+    "sha256": "34d4a68f283c9ec91b162cdbbece9dea20630d0e87e0901d4fb5b26debe23e71"
+  },
+  {
+    "file": "frontend/src/features/entry/entryPaperTiming.js",
+    "sha256": "ef03088dbedf94f8702865f1441f29f7114388b8db7991509d0648cb1dc30fdc"
+  },
+  {
+    "file": "frontend/src/features/entry/EntryStory.jsx",
+    "sha256": "e847be467852b83d1b7e568bcdf77e395fd15aa14b8956f4e2ea915bda936a39"
+  },
+  {
+    "file": "frontend/src/features/entry/LandingRoute.jsx",
+    "sha256": "1627bcfacc24713f19bccc49891673901f3fd8791f8f43439c6f3896f9b8ae83"
+  },
+  {
+    "file": "frontend/src/features/entry/PublicEntryShell.jsx",
+    "sha256": "57010fd53d2a10a2cf60e5940f3c623d185a23e7d4e3a76a961bb11eb61ac867"
+  },
+  {
+    "file": "frontend/src/features/entry/S00Hero.jsx",
+    "sha256": "d490bf69520aa19916be3fd63e64587bb2e7db5f1f01dc515212742178d44c3c"
+  },
+  {
+    "file": "frontend/src/styles/entry.css",
+    "sha256": "44168a033f8c4a40cb7aaf002596a718ff2be013404358e1a9b081e33ffe8b54"
+  },
+  {
+    "file": "frontend/src/styles/login.css",
+    "sha256": "ae02fe56cfcc0ec4dcfe988caf66813e8c10806ab90c168b537cec68ba36e287"
+  }
+]

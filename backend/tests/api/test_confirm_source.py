@@ -216,6 +216,13 @@ def flow(monkeypatch):
                 )
             if name == "fail_source_production":
                 return SimpleNamespace(data=dict(settled=True))
+            if name == "ext04_draft_state":
+                assert params == {"p_session_id": sid}
+                return SimpleNamespace(data={
+                    "title": "Fixture", "metadata": {},
+                    "save_action": None, "new_display_name": None, "new_tags": [],
+                    "source_bank_item_id": None, "append_available": False,
+                })
             raise AssertionError(name)
 
         return SimpleNamespace(execute=execute)

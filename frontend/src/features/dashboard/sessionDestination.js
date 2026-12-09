@@ -53,7 +53,7 @@ function openError(cause) {
     ?? 'Không mở được phiên. Vui lòng thử lại.';
 }
 
-export function createSessionOpener({ load, navigate, isCurrent }) {
+export function createSessionOpener({ load, navigate, isCurrent, resolveDestination = sessionDestination, navigationState }) {
   const idle = { phase: 'idle', sessionId: null, notice: '', error: '' };
   let state = idle;
   let revision = 0;
@@ -72,7 +72,7 @@ export function createSessionOpener({ load, navigate, isCurrent }) {
     getSnapshot: () => state,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     cancel,
-    async open(sessionId) {
+    async open(sessionId, { onBeforeNavigate, onAbortOrFail } = {}) {
       if (!isCurrent() || (state.phase === 'loading' && state.sessionId === sessionId)) return;
       cancel();
       const version = revision;
@@ -82,12 +82,28 @@ export function createSessionOpener({ load, navigate, isCurrent }) {
       publish({ ...idle, phase: 'loading', sessionId });
       try {
         const detail = await load(sessionId, { signal: operation.signal });
-        if (!current()) return;
-        const destination = sessionDestination(detail);
+        if (!current()) {
+          onAbortOrFail?.();
+          return;
+        }
+        const destination = await resolveDestination(detail, { signal: operation.signal });
+        if (!current()) {
+          onAbortOrFail?.();
+          return;
+        }
         publish({ ...idle, phase: 'ready', sessionId, notice: destination.notice });
-        if (destination.path) navigate(destination.path);
+        if (destination.path) {
+          onBeforeNavigate?.(destination.path, detail);
+          const state = navigationState?.(detail, destination.path);
+          navigate(destination.path, ...(state ? [{ state }] : []));
+        } else {
+          onAbortOrFail?.();
+        }
       } catch (cause) {
-        if (current()) publish({ ...idle, phase: 'error', sessionId, error: openError(cause) });
+        if (current()) {
+          onAbortOrFail?.();
+          publish({ ...idle, phase: 'error', sessionId, error: openError(cause) });
+        }
       }
     },
   };

@@ -17,6 +17,7 @@ from app.api.routes import (
     generation_jobs,
     generation_snapshot,
     generation_stream,
+    grading,
     health,
     private_export,
     review,
@@ -203,12 +204,14 @@ app.include_router(
     tags=["Generation configuration"],
 )
 app.include_router(
-    generation_jobs.create_generation_job_router(GenerationJobRepository, runner=generation_runner),
+    generation_jobs.create_generation_job_router(
+        GenerationJobRepository, runner=generation_runner, enable_lazy=settings.LAZY_GENERATION_ENABLED,
+    ),
     prefix="/api/sessions",
     tags=["Generation jobs"],
 )
 app.include_router(
-    generation_snapshot.create_generation_snapshot_router(generation_events),
+    generation_snapshot.create_generation_snapshot_router(generation_events, allow_lazy=True),
     prefix="/api/sessions",
     tags=["Generation jobs"],
 )
@@ -227,4 +230,5 @@ app.include_router(source_artifacts.router, prefix="/api/sessions", tags=["Sourc
 app.include_router(review.router, prefix="/api/sessions", tags=["Review"])
 app.include_router(finalize.router, prefix="/api/sessions", tags=["Finalize"])
 app.include_router(private_export.router, prefix="/api/sessions", tags=["Export"])
+app.include_router(grading.router, prefix="/api/sessions", tags=["Grading"])
 app.include_router(exam_bank_reuse.router, prefix="/api/exam-bank", tags=["Exam Bank"])

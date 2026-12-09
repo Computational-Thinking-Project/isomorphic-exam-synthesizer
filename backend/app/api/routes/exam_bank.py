@@ -28,7 +28,12 @@ def get_exam_bank_item(
     bank_item_id: UUID, response: Response, db: Client = Depends(get_user_db)
 ) -> dict[str, Any]:
     response.headers["Cache-Control"] = "private, no-store"
-    return exam_bank_rpc(db, "ext04_bank_detail", {"p_bank_item_id": str(bank_item_id)})
+    detail = exam_bank_rpc(db, "ext04_bank_detail", {"p_bank_item_id": str(bank_item_id)})
+    rounds = exam_bank_rpc(db, "workspace_exam_list", {
+        "p_view": "rounds", "p_bank": True, "p_sort": "created", "p_query": None,
+        "p_statuses": None, "p_page": 1, "p_size": 100, "p_bank_id": str(bank_item_id),
+    })
+    return {**detail, "rounds": rounds["items"]}
 
 
 @router.patch("/{bank_item_id}")

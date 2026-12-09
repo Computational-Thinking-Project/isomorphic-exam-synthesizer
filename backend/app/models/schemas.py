@@ -185,6 +185,21 @@ class SessionListResponse(BaseModel):
     page_size: int
 
 
+class DashboardDraftItem(SessionItem):
+    """A draft session with its management name for the Dashboard."""
+
+    display_name: str
+
+
+class DashboardDraftListResponse(BaseModel):
+    """Paginated draft sessions for the Dashboard."""
+
+    items: list[DashboardDraftItem]
+    total: int
+    page: int
+    page_size: int
+
+
 class SessionDetailResponse(BaseModel):
     """Chi tiết phiên làm việc kèm danh sách câu hỏi nguồn và mã đề."""
 
@@ -771,6 +786,7 @@ class ReviewSnapshotSlot(BaseModel):
     source_question_id: UUID = Field(..., description="Mã câu nguồn đối chiếu")
     question_no: int = Field(..., ge=1, description="Số thứ tự câu hỏi đối chiếu")
     result_kind: Literal["AI_RESULT", "ORIGINAL_CLONE"] | None = None
+    generation_state: Literal["waiting", "generating", "done", "failed"] | None = None
     candidate: Optional[ReviewSnapshotCandidate] = Field(
         None, description="Ứng viên hiện hành duy nhất hoặc null nếu slot còn thiếu"
     )
@@ -799,12 +815,21 @@ class ReviewSnapshotProgress(BaseModel):
     ready: bool = Field(False, description="Đã duyệt đủ toàn bộ ma trận câu hỏi")
 
 
+class GenerationFocusSnapshot(BaseModel):
+    snapshot_id: UUID
+    source_position: int = Field(ge=1, le=20)
+    revision: int = Field(ge=0)
+    window_end: int = Field(ge=1, le=20)
+    lease_active: bool
+
+
 class ReviewSnapshotResponse(BaseModel):
     """Snapshot hiện hành của quy trình thẩm định Stage 3 (W4-MVP-03)."""
 
     session_id: UUID = Field(..., description="Mã phiên làm việc")
     session_status: str = Field(..., description="Trạng thái phiên làm việc")
     generation_mode: Literal["ai_generation", "shuffle_only"] | None = None
+    generation_focus: GenerationFocusSnapshot | None = None
     read_only: bool = Field(..., description="Cờ giao diện chỉ đọc")
     confirmation_id: UUID = Field(..., description="Mã xác nhận nguồn")
     job_snapshot_id: UUID = Field(..., description="Mã snapshot công việc sinh")

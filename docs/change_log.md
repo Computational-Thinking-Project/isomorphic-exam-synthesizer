@@ -1,3 +1,168 @@
+## DEC-PR144-CUTOVER-01 — Chuyển hoàn toàn sang kiến trúc Exam Mirror và xử lý Review PR #144 · 05/12/2026
+
+- **Ngữ cảnh:** PR #144 (`feat/enable-all-features-g5-omr`) tích hợp toàn bộ EXT-03 G5/OMR, EXT-04 Bank/Finalize, Grading và Information Architecture mới của Exam Mirror. Review phát hiện lệch cấu hình mặc định giữa backend/frontend/Compose, giới hạn dữ liệu MVP cũ thiếu Bank link, mất chi tiết trên màn xác nhận phê duyệt, copy phạm vi sản phẩm và CTA chuyển cảnh cũ, stepper 4 bước chưa thống nhất, và giới hạn điều kiện mở kiểm duyệt sớm (Lazy Early Review).
+- **Quyết định:**
+  1. **Cutover hoàn toàn:** Không duy trì Dashboard cũ, không tạo feature flag riêng cho Dashboard cũ hoặc fallback về kiến trúc MVP cũ (`F144-01`). `GET /api/sessions/workspace-list` và read model mới là nguồn dữ liệu chuẩn; màn Tổng quan, Đề đang thực hiện, Ngân hàng đề và Chấm bài phải hiển thị lỗi API + nút thử lại, không diễn giải lỗi thành danh sách rỗng.
+  2. **Điều kiện DB & Storage bắt buộc trước deploy:** Phải áp dụng đầy đủ migrations (`030`–`036`, bao gồm `033_lazy_generation_window.sql`, `034_review_during_lazy_generation.sql`, `035_ext03_export_identity.sql`, `036_workspace_read_models.sql`) và sẵn sàng bucket Private Storage `exam-export-bundles` trước khi chạy/triển khai.
+  3. **WAIVED backfill dữ liệu MVP cũ (`F144-03`):** Hệ thống chưa có người dùng thực tế; dữ liệu MVP cũ chỉ phục vụ thử nghiệm nên **không backfill** và **không tự động xóa**. Các lượt cũ thiếu Bank link (`exam_bank_rounds`) fail closed theo contract mới (`409 ERR_EXPORT_SNAPSHOT_INVALID`), không tạo fallback export riêng.
+  4. **Đồng bộ cấu hình triển khai mặc định (`F144-02`, `F144-06`):** Đặt mặc định `True` cho các tính năng mới trong `backend/app/core/config.py` (`Settings`), `.env.example`, `docker-compose.yml`, `docker-compose.dev.yml` và `frontend/Dockerfile` (`LAZY_GENERATION_ENABLED`, `PRIVATE_EXPORT_ENABLED`, `EXT04_REHEARSAL_ENABLED`, `EXT03_CONFIGURED_EXPORT_ENABLED`, `EXT03_OMR_EXPORT_ENABLED`, `VITE_EXT04_FINALIZE_ENABLED`, `VITE_EXT04_BANK_ENABLED`, `VITE_PRIVATE_EXPORT_ENABLED`, `VITE_EXT03_CONFIGURED_EXPORT_ENABLED`, `VITE_EXT03_OMR_EXPORT_ENABLED`, `VITE_PDF_GRADING_PILOT`). Giữ `VITE_EXT03_ANSWER_KEY_API_ENABLED=false` vì route CSV/JSON chưa được triển khai.
+  5. **Giữ Lazy Generation & Lazy Early Review (`F144-10`):** Bất kỳ biến thể nào sinh thành công và được backend snapshot xác nhận đã lưu trong phiên `generating` đều được phép mở kiểm duyệt sớm và duyệt song song; giữ nguyên finalization guard (`reviewed` + `progress.ready === true`).
+  6. **Phạm vi sản phẩm & Information Architecture (`F144-07`, `F144-08`, `F144-09`, `Q1`, `Q2`):** Định hướng hỗ trợ giáo viên tạo mã đề Toán bằng AI với kiểm duyệt do giáo viên kiểm soát; phiên bản MVP hiện tại tập trung Đại số không yêu cầu hình ảnh. Giữ quy trình 4 bước dùng chung `ExamFlowStepper` (`01 Nhập đề gốc`, `02 Cấu hình và sinh đề`, `03 Kiểm duyệt`, `04 Rà soát và phê duyệt`) và thuật ngữ "Tổng quan" thay cho "Thư viện đề".
+- **Phạm vi ảnh hưởng:** `.env.example`, `backend/app/core/config.py`, `docker-compose*.yml`, `frontend/Dockerfile`, `frontend/src/components/ExamFlowStepper.jsx`, `frontend/src/features/{entry,auth,bank,stage1-ingestion,stage2-config,stage3-review,stage3-preview}/*`, `docs/{change_log,setup-docker}.md`, `docs/decisions/exam-mirror-ia-cutover.md`, `docs/tasks/UI_WALKTHROUGH_V2_INTEGRATION.md`.
+
+---
+
+## Information Architecture của Exam Mirror · 05/12/2026
+
+- Tách Tổng quan, Đề đang thực hiện, Ngân hàng đề và Chi tiết bộ đề. Hai tab gần đây nhận tối đa 10 mục sau khi gộp các lượt đã lưu theo bộ đề. Danh sách Chấm bài tìm và phân trang theo lượt trên máy chủ.
+- `GET /api/sessions/workspace-list` nhận `view=recent|drafts|grading|round`. Chi tiết Bank trả thêm `rounds` với số thứ tự, ngày tạo, mã đề và số câu. Migration 036 tạo truy vấn chỉ đọc theo quyền chủ sở hữu, cấp số lượt bền vững và lưu thời điểm sửa tên hoặc tag của Bank Item. Áp dụng migration trước khi phát hành API và giao diện.
+- Chốt thứ tự mặc định của Chấm bài theo trạng thái đã xuất, ngày tạo giảm dần và ID. Tổng quan hiển thị trạng thái đã xuất của một bộ đề khi có ít nhất một lượt đã xuất. Lượt mới tiếp tục được phê duyệt và lưu qua receipt hiện có.
+
+---
+
+## EXT-03 G5 · Định danh gói Export theo I-EXT-05 · 04/12/2026
+
+- Backend nhận body `config` cho `POST /export` và `packaging_key` cho `GET /export`, `download-url`, `/export/files`. Phản hồi trả thêm `packaging_key`, `identity_kind`, `effective_config`. [Contract](api/private-export-contract.md)
+- Ba loại định danh: `legacy_default` giữ khóa W4 với packager version đã lưu của lượt (F113-01), `ext_default` cho lượt EXT không body, `configured` cho mọi request có body.
+- Migration 035 (số đề xuất ở #127, chờ Duy xác nhận) thêm `identity_kind`, `effective_config`, bảng ánh xạ legacy và định nghĩa lại `private_export_ledger_command`. Chỉ áp dụng sau GO.
+- Cờ `EXT03_CONFIGURED_EXPORT_ENABLED` mặc định tắt. Khi tắt, route và service chạy y như trước. `GET /answer-key` chưa có trong đợt này.
+
+---
+
+## AI — Xoay vòng key Gemini theo quota từng key — 04/12/2026
+
+- Gateway dùng key lần lượt thay cho chọn ngẫu nhiên. Mỗi key giới hạn `GEMINI_KEY_RPM` request/phút (mặc định 15) và `GEMINI_KEY_RPD` request/ngày (mặc định 500, reset nửa đêm giờ Pacific), theo free tier của Gemini 3.5 Flash Lite. Lý do: AI Studio ghi nhận đỉnh 18/15 RPM và 501/500 RPD trên một key; 429 trên lượt thử thứ 4 khiến câu tự rơi về câu gốc (`CONFIRMED_SOURCE_FALLBACK`).
+- Hết key trống thì chờ trước khi trừ budget; chờ không kịp hạn job thì trả ngay `API_RATE_LIMIT`. Lỗi 429 dùng `retryDelay` của Gemini nếu có; 429 quota ngày bỏ qua key tới hết ngày. Mã lỗi ra ngoài không đổi, frontend không cần sửa. Giả định mỗi key thuộc một Google Cloud project riêng, vì Gemini tính quota theo project.
+- Chọn key chỉ giữ chỗ; mốc thời gian tính quota phút ghi lúc gửi, sau khi trừ budget và kiểm lại key. Nếu key vừa bị 429 hoặc bị tắt trong lúc chờ budget thì chuyển key mà không trừ budget lần nữa. Nhiều 429 cùng lúc không làm thời gian nghỉ ngắn lại; request đang chờ được đánh thức khi có chỗ trống. Bộ đếm nằm trong process, request dùng cùng key ngoài gateway (CLI, client cũ) không được tính.
+
+---
+
+## EXT-04 Dashboard draft consumer — 03/12/2026
+
+F03 follow-up: rename request/reconciliation state belongs to the account-scoped
+Dashboard and session ID, so hiding/remounting a card cannot permit a second write.
+A successful same-session GET begun after settlement is required to reconcile;
+in-flight or stale reads do not unlock editing. Source sync now includes #133 at
+`dev@7d3c674`; hosted Q05 acceptance and activation remain pending.
+
+Hùng consumes Q-BANK-01 from #133 `804b171` behind the existing default-off Bank
+gate: owner-scoped draft pagination, server-projected management names and sparse
+rename by session ID. F133-01 uses one bounded page correction; uncertain rename
+requires an explicit reread without automatic PATCH replay. Printed title and
+append destination retain their existing meanings. The Paper Atelier integration
+preserves the gate-off MVP flow. No migration, deployment or gate activation.
+See [consumer plan and evidence limits](tasks/EXT04_BANK_PLAN.md).
+
+---
+
+## Lazy generation với lookahead 3 · 02/12/2026
+
+- Endpoint focus có ngân sách riêng 30 request/phút trên mỗi API instance, dùng chung cho các phiên của cùng người dùng. [Contract Generation](api/generation-job-endpoints.md#lazy-generation-and-focus) · [Contract Review snapshot](api/review-snapshot.md#6-lazy-generation)
+- Draft PR #127 bổ sung focus theo thứ tự câu gốc và lease dùng chung giữa các API instance. Lần xác nhận cấu hình ưu tiên câu 1, sau đó lập lịch thêm tối đa ba câu gốc.
+- API focus dùng snapshot và revision để xử lý điều hướng nhiều tab. Review mở từ variant hợp lệ đầu tiên đã lưu và tính readiness trên toàn bộ đề.
+- Migration 033 và 034 dành cho ứng viên rollout. Cờ `LAZY_GENERATION_ENABLED` mặc định tắt. [Kế hoạch và contract](tasks/lazy-generation-lookahead.md#bản-triển-khai-trên-draft)
+
+---
+
+## EXT-04 Preview caller handover — 29/11/2026
+
+Hùng implemented the Preview/Finalize consumer and F-018 receipt recovery on base
+`dev@b19eb0c`. The proposed HTTP caller submits `{preview_revision}`; the provider
+write cutover is still pending at #114 `d70e6ff`. The frontend gate
+`VITE_EXT04_FINALIZE_ENABLED` defaults off and must not be enabled before that
+cutover is verified. This change does not deploy migrations or enable an EXT writer.
+See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
+[Q05 handover request](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7258020750).
+
+---
+## DEC-OMR-001 · API chấm phiếu theo snapshot đã duyệt
+
+Ngày 30/11/2026. Đề xuất đã triển khai trên Draft PR #123, chờ review.
+
+- **Ngữ cảnh.** Kiểm luồng chấm, duyệt và xuất CSV trước khi EXT-03 giao PDF mẫu.
+- **Quyết định.** Thêm GET/POST grading theo session, dùng nguồn đáp án của Export. Gửi JSON phiếu, trả kết quả theo trang và lỗi cần duyệt. Màn nhập JSON dùng trong môi trường phát triển.
+- **Phạm vi.** Backend grading, màn duyệt frontend và cấu trúc dữ liệu thay thế bằng đầu ra nhận diện ở giai đoạn sau. [Hợp đồng và cách thử](api/exam-grading.md)
+
+---
+
+## DEC-OMR-002 · Đọc PDF trên trình duyệt cho pilot #123
+
+Ngày 03/12/2026. Triển khai pilot cục bộ theo M2 của author, chờ review và nghiệm thu vật lý.
+
+- PDF.js 4.10.38 dựng ảnh từng trang. OpenCV.js 4.11.0 đọc geometry `ext03-omr-a4-v2` trong worker trình duyệt. Xem ảnh và hiệu chỉnh tại chỗ. API chấm chỉ nhận JSON theo hợp đồng hiện hành.
+- Pilot được bật trong Vite dev. Bản build chỉ mở màn PDF khi có `VITE_PDF_GRADING_PILOT=true`. Backend chỉ chấm lượt legacy có Bank link hợp lệ trong lúc chờ G3/G5.
+- Áp dụng cho màn chấm và điểm vào từ Export. Theo dõi bằng chứng và điều kiện I-EXT-04 trong M2. [Hợp đồng pilot](api/exam-grading.md#pilot-pdf-theo-mẫu-ext-03-v2) · [M2](tasks/automated-exam-grading.md)
+- Trên dev đã đồng bộ, bộ đọc chỉ warp vùng thanh định hướng khi thử bốn góc quay, sau đó warp toàn trang một lần nếu tìm được đúng một hướng. Đã tạo bộ 24 phiếu in từ renderer đã merge. Phát hành tiếp tục chờ nghiệm thu giấy và snapshot G3/G5. [Checkpoint M2](tasks/automated-exam-grading.md#bàn-giao-bộ-phiếu-in-từ-dev-đã-đồng-bộ)
+
+---
+
+## EXT-04 Preview caller handover — 29/11/2026
+
+Hùng implemented the Preview/Finalize consumer and F-018 receipt recovery on base
+`dev@b19eb0c`. The proposed HTTP caller submits `{preview_revision}`; the provider
+write cutover is still pending at #114 `d70e6ff`. The frontend gate
+`VITE_EXT04_FINALIZE_ENABLED` defaults off and must not be enabled before that
+cutover is verified. This change does not deploy migrations or enable an EXT writer.
+See [scope, checks and limitations](ui/EXT04_PREVIEW_PLAN.md) and the
+[Q05 handover request](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7258020750).
+
+## Q-BANK-01 — Danh sách nháp và đổi tên Dashboard — 02/12/2026
+
+- Dashboard đọc danh sách nháp theo owner qua `GET /api/sessions?bucket=drafts`, lọc trước đếm và phân trang theo `created_at DESC, id DESC`. Tên quản lý lấy theo lượt, mặc định là title.
+- Đổi tên dùng PATCH metadata hiện có và giữ tiêu đề in, metadata và tên bộ nguồn. Bucket nháp dùng cờ EXT-04 hiện có. [Contract API](api/dashboard-drafts-contract.md) · [Quyết định trên #124](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/124#issuecomment-7319223416)
+- F133-01 bổ sung response trang rỗng với tổng chính xác cho bucket nháp khi lượt cuối của trang vừa bị xóa hoặc duyệt. [Contract phân trang](api/dashboard-drafts-contract.md#khi-trang-nháp-vượt-phạm-vi)
+
+---
+
+## EXT-03 — OMR chấm trên web thay TNMaker — 03/12/2026
+
+- Nhóm đổi sang chấm phiếu trực tiếp trên web theo #123. EXT-03 thiết kế phiếu A4 `ext03-omr-a4-v2` (#135; 4 điểm định vị, 1 thanh định hướng, SBD 6 số, mã đề 3 số, tối đa 20 câu) và giao thông số JSON cho bộ đọc; `omr_bubbles` vẫn đóng tới khi có lượt in/tô/scan thật. [M2 EXT-03](tasks/EXT-03.md#9-cập-nhật-0312)
+
+---
+
+## EXT-03 — Contract Export: legacy identity, replay và R09 — 02/12/2026
+
+- Gói của lượt MVP giữ key theo packager version đã ghi lúc migration, không tính lại theo runtime. Thiếu ánh xạ thì fail closed; phục hồi giữ đúng key đó.
+- Request có `config` luôn là identity `configured`. Replay gói mặc định gửi không body; gói có cấu hình gửi lại `effective_config` đã lưu.
+- Nhiều dòng ledger cho cùng một revision: ánh xạ legacy chọn đúng một dòng theo thứ tự cố định; không chọn được thì fail closed. Phục hồi gói cũ dùng key đã lưu; `POST` lại là request mới và chỉ ra cùng key khi input identity không đổi.
+- Tách hành vi W4 hiện tại (placeholder in nguyên văn) với chính sách G2 (#132): placeholder là thiếu lời giải, cần provenance R09, in nhãn `Chưa có lời giải`; nội dung lưu và revision không đổi. Chưa triển khai. [Contract](api/private-export-contract.md#legacy-identity-across-packager-versions-f113-01) · [M2 EXT-03](tasks/EXT-03.md#8-cập-nhật-0212)
+
+---
+## DEC-EXT04-002 — Giới hạn thời lượng ghi qua Settings — 02/12/2026
+
+- **Quyết định F02.** Đầu vào Settings PATCH nhận số nguyên từ `1` đến `9007199254740991` hoặc `null`. Trường vắng giữ giá trị cũ.
+- **Tương thích.** GET và response PATCH giữ được thời lượng legacy vượt trần. Phạm vi thay đổi giới hạn ở validation của API Settings. [Contract API](api/exam-settings-contract.md) · [Quyết định trên #119](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/119#discussion_r4758130311)
+## PR128 CI frontend và SVG runtime LF - 02/12/2026
+
+- Căn cứ: feedback Duy F128-03 và Bội Anh F128-01 trên PR #128. Job frontend trước đây chỉ build, dù tên có Lint; kết quả xanh không xác minh frontend tests.
+- Bổ sung lint và full frontend suite trên Linux; thêm job Windows Node 22 kiểm byte/hash runtime assets với `core.autocrlf=true`. Rule LF chỉ áp cho SVG runtime dưới `frontend/src/assets/exam-mirror/`; không nới integrity assertions hoặc đổi manifest.
+- Đây là thay đổi cấu hình CI trên nhánh PR, chưa có kết quả Actions cho bản bổ sung trước khi push. Không thay điều kiện approval/merge hoặc quy trình review chung.
+
+## UI v2 S02 Library và motion S01→S02 - 30/11/2026
+
+- Source commit local `fba0260`/`a992604`, fixture `a3d6da9` trên `feat/integrate-ui-walkthrough-v2-stage1`, kiểm từ base `e1f2534`: đưa protected `/dashboard` vào shared Paper Atelier shell, bố cục5/7, folio/menu/account và palette modal. Giữ create/clone/open/detail destination/account guards thật; Statistics/Settings/Help nằm trong drawer.
+- Client dùng query `status` exact đã có trên server. Search có nhãn rõ chỉ tìm trong trang; count/paging theo server, reset All/page1/search sau create/clone/recovery. Không thêm backend hoặc đổi contract mutation/Auth policy.
+- S01→S02 dùng33RGBApose/1100ms, placement/reveal theo epoch và ticket presentation một lần qua OAuth; chỉ verified profile mới redirect. Lazy runtime assets35file9.112.856byte, decode3đồng thời và cleanup/fallback; direct/F5/POP/keyboard/reduced static. Không thêm dependency,93pose hoặc thay source/PREVIEW prototype.
+- [Evidence](tasks/evidence/ui-v2-s02-20261130/README.md):687tests/lint/build1996modules và35asset output hash đạt; native product list/filter/form-cancel và fixture playback/desktop có phạm vi rõ. Live Google/new mutations, Docker, native zoom200/reduced/hidden/full focus/performance và user/Designer acceptance còn pending. Đã commit local theo user, chưa push/merge hoặc GitHub approval.
+
+## UI v2 entry và S01 hiện đáy artwork - 30/11/2026
+
+- `383b941` đưa Paper Atelier S00 vào exact `/`, nối S01 thật ở `/login` qua public shell giữ chung paper/logo. Giữ bootstrap, Google OAuth callback, profile/retry/sign-out và protected routes; verified user vào Dashboard, guest CTA tới Login, Help dùng route hiện có.
+- `b78773d` đồng bộ fit artwork S01 với prototype: chừa32px dưới copy và24px trên đáy host, giảm scale trên desktop thấp để hiện đáy khối giấy và bóng; PREVIEW sinh lại từ source. Không thêm dependency hoặc đổi Auth/backend/asset bytes.
+- [Packet checks và giới hạn](tasks/evidence/ui-v2-s01-bottom-20261130/README.md):660product tests/lint/build,64prototype tests/build/verify142assets đạt; native product3desktop đã kiểm. Native prototype/zoom/live Auth và finding crop nguồn S01-EDGE-01 còn mở; chưa Designer/user acceptance hoặc GitHub approval.
+- [Plan tích hợp](tasks/UI_WALKTHROUGH_V2_INTEGRATION.md) giữ snapshot nhánh, phạm vi và roadmap. Prototype scripts/reviews/plans tiếp tục ignored/local theo quyết định trước; clean-clone tooling chưa được giải quyết trong đợt này. Chỉ commit local, chưa push/merge.
+## DEC-REPORT-001 · Sync the Overleaf report with `docs/report/` (proposed, 02/12/2026)
+
+- **Proposed by:** Tâm (AI-WFox). **Status:** proposed for review; the workflows run only after `OVERLEAF_GIT_TOKEN` is added as a repository secret.
+- **Context.** The course report is written in the Overleaf project "Computational Thinking Project". Overleaf's GitHub Sync would push the whole code base to Overleaf and push directly to `dev`, which the `protect-branch` ruleset (PR + 1 approval) blocks. The team still wants the report versioned next to the code.
+- **Decision.** The report lives in `docs/report/`, with the last imported Overleaf commit in `docs/report-overleaf-base.txt`. Two GitHub Actions workflows use Overleaf's Git integration with a token stored only in the `OVERLEAF_GIT_TOKEN` secret:
+  - `overleaf-pull.yml` (hourly and on demand) copies Overleaf into `docs/report/` and opens or updates the PR `chore/overleaf-report-import` into `dev`. Because PRs opened with `GITHUB_TOKEN` do not trigger `pull_request` workflows, it starts `ci.yml` (now also `workflow_dispatch`) and `docker-ci.yml` on that branch. Nothing is merged automatically.
+  - `overleaf-push.yml` runs when a change to `docs/report/**` lands on `dev`. It applies the repo version on top of the recorded Overleaf base and merges it into Overleaf `master`, so Overleaf edits made in the meantime are kept. On a conflict it fails without pushing; run the import, resolve in its PR, then merge. When content already matches, it pushes nothing, so the two workflows do not loop.
+- **Rules kept.** Every report change still reaches `dev` through a reviewed PR with CI. Only `docs/report/` is sent to Overleaf. The import PR replaces `docs/report/` with the Overleaf version, so edit the report either in Overleaf or through a repo PR, and merge one sync PR at a time.
+- **Impact.** `.github/workflows/overleaf-pull.yml`, `.github/workflows/overleaf-push.yml`, `.github/workflows/ci.yml` (adds `workflow_dispatch`), `scripts/overleaf/clone.sh`, `docs/report/`. Optional repo variable `OVERLEAF_PROJECT_ID` overrides the default project id.
+
+---
+
 ## DEC-PDF-INGESTION-001 · Nhập PDF qua Gemini Flash-Lite
 
 Ngày 29/11/2026. PR #121. API và migration ở trạng thái đề xuất cho review, chưa rollout.
@@ -1322,3 +1487,35 @@ giới hạn. Các chữ ký RPC và semantics hiện hành ở [contract08](api
 ## 24/11/2026 — Proposed generation batching và xuất file riêng
 
 Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của một câu vào một request, xử lý theo câu nguồn/mã đề. UI chọn PDF/LaTeX/Markdown, thêm API tải file riêng từ artifact private hiện có. Gate xác thực, approval và checksum tiếp tục dùng logic hiện hành. Xem [plan và giới hạn](tasks/DAT-question-batch-formats.md). Chờ review và kiểm tích hợp live.
+## DEC-UIV2-LOCAL — Prototype walkthrough chỉ lưu local — 03/12/2026
+
+- **Quyết định của owner:** ngừng tracking `docs/ui-walkthrough_v2/`, giữ toàn bộ
+  source/media/helpers/PREVIEW local; bỏ các rule walkthrough trong `.gitignore`
+  chung, dùng `.git/info/exclude` riêng tại clone owner.
+- **Triển khai cleanup:** gỡ file khỏi index bằng `--cached`; source trên đĩa được
+  phục hồi từ backup đã đối chiếu hash. Snapshot `8b99578` được lưu cả Git bundle.
+  Nhánh integration mang commit cleanup, còn đưa vào `dev` chờ review/merge theo quy trình.
+- **Ảnh hưởng:** README không dẫn tới PREVIEW vắng mặt trong checkout. Product
+  tiếp tục dùng assets/source riêng trong frontend; provenance trong manifest giữ
+  nguyên. Tích hợp mẫu bằng snapshot local có hash, không merge branch prototype.
+  Không đổi API/backend/dependency, không xóa lịch sử hoặc dữ liệu local.
+
+---
+
+## DEC-EXT03-G5-INTEGRATION — Thống nhất kiến trúc Export G5, tách tài liệu PDF và OMR pilot — 04/12/2026
+
+- **Ngữ cảnh:** PR #143 (`feat/ext-03-g5-export-routes`) triển khai nền tảng identity I-EXT-05, ledger RPC 035 và API; PR #144 (`feat/enable-all-features-g5-omr`) triển khai tách tài liệu PDF (`exam_<mã>.pdf`, `answer_key.pdf`, `solutions.pdf`), phiếu OMR `omr_sheet.pdf` và mở khóa UI.
+- **Quyết định:**
+  1. Lấy PR #143 làm chuẩn cho `export_identity.py`, `private_repository.py`, `private_models.py`, `private_service.py`, `private_runtime.py`, `private_export.py` và migration `035_ext03_export_identity.sql`; loại bỏ cơ chế hash identity tự phát của PR #144.
+  2. Giữ `PACKAGER_VERSION = "w4-export-v2"` cho `legacy_default` và `ext_default` (layout W4 gộp); dùng `CONFIGURED_PACKAGER_VERSION = "ext03-configured-v2"` và domain tag `i-ext-05/configured/v2` (manifest `"format": "ext03-configured-v2"`) cho gói `configured` tách tài liệu PDF từ PR #144.
+  3. Mở rộng `ExportConfig` thêm `documents` (`exam`, `answer_key`, `solutions`), từ chối cấu hình non-PDF mang tùy chọn PDF không mặc định (`422 ERR_EXPORT_CONFIG_INVALID`), và giữ gate I-EXT-04 OMR qua `EXT03_OMR_EXPORT_ENABLED` kèm kiểm mã đề 3 chữ số (`^\d{3}$`).
+  4. Sửa `_identity_fields()` trả `effective_config: null` cho `legacy_default` và sửa RPC `035` phân biệt lượt chưa từng Export với lượt lịch sử mơ hồ (`409 ERR_EXPORT_SNAPSHOT_INVALID`).
+  5. Đồng bộ frontend `exportController.js` / `SessionExportPage.jsx` gửi explicit `config` cho luồng Export mới khi `VITE_EXT03_CONFIGURED_EXPORT_ENABLED=true`, giữ khóa riêng `GET /answer-key` CSV/JSON (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`) vì backend chưa triển khai route này.
+- **Phạm vi ảnh hưởng:** `backend/app/services/exporter/*`, `backend/app/api/routes/private_export.py`, `backend/app/core/config.py`, `backend/migrations/035_ext03_export_identity.sql`, `frontend/src/features/export/*`, `.env.example`, `docker-compose*.yml`, `frontend/Dockerfile`, tài liệu contract/task.
+
+## 05/12/2026 — Early Review, Resume và kiểm Grading EXT-04 trên PR #144
+
+- Stage 2 cho phép mở Review thủ công trong lúc sinh lazy sau khi snapshot xác nhận đã lưu biến thể của câu nguồn đầu tiên. Điều hướng kiểm tài khoản, phiên và lượt sinh. Luồng S05 tự chuyển sau khi sinh hoàn tất tiếp tục dùng điều kiện hiện hành.
+- Stage 3 khôi phục vị trí câu từ backend kể cả khi storage trình duyệt lỗi hoặc khi mở lại phiên trước lúc phiên trung gian tải xong. Dashboard tiếp tục mở phiên đang sinh ở Stage 2.
+- Test HTTP của Grading chạy qua bộ đọc snapshot chung cho hai lượt EXT với cùng mã nội bộ, mã công khai khác nhau và đáp án theo thứ tự in. Các ca kiểm gồm mã sai lượt, revision cũ, sai owner, lượt chưa duyệt và thiếu snapshot.
+- Nghiệm thu chuỗi trình duyệt có xác thực và in/tô/scan vật lý vẫn cần bằng chứng riêng. Xem [contract Grading](api/exam-grading.md) để bật pilot PDF.

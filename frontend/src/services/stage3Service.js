@@ -244,6 +244,7 @@ export function adaptReviewSnapshot(raw, detail = null) {
     session_status: sessionStatus,
     read_only: Boolean(raw.read_only),
     generation_mode: raw.generation_mode ?? null,
+    generation_focus: raw.generation_focus ?? null,
     confirmation_id: raw.confirmation_id || null,
     job_snapshot_id: raw.job_snapshot_id || null,
     confirmed_source_hash: raw.confirmed_source_hash || null,

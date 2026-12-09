@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-control-border bg-surface px-3.5 py-2.5 text-sm text-strong placeholder-muted focus:border-highlight focus:outline-none focus:ring-2 focus:ring-highlight/20 disabled:opacity-50';
+const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-sm text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 disabled:opacity-50';
 
 // Both creation entry points keep the same fields and API metadata.
 export default function SessionMetadataFields({ metadata, onChange, disabled = false, titleRef }) {
@@ -10,8 +10,8 @@ export default function SessionMetadataFields({ metadata, onChange, disabled = f
     <fieldset disabled={disabled} className="min-w-0 space-y-5">
       <legend className="sr-only">Thông tin bộ đề</legend>
       <div>
-        <label htmlFor={`${id}-title`} className="block text-sm font-semibold text-strong">
-          Tên bộ đề <span className="text-danger" aria-hidden="true">*</span>
+        <label htmlFor={`${id}-title`} className="block text-sm font-semibold text-[#1d1813]">
+          Tên bộ đề <span className="text-[#a32b32]" aria-hidden="true">*</span>
         </label>
         <input
           ref={titleRef}
@@ -27,13 +27,13 @@ export default function SessionMetadataFields({ metadata, onChange, disabled = f
       </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
-          <p className="text-sm font-semibold text-strong">Môn học</p>
-          <p className="mt-2 flex min-h-11 items-center rounded-xl bg-rail px-3.5 py-2.5 text-sm text-strong">
+          <p className="text-sm font-semibold text-[#1d1813]">Môn học</p>
+          <p className="mt-2 flex min-h-11 items-center rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#efe8d9]/65 px-3.5 py-2.5 text-sm text-[#1d1813]">
             Toán học
           </p>
         </div>
         <div>
-          <label htmlFor={`${id}-grade`} className="block text-sm font-semibold text-strong">Khối lớp</label>
+          <label htmlFor={`${id}-grade`} className="block text-sm font-semibold text-[#1d1813]">Khối lớp</label>
           <select
             id={`${id}-grade`}
             required

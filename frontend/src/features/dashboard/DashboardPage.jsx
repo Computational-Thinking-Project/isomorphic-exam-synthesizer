@@ -1,206 +1,197 @@
-import { useEffect, useState } from 'react';
-import {
-  AlertCircle,
-  FilePlus2,
-  Plus,
-  RefreshCw,
-} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertCircle, Filter, FolderOpen, Plus, Search } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import DashboardSessionCard from './DashboardSessionCard.jsx';
+import { SkeletonBlock, SkeletonRegion } from '../../components/AtelierSkeleton.jsx';
 
-export default function DashboardPage({
-  loadSessions,
-  onCreate,
-  onOpen,
-  onClone,
-  openingSessionId = null,
-}) {
+const DASHBOARD_SKELETON_WIDTHS = ['62%', '74%', '54%', '68%'];
+
+function DashboardListSkeleton() {
+  return (
+    <SkeletonRegion label="Đang tải danh sách đề…" className="library-skeleton-list">
+      {DASHBOARD_SKELETON_WIDTHS.map((titleWidth, index) => (
+        <div key={index} className="library-skeleton-card">
+          <div className="library-skeleton-row">
+            <SkeletonBlock width={titleWidth} height={18} radius={7} />
+            <SkeletonBlock width={88} height={24} radius={999} />
+          </div>
+          <div className="library-skeleton-row">
+            <SkeletonBlock width="42%" height={13} radius={6} />
+            <SkeletonBlock width={64} height={24} radius={8} />
+          </div>
+        </div>
+      ))}
+    </SkeletonRegion>
+  );
+}
+
+const STAGE_FILTER_OPTIONS = [
+  { value: '', label: 'Tất cả' },
+  { value: 'source', label: 'Nhập đề gốc' },
+  { value: 'generation', label: 'Cấu hình và sinh đề' },
+  { value: 'review', label: 'Kiểm duyệt' },
+  { value: 'finalize', label: 'Rà soát và phê duyệt' },
+  { value: 'completed', label: 'Đã hoàn thành' },
+];
+
+export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, openingSessionId = null,
+  isCreating = false, total = null, pagination, children, arrival,
+  allowRename = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore }) {
+  const location = useLocation();
   const [requestKey, setRequestKey] = useState(0);
-  const [{ status, items, error }, setState] = useState({
-    status: 'loading',
-    items: [],
-    error: '',
-  });
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [searchInput, setSearchInput] = useState(query);
+  const debounceTimer = useRef(null);
+  const onQueryChangeRef = useRef(onQueryChange);
+  onQueryChangeRef.current = onQueryChange;
+  const [{ status, items, error }, setState] = useState({ status: 'loading', items: [], error: '' });
+
+  function cancelPendingSearch() {
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current);
+      debounceTimer.current = null;
+    }
+  }
+
+  useEffect(() => {
+    cancelPendingSearch();
+    setSearchInput(query);
+  }, [location.key, location.search, query]);
+
+  useEffect(() => {
+    cancelPendingSearch();
+    if (searchInput === query) return undefined;
+    debounceTimer.current = setTimeout(() => {
+      debounceTimer.current = null;
+      onQueryChangeRef.current?.(searchInput);
+    }, 300);
+    return cancelPendingSearch;
+  }, [searchInput, query]);
+
+  useEffect(() => {
+    if (!filterOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setFilterOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [filterOpen]);
 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-
     setState({ status: 'loading', items: [], error: '' });
-
     async function load() {
       try {
-        const sessions = await loadSessions({
-          signal: controller.signal,
-        });
-
-        if (!Array.isArray(sessions)) {
-          throw new Error('Dữ liệu danh sách chưa hợp lệ.');
-        }
-
-        if (active) {
-          setState({
-            status: 'success',
-            items: sessions,
-            error: '',
-          });
-        }
+        const sessions = await loadSessions({ signal: controller.signal });
+        if (!Array.isArray(sessions)) throw new Error('Dữ liệu danh sách chưa hợp lệ.');
+        if (active) setState({ status: 'success', items: sessions, error: '' });
       } catch (cause) {
-        if (active) {
-          setState({
-            status: 'error',
-            items: [],
-            error:
-              cause instanceof Error && cause.message
-                ? cause.message
-                : 'Không tải được danh sách đề. Vui lòng thử lại.',
-          });
-        }
+        if (active) setState({ status: 'error', items: [], error: cause instanceof Error && cause.message
+          ? cause.message : 'Không tải được danh sách đề. Vui lòng thử lại.' });
       }
     }
-
-    load();
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    void load();
+    return () => { active = false; controller.abort(); };
   }, [loadSessions, requestKey]);
 
+  const search = query.trim();
+  const emptyTitle = search || statusFilter ? 'Không có kết quả phù hợp' : 'Chưa có bộ đề nào';
+
   return (
-    <main className="mx-auto max-w-[1160px] px-4 sm:px-8 py-6 sm:py-8">
-      {/* Page Heading Banner matching docs/ui-walkthrough/PREVIEW.html */}
-      <section
-        aria-labelledby="library-heading"
-        className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-surface p-6 sm:p-8 shadow-paper"
-      >
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="max-w-xl">
-            <h1
-              id="library-heading"
-              className="text-3xl sm:text-4xl font-extrabold tracking-tight text-strong"
-            >
-              Thư viện đề
-            </h1>
-
-            <p className="mt-2 text-sm text-muted leading-relaxed">
-              Quản lý đề gốc, tiếp tục biên soạn và xem lại các bộ đề đã hoàn thành.
-            </p>
-
-            {items && items.length > 0 && (
-              <button
-                type="button"
-                disabled={!onCreate}
-                onClick={onCreate}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-highlight px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#253b57] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Tạo bộ đề mới</span>
-              </button>
-            )}
+    <section className="atelier-library" aria-labelledby="library-heading">
+      <div className="library-layout">
+        <div className="library-column" data-library-column>
+          <div className="library-controls" data-library-controls>
+            <h1 id="library-heading" tabIndex={-1}>Tổng quan</h1>
+            <button type="button" className="library-primary library-create" data-entry-cta="" disabled={!onCreate || isCreating} onClick={onCreate}>
+              <Plus size={18} aria-hidden="true" /><span>Tạo bộ đề mới</span>
+            </button>
           </div>
-
-          {/* Decorative artwork from PREVIEW.html */}
-          <div className="hidden md:flex shrink-0 items-center justify-center">
-            <img
-              src="/library-artwork.webp"
-              alt=""
-              className="w-[200px] lg:w-[240px] h-auto object-contain select-none pointer-events-none drop-shadow-sm"
-              draggable={false}
-            />
-          </div>
+          <div className="library-paper-anchor" aria-hidden="true" />
         </div>
-      </section>
-
-      {/* Main Library Panel matching PREVIEW.html */}
-      <section
-        aria-label="Danh sách phiên đề"
-        aria-busy={status === 'loading'}
-        className="rounded-xl border border-line bg-surface overflow-hidden shadow-soft"
-      >
-        {/* Loading State */}
-        {status === 'loading' && (
-          <div className="p-8 sm:p-12 text-center">
-            <p role="status" className="text-sm text-muted animate-pulse">
-              Đang tải danh sách đề…
-            </p>
-          </div>
-        )}
-
-        {/* Error State */}
-        {status === 'error' && (
-          <div
-            role="alert"
-            className="p-8 text-center bg-danger-soft text-danger"
-          >
-            <AlertCircle className="mx-auto h-10 w-10 text-danger" aria-hidden="true" />
-            <h2 className="mt-3 text-lg font-bold text-danger">Không tải được danh sách đề</h2>
-            <p className="mt-1 text-sm text-danger/90">{error}</p>
+        <div className="library-list" data-library-list>
+          <h2 className="library-section-title">Danh sách bộ đề</h2>
+          <div className="library-toolbar">
+            <label className="library-search">
+              <Search size={17} aria-hidden="true" />
+              <input type="search" maxLength={255} aria-label="Tìm bộ đề" placeholder="Tìm theo tên bộ đề…"
+                value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
+            </label>
             <button
               type="button"
-              onClick={() => setRequestKey((val) => val + 1)}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-danger px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-danger/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+              className={`library-filter-toggle${filterOpen ? ' is-open' : ''}${statusFilter ? ' has-filter' : ''}`}
+              data-filter-toggle=""
+              aria-label="Lọc theo trạng thái"
+              aria-expanded={filterOpen}
+              aria-controls="library-stage-tags"
+              title="Lọc theo trạng thái"
+              onClick={() => setFilterOpen((open) => !open)}
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Thử lại
+              <span className="library-filter-toggle-icon" aria-hidden="true">
+                <Filter size={18} strokeWidth={1.75} />
+              </span>
+              {statusFilter && <span className="library-filter-dot" data-filter-dot="" aria-hidden="true" />}
             </button>
           </div>
-        )}
-
-        {/* Empty State */}
-        {status === 'success' && items.length === 0 && (
           <div
-            role="status"
-            className="flex flex-col items-center justify-center p-6 py-12 sm:p-12 text-center"
+            id="library-stage-tags"
+            className={`library-filter-drawer${filterOpen ? ' is-open' : ''}`}
+            data-filter-drawer=""
+            aria-hidden={!filterOpen}
           >
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-support-bg text-highlight border border-support-line">
-              <FilePlus2 className="h-7 w-7" aria-hidden="true" />
+            <div className="library-filter-drawer-inner">
+              <div className="library-stage-tags" role="group" aria-label="Lọc theo trạng thái">
+                {STAGE_FILTER_OPTIONS.map((option, index) => {
+                  const active = statusFilter === option.value;
+                  return (
+                    <button
+                      key={option.value || 'all'}
+                      type="button"
+                      className={`library-stage-tag${active ? ' is-active' : ''}`}
+                      data-stage-tag={option.value}
+                      aria-pressed={active}
+                      tabIndex={filterOpen ? 0 : -1}
+                      style={{ '--tag-index': index }}
+                      onClick={() => onStatusChange?.(option.value)}
+                    >
+                      <span className="library-stage-tag-label">{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <h2 className="mt-4 text-lg font-bold text-strong">
-              Bạn chưa có phiên đề thi nào
-            </h2>
-            <p className="mt-1 max-w-sm text-sm text-muted leading-relaxed">
-              Tạo bộ đề đầu tiên, thêm đề gốc và bắt đầu biên soạn các mã đề.
-            </p>
-            <button
-              type="button"
-              onClick={onCreate}
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-highlight px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#253b57] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Tạo bộ đề ngay
-            </button>
           </div>
-        )}
-
-        {/* Table Header Row (Hidden on mobile, visible on desktop matching PREVIEW.html) */}
-        {status === 'success' && items.length > 0 && (
-          <div>
-            <div
-              className="hidden lg:grid lg:grid-cols-[minmax(240px,1fr)_140px_110px_220px] gap-4 px-6 py-3 bg-support-bg text-support-text text-xs font-semibold uppercase tracking-wider border-b border-line"
-              aria-hidden="true"
-            >
-              <span>Tên bộ đề</span>
-              <span>Trạng thái</span>
-              <span>Ngày tạo</span>
-              <span className="text-right">Thao tác</span>
-            </div>
-
-            {/* Session List Rows */}
-            <ul className="divide-y divide-line" aria-label="Danh sách bộ đề">
-              {items.map((session) => (
-                <li key={session.id}>
-                  <DashboardSessionCard
-                    session={session}
-                    onOpen={onOpen}
-                    onClone={onClone}
-                    openingSessionId={openingSessionId}
-                  />
-                </li>
-              ))}
-            </ul>
+          <p className="library-count" role="status">{status === 'loading' ? 'Đang tải danh sách đề…'
+            : status === 'error' ? 'Chưa tải được danh sách'
+              : `${total ?? items.length} bộ đề`}</p>
+          {children}
+          <div className="library-results" aria-label="Danh sách lượt tạo đề" aria-busy={status === 'loading'}>
+            {status === 'loading' && <DashboardListSkeleton />}
+            {status === 'error' && <div className="library-state" role="alert">
+              <AlertCircle size={28} aria-hidden="true" /><h2>Không tải được danh sách đề</h2><p>{error}</p>
+              <button type="button" className="library-secondary" onClick={() => setRequestKey((key) => key + 1)}>Thử lại</button>
+            </div>}
+            {status === 'success' && items.length === 0 && <div className="library-state" role="status">
+              <FolderOpen size={32} aria-hidden="true" /><h2>{emptyTitle}</h2>
+              {search && <button type="button" className="library-secondary" onClick={() => onQueryChange?.('')}>Xóa tìm kiếm</button>}
+            </div>}
+            {status === 'success' && items.length > 0 && <ul className="library-folios" aria-label="Danh sách bộ đề"
+              style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>
+              {items.map((session) => <li key={session.id}><DashboardSessionCard session={session}
+                onOpen={onOpen ? (selected, event) => {
+                  cancelPendingSearch();
+                  setSearchInput(query);
+                  return onOpen(selected, event);
+                } : undefined}
+                onClone={onClone} onDelete={onDelete} deleting={deletingSessionId === session.id}
+                openingSessionId={openingSessionId} onRefresh={onRefresh}
+                renameController={allowRename ? renameStore?.entry(session.id) : undefined} /></li>)}
+            </ul>}
           </div>
-        )}
-      </section>
-    </main>
+          {pagination}
+        </div>
+      </div>
+    </section>
   );
 }

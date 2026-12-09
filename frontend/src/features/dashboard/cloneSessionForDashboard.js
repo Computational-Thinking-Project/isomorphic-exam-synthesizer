@@ -12,9 +12,9 @@ const httpMessages = new Map([
 ]);
 
 // Chỉ chuyển thông báo cho UI; token/401 và chống kết quả cũ thuộc API client chung.
-export async function cloneSessionForDashboard(sessionId, title) {
+export async function cloneSessionForDashboard(sessionId, title, options) {
   try {
-    return await cloneSession(sessionId, title);
+    return await cloneSession(sessionId, title, options);
   } catch (cause) {
     if (axios.isCancel(cause)) throw cause;
 

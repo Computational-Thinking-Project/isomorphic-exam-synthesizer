@@ -1,0 +1,88 @@
+import { Link, useOutletContext } from 'react-router-dom';
+import { Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
+import EntryStory from '../entry/EntryStory.jsx';
+import { ENTRY_CTA_COPY } from '../entry/entryCtaCopy.js';
+import GoogleMark from './GoogleMark.jsx';
+import '../../styles/login.css';
+
+export default function LoginView({ status, profileState, sessionNotice, notice, noticeIsError, isSubmitting,
+  isSigningOut, signOutError, isButtonDisabled, onGoogle, onSignOut }) {
+  const entry = useOutletContext();
+  const noticeTone = noticeIsError
+    ? 'error'
+    : isSubmitting || isSigningOut || status === 'checking' || profileState?.isLoading
+      ? 'loading'
+      : 'info';
+
+  return (
+    <div className="entry-login-view">
+      <div className="entry-login-layout">
+        <div className="login-story-column">
+          <EntryStory mode="login" />
+          <div data-login-paper-anchor="" className="login-paper-anchor" aria-hidden="true" />
+        </div>
+        <div className="login-card-column">
+          <div className="login-card-stack">
+            <div className="login-card-sheet login-card-sheet--back" aria-hidden="true" />
+            <div className="login-card-sheet login-card-sheet--front" aria-hidden="true" />
+            <section className="login-card" aria-labelledby="login-title">
+              <div className="login-card-intro">
+                <h2 id="login-title" tabIndex={-1}>Đăng nhập</h2>
+                <p>Dùng tài khoản Google để quản lý thư viện đề gốc và lưu tiến độ sinh mã đề.</p>
+              </div>
+              <button type="button" data-entry-cta="" className="entry-cta login-google"
+                disabled={isButtonDisabled} onClick={onGoogle}
+                onFocus={() => entry?.finishCtaBridge?.()} onPointerDown={() => entry?.finishCtaBridge?.()}>
+                <span className="login-google-mark">{isSubmitting
+                  ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <GoogleMark />}</span>
+                <span>{isSubmitting ? 'Đang chuyển đến Google…' : ENTRY_CTA_COPY.loginWithGoogle}</span>
+              </button>
+              <div className="login-card-help"><span>Chưa muốn đăng nhập?</span><Link to="/help">Trung tâm trợ giúp</Link></div>
+              {(status === 'profile_pending' || status === 'reauth_required') && (
+                <button type="button" className="login-secondary" onClick={onSignOut} disabled={isSigningOut || isSubmitting}>
+                  <LogOut size={15} aria-hidden="true" />{isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất tài khoản hiện tại'}
+                </button>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
+      <AtelierToastStack>
+        {(sessionNotice || notice) && (
+          <AtelierToast
+            tone={noticeTone}
+            role={noticeIsError ? 'alert' : 'status'}
+            ariaLive={noticeIsError ? 'assertive' : 'polite'}
+          >
+            <p>{sessionNotice || notice}</p>
+          </AtelierToast>
+        )}
+        {profileState?.error && (
+          <AtelierToast
+            tone="error"
+            role="alert"
+            actions={profileState.retry ? (
+              <button
+                type="button"
+                className="atelier-toast-action"
+                onClick={profileState.retry}
+                disabled={isSubmitting || isSigningOut}
+              >
+                <RefreshCw size={13} aria-hidden="true" />
+                <span>Thử lại tải hồ sơ</span>
+              </button>
+            ) : null}
+          >
+            <p>{profileState.error}</p>
+          </AtelierToast>
+        )}
+        {signOutError && (
+          <AtelierToast tone="error" role="alert">
+            <p>{signOutError}</p>
+          </AtelierToast>
+        )}
+      </AtelierToastStack>
+    </div>
+  );
+}

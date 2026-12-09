@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -9,15 +10,7 @@ from app.services.review.repository import ReviewRepository
 
 
 def immediate(coroutine):
-    """Exercise synchronous PostgREST boundaries, without an event loop or sockets."""
-    try:
-        coroutine.send(None)
-    except StopIteration as result:
-        return result.value
-    else:
-        raise AssertionError("This unit boundary unexpectedly suspended")
-    finally:
-        coroutine.close()
+    return asyncio.run(coroutine)
 
 
 def receipt(sid, qid, op):

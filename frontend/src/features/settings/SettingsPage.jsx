@@ -1,22 +1,52 @@
-import { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import BrandLogo from '../../components/BrandLogo.jsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Building2,
+  Calendar,
+  Check,
+  FileCode2,
+  FileText,
+  FileType2,
+  Layers,
+  Pencil,
+  SlidersHorizontal,
+  User,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { useAuthStore } from '../auth/authStore.js';
+import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
 import UserAvatar from '../auth/UserAvatar.jsx';
+import ExamMetadataForm from './ExamMetadataForm.jsx';
+import ProfileSectionSidebar from './ProfileSectionSidebar.jsx';
+import { examSettingsClient } from '../../services/examSettingsService.js';
 import {
   readDefaultNumVersions,
   SYSTEM_DEFAULT_NUM_VERSIONS,
   writeDefaultNumVersions,
 } from './defaultVersionsPreference.js';
+import {
+  readDefaultOutputFormat,
+  SUPPORTED_OUTPUT_FORMATS,
+  SYSTEM_DEFAULT_OUTPUT_FORMAT,
+  writeDefaultOutputFormat,
+} from './defaultOutputFormatPreference.js';
 
 const MISSING = 'Chưa có thông tin';
+const DISPLAY_NAME_PREFIX = 'exam-mirror.profile.display-name.v1:';
+const SIDEBAR_OPEN_PREFIX = 'exam-mirror.profile.sidebar-open.v1:';
+
 const joinDateFormat = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
+
+const FORMAT_ICONS = {
+  pdf: FileText,
+  tex: FileCode2,
+  md: FileType2,
+};
 
 function profileValue(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -27,171 +57,745 @@ function formatJoinDate(value) {
   return Number.isFinite(time) ? joinDateFormat.format(time) : MISSING;
 }
 
-function googleAvatarUrl(profileId, authUser) {
-  if (authUser?.id !== profileId) return '';
-  const { avatar_url: avatar, picture } = authUser.user_metadata ?? {};
+function readLocalDisplayName(userId) {
+  if (!userId) return '';
+  try {
+    return profileValue(window.localStorage.getItem(DISPLAY_NAME_PREFIX + userId));
+  } catch {
+    return '';
+  }
+}
 
-  for (const candidate of [avatar, picture]) {
-    if (typeof candidate !== 'string' || !candidate.trim()) continue;
-    try {
-      const url = new URL(candidate);
-      if (
-        url.protocol === 'https:' &&
-        /^(?:lh[0-9]+\.)?googleusercontent\.com$/.test(url.hostname) &&
-        !url.username && !url.password && !url.port
-      ) {
-        return url.href;
+function writeLocalDisplayName(userId, nextName) {
+  if (!userId) return false;
+  try {
+    window.localStorage.setItem(DISPLAY_NAME_PREFIX + userId, nextName);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readSidebarOpen(userId) {
+  if (!userId) return true;
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_OPEN_PREFIX + userId);
+    return raw === '0' ? false : true;
+  } catch {
+    return true;
+  }
+}
+
+function writeSidebarOpen(userId, open) {
+  if (!userId) return;
+  try {
+    window.localStorage.setItem(SIDEBAR_OPEN_PREFIX + userId, open ? '1' : '0');
+  } catch {
+    // Ignore storage denial for optional layout preference.
+  }
+}
+
+function getSheetStyle(index, count) {
+  const offset = index - (count - 1) / 2;
+  return {
+    '--base-x': `${offset * 3.5}px`,
+    '--base-rot': `${offset * 4}deg`,
+    '--fan-x': `${offset * 7.5}px`,
+    '--fan-rot': `${offset * 9}deg`,
+    zIndex: index + 1,
+  };
+}
+
+function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) {
+  const [savedName, setSavedName] = useState(
+    () => readLocalDisplayName(profile.id) || profileValue(profile.name),
+  );
+  const [editingTarget, setEditingTarget] = useState(null);
+  const [nameDraft, setNameDraft] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [nameNotice, setNameNotice] = useState('');
+
+  const [savedLocalPrefs, setSavedLocalPrefs] = useState(() => ({
+    outputFormat: readDefaultOutputFormat(profile.id) ?? SYSTEM_DEFAULT_OUTPUT_FORMAT,
+    numVersions: readDefaultNumVersions(profile.id) ?? SYSTEM_DEFAULT_NUM_VERSIONS,
+  }));
+  const [draftLocalPrefs, setDraftLocalPrefs] = useState(savedLocalPrefs);
+  const [localFeedback, setLocalFeedback] = useState(null);
+
+  const [metadataDirty, setMetadataDirty] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => readSidebarOpen(profile.id));
+  const [activeSectionId, setActiveSectionId] = useState('profile-overview');
+  const scrollLockTimerRef = useRef(null);
+  const scrollingLockedRef = useRef(false);
+
+  const [eduSummary, setEduSummary] = useState({
+    grade: '',
+    localClass: '',
+    school: '',
+  });
+
+  const handleSummaryChange = useCallback((summary) => {
+    setEduSummary(summary);
+  }, []);
+
+  const handleDirtyChange = useCallback((isDirty) => {
+    setMetadataDirty(Boolean(isDirty));
+  }, []);
+
+  const email = profileValue(profile.email);
+  const effectiveName = savedName;
+  const displayName = effectiveName || email || 'Tài khoản';
+  const avatar = googleAvatarUrl(profile.id, authUser);
+
+  const activeFormatObj = SUPPORTED_OUTPUT_FORMATS.find(
+    (fmt) => fmt.id === savedLocalPrefs.outputFormat,
+  ) ?? SUPPORTED_OUTPUT_FORMATS[0];
+
+  const k12SummaryParts = [
+    eduSummary.grade ? `Khối ${eduSummary.grade}` : null,
+    eduSummary.localClass ? `Lớp ${eduSummary.localClass}` : null,
+  ].filter(Boolean);
+
+  const hasLocalChanges = Object.keys(draftLocalPrefs).some(
+    (key) => draftLocalPrefs[key] !== savedLocalPrefs[key],
+  );
+
+  const tocSections = useMemo(() => [
+    { id: 'profile-overview', label: 'Tổng quan hồ sơ', icon: User, hasUnsaved: Boolean(editingTarget) },
+    { id: 'profile-account', label: 'Thông tin tài khoản', icon: UserCheck, hasUnsaved: false },
+    { id: 'profile-school', label: 'Thông tin trường học', icon: Building2, hasUnsaved: metadataDirty },
+    { id: 'profile-exam-structure', label: 'Cấu trúc đề', icon: Layers, hasUnsaved: false },
+    { id: 'profile-exam-schedule', label: 'Lịch kiểm tra', icon: Calendar, hasUnsaved: false },
+    { id: 'profile-defaults', label: 'Tùy chọn mặc định', icon: SlidersHorizontal, hasUnsaved: hasLocalChanges },
+  ], [editingTarget, hasLocalChanges, metadataDirty]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
+
+    const ids = [
+      'profile-overview',
+      'profile-account',
+      'profile-school',
+      'profile-exam-structure',
+      'profile-exam-schedule',
+      'profile-defaults',
+    ];
+    const elements = ids.map((id) => document.getElementById(id)).filter(Boolean);
+    if (elements.length === 0) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (scrollingLockedRef.current) return;
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target?.id) {
+          setActiveSectionId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-18% 0px -65% 0px', threshold: 0 },
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => {
+      observer.disconnect();
+      if (scrollLockTimerRef.current) {
+        clearTimeout(scrollLockTimerRef.current);
       }
-    } catch {
-      // Try the next metadata field before falling back to initials.
+    };
+  }, []);
+
+  function handleSelectSection(id) {
+    setActiveSectionId(id);
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+
+    scrollingLockedRef.current = true;
+    if (scrollLockTimerRef.current) clearTimeout(scrollLockTimerRef.current);
+    scrollLockTimerRef.current = setTimeout(() => {
+      scrollingLockedRef.current = false;
+    }, 700);
+
+    const prefersReduced = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior = prefersReduced ? 'auto' : 'smooth';
+
+    const scrollTarget = () => {
+      const target = document.getElementById(id);
+      if (!target) return;
+
+      const header = document.querySelector('header');
+      const isStickyHeader = header && typeof window.getComputedStyle === 'function'
+        && window.getComputedStyle(header).position === 'sticky';
+      const headerHeight = isStickyHeader ? Math.ceil(header.getBoundingClientRect().height) : 0;
+
+      if (typeof window.scrollTo === 'function' && typeof target.getBoundingClientRect === 'function') {
+        const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - headerHeight - 16);
+        window.scrollTo({ top, behavior });
+      } else if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior, block: 'start' });
+      }
+    };
+
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(scrollTarget);
+    } else {
+      scrollTarget();
     }
   }
 
-  return '';
-}
+  function toggleSidebarOpen() {
+    setSidebarOpen((prev) => {
+      const next = !prev;
+      writeSidebarOpen(profile.id, next);
+      return next;
+    });
+  }
 
-function SettingsContent({ profile, authUser }) {
-  const [saved, setSaved] = useState(
-    () => readDefaultNumVersions(profile.id) ?? SYSTEM_DEFAULT_NUM_VERSIONS,
-  );
-  const [selected, setSelected] = useState(saved);
-  const [feedback, setFeedback] = useState(null);
+  function startEditName(target) {
+    setEditingTarget(target);
+    setNameDraft(savedName);
+    setNameError('');
+    setNameNotice('');
+  }
 
-  const name = profileValue(profile.name);
-  const email = profileValue(profile.email);
-  const displayName = name || email || 'Tài khoản';
-  const avatar = googleAvatarUrl(profile.id, authUser);
-  const profileFields = [
-    ['Họ và tên', name || MISSING],
-    ['Email', email || MISSING],
-    ['Ngày tham gia', formatJoinDate(profile.created_at)],
-  ];
+  function cancelNameEdit() {
+    setEditingTarget(null);
+    setNameDraft(savedName);
+    setNameError('');
+  }
 
-  function savePreference(event) {
-    event.preventDefault();
-    if (selected === saved) return;
-
-    if (!writeDefaultNumVersions(profile.id, selected)) {
-      setFeedback('error');
+  function commitNameEdit() {
+    const trimmed = nameDraft.trim();
+    if (!trimmed) {
+      setNameError('Họ và tên không được để trống.');
       return;
     }
 
-    setSaved(selected);
-    setFeedback('saved');
+    writeLocalDisplayName(profile.id, trimmed);
+    setSavedName(trimmed);
+    useAuthStore.setState((state) => (
+      state.user?.id === profile.id
+        ? { user: { ...state.user, name: trimmed } }
+        : state
+    ));
+    setEditingTarget(null);
+    setNameError('');
+    setNameNotice('Đã cập nhật tên hiển thị.');
+  }
+
+  function handleNameKeyDown(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commitNameEdit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelNameEdit();
+    }
+  }
+
+  function updateLocalPref(key, nextValue) {
+    if (draftLocalPrefs[key] === nextValue) return;
+    setDraftLocalPrefs((prev) => ({ ...prev, [key]: nextValue }));
+    setLocalFeedback(null);
+  }
+
+  function saveLocalPreferences(event) {
+    event.preventDefault();
+    if (!hasLocalChanges) return;
+
+    let nextSavedOutputFormat = savedLocalPrefs.outputFormat;
+    const nextSavedNumVersions = savedLocalPrefs.numVersions;
+
+    if (draftLocalPrefs.outputFormat !== savedLocalPrefs.outputFormat) {
+      if (!writeDefaultOutputFormat(profile.id, draftLocalPrefs.outputFormat)) {
+        setLocalFeedback('error');
+        return;
+      }
+      nextSavedOutputFormat = draftLocalPrefs.outputFormat;
+    }
+
+    if (draftLocalPrefs.numVersions !== savedLocalPrefs.numVersions) {
+      if (!writeDefaultNumVersions(profile.id, draftLocalPrefs.numVersions)) {
+        setSavedLocalPrefs({ outputFormat: nextSavedOutputFormat, numVersions: nextSavedNumVersions });
+        setLocalFeedback('error');
+        return;
+      }
+    }
+
+    setSavedLocalPrefs(draftLocalPrefs);
+    setLocalFeedback('saved');
   }
 
   return (
-    <div className="paper-ui min-h-screen bg-canvas text-ink">
-      <header className="border-b border-line bg-surface shadow-soft">
-        <div className="mx-auto flex max-w-[1160px] items-center justify-between gap-3 px-4 py-3 sm:px-8">
-          <BrandLogo size="sm" />
-          <div className="flex min-w-0 items-center gap-2.5">
-            <UserAvatar key={avatar} src={avatar} name={displayName} />
-            <span className="hidden truncate text-xs font-bold text-strong sm:block">{displayName}</span>
+    <div className="ws-canvas min-h-full">
+      <main className="w-full">
+        {/* Section A — Profile Overview (Deep Walnut Asymmetric Studio Spread) */}
+        <section
+          id="profile-overview"
+          data-profile-section="true"
+          aria-label="Tổng quan hồ sơ cá nhân"
+          className="ws-band-walnut scroll-mt-28"
+        >
+          <div className="mx-auto max-w-[1480px] px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-10 lg:px-8 xl:px-10">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="ws-eyebrow ws-eyebrow--light">Hồ sơ cá nhân</h1>
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#e6ad5c]/30 bg-white/5 px-3 py-1 text-xs font-semibold text-[#fbf7ee]/90">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#e6ad5c]" />
+                Tài khoản Google
+              </span>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-center">
+              <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-7">
+                <div className="ws-portrait-ring">
+                  <UserAvatar key={avatar} src={avatar} name={displayName} size="lg" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  {editingTarget === 'overview' ? (
+                    <div className="max-w-md space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          aria-label="Chỉnh sửa tên hiển thị"
+                          data-testid="overview-name-input"
+                          value={nameDraft}
+                          autoFocus
+                          onChange={(event) => {
+                            setNameDraft(event.target.value);
+                            if (nameError) setNameError('');
+                          }}
+                          onKeyDown={handleNameKeyDown}
+                          className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#e6ad5c]/60 bg-[#2a1c12] px-3.5 py-2 text-base font-bold text-[#fbf7ee] placeholder-[#fbf7ee]/45 focus:border-[#e6ad5c] focus:outline-none focus:ring-2 focus:ring-[#e6ad5c]/30"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Lưu tên"
+                          data-testid="overview-name-save"
+                          onClick={commitNameEdit}
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6ad5c] text-[#1d1813] transition-colors hover:bg-[#f0be74]"
+                        >
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Hủy chỉnh sửa tên"
+                          data-testid="overview-name-cancel"
+                          onClick={cancelNameEdit}
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e6ad5c]/35 bg-white/5 text-[#fbf7ee] transition-colors hover:bg-white/15"
+                        >
+                          <X className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                      {nameError && (
+                        <p role="alert" className="text-xs font-semibold text-[#fecdd3]">
+                          {nameError}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <p
+                        data-testid="overview-display-name"
+                        className="break-words text-[clamp(1.85rem,3.6vw,2.7rem)] font-extrabold leading-[1.1] tracking-tight text-[#fbf7ee]"
+                      >
+                        {displayName}
+                      </p>
+                      <button
+                        type="button"
+                        aria-label="Chỉnh sửa tên hiển thị"
+                        data-testid="overview-name-edit-btn"
+                        onClick={() => startEditName('overview')}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e6ad5c]/35 bg-white/5 text-[#e6ad5c] transition-colors hover:bg-white/15 hover:text-[#fbf7ee]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+
+                  {email && email !== displayName && (
+                    <p className="mt-2 break-all text-sm font-medium text-[#fbf7ee]/75">
+                      {email}
+                    </p>
+                  )}
+
+                  {nameNotice && editingTarget === null && (
+                    <p role="status" className="mt-2 text-xs font-semibold text-[#b7d8c1]">
+                      {nameNotice}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[#e6ad5c]/25 bg-[#2a1c12]/65 p-4 text-[#fbf7ee]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#e6ad5c]/90">
+                  Đang áp dụng mặc định
+                </p>
+                <ul className="mt-2.5 space-y-1.5 text-sm">
+                  <li className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-[#fbf7ee]/70">Ngữ cảnh lớp</span>
+                    <span className="truncate font-semibold text-[#fbf7ee]">
+                      {k12SummaryParts.length > 0 ? k12SummaryParts.join(' · ') : 'Chưa thiết lập'}
+                    </span>
+                  </li>
+                  {eduSummary.school && (
+                    <li className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs text-[#fbf7ee]/70">Trường</span>
+                      <span className="truncate font-semibold text-[#fbf7ee]">
+                        {eduSummary.school}
+                      </span>
+                    </li>
+                  )}
+                  <li className="flex items-baseline justify-between gap-2 border-t border-[#e6ad5c]/15 pt-1.5">
+                    <span className="text-xs text-[#fbf7ee]/70">Xuất &amp; Sinh đề</span>
+                    <span className="font-semibold text-[#e6ad5c]">
+                      {activeFormatObj.label} · {savedLocalPrefs.numVersions} mã đề
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Body Shell: Collapsible Left Section Sidebar + Adaptive Right Content */}
+        <div className="mx-auto max-w-[1480px] px-4 pb-14 pt-5 sm:px-6 lg:px-8 lg:pt-0 xl:px-10">
+          <div className={`ws-profile-shell ${sidebarOpen ? '' : 'ws-profile-shell--collapsed'}`}>
+            <div className="lg:pt-8">
+              <ProfileSectionSidebar
+                sections={tocSections}
+                activeId={activeSectionId}
+                onSelect={handleSelectSection}
+                isOpen={sidebarOpen}
+                onToggleOpen={toggleSidebarOpen}
+              />
+            </div>
+
+            <div data-testid="profile-main-column" className="ws-profile-main min-w-0 space-y-10">
+              {/* Section B — Personal Information (Floating Editorial Dossier Strip) */}
+              <section
+                id="profile-account"
+                data-profile-section="true"
+                aria-labelledby="settings-account-heading"
+                className="scroll-mt-28 lg:-mt-8"
+              >
+                <div className="ws-dossier-bar p-5 sm:px-7 sm:py-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#8c5828]/15 pb-3.5">
+                    <h2 id="settings-account-heading" className="text-sm font-extrabold uppercase tracking-[0.12em] text-[#3d291a]">
+                      Thông tin tài khoản
+                    </h2>
+                    <span className="text-xs font-medium text-[#5b5145]">
+                      Hồ sơ cá nhân
+                    </span>
+                  </div>
+
+                  <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0">
+                    <div className="sm:pr-6">
+                      <dt className="text-xs font-bold uppercase tracking-[0.12em] text-[#9a5b13]">
+                        Họ và tên
+                      </dt>
+                      <dd className="mt-1 break-words text-sm font-semibold text-[#1d1813] sm:text-base">
+                        {editingTarget === 'account' ? (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                aria-label="Chỉnh sửa họ và tên"
+                                data-testid="account-name-input"
+                                value={nameDraft}
+                                autoFocus
+                                onChange={(event) => {
+                                  setNameDraft(event.target.value);
+                                  if (nameError) setNameError('');
+                                }}
+                                onKeyDown={handleNameKeyDown}
+                                className="ws-input !min-h-[38px] !py-1.5 text-sm font-semibold"
+                              />
+                              <button
+                                type="button"
+                                aria-label="Lưu họ và tên"
+                                data-testid="account-name-save"
+                                onClick={commitNameEdit}
+                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#3d291a] text-[#fbf7ee] transition-colors hover:bg-[#2a1c12]"
+                              >
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Hủy chỉnh sửa họ và tên"
+                                data-testid="account-name-cancel"
+                                onClick={cancelNameEdit}
+                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#8c5828]/30 bg-[#f7f3e8] text-[#5b5145] transition-colors hover:bg-[#efe8d9]"
+                              >
+                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                            {nameError && (
+                              <p role="alert" className="text-xs font-semibold text-[#a32b32]">
+                                {nameError}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <span data-testid="account-display-name">
+                              {effectiveName || MISSING}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Chỉnh sửa họ và tên"
+                              data-testid="account-name-edit-btn"
+                              onClick={() => startEditName('account')}
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#9a5b13] transition-colors hover:bg-[#efe8d9] hover:text-[#3d291a]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
+                      </dd>
+                    </div>
+
+                    <div className="sm:border-l sm:border-[#8c5828]/15 sm:px-6">
+                      <dt className="text-xs font-bold uppercase tracking-[0.12em] text-[#9a5b13]">
+                        Email
+                      </dt>
+                      <dd className="mt-1 break-words text-sm font-semibold text-[#1d1813] sm:text-base">
+                        {email || MISSING}
+                      </dd>
+                    </div>
+
+                    <div className="sm:border-l sm:border-[#8c5828]/15 sm:pl-6">
+                      <dt className="text-xs font-bold uppercase tracking-[0.12em] text-[#9a5b13]">
+                        Ngày tham gia
+                      </dt>
+                      <dd className="mt-1 break-words text-sm font-semibold text-[#1d1813] sm:text-base">
+                        {formatJoinDate(profile.created_at)}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </section>
+
+              {/* Phần 1 — Thông tin trường học, Cấu trúc đề & Lịch kiểm tra */}
+              <ExamMetadataForm
+                client={metadataClient}
+                accountId={profile.id}
+                sessionVersion={sessionVersion}
+                onSummaryChange={handleSummaryChange}
+                onDirtyChange={handleDirtyChange}
+              />
+
+              {/* Phần 2 — Tùy chọn mặc định (1 nút Lưu duy nhất ở cuối) */}
+              <section
+                id="profile-defaults"
+                data-profile-section="true"
+                aria-labelledby="settings-generation-heading"
+                className="ws-arch-band-linen scroll-mt-28 rounded-[28px] border border-[#8c5828]/25 px-5 py-9 sm:px-8 sm:py-11"
+              >
+                <div className="grid grid-cols-1 gap-8 xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-9">
+                  <div className="xl:sticky xl:top-24 xl:self-start">
+                    <span aria-hidden="true" className="ws-chapter-numeral">02</span>
+                    <p className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                      Phần 2 · Tùy chọn mặc định
+                    </p>
+                    <h2 id="settings-generation-heading" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#1d1813]">
+                      Cấu hình Export &amp; Sinh đề
+                    </h2>
+                    <div className="mt-3">
+                      <span className="ws-scope-pill ws-scope-pill--local">Lưu trên trình duyệt này</span>
+                    </div>
+                    <p id="settings-versions-hint" className="mt-3 text-sm leading-relaxed text-[#5b5145]">
+                      Nếu chưa lưu, phiên mới dùng 2 mã đề. Bạn vẫn có thể đổi ở bước Cấu hình và sinh đề.
+                    </p>
+
+                    <div className="mt-5">
+                      <span
+                        data-testid="local-prefs-sync-status"
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
+                          hasLocalChanges
+                            ? 'border-[#c8832b]/45 bg-[#fff6e7] text-[#9a5b13]'
+                            : 'border-[#b7d8c1] bg-[#eaf5ed] text-[#255c3b]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-2 w-2 rounded-full ${hasLocalChanges ? 'bg-[#c8832b]' : 'bg-[#255c3b]'}`}
+                        />
+                        {hasLocalChanges ? 'Có thay đổi chưa lưu' : 'Đã lưu trên trình duyệt này'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <form id="settings-local-versions" onSubmit={saveLocalPreferences} className="space-y-9">
+                    {/* Module 2A: Default Output Format */}
+                    <div>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                          Định dạng Export mặc định
+                        </h3>
+                        <span className="text-xs font-medium text-[#5b5145]">
+                          Có thể đổi tự do khi Export
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm text-[#5b5145]">
+                        Chọn định dạng khởi tạo khi mở màn Xuất tài liệu. Các lần xuất cụ thể vẫn có thể đổi sang định dạng khác mà không bị khóa.
+                      </p>
+
+                      <div
+                        role="radiogroup"
+                        aria-label="Định dạng xuất mặc định"
+                        className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3"
+                      >
+                        {SUPPORTED_OUTPUT_FORMATS.map((fmt) => {
+                          const isSelected = draftLocalPrefs.outputFormat === fmt.id;
+                          const isSavedChoice = savedLocalPrefs.outputFormat === fmt.id;
+                          const Icon = FORMAT_ICONS[fmt.id] || FileText;
+                          return (
+                            <button
+                              key={fmt.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              onClick={() => updateLocalPref('outputFormat', fmt.id)}
+                              className={`ws-format-card ${isSelected ? 'ws-format-card--active' : ''}`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#8c5828]/20 bg-[#f7f3e8] text-[#3d291a]">
+                                  <Icon className="h-4 w-4" aria-hidden="true" />
+                                </span>
+                                {isSavedChoice ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-[#b7d8c1] bg-[#eaf5ed] px-2 py-0.5 text-[11px] font-bold text-[#255c3b]">
+                                    <Check className="h-3 w-3" aria-hidden="true" />
+                                    Đang dùng
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full border border-[#8c5828]/20 bg-[#f7f3e8] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5b5145]">
+                                    {fmt.ext}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div>
+                                <div className="flex items-baseline gap-2">
+                                  <span className="text-base font-extrabold text-[#1d1813]">
+                                    {fmt.label}
+                                  </span>
+                                  <span className="text-xs font-medium text-[#9a5b13]">
+                                    {fmt.badge}
+                                  </span>
+                                </div>
+                                <p className="mt-1 text-xs leading-relaxed text-[#5b5145]">
+                                  {fmt.summary}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Module 2B: Số mã đề mặc định */}
+                    <fieldset aria-describedby="settings-versions-hint" className="border-t border-[#8c5828]/20 pt-8">
+                      <legend className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                        Số mã đề mặc định
+                      </legend>
+                      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+                        {[1, 2, 3, 4].map((count) => {
+                          const isSelected = draftLocalPrefs.numVersions === count;
+                          const isSavedChoice = savedLocalPrefs.numVersions === count;
+                          return (
+                            <label
+                              key={count}
+                              className={`ws-stack-tile ${isSelected ? 'ws-stack-tile--active' : ''}`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <input
+                                  type="radio"
+                                  name="default-versions"
+                                  value={count}
+                                  checked={isSelected}
+                                  onChange={() => updateLocalPref('numVersions', count)}
+                                  className="h-4 min-h-0 w-4 shrink-0 accent-[#9a5b13] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#304c9d]"
+                                />
+                                {isSavedChoice ? (
+                                  <span className="rounded-full border border-[#b7d8c1] bg-[#eaf5ed] px-2 py-0.5 text-[11px] font-bold text-[#255c3b]">
+                                    Đang lưu
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-xs font-semibold text-[#5b5145]/75">
+                                    0{count}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div aria-hidden="true" className="ws-paper-fan my-1">
+                                {Array.from({ length: count }, (_, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="ws-paper-sheet-mini"
+                                    style={getSheetStyle(idx, count)}
+                                  />
+                                ))}
+                              </div>
+
+                              <div className="flex items-baseline justify-between gap-1.5 border-t border-[#8c5828]/15 pt-2.5">
+                                <span className="ws-serif-italic text-2xl tabular-nums leading-none text-[#3d291a]">
+                                  0{count}
+                                </span>
+                                <span className="text-sm font-bold text-[#1d1813]">
+                                  {count} mã đề
+                                </span>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+
+                    {/* Một nút Lưu duy nhất ở cuối Phần 2 cho toàn bộ tùy chọn */}
+                    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3 border-t border-[#8c5828]/20 pt-5">
+                      {localFeedback === 'saved' && (
+                        <p role="status" className="me-auto rounded-full border border-[#b7d8c1] bg-[#eaf5ed] px-3.5 py-1.5 text-sm font-semibold text-[#255c3b]">
+                          Đã lưu cài đặt trên trình duyệt này.
+                        </p>
+                      )}
+                      {localFeedback === 'error' && (
+                        <p role="alert" className="me-auto rounded-full border border-[#a32b32]/25 bg-[#fff1f2] px-3.5 py-1.5 text-sm font-semibold text-[#a32b32]">
+                          Chưa lưu được. Hãy kiểm tra quyền lưu dữ liệu của trình duyệt rồi thử lại.
+                        </p>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={!hasLocalChanges}
+                        className="ws-pill-btn ws-pill-btn--primary"
+                      >
+                        Lưu tùy chọn mặc định trên trình duyệt này
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </section>
+            </div>
           </div>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-[1160px] px-4 pb-10 pt-5 sm:px-8 sm:pt-8">
-        <Link
-          to="/dashboard"
-          className="inline-flex items-center gap-2 rounded-md text-sm font-semibold text-highlight hover:underline"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Về Thư viện đề
-        </Link>
-        <h1 className="mb-6 mt-3 text-3xl font-extrabold tracking-tight text-strong sm:mb-8 sm:mt-5 sm:text-4xl">
-          Cài đặt cá nhân
-        </h1>
-
-        <section
-          aria-labelledby="settings-account-heading"
-          className="mb-5 rounded-2xl border border-line bg-surface p-5 shadow-paper sm:mb-6 sm:p-8"
-        >
-          <h2 id="settings-account-heading" className="text-xl font-bold text-strong sm:text-2xl">
-            Thông tin tài khoản
-          </h2>
-          <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-8">
-            <UserAvatar key={avatar} src={avatar} name={displayName} size="lg" />
-            <dl className="grid min-w-0 flex-1 gap-3 sm:grid-cols-3 sm:gap-4">
-              {profileFields.map(([label, value], index) => (
-                <div key={label} className={index ? 'sm:border-l sm:border-line sm:pl-4' : ''}>
-                  <dt className="text-sm text-muted">{label}</dt>
-                  <dd className="mt-1 break-words font-semibold text-strong">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="settings-generation-heading"
-          className="rounded-2xl border border-line bg-surface p-5 shadow-paper sm:p-8"
-        >
-          <h2 id="settings-generation-heading" className="text-xl font-bold text-strong sm:text-2xl">
-            Tùy chọn sinh đề
-          </h2>
-          <form onSubmit={savePreference} className="mt-5 sm:mt-6">
-            <fieldset aria-describedby="settings-versions-hint">
-              <legend className="font-semibold text-strong">Số mã đề mặc định</legend>
-              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                {[1, 2, 3, 4].map((count) => (
-                  <label
-                    key={count}
-                    className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-3 text-sm font-semibold sm:gap-3 sm:px-4 ${
-                      selected === count
-                        ? 'border-accent-border bg-accent-soft text-accent-ink'
-                        : 'border-line bg-surface text-strong hover:bg-rail'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="default-versions"
-                      value={count}
-                      checked={selected === count}
-                      onChange={() => {
-                        setSelected(count);
-                        setFeedback(null);
-                      }}
-                      className="h-4 min-h-0 w-4 shrink-0 accent-accent-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
-                    />
-                    {count} mã đề
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <p id="settings-versions-hint" className="mt-4 text-sm text-muted">
-              Nếu chưa lưu, phiên mới dùng 2 mã đề. Bạn vẫn có thể đổi ở Giai đoạn 2.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-x-4 gap-y-3">
-              {feedback === 'saved' && (
-                <p role="status" className="me-auto text-sm text-approved-ink">
-                  Đã lưu cài đặt trên trình duyệt này.
-                </p>
-              )}
-              {feedback === 'error' && (
-                <p role="alert" className="me-auto text-sm text-danger">
-                  Chưa lưu được. Hãy kiểm tra quyền lưu dữ liệu của trình duyệt rồi thử lại.
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={selected === saved}
-                className="rounded-lg border border-accent-border bg-accent px-4 py-2 text-sm font-semibold text-ink shadow-soft enabled:hover:border-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Lưu cài đặt
-              </button>
-            </div>
-          </form>
-        </section>
       </main>
     </div>
   );
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({ metadataClient = examSettingsClient }) {
   const profile = useAuthStore((state) => state.user);
   const authUser = useAuthStore((state) => state.session?.user);
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
 
-  return profile?.id ? <SettingsContent key={profile.id} profile={profile} authUser={authUser} /> : null;
+  return profile?.id ? (
+    <SettingsContent
+      key={`${profile.id}:${sessionVersion}`}
+      profile={profile}
+      authUser={authUser}
+      metadataClient={metadataClient}
+      sessionVersion={sessionVersion}
+    />
+  ) : null;
 }

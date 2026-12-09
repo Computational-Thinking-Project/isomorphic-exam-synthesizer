@@ -9,7 +9,201 @@ and the OPS handoff remain gated. No cloud resource is configured by this code.
 Input status: [task plan](../tasks/W4-MVP-08.md).
 Depends on [snapshot 07](export-snapshot-contract.md) / PR #58.
 
+## EXT-03 — I-EXT-05 Export boundary (G5 integrated on PR #144, pending migration 035 on shared DB)
+
+Status: **implemented on `feat/enable-all-features-g5-omr` (PR #144 integrating PR #143); runtime gated by `EXT03_CONFIGURED_EXPORT_ENABLED` and `EXT03_OMR_EXPORT_ENABLED` until migration 035 is applied on shared DB.**
+Đạt proposed the boundary in
+[EXT-03 §4 at `624089a`](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/624089a/docs/tasks/EXT-03.md#4-i-ext-05--contract-đề-xuất-phía-export).
+Bội Anh accepted it for the Export UI
+([28/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7238328814)).
+Hùng accepted it for Bank → Export
+([29/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7258020391)).
+Product rules come from EXT v3.1 §EXT-03.
+
+When `EXT03_CONFIGURED_EXPORT_ENABLED=false`, the runtime keeps the W4 boundary below (rejecting request bodies and non-default keys). When `EXT03_CONFIGURED_EXPORT_ENABLED=true` (after migration `035_ext03_export_identity.sql`), configured Export and EXT-04 `approved_exam_snapshots` routing take effect. `GET /api/sessions/{session_id}/answer-key` (CSV/JSON) is **not yet implemented** in this revision and remains disabled on the UI (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`).
+
+### Identifiers
+
+- `bank_item_id` is a collection, `session_id` is one approved round, `version_id`
+  is one version
+  ([Hùng's proposal](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7222799471)). Export works on one round: every route is under
+  `/api/sessions/{session_id}`. Bank and the saved-result screen open Export with
+  the exact `session_id` from the Approve receipt
+  ([F-018](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/114#issuecomment-7225114873)).
+- `public_version_code` (a string, for example `"105"`) is only for display. It is never used as a lookup key.
+- Round routing follows
+  [I-EXT-02](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/112#issuecomment-7252968145):
+  `exam_bank_rounds.is_legacy = true` reads the MVP projection, `false` reads
+  `approved_exam_snapshots`. An approved round with no snapshot or no Bank link
+  returns `409 ERR_EXPORT_SNAPSHOT_INVALID`. `snapshot_revision` is an opaque token.
+
+### Package identity
+
+Export owns `packaging_key`, `identity_kind` and `effective_config`, scoped to the
+owner and the session. The client sends only a config or a key, never owner,
+revision or content.
+
+| `identity_kind` | Request | Package |
+|---|---|---|
+| `legacy_default` | MVP round, no config | Keeps the current W4 projection, revision, packager version and key formula; an existing artifact is returned with its original file and checksum |
+| `ext_default` | EXT round, no config | New identity; MVP layout and formats with the round's public codes |
+| `configured` | Any approved round with `config`, including an MVP backfill round | Separate identity from the snapshot, code mapping, packager version and normalized config |
+
+- The server normalizes the set and order of `visible_fields` and `formats` before
+  it computes the key. Equivalent configs get the same key; different output gets a
+  different key. Bank name, tags and download time do not change the identity.
+- A route without a key resolves the round's default identity. That identity is
+  derived from the round; it is never "the latest package".
+- **Explicit config is always `configured`** (decided for G3, F113-02). A request
+  with a `config` body never resolves to `legacy_default` or `ext_default`, even
+  when the normalized config equals the default layout. The default identities are
+  reached only by a request without a body or by their own stored key.
+- Key inputs, with a domain tag per kind so two kinds never share a key:
+  `ext_default` covers the tag, packager version, `snapshot_revision` and the
+  round's public code mapping; `configured` adds the canonical JSON of the
+  normalized config (sorted keys, no whitespace). Title and metadata that change
+  the file are already inside `snapshot_revision`. G5 pins the exact byte
+  serialization; it may not drop any of these inputs.
+
+#### Legacy identity across packager versions (F113-01)
+
+EXT v3.1 §EXT-03: an MVP round keeps the identity it had before migration, even
+after the runtime packager version changes.
+
+- `legacy_default` keeps the W4 formula
+  `packaging_key = sha256("<packager_version>\n<revision>")` and the W4 projection.
+  The `packager_version` in that formula is the one **persisted** for the round,
+  not the runtime constant. The [`4c8a0dfc` case](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/113#issuecomment-7331963265)
+  showed why: a `w4-export-v1` artifact with a correct checksum read back as `idle`
+  because a `w4-export-v2` runtime recomputed the key.
+- **Persisted mapping.** The EXT-03 migration (number after Q05) records, for each
+  approved MVP round, `(owner, session_id, revision) → (packager_version,
+  packaging_key)` from its existing `private_export_ledger` row. A round with no
+  ledger row is recorded with the packager version current at migration time. MVP
+  rounds that the 031 cutover backfill adds are recorded the same way.
+  Backfill (`exam_bank_rounds`) never takes part in the key. The mapping is
+  append-only; a later packager change never rewrites it.
+- **Several ledger rows for one revision.** Migration 020 keys the ledger by
+  `(session_id, packaging_key)`, so one `(session_id, revision)` can have rows from
+  several packager versions. The mapping holds exactly one row per
+  `(owner, session_id, revision)`, chosen in this order:
+  1. the row whose key equals `sha256("<runtime packager_version>\n<revision>")` at
+     migration time: this is the package the W4 default request resolved to just
+     before the migration;
+  2. otherwise, if exactly one row is `ready`, that row;
+  3. otherwise no mapping is recorded. The round then fails closed with `409` (see
+     Resolve), and the migration lists it in its report for a manual decision.
+  The rows not chosen stay in the ledger unchanged. The default request never
+  selects them, and no rule picks the newest row or the one with the highest
+  version. This is a case the schema allows; it is not a claim that such rows exist
+  on the hosted DB.
+- **Resolve.** A `legacy_default` request reads the mapping. It never recomputes the
+  key from the runtime `PACKAGER_VERSION`. If the mapping is missing for an approved
+  MVP round, the request fails closed with `409 ERR_EXPORT_SNAPSHOT_INVALID`; it
+  does not mint a new key.
+- **Artifact present.** The original file is returned with its original filename,
+  `sha256` and size.
+- **Recovery.** A missing, expired or failed artifact uses the existing Private
+  Export recovery for **that same key** (claim, fencing, receipt). A rebuild that
+  cannot reproduce the recorded packager version returns the existing Private
+  Export failure code for that key; it never switches the round to a new identity.
+- The 02/12 hosted cleanup removed the historical rows used as evidence; it does not
+  remove this requirement. G3 implements the mapping and G5 tests v1 → v2 with a
+  fixture ledger row.
+- **Acceptance (G3/G5).** Fixture cases: one row (v1 only); two rows for one
+  revision where rule 1 applies (v1 `ready`, v2 key equal to the runtime key);
+  two rows where only rule 2 applies; two `ready` rows that match neither rule
+  (no mapping, `409`, listed in the report). Each case also checks that rows not
+  chosen are unchanged.
+
+### Routes
+
+All responses use `Cache-Control: no-store`.
+
+| Route | Request | Response |
+|---|---|---|
+| `POST /export` | No body: default identity. Body: `{"config": {"visible_fields": [...], "answer_sheet": "none" \| "written_boxes" \| "omr_bubbles", "formats": ["pdf", "tex", "md"], "documents": ["exam", "answer_key", "solutions"]}}` | `202 {state: "preparing", packaging_key, identity_kind, effective_config}` or `200 {state: "ready", packaging_key, identity_kind, effective_config, filename, sha256, size_bytes}` |
+| `GET /export?packaging_key=…` | No key: default identity | `200 {state: "idle" \| "preparing" \| "ready" \| "failed", packaging_key, identity_kind, effective_config, …}`; `failed` carries a fixed `error_code` |
+| `POST /export/download-url` | `{"packaging_key": "…"}`; no body: default identity | `200 {url, expires_at, expires_in, filename}` only when the package is ready |
+| `GET /export/files?format=…[&filename=…][&packaging_key=…]` | Omit `packaging_key` for the default package | Lists files in the selected format or downloads one named file from that package |
+
+- `effective_config` is the config after server normalization and defaults, so
+  the UI never has to rebuild it. It is `null` for `legacy_default`, which has no
+  configurable layout.
+- Config values follow EXT v3.1 §EXT-03: `visible_fields` is a subset of `title`,
+  the eight metadata fields and `student_name`, `student_id`, `student_class`;
+  `answer_sheet` is chosen independently (`omr_bubbles` gated by `EXT03_OMR_EXPORT_ENABLED`);
+  `formats` is non-empty; `documents` is a non-empty subset of `["exam", "answer_key", "solutions"]`
+  (defaulting to all three) controlling PDF document splitting only (`tex`/`md` keep the
+  MVP layout). `omr_sheet.pdf` is controlled via `"answer_sheet": "omr_bubbles"`, never in
+  `documents`. Passing non-default `documents` without `"pdf"` in `formats` returns
+  `422 ERR_EXPORT_CONFIG_INVALID`. 1–20 questions per exam.
+- Configured split-PDF packages use `CONFIGURED_PACKAGER_VERSION = "ext03-configured-v2"`,
+  domain tag `"i-ext-05/configured/v2"`, and `manifest.json` `"format": "ext03-configured-v2"`,
+  producing `pdf/exam_<code>.pdf` (student exam without answers/solutions),
+  `pdf/answer_key.pdf`, `pdf/solutions.pdf`, and `pdf/omr_sheet.pdf` when selected.
+  `legacy_default` and `ext_default` keep `PACKAGER_VERSION = "w4-export-v2"` and the W4
+  combined layout.
+- Errors added: `422 ERR_EXPORT_CONFIG_INVALID` (unknown field or value, or only
+  non-PDF formats with a non-default PDF option); `422 ERR_EXPORT_OMR_UNAVAILABLE`
+  (OMR gate `EXT03_OMR_EXPORT_ENABLED=false` or code/question-count incompatible with
+  `ext03-omr-a4-v2`); `422 ERR_EXPORT_QUESTION_LIMIT` (more than 20
+  questions); `404 ERR_EXPORT_PACKAGE_NOT_FOUND` (key not in this session or
+  account, indistinguishable from a missing key); `409 ERR_EXPORT_NOT_READY`
+  (download before ready). Existing Private Export codes are unchanged.
+
+### Separate answer key (not yet implemented)
+
+`GET /api/sessions/{session_id}/answer-key?target=version&version_id=…` or
+`?target=original` is **not yet implemented** in the backend routes. The UI keeps CSV/JSON
+answer-key download disabled (`VITE_EXT03_ANSWER_KEY_API_ENABLED=false`), while `answer_key.pdf`
+inside configured ZIP bundles is available.
+
+- JSON: `{session_id, target, version_id, public_version_code, questions: [{question_no, correct_key}]}`.
+  The original exam uses canonical order and keys, with `version_id` and
+  `public_version_code` set to `null`.
+- `&format=csv`: UTF-8 attachment with BOM, columns `ma_de,cau,dap_an`, named
+  `dap-an_<public_version_code>.csv` or `dap-an_de-goc.csv`. The OMR import format
+  is decided separately after I-EXT-04.
+
+### Reload and recovery (UI)
+
+- The UI stores `{session_id, packaging_key, identity_kind, effective_config}` per
+  account and session. It never stores signed URLs or tokens.
+- Reload calls only `GET` with the stored key. On `404` or a lost key the UI asks the
+  user to choose again. It never guesses the latest package and never posts automatically.
+- Replay keeps the stored identity (F113-02). On a user click:
+
+  | Stored `identity_kind` | Replay request | Result |
+  |---|---|---|
+  | `legacy_default` | `POST` without a body | Same persisted legacy key (see above) |
+  | `ext_default` | `POST` without a body | Key from the current identity inputs |
+  | `configured` | `POST` with the stored `effective_config` | Key from the current identity inputs |
+
+  The UI never replays a default identity by posting its effective config: that
+  request is `configured` and makes a different key.
+- **Recovery and a new request are different operations.** Recovery acts on an
+  existing package through its stored `packaging_key`: `GET ?packaging_key=…` reads
+  its state, `download-url` with that key signs it, and an interrupted build of
+  that key resumes through the ledger's own claim, fencing and receipt. Recovery
+  never recomputes the key. A replay
+  `POST` is a new export request: for `ext_default` and `configured` the server
+  computes the key from the current identity inputs (packager version,
+  `snapshot_revision`, code mapping and, for `configured`, the normalized config).
+  It returns the stored key only while those inputs are unchanged. After a packager
+  version change the same config gives a new key and a new package. The UI shows
+  it as a new export, not as recovery of the old one, and the old key stays
+  readable through `GET`. Only `legacy_default` keeps one key across packager
+  versions, through the persisted mapping.
+- A signed URL is requested only on an explicit download action and is not persisted. A late response for
+  another account, session or key causes no navigation or download.
+
 ## Current source-reuse policy — Issue #80
+
+> **Scope (F113-03).** This section and the verified-empty capability below describe
+> the W4 runtime on `dev` today. The EXT-03 G2 change (R09) is in
+> [#132](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/132)
+> and is not merged; its rules are in [R09 display policy (G2, planned)](#r09-display-policy-g2-planned).
 
 [Issue #80](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/issues/80)
 supersedes the earlier blanket source-solution prerequisite. New confirmed-source
@@ -27,6 +221,46 @@ Producer implementation/migration024 merged through PR #81 (`dev@26af798`).
 The task08 integration tests apply that migration in disposable PostgreSQL;
 this does not certify its shared deployment. Full producer-to-export compatibility still needs
 verification on a common candidate, including real PDF/private Storage/download.
+
+### R09 display policy (G2, planned)
+
+Takes effect when #132 merges. Rules follow [EXT-03 plan §R09](../tasks/EXT-03.md#r09-điều-kiện-không-được-làm-mất)
+and match Finalize (`app/services/finalize/repository.py`).
+
+| | W4 runtime (today) | G2 (planned) |
+|---|---|---|
+| Placeholder `Không có lời giải cho câu hỏi này.` | Ordinary non-empty solution, printed verbatim | Counts as a missing solution; needs R09 provenance |
+| Null/blank solution | Accepted only with verified fallback/clone provenance | Same, with the per-slot frozen policy below |
+| Printed text | Placeholder verbatim; blank prints nothing | Label `Chưa có lời giải` under the solution heading in PDF, LaTeX and Markdown |
+| No valid provenance | Blank → `409 ERR_EXPORT_SNAPSHOT_INVALID` | Blank or placeholder → `409 ERR_EXPORT_SNAPSHOT_INVALID` |
+
+- **Persisted content is unchanged.** G2 never rewrites the DB string, canonical
+  content, fingerprints or hashes. The snapshot keeps the placeholder verbatim, so
+  `snapshot_revision` and every `legacy_default` key stay identical to W4. Only
+  the renderers swap the placeholder for the label.
+- **Provenance (fail closed).** Exactly one frozen job for the session; slot kind
+  from `mode_mapper.slot_result_kind` (1.0 legacy rule, 1.1/1.2 per-slot frozen
+  policy equal to `question_policy(canonical_blueprint)`, `shuffle_only` always
+  `ORIGINAL_CLONE`); frozen source bound by `source_question_id` and
+  `canonical_question_no` with a really empty frozen solution; one ledger row of
+  the same job, or a verified revert per Q-I01-R. Unknown mapping version,
+  regenerated rows and `AI_RESULT` rows carrying the placeholder are rejected.
+- **AI-capable slot: AI result versus verified fallback.** The slot's frozen
+  policy says what the slot may produce; the ledger row says what it did produce.
+  On a slot whose frozen policy is `AI_RESULT`:
+  - a ledger row `AI_RESULT` with a missing solution (null, blank or placeholder)
+    is rejected with `409`. An AI question must carry its own solution;
+  - a ledger row `CONFIRMED_SOURCE_FALLBACK` with a missing solution is accepted
+    only when `validation_report` is the fallback report (`fallback_source`,
+    `GENERATION_RETRIES_EXHAUSTED`) and its source revision, source fingerprint and
+    confirmed source hash match the frozen source of that slot. The question is
+    the confirmed source itself, so it is missing a solution only because the
+    source was;
+  - an `ORIGINAL_CLONE` ledger row is rejected: it contradicts the frozen policy.
+  On a frozen clone slot only `ORIGINAL_CLONE` is accepted, and a fallback row is
+  rejected.
+- The label is display only. It grants no exception to AI-generated or
+  regenerated questions without a solution.
 
 The original database synchronization incident #75 has reported production
 acceptance evidence. That does not certify migration020 or this export runtime:
@@ -223,6 +457,7 @@ Implemented routes under `/api/sessions/{session_id}`:
 | `POST /export` | 200 ready with filename/hash/size, 202 pending only if another live claim exists; no client content/keys/owner/revision |
 | `GET /export` | 200 state idle/preparing/ready/failed; safe fixed error code on failed; no automatic build, signed URL or state mutation |
 | `POST /export/download-url` | 200 `{url, expires_at, expires_in:3600, filename}` only after authorized ready check; no-store |
+| `GET /export/files?format=pdf\|tex\|md` (PR #110) | 200 `{files: [{filename, size_bytes}]}` for the default package; with `&filename=` returns that file as an attachment, 404 `ERR_EXPORT_FILE_NOT_FOUND` if absent; no-store |
 
 Service uses `pending` internally, mapped to public `preparing` by the
 HTTP adapter. `idle` means no attempt; `failed` requires explicit retry. Default
@@ -236,7 +471,8 @@ Existing auth errors 401/403/404 and snapshot 400/409 remain. Accepted mappings:
 outcome-unknown, 409 download-not-ready. DB/Storage availability must not become
 409 invalid content. Nonempty request bodies are rejected with400
 `ERR_EXPORT_REQUEST_BODY_NOT_ALLOWED`; owner/revision/content are derived on the
-server, never from client JSON. URL/status/artifact responses use no-store.
+server, never from client JSON. This holds until EXT-03 G5 adds the `config` and
+`packaging_key` bodies described in the I-EXT-05 section above. URL/status/artifact responses use no-store.
 
 ### Runtime opt-in and IO lifecycle
 

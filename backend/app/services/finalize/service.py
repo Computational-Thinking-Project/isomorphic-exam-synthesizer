@@ -13,6 +13,7 @@ from collections import defaultdict
 from typing import Callable, Dict, List, Optional
 from uuid import UUID
 
+from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.models.exam_bank import BankMatrixResponse, BankPreviewResponse, FinalizeReceipt
@@ -383,9 +384,9 @@ class FinalizeService:
         return PreviewSnapshotResponse.model_validate(raw_snapshot)
 
     async def get_bank_preview(self, session_id: str, user_id: str) -> BankPreviewResponse:
-        context = self.repo.fetch_bank_context(session_id)
+        context = await run_in_threadpool(self.repo.fetch_bank_context, session_id)
         projection = await self.get_preview_snapshot(session_id, user_id)
-        if self.repo.fetch_bank_context(session_id) != context:
+        if await run_in_threadpool(self.repo.fetch_bank_context, session_id) != context:
             raise self._stale_bank_preview()
         codes_by_id = {str(item.version_id): item.public_version_code for item in context.version_mapping}
         if set(codes_by_id) != {version.id for version in projection.versions}:
@@ -401,8 +402,8 @@ class FinalizeService:
 
     async def get_bank_matrix(self, session_id: str, user_id: str) -> BankMatrixResponse:
         matrix = await self.get_answers_matrix(session_id, user_id)
-        receipt = self.repo.fetch_bank_receipt(session_id)
-        internal_codes = self.repo.fetch_internal_version_codes(session_id)
+        receipt = await run_in_threadpool(self.repo.fetch_bank_receipt, session_id)
+        internal_codes = await run_in_threadpool(self.repo.fetch_internal_version_codes, session_id)
         if set(internal_codes) != {str(item.version_id) for item in receipt.versions}:
             raise ReviewDomainException(
                 409, "ERR_INCONSISTENT_ANSWER_KEYS", "Bank mapping does not match the round"
@@ -432,7 +433,7 @@ class FinalizeService:
         self, session_id: str, user_id: str, revision: str
     ) -> FinalizeReceipt:
         """Verify the reviewed projection before letting the writer lock and commit it."""
-        previous = self._read_bank_approval_replay(session_id, revision)
+        previous = await run_in_threadpool(self._read_bank_approval_replay, session_id, revision)
         if previous is not None:
             return previous
 
@@ -443,14 +444,14 @@ class FinalizeService:
         except ReviewDomainException as exc:
             if exc.error_code in ("ERR_FINALIZE_PREVIEW_STALE", "ERR_INVALID_SESSION_STATE"):
                 # Another request can commit between the initial receipt read and Preview.
-                previous = self._read_bank_approval_replay(session_id, revision)
+                previous = await run_in_threadpool(self._read_bank_approval_replay, session_id, revision)
                 if previous is not None:
                     return previous
             raise
 
         if self.writer_repo is None:
             raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Bank writer is not available")
-        return self.writer_repo.commit_bank_approval(session_id, user_id, revision)
+        return await run_in_threadpool(self.writer_repo.commit_bank_approval, session_id, user_id, revision)
 
     def _read_bank_approval_replay(self, session_id: str, revision: str) -> FinalizeReceipt | None:
         try:

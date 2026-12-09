@@ -1,26 +1,31 @@
+import { takeSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, SYSTEM_DEFAULT_NUM_VERSIONS } from '../settings/defaultVersionsPreference.js';
+import { reuseModeIntent } from '../bank/reuseModeIntent.js';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   FileQuestion,
-  Loader2,
   Lock,
   RefreshCw,
 } from 'lucide-react';
+import { SkeletonBlock, SkeletonRegion, SkeletonText } from '../../components/AtelierSkeleton.jsx';
 import Stage2ConfigCard from './Stage2ConfigCard.jsx';
 import GenerationProgressView from './GenerationProgressView.jsx';
+import { prepareS05ReviewArrival } from './s05ReviewArrival.js';
 import { useSSE } from '../../hooks/useSSE.js';
 import {
   fetchGenerationSnapshot,
   fetchSessionDetail,
+  normalizeSessionDetail,
   retryGeneration,
   saveSessionConfig,
   startGeneration,
+  updateGenerationFocus,
 } from '../../services/stage2Service.js';
 
 /**
@@ -47,6 +52,15 @@ function extractErrorString(err, fallback = 'Không thể thực hiện thao tá
   return fallback;
 }
 
+function canAnimateS04Handoff() {
+  return Boolean(
+    typeof window !== 'undefined'
+      && typeof window.HTMLElement === 'function'
+      && typeof window.getComputedStyle === 'function'
+      && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,
+  );
+}
+
 export default function Stage2ConfigPage({
   loadSession = fetchSessionDetail,
   fetchGenSnapshot = fetchGenerationSnapshot,
@@ -54,10 +68,26 @@ export default function Stage2ConfigPage({
   startGen = startGeneration,
   retryGen = retryGeneration,
   useSSEHook = useSSE,
+  intentStorage,
+  bankEnabled = import.meta.env?.VITE_EXT04_BANK_ENABLED === 'true',
 }) {
   const params = useParams();
   const sessionId = params.sessionId || params.id;
   const navigate = useNavigate();
+  const location = useLocation();
+  const accountKey = useAuthStore(state => `${state.user?.id ?? ''}:${state.sessionVersion}`);
+  const currentAccountRef = useRef(accountKey);
+  currentAccountRef.current = accountKey;
+  const [automaticReview, setAutomaticReview] = useState(false);
+  const [runNonce, setRunNonce] = useState(0);
+  const reviewNavigationRef = useRef(null);
+  const [completionError, setCompletionError] = useState(null);
+  const doneChecked = useRef(false);
+  const {
+    configArrival = false,
+    settleConfigMotion = null,
+    setConfigSurfaceActive = null,
+  } = useOutletContext() || {};
   const userId = useAuthStore((state) => state.user?.id);
 
   const [session, setSession] = useState(null);
@@ -68,10 +98,17 @@ export default function Stage2ConfigPage({
   const [configError, setConfigError] = useState(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [handoffPhase, setHandoffPhase] = useState('idle');
   const [activeConfig, setActiveConfig] = useState(null);
+  const [reuseMode, setReuseMode] = useState(null);
+  const [reuseModeError, setReuseModeError] = useState(false);
   const [isRetryingGeneration, setIsRetryingGeneration] = useState(false);
   const [retryError, setRetryError] = useState(null);
   const [isNewRunActive, setIsNewRunActive] = useState(false);
+  const [isReadingStatus, setIsReadingStatus] = useState(false);
+  const readStatusOperationRef = useRef(null);
+  const pendingStartRef = useRef(null);
+  const handoffTimerRef = useRef(0);
 
   const submitOperationRef = useRef(0);
   const retryOperationRef = useRef(0);
@@ -89,6 +126,10 @@ export default function Stage2ConfigPage({
     resyncOpRef.current += 1;
     sseErrorOpRef.current += 1;
     let active = true;
+    const sameAccount = () => {
+      const auth = useAuthStore.getState();
+      return `${auth.user?.id ?? ''}:${auth.sessionVersion}` === accountKey;
+    };
 
     // Vô hiệu hóa mọi lượt submit và retry đang chờ của phiên trước
     submitOperationRef.current += 1;
@@ -96,19 +137,32 @@ export default function Stage2ConfigPage({
     setIsSubmittingConfig(false);
     setIsRetryingGeneration(false);
     setRetryError(null);
+    readStatusOperationRef.current = null;
+    setIsReadingStatus(false);
 
     // Reset sạch sẽ trạng thái của container theo sessionId hiện tại
+    if (handoffTimerRef.current) {
+      window.clearTimeout(handoffTimerRef.current);
+      handoffTimerRef.current = 0;
+    }
+    pendingStartRef.current = null;
+    setHandoffPhase('idle');
     setSession(null);
+    setAutomaticReview(false);
+    setCompletionError(null);
+    doneChecked.current = false;
     setIsGenerating(false);
     setIsNewRunActive(false);
     setActiveConfig(null);
+    setReuseMode(null);
+    setReuseModeError(false);
     setConfigError(null);
     setSessionError(null);
 
     async function load() {
       if (!sessionId) {
         setIsLoadingSession(false);
-        setSessionError('Không có mã phiên làm việc hợp lệ.');
+        setSessionError('Không có mã lượt tạo đề hợp lệ.');
         return;
       }
 
@@ -116,8 +170,9 @@ export default function Stage2ConfigPage({
       setSessionError(null);
 
       try {
-        const data = await loadSession(sessionId);
-        if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
+        const handed = takeSessionHandoff(location, sessionId);
+        const data = handed ? await normalizeSessionDetail(handed, sessionId) : await loadSession(sessionId);
+        if (!sameAccount() || !active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
 
@@ -130,7 +185,7 @@ export default function Stage2ConfigPage({
           try {
             const snap = await fetchGenSnapshot(sessionId);
             if (
-              active &&
+              sameAccount() && active &&
               isMountedRef.current &&
               sessionOpRef.current === thisOp &&
               activeSessionIdRef.current === sessionId &&
@@ -138,6 +193,10 @@ export default function Stage2ConfigPage({
             ) {
               if (snap.progress) {
                 data.progress = snap.progress;
+              }
+              if (snap.generation_focus) {
+                data.generation_focus = snap.generation_focus;
+                data.source_question_numbers = snap.source_question_numbers;
               }
               if (snap.question_statuses && Object.keys(snap.question_statuses).length > 0) {
                 data.question_statuses = {
@@ -168,11 +227,18 @@ export default function Stage2ConfigPage({
           }
         }
 
-        if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
+        if (!sameAccount() || !active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
 
+        // Read only after session readiness/config comes from the server. Never
+        // auto-save a mode or replace a saved config with this local default.
+        if (bankEnabled && !data.config) {
+          try { setReuseMode(reuseModeIntent(userId, sessionId, intentStorage).read()); }
+          catch { setReuseModeError(true); }
+        }
         setSession(data);
+        setAutomaticReview(data.status === 'generating');
 
         // F07: Nếu session đã ở trạng thái generating, generated hoặc hoàn thành một phần (partial_generated)
         if (
@@ -186,12 +252,12 @@ export default function Stage2ConfigPage({
           setActiveConfig(data.config);
         }
       } catch (err) {
-        if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
+        if (!sameAccount() || !active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
-        setSessionError(err?.message || 'Không thể tải thông tin phiên làm việc.');
+        setSessionError(err?.message || 'Không thể tải thông tin lượt tạo đề.');
       } finally {
-        if (active && isMountedRef.current && sessionOpRef.current === thisOp && activeSessionIdRef.current === sessionId) {
+        if (sameAccount() && active && isMountedRef.current && sessionOpRef.current === thisOp && activeSessionIdRef.current === sessionId) {
           setIsLoadingSession(false);
         }
       }
@@ -205,10 +271,17 @@ export default function Stage2ConfigPage({
       submitOperationRef.current += 1;
       retryOperationRef.current += 1;
       sseErrorOpRef.current += 1;
+      readStatusOperationRef.current = null;
+      if (handoffTimerRef.current) {
+        window.clearTimeout(handoffTimerRef.current);
+        handoffTimerRef.current = 0;
+      }
+      pendingStartRef.current = null;
+      setHandoffPhase('idle');
       setIsSubmittingConfig(false);
       setIsRetryingGeneration(false);
     };
-  }, [sessionId, loadSession, fetchGenSnapshot]);
+  }, [sessionId, accountKey, userId, intentStorage, bankEnabled, loadSession, fetchGenSnapshot, location]);
 
   // F04 / F06 / P2: Callback tải lại snapshot phiên khi mất lịch sử SSE / nhận tín hiệu resync
   const handleResyncSnapshot = useCallback(
@@ -245,6 +318,7 @@ export default function Stage2ConfigPage({
         const isFailed = String(snapStatus || '').trim().toLowerCase() === 'failed';
         const isGenerated = String(snapStatus || '').trim().toLowerCase() === 'generated';
         const isPartial = String(snapStatus || '').trim().toLowerCase() === 'partial_generated';
+        const isPostReview = ['reviewed', 'approved', 'exported'].includes(String(snapStatus || '').trim().toLowerCase());
 
         if (data?.progress) {
           setSession((prev) =>
@@ -252,9 +326,11 @@ export default function Stage2ConfigPage({
               ? {
                   ...prev,
                   status: snapStatus || prev.status,
-                  generation_error_code: isGenerated ? null : (errCode ?? prev.generation_error_code ?? null),
+                  generation_error_code: (isGenerated || isPostReview) ? null : (errCode ?? prev.generation_error_code ?? null),
                   progress: data.progress,
-                  question_statuses: {
+                  generation_focus: data.generation_focus ?? prev.generation_focus,
+                  source_question_numbers: data.source_question_numbers ?? prev.source_question_numbers,
+                  question_statuses: data.generation_focus ? data.question_statuses : {
                     ...(prev.question_statuses || {}),
                     ...(data.question_statuses || {}),
                   },
@@ -271,14 +347,14 @@ export default function Stage2ConfigPage({
             ...(prev || {}),
             ...data,
             status: snapStatus || data.status || prev?.status,
-            generation_error_code: isGenerated
+            generation_error_code: (isGenerated || isPostReview)
               ? null
               : (errCode ?? data.generation_error_code ?? prev?.generation_error_code ?? null),
           }));
         }
 
         // P2 & C7: Giải phóng các cờ đang chạy khi snapshot xác nhận trạng thái terminal
-        if (isFailed) {
+        if (isFailed || isPostReview) {
           setIsGenerating(false);
           setIsNewRunActive(false);
         } else if (isGenerated || isPartial) {
@@ -292,6 +368,37 @@ export default function Stage2ConfigPage({
     },
     [fetchGenSnapshot, loadSession],
   );
+
+  const isLazyGeneration = Boolean(session?.lazy || session?.generation_focus);
+  useEffect(() => {
+    if (!isLazyGeneration || session?.status !== 'generating') return;
+    let active = true;
+    let timer;
+    let wakeAfter = 0;
+    async function refresh() {
+      try {
+        const data = await handleResyncSnapshot(sessionId);
+        const focus = data?.generation_focus;
+        if (active && data?.session_status === 'generating' && focus && !focus.lease_active) {
+          const inWindow = data.source_question_numbers?.slice(focus.source_position - 1, focus.window_end) ?? [];
+          const versions = data.progress?.totalCount / data.source_question_numbers?.length;
+          const hasWaiting = inWindow.some(number => Array.from({ length: versions }, (_, i) => i + 1)
+            .some(version => !data.question_statuses?.[`${version}-${number}`]));
+          const needsFinish = data.progress?.totalCount > 0 &&
+            data.progress.completedCount === data.progress.totalCount;
+          if ((hasWaiting || needsFinish) && Date.now() >= wakeAfter) {
+            wakeAfter = Date.now() + 6000;
+            await updateGenerationFocus(sessionId, focus, focus.source_position);
+          }
+        }
+      } catch {
+        // The next read reconciles lease expiry and a lost wake response.
+      }
+      if (active) timer = setTimeout(refresh, 2000);
+    }
+    timer = setTimeout(refresh, 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [handleResyncSnapshot, isLazyGeneration, session?.status, sessionId]);
 
   // P1 & P2 (Duy): Đối soát trạng thái chính thống khi kết nối SSE nhận lỗi
   const handleSSEError = useCallback(
@@ -337,13 +444,13 @@ export default function Stage2ConfigPage({
           authoritativeFailed = true;
           confirmedErrorCode = snap?.generation_error_code || errCode;
           confirmedProgress = snap?.progress;
-        } else if (snapStatus === 'generated') {
-          // C1: Backend đã hoàn thành toàn bộ (generated) -> Áp dụng terminal snapshot và trạng thái hoàn tất
+        } else if (['generated', 'reviewed', 'approved', 'exported'].includes(snapStatus)) {
+          // Backend có thể đã tự duyệt clone shuffle-only hoặc tiến xa hơn ở tab khác.
           setSession((prev) =>
             prev
               ? {
                   ...prev,
-                  status: 'generated',
+                  status: snapStatus,
                   generation_error_code: null,
                   ...(snap?.progress ? { progress: snap.progress } : {}),
                   question_statuses: {
@@ -359,7 +466,7 @@ export default function Stage2ConfigPage({
               : prev,
           );
           setIsNewRunActive(false);
-          setIsGenerating(true);
+          setIsGenerating(snapStatus === 'generated');
           return;
         } else if (snapStatus === 'partial_generated') {
           // C1: Backend đã hoàn thành một phần (partial_generated) -> Áp dụng terminal snapshot, giữ câu thiếu và khả năng retry
@@ -409,12 +516,12 @@ export default function Stage2ConfigPage({
           if (latestStatus === 'failed') {
             authoritativeFailed = true;
             confirmedErrorCode = latest?.generation_error_code || errCode;
-          } else if (latestStatus === 'generated') {
+          } else if (['generated', 'reviewed', 'approved', 'exported'].includes(latestStatus)) {
             setSession((prev) =>
               prev
                 ? {
                     ...prev,
-                    status: 'generated',
+                    status: latestStatus,
                     generation_error_code: null,
                     ...(latest?.progress ? { progress: latest.progress } : {}),
                     question_statuses: {
@@ -430,7 +537,7 @@ export default function Stage2ConfigPage({
                 : prev,
             );
             setIsNewRunActive(false);
-            setIsGenerating(true);
+            setIsGenerating(latestStatus === 'generated');
             return;
           } else if (latestStatus === 'partial_generated') {
             const errCodeFromLatest =
@@ -532,30 +639,139 @@ export default function Stage2ConfigPage({
     onError: handleSSEError,
   });
 
-  const [isReadingStatus, setIsReadingStatus] = useState(false);
-
   // F108-08: "Đọc lại trạng thái" tải snapshot có thẩm quyền từ backend và kết nối lại SSE
   const handleReadStatus = useCallback(async () => {
-    if (isReadingStatus) return;
+    if (readStatusOperationRef.current || !isMountedRef.current ||
+      activeSessionIdRef.current !== sessionId || currentAccountRef.current !== accountKey) return;
+    const operation = { visit: sessionOpRef.current };
+    readStatusOperationRef.current = operation;
+    const isCurrent = () => isMountedRef.current && sessionOpRef.current === operation.visit &&
+      activeSessionIdRef.current === sessionId && currentAccountRef.current === accountKey &&
+      readStatusOperationRef.current === operation;
     setIsReadingStatus(true);
     try {
       await handleResyncSnapshot(sessionId);
+      if (!isCurrent()) return;
+      setCompletionError(null);
       if (sseState.reconnect) {
         sseState.reconnect();
       }
+    } catch {
+      if (isCurrent()) setCompletionError('Chưa đọc được trạng thái hoàn tất. Vui lòng đọc lại trạng thái.');
     } finally {
-      if (isMountedRef.current) {
+      if (isCurrent()) {
+        readStatusOperationRef.current = null;
         setIsReadingStatus(false);
       }
     }
-  }, [handleResyncSnapshot, sessionId, sseState, isReadingStatus]);
+  }, [handleResyncSnapshot, sessionId, sseState, accountKey]);
+
+  useEffect(() => {
+    if (!sseState.isDone) { doneChecked.current = false; return; }
+    if (session?.status !== 'generating' || doneChecked.current) return;
+    doneChecked.current = true;
+    let active = true;
+    void handleResyncSnapshot(sessionId).then(() => {
+      if (active) setCompletionError(null);
+    }).catch(() => {
+      if (active) setCompletionError('Chưa xác nhận được bộ đề đã hoàn tất. Vui lòng đọc lại trạng thái.');
+    });
+    return () => { active = false; };
+  }, [sseState.isDone, session?.status, sessionId, handleResyncSnapshot]);
 
   const isPostStage2Locked = ['reviewed', 'approved', 'exported'].includes(session?.status);
   const isFinalExportLocked = ['approved', 'exported'].includes(session?.status);
+  const isShuffleOnlyMode =
+    (activeConfig?.generation_mode || session?.config?.generation_mode) === 'shuffle_only';
+  const shouldAutoRedirectShuffleOnly = Boolean(
+    isShuffleOnlyMode &&
+      automaticReview &&
+      session?.status === 'reviewed' &&
+      !isGenerating &&
+      !isNewRunActive,
+  );
+
+  useEffect(() => {
+    if (!shouldAutoRedirectShuffleOnly) return;
+    if (
+      !isMountedRef.current ||
+      activeSessionIdRef.current !== sessionId ||
+      currentAccountRef.current !== accountKey
+    ) {
+      return;
+    }
+    navigate(stage3PreviewPath(sessionId), { replace: true });
+  }, [shouldAutoRedirectShuffleOnly, navigate, sessionId, accountKey]);
+
+  const isS04Surface = Boolean(
+    !isGenerating &&
+      !sessionError &&
+      session?.status !== 'draft' &&
+      !(session?.status === 'failed' && !isGenerating && !isNewRunActive) &&
+      !isPostStage2Locked &&
+      !(['generated', 'partial_generated'].includes(session?.status) && !isNewRunActive)
+  );
+
+  useEffect(() => {
+    setConfigSurfaceActive?.(isS04Surface);
+    return () => setConfigSurfaceActive?.(true);
+  }, [setConfigSurfaceActive, isS04Surface]);
+
+  const commitGenerationTransition = useCallback((accepted) => {
+    setSession((prev) => (prev ? {
+      ...prev,
+      status: 'generating',
+      lazy: accepted?.lazy === true,
+      ...(accepted?.lazy === true ? { question_statuses: {} } : {}),
+    } : prev));
+    setIsNewRunActive(true);
+    setAutomaticReview(true);
+    setRunNonce(value => value + 1);
+    setCompletionError(null);
+    setIsGenerating(true);
+  }, []);
+
+  const handleStampComplete = useCallback(() => {
+    const pending = pendingStartRef.current;
+    if (
+      !pending
+      || !isMountedRef.current
+      || submitOperationRef.current !== pending.opId
+      || activeSessionIdRef.current !== pending.sessionId
+    ) {
+      pendingStartRef.current = null;
+      setHandoffPhase('idle');
+      return;
+    }
+
+    setHandoffPhase('fadeout');
+    if (handoffTimerRef.current) window.clearTimeout(handoffTimerRef.current);
+    handoffTimerRef.current = window.setTimeout(() => {
+      const latest = pendingStartRef.current;
+      pendingStartRef.current = null;
+      handoffTimerRef.current = 0;
+      if (
+        !latest
+        || !isMountedRef.current
+        || submitOperationRef.current !== latest.opId
+        || activeSessionIdRef.current !== latest.sessionId
+      ) {
+        setHandoffPhase('idle');
+        return;
+      }
+
+      commitGenerationTransition(latest.accepted);
+      setHandoffPhase('fadein');
+      handoffTimerRef.current = window.setTimeout(() => {
+        handoffTimerRef.current = 0;
+        if (isMountedRef.current) setHandoffPhase('idle');
+      }, 420);
+    }, 500);
+  }, [commitGenerationTransition]);
 
   // Xử lý nộp form cấu hình
   async function handleConfigSubmit(payload) {
-    if (isSubmittingConfig || isPostStage2Locked) return;
+    if (isSubmittingConfig || handoffPhase !== 'idle' || isPostStage2Locked) return;
 
     const isBlueprintReady = Boolean(
       session?.status !== 'draft' &&
@@ -563,7 +779,7 @@ export default function Stage2ConfigPage({
       Array.isArray(session?.blueprint_summary?.supported_modes),
     );
     if (!isBlueprintReady) {
-      setConfigError('Đề nguồn chưa hoàn tất phân tích Blueprint. Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc.');
+      setConfigError('Đề nguồn chưa hoàn tất phân tích ma trận đề. Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc.');
       return;
     }
 
@@ -585,10 +801,12 @@ export default function Stage2ConfigPage({
         return;
       }
       setActiveConfig(payload);
+      try { reuseModeIntent(userId, targetSessionId, intentStorage).clear(); }
+      catch { /* A confirmed server config takes precedence even if local cleanup fails. */ }
       setSession((prev) => prev ? { ...prev, savedNumVersions: payload.n_versions } : prev);
 
       // Kích hoạt background generation
-      await startGen(targetSessionId);
+      const accepted = await startGen(targetSessionId);
       if (
         !isMountedRef.current ||
         submitOperationRef.current !== thisOpId ||
@@ -596,9 +814,12 @@ export default function Stage2ConfigPage({
       ) {
         return;
       }
-      setSession((prev) => (prev ? { ...prev, status: 'generating' } : prev));
-      setIsNewRunActive(true);
-      setIsGenerating(true);
+      if (canAnimateS04Handoff()) {
+        pendingStartRef.current = { accepted, opId: thisOpId, sessionId: targetSessionId };
+        setHandoffPhase('stamping');
+      } else {
+        commitGenerationTransition(accepted);
+      }
     } catch (err) {
       if (
         !isMountedRef.current ||
@@ -618,7 +839,7 @@ export default function Stage2ConfigPage({
 
       if (!configSaved && errorCode === 'ERR_CONFIG_CONFLICT') {
         setConfigError(
-          `Cấu hình xung đột với Blueprint của đề bài (ERR_CONFIG_CONFLICT): ${
+          `Cấu hình xung đột với ma trận đề bài: ${
             typeof errorDetail === 'string'
               ? errorDetail
               : 'Vui lòng bỏ chọn các chế độ không tương thích.'
@@ -639,9 +860,31 @@ export default function Stage2ConfigPage({
     }
   }
 
-  const handleCompleteRedirect = useCallback(() => {
-    navigate(stage3Path(sessionId));
-  }, [navigate, sessionId]);
+  const sessionVisit = sessionOpRef.current;
+  const currentRunKey = accountKey + ':' + sessionId + ':' + sessionVisit + ':' + runNonce;
+  const restoredStatuses = session?.question_statuses || {};
+  // Snapshot rows represent persisted variants. SSE state is also used for display and can outlive a run.
+  const hasPersistedVariant = Object.values(restoredStatuses).some(
+    (value) => value?.status === 'done',
+  );
+  const earlyReviewReady = Boolean(
+    session?.status === 'generating' && isLazyGeneration && hasPersistedVariant,
+  );
+  reviewNavigationRef.current = { runKey: currentRunKey, status: session?.status, earlyReviewReady };
+
+  const handleCompleteRedirect = useCallback((options) => {
+    const { runKey, status, earlyReviewReady } = reviewNavigationRef.current;
+    if (!isMountedRef.current || activeSessionIdRef.current !== sessionId
+      || currentAccountRef.current !== accountKey || sessionOpRef.current !== sessionVisit
+      || runKey !== currentRunKey) return;
+    if (options?.automatic) {
+      if (status !== 'generated' || options.runKey !== runKey) return;
+    } else if (!earlyReviewReady && !['generated', 'partial_generated'].includes(status)) return;
+    // Reduced motion skips CSS animation but still transfers focus through the intent.
+    const state = options?.automatic
+      ? prepareS05ReviewArrival(sessionId, accountKey, location.key, { runKey: options.runKey }) : null;
+    navigate(stage3Path(sessionId), { replace: Boolean(options?.automatic), state });
+  }, [navigate, sessionId, accountKey, location.key, sessionVisit, currentRunKey]);
 
   const handleRetryGeneration = useCallback(async () => {
     if (isRetryingGeneration || isPostStage2Locked) return;
@@ -653,6 +896,14 @@ export default function Stage2ConfigPage({
     setRetryError(null);
 
     try {
+      if (session?.generation_focus) {
+        const focus = session.generation_focus;
+        await updateGenerationFocus(targetSessionId, focus, focus.source_position, true);
+        if (isMountedRef.current && activeSessionIdRef.current === targetSessionId) {
+          await handleResyncSnapshot(targetSessionId);
+        }
+        return;
+      }
       await retryGen(targetSessionId);
       if (
         !isMountedRef.current ||
@@ -671,6 +922,9 @@ export default function Stage2ConfigPage({
           : prev,
       );
       setIsNewRunActive(true);
+      setAutomaticReview(true);
+      setRunNonce(value => value + 1);
+      setCompletionError(null);
       setIsGenerating(true);
       sseState.reconnect();
     } catch (err) {
@@ -691,11 +945,14 @@ export default function Stage2ConfigPage({
         setIsRetryingGeneration(false);
       }
     }
-  }, [isPostStage2Locked, isRetryingGeneration, retryGen, sessionId, sseState]);
+  }, [handleResyncSnapshot, isPostStage2Locked, isRetryingGeneration, retryGen, session?.generation_focus, sessionId, sseState]);
 
 
   // Trích xuất số lượng mã đề thật, không võ đoán mặc định 2 khi F5/reload
-  const restoredStatuses = session?.question_statuses || {};
+  const focusedSourceNumber = session?.source_question_numbers?.[session?.generation_focus?.source_position - 1];
+  const focusedSourceFailed = Object.entries(restoredStatuses).some(([key, value]) =>
+    Number(key.split('-')[1]) === focusedSourceNumber && value.status === 'failed'
+  );
   const isConfirmedTerminalRun = Boolean(
     session?.status &&
       ['generated', 'partial_generated', 'reviewed', 'approved', 'exported'].includes(session.status) &&
@@ -739,47 +996,44 @@ export default function Stage2ConfigPage({
         ? sseState.progress
         : session?.progress || (sseState.progress?.hasData ? sseState.progress : null);
 
-  // F03 / F07 / F09: Tách trạng thái kết thúc lượt sinh khỏi trạng thái kết nối SSE.
-  // F09: Chỉ hoàn tất chuyển Stage 3 khi backend xác nhận 'generated' qua snapshot/detail HOẶC sự kiện kết thúc 'done' từ stream SSE.
-  // Khi tiến độ 100% nhưng backend vẫn báo 'generating' (hoặc chưa có done), TUYỆT ĐỐI TIẾP TỤC THEO DÕI, không chuyển Stage 3!
-  const currentSnapshotStatus =
-    session?.status ||
-    session?.progress?.session_status ||
-    session?.progress?.status ||
-    mergedProgress?.session_status ||
-    mergedProgress?.status;
-
-  const normalizedSnapshotStatus = String(currentSnapshotStatus || '').trim().toLowerCase();
-  const isGeneratingStatus =
-    normalizedSnapshotStatus === 'generating' ||
-    String(session?.status || '').trim().toLowerCase() === 'generating';
-
-  const isBackendGenerated =
-    !isGeneratingStatus &&
-    (normalizedSnapshotStatus === 'generated' ||
-      String(session?.status || '').trim().toLowerCase() === 'generated');
-
-  const isSnapshotFinished = Boolean(
-    !isGeneratingStatus &&
-    (isBackendGenerated ||
-      normalizedSnapshotStatus === 'partial_generated' ||
-      String(session?.status || '').trim().toLowerCase() === 'partial_generated' ||
-      (Boolean(session?.progress?.isDone) && !isGeneratingStatus) ||
-      (Boolean(mergedProgress?.isDone) && !isGeneratingStatus))
-  );
-
-  const effectiveIsDone = isNewRunActive
-    ? sseState.isDone
-    : (isSnapshotFinished || sseState.isDone);
-
   // Giao diện khi đang tải phiên
   if (isLoadingSession) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
-        <Loader2 className="h-10 w-10 animate-spin text-highlight" />
-        <p className="mt-4 text-sm font-medium text-ink">
-          Đang tải thông tin đề thi và cấu trúc Blueprint...
-        </p>
+      <div className="s04-screen" data-config-screen="true">
+        <div className="s04-content">
+          <SkeletonRegion
+            label="Đang tải thông tin đề thi và cấu trúc ma trận đề…"
+            className="s04-skeleton-shell"
+          >
+            <div className="s04-skeleton-topbar">
+              <SkeletonBlock width={132} height={36} radius={999} />
+              <SkeletonBlock width={260} height={28} radius={999} />
+            </div>
+            <div className="s04-tray">
+              <div className="s04-inner">
+                <div className="s04-sheet-header">
+                  <div className="s04-title-row">
+                    <SkeletonBlock width="52%" height={30} radius={8} />
+                    <SkeletonBlock width={148} height={30} radius={999} />
+                  </div>
+                  <SkeletonBlock width="38%" height={18} radius={6} />
+                </div>
+                <div className="s04-divider" />
+                <SkeletonBlock width={170} height={16} radius={6} />
+                <div className="s04-skeleton-pills">
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                </div>
+                <SkeletonText lines={['78%', '56%']} height={14} gap={10} />
+                <div className="s04-skeleton-footer">
+                  <SkeletonBlock width={210} height={46} radius={999} />
+                </div>
+              </div>
+            </div>
+          </SkeletonRegion>
+        </div>
       </div>
     );
   }
@@ -787,22 +1041,22 @@ export default function Stage2ConfigPage({
   // Giao diện khi tải phiên thất bại
   if (sessionError) {
     return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink p-6">
-        <div className="mx-auto max-w-xl">
+      <div className="paper-ui ws-canvas min-h-screen text-[#1d1813] p-6 flex items-center justify-center">
+        <div className="mx-auto w-full max-w-xl">
           <div
             role="alert"
-            className="rounded-2xl border border-danger-border bg-danger-soft p-6 text-center shadow-paper"
+            className="ws-paper-sheet border-[#a32b32]/25 bg-[#fff1f2] p-7 text-center"
           >
-            <AlertCircle className="mx-auto h-10 w-10 text-danger" />
-            <h2 className="mt-3 text-lg font-bold text-strong">
-              Không thể tải phiên làm việc
+            <AlertCircle className="mx-auto h-10 w-10 text-[#a32b32]" />
+            <h2 className="mt-3 text-lg font-bold text-[#1d1813]">
+              Không thể tải lượt tạo đề
             </h2>
-            <p className="mt-1 text-sm text-danger">{sessionError}</p>
-            <div className="mt-6 flex justify-center gap-3">
+            <p className="mt-1 text-sm text-[#a32b32]">{sessionError}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="inline-flex items-center gap-2 rounded-xl bg-rail px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
+                className="ws-pill-btn text-xs"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Thử lại
@@ -810,10 +1064,10 @@ export default function Stage2ConfigPage({
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
+                className="ws-pill-btn text-xs"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Về Dashboard
+                Về Tổng quan
               </button>
             </div>
           </div>
@@ -825,30 +1079,30 @@ export default function Stage2ConfigPage({
   // Kiểm tra trạng thái phiên: nếu chưa xong Stage 1 (draft)
   if (session?.status === 'draft') {
     return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink p-6">
-        <div className="mx-auto max-w-2xl">
-          <div className="rounded-2xl border border-accent-border bg-accent-soft p-8 text-center shadow-paper">
-            <FileQuestion className="mx-auto h-12 w-12 text-accent-ink" />
-            <h2 className="mt-4 text-xl font-bold text-strong">
+      <div className="paper-ui ws-canvas min-h-screen text-[#1d1813] p-6 flex items-center justify-center">
+        <div className="mx-auto w-full max-w-2xl">
+          <div className="ws-paper-sheet border-[#9a5b13]/25 bg-[#fdf5e6] p-8 text-center">
+            <FileQuestion className="mx-auto h-12 w-12 text-[#9a5b13]" />
+            <h2 className="mt-4 text-xl font-bold text-[#1d1813]">
               Đề nguồn chưa được xác nhận (Giai đoạn 1)
             </h2>
-            <p className="mt-2 text-sm text-ink">
+            <p className="mt-2 text-sm text-[#5b5145]">
               Xác nhận nội dung đề nguồn và chờ phân tích cấu trúc đề trước khi tạo mã đề.
             </p>
-            <div className="mt-6 flex justify-center gap-3">
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => navigate(stage1Path(sessionId))}
-                className="rounded-xl bg-accent px-5 py-2.5 text-xs font-semibold text-strong shadow-soft  hover:bg-accent"
+                className="ws-pill-btn ws-pill-btn--primary text-xs"
               >
                 Đến Giai đoạn 1 (Xác nhận đề gốc)
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
+                className="ws-pill-btn text-xs"
               >
-                Về Dashboard
+                Về Tổng quan
               </button>
             </div>
           </div>
@@ -857,61 +1111,16 @@ export default function Stage2ConfigPage({
     );
   }
 
-  // Kiểm tra trạng thái phiên: nếu phiên sinh đề bị thất bại (failed)
-  if (session?.status === 'failed' && !isGenerating && !isNewRunActive) {
-    const errorCode =
-      session?.generation_error_code ||
-      session?.error_code ||
-      session?.progress?.generation_error_code ||
-      session?.progress?.error_code;
-
+  // Chuyển thẳng sang Rà soát và phê duyệt khi luồng Chỉ xáo trộn vừa hoàn tất
+  if (shouldAutoRedirectShuffleOnly) {
     return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink p-6">
-        <div className="mx-auto max-w-2xl">
+      <div className="paper-ui ws-canvas min-h-screen p-6 flex items-center justify-center">
+        <div className="mx-auto w-full max-w-2xl">
           <div
-            role="alert"
-            className="rounded-2xl border border-danger-border bg-danger-soft p-8 text-center shadow-paper"
+            role="status"
+            className="ws-paper-sheet p-8 text-center text-sm font-medium text-[#5b5145]"
           >
-            <AlertCircle className="mx-auto h-12 w-12 text-danger" />
-            <h2 className="mt-4 text-xl font-bold text-strong">
-              Tiến trình sinh đề thi bị gián đoạn hoặc thất bại
-            </h2>
-            <p className="mt-2 text-sm text-ink">
-              Phiên sinh đề gặp sự cố trong quá trình xử lý. Bạn có thể kích hoạt thử lại để tiếp tục tiến trình sinh đề mà không mất cấu hình đã thiết lập.
-            </p>
-            {errorCode && (
-              <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-danger-border bg-danger-soft px-3.5 py-1.5 text-xs font-mono font-medium text-danger">
-                <span>Mã lỗi:</span>
-                <strong className="text-strong">{errorCode}</strong>
-              </div>
-            )}
-            {retryError && (
-              <div className="mt-3 text-xs text-danger" role="status">
-                {retryError}
-              </div>
-            )}
-            <div className="mt-6 flex justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleRetryGeneration}
-                disabled={isRetryingGeneration}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-danger px-5 py-2.5 text-xs font-semibold text-white shadow-soft  hover:bg-danger disabled:opacity-50"
-              >
-                {isRetryingGeneration ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                )}
-                {isRetryingGeneration ? 'Đang kích hoạt lại…' : 'Thử lại tiến trình sinh đề'}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
-              >
-                Về Dashboard
-              </button>
-            </div>
+            Đang chuyển sang Rà soát và phê duyệt...
           </div>
         </div>
       </div>
@@ -921,114 +1130,79 @@ export default function Stage2ConfigPage({
   // Khóa deep-link Stage 2 khi phiên đã sang Rà soát cuối hoặc đã phê duyệt/xuất bản
   if (isPostStage2Locked && !isGenerating && !isNewRunActive) {
     return (
-      <div className="paper-ui mx-auto max-w-2xl p-6">
-        <div
-          role="status"
-          className="rounded-2xl border border-approved-border bg-approved-bg p-8 text-center shadow-paper"
-        >
-          <Lock className="mx-auto h-12 w-12 text-approved-ink" />
-          <h2 className="mt-4 text-xl font-bold text-strong">
-            {isFinalExportLocked
-              ? 'Đề thi đã được phê duyệt và khóa cấu hình'
-              : 'Phiên đã hoàn tất duyệt từng câu'}
-          </h2>
-          <p className="mt-2 text-sm text-ink">
-            {isFinalExportLocked
-              ? 'Phiên làm việc đã chốt ở bước phê duyệt cuối cùng. Không thể thay đổi cấu hình hay khởi chạy lại quá trình sinh đề.'
-              : 'Toàn bộ biến thể của phiên này đã được duyệt. Hãy chuyển sang màn hình Rà soát cuối để xáo trộn và phê duyệt đề.'}
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <button
-              type="button"
-              data-testid="stage2-btn-goto-locked-target"
-              onClick={() => navigate(isFinalExportLocked ? exportPath(sessionId) : stage3PreviewPath(sessionId))}
-              className="inline-flex items-center gap-2 rounded-xl bg-approved-ink px-5 py-2.5 text-xs font-semibold text-white shadow-soft  hover:bg-approved-ink"
-            >
-              <span>{isFinalExportLocked ? 'Tới màn hình Xuất bản' : 'Tới màn hình Rà soát cuối'}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
-            >
-              Về Dashboard
-            </button>
+      <div className="paper-ui ws-canvas min-h-screen p-6 flex items-center justify-center">
+        <div className="mx-auto w-full max-w-2xl">
+          <div
+            role="status"
+            className="ws-paper-sheet border-[#2f6b4f]/30 bg-[#eaf5ed] p-8 text-center"
+          >
+            <Lock className="mx-auto h-12 w-12 text-[#255c3b]" />
+            <h2 className="mt-4 text-xl font-bold text-[#1d1813]">
+              {isFinalExportLocked
+                ? 'Đề thi đã được phê duyệt và khóa cấu hình'
+                : 'Phiên đã hoàn tất duyệt từng câu'}
+            </h2>
+            <p className="mt-2 text-sm text-[#5b5145]">
+              {isFinalExportLocked
+                ? 'Lượt tạo đề đã chốt ở bước phê duyệt cuối cùng. Không thể thay đổi cấu hình hay khởi chạy lại quá trình sinh đề.'
+                : 'Toàn bộ biến thể của lượt tạo đề này đã được duyệt. Hãy chuyển sang màn hình Rà soát cuối để xáo trộn và phê duyệt đề.'}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                data-testid="stage2-btn-goto-locked-target"
+                onClick={() => navigate(isFinalExportLocked ? exportPath(sessionId) : stage3PreviewPath(sessionId))}
+                className="inline-flex items-center gap-2 rounded-full bg-[#255c3b] px-5 py-2.5 text-xs font-semibold text-[#fbf7ee] hover:bg-[#1d472e] transition-colors shadow-[0_6px_16px_rgba(37,92,59,0.2)]"
+              >
+                <span>{isFinalExportLocked ? 'Tới màn hình Xuất bản' : 'Tới màn hình Rà soát cuối'}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                className="ws-pill-btn text-xs"
+              >
+                Về Tổng quan
+              </button>
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  const initialConfig = activeConfig || session?.config;
+  if (reuseModeError && !activeConfig && !session?.config && !isGenerating) {
+    return (
+      <main className="paper-ui ws-canvas min-h-screen p-8 text-[#1d1813] flex items-center justify-center">
+        <div className="ws-paper-sheet mx-auto max-w-xl p-6 space-y-4">
+          <div role="alert" className="rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-4 text-sm text-[#9a5b13]">
+            Đã tải được lượt tạo đề nhưng không đọc được chế độ tái sử dụng đề lưu trong tab này. Chọn lại chế độ để tiếp tục; chưa lưu cấu hình hoặc gọi AI.
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {[
+              ['shuffle_only', 'Chỉ xáo trộn, không dùng AI'],
+              ['ai_generation', 'Sinh đề tương tự bằng AI'],
+            ].map(([mode, label]) => (
+              <button key={mode} type="button" className="ws-pill-btn text-xs"
+                onClick={() => { setReuseMode(mode); setReuseModeError(false); }}>{label}</button>
+            ))}
+          </div>
+        </div>
+      </main>
+    );
+  }
+  const initialConfig = activeConfig || session?.config || (reuseMode ? { generation_mode: reuseMode } : null);
   const savedNumVersions = session?.savedNumVersions === undefined
     ? initialConfig?.n_versions ?? initialConfig?.num_versions
     : session.savedNumVersions;
 
-  return (
-    <div className="paper-ui min-h-screen bg-canvas text-ink px-4 py-8 sm:px-6 lg:px-8">
-      {/* Nút điều hướng phụ trên cùng */}
-      <div className="mx-auto mb-6 max-w-5xl">
-        <button
-          type="button"
-          onClick={() => navigate('/dashboard')}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-strong"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Quay lại Bảng điều khiển (Dashboard)
-        </button>
-      </div>
+  const handoffVeil = (handoffPhase === 'fadeout' || handoffPhase === 'fadein')
+    ? <div className={`s04-handoff-veil is-${handoffPhase}`} aria-hidden="true" />
+    : null;
 
-      {['generated', 'partial_generated'].includes(session?.status) && !isNewRunActive && (
-        <section className="mx-auto mb-6 max-w-5xl rounded-2xl border border-line bg-surface p-6">
-          <h1 className="text-xl font-bold text-strong">Thông tin lần sinh</h1>
-          <p className="mt-2 text-sm text-muted">Cấu hình đã dùng cho bộ đề hiện tại · Chỉ đọc</p>
-          <dl className="mt-4 flex flex-wrap gap-6 text-sm">
-            <div><dt>Số mã đề</dt><dd className="font-semibold">{derivedNumVersions}</dd></div>
-            <div><dt>Cách tạo</dt><dd className="font-semibold">{session?.config?.generation_mode === 'shuffle_only' ? 'Chỉ xáo trộn' : 'Sinh đề tương tự'}</dd></div>
-            <div><dt>Số câu mỗi đề</dt><dd className="font-semibold">{session?.source_questions?.length ?? 'Chưa có dữ liệu'}</dd></div>
-            <div><dt>Xáo trộn câu hỏi</dt><dd>{session?.config?.ordering_preferences?.shuffle_questions ? 'Bật' : 'Tắt'}</dd></div>
-            <div><dt>Xáo trộn đáp án</dt><dd>{session?.config?.ordering_preferences?.shuffle_options ? 'Bật' : 'Tắt'}</dd></div>
-          </dl>
-          <button type="button" onClick={handleCompleteRedirect} className="mt-5 rounded-xl bg-highlight px-4 py-3 font-semibold text-white">Quay lại duyệt câu hỏi</button>
-        </section>
-      )}
-      {isGenerating ? (
-        <GenerationProgressView
-          sessionId={sessionId}
-          sessionTitle={session?.title}
-          numVersions={derivedNumVersions}
-          totalSourceQuestions={
-            session?.source_questions?.length || session?.blueprint_summary?.total_questions || 10
-          }
-          progress={
-            mergedProgress ||
-            (session?.status === 'partial_generated'
-              ? { session_status: 'partial_generated', is_partial: true }
-              : null)
-          }
-          questionStatuses={mergedStatuses}
-          warnings={sseState.warnings}
-          connectionState={
-            isConfirmedTerminalRun && session?.status === 'generated'
-              ? 'completed'
-              : sseState.connectionState
-          }
-          isDone={effectiveIsDone}
-          error={
-            isConfirmedTerminalRun && session?.status === 'generated'
-              ? null
-              : retryError || sseState.error
-          }
-          reconnectCount={sseState.reconnectCount}
-          onReconnect={handleReadStatus}
-          isReadingStatus={isReadingStatus}
-          onRetryGeneration={handleRetryGeneration}
-          isRetrying={isRetryingGeneration}
-          onComplete={handleCompleteRedirect}
-          onBackToDashboard={() => navigate('/dashboard')}
-        />
-      ) : (
+  if (isS04Surface) {
+    return (
+      <>
         <Stage2ConfigCard
           key={sessionId}
           session={session}
@@ -1036,11 +1210,39 @@ export default function Stage2ConfigPage({
           initialNumVersions={savedNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS}
           onSubmit={handleConfigSubmit}
           isSubmitting={isSubmittingConfig}
+          handoffStamping={handoffPhase !== 'idle'}
+          onStampComplete={handleStampComplete}
           error={configError}
           onBack={() => navigate('/dashboard')}
           onReturnToStage1={() => navigate(stage1Path(sessionId))}
+          configArrival={Boolean(configArrival)}
+          onOpenConfirmModal={settleConfigMotion}
         />
-      )}
-    </div>
+        {handoffVeil}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <GenerationProgressView
+        key={sessionId + ':' + accountKey}
+        sessionId={sessionId} sessionTitle={session?.title} numVersions={derivedNumVersions}
+        totalSourceQuestions={session?.source_question_numbers?.length || session?.source_questions?.length || session?.blueprint_summary?.total_questions || null}
+        progress={mergedProgress}
+        questionStatuses={isLazyGeneration ? restoredStatuses : mergedStatuses}
+        earlyReviewReady={isLazyGeneration ? earlyReviewReady : null}
+        serverStatus={session?.status}
+        generationMode={initialConfig?.generation_mode} config={initialConfig} automatic={automaticReview}
+        runKey={currentRunKey}
+        connectionState={isConfirmedTerminalRun && session?.status === 'generated' ? 'completed' : sseState.connectionState}
+        error={session?.status === 'generated' ? null : completionError || retryError || sseState.error || session?.generation_error_code || null}
+        reconnectCount={sseState.reconnectCount} onReconnect={handleReadStatus} isReadingStatus={isReadingStatus}
+        onRetryGeneration={!isLazyGeneration || focusedSourceFailed ? handleRetryGeneration : undefined}
+        isRetrying={isRetryingGeneration}
+        onComplete={handleCompleteRedirect} onBackToDashboard={() => navigate('/dashboard')}
+      />
+      {handoffVeil}
+    </>
   );
 }

@@ -16,6 +16,7 @@ const { api } = await import('../../services/api.js');
 const { normalStatisticsFixture } = await import('../../../dev-mocks/statistics.js');
 const { default: ProtectedRoute } = await import('../auth/ProtectedRoute.jsx');
 const { default: StatisticsPage } = await import('./StatisticsPage.jsx');
+const { default: ApplicationShell } = await import('../dashboard/ApplicationShell.jsx');
 const { default: DashboardRoute } = await import('../dashboard/DashboardRoute.jsx');
 const h = React.createElement;
 const originalAdapter = api.defaults.adapter;
@@ -55,8 +56,10 @@ async function mount(path = '/statistics') {
     h(Routes, null,
       h(Route, { path: '/login', element: h('h1', null, 'Đăng nhập') }),
       h(Route, { element: h(ProtectedRoute) },
-        h(Route, { path: '/statistics', element: h(StatisticsPage) }),
-        h(Route, { path: '/dashboard', element: h(DashboardRoute) }),
+        h(Route, { element: h(ApplicationShell) },
+          h(Route, { path: '/statistics', element: h(StatisticsPage) }),
+          h(Route, { path: '/dashboard', element: h(DashboardRoute) }),
+        ),
       ),
     ),
   )));
@@ -84,8 +87,11 @@ test('renders the private overview, chart values, fallback, and return link', as
   assert.deepEqual(requests.map(({ url }) => url), ['/users/me/statistics']);
   assert.equal(requests[0].headers.get('Authorization'), 'Bearer token-teacher-a');
   assert.ok(requests[0].signal);
-  assert.equal(container.querySelector('a').getAttribute('href'), '/dashboard');
-  assert.match(container.textContent, /2 phiên sinh đề gặp lỗi và 1 phiên chưa xác định trạng thái/);
+  const links = Array.from(container.querySelectorAll('a'));
+  const dashboardLink = links.find((link) => link.getAttribute('aria-label') === 'Tổng quan Exam Mirror');
+  assert.ok(dashboardLink, 'Statistics must offer the Tổng quan Exam Mirror navigation link');
+  assert.equal(dashboardLink.getAttribute('href'), '/dashboard');
+  assert.match(container.textContent, /2 lượt sinh đề gặp lỗi và 1 lượt chưa xác định trạng thái/);
   const chart = container.querySelector('section');
   assert.equal(chart.querySelectorAll('dt').length, 11);
   assert.match(chart.textContent, /Đã tạo gói xuất1/);
@@ -105,9 +111,10 @@ test('reports loading, retries a failure, and shows real zeros for an empty acco
   await act(async () => rejectRequest(new Error('Network offline')));
   assert.match(container.querySelector('[role="alert"]').textContent, /Không tải được/);
   api.defaults.adapter = async (config) => response(config, empty);
-  await act(async () => container.querySelector('button').dispatchEvent({ type: 'click', bubbles: true }));
-  assert.match(container.textContent, /Bạn chưa có phiên đề nào/);
-  assert.deepEqual(Array.from(container.querySelectorAll('dd'), (item) => item.textContent), Array(4).fill('0phiên đề'));
+  const retry = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'Thử lại');
+  await act(async () => retry.dispatchEvent({ type: 'click', bubbles: true }));
+  assert.match(container.textContent, /Bạn chưa có lượt tạo đề nào/);
+  assert.deepEqual(Array.from(container.querySelectorAll('dd'), (item) => item.textContent), Array(4).fill('0lượt tạo đề'));
 });
 
 test('aborts stale account data and renders the new account', async () => {
@@ -120,8 +127,8 @@ test('aborts stale account data and renders the new account', async () => {
   await act(async () => signIn('teacher-b'));
   assert.equal(pending.config.signal.aborted, true);
   await act(async () => pending.resolve(response(pending.config, mixed)));
-  assert.match(container.textContent, /Bạn chưa có phiên đề nào/);
-  assert.doesNotMatch(container.textContent, /2 phiên sinh đề gặp lỗi/);
+  assert.match(container.textContent, /Bạn chưa có lượt tạo đề nào/);
+  assert.doesNotMatch(container.textContent, /2 lượt sinh đề gặp lỗi/);
 });
 
 test('offers a Dashboard entry and gates direct signed-out visits', async () => {
@@ -132,14 +139,14 @@ test('offers a Dashboard entry and gates direct signed-out visits', async () => 
   };
   await mount('/dashboard');
   const entry = Array.from(container.querySelectorAll('a')).find((link) => link.getAttribute('href') === '/statistics');
-  assert.equal(entry?.textContent, 'Thống kê sử dụng');
+  assert.equal(entry?.textContent, 'Thống kê');
 
   await act(async () => root.unmount());
   root = createRoot(container);
   useAuthStore.getState().setSession(null);
   await mount();
   assert.equal(container.querySelector('h1').textContent, 'Đăng nhập');
-  assert.deepEqual(requests, ['/sessions']);
+  assert.deepEqual(requests, ['/sessions/workspace-list']);
 });
 
 test('dynamically renders 10 status rows when unknown === 0, and omits incident banner when no errors', async () => {
@@ -152,7 +159,7 @@ test('dynamically renders 10 status rows when unknown === 0, and omits incident 
   const chart = container.querySelector('section');
   assert.equal(chart.querySelectorAll('dt').length, 10);
   assert.doesNotMatch(chart.textContent, /Chưa xác định/);
-  assert.doesNotMatch(container.textContent, /Lưu ý trạng thái phiên đề/);
+  assert.doesNotMatch(container.textContent, /Lưu ý trạng thái lượt tạo đề/);
 });
 
 test('satisfies a11y tap targets, renders static freshness label, and verifies no realtime indicators', async () => {
@@ -164,25 +171,25 @@ test('satisfies a11y tap targets, renders static freshness label, and verifies n
   assert.doesNotMatch(container.textContent, /ĐỒNG BỘ TRỰC TIẾP/);
   assert.doesNotMatch(container.textContent, /PDF\/Word/);
 
-  // Back link has min-h-[44px] and focus ring
-  const backLink = container.querySelector('a[href="/dashboard"]');
-  assert.ok(backLink.getAttribute('class').includes('min-h-[44px]'));
+  // Workspace navigation provides a 44px target and visible focus.
+  const backLink = container.querySelector('nav').querySelector('a[href="/dashboard"]');
+  assert.ok(backLink.getAttribute('class').includes('min-h-11'));
   assert.ok(backLink.getAttribute('class').includes('focus-visible:ring-2'));
 
   // Incident banner is shown because failed === 1 in normalStatisticsFixture
-  assert.match(container.textContent, /1 phiên sinh đề gặp lỗi/);
+  assert.match(container.textContent, /1 lượt sinh đề gặp lỗi/);
 });
 
 test('empty account provides onboarding guidance and accessible dashboard link', async () => {
   api.defaults.adapter = async (config) => response(config, empty);
   await mount();
 
-  assert.match(container.textContent, /Bạn chưa có phiên đề nào trong tài khoản/);
-  assert.match(container.textContent, /Bắt đầu bằng cách tạo phiên đề mới hoặc nạp tài liệu từ Thư viện đề/);
+  assert.match(container.textContent, /Bạn chưa có lượt tạo đề nào trong tài khoản/);
+  assert.match(container.textContent, /Chưa có dữ liệu thống kê/);
 
   const dashboardLinks = Array.from(container.querySelectorAll('a[href="/dashboard"]'));
-  assert.ok(dashboardLinks.length >= 2, 'Should have header back link and empty state call-to-action');
-  const onboardingLink = dashboardLinks.find((link) => link.textContent.includes('Về Thư viện đề'));
+  assert.ok(dashboardLinks.length >= 2, 'Should have workspace navigation and empty state call-to-action');
+  const onboardingLink = dashboardLinks.find((link) => link.textContent.includes('Về Tổng quan'));
   assert.ok(onboardingLink);
   assert.ok(onboardingLink.getAttribute('class').includes('min-h-[44px]'));
 });
@@ -212,10 +219,10 @@ test('accurately displays 4 KPIs and full status distribution for 6-session fixt
 
   // 4 KPI checks
   const ddValues = Array.from(container.querySelectorAll('dd'), (item) => item.textContent);
-  assert.equal(ddValues[0], '6phiên đề'); // total
-  assert.equal(ddValues[1], '1phiên đề'); // in-progress
-  assert.equal(ddValues[2], '1phiên đề'); // approved not exported
-  assert.equal(ddValues[3], '1phiên đề'); // exported
+  assert.equal(ddValues[0], '6lượt tạo đề'); // total
+  assert.equal(ddValues[1], '1lượt tạo đề'); // in-progress
+  assert.equal(ddValues[2], '1lượt tạo đề'); // approved not exported
+  assert.equal(ddValues[3], '1lượt tạo đề'); // exported
 
   // Sum of all status buckets equals total_sessions (6)
   const totalInBuckets = Object.values(regressionFixture.by_status).reduce((acc, v) => acc + v, 0);
@@ -231,7 +238,7 @@ test('accurately displays 4 KPIs and full status distribution for 6-session fixt
   assert.match(chart.textContent, /Chưa xác định1/);
 
   // Failed (2) and unknown (1) in alert remainder
-  assert.match(container.textContent, /2 phiên sinh đề gặp lỗi và 1 phiên chưa xác định trạng thái/);
+  assert.match(container.textContent, /2 lượt sinh đề gặp lỗi và 1 lượt chưa xác định trạng thái/);
 
   // Verified: No misleading funnel, transit totals, or Word format references
   assert.doesNotMatch(container.textContent, /CHẶNG 0/);
@@ -283,20 +290,20 @@ test('preserves WCAG semantic landmarks, headings, and accessible descriptions',
   assert.ok(main, 'Must have <main> landmark');
 
   // Navigation landmark with aria-label
-  const nav = container.querySelector('nav[aria-label="Điều hướng trang"]');
-  assert.ok(nav, 'Must have <nav aria-label="Điều hướng trang">');
+  const nav = container.querySelector('nav[aria-label="Điều hướng chính"]');
+  assert.ok(nav, 'Must have <nav aria-label="Điều hướng chính">');
 
   // Page H1 heading
   const h1 = container.querySelector('h1');
   assert.ok(h1);
-  assert.equal(h1.textContent, 'Thống kê sử dụng');
+  assert.equal(h1.textContent, 'Thống kê');
 
   // Section with aria-labelledby matching H2 id
   const section = container.querySelector('section[aria-labelledby="status-chart-title"]');
   assert.ok(section, 'Must have <section aria-labelledby="status-chart-title">');
   const h2 = container.querySelector('#status-chart-title');
   assert.ok(h2);
-  assert.equal(h2.textContent, 'Phân bố trạng thái phiên');
+  assert.equal(h2.textContent, 'Phân bố trạng thái lượt tạo đề');
 
   // Description lists
   const dls = container.querySelectorAll('dl');
@@ -333,8 +340,8 @@ test('handles incident alert when only unknown status sessions exist', async () 
     by_status: { ...empty.by_status, draft: 4, unknown: 1 },
   });
   await mount();
-  assert.match(container.textContent, /1 phiên chưa xác định trạng thái/);
-  assert.doesNotMatch(container.textContent, /phiên sinh đề gặp lỗi/);
+  assert.match(container.textContent, /1 lượt chưa xác định trạng thái/);
+  assert.doesNotMatch(container.textContent, /lượt sinh đề gặp lỗi/);
 });
 
 test('handles incident alert when only failed status sessions exist', async () => {
@@ -346,6 +353,6 @@ test('handles incident alert when only failed status sessions exist', async () =
     by_status: { ...empty.by_status, draft: 4, failed: 1 },
   });
   await mount();
-  assert.match(container.textContent, /1 phiên sinh đề gặp lỗi/);
+  assert.match(container.textContent, /1 lượt sinh đề gặp lỗi/);
   assert.doesNotMatch(container.textContent, /chưa xác định trạng thái/);
 });
