@@ -48,10 +48,10 @@ function OmrReticleGraphic({ count, loading }) {
       </svg>
       <div className="min-w-0">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#e6ad5c]">Khay phiếu sẵn sàng</p>
-        <p className="mt-0.5 font-mono text-2xl font-extrabold tabular-nums text-[#fbf7ee]">
+        <p className="mt-0.5 font-mono text-2xl font-extrabold tabular-nums text-[#1d1813]">
           {loading ? '—' : `${count} lượt`}
         </p>
-        <p className="mt-0.5 text-xs text-[#fbf7ee]/75">Hỗ trợ quét PDF &amp; đối chiếu mã đề</p>
+        <p className="mt-0.5 text-xs text-[#1d1813]/75">Hỗ trợ quét PDF &amp; đối chiếu mã đề</p>
       </div>
     </div>
   );
@@ -101,14 +101,14 @@ function GradingIndex({ bankEnabled }) {
   return (
     <main className="min-h-full">
       {/* Full-Bleed Deep Walnut Optical Scanner Command Header */}
-      <div className="ws-band-walnut pb-14 pt-8 sm:pb-16 sm:pt-10">
+      <div className="ws-band-linen pb-14 pt-8 sm:pb-16 sm:pt-10">
         <div className="mx-auto flex max-w-[1160px] flex-col gap-6 px-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-xl">
-            <span className="ws-eyebrow ws-eyebrow--light">Trạm quét OMR A4</span>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#fbf7ee] sm:text-[42px] sm:leading-[1.1]">
+            <span className="ws-eyebrow">Trạm quét OMR A4</span>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#1d1813] sm:text-[42px] sm:leading-[1.1]">
               Chấm bài
             </h1>
-            <p className="mt-2.5 text-base leading-relaxed text-[#fbf7ee]/80">
+            <p className="mt-2.5 text-base leading-relaxed text-[#5b5145]">
               Chọn lượt đề đã phê duyệt hoặc đã xuất để tải tệp phiếu trắc nghiệm,{' '}
               <span className="ws-serif-italic text-[#e6ad5c]">rà soát lỗi nhận dạng ô tô</span>{' '}
               và xuất bảng điểm CSV.
