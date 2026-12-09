@@ -1,3 +1,24 @@
+## TASK-12 · Cold quadratic parser và deadline regression · 09/12/2026
+
+- Bổ sung đường dựng SymPy trực tiếp cho đa thức một biến, hệ số nguyên thập
+  phân, bậc tối đa2; tránh khởi động grammar LaTeX trong ngân sách CAS5s.
+  Cú pháp khác giữ parser cũ. Không eval, tăng budget hoặc bỏ kiểm nghiệm sai.
+- Test transport deadline phải xác nhận SDK đã bắt đầu rồi mới kích deadline;
+  tách ca hết hạn trước transport, giữ kiểm không quota và không row hoàn tất.
+  Không suy rằng traceback cũ đã xác định được thời điểm SDK bắt đầu.
+
+## TASK-12 · Chẩn đoán lỗi chuẩn bị Blueprint · 09/12/2026
+
+- Giữ mã nguyên nhân thuộc allowlist trong `production[].error_code`, thay vì gộp
+  mọi lỗi thành `BLUEPRINT_PRODUCTION_FAILED`. Log từng nguồn chỉ gồm stage,
+  rule/code đã lọc và UUID revision/job; không ghi output, nội dung đề hay secret.
+- Không thay schema/RPC/quota, nguồn/đáp án đã xác nhận, partial success hoặc
+  explicit retry. Summary không phân loại lại timeout sau khi chờ settlement.
+  [Contract](api/source-artifacts-contract.md#production-failure-diagnostics--09122026-follow-up).
+- Đây mới là sửa việc mất chẩn đoán. Nguyên nhân câu tạo Blueprint thất bại trong
+  phiên người dùng chưa xác định: một lượt tái hiện đúng nguồn đã thành công
+  với2 lượt reservation trong ngân sách3 request được duyệt. Không nhận đã sửa nguyên nhân lịch sử từ lượt này.
+
 ## TASK-12 · Phân biệt timeout validation và deadline sinh đề · 09/12/2026
 
 - Khi worker kiểm tra bốn tầng hết ngân sách nhưng job vẫn còn thời gian, kết quả

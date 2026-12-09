@@ -90,11 +90,12 @@ async def run_producer(
         await ConfirmedArtifactProducer(SourceArtifactRepository(worker), blueprints).resume(
             session_id, context
         )
-    except Exception as exc:
+    except Exception:
         # Failure state/lease lives in DB. Never log source/provider payloads or
         # pretend a background exception rolled back the confirmed source.
         logger.warning(
-            "Canonical production incomplete for session %s (%s)", session_id, type(exc).__name__
+            "Canonical production incomplete for session %s; see per-source diagnostics, when available.",
+            session_id,
         )
 
 

@@ -465,3 +465,52 @@ assert 'antlr4' not in sys.modules
         [sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2],
         check=True, timeout=45,
     )
+
+
+@pytest.mark.parametrize("expression,expected", [
+    ("x^2 - 5x + 6", "x**2 - 5*x + 6"),
+    ("-x^2 + 02x - 3", "-x**2 + 2*x - 3"),
+    ("2 x ^ 2 - x + 1", "2*x**2 - x + 1"),
+    ("x^1+3", "x+3"),
+])
+def test_integer_quadratic_subset_preserves_expression(expression, expected):
+    from sympy import Symbol, sympify
+
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+    x = Symbol("x")
+    assert _parse_integer_quadratic(expression).equals(sympify(expected, locals={"x": x}))
+
+
+@pytest.mark.parametrize("expression", [
+    "0x10", "0b10", "1e3", "1e+3", "1E-3", "x--2", "x+-2", "𝑥^2", "x^2^2", "x^3", "x^{2}", "x**2",
+    "x*y", "xy", "x+y", "sin(x)", "x/2", "1 2x", "x_1", "(x+1)^2",
+])
+def test_integer_quadratic_other_syntax_keeps_existing_parser(expression):
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+    assert _parse_integer_quadratic(expression) is None
+
+
+def test_cold_quadratic_checks_both_answers_without_latex_import():
+    code = r"""
+import sys
+from app.services.validator.worker import _validate_four_tiers
+for key, expected in [('A', True), ('B', False)]:
+    report = _validate_four_tiers('Tìm nghiệm của phương trình $x^2 - 5x + 6 = 0$', ['2','4','5','7'], key, None, 5)
+    check = next(c for c in report.checks if c.check_name == 'sympy_evaluator')
+    assert check.passed is expected, report
+assert 'sympy.parsing.latex' not in sys.modules
+assert 'antlr4' not in sys.modules
+"""
+    subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2], check=True, timeout=45)
+
+
+@pytest.mark.parametrize("expression", [
+    "x^2 - 5x + 6", "-x^2 + 5x - 6", "2x^2-3x+1", "3x-4", "2 x ^ 2 - x + 1",
+])
+def test_integer_quadratic_matches_strict_latex(expression):
+    from sympy.parsing.latex import parse_latex
+
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+    fast = _parse_integer_quadratic(expression)
+    assert fast is not None
+    assert (fast - parse_latex(expression, strict=True)).simplify() == 0

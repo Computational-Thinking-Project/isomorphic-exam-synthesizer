@@ -48,3 +48,31 @@ valid; consumers must test `ready === true`. Never infer readiness from legacy
 question_blueprints, absent fields or truthiness of modes. An empty transformations
 array is invalid canonical v0.4.0 (schema minItems=1); test Original Clone using a
 valid Blueprint whose transformations have only unmapped known dimensions.
+
+
+## Production failure diagnostics — 09/12/2026 follow-up
+
+`production[].error_code` keeps its existing nullable string shape. New failures
+retain application-owned causes rather than mapping every error to
+`BLUEPRINT_PRODUCTION_FAILED`. Examples include `API_TIMEOUT`, `API_AUTH`,
+`API_RATE_LIMIT`, `BLUEPRINT_INVALID`, `BLUEPRINT_PROFILE_INVALID`,
+`BLUEPRINT_SOURCE_ANSWER_CONFLICT`, `ITEM_TIMEOUT` and `JOB_DEADLINE`.
+Unknown codes/exceptions or malformed extractor results use the generic code.
+The exact allowlist is in
+[diagnostics.py](../../backend/app/services/blueprint/diagnostics.py).
+Historical generic failure rows are not reclassified or repaired by this change.
+
+Timeout categories distinguish provider timeout, per-source preparation expiry
+and shared-job deadline expiry. Validation errors remain failures; a supplied
+answer conflict must not be hidden by changing the confirmed answer/source.
+`PRODUCER_CANCELLED`, revision/job fencing, partial success and explicit retry
+retain their existing behavior. No automatic provider call, budget increase,
+new endpoint, migration or response-field change is introduced.
+
+Per-source backend logs contain only stage, allowlisted code/rules (at most eight)
+and revision/job UUIDs. They omit provider messages, response text, source text,
+arbitrary JSON pointers/references and exception tracebacks. A failure-settlement
+warning means the durable result is uncertain, not that an RPC was confirmed.
+The background summary does not reinterpret timeout after waiting for settlement
+or other sources. The current frontend's general failed card is unchanged;
+operator diagnosis uses the per-source status and sanitized backend logs.

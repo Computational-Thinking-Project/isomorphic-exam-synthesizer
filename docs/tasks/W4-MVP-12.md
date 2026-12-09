@@ -155,6 +155,89 @@
   for peer review; this is not GitHub Approve. Full TASK-12, live generation,
   Golden and frozen-head acceptance remain open; keep PR73 Draft.
 
+### Additional cold-parser / deadline regression — 09/12/2026
+
+- A final offline run before this follow-up failed2, passed3233, skipped496
+  (260.57s): the 50ms transport test did not raise TimeoutError; the legacy
+  quadratic aggregator returned rule-only after its CAS process was stopped.
+  These failures are retained; passing earlier snapshots does not erase them.
+- The first test did not establish SDK entry before its absolute deadline.
+  The replacement captures the adapter's real timeout context and expires it
+  only after SDK entry, retaining cancellation/no-completed-row assertions.
+  Separate pre-expired and deliberately slow-preparation cases assert no SDK,
+  no quota, no candidate and JOB_DEADLINE. This demonstrates the alternate path,
+  not retrospective proof of the original run's exact dispatch timing.
+- The quadratic still required expensive LaTeX startup in the5s CAS budget.
+  A narrow direct constructor handles only single-letter, single-variable
+  integer polynomials of degree at most2, preserving signs and coefficients.
+  Separate numeric tokens, scientific/hex-like literals, repeated powers,
+  multiple variables/functions/fractions/braced powers keep the existing parser.
+  Tests compare strict LaTeX, reject other syntax and verify correct/wrong roots
+  in a cold subprocess without ANTLR. The budgets remain unchanged; complex
+  expressions can still time out and must not be reported as verified.
+- A first targeted snapshot passed297/failed2 because the test-local asyncio
+  proxy omitted CancelledError. That test harness defect was corrected; do not
+  report that intermediate run as passing. A superseded full run was stopped
+  after the final guard/test edits, not counted as a test result.
+- Final copied-Linux-root snapshot: Ruff PASS; mypy144 files PASS;
+  `python -m pytest backend/tests scripts/blueprint/tests -q -p no:cacheprovider`
+  **3267 PASS / 496 SKIP / 43 warnings**, exit0,155.69s. This includes strict
+  LaTeX parity, cold correct/wrong quadratic, pretransport slow preparation,
+  in-flight transport cancellation/deadline and per-source diagnostics tests.
+  It is offline regression, not hosted SQL/live generation acceptance.
+
+### Blueprint preparation failure investigation — 09/12/2026
+
+- User reported the failed preparation card at67% after running localhost on
+  `7df5914` and requested fixes for both the preparation failure and lost cause.
+  Read-only owner API inspection found the matching session:2of3 canonical
+  Blueprints ready, one failed with historical `BLUEPRINT_PRODUCTION_FAILED`.
+  The failed source is the two-round enterprise game-theory example; its exact
+  input passes existing offline source/schema checks. This does not prove
+  provider output or subject correctness. No credential/environment file was read.
+- The previous producer discarded extractor error codes, and artifact validation
+  wrapped underlying ToolError; the background log recorded only the exception
+  class. The cause of that historical production failure cannot be recovered
+  from those records. An older, separate test result is not evidence of this run.
+- The diagnostic fix preserves only known cause codes in the existing per-source
+  field and logs allowlisted rules plus stage/revision/job. It follows bounded
+  ToolError causes without serializing messages, payloads, arbitrary paths or
+  IDs embedded in model output. Unknowns stay generic; readiness and source,
+  answer, schema, quota, cancellation and publication fencing checks remain.
+  Background summaries do not reclassify an item timeout after a slow settlement.
+  See [source artifacts contract](../api/source-artifacts-contract.md#production-failure-diagnostics--09122026-follow-up).
+- Diagnostic/producer tests cover known/unknown codes, malformed output, secret
+  sentinels, real answer-conflict rejection, cancellation, settlement uncertainty,
+  partial publication and timeout classification across a later global deadline.
+  Latest combined diagnostics/service/API run:88PASS,exit0 (15.25s; one
+  TestClient warning), including18diagnostic tests. No provider request was made.
+  Ruff passed; mypy passed all144 source files on final code.
+  Full offline root suite on the snapshot before the final summary-race change
+  completed3234PASS/496SKIP,exit0 (144.91s,43warnings); the final18-test targeted
+  run verifies the later change. This is not full-suite evidence for final code.
+- Hùng approved one exact-source replay, bounded to3 outbound Blueprint requests,
+  without generation/publication/DB repair. The replay used runtime environment
+  variables via `Settings(_env_file=None)`; no environment file was read. It
+  succeeded in38.12s using2 reservations, with canonical validation and the
+  mathematics/answer-conflict profile passing. Only one returned response was
+  recorded; the first attempt's reason is unavailable in current metadata.
+  Do not infer rate limit, timeout or malformed output from that count alone.
+- This replay does **not** reproduce or identify the historical preparation
+  failure. The diagnostic fix addresses lost attribution, not proof that the
+  original source failure is permanently resolved. No result was published.
+- Rechecked the already-committed validator fix against the exact current
+  `frontend-latest-backend:latest` runtime image (`sha256:b0e36cda9ba8`),
+  isolated with `--network none`,
+  using fresh spawned workers and the unchanged default5s CAS/10s overall budget:
+  exact source3.791s (answer unsupported, teacher review retained), arbitrary
+  unsupported fixture0.924s, false Vietnamese equation1.655s (answer failed),
+  correct equation1.668s (answer verified). An earlier English equation probe
+  was unsupported and is not evidence of mathematical verification. No AI or
+  database was used in these validator checks.
+- GPT-6.1 Sol High independently reviewed diagnostics and the committed timeout
+  fix; no new blocker found. Keep PR73 Draft; no GitHub approval or full TASK-12
+  acceptance is implied. Runtime has not yet loaded the diagnostic changes.
+
 ### CI working-directory follow-up — 09/12/2026
 
 - Initial publication `1ba52db` passed five GitHub checks but failed Backend:
