@@ -12,6 +12,8 @@ import httpx
 import pytest
 from postgrest.exceptions import APIError
 
+REVISION = "22222222-2222-2222-2222-222222222222"
+
 MOCK_SESSION_ID = "11111111-1111-1111-1111-111111111111"
 
 
@@ -44,17 +46,18 @@ def test_ingest_persists_draft_without_scheduling_blueprints(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
         patch("app.api.routes.sessions.replace_source_questions_atomically",
-              new_callable=AsyncMock, return_value=saved) as replace,
+              new_callable=AsyncMock, return_value={"questions": saved, "source_revision": REVISION}) as replace,
         patch("app.api.routes.sessions.upload_exam_file_to_storage", new_callable=AsyncMock) as upload,
         patch("starlette.background.BackgroundTasks.add_task") as schedule,
     ):
         if kind == "text":
             response = client.post(f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-                                   json={"raw_text": raw_text}, headers=auth_headers)
+                                   json={"source_revision": REVISION, "raw_text": raw_text}, headers=auth_headers)
         else:
             response = client.post(f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-                                   files={"file": ("source.md", raw_text.encode(), "text/markdown")},
+                                   data={"source_revision": REVISION}, files={"file": ("source.md", raw_text.encode(), "text/markdown")},
                                    headers=auth_headers)
     assert response.status_code == 200, response.text
     assert response.json()["questions"] == saved
@@ -89,9 +92,10 @@ def test_postreview_confirm_ingest_race_is_409(client, mock_auth_user, auth_head
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": "Câu 1: Cho $x = 1$. Giá trị của $x$ là:\nA. 1  B. 2  C. 3  D. 4\nBẢNG ĐÁP ÁN: 1.A"}, headers=auth_headers)
+            json={"source_revision": REVISION, "raw_text": "Câu 1: Cho $x = 1$. Giá trị của $x$ là:\nA. 1  B. 2  C. 3  D. 4\nBẢNG ĐÁP ÁN: 1.A"}, headers=auth_headers)
     assert response.status_code == 409, response.text
     assert response.json()["detail"] == "ARTIFACT_SOURCE_LOCKED"
 
@@ -164,7 +168,7 @@ def test_ingest_file_unauthenticated(client):
     """POST /api/sessions/{id}/ingest-file without token returns 401."""
     response = client.post(
         f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-        files={
+        data={"source_revision": REVISION}, files={
             "file": (
                 "test.docx",
                 b"dummy content",
@@ -179,7 +183,7 @@ def test_ingest_text_unauthenticated(client):
     """POST /api/sessions/{id}/ingest-text without token returns 401."""
     response = client.post(
         f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-        json={"raw_text": "Câu 1: Test"},
+        json={"source_revision": REVISION, "raw_text": "Câu 1: Test"},
     )
     assert response.status_code == 401
 
@@ -205,10 +209,11 @@ def test_ingest_text_session_not_in_draft_returns_409(client, mock_auth_user, au
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": "Câu 1: Nội dung câu 1\nA. 1 B. 2 C. 3 D. 4\nĐÁP ÁN: 1.A"},
+            json={"source_revision": REVISION, "raw_text": "Câu 1: Nội dung câu 1\nA. 1 B. 2 C. 3 D. 4\nĐÁP ÁN: 1.A"},
             headers=auth_headers,
         )
     assert response.status_code == 409
@@ -236,10 +241,11 @@ def test_ingest_file_unsupported_extension_returns_400(client, mock_auth_user, a
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={"file": ("exam.png", b"not a supported upload", "image/png")},
+            data={"source_revision": REVISION}, files={"file": ("exam.png", b"not a supported upload", "image/png")},
             headers=auth_headers,
         )
     assert response.status_code == 400
@@ -444,10 +450,11 @@ BẢNG ĐÁP ÁN:
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
@@ -482,10 +489,11 @@ def test_ingest_file_docx_omml_in_table_returns_422_no_rpc_no_storage(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "test_omml_table.docx",
                     docx_bytes,
@@ -533,10 +541,11 @@ def test_ingest_text_empty_option_content_returns_422_no_rpc_no_storage(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
@@ -570,10 +579,11 @@ def test_ingest_file_empty_option_content_returns_422_no_rpc_no_storage(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "empty_opt.docx",
                     docx_bytes,
@@ -619,6 +629,12 @@ def test_ingest_text_question_stems_not_misidentified_as_answer_key(
         {"id": "q-3", "question_no": 3, "correct_key": "C"},
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     raw_text = """Câu 1: A, B là hai biến cố độc lập trong không gian mẫu.
 *A.* 0.5  B. 0.2  C. 0.3  D. 0.1
@@ -632,10 +648,11 @@ A. 1  B. 2  *C.* 3  D. 4
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
@@ -667,6 +684,12 @@ def test_ingest_text_latex_enumerate_options_parsed_correctly(client, mock_auth_
         {"id": "q-2", "question_no": 2, "correct_key": "A"},
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     raw_latex = r"""\textbf{Câu 1:} Cho hàm số $y=f(x)$ liên tục trên $\mathbb{R}$.
 \begin{enumerate}
@@ -690,10 +713,11 @@ BẢNG ĐÁP ÁN:
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_latex},
+            json={"source_revision": REVISION, "raw_text": raw_latex},
             headers=auth_headers,
         )
 
@@ -740,6 +764,12 @@ def test_ingest_text_success_200(client, mock_auth_user, auth_headers):
         }
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     raw_text = """
 ### Câu 1: Giải phương trình $x + 1 = 2$
@@ -754,10 +784,11 @@ BẢNG ĐÁP ÁN:
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
@@ -796,16 +827,23 @@ def test_ingest_file_docx_success_200(client, mock_auth_user, auth_headers):
         {"id": "q-2", "question_no": 2, "correct_key": "A"},
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     docx_bytes = create_sample_docx_bytes()
 
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -846,6 +884,12 @@ def test_ingest_file_docx_multi_column_questions_success_200(client, mock_auth_u
         {"id": "q-2", "question_no": 2, "correct_key": "B"},
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     # Build docx with 1-row, 2-cell table containing Câu 1 and Câu 2
     doc = docx.Document()
@@ -872,10 +916,11 @@ def test_ingest_file_docx_multi_column_questions_success_200(client, mock_auth_u
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "multicolumn.docx",
                     docx_bytes,
@@ -928,6 +973,12 @@ def test_ingest_file_docx_grid_answer_table_success_200(client, mock_auth_user, 
         {"id": "q-2", "question_no": 2, "correct_key": "D"},
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     doc = docx.Document()
     doc.add_paragraph("Câu 1: Câu hỏi toán số một.")
@@ -951,10 +1002,11 @@ def test_ingest_file_docx_grid_answer_table_success_200(client, mock_auth_user, 
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "exam_grid_ans.docx",
                     docx_bytes,
@@ -995,10 +1047,11 @@ def test_ingest_file_rpc_failure_returns_500_zero_mutation(client, mock_auth_use
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1008,8 +1061,9 @@ def test_ingest_file_rpc_failure_returns_500_zero_mutation(client, mock_auth_use
             headers=auth_headers,
         )
 
-    assert response.status_code == 500
-    assert "Database atomic replacement failed and was rolled back" in response.json()["detail"]
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Could not verify source write outcome"
+    mock_db.storage.from_.assert_not_called()
     # Ensure NO client-side delete was called on question_blueprints or source_questions
     assert not mock_db.table.return_value.delete.called
 
@@ -1039,10 +1093,11 @@ def test_ingest_file_rpc_read_timeout_empty_message_returns_504(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1054,10 +1109,10 @@ def test_ingest_file_rpc_read_timeout_empty_message_returns_504(
 
     assert response.status_code == 504
     detail = response.json()["detail"]
-    assert "uncertain due to network timeout" in detail
+    assert detail == "Could not verify source write outcome"
     assert "was rolled back" not in detail
     assert "Session state was not modified" not in detail
-    assert "Please verify session state" in detail
+    assert detail == "Could not verify source write outcome"
 
 
 def test_ingest_file_rpc_read_error_empty_message_returns_504(client, mock_auth_user, auth_headers):
@@ -1083,10 +1138,11 @@ def test_ingest_file_rpc_read_error_empty_message_returns_504(client, mock_auth_
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1098,9 +1154,9 @@ def test_ingest_file_rpc_read_error_empty_message_returns_504(client, mock_auth_
 
     assert response.status_code == 504
     detail = response.json()["detail"]
-    assert "uncertain due to network communication error" in detail
+    assert detail == "Could not verify source write outcome"
     assert "was rolled back" not in detail
-    assert "Please verify session state" in detail
+    assert detail == "Could not verify source write outcome"
 
 
 def test_ingest_file_rpc_remote_protocol_error_lost_response_returns_504(
@@ -1130,10 +1186,11 @@ def test_ingest_file_rpc_remote_protocol_error_lost_response_returns_504(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1145,9 +1202,9 @@ def test_ingest_file_rpc_remote_protocol_error_lost_response_returns_504(
 
     assert response.status_code == 504
     detail = response.json()["detail"]
-    assert "uncertain due to network communication error" in detail
+    assert detail == "Could not verify source write outcome"
     assert "was rolled back" not in detail
-    assert "Please verify session state" in detail
+    assert detail == "Could not verify source write outcome"
 
 
 def test_ingest_file_rpc_httpcore_remote_protocol_error_returns_504(
@@ -1177,10 +1234,11 @@ def test_ingest_file_rpc_httpcore_remote_protocol_error_returns_504(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1192,9 +1250,9 @@ def test_ingest_file_rpc_httpcore_remote_protocol_error_returns_504(
 
     assert response.status_code == 504
     detail = response.json()["detail"]
-    assert "uncertain due to network communication error" in detail
+    assert detail == "Could not verify source write outcome"
     assert "was rolled back" not in detail
-    assert "Please verify session state" in detail
+    assert detail == "Could not verify source write outcome"
 
 
 def test_ingest_file_rpc_unexpected_failure_without_db_evidence_returns_500_no_rollback_assertion(
@@ -1224,10 +1282,11 @@ def test_ingest_file_rpc_unexpected_failure_without_db_evidence_returns_500_no_r
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1237,10 +1296,10 @@ def test_ingest_file_rpc_unexpected_failure_without_db_evidence_returns_500_no_r
             headers=auth_headers,
         )
 
-    assert response.status_code == 500
+    assert response.status_code == 503
     detail = response.json()["detail"]
     assert "was rolled back" not in detail
-    assert "Please verify session state before retrying." in detail
+    assert detail == "Could not verify source write outcome"
 
 
 def test_ingest_text_rpc_read_timeout_empty_message_returns_504(
@@ -1265,18 +1324,19 @@ def test_ingest_text_rpc_read_timeout_empty_message_returns_504(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
     assert response.status_code == 504
     detail = response.json()["detail"]
-    assert "uncertain due to network timeout" in detail
+    assert detail == "Could not verify source write outcome"
     assert "was rolled back" not in detail
-    assert "Please verify session state" in detail
+    assert detail == "Could not verify source write outcome"
 
 
 def test_ingest_file_rpc_gateway_502_html_returns_500_neutral_message(
@@ -1310,10 +1370,11 @@ def test_ingest_file_rpc_gateway_502_html_returns_500_neutral_message(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1323,11 +1384,11 @@ def test_ingest_file_rpc_gateway_502_html_returns_500_neutral_message(
             headers=auth_headers,
         )
 
-    assert response.status_code == 500
+    assert response.status_code == 503
     detail = response.json()["detail"]
     assert "was rolled back" not in detail
     assert "Session state was not modified" not in detail
-    assert "Please verify session state before retrying." in detail
+    assert detail == "Could not verify source write outcome"
     assert not mock_db.table.return_value.delete.called
 
 
@@ -1362,10 +1423,11 @@ def test_ingest_file_rpc_gateway_504_html_returns_uncertain_neutral_message(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1376,11 +1438,11 @@ def test_ingest_file_rpc_gateway_504_html_returns_uncertain_neutral_message(
         )
 
     # May return 504 (recognized timeout) or 500 neutral; neither must affirm rollback
-    assert response.status_code in (500, 504)
+    assert response.status_code in (503, 504)
     detail = response.json()["detail"]
     assert "was rolled back" not in detail
     assert "Session state was not modified" not in detail
-    assert "Please verify session state" in detail
+    assert detail == "Could not verify source write outcome"
     assert not mock_db.table.return_value.delete.called
 
 
@@ -1414,10 +1476,11 @@ def test_ingest_file_rpc_non_json_unknown_code_returns_500_neutral_message(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1427,11 +1490,11 @@ def test_ingest_file_rpc_non_json_unknown_code_returns_500_neutral_message(
             headers=auth_headers,
         )
 
-    assert response.status_code == 500
+    assert response.status_code == 503
     detail = response.json()["detail"]
     assert "was rolled back" not in detail
     assert "Session state was not modified" not in detail
-    assert "Please verify session state before retrying." in detail
+    assert detail == "Could not verify source write outcome"
     assert not mock_db.table.return_value.delete.called
 
 
@@ -1465,10 +1528,11 @@ def test_ingest_file_rpc_apierror_none_code_returns_500_neutral_message(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1478,10 +1542,10 @@ def test_ingest_file_rpc_apierror_none_code_returns_500_neutral_message(
             headers=auth_headers,
         )
 
-    assert response.status_code == 500
+    assert response.status_code == 503
     detail = response.json()["detail"]
     assert "was rolled back" not in detail
-    assert "Please verify session state before retrying." in detail
+    assert detail == "Could not verify source write outcome"
     assert not mock_db.table.return_value.delete.called
 
 
@@ -1516,10 +1580,11 @@ def test_ingest_file_rpc_sqlstate_08007_transaction_resolution_unknown_returns_5
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1529,11 +1594,11 @@ def test_ingest_file_rpc_sqlstate_08007_transaction_resolution_unknown_returns_5
             headers=auth_headers,
         )
 
-    assert response.status_code == 500
+    assert response.status_code == 503
     detail = response.json()["detail"]
     assert "was rolled back" not in detail
     assert "Session state was not modified" not in detail
-    assert "Please verify session state before retrying." in detail
+    assert detail == "Could not verify source write outcome"
     assert not mock_db.table.return_value.delete.called
 
 
@@ -1568,10 +1633,11 @@ def test_ingest_file_rpc_sqlstate_08006_connection_failure_returns_500_neutral_m
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1581,11 +1647,11 @@ def test_ingest_file_rpc_sqlstate_08006_connection_failure_returns_500_neutral_m
             headers=auth_headers,
         )
 
-    assert response.status_code == 500
+    assert response.status_code == 503
     detail = response.json()["detail"]
     assert "was rolled back" not in detail
     assert "Session state was not modified" not in detail
-    assert "Please verify session state before retrying." in detail
+    assert detail == "Could not verify source write outcome"
     assert not mock_db.table.return_value.delete.called
 
 
@@ -1620,10 +1686,11 @@ def test_ingest_file_rpc_sqlstate_23505_unique_violation_returns_500_confirmed_r
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "toan12.docx",
                     docx_bytes,
@@ -1633,9 +1700,9 @@ def test_ingest_file_rpc_sqlstate_23505_unique_violation_returns_500_confirmed_r
             headers=auth_headers,
         )
 
-    assert response.status_code == 500
+    assert response.status_code == 503
     detail = response.json()["detail"]
-    assert "Database atomic replacement failed and was rolled back." in detail
+    assert detail == "Could not verify source write outcome"
     assert not mock_db.table.return_value.delete.called
 
 
@@ -1670,6 +1737,12 @@ def test_ingest_text_preserves_probability_formulas_full_options(
         }
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     raw_text = """### Câu 1: Cho các biến cố A, B. Khẳng định nào sau đây đúng?
 A. P(A)=0.1
@@ -1683,10 +1756,11 @@ BẢNG ĐÁP ÁN:
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
@@ -1710,10 +1784,10 @@ BẢNG ĐÁP ÁN:
     assert rpc_payload[0]["options"]["D"] == "P(D)=0.4"
 
 
-def test_rpc_success_readback_failure_is_not_reported_as_write_failure(
+def test_atomic_rpc_rows_need_no_post_commit_readback(
     client, mock_auth_user, auth_headers
 ):
-    """Verify that when RPC succeeds but subsequent read-back query fails, it returns 200 with fallback payload."""
+    """Return authoritative transaction rows even when a separate read would fail."""
     mock_db = MagicMock()
     mock_ownership = MagicMock()
     mock_ownership.data = [{"user_id": "00000000-0000-0000-0000-000000000001"}]
@@ -1727,7 +1801,11 @@ def test_rpc_success_readback_failure_is_not_reported_as_write_failure(
 
     # RPC succeeds
     mock_rpc_exec = MagicMock()
-    mock_rpc_exec.data = {"success": True, "count": 1}
+    mock_rpc_exec.data = {"success": True, "count": 1, "source_revision": REVISION,
+        "questions": [{"id": "33333333-3333-3333-3333-333333333333", "session_id": MOCK_SESSION_ID,
+            "question_no": 1, "raw_content": "Persisted authoritative row",
+            "options": ["1", "2", "3", "4"], "correct_key": "A",
+            "solution_md": None, "has_missing_answer": False, "has_security_warning": False}]}
     mock_db.rpc.return_value.execute.return_value = mock_rpc_exec
 
     # Read-back fails with exception
@@ -1747,10 +1825,11 @@ BẢNG ĐÁP ÁN:
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
@@ -1759,6 +1838,10 @@ BẢNG ĐÁP ÁN:
     res_data = response.json()
     assert res_data["total_questions"] == 1
     assert res_data["questions"][0]["correct_key"] == "A"
+    assert res_data["questions"][0]["raw_content"] == "Persisted authoritative row"
+    assert res_data["source_revision"] == REVISION
+    mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.assert_not_called()
+
 
 
 def test_sync_supabase_execute_does_not_block_event_loop():
@@ -1776,11 +1859,17 @@ def test_sync_supabase_execute_does_not_block_event_loop():
     mock_q_res = MagicMock()
     mock_q_res.data = [{"question_no": 1, "raw_content": "Stem", "options": {}, "correct_key": "A"}]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": "session-1", "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     q = ParsedQuestionItem(question_no=1, raw_content="Stem", options={"A": "1", "B": "2", "C": "3", "D": "4"}, correct_key="A")
 
     with patch("asyncio.to_thread", wraps=asyncio.to_thread) as spy_to_thread:
-        res = asyncio.run(replace_source_questions_atomically(mock_db, "session-1", [q]))
+        res = asyncio.run(replace_source_questions_atomically(mock_db, "session-1", [q], "actor", __import__("uuid").UUID(REVISION)))
         assert res is not None
         assert spy_to_thread.called
 
@@ -1813,15 +1902,16 @@ BẢNG ĐÁP ÁN: 1.A"""
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
     assert response.status_code == 504
-    assert "uncertain" in response.json()["detail"].lower()
+    assert response.json()["detail"] == "Could not verify source write outcome"
 
 
 def test_parser_or_validator_error_prevents_database_rpc(
@@ -1849,10 +1939,11 @@ D. 4"""
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
@@ -1887,6 +1978,12 @@ def test_ingest_file_markdown_with_bom_preserves_all_questions_and_answers(
         {"id": "q-2", "question_no": 2, "correct_key": "B"},
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     # 2-question Markdown file with UTF-8 BOM (\xef\xbb\xbf) and directly marked answers (*A*, *B*)
     md_bom_content = (
@@ -1905,10 +2002,11 @@ def test_ingest_file_markdown_with_bom_preserves_all_questions_and_answers(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "exam_with_bom.md",
                     md_bom_content,
@@ -1976,6 +2074,12 @@ def test_ingest_text_with_bom_char_preserves_all_questions(
         {"id": "q-2", "question_no": 2, "correct_key": "D"},
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     raw_text = (
         "\ufeff### Câu 1: Tìm nguyên hàm của f(x) = 0?\n"
@@ -1987,10 +2091,11 @@ def test_ingest_text_with_bom_char_preserves_all_questions(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-text",
-            json={"raw_text": raw_text},
+            json={"source_revision": REVISION, "raw_text": raw_text},
             headers=auth_headers,
         )
 
@@ -2031,6 +2136,12 @@ def test_ingest_file_latex_with_bom_preserves_all_questions_and_answers(
         {"id": "q-2", "question_no": 2, "correct_key": "C"},
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     tex_bom_content = (
         b"\xef\xbb\xbf\\documentclass{article}\n\\begin{document}\n"
@@ -2045,10 +2156,11 @@ def test_ingest_file_latex_with_bom_preserves_all_questions_and_answers(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "exam_with_bom.tex",
                     tex_bom_content,
@@ -2099,6 +2211,12 @@ def test_ingest_file_markdown_heading_bold_and_closing_paren(
         {"id": "q-2", "question_no": 2, "correct_key": "D"},
     ]
     mock_db.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_q_res
+    mock_rpc_exec.data.update({"source_revision": REVISION, "questions": [
+        {"session_id": MOCK_SESSION_ID, "raw_content": "Persisted stem", "options": {},
+         "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+         **row, "id": str(__import__("uuid").UUID(int=index + 1))}
+        for index, row in enumerate(mock_q_res.data)
+    ]})
 
     md_content = (
         "### **Câu 1:** Đồ thị hàm số bậc ba?\n"
@@ -2110,10 +2228,11 @@ def test_ingest_file_markdown_heading_bold_and_closing_paren(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             f"/api/sessions/{MOCK_SESSION_ID}/ingest-file",
-            files={
+            data={"source_revision": REVISION}, files={
                 "file": (
                     "exam_heading_bold.md",
                     md_content,

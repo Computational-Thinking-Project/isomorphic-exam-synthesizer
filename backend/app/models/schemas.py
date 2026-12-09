@@ -4,7 +4,15 @@ from typing import Annotated, Any, Dict, List, Literal, Optional
 from uuid import UUID
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictStr,
+    field_validator,
+    model_validator,
+)
 
 
 class SourceQuestion(BaseModel):
@@ -229,9 +237,48 @@ class SessionDetailResponse(BaseModel):
     )
 
 
+class SourceQuestionOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    A: StrictStr
+    B: StrictStr
+    C: StrictStr
+    D: StrictStr
+
+
+class SourceQuestionUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_revision: UUID
+    raw_content: StrictStr
+    options: SourceQuestionOptions
+    correct_key: Literal["A", "B", "C", "D"]
+
+
+class SourceQuestionUpdateResponse(BaseModel):
+    session_id: UUID
+    source_revision: UUID
+    question: dict[str, Any]
+
+
+class SourceWriteReconcileRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_revision: UUID
+
+
+class SourceWriteReconcileResponse(BaseModel):
+    session_id: UUID
+    outcome: Literal["fenced", "revision_advanced", "source_locked"]
+    status: str
+    source_revision: UUID
+    source_questions: list[dict[str, Any]]
+
+
 class IngestTextRequest(BaseModel):
     """Payload cho endpoint nhập trực tiếp đề thi dạng text (TASK-202)."""
 
+    source_revision: UUID
     raw_text: str = Field(..., description="Nội dung văn bản đề thi thô kèm công thức LaTeX")
 
     @field_validator("raw_text")
@@ -296,6 +343,7 @@ class IngestSuccessResponse(BaseModel):
     """Phản hồi thành công từ endpoints Ingestion (TASK-202)."""
 
     session_id: str = Field(..., description="Mã định danh phiên làm việc")
+    source_revision: UUID
     message: str = Field("Exam ingested successfully", description="Thông điệp thành công")
     total_questions: int = Field(..., description="Tổng số câu hỏi hợp lệ đã nạp")
     questions: List[Dict[str, Any]] = Field(

@@ -63,6 +63,10 @@ from app.models.schemas import (
     SessionItem,
     SessionListResponse,
     SessionUpdate,
+    SourceQuestionUpdateRequest,
+    SourceQuestionUpdateResponse,
+    SourceWriteReconcileRequest,
+    SourceWriteReconcileResponse,
 )
 from app.services.ai.gateway import GatewayError
 from app.services.exam_bank import delete_bank_draft, exam_bank_rpc, require_exam_bank_rehearsal
@@ -78,6 +82,7 @@ from app.services.parser.file_security import get_file_extension
 from app.services.parser.ingestion_service import (
     apply_pdf_ingest,
     replace_source_questions_atomically,
+    replace_source_questions_sync,
 )
 from app.services.parser.pdf_parser import (
     MAX_PDF_BYTES,
@@ -85,6 +90,10 @@ from app.services.parser.pdf_parser import (
     PdfOutputError,
     extract_pdf,
     inspect_pdf,
+)
+from app.services.parser.source_question_editing import (
+    reconcile_source_write,
+    update_source_question,
 )
 
 logger = logging.getLogger(__name__)
@@ -598,6 +607,7 @@ def delete_session(
 )
 def clone_session(
     session_id: str,
+    request: Request,
     payload: Optional[SessionCloneRequest] = None,
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
@@ -654,24 +664,28 @@ def clone_session(
         )
         sq_rows = cast(List[dict[str, Any]], sq_res.data or [])
 
+        new_ids: dict[int, str] = {}
+        if sq_rows:
+            defaults: dict[str, Any] = {
+                "question_no": None, "raw_content": "", "options": {}, "correct_key": "",
+                "solution_md": None, "has_missing_answer": False, "has_security_warning": False,
+            }
+            questions = [{key: sq.get(key, default) for key, default in defaults.items()} for sq in sq_rows]
+            numbers = [q["question_no"] for q in questions]
+            if len(set(numbers)) != len(numbers):
+                raise ValueError("Duplicate source question numbers")
+            worker_dependency = request.app.dependency_overrides.get(get_service_db, get_service_db)
+            result = replace_source_questions_sync(
+                worker_dependency(), new_session_id, questions, current_user.id,
+                UUID(new_session["source_content_revision"]),
+            )
+            new_ids = {row["question_no"]: str(row["id"]) for row in result["questions"]}
+            if set(new_ids) != set(numbers):
+                raise ValueError("Mismatched clone source rows")
+
         for sq in sq_rows:
             old_sq_id = str(sq["id"])
-            new_sq_payload: dict[str, Any] = {
-                "session_id": new_session_id,
-                "question_no": sq.get("question_no"),
-                "raw_content": sq.get("raw_content", ""),
-                "options": sq.get("options", {}),
-                "correct_key": sq.get("correct_key", ""),
-                "solution_md": sq.get("solution_md"),
-                "has_missing_answer": sq.get("has_missing_answer", False),
-                "has_security_warning": sq.get("has_security_warning", False),
-            }
-            ins_sq_res = db.table("source_questions").insert(cast(Any, new_sq_payload)).execute()
-            ins_sq_rows = cast(List[dict[str, Any]], ins_sq_res.data or [])
-            if not ins_sq_rows:
-                raise RuntimeError(f"Failed to clone source question {old_sq_id}")
-
-            new_sq_id = str(ins_sq_rows[0]["id"])
+            new_sq_id = new_ids[sq["question_no"]]
 
             # 5. Clone corresponding blueprint if one exists
             bp_res = (
@@ -702,7 +716,7 @@ def clone_session(
     except Exception as exc:
         # Rollback/cleanup: remove the partially cloned session to avoid orphaned data
         try:
-            db.table("exam_sessions").delete().eq("id", new_session_id).execute()
+            delete_bank_draft(db, new_session_id)
         except Exception:
             pass  # Best effort cleanup
         raise HTTPException(
@@ -729,6 +743,35 @@ def _require_draft_ingestion(db: Client, session_id: str, actor_id: str) -> None
 
 
 
+async def _source_worker(request: Request) -> Client:
+    try:
+        dependency = request.app.dependency_overrides.get(get_service_db, get_service_db)
+        return await run_in_threadpool(dependency)
+    except Exception:
+        raise ReviewDomainException(503, "ERR_SOURCE_WRITE_UNAVAILABLE", "Source write service unavailable") from None
+
+
+@router.patch("/{session_id}/source-questions/{question_id}", response_model=SourceQuestionUpdateResponse)
+@crud_rate_limit
+async def patch_source_question(
+    session_id: UUID, question_id: UUID, payload: SourceQuestionUpdateRequest,
+    request: Request, response: Response,
+    current_user: CurrentUser = Depends(get_current_user),
+) -> SourceQuestionUpdateResponse:
+    worker = await _source_worker(request)
+    return await update_source_question(worker, session_id, current_user.id, question_id, payload)
+
+
+@router.post("/{session_id}/source-writes/reconcile", response_model=SourceWriteReconcileResponse)
+@crud_rate_limit
+async def reconcile_source_writes(
+    session_id: UUID, payload: SourceWriteReconcileRequest, request: Request, response: Response,
+    current_user: CurrentUser = Depends(get_current_user),
+) -> SourceWriteReconcileResponse:
+    worker = await _source_worker(request)
+    return await reconcile_source_write(worker, session_id, current_user.id, payload.source_revision)
+
+
 @router.post(
     "/{session_id}/ingest-file",
     response_model=PdfIngestSuccessResponse | IngestSuccessResponse,
@@ -742,7 +785,7 @@ async def ingest_file(
     response: Response,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    source_revision: str | None = Form(None),
+    source_revision: UUID = Form(...),
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
@@ -757,7 +800,7 @@ async def ingest_file(
         try:
             session_id = str(UUID(session_id))
             operation_id = UUID(idempotency_key or "")
-            revision = UUID(source_revision or "")
+            revision = source_revision
         except ValueError:
             raise HTTPException(400, "PDF requires an Idempotency-Key and a source_revision UUID") from None
         try:
@@ -797,25 +840,25 @@ async def ingest_file(
 
     parsed_questions, parser_errors = await run_in_threadpool(prepare_file)
 
-    # Upload to Supabase Storage (Method 1C: only after 100% valid)
-    await upload_exam_file_to_storage(
-        db=db,
-        session_id=session_id,
-        filename=filename,
-        file_bytes=file_bytes,
-        content_type=file.content_type,
+    worker = await _source_worker(request)
+    result = await replace_source_questions_atomically(
+        db=worker, session_id=session_id, questions=parsed_questions,
+        actor_id=current_user.id, source_revision=source_revision,
     )
-
-    # Atomic Database Replacement (Method 2A RPC with fallback)
-    saved_questions = await replace_source_questions_atomically(
-        db=db,
-        session_id=session_id,
-        questions=parsed_questions,
-    )
+    # Archival is best effort after the verified database commit.
+    try:
+        await upload_exam_file_to_storage(
+            db=db, session_id=session_id, filename=filename, file_bytes=file_bytes,
+            content_type=file.content_type,
+        )
+    except Exception:
+        logger.warning("Source committed; archival unavailable.")
+    saved_questions = result["questions"]
 
     # ADR-0001: only confirm_source_flow may schedule canonical preparation.
     return IngestSuccessResponse(
         session_id=session_id,
+        source_revision=result["source_revision"],
         message="Exam file ingested and validated successfully",
         total_questions=len(saved_questions),
         questions=saved_questions,
@@ -990,16 +1033,17 @@ async def ingest_text(
 
     parsed_questions, parser_errors = await run_in_threadpool(prepare_text)
 
-    # Atomic Database Replacement
-    saved_questions = await replace_source_questions_atomically(
-        db=db,
-        session_id=session_id,
-        questions=parsed_questions,
+    worker = await _source_worker(request)
+    result = await replace_source_questions_atomically(
+        db=worker, session_id=session_id, questions=parsed_questions,
+        actor_id=current_user.id, source_revision=payload.source_revision,
     )
+    saved_questions = result["questions"]
 
     # ADR-0001: only confirm_source_flow may schedule canonical preparation.
     return IngestSuccessResponse(
         session_id=session_id,
+        source_revision=result["source_revision"],
         message="Exam text ingested and validated successfully",
         total_questions=len(saved_questions),
         questions=saved_questions,
