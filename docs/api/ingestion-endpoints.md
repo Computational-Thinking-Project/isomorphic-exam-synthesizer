@@ -2,7 +2,7 @@
 
 > **Người phụ trách:** BE1 (`johannguyen015` / Nguyễn Bá Duy)  
 > **Người phối hợp chính:** FE1 (`philip-kkk` / TASK-201, TASK-203b, TASK-204)  
-> **Phiên bản:** 1.1 (đề xuất cho PR #121)
+> **Phiên bản:** 1.2 — SQE V3 (PR #154; chưa hosted rollout)
 > **Base URL:** `/api/sessions/{session_id}`
 
 ---
@@ -31,13 +31,15 @@ Module Ingestion nhận, bóc tách đề thi nguồn và hỗ trợ đối soá
   * `session_id` (Path, UUID): Mã phiên làm việc (phải thuộc quyền sở hữu của user và ở trạng thái `draft`).
 * **Request Body (Form Data):**
   * `file` là một tệp đề thi, tối đa 10 MiB với cấu hình mặc định. Giới hạn PDF là 10.485.760 bytes.
-  * Riêng `.pdf`, gửi thêm form field `source_revision` từ GET chi tiết phiên và header `Idempotency-Key` do client sinh. Cả hai là UUID.
+  * `source_revision` (UUID) từ GET chi tiết phiên **bắt buộc với mọi định dạng**; thiếu hoặc malformed trả 422.
+  * Riêng `.pdf`, gửi thêm header `Idempotency-Key` (UUID) do client sinh; receipt/reconcile protocol giữ nguyên.
 
 #### Phản Hồi Thành Công (HTTP 200 OK):
 ```json
 {
   "session_id": "11111111-1111-1111-1111-111111111111",
   "message": "Exam file ingested and validated successfully",
+  "source_revision": "33333333-3333-4333-8333-333333333333",
   "total_questions": 10,
   "questions": [
     {
@@ -66,7 +68,7 @@ Module Ingestion nhận, bóc tách đề thi nguồn và hỗ trợ đối soá
 
 Backend kiểm cấu trúc, mã hóa và giới hạn 1–10 trang, rồi gửi nguyên file inline với MIME `application/pdf` tới Gemini Flash-Lite. Nguồn gồm 1–20 câu, mỗi câu đúng bốn phương án và một đáp án có bằng chứng trong tài liệu. Một câu hình học, đồ thị, thiếu dữ kiện, công thức, đáp án hoặc cần đến hình trả `422` cho cả lượt. Giáo viên có thể chọn PDF rõ hơn, sửa nguồn hoặc dùng định dạng khác.
 
-PDF thành công giữ shape trên, thêm `"source_revision":"<uuid-sau-commit>"` và trả ID thật cho từng câu. Chỉ ghi khi revision dự kiến vẫn khớp và phiên còn `draft`. Lưu câu, đổi revision và ghi biên nhận trong cùng transaction. Sau commit, thử lưu PDF gốc vào Supabase Storage. Tiền kiểm hay lỗi Gemini không ghi nguồn hoặc PDF gốc trong Supabase. Nếu lỗi xảy ra sau khi gọi Gemini, dữ liệu PDF đã được chuyển cho Google. [Kiến trúc](../architecture.md#23-ai-service-layer-gemini-api-integration)
+Mọi ingestion thành công trả `source_revision` sau commit và ID thật cho từng câu. Chỉ ghi khi revision dự kiến vẫn khớp và phiên còn `draft`. Với PDF, lưu câu, đổi revision và ghi biên nhận trong cùng transaction. Sau commit, thử lưu PDF gốc vào Supabase Storage. Tiền kiểm hay lỗi Gemini không ghi nguồn hoặc PDF gốc trong Supabase. Nếu lỗi xảy ra sau khi gọi Gemini, dữ liệu PDF đã được chuyển cho Google. [Kiến trúc](../architecture.md#23-ai-service-layer-gemini-api-integration)
 
 #### Đối soát PDF khi mất phản hồi
 
@@ -92,10 +94,18 @@ Gọi `POST /api/sessions/{id}/pdf-ingests/{operation_id}/reconcile` với body 
 * **Request Body:**
   ```json
   {
+    "source_revision": "33333333-3333-4333-8333-333333333333",
     "raw_text": "### Câu 1: Cho hàm số $y = x^2$...\nA. ... B. ... C. ... D. ...\n\nBẢNG ĐÁP ÁN:\n1.A"
   }
   ```
   *Ràng buộc:* $1 \le \text{length}(raw\_text) \le 100,000$ ký tự.
+  `source_revision` bắt buộc, lấy trước khi gửi. Legacy text/non-PDF file dùng
+  guarded replacement RPC với verified actor và revision đã capture; không đọc
+  revision mới sau parsing để thay cho revision cũ. Response lấy rows/revision
+  trong cùng transaction; không post-fetch hoặc fabricate ID khi đọc lỗi.
+
+  Non-PDF file: parse/validate → guarded commit → best-effort Storage upload.
+  Invalid/stale request không upload; lỗi archival sau commit không rollback nguồn.
 
 ---
 
@@ -108,6 +118,108 @@ Gọi `POST /api/sessions/{id}/pdf-ingests/{operation_id}/reconcile` với body 
 > Việc gọi Gemini AI trích xuất Blueprint không tự động kích hoạt tại Ingestion nhằm bảo vệ quota và bảo đảm tính chính xác của dữ liệu. Pipeline Blueprint thật sự sẽ được kích hoạt tại nhiệm vụ **TASK-205** (`POST /api/sessions/{session_id}/confirm-source`) sau khi giáo viên duyệt và xác nhận câu hỏi nguồn.
 
 ---
+
+### 2.4. Chỉnh sửa một câu đã lưu (SQE V3)
+
+`PATCH /api/sessions/{session_id}/source-questions/{question_id}` dùng user JWT.
+Chỉ owner, session draft chưa approved, đúng question/session và revision hiện hành.
+PATCH thay **toàn bộ editable fields**, không phải arbitrary partial merge:
+
+```json
+{
+  "source_revision": "33333333-3333-4333-8333-333333333333",
+  "raw_content": "Giải $x^2-9=0$.",
+  "options": {"A": "$x=2$", "B": "$x=-2$", "C": "$x=\\pm3$", "D": "$x=0$"},
+  "correct_key": "C"
+}
+```
+
+- UUID là JSON string; text strict, exact A/B/C/D, không rỗng sau kiểm whitespace,
+  stem tối đa 12.000 ký tự sau NFC/line-ending/BOM normalization. Giữ internal
+  whitespace/backslash; reject NUL, duplicate normalized options, answer ambiguity
+  và cú pháp toán không hợp lệ theo deterministic checks hiện có. Không parser/AI.
+- Unknown/protected fields trả 422, **kể cả `solution_md: null`**. Không normalize,
+  xóa, sửa hoặc validate lại solution khi manual PATCH. Cảnh báo ngắn trong editor
+  nếu có solution cũ; không khẳng định lời giải còn đúng với nội dung đã sửa.
+- Backend scan prompt injection trên editable text; SQL OR với warning cũ dưới
+  lock. Valid answer đặt `has_missing_answer=false`; client không ghi flags.
+- 200: `{session_id, source_revision, question}`; question là persisted row, có
+  solution read-only và options object/legacy array như đã lưu. Identity, numbering,
+  count/order và các câu khác không đổi. No-op không UPDATE, đổi timestamp/revision
+  hay rewrite array. Warning-only giữ artifact trigger semantics hiện hành.
+- Save không tạo confirmation/artifact revision, không schedule Blueprint, không
+  chuyển Stage 2. Confirm-source hiện hành là write boundary của canonical source.
+
+### 2.5. Fence đối soát source write không rõ kết quả
+
+`POST /api/sessions/{session_id}/source-writes/reconcile`
+
+```json
+{"source_revision":"33333333-3333-4333-8333-333333333333"}
+```
+
+Response 200: `{session_id, outcome, status, source_revision, source_questions}`,
+snapshot cùng transaction với parent lock:
+
+| outcome | Hành vi |
+|---|---|
+| `fenced` | Draft còn cùng expected revision: đổi parent revision, khiến late writer mang revision cũ không thể commit |
+| `revision_advanced` | Revision đã khác: trả snapshot, không bump thêm |
+| `source_locked` | Nguồn frozen/approved: không thay revision hoặc nội dung |
+
+Fence không sửa source rows, solution, timestamps nghiệp vụ, artifacts, receipts
+hoặc session status. Lặp recovery dùng **expected revision gốc**, không đổi sang
+revision vừa fence. Không gọi kết quả này là `committed` của một operation cụ thể.
+
+Trước PATCH/legacy ingestion, frontend lưu account/session-scoped metadata trong
+sessionStorage (kind, IDs, expected revision); không text/file/solution/digest/token.
+Không dispatch khi storage lỗi. Timeout/abort/5xx/malformed success giữ pending,
+chặn write/confirm và dùng nút đọc lại để fence, không plain-GET unlock/blind retry.
+F5 khôi phục intent, không khôi phục form. Corrupt intent phải fence snapshot sau
+khi giải quyết PDF/confirmation intents riêng; storage lỗi cho phép thử lại.
+
+Recovery giữ draft trong memory nếu còn, yêu cầu hủy/mở lại trước Save mới; không
+map draft sang row khác theo question number. Legacy recovery cho phép dùng nguồn
+đã lưu (reset raw workspace) hoặc nạp lại input rõ ràng; không coi fence là ingestion.
+`replace-required` confirmation marker chỉ được clear bằng replacement đã verify.
+PDF vẫn dùng receipt/reconcile riêng; không thay protocol đó bằng fence.
+
+### 2.6. SQE errors và deployment boundary
+
+**Actual V3 §7.5 deviation (envelope hiện hành):** `ReviewDomainException` (được
+serialize bởi `backend/app/main.py:190-193` cho `PATCH /source-questions/{question_id}`,
+`POST /source-writes/reconcile`, và `replace_source_questions_sync` có revision
+guard trên `ingest-text`, `ingest-file` non-PDF, `clone` legacy) trả về
+`{"error_code":"...","detail":"..."}` (KHÔNG phải `{"detail":{"code":"...","message":"..."}}`).
+Phân biệt rõ với:
+- FastAPI/Pydantic schema `422` (thiếu/sai kiểu field, UUID malformed, hoặc gửi
+  unknown/protected field như `solution_md`): trả `{"detail":[...]}` (mảng lỗi
+  validation của Pydantic); trong khi semantic/math/SQL `22023` `422` trả
+  `{"error_code":"ERR_SOURCE_INVALID","detail":"Invalid source content"}`.
+- PDF `HTTPException` (`_pdf_error` / `_pdf_conflict`): trả `{"detail":{"code":...}}`.
+- Pre-RPC `_require_draft_ingestion` `409` trên legacy `ingest-text`/`ingest-file`:
+  trả `{"detail":"Cannot ingest questions: session is in '...' state (must be 'draft')"}`.
+
+Mã lỗi `ReviewDomainException` của SQE / guarded writes:
+401 auth (`HTTPException`); 404 `ERR_SOURCE_NOT_FOUND`; 409
+`ERR_SOURCE_REVISION_CONFLICT` hoặc `ARTIFACT_SOURCE_LOCKED`; 422
+`ERR_SOURCE_INVALID` (hoặc Pydantic `{"detail":[...]}` khi lỗi schema); 429
+CRUD limiter; 503 `ERR_SOURCE_WRITE_UNAVAILABLE`/`ERR_SOURCE_WRITE_UNKNOWN`; 504
+`ERR_SOURCE_WRITE_UNKNOWN`. Không suy rollback từ gateway/transport/timeout.
+
+Migration 039 giữ hai-argument replacement làm definer-only helper, thu hồi
+execute PUBLIC/anon/authenticated/service_role; ba RPC mới chỉ service_role.
+Actor từ backend JWT context, ownership được SQL kiểm lại. Thu hồi source client
+DML cả table/column/inherited grants; giữ SELECT, EXT04 clone/reuse và draft-delete.
+Legacy clone dùng trusted guarded replacement và authorized cleanup; không áp
+editor-only validation lên historical solution/flags.
+
+Cutover cần dừng/drain source writes, áp migration đã duyệt, kiểm effective ACL và
+nested PDF helper owners, reload PostgREST, deploy backend/frontend tương thích rồi
+smoke trước mở writes. Client cũ thiếu revision bị reject; không unguarded fallback.
+Rollback giữ guarded backend hoặc khóa affected writes, không phục hồi broad grants.
+Xem [plan](../tasks/SOURCE_QUESTION_EDITING_IMPLEMENTATION_PLAN.md) và
+[validation](../tasks/SOURCE_QUESTION_EDITING_VALIDATION.md). PR không tự áp hosted migration.
 
 ## 3. Mã Lỗi & Hợp Đồng Với Frontend (TASK-203b)
 

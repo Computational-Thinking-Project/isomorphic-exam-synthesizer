@@ -21,6 +21,7 @@ from app.services.blueprint.producer import (
     SourceProductionState,
     SupportedSourceMode,
     artifact_error,
+    production_error_code,
 )
 from app.services.blueprint.service import BlueprintService
 from app.services.review.receipts import rpc_object
@@ -94,7 +95,10 @@ async def run_producer(
         # Failure state/lease lives in DB. Never log source/provider payloads or
         # pretend a background exception rolled back the confirmed source.
         logger.warning(
-            "Canonical production incomplete for session %s (%s)", session_id, type(exc).__name__
+            "Canonical production incomplete for session %s (%s, error_code=%s)",
+            session_id, type(exc).__name__, production_error_code(exc),
+            extra={"session_id": session_id, "error_code": production_error_code(exc),
+                   "exception_type": type(exc).__name__}
         )
 
 

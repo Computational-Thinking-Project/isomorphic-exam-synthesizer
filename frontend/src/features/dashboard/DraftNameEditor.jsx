@@ -5,9 +5,12 @@ import { createDraftRenameStore } from './draftRenameStore.js';
 export default function DraftNameEditor({ session, onRefresh, controller, children }) {
   const [ownStore] = useState(() => controller ? null : createDraftRenameStore({ onSaved: onRefresh }));
   const item = controller ?? ownStore.entry(session.id);
-  const { phase, submittedName, error: saveError } = useSyncExternalStore(item.subscribe, item.getSnapshot, item.getSnapshot);
+  const { phase, submittedName, error: saveError, nameVersion = 0 } = useSyncExternalStore(item.subscribe, item.getSnapshot, item.getSnapshot);
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(session.display_name);
+  const [nameDraft, setNameDraft] = useState({ value: session.display_name, baseline: session.display_name, nameVersion });
+  const name = nameDraft.baseline === session.display_name && nameDraft.nameVersion === nameVersion
+    ? nameDraft.value : session.display_name;
+  const setName = (value) => setNameDraft({ value, baseline: session.display_name, nameVersion });
   const [error, setError] = useState('');
   useEffect(() => { ownStore?.activate(); return () => ownStore?.dispose(); }, [ownStore]);
 

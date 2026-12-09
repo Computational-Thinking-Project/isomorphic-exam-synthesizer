@@ -4,21 +4,20 @@ Input: private JSON from `supabase status -o json`. Creates synthetic users only
 Browser acceptance and Docker egress isolation are recorded separately.
 """
 import argparse
+import asyncio
 import json
-import secrets
 import os
+import secrets
 import sys
 import tempfile
-import asyncio
 from pathlib import Path
 from uuid import uuid4
 
 import httpx
-
 from local_transport import LoopbackGuard, assert_local_url
 
 
-def check_backend(status, tokens, sid, assertions, values=False):
+def check_backend(status, tokens, sid, assertions, values=False, seed_only=False):
     """Real app dependencies, followed by explicitly controlled fake production."""
     backend = Path(__file__).resolve().parents[2] / "backend"
     sys.path.insert(0, str(backend))
@@ -30,9 +29,9 @@ def check_backend(status, tokens, sid, assertions, values=False):
                       SUPABASE_SERVICE_ROLE_KEY=status["SERVICE_ROLE_KEY"],
                       GEMINI_API_KEY="", GEMINI_API_KEY_1="", GEMINI_API_KEY_2="", GEMINI_API_KEY_3="")
     try:
-        from fastapi.testclient import TestClient
-        from app.main import app
         from app.core.config import settings
+        from app.main import app
+        from fastapi.testclient import TestClient
         assert not settings.get_gemini_api_keys()
         assert not app.dependency_overrides
         with TestClient(app) as api:
@@ -44,6 +43,17 @@ def check_backend(status, tokens, sid, assertions, values=False):
             preview = api.get(base, headers=a)
             assert preview.status_code == 200, "Backend real preview failed"
             revision = str(__import__("uuid").UUID(preview.json()["source_revision"]))
+            raw_text = ("Câu 1: Giải phương trình 2x + 1 = 5.\n"
+                        "A. 2  B. 1  C. 3  D. 4\nBẢNG ĐÁP ÁN: 1.A")
+            body = {"raw_text": raw_text, "source_revision": revision}
+            assert api.post(base + "/ingest-text", headers=b, json=body).status_code in (403, 404)
+            seeded = api.post(base + "/ingest-text", headers=a, json=body)
+            assert seeded.status_code == 200, "Guarded backend ingestion failed"
+            revision = seeded.json()["source_revision"]
+            assert seeded.json()["questions"][0]["id"]
+            assertions.append("guarded backend owner ingestion / foreign-owner denial")
+            if seed_only:
+                return
             assert api.post(base + "/confirm-source", headers=a, json={"source_revision": revision}).status_code == 422
             headers = {**a, "Idempotency-Key": str(uuid4())}
             assert api.post(base + "/confirm-source", headers=headers, json={}).status_code == 422
@@ -58,9 +68,10 @@ def check_backend(status, tokens, sid, assertions, values=False):
             assert replay.json()["confirmation_id"] == result.json()["confirmation_id"]
             artifacts = api.get(base + "/source-artifacts", headers=a)
             assert artifacts.status_code == 200 and artifacts.json()["canonical_status"] == "pending"
+            from uuid import UUID
+
             from app.core.database import get_service_role_client
             from app.services.blueprint.producer import SourceArtifactRepository
-            from uuid import UUID
             worker = get_service_role_client()
             repository = SourceArtifactRepository(worker)
             state = asyncio.run(repository.load(sid))
@@ -74,10 +85,11 @@ def check_backend(status, tokens, sid, assertions, values=False):
             failed = api.get(base + "/source-artifacts", headers=a)
             assert failed.status_code == 200 and failed.json()["canonical_status"] == "failed"
             assertions.append("real worker RPC claim/fail and HTTP pending/running/failed")
-            from fake_algebra import FakeAlgebra
-            from app.services.blueprint.producer import ConfirmedArtifactProducer
-            from app.services.ai.gateway import RequestContext
             import time
+
+            from app.services.ai.gateway import RequestContext
+            from app.services.blueprint.producer import ConfirmedArtifactProducer
+            from fake_algebra import FakeAlgebra
             producer = ConfirmedArtifactProducer(repository, FakeAlgebra(values=values))
             asyncio.run(producer.resume(sid, RequestContext(time.monotonic() + 60, lambda: None)))
             ready = api.get(base + "/source-artifacts", headers=a)
@@ -144,19 +156,15 @@ def run(status):
                     "options": ["2", "1", "3", "4"], "correct_key": "A",
                     "solution_md": "2x = 4 nên x = 2.", "has_missing_answer": False,
                     "has_security_warning": False}
-        seeded = client.post("/rest/v1/rpc/replace_source_questions", headers=headers[0],
-                             json={"p_session_id": sid, "p_questions": [question]})
-        assert seeded.status_code == 200, "Local source seeding failed"
-        forbidden_seed = client.post("/rest/v1/rpc/replace_source_questions", headers=headers[1],
-            json={"p_session_id": sid, "p_questions": [question]})
-        assert forbidden_seed.status_code == 403, "Foreign owner source RPC accepted"
-        assertions.append("foreign-owner source replacement RPC denied")
+        retired = client.post("/rest/v1/rpc/replace_source_questions", headers=headers[0],
+                              json={"p_session_id": sid, "p_questions": [question]})
+        assert retired.status_code in (401, 403, 404), "Retired replacement RPC not denied"
+        assertions.append("retired public replacement RPC denied")
         browser_session = client.post("/rest/v1/exam_sessions", headers={**headers[0],
             "Prefer": "return=representation"}, json={"user_id": identities[0], "title": "TASK204 browser algebra"})
         assert browser_session.status_code == 201
         browser_sid = browser_session.json()[0]["id"]
-        assert client.post("/rest/v1/rpc/replace_source_questions", headers=headers[0],
-            json={"p_session_id": browser_sid, "p_questions": [question]}).status_code == 200
+        check_backend(status, tokens, browser_sid, assertions, seed_only=True)
         if status.get("_private_file"):
             Path(status["_private_file"]).write_text(json.dumps({"accounts": accounts,
                 "session_id": browser_sid}), encoding="utf-8")
@@ -165,8 +173,6 @@ def run(status):
             "Prefer": "return=representation"}, json={"user_id": identities[0], "title": "TASK204 modes algebra"})
         assert extra.status_code == 201
         extra_sid = extra.json()[0]["id"]
-        assert client.post("/rest/v1/rpc/replace_source_questions", headers=headers[0],
-            json={"p_session_id": extra_sid, "p_questions": [question]}).status_code == 200
         check_backend(status, tokens, extra_sid, assertions, values=True)
         response = client.get("/auth/v1/user", headers={"apikey": anon, "Authorization": "Bearer invalid"})
         assert response.status_code in (401, 403), "Invalid JWT accepted"

@@ -1,5 +1,11 @@
 # TASK-204 source confirmation evidence
 
+> SQE update (09/12/2026, PR #154): the historical evidence below remains pinned to
+> its original heads. The [SQE validation](../tasks/SOURCE_QUESTION_EDITING_VALIDATION.md)
+> records current source editing/legacy-ingestion/fence evidence. Manual editing
+> never changes `solution_md`; canonical solution mapping/fingerprints and the
+> confirmation/PDF receipt protocols stay intact. See [current write API](ingestion-endpoints.md#24-chỉnh-sửa-một-câu-đã-lưu-sqe-v3).
+
 Author scope: A0–A3, B0–B3; workflow v0.1 proposed (`506384b`).
 Starting code: `ab15447`; fetched dev: `8289971`. The two supplied task plans
 are the acceptance inputs. No FE changes, remote migrations or real AI calls.

@@ -42,6 +42,7 @@ def applied_sql(name: str) -> str:
     try:
         return subprocess.run(
             ["git", "-C", str(ROOT), "show", f"{APPLIED[name]}:backend/migrations/{name}"],
+            stdin=subprocess.DEVNULL,
             check=True, capture_output=True, encoding="utf-8",
         ).stdout
     except (OSError, subprocess.CalledProcessError):

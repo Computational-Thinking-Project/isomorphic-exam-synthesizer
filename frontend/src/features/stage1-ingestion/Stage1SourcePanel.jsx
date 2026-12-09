@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -21,6 +21,10 @@ import { createPdfIngestIntentStore } from './pdfIngestIntent.js';
 import { createSourceIngestionController } from './sourceIngestion.js';
 import BlueprintStatusCard from './BlueprintStatusCard.jsx';
 import SourceQuestionPreview from './SourceQuestionPreview.jsx';
+import SourceQuestionEditor from './SourceQuestionEditor.jsx';
+import SourceEditorLeaveGuard from './SourceEditorLeaveGuard.jsx';
+import { createSourceWriteIntentStore } from './sourceWriteIntent.js';
+import { updateSourceQuestion, reconcileSourceWrite } from '../../services/sourceQuestions.js';
 import Stage1FlowStepper from './Stage1FlowStepper.jsx';
 import { readIncompleteError } from './stage1Errors.js';
 import IncompleteContentDialog from './IncompleteContentDialog.jsx';
@@ -47,6 +51,9 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
   const inputId = useId();
   const [controller] = useState(() => createSourceIngestionController({
     initialDetail: detail,
+    updateSourceQuestion,
+    reconcileSourceWrite,
+    sourceWriteStore: createSourceWriteIntentStore(useAuthStore.getState().session?.user.id, detail.id),
     ingestText,
     ingestFile,
     load: getSessionDetail,
@@ -63,6 +70,21 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
     initialMode: 'file',
   }));
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
+  const editTrigger = useRef(null);
+  const editingOriginal = useRef(null);
+  const previousEditor = useRef(null);
+  useLayoutEffect(() => {
+    if (previousEditor.current && !state.editingQuestionId) editTrigger.current?.focus();
+    previousEditor.current = state.editingQuestionId;
+  }, [state.editingQuestionId]);
+  const markEditorDirty = useCallback(dirty => controller.setEditorDirty(dirty), [controller]);
+  const closeEditor = () => {
+    if (state.editorDirty && !window.confirm('Bỏ các chỉnh sửa câu hỏi chưa lưu?')) return;
+    controller.closeEditor();
+  };
+  const saveEditor = async payload => {
+    await controller.saveQuestion(payload);
+  };
   useLayoutEffect(() => {
     onSourceStateChange?.({ sessionId: state.detail.id, sourceRevision: state.detail.source_revision,
       status: state.detail.status });
@@ -93,7 +115,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
   }, [controller, state.mode, dismissedCause]);
   const retryInProgress = state.retryAccepted || state.retryOutcomeUnknown;
   const preparing = state.detail.status === 'blueprinted' && !state.canonicalReady
-    && (!state.canonicalStatus || ['pending', 'running'].includes(state.canonicalStatus) || retryInProgress)
+    && (!state.canonicalStatus || ['pending', 'running'].includes(state.canonicalStatus) || retryInProgress || state.retryUnresolved)
     && !state.unavailable;
   useEffect(() => {
     if (!preparing) return;
@@ -104,7 +126,8 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
   const busy = state.phase !== 'idle';
   const readOnly = state.detail.status !== 'draft';
-  const inputDisabled = busy || readOnly || state.unavailable;
+  const inputDisabled = busy || readOnly || state.unavailable || Boolean(state.editingQuestionId)
+    || state.sourceWritePending || state.sourceWriteStorageError;
   const uploadPercent = state.upload?.total === null || !state.upload ? undefined
     : Math.min(100, Math.floor(state.upload.loaded / state.upload.total * 100));
   const chooseInput = (mode) => {
@@ -133,6 +156,8 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
     || hasServerOrSyncError
     || state.confirmationError
     || state.pdfPending
+    || state.sourceWritePending
+    || state.sourceWriteStorageError
     || missingRevision
   );
 
@@ -144,7 +169,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
       : state.phase === 'confirming' ? 'Đang xác nhận đề nguồn…'
         : state.phase === 'reconciling_pdf' ? 'Đang đối soát lượt nạp PDF…'
           : state.phase === 'reconciling' ? 'Đang kiểm tra kết quả xác nhận…'
-          : state.phase === 'checking_status' ? 'Đang kiểm tra cấu trúc đề…'
             : state.phase === 'retrying_canonical' ? 'Đang yêu cầu chuẩn bị lại cấu trúc đề…' : state.message;
 
   const canConfirmReady = controller.canConfirm();
@@ -164,6 +188,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
   return (
     <section aria-label="Nhập nguồn đề" className="flex h-full min-h-0 flex-1 flex-col gap-3">
+      <SourceEditorLeaveGuard blocked={state.editorDirty || state.sourceWritePending} />
       {!readOnly && (
         <div className="flex md:hidden rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee] p-1 shrink-0" role="group" aria-label="Vùng làm việc">
           <button
@@ -207,6 +232,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!controller.canSubmit()) return;
+                  if (state.hasManualEdits && !window.confirm('Nạp lại nguồn sẽ thay thế các chỉnh sửa câu hỏi đã lưu. Tiếp tục?')) return;
                   setDismissedCause(null);
                   void controller.submit();
                 }}
@@ -508,6 +534,10 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   <div>
                     <span className="font-bold block mb-0.5">Nguồn đã thay đổi — bản đọc chưa cập nhật</span>
                     <span>Nội dung đã thay đổi. Nạp lại để cập nhật bản đọc.</span>
+                    <button type="button" className={`${buttonClass} mt-2`}
+                      disabled={inputDisabled} onClick={() => controller.useSavedSource()}>
+                      Bỏ đầu vào chưa nạp, dùng bản đã lưu
+                    </button>
                   </div>
                 </div>
               )}
@@ -517,6 +547,8 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   status={state.canonicalStatus}
                   ready={state.canonicalReady}
                   retryAccepted={state.retryAccepted}
+                  retryOutcomeUnresolved={state.retryUnresolved}
+                  retrySending={state.phase === 'retrying_canonical'}
                   retryOutcomeUnknown={state.retryOutcomeUnknown}
                   progress={state.canonicalProgress}
                   questionCount={questionCount}
@@ -532,7 +564,22 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   <p className="m-0">Chưa thể hiển thị nguồn. Hãy kiểm tra lại quyền truy cập phiên.</p>
                 </div>
               ) : (
-                <SourceQuestionPreview questions={state.detail.source_questions} embedded />
+                <SourceQuestionPreview questions={state.editingQuestionId && editingOriginal.current
+                  && !state.detail.source_questions.some(q => q.id === state.editingQuestionId)
+                  ? [...state.detail.source_questions, editingOriginal.current] : state.detail.source_questions} embedded
+                  editable={!readOnly} disabled={!controller.canEdit()}
+                  editingQuestionId={!readOnly ? state.editingQuestionId : null}
+                  onEdit={(questionId, event) => {
+                    editTrigger.current = event.currentTarget;
+                    editingOriginal.current = state.detail.source_questions.find(q => q.id === questionId);
+                    controller.openEditor(questionId);
+                  }}
+                  renderEditor={question => <SourceQuestionEditor key={question.id} question={question}
+                    saving={state.phase === 'saving_source'}
+                    disabled={busy || state.sourceWritePending || state.sourceWriteStorageError}
+                    conflict={state.editorConflict} errors={{ form: state.editorError }}
+                    onSave={saveEditor} onCancel={closeEditor} onDirtyChange={markEditorDirty} />}
+                />
               )}
             </div>
 
@@ -569,7 +616,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
       <AtelierToastStack>
         {(statusText || state.upload) && (
-          <AtelierToast tone={busy ? 'loading' : 'success'} resetKey={statusText}>
+          <AtelierToast tone={busy && state.phase !== 'checking_status' ? 'loading' : 'success'} resetKey={statusText}>
             <p>{statusText}</p>
             {state.upload && (
               <progress

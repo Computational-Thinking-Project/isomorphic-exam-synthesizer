@@ -220,32 +220,32 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
     <dl className="mt-7 grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.15fr)]">
       {/* Focal Typography Anchor (total_sessions) */}
       <div className="space-y-4">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#e6ad5c]/25 bg-white/5 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#e6ad5c]">
+        <div className="inline-flex items-center gap-2 rounded-full border border-[#8c5828]/25 bg-[#efe8d9] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#3d291a]">
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Tổng quan tài khoản</span>
         </div>
 
         <div>
-          <dt className="text-xs font-bold uppercase tracking-[0.14em] text-[#fbf7ee]/75">
+          <dt className="text-xs font-bold uppercase tracking-[0.14em] text-[#5b5145]">
             Tổng số lượt tạo đề
           </dt>
           <dd className="mt-2 flex flex-wrap items-baseline gap-3">
-            <span className="font-mono text-6xl font-extrabold leading-none tracking-tight tabular-nums text-[#fbf7ee] sm:text-7xl">
+            <span className="font-mono text-6xl font-extrabold leading-none tracking-tight tabular-nums text-[#1d1813] sm:text-7xl">
               {number.format(total)}
             </span>
-            <span className="text-base font-semibold text-[#fbf7ee]/80">
+            <span className="text-base font-semibold text-[#5b5145]">
               lượt tạo đề
             </span>
           </dd>
         </div>
 
-        <p className="max-w-md text-sm leading-relaxed text-[#fbf7ee]/75">
+        <p className="max-w-md text-sm leading-relaxed text-[#5b5145]">
           {total === 0 ? (
             'Tài khoản chưa ghi nhận lượt tạo đề nào. Khởi tạo phiên mới để bắt đầu theo dõi.'
           ) : (
             <>
               Trong đó{' '}
-              <span className="ws-serif-italic text-[#e6ad5c]">
+              <span className="ws-serif-italic text-[#9a5b13]">
                 {exportedPct}% đã xuất gói hoàn chỉnh
               </span>{' '}
               và {approvedPct}% đang sẵn sàng đóng gói xuất.
@@ -254,22 +254,22 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
         </p>
 
         {total > 0 && (
-          <div className="flex flex-wrap items-center gap-4 border-t border-white/15 pt-4 text-xs text-[#fbf7ee]/80">
+          <div className="flex flex-wrap items-center gap-4 border-t border-[#8c5828]/20 pt-4 text-xs text-[#5b5145]">
             <span>
               Trạng thái đang hoạt động:{' '}
-              <strong className="font-mono text-[#fbf7ee]">{activeStatusCount} nhóm</strong>
+              <strong className="font-mono text-[#1d1813]">{activeStatusCount} nhóm</strong>
             </span>
-            <span aria-hidden="true" className="text-white/25">|</span>
+            <span aria-hidden="true" className="text-[#8c5828]/45">|</span>
             <span>
               Tỷ lệ hoàn tất:{' '}
-              <strong className="font-mono text-[#e6ad5c]">{exportedPct}%</strong>
+              <strong className="font-mono text-[#9a5b13]">{exportedPct}%</strong>
             </span>
           </div>
         )}
       </div>
 
       {/* Concentric Orbital Rings + Interactive Satellite Metrics */}
-      <div className="grid grid-cols-1 items-center gap-6 rounded-3xl border border-[#e6ad5c]/20 bg-[#2a1c12]/65 p-5 sm:grid-cols-[220px_minmax(0,1fr)] sm:p-6">
+      <div className="grid grid-cols-1 items-center gap-6 rounded-3xl border border-[#e6ad5c]/20 bg-[#3d291a] p-5 sm:grid-cols-[220px_minmax(0,1fr)] sm:p-6">
         <ConcentricOverviewVisual
           data={data}
           activeRing={displayRing}
@@ -309,11 +309,11 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
                   total > 0 ? 'cursor-default' : 'cursor-default'
                 } ${
                   isSelected
-                    ? 'bg-white/15 ring-1 ring-[#e6ad5c]/45'
+                    ? 'bg-[#fbf7ee]/15 ring-1 ring-[#e6ad5c]/45'
                     : isHighlighted
-                      ? 'bg-white/10'
+                      ? 'bg-[#fbf7ee]/10'
                       : total > 0
-                        ? 'hover:bg-white/5'
+                        ? 'hover:bg-[#fbf7ee]/5'
                         : ''
                 }`}
               >
@@ -343,7 +343,7 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
                     </span>
                     <span className="text-xs font-medium text-[#fbf7ee]/75">lượt tạo đề</span>
                   </dd>
-                  <span className="text-[11px] text-[#fbf7ee]/60">{spec.subtitle}</span>
+                  <span className="text-[11px] text-[#fbf7ee]/80">{spec.subtitle}</span>
                 </div>
               </div>
             );

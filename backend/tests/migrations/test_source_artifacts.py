@@ -18,7 +18,7 @@ from test_review_rpcs import OWNER, SID, SOURCE, literal
 from test_stage3_schema import ROOT, PostgresCase
 
 
-class SourceArtifactTests(PostgresCase):
+class SourceArtifactFixture(PostgresCase):
     def setUp(self):
         super().setUp()
         backend = str(ROOT / "backend")
@@ -104,6 +104,8 @@ class SourceArtifactTests(PostgresCase):
                 return claimed
         return self.call("publish_canonical_blueprint", SID, json.dumps(publication), check=check)
 
+
+class SourceArtifactTests(SourceArtifactFixture):
     def test_confirmation_records_exact_source_and_pending_canonical(self):
         receipt = self.confirm()
         self.assertEqual(receipt["sources"], self.sources)
@@ -561,6 +563,8 @@ class SourceArtifactTests(PostgresCase):
 
     def test_public_confirmation_to_real_adapter_and_postgres_completion(self):
         revision = self.adopt_current_source_contract()
+        # ReviewRepository sends 4-arg review_lookup_regeneration/reserve_regeneration from 029.
+        self.sql((ROOT / "backend/migrations/029_ext01_review_reasons.sql").read_text(encoding="utf-8"))
         from unittest.mock import patch
 
         from fastapi.testclient import TestClient

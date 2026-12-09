@@ -6,6 +6,9 @@ No transaction spans extraction, and a publication retains its revision on retry
 """
 
 import asyncio
+import logging
+import math
+import re
 import time
 from copy import deepcopy
 from typing import Annotated, Any, Literal
@@ -31,6 +34,52 @@ from app.services.blueprint.artifacts import prepare_blueprint_artifact, prepare
 from app.services.blueprint.common import ToolError
 from app.services.blueprint.service import BlueprintService
 from app.services.review.receipts import rpc_object
+
+logger = logging.getLogger(__name__)
+_ERROR_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,79}")
+_SAFE_RULES = frozenset({
+    "type", "required", "enum", "const", "additionalProperties", "minItems",
+    "maxItems", "minLength", "maxLength", "pattern", "minimum", "maximum",
+    "oneOf", "anyOf", "allOf", "uniqueItems", "table_width", "duplicate_id",
+    "unknown_option", "source_changed", "invalid_reference", "domain_bounds",
+    "allowed_value_outside_bounds", "invariant_without_required_rule",
+    "reasoning_cycle", "option_counts", "supplied_answer_count",
+    "computed_answer_count", "unverified_evidence", "source_language",
+    "context_subject", "descriptive_language", "request_timeout",
+})
+
+
+def production_error_code(exc: BaseException) -> str:
+    if isinstance(exc, asyncio.CancelledError):
+        return "PRODUCER_CANCELLED"
+    if isinstance(exc, TimeoutError):
+        return "ITEM_TIMEOUT"
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and _ERROR_CODE.fullmatch(code):
+        return code
+    return "BLUEPRINT_PRODUCTION_FAILED"
+
+
+def _failure_diagnostics(metadata: Any, details: Any) -> dict[str, Any]:
+    # Explicitly select scalars; never log provider text, pointers or raw details.
+    result: dict[str, Any] = {}
+    if isinstance(metadata, list) and len(metadata) == 1 and isinstance(metadata[0], dict):
+        stat = metadata[0]
+        exception_type = stat.get("exception_type")
+        if isinstance(exception_type, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", exception_type):
+            result["extractor_exception_type"] = exception_type
+        requests = stat.get("requests")
+        elapsed = stat.get("elapsed_seconds")
+        if type(requests) is int and requests >= 0:
+            result["request_count"] = requests
+        if isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool) and math.isfinite(elapsed) and elapsed >= 0:
+            result["elapsed_seconds"] = elapsed
+    if isinstance(details, list):
+        rules = sorted({item["rule"] for item in details if isinstance(item, dict)
+                        and isinstance(item.get("rule"), str) and item["rule"] in _SAFE_RULES})
+        if rules:
+            result["validation_rules"] = rules
+    return result
 
 
 class SourceArtifact(BaseModel):
@@ -324,25 +373,51 @@ class ConfirmedArtifactProducer:
                 claim = await self.repository.claim(receipt.session_id, artifact, job_id)
                 if claim.status != "claimed":
                     return None
+                metadata: Any = None
                 try:
                     source = SourceQuestion.model_validate(artifact.confirmed_input, strict=True)
                     item_context = RequestContext(min(context.deadline, time.monotonic()+360), context.reserve_request)
                     async with asyncio.timeout_at(item_context.deadline):
-                        results, _ = await blueprints.extract_confirmed(
+                        results, metadata = await blueprints.extract_confirmed(
                             [source_to_item(source)], confirmed_source_hash=artifact.source_fingerprint,
                             context=item_context,
                         )
-                    if not isinstance(results, list) or len(results) != 1 or not isinstance(results[0], dict) or results[0].get("error") or not isinstance(results[0].get("blueprint"), dict):
+                    if not isinstance(results, list) or len(results) != 1 or not isinstance(results[0], dict):
                         raise ToolError("BLUEPRINT_PRODUCTION_FAILED", "Chưa tạo được canonical Blueprint hợp lệ.")
+                    result = results[0]
+                    error = result.get("error")
+                    if error is not None:
+                        if isinstance(error, dict) and isinstance(error.get("code"), str) and _ERROR_CODE.fullmatch(error["code"]):
+                            raise ToolError(error["code"], "Canonical Blueprint extraction failed.", error.get("details"))
+                        raise ToolError("BLUEPRINT_PRODUCTION_FAILED", "Invalid extractor error result.")
+                    if not isinstance(result.get("blueprint"), dict):
+                        raise ToolError("BLUEPRINT_PRODUCTION_FAILED", "Invalid extractor Blueprint result.")
                     publication = prepare_blueprint_artifact(artifact.model_dump(mode="json"), results[0]["blueprint"])
                     publication.update(producer_job_id=str(job_id), blueprint_revision_id=str(job_id))
                     return await self.repository.publish(receipt.session_id, publication)
                 except BaseException as exc:
-                    code = "PRODUCER_CANCELLED" if isinstance(exc, asyncio.CancelledError) else "BLUEPRINT_PRODUCTION_FAILED"
+                    code = production_error_code(exc)
+                    identity = {
+                        "session_id": str(receipt.session_id),
+                        "source_question_id": str(artifact.source_question_id),
+                        "producer_job_id": str(job_id),
+                        "error_code": code,
+                        "exception_type": type(exc).__name__,
+                    }
+                    diagnostic = {
+                        **identity, **_failure_diagnostics(metadata, getattr(exc, "details", None)),
+                    }
+                    logger.warning("Canonical Blueprint item failed: %s", diagnostic, extra=diagnostic)
                     try:
                         await asyncio.shield(self.repository.fail(receipt.session_id, artifact.source_revision_id, job_id, code))
-                    except Exception:
-                        pass  # Durable lease expires; do not overwrite a newer job.
+                    except Exception as fail_exc:
+                        # Durable lease expires; do not overwrite a newer job.
+                        persistence_diagnostic = {
+                            **identity, "persistence_exception_type": type(fail_exc).__name__,
+                            "persistence_error_code": production_error_code(fail_exc),
+                        }
+                        logger.warning("Canonical Blueprint failure persistence unavailable: %s",
+                                       persistence_diagnostic, extra=persistence_diagnostic)
                     raise
 
         results = await asyncio.gather(*(one(s) for s in receipt.sources), return_exceptions=True)
