@@ -16,6 +16,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '../..');
@@ -114,6 +115,8 @@ function parseArgs(argv) {
     trace: true,
     diagnostics: false,
     outJson: '',
+    distDir: DIST_DIR,
+    compareDistDir: '',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
@@ -149,6 +152,10 @@ function parseArgs(argv) {
       args.trace = false;
     } else if (token === '--diagnostics') {
       args.diagnostics = true;
+    } else if (token === '--dist-dir' && argv[i + 1]) {
+      args.distDir = path.resolve(argv[++i]);
+    } else if (token === '--compare-dist-dir' && argv[i + 1]) {
+      args.compareDistDir = path.resolve(argv[++i]);
     } else if (token === '--out-json' && argv[i + 1]) {
       args.outJson = argv[++i];
     }
@@ -441,7 +448,10 @@ function makeReviewSnapshot(sessionId, numVersions = 3, numQuestions = 4) {
   };
 }
 
-function startLocalServer(apiDelayMs, { genDoneDelayMs = 300, p1Questions = 4, p1Versions = 3 } = {}) {
+function startLocalServer(
+  apiDelayMs,
+  { genDoneDelayMs = 300, p1Questions = 4, p1Versions = 3, distDir = DIST_DIR } = {},
+) {
   const logs = [];
   let seq = 0;
   let stage1Confirmed = false;
@@ -828,12 +838,13 @@ function startLocalServer(apiDelayMs, { genDoneDelayMs = 300, p1Questions = 4, p
       return sendJson(404, { detail: `Unhandled mock endpoint: ${req.method} ${pathname}` });
     }
 
-    let filePath = path.join(DIST_DIR, pathname === '/' ? 'index.html' : pathname);
-    if (!filePath.startsWith(DIST_DIR) || !existsSync(filePath) || pathname === '/') {
-      filePath = path.join(DIST_DIR, 'index.html');
+    const resolvedDist = path.resolve(distDir);
+    let filePath = path.join(resolvedDist, pathname === '/' ? 'index.html' : pathname);
+    if (!filePath.startsWith(resolvedDist) || !existsSync(filePath) || pathname === '/') {
+      filePath = path.join(resolvedDist, 'index.html');
     } else {
       const ext = path.extname(filePath);
-      if (!ext) filePath = path.join(DIST_DIR, 'index.html');
+      if (!ext) filePath = path.join(resolvedDist, 'index.html');
     }
 
     try {
@@ -1408,18 +1419,18 @@ function analyzeTraceWindow(events, startMarkName, endMarkName) {
     if (ev.ph === 'X' && typeof ev.dur === 'number') {
       const s = Math.max(startTs, ev.ts);
       const e = Math.min(endTs, ev.ts + ev.dur);
-      if (e > s) mainEvents.push({ name: ev.name, s, e, dur: e - s });
+      if (e > s) mainEvents.push({ name: ev.name, s, e, dur: e - s, args: ev.args });
     } else if (ev.ph === 'B') {
       const stack = openBegins.get(ev.name) || [];
-      stack.push(ev.ts);
+      stack.push({ ts: ev.ts, args: ev.args });
       openBegins.set(ev.name, stack);
     } else if (ev.ph === 'E') {
       const stack = openBegins.get(ev.name);
       if (stack?.length) {
-        const bTs = stack.pop();
-        const s = Math.max(startTs, bTs);
+        const b = stack.pop();
+        const s = Math.max(startTs, b.ts);
         const e = Math.min(endTs, ev.ts);
-        if (e > s) mainEvents.push({ name: ev.name, s, e, dur: e - s });
+        if (e > s) mainEvents.push({ name: ev.name, s, e, dur: e - s, args: b.args || ev.args });
       }
     }
   }
@@ -1479,12 +1490,30 @@ function analyzeTraceWindow(events, startMarkName, endMarkName) {
     if (dtMs > 1) frameIntervals.push(Number(dtMs.toFixed(3)));
   }
 
+  const styleBuckets = { p0_2200: [0, 0, 0], p2200_2700: [0, 0, 0], p2700_4100: [0, 0, 0], p4100_end: [0, 0, 0] };
+  for (const ev of mainEvents) {
+    if (!styleNames.has(ev.name)) continue;
+    const relMs = (ev.s - startTs) / 1000;
+    const elems = ev.args?.elementCount ?? 0;
+    const key = relMs < 2200 ? 'p0_2200' : relMs < 2700 ? 'p2200_2700' : relMs < 4100 ? 'p2700_4100' : 'p4100_end';
+    styleBuckets[key][0] += 1;
+    styleBuckets[key][1] += ev.dur / 1000;
+    styleBuckets[key][2] += elems;
+  }
+  const stylePhaseBreakdown = Object.fromEntries(
+    Object.entries(styleBuckets).map(([k, [count, ms, elems]]) => [
+      k,
+      { count, ms: Number(ms.toFixed(2)), avgElems: count ? Math.round(elems / count) : 0 },
+    ]),
+  );
+
   return {
     windowDurationMs: Number(((endTs - startTs) / 1000).toFixed(2)),
     scriptingMs: Number((scriptingUs / 1000).toFixed(2)),
     recalcStyleMs: Number((styleUs / 1000).toFixed(2)),
     recalcStyleCount: styleIntervals.length,
     styleInsideRafCount,
+    stylePhaseBreakdown,
     layoutMs: Number((layoutUs / 1000).toFixed(2)),
     layoutCount: layoutIntervals.length,
     layoutInsideRafCount,
@@ -1526,7 +1555,12 @@ function metricsDelta(before, after) {
   };
 }
 
-async function createCdpSession(args, mockServer, batchSignal, { enableProbe = false } = {}) {
+async function createCdpSession(
+  args,
+  mockServer,
+  batchSignal,
+  { enableProbe = false, initScript = '' } = {},
+) {
   const browserPath = findBrowserExecutable();
   if (!browserPath) {
     throw new Error('Headless Chrome/Edge binary not found on host.');
@@ -1701,7 +1735,11 @@ async function createCdpSession(args, mockServer, batchSignal, { enableProbe = f
         features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
       });
     }
-    if (enableProbe) {
+    if (initScript) {
+      await call('Page.addScriptToEvaluateOnNewDocument', {
+        source: initScript,
+      });
+    } else if (enableProbe) {
       await call('Page.addScriptToEvaluateOnNewDocument', {
         source: createP1ProbeScript(args.diagnostics),
       });
@@ -1863,15 +1901,15 @@ async function createCdpSession(args, mockServer, batchSignal, { enableProbe = f
 }
 
 async function runP0Flows(args) {
-  if (!existsSync(path.join(DIST_DIR, 'index.html'))) {
-    throw new Error('frontend/dist/index.html missing; run `npm run build` in frontend first.');
+  if (!existsSync(path.join(args.distDir, 'index.html'))) {
+    throw new Error(`${path.join(args.distDir, 'index.html')} missing; run \`npm run build\` in frontend first.`);
   }
   const batchController = new AbortController();
   const batchTimer = setTimeout(
     () => batchController.abort(new Error(`Batch benchmark exceeded ${TIMEOUTS.batchMs}ms`)),
     TIMEOUTS.batchMs,
   );
-  const mockServer = await startLocalServer(args.apiDelayMs);
+  const mockServer = await startLocalServer(args.apiDelayMs, { distDir: args.distDir });
   let session = null;
 
   try {
@@ -2104,8 +2142,8 @@ async function runP0Flows(args) {
 }
 
 async function runP1Flows(args) {
-  if (!existsSync(path.join(DIST_DIR, 'index.html'))) {
-    throw new Error('frontend/dist/index.html missing; run `npm run build` in frontend first.');
+  if (!existsSync(path.join(args.distDir, 'index.html'))) {
+    throw new Error(`${path.join(args.distDir, 'index.html')} missing; run \`npm run build\` in frontend first.`);
   }
   const batchController = new AbortController();
   const batchTimer = setTimeout(
@@ -2116,6 +2154,7 @@ async function runP1Flows(args) {
     genDoneDelayMs: args.genDoneDelayMs,
     p1Questions: args.questions,
     p1Versions: args.versions,
+    distDir: args.distDir,
   });
   let session = null;
 
@@ -2416,8 +2455,474 @@ async function runP1Flows(args) {
   }
 }
 
+function decodePngRgba(buffer) {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  for (let i = 0; i < sig.length; i += 1) {
+    if (buffer[i] !== sig[i]) throw new Error('Invalid PNG signature');
+  }
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  const idatChunks = [];
+  while (pos + 8 <= buffer.length) {
+    const len = buffer.readUInt32BE(pos);
+    const type = buffer.toString('ascii', pos + 4, pos + 8);
+    const dataStart = pos + 8;
+    const dataEnd = dataStart + len;
+    if (type === 'IHDR') {
+      width = buffer.readUInt32BE(dataStart);
+      height = buffer.readUInt32BE(dataStart + 4);
+      bitDepth = buffer[dataStart + 8];
+      colorType = buffer[dataStart + 9];
+    } else if (type === 'IDAT') {
+      idatChunks.push(buffer.subarray(dataStart, dataEnd));
+    } else if (type === 'IEND') {
+      break;
+    }
+    pos = dataEnd + 4;
+  }
+  if (!width || !height || bitDepth !== 8 || (colorType !== 6 && colorType !== 2)) {
+    throw new Error(`Unsupported PNG format: ${width}x${height} depth=${bitDepth} colorType=${colorType}`);
+  }
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const inflated = zlib.inflateSync(Buffer.concat(idatChunks));
+  const rgba = new Uint8Array(width * height * 4);
+  const prevRow = new Uint8Array(stride);
+  const curRow = new Uint8Array(stride);
+
+  const paeth = (a, b, c) => {
+    const p = a + b - c;
+    const pa = Math.abs(p - a);
+    const pb = Math.abs(p - b);
+    const pc = Math.abs(p - c);
+    if (pa <= pb && pa <= pc) return a;
+    if (pb <= pc) return b;
+    return c;
+  };
+
+  for (let y = 0; y < height; y += 1) {
+    const rowOffset = y * (stride + 1);
+    const filter = inflated[rowOffset];
+    for (let x = 0; x < stride; x += 1) {
+      const raw = inflated[rowOffset + 1 + x];
+      const left = x >= bpp ? curRow[x - bpp] : 0;
+      const up = prevRow[x];
+      const upLeft = x >= bpp ? prevRow[x - bpp] : 0;
+      let val = raw;
+      if (filter === 1) val = (raw + left) & 0xff;
+      else if (filter === 2) val = (raw + up) & 0xff;
+      else if (filter === 3) val = (raw + ((left + up) >> 1)) & 0xff;
+      else if (filter === 4) val = (raw + paeth(left, up, upLeft)) & 0xff;
+      curRow[x] = val;
+    }
+    prevRow.set(curRow);
+    const outBase = y * width * 4;
+    if (bpp === 4) {
+      rgba.set(curRow, outBase);
+    } else {
+      for (let x = 0; x < width; x += 1) {
+        const si = x * 3;
+        const di = outBase + x * 4;
+        rgba[di] = curRow[si];
+        rgba[di + 1] = curRow[si + 1];
+        rgba[di + 2] = curRow[si + 2];
+        rgba[di + 3] = 255;
+      }
+    }
+  }
+  return { width, height, rgba };
+}
+
+function comparePngBuffers(bufA, bufB) {
+  const a = decodePngRgba(bufA);
+  const b = decodePngRgba(bufB);
+  if (a.width !== b.width || a.height !== b.height) {
+    return {
+      dimensionMismatch: true,
+      a: `${a.width}x${a.height}`,
+      b: `${b.width}x${b.height}`,
+      totalPixels: a.width * a.height,
+      exactMatchPct: 0,
+      withinTol2Pct: 0,
+      diffPixelsGtTol2: a.width * a.height,
+      maxChannelDiff: 255,
+      rmsDelta: 255,
+    };
+  }
+  const totalPixels = a.width * a.height;
+  let exact = 0;
+  let withinTol2 = 0;
+  let maxChannelDiff = 0;
+  let sumSq = 0;
+  for (let p = 0; p < totalPixels; p += 1) {
+    const idx = p * 4;
+    const dr = Math.abs(a.rgba[idx] - b.rgba[idx]);
+    const dg = Math.abs(a.rgba[idx + 1] - b.rgba[idx + 1]);
+    const db = Math.abs(a.rgba[idx + 2] - b.rgba[idx + 2]);
+    const da = Math.abs(a.rgba[idx + 3] - b.rgba[idx + 3]);
+    const mx = Math.max(dr, dg, db, da);
+    if (mx === 0) exact += 1;
+    if (mx <= 2) withinTol2 += 1;
+    if (mx > maxChannelDiff) maxChannelDiff = mx;
+    sumSq += dr * dr + dg * dg + db * db + da * da;
+  }
+  const rmsDelta = Math.sqrt(sumSq / (totalPixels * 4));
+  return {
+    dimensionMismatch: false,
+    dimensions: `${a.width}x${a.height}`,
+    totalPixels,
+    exactMatchPct: Number(((exact / totalPixels) * 100).toFixed(4)),
+    withinTol2Pct: Number(((withinTol2 / totalPixels) * 100).toFixed(4)),
+    diffPixelsGtTol2: totalPixels - withinTol2,
+    maxChannelDiff,
+    rmsDelta: Number(rmsDelta.toFixed(4)),
+  };
+}
+
+function createVisualStepperScript() {
+  return `(() => {
+    const realNow = performance.now.bind(performance);
+    const realRAF = window.requestAnimationFrame.bind(window);
+    const realCAF = window.cancelAnimationFrame.bind(window);
+    const realAnimate = Element.prototype.animate;
+
+    let useVirtual = false;
+    let holdS05Raf = false;
+    let armS05Pending = false;
+    let holdS06Raf = false;
+    let virtualNow = 0;
+    let s05Virtual = 0;
+    let seq = 200000;
+    const s05Cbs = new Map();
+    const s06Cbs = new Map();
+    const chromeAnims = [];
+
+    window.__p1Visual = {
+      chromeAnims,
+      armS05OnMount() {
+        armS05Pending = true;
+        holdS05Raf = false;
+      },
+      stepS05Delta(deltaMs) {
+        if (!holdS05Raf) {
+          holdS05Raf = true;
+          armS05Pending = false;
+          s05Virtual = realNow();
+        }
+        const target = s05Virtual + deltaMs;
+        while (s05Virtual < target) {
+          s05Virtual = Math.min(target, s05Virtual + 16);
+          const list = [...s05Cbs.values()];
+          s05Cbs.clear();
+          list.forEach((cb) => cb(s05Virtual));
+        }
+      },
+      releaseS05() {
+        armS05Pending = false;
+        holdS05Raf = false;
+        const list = [...s05Cbs.values()];
+        s05Cbs.clear();
+        list.forEach((cb) => realRAF(cb));
+      },
+      pauseAllAnimationsAt(ms) {
+        for (const anim of document.getAnimations()) {
+          try {
+            anim.pause();
+            anim.currentTime = ms;
+          } catch {}
+        }
+      },
+      armS06() {
+        holdS06Raf = true;
+        useVirtual = true;
+        virtualNow = realNow();
+        return virtualNow;
+      },
+      finishChrome() {
+        for (const item of chromeAnims) {
+          try { item.anim.finish(); } catch {}
+        }
+      },
+      stepS06To(targetVirtual) {
+        virtualNow = targetVirtual;
+        const list = [...s06Cbs.values()];
+        s06Cbs.clear();
+        list.forEach((cb) => cb(virtualNow));
+      },
+      waitRealFrames(n = 2) {
+        return new Promise((resolve) => {
+          const tick = (k) => (k <= 0 ? resolve() : realRAF(() => tick(k - 1)));
+          tick(n);
+        });
+      },
+    };
+
+    performance.now = () => (useVirtual ? virtualNow : realNow());
+    Element.prototype.animate = function patchedAnimate(...args) {
+      const anim = realAnimate.apply(this, args);
+      if (this.matches?.('[data-review-chrome]')) {
+        chromeAnims.push({ group: this.getAttribute('data-review-chrome'), anim });
+      }
+      return anim;
+    };
+    window.requestAnimationFrame = (cb) => {
+      if (holdS06Raf) {
+        const id = ++seq;
+        s06Cbs.set(id, cb);
+        return id;
+      }
+      if (armS05Pending && document.querySelector('[data-s05-screen="glass-mirroring"] canvas')) {
+        armS05Pending = false;
+        holdS05Raf = true;
+        s05Virtual = realNow();
+      }
+      if (holdS05Raf) {
+        const id = ++seq;
+        s05Cbs.set(id, cb);
+        return id;
+      }
+      return realRAF(cb);
+    };
+    window.cancelAnimationFrame = (id) => {
+      if (s06Cbs.delete(id) || s05Cbs.delete(id)) return;
+      realCAF(id);
+    };
+  })();`;
+}
+
+async function captureVisualSetForBuild({ distDir, viewportWidth, viewportHeight, dpr, includeS05Variants = false, apiDelayMs = 25 }) {
+  const mockServer = await startLocalServer(apiDelayMs, {
+    genDoneDelayMs: 300,
+    p1Questions: 4,
+    p1Versions: 3,
+    distDir,
+  });
+  const batchController = new AbortController();
+  const batchTimer = setTimeout(() => batchController.abort(new Error('Visual capture batch timeout')), 10 * 60 * 1000);
+  let session = null;
+  const runArgs = {
+    viewportWidth,
+    viewportHeight,
+    dpr,
+    reducedMotion: false,
+    apiDelayMs,
+  };
+  try {
+    session = await createCdpSession(runArgs, mockServer, batchController.signal, {
+      enableProbe: false,
+      initScript: createVisualStepperScript(),
+    });
+    const { call, evaluate, cdpPointerClick } = session;
+    const captures = {};
+
+    const captureStep = async (name) => {
+      const shot = await call('Page.captureScreenshot', { format: 'png' });
+      captures[name] = Buffer.from(shot.data, 'base64');
+    };
+
+    const captureCanvasPng = async (name) => {
+      const dataUrl = await evaluate(`document.querySelector('[data-s05-screen] canvas')?.toDataURL('image/png') || ''`);
+      if (dataUrl && dataUrl.startsWith('data:image/png;base64,')) {
+        captures[name] = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
+      }
+    };
+
+    if (includeS05Variants) {
+      for (const variant of [
+        { versions: 1, mode: 'isomorphic' },
+        { versions: 2, mode: 'isomorphic' },
+        { versions: 4, mode: 'isomorphic' },
+        { versions: 3, mode: 'shuffle_only' },
+      ]) {
+        const sig = batchController.signal;
+        mockServer.resetP1Session({ nVersions: variant.versions, nQuestions: 4 });
+        await call('Page.navigate', { url: `${mockServer.baseUrl}/session/${SESSION_IDS.p1Stage2}/stage2` });
+        await until(() => evaluate(`!!document.querySelector('button[type="submit"]')`), 'stage2 ready', TIMEOUTS.readinessMs, sig);
+        await evaluate(`document.fonts.ready`);
+        if (variant.mode === 'shuffle_only') {
+          await cdpPointerClick(
+            `[...document.querySelectorAll('button, [role="radio"], [role="tab"], label, input[type="radio"]')].find((el) => (el.textContent || '').includes('Chỉ xáo trộn') || el.value === 'shuffle_only')`,
+            'mode shuffle_only',
+          );
+        }
+        await cdpPointerClick(
+          `document.querySelector('input[name="s04-versions"][value="${variant.versions}"]')?.closest('label') || document.querySelector('input[name="s04-versions"][value="${variant.versions}"]')`,
+          `versions ${variant.versions}`,
+        );
+        await cdpPointerClick(`document.querySelector('button[type="submit"]')`, 'submit');
+        await until(() => evaluate(`!!document.querySelector('.flow-modal .button-primary')`), 'confirm modal', TIMEOUTS.readinessMs, sig);
+        await evaluate(`window.__p1Visual.armS05OnMount()`);
+        await cdpPointerClick(`document.querySelector('.flow-modal .button-primary')`, 'confirm primary');
+        await until(() => evaluate(`!!document.querySelector('[data-s05-screen="glass-mirroring"] canvas')`), 's05 canvas', TIMEOUTS.readinessMs, sig);
+        await evaluate(`(async () => { window.__p1Visual.stepS05Delta(32); await window.__p1Visual.waitRealFrames(1); })()`);
+        await captureCanvasPng(`s05_v${variant.versions}_${variant.mode}_initial`);
+        await evaluate(`(async () => { window.__p1Visual.stepS05Delta(2400); await window.__p1Visual.waitRealFrames(1); })()`);
+        await captureCanvasPng(`s05_v${variant.versions}_${variant.mode}_passage`);
+        await evaluate(`(async () => { window.__p1Visual.stepS05Delta(2400); await window.__p1Visual.waitRealFrames(1); })()`);
+        await captureCanvasPng(`s05_v${variant.versions}_${variant.mode}_mirror`);
+        await evaluate(`window.__p1Visual.releaseS05()`);
+      }
+    }
+
+    // Full end-to-end S05 -> S06 arrival capture for main checkpoint suite
+    const sig = batchController.signal;
+    mockServer.resetP1Session({ nVersions: 3, nQuestions: 4 });
+    await call('Page.navigate', { url: `${mockServer.baseUrl}/session/${SESSION_IDS.p1Stage2}/stage2` });
+    await until(() => evaluate(`!!document.querySelector('button[type="submit"]')`), 'stage2 main', TIMEOUTS.readinessMs, sig);
+    await evaluate(`document.fonts.ready`);
+    await cdpPointerClick(`document.querySelector('input[name="s04-versions"][value="3"]')?.closest('label')`, 'v3');
+    await cdpPointerClick(`document.querySelector('button[type="submit"]')`, 'submit');
+    await until(() => evaluate(`!!document.querySelector('.flow-modal .button-primary')`), 'confirm', TIMEOUTS.readinessMs, sig);
+    await evaluate(`window.__p1Visual.armS05OnMount()`);
+    await cdpPointerClick(`document.querySelector('.flow-modal .button-primary')`, 'confirm primary');
+    await until(() => evaluate(`!!document.querySelector('[data-s05-screen="glass-mirroring"] canvas')`), 's05 main canvas', TIMEOUTS.readinessMs, sig);
+    await evaluate(`(async () => { window.__p1Visual.stepS05Delta(32); await window.__p1Visual.waitRealFrames(1); })()`);
+    await captureCanvasPng('s05_initial');
+    await evaluate(`(async () => { window.__p1Visual.stepS05Delta(2400); await window.__p1Visual.waitRealFrames(1); })()`);
+    await captureCanvasPng('s05_paper_passage');
+    await evaluate(`(async () => { window.__p1Visual.stepS05Delta(2400); await window.__p1Visual.waitRealFrames(1); })()`);
+    await captureCanvasPng('s05_mirror_reflection');
+    await evaluate(`window.__p1Visual.releaseS05()`);
+
+    await until(() => evaluate(`document.querySelector('[data-s05-screen]')?.getAttribute('data-s05-ready') === 'true'`), 's05 ready', 20000, sig);
+    await captureCanvasPng('s05_ready_complete');
+
+    // Wait until S06 mounts and creates all 3 chrome animations
+    await until(
+      () => evaluate(`document.querySelector('[data-review-phase]')?.getAttribute('data-review-phase') === 'chrome' && window.__p1Visual.chromeAnims.length >= 3`),
+      's06 chrome started',
+      20000,
+      sig,
+    );
+    const fontStatus = await evaluate(`(async () => { await document.fonts.ready; return document.fonts.status; })()`);
+    await evaluate(`(async () => {
+      for (const item of window.__p1Visual.chromeAnims) {
+        try { item.anim.pause(); item.anim.currentTime = 100; } catch {}
+      }
+      await window.__p1Visual.waitRealFrames(2);
+    })()`);
+    await captureStep('s06_chrome_100ms');
+
+    const baseVirtual = await evaluate(`(async () => {
+      const base = window.__p1Visual.armS06();
+      window.__p1Visual.finishChrome();
+      await Promise.resolve();
+      await window.__p1Visual.waitRealFrames(2);
+      return base;
+    })()`);
+
+    const checkpoints = [
+      ['s06_initial_0ms', 0],
+      ['s06_rotation_420ms', 420],
+      ['s06_rotation_1250ms', 1250],
+      ['s06_handoff_2200ms', 2200],
+      ['s06_source_readable_2560ms', 2560],
+      ['s06_sweep_3400ms', 3400],
+      ['s06_mirror_readable_4100ms', 4100],
+      ['s06_final_4450ms', 4450],
+    ];
+    const domSnapshots = {};
+    for (const [label, offset] of checkpoints) {
+      domSnapshots[label] = await evaluate(`(async () => {
+        window.__p1Visual.stepS06To(${baseVirtual + offset});
+        await window.__p1Visual.waitRealFrames(2);
+        const scene = document.querySelector('[data-review-scene]');
+        const paperPose = document.querySelector('[data-review-pose="paper"]');
+        const mirrorPose = document.querySelector('[data-review-pose="mirror"]');
+        const specular = document.querySelector('.stage3-mirror-specular');
+        const paperContent = document.querySelector('[data-review-paper-content]');
+        const mirrorContent = document.querySelector('[data-review-mirror-content]');
+        const sweep = document.querySelector('[data-review-sweep]');
+        const rect = (el) => el ? (() => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x * 100) / 100, y: Math.round(r.y * 100) / 100, w: Math.round(r.width * 100) / 100, h: Math.round(r.height * 100) / 100 }; })() : null;
+        return {
+          phase: document.querySelector('[data-review-phase]')?.getAttribute('data-review-phase') || '',
+          sceneTime: scene?.dataset?.reviewSceneTime || '',
+          paperTransform: paperPose ? getComputedStyle(paperPose).transform : '',
+          mirrorTransform: mirrorPose ? getComputedStyle(mirrorPose).transform : '',
+          paperOpacity: paperContent ? getComputedStyle(paperContent).opacity : '',
+          mirrorOpacity: mirrorContent ? getComputedStyle(mirrorContent).opacity : '',
+          mirrorMask: mirrorContent ? (getComputedStyle(mirrorContent).maskImage || getComputedStyle(mirrorContent).webkitMaskImage || '') : '',
+          sweepBg: sweep ? getComputedStyle(sweep).backgroundImage : '',
+          sweepOpacity: sweep ? getComputedStyle(sweep).opacity : '',
+          glintX: specular ? getComputedStyle(specular).getPropertyValue('--review-glint-x').trim() : '',
+          paperRect: rect(paperPose),
+          mirrorRect: rect(mirrorPose),
+        };
+      })()`);
+      await captureStep(label);
+    }
+
+    return { fontStatus, captures, domSnapshots };
+  } catch (err) {
+    if (session) {
+      const snap = await session.evaluate('({ path: location.pathname, text: document.body.innerText.slice(0, 600) })').catch(() => null);
+      console.error('VISUAL DIAGNOSTIC SNAPSHOT:', JSON.stringify(snap));
+    }
+    console.error('VISUAL DIAGNOSTIC TRACE:', JSON.stringify(mockServer.getTrace()));
+    throw err;
+  } finally {
+    clearTimeout(batchTimer);
+    if (session) await session.cleanup();
+    else await mockServer.close().catch(() => {});
+  }
+}
+
+async function runP1VisualParity(args) {
+  if (!args.compareDistDir) {
+    throw new Error('--suite p1-visual requires --compare-dist-dir <baseline-dist>');
+  }
+  const configs = [
+    { name: '1440x900_dpr1', viewportWidth: 1440, viewportHeight: 900, dpr: 1, includeS05Variants: true },
+    { name: '1440x900_dpr2', viewportWidth: 1440, viewportHeight: 900, dpr: 2, includeS05Variants: false },
+    { name: '1024x768_dpr1', viewportWidth: 1024, viewportHeight: 768, dpr: 1, includeS05Variants: false },
+  ];
+  const results = {};
+  for (const cfg of configs) {
+    const baseline = await captureVisualSetForBuild({ distDir: args.compareDistDir, ...cfg, apiDelayMs: args.apiDelayMs });
+    const impl = await captureVisualSetForBuild({ distDir: args.distDir, ...cfg, apiDelayMs: args.apiDelayMs });
+    const checkpoints = {};
+    for (const key of Object.keys(baseline.captures)) {
+      if (!impl.captures[key]) {
+        checkpoints[key] = { missingInImpl: true };
+        continue;
+      }
+      const px = comparePngBuffers(baseline.captures[key], impl.captures[key]);
+      const domA = baseline.domSnapshots[key] || null;
+      const domB = impl.domSnapshots[key] || null;
+      checkpoints[key] = {
+        ...px,
+        domEqual: domA && domB ? JSON.stringify(domA) === JSON.stringify(domB) : null,
+        domBaseline: domA,
+        domImpl: domB,
+      };
+    }
+    results[cfg.name] = {
+      viewport: `${cfg.viewportWidth}x${cfg.viewportHeight}`,
+      dpr: cfg.dpr,
+      baselineFontStatus: baseline.fontStatus,
+      implFontStatus: impl.fontStatus,
+      checkpoints,
+    };
+  }
+  return {
+    mode: 'frontend-p1-visual-parity-cdp',
+    timestampUtc: new Date().toISOString(),
+    baselineDistDir: args.compareDistDir,
+    implDistDir: args.distDir,
+    configs: results,
+  };
+}
+
 const args = parseArgs(process.argv.slice(2));
-const report = args.suite === 'p1' ? await runP1Flows(args) : await runP0Flows(args);
+const report =
+  args.suite === 'p1-visual'
+    ? await runP1VisualParity(args)
+    : args.suite === 'p1'
+      ? await runP1Flows(args)
+      : await runP0Flows(args);
 const encoded = JSON.stringify(report, null, 2);
 if (args.outJson) {
   await writeFile(args.outJson, `${encoded}\n`, 'utf8');
