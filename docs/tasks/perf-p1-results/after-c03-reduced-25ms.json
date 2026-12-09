@@ -1,0 +1,399 @@
+{
+  "mode": "frontend-p1-animation-cdp",
+  "timestampUtc": "2026-12-09T00:59:19.536Z",
+  "browser": "msedge.exe",
+  "bundleSource": "frontend/dist (vite build)",
+  "viewport": "1440x900",
+  "dpr": 1,
+  "reducedMotion": true,
+  "inputMode": "cdp-pointer",
+  "diagnosticsEnabled": false,
+  "tracingEnabled": true,
+  "simulatedApiDelayMs": 25,
+  "genDoneDelayMs": 300,
+  "versions": 3,
+  "questions": 4,
+  "aggregate": {
+    "runs": 2,
+    "warmupRuns": 0,
+    "f01": {
+      "s05ExitDurationMs": {
+        "n": 2,
+        "min": 2.4,
+        "median": 3.25,
+        "mean": 3.25,
+        "p95": 4.1,
+        "max": 4.1
+      },
+      "snapshotReqOffsetFromExitStartMs": {
+        "n": 2,
+        "min": 11.7,
+        "median": 14.1,
+        "mean": 14.1,
+        "p95": 16.5,
+        "max": 16.5
+      },
+      "snapshotReqOffsetFromNavMs": {
+        "n": 2,
+        "min": 9.3,
+        "median": 10.85,
+        "mean": 10.85,
+        "p95": 12.4,
+        "max": 12.4
+      },
+      "snapshotDurationMs": {
+        "n": 2,
+        "min": 33.1,
+        "median": 38.7,
+        "mean": 38.7,
+        "p95": 44.3,
+        "max": 44.3
+      },
+      "reviewSnapshotWaitAfterNavMs": {
+        "n": 2,
+        "min": 42.4,
+        "median": 49.55,
+        "mean": 49.55,
+        "p95": 56.7,
+        "max": 56.7
+      },
+      "navToContentVisibleMs": {
+        "n": 2,
+        "min": 76,
+        "median": 119.4,
+        "mean": 119.4,
+        "p95": 162.8,
+        "max": 162.8
+      },
+      "navToChromeReadyMs": {
+        "n": 2,
+        "min": 77.5,
+        "median": 121.3,
+        "mean": 121.3,
+        "p95": 165.1,
+        "max": 165.1
+      },
+      "navToSourceReadableMs": {
+        "n": 2,
+        "min": 76,
+        "median": 119.45,
+        "mean": 119.45,
+        "p95": 162.9,
+        "max": 162.9
+      },
+      "navToMirrorReadableMs": {
+        "n": 2,
+        "min": 76.1,
+        "median": 119.5,
+        "mean": 119.5,
+        "p95": 162.9,
+        "max": 162.9
+      },
+      "navToActionReadyMs": {
+        "n": 2,
+        "min": 77.2,
+        "median": 120.9,
+        "mean": 120.9,
+        "p95": 164.6,
+        "max": 164.6
+      },
+      "navToSceneCompleteMs": {
+        "n": 2,
+        "min": 77.5,
+        "median": 121.35,
+        "mean": 121.35,
+        "p95": 165.2,
+        "max": 165.2
+      },
+      "totalSnapshotRequestsStarted": 2,
+      "totalSnapshotRequestsCompleted": 2,
+      "totalSnapshotRequestsAborted": 0,
+      "unexpectedHttpErrors": 0
+    },
+    "f02": {
+      "sceneDurationMs": null,
+      "sceneScriptingMs": null,
+      "sceneRecalcStyleMs": null,
+      "sceneRecalcStyleCount": null,
+      "sceneStyleInsideRafCount": null,
+      "sceneLayoutMs": null,
+      "sceneLayoutCount": null,
+      "sceneLayoutInsideRafCount": null,
+      "scenePaintMs": null,
+      "sceneLongTaskCount": 0,
+      "sceneRafMedianMs": null,
+      "sceneRafP95Ms": null,
+      "sceneRafMaxMs": null,
+      "blinkScriptDurationMs": {
+        "n": 2,
+        "min": 32.65,
+        "median": 50.72,
+        "mean": 50.72,
+        "p95": 68.78,
+        "max": 68.78
+      },
+      "blinkRecalcStyleDurationMs": {
+        "n": 2,
+        "min": 11.03,
+        "median": 18.91,
+        "mean": 18.91,
+        "p95": 26.78,
+        "max": 26.78
+      },
+      "blinkLayoutDurationMs": {
+        "n": 2,
+        "min": 9.29,
+        "median": 24.47,
+        "mean": 24.47,
+        "p95": 39.66,
+        "max": 39.66
+      },
+      "blinkRecalcStyleCount": {
+        "n": 2,
+        "min": 13,
+        "median": 13.5,
+        "mean": 13.5,
+        "p95": 14,
+        "max": 14
+      },
+      "blinkLayoutCount": {
+        "n": 2,
+        "min": 8,
+        "median": 8,
+        "mean": 8,
+        "p95": 8,
+        "max": 8
+      },
+      "frameIntervalMedianMs": null,
+      "frameIntervalP95Ms": null,
+      "frameIntervalMaxMs": null,
+      "frameIntervalsGt20msTotal": 0,
+      "frameIntervalsGt33msTotal": 0,
+      "diagGeometryReads": {
+        "n": 2,
+        "min": 0,
+        "median": 0,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "diagStyleWrites": {
+        "n": 2,
+        "min": 0,
+        "median": 0,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    "f03": {
+      "windowDurationMs": null,
+      "scriptingMs": null,
+      "recalcStyleMs": null,
+      "layoutMs": null,
+      "layoutInsideRafCount": null,
+      "paintMs": null,
+      "longTaskCount": 0,
+      "rafCallbackCount": null,
+      "rafPerFrameMedianMs": null,
+      "rafPerFrameP95Ms": null,
+      "rafPerFrameMaxMs": null,
+      "blinkScriptDurationMs": null,
+      "blinkRecalcStyleDurationMs": null,
+      "blinkLayoutDurationMs": null,
+      "frameIntervalMedianMs": null,
+      "frameIntervalP95Ms": null,
+      "frameIntervalMaxMs": null,
+      "frameIntervalsGt20msTotal": 0,
+      "frameIntervalsGt33msTotal": 0,
+      "diagGetBoundingClientRect": {
+        "n": 2,
+        "min": 0,
+        "median": 0,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "diagDevicePixelRatioReads": {
+        "n": 2,
+        "min": 0,
+        "median": 0,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "diagCanvasDimReads": {
+        "n": 2,
+        "min": 0,
+        "median": 0,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    }
+  },
+  "runs": [
+    {
+      "iteration": 1,
+      "warmup": false,
+      "checkpoints": {
+        "authoritativeGenReadyMs": 1391.5,
+        "s05ExitStartMs": 1393.3,
+        "navigationMs": 1397.4,
+        "snapshotReqStartMs": 1409.8,
+        "snapshotReqEndMs": 1454.1,
+        "destinationContentVisibleMs": 1560.2,
+        "s06ChromeStartMs": null,
+        "s06SceneStartMs": null,
+        "reviewChromeReadyMs": 1562.5,
+        "sourcePaperReadableMs": 1560.3,
+        "mirrorPaperReadableMs": 1560.3,
+        "reviewActionReadyMs": 1562,
+        "sceneCompleteMs": 1562.6
+      },
+      "f01": {
+        "s05ExitDurationMs": 4.1,
+        "snapshotReqOffsetFromExitStartMs": 16.5,
+        "snapshotReqOffsetFromNavMs": 12.4,
+        "snapshotDurationMs": 44.3,
+        "reviewSnapshotWaitAfterNavMs": 56.7,
+        "navToContentVisibleMs": 162.8,
+        "navToChromeReadyMs": 165.1,
+        "navToSourceReadableMs": 162.9,
+        "navToMirrorReadableMs": 162.9,
+        "navToActionReadyMs": 164.6,
+        "navToSceneCompleteMs": 165.2,
+        "snapshotRequestsStarted": 1,
+        "snapshotRequestsCompleted": 1,
+        "snapshotRequestsAborted": 0,
+        "unexpectedHttpErrors": 0,
+        "handoff": {
+          "started": 0,
+          "completed": 0,
+          "cancelled": 0,
+          "consumed": 0,
+          "expiredOrRejected": 0,
+          "fallbackFetch": 0
+        }
+      },
+      "f02": {
+        "s06FrameIntervals": null,
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 68.78,
+          "recalcStyleDurationMs": 26.78,
+          "layoutDurationMs": 39.66,
+          "taskDurationMs": 159.06,
+          "recalcStyleCount": 14,
+          "layoutCount": 8
+        },
+        "sceneTrace": null,
+        "arrivalTrace": null,
+        "counters": {
+          "offsetWidthReads": 0,
+          "offsetHeightReads": 0,
+          "geometryReads": 0,
+          "styleWrites": 0,
+          "datasetWrites": 0,
+          "frames": 0
+        },
+        "longTasksDuringFlow": [
+          {
+            "name": "self",
+            "startTime": 1454.2,
+            "duration": 108
+          }
+        ]
+      },
+      "f03": {
+        "s05FrameIntervals": null,
+        "blinkMetricsDelta": null,
+        "canvasTrace": null,
+        "counters": {
+          "getBoundingClientRect": 0,
+          "devicePixelRatioReads": 0,
+          "canvasDimReads": 0,
+          "canvasDimWrites": 0,
+          "frames": 0
+        }
+      }
+    },
+    {
+      "iteration": 2,
+      "warmup": false,
+      "checkpoints": {
+        "authoritativeGenReadyMs": 789.8,
+        "s05ExitStartMs": 791.1,
+        "navigationMs": 793.5,
+        "snapshotReqStartMs": 802.8,
+        "snapshotReqEndMs": 835.9,
+        "destinationContentVisibleMs": 869.5,
+        "s06ChromeStartMs": null,
+        "s06SceneStartMs": null,
+        "reviewChromeReadyMs": 871,
+        "sourcePaperReadableMs": 869.5,
+        "mirrorPaperReadableMs": 869.6,
+        "reviewActionReadyMs": 870.7,
+        "sceneCompleteMs": 871
+      },
+      "f01": {
+        "s05ExitDurationMs": 2.4,
+        "snapshotReqOffsetFromExitStartMs": 11.7,
+        "snapshotReqOffsetFromNavMs": 9.3,
+        "snapshotDurationMs": 33.1,
+        "reviewSnapshotWaitAfterNavMs": 42.4,
+        "navToContentVisibleMs": 76,
+        "navToChromeReadyMs": 77.5,
+        "navToSourceReadableMs": 76,
+        "navToMirrorReadableMs": 76.1,
+        "navToActionReadyMs": 77.2,
+        "navToSceneCompleteMs": 77.5,
+        "snapshotRequestsStarted": 1,
+        "snapshotRequestsCompleted": 1,
+        "snapshotRequestsAborted": 0,
+        "unexpectedHttpErrors": 0,
+        "handoff": {
+          "started": 0,
+          "completed": 0,
+          "cancelled": 0,
+          "consumed": 0,
+          "expiredOrRejected": 0,
+          "fallbackFetch": 0
+        }
+      },
+      "f02": {
+        "s06FrameIntervals": null,
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 32.65,
+          "recalcStyleDurationMs": 11.03,
+          "layoutDurationMs": 9.29,
+          "taskDurationMs": 70.32,
+          "recalcStyleCount": 13,
+          "layoutCount": 8
+        },
+        "sceneTrace": null,
+        "arrivalTrace": null,
+        "counters": {
+          "offsetWidthReads": 0,
+          "offsetHeightReads": 0,
+          "geometryReads": 0,
+          "styleWrites": 0,
+          "datasetWrites": 0,
+          "frames": 0
+        },
+        "longTasksDuringFlow": []
+      },
+      "f03": {
+        "s05FrameIntervals": null,
+        "blinkMetricsDelta": null,
+        "canvasTrace": null,
+        "counters": {
+          "getBoundingClientRect": 0,
+          "devicePixelRatioReads": 0,
+          "canvasDimReads": 0,
+          "canvasDimWrites": 0,
+          "frames": 0
+        }
+      }
+    }
+  ]
+}

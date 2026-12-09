@@ -1,0 +1,147 @@
+{
+  "mode": "frontend-production-build-cdp",
+  "timestampUtc": "2026-12-09T00:59:15.288Z",
+  "browser": "msedge.exe",
+  "bundleSource": "frontend/dist (vite build)",
+  "simulatedApiDelayMs": 25,
+  "runsPerFlow": 5,
+  "flows": {
+    "dashboard_to_stage1": {
+      "runs": 5,
+      "medianNavMs": 169.2,
+      "p95NavMs": 306.62,
+      "totalApiCalls": 1,
+      "totalApiCallsAcrossRuns": 5,
+      "minApiCalls": 1,
+      "maxApiCalls": 1,
+      "minSessionDetailGetCount": 1,
+      "maxSessionDetailGetCount": 1,
+      "unexpectedHttpErrors": 0,
+      "httpErrorRate": 0,
+      "expectedMissingReceipts": 0,
+      "sessionDetailGetCount": 1,
+      "duplicateSessionDetailGets": 0,
+      "medianWaterfallSpanMs": 30.62,
+      "p95WaterfallSpanMs": 36.88,
+      "consistentSequencesAcrossRuns": true,
+      "sampleSequence": [
+        "GET /api/sessions/10000000-0000-4000-8000-000000000001"
+      ]
+    },
+    "dashboard_to_stage2": {
+      "runs": 5,
+      "medianNavMs": 200.07,
+      "p95NavMs": 214,
+      "totalApiCalls": 1,
+      "totalApiCallsAcrossRuns": 5,
+      "minApiCalls": 1,
+      "maxApiCalls": 1,
+      "minSessionDetailGetCount": 1,
+      "maxSessionDetailGetCount": 1,
+      "unexpectedHttpErrors": 0,
+      "httpErrorRate": 0,
+      "expectedMissingReceipts": 0,
+      "sessionDetailGetCount": 1,
+      "duplicateSessionDetailGets": 0,
+      "medianWaterfallSpanMs": 35.18,
+      "p95WaterfallSpanMs": 39.46,
+      "consistentSequencesAcrossRuns": true,
+      "sampleSequence": [
+        "GET /api/sessions/10000000-0000-4000-8000-000000000002"
+      ]
+    },
+    "stage1_to_stage2": {
+      "runs": 5,
+      "medianNavMs": 178.88,
+      "p95NavMs": 195.76,
+      "totalApiCalls": 1,
+      "totalApiCallsAcrossRuns": 5,
+      "minApiCalls": 1,
+      "maxApiCalls": 1,
+      "minSessionDetailGetCount": 0,
+      "maxSessionDetailGetCount": 0,
+      "unexpectedHttpErrors": 0,
+      "httpErrorRate": 0,
+      "expectedMissingReceipts": 0,
+      "sessionDetailGetCount": 0,
+      "duplicateSessionDetailGets": 0,
+      "medianWaterfallSpanMs": 31.71,
+      "p95WaterfallSpanMs": 40.3,
+      "consistentSequencesAcrossRuns": true,
+      "sampleSequence": [
+        "POST /api/sessions/10000000-0000-4000-8000-000000000001/confirm-source"
+      ]
+    },
+    "dashboard_to_stage3_preview": {
+      "runs": 5,
+      "medianNavMs": 244.24,
+      "p95NavMs": 263.16,
+      "totalApiCalls": 3,
+      "totalApiCallsAcrossRuns": 15,
+      "minApiCalls": 3,
+      "maxApiCalls": 3,
+      "minSessionDetailGetCount": 1,
+      "maxSessionDetailGetCount": 1,
+      "unexpectedHttpErrors": 0,
+      "httpErrorRate": 0,
+      "expectedMissingReceipts": 5,
+      "sessionDetailGetCount": 1,
+      "duplicateSessionDetailGets": 0,
+      "medianWaterfallSpanMs": 130.07,
+      "p95WaterfallSpanMs": 132.25,
+      "consistentSequencesAcrossRuns": true,
+      "sampleSequence": [
+        "GET /api/sessions/10000000-0000-4000-8000-000000000003",
+        "GET /api/sessions/10000000-0000-4000-8000-000000000003/finalize/receipt",
+        "GET /api/sessions/10000000-0000-4000-8000-000000000003/finalize/preview"
+      ]
+    },
+    "ext_finalize_to_export": {
+      "runs": 5,
+      "medianNavMs": 139,
+      "p95NavMs": 153.48,
+      "totalApiCalls": 3,
+      "totalApiCallsAcrossRuns": 14,
+      "minApiCalls": 2,
+      "maxApiCalls": 3,
+      "minSessionDetailGetCount": 1,
+      "maxSessionDetailGetCount": 1,
+      "unexpectedHttpErrors": 0,
+      "httpErrorRate": 0,
+      "expectedMissingReceipts": 0,
+      "sessionDetailGetCount": 1,
+      "duplicateSessionDetailGets": 0,
+      "medianWaterfallSpanMs": 101.74,
+      "p95WaterfallSpanMs": 131.21,
+      "consistentSequencesAcrossRuns": false,
+      "sampleSequence": [
+        "GET /api/sessions/workspace-list",
+        "GET /api/sessions/10000000-0000-4000-8000-000000000004",
+        "GET /api/sessions/10000000-0000-4000-8000-000000000004/export"
+      ]
+    },
+    "direct_url_stage2_control": {
+      "runs": 5,
+      "medianNavMs": 265.7,
+      "p95NavMs": 278.15,
+      "totalApiCalls": 2,
+      "totalApiCallsAcrossRuns": 10,
+      "minApiCalls": 2,
+      "maxApiCalls": 2,
+      "minSessionDetailGetCount": 1,
+      "maxSessionDetailGetCount": 1,
+      "unexpectedHttpErrors": 0,
+      "httpErrorRate": 0,
+      "expectedMissingReceipts": 0,
+      "sessionDetailGetCount": 1,
+      "duplicateSessionDetailGets": 0,
+      "medianWaterfallSpanMs": 75.58,
+      "p95WaterfallSpanMs": 86.01,
+      "consistentSequencesAcrossRuns": true,
+      "sampleSequence": [
+        "GET /api/users/me",
+        "GET /api/sessions/10000000-0000-4000-8000-000000000002"
+      ]
+    }
+  }
+}

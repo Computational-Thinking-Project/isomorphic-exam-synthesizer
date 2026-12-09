@@ -1,0 +1,1799 @@
+{
+  "mode": "frontend-p1-visual-parity-cdp",
+  "timestampUtc": "2026-12-09T01:08:21.030Z",
+  "baselineDistDir": "C:\\Users\\ASUSVI~1\\AppData\\Local\\Temp\\ies-p1-baseline\\frontend\\dist",
+  "implDistDir": "C:\\Users\\ASUS Vivobook\\Desktop\\deepseek-harness-docker\\workspace\\isomorphic-exam-synthesizer\\frontend\\dist",
+  "configs": {
+    "1440x900_dpr1": {
+      "viewport": "1440x900",
+      "dpr": 1,
+      "baselineFontStatus": "loaded",
+      "implFontStatus": "loaded",
+      "checkpoints": {
+        "s05_v1_isomorphic_initial": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v1_isomorphic_passage": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v1_isomorphic_mirror": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v2_isomorphic_initial": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v2_isomorphic_passage": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v2_isomorphic_mirror": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v4_isomorphic_initial": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v4_isomorphic_passage": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v4_isomorphic_mirror": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v3_shuffle_only_initial": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v3_shuffle_only_passage": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_v3_shuffle_only_mirror": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_initial": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_paper_passage": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_mirror_reflection": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_ready_complete": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 92.5176,
+          "withinTol2Pct": 98.1417,
+          "diffPixelsGtTol2": 3278,
+          "maxChannelDiff": 255,
+          "rmsDelta": 2.9013,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s06_chrome_100ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1440x900",
+          "totalPixels": 1296000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s06_initial_0ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1440x900",
+          "totalPixels": 1296000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -806.4, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 806.4, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "95%",
+            "paperRect": {
+              "x": -605.82,
+              "y": 22.71,
+              "w": 301.2,
+              "h": 750.57
+            },
+            "mirrorRect": {
+              "x": 1698.76,
+              "y": 19.83,
+              "w": 382.37,
+              "h": 756.35
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -806.4, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 806.4, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "95%",
+            "paperRect": {
+              "x": -605.82,
+              "y": 22.71,
+              "w": 301.2,
+              "h": 750.57
+            },
+            "mirrorRect": {
+              "x": 1698.76,
+              "y": 19.83,
+              "w": 382.37,
+              "h": 756.35
+            }
+          }
+        },
+        "s06_rotation_420ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1440x900",
+          "totalPixels": 1296000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -172.8, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 172.8, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "80%",
+            "paperRect": {
+              "x": 80.81,
+              "y": 17.53,
+              "w": 211.76,
+              "h": 760.93
+            },
+            "mirrorRect": {
+              "x": 1032.41,
+              "y": 25.22,
+              "w": 459.41,
+              "h": 745.56
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -172.8, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 172.8, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "80%",
+            "paperRect": {
+              "x": 80.81,
+              "y": 17.53,
+              "w": 211.76,
+              "h": 760.93
+            },
+            "mirrorRect": {
+              "x": 1032.41,
+              "y": 25.22,
+              "w": 459.41,
+              "h": 745.56
+            }
+          }
+        },
+        "s06_rotation_1250ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1440x900",
+          "totalPixels": 1296000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -17.28, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 17.28, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "57.1%",
+            "paperRect": {
+              "x": 19.71,
+              "y": 75.13,
+              "w": 638.85,
+              "h": 645.74
+            },
+            "mirrorRect": {
+              "x": 757.57,
+              "y": 82.69,
+              "w": 642.78,
+              "h": 630.61
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -17.28, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 17.28, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "57.1%",
+            "paperRect": {
+              "x": 19.71,
+              "y": 75.13,
+              "w": 638.85,
+              "h": 645.74
+            },
+            "mirrorRect": {
+              "x": 757.57,
+              "y": 82.69,
+              "w": 642.78,
+              "h": 630.61
+            }
+          }
+        },
+        "s06_handoff_2200ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1440x900",
+          "totalPixels": 1296000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        },
+        "s06_source_readable_2560ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1440x900",
+          "totalPixels": 1296000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        },
+        "s06_sweep_3400ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1440x900",
+          "totalPixels": 1296000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) 49%, rgba(0, 0, 0, 0) 51%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) 46%, rgba(255, 255, 255, 0.5) 50%, rgba(0, 0, 0, 0) 54%)",
+            "sweepOpacity": "1",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) 49%, rgba(0, 0, 0, 0) 51%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) 46%, rgba(255, 255, 255, 0.5) 50%, rgba(0, 0, 0, 0) 54%)",
+            "sweepOpacity": "1",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        },
+        "s06_mirror_readable_4100ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1440x900",
+          "totalPixels": 1296000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) 104%, rgba(255, 255, 255, 0.5) 108%, rgba(0, 0, 0, 0) 112%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) 104%, rgba(255, 255, 255, 0.5) 108%, rgba(0, 0, 0, 0) 112%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        },
+        "s06_final_4450ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1440x900",
+          "totalPixels": 1296000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "complete",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "none",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "complete",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "none",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        }
+      }
+    },
+    "1440x900_dpr2": {
+      "viewport": "1440x900",
+      "dpr": 2,
+      "baselineFontStatus": "loaded",
+      "implFontStatus": "loaded",
+      "checkpoints": {
+        "s05_initial": {
+          "dimensionMismatch": false,
+          "dimensions": "1120x630",
+          "totalPixels": 705600,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_paper_passage": {
+          "dimensionMismatch": false,
+          "dimensions": "1120x630",
+          "totalPixels": 705600,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_mirror_reflection": {
+          "dimensionMismatch": false,
+          "dimensions": "1120x630",
+          "totalPixels": 705600,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_ready_complete": {
+          "dimensionMismatch": false,
+          "dimensions": "1120x630",
+          "totalPixels": 705600,
+          "exactMatchPct": 99.8185,
+          "withinTol2Pct": 99.9841,
+          "diffPixelsGtTol2": 112,
+          "maxChannelDiff": 16,
+          "rmsDelta": 0.0702,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s06_chrome_100ms": {
+          "dimensionMismatch": false,
+          "dimensions": "2880x1800",
+          "totalPixels": 5184000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s06_initial_0ms": {
+          "dimensionMismatch": false,
+          "dimensions": "2880x1800",
+          "totalPixels": 5184000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -806.4, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 806.4, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "95%",
+            "paperRect": {
+              "x": -605.82,
+              "y": 22.71,
+              "w": 301.2,
+              "h": 750.57
+            },
+            "mirrorRect": {
+              "x": 1698.76,
+              "y": 19.83,
+              "w": 382.37,
+              "h": 756.35
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -806.4, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 806.4, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "95%",
+            "paperRect": {
+              "x": -605.82,
+              "y": 22.71,
+              "w": 301.2,
+              "h": 750.57
+            },
+            "mirrorRect": {
+              "x": 1698.76,
+              "y": 19.83,
+              "w": 382.37,
+              "h": 756.35
+            }
+          }
+        },
+        "s06_rotation_420ms": {
+          "dimensionMismatch": false,
+          "dimensions": "2880x1800",
+          "totalPixels": 5184000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -172.8, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 172.8, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "80%",
+            "paperRect": {
+              "x": 80.81,
+              "y": 17.53,
+              "w": 211.76,
+              "h": 760.93
+            },
+            "mirrorRect": {
+              "x": 1032.41,
+              "y": 25.22,
+              "w": 459.41,
+              "h": 745.56
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -172.8, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 172.8, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "80%",
+            "paperRect": {
+              "x": 80.81,
+              "y": 17.53,
+              "w": 211.76,
+              "h": 760.93
+            },
+            "mirrorRect": {
+              "x": 1032.41,
+              "y": 25.22,
+              "w": 459.41,
+              "h": 745.56
+            }
+          }
+        },
+        "s06_rotation_1250ms": {
+          "dimensionMismatch": false,
+          "dimensions": "2880x1800",
+          "totalPixels": 5184000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -17.28, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 17.28, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "57.1%",
+            "paperRect": {
+              "x": 19.71,
+              "y": 75.13,
+              "w": 638.85,
+              "h": 645.74
+            },
+            "mirrorRect": {
+              "x": 757.57,
+              "y": 82.69,
+              "w": 642.78,
+              "h": 630.61
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -17.28, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 17.28, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "57.1%",
+            "paperRect": {
+              "x": 19.71,
+              "y": 75.13,
+              "w": 638.85,
+              "h": 645.74
+            },
+            "mirrorRect": {
+              "x": 757.57,
+              "y": 82.69,
+              "w": 642.78,
+              "h": 630.61
+            }
+          }
+        },
+        "s06_handoff_2200ms": {
+          "dimensionMismatch": false,
+          "dimensions": "2880x1800",
+          "totalPixels": 5184000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        },
+        "s06_source_readable_2560ms": {
+          "dimensionMismatch": false,
+          "dimensions": "2880x1800",
+          "totalPixels": 5184000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        },
+        "s06_sweep_3400ms": {
+          "dimensionMismatch": false,
+          "dimensions": "2880x1800",
+          "totalPixels": 5184000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) 49%, rgba(0, 0, 0, 0) 51%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) 46%, rgba(255, 255, 255, 0.5) 50%, rgba(0, 0, 0, 0) 54%)",
+            "sweepOpacity": "1",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "linear-gradient(136.434deg, rgb(0, 0, 0) 49%, rgba(0, 0, 0, 0) 51%)",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) 46%, rgba(255, 255, 255, 0.5) 50%, rgba(0, 0, 0, 0) 54%)",
+            "sweepOpacity": "1",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        },
+        "s06_mirror_readable_4100ms": {
+          "dimensionMismatch": false,
+          "dimensions": "2880x1800",
+          "totalPixels": 5184000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) 104%, rgba(255, 255, 255, 0.5) 108%, rgba(0, 0, 0, 0) 112%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "linear-gradient(136.434deg, rgba(0, 0, 0, 0) 104%, rgba(255, 255, 255, 0.5) 108%, rgba(0, 0, 0, 0) 112%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        },
+        "s06_final_4450ms": {
+          "dimensionMismatch": false,
+          "dimensions": "2880x1800",
+          "totalPixels": 5184000,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "complete",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "none",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          },
+          "domImpl": {
+            "phase": "complete",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "none",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 72,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            },
+            "mirrorRect": {
+              "x": 731,
+              "y": 102,
+              "w": 622,
+              "h": 592
+            }
+          }
+        }
+      }
+    },
+    "1024x768_dpr1": {
+      "viewport": "1024x768",
+      "dpr": 1,
+      "baselineFontStatus": "loaded",
+      "implFontStatus": "loaded",
+      "checkpoints": {
+        "s05_initial": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_paper_passage": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_mirror_reflection": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s05_ready_complete": {
+          "dimensionMismatch": false,
+          "dimensions": "560x315",
+          "totalPixels": 176400,
+          "exactMatchPct": 94.4331,
+          "withinTol2Pct": 98.6769,
+          "diffPixelsGtTol2": 2334,
+          "maxChannelDiff": 255,
+          "rmsDelta": 2.1886,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s06_chrome_100ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1024x768",
+          "totalPixels": 786432,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": null,
+          "domBaseline": null,
+          "domImpl": null
+        },
+        "s06_initial_0ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1024x768",
+          "totalPixels": 786432,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -573.44, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 573.44, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "95%",
+            "paperRect": {
+              "x": -383.39,
+              "y": 36.26,
+              "w": 119.33,
+              "h": 647.47
+            },
+            "mirrorRect": {
+              "x": 1249.63,
+              "y": 34.5,
+              "w": 176.06,
+              "h": 651
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -573.44, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 573.44, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "95%",
+            "paperRect": {
+              "x": -383.39,
+              "y": 36.26,
+              "w": 119.33,
+              "h": 647.47
+            },
+            "mirrorRect": {
+              "x": 1249.63,
+              "y": 34.5,
+              "w": 176.06,
+              "h": 651
+            }
+          }
+        },
+        "s06_rotation_420ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1024x768",
+          "totalPixels": 786432,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -122.88, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 122.88, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "80%",
+            "paperRect": {
+              "x": 71.94,
+              "y": 33.1,
+              "w": 110.33,
+              "h": 653.79
+            },
+            "mirrorRect": {
+              "x": 746.76,
+              "y": 37.8,
+              "w": 298.2,
+              "h": 644.4
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -122.88, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 122.88, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "80%",
+            "paperRect": {
+              "x": 71.94,
+              "y": 33.1,
+              "w": 110.33,
+              "h": 653.79
+            },
+            "mirrorRect": {
+              "x": 746.76,
+              "y": 37.8,
+              "w": 298.2,
+              "h": 644.4
+            }
+          }
+        },
+        "s06_rotation_1250ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1024x768",
+          "totalPixels": 786432,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -12.288, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 12.288, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "57.1%",
+            "paperRect": {
+              "x": -3.11,
+              "y": 69.73,
+              "w": 470.53,
+              "h": 580.54
+            },
+            "mirrorRect": {
+              "x": 534.51,
+              "y": 74.79,
+              "w": 477.15,
+              "h": 570.42
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -12.288, 0, 0, 1)",
+            "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 12.288, 0, 0, 1)",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "57.1%",
+            "paperRect": {
+              "x": -3.11,
+              "y": 69.73,
+              "w": 470.53,
+              "h": 580.54
+            },
+            "mirrorRect": {
+              "x": 534.51,
+              "y": 74.79,
+              "w": 477.15,
+              "h": 570.42
+            }
+          }
+        },
+        "s06_handoff_2200ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1024x768",
+          "totalPixels": 786432,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "0",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          }
+        },
+        "s06_source_readable_2560ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1024x768",
+          "totalPixels": 786432,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "0",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) -9%, rgba(0, 0, 0, 0) -7%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) -12%, rgba(255, 255, 255, 0.5) -8%, rgba(0, 0, 0, 0) -4%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          }
+        },
+        "s06_sweep_3400ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1024x768",
+          "totalPixels": 786432,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) 49%, rgba(0, 0, 0, 0) 51%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) 46%, rgba(255, 255, 255, 0.5) 50%, rgba(0, 0, 0, 0) 54%)",
+            "sweepOpacity": "1",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "linear-gradient(130.821deg, rgb(0, 0, 0) 49%, rgba(0, 0, 0, 0) 51%)",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) 46%, rgba(255, 255, 255, 0.5) 50%, rgba(0, 0, 0, 0) 54%)",
+            "sweepOpacity": "1",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          }
+        },
+        "s06_mirror_readable_4100ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1024x768",
+          "totalPixels": 786432,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) 104%, rgba(255, 255, 255, 0.5) 108%, rgba(0, 0, 0, 0) 112%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          },
+          "domImpl": {
+            "phase": "scene",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "linear-gradient(130.821deg, rgba(0, 0, 0, 0) 104%, rgba(255, 255, 255, 0.5) 108%, rgba(0, 0, 0, 0) 112%)",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          }
+        },
+        "s06_final_4450ms": {
+          "dimensionMismatch": false,
+          "dimensions": "1024x768",
+          "totalPixels": 786432,
+          "exactMatchPct": 100,
+          "withinTol2Pct": 100,
+          "diffPixelsGtTol2": 0,
+          "maxChannelDiff": 0,
+          "rmsDelta": 0,
+          "domEqual": true,
+          "domBaseline": {
+            "phase": "complete",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "none",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          },
+          "domImpl": {
+            "phase": "complete",
+            "sceneTime": "",
+            "paperTransform": "none",
+            "mirrorTransform": "none",
+            "paperOpacity": "1",
+            "mirrorOpacity": "1",
+            "mirrorMask": "none",
+            "sweepBg": "none",
+            "sweepOpacity": "0",
+            "glintX": "",
+            "paperRect": {
+              "x": 24,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            },
+            "mirrorRect": {
+              "x": 514.5,
+              "y": 88,
+              "w": 470.5,
+              "h": 544
+            }
+          }
+        }
+      }
+    }
+  }
+}
