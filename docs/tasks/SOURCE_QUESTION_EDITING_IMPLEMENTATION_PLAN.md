@@ -2665,3 +2665,91 @@ or independently verified runtime results.
   and [proposed change log entry](../change_log.md#dec-sqe-001--restricted-source-question-editing--proposed--09122026).
   Draft PR metadata supplies the exact document head; do not embed this file's own
   commit SHA in itself. Current gate: stop for owner approval after Draft PR creation.
+
+## C02–C07 implementation status and deviations — 09/12/2026
+
+Sections 0–24 and `## C01 evidence — 09/12/2026` above remain unchanged. This
+addendum records the delivered C02–C07 implementation, actual V3 deviations,
+independent review outcomes, and measured verification status.
+
+### Delivered milestones (PR #154, `feat/sqe-source-question-editing`)
+
+- **C01 (`cada2c03`)**: Contract survey, validation matrix, and changelog entry.
+- **C02 (`bb22b0e8` + C06 `039` fix)**: `backend/migrations/039_update_source_question_rpc.sql`
+  adds service-role-only `update_source_question`, 4-arg `replace_source_questions`,
+  and `fence_source_write` with parent-first locking, `p_actor_id` ownership check,
+  revision CAS, `solution_md` exclusion from `UPDATE SET`, true no-op skipping
+  `UPDATE`/revision bump, warning-only preservation of legacy array option
+  representation (C06 fix), table + column `REVOKE` on `source_questions`, and
+  catalog/nested `032` definer assertions.
+- **C03 (`2030cb7c`)**: `backend/app/services/parser/source_question_editing.py`,
+  `backend/app/models/schemas.py`, `backend/app/services/parser/ingestion_service.py`,
+  `backend/app/api/routes/sessions.py`, `scripts/task204/check_local_auth.py`, and API
+  tests implement `PATCH /api/sessions/{session_id}/source-questions/{question_id}`,
+  `POST /api/sessions/{session_id}/source-writes/reconcile`, mandatory
+  `source_revision` on legacy `ingest-text`/`ingest-file`, post-commit best-effort
+  non-PDF archival, guarded legacy `clone_session` with `delete_bank_draft` cleanup,
+  and deterministic NFC/length/math/`resolve_answer_key`/`check_prompt_injection` checks.
+- **C04 (`2a0d7e14`) & C05 (`e18862af`)**: `frontend/src/features/stage1-ingestion/*`
+  and `frontend/src/services/{sourceQuestions,ingestion}.js` implement the single
+  inline editor (`raw_content`, `options.A..D`, `correct_key` only), `MathRenderer`
+  preview, non-blocking warning banner when `solution_md` is non-empty, dirty-cancel
+  /navigation guards, persist-before-dispatch `sessionStorage` intent scoped by
+  user/session, fence recovery on uncertain writes/F5, and isolation from PDF and
+  `replace-required` confirmation markers.
+- **C06 (integration/regression verification)**: Added
+  `backend/tests/migrations/test_source_question_editing_flow_pg.py` and
+  `test_warning_only_update_keeps_legacy_option_representation` in
+  `test_source_question_editing_pg.py`, plus full/scoped verification and isolated
+  PR #150 (`c247273c`) compatibility testing.
+- **C07 (documentation & handoff)**: Updated `docs/api/ingestion-endpoints.md`,
+  `docs/api/source-confirm-handoff.md`, `SOURCE_QUESTION_EDITING_VALIDATION.md`,
+  this addendum, and `docs/change_log.md` (`DEC-SQE-001`).
+
+### Actual V3 deviations
+
+1. **Error envelope (`§7.5`):** Code reuses the existing `ReviewDomainException`
+   handler (`backend/app/main.py:190-193`), returning
+   `{"error_code":"...","detail":"..."}` rather than `{"detail":{"code":"...","message":"..."}}`.
+   Schema `422` errors from FastAPI/Pydantic return `{"detail":[...]}`, PDF
+   `HTTPException` returns `{"detail":{"code":...}}`, and pre-RPC
+   `_require_draft_ingestion` `409` returns string `detail`. Documentation in
+   `docs/api/ingestion-endpoints.md` §2.6 was corrected in C07 to match this runtime
+   contract.
+2. **Sync clone replacement helper (`§9.3` / `§11`):** Sync `clone_session`
+   (`backend/app/api/routes/sessions.py:678`) calls synchronous
+   `replace_source_questions_sync` (`backend/app/services/parser/ingestion_service.py:173`),
+   while async `ingest_text` / non-PDF `ingest_file` offload the same helper via
+   `asyncio.to_thread` in `replace_source_questions_atomically`.
+3. **Persisted row validator option shape (`§8.2` / `§11`):** Backend
+   `validate_persisted_rows` (`backend/app/services/parser/source_question_editing.py:96`)
+   checks `isinstance(options, (dict, list))`, whereas frontend `isSourceQuestionRow`
+   (`frontend/src/services/sourceQuestions.js:12-23`) enforces 4-element string array
+   or exact `A..D` string object (with `updateSourceQuestion` additionally requiring
+   non-empty trimmed options and `correct_key` in `A..D`).
+4. **Path parameter typing on legacy ingest (`§7.4`):** `patch_source_question` and
+   `reconcile_source_writes` type `session_id: UUID`, whereas `ingest_file` and
+   `ingest_text` retain `session_id: str` (PDF path validates `UUID(session_id)`
+   explicitly; non-PDF/text paths rely on `_require_draft_ingestion` and SQL RPC
+   parameter binding).
+
+### Independent review and verification summary
+
+- **Independent 4-shard review (DB, Backend, Frontend, Adversarial Challenger):**
+  **PASS** with 0 high-impact product defects; 1 doc envelope fix resolved in C07
+  (`docs/api/ingestion-endpoints.md` §2.6).
+- **PASS:** Backend `ruff`, `mypy` (142 files), scoped non-PDF API/SQE/offload/confirm
+  (`281` + `42` passed), frontend `eslint`, `vite build`, full frontend tests (`1185/1185`),
+  scoped Stage 1/SQE tests (`219/219`), `git diff --check`, isolated PR #150 code/migration
+  compatibility (`038` vs `039` conflict-free, `finalize/repository.py` auto-merged, `158`
+  scoped tests passed; `docs/change_log.md` expected append conflict).
+- **FAIL (Windows environment limits):** 5 `test_ingest_pdf_boundary` cases hit 3s
+  Windows cold-spawn `PDF_INSPECTION_TIMEOUT` (`503`); full `pytest` (`2921 passed,
+  7 failed, 1001 skipped`) adds 2 `WinError 6` `subprocess.run` failures without
+  `stdin=DEVNULL`.
+- **BLOCKED:** Real disposable PostgreSQL (`DB01`–`DB08`, `test_source_question_editing_pg.py`,
+  `test_source_question_editing_flow_pg.py`, `test_union_variation_policy.py`) blocked
+  by Windows Docker Engine pipe `permission denied`.
+- **NOT_RUN:** Live browser `FE05` (`scripts/fixtures/sqe-browser.html` untracked manual
+  fixture), live Gemini AI extraction/generation, `scripts/dev.ps1` smoke, hosted rollout.
+  Exact counts and `.artifacts/sqe/` audit are recorded in [validation](SOURCE_QUESTION_EDITING_VALIDATION.md).
