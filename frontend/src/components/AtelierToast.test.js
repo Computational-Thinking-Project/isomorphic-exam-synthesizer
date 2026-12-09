@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { register } from 'node:module';
-import React from 'react';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ensureDomEnvironment } from '../test-support/domHarness.js';
 
@@ -37,7 +38,7 @@ test('resolveToastDuration maps each toast category and respects overrides', () 
   assert.equal(resolveToastDuration({ tone: 'error', duration: null }), null);
 });
 
-test('AtelierToast renders countdown progress per category without manual close button', () => {
+test('AtelierToast renders countdown progress per category and manual close button by default', () => {
   const successHtml = renderToStaticMarkup(
     React.createElement(
       AtelierToastStack,
@@ -48,7 +49,21 @@ test('AtelierToast renders countdown progress per category without manual close 
   assert.match(successHtml, /data-toast-duration="3500"/);
   assert.match(successHtml, /atelier-toast-progress/);
   assert.match(successHtml, /--toast-duration:3500ms/);
-  assert.doesNotMatch(successHtml, /Đóng thông báo/);
+  assert.match(successHtml, /atelier-toast-close/);
+  assert.match(successHtml, /aria-label="Đóng thông báo"/);
+
+  const nonDismissibleHtml = renderToStaticMarkup(
+    React.createElement(
+      AtelierToastStack,
+      null,
+      React.createElement(
+        AtelierToast,
+        { tone: 'info', dismissible: false },
+        React.createElement('p', null, 'Không cho đóng thủ công.'),
+      ),
+    ),
+  );
+  assert.doesNotMatch(nonDismissibleHtml, /Đóng thông báo/);
 
   const loadingHtml = renderToStaticMarkup(
     React.createElement(
@@ -59,6 +74,7 @@ test('AtelierToast renders countdown progress per category without manual close 
   );
   assert.doesNotMatch(loadingHtml, /data-toast-duration=/);
   assert.doesNotMatch(loadingHtml, /atelier-toast-progress/);
+  assert.match(loadingHtml, /aria-label="Đóng thông báo"/);
 
   const actionableErrorHtml = renderToStaticMarkup(
     React.createElement(
@@ -77,4 +93,69 @@ test('AtelierToast renders countdown progress per category without manual close 
   assert.match(actionableErrorHtml, /role="alert"/);
   assert.match(actionableErrorHtml, /data-toast-duration="10000"/);
   assert.match(actionableErrorHtml, /--toast-duration:10000ms/);
+  assert.match(actionableErrorHtml, /aria-label="Đóng thông báo"/);
+});
+
+test('AtelierToast close button dismisses toast from DOM with and without onDismiss callback', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  let dismissCount = 0;
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          AtelierToastStack,
+          null,
+          React.createElement(
+            AtelierToast,
+            {
+              tone: 'info',
+              onDismiss: () => {
+                dismissCount += 1;
+              },
+            },
+            React.createElement('p', null, 'Thông báo có callback.'),
+          ),
+        ),
+      );
+    });
+
+    const closeBtn = container.querySelector('[aria-label="Đóng thông báo"]');
+    assert.ok(closeBtn, 'close button should render inside AtelierToast');
+
+    await act(async () => {
+      closeBtn.click();
+    });
+
+    assert.equal(dismissCount, 1);
+    assert.equal(container.querySelector('.atelier-toast'), null);
+
+    await act(async () => {
+      root.render(
+        React.createElement(
+          AtelierToastStack,
+          null,
+          React.createElement(
+            AtelierToast,
+            { tone: 'success', resetKey: 'no-callback' },
+            React.createElement('p', null, 'Thông báo không callback.'),
+          ),
+        ),
+      );
+    });
+
+    const closeBtnNoCb = container.querySelector('[aria-label="Đóng thông báo"]');
+    assert.ok(closeBtnNoCb);
+
+    await act(async () => {
+      closeBtnNoCb.click();
+    });
+
+    assert.equal(container.querySelector('.atelier-toast'), null);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+  }
 });

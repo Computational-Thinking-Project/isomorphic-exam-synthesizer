@@ -19,7 +19,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 12px 10px 12px 14px;
   border-radius: 14px;
   border: 1px solid rgba(29, 24, 19, 0.14);
   border-left-width: 3px;
@@ -101,6 +101,47 @@
   margin: 0;
   font-weight: 700;
   color: inherit;
+}
+
+.atelier-toast-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px -2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.56;
+  cursor: pointer;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+.atelier-toast-close:hover {
+  opacity: 1;
+  background: rgba(29, 24, 19, 0.08);
+}
+
+.atelier-toast--success .atelier-toast-close:hover {
+  background: rgba(42, 94, 75, 0.12);
+}
+
+.atelier-toast--warning .atelier-toast-close:hover {
+  background: rgba(170, 102, 39, 0.12);
+}
+
+.atelier-toast--error .atelier-toast-close:hover {
+  background: rgba(180, 60, 46, 0.12);
+}
+
+.atelier-toast-close:focus-visible {
+  opacity: 1;
+  outline: 2px solid #304c9d;
+  outline-offset: 2px;
 }
 
 .atelier-toast-actions {
