@@ -69,7 +69,7 @@ export function createFinalizeController(client, sessionId) {
         emit({ phase: 'resume', receipt: null, status: session.status, session, error: null });
         return;
       }
-      emit({ phase: 'preview', receipt: null, error: null });
+      emit({ phase: 'preview', receipt: null, session, error: null });
     }
   }
   async function load() {

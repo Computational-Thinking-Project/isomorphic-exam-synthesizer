@@ -1,3 +1,4 @@
+import { stageSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Navigate, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { createDraftRenameStore } from './draftRenameStore.js';
@@ -95,6 +96,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
 
   const [opener] = useState(() => createSessionOpener({
     load: getSessionDetail,
+    navigationState: stageSessionHandoff,
     navigate,
     isCurrent,
     async resolveDestination(detail, { signal }) {

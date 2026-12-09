@@ -89,7 +89,8 @@ export function createReviewArrivalController({
 
   const update = (time) => {
     if (disposed) return;
-    reveal.update(time);
+    const geometry = reveal.readGeometry?.();
+    reveal.update(time, geometry);
     rotation.update(time);
     onTick(time);
   };

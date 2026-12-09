@@ -1,3 +1,4 @@
+import { loadNavigationSession } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
@@ -218,7 +219,8 @@ function SessionExportView({
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
   omrExportEnabled = OMR_EXPORT_ENABLED,
 }) {
-  const { state: origin } = useLocation();
+  const location = useLocation();
+  const { state: origin } = location;
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
     return auth.status === 'authenticated' && `${auth.user?.id ?? ''}:${auth.sessionVersion}` === authKey;
@@ -226,7 +228,7 @@ function SessionExportView({
 
   const [controller] = useState(() =>
     createExportController({
-      loadSession,
+      loadSession: (id, options) => loadNavigationSession(loadSession, id, location, options),
       getStatus,
       triggerExport,
       issueDownloadUrl,

@@ -1,3 +1,4 @@
+import { loadNavigationSession, stageSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import {
@@ -53,12 +54,14 @@ export default function Stage1Route() {
 
 function SessionEntry({ sessionId, accountKey }) {
   const navigate = useNavigate();
-  const { key: routeKey } = useLocation();
+  const location = useLocation();
+  const { key: routeKey } = location;
   const { prepareConfigArrival, setConfigPreloadReady } = useOutletContext() || {};
   const isNew = sessionId === 'new';
   const headingRef = useRef(null);
   const screenRef = useRef(null);
   const preloadOwner = useRef({});
+  const latestMetadata = useRef(null);
 
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
@@ -88,7 +91,9 @@ function SessionEntry({ sessionId, accountKey }) {
       if (triggerEvent) {
         prepareConfigArrival?.(triggerEvent, path);
       }
-      navigate(path, { replace: true });
+      const handedDetail = latestMetadata.current && sameSessionId(latestMetadata.current.id, detail.id)
+        ? { ...detail, ...latestMetadata.current } : detail;
+      navigate(path, { replace: true, state: stageSessionHandoff(handedDetail, path) });
     },
     [isCurrent, navigate, prepareConfigArrival, sessionId],
   );
@@ -102,7 +107,7 @@ function SessionEntry({ sessionId, accountKey }) {
   const [controller] = useState(() =>
     createSessionEntryController({
       create: createSession,
-      load: getSessionDetail,
+      load: (id, options) => loadNavigationSession(getSessionDetail, id, location, options),
       isCurrent,
       onCreated: (id) => navigate(stage1Path(id), { replace: true }),
     }),
@@ -115,6 +120,7 @@ function SessionEntry({ sessionId, accountKey }) {
   );
 
   const [metaOverride, setMetaOverride] = useState(null);
+  latestMetadata.current = metaOverride;
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [savingMeta, setSavingMeta] = useState(false);

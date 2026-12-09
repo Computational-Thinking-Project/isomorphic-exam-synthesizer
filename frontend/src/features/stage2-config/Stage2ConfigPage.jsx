@@ -1,3 +1,4 @@
+import { takeSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
@@ -20,6 +21,7 @@ import { useSSE } from '../../hooks/useSSE.js';
 import {
   fetchGenerationSnapshot,
   fetchSessionDetail,
+  normalizeSessionDetail,
   retryGeneration,
   saveSessionConfig,
   startGeneration,
@@ -124,6 +126,10 @@ export default function Stage2ConfigPage({
     resyncOpRef.current += 1;
     sseErrorOpRef.current += 1;
     let active = true;
+    const sameAccount = () => {
+      const auth = useAuthStore.getState();
+      return `${auth.user?.id ?? ''}:${auth.sessionVersion}` === accountKey;
+    };
 
     // Vô hiệu hóa mọi lượt submit và retry đang chờ của phiên trước
     submitOperationRef.current += 1;
@@ -164,8 +170,9 @@ export default function Stage2ConfigPage({
       setSessionError(null);
 
       try {
-        const data = await loadSession(sessionId);
-        if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
+        const handed = takeSessionHandoff(location, sessionId);
+        const data = handed ? await normalizeSessionDetail(handed, sessionId) : await loadSession(sessionId);
+        if (!sameAccount() || !active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
 
@@ -178,7 +185,7 @@ export default function Stage2ConfigPage({
           try {
             const snap = await fetchGenSnapshot(sessionId);
             if (
-              active &&
+              sameAccount() && active &&
               isMountedRef.current &&
               sessionOpRef.current === thisOp &&
               activeSessionIdRef.current === sessionId &&
@@ -220,7 +227,7 @@ export default function Stage2ConfigPage({
           }
         }
 
-        if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
+        if (!sameAccount() || !active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
 
@@ -245,12 +252,12 @@ export default function Stage2ConfigPage({
           setActiveConfig(data.config);
         }
       } catch (err) {
-        if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
+        if (!sameAccount() || !active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
         setSessionError(err?.message || 'Không thể tải thông tin lượt tạo đề.');
       } finally {
-        if (active && isMountedRef.current && sessionOpRef.current === thisOp && activeSessionIdRef.current === sessionId) {
+        if (sameAccount() && active && isMountedRef.current && sessionOpRef.current === thisOp && activeSessionIdRef.current === sessionId) {
           setIsLoadingSession(false);
         }
       }
@@ -274,7 +281,7 @@ export default function Stage2ConfigPage({
       setIsSubmittingConfig(false);
       setIsRetryingGeneration(false);
     };
-  }, [sessionId, accountKey, userId, intentStorage, bankEnabled, loadSession, fetchGenSnapshot]);
+  }, [sessionId, accountKey, userId, intentStorage, bankEnabled, loadSession, fetchGenSnapshot, location]);
 
   // F04 / F06 / P2: Callback tải lại snapshot phiên khi mất lịch sử SSE / nhận tín hiệu resync
   const handleResyncSnapshot = useCallback(

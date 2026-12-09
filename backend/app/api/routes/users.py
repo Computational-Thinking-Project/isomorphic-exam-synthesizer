@@ -45,7 +45,7 @@ def _read_exam_settings(db: Client, owner_id: str) -> ExamMetadata:
 
 @router.get("/me/settings", response_model=ExamMetadata)
 @crud_rate_limit
-async def get_my_exam_settings(
+def get_my_exam_settings(
     request: Request,
     response: Response,
     current_user: CurrentUser = Depends(get_current_user),
@@ -63,7 +63,7 @@ async def get_my_exam_settings(
 
 @router.patch("/me/settings", response_model=ExamMetadata)
 @crud_rate_limit
-async def patch_my_exam_settings(
+def patch_my_exam_settings(
     request: Request,
     response: Response,
     payload: ExamSettingsPatch,
@@ -112,7 +112,7 @@ def _session_statistics(rows: Any) -> SessionStatisticsResponse:
 
 @router.get("/me/statistics", response_model=SessionStatisticsResponse)
 @crud_rate_limit
-async def get_my_statistics(
+def get_my_statistics(
     request: Request,
     response: Response,
     db: Client = Depends(get_user_db),
@@ -129,7 +129,7 @@ async def get_my_statistics(
 
 
 @router.get("/me", response_model=UserProfile, summary="Get current user profile")
-async def get_my_profile(
+def get_my_profile(
     current_user: CurrentUser = Depends(get_current_user),
     db: Client = Depends(get_user_db),
 ) -> UserProfile:

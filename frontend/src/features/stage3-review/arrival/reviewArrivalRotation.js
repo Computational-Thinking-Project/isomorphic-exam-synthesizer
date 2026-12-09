@@ -36,35 +36,85 @@ const TRANSIENT_PROPS = [
 export function createReviewRotation({ root, viewportWidth }) {
   const poses = ['paper', 'mirror'].map((side) => root.querySelector(`[data-review-pose="${side}"]`));
   if (poses.some((pose) => !pose)) throw Error('missing-shell');
-  const clearTransient = (pose) => {
-    for (const name of TRANSIENT_PROPS) pose.style.removeProperty(name);
+  const glintTarget = poses[1].querySelector?.('.stage3-mirror-specular') || root.querySelector('.stage3-mirror-specular') || poses[1];
+  const clearTransient = () => {
+    poses.forEach((pose) => {
+      for (const name of TRANSIENT_PROPS) pose.style.removeProperty(name);
+    });
+    if (glintTarget !== poses[1]) {
+      glintTarget.style.removeProperty('--review-glint-x');
+    }
   };
   let disposed = false;
+  let clearedAfterHandoff = false;
+  const last = [
+    { transform: undefined, opacity: undefined, backOpacity: undefined },
+    { transform: undefined, opacity: undefined, mirrorBackOpacity: undefined, glintX: undefined },
+  ];
+  const resetCache = () => {
+    last[0].transform = undefined;
+    last[0].opacity = undefined;
+    last[0].backOpacity = undefined;
+    last[1].transform = undefined;
+    last[1].opacity = undefined;
+    last[1].mirrorBackOpacity = undefined;
+    last[1].glintX = undefined;
+  };
   return {
     update(time) {
       if (disposed) return;
       if (time >= REVIEW_SCENE.handoff) {
-        poses.forEach(clearTransient);
+        if (!clearedAfterHandoff) {
+          clearTransient();
+          clearedAfterHandoff = true;
+          resetCache();
+        }
         return;
       }
+      clearedAfterHandoff = false;
       const p = reviewRotationAt(time);
+      const opacityStr = String(p.opacity);
       poses.forEach((pose, index) => {
         const yaw = index ? p.mirror : p.paper;
         const dx = p.x * viewportWidth * (index ? 1 : -1);
-        pose.style.transform = `translateX(${dx}px) rotateY(${yaw}deg)`;
-        pose.style.opacity = String(p.opacity);
+        const transformStr = `translateX(${dx}px) rotateY(${yaw}deg)`;
+        const cache = last[index];
+        if (transformStr !== cache.transform) {
+          cache.transform = transformStr;
+          pose.style.transform = transformStr;
+        }
+        if (opacityStr !== cache.opacity) {
+          cache.opacity = opacityStr;
+          pose.style.opacity = opacityStr;
+        }
         if (!index) {
-          pose.style.setProperty('--review-back-opacity', String(clamp01((p.paper - 85) / 12)));
+          const backOpacity = String(clamp01((p.paper - 85) / 12));
+          if (backOpacity !== cache.backOpacity) {
+            cache.backOpacity = backOpacity;
+            pose.style.setProperty('--review-back-opacity', backOpacity);
+          }
         } else {
-          pose.style.setProperty('--review-mirror-back-opacity', String(clamp01((-p.mirror - 85) / 12)));
-          pose.style.setProperty('--review-glint-x', `${Math.round((50 + (-p.mirror / 102) * 45) * 10) / 10}%`);
+          const mirrorBackOpacity = String(clamp01((-p.mirror - 85) / 12));
+          if (mirrorBackOpacity !== cache.mirrorBackOpacity) {
+            cache.mirrorBackOpacity = mirrorBackOpacity;
+            pose.style.setProperty('--review-mirror-back-opacity', mirrorBackOpacity);
+          }
+          const glintX = `${Math.round((50 + (-p.mirror / 102) * 45) * 10) / 10}%`;
+          if (glintX !== cache.glintX) {
+            cache.glintX = glintX;
+            glintTarget.style.setProperty('--review-glint-x', glintX);
+          }
         }
       });
     },
     dispose() {
       if (disposed) return;
       disposed = true;
-      poses.forEach(clearTransient);
+      if (!clearedAfterHandoff) {
+        clearTransient();
+        clearedAfterHandoff = true;
+      }
+      resetCache();
     },
   };
 }
