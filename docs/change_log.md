@@ -1,3 +1,13 @@
+## DEC-SQE-001 — Restricted source question editing — proposed · 09/12/2026
+
+- **Người đề xuất / trạng thái:** Theo yêu cầu owner và plan SQE V3; Codex chuẩn bị C01. Đề xuất chờ owner duyệt, chưa triển khai hoặc áp dụng migration.
+- **Ngữ cảnh:** Giáo viên cần sửa câu nguồn đã lưu trước confirmation mà không nạp lại tài liệu hoặc gọi AI. Các đường replacement legacy chưa có revision CAS; clone legacy và quyền ghi nguồn trực tiếp phải được xử lý cùng boundary mới.
+- **Quyết định đề xuất:** Chỉ chỉnh sửa `raw_content`, A/B/C/D và `correct_key`; reject mọi `solution_md` trong PATCH và giữ nguyên giá trị đã lưu. Dùng service-only update/replacement/fence RPCs, parent-first locking, session revision CAS và recovery fence không tạo receipt table. Giữ nguyên canonical solution/fingerprint, PDF receipts, source freeze và Paper Atelier; không thêm bước vào luồng không chỉnh sửa.
+- **Phạm vi ảnh hưởng dự kiến:** Stage 1 editor/controller, session API/ingestion/legacy clone, source ACL và migration `039_update_source_question_rpc.sql` (kiểm lại số trước C02; 038 thuộc PR #150). ACL/revision contract cần cutover backend/frontend đồng bộ; không fallback unguarded.
+- **Tài liệu / gate:** [Implementation plan V3 và caller/ACL inventory](tasks/SOURCE_QUESTION_EDITING_IMPLEMENTATION_PLAN.md), [validation matrix](tasks/SOURCE_QUESTION_EDITING_VALIDATION.md). C01 chỉ tài liệu + Draft PR; C02–C07 chờ duyệt. Chưa chạy feature tests, hosted migration hoặc deployment.
+
+---
+
 ## DEC-PR144-CUTOVER-01 — Chuyển hoàn toàn sang kiến trúc Exam Mirror và xử lý Review PR #144 · 05/12/2026
 
 - **Ngữ cảnh:** PR #144 (`feat/enable-all-features-g5-omr`) tích hợp toàn bộ EXT-03 G5/OMR, EXT-04 Bank/Finalize, Grading và Information Architecture mới của Exam Mirror. Review phát hiện lệch cấu hình mặc định giữa backend/frontend/Compose, giới hạn dữ liệu MVP cũ thiếu Bank link, mất chi tiết trên màn xác nhận phê duyệt, copy phạm vi sản phẩm và CTA chuyển cảnh cũ, stepper 4 bước chưa thống nhất, và giới hạn điều kiện mở kiểm duyệt sớm (Lazy Early Review).
