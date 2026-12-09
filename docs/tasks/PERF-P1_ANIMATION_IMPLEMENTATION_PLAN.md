@@ -4,7 +4,7 @@
 - **PR:** #153 (`perf/resolve-p0-bottlenecks` → `dev` @ `8803d199`)
 - **P0 Baseline HEAD Preserved:** `fc7a8d8b` (`docs(perf): record P0 benchmark results and validation`)
 - **P1 Baseline Commit:** `10b6293d` (`test(perf): capture targeted P1 animation baseline`)
-- **P1 Implementation Commits:** `0f64081f` (C03), `e377d690` (C05), `36cda219` (C06) + follow-up P1 review hardening commit on `perf/resolve-p0-bottlenecks`
+- **P1 Implementation Commits:** `0f64081f` (C03), `e377d690` (C05), `36cda219` (C06), `150adc65` (C03/C05 follow-up review hardening), `d4355806` (C06 primary re-validation docs) + final secondary validation doc update on `perf/resolve-p0-bottlenecks`
 
 ---
 
@@ -36,7 +36,7 @@
 | Finding | Scope | Gate Decision | Measured Evidence (`1440x900@1x`, `n=5` warmup=1 unless noted) |
 |---|---|---|---|
 | **P1-F01 (C02)** | S05 → S06 Review snapshot handoff | **REJECTED (Freshness Hard Gate + Narrow Practical Overlap)** | Post-nav snapshot wait median `48.4 ms` at `25 ms` API delay (`50.8 ms` reduced-motion where exit is `2.9 ms`; `174.0 ms` at `150 ms` API delay). While snapshot readiness gates `useReviewArrival` (`navToChromeReadyMs`: `297.8 → 439.35 ms`, `navToActionReadyMs`: `4409.1 → 4543.6 ms` at `150 ms` vs `25 ms`), the normal-motion pre-nav exit window is capped at `220 ms` (`~48 ms` overlap at `25 ms` delay, `~1.1%` of `4409 ms`), `0 ms` under reduced-motion, and fails the Section 6.7 Freshness Hard Gate (see §3). |
-| **P1-F02 (C03)** | S06 DOM read/write & style overhead | **CONFIRMED & IMPLEMENTED (`0f64081f`)** | `sceneRecalcStyleMs` median `219.66 ms` (`234` recalcs, `22` inside rAF; `355.96 ms` at DPR=2; `293.66 ms` keyboard); `blinkRecalcStyleDurationMs` `237.67 ms`; `sceneLayoutInsideRafCount: 1`; diagnostics: `508` geometry reads (`253` `offsetWidth` + `253` `offsetHeight` after writing `paper.style.opacity`) and `1646` style writes over `4.4 s`. |
+| **P1-F02 (C03)** | S06 DOM read/write & style overhead | **CONFIRMED & IMPLEMENTED (`0f64081f`, `150adc65`)** | `sceneRecalcStyleMs` median `219.66 ms` (`234` recalcs, `22` inside rAF; `355.96 ms` at DPR=2; `293.66 ms` keyboard); `blinkRecalcStyleDurationMs` `237.67 ms`; `sceneLayoutInsideRafCount: 1`; diagnostics: `508` geometry reads (`253` `offsetWidth` + `253` `offsetHeight` after writing `paper.style.opacity`) and `1646` style writes over `4.4 s`. |
 | **P1-F03 (C04)** | S05 Canvas geometry/DPR reads | **NOT_WORTH_FIXING (DROPPED)** | Over `4006.56 ms` (`227` frames), despite diagnostic `227` `getBoundingClientRect` + `227` `devicePixelRatio` + `454` `canvas.width/height` reads, clean runs record `layoutInsideRafCount: 0`, `recalcStyleMs: 3.62 ms`, `layoutMs: 1.81 ms`, `rafPerFrameMedianMs: 0.48 ms` (`0.57 ms` at 4 versions, `0.61 ms` at DPR=2), and `frameIntervalsGt20msTotal: 0`. Caching introduces resize/DPR staleness risk for negligible gain. |
 | **P1-F04** | Presentation/reveal timing constants | **INTENTIONAL (Out of scope)** | Not modified. |
 | **P1-F05** | `ConfigMotionLayer` preload/cache | **INTENTIONAL (Out of scope)** | Not modified. |
@@ -56,7 +56,7 @@
    - Even if freshness were not violated, reduced-motion exit takes `2.9 ms` (`0 ms` overlap window) and normal-motion exit caps pre-navigation overlap at `220 ms` (`~48 ms` overlap at `25 ms` API delay, i.e., `~1.1%` of the `~4409 ms` action-ready baseline; at `150 ms` delay `baseline-clean-150ms.json` shows post-nav snapshot wait adds `+134.5 ms` to `navToActionReadyMs` because `useReviewArrival` awaits `ready`). Under Section 6.7, stale-data/entry-guard risks outweigh a capped `<= 220 ms` overlap.
 3. **Decision:** Entire C02 excluded; no prefetch code or duplicate-fetch risk introduced.
 
-### 3.2 C03 (`P1-F02`: S06 Arrival DOM Overhead) — Implemented (`0f64081f`)
+### 3.2 C03 (`P1-F02`: S06 Arrival DOM Overhead) — Implemented (`0f64081f`, `150adc65`)
 
 1. **Root Causes Observed in Baseline Traces & Diagnostics:**
    - `reviewArrivalRotation.js` updated `--review-glint-x` on `[data-review-pose="mirror"]`, forcing inherited custom-property style recalculation across ~248 KaTeX/DOM descendants on every frame during rotation (`0–2200 ms`).

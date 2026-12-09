@@ -1,6 +1,6 @@
 {
   "mode": "frontend-p1-animation-cdp",
-  "timestampUtc": "2026-12-09T00:59:40.854Z",
+  "timestampUtc": "2026-12-09T01:51:54.495Z",
   "browser": "msedge.exe",
   "bundleSource": "frontend/dist (vite build)",
   "viewport": "1440x900",
@@ -14,137 +14,137 @@
   "versions": 3,
   "questions": 4,
   "aggregate": {
-    "runs": 1,
-    "warmupRuns": 0,
+    "runs": 5,
+    "warmupRuns": 1,
     "f01": {
       "s05ExitDurationMs": {
-        "n": 1,
-        "min": 236.2,
-        "median": 236.2,
-        "mean": 236.2,
-        "p95": 236.2,
-        "max": 236.2
+        "n": 5,
+        "min": 220.4,
+        "median": 221.4,
+        "mean": 223.54,
+        "p95": 229.9,
+        "max": 229.9
       },
       "snapshotReqOffsetFromExitStartMs": {
-        "n": 1,
-        "min": 249.2,
-        "median": 249.2,
-        "mean": 249.2,
-        "p95": 249.2,
-        "max": 249.2
+        "n": 5,
+        "min": 228.3,
+        "median": 233.4,
+        "mean": 233.14,
+        "p95": 239.3,
+        "max": 239.3
       },
       "snapshotReqOffsetFromNavMs": {
-        "n": 1,
-        "min": 13,
-        "median": 13,
-        "mean": 13,
-        "p95": 13,
-        "max": 13
+        "n": 5,
+        "min": 7.2,
+        "median": 9.5,
+        "mean": 9.6,
+        "p95": 12,
+        "max": 12
       },
       "snapshotDurationMs": {
-        "n": 1,
-        "min": 34.8,
-        "median": 34.8,
-        "mean": 34.8,
-        "p95": 34.8,
-        "max": 34.8
+        "n": 5,
+        "min": 31.2,
+        "median": 38.3,
+        "mean": 37.94,
+        "p95": 41.4,
+        "max": 41.4
       },
       "reviewSnapshotWaitAfterNavMs": {
-        "n": 1,
-        "min": 47.8,
-        "median": 47.8,
-        "mean": 47.8,
-        "p95": 47.8,
-        "max": 47.8
+        "n": 5,
+        "min": 43.2,
+        "median": 47.9,
+        "mean": 47.54,
+        "p95": 50.8,
+        "max": 50.8
       },
       "navToContentVisibleMs": {
-        "n": 1,
-        "min": 111.5,
-        "median": 111.5,
-        "mean": 111.5,
-        "p95": 111.5,
-        "max": 111.5
+        "n": 5,
+        "min": 70.1,
+        "median": 77.3,
+        "mean": 76.32,
+        "p95": 80.1,
+        "max": 80.1
       },
       "navToChromeReadyMs": {
-        "n": 1,
-        "min": 337.1,
-        "median": 337.1,
-        "mean": 337.1,
-        "p95": 337.1,
-        "max": 337.1
+        "n": 5,
+        "min": 295.5,
+        "median": 307.4,
+        "mean": 306.9,
+        "p95": 316.5,
+        "max": 316.5
       },
       "navToSourceReadableMs": {
-        "n": 1,
-        "min": 2891.1,
-        "median": 2891.1,
-        "mean": 2891.1,
-        "p95": 2891.1,
-        "max": 2891.1
+        "n": 5,
+        "min": 2857.9,
+        "median": 2871.1,
+        "mean": 2870.98,
+        "p95": 2885.6,
+        "max": 2885.6
       },
       "navToMirrorReadableMs": {
-        "n": 1,
-        "min": 4443.6,
-        "median": 4443.6,
-        "mean": 4443.6,
-        "p95": 4443.6,
-        "max": 4443.6
+        "n": 5,
+        "min": 4395.1,
+        "median": 4409.1,
+        "mean": 4410.38,
+        "p95": 4427.5,
+        "max": 4427.5
       },
       "navToActionReadyMs": {
-        "n": 1,
-        "min": 4444.3,
-        "median": 4444.3,
-        "mean": 4444.3,
-        "p95": 4444.3,
-        "max": 4444.3
+        "n": 5,
+        "min": 4395.8,
+        "median": 4409.8,
+        "mean": 4411.2,
+        "p95": 4428.2,
+        "max": 4428.2
       },
       "navToSceneCompleteMs": {
-        "n": 1,
-        "min": 4747.2,
-        "median": 4747.2,
-        "mean": 4747.2,
-        "p95": 4747.2,
-        "max": 4747.2
+        "n": 5,
+        "min": 4699.6,
+        "median": 4713.3,
+        "mean": 4710.48,
+        "p95": 4718.1,
+        "max": 4718.1
       },
-      "totalSnapshotRequestsStarted": 1,
-      "totalSnapshotRequestsCompleted": 1,
+      "totalSnapshotRequestsStarted": 5,
+      "totalSnapshotRequestsCompleted": 5,
       "totalSnapshotRequestsAborted": 0,
       "unexpectedHttpErrors": 0
     },
     "f02": {
       "sceneDurationMs": {
-        "n": 1,
-        "min": 4410.82,
-        "median": 4410.82,
-        "mean": 4410.82,
-        "p95": 4410.82,
-        "max": 4410.82
+        "n": 5,
+        "min": 4398.35,
+        "median": 4404.13,
+        "mean": 4404.19,
+        "p95": 4411.28,
+        "max": 4411.28
       },
       "sceneScriptingMs": {
-        "n": 1,
-        "min": 84.48,
-        "median": 84.48,
-        "mean": 84.48,
-        "p95": 84.48,
-        "max": 84.48
+        "n": 5,
+        "min": 69.18,
+        "median": 74.19,
+        "mean": 74.24,
+        "p95": 81.16,
+        "max": 81.16
       },
       "sceneRecalcStyleMs": {
-        "n": 1,
-        "min": 80.06,
-        "median": 80.06,
-        "mean": 80.06,
-        "p95": 80.06,
-        "max": 80.06
+        "n": 5,
+        "min": 69.94,
+        "median": 70.92,
+        "mean": 71.53,
+        "p95": 74.38,
+        "max": 74.38
       },
       "sceneRecalcStyleCount": {
-        "n": 1,
-        "min": 232,
-        "median": 232,
-        "mean": 232,
-        "p95": 232,
-        "max": 232
+        "n": 5,
+        "min": 233,
+        "median": 233,
+        "mean": 233.4,
+        "p95": 235,
+        "max": 235
       },
       "sceneStyleInsideRafCount": {
-        "n": 1,
+        "n": 5,
         "min": 0,
         "median": 0,
         "mean": 0,
@@ -152,15 +152,15 @@
         "max": 0
       },
       "sceneLayoutMs": {
-        "n": 1,
-        "min": 7.79,
-        "median": 7.79,
-        "mean": 7.79,
-        "p95": 7.79,
-        "max": 7.79
+        "n": 5,
+        "min": 6.36,
+        "median": 6.61,
+        "mean": 6.6,
+        "p95": 6.84,
+        "max": 6.84
       },
       "sceneLayoutCount": {
-        "n": 1,
+        "n": 5,
         "min": 20,
         "median": 20,
         "mean": 20,
@@ -168,7 +168,7 @@
         "max": 20
       },
       "sceneLayoutInsideRafCount": {
-        "n": 1,
+        "n": 5,
         "min": 0,
         "median": 0,
         "mean": 0,
@@ -176,106 +176,106 @@
         "max": 0
       },
       "scenePaintMs": {
-        "n": 1,
-        "min": 119.93,
-        "median": 119.93,
-        "mean": 119.93,
-        "p95": 119.93,
-        "max": 119.93
+        "n": 5,
+        "min": 102.89,
+        "median": 106.28,
+        "mean": 106.45,
+        "p95": 109.88,
+        "max": 109.88
       },
       "sceneLongTaskCount": 0,
       "sceneRafMedianMs": {
-        "n": 1,
-        "min": 0.17,
-        "median": 0.17,
-        "mean": 0.17,
-        "p95": 0.17,
-        "max": 0.17
+        "n": 5,
+        "min": 0.14,
+        "median": 0.14,
+        "mean": 0.14,
+        "p95": 0.15,
+        "max": 0.15
       },
       "sceneRafP95Ms": {
-        "n": 1,
-        "min": 0.31,
-        "median": 0.31,
-        "mean": 0.31,
-        "p95": 0.31,
-        "max": 0.31
+        "n": 5,
+        "min": 0.2,
+        "median": 0.22,
+        "mean": 0.22,
+        "p95": 0.23,
+        "max": 0.23
       },
       "sceneRafMaxMs": {
-        "n": 1,
-        "min": 0.58,
-        "median": 0.58,
-        "mean": 0.58,
-        "p95": 0.58,
-        "max": 0.58
+        "n": 5,
+        "min": 0.33,
+        "median": 0.41,
+        "mean": 0.43,
+        "p95": 0.52,
+        "max": 0.52
       },
       "blinkScriptDurationMs": {
-        "n": 1,
-        "min": 326.04,
-        "median": 326.04,
-        "mean": 326.04,
-        "p95": 326.04,
-        "max": 326.04
+        "n": 5,
+        "min": 272.13,
+        "median": 280.94,
+        "mean": 281.05,
+        "p95": 294.25,
+        "max": 294.25
       },
       "blinkRecalcStyleDurationMs": {
-        "n": 1,
-        "min": 105.47,
-        "median": 105.47,
-        "mean": 105.47,
-        "p95": 105.47,
-        "max": 105.47
+        "n": 5,
+        "min": 87.72,
+        "median": 89.54,
+        "mean": 90.18,
+        "p95": 94.37,
+        "max": 94.37
       },
       "blinkLayoutDurationMs": {
-        "n": 1,
-        "min": 37.07,
-        "median": 37.07,
-        "mean": 37.07,
-        "p95": 37.07,
-        "max": 37.07
+        "n": 5,
+        "min": 18.01,
+        "median": 18.73,
+        "mean": 18.67,
+        "p95": 19.26,
+        "max": 19.26
       },
       "blinkRecalcStyleCount": {
-        "n": 1,
-        "min": 323,
+        "n": 5,
+        "min": 322,
         "median": 323,
-        "mean": 323,
-        "p95": 323,
-        "max": 323
+        "mean": 323.4,
+        "p95": 327,
+        "max": 327
       },
       "blinkLayoutCount": {
-        "n": 1,
-        "min": 48,
-        "median": 48,
-        "mean": 48,
-        "p95": 48,
-        "max": 48
+        "n": 5,
+        "min": 49,
+        "median": 49,
+        "mean": 49,
+        "p95": 49,
+        "max": 49
       },
       "frameIntervalMedianMs": {
-        "n": 1,
-        "min": 17.6,
-        "median": 17.6,
-        "mean": 17.6,
-        "p95": 17.6,
-        "max": 17.6
+        "n": 5,
+        "min": 17.63,
+        "median": 17.68,
+        "mean": 17.68,
+        "p95": 17.74,
+        "max": 17.74
       },
       "frameIntervalP95Ms": {
-        "n": 1,
-        "min": 18.35,
-        "median": 18.35,
-        "mean": 18.35,
-        "p95": 18.35,
-        "max": 18.35
+        "n": 5,
+        "min": 18.21,
+        "median": 18.26,
+        "mean": 18.26,
+        "p95": 18.3,
+        "max": 18.3
       },
       "frameIntervalMaxMs": {
-        "n": 1,
-        "min": 43.2,
-        "median": 43.2,
-        "mean": 43.2,
-        "p95": 43.2,
-        "max": 43.2
+        "n": 5,
+        "min": 18.65,
+        "median": 18.77,
+        "mean": 18.8,
+        "p95": 19.04,
+        "max": 19.04
       },
-      "frameIntervalsGt20msTotal": 2,
-      "frameIntervalsGt33msTotal": 1,
+      "frameIntervalsGt20msTotal": 0,
+      "frameIntervalsGt33msTotal": 0,
       "diagGeometryReads": {
-        "n": 1,
+        "n": 5,
         "min": 0,
         "median": 0,
         "mean": 0,
@@ -283,7 +283,7 @@
         "max": 0
       },
       "diagStyleWrites": {
-        "n": 1,
+        "n": 5,
         "min": 0,
         "median": 0,
         "mean": 0,
@@ -293,39 +293,39 @@
     },
     "f03": {
       "windowDurationMs": {
-        "n": 1,
-        "min": 4007.83,
-        "median": 4007.83,
-        "mean": 4007.83,
-        "p95": 4007.83,
-        "max": 4007.83
+        "n": 5,
+        "min": 4003.01,
+        "median": 4009.4,
+        "mean": 4010.12,
+        "p95": 4015.32,
+        "max": 4015.32
       },
       "scriptingMs": {
-        "n": 1,
-        "min": 158.63,
-        "median": 158.63,
-        "mean": 158.63,
-        "p95": 158.63,
-        "max": 158.63
+        "n": 5,
+        "min": 115.36,
+        "median": 121.84,
+        "mean": 124.42,
+        "p95": 144.35,
+        "max": 144.35
       },
       "recalcStyleMs": {
-        "n": 1,
-        "min": 4.75,
-        "median": 4.75,
-        "mean": 4.75,
-        "p95": 4.75,
-        "max": 4.75
+        "n": 5,
+        "min": 3.94,
+        "median": 4.03,
+        "mean": 4.04,
+        "p95": 4.17,
+        "max": 4.17
       },
       "layoutMs": {
-        "n": 1,
-        "min": 2.41,
-        "median": 2.41,
-        "mean": 2.41,
-        "p95": 2.41,
-        "max": 2.41
+        "n": 5,
+        "min": 1.87,
+        "median": 1.95,
+        "mean": 1.99,
+        "p95": 2.24,
+        "max": 2.24
       },
       "layoutInsideRafCount": {
-        "n": 1,
+        "n": 5,
         "min": 12,
         "median": 12,
         "mean": 12,
@@ -333,98 +333,98 @@
         "max": 12
       },
       "paintMs": {
-        "n": 1,
-        "min": 17.06,
-        "median": 17.06,
-        "mean": 17.06,
-        "p95": 17.06,
-        "max": 17.06
+        "n": 5,
+        "min": 14.95,
+        "median": 15.37,
+        "mean": 15.72,
+        "p95": 17.71,
+        "max": 17.71
       },
       "longTaskCount": 0,
       "rafCallbackCount": {
-        "n": 1,
+        "n": 5,
         "min": 227,
         "median": 227,
-        "mean": 227,
-        "p95": 227,
-        "max": 227
+        "mean": 227.2,
+        "p95": 228,
+        "max": 228
       },
       "rafPerFrameMedianMs": {
-        "n": 1,
-        "min": 0.64,
-        "median": 0.64,
-        "mean": 0.64,
-        "p95": 0.64,
-        "max": 0.64
+        "n": 5,
+        "min": 0.47,
+        "median": 0.48,
+        "mean": 0.5,
+        "p95": 0.59,
+        "max": 0.59
       },
       "rafPerFrameP95Ms": {
-        "n": 1,
-        "min": 1.03,
-        "median": 1.03,
-        "mean": 1.03,
-        "p95": 1.03,
-        "max": 1.03
+        "n": 5,
+        "min": 0.66,
+        "median": 0.76,
+        "mean": 0.78,
+        "p95": 0.97,
+        "max": 0.97
       },
       "rafPerFrameMaxMs": {
-        "n": 1,
-        "min": 1.36,
-        "median": 1.36,
-        "mean": 1.36,
-        "p95": 1.36,
-        "max": 1.36
+        "n": 5,
+        "min": 0.89,
+        "median": 1,
+        "mean": 1.1,
+        "p95": 1.43,
+        "max": 1.43
       },
       "blinkScriptDurationMs": {
-        "n": 1,
-        "min": 144.75,
-        "median": 144.75,
-        "mean": 144.75,
-        "p95": 144.75,
-        "max": 144.75
+        "n": 5,
+        "min": 104.46,
+        "median": 109.53,
+        "mean": 113.61,
+        "p95": 132.84,
+        "max": 132.84
       },
       "blinkRecalcStyleDurationMs": {
-        "n": 1,
-        "min": 4.68,
-        "median": 4.68,
-        "mean": 4.68,
-        "p95": 4.68,
-        "max": 4.68
+        "n": 5,
+        "min": 3.92,
+        "median": 4.01,
+        "mean": 4.03,
+        "p95": 4.17,
+        "max": 4.17
       },
       "blinkLayoutDurationMs": {
-        "n": 1,
-        "min": 2.53,
-        "median": 2.53,
-        "mean": 2.53,
-        "p95": 2.53,
-        "max": 2.53
+        "n": 5,
+        "min": 1.97,
+        "median": 2.06,
+        "mean": 2.1,
+        "p95": 2.36,
+        "max": 2.36
       },
       "frameIntervalMedianMs": {
-        "n": 1,
-        "min": 17.59,
+        "n": 5,
+        "min": 17.53,
         "median": 17.59,
-        "mean": 17.59,
-        "p95": 17.59,
-        "max": 17.59
+        "mean": 17.61,
+        "p95": 17.72,
+        "max": 17.72
       },
       "frameIntervalP95Ms": {
-        "n": 1,
-        "min": 18.44,
-        "median": 18.44,
-        "mean": 18.44,
-        "p95": 18.44,
-        "max": 18.44
+        "n": 5,
+        "min": 18.17,
+        "median": 18.25,
+        "mean": 18.25,
+        "p95": 18.34,
+        "max": 18.34
       },
       "frameIntervalMaxMs": {
-        "n": 1,
-        "min": 18.83,
-        "median": 18.83,
-        "mean": 18.83,
-        "p95": 18.83,
-        "max": 18.83
+        "n": 5,
+        "min": 18.68,
+        "median": 18.72,
+        "mean": 18.74,
+        "p95": 18.8,
+        "max": 18.8
       },
       "frameIntervalsGt20msTotal": 0,
       "frameIntervalsGt33msTotal": 0,
       "diagGetBoundingClientRect": {
-        "n": 1,
+        "n": 5,
         "min": 0,
         "median": 0,
         "mean": 0,
@@ -432,7 +432,7 @@
         "max": 0
       },
       "diagDevicePixelRatioReads": {
-        "n": 1,
+        "n": 5,
         "min": 0,
         "median": 0,
         "mean": 0,
@@ -440,7 +440,7 @@
         "max": 0
       },
       "diagCanvasDimReads": {
-        "n": 1,
+        "n": 5,
         "min": 0,
         "median": 0,
         "mean": 0,
@@ -451,35 +451,35 @@
   },
   "runs": [
     {
-      "iteration": 1,
+      "iteration": 2,
       "warmup": false,
       "checkpoints": {
-        "authoritativeGenReadyMs": 2415.9,
-        "s05ExitStartMs": 14380.6,
-        "navigationMs": 14616.8,
-        "snapshotReqStartMs": 14629.8,
-        "snapshotReqEndMs": 14664.6,
-        "destinationContentVisibleMs": 14728.3,
-        "s06ChromeStartMs": 14728.3,
-        "s06SceneStartMs": 14953.2,
-        "reviewChromeReadyMs": 14953.9,
-        "sourcePaperReadableMs": 17507.9,
-        "mirrorPaperReadableMs": 19060.4,
-        "reviewActionReadyMs": 19061.1,
-        "sceneCompleteMs": 19364
+        "authoritativeGenReadyMs": 2286.5,
+        "s05ExitStartMs": 14266.8,
+        "navigationMs": 14487.9,
+        "snapshotReqStartMs": 14495.1,
+        "snapshotReqEndMs": 14535.9,
+        "destinationContentVisibleMs": 14565.9,
+        "s06ChromeStartMs": 14565.9,
+        "s06SceneStartMs": 14797,
+        "reviewChromeReadyMs": 14797.8,
+        "sourcePaperReadableMs": 17359,
+        "mirrorPaperReadableMs": 18897,
+        "reviewActionReadyMs": 18897.7,
+        "sceneCompleteMs": 19201.2
       },
       "f01": {
-        "s05ExitDurationMs": 236.2,
-        "snapshotReqOffsetFromExitStartMs": 249.2,
-        "snapshotReqOffsetFromNavMs": 13,
-        "snapshotDurationMs": 34.8,
-        "reviewSnapshotWaitAfterNavMs": 47.8,
-        "navToContentVisibleMs": 111.5,
-        "navToChromeReadyMs": 337.1,
-        "navToSourceReadableMs": 2891.1,
-        "navToMirrorReadableMs": 4443.6,
-        "navToActionReadyMs": 4444.3,
-        "navToSceneCompleteMs": 4747.2,
+        "s05ExitDurationMs": 221.1,
+        "snapshotReqOffsetFromExitStartMs": 228.3,
+        "snapshotReqOffsetFromNavMs": 7.2,
+        "snapshotDurationMs": 40.8,
+        "reviewSnapshotWaitAfterNavMs": 48,
+        "navToContentVisibleMs": 78,
+        "navToChromeReadyMs": 309.9,
+        "navToSourceReadableMs": 2871.1,
+        "navToMirrorReadableMs": 4409.1,
+        "navToActionReadyMs": 4409.8,
+        "navToSceneCompleteMs": 4713.3,
         "snapshotRequestsStarted": 1,
         "snapshotRequestsCompleted": 1,
         "snapshotRequestsAborted": 0,
@@ -496,122 +496,122 @@
       "f02": {
         "s06FrameIntervals": {
           "frameCount": 248,
-          "medianMs": 17.6,
-          "meanMs": 17.72,
-          "p95Ms": 18.35,
-          "p99Ms": 18.77,
-          "maxMs": 43.2,
-          "gt20msCount": 2,
-          "gt33msCount": 1,
+          "medianMs": 17.68,
+          "meanMs": 17.71,
+          "p95Ms": 18.24,
+          "p99Ms": 18.56,
+          "maxMs": 18.81,
+          "gt20msCount": 0,
+          "gt33msCount": 0,
           "gt50msCount": 0
         },
         "blinkMetricsDelta": {
-          "scriptDurationMs": 326.04,
-          "recalcStyleDurationMs": 105.47,
-          "layoutDurationMs": 37.07,
-          "taskDurationMs": 878.19,
+          "scriptDurationMs": 282.5,
+          "recalcStyleDurationMs": 89.99,
+          "layoutDurationMs": 18.73,
+          "taskDurationMs": 753.11,
           "recalcStyleCount": 323,
-          "layoutCount": 48
+          "layoutCount": 49
         },
         "sceneTrace": {
-          "windowDurationMs": 4410.82,
-          "scriptingMs": 84.48,
-          "recalcStyleMs": 80.06,
-          "recalcStyleCount": 232,
+          "windowDurationMs": 4404.13,
+          "scriptingMs": 72.49,
+          "recalcStyleMs": 71.51,
+          "recalcStyleCount": 233,
           "styleInsideRafCount": 0,
           "stylePhaseBreakdown": {
             "p0_2200": {
-              "count": 125,
-              "ms": 65.91,
-              "avgElems": 55
+              "count": 126,
+              "ms": 58.13,
+              "avgElems": 57
             },
             "p2200_2700": {
               "count": 23,
-              "ms": 2.81,
+              "ms": 3.19,
               "avgElems": 24
             },
             "p2700_4100": {
               "count": 80,
-              "ms": 8.78,
-              "avgElems": 2
+              "ms": 9.17,
+              "avgElems": 7
             },
             "p4100_end": {
               "count": 4,
-              "ms": 2.56,
-              "avgElems": 147
+              "ms": 1.01,
+              "avgElems": 54
             }
           },
-          "layoutMs": 7.79,
+          "layoutMs": 6.46,
           "layoutCount": 20,
           "layoutInsideRafCount": 0,
-          "paintMs": 119.93,
-          "paintCount": 1019,
+          "paintMs": 109.88,
+          "paintCount": 1023,
           "longTaskCount": 0,
           "longTasksMs": [],
           "rafCallbackCount": 249,
-          "rafCallbackDurationMedianMs": 0.17,
-          "rafCallbackDurationP95Ms": 0.31,
-          "rafCallbackDurationMaxMs": 0.579,
+          "rafCallbackDurationMedianMs": 0.14,
+          "rafCallbackDurationP95Ms": 0.2,
+          "rafCallbackDurationMaxMs": 0.328,
           "frameIntervals": {
             "frameCount": 248,
-            "medianMs": 17.6,
-            "meanMs": 17.72,
-            "p95Ms": 18.35,
-            "p99Ms": 18.77,
-            "maxMs": 43.2,
-            "gt20msCount": 2,
-            "gt33msCount": 1,
+            "medianMs": 17.68,
+            "meanMs": 17.71,
+            "p95Ms": 18.24,
+            "p99Ms": 18.56,
+            "maxMs": 18.81,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
             "gt50msCount": 0
           }
         },
         "arrivalTrace": {
-          "windowDurationMs": 4635.65,
-          "scriptingMs": 96.6,
-          "recalcStyleMs": 88,
-          "recalcStyleCount": 247,
+          "windowDurationMs": 4635.25,
+          "scriptingMs": 85.52,
+          "recalcStyleMs": 79.62,
+          "recalcStyleCount": 248,
           "styleInsideRafCount": 1,
           "stylePhaseBreakdown": {
             "p0_2200": {
-              "count": 127,
-              "ms": 68.18,
-              "avgElems": 59
+              "count": 128,
+              "ms": 59.98,
+              "avgElems": 61
             },
             "p2200_2700": {
-              "count": 30,
-              "ms": 7.05,
+              "count": 29,
+              "ms": 7.39,
               "avgElems": 27
             },
             "p2700_4100": {
               "count": 73,
-              "ms": 8.91,
+              "ms": 8.73,
               "avgElems": 6
             },
             "p4100_end": {
-              "count": 17,
-              "ms": 3.85,
-              "avgElems": 36
+              "count": 18,
+              "ms": 3.52,
+              "avgElems": 34
             }
           },
-          "layoutMs": 12.53,
+          "layoutMs": 10.81,
           "layoutCount": 24,
           "layoutInsideRafCount": 1,
-          "paintMs": 124.16,
-          "paintCount": 1047,
+          "paintMs": 114.47,
+          "paintCount": 1051,
           "longTaskCount": 0,
           "longTasksMs": [],
           "rafCallbackCount": 250,
-          "rafCallbackDurationMedianMs": 0.17,
-          "rafCallbackDurationP95Ms": 0.31,
-          "rafCallbackDurationMaxMs": 3.19,
+          "rafCallbackDurationMedianMs": 0.14,
+          "rafCallbackDurationP95Ms": 0.2,
+          "rafCallbackDurationMaxMs": 3.356,
           "frameIntervals": {
             "frameCount": 249,
-            "medianMs": 17.6,
-            "meanMs": 17.73,
-            "p95Ms": 18.4,
-            "p99Ms": 19.09,
-            "maxMs": 43.2,
-            "gt20msCount": 2,
-            "gt33msCount": 1,
+            "medianMs": 17.67,
+            "meanMs": 17.7,
+            "p95Ms": 18.24,
+            "p99Ms": 18.56,
+            "maxMs": 18.81,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
             "gt50msCount": 0
           }
         },
@@ -623,44 +623,548 @@
           "datasetWrites": 0,
           "frames": 0
         },
-        "longTasksDuringFlow": [
-          {
-            "name": "self",
-            "startTime": 14664.7,
-            "duration": 63
-          }
-        ]
+        "longTasksDuringFlow": []
       },
       "f03": {
         "s05FrameIntervals": {
           "frameCount": 226,
           "medianMs": 17.59,
-          "meanMs": 17.67,
-          "p95Ms": 18.44,
-          "p99Ms": 18.66,
-          "maxMs": 18.83,
+          "meanMs": 17.63,
+          "p95Ms": 18.25,
+          "p99Ms": 18.56,
+          "maxMs": 18.72,
           "gt20msCount": 0,
           "gt33msCount": 0,
           "gt50msCount": 0
         },
         "blinkMetricsDelta": {
-          "scriptDurationMs": 144.75,
-          "recalcStyleDurationMs": 4.68,
-          "layoutDurationMs": 2.53,
-          "taskDurationMs": 248.34,
+          "scriptDurationMs": 109.53,
+          "recalcStyleDurationMs": 3.94,
+          "layoutDurationMs": 2.06,
+          "taskDurationMs": 209.92,
+          "recalcStyleCount": 64,
+          "layoutCount": 12
+        },
+        "canvasTrace": {
+          "windowDurationMs": 4003.01,
+          "scriptingMs": 123.29,
+          "recalcStyleMs": 3.98,
+          "recalcStyleCount": 64,
+          "styleInsideRafCount": 64,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 40,
+              "ms": 2.34,
+              "avgElems": 1
+            },
+            "p2200_2700": {
+              "count": 0,
+              "ms": 0,
+              "avgElems": 0
+            },
+            "p2700_4100": {
+              "count": 24,
+              "ms": 1.64,
+              "avgElems": 1
+            },
+            "p4100_end": {
+              "count": 0,
+              "ms": 0,
+              "avgElems": 0
+            }
+          },
+          "layoutMs": 1.95,
+          "layoutCount": 12,
+          "layoutInsideRafCount": 12,
+          "paintMs": 15.55,
+          "paintCount": 482,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 227,
+          "rafCallbackDurationMedianMs": 0.48,
+          "rafCallbackDurationP95Ms": 0.77,
+          "rafCallbackDurationMaxMs": 0.885,
+          "frameIntervals": {
+            "frameCount": 226,
+            "medianMs": 17.59,
+            "meanMs": 17.63,
+            "p95Ms": 18.25,
+            "p99Ms": 18.56,
+            "maxMs": 18.72,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "counters": {
+          "getBoundingClientRect": 0,
+          "devicePixelRatioReads": 0,
+          "canvasDimReads": 0,
+          "canvasDimWrites": 0,
+          "frames": 0
+        }
+      }
+    },
+    {
+      "iteration": 3,
+      "warmup": false,
+      "checkpoints": {
+        "authoritativeGenReadyMs": 2282.1,
+        "s05ExitStartMs": 14268.5,
+        "navigationMs": 14498.4,
+        "snapshotReqStartMs": 14507.8,
+        "snapshotReqEndMs": 14549.2,
+        "destinationContentVisibleMs": 14578.5,
+        "s06ChromeStartMs": 14578.5,
+        "s06SceneStartMs": 14814.3,
+        "reviewChromeReadyMs": 14814.9,
+        "sourcePaperReadableMs": 17384,
+        "mirrorPaperReadableMs": 18925.9,
+        "reviewActionReadyMs": 18926.6,
+        "sceneCompleteMs": 19212.7
+      },
+      "f01": {
+        "s05ExitDurationMs": 229.9,
+        "snapshotReqOffsetFromExitStartMs": 239.3,
+        "snapshotReqOffsetFromNavMs": 9.4,
+        "snapshotDurationMs": 41.4,
+        "reviewSnapshotWaitAfterNavMs": 50.8,
+        "navToContentVisibleMs": 80.1,
+        "navToChromeReadyMs": 316.5,
+        "navToSourceReadableMs": 2885.6,
+        "navToMirrorReadableMs": 4427.5,
+        "navToActionReadyMs": 4428.2,
+        "navToSceneCompleteMs": 4714.3,
+        "snapshotRequestsStarted": 1,
+        "snapshotRequestsCompleted": 1,
+        "snapshotRequestsAborted": 0,
+        "unexpectedHttpErrors": 0,
+        "handoff": {
+          "started": 0,
+          "completed": 0,
+          "cancelled": 0,
+          "consumed": 0,
+          "expiredOrRejected": 0,
+          "fallbackFetch": 0
+        }
+      },
+      "f02": {
+        "s06FrameIntervals": {
+          "frameCount": 248,
+          "medianMs": 17.63,
+          "meanMs": 17.68,
+          "p95Ms": 18.26,
+          "p99Ms": 18.55,
+          "maxMs": 18.77,
+          "gt20msCount": 0,
+          "gt33msCount": 0,
+          "gt50msCount": 0
+        },
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 294.25,
+          "recalcStyleDurationMs": 94.37,
+          "layoutDurationMs": 18.95,
+          "taskDurationMs": 774.28,
+          "recalcStyleCount": 327,
+          "layoutCount": 49
+        },
+        "sceneTrace": {
+          "windowDurationMs": 4398.35,
+          "scriptingMs": 69.18,
+          "recalcStyleMs": 74.38,
+          "recalcStyleCount": 235,
+          "styleInsideRafCount": 0,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 126,
+              "ms": 60.66,
+              "avgElems": 57
+            },
+            "p2200_2700": {
+              "count": 24,
+              "ms": 2.6,
+              "avgElems": 23
+            },
+            "p2700_4100": {
+              "count": 79,
+              "ms": 8.08,
+              "avgElems": 2
+            },
+            "p4100_end": {
+              "count": 6,
+              "ms": 3.04,
+              "avgElems": 99
+            }
+          },
+          "layoutMs": 6.36,
+          "layoutCount": 20,
+          "layoutInsideRafCount": 0,
+          "paintMs": 106.28,
+          "paintCount": 1024,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 249,
+          "rafCallbackDurationMedianMs": 0.14,
+          "rafCallbackDurationP95Ms": 0.22,
+          "rafCallbackDurationMaxMs": 0.411,
+          "frameIntervals": {
+            "frameCount": 248,
+            "medianMs": 17.63,
+            "meanMs": 17.68,
+            "p95Ms": 18.26,
+            "p99Ms": 18.55,
+            "maxMs": 18.77,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "arrivalTrace": {
+          "windowDurationMs": 4634.11,
+          "scriptingMs": 80.62,
+          "recalcStyleMs": 82.83,
+          "recalcStyleCount": 251,
+          "styleInsideRafCount": 1,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 129,
+              "ms": 62.57,
+              "avgElems": 60
+            },
+            "p2200_2700": {
+              "count": 29,
+              "ms": 7.63,
+              "avgElems": 27
+            },
+            "p2700_4100": {
+              "count": 74,
+              "ms": 8.1,
+              "avgElems": 6
+            },
+            "p4100_end": {
+              "count": 19,
+              "ms": 4.53,
+              "avgElems": 32
+            }
+          },
+          "layoutMs": 10.79,
+          "layoutCount": 24,
+          "layoutInsideRafCount": 1,
+          "paintMs": 111.3,
+          "paintCount": 1054,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 250,
+          "rafCallbackDurationMedianMs": 0.14,
+          "rafCallbackDurationP95Ms": 0.22,
+          "rafCallbackDurationMaxMs": 3.292,
+          "frameIntervals": {
+            "frameCount": 249,
+            "medianMs": 17.63,
+            "meanMs": 17.68,
+            "p95Ms": 18.26,
+            "p99Ms": 18.55,
+            "maxMs": 18.77,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "counters": {
+          "offsetWidthReads": 0,
+          "offsetHeightReads": 0,
+          "geometryReads": 0,
+          "styleWrites": 0,
+          "datasetWrites": 0,
+          "frames": 0
+        },
+        "longTasksDuringFlow": []
+      },
+      "f03": {
+        "s05FrameIntervals": {
+          "frameCount": 227,
+          "medianMs": 17.53,
+          "meanMs": 17.55,
+          "p95Ms": 18.2,
+          "p99Ms": 18.59,
+          "maxMs": 18.69,
+          "gt20msCount": 0,
+          "gt33msCount": 0,
+          "gt50msCount": 0
+        },
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 132.84,
+          "recalcStyleDurationMs": 4.11,
+          "layoutDurationMs": 2.36,
+          "taskDurationMs": 233.82,
+          "recalcStyleCount": 64,
+          "layoutCount": 12
+        },
+        "canvasTrace": {
+          "windowDurationMs": 4014.3,
+          "scriptingMs": 144.35,
+          "recalcStyleMs": 4.1,
+          "recalcStyleCount": 63,
+          "styleInsideRafCount": 63,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 40,
+              "ms": 2.58,
+              "avgElems": 1
+            },
+            "p2200_2700": {
+              "count": 0,
+              "ms": 0,
+              "avgElems": 0
+            },
+            "p2700_4100": {
+              "count": 23,
+              "ms": 1.52,
+              "avgElems": 1
+            },
+            "p4100_end": {
+              "count": 0,
+              "ms": 0,
+              "avgElems": 0
+            }
+          },
+          "layoutMs": 2.24,
+          "layoutCount": 12,
+          "layoutInsideRafCount": 12,
+          "paintMs": 17.71,
+          "paintCount": 483,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 228,
+          "rafCallbackDurationMedianMs": 0.59,
+          "rafCallbackDurationP95Ms": 0.97,
+          "rafCallbackDurationMaxMs": 1.19,
+          "frameIntervals": {
+            "frameCount": 227,
+            "medianMs": 17.53,
+            "meanMs": 17.55,
+            "p95Ms": 18.2,
+            "p99Ms": 18.59,
+            "maxMs": 18.69,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "counters": {
+          "getBoundingClientRect": 0,
+          "devicePixelRatioReads": 0,
+          "canvasDimReads": 0,
+          "canvasDimWrites": 0,
+          "frames": 0
+        }
+      }
+    },
+    {
+      "iteration": 4,
+      "warmup": false,
+      "checkpoints": {
+        "authoritativeGenReadyMs": 2279.3,
+        "s05ExitStartMs": 14259.5,
+        "navigationMs": 14479.9,
+        "snapshotReqStartMs": 14489.4,
+        "snapshotReqEndMs": 14527.7,
+        "destinationContentVisibleMs": 14557.2,
+        "s06ChromeStartMs": 14557.2,
+        "s06SceneStartMs": 14786.7,
+        "reviewChromeReadyMs": 14787.3,
+        "sourcePaperReadableMs": 17357.2,
+        "mirrorPaperReadableMs": 18897.3,
+        "reviewActionReadyMs": 18898.3,
+        "sceneCompleteMs": 19198
+      },
+      "f01": {
+        "s05ExitDurationMs": 220.4,
+        "snapshotReqOffsetFromExitStartMs": 229.9,
+        "snapshotReqOffsetFromNavMs": 9.5,
+        "snapshotDurationMs": 38.3,
+        "reviewSnapshotWaitAfterNavMs": 47.8,
+        "navToContentVisibleMs": 77.3,
+        "navToChromeReadyMs": 307.4,
+        "navToSourceReadableMs": 2877.3,
+        "navToMirrorReadableMs": 4417.4,
+        "navToActionReadyMs": 4418.4,
+        "navToSceneCompleteMs": 4718.1,
+        "snapshotRequestsStarted": 1,
+        "snapshotRequestsCompleted": 1,
+        "snapshotRequestsAborted": 0,
+        "unexpectedHttpErrors": 0,
+        "handoff": {
+          "started": 0,
+          "completed": 0,
+          "cancelled": 0,
+          "consumed": 0,
+          "expiredOrRejected": 0,
+          "fallbackFetch": 0
+        }
+      },
+      "f02": {
+        "s06FrameIntervals": {
+          "frameCount": 248,
+          "medianMs": 17.74,
+          "meanMs": 17.72,
+          "p95Ms": 18.27,
+          "p99Ms": 18.71,
+          "maxMs": 18.73,
+          "gt20msCount": 0,
+          "gt33msCount": 0,
+          "gt50msCount": 0
+        },
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 280.94,
+          "recalcStyleDurationMs": 89.54,
+          "layoutDurationMs": 19.26,
+          "taskDurationMs": 764.67,
+          "recalcStyleCount": 322,
+          "layoutCount": 49
+        },
+        "sceneTrace": {
+          "windowDurationMs": 4411.28,
+          "scriptingMs": 81.16,
+          "recalcStyleMs": 70.91,
+          "recalcStyleCount": 233,
+          "styleInsideRafCount": 0,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 125,
+              "ms": 57.08,
+              "avgElems": 57
+            },
+            "p2200_2700": {
+              "count": 24,
+              "ms": 2.95,
+              "avgElems": 23
+            },
+            "p2700_4100": {
+              "count": 79,
+              "ms": 8.45,
+              "avgElems": 2
+            },
+            "p4100_end": {
+              "count": 5,
+              "ms": 2.44,
+              "avgElems": 118
+            }
+          },
+          "layoutMs": 6.84,
+          "layoutCount": 20,
+          "layoutInsideRafCount": 0,
+          "paintMs": 108.18,
+          "paintCount": 1015,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 249,
+          "rafCallbackDurationMedianMs": 0.15,
+          "rafCallbackDurationP95Ms": 0.23,
+          "rafCallbackDurationMaxMs": 0.406,
+          "frameIntervals": {
+            "frameCount": 248,
+            "medianMs": 17.74,
+            "meanMs": 17.72,
+            "p95Ms": 18.27,
+            "p99Ms": 18.71,
+            "maxMs": 18.73,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "arrivalTrace": {
+          "windowDurationMs": 4640.76,
+          "scriptingMs": 90.11,
+          "recalcStyleMs": 78.38,
+          "recalcStyleCount": 247,
+          "styleInsideRafCount": 1,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 126,
+              "ms": 58.98,
+              "avgElems": 61
+            },
+            "p2200_2700": {
+              "count": 30,
+              "ms": 6.85,
+              "avgElems": 27
+            },
+            "p2700_4100": {
+              "count": 73,
+              "ms": 8.55,
+              "avgElems": 6
+            },
+            "p4100_end": {
+              "count": 18,
+              "ms": 4,
+              "avgElems": 34
+            }
+          },
+          "layoutMs": 10.91,
+          "layoutCount": 24,
+          "layoutInsideRafCount": 1,
+          "paintMs": 112.26,
+          "paintCount": 1041,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 250,
+          "rafCallbackDurationMedianMs": 0.15,
+          "rafCallbackDurationP95Ms": 0.23,
+          "rafCallbackDurationMaxMs": 2.699,
+          "frameIntervals": {
+            "frameCount": 249,
+            "medianMs": 17.73,
+            "meanMs": 17.72,
+            "p95Ms": 18.27,
+            "p99Ms": 18.71,
+            "maxMs": 18.73,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "counters": {
+          "offsetWidthReads": 0,
+          "offsetHeightReads": 0,
+          "geometryReads": 0,
+          "styleWrites": 0,
+          "datasetWrites": 0,
+          "frames": 0
+        },
+        "longTasksDuringFlow": []
+      },
+      "f03": {
+        "s05FrameIntervals": {
+          "frameCount": 226,
+          "medianMs": 17.65,
+          "meanMs": 17.69,
+          "p95Ms": 18.34,
+          "p99Ms": 18.62,
+          "maxMs": 18.68,
+          "gt20msCount": 0,
+          "gt33msCount": 0,
+          "gt50msCount": 0
+        },
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 108.32,
+          "recalcStyleDurationMs": 4.17,
+          "layoutDurationMs": 2.1,
+          "taskDurationMs": 200.83,
           "recalcStyleCount": 65,
           "layoutCount": 12
         },
         "canvasTrace": {
-          "windowDurationMs": 4007.83,
-          "scriptingMs": 158.63,
-          "recalcStyleMs": 4.75,
+          "windowDurationMs": 4009.4,
+          "scriptingMs": 117.27,
+          "recalcStyleMs": 4.17,
           "recalcStyleCount": 65,
           "styleInsideRafCount": 65,
           "stylePhaseBreakdown": {
             "p0_2200": {
               "count": 40,
-              "ms": 2.72,
+              "ms": 2.5,
               "avgElems": 1
             },
             "p2200_2700": {
@@ -670,7 +1174,7 @@
             },
             "p2700_4100": {
               "count": 25,
-              "ms": 2.03,
+              "ms": 1.67,
               "avgElems": 1
             },
             "p4100_end": {
@@ -679,24 +1183,534 @@
               "avgElems": 0
             }
           },
-          "layoutMs": 2.41,
+          "layoutMs": 1.98,
           "layoutCount": 12,
           "layoutInsideRafCount": 12,
-          "paintMs": 17.06,
-          "paintCount": 486,
+          "paintMs": 15.04,
+          "paintCount": 483,
           "longTaskCount": 0,
           "longTasksMs": [],
           "rafCallbackCount": 227,
-          "rafCallbackDurationMedianMs": 0.64,
-          "rafCallbackDurationP95Ms": 1.03,
-          "rafCallbackDurationMaxMs": 1.36,
+          "rafCallbackDurationMedianMs": 0.48,
+          "rafCallbackDurationP95Ms": 0.73,
+          "rafCallbackDurationMaxMs": 1.428,
           "frameIntervals": {
             "frameCount": 226,
-            "medianMs": 17.59,
-            "meanMs": 17.67,
-            "p95Ms": 18.44,
-            "p99Ms": 18.66,
-            "maxMs": 18.83,
+            "medianMs": 17.65,
+            "meanMs": 17.69,
+            "p95Ms": 18.34,
+            "p99Ms": 18.62,
+            "maxMs": 18.68,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "counters": {
+          "getBoundingClientRect": 0,
+          "devicePixelRatioReads": 0,
+          "canvasDimReads": 0,
+          "canvasDimWrites": 0,
+          "frames": 0
+        }
+      }
+    },
+    {
+      "iteration": 5,
+      "warmup": false,
+      "checkpoints": {
+        "authoritativeGenReadyMs": 2282.4,
+        "s05ExitStartMs": 14259.4,
+        "navigationMs": 14484.3,
+        "snapshotReqStartMs": 14494.2,
+        "snapshotReqEndMs": 14532.2,
+        "destinationContentVisibleMs": 14560.4,
+        "s06ChromeStartMs": 14560.4,
+        "s06SceneStartMs": 14788.8,
+        "reviewChromeReadyMs": 14789.5,
+        "sourcePaperReadableMs": 17347.3,
+        "mirrorPaperReadableMs": 18887.1,
+        "reviewActionReadyMs": 18888.1,
+        "sceneCompleteMs": 19191.4
+      },
+      "f01": {
+        "s05ExitDurationMs": 224.9,
+        "snapshotReqOffsetFromExitStartMs": 234.8,
+        "snapshotReqOffsetFromNavMs": 9.9,
+        "snapshotDurationMs": 38,
+        "reviewSnapshotWaitAfterNavMs": 47.9,
+        "navToContentVisibleMs": 76.1,
+        "navToChromeReadyMs": 305.2,
+        "navToSourceReadableMs": 2863,
+        "navToMirrorReadableMs": 4402.8,
+        "navToActionReadyMs": 4403.8,
+        "navToSceneCompleteMs": 4707.1,
+        "snapshotRequestsStarted": 1,
+        "snapshotRequestsCompleted": 1,
+        "snapshotRequestsAborted": 0,
+        "unexpectedHttpErrors": 0,
+        "handoff": {
+          "started": 0,
+          "completed": 0,
+          "cancelled": 0,
+          "consumed": 0,
+          "expiredOrRejected": 0,
+          "fallbackFetch": 0
+        }
+      },
+      "f02": {
+        "s06FrameIntervals": {
+          "frameCount": 248,
+          "medianMs": 17.64,
+          "meanMs": 17.7,
+          "p95Ms": 18.3,
+          "p99Ms": 18.61,
+          "maxMs": 19.04,
+          "gt20msCount": 0,
+          "gt33msCount": 0,
+          "gt50msCount": 0
+        },
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 272.13,
+          "recalcStyleDurationMs": 89.27,
+          "layoutDurationMs": 18.4,
+          "taskDurationMs": 744.37,
+          "recalcStyleCount": 322,
+          "layoutCount": 49
+        },
+        "sceneTrace": {
+          "windowDurationMs": 4402.56,
+          "scriptingMs": 74.19,
+          "recalcStyleMs": 70.92,
+          "recalcStyleCount": 233,
+          "styleInsideRafCount": 0,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 126,
+              "ms": 57.69,
+              "avgElems": 57
+            },
+            "p2200_2700": {
+              "count": 23,
+              "ms": 2.71,
+              "avgElems": 24
+            },
+            "p2700_4100": {
+              "count": 82,
+              "ms": 9.45,
+              "avgElems": 7
+            },
+            "p4100_end": {
+              "count": 2,
+              "ms": 1.07,
+              "avgElems": 106
+            }
+          },
+          "layoutMs": 6.75,
+          "layoutCount": 20,
+          "layoutInsideRafCount": 0,
+          "paintMs": 102.89,
+          "paintCount": 1019,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 249,
+          "rafCallbackDurationMedianMs": 0.14,
+          "rafCallbackDurationP95Ms": 0.22,
+          "rafCallbackDurationMaxMs": 0.495,
+          "frameIntervals": {
+            "frameCount": 248,
+            "medianMs": 17.64,
+            "meanMs": 17.7,
+            "p95Ms": 18.3,
+            "p99Ms": 18.61,
+            "maxMs": 19.04,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "arrivalTrace": {
+          "windowDurationMs": 4630.96,
+          "scriptingMs": 85.59,
+          "recalcStyleMs": 78.77,
+          "recalcStyleCount": 247,
+          "styleInsideRafCount": 1,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 127,
+              "ms": 59.93,
+              "avgElems": 61
+            },
+            "p2200_2700": {
+              "count": 29,
+              "ms": 6.91,
+              "avgElems": 27
+            },
+            "p2700_4100": {
+              "count": 73,
+              "ms": 7.97,
+              "avgElems": 6
+            },
+            "p4100_end": {
+              "count": 18,
+              "ms": 3.96,
+              "avgElems": 34
+            }
+          },
+          "layoutMs": 10.95,
+          "layoutCount": 24,
+          "layoutInsideRafCount": 1,
+          "paintMs": 106.99,
+          "paintCount": 1045,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 250,
+          "rafCallbackDurationMedianMs": 0.14,
+          "rafCallbackDurationP95Ms": 0.22,
+          "rafCallbackDurationMaxMs": 3.263,
+          "frameIntervals": {
+            "frameCount": 249,
+            "medianMs": 17.63,
+            "meanMs": 17.69,
+            "p95Ms": 18.3,
+            "p99Ms": 18.61,
+            "maxMs": 19.04,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "counters": {
+          "offsetWidthReads": 0,
+          "offsetHeightReads": 0,
+          "geometryReads": 0,
+          "styleWrites": 0,
+          "datasetWrites": 0,
+          "frames": 0
+        },
+        "longTasksDuringFlow": []
+      },
+      "f03": {
+        "s05FrameIntervals": {
+          "frameCount": 226,
+          "medianMs": 17.56,
+          "meanMs": 17.62,
+          "p95Ms": 18.17,
+          "p99Ms": 18.4,
+          "maxMs": 18.8,
+          "gt20msCount": 0,
+          "gt33msCount": 0,
+          "gt50msCount": 0
+        },
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 112.9,
+          "recalcStyleDurationMs": 4.01,
+          "layoutDurationMs": 2.03,
+          "taskDurationMs": 205.15,
+          "recalcStyleCount": 64,
+          "layoutCount": 12
+        },
+        "canvasTrace": {
+          "windowDurationMs": 4008.55,
+          "scriptingMs": 121.84,
+          "recalcStyleMs": 4.03,
+          "recalcStyleCount": 64,
+          "styleInsideRafCount": 64,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 40,
+              "ms": 2.54,
+              "avgElems": 1
+            },
+            "p2200_2700": {
+              "count": 0,
+              "ms": 0,
+              "avgElems": 0
+            },
+            "p2700_4100": {
+              "count": 24,
+              "ms": 1.49,
+              "avgElems": 1
+            },
+            "p4100_end": {
+              "count": 0,
+              "ms": 0,
+              "avgElems": 0
+            }
+          },
+          "layoutMs": 1.92,
+          "layoutCount": 12,
+          "layoutInsideRafCount": 12,
+          "paintMs": 15.37,
+          "paintCount": 481,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 227,
+          "rafCallbackDurationMedianMs": 0.49,
+          "rafCallbackDurationP95Ms": 0.76,
+          "rafCallbackDurationMaxMs": 1,
+          "frameIntervals": {
+            "frameCount": 226,
+            "medianMs": 17.56,
+            "meanMs": 17.62,
+            "p95Ms": 18.17,
+            "p99Ms": 18.4,
+            "maxMs": 18.8,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "counters": {
+          "getBoundingClientRect": 0,
+          "devicePixelRatioReads": 0,
+          "canvasDimReads": 0,
+          "canvasDimWrites": 0,
+          "frames": 0
+        }
+      }
+    },
+    {
+      "iteration": 6,
+      "warmup": false,
+      "checkpoints": {
+        "authoritativeGenReadyMs": 2287.2,
+        "s05ExitStartMs": 14266.8,
+        "navigationMs": 14488.2,
+        "snapshotReqStartMs": 14500.2,
+        "snapshotReqEndMs": 14531.4,
+        "destinationContentVisibleMs": 14558.3,
+        "s06ChromeStartMs": 14558.3,
+        "s06SceneStartMs": 14783.2,
+        "reviewChromeReadyMs": 14783.7,
+        "sourcePaperReadableMs": 17346.1,
+        "mirrorPaperReadableMs": 18883.3,
+        "reviewActionReadyMs": 18884,
+        "sceneCompleteMs": 19187.8
+      },
+      "f01": {
+        "s05ExitDurationMs": 221.4,
+        "snapshotReqOffsetFromExitStartMs": 233.4,
+        "snapshotReqOffsetFromNavMs": 12,
+        "snapshotDurationMs": 31.2,
+        "reviewSnapshotWaitAfterNavMs": 43.2,
+        "navToContentVisibleMs": 70.1,
+        "navToChromeReadyMs": 295.5,
+        "navToSourceReadableMs": 2857.9,
+        "navToMirrorReadableMs": 4395.1,
+        "navToActionReadyMs": 4395.8,
+        "navToSceneCompleteMs": 4699.6,
+        "snapshotRequestsStarted": 1,
+        "snapshotRequestsCompleted": 1,
+        "snapshotRequestsAborted": 0,
+        "unexpectedHttpErrors": 0,
+        "handoff": {
+          "started": 0,
+          "completed": 0,
+          "cancelled": 0,
+          "consumed": 0,
+          "expiredOrRejected": 0,
+          "fallbackFetch": 0
+        }
+      },
+      "f02": {
+        "s06FrameIntervals": {
+          "frameCount": 248,
+          "medianMs": 17.69,
+          "meanMs": 17.69,
+          "p95Ms": 18.21,
+          "p99Ms": 18.59,
+          "maxMs": 18.65,
+          "gt20msCount": 0,
+          "gt33msCount": 0,
+          "gt50msCount": 0
+        },
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 275.42,
+          "recalcStyleDurationMs": 87.72,
+          "layoutDurationMs": 18.01,
+          "taskDurationMs": 747.35,
+          "recalcStyleCount": 323,
+          "layoutCount": 49
+        },
+        "sceneTrace": {
+          "windowDurationMs": 4404.65,
+          "scriptingMs": 74.19,
+          "recalcStyleMs": 69.94,
+          "recalcStyleCount": 233,
+          "styleInsideRafCount": 0,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 126,
+              "ms": 56.68,
+              "avgElems": 57
+            },
+            "p2200_2700": {
+              "count": 23,
+              "ms": 2.52,
+              "avgElems": 24
+            },
+            "p2700_4100": {
+              "count": 80,
+              "ms": 9.54,
+              "avgElems": 7
+            },
+            "p4100_end": {
+              "count": 4,
+              "ms": 1.21,
+              "avgElems": 54
+            }
+          },
+          "layoutMs": 6.61,
+          "layoutCount": 20,
+          "layoutInsideRafCount": 0,
+          "paintMs": 105.04,
+          "paintCount": 1020,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 249,
+          "rafCallbackDurationMedianMs": 0.14,
+          "rafCallbackDurationP95Ms": 0.21,
+          "rafCallbackDurationMaxMs": 0.519,
+          "frameIntervals": {
+            "frameCount": 248,
+            "medianMs": 17.69,
+            "meanMs": 17.69,
+            "p95Ms": 18.21,
+            "p99Ms": 18.59,
+            "maxMs": 18.65,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "arrivalTrace": {
+          "windowDurationMs": 4629.57,
+          "scriptingMs": 82.31,
+          "recalcStyleMs": 76.71,
+          "recalcStyleCount": 248,
+          "styleInsideRafCount": 1,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 128,
+              "ms": 57.95,
+              "avgElems": 60
+            },
+            "p2200_2700": {
+              "count": 29,
+              "ms": 6.61,
+              "avgElems": 27
+            },
+            "p2700_4100": {
+              "count": 73,
+              "ms": 8.47,
+              "avgElems": 6
+            },
+            "p4100_end": {
+              "count": 18,
+              "ms": 3.68,
+              "avgElems": 34
+            }
+          },
+          "layoutMs": 10.54,
+          "layoutCount": 24,
+          "layoutInsideRafCount": 1,
+          "paintMs": 108.95,
+          "paintCount": 1048,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 250,
+          "rafCallbackDurationMedianMs": 0.14,
+          "rafCallbackDurationP95Ms": 0.21,
+          "rafCallbackDurationMaxMs": 2.505,
+          "frameIntervals": {
+            "frameCount": 249,
+            "medianMs": 17.69,
+            "meanMs": 17.69,
+            "p95Ms": 18.21,
+            "p99Ms": 18.59,
+            "maxMs": 18.65,
+            "gt20msCount": 0,
+            "gt33msCount": 0,
+            "gt50msCount": 0
+          }
+        },
+        "counters": {
+          "offsetWidthReads": 0,
+          "offsetHeightReads": 0,
+          "geometryReads": 0,
+          "styleWrites": 0,
+          "datasetWrites": 0,
+          "frames": 0
+        },
+        "longTasksDuringFlow": []
+      },
+      "f03": {
+        "s05FrameIntervals": {
+          "frameCount": 226,
+          "medianMs": 17.72,
+          "meanMs": 17.72,
+          "p95Ms": 18.27,
+          "p99Ms": 18.56,
+          "maxMs": 18.8,
+          "gt20msCount": 0,
+          "gt33msCount": 0,
+          "gt50msCount": 0
+        },
+        "blinkMetricsDelta": {
+          "scriptDurationMs": 104.46,
+          "recalcStyleDurationMs": 3.92,
+          "layoutDurationMs": 1.97,
+          "taskDurationMs": 201.31,
+          "recalcStyleCount": 65,
+          "layoutCount": 12
+        },
+        "canvasTrace": {
+          "windowDurationMs": 4015.32,
+          "scriptingMs": 115.36,
+          "recalcStyleMs": 3.94,
+          "recalcStyleCount": 65,
+          "styleInsideRafCount": 65,
+          "stylePhaseBreakdown": {
+            "p0_2200": {
+              "count": 40,
+              "ms": 2.45,
+              "avgElems": 1
+            },
+            "p2200_2700": {
+              "count": 0,
+              "ms": 0,
+              "avgElems": 0
+            },
+            "p2700_4100": {
+              "count": 25,
+              "ms": 1.49,
+              "avgElems": 1
+            },
+            "p4100_end": {
+              "count": 0,
+              "ms": 0,
+              "avgElems": 0
+            }
+          },
+          "layoutMs": 1.87,
+          "layoutCount": 12,
+          "layoutInsideRafCount": 12,
+          "paintMs": 14.95,
+          "paintCount": 484,
+          "longTaskCount": 0,
+          "longTasksMs": [],
+          "rafCallbackCount": 227,
+          "rafCallbackDurationMedianMs": 0.47,
+          "rafCallbackDurationP95Ms": 0.66,
+          "rafCallbackDurationMaxMs": 0.997,
+          "frameIntervals": {
+            "frameCount": 226,
+            "medianMs": 17.72,
+            "meanMs": 17.72,
+            "p95Ms": 18.27,
+            "p99Ms": 18.56,
+            "maxMs": 18.8,
             "gt20msCount": 0,
             "gt33msCount": 0,
             "gt50msCount": 0
