@@ -23,10 +23,10 @@ export default function GradingIndexPage({ bankEnabled }) {
 
 function OmrReticleGraphic({ count, loading }) {
   return (
-    <div className="relative flex items-center gap-4 rounded-[26px] border border-[#e6ad5c]/30 bg-[#2a1c12]/70 px-5 py-4 shadow-[0_12px_28px_rgba(0,0,0,0.22)]">
+    <div className="relative flex items-center gap-4 rounded-[26px] border border-[#8c5828]/25 bg-[#fbf7ee] px-5 py-4 shadow-[0_12px_28px_rgba(61,41,26,0.12)]">
       <svg viewBox="0 0 88 88" className="h-16 w-16 shrink-0" aria-hidden="true">
-        <circle cx="44" cy="44" r="40" stroke="#e6ad5c" strokeOpacity="0.28" strokeWidth="1.2" strokeDasharray="4 4" fill="none" />
-        <circle cx="44" cy="44" r="29" stroke="#e6ad5c" strokeOpacity="0.55" strokeWidth="1.5" fill="#3d291a" />
+        <circle cx="44" cy="44" r="40" stroke="#8c5828" strokeOpacity="0.32" strokeWidth="1.2" strokeDasharray="4 4" fill="none" />
+        <circle cx="44" cy="44" r="29" stroke="#c8832b" strokeOpacity="0.65" strokeWidth="1.5" fill="#efe8d9" />
         {/* 4x3 OMR optical bubble grid inside reticle */}
         {[29, 39, 49, 59].map((cy, rIdx) =>
           [32, 44, 56].map((cx, cIdx) => {
@@ -37,8 +37,8 @@ function OmrReticleGraphic({ count, loading }) {
                 cx={cx}
                 cy={cy}
                 r="3.2"
-                fill={filled ? '#e6ad5c' : 'none'}
-                stroke={filled ? '#e6ad5c' : '#fbf7ee'}
+                fill={filled ? '#c8832b' : 'none'}
+                stroke={filled ? '#c8832b' : '#8c5828'}
                 strokeOpacity={filled ? 1 : 0.45}
                 strokeWidth="1.2"
               />
@@ -47,7 +47,7 @@ function OmrReticleGraphic({ count, loading }) {
         )}
       </svg>
       <div className="min-w-0">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#e6ad5c]">Khay phiếu sẵn sàng</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9a5b13]">Khay phiếu sẵn sàng</p>
         <p className="mt-0.5 font-mono text-2xl font-extrabold tabular-nums text-[#1d1813]">
           {loading ? '—' : `${count} lượt`}
         </p>
@@ -110,7 +110,7 @@ function GradingIndex({ bankEnabled }) {
             </h1>
             <p className="mt-2.5 text-base leading-relaxed text-[#5b5145]">
               Chọn lượt đề đã phê duyệt hoặc đã xuất để tải tệp phiếu trắc nghiệm,{' '}
-              <span className="ws-serif-italic text-[#e6ad5c]">rà soát lỗi nhận dạng ô tô</span>{' '}
+              <span className="ws-serif-italic text-[#9a5b13]">rà soát lỗi nhận dạng ô tô</span>{' '}
               và xuất bảng điểm CSV.
             </p>
           </div>
