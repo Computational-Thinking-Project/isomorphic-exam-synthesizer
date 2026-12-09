@@ -1,6 +1,6 @@
 {
   "mode": "frontend-p1-visual-parity-cdp",
-  "timestampUtc": "2026-12-09T01:08:21.030Z",
+  "timestampUtc": "2026-12-09T01:36:32.644Z",
   "baselineDistDir": "C:\\Users\\ASUSVI~1\\AppData\\Local\\Temp\\ies-p1-baseline\\frontend\\dist",
   "implDistDir": "C:\\Users\\ASUS Vivobook\\Desktop\\deepseek-harness-docker\\workspace\\isomorphic-exam-synthesizer\\frontend\\dist",
   "configs": {
@@ -209,11 +209,11 @@
           "dimensionMismatch": false,
           "dimensions": "560x315",
           "totalPixels": 176400,
-          "exactMatchPct": 92.5176,
-          "withinTol2Pct": 98.1417,
-          "diffPixelsGtTol2": 3278,
+          "exactMatchPct": 96.2273,
+          "withinTol2Pct": 99.3571,
+          "diffPixelsGtTol2": 1134,
           "maxChannelDiff": 255,
-          "rmsDelta": 2.9013,
+          "rmsDelta": 1.3967,
           "domEqual": null,
           "domBaseline": null,
           "domImpl": null
@@ -243,7 +243,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "0",
             "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -806.4, 0, 0, 1)",
             "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 806.4, 0, 0, 1)",
             "paperOpacity": "0",
@@ -267,7 +267,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "0",
             "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -806.4, 0, 0, 1)",
             "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 806.4, 0, 0, 1)",
             "paperOpacity": "0",
@@ -302,7 +302,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "420",
             "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -172.8, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 172.8, 0, 0, 1)",
             "paperOpacity": "0",
@@ -326,7 +326,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "420",
             "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -172.8, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 172.8, 0, 0, 1)",
             "paperOpacity": "0",
@@ -361,7 +361,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "1250",
             "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -17.28, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 17.28, 0, 0, 1)",
             "paperOpacity": "0",
@@ -385,7 +385,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "1250",
             "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -17.28, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 17.28, 0, 0, 1)",
             "paperOpacity": "0",
@@ -420,7 +420,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2200",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "0",
@@ -444,7 +444,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2200",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "0",
@@ -479,7 +479,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2560",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -503,7 +503,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2560",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -538,7 +538,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "3400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -562,7 +562,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "3400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -589,15 +589,15 @@
           "dimensionMismatch": false,
           "dimensions": "1440x900",
           "totalPixels": 1296000,
-          "exactMatchPct": 100,
+          "exactMatchPct": 99.9998,
           "withinTol2Pct": 100,
           "diffPixelsGtTol2": 0,
-          "maxChannelDiff": 0,
-          "rmsDelta": 0,
+          "maxChannelDiff": 2,
+          "rmsDelta": 0.0016,
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "4100",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -621,7 +621,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "4100",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -648,15 +648,15 @@
           "dimensionMismatch": false,
           "dimensions": "1440x900",
           "totalPixels": 1296000,
-          "exactMatchPct": 100,
+          "exactMatchPct": 99.9998,
           "withinTol2Pct": 100,
           "diffPixelsGtTol2": 0,
-          "maxChannelDiff": 0,
-          "rmsDelta": 0,
+          "maxChannelDiff": 2,
+          "rmsDelta": 0.0016,
           "domEqual": true,
           "domBaseline": {
             "phase": "complete",
-            "sceneTime": "",
+            "sceneTime": "4400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -680,7 +680,7 @@
           },
           "domImpl": {
             "phase": "complete",
-            "sceneTime": "",
+            "sceneTime": "4400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -754,11 +754,11 @@
           "dimensionMismatch": false,
           "dimensions": "1120x630",
           "totalPixels": 705600,
-          "exactMatchPct": 99.8185,
-          "withinTol2Pct": 99.9841,
-          "diffPixelsGtTol2": 112,
-          "maxChannelDiff": 16,
-          "rmsDelta": 0.0702,
+          "exactMatchPct": 99.8759,
+          "withinTol2Pct": 99.9861,
+          "diffPixelsGtTol2": 98,
+          "maxChannelDiff": 64,
+          "rmsDelta": 0.145,
           "domEqual": null,
           "domBaseline": null,
           "domImpl": null
@@ -788,7 +788,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "0",
             "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -806.4, 0, 0, 1)",
             "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 806.4, 0, 0, 1)",
             "paperOpacity": "0",
@@ -812,7 +812,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "0",
             "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -806.4, 0, 0, 1)",
             "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 806.4, 0, 0, 1)",
             "paperOpacity": "0",
@@ -847,7 +847,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "420",
             "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -172.8, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 172.8, 0, 0, 1)",
             "paperOpacity": "0",
@@ -871,7 +871,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "420",
             "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -172.8, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 172.8, 0, 0, 1)",
             "paperOpacity": "0",
@@ -906,7 +906,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "1250",
             "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -17.28, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 17.28, 0, 0, 1)",
             "paperOpacity": "0",
@@ -930,7 +930,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "1250",
             "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -17.28, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 17.28, 0, 0, 1)",
             "paperOpacity": "0",
@@ -965,7 +965,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2200",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "0",
@@ -989,7 +989,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2200",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "0",
@@ -1024,7 +1024,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2560",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1048,7 +1048,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2560",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1083,7 +1083,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "3400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1107,7 +1107,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "3400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1142,7 +1142,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "4100",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1166,7 +1166,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "4100",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1201,7 +1201,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "complete",
-            "sceneTime": "",
+            "sceneTime": "4400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1225,7 +1225,7 @@
           },
           "domImpl": {
             "phase": "complete",
-            "sceneTime": "",
+            "sceneTime": "4400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1299,11 +1299,11 @@
           "dimensionMismatch": false,
           "dimensions": "560x315",
           "totalPixels": 176400,
-          "exactMatchPct": 94.4331,
-          "withinTol2Pct": 98.6769,
-          "diffPixelsGtTol2": 2334,
+          "exactMatchPct": 95.2466,
+          "withinTol2Pct": 98.9892,
+          "diffPixelsGtTol2": 1783,
           "maxChannelDiff": 255,
-          "rmsDelta": 2.1886,
+          "rmsDelta": 1.4066,
           "domEqual": null,
           "domBaseline": null,
           "domImpl": null
@@ -1333,7 +1333,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "0",
             "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -573.44, 0, 0, 1)",
             "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 573.44, 0, 0, 1)",
             "paperOpacity": "0",
@@ -1357,7 +1357,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "0",
             "paperTransform": "matrix3d(-0.309017, 0, -0.951057, 0, 0, 1, 0, 0, 0.951057, 0, -0.309017, 0, -573.44, 0, 0, 1)",
             "mirrorTransform": "matrix3d(-0.207912, 0, 0.978148, 0, 0, 1, 0, 0, -0.978148, 0, -0.207912, 0, 573.44, 0, 0, 1)",
             "paperOpacity": "0",
@@ -1392,7 +1392,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "420",
             "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -122.88, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 122.88, 0, 0, 1)",
             "paperOpacity": "0",
@@ -1416,7 +1416,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "420",
             "paperTransform": "matrix3d(-0.0348995, 0, -0.999391, 0, 0, 1, 0, 0, 0.999391, 0, -0.0348995, 0, -122.88, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.374607, 0, 0.927184, 0, 0, 1, 0, 0, -0.927184, 0, 0.374607, 0, 122.88, 0, 0, 1)",
             "paperOpacity": "0",
@@ -1451,7 +1451,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "1250",
             "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -12.288, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 12.288, 0, 0, 1)",
             "paperOpacity": "0",
@@ -1475,7 +1475,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "1250",
             "paperTransform": "matrix3d(0.927184, 0, -0.374607, 0, 0, 1, 0, 0, 0.374607, 0, 0.927184, 0, -12.288, 0, 0, 1)",
             "mirrorTransform": "matrix3d(0.961262, 0, 0.275637, 0, 0, 1, 0, 0, -0.275637, 0, 0.961262, 0, 12.288, 0, 0, 1)",
             "paperOpacity": "0",
@@ -1510,7 +1510,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2200",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "0",
@@ -1534,7 +1534,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2200",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "0",
@@ -1569,7 +1569,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2560",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1593,7 +1593,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "2560",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1628,7 +1628,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "3400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1652,7 +1652,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "3400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1687,7 +1687,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "4100",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1711,7 +1711,7 @@
           },
           "domImpl": {
             "phase": "scene",
-            "sceneTime": "",
+            "sceneTime": "4100",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1746,7 +1746,7 @@
           "domEqual": true,
           "domBaseline": {
             "phase": "complete",
-            "sceneTime": "",
+            "sceneTime": "4400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",
@@ -1770,7 +1770,7 @@
           },
           "domImpl": {
             "phase": "complete",
-            "sceneTime": "",
+            "sceneTime": "4400",
             "paperTransform": "none",
             "mirrorTransform": "none",
             "paperOpacity": "1",

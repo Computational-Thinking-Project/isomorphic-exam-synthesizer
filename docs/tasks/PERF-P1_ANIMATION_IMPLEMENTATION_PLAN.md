@@ -4,7 +4,7 @@
 - **PR:** #153 (`perf/resolve-p0-bottlenecks` → `dev` @ `8803d199`)
 - **P0 Baseline HEAD Preserved:** `fc7a8d8b` (`docs(perf): record P0 benchmark results and validation`)
 - **P1 Baseline Commit:** `10b6293d` (`test(perf): capture targeted P1 animation baseline`)
-- **P1 Implementation Commits:** `0f64081f` (C03), `e377d690` (C05)
+- **P1 Implementation Commits:** `0f64081f` (C03), `e377d690` (C05), `36cda219` (C06) + follow-up P1 review hardening commit on `perf/resolve-p0-bottlenecks`
 
 ---
 
@@ -29,13 +29,13 @@
 
 ### Previous Profiling Timeout Root Causes
 1. Sandbox network/socket isolation blocked CDP loopback connections (`connect EACCES 127.0.0.1`), causing browser/WebSocket hangs until host execution bypassed sandbox loopback limits cleanly.
-2. `scripts/perf/measure_frontend_waterfall.mjs` lacked Stage 2 config/generation SSE & Stage 3 review-snapshot mock fixtures (`SESSION_IDS.p1Stage2`), per-CDP-command timeouts (5s), `AbortController`-backed polling bounds across the ~17s S05→S06 flow, real CDP pointer/keyboard input dispatch (`Input.dispatchMouseEvent` / `Input.dispatchKeyEvent`), and deterministic cleanup (`server.closeAllConnections()`, spawned-PID teardown via `taskkill /PID /T /F`).
+2. `scripts/perf/measure_frontend_waterfall.mjs` lacked Stage 2 config/generation SSE & Stage 3 review-snapshot mock fixtures (`SESSION_IDS.p1Stage2`), per-CDP-command timeouts (5s), `AbortController`-backed polling/wait bounds across the ~17s S05→S06 flow, idempotent browser/profile teardown on `init()` failures, real CDP pointer/keyboard input dispatch (`Input.dispatchMouseEvent` / `Input.dispatchKeyEvent`), and deterministic cleanup (`server.closeAllConnections()`, spawned-PID teardown via `taskkill /PID /T /F`).
 
 ### Runtime Baseline Summary (`10b6293d`, Edge `158.0.4370.61`, `frontend/dist`)
 
 | Finding | Scope | Gate Decision | Measured Evidence (`1440x900@1x`, `n=5` warmup=1 unless noted) |
 |---|---|---|---|
-| **P1-F01 (C02)** | S05 → S06 Review snapshot handoff | **REJECTED (Freshness Hard Gate + Negligible Gain)** | Post-nav snapshot wait median `48.4 ms` at `25 ms` API delay (`50.8 ms` reduced-motion where exit is `2.9 ms`; `174.0 ms` at `150 ms` API delay). `navToChromeReadyMs` = `297.8 ms` (chrome `200 ms` dominates), `navToActionReadyMs` = `4409.1 ms` (S06 mirror reveal dominates). Fails Section 6.7 Freshness Hard Gate (see §3). |
+| **P1-F01 (C02)** | S05 → S06 Review snapshot handoff | **REJECTED (Freshness Hard Gate + Narrow Practical Overlap)** | Post-nav snapshot wait median `48.4 ms` at `25 ms` API delay (`50.8 ms` reduced-motion where exit is `2.9 ms`; `174.0 ms` at `150 ms` API delay). While snapshot readiness gates `useReviewArrival` (`navToChromeReadyMs`: `297.8 → 439.35 ms`, `navToActionReadyMs`: `4409.1 → 4543.6 ms` at `150 ms` vs `25 ms`), the normal-motion pre-nav exit window is capped at `220 ms` (`~48 ms` overlap at `25 ms` delay, `~1.1%` of `4409 ms`), `0 ms` under reduced-motion, and fails the Section 6.7 Freshness Hard Gate (see §3). |
 | **P1-F02 (C03)** | S06 DOM read/write & style overhead | **CONFIRMED & IMPLEMENTED (`0f64081f`)** | `sceneRecalcStyleMs` median `219.66 ms` (`234` recalcs, `22` inside rAF; `355.96 ms` at DPR=2; `293.66 ms` keyboard); `blinkRecalcStyleDurationMs` `237.67 ms`; `sceneLayoutInsideRafCount: 1`; diagnostics: `508` geometry reads (`253` `offsetWidth` + `253` `offsetHeight` after writing `paper.style.opacity`) and `1646` style writes over `4.4 s`. |
 | **P1-F03 (C04)** | S05 Canvas geometry/DPR reads | **NOT_WORTH_FIXING (DROPPED)** | Over `4006.56 ms` (`227` frames), despite diagnostic `227` `getBoundingClientRect` + `227` `devicePixelRatio` + `454` `canvas.width/height` reads, clean runs record `layoutInsideRafCount: 0`, `recalcStyleMs: 3.62 ms`, `layoutMs: 1.81 ms`, `rafPerFrameMedianMs: 0.48 ms` (`0.57 ms` at 4 versions, `0.61 ms` at DPR=2), and `frameIntervalsGt20msTotal: 0`. Caching introduces resize/DPR staleness risk for negligible gain. |
 | **P1-F04** | Presentation/reveal timing constants | **INTENTIONAL (Out of scope)** | Not modified. |
@@ -52,8 +52,8 @@
    - `docs/api/review-snapshot.md` and `backend/app/api/routes/review.py` enforce `Cache-Control: no-store` on `GET /api/sessions/{session_id}/review/snapshot` backed by `get_review_current_snapshot` (`backend/migrations/021_w4_confirmed_source_fallback.sql`, `034_review_during_lazy_generation.sql`).
    - That GET serves as the authoritative entry guard returning `409 ERR_REVIEW_STATE_CONFLICT`, `409 ERR_SHUFFLE_REQUIRED`, `423 ERR_SESSION_LOCKED`, `read_only`, and `freshness_token`.
    - Reading the snapshot inside Stage 2 (`[T_exit_start, T_nav]`) cannot guarantee freshness at destination consume across concurrent tabs/clients (e.g., review mutation, lock, or retry transition occurring in the overlap window). Section 6.7 prohibits adding revalidation GETs, revision protocols, or backend modifications.
-2. **Marginal Practical Overlap:**
-   - Even if freshness were not violated, reduced-motion overlap is `0 ms` (`2.9 ms` median exit) and normal-motion overlap (`220 ms` exit) overlaps at most `~48 ms` at normal latency without reducing `navToActionReadyMs` (`~4409 ms` S06 scene floor).
+2. **Narrow Practical Overlap Under Timing Constraints:**
+   - Even if freshness were not violated, reduced-motion exit takes `2.9 ms` (`0 ms` overlap window) and normal-motion exit caps pre-navigation overlap at `220 ms` (`~48 ms` overlap at `25 ms` API delay, i.e., `~1.1%` of the `~4409 ms` action-ready baseline; at `150 ms` delay `baseline-clean-150ms.json` shows post-nav snapshot wait adds `+134.5 ms` to `navToActionReadyMs` because `useReviewArrival` awaits `ready`). Under Section 6.7, stale-data/entry-guard risks outweigh a capped `<= 220 ms` overlap.
 3. **Decision:** Entire C02 excluded; no prefetch code or duplicate-fetch risk introduced.
 
 ### 3.2 C03 (`P1-F02`: S06 Arrival DOM Overhead) — Implemented (`0f64081f`)
@@ -65,8 +65,8 @@
 2. **Scoped Implementation:**
    - `frontend/src/features/stage3-review/arrival/reviewArrivalAnimation.js`: `update(time)` invokes `const geometry = reveal.readGeometry?.()` *before* `reveal.update(time, geometry)` and `rotation.update(time)`.
    - `frontend/src/features/stage3-review/arrival/reviewArrivalReveal.js`: exposes `readGeometry()` (preserving `596x534` fallback), falls back safely if `geometry` is omitted (still reading before style writes), memoizes `sweepPaint` inputs `(p.mirror, width, height)` and last-written style values + `root.dataset.reviewSceneTime` without skipping necessary dataset updates.
-   - `frontend/src/features/stage3-review/arrival/reviewArrivalRotation.js`: directs `--review-glint-x` to the leaf `.stage3-mirror-specular` element (falling back to `poses[1]` when absent in mock unit tests), tracks `clearedAfterHandoff` so `clearTransient()` executes once on crossing `REVIEW_SCENE.handoff` (and cleans `glintTarget` if distinct), and caches per-property string values before DOM style assignment.
-   - Added targeted unit & integration regression tests in `reviewArrivalReveal.test.js`, `reviewArrivalRotation.test.js`, and `useReviewArrival.test.js`.
+   - `frontend/src/features/stage3-review/arrival/reviewArrivalRotation.js`: directs `--review-glint-x` to the leaf `.stage3-mirror-specular` element inside `poses[1]` (with root/mirror fallback when absent in mock unit tests), tracks `clearedAfterHandoff` so `clearTransient()` executes once on crossing `REVIEW_SCENE.handoff` (and cleans `glintTarget` if distinct), and caches per-property string values before DOM style assignment.
+   - Added targeted unit & integration regression tests in `reviewArrivalReveal.test.js`, `reviewArrivalRotation.test.js`, and `useReviewArrival.test.js` (covering read-before-write order, mid-sweep mirror dimension changes, StrictMode remount, mid-scene route `unmount()`, dynamic `reduced-motion` toggling, and mid-scene `window.resize`).
 
 ### 3.3 C04 (`P1-F03`: S05 Canvas Geometry Reads) — Dropped
 
