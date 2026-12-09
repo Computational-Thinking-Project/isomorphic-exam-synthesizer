@@ -1,5 +1,93 @@
 # W4-MVP-12 — Security/negative baseline và regression tích hợp
 
+## Applicability and refresh gate — 09/12/2026
+
+- Author continuation under workflow v0.1 proposed / INPUT-20261109. Publish the
+  independently reviewed 06/12 ledger/expiry checkpoint and refresh regression
+  against integrated `dev@7351508`; do not carry historical PASS into a new head.
+- The **153 unique hosted assertions** and genuine expiry observations below
+  belong only to FE `75afdb3` / BE `168710f` and their then-observed DB/config.
+  They remain historical evidence. The expiry receipt remains overall false:
+  11 PASS plus one supplemental direct-Auth classification inconclusive.
+- Localhost now runs the merged development product `7351508`. The PR refresh
+  integrates that dev into the TASK-12 branch in an isolated checkout. A new
+  offline result on this combined source is separate from the earlier hosted
+  receipt, and is not a deployed/frozen-head/G1/G2 acceptance result.
+- No hosted migration or environment-file read is authorized by this refresh.
+  Applied hosted migration/runtime compatibility must be checked before a new
+  live increment. The owner approved UI-11 on 09/12: Chrome local 1440×900,
+  A/B authentication, read access, navigation and Review/Finalize/Export states;
+  no AI, migration/reset or write-fault injection.
+- New impact and required rechecks:
+
+  | Changed area since the historical pair | Evidence to refresh on the new candidate |
+  |---|---|
+  | Lazy generation / review during generation, migrations 033–034 | Snapshot, active-window scheduling, reservation/recovery, SSE/cursor and review-lock/provenance regressions; live partial/retry/fallback still open |
+  | EXT export identity/configuration/OMR and workspace, migrations 035–037 | Owner isolation, Bank link/round identity, configured format selection, ledger replay/recovery and download authorization; historical default-export results do not prove these new modes |
+  | Auth/session/ingestion/Review/Finalize nonblocking changes (#153) | Auth-before-transport, account/session fencing, mutation cancellation/receipt recovery and concurrent requests; no inherited live performance acceptance |
+  | New Paper Atelier UI/navigation/handoff (#151–153) | Frontend regression and separately authorized browser checks; prior screenshots do not establish parity of these screens |
+  | Unmerged #150 and #154 | Not included in this candidate. Reserve targeted policy/snapshot and source-edit revision/confirmation/ACL checks if/when those changes are integrated; do not report them covered now |
+
+- Offline runs, independent review and publication results for this refresh are
+  recorded below only after execution. No new AI generation, write-fault test,
+  multi-worker proof or whole-task acceptance is claimed by this planning gate.
+
+### Executed refresh — 09/12/2026
+
+- Offline source: combined TASK-12 + `origin/dev@7351508`, merge commit
+  `ec91fb4683c7421ae6fde98170d37dea3cdb9cc2`. This retains the four earlier
+  TASK-12 parser/validator worker-isolation files absent from dev. It is **not**
+  the exact deployed localhost candidate. Runs used copied Linux sources in
+  disposable containers, no external network and synthetic Supabase settings.
+- Backend: `python -m pytest tests/security tests/api tests/services
+  tests/generation tests/exporter tests/ai tests/test_worker_imports.py -q
+  -p no:cacheprovider` — **2548 passed, 4 skipped**, exit 0. This does not include
+  opt-in hosted/real-DB acceptance. Frontend: `npm test -- --test-concurrency=1`
+  — **1157 passed, 0 failed, 0 skipped**, exit 0.
+- Supplemental disposable PostgreSQL 17 run of
+  `tests/migrations/test_lazy_generation_window.py`: initially **4 passed,
+  1 failed, 7 skipped**. The failing HTTP/review case observed current_slots=0
+  rather than 1; a validation-process stop warning was also logged, without
+  establishing causation. Unmodified targeted comparison then passed on both
+  dev7351508 (1 PASS) and combined ec91fb4 (1 PASS). Do not erase the initial
+  failure or claim the full PostgreSQL suite passed from targeted reruns.
+  A subsequent unmodified full-file rerun on combined ec91fb4 completed
+  **5 passed, 7 skipped** (28.22s). The initial intermittent failure remains
+  unexplained; this rerun does not establish a root cause or all-migrations PASS.
+- Hosted compatibility preflight used read-only CLI catalog queries, without
+  reading `.env`: **30 directly declared function bodies** from migrations
+  033–037 matched the current source (final definition wins). Required new
+  columns were present; six selected function signatures, security-definer /
+  search_path attributes and effective role grants were inspected. The three
+  internal focus/attempt/legacy-identity tables have RLS enabled and no direct
+  SELECT/INSERT/UPDATE/DELETE grants to anon/authenticated/service_role. This is
+  a scoped compatibility observation, not proof of every migration/constraint/
+  policy. The standard Supabase migration ledger was absent; no migration was run.
+- UI-11 runtime: **dev7351508**, Chrome local A/B persistent profiles at
+  1440×900. Existing sessions were distinct; credentials/tokens were used only
+  in browser memory. Browser contexts blocked non-GET/HEAD/OPTIONS `/api/**`
+  requests. Used the existing exported TASK-12 fixture, without creating data.
+  **18 read checks passed**: A/B auth, distinct accounts, draft/completed/Bank
+  lists, stable fixture, owner/other session detail, review snapshot, receipt
+  and export status. Owner Review returned 423 on the exported fixture; this
+  does not verify an editable Review payload. Other-account targets returned 404.
+- Initial Export status returned 503 because both mandatory runtime timeouts
+  were unset. The owner explicitly selected **RPC30s / Storage120s** for local
+  testing. An ignored Compose override applied these values; no `.env` was
+  read/edited and no DB setting changed. After backend healthy, owner Export
+  status returned 200 and other-account status 404. The override is local only.
+- A navigation probe reached Bank, Review, Finalize and Export, with main
+  content and no login redirect; Finalize displayed the saved receipt. No
+  write request was attempted. This is functional navigation evidence on A,
+  **not** screenshot/layout acceptance or A/B navigation equivalence.
+- Local ignored receipts/logs: `scratch/task12-refresh-20261209/` (backend and
+  frontend logs/exit files, compat/catalog/table-ACL JSON, UI read/navigation
+  JSON and the initial/targeted PostgreSQL logs). Raw account IDs, question
+  data, tokens, signed URLs and environment files are not published.
+- Remaining gates: investigate PostgreSQL intermittency; partial/retry/fallback
+  and storage-fault/multi-worker coverage; same-candidate Golden/G1/G2 and group
+  freeze. Keep PR73 Draft. No new generation or complete TASK-12 acceptance.
+
 ## Current continuation gate — 04/12/2026 (after Q05 cutover)
 
 - The partial UI-08 receipt below belongs only to historical candidate `2190c0e`
@@ -27,12 +115,108 @@
   counters do not mean zero Blueprint calls; its source preparation had a maximum
   three-request Blueprint budget, with actual provider count unmeasured. Neither
   the original TASK-12 ten-run ceiling nor UI-10's three-round limit is reset here.
-- The bounded new-baseline main flow below is now executed. Legitimately signed
-  expired JWT, partial/retry-generation and producer fallback, ambiguous export/
-  Storage recovery, direct ledger writes/privileged mutation RPCs, URL expiry and
-  multi-worker coverage remain NOT RUN live. Bounded Storage mutation and direct
+- The bounded main flow and genuine JWT/signed-URL expiry checks below are now
+  executed, with a supplemental Auth classifier limitation recorded. Producer
+  partial/retry/fallback, ambiguous export/Storage recovery and multi-worker
+  coverage remain NOT RUN live. Bounded Storage mutation and direct
   read-ACL observations are recorded below. Keep #73 Draft; these increments do
   not close the full matrix.
+
+### Genuine JWT / signed-URL expiry: executed — 06/12/2026
+
+- Hùng authorized real expiry on the same FE `75afdb3` / BE `168710f`.
+  No AI, environment-file read, migration, purge or Storage write; unrelated
+  teammate DB writes were allowed. Only the selected synthetic owner/session/
+  export object needed to remain unchanged. Tokens/URLs stayed in RAM.
+- The initial attempt stopped at `TIMER_OVERDUE_OR_CLOCK_CHANGED` before either
+  after-expiry check; its four prechecks do not prove expiry. Its exact receipt
+  and checksum remain separately preserved. Cause beyond the timing guard is
+  unconfirmed. The authorized fresh attempt passed all four setup controls.
+- Original genuine JWT: backend and Supabase Auth both returned 200 before expiry.
+  At **06/12 07:28:27 Asia/Saigon**, **91 seconds after actual JWT exp**, the
+  unmodified old JWT returned **401 + WWW-Authenticate: Bearer** from the backend.
+  A new JWT for the same owner returned **200**. This verifies backend expiry.
+- The supplemental direct Auth request returned **403**, with the sanitized
+  classifier observation `expiryReason: token_expired`, but no recognized error
+  code. Keep that observation **inconclusive**, not expiry PASS. Offline mocks
+  reproduce a numeric `code` hiding string `error_code`; the original raw body
+  was not retained, so this is a plausible harness cause, not a confirmed actual
+  payload. Future classifier logic was corrected and **17 offline checks PASS**;
+  this does not retroactively change the live receipt.
+- Signed URL: valid before expiry, with original and nonce requests both returning
+  the expected **339,175 bytes** and SHA256. At **06/12 07:29:47**, **90 seconds
+  after actual signed-token exp**, both the exact warmed URL and an unchanged-token
+  fresh `cacheNonce` variant returned **400, InvalidJWT**, with explicit
+  `exp_claim_timestamp_failed`. Both responses were CDN DYNAMIC and private,
+  no-cache. A newly issued URL for the same object returned **200**, matching the
+  original bytes/hash. Artifact metadata and approved preview remained unchanged.
+- This proves observed link expiry on this run, not a universal CDN cutoff rule.
+  The pre-expiry nonce response was CDN HIT, so a unique query parameter alone
+  did not establish origin revalidation. No purge or delete was used to force a
+  result. Timer deadlines used actual token exp +90s and both monotonic/wall clocks.
+- Final raw receipt: **11 PASS, 1 supplemental Auth check inconclusive/false**;
+  harness exit status **1**, overall `pass: false`, with both phases completed
+  and no phase exception. Keep that result unchanged. No all-green run or full
+  TASK-12 acceptance is claimed, and repeated positive controls are not added to
+  the existing **153 unique** assertion total.
+- Raw ignored evidence: `.artifacts/task12-expiry-20261206/`, including the
+  executed script/classifier copies and receipt checksum. Independent GPT-6.1
+  Sol High verified the final receipt, script provenance, preserved overall false
+  result and future classifier tests. Author/reviewer agree the two main expiry
+  behaviors are verified with the supplemental limitation above; producer
+  partial/retry/fallback, ambiguous live export/Storage recovery and multi-worker
+  coverage remain untested live. **Keep #73 Draft**.
+
+### Hosted ledger write/RPC ACL and recovery gate — 06/12/2026
+
+- Same pinned FE `75afdb3` / BE `168710f`; no runtime replacement, AI call,
+  source migration or environment-file read. Before testing, all **42 public/Storage
+  table checksums** matched the application-domain backup baseline. A/B were
+  independently authenticated as distinct users; the inspection role's BYPASSRLS
+  flag was checked so hidden rows could not produce false unchanged results.
+- A fresh random synthetic approved session and its ledger were the only shared
+  write targets. The deployed EXT RPC also supports legacy identity mappings;
+  this fixture used explicit `identity_kind: ext_default`, avoiding creation of
+  legacy mappings. Cleanup was not widened to delete other dependent tables.
+- Before live execution, author and independent GPT-6.1 Sol High each ran the
+  isolated PostgreSQL 17.11 rehearsal: **20 checks PASS**, including valid positive
+  executions of all five mutation actions, identity/collision/deadline guards,
+  unexpected incoming-FK rejection, exact cleanup and unchanged nonfixture data.
+  Reviewer also checked six read-retry safety scenarios. Only read-only CLI
+  queries may retry, at most three attempts; no write request is retried.
+- **24/24 new hosted HTTP/invariant assertions PASS**, with a real service-role
+  claim as positive control and valid state/token/receipt for each action:
+
+  | Principal | Direct INSERT/PATCH/DELETE (3) | RPC claim/checkpoint/complete/fail/restart (5) |
+  |---|---|---|
+  | A, owner | 403, SQLSTATE `42501` | 403, SQLSTATE `42501` |
+  | B | 403, SQLSTATE `42501` | 403, SQLSTATE `42501` |
+  | Anonymous | 401, SQLSTATE `42501` | 401, SQLSTATE `42501` |
+
+  Each denial named the expected table or function. Complete fixture session/
+  ledger JSON and all nonfixture table checksums were compared after every probe,
+  before reset; all remained unchanged. Parent-first, identity-guarded cleanup
+  removed the exact new session/ledger. Final 42-table checksums match baseline;
+  no Storage write request was sent and no backup restoration was needed.
+- Two earlier attempts remain separate failed evidence: a pre-seed cached-asset
+  preflight failure (zero writes/probes), and a 22-case partial run whose next
+  post-request CLI inspection was unconfirmed. The latter waited out its dispatch
+  window, cleaned its fixture, and was rechecked by a fresh read-only query before a new UUID
+  was used. Neither failed attempt is counted as a completed matrix. The final
+  24-case run required no read retries and left no uncertain dispatch or cleanup.
+- **153/153 cumulative unique live assertions** = prior 129 + these 24; generation
+  reservations remain **2/10**. Raw receipts stay ignored/private under
+  `.artifacts/task12-ledger-20261206/`; they contain no access tokens, API keys or
+  signed URLs. The encrypted pretest backup is private on the owner's Google Drive;
+  recovery rehearsals do not imply generic restore support for managed Supabase.
+- Independent GPT-6.1 Sol High verified the final receipt, script hashes and
+  fresh hosted read-only snapshot: fixture absent and all 42 tables match backup
+  and final receipt. Author/reviewer agree this increment is complete; this is
+  not GitHub Approve or full TASK-12 acceptance.
+  Genuine JWT/signed-URL expiry is executed with the supplemental limitation above. Producer partial/retry/fallback,
+  ambiguous live export/Storage recovery and multi-worker coverage remain NOT RUN;
+  **keep #73 Draft**.
+
 
 ### Post-cutover ledger ACL regression: isolated PostgreSQL — 05/12/2026
 
@@ -837,7 +1021,7 @@ Bảng này là nơi tổng hợp input TASK-12. Các ID dưới đây đã **Re
 
 | ID | Người cung cấp / nhận | Điều kiện đủ dùng | Hiện có / còn thiếu |
 |---|---|---|---|
-| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. Current separate receipt 129/129 assertions, bounded main flow, artifact, direct read-ACL and disposable Storage mutation checks completed above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
+| I-W412-01 | Duy + Đạt → Hùng | Frozen FE/BE, migration/runtime compatibility | Historical 2190c0e receipt retained. After Q05, Hùng chose FE75afdb3/BE168710f; exact running images verified. Current combined receipts 153/153 unique assertions, bounded main flow, artifact, direct read-ACL, disposable Storage mutation and ledger write/RPC ACL checks completed above; full TASK-12/Golden baseline not accepted. No old MVP writer restart. |
 | I-W412-02 | Đạt OPS, Duy auth/RPC → Hùng | Controlled A/B and safe fault fixtures | A/B distinct authentication independently verified; two fresh EXT drafts created and negative matrix passed. Existing scope/budget is not re-requested. Approved bounded preparation (caps 6+3, actual requests unmeasured) and one new generation are completed above; total TASK-12 generation runs 2/10. No migration/direct DB repair. |
 | I-W412-03 | Quỳnh SSE, Hùng consumer | SSE/recovery results on one agreed baseline | Historical G0 and UI-08 remain 2190c0e-only. New EXT baseline covers ticket single-use/session/cursor/epoch/expiry (10/10); new generation reconnect is observed in the main-flow checkpoint; partial/retry-generation and producer fallback remain NOT RUN. Quỳnh must align G1 with the selected EXT pair and the eventual full TASK-12 baseline. |
 | Q13 / Q20 (ID gốc W4_TASK_DETAIL) | Hùng + Duy + Đạt; người nghiệm thu theo phân công | Chốt nơi lưu, quyền xem, retention/consent và hình thức evidence sanitized | Q20 **Decided/Accepted** theo [Duy 16/11](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/74#issuecomment-6904736595): raw ở `.artifacts/<run-id>/` ignored local, commit testcase synthetic và summary sanitized; không cần shared evidence store/HTTPS để chạy Golden local. Không lưu token/link còn hạn; private bucket thật vẫn cần khi kiểm Storage. |
@@ -855,7 +1039,7 @@ checkpoint above; it does not replace the remaining tests in any whole SEC12 cas
 
 | Case ID | Action / expected HTTP và invariant | Bằng chứng local | Kết quả local / phần tích hợp |
 |---|---|---|---|
-| SEC12-01 | Các route session/user thiếu/sai Bearer: 401 + challenge, không gọi DB | `security/test_w4_negative_baseline.py::test_w4_registered_routes_fail_closed_before_database` (30 route-method × 6 input) | PASS local; BLOCKED live JWT hết hạn/sai chữ ký |
+| SEC12-01 | Các route session/user thiếu/sai Bearer: 401 + challenge, không gọi DB | `security/test_w4_negative_baseline.py::test_w4_registered_routes_fail_closed_before_database` (30 route-method × 6 input) | PASS local; hosted missing/malformed/invalid signatures previously checked; genuine original JWT now returns 401 + Bearer at exp+91s with fresh same-owner 200 control (06/12 checkpoint); supplemental direct Auth classification inconclusive |
 | SEC12-02 | Ticket SSE không tồn tại: 401, không mở stream/lookup owner | Cùng module, `test_w4_unknown_sse_ticket_cannot_reach_owner_lookup` | PASS local; BLOCKED proxy/browser |
 | SEC12-03 | User B không đọc session/content của A, không export hoặc xin link tải | `migrations/test_export_snapshot_pg.py::test_real_rls_hides_session_and_every_content_table_from_foreign_owner`; `test_private_export_pg.py::test_http_sql_owner_and_replay_boundary` | PASS SQL/RLS + HTTP/SQL; BLOCKED live identities |
 | SEC12-04 | Ownership guard từ chối: 403 khi thấy foreign row; RLS che row: 404; không lộ artifact | `api/test_ownership.py`, `api/test_review_snapshot.py` (403/404); `exporter/test_snapshot_reader.py`; SEC12-03 | PASS local; giữ status theo contract endpoint, không ép mọi endpoint 403 |
@@ -868,8 +1052,8 @@ checkpoint above; it does not replace the remaining tests in any whole SEC12 cas
 | SEC12-11 | Mất response upload/complete: giữ unknown checkpoint, reconcile; không báo rollback giả hoặc upload mù | `test_private_export_pg.py` response-loss/recovery tests; `exporter/test_private_http.py::test_lost_upload_response_requires_status_reconciliation` | PASS SQL/fake Storage; BLOCKED Storage thật |
 | SEC12-12 | Upload lỗi/Storage 404 mơ hồ: không publish ready hay rebuild sai; RPC hoàn tất lỗi rollback ledger | `test_private_export_pg.py` ambiguous404, recovery network, lifecycle rollback; `test_private_export.py` upload failure | PASS SQL/fake Storage; BLOCKED SDK/Storage deployment |
 | SEC12-13 | Thiếu config export/service key: fail closed, không mở HTTP client hay tạo privileged client | `security/test_w4_negative_baseline.py::test_w4_incomplete_export_config_never_opens_privileged_transport` (6 cấu hình: disabled, thiếu từng timeout, sai bucket, thiếu URL/key) | PASS local; thiếu service-role trên target chưa kiểm |
-| SEC12-14 | Client không gọi privileged RPC/ghi ledger/ghi đè object export được | `test_private_export_pg.py` RPC ACL/forged-role/ledger RLS + restrictive Storage mutation policy; `test_post_cutover_client_ledger_writes_and_mutation_rpcs_denied` extends SQL ACL through 032 | PASS PG policy fixture, including post-cutover real-row DML/mutation-RPC denials and unchanged snapshots; hosted ledger SELECT/read-RPC denial and known-object read isolation verified at 115/115; disposable Storage mutation checks verified at 129/129 (two authenticated DELETEs are proven no-ops, not explicit denials). Direct hosted ledger writes/privileged mutation RPCs remain NOT RUN |
-| SEC12-15 | Mỗi lần cấp link đều kiểm owner; TTL 3600, no-store; bucket private và URL hết hạn bị từ chối | Private service/HTTP tests kiểm reauthorize/TTL/header; SEC12-03 kiểm B không xin link | PARTIAL hosted issuance/known-object read verified; actual signed-URL expiry remains NOT RUN. URL đã cấp là bearer, không kiểm lại user khi mở |
+| SEC12-14 | Client không gọi privileged RPC/ghi ledger/ghi đè object export được | `test_private_export_pg.py` RPC ACL/forged-role/ledger RLS + restrictive Storage mutation policy; `test_post_cutover_client_ledger_writes_and_mutation_rpcs_denied` extends SQL ACL through 032 | PASS PG policy fixture, including post-cutover real-row DML/mutation-RPC denials and unchanged snapshots; hosted ledger SELECT/read-RPC denial and known-object read isolation verified at 115/115; disposable Storage mutation checks verified at 129/129 (two authenticated DELETEs are proven no-ops, not explicit denials). Direct hosted ledger writes and five privileged mutation RPC actions now verified: 24/24 new assertions, 153/153 cumulative; exact fixture cleanup and 42-table baseline comparison passed (06/12 checkpoint above) |
+| SEC12-15 | Mỗi lần cấp link đều kiểm owner; TTL 3600, no-store; bucket private và URL hết hạn bị từ chối | Private service/HTTP tests kiểm reauthorize/TTL/header; SEC12-03 kiểm B không xin link | PARTIAL hosted issuance/known-object read verified; actual signed-URL expiry observed at exp+90s: original/nonce400 InvalidJWT, fresh same-artifact200; not a universal CDN cutoff guarantee (06/12 checkpoint). URL đã cấp là bearer, không kiểm lại user khi mở |
 | SEC12-16 | SSE ticket single-use, owner thay đổi 403, stale/future cursor 409/resync, reconnect không leak stream | `api/test_generation_stream.py` | PASS fixture; BLOCKED proxy/browser/Supabase live |
 | SEC12-17 | Fallback/revert warning, provenance/flags và thiếu solution phải hiện đúng, không xuất đề sai | `exporter/test_private_q01.py`, `migrations/test_export_q01_pg.py`, `migrations/test_private_export_q01_pg.py`: AI thiếu solution fail closed; fallback/clone rỗng chỉ khi provenance hợp lệ; giữ mục lời giải rỗng | PASS consumer/SQL và Typst fixture; producer code/022 đã tích hợp. **PARTIAL toàn case**: chưa chứng minh toàn chuỗi producer → review → preview → export trên runtime chung |
 | SEC12-18 / RENDER12-01 | Fixture Golden gốc phải tạo đủ PDF/TeX/MD/manifest cho cả solution đầy đủ/rỗng | `security/test_golden_renderer_regression.py` (Typst thật, positive assertions và kiểm checksum/entry) | **PASS renderer/bundle local 20/11**; lỗi compiler cũ đã hết sau tích hợp82. Chưa phải Golden E2E hoặc bằng chứng glyph92 |
