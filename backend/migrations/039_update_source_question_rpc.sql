@@ -55,7 +55,8 @@ BEGIN
       IS DISTINCT FROM ROW(p_question->>'raw_content',p_question->'options',
         p_question->>'correct_key',false,warning) THEN
     UPDATE public.source_questions SET raw_content=p_question->>'raw_content',
-      options=p_question->'options', correct_key=p_question->>'correct_key',
+      options=CASE WHEN old_options IS NOT DISTINCT FROM p_question->'options'
+        THEN q.options ELSE p_question->'options' END, correct_key=p_question->>'correct_key',
       has_missing_answer=false, has_security_warning=warning, updated_at=clock_timestamp()
       WHERE id=q.id RETURNING * INTO q;
   END IF;
