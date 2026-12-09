@@ -694,3 +694,40 @@ async def test_released_slot_wakes_a_waiting_request(pool, clock):
     assert order == [1] and clock.now == start
     assert gateway._credentials[0].day_count == 1
     await gateway.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status,code,retryable", [
+    (400, "API_REQUEST", False), (404, "API_REQUEST", False),
+    (500, "API_REQUEST", True), (503, "API_REQUEST", True),
+    (401, "API_AUTH", True), (403, "API_AUTH", True), (429, "API_RATE_LIMIT", True),
+])
+async def test_provider_status_diagnostic_keeps_behavior_and_excludes_body(pool, caplog, status, code, retryable):
+    gateway = GeminiGateway(settings())
+    budget = RequestBudget(1)
+    secret = "PRIVATE_PROVIDER_BODY_SENTINEL"
+    pool[0][1].aio.models.generate_content.side_effect = errors.APIError(status, {
+        "error": {"code": status, "message": secret, "status": secret,
+                  "details": [{"request_url": secret}]},
+    })
+    with caplog.at_level("WARNING"), pytest.raises(GatewayError) as caught:
+        await send(gateway, context(budget))
+    assert caught.value.code == code and caught.value.retryable is retryable
+    assert budget.used == 1 and pool[0][1].aio.models.generate_content.await_count == 1
+    assert f"http_status={status} credential=1" in caplog.text
+    assert secret not in caplog.text and secret not in str(caught.value)
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_status", ["PRIVATE_STATUS_SENTINEL", True, None, 99, 600])
+async def test_provider_status_diagnostic_never_serializes_invalid_status(pool, caplog, bad_status):
+    gateway = GeminiGateway(settings())
+    failure = errors.APIError(400, {})
+    failure.code = bad_status
+    pool[0][1].aio.models.generate_content.side_effect = failure
+    with caplog.at_level("WARNING"), pytest.raises(GatewayError, match="API_REQUEST"):
+        await send(gateway, context(RequestBudget(1)))
+    assert "http_status=unknown credential=1" in caplog.text
+    assert "PRIVATE_STATUS_SENTINEL" not in caplog.text
+    await gateway.aclose()

@@ -417,6 +417,14 @@ class GeminiGateway:
                 )
         except errors.APIError as exc:
             status = exc.code
+            # API_REQUEST covers both invalid requests and upstream failures.
+            # Numeric status and a pool ordinal are safe; SDK messages/bodies
+            # may contain credential URLs or source content and must stay out.
+            logger.warning(
+                "Gemini provider failure http_status=%s credential=%d",
+                status if type(status) is int and 100 <= status <= 599 else "unknown",
+                entry.number,
+            )
             if status in {401, 403}:
                 entry.disabled = True
                 self._notify()

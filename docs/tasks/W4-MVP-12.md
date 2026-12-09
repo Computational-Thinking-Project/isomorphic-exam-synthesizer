@@ -155,6 +155,28 @@
   for peer review; this is not GitHub Approve. Full TASK-12, live generation,
   Golden and frozen-head acceptance remain open; keep PR73 Draft.
 
+### Provider failure on the real retry — 10/12/2026
+
+- The user retried localhost after535cdb2; the actual runtime log at01:40:25
+  UTC+7 reports extraction failure `API_REQUEST`, with no duplicate_id rule.
+  This is a different recorded failure, not evidence that the ID repair itself
+  caused the failure or that all possible duplicate outputs are eliminated.
+- Gateway APIError mapping discarded the HTTP status. API_REQUEST can represent
+  both non-retryable errors and retryable upstream failures; existing logs do
+  not identify the historical status. No request/schema/key cause is inferred.
+- Add a boundary diagnostic containing only a strict integer HTTP status in
+  100..599 (otherwise unknown) and the existing nonsecret credential ordinal.
+  Never log SDK messages, bodies, URLs, keys or exception tracebacks. Error
+  categories, retries, quota charging, key disabling and public API stay intact.
+  Tests cover400/404/500/503/401/403/429 and malformed status/privacy sentinels.
+  Final gateway/Blueprint service/producer regression75PASS, exit0,5.79s;
+  Ruff PASS. Mypy144 files PASS on the same product code before the added
+  unknown-status/401 test cases. No provider call was made by these tests.
+- No additional Gemini task is authorized by unused capacity from the earlier
+  two-task cap. A real Stage1 retry on the existing failed session needs a new
+  bounded authorization; it differs from isolated extraction because successful
+  canonical publication and normal request-accounting writes may occur.
+
 ### Duplicate-ID preparation follow-up — 10/12/2026
 
 - Runtime2c146e1 emitted `BLUEPRINT_INVALID`, rule `duplicate_id`, at01:25:18

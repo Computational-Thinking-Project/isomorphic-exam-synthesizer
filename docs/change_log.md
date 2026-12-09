@@ -1,3 +1,10 @@
+## TASK-12 · Safe Gemini HTTP failure diagnostic · 10/12/2026
+
+- Log mã HTTP dạng số đã kiểm range và số thứ tự credential tại gateway khi
+  SDK trả APIError; không log body/message/URL/key. Không đổi mã lỗi công khai,
+  retry, quota hay vô hiệu hóa key. Giúp phân biệt các lỗi đang cùng bị gộp
+  thành API_REQUEST; chưa suy nguyên nhân của lỗi lịch sử khi thiếu HTTP status.
+
 ## TASK-12 · Blueprint duplicate-ID repair feedback · 10/12/2026
 
 - Prompt1.0.2 phân biệt khai báo ID duy nhất toàn cục, ID nguồn chỉ đọc và chuỗi
