@@ -25,13 +25,13 @@ test('SourcePaperLayer renders Warm Wooden Archival Desk Intake Tray DOM in stat
   assert.doesNotMatch(html, /<img\b/i);
   assert.doesNotMatch(html, /<canvas\b/i);
   assert.doesNotMatch(html, /<svg\b/i);
-  assert.ok(html.includes('TIẾP NHẬN ĐỀ'), 'missing TIẾP NHẬN ĐỀ nameplate');
+  assert.ok(!html.includes('TIẾP NHẬN ĐỀ'), 'unexpected TIẾP NHẬN ĐỀ nameplate');
   assert.match(html, /class="sit-tray"/);
   assert.equal((html.match(/class="sit-folder-slot\b/g) || []).length, 5);
   assert.match(html, /sit-folder--cobalt/);
   assert.match(html, /sit-folder--incoming/);
   assert.match(html, /class="sit-sheet"/);
-  assert.match(html, /class="sit-nameplate"/);
+  assert.doesNotMatch(html, /sit-nameplate/);
 });
 
 test('SourcePaperLayer enters transitioning state when pointer transition is requested', () => {

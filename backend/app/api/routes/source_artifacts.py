@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.api.dependencies import assert_ownership, get_current_user, get_service_db, get_user_db
@@ -20,6 +21,7 @@ from app.services.blueprint.producer import (
     SourceProductionState,
     SupportedSourceMode,
     artifact_error,
+    production_error_code,
 )
 from app.services.blueprint.service import BlueprintService
 from app.services.review.receipts import rpc_object
@@ -93,7 +95,10 @@ async def run_producer(
         # Failure state/lease lives in DB. Never log source/provider payloads or
         # pretend a background exception rolled back the confirmed source.
         logger.warning(
-            "Canonical production incomplete for session %s (%s)", session_id, type(exc).__name__
+            "Canonical production incomplete for session %s (%s, error_code=%s)",
+            session_id, type(exc).__name__, production_error_code(exc),
+            extra={"session_id": session_id, "error_code": production_error_code(exc),
+                   "exception_type": type(exc).__name__}
         )
 
 
@@ -140,8 +145,8 @@ async def confirm_source_flow(
 ) -> ConfirmSourceResponse:
     resource_ids(session_id)
     confirmation_id = action_key(key)
-    assert_ownership("exam_sessions", session_id, actor_id, db=db)
-    session, revision, rows = source_preview(db, str(UUID(session_id)), actor_id)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, actor_id, db=db)
+    session, revision, rows = await run_in_threadpool(source_preview, db, str(UUID(session_id)), actor_id)
     if session["status"] == "draft" and revision != client_revision:
         raise ReviewDomainException(
             409, "ERR_SOURCE_REVISION_CONFLICT", "Source revision has changed"
@@ -194,7 +199,7 @@ async def get_source_artifact_status(
     db: Client = Depends(get_user_db),
 ) -> SourceArtifactStatus:
     resource_ids(session_id)
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
     state = await SourceArtifactRepository(db).load(session_id)
     result = status_payload(state)
     return result
@@ -213,14 +218,16 @@ async def retry_source_artifacts(
     worker: Client = Depends(get_service_db),
 ) -> SourceArtifactStatus:
     resource_ids(session_id)
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
     state = await SourceArtifactRepository(db).load(session_id)
     summary = status_payload(state)
     if state.ready:
         response.status_code = 200
         return summary
     sessions = query_rows(
-        db.table("exam_sessions").select("status,approved_at").eq("id", session_id).execute().data
+        await run_in_threadpool(
+            lambda: db.table("exam_sessions").select("status,approved_at").eq("id", session_id).execute().data
+        )
     )
     if len(sessions) != 1:
         raise HTTPException(404, "Session not found")

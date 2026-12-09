@@ -11,6 +11,7 @@ export function createDraftRenameStore({ write = renameDraft, onSaved = () => {}
   function entry(id) {
     if (entries.has(id)) return entries.get(id);
     let state = { phase: 'idle', submittedName: '', error: '' };
+    let nameVersion = 0;
     let settledAt = Infinity;
     let controller = null;
     const listeners = new Set();
@@ -38,7 +39,7 @@ export function createDraftRenameStore({ write = renameDraft, onSaved = () => {}
       },
       reconcile(readRevision) {
         if (state.phase === 'reread' && readRevision >= settledAt) {
-          update({ phase: 'idle', submittedName: '', error: '' });
+          update({ phase: 'idle', submittedName: '', error: '', nameVersion: ++nameVersion });
         }
       },
       cancel() {

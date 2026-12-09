@@ -11,6 +11,7 @@ from typing import cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.api.dependencies import assert_ownership, get_current_user, get_service_db, get_user_db
@@ -73,7 +74,7 @@ async def finalize_shuffle_endpoint(
     db: Client = Depends(get_user_db),
     writer_db: Client = Depends(get_service_db),
 ) -> FinalizeShuffleResponse:
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
     return await FinalizeService(db, writer_repo=FinalizeRepository(writer_db)).shuffle_session(
         session_id, current_user.id
     )
@@ -98,7 +99,7 @@ async def finalize_approve_endpoint(
     db: Client = Depends(get_user_db),
 ) -> FinalizeReceipt | FinalizeApproveResponse:
     """Approve an exam session and lock contents."""
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
 
     if not settings.EXT04_REHEARSAL_ENABLED:
         if payload is not None:
@@ -108,7 +109,7 @@ async def finalize_approve_endpoint(
     if payload is None:
         raise ReviewDomainException(422, "ERR_FINALIZE_PREVIEW_REQUIRED", "Tải bản xem trước để duyệt")
     try:
-        writer_db = _get_finalize_service_db(request)
+        writer_db = await run_in_threadpool(_get_finalize_service_db, request)
     except RuntimeError as exc:
         raise ReviewDomainException(503, "ERR_EXT04_UNAVAILABLE", "Bank writer is not available") from exc
 
@@ -134,7 +135,7 @@ async def finalize_matrix_endpoint(
     db: Client = Depends(get_user_db),
 ) -> AnswersMatrixResponse:
     """Retrieve the answers matrix across all exam versions."""
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
     response.headers["Cache-Control"] = "no-store"
 
     service = FinalizeService(db)
@@ -162,7 +163,7 @@ async def finalize_preview_endpoint(
     db: Client = Depends(get_user_db),
 ) -> PreviewSnapshotResponse:
     """Retrieve the post-shuffle display preview projection across all versions."""
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
     response.headers["Cache-Control"] = "no-store"
 
     service = FinalizeService(db, provenance_db_provider=lambda: _get_finalize_service_db(request))

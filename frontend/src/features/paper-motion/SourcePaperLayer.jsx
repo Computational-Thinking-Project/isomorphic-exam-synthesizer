@@ -32,7 +32,7 @@ function readReducedMotion() {
 /**
  * Paper Atelier S03 DOM Artwork:
  * Warm Wooden Archival Desk Intake Tray holding 5 staggered folders + manuscript sheets.
- * Mirrors S02's walnut wood, brushed brass nameplate, and dossier tones.
+ * Mirrors S02's walnut wood and dossier tones.
  */
 export default function SourcePaperLayer({ hostRef, transition, onComplete, onRect }) {
   const shellRef = useRef(null);
@@ -125,7 +125,6 @@ export default function SourcePaperLayer({ hostRef, transition, onComplete, onRe
       const tray = root.querySelector('.sit-tray');
       const staticFolders = Array.from(root.querySelectorAll('.sit-folder:not(.sit-folder--incoming)'));
       const incomingFolder = root.querySelector('.sit-folder--incoming');
-      const glint = root.querySelector('.sit-nameplate-glint');
 
       const master = gsap.timeline();
 
@@ -165,16 +164,6 @@ export default function SourcePaperLayer({ hostRef, transition, onComplete, onRe
           null,
           SOURCE_TRAY_TRANSITION_MS / 1000,
         );
-      }
-
-      if (glint) {
-        const ambient = gsap.timeline({ repeat: -1, yoyo: true });
-        ambient.fromTo(
-          glint,
-          { xPercent: -45, opacity: 0.25 },
-          { xPercent: 55, opacity: 0.8, duration: 4.8, ease: 'sine.inOut' },
-        );
-        master.add(ambient, requested ? SOURCE_TRAY_TRANSITION_MS / 1000 : 0);
       }
 
       timelineRef.current = master;
@@ -259,12 +248,7 @@ export default function SourcePaperLayer({ hostRef, transition, onComplete, onRe
 
           <div className="sit-front">
             <div className="sit-front-top" />
-            <div className="sit-front-face">
-              <div className="sit-nameplate">
-                <span>TIẾP NHẬN ĐỀ</span>
-                <div className="sit-nameplate-glint" />
-              </div>
-            </div>
+            <div className="sit-front-face" />
           </div>
         </div>
       </div>

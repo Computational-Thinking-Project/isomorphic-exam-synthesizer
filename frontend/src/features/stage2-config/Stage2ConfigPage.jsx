@@ -1,3 +1,4 @@
+import { takeSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
@@ -9,10 +10,10 @@ import {
   ArrowLeft,
   ArrowRight,
   FileQuestion,
-  Loader2,
   Lock,
   RefreshCw,
 } from 'lucide-react';
+import { SkeletonBlock, SkeletonRegion, SkeletonText } from '../../components/AtelierSkeleton.jsx';
 import Stage2ConfigCard from './Stage2ConfigCard.jsx';
 import GenerationProgressView from './GenerationProgressView.jsx';
 import { prepareS05ReviewArrival } from './s05ReviewArrival.js';
@@ -20,6 +21,7 @@ import { useSSE } from '../../hooks/useSSE.js';
 import {
   fetchGenerationSnapshot,
   fetchSessionDetail,
+  normalizeSessionDetail,
   retryGeneration,
   saveSessionConfig,
   startGeneration,
@@ -124,6 +126,10 @@ export default function Stage2ConfigPage({
     resyncOpRef.current += 1;
     sseErrorOpRef.current += 1;
     let active = true;
+    const sameAccount = () => {
+      const auth = useAuthStore.getState();
+      return `${auth.user?.id ?? ''}:${auth.sessionVersion}` === accountKey;
+    };
 
     // Vô hiệu hóa mọi lượt submit và retry đang chờ của phiên trước
     submitOperationRef.current += 1;
@@ -164,8 +170,9 @@ export default function Stage2ConfigPage({
       setSessionError(null);
 
       try {
-        const data = await loadSession(sessionId);
-        if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
+        const handed = takeSessionHandoff(location, sessionId);
+        const data = handed ? await normalizeSessionDetail(handed, sessionId) : await loadSession(sessionId);
+        if (!sameAccount() || !active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
 
@@ -178,7 +185,7 @@ export default function Stage2ConfigPage({
           try {
             const snap = await fetchGenSnapshot(sessionId);
             if (
-              active &&
+              sameAccount() && active &&
               isMountedRef.current &&
               sessionOpRef.current === thisOp &&
               activeSessionIdRef.current === sessionId &&
@@ -220,7 +227,7 @@ export default function Stage2ConfigPage({
           }
         }
 
-        if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
+        if (!sameAccount() || !active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
 
@@ -245,12 +252,12 @@ export default function Stage2ConfigPage({
           setActiveConfig(data.config);
         }
       } catch (err) {
-        if (!active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
+        if (!sameAccount() || !active || !isMountedRef.current || sessionOpRef.current !== thisOp || activeSessionIdRef.current !== sessionId) {
           return;
         }
         setSessionError(err?.message || 'Không thể tải thông tin lượt tạo đề.');
       } finally {
-        if (active && isMountedRef.current && sessionOpRef.current === thisOp && activeSessionIdRef.current === sessionId) {
+        if (sameAccount() && active && isMountedRef.current && sessionOpRef.current === thisOp && activeSessionIdRef.current === sessionId) {
           setIsLoadingSession(false);
         }
       }
@@ -274,7 +281,7 @@ export default function Stage2ConfigPage({
       setIsSubmittingConfig(false);
       setIsRetryingGeneration(false);
     };
-  }, [sessionId, accountKey, userId, intentStorage, bankEnabled, loadSession, fetchGenSnapshot]);
+  }, [sessionId, accountKey, userId, intentStorage, bankEnabled, loadSession, fetchGenSnapshot, location]);
 
   // F04 / F06 / P2: Callback tải lại snapshot phiên khi mất lịch sử SSE / nhận tín hiệu resync
   const handleResyncSnapshot = useCallback(
@@ -674,6 +681,28 @@ export default function Stage2ConfigPage({
 
   const isPostStage2Locked = ['reviewed', 'approved', 'exported'].includes(session?.status);
   const isFinalExportLocked = ['approved', 'exported'].includes(session?.status);
+  const isShuffleOnlyMode =
+    (activeConfig?.generation_mode || session?.config?.generation_mode) === 'shuffle_only';
+  const shouldAutoRedirectShuffleOnly = Boolean(
+    isShuffleOnlyMode &&
+      automaticReview &&
+      session?.status === 'reviewed' &&
+      !isGenerating &&
+      !isNewRunActive,
+  );
+
+  useEffect(() => {
+    if (!shouldAutoRedirectShuffleOnly) return;
+    if (
+      !isMountedRef.current ||
+      activeSessionIdRef.current !== sessionId ||
+      currentAccountRef.current !== accountKey
+    ) {
+      return;
+    }
+    navigate(stage3PreviewPath(sessionId), { replace: true });
+  }, [shouldAutoRedirectShuffleOnly, navigate, sessionId, accountKey]);
+
   const isS04Surface = Boolean(
     !isGenerating &&
       !sessionError &&
@@ -853,7 +882,7 @@ export default function Stage2ConfigPage({
     } else if (!earlyReviewReady && !['generated', 'partial_generated'].includes(status)) return;
     // Reduced motion skips CSS animation but still transfers focus through the intent.
     const state = options?.automatic
-      ? prepareS05ReviewArrival(sessionId, accountKey, location.key, { runKey: options.runKey, lease: options.lease }) : null;
+      ? prepareS05ReviewArrival(sessionId, accountKey, location.key, { runKey: options.runKey }) : null;
     navigate(stage3Path(sessionId), { replace: Boolean(options?.automatic), state });
   }, [navigate, sessionId, accountKey, location.key, sessionVisit, currentRunKey]);
 
@@ -972,12 +1001,38 @@ export default function Stage2ConfigPage({
     return (
       <div className="s04-screen" data-config-screen="true">
         <div className="s04-content">
-          <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
-            <Loader2 className="h-10 w-10 animate-spin text-ink" />
-            <p className="mt-4 text-sm font-medium text-ink">
-              Đang tải thông tin đề thi và cấu trúc ma trận đề...
-            </p>
-          </div>
+          <SkeletonRegion
+            label="Đang tải thông tin đề thi và cấu trúc ma trận đề…"
+            className="s04-skeleton-shell"
+          >
+            <div className="s04-skeleton-topbar">
+              <SkeletonBlock width={132} height={36} radius={999} />
+              <SkeletonBlock width={260} height={28} radius={999} />
+            </div>
+            <div className="s04-tray">
+              <div className="s04-inner">
+                <div className="s04-sheet-header">
+                  <div className="s04-title-row">
+                    <SkeletonBlock width="52%" height={30} radius={8} />
+                    <SkeletonBlock width={148} height={30} radius={999} />
+                  </div>
+                  <SkeletonBlock width="38%" height={18} radius={6} />
+                </div>
+                <div className="s04-divider" />
+                <SkeletonBlock width={170} height={16} radius={6} />
+                <div className="s04-skeleton-pills">
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                  <SkeletonBlock width="100%" height={56} radius={12} />
+                </div>
+                <SkeletonText lines={['78%', '56%']} height={14} gap={10} />
+                <div className="s04-skeleton-footer">
+                  <SkeletonBlock width={210} height={46} radius={999} />
+                </div>
+              </div>
+            </div>
+          </SkeletonRegion>
         </div>
       </div>
     );
@@ -986,22 +1041,22 @@ export default function Stage2ConfigPage({
   // Giao diện khi tải phiên thất bại
   if (sessionError) {
     return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink p-6">
-        <div className="mx-auto max-w-xl">
+      <div className="paper-ui ws-canvas min-h-screen text-[#1d1813] p-6 flex items-center justify-center">
+        <div className="mx-auto w-full max-w-xl">
           <div
             role="alert"
-            className="rounded-2xl border border-danger-border bg-danger-soft p-6 text-center shadow-paper"
+            className="ws-paper-sheet border-[#a32b32]/25 bg-[#fff1f2] p-7 text-center"
           >
-            <AlertCircle className="mx-auto h-10 w-10 text-danger" />
-            <h2 className="mt-3 text-lg font-bold text-strong">
+            <AlertCircle className="mx-auto h-10 w-10 text-[#a32b32]" />
+            <h2 className="mt-3 text-lg font-bold text-[#1d1813]">
               Không thể tải lượt tạo đề
             </h2>
-            <p className="mt-1 text-sm text-danger">{sessionError}</p>
-            <div className="mt-6 flex justify-center gap-3">
+            <p className="mt-1 text-sm text-[#a32b32]">{sessionError}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="inline-flex items-center gap-2 rounded-xl bg-rail px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
+                className="ws-pill-btn text-xs"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Thử lại
@@ -1009,7 +1064,7 @@ export default function Stage2ConfigPage({
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-xs font-semibold text-ink hover:bg-rail"
+                className="ws-pill-btn text-xs"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Về Tổng quan
@@ -1024,28 +1079,28 @@ export default function Stage2ConfigPage({
   // Kiểm tra trạng thái phiên: nếu chưa xong Stage 1 (draft)
   if (session?.status === 'draft') {
     return (
-      <div className="paper-ui min-h-screen bg-canvas text-ink p-6">
-        <div className="mx-auto max-w-2xl">
-          <div className="rounded-2xl border border-accent-border bg-accent-soft p-8 text-center shadow-paper">
-            <FileQuestion className="mx-auto h-12 w-12 text-accent-ink" />
-            <h2 className="mt-4 text-xl font-bold text-strong">
+      <div className="paper-ui ws-canvas min-h-screen text-[#1d1813] p-6 flex items-center justify-center">
+        <div className="mx-auto w-full max-w-2xl">
+          <div className="ws-paper-sheet border-[#9a5b13]/25 bg-[#fdf5e6] p-8 text-center">
+            <FileQuestion className="mx-auto h-12 w-12 text-[#9a5b13]" />
+            <h2 className="mt-4 text-xl font-bold text-[#1d1813]">
               Đề nguồn chưa được xác nhận (Giai đoạn 1)
             </h2>
-            <p className="mt-2 text-sm text-ink">
+            <p className="mt-2 text-sm text-[#5b5145]">
               Xác nhận nội dung đề nguồn và chờ phân tích cấu trúc đề trước khi tạo mã đề.
             </p>
-            <div className="mt-6 flex justify-center gap-3">
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => navigate(stage1Path(sessionId))}
-                className="rounded-xl bg-accent px-5 py-2.5 text-xs font-semibold text-strong shadow-soft  hover:bg-accent"
+                className="ws-pill-btn ws-pill-btn--primary text-xs"
               >
                 Đến Giai đoạn 1 (Xác nhận đề gốc)
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
+                className="ws-pill-btn text-xs"
               >
                 Về Tổng quan
               </button>
@@ -1056,42 +1111,60 @@ export default function Stage2ConfigPage({
     );
   }
 
+  // Chuyển thẳng sang Rà soát và phê duyệt khi luồng Chỉ xáo trộn vừa hoàn tất
+  if (shouldAutoRedirectShuffleOnly) {
+    return (
+      <div className="paper-ui ws-canvas min-h-screen p-6 flex items-center justify-center">
+        <div className="mx-auto w-full max-w-2xl">
+          <div
+            role="status"
+            className="ws-paper-sheet p-8 text-center text-sm font-medium text-[#5b5145]"
+          >
+            Đang chuyển sang Rà soát và phê duyệt...
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Khóa deep-link Stage 2 khi phiên đã sang Rà soát cuối hoặc đã phê duyệt/xuất bản
   if (isPostStage2Locked && !isGenerating && !isNewRunActive) {
     return (
-      <div className="paper-ui mx-auto max-w-2xl p-6">
-        <div
-          role="status"
-          className="rounded-2xl border border-approved-border bg-approved-bg p-8 text-center shadow-paper"
-        >
-          <Lock className="mx-auto h-12 w-12 text-approved-ink" />
-          <h2 className="mt-4 text-xl font-bold text-strong">
-            {isFinalExportLocked
-              ? 'Đề thi đã được phê duyệt và khóa cấu hình'
-              : 'Phiên đã hoàn tất duyệt từng câu'}
-          </h2>
-          <p className="mt-2 text-sm text-ink">
-            {isFinalExportLocked
-              ? 'Lượt tạo đề đã chốt ở bước phê duyệt cuối cùng. Không thể thay đổi cấu hình hay khởi chạy lại quá trình sinh đề.'
-              : 'Toàn bộ biến thể của lượt tạo đề này đã được duyệt. Hãy chuyển sang màn hình Rà soát cuối để xáo trộn và phê duyệt đề.'}
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <button
-              type="button"
-              data-testid="stage2-btn-goto-locked-target"
-              onClick={() => navigate(isFinalExportLocked ? exportPath(sessionId) : stage3PreviewPath(sessionId))}
-              className="inline-flex items-center gap-2 rounded-xl bg-approved-ink px-5 py-2.5 text-xs font-semibold text-white shadow-soft  hover:bg-approved-ink"
-            >
-              <span>{isFinalExportLocked ? 'Tới màn hình Xuất bản' : 'Tới màn hình Rà soát cuối'}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-rail"
-            >
-              Về Tổng quan
-            </button>
+      <div className="paper-ui ws-canvas min-h-screen p-6 flex items-center justify-center">
+        <div className="mx-auto w-full max-w-2xl">
+          <div
+            role="status"
+            className="ws-paper-sheet border-[#2f6b4f]/30 bg-[#eaf5ed] p-8 text-center"
+          >
+            <Lock className="mx-auto h-12 w-12 text-[#255c3b]" />
+            <h2 className="mt-4 text-xl font-bold text-[#1d1813]">
+              {isFinalExportLocked
+                ? 'Đề thi đã được phê duyệt và khóa cấu hình'
+                : 'Phiên đã hoàn tất duyệt từng câu'}
+            </h2>
+            <p className="mt-2 text-sm text-[#5b5145]">
+              {isFinalExportLocked
+                ? 'Lượt tạo đề đã chốt ở bước phê duyệt cuối cùng. Không thể thay đổi cấu hình hay khởi chạy lại quá trình sinh đề.'
+                : 'Toàn bộ biến thể của lượt tạo đề này đã được duyệt. Hãy chuyển sang màn hình Rà soát cuối để xáo trộn và phê duyệt đề.'}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                data-testid="stage2-btn-goto-locked-target"
+                onClick={() => navigate(isFinalExportLocked ? exportPath(sessionId) : stage3PreviewPath(sessionId))}
+                className="inline-flex items-center gap-2 rounded-full bg-[#255c3b] px-5 py-2.5 text-xs font-semibold text-[#fbf7ee] hover:bg-[#1d472e] transition-colors shadow-[0_6px_16px_rgba(37,92,59,0.2)]"
+              >
+                <span>{isFinalExportLocked ? 'Tới màn hình Xuất bản' : 'Tới màn hình Rà soát cuối'}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                className="ws-pill-btn text-xs"
+              >
+                Về Tổng quan
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1099,14 +1172,24 @@ export default function Stage2ConfigPage({
   }
 
   if (reuseModeError && !activeConfig && !session?.config && !isGenerating) {
-    return <main className="paper-ui min-h-screen bg-canvas p-8 text-ink">
-      <div role="alert">Đã tải được lượt tạo đề nhưng không đọc được chế độ tái sử dụng đề lưu trong tab này. Chọn lại chế độ để tiếp tục; chưa lưu cấu hình hoặc gọi AI.</div>
-      {[
-        ['shuffle_only', 'Chỉ xáo trộn, không dùng AI'],
-        ['ai_generation', 'Sinh đề tương tự bằng AI'],
-      ].map(([mode, label]) => <button key={mode} type="button" className="m-2 rounded-md border border-line p-3"
-        onClick={() => { setReuseMode(mode); setReuseModeError(false); }}>{label}</button>)}
-    </main>;
+    return (
+      <main className="paper-ui ws-canvas min-h-screen p-8 text-[#1d1813] flex items-center justify-center">
+        <div className="ws-paper-sheet mx-auto max-w-xl p-6 space-y-4">
+          <div role="alert" className="rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-4 text-sm text-[#9a5b13]">
+            Đã tải được lượt tạo đề nhưng không đọc được chế độ tái sử dụng đề lưu trong tab này. Chọn lại chế độ để tiếp tục; chưa lưu cấu hình hoặc gọi AI.
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {[
+              ['shuffle_only', 'Chỉ xáo trộn, không dùng AI'],
+              ['ai_generation', 'Sinh đề tương tự bằng AI'],
+            ].map(([mode, label]) => (
+              <button key={mode} type="button" className="ws-pill-btn text-xs"
+                onClick={() => { setReuseMode(mode); setReuseModeError(false); }}>{label}</button>
+            ))}
+          </div>
+        </div>
+      </main>
+    );
   }
   const initialConfig = activeConfig || session?.config || (reuseMode ? { generation_mode: reuseMode } : null);
   const savedNumVersions = session?.savedNumVersions === undefined

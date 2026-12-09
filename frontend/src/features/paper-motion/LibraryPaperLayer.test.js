@@ -20,7 +20,8 @@ test('LibraryPaperLayer renders Warm Wooden Archival Bookshelf DOM with blank sp
   assert.doesNotMatch(html, /data:image\//i);
   assert.doesNotMatch(html, /x²\s*-\s*5x\s*\+\s*6\s*=\s*0/);
   assert.doesNotMatch(html, /f\(x\)/);
-  assert.ok(html.includes('THƯ VIỆN ĐỀ'), 'missing THƯ VIỆN ĐỀ nameplate');
+  assert.ok(!html.includes('THƯ VIỆN ĐỀ'), 'unexpected THƯ VIỆN ĐỀ nameplate');
+  assert.doesNotMatch(html, /lbs-nameplate/);
   assert.match(html, /lbs-cover-dots/);
   assert.equal((html.match(/class="lbs-binder-slot\b/g) || []).length, 7);
   assert.equal((html.match(/class="lbs-slot-incoming\b/g) || []).length, 1);

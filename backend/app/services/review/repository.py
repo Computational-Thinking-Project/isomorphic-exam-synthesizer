@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Union, cast
 from uuid import UUID, uuid4
 
 from postgrest.exceptions import APIError
+from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.models.schemas import (
@@ -151,7 +152,7 @@ class ReviewRepository:
     async def acquire_attempt(self, operation_id: UUID, attempt_id: UUID) -> AttemptPermit:
         """Return exactly the durable permit. Never create a local replacement."""
         try:
-            data = self._rpc(
+            data = await run_in_threadpool(self._rpc,
                 "review_acquire_attempt",
                 {
                     "p_operation_id": str(operation_id),
@@ -178,23 +179,23 @@ class ReviewRepository:
     async def verify_question_in_session(self, session_id: str, question_id: str) -> bool:
         """Verify that question_id belongs to version_questions belonging to session_id."""
         res = (
-            self.db.table("version_questions")
+            await run_in_threadpool(lambda: self.db.table("version_questions")
             .select("id, version_id, exam_versions!inner(session_id)")
             .eq("id", question_id)
             .eq("exam_versions.session_id", session_id)
             .limit(1)
-            .execute()
+            .execute())
         )
         return len(_get_rows(res)) > 0
 
     async def get_session_status_and_quota(self, session_id: str) -> Dict[str, Any]:
         """Fetch session status, quota calls, and metadata."""
         res = (
-            self.db.table("exam_sessions")
+            await run_in_threadpool(lambda: self.db.table("exam_sessions")
             .select("id, status, gemini_review_calls, user_id, updated_at, approved_at")
             .eq("id", session_id)
             .limit(1)
-            .execute()
+            .execute())
         )
         rows = _get_rows(res)
         if not rows:
@@ -263,7 +264,7 @@ class ReviewRepository:
         reasons: Optional[Iterable[ReviewReasonCode | str]] = None,
     ) -> ReservationReceipt | None:
         canonical_reasons = _canonical_reasons_or_422(reasons)
-        data = self._rpc(
+        data = await run_in_threadpool(self._rpc,
             "review_lookup_regeneration",
             {
                 "p_session_id": session_id,
@@ -295,7 +296,7 @@ class ReviewRepository:
         reasons: Optional[Iterable[ReviewReasonCode | str]] = None,
     ) -> ReservationReceipt:
         canonical_reasons = _canonical_reasons_or_422(reasons)
-        data = self._rpc(
+        data = await run_in_threadpool(self._rpc,
             "review_reserve_regeneration",
             {
                 "p_session_id": session_id,
@@ -318,7 +319,7 @@ class ReviewRepository:
         self, session_id: str, question_id: str, operation_id: UUID, candidate: Dict[str, Any]
     ) -> CompletionReceipt:
         payload = validate_candidate(candidate)
-        data = self._rpc(
+        data = await run_in_threadpool(self._rpc,
             "review_complete_regeneration",
             {
                 "p_operation_id": str(operation_id),
@@ -336,12 +337,12 @@ class ReviewRepository:
     async def load_question(self, session_id: str, question_id: UUID) -> Dict[str, Any]:
         try:
             response = (
-                self.db.table("version_questions")
+                await run_in_threadpool(lambda: self.db.table("version_questions")
                 .select("*, exam_versions!inner(session_id)")
                 .eq("id", str(question_id))
                 .eq("exam_versions.session_id", session_id)
                 .limit(1)
-                .execute()
+                .execute())
             )
             rows = _get_rows(response)
             if len(rows) != 1 or UUID(str(rows[0].get("id"))) != question_id:
@@ -360,7 +361,7 @@ class ReviewRepository:
     ) -> Dict[str, Any]:
         if action not in ("accept", "revert"):
             raise ValueError("Unknown review action")
-        data = self._rpc(
+        data = await run_in_threadpool(self._rpc,
             f"review_{action}_question",
             {
                 "p_session_id": session_id,
@@ -406,7 +407,7 @@ class ReviewRepository:
         return data
 
     async def progress(self, session_id: str) -> Dict[str, Any]:
-        data = self._rpc("review_get_progress", {"p_session_id": session_id})
+        data = await run_in_threadpool(self._rpc, "review_get_progress", {"p_session_id": session_id})
         try:
             receipt = ProgressReceipt.model_validate(data)
             if receipt.session_id != UUID(session_id):
@@ -468,12 +469,12 @@ class ReviewRepository:
             raise ReviewDomainException(503, "ERR_SETTLEMENT_UNCERTAIN", "Worker RPC unavailable")
         try:
             response = (
-                self._worker()
+                await run_in_threadpool(lambda: self._worker()
                 .rpc(
                     "review_fail_regeneration",
                     {"p_operation_id": str(operation_id), "p_error_code": error_code},
                 )
-                .execute()
+                .execute())
             )
         except Exception as exc:
             logger.error("Failure settlement unavailable for operation %s", operation_id)
@@ -521,7 +522,7 @@ class ReviewRepository:
         return await self.progress(session_id)
 
     async def recover_stale_operations(self, session_id: Union[str, UUID]) -> int:
-        data = self._rpc("review_recover_session", {"p_session_id": str(session_id)}, worker=True)
+        data = await run_in_threadpool(self._rpc, "review_recover_session", {"p_session_id": str(session_id)}, worker=True)
         try:
             receipt = RecoveryReceipt.model_validate(data)
             if receipt.session_id != UUID(str(session_id)):

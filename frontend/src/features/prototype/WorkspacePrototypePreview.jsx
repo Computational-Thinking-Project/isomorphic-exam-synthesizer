@@ -1,12 +1,106 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import { api } from '../../services/api.js';
 import { normalStatisticsFixture, emptyStatisticsFixture } from '../../../dev-mocks/statistics.js';
+import { useAuthStore } from '../auth/authStore.js';
+import UserAvatar from '../auth/UserAvatar.jsx';
 import BankPage from '../bank/BankPage.jsx';
 import GradingIndexPage from '../grading/GradingIndexPage.jsx';
 import StatisticsPage from '../statistics/StatisticsPage.jsx';
 import HelpPage from '../help/HelpPage.jsx';
+import SettingsPage from '../settings/SettingsPage.jsx';
+import SessionExportPage from '../export/SessionExportPage.jsx';
+
+const MOCK_PROTOTYPE_TEACHER = {
+  id: 'proto-teacher-01',
+  name: 'Cô Nguyễn Minh Anh',
+  email: 'minhanh.toan@thptlehongphong.edu.vn',
+  created_at: '2026-09-05T08:00:00Z',
+};
+
+const INITIAL_PROTOTYPE_METADATA = {
+  school: 'THPT Chuyên Lê Hồng Phong',
+  subject: null,
+  exam_type: 'Giữa học kỳ I',
+  grade: 12,
+  semester: 1,
+  academic_year: '2026-2027',
+  exam_date: '2026-11-12',
+  duration_minutes: 90,
+};
+
+function usePrototypeAuthReady() {
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    const previousAuth = useAuthStore.getState();
+    useAuthStore.setState({
+      status: 'authenticated',
+      user: MOCK_PROTOTYPE_TEACHER,
+      session: { user: { id: MOCK_PROTOTYPE_TEACHER.id, user_metadata: {} } },
+      sessionVersion: (previousAuth.sessionVersion ?? 0) + 1,
+    });
+    setAuthReady(true);
+
+    return () => {
+      useAuthStore.setState(previousAuth);
+    };
+  }, []);
+
+  return authReady;
+}
+
+function PrototypeProfileRoute({ metadataClient }) {
+  const authReady = usePrototypeAuthReady();
+  return authReady ? <SettingsPage metadataClient={metadataClient} /> : null;
+}
+
+function findPrototypeExportSession(sessionId) {
+  for (const item of MOCK_BANK_ITEMS) {
+    const round = item.rounds.find((entry) => entry.session_id === sessionId);
+    if (!round) continue;
+    const codes = (round.versions ?? []).map((ver) => ver.code).filter(Boolean);
+    return {
+      id: sessionId,
+      title: item.display_name,
+      school: item.metadata?.school ?? null,
+      subject: item.metadata?.subject ?? null,
+      exam_type: item.metadata?.exam_type ?? null,
+      grade: item.metadata?.grade ?? null,
+      semester: item.metadata?.semester ?? null,
+      academic_year: item.metadata?.academic_year ?? null,
+      exam_date: item.metadata?.exam_date ?? null,
+      duration_minutes: item.metadata?.duration_minutes ?? null,
+      status: 'approved',
+      question_count: round.versions?.[0]?.question_count || item.questions?.length || 15,
+      public_version_codes: codes,
+      questions: item.questions ?? [],
+      bank_item_id: item.bank_item_id,
+    };
+  }
+  return null;
+}
+
+function PrototypeExportRoute({ adapters }) {
+  const authReady = usePrototypeAuthReady();
+  if (!authReady) return null;
+  return (
+    <SessionExportPage
+      loadSession={adapters.loadSession}
+      getStatus={adapters.getStatus}
+      triggerExport={adapters.triggerExport}
+      issueDownloadUrl={adapters.issueDownloadUrl}
+      fetchAnswerKey={adapters.fetchAnswerKey}
+      openDownload={adapters.openDownload}
+      listExportFiles={adapters.listExportFiles}
+      downloadExportFile={adapters.downloadExportFile}
+      privateExportEnabled
+      configuredExportEnabled
+      omrExportEnabled
+    />
+  );
+}
 
 const PROTOTYPE_TABS = [
   { to: '/prototype/bank', label: 'Ngân hàng đề' },
@@ -264,13 +358,25 @@ function createPrototypeBankClient() {
   return {
     async list(filters = {}) {
       const q = (filters.q ?? '').trim().toLowerCase();
+      const schoolFilter = (filters.school ?? '').trim().toLowerCase();
+      const examTypeFilter = (filters.exam_type ?? '').trim().toLowerCase();
       const filtered = MOCK_BANK_ITEMS.filter((item) => {
         if (q) {
           const hay = `${item.display_name} ${item.metadata.school} ${item.metadata.subject} ${item.tags.join(' ')}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
+        if (schoolFilter && String(item.metadata.school ?? '').toLowerCase() !== schoolFilter) return false;
+        if (examTypeFilter && String(item.metadata.exam_type ?? '').toLowerCase() !== examTypeFilter) return false;
         if (filters.grade && String(item.metadata.grade) !== String(filters.grade)) return false;
         if (filters.generation_mode && item.generation_mode !== filters.generation_mode) return false;
+        if (filters.semester && String(item.metadata.semester) !== String(filters.semester)) return false;
+        if (filters.academic_year && item.metadata.academic_year !== filters.academic_year) return false;
+        if (filters.duration_minutes && String(item.metadata.duration_minutes) !== String(filters.duration_minutes)) return false;
+        if (filters.exam_date_from && (!item.metadata.exam_date || item.metadata.exam_date < filters.exam_date_from)) return false;
+        if (filters.exam_date_to && (!item.metadata.exam_date || item.metadata.exam_date > filters.exam_date_to)) return false;
+        const createdDate = String(item.created_at ?? '').slice(0, 10);
+        if (filters.created_from && (!createdDate || createdDate < filters.created_from)) return false;
+        if (filters.created_to && (!createdDate || createdDate > filters.created_to)) return false;
         if (Array.isArray(filters.tags) && filters.tags.length > 0) {
           const itemTags = item.tags.map((t) => t.toLowerCase());
           const allMatched = filters.tags.every((tag) => itemTags.some((it) => it.includes(tag.toLowerCase())));
@@ -310,7 +416,128 @@ export default function WorkspacePrototypePreview() {
   const { pathname } = useLocation();
   const [statScenario, setStatScenario] = useState('normal');
   const [adapterReady, setAdapterReady] = useState(false);
+  const activeProfileName = useAuthStore((state) => state.user?.name) || MOCK_PROTOTYPE_TEACHER.name;
+  const prototypeMetadataRef = useRef({ ...INITIAL_PROTOTYPE_METADATA });
+  const exportPackagesRef = useRef(new Map());
   const bankClient = useMemo(() => createPrototypeBankClient(), []);
+  const prototypeExportAdapters = useMemo(() => ({
+    async loadSession(sessionId) {
+      const detail = findPrototypeExportSession(sessionId);
+      if (!detail || detail.public_version_codes.length === 0) {
+        throw new Error('Không tìm thấy dữ liệu mã đề hợp lệ để xuất tài liệu.');
+      }
+      return detail;
+    },
+    async getStatus(sessionId, { packagingKey } = {}) {
+      const sessionPackages = exportPackagesRef.current.get(sessionId);
+      if (packagingKey && sessionPackages?.has(packagingKey)) {
+        return sessionPackages.get(packagingKey);
+      }
+      if (!packagingKey && sessionPackages && sessionPackages.size > 0) {
+        return Array.from(sessionPackages.values()).at(-1);
+      }
+      return { state: 'idle', status: 'idle' };
+    },
+    async triggerExport(sessionId, config = {}) {
+      const detail = findPrototypeExportSession(sessionId);
+      if (!detail) {
+        throw new Error('Không tìm thấy bộ đề để đóng gói.');
+      }
+      await new Promise((resolve) => setTimeout(resolve, 320));
+      const formats = Array.isArray(config?.formats) && config.formats.length > 0 ? config.formats : ['pdf'];
+      const answerSheet = config?.answer_sheet || 'none';
+      const packagingKey = `proto-${sessionId}-${formats.join('_')}-${answerSheet}`;
+      const record = {
+        state: 'ready',
+        status: 'ready',
+        filename: `${detail.bank_item_id}_${sessionId}.zip`,
+        sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        size_bytes: 245760,
+        packaging_key: packagingKey,
+        identity_kind: 'configured',
+        effective_config: {
+          visible_fields: Array.isArray(config?.visible_fields) ? config.visible_fields : [],
+          answer_sheet: answerSheet,
+          formats,
+          documents: Array.isArray(config?.documents) && config.documents.length > 0
+            ? config.documents
+            : ['exam', 'answer_key', 'solutions'],
+        },
+      };
+      if (!exportPackagesRef.current.has(sessionId)) {
+        exportPackagesRef.current.set(sessionId, new Map());
+      }
+      exportPackagesRef.current.get(sessionId).set(packagingKey, record);
+      return record;
+    },
+    async issueDownloadUrl(sessionId, { packagingKey } = {}) {
+      const sessionPackages = exportPackagesRef.current.get(sessionId);
+      const record = (packagingKey ? sessionPackages?.get(packagingKey) : null)
+        ?? (sessionPackages ? Array.from(sessionPackages.values()).at(-1) : null);
+      const filename = record?.filename || `exam_${sessionId}.zip`;
+      return {
+        url: `https://prototype.exam-mirror.local/download/${encodeURIComponent(filename)}`,
+        filename,
+        expires_at: new Date(Date.now() + 600000).toISOString(),
+        expires_in: 600,
+      };
+    },
+    async fetchAnswerKey(sessionId, { target = 'original', format = 'json' } = {}) {
+      const detail = findPrototypeExportSession(sessionId);
+      if (!detail) throw new Error('Không có dữ liệu đáp án.');
+      return {
+        session_id: sessionId,
+        target,
+        format,
+        items: detail.questions.map((q) => ({
+          question_no: q.question_no,
+          correct_key: q.correct_key,
+        })),
+      };
+    },
+    openDownload(_url, filename) {
+      if (typeof document === 'undefined') return;
+      const safeName = filename || 'exam_bundle.zip';
+      const content = `EXAM MIRROR Prototype Export Package\nFile: ${safeName}\nGeneratedAt: ${new Date().toISOString()}\n`;
+      const blob = new Blob([content], { type: 'application/octet-stream' });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = safeName;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    },
+    async listExportFiles(sessionId, format = 'pdf') {
+      const detail = findPrototypeExportSession(sessionId);
+      if (!detail) {
+        throw new Error('Không tìm thấy tài liệu xuất của phiên này.');
+      }
+      return detail.public_version_codes.map((code, idx) => ({
+        filename: `exam_${code}.${format}`,
+        size_bytes: 40960 + idx * 1024,
+      }));
+    },
+    async downloadExportFile(sessionId, format = 'pdf', filename = '') {
+      const detail = findPrototypeExportSession(sessionId);
+      if (!detail) {
+        throw new Error('Không tìm thấy tài liệu để tải.');
+      }
+      const safeFile = filename || `exam_sample.${format}`;
+      return new Blob(
+        [`EXAM MIRROR Prototype File\nSession: ${sessionId}\nTitle: ${detail.title}\nFile: ${safeFile}\n`],
+        { type: 'application/octet-stream' },
+      );
+    },
+  }), []);
+  const profileMetadataClient = useMemo(() => ({
+    async load() {
+      return { ...prototypeMetadataRef.current };
+    },
+    async save(patch) {
+      prototypeMetadataRef.current = { ...prototypeMetadataRef.current, ...patch };
+      return { ...prototypeMetadataRef.current };
+    },
+  }), []);
 
   useEffect(() => {
     const originalAdapter = api.defaults.adapter;
@@ -400,6 +627,20 @@ export default function WorkspacePrototypePreview() {
             <span className="hidden rounded-full border border-[#e6ad5c]/35 bg-white/5 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#e6ad5c] xl:inline-flex">
               UI Prototype Mode
             </span>
+            <NavLink
+              to="/prototype/profile"
+              aria-label={`Hồ sơ ${activeProfileName}`}
+              className={({ isActive }) =>
+                `inline-flex min-h-[40px] items-center gap-2 rounded-full border p-1 sm:pr-3 text-xs font-semibold transition-colors sm:text-sm ${
+                  isActive
+                    ? 'border-[#e6ad5c] bg-[#e6ad5c] text-[#1d1813] shadow-sm'
+                    : 'border-[#e6ad5c]/35 bg-white/5 text-[#fbf7ee] hover:bg-white/15'
+                }`
+              }
+            >
+              <UserAvatar name={activeProfileName} size="sm" />
+              <span className="hidden sm:inline">{activeProfileName}</span>
+            </NavLink>
           </div>
         </div>
       </header>
@@ -415,6 +656,7 @@ export default function WorkspacePrototypePreview() {
                   gradingEnabled
                   exportEnabled
                   resolveBankPath={(id) => (id ? `/prototype/bank/${id}` : '/prototype/bank')}
+                  resolveExportPath={(sid) => `/prototype/session/${encodeURIComponent(sid)}/export`}
                 />
               )}
             />
@@ -426,12 +668,18 @@ export default function WorkspacePrototypePreview() {
                   gradingEnabled
                   exportEnabled
                   resolveBankPath={(id) => (id ? `/prototype/bank/${id}` : '/prototype/bank')}
+                  resolveExportPath={(sid) => `/prototype/session/${encodeURIComponent(sid)}/export`}
                 />
               )}
+            />
+            <Route
+              path="session/:sessionId/export"
+              element={<PrototypeExportRoute adapters={prototypeExportAdapters} />}
             />
             <Route path="grading" element={<GradingIndexPage bankEnabled />} />
             <Route path="statistics" element={<StatisticsPage key={statScenario} />} />
             <Route path="help" element={<HelpPage insideShell />} />
+            <Route path="profile" element={<PrototypeProfileRoute metadataClient={profileMetadataClient} />} />
             <Route path="*" element={<Navigate to="/prototype/bank" replace />} />
           </Routes>
         )}
