@@ -4,6 +4,9 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ensureDomEnvironment } from '../../../test-support/domHarness.js';
 import { createReviewArrivalController } from './reviewArrivalAnimation.js';
+import { reviewSceneProgress } from './reviewArrivalTimeline.js';
+import { sweepPaint } from './reviewArrivalReveal.js';
+import { reviewRotationAt } from './reviewArrivalRotation.js';
 import { useReviewArrival } from './useReviewArrival.js';
 
 function harness() {
@@ -193,4 +196,210 @@ test('first ready render hides cards for chrome reveal instead of flashing the i
   } finally {
     await act(async () => root.unmount());
   }
+});
+
+test('controller reads geometry before all DOM style writes on every tick and preserves key pose outputs', async () => {
+  let time = 0, id = 0;
+  const jobs = new Map(), finishers = [], ops = [];
+  const doc = new EventTarget(), win = new EventTarget();
+  doc.hidden = false;
+  win.innerWidth = 1440;
+  win.innerHeight = 900;
+  const surface = (label) => {
+    const backing = {};
+    const style = new Proxy({
+      setProperty(name, value) {
+        ops.push(`write:${label}:${name}`);
+        backing[name] = value;
+      },
+      removeProperty(name) {
+        ops.push(`remove:${label}:${name}`);
+        delete backing[name];
+        delete backing[name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())];
+      },
+    }, {
+      set(target, prop, value) {
+        ops.push(`write:${label}:${String(prop)}`);
+        backing[prop] = value;
+        return true;
+      },
+      get(target, prop) {
+        if (prop in target) return target[prop];
+        return backing[prop];
+      },
+    });
+    return {
+      offsetLeft: 0,
+      offsetTop: 0,
+      get offsetWidth() {
+        ops.push(`read:${label}:offsetWidth`);
+        return 596;
+      },
+      get offsetHeight() {
+        ops.push(`read:${label}:offsetHeight`);
+        return 534;
+      },
+      style,
+    };
+  };
+  const paper = surface('paper');
+  const mirror = surface('mirror');
+  const specular = surface('specular');
+  const paperContent = surface('paperContent');
+  const mirrorContent = surface('mirrorContent');
+  const sweep = surface('sweep');
+  const selectors = {
+    '[data-review-pose="paper"]': paper,
+    '[data-review-pose="mirror"]': mirror,
+    '.stage3-mirror-specular': specular,
+    '[data-review-mirror-content]': mirrorContent,
+    '[data-review-sweep]': sweep,
+  };
+  for (const group of ['header', 'index', 'bottom']) {
+    selectors[`[data-review-chrome="${group}"]`] = {
+      animate: () => ({ finished: new Promise((resolve) => finishers.push(resolve)), pause() {}, play() {}, cancel() {} }),
+    };
+  }
+  const root = {
+    dataset: {},
+    querySelector: (selector) => selectors[selector] ?? null,
+    querySelectorAll: () => [paperContent],
+  };
+  const controller = createReviewArrivalController({
+    root,
+    document: doc,
+    window: win,
+    now: () => time,
+    requestFrame: (fn) => {
+      jobs.set(++id, fn);
+      return id;
+    },
+    cancelFrame: (key) => jobs.delete(key),
+    onChrome: () => {},
+    onStrategy: () => {},
+    onTick: () => {},
+    onComplete: () => {},
+  });
+  controller.start();
+  finishers.forEach((fn) => fn());
+  await Promise.resolve();
+
+  const checkpoints = [200, 420, 1250, 1800, 2200, 2380, 2560, 2700, 3400, 4100, 4400];
+  let prev = 0;
+  for (const target of checkpoints) {
+    ops.length = 0;
+    time += target - prev;
+    prev = target;
+    const callbacks = [...jobs.values()];
+    jobs.clear();
+    callbacks.forEach((fn) => fn());
+
+    const firstWrite = ops.findIndex((entry) => entry.startsWith('write:') || entry.startsWith('remove:'));
+    const lastRead = ops.reduce((acc, entry, idx) => (entry.startsWith('read:') ? idx : acc), -1);
+    if (firstWrite !== -1 && lastRead !== -1) {
+      assert.ok(lastRead < firstWrite, `tick ${target} performed read after write: ${JSON.stringify(ops)}`);
+    }
+
+    assert.equal(root.dataset.reviewSceneTime, String(target));
+
+    if (target >= 4400) {
+      assert.equal(paperContent.style.opacity, undefined);
+      assert.equal(mirrorContent.style.opacity, undefined);
+      assert.equal(mirrorContent.style.maskImage, undefined);
+      assert.equal(sweep.style.background, undefined);
+      assert.equal(paper.style.transform, undefined);
+      assert.equal(mirror.style.transform, undefined);
+      assert.equal(specular.style['--review-glint-x'], undefined);
+      continue;
+    }
+
+    const expectedScene = reviewSceneProgress(target);
+    assert.equal(paperContent.style.opacity, String(expectedScene.paper));
+    assert.equal(mirrorContent.style.opacity, target < 2700 ? '0' : '1');
+
+    if (target < 2200) {
+      const rot = reviewRotationAt(target);
+      assert.equal(paper.style.transform, `translateX(${-rot.x * 1440}px) rotateY(${rot.paper}deg)`);
+      assert.equal(mirror.style.transform, `translateX(${rot.x * 1440}px) rotateY(${rot.mirror}deg)`);
+      assert.equal(specular.style['--review-glint-x'], `${Math.round((50 + (-rot.mirror / 102) * 45) * 10) / 10}%`);
+      assert.equal(mirror.style['--review-glint-x'], undefined);
+    } else {
+      assert.equal(paper.style.transform, undefined);
+      assert.equal(mirror.style.transform, undefined);
+      assert.equal(specular.style['--review-glint-x'], undefined);
+      const paint = sweepPaint(expectedScene.mirror, 596, 534);
+      assert.equal(mirrorContent.style.maskImage, paint.mask);
+      assert.equal(sweep.style.background, paint.light);
+    }
+  }
+  assert.equal(jobs.size, 0);
+});
+
+test('interruption and dispose mid-rotation clear all transient styles including specular glint', async () => {
+  let time = 0, id = 0;
+  const jobs = new Map(), finishers = [];
+  const doc = new EventTarget(), win = new EventTarget();
+  doc.hidden = false;
+  win.innerWidth = 1440;
+  win.innerHeight = 900;
+  const make = () => ({
+    offsetLeft: 0,
+    offsetTop: 0,
+    offsetWidth: 596,
+    offsetHeight: 534,
+    style: {
+      setProperty(name, value) { this[name] = value; },
+      removeProperty(name) { delete this[name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())]; delete this[name]; },
+    },
+  });
+  const paper = make(), mirror = make(), specular = make(), paperContent = make(), mirrorContent = make(), sweep = make();
+  const selectors = {
+    '[data-review-pose="paper"]': paper,
+    '[data-review-pose="mirror"]': mirror,
+    '.stage3-mirror-specular': specular,
+    '[data-review-mirror-content]': mirrorContent,
+    '[data-review-sweep]': sweep,
+  };
+  for (const group of ['header', 'index', 'bottom']) {
+    selectors[`[data-review-chrome="${group}"]`] = {
+      animate: () => ({ finished: new Promise((resolve) => finishers.push(resolve)), pause() {}, play() {}, cancel() {} }),
+    };
+  }
+  const controller = createReviewArrivalController({
+    root: {
+      dataset: {},
+      querySelector: (selector) => selectors[selector] ?? null,
+      querySelectorAll: () => [paperContent],
+    },
+    document: doc,
+    window: win,
+    now: () => time,
+    requestFrame: (fn) => {
+      jobs.set(++id, fn);
+      return id;
+    },
+    cancelFrame: (key) => jobs.delete(key),
+    onChrome: () => {},
+    onStrategy: () => {},
+    onTick: () => {},
+    onComplete: () => {},
+  });
+  controller.start();
+  finishers.forEach((fn) => fn());
+  await Promise.resolve();
+  time = 420;
+  const cbs = [...jobs.values()];
+  jobs.clear();
+  cbs.forEach((fn) => fn());
+  assert.match(paper.style.transform, /rotateY\(/);
+  assert.match(String(specular.style['--review-glint-x']), /%$/);
+
+  controller.dispose();
+  assert.equal(jobs.size, 0);
+  assert.equal(paper.style.transform, undefined);
+  assert.equal(mirror.style.transform, undefined);
+  assert.equal(specular.style['--review-glint-x'], undefined);
+  assert.equal(paperContent.style.opacity, undefined);
+  assert.equal(mirrorContent.style.maskImage, undefined);
+  assert.equal(sweep.style.background, undefined);
 });

@@ -39,3 +39,80 @@ test('CSS 3D arrival rotates both cards smoothly from outer edges into flat rest
   assert.equal(paper.style.transform, undefined);
   assert.equal(mirror.style.opacity, undefined);
 });
+
+test('rotation scopes --review-glint-x to .stage3-mirror-specular, skips unchanged writes, and clears transient styles once after handoff', () => {
+  const makeTracked = () => {
+    const writes = [];
+    const removals = [];
+    const backing = {};
+    const style = new Proxy({
+      setProperty(name, value) {
+        writes.push(name);
+        backing[name] = value;
+      },
+      removeProperty(name) {
+        removals.push(name);
+        delete backing[name];
+      },
+    }, {
+      set(target, prop, value) {
+        writes.push(String(prop));
+        backing[prop] = value;
+        return true;
+      },
+      get(target, prop) {
+        if (prop in target) return target[prop];
+        return backing[prop];
+      },
+    });
+    return { style, writes, removals };
+  };
+
+  const paper = makeTracked(), mirror = makeTracked(), specular = makeTracked();
+  const selectors = {
+    '[data-review-pose="paper"]': paper,
+    '[data-review-pose="mirror"]': mirror,
+    '.stage3-mirror-specular': specular,
+  };
+  const rotation = createReviewRotation({
+    root: { querySelector: (selector) => selectors[selector] ?? null },
+    viewportWidth: 1440,
+  });
+
+  rotation.update(420);
+  assert.equal(mirror.style['--review-glint-x'], undefined);
+  assert.match(String(specular.style['--review-glint-x']), /%$/);
+
+  // Repeated tick with identical time produces zero writes on any node.
+  paper.writes.length = 0;
+  mirror.writes.length = 0;
+  specular.writes.length = 0;
+  rotation.update(420);
+  assert.deepEqual(paper.writes, []);
+  assert.deepEqual(mirror.writes, []);
+  assert.deepEqual(specular.writes, []);
+
+  // Crossing handoff clears transient styles (including --review-glint-x on specular) exactly once.
+  rotation.update(2200);
+  assert.equal(specular.style['--review-glint-x'], undefined);
+  assert.ok(paper.removals.length > 0 && mirror.removals.length > 0 && specular.removals.length === 1);
+
+  paper.removals.length = 0;
+  mirror.removals.length = 0;
+  specular.removals.length = 0;
+  rotation.update(2380);
+  rotation.update(3400);
+  rotation.update(4400);
+  assert.deepEqual(paper.removals, []);
+  assert.deepEqual(mirror.removals, []);
+  assert.deepEqual(specular.removals, []);
+
+  // Reversing back below handoff re-applies styles cleanly and dispose() clears them again.
+  rotation.update(1250);
+  assert.match(paper.style.transform, /rotateY\(/);
+  assert.match(String(specular.style['--review-glint-x']), /%$/);
+  rotation.dispose();
+  assert.equal(paper.style.transform, undefined);
+  assert.equal(specular.style['--review-glint-x'], undefined);
+  assert.ok(paper.removals.length > 0 && specular.removals.length > 0);
+});
