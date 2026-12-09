@@ -88,6 +88,43 @@
   and storage-fault/multi-worker coverage; same-candidate Golden/G1/G2 and group
   freeze. Keep PR73 Draft. No new generation or complete TASK-12 acceptance.
 
+### Deterministic overlap / timeout regression fix — 09/12/2026
+
+- Test-only follow-up to head `2656b61`; no product, API, SQL, schema or timeout
+  budget change. The original intermittent failure remains historical evidence;
+  its exact cause has not been proven.
+- A controlled local diagnostic made the first validator raise TimeoutError and
+  reproduced the original current_slots=0/expected1 assertion. This proves a
+  sufficient path: the second SDK call does not establish a successful first
+  source commit (it may also be a retry of that same source).
+- The HTTP/PostgreSQL overlap test now uses deterministic validation only in
+  that test, leaving the shared real-validator fixture unchanged. The barrier
+  follows the actual dispatched source ID and verifies the first source's
+  successful persisted SQL result before inspecting Review. Both first-pass
+  and retry-first-source variants retain the existing Review/focus/approve/
+  Finalize/Export assertions and check actual request/quota counts (2 and 3).
+- A separate real-PostgreSQL test forces validation timeout: source1 records
+  JOB_DEADLINE/attempt1, has no version-question candidate and stays blocked;
+  source2 succeeds. The snapshot reports 1 current slot, no approvals and a
+  parked lease. An ordinary worker wake consumes no extra quota. Explicit retry
+  advances the focus revision, creates no candidate by itself and then completes
+  generation with two successful slots and total quota3. No exhausted-attempt
+  fallback is invented for a validation timeout.
+- Full `tests/migrations/test_lazy_generation_window.py`: **7 passed, 7 skipped**
+  (31.30s), exit0 on disposable PostgreSQL17, external networking disabled,
+  synthetic Supabase settings and real-AI benchmark explicitly disabled. An
+  unmodified full-file confirmation run also completed **7 passed, 7 skipped**
+  (25.46s), exit0. Repeated runs are not counted as new unique test cases.
+- Regression: `tests/api/test_generation_jobs.py`,
+  `tests/generation/test_ai_batch_integration.py`,
+  `tests/generation/test_ai_request_context.py`, `tests/test_worker_imports.py`:
+  **51 passed** (45.55s), exit0. These retain the real validator coverage.
+  `ruff check backend/tests/migrations/test_lazy_generation_window.py --no-cache`
+  passed. No timeout increase or relaxed expected slot count was used.
+- Independent GPT-6.1 Sol High reviews the implementation and unexpected
+  behavior before publication. This fixes an invalid test precondition, not a
+  demonstrated runtime bug; it does not complete the live TASK-12/Golden gates.
+
 ## Current continuation gate — 04/12/2026 (after Q05 cutover)
 
 - The partial UI-08 receipt below belongs only to historical candidate `2190c0e`

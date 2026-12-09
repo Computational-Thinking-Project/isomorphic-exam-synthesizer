@@ -6,6 +6,7 @@ import os
 import shutil
 import statistics
 import time
+from copy import deepcopy
 from dataclasses import replace
 from io import BytesIO
 from types import SimpleNamespace
@@ -40,6 +41,7 @@ from app.services.generation.job_repository import GenerationJobRepository, _rpc
 from app.services.generation.jobs import GenerationJobRunner
 from app.services.generation.service import GenerationService
 from app.services.observability.runtime_registry import RuntimeRegistry
+from app.services.validator.base import CheckResult
 from tests.generation.test_ai_batch_integration import ai_case as ai_case
 from tests.migrations.test_export_snapshot_pg import SqlReadClient
 from tests.migrations.test_generation_mode_pg import apply_chain, migrate, save
@@ -310,18 +312,51 @@ async def test_twenty_source_window_never_sends_beyond_focus_plus_three(db, vers
     assert await db.admin.fetchval("SELECT gemini_call_count FROM exam_sessions WHERE id=$1", db.sid) == 10
 
 
-async def test_http_generate_starts_review_while_the_runner_is_sending_next_source(db, ai_case, monkeypatch):
+@pytest.mark.parametrize("retry_first", [False, True], ids=["first-pass", "retry-first-source"])
+async def test_http_generate_starts_review_while_the_runner_is_sending_next_source(
+    db, ai_case, monkeypatch, retry_first,
+):
     await migrate(db)
     await apply_chain(db, ("032", "033", "034"))
     await save(db, await publish(db), versions=1)
     uid = str(await db.owner.fetchval("SELECT auth.uid()"))
 
+    # HTTP/SQL overlap has deterministic validation; the shared ai_case fixture
+    # retains its real validator for dedicated integration coverage.
+    reports = [ValidationReport() for _ in range(2)]
+    if retry_first:
+        reports.insert(0, ValidationReport(checks=[
+            CheckResult(check_name="syntax", passed=False, status="failed"),
+        ]))
+        ai_case.responses.insert(0, deepcopy(ai_case.responses[0]))
+    validate = AsyncMock(side_effect=reports)
+    monkeypatch.setattr(ai_case.service.validator, "validate", validate)
     second_started = asyncio.Event()
     unblock_second = asyncio.Event()
     previous_send = ai_case.sdk_send.side_effect
+    store = PgJobRepository(db)
+    original_next = store.next_lazy_targets
+    active_source = None
+    dispatches = []
+
+    async def next_targets(*args):
+        nonlocal active_source
+        dispatch = await original_next(*args)
+        active_source = dispatch[0] if dispatch else None
+        if dispatch:
+            dispatches.append(str(active_source))
+        return dispatch
+
+    monkeypatch.setattr(store, "next_lazy_targets", next_targets)
 
     async def transport(**kwargs):
-        if len(ai_case.calls) == 1:
+        if str(active_source) == db.rows[1]["id"]:
+            # A second SDK call may retry source one. Pause the actual second
+            # source only, after proving source one committed in PostgreSQL.
+            assert await db.admin.fetchval(
+                "SELECT count(*) FROM generation_target_results "
+                "WHERE source_question_id=$1::uuid AND is_success", db.rows[0]["id"],
+            ) == 1
             second_started.set()
             await unblock_second.wait()
         return await previous_send(**kwargs)
@@ -336,7 +371,6 @@ async def test_http_generate_starts_review_while_the_runner_is_sending_next_sour
     app = FastAPI()
     limiter = create_limiter()
     register_rate_limiter(app, limiter_instance=limiter)
-    store = PgJobRepository(db)
     monkeypatch.setattr("app.api.routes.generation_jobs.assert_ownership", lambda *args, **kwargs: None)
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(
         id=uid, email="lazy-fixture@example.test", access_token="fixture"
@@ -382,8 +416,12 @@ async def test_http_generate_starts_review_while_the_runner_is_sending_next_sour
     assert final["session_status"] == "generated" and final["progress"]["approved_slots"] == 1
     assert final["generation_focus"]["source_position"] == 2
     assert "generation_state" not in final["versions"][0]["slots"][0]
-    assert len(ai_case.calls) == 2
-    assert await db.admin.fetchval("SELECT gemini_call_count FROM exam_sessions WHERE id=$1", UUID(db.sid)) == 2
+    expected_calls = 3 if retry_first else 2
+    assert len(ai_case.calls) == validate.await_count == expected_calls
+    assert dispatches == [row["id"] for row in db.rows]
+    assert await db.admin.fetchval(
+        "SELECT gemini_call_count FROM exam_sessions WHERE id=$1", UUID(db.sid),
+    ) == expected_calls
 
     candidate = final["versions"][0]["slots"][1]["candidate"]["candidate_id"]
     await db.owner.fetchval("SELECT review_accept_question($1,$2,$3)", db.sid, candidate, uuid4())
@@ -432,6 +470,67 @@ async def test_http_generate_starts_review_while_the_runner_is_sending_next_sour
         with ZipFile(BytesIO(bundle.data)) as archive:
             pdfs = [name for name in archive.namelist() if name.endswith(".pdf")]
             assert len(pdfs) == 1 and archive.read(pdfs[0]).startswith(b"%PDF-")
+
+
+async def test_validator_timeout_needs_explicit_retry_without_fabricating_a_candidate(db, ai_case, monkeypatch):
+    await migrate(db)
+    await apply_chain(db, ("032", "033", "034"))
+    await save(db, await publish(db), versions=1)
+    uid = await db.owner.fetchval("SELECT auth.uid()")
+    focus = json.loads(await db.worker.fetchval("SELECT start_lazy_generation($1,$2)", db.sid, uid))
+    validate = AsyncMock(side_effect=[TimeoutError("Synthetic validation timeout"), ValidationReport(), ValidationReport()])
+    monkeypatch.setattr(ai_case.service.validator, "validate", validate)
+    # Two initial calls plus one explicit retry. The SDK transport stays offline.
+    ai_case.responses.append(deepcopy(ai_case.responses[0]))
+    registry = RuntimeRegistry()
+    registry.start()
+    runner = GenerationJobRunner(None, GenerationEventBroker(), registry, batch=ai_case.adapter)
+    store = PgJobRepository(db)
+    sid = UUID(db.sid)
+
+    await runner.run_lazy(sid, store)
+    snapshot = json.loads(await db.owner.fetchval("SELECT get_review_current_snapshot($1)", db.sid))
+    assert snapshot["session_status"] == "generating"
+    assert snapshot["progress"]["current_slots"] == 1
+    assert snapshot["progress"]["approved_slots"] == 0 and not snapshot["progress"]["ready"]
+    slots = snapshot["versions"][0]["slots"]
+    assert slots[0]["generation_state"] == "failed" and slots[0].get("candidate") is None
+    assert slots[1]["candidate"] is not None
+    result = await db.admin.fetchrow(
+        "SELECT is_success,error_code,attempts FROM generation_target_results "
+        "WHERE source_question_id=$1::uuid", db.rows[0]["id"],
+    )
+    assert dict(result) == {"is_success": False, "error_code": "JOB_DEADLINE", "attempts": 1}
+    assert await db.admin.fetchval(
+        "SELECT count(*) FROM version_questions WHERE source_question_id=$1::uuid", db.rows[0]["id"],
+    ) == 0
+    assert await db.admin.fetchval("SELECT count(*) FROM version_questions") == 1
+    assert await db.admin.fetchval("SELECT lease_until FROM generation_focus") is None
+    assert await db.admin.fetchval(
+        "SELECT blocked FROM generation_lazy_attempts WHERE source_question_id=$1::uuid", db.rows[0]["id"],
+    ) is True
+    assert len(ai_case.calls) == validate.await_count == 2
+    assert await db.admin.fetchval("SELECT gemini_call_count FROM exam_sessions WHERE id=$1", sid) == 2
+
+    # Merely waking the worker must not spend quota or retry an uncertain slot.
+    await runner.run_lazy(sid, store)
+    assert len(ai_case.calls) == validate.await_count == 2
+    assert await db.admin.fetchval("SELECT gemini_call_count FROM exam_sessions WHERE id=$1", sid) == 2
+    retry = json.loads(await db.owner.fetchval(
+        "SELECT set_generation_focus($1,$2,1,$3,true)", db.sid, focus["snapshot_id"], focus["revision"],
+    ))
+    assert not retry["conflict"] and retry["revision"] == focus["revision"] + 1
+    assert await db.admin.fetchval("SELECT count(*) FROM version_questions") == 1
+    await runner.run_lazy(sid, store)
+    final = json.loads(await db.owner.fetchval("SELECT get_review_current_snapshot($1)", db.sid))
+    assert final["session_status"] == "generated"
+    assert final["progress"]["current_slots"] == 2 and final["progress"]["approved_slots"] == 0
+    assert await db.admin.fetchval("SELECT count(*) FROM version_questions") == 2
+    assert await db.admin.fetchval("SELECT count(*) FROM generation_target_results WHERE is_success") == 2
+    assert await db.admin.fetchval("SELECT lease_until FROM generation_focus") is None
+    assert await db.admin.fetchval("SELECT active_job_id FROM exam_sessions WHERE id=$1", sid) is None
+    assert len(ai_case.calls) == validate.await_count == 3
+    assert await db.admin.fetchval("SELECT gemini_call_count FROM exam_sessions WHERE id=$1", sid) == 3
 
 
 async def run_generation_benchmark(db, adapter, lazy, stop_at):
