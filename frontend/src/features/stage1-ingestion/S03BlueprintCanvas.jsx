@@ -26,10 +26,25 @@ function readStageSize(canvas) {
   return { width, height };
 }
 
+function isPaintable2dContext(ctx) {
+  return Boolean(
+    ctx &&
+      typeof ctx.save === 'function' &&
+      typeof ctx.restore === 'function' &&
+      typeof ctx.clearRect === 'function' &&
+      typeof ctx.beginPath === 'function' &&
+      typeof ctx.moveTo === 'function' &&
+      typeof ctx.lineTo === 'function' &&
+      typeof ctx.fill === 'function' &&
+      typeof ctx.stroke === 'function' &&
+      typeof ctx.createLinearGradient === 'function',
+  );
+}
+
 function paintCanvas(canvas, { visualState, visualMode, plateCount, pointerYaw, pointerPitch, reduced = false }) {
   if (!canvas) return;
   const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
-  if (!ctx) return;
+  if (!isPaintable2dContext(ctx)) return;
 
   const { width, height } = readStageSize(canvas);
   const dpr = typeof window !== 'undefined'

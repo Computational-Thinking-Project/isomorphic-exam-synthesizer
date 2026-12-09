@@ -395,3 +395,32 @@ test('prefers-reduced-motion renders still frame immediately without scheduling 
   assert.equal(counters.clears, 1);
   assert.ok(counters.fills > 15);
 });
+
+test('S03BlueprintCanvas renders cleanly without throwing when getContext returns a partial 2d stub', async (t) => {
+  const originalGetContext = DOMElement.prototype.getContext;
+  DOMElement.prototype.getContext = function getContext(kind) {
+    return kind === '2d' ? { fillRect() {}, drawImage() {} } : null;
+  };
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    DOMElement.prototype.getContext = originalGetContext;
+  });
+
+  await act(async () => root.render(
+    React.createElement(S03BlueprintCanvas, {
+      status: 'running',
+      ready: false,
+      progress: { completed: 2, total: 5 },
+      questionCount: 5,
+      progressPercent: 40,
+    }),
+  ));
+
+  const stage = container.querySelector('[data-testid="s03-blueprint-canvas-stage"]');
+  const canvas = container.querySelector('canvas');
+  assert.ok(stage);
+  assert.ok(canvas);
+});
