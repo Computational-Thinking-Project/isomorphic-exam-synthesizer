@@ -16,12 +16,9 @@ Q01 = ROOT / "backend/migrations/011_source_confirmation_revision.sql"
 DISABLE_LEGACY = ROOT / "backend/migrations/014_disable_legacy_source_confirmation.sql"
 
 
-class SourceRevisionTests(artifact_fixtures.SourceArtifactTests):
-    call = artifact_fixtures.SourceArtifactTests.call
-    publish = artifact_fixtures.SourceArtifactTests.publish
-
+class SourceRevisionFixture(artifact_fixtures.SourceArtifactFixture):
     def setUp(self):
-        artifact_fixtures.SourceArtifactTests.setUp(self)
+        super().setUp()
         for name in (
             "007_finalize_approve_session_rpc.sql",
             "008_finalize_persist_shuffle_rpc.sql",
@@ -59,6 +56,51 @@ class SourceRevisionTests(artifact_fixtures.SourceArtifactTests):
     def preview(self):
         return self.call("get_session_source_preview", SID, worker=False)
 
+    def hold(self, statement):
+        # Wait for the actual backend to enter pg_sleep while holding its lock.
+        app = "q01_" + uuid4().hex
+        process = subprocess.Popen(
+            [
+                self.docker,
+                "exec",
+                "-i",
+                self.container,
+                "psql",
+                "-X",
+                "-qAt",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-U",
+                "postgres",
+                "-d",
+                self.db,
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+        )
+        process.stdin.write(
+            f"SET application_name='{app}'; BEGIN; {statement}; SELECT pg_sleep(2); COMMIT;\n"
+        )
+        process.stdin.close()
+        process.stdin = None
+        for _ in range(60):
+            if process.poll() is not None:
+                output, err = process.communicate()
+                self.fail(f"lock holder exited: {err}")
+            if (
+                self.value(
+                    f"SELECT count(*) FROM pg_stat_activity WHERE application_name='{app}' AND wait_event='PgSleep';"
+                )
+                == "1"
+            ):
+                return process
+            time.sleep(0.03)
+        process.kill()
+        self.fail("lock holder did not reach barrier")
+
     def assert_legacy_disabled_and_canonical_replays(self, db):
         def scalar(statement):
             return self.sql(statement, db=db).stdout.strip()
@@ -88,6 +130,8 @@ class SourceRevisionTests(artifact_fixtures.SourceArtifactTests):
         self.assertEqual(replay, {**receipt, "replayed": True})
         self.assertEqual(scalar("SELECT count(*) FROM source_artifact_confirmations;"), "1")
 
+
+class SourceRevisionTests(SourceRevisionFixture):
     def test_legacy_confirmation_disabled_on_populated_upgrade(self):
         self.assert_legacy_disabled_and_canonical_replays(self.db)
 
@@ -187,50 +231,6 @@ class SourceRevisionTests(artifact_fixtures.SourceArtifactTests):
             before,
             self.value(f"SELECT source_content_revision FROM exam_sessions WHERE id='{clone}';"),
         )
-
-    def hold(self, statement):
-        # Wait for the actual backend to enter pg_sleep while holding its lock.
-        app = "q01_" + uuid4().hex
-        process = subprocess.Popen(
-            [
-                self.docker,
-                "exec",
-                "-i",
-                self.container,
-                "psql",
-                "-X",
-                "-qAt",
-                "-v",
-                "ON_ERROR_STOP=1",
-                "-U",
-                "postgres",
-                "-d",
-                self.db,
-            ],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        process.stdin.write(
-            f"SET application_name='{app}'; BEGIN; {statement}; SELECT pg_sleep(2); COMMIT;\n"
-        )
-        process.stdin.close()
-        process.stdin = None
-        for _ in range(60):
-            if process.poll() is not None:
-                output, err = process.communicate()
-                self.fail(f"lock holder exited: {err}")
-            if (
-                self.value(
-                    f"SELECT count(*) FROM pg_stat_activity WHERE application_name='{app}' AND wait_event='PgSleep';"
-                )
-                == "1"
-            ):
-                return process
-            time.sleep(0.03)
-        process.kill()
-        self.fail("lock holder did not reach barrier")
 
     def test_preview_lock_blocks_direct_mutation_and_returns_old_snapshot(self):
         held = self.hold(

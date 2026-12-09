@@ -4,7 +4,7 @@ import { createSourceIngestionController } from './sourceIngestion.js';
 
 const a = [{ id: 'qa', session_id: 'session-a', question_no: 1, raw_content: 'Nguồn A' }];
 const b = [{ id: 'qb', session_id: 'session-a', question_no: 1, raw_content: 'Nguồn B' }];
-const detail = (overrides = {}) => ({ id: 'session-a', status: 'draft', source_questions: a, ...overrides });
+const detail = (overrides = {}) => ({ id: 'session-a', status: 'draft', source_revision: revA, source_questions: a, ...overrides });
 const httpError = (status) => ({ response: { status, data: { detail: 'private backend text' } } });
 const revA = '20000000-0000-4000-8000-000000000002';
 const revB = '20000000-0000-4000-8000-000000000003';
@@ -17,7 +17,7 @@ test('F03: corrupt storage recovery requires explicit fresh ingestion before a n
     clear: () => { corrupt = false; }, save: () => {}, saveRecovery: () => { corrupt = false; } };
   let server = detail({ source_revision: revA });
   const f = confirmationFixture({ confirmationStore: store, load: async () => server,
-    ingestText: async () => { server = detail({ source_revision: revB, source_questions: b }); return { session_id: 'session-a', questions: b }; } });
+    ingestText: async () => { server = detail({ source_revision: revB, source_questions: b }); return { session_id: 'session-a', source_revision: revB, questions: b }; } });
   assert(!f.controller.canSubmit());
   await f.controller.recoverConfirmationStorage();
   assert(f.controller.canSubmit());
@@ -125,16 +125,18 @@ function deferred() {
 function fixture(overrides = {}) {
   const writes = [];
   const reads = [];
+  let sourceIntent = null;
   const controller = createSourceIngestionController({
+    sourceWriteStore: { read: () => sourceIntent, save: value => { sourceIntent = value; }, clear: () => { sourceIntent = null; } },
     initialDetail: detail(),
     validateText: (text) => text,
     validateFile: (file) => {
       if (!file) throw Object.assign(new Error('Chọn tệp'), { code: 'ERR_INGEST_INPUT' });
       return file;
     },
-    ingestFile: async (...args) => { writes.push(args); return { session_id: 'session-a', questions: b }; },
-    ingestText: async (...args) => { writes.push(args); return { session_id: 'session-a', questions: b }; },
-    load: async (...args) => { reads.push(args); return detail({ source_questions: b }); },
+    ingestFile: async (...args) => { writes.push(args); return { session_id: 'session-a', source_revision: revB, questions: b }; },
+    ingestText: async (...args) => { writes.push(args); return { session_id: 'session-a', source_revision: revB, questions: b }; },
+    load: async (...args) => { reads.push(args); return detail({ source_questions: b, source_revision: revB }); },
     ...overrides,
   });
   return { controller, writes, reads };
@@ -319,7 +321,7 @@ test('hai nút ghi loại trừ nhau trước cả khi React render lại', asyn
   const submitting = duringIngest.controller.submit();
   await duringIngest.controller.confirm();
   assert.equal(duringIngest.confirms.length, 0);
-  ingest.resolve({ session_id: 'session-a', questions: b });
+  ingest.resolve({ session_id: 'session-a', source_revision: revB, questions: b });
   await submitting;
 });
 
@@ -427,6 +429,7 @@ test('khởi tạo/sửa input không gọi API hoặc xóa nguồn; success tha
   assert.equal(writes[0][0], 'session-a');
   assert.equal(writes[0][1], 'Nguồn B');
   assert(writes[0][2].signal instanceof AbortSignal);
+  assert.equal(writes[0][2].sourceRevision, revA);
   assert.equal(controller.getSnapshot().detail.source_questions, b);
   assert.equal(controller.getSnapshot().text, 'Nguồn B');
   assert.match(controller.getSnapshot().message, /1 câu/);
@@ -457,7 +460,7 @@ test('khóa đồng bộ hai POST, sửa input/GET khi đang gửi; không xóa 
   assert.equal(reads.length, 0);
   assert.equal(controller.getSnapshot().text, 'B');
   assert.equal(controller.getSnapshot().detail.source_questions, a);
-  pending.resolve({ session_id: 'session-a', questions: b });
+  pending.resolve({ session_id: 'session-a', source_revision: revB, questions: b });
   await operation;
   assert.equal(controller.getSnapshot().phase, 'idle');
 });
@@ -468,7 +471,7 @@ for (const status of [400, 422, 429]) {
     let calls = 0;
     const { controller } = fixture({ ingestText: async () => {
       calls++; if (calls === 1) throw cause;
-      return { session_id: 'session-a', questions: b };
+      return { session_id: 'session-a', source_revision: revB, questions: b };
     } });
     controller.setText('B');
     await controller.submit();
@@ -509,16 +512,36 @@ for (const status of [401, 403, 404]) {
 
 for (const cause of [new Error('Lost response'), httpError(408), httpError(500), httpError(504),
   { code: 'ERR_INGEST_RESPONSE', outcomeUncertain: true }]) {
-  test(`kết quả chưa rõ (${cause.response?.status ?? cause.code ?? 'network'}): GET không chứng minh POST đã dừng`, async () => {
+  test(`kết quả chưa rõ (${cause.response?.status ?? cause.code ?? 'network'}): explicit fence settles before another write`, async () => {
     let writes = 0;
-    const { controller } = fixture({ ingestText: async () => { writes++; throw cause; } });
+    let fences = 0;
+    let fenceAvailable = false;
+    const { controller, reads } = fixture({ ingestText: async () => { writes++; throw cause; },
+      reconcileSourceWrite: async (id, expected, config) => {
+        fences++;
+        assert.equal(id, 'session-a');
+        assert.equal(expected, revA);
+        assert(config.signal instanceof AbortSignal);
+        if (!fenceAvailable) throw httpError(503);
+        return { session_id: id, source_revision: revB, status: 'draft', outcome: 'fenced', source_questions: b };
+      } });
     await controller.submit();
+    assert.equal(fences, 0, 'no automatic fence or mutation retry');
     await controller.reload();
-    assert.equal(controller.getSnapshot().detail.source_questions, b);
+    assert.equal(controller.getSnapshot().detail.source_questions, a);
     assert(controller.getSnapshot().uncertain);
     assert(!controller.canSubmit());
     await controller.submit();
     assert.equal(writes, 1);
+    fenceAvailable = true;
+    await controller.reload();
+    assert.equal(fences, 2);
+    assert.equal(reads.length, 0, 'unknown legacy write is settled by the fence, not a GET snapshot');
+    assert.equal(controller.getSnapshot().detail.source_questions, b);
+    assert.equal(controller.getSnapshot().uncertain, false);
+    assert.equal(controller.getSnapshot().sourceWritePending, false);
+    assert.equal(controller.getSnapshot().isInputDirty, true, 'fence is not replacement evidence');
+    assert(controller.canSubmit());
   });
 }
 
@@ -549,7 +572,7 @@ test('hủy POST giữ A và khóa gửi lại, phản hồi muộn không đổ
   controller.cancelRequest();
   assert(signal.aborted);
   const canceled = controller.getSnapshot();
-  pending.resolve({ session_id: 'session-a', questions: b });
+  pending.resolve({ session_id: 'session-a', source_revision: revB, questions: b });
   await operation;
   assert.equal(controller.getSnapshot(), canceled);
   assert(controller.getSnapshot().uncertain);
@@ -558,7 +581,7 @@ test('hủy POST giữ A và khóa gửi lại, phản hồi muộn không đổ
 test('GET cũ bị hủy không ghi đè POST mới, GET pending cũng chặn gửi', async () => {
   const pending = deferred();
   let reads = 0;
-  const { controller, writes } = fixture({ load: () => ++reads === 1 ? pending.promise : detail({ source_questions: b }) });
+  const { controller, writes } = fixture({ load: () => ++reads === 1 ? pending.promise : detail({ source_questions: b, source_revision: revB }) });
   const reading = controller.reload();
   await controller.submit();
   assert.equal(writes.length, 0);
@@ -579,7 +602,7 @@ for (const kind of ['load', 'ingestText']) {
       const snapshot = controller.getSnapshot();
       if (dispose) controller.dispose();
       else current = false;
-      pending.resolve(kind === 'load' ? detail({ source_questions: b }) : { session_id: 'session-a', questions: b });
+      pending.resolve(kind === 'load' ? detail({ source_questions: b }) : { session_id: 'session-a', source_revision: revB, questions: b });
       await operation;
       assert.equal(controller.getSnapshot(), snapshot);
       if (!current) assert(!controller.canSubmit());
@@ -656,7 +679,7 @@ test('file: tiến độ không total/total0 là chưa xác định;100% vẫn p
   assert(!controller.canSubmit());
   config.onUploadProgress({ loaded: 2 });
   assert.equal(controller.getSnapshot(), complete);
-  pending.resolve({ session_id: 'session-a', questions: b });
+  pending.resolve({ session_id: 'session-a', source_revision: revB, questions: b });
   await operation;
   const saved = controller.getSnapshot();
   config.onUploadProgress({ loaded: 3, total: 10 });
@@ -668,7 +691,7 @@ test('file:422 giữ file/text/nguồn A và raw cause, sửa file rồi chủ �
   let attempts = 0;
   const { controller } = fixture({ ingestFile: async () => {
     if (++attempts === 1) throw cause;
-    return { session_id: 'session-a', questions: b };
+    return { session_id: 'session-a', source_revision: revB, questions: b };
   } });
   controller.setText('text riêng');
   controller.setMode('file');
@@ -687,7 +710,8 @@ test('file:422 giữ file/text/nguồn A và raw cause, sửa file rồi chủ �
 test('file: cancel sau upload khóa uncertain; chọn file/đổi cách nhập/GET không xóa cảnh báo hay mở khóa', async () => {
   const pending = deferred();
   let config;
-  const { controller } = fixture({ ingestFile: (id, input, options) => { config = options; return pending.promise; } });
+  const { controller } = fixture({ ingestFile: (id, input, options) => { config = options; return pending.promise; },
+    reconcileSourceWrite: async () => { throw httpError(503); } });
   controller.setMode('file');
   controller.selectFiles([file]);
   const operation = controller.submit();
@@ -700,10 +724,10 @@ test('file: cancel sau upload khóa uncertain; chọn file/đổi cách nhập/G
   await controller.reload();
   const snapshot = controller.getSnapshot();
   assert(snapshot.uncertain);
-  assert.match(snapshot.error, /Chưa xác nhận/);
+  assert.match(snapshot.error, /Chưa đối soát được kết quả ghi/);
   assert(!controller.canSubmit());
   config.onUploadProgress({ loaded: 4, total: 10 });
-  pending.resolve({ session_id: 'session-a', questions: a });
+  pending.resolve({ session_id: 'session-a', source_revision: revB, questions: a });
   await operation;
   assert.equal(controller.getSnapshot(), snapshot);
 });
@@ -722,7 +746,7 @@ for (const boundary of ['dispose', 'account']) {
     if (boundary === 'dispose') controller.dispose();
     else current = false;
     config.onUploadProgress({ loaded: 10, total: 10 });
-    pending.resolve({ session_id: 'session-a', questions: b });
+    pending.resolve({ session_id: 'session-a', source_revision: revB, questions: b });
     await operation;
     assert.equal(controller.getSnapshot(), snapshot);
   });
@@ -840,8 +864,8 @@ test('Phillip F03: recoverConfirmationStorage with failed status gets authoritat
 test('Phillip F03: submit after ingest returns blueprinted with failed status reads authoritative canonical status', async () => {
   const { controller } = confirmationFixture({
     initialDetail: detail({ status: 'draft', source_revision: revA }),
-    ingestText: async () => ({ session_id: 'session-a', questions: b }),
-    load: async () => detail({ status: 'blueprinted', source_revision: revA }),
+    ingestText: async () => ({ session_id: 'session-a', source_revision: revB, questions: b }),
+    load: async () => detail({ status: 'blueprinted', source_revision: revB }),
     readArtifacts: async () => ({ session_id: 'session-a', ready: false, canonical_status: 'failed' }),
   });
   controller.setMode('text');
@@ -1210,7 +1234,7 @@ test('UX-14: Sửa input sau ingest đánh dấu isInputDirty và khóa canConfi
     load: async () => server,
     ingestText: async () => {
       server = detail({ source_revision: revB, source_questions: b });
-      return { session_id: 'session-a', questions: b };
+      return { session_id: 'session-a', source_revision: revB, questions: b };
     },
   });
   f.controller.setText('Nội dung A');
@@ -1266,7 +1290,7 @@ test('F84-02-B: File replacement — chọn file khác cùng tên/kích thước
     load: async () => server,
     ingestFile: async () => {
       server = detail({ source_revision: revB, source_questions: b });
-      return { session_id: 'session-a', questions: b };
+      return { session_id: 'session-a', source_revision: revB, questions: b };
     },
   });
 
@@ -1319,7 +1343,7 @@ test('F84-02-D: Re-ingest thành công sau dirty cập nhật baseline và mở 
     load: async () => server,
     ingestText: async () => {
       server = detail({ source_revision: revB, source_questions: b });
-      return { session_id: 'session-a', questions: b };
+      return { session_id: 'session-a', source_revision: revB, questions: b };
     },
   });
 
@@ -1359,7 +1383,7 @@ test('Issue #55: corrupt intent -> recovery A -> POST ingest B OK, GET fails -> 
     ingestText: async () => {
       ingests++;
       server = detail({ source_revision: revB, source_questions: b });
-      return { session_id: 'session-a', questions: b };
+      return { session_id: 'session-a', source_revision: revB, questions: b };
     },
     load: async () => {
       reads++;
@@ -1424,7 +1448,7 @@ test('Issue #55 guards: stale revA reload, unsubmitted reload, uncertain POST re
     confirmationStore: corruptStore(),
     ingestText: async () => {
       staleIngests++;
-      return { session_id: 'session-a', questions: b };
+      return { session_id: 'session-a', source_revision: revB, questions: b };
     },
     load: async () => {
       if (failRead) throw httpError(503);
@@ -1461,6 +1485,10 @@ test('Issue #55 guards: stale revA reload, unsubmitted reload, uncertain POST re
       initialDetail: detail({ source_revision: revA }),
       confirmationStore: corruptStore(),
       ingestText: async () => { throw new Error('Network lost before response'); },
+      reconcileSourceWrite: async (id, expected) => {
+        assert.equal(expected, revA);
+        return { session_id: id, source_revision: revB, status: 'draft', outcome: 'fenced', source_questions: b };
+      },
       load: async () => (recovered ? detail({ source_revision: revB, source_questions: b }) : detail({ source_revision: revA })),
     });
     await f.controller.recoverConfirmationStorage();
@@ -1473,6 +1501,11 @@ test('Issue #55 guards: stale revA reload, unsubmitted reload, uncertain POST re
     await f.controller.reload();
     assert.deepEqual(stored, { kind: 'replace-required', sourceRevision: revA });
     assert.equal(f.controller.canConfirm(), false);
+    if (afterUncertainPost) {
+      assert.equal(f.controller.getSnapshot().uncertain, false, 'fence resolves the unknown write');
+      assert.equal(f.controller.getSnapshot().sourceWritePending, false);
+      assert.equal(f.controller.getSnapshot().isInputDirty, true, 'fence does not consume raw input');
+    }
   }
 
   // 3) POST succeeded + follow-up GET failed, then teacher edits textarea before reload -> dirty guard still blocks confirm.
@@ -1484,7 +1517,7 @@ test('Issue #55 guards: stale revA reload, unsubmitted reload, uncertain POST re
     confirmationStore: corruptStore(),
     ingestText: async () => {
       dirtyServer = detail({ source_revision: revB, source_questions: b });
-      return { session_id: 'session-a', questions: b };
+      return { session_id: 'session-a', source_revision: revB, questions: b };
     },
     load: async () => {
       if (dirtyReadFail) throw httpError(503);
@@ -1521,7 +1554,7 @@ test('F99-R01: immediate GET returning stale A inside submit() preserves receipt
     confirmationStore: store,
     ingestText: async () => {
       ingests++;
-      return { session_id: 'session-a', questions: b };
+      return { session_id: 'session-a', source_revision: revB, questions: b };
     },
     load: async () => server,
   });
@@ -1533,7 +1566,7 @@ test('F99-R01: immediate GET returning stale A inside submit() preserves receipt
   assert.equal(ingests, 1);
   assert.deepEqual(stored, { kind: 'replace-required', sourceRevision: revA });
   assert.equal(f.controller.canConfirm(), false);
-  assert.match(f.controller.getSnapshot().error, /bản đọc về chưa cập nhật/);
+  assert.match(f.controller.getSnapshot().error, /bản đọc chưa cập nhật/);
 
   // Later reload sees revB without another POST -> clears fence and confirms revB.
   server = detail({ source_revision: revB, source_questions: b });
@@ -1554,7 +1587,7 @@ test('F99-R01: immediate GET returning stale A inside submit() preserves receipt
   const dirtyAfterStale = confirmationFixture({
     initialDetail: dirtyServer,
     confirmationStore: store,
-    ingestText: async () => ({ session_id: 'session-a', questions: b }),
+    ingestText: async () => ({ session_id: 'session-a', source_revision: revB, questions: b }),
     load: async () => {
       if (failOnce) throw httpError(503);
       return dirtyServer;

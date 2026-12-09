@@ -104,6 +104,7 @@ class PostgresCase(unittest.TestCase):
         return subprocess.run(
             [cls.docker, *args],
             input=input,
+            stdin=subprocess.DEVNULL if input is None else None,
             text=True,
             encoding="utf-8",
             capture_output=True,
