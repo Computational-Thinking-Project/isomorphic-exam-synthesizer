@@ -89,6 +89,16 @@ class SourceQuestionEditingTests(PostgresCase):
         self.assertFalse(row['has_missing_answer'])
         self.assertEqual(other, self.value(f"SELECT to_jsonb(q) FROM source_questions q WHERE id<>'{SOURCE}';"))
 
+    def test_warning_only_update_keeps_legacy_option_representation(self):
+        same = {'raw_content': 'Source', 'options': dict(zip('ABCD', '1234')), 'correct_key': 'A'}
+        before = json.loads(self.value('SELECT to_jsonb(q) FROM source_questions q;'))
+        result = self.result(self.edit_sql(same, warning=True))
+        self.assertTrue(result['question']['has_security_warning'])
+        self.assertEqual(result['question']['options'], before['options'])
+        self.assertNotEqual(result['source_revision'], self.revision)
+        for key in ('solution_md', 'raw_content', 'correct_key', 'id', 'question_no'):
+            self.assertEqual(result['question'][key], before[key])
+
     def test_invalid_payload_owner_pairing_and_rollback(self):
         before = self.value('SELECT to_jsonb(q) FROM source_questions q;')
         for forbidden in ('solution_md', 'question_no', 'has_security_warning', 'id'):
