@@ -27,7 +27,13 @@ CUTOVER_SQL = ROOT / "backend/migrations/031_ext04_write_cutover.sql"
 
 def git_output(*args):
     result = subprocess.run(
-        ["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8-sig", timeout=20,
+        ["git", *args],
+        cwd=ROOT,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        encoding="utf-8-sig",
+        timeout=20,
     )
     if result.returncode:
         raise AssertionError(
