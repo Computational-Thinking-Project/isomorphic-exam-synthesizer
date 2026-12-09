@@ -1,3 +1,9 @@
+## DEC-NAME-001 - Automatic management-name allocation - implemented locally, pending review/merge - 2026-12-09
+
+- **Context:** Repeated teacher-created names are difficult to distinguish in drafts and the exam bank.
+- **Decision:** Migration 040 allocates management names per owner with NFC/case-insensitive collision checks and the first free numeric suffix. The five existing EXT04/reuse RPCs share an owner-first advisory lock; printed titles, existing data, RPC signatures, ownership and client privileges stay intact. No uniqueness constraint or schema backfill.
+- **Impact:** Draft and bank names returned on existing reads may include a backend-assigned suffix. Dashboard rename reconciles the allocated value, including when the final value equals its previous name. See [implementation and checks](tasks/AUTO_NUMBER_EXAM_NAMES.md). Not deployed; team approval/CI remain pending.
+
 ## DEC-SQE-001 — Restricted source question editing — implemented on PR #154 (pending review/merge & hosted cutover) · 09/12/2026
 
 - **Người đề xuất / trạng thái:** Theo yêu cầu owner và plan SQE V3; đã triển khai C01–C07 trên nhánh `feat/sqe-source-question-editing` (PR #154 targeting `dev`), đang chờ review/CI Linux Docker PostgreSQL/merge và hosted cutover. Chưa áp dụng hosted migration hoặc deploy.
