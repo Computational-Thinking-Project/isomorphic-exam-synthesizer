@@ -1,3 +1,17 @@
+## TASK-12 · Phân biệt timeout validation và deadline sinh đề · 09/12/2026
+
+- Khi worker kiểm tra bốn tầng hết ngân sách nhưng job vẫn còn thời gian, kết quả
+  ghi `VALIDATION_TIMEOUT` thay vì `JOB_DEADLINE`. Deadline toàn job và cancellation
+  giữ cơ chế hiện hành; không tăng budget, không tự sinh lại hoặc tạo candidate giả.
+- Bỏ so sánh CAS thừa khi đáp án đã là nhãn lựa chọn hợp lệ. Với biểu thức chỉ
+  có số nguyên thập phân, biến một ký tự và cộng/trừ, dựng biểu thức bằng AST
+  hạn chế thay vì khởi động parser LaTeX; cú pháp khác giữ parser hiện hành.
+  Không bỏ kiểm đáp án sai, trùng lựa chọn, domain hoặc giới hạn thời gian.
+- Đây là thay đổi mã chẩn đoán trong QuestionResult; không đổi endpoint, migration
+  hoặc cơ chế quota/explicit retry. [Contract generation](api/generation-job-endpoints.md#validation-worker-timeout-versus-job-deadline)
+  và plan TASK-12 ghi bằng chứng end-to-end. Cần peer review; chưa nghiệm thu live.
+
+
 ## DEC-PR144-CUTOVER-01 — Chuyển hoàn toàn sang kiến trúc Exam Mirror và xử lý Review PR #144 · 05/12/2026
 
 - **Ngữ cảnh:** PR #144 (`feat/enable-all-features-g5-omr`) tích hợp toàn bộ EXT-03 G5/OMR, EXT-04 Bank/Finalize, Grading và Information Architecture mới của Exam Mirror. Review phát hiện lệch cấu hình mặc định giữa backend/frontend/Compose, giới hạn dữ liệu MVP cũ thiếu Bank link, mất chi tiết trên màn xác nhận phê duyệt, copy phạm vi sản phẩm và CTA chuyển cảnh cũ, stepper 4 bước chưa thống nhất, và giới hạn điều kiện mở kiểm duyệt sớm (Lazy Early Review).

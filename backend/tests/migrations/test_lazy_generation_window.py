@@ -42,6 +42,7 @@ from app.services.generation.jobs import GenerationJobRunner
 from app.services.generation.service import GenerationService
 from app.services.observability.runtime_registry import RuntimeRegistry
 from app.services.validator.base import CheckResult
+from app.services.validator.pipeline import ValidationTimeoutError
 from tests.generation.test_ai_batch_integration import ai_case as ai_case
 from tests.migrations.test_export_snapshot_pg import SqlReadClient
 from tests.migrations.test_generation_mode_pg import apply_chain, migrate, save
@@ -472,13 +473,19 @@ async def test_http_generate_starts_review_while_the_runner_is_sending_next_sour
             assert len(pdfs) == 1 and archive.read(pdfs[0]).startswith(b"%PDF-")
 
 
-async def test_validator_timeout_needs_explicit_retry_without_fabricating_a_candidate(db, ai_case, monkeypatch):
+@pytest.mark.parametrize("error_type,expected_code", [
+    (TimeoutError, "JOB_DEADLINE"),
+    (ValidationTimeoutError, "VALIDATION_TIMEOUT"),
+])
+async def test_validator_timeout_needs_explicit_retry_without_fabricating_a_candidate(
+    db, ai_case, monkeypatch, error_type, expected_code,
+):
     await migrate(db)
     await apply_chain(db, ("032", "033", "034"))
     await save(db, await publish(db), versions=1)
     uid = await db.owner.fetchval("SELECT auth.uid()")
     focus = json.loads(await db.worker.fetchval("SELECT start_lazy_generation($1,$2)", db.sid, uid))
-    validate = AsyncMock(side_effect=[TimeoutError("Synthetic validation timeout"), ValidationReport(), ValidationReport()])
+    validate = AsyncMock(side_effect=[error_type("Synthetic validation timeout"), ValidationReport(), ValidationReport()])
     monkeypatch.setattr(ai_case.service.validator, "validate", validate)
     # Two initial calls plus one explicit retry. The SDK transport stays offline.
     ai_case.responses.append(deepcopy(ai_case.responses[0]))
@@ -500,7 +507,7 @@ async def test_validator_timeout_needs_explicit_retry_without_fabricating_a_cand
         "SELECT is_success,error_code,attempts FROM generation_target_results "
         "WHERE source_question_id=$1::uuid", db.rows[0]["id"],
     )
-    assert dict(result) == {"is_success": False, "error_code": "JOB_DEADLINE", "attempts": 1}
+    assert dict(result) == {"is_success": False, "error_code": expected_code, "attempts": 1}
     assert await db.admin.fetchval(
         "SELECT count(*) FROM version_questions WHERE source_question_id=$1::uuid", db.rows[0]["id"],
     ) == 0

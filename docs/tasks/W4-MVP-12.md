@@ -88,6 +88,73 @@
   and storage-fault/multi-worker coverage; same-candidate Golden/G1/G2 and group
   freeze. Keep PR73 Draft. No new generation or complete TASK-12 acceptance.
 
+### Product follow-up: validation cold start and timeout classification — 09/12/2026
+
+- After the test-only follow-up, Hùng explicitly requested an end-to-end root
+  cause investigation and product fix. This extends the earlier test-only scope;
+  no hosted migration, provider call or database repair is included.
+- A disposable offline PostgreSQL run used the historical unmodified HTTP test
+  and real validation worker. A new natural reproduction failed: source 1's
+  worker expired at its 6s fixture budget while the shared job still had about
+  593s; SQL saved a failed result with zero successful slots, then dispatched
+  source 2. The old test mistook that dispatch for successful persistence. This
+  proves the chain for this reproduction, not the exact cause of the earlier
+  minimally logged historical invocation. Original failure logs are retained.
+- Profiling the real combinatorics fixture identified unnecessary symbolic
+  comparison of a resolved answer label (`A`) against numeric option contents.
+  `check_distractor_reasonableness` now short-circuits that membership comparison
+  only; option count, empty/degenerate choices and duplicate checks remain.
+  The historical test with real validation then passed **5 PASS / 7 SKIP**;
+  worker observations were about 1.04s and 0.80s, with the first slot committed
+  before the second dispatch. These are observations, not performance SLAs.
+- Expanded regression exposed a second cold path: the wrong answer `9` for
+  `x+1=3` exceeded the default 10s enclosing worker budget. A corrected direct
+  profile measured about 14.43s, dominated by imports, including about 5.38s in
+  LaTeX parsing. An earlier malformed diagnostic script is excluded as evidence.
+  The parser now directly constructs only decimal-integer/single-letter sums
+  and differences from a restricted AST. Base/scientific literals, decimals,
+  implicit multiplication, powers, functions and LaTeX keep the original parser.
+  No evaluation of user Python, budget increase or answer-check bypass is added.
+- Worker-budget expiry while the job deadline remains live is now persisted as
+  `VALIDATION_TIMEOUT`; actual shared deadline expiry remains `JOB_DEADLINE`.
+  [Generation contract](../api/generation-job-endpoints.md#validation-worker-timeout-versus-job-deadline)
+  covers accounting and explicit retry. This does not add a detailed error field
+  to the Review snapshot or claim that its UI displays this diagnostic code.
+- Local environment retest: Docker loaded root `.env` without reading its file
+  contents; the prior runtime had used a stale checkout-local file. With the
+  temporary timeout override omitted, runtime reported RPC15s / Storage60s,
+  backend/frontend healthy and **18/18** read-only A/B assertions passed,
+  including owner Export200 / other404. This supersedes the prior local
+  RPC30s / Storage120s override only for the current runtime. Recovery startup
+  logs reported zero recovered stale jobs and zero scan warnings; read-only
+  test requests alone do not prove the application performed no lifecycle writes.
+- Final copied-source offline regression: `python -m pytest` on
+  `tests/api/test_generation_jobs.py`, `tests/generation/test_ai_batch_integration.py`,
+  `tests/generation/test_ai_request_context.py`, `tests/test_worker_imports.py`,
+  `tests/ai/test_generation_pipeline.py` and validation `test_process_runner.py`,
+  `test_rule_checker.py`, `test_logic_checker.py`, `test_aggregator.py`,
+  `test_sympy_evaluator.py`, with `-q -p no:cacheprovider`: **328 PASS**, exit0
+  (48.18s; one TestClient deprecation warning). The earlier **275 PASS / 1 FAIL**
+  run remains evidence of the second cold path; the first parser follow-up's
+  **322 PASS / 1 FAIL** was the newly added test using the wrong boundary's check
+  name, corrected to `sympy_evaluator`, without changing its answer assertions.
+- Final disposable PostgreSQL17: `RUN_TASK207_REAL_DB_TESTS=1` with
+  `python -m pytest tests/migrations/test_lazy_generation_window.py -q
+  -p no:cacheprovider`: **8 PASS / 7 SKIP**, exit0 (35.40s). Skips are opt-in
+  mock/real Gemini benchmarks; no real provider call was made. The SQL tests
+  cover both timeout codes, persisted failure/no fabricated candidate, ordinary
+  wake versus explicit retry and quota accounting. They do not replace live JWT
+  or PostgREST acceptance.
+- Ruff on app/blueprint and changed tests passed; `mypy backend/app
+  --ignore-missing-imports` passed all143 source files; `git diff --check` passed.
+  Local ignored logs: `e2e-after-fix.log`, `equation-profile-exact.log`,
+  `e2e-cas-final.log` and `e2e-cas-pg.log` under the receipt folder above.
+- Independent GPT-6.1 Sol High reviewed the four product files and regressions;
+  its base-literal and test-boundary findings were fixed. Author and reviewer
+  agree that the current code, evidence and documentation are ready to publish
+  for peer review; this is not GitHub Approve. Full TASK-12, live generation,
+  Golden and frozen-head acceptance remain open; keep PR73 Draft.
+
 ### Deterministic overlap / timeout regression fix — 09/12/2026
 
 - Test-only follow-up to head `2656b61`; no product, API, SQL, schema or timeout

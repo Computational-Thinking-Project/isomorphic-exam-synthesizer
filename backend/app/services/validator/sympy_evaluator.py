@@ -212,6 +212,52 @@ def clean_latex(text: str) -> str:
     return s.strip()
 
 
+def _parse_integer_sum(cleaned: str) -> Optional[Any]:
+    """Parse an unambiguous integer/one-letter sum without loading LaTeX.
+
+    Everything else keeps the existing strict LaTeX-first parser. Construct
+    expressions from a restricted AST; never evaluate user-provided Python.
+    """
+    if not re.fullmatch(r"[0-9a-zA-Z+()\s-]+", cleaned):
+        return None
+    # Python would turn base-prefixed literals such as 0x10 into integers;
+    # LaTeX may interpret their letters as symbols. Keep them on its parser.
+    if re.search(r"[0-9][a-zA-Z]|[a-zA-Z][0-9]", cleaned):
+        return None
+    try:
+        tree = ast.parse(cleaned, mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    allowed = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Add, ast.Sub,
+               ast.UAdd, ast.USub, ast.Constant, ast.Name, ast.Load)
+    for node in ast.walk(tree):
+        if not isinstance(node, allowed):
+            return None
+        if isinstance(node, ast.Constant) and type(node.value) is not int:
+            return None
+        if isinstance(node, ast.Name) and not re.fullmatch(r"[a-zA-Z]", node.id):
+            return None
+    from sympy import Integer, Symbol  # type: ignore[import-untyped]
+
+    def build(node: ast.AST) -> Any:
+        if isinstance(node, ast.Constant):
+            return Integer(node.value)
+        if isinstance(node, ast.Name):
+            return Symbol(node.id)
+        if isinstance(node, ast.UnaryOp):
+            value = build(node.operand)
+            return -value if isinstance(node.op, ast.USub) else value
+        if isinstance(node, ast.BinOp):
+            left, right = build(node.left), build(node.right)
+            return left - right if isinstance(node.op, ast.Sub) else left + right
+        raise ValueError("Unsupported sum node.")
+
+    try:
+        return build(tree.body)
+    except RecursionError:
+        return None
+
+
 def parse_to_sympy(expr_str: str) -> Tuple[Optional[Any], Optional[str]]:
     """
     Parse a mathematical string or LaTeX expression into a SymPy expression.
@@ -231,6 +277,10 @@ def parse_to_sympy(expr_str: str) -> Tuple[Optional[Any], Optional[str]]:
     # Reject dangling operators or unclosed expressions (e.g. "2 +", "x -", "2 *")
     if re.search(r"[+\-*/^=,\\]\s*$", cleaned):
         return None, f"Expression '{cleaned}' has trailing or dangling operators."
+
+    integer_sum = _parse_integer_sum(cleaned)
+    if integer_sum is not None:
+        return integer_sum, None
 
     # First attempt: parse_latex with strict=True
     try:

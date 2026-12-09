@@ -2,6 +2,11 @@
 Unit tests for SymPy Mathematical Evaluator (VAL-03 / TASK-107b).
 """
 
+import subprocess
+import sys
+
+import pytest
+
 from app.models.schemas import GeneratedVariant, SourceQuestion
 from app.services.validator.sympy_evaluator import (
     MAX_EXPRESSION_LENGTH,
@@ -418,3 +423,41 @@ class TestRegressionPhilipFeedbackPR12:
         assert res_before_unicode.status == EvaluationStatus.UNSUPPORTED
         assert res_before_unicode.passed is False
         assert res_before_unicode.confidence == "rule_only"
+
+
+@pytest.mark.parametrize("expression", ["0", "-9", "x+1", "x-(2-y)", "I+E", "(+3)-(-2)"])
+def test_integer_sum_fast_path_matches_strict_latex(expression):
+    from sympy import simplify
+    from sympy.parsing.latex import parse_latex
+
+    from app.services.validator.sympy_evaluator import _parse_integer_sum
+
+    parsed = _parse_integer_sum(expression)
+    assert parsed is not None
+    assert simplify(parsed - parse_latex(expression, strict=True)) == 0
+
+
+@pytest.mark.parametrize("expression", [
+    "0.5", "1/2", "2*x", "2x", "xy", "x^2", "x**2", "sin(x)",
+    r"\frac{1}{2}", "__import__('os')", "x.y", "True", "x,1", "x+", "0x10", "0b10", "0o10", "1e3", "1E+3",
+])
+def test_integer_sum_fast_path_leaves_other_syntax_to_existing_parser(expression):
+    from app.services.validator.sympy_evaluator import _parse_integer_sum
+
+    assert _parse_integer_sum(expression) is None
+
+
+def test_cold_equation_validation_checks_answer_without_latex_import():
+    code = r"""
+import sys
+from app.services.validator.worker import _validate_four_tiers
+wrong = _validate_four_tiers('Giải phương trình $x+1=3$.', ['9','2','3','4'], 'A', None, 5)
+assert any(c.check_name == 'sympy_evaluator' and not c.passed for c in wrong.checks)
+assert not wrong.passed
+right = _validate_four_tiers('Giải phương trình $x+1=3$.', ['9','2','3','4'], 'B', None, 5)
+assert right.passed
+assert any(c.check_name == 'sympy_evaluator' and c.passed for c in right.checks)
+assert 'sympy.parsing.latex' not in sys.modules
+assert 'antlr4' not in sys.modules
+"""
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=45)

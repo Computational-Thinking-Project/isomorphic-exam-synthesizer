@@ -40,6 +40,10 @@ def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
 
 
 
+class ValidationTimeoutError(TimeoutError):
+    """The isolated validation worker expired while the job deadline remains live."""
+
+
 class CandidateValidator:
     # `timeout` was the CAS budget before F02. Allow bounded startup and the
     # other three tiers to finish without silently extending CAS's own limit.
@@ -133,7 +137,9 @@ class CandidateValidator:
                         pass
                     raise
                 if result.timed_out:
-                    raise TimeoutError("Four-tier validation exceeded its deadline.")
+                    if asyncio.get_running_loop().time() >= deadline:
+                        raise TimeoutError("Generation job exceeded its deadline.")
+                    raise ValidationTimeoutError("Four-tier validation exceeded its worker budget.")
                 if not result.success or not isinstance(result.data, AggregateReport):
                     raise RuntimeError("Four-tier validation worker failed.")
                 aggregate = result.data
