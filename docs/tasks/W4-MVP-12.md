@@ -16,7 +16,7 @@
   - Preserve failed harness observations: the first backend run had six blocked loopback cases and one PDF inspection timeout (2935 passed / 7 failed). Correcting the harness's local-HTTP guard removed the six transport failures; unchanged PDF boundary tests passed alone (9 cases), and the full rerun above passed. The initial PDF timeout is intermittent; its root cause is not established. The first frontend run omitted a synthetic backend fixture from the container (1200 passed / 5 failed); copying the existing fixture fixed the runner, with no assertion or product change.
 - New SQL tests cover migration 039 source-edit concurrency and rollback on the integrated chain through 040, including observed lock contention, stale revision rejection, owner/other read controls, denied direct source/ledger DML and service-only ledger mutations. Additional `test_private_export_pg.py` + `test_export_snapshot_pg.py` run: **36 passed, 45 subtests passed**, 140.80s, using a PostgreSQL 17 service on an isolated internal network and a test-only SQL wire transport. This includes approved-content upgrade through 040 (owner six-slot snapshot preserved, foreign owner denied), unapproved HTTP export guards, ledger concurrency/replay/recovery/rollback and post-cutover ACL. Storage is simulated in that cohort; it does not prove hosted object recovery. SQL role settings are not live JWT/PostgREST evidence.
 - Scope exclusions: the old #73 duplicate-ID prompt/private-diagnostic changes are not ported wholesale into this security continuation; #158 and #160 stay intact. No claim that the previous live Blueprint failure has been reproduced or fixed by these offline checks.
-- UI-15 read-only A/B browser scope requested; no new AI task, hosted mutation, migration/reset or runtime replacement is authorized by this plan. `.env` remains unread. New scope/budget required before dependent live actions.
+- UI-15 and the separate local runtime switch to `9b7058b` were explicitly approved and executed. No new AI task, hosted data mutation or migration/reset was authorized. `.env` remains unread; Docker loaded the existing configuration. New scope/budget is required before dependent live write/AI actions.
 - Remaining acceptance gates: a common pinned runtime/DB configuration and corresponding matrix; live partial/retry/fallback, ambiguous Storage recovery and multi-worker evidence as applicable; independent peer baseline confirmation. Golden/G1/G2 belongs to the coordinated acceptance flow and is not inferred from isolated tests.
 
 
@@ -34,7 +34,7 @@ Quỳnh coordinates the shared Golden/SSE acceptance evidence.
 | Source revision and authority | Full-chain 040 SQL, owner/foreign controls, real blocked concurrent writer, stale SQLSTATE 55000, source + parent rollback, denied source/ledger DML | Isolated SQL role settings; no hosted migration applied |
 | Export | Real SQL snapshot, approved historical content upgraded through 040, owner/foreign boundary, replay/recovery/rollback | BlobStore simulated; no live Storage proof |
 | PDF / validators | Lightweight cold import targets, true worker-budget versus job-deadline classification, strict fallback for unsupported/leading-zero math syntax | Not a universal math-correctness guarantee |
-| Renderer / frontend | Real Typst Golden fixture ZIP checks; full frontend regression/lint/build | No new browser/layout acceptance or hosted end-to-end generation |
+| Renderer / frontend | Real Typst Golden fixture ZIP checks; full frontend regression/lint/build; UI-15 read/navigation below | No layout or new hosted generation acceptance |
 
 The historical live assertions and expiry observations linked above retain their
 original FE/BE/DB scope. The historical receipt reported 153 unique hosted assertions; the genuine-expiry checkpoint had 11 passing observations plus one inconclusive direct-Auth classification (overall false). Neither their counts nor the old #73 status are inherited
@@ -43,10 +43,7 @@ reset, destructive test, live Gemini dispatch or environment-file read was made.
 
 ## Open gates and proposed order
 
-1. **Hùng / user:** UI-15 read-only A/B scope remains pending. Proposed local
-   candidate is this successor branch, with current dev migrations/config checked
-   first. Existing localhost is not automatically replaced. Ask separately for a
-   runtime switch if necessary; no browser run is implied by offline PASS.
+1. **Hùng / user:** UI-15 read-only refresh is complete within the scope recorded below. Next propose a bounded new-fixture/live-AI increment for explicit approval; UI-15 does not authorize it.
 2. **Duy + Đạt:** select/confirm a common pinned FE/BE candidate and compatible DB/
    non-secret configuration manifest for acceptance. Function-body matching alone
    is insufficient. Record actual selected RPC/Storage timeout values and any local override in
@@ -61,3 +58,12 @@ Until those gates have evidence, this continuation can be shared as a Draft;
 TASK-12 is not Done and no G0/G1/G2 acceptance or production security assurance is
 claimed. Publish only sanitized results; raw logs, tokens, signed URLs, user data
 and generated private artifacts stay out of Git.
+
+## Executed UI-15 — 10/12/2026
+
+- Both the read-only A/B scope and the separate Docker runtime switch were approved by Hùng. Runtime FE/BE source: `9b7058b512e01560b986c579cbb5374c4701a476`, clean `scratch/frontend-latest` checkout. No migration was applied.
+- Backend image: `sha256:ee805b9da3fb94887f30273fca2cafaeb24486aa2a4c6117358e2df03d837611`; frontend image: `sha256:3c1e6c491a7830d91d78d25715a0631bfbd16520077a226cf9dbc163b2b63ef3`. Both healthy. Runtime allowlisted values: RPC timeout15s, Storage timeout60s; private export, lazy generation, EXT04, configured export and OMR enabled. Docker loaded the existing env files; their content was not read or changed.
+- Supplemental read-only catalog: exact signatures of the three migration039 source-write RPCs and the private-ledger RPC present, SECURITY DEFINER with explicit search_path; only service_role has EXECUTE among tested roles. Legacy two-argument source writer revoked from authenticated/service_role. RLS enabled for exam_sessions/source_questions/private_export_ledger; anon/authenticated lack column INSERT/UPDATE and table DELETE on source/ledger. UUID source revision column exists. This remains a selected compatibility check, not complete schema/constraint/policy proof.
+- Chrome local, separate persistent A/B profiles, viewport1440×900, existing exported synthetic TASK-12 fixture only. Browser guards blocked non-GET/HEAD/OPTIONS `/api/**` requests. **18/18 read assertions passed:** authenticated distinct users, draft/completed/Bank list reads, stable exported fixture, owner detail/receipt/export200, owner Review snapshot423 (locked exported state), other-account detail/review/receipt/export404.
+- Four navigation observations: Bank, Review, Finalize/Preview and Export each retained the requested route with a main element and no login redirect. Finalize displayed the saved receipt. No blocked `/api` write request was observed; the guard does not cover Auth refresh or all network traffic and does not establish that the whole DB was unchanged. These are route/shell observations, not assertions about full rendered content, layout, editable Review, new export generation or signed downloads.
+- No live Gemini call, new fixture write, file upload, download-link issuance, migration/reset or fault injection in this round. Historical expiry evidence is not retested here. CI on code head9b7058b: six reported checks passed (backend, frontend, Windows assets, Docker, CodeQL/actions analysis).
