@@ -12,7 +12,7 @@ PUBLIC_TO_CANONICAL_DIMENSIONS = {
 PER_QUESTION_MAPPING_VERSION = "1.1"
 # EXT-02: version 1.2 also freezes an explicit generation_mode in the job snapshot.
 MODE_MAPPING_VERSION = "1.2"
-UNION_MAPPING_VERSION = "1.3"
+BLUEPRINT_MAPPING_VERSION = "1.3"
 CANONICAL_DIMENSIONS = ("values", "context", "wording", "names", "representation", "option_order")
 GENERATION_MODES = ("ai_generation", "shuffle_only")
 
@@ -32,8 +32,8 @@ def question_policy(blueprint: dict[str, Any], mapping_version: str = MODE_MAPPI
         item["dimension"]
         for item in blueprint["requirement"]["variation_policy"]["allowed_transformations"]
     }
-    if mapping_version == UNION_MAPPING_VERSION:
-        dimensions = [d for d in CANONICAL_DIMENSIONS if d in supported | {"values", "context"}]
+    if mapping_version == BLUEPRINT_MAPPING_VERSION:
+        dimensions = [d for d in CANONICAL_DIMENSIONS if d in supported and d != "option_order"]
     elif mapping_version in {"1.0", PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION}:
         dimensions = [d for d in ("values", "context") if d in supported]
     else:
@@ -67,7 +67,7 @@ def frozen_generation_mode(config: dict[str, Any], context: dict[str, Any]) -> s
         return "ai_generation"
     mode = context.get("generation_mode")
     if (
-        mapping_version not in {MODE_MAPPING_VERSION, UNION_MAPPING_VERSION}
+        mapping_version not in {MODE_MAPPING_VERSION, BLUEPRINT_MAPPING_VERSION}
         or mode not in GENERATION_MODES
         or config.get("generation_mode") != mode
     ):
@@ -94,7 +94,7 @@ def job_generation_mode(snapshot: Mapping[str, Any]) -> str:
     payload = snapshot.get("snapshot_payload")
     mode = snapshot.get("generation_mode")
     if (
-        version not in {MODE_MAPPING_VERSION, UNION_MAPPING_VERSION}
+        version not in {MODE_MAPPING_VERSION, BLUEPRINT_MAPPING_VERSION}
         or mode not in GENERATION_MODES
         or not isinstance(payload, Mapping)
         or payload.get("generation_mode") != mode
@@ -116,7 +116,7 @@ def slot_result_kind(snapshot: Mapping[str, Any], source_question_id: str | UUID
     if version == "1.0":
         clone = snapshot.get("public_modes") == [] and snapshot.get("canonical_dimensions") == []
         return "ORIGINAL_CLONE" if clone else "AI_RESULT"
-    if version not in (PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION, UNION_MAPPING_VERSION):
+    if version not in (PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION, BLUEPRINT_MAPPING_VERSION):
         raise GenerationModeConflict("Unknown mapping version")
     mode = job_generation_mode(snapshot)
     payload = snapshot.get("snapshot_payload")

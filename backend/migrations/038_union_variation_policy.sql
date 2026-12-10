@@ -32,12 +32,15 @@ BEGIN
     RAISE EXCEPTION 'ERR_CONFIG_CONFLICT: unknown generation mode' USING ERRCODE='55006';
   END IF;
   IF p_version <> '1.3' THEN RETURN validated; END IF;
-  SELECT jsonb_agg(d ORDER BY ord) INTO dims
-  FROM (VALUES ('values',1),('context',2),('wording',3),('names',4),('representation',5),('option_order',6)) candidates(d,ord)
-  WHERE d IN ('values','context') OR EXISTS (
+  SELECT COALESCE(jsonb_agg(d ORDER BY ord), '[]'::jsonb) INTO dims
+  FROM (VALUES ('values',1),('context',2),('wording',3),('names',4),('representation',5)) candidates(d,ord)
+  WHERE EXISTS (
     SELECT 1 FROM jsonb_array_elements(p_blueprint#>'{requirement,variation_policy,allowed_transformations}') t
     WHERE t->>'dimension'=d);
-  RETURN jsonb_build_object('canonical_dimensions',dims,'result_kind','AI_RESULT');
+  RETURN jsonb_build_object(
+    'canonical_dimensions', dims,
+    'result_kind', CASE WHEN jsonb_array_length(dims) > 0 THEN 'AI_RESULT' ELSE 'ORIGINAL_CLONE' END
+  );
 END $$;
 
 CREATE OR REPLACE FUNCTION public._generation_is_clone(p_job public.generation_job_snapshots,p_source_id uuid)

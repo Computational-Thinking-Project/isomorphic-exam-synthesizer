@@ -35,7 +35,7 @@ from app.services.blueprint.input_adapter import Contracts
 from app.services.blueprint.service import source_fingerprint
 from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError
 
-from .prompts import PROMPT_VERSION, SYSTEM, UNION_PROMPT_VERSION, UNION_SYSTEM, build_prompt
+from .prompts import BLUEPRINT_PROMPT_VERSION, BLUEPRINT_SYSTEM, PROMPT_VERSION, SYSTEM, build_prompt
 
 ResultCallback = Callable[[QuestionResult], Awaitable[None]]
 AcceptCandidate = Callable[[CandidatePayload], Awaitable[bool]]
@@ -72,11 +72,11 @@ class GenerationService:
             transform["dimension"]
             for transform in blueprint["requirement"]["variation_policy"]["allowed_transformations"]
         }
-        # Profile 1.3 adds dimension permissions, never exceptions to constraints.
-        from .mode_mapper import UNION_MAPPING_VERSION, question_policy
+        # Profile 1.3 derives AI dimensions strictly from Blueprint (excluding option_order).
+        from .mode_mapper import BLUEPRINT_MAPPING_VERSION, question_policy
         if mapping_version not in {"1.0", "1.1", "1.2", "1.3"}:
             raise ToolError("ERR_CONFIG_CONFLICT", "Unknown generation mapping version.")
-        if mapping_version == UNION_MAPPING_VERSION:
+        if mapping_version == BLUEPRINT_MAPPING_VERSION:
             supported = set(question_policy(blueprint, mapping_version)["canonical_dimensions"])
         if not set(variation_modes) <= supported:
             raise ToolError("ERR_CONFIG_CONFLICT", "Chế độ biến thể không được Blueprint hỗ trợ.")
@@ -90,7 +90,7 @@ class GenerationService:
             "source": item, "blueprint": blueprint, "seed": seed,
             "variation_modes": sorted(set(variation_modes)),
             "model": self.gateway.model,
-            "prompt_version": UNION_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION,
+            "prompt_version": BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION,
         })
 
     async def _request_candidate(
@@ -100,7 +100,7 @@ class GenerationService:
         response = await self.gateway.generate_content(
             contents=prompt,
             config=types.GenerateContentConfig(
-                system_instruction=UNION_SYSTEM if mapping_version == "1.3" else SYSTEM, response_mime_type="application/json",
+                system_instruction=BLUEPRINT_SYSTEM if mapping_version == "1.3" else SYSTEM, response_mime_type="application/json",
                 response_json_schema=(
                     StepByStepSolution if repair else CandidatePayload
                 ).model_json_schema(),
@@ -133,7 +133,7 @@ class GenerationService:
         response = await self.gateway.generate_content(
             contents=prompt, context=context,
             config=types.GenerateContentConfig(
-                system_instruction=UNION_SYSTEM if mapping_version == "1.3" else SYSTEM, response_mime_type="application/json",
+                system_instruction=BLUEPRINT_SYSTEM if mapping_version == "1.3" else SYSTEM, response_mime_type="application/json",
                 response_json_schema=QuestionCandidates.model_json_schema(), max_output_tokens=32768,
             ),
         )

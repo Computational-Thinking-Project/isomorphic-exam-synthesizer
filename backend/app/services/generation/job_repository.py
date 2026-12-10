@@ -35,7 +35,7 @@ from app.services.generation.mode_mapper import (
     MODE_MAPPING_VERSION,
     PER_QUESTION_MAPPING_VERSION,
     PUBLIC_TO_CANONICAL_DIMENSIONS,
-    UNION_MAPPING_VERSION,
+    BLUEPRINT_MAPPING_VERSION,
     frozen_generation_mode,
     mode_question_policy,
 )
@@ -81,7 +81,7 @@ def _check_frozen_config(config: dict[str, Any], context: dict[str, Any]) -> tup
             for key in ("shuffle_questions", "shuffle_options")
         )
         or context["mapping_version"]
-        not in {"1.0", PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION, UNION_MAPPING_VERSION}
+        not in {"1.0", PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION, BLUEPRINT_MAPPING_VERSION}
     ):
         raise ValueError("Claim configuration differs from its frozen context.")
     if (
@@ -90,7 +90,7 @@ def _check_frozen_config(config: dict[str, Any], context: dict[str, Any]) -> tup
         or len(modes) != len(set(modes))
         or len(dimensions) != len(set(dimensions))
         or not set(dimensions) <= set(CANONICAL_DIMENSIONS)
-        or (set(dimensions) & {"values", "context"} if context["mapping_version"] == UNION_MAPPING_VERSION else set(dimensions))
+        or (set(dimensions) & {"values", "context"} if context["mapping_version"] == BLUEPRINT_MAPPING_VERSION else set(dimensions))
         != {PUBLIC_TO_CANONICAL_DIMENSIONS[mode] for mode in modes}
     ):
         raise ValueError("Frozen public modes and AI dimensions disagree.")
@@ -350,7 +350,7 @@ class GenerationJobRepository:
             mode = frozen_generation_mode(config, context)
             sources = _check_frozen_sources(context, session_id)
             policies = None
-            if context["mapping_version"] in {PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION, UNION_MAPPING_VERSION}:
+            if context["mapping_version"] in {PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION, BLUEPRINT_MAPPING_VERSION}:
                 # shuffle_only freezes every slot as ORIGINAL_CLONE, so the plan below
                 # takes the clone-only path: no AI client call and no quota reservation.
                 policies = {

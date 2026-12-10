@@ -12,7 +12,7 @@ import pytest
 from app.models.generation import CandidatePayload
 from app.services.blueprint.common import ToolError, canonical
 from app.services.generation.mode_mapper import mode_question_policy, question_policy
-from app.services.generation.prompts import SYSTEM, UNION_SYSTEM, build_prompt
+from app.services.generation.prompts import BLUEPRINT_SYSTEM, SYSTEM, build_prompt
 from app.services.generation.service import GenerationService, fingerprint
 from tests.ai.test_targeted_regeneration import handoff as handoff  # noqa: F401
 from tests.generation.test_ai_batch_integration import ai_case as ai_case  # noqa: F401
@@ -26,9 +26,9 @@ def test_union_and_historical_policy_are_distinct_and_immutable(dimension):
     blueprint = blueprints[sources[3].id]
     blueprint["requirement"]["variation_policy"]["allowed_transformations"][0]["dimension"] = dimension
     original = deepcopy(blueprint)
-    expected = [d for d in ("values", "context", "wording", "names", "representation", "option_order")
-                if d in {"values", "context", dimension}]
-    assert question_policy(blueprint, "1.3") == {"canonical_dimensions": expected, "result_kind": "AI_RESULT"}
+    expected = [] if dimension == "option_order" else [dimension]
+    expected_kind = "ORIGINAL_CLONE" if dimension == "option_order" else "AI_RESULT"
+    assert question_policy(blueprint, "1.3") == {"canonical_dimensions": expected, "result_kind": expected_kind}
     for version in ("1.1", "1.2"):
         old = question_policy(blueprint, version)
         assert old["result_kind"] == ("AI_RESULT" if dimension in {"values", "context"} else "ORIGINAL_CLONE")
@@ -36,9 +36,10 @@ def test_union_and_historical_policy_are_distinct_and_immutable(dimension):
         "canonical_dimensions": [], "result_kind": "ORIGINAL_CLONE",
     }
     service = GenerationService(SimpleNamespace(model="fixture"))
-    service._prepare(sources[3], blueprint, expected, mapping_version="1.3")
+    if expected:
+        service._prepare(sources[3], blueprint, expected, mapping_version="1.3")
+        assert "forbidden_changes" in build_prompt(blueprint=blueprint, seed=1, variation_modes=expected)
     assert blueprint == original
-    assert "forbidden_changes" in build_prompt(blueprint=blueprint, seed=1, variation_modes=expected)
 
 
 def test_union_does_not_grant_unlisted_non_baseline_dimension():
@@ -58,8 +59,8 @@ def test_union_never_rescues_malformed_policy(transforms):
 
 
 def test_prompt_keeps_constraints_above_permissions():
-    assert "MỌI invariants, forbidden_changes, constraints" in UNION_SYSTEM
-    assert "không bắt buộc áp dụng tất cả" in UNION_SYSTEM
+    assert "MỌI invariants, forbidden_changes, constraints" in BLUEPRINT_SYSTEM
+    assert "Không bắt buộc áp dụng tất cả" in BLUEPRINT_SYSTEM
 
 
 def test_old_profile_rejects_union_and_preserves_cached_fingerprint():
@@ -78,7 +79,7 @@ def test_old_profile_rejects_union_and_preserves_cached_fingerprint():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("version,system", [("1.2", SYSTEM), ("1.3", UNION_SYSTEM)])
+@pytest.mark.parametrize("version,system", [("1.2", SYSTEM), ("1.3", BLUEPRINT_SYSTEM)])
 async def test_single_repair_and_batch_use_the_frozen_prompt(version, system):
     data = json.loads((Path(__file__).parents[1] / "fixtures/ai_pipeline.json").read_text(encoding="utf-8"))
     candidate = data["candidates"][0]
@@ -104,7 +105,7 @@ async def test_single_repair_and_batch_use_the_frozen_prompt(version, system):
 async def test_targeted_regeneration_uses_union_prompt(handoff):
     handoff.args.update(mapping_version="1.3", variation_modes=question_policy(handoff.args["blueprint"], "1.3")["canonical_dimensions"])
     await handoff.adapter(**handoff.args)
-    assert handoff.gateway.generate_content.await_args.kwargs["config"].system_instruction == UNION_SYSTEM
+    assert handoff.gateway.generate_content.await_args.kwargs["config"].system_instruction == BLUEPRINT_SYSTEM
 
 
 @pytest.mark.asyncio
@@ -120,7 +121,7 @@ async def test_adapter_union_batch_and_resume_keep_profile(ai_case, handoff):
     })
     batch = await execute(case, inputs=inputs)
     assert batch.status == "generated"
-    assert case.calls[0]["config"].system_instruction == UNION_SYSTEM
+    assert case.calls[0]["config"].system_instruction == BLUEPRINT_SYSTEM
     assert case.store.count == 1
     resumed = inputs.model_copy(update={"completed": tuple(batch.results)})
     result = await execute(case, inputs=resumed, plan=replace(case.plan, saved=frozenset(case.plan.targets)))
