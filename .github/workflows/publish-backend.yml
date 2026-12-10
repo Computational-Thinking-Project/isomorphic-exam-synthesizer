@@ -1,0 +1,61 @@
+name: Publish backend image
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: backend-package-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/chore/azure-frontend-deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/computational-thinking-project/exam-backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build exact commit for inspection
+        run: |
+          docker build --platform linux/amd64 --label org.opencontainers.image.source=https://github.com/${{ github.repository }} --label org.opencontainers.image.revision=${{ github.sha }} -t "$IMAGE:$GITHUB_SHA" backend
+      - name: Inspect application payload before publishing
+        run: |
+          docker run --rm --network none --entrypoint python "$IMAGE:$GITHUB_SHA" -c '
+          from pathlib import Path
+          import re
+          root=Path("/app")
+          forbidden=[]
+          for p in root.rglob("*"):
+              if not p.is_file(): continue
+              rel=p.relative_to(root)
+              if p.name.startswith(".env") or rel.parts[0] in ("tests","uploads","outputs") or p.suffix.lower() in (".pdf",".docx",".sqlite",".sqlite3",".db"):
+                  forbidden.append(str(rel)); continue
+              data=p.read_bytes()
+              if re.search(rb"AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[0-9A-Za-z]{30,}|sb_secret_[0-9A-Za-z_-]+|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}", data):
+                  forbidden.append(str(rel))
+          assert not forbidden, "Forbidden files or credential patterns detected: " + ", ".join(forbidden)
+          print("Application payload scan passed; no credentials printed")
+          '
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish inspected image
+        run: |
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA"
+      - name: Verify package linkage and access
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api orgs/Computational-Thinking-Project/packages/container/exam-backend --jq '{name: .name, visibility: .visibility, repository: .repository.full_name}' > package.json
+          python -c 'import json; p=json.load(open("package.json")); assert p["repository"] == "Computational-Thinking-Project/isomorphic-exam-synthesizer"; print("Repository linkage verified; visibility=" + p["visibility"])'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: package-verification-${{ github.sha }}
+          path: package.json

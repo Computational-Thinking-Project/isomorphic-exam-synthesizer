@@ -57,7 +57,7 @@ jobs:
         run: |
           python - <<'PY'
           import os, json, base64, urllib.request
-          package = 'johannguyen015/exam-backend'
+          package = 'computational-thinking-project/exam-backend'
           auth = base64.b64encode((os.environ['GITHUB_ACTOR'] + ':' + os.environ['GHCR_TOKEN']).encode()).decode()
           req = urllib.request.Request('https://ghcr.io/token?service=ghcr.io&scope=repository:' + package + ':pull,push', headers={'Authorization': 'Basic ' + auth})
           with urllib.request.urlopen(req, timeout=30) as response:
@@ -65,7 +65,7 @@ jobs:
           headers = {'Authorization': 'Bearer ' + token}
           # Confirm existing package, then open and cancel an empty upload.
           # No blob, image, manifest or tag is published by this permission probe.
-          req = urllib.request.Request('https://ghcr.io/v2/' + package + '/manifests/v1', headers={**headers, 'Accept': 'application/vnd.oci.image.index.v1+json'}, method='HEAD')
+          req = urllib.request.Request('https://ghcr.io/v2/' + package + '/tags/list', headers=headers)
           with urllib.request.urlopen(req, timeout=30):
               pass
           req = urllib.request.Request('https://ghcr.io/v2/' + package + '/blobs/uploads/', headers=headers, method='POST', data=b'')
@@ -99,7 +99,7 @@ jobs:
       RG: rg-isomorphic-exam
       BACKEND: https://exam-backend-kr.delightfulflower-b00f03e2.koreacentral.azurecontainerapps.io
       FRONTEND: https://mango-dune-0f2505600.3.azurestaticapps.net
-      IMAGE: ghcr.io/johannguyen015/exam-backend
+      IMAGE: ghcr.io/computational-thinking-project/exam-backend
     steps:
       - uses: actions/checkout@v4
       - name: Require release gates
@@ -172,7 +172,9 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ env.IMAGE }}:${{ github.sha }}
-          labels: org.opencontainers.image.revision=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
       - name: Deploy immutable backend image
         env:
           DIGEST: ${{ steps.backend.outputs.digest }}

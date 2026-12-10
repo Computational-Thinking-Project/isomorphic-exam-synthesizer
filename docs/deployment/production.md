@@ -147,3 +147,19 @@ gh workflow run deploy-production.yml --ref chore/azure-frontend-deploy -f verif
 This mode logs in via OIDC, reads only the scoped Container App, and probes GHCR access. The registry check first reads existing `v1`, then opens and cancels an empty blob upload; no blob, image, tag or manifest is published. Release, CI and Docker build jobs are skipped in this mode. Never combine this with release approval.
 
 Run [48540357576](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/actions/runs/48540357576), attempt 2: Azure login and resource read PASS; GHCR manifest HEAD returned HTTP 403 before any upload was opened. Package owner must grant this repository Actions access, role Write. Rerun the failed auth job after access is granted. Auto-deploy remains false; readiness gate remains unset. No production release was performed.
+
+## Organization GHCR package — owner decision 2026-12-10
+
+New release destination: `ghcr.io/computational-thinking-project/exam-backend`. Keep personal package `ghcr.io/johannguyen015/exam-backend` and its known digest unchanged for rollback. Azure currently still uses the personal image; changing this document/workflow does not migrate the running app.
+
+Manual workflow `publish-backend.yml` creates the organization package through first publish using repository `GITHUB_TOKEN` and `packages: write`. It only runs from `chore/azure-frontend-deploy`, independent of `AUTO_DEPLOY_ENABLED`, with no Azure login or deployment command. It builds the exact commit, scans the application payload before push, publishes the inspected SHA tag with source/revision OCI labels, and verifies package repository linkage using the GitHub API. No PAT or new registry is required.
+
+```powershell
+gh workflow run publish-backend.yml --ref chore/azure-frontend-deploy
+```
+
+Backend build context excludes `.env*`, test fixtures, uploads, generated outputs and database files. The publish scan checks application files for credential patterns, private key headers and forbidden data file types; it prints filenames only on failure. This is a bounded inspection, not proof that arbitrary encoded secrets or personal information cannot exist. Before making a package public, review the scan result and source/build context. Visibility remains private unless the owner separately changes it.
+
+If first publish is denied, an organization owner should open Organization Settings → Packages → Package creation and allow creation of private container packages by the relevant role, then review repository Settings → Actions → General for organization restrictions on token write permissions. For an existing package, Package settings → Manage Actions access must give this repository Write. Do not create a PAT to work around an organization policy.
+
+After inspection passes, the simplest proposed Azure pull setup is making this organization package public: package page → Package settings → Danger Zone → Change visibility → Public. This exposes all published image contents; obtain owner approval first. Then verify anonymous pull by immutable digest before proposing Azure image update. While private, Azure cannot pull this new namespace using the old personal-registry credential without verified access. No Azure registry or image configuration is changed by package publishing.
