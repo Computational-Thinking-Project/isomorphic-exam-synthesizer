@@ -60,6 +60,7 @@ function StatusIcon({ status }) {
  */
 export default function BlueprintStatusCard({
   status,
+  failureCode,
   ready,
   retryAccepted,
   retryOutcomeUnresolved,
@@ -81,7 +82,9 @@ export default function BlueprintStatusCard({
         ? 'Đang gửi yêu cầu tạo lại cấu trúc đề.'
         : retryInProgress
       ? 'Đã gửi yêu cầu tạo lại. Hệ thống đang chờ tiến trình mới khởi chạy.'
-      : meta.guidance;
+      : status === 'failed' && failureCode === 'API_SERVICE_UNAVAILABLE'
+        ? 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau'
+        : meta.guidance;
   const measuredProgress =
     Number.isInteger(progress?.completed) &&
     Number.isInteger(progress?.total) &&

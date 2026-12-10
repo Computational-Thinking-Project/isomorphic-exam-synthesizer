@@ -1736,3 +1736,35 @@ test('FIX-03: automatic Blueprint polls preserve the confirmation toast without 
     assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, /Đang chuẩn bị/);
   } finally { await app.unmount(); }
 });
+
+
+test('503-exhausted card uses the exact safe message, keeps Continue disabled and replaces it during retry', async () => {
+  const { default: BlueprintStatusCard } = await import('./BlueprintStatusCard.jsx');
+  const message = 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau';
+  const props = { status: 'failed', ready: false, failureCode: 'API_SERVICE_UNAVAILABLE',
+    progress: { completed: 2, total: 3 }, onRetry: () => {}, onProceed: () => {} };
+  const html = renderToStaticMarkup(React.createElement(BlueprintStatusCard, props));
+  assert(html.includes(message));
+  assert.match(html, /disabled=""/);
+  assert(!html.includes('API_SERVICE_UNAVAILABLE'));
+  const retrying = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, retryAccepted: true }));
+  assert(!retrying.includes(message));
+  assert(retrying.includes('Đã gửi yêu cầu tạo lại'));
+  const unknown = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, failureCode: 'API_REQUEST' }));
+  assert(!unknown.includes(message));
+  assert(unknown.includes('Quá trình chuẩn bị bị gián đoạn'));
+});
+
+
+test('503 message yields to new retry sending/unresolved states while preserving the Canvas', async () => {
+  const { default: BlueprintStatusCard } = await import('./BlueprintStatusCard.jsx');
+  const props = { status: 'failed', ready: false, failureCode: 'API_SERVICE_UNAVAILABLE',
+    progress: { completed: 2, total: 3 }, onRetry: () => {}, onProceed: () => {} };
+  for (const extra of [{ retrySending: true }, { retryOutcomeUnresolved: true }]) {
+    const html = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, ...extra }));
+    assert(!html.includes('Dịch vụ AI tạm thời không khả dụng'));
+    assert(html.includes(extra.retrySending ? 'Đang gửi yêu cầu tạo lại cấu trúc đề.' : 'Chưa xác định được kết quả tạo lại.'));
+    assert(html.includes('<canvas'));
+    assert.match(html, /disabled=""/);
+  }
+});

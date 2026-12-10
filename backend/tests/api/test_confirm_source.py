@@ -231,6 +231,8 @@ def flow(monkeypatch):
     db.rpc.side_effect = rpc
 
     class Extractor:
+        request_budget_per_item = 7  # Three logical attempts + four configured keys.
+
         async def extract_confirmed(self, items, **kwargs):
             state.extracts += 1
             assert state.confirmation is not None
@@ -730,3 +732,25 @@ def test_ready_requires_per_question_production_evidence(flow, monkeypatch):
 
     monkeypatch.setattr(SourceArtifactRepository, "_call", corrupt)
     assert client.get(url(state, "source-artifacts")).status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_background_budget_includes_key_failover_for_every_source(monkeypatch):
+    from app.services.ai.gateway import GatewayError
+
+    consumed = []
+
+    class Producer:
+        def __init__(self, repository, service):
+            pass
+
+        async def resume(self, session_id, context):
+            for _ in range(14):
+                await context.reserve_request()
+                consumed.append(True)
+            with pytest.raises(GatewayError, match="REQUEST_BUDGET_EXHAUSTED"):
+                await context.reserve_request()
+
+    monkeypatch.setattr(source_artifacts, "ConfirmedArtifactProducer", Producer)
+    await source_artifacts.run_producer(SimpleNamespace(), SimpleNamespace(request_budget_per_item=7), str(uuid4()), 2)
+    assert len(consumed) == 14

@@ -1,3 +1,9 @@
+## DEC-AI-503-001 — Gemini 503 key failover — implemented locally, pending review/merge — 2026-12-10
+
+- **Context:** A real Blueprint retry encountered upstream 503 and failed; the requested policy is to exhaust eligible keys within existing limits.
+- **Decision:** Quarantine the failed key for the current Pacific day and retry the same payload on eligible keys. Each dispatch consumes its own budget/permit; existing deadlines and quotas remain hard limits. Blueprint receives a bounded key-count allowance. Flags are process-local and expire lazily on a later Pacific day.
+- **Impact:** Shared AI gateway, Blueprint background request budget and Stage 1 failure message; no schema, migration or source-edit/Canvas change. Other consumers retain their existing budgets. See [contract](api/source-artifacts-contract.md#http-503-failover-policy--10122026) and [plan/checks](tasks/GEMINI-503-FAILOVER.md). This is extracted from TASK-12 work and does not complete TASK-12 acceptance.
+
 ## DEC-NAME-001 - Automatic management-name allocation - implemented locally, pending review/merge - 2026-12-09
 
 - **Context:** Repeated teacher-created names are difficult to distinguish in drafts and the exam bank.
