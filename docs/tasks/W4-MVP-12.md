@@ -1,0 +1,63 @@
+# W4-MVP-12 — Security/negative baseline và regression tích hợp
+
+## Continuation on current dev — 10/12/2026
+
+- Author mode; workflow v0.1 proposed / INPUT-20261109. Hùng requested completion of TASK-12 after #73 was closed without merge; #160 is merged. Base: `dev@d5f9951`. Branch: `codex/task12-completion-20261210`.
+- Keep [historical evidence](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/blob/1809509ef079725f1a5d53b5d8fd3fa3fc912153/docs/tasks/W4-MVP-12.md) at its recorded baseline. No historical PASS is transferred to the new candidate, and closing #73 is not TASK-12 acceptance.
+- Preserve integrated source editing (039), name allocation (040), Blueprint reliability (#158), 503 policy (#160) and the new Canvas. Carry only the missing security/Golden tests and previously reviewed worker isolation, cold-parser and validation-timeout fixes; do not copy the old tree or obsolete ingestion contracts.
+- Plan: (1) audit remaining delta and add current-route negative coverage; (2) run offline backend/frontend and disposable real-PostgreSQL regression, including concurrency/replay/recovery/rollback; (3) check live environment compatibility, then perform only separately approved browser/API tasks; (4) independent GPT-6.1 Sol High review and reconcile findings before publishing evidence.
+- Executed on this branch's working tree over `d5f9951` (commit to be pinned after independent review):
+  - Backend: local isolated wrapper invoking `pytest tests/security tests/api tests/services tests/generation tests/exporter tests/ai tests/validation tests/test_worker_imports.py -q -p no:cacheprovider` — **2942 passed, 13 skipped**, 186.52s. Copied Linux source, synthetic credentials, environment-file loading disabled; container network disabled, only process-local loopback permitted by the harness.
+  - After the final conservative leading-zero parser guard: `pytest tests/validation tests/generation tests/test_worker_imports.py -q -p no:cacheprovider` — **721 passed**, 56.52s. The broader backend result above predates only this guard and its tests; it is not relabelled as a fresh full run.
+  - Frontend: `npm test -- --test-concurrency=1` — **1205 passed, 0 failed/skipped**; `npm run lint` and `npm run build` passed. No frontend product change in this continuation.
+  - `ruff check backend/app` passed; `mypy backend/app --ignore-missing-imports` passed (144 files).
+  - Disposable PostgreSQL 17: `test_lazy_generation_window.py` + `test_task12_current_chain.py` — **10 passed, 7 skipped**. The seven optional real-timing benchmarks were disabled, not accepted as PASS. After strengthening owner controls, stale SQLSTATE, parent rollback and direct ledger grants, the full current-chain file passed again (**2 passed**).
+  - Read-only hosted catalog preflight: 40 selected function names/bodies declared in 032–040 matched source (last definition per name). This is not an overload/signature, complete schema/RLS or deployed-runtime compatibility proof.
+  - Preserve failed harness observations: the first backend run had six blocked loopback cases and one PDF inspection timeout (2935 passed / 7 failed). Correcting the harness's local-HTTP guard removed the six transport failures; unchanged PDF boundary tests passed alone (9 cases), and the full rerun above passed. The initial PDF timeout is intermittent; its root cause is not established. The first frontend run omitted a synthetic backend fixture from the container (1200 passed / 5 failed); copying the existing fixture fixed the runner, with no assertion or product change.
+- New SQL tests cover migration 039 source-edit concurrency and rollback on the integrated chain through 040, including observed lock contention, stale revision rejection, owner/other read controls, denied direct source/ledger DML and service-only ledger mutations. Additional `test_private_export_pg.py` + `test_export_snapshot_pg.py` run: **36 passed, 45 subtests passed**, 140.80s, using a PostgreSQL 17 service on an isolated internal network and a test-only SQL wire transport. This includes approved-content upgrade through 040 (owner six-slot snapshot preserved, foreign owner denied), unapproved HTTP export guards, ledger concurrency/replay/recovery/rollback and post-cutover ACL. Storage is simulated in that cohort; it does not prove hosted object recovery. SQL role settings are not live JWT/PostgREST evidence.
+- Scope exclusions: the old #73 duplicate-ID prompt/private-diagnostic changes are not ported wholesale into this security continuation; #158 and #160 stay intact. No claim that the previous live Blueprint failure has been reproduced or fixed by these offline checks.
+- UI-15 read-only A/B browser scope requested; no new AI task, hosted mutation, migration/reset or runtime replacement is authorized by this plan. `.env` remains unread. New scope/budget required before dependent live actions.
+- Remaining acceptance gates: a common pinned runtime/DB configuration and corresponding matrix; live partial/retry/fallback, ambiguous Storage recovery and multi-worker evidence as applicable; independent peer baseline confirmation. Golden/G1/G2 belongs to the coordinated acceptance flow and is not inferred from isolated tests.
+
+
+## Scope and handover
+
+[W4 assignment](W4_ASSIGNMENT.md) · [TASK-12 definition](W4_TASK_DETAIL.md#w4-mvp-12--securitynegative-smoke--frozen-head-regression) · [workflow](../review/WORKFLOW.md) · [generation timeout contract](../api/generation-job-endpoints.md#validation-worker-timeout-versus-job-deadline).
+
+Owner: Hùng. Independent agent review is a local check, not GitHub approval.
+Duy reviews auth/RPC and baseline acceptance; Đạt reviews deployment/operations;
+Quỳnh coordinates the shared Golden/SSE acceptance evidence.
+
+| Cohort | New evidence | Limit |
+|---|---|---|
+| HTTP authentication and negative paths | Current session/users/Bank routes, explicit source PATCH/reconcile inventory, fail-closed export config | TestClient and mocked identity/provider; no hosted JWT |
+| Source revision and authority | Full-chain 040 SQL, owner/foreign controls, real blocked concurrent writer, stale SQLSTATE 55000, source + parent rollback, denied source/ledger DML | Isolated SQL role settings; no hosted migration applied |
+| Export | Real SQL snapshot, approved historical content upgraded through 040, owner/foreign boundary, replay/recovery/rollback | BlobStore simulated; no live Storage proof |
+| PDF / validators | Lightweight cold import targets, true worker-budget versus job-deadline classification, strict fallback for unsupported/leading-zero math syntax | Not a universal math-correctness guarantee |
+| Renderer / frontend | Real Typst Golden fixture ZIP checks; full frontend regression/lint/build | No new browser/layout acceptance or hosted end-to-end generation |
+
+The historical live assertions and expiry observations linked above retain their
+original FE/BE/DB scope. The historical receipt reported 153 unique hosted assertions; the genuine-expiry checkpoint had 11 passing observations plus one inconclusive direct-Auth classification (overall false). Neither their counts nor the old #73 status are inherited
+by this new branch. #150 is not merged into this candidate. No cloud migration,
+reset, destructive test, live Gemini dispatch or environment-file read was made. Historical backup/restore rehearsal does not authorize or guarantee restoration of the current hosted state; reassess before any new destructive run.
+
+## Open gates and proposed order
+
+1. **Hùng / user:** UI-15 read-only A/B scope remains pending. Proposed local
+   candidate is this successor branch, with current dev migrations/config checked
+   first. Existing localhost is not automatically replaced. Ask separately for a
+   runtime switch if necessary; no browser run is implied by offline PASS.
+2. **Duy + Đạt:** select/confirm a common pinned FE/BE candidate and compatible DB/
+   non-secret configuration manifest for acceptance. Function-body matching alone
+   is insufficient. Record actual selected RPC/Storage timeout values and any local override in
+   the pinned manifest; do not infer current settings from historical runs.
+3. **Hùng with producer/OPS owners:** specify the remaining live partial/retry/
+   fallback, ambiguous Storage recovery and multi-worker cases and required AI/
+   mutation budgets before execution. Do not reuse old budgets across new tasks.
+4. **Quỳnh + Hùng, baseline confirmed by Duy/Đạt:** align Golden/SSE and final
+   frozen-head regression. Rerun affected cohorts if the candidate changes.
+
+Until those gates have evidence, this continuation can be shared as a Draft;
+TASK-12 is not Done and no G0/G1/G2 acceptance or production security assurance is
+claimed. Publish only sanitized results; raw logs, tokens, signed URLs, user data
+and generated private artifacts stay out of Git.

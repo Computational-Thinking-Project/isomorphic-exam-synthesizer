@@ -1,3 +1,9 @@
+## DEC-T12-001 — Validation worker budget and isolated imports — local continuation, pending review — 2026-12-10
+
+- **Context:** TASK-12 exposed cold worker startup overhead and ambiguous timeout classification in generation; the old #73 was closed without merging its remaining fixes.
+- **Decision:** Isolate the PDF inspection and validation worker import targets. Avoid unnecessary CAS for an already resolved answer label and use bounded, conservative arithmetic/quadratic parsing shortcuts. A validator worker timeout while the job deadline remains live yields `VALIDATION_TIMEOUT`; an expired job deadline remains `JOB_DEADLINE`. Unsupported math does not become verified, and no synthetic fallback clone is persisted.
+- **Impact:** Failed slots require explicit retry and retain existing quota accounting. No migration, source-edit, 503 policy or frontend behavior is changed here. See [generation contract](api/generation-job-endpoints.md#validation-worker-timeout-versus-job-deadline) and [TASK-12 evidence and remaining gates](tasks/W4-MVP-12.md#continuation-on-current-dev--10122026). Offline results are separate from hosted acceptance.
+
 ## DEC-AI-503-001 — Gemini 503 key failover — implemented locally, pending review/merge — 2026-12-10
 
 - **Context:** A real Blueprint retry encountered upstream 503 and failed; the requested policy is to exhaust eligible keys within existing limits.

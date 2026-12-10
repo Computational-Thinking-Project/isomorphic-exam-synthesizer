@@ -224,6 +224,52 @@ async def test_deadline_and_nonretryable_error_are_bounded(pipeline):
 
 
 @pytest.mark.asyncio
+async def test_worker_timeout_is_not_a_job_deadline_or_exhausted_fallback(pipeline, monkeypatch):
+    p = pipeline
+    p.service.validator = CandidateValidator(timeout=1)
+    worker = Mock(return_value=ProcessResult(
+        success=False, timed_out=True, error="private worker diagnostic", duration_sec=6,
+    ))
+    monkeypatch.setattr("app.services.validator.pipeline.run_with_timeout", worker)
+    result = await generate(p)
+    assert result.error_code == "VALIDATION_TIMEOUT"
+    assert result.candidate is None and result.attempts == 1
+    assert result._exhausted_attempts is False
+    assert len(p.calls) == p.budget.used == worker.call_count == 1
+    assert p.context.deadline > time.monotonic()
+    assert "private worker diagnostic" not in result.model_dump_json()
+    assert await p.service.validator.aclose()
+
+
+@pytest.mark.asyncio
+async def test_global_deadline_during_worker_cleanup_keeps_job_deadline(pipeline, monkeypatch):
+    p = pipeline
+    p.service.validator = CandidateValidator(timeout=1)
+    entered = asyncio.Event()
+    release = threading.Event()
+    loop = asyncio.get_running_loop()
+
+    def worker(*args, **kwargs):
+        loop.call_soon_threadsafe(entered.set)
+        release.wait(timeout=5)
+        return ProcessResult(success=False, timed_out=True)
+
+    monkeypatch.setattr("app.services.validator.pipeline.run_with_timeout", worker)
+    p.context = RequestContext(time.monotonic() + 0.1, p.budget.reserve)
+    task = asyncio.create_task(generate(p))
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=1)
+        # Advance past the real shared deadline before letting cleanup finish.
+        await asyncio.sleep(max(0, p.context.deadline - time.monotonic()) + 0.01)
+    finally:
+        release.set()
+    result = await asyncio.wait_for(task, timeout=1)
+    assert result.error_code == "JOB_DEADLINE" and result.candidate is None
+    assert not result._exhausted_attempts and p.budget.used == 1
+    assert await p.service.validator.aclose()
+
+
+@pytest.mark.asyncio
 async def test_persistence_failure_is_propagated_not_reported_as_success(pipeline):
     p = pipeline
     with pytest.raises(RuntimeError, match="database unavailable"):
@@ -494,7 +540,7 @@ async def test_candidate_validator_passes_frozen_blueprint_to_four_tiers(pipelin
             checks=[CheckResult(check_name="parameter_bounds", passed=False, status="failed")],
         )
 
-    monkeypatch.setattr("app.services.validator.pipeline.validate_question", fake_validate)
+    monkeypatch.setattr("app.services.validator.worker.validate_question", fake_validate)
     def run_in_test_process(target, *, args=(), **kwargs):
         return ProcessResult(success=True, data=target(*args))
 

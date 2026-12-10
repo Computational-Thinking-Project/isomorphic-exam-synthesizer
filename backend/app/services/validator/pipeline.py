@@ -7,12 +7,11 @@ from typing import Any
 from app.models.generation import CandidatePayload, ValidationReport, render_solution
 from app.services.blueprint.adapters import normalized_text
 
-from .aggregator import validate_question
 from .base import CheckResult
 from .base import ValidationReport as AggregateReport
 from .process_runner import ProcessResult, run_with_timeout
-from .sympy_evaluator import validator_process_context
 from .syntax_checker import check_latex_delimiters
+from .worker import _validate_four_tiers
 
 
 def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
@@ -40,24 +39,9 @@ def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
     ]
 
 
-def _validate_four_tiers(
-    question_text: str,
-    options: list[str],
-    correct_key: str,
-    blueprint: dict[str, Any] | None,
-    timeout: float,
-) -> AggregateReport:
-    """Run all four tiers inside one reclaimable process, including CAS."""
-    with validator_process_context():
-        return validate_question(
-            question_text,
-            options,
-            correct_key,
-            blueprint=blueprint,
-            parameters=None,
-            timeout=timeout,
-            treat_fallback_as_warning=True,
-        )
+
+class ValidationTimeoutError(TimeoutError):
+    """The isolated validation worker expired while the job deadline remains live."""
 
 
 class CandidateValidator:
@@ -153,7 +137,9 @@ class CandidateValidator:
                         pass
                     raise
                 if result.timed_out:
-                    raise TimeoutError("Four-tier validation exceeded its deadline.")
+                    if asyncio.get_running_loop().time() >= deadline:
+                        raise TimeoutError("Generation job exceeded its deadline.")
+                    raise ValidationTimeoutError("Four-tier validation exceeded its worker budget.")
                 if not result.success or not isinstance(result.data, AggregateReport):
                     raise RuntimeError("Four-tier validation worker failed.")
                 aggregate = result.data

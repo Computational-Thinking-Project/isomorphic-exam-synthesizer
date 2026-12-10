@@ -541,22 +541,67 @@ async def test_solution_consistency_checks_remain_inside_accept_retry(ai_case):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stop", ["cancel", "deadline"])
-async def test_transport_interruption_never_creates_completed_rows(ai_case, stop):
+async def test_transport_interruption_never_creates_completed_rows(ai_case, stop, monkeypatch):
     case = ai_case
     entered = asyncio.Event()
+    outer_timeout = None
+
+    def timeout_at(deadline):
+        nonlocal outer_timeout
+        outer_timeout = asyncio.timeout_at(deadline)
+        return outer_timeout
+
+    # Capture only the adapter's real deadline context, not global asyncio.
+    monkeypatch.setattr("app.services.generation.ai_batch_adapter.asyncio", SimpleNamespace(
+        Lock=asyncio.Lock, timeout_at=timeout_at, CancelledError=asyncio.CancelledError,
+    ))
 
     async def pending(**kwargs):
         entered.set()
         await asyncio.Event().wait()
 
     case.sdk_send.side_effect = pending
-    if stop == "cancel":
-        task = asyncio.create_task(execute(case))
-        await asyncio.wait_for(entered.wait(), 2)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-    else:
-        with pytest.raises(TimeoutError):
-            await execute(case, deadline=time.monotonic() + 0.05)
-    assert case.store.rows == {}
+    task = asyncio.create_task(execute(case))
+    try:
+        await asyncio.wait_for(entered.wait(), 5)
+        assert case.sdk_send.await_count == 1 and case.store.count == 1
+        if stop == "cancel":
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        else:
+            assert outer_timeout is not None
+            outer_timeout.reschedule(asyncio.get_running_loop().time())
+            with pytest.raises(TimeoutError):
+                await task
+        assert case.store.rows == {}
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_pretransport_expired_deadline_never_dispatches_or_saves(ai_case):
+    batch = await execute(ai_case, deadline=time.monotonic() - 1)
+    assert batch.status == "failed"
+    assert all(result.error_code == "JOB_DEADLINE" and result.candidate is None for result in batch.results)
+    assert ai_case.sdk_send.await_count == 0
+    assert ai_case.store.count == 0 and ai_case.store.rows == {}
+
+
+@pytest.mark.asyncio
+async def test_deadline_expiring_in_preparation_never_dispatches(ai_case, monkeypatch):
+    from app.services.generation import ai_batch_adapter
+    original = ai_batch_adapter._check_plan_inputs
+
+    def slow_prepare(plan, inputs):
+        original(plan, inputs)
+        time.sleep(0.06)  # Force expiry before transport, not a transport timeout.
+
+    monkeypatch.setattr(ai_batch_adapter, "_check_plan_inputs", slow_prepare)
+    batch = await execute(ai_case, deadline=time.monotonic() + 0.01)
+    assert batch.status == "failed"
+    assert all(result.error_code == "JOB_DEADLINE" and result.candidate is None for result in batch.results)
+    assert ai_case.sdk_send.await_count == 0
+    assert ai_case.store.count == 0 and ai_case.store.rows == {}

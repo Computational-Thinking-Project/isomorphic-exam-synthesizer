@@ -2,6 +2,12 @@
 Unit tests for SymPy Mathematical Evaluator (VAL-03 / TASK-107b).
 """
 
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
 from app.models.schemas import GeneratedVariant, SourceQuestion
 from app.services.validator.sympy_evaluator import (
     MAX_EXPRESSION_LENGTH,
@@ -418,3 +424,112 @@ class TestRegressionPhilipFeedbackPR12:
         assert res_before_unicode.status == EvaluationStatus.UNSUPPORTED
         assert res_before_unicode.passed is False
         assert res_before_unicode.confidence == "rule_only"
+
+
+@pytest.mark.parametrize("expression", ["0", "-9", "x+1", "x-(2-y)", "I+E", "(+3)-(-2)"])
+def test_integer_sum_fast_path_matches_strict_latex(expression):
+    from sympy import simplify
+    from sympy.parsing.latex import parse_latex
+
+    from app.services.validator.sympy_evaluator import _parse_integer_sum
+
+    parsed = _parse_integer_sum(expression)
+    assert parsed is not None
+    assert simplify(parsed - parse_latex(expression, strict=True)) == 0
+
+
+@pytest.mark.parametrize("expression", [
+    "0.5", "1/2", "2*x", "2x", "xy", "x^2", "x**2", "sin(x)",
+    r"\frac{1}{2}", "__import__('os')", "x.y", "True", "x,1", "x+", "0x10", "0b10", "0o10", "1e3", "1E+3",
+])
+def test_integer_sum_fast_path_leaves_other_syntax_to_existing_parser(expression):
+    from app.services.validator.sympy_evaluator import _parse_integer_sum
+
+    assert _parse_integer_sum(expression) is None
+
+
+def test_cold_equation_validation_checks_answer_without_latex_import():
+    code = r"""
+import sys
+from app.services.validator.worker import _validate_four_tiers
+wrong = _validate_four_tiers('Giải phương trình $x+1=3$.', ['9','2','3','4'], 'A', None, 5)
+assert any(c.check_name == 'sympy_evaluator' and not c.passed for c in wrong.checks)
+assert not wrong.passed
+right = _validate_four_tiers('Giải phương trình $x+1=3$.', ['9','2','3','4'], 'B', None, 5)
+assert right.passed
+assert any(c.check_name == 'sympy_evaluator' and c.passed for c in right.checks)
+assert 'sympy.parsing.latex' not in sys.modules
+assert 'antlr4' not in sys.modules
+"""
+    subprocess.run(
+        [sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2],
+        check=True, timeout=45,
+    )
+
+
+@pytest.mark.parametrize("expression,expected", [
+    ("x^2 - 5x + 6", "x**2 - 5*x + 6"),
+    ("-x^2 + 2x - 3", "-x**2 + 2*x - 3"),
+    ("2 x ^ 2 - x + 1", "2*x**2 - x + 1"),
+    ("x^1+3", "x+3"),
+])
+def test_integer_quadratic_subset_preserves_expression(expression, expected):
+    from sympy import Symbol, sympify
+
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+    x = Symbol("x")
+    assert _parse_integer_quadratic(expression).equals(sympify(expected, locals={"x": x}))
+
+
+@pytest.mark.parametrize("expression", [
+    "0x10", "0b10", "1e3", "1e+3", "1E-3", "x--2", "x+-2", "𝑥^2", "x^2^2", "x^3", "x^{2}", "x**2",
+    "x*y", "xy", "x+y", "sin(x)", "x/2", "1 2x", "x_1", "(x+1)^2",
+])
+def test_integer_quadratic_other_syntax_keeps_existing_parser(expression):
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+    assert _parse_integer_quadratic(expression) is None
+
+
+def test_cold_quadratic_checks_both_answers_without_latex_import():
+    code = r"""
+import sys
+from app.services.validator.worker import _validate_four_tiers
+for key, expected in [('A', True), ('B', False)]:
+    report = _validate_four_tiers('Tìm nghiệm của phương trình $x^2 - 5x + 6 = 0$', ['2','4','5','7'], key, None, 5)
+    check = next(c for c in report.checks if c.check_name == 'sympy_evaluator')
+    assert check.passed is expected, report
+assert 'sympy.parsing.latex' not in sys.modules
+assert 'antlr4' not in sys.modules
+"""
+    subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2], check=True, timeout=45)
+
+
+@pytest.mark.parametrize("expression", [
+    "x^2 - 5x + 6", "-x^2 + 5x - 6", "2x^2-3x+1", "3x-4", "2 x ^ 2 - x + 1",
+])
+def test_integer_quadratic_matches_strict_latex(expression):
+    from sympy.parsing.latex import parse_latex
+
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+    fast = _parse_integer_quadratic(expression)
+    assert fast is not None
+    assert (fast - parse_latex(expression, strict=True)).simplify() == 0
+
+
+@pytest.mark.parametrize("expression", ["00", "000", "x+00", "x+02", "02x", "00x", "x^2+00", "-2x^2+03x-1"])
+def test_leading_zero_tokens_keep_legacy_parser(expression):
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic, _parse_integer_sum
+
+    assert _parse_integer_sum(expression) is None
+    assert _parse_integer_quadratic(expression) is None
+
+
+@pytest.mark.parametrize("expression", ["0x", "10x", "x+0", "x^2+10"])
+def test_zero_and_normal_decimal_coefficients_still_use_fast_path(expression):
+    from sympy.parsing.latex import parse_latex
+
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+
+    fast = _parse_integer_quadratic(expression)
+    assert fast is not None
+    assert (fast - parse_latex(expression, strict=True)).simplify() == 0
