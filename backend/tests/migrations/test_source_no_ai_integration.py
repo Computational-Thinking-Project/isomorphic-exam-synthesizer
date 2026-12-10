@@ -2,7 +2,9 @@
 
 import os
 import socket
+import sys
 import unittest
+from contextlib import asynccontextmanager
 from copy import deepcopy
 from unittest.mock import patch
 from uuid import uuid4
@@ -12,13 +14,14 @@ import test_source_confirmation_revision as revision_fixtures
 from test_review_rpcs import OWNER, SID
 
 
-class NoAIIntegrationTests(revision_fixtures.SourceRevisionTests):
+class NoAIIntegrationTests(revision_fixtures.SourceRevisionFixture):
     def test_http_pending_running_failed_retry_ready_replay_no_outbound(self):
         from fastapi.testclient import TestClient
         from sql_client_fixture import SqlClient
 
         from app.api.dependencies import get_current_user, get_service_db, get_user_db
         from app.api.routes import source_artifacts
+        from app.core.config import settings
         from app.main import app
         from app.models.schemas import CurrentUser
         from app.services.ai.gateway import GeminiGateway
@@ -63,8 +66,15 @@ class NoAIIntegrationTests(revision_fixtures.SourceRevisionTests):
 
         def guarded_connect(sock, address):
             if sock.family in (socket.AF_INET, socket.AF_INET6):
-                blocked()
+                # Allow Windows asyncio ProactorEventLoop self-pipe (socket.socketpair fallback).
+                caller = sys._getframe(1).f_code
+                if not (caller.co_name == "_fallback_socketpair" and caller.co_filename == socket.__file__):
+                    blocked()
             return connect(sock, address)
+
+        @asynccontextmanager
+        async def offline_lifespan(_app):
+            yield
 
         previous = app.dependency_overrides.copy()
         app.dependency_overrides.update(
@@ -86,6 +96,8 @@ class NoAIIntegrationTests(revision_fixtures.SourceRevisionTests):
                 patch.object(httpx.HTTPTransport, "handle_request", blocked),
                 patch.object(httpx.AsyncHTTPTransport, "handle_async_request", blocked_async),
                 patch.object(socket.socket, "connect", guarded_connect),
+                patch.object(settings, "EXT04_REHEARSAL_ENABLED", False),
+                patch.object(app.router, "lifespan_context", new=offline_lifespan),
                 patch.object(source_artifacts, "blueprint_service", return_value=None) as provider,
                 TestClient(app) as client,
             ):

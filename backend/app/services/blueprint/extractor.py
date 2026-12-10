@@ -78,6 +78,8 @@ class Extractor:
                 previous = payload
             except TimeoutError:
                 issues = [{"rule": "request_timeout"}]
+                if attempt + 1 == self.config.max_requests_per_item:
+                    raise ToolError("API_TIMEOUT", "Hết thời gian chờ phản hồi AI.", issues) from None
             except ProviderError as exc:
                 if not exc.retryable or attempt + 1 == self.config.max_requests_per_item:
                     raise
@@ -124,13 +126,16 @@ class Extractor:
                 try:
                     async with asyncio.timeout(self.config.item_timeout_seconds):
                         result["blueprint"] = await self._extract(item, metadata)
-                except TimeoutError:
+                except TimeoutError as exc:
+                    metadata["exception_type"] = type(exc).__name__
                     result["error"] = ToolError(
                         "ITEM_TIMEOUT", "Hết thời gian xử lý một câu."
                     ).as_dict()
                 except ToolError as exc:
+                    metadata["exception_type"] = type(exc).__name__
                     result["error"] = exc.as_dict()
-                except Exception:
+                except Exception as exc:
+                    metadata["exception_type"] = type(exc).__name__
                     result["error"] = ToolError(
                         "ITEM_INTERNAL",
                         "Lỗi nội bộ khi xử lý câu; không trả blueprint chưa kiểm tra.",

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { BANK_ROUTE, GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
 import { getSupabase } from '../../services/supabase.js';
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
@@ -262,16 +263,16 @@ function MobileNavigation({ pathname, ...props }) {
     </button>
     <dialog ref={dialog} aria-labelledby="management-menu-title"
       style={{ fontFamily: HEADER_FONT_FAMILY }}
-      className="management-menu paper-ui fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-72 max-w-full border-r border-line bg-surface p-4 text-ink backdrop:bg-black/40"
+      className="management-menu paper-ui fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-72 max-w-full border-r border-[#5a3d28] bg-[#2a1c12] p-4 text-[#fbf7ee] backdrop:bg-[#1d1813]/55"
       onClose={() => { setOpen(false); trigger.current?.focus(); }}
       onClick={(event) => { if (event.target === event.currentTarget) dialog.current.close(); }}>
       <div className="min-h-full">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 id="management-menu-title" className="font-bold">Điều hướng</h2>
-          <button type="button" aria-label="Đóng menu" className="grid size-11 place-items-center rounded-lg hover:bg-rail"
+        <div className="mb-3 flex items-center justify-between border-b border-[#5a3d28]/70 pb-3">
+          <h2 id="management-menu-title" className="font-bold text-[#fbf7ee]">Điều hướng</h2>
+          <button type="button" aria-label="Đóng menu" className="grid size-11 place-items-center rounded-lg text-[#efe8d9] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]"
             onClick={() => dialog.current.close()}><X size={20} aria-hidden="true" /></button>
         </div>
-        {open && <ManagementNavigation {...props} onNavigate={() => dialog.current.close()} />}
+        {open && <ManagementNavigation {...props} tone="dark" onNavigate={() => dialog.current.close()} />}
       </div>
     </dialog>
   </div>;
@@ -301,12 +302,12 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
     registerBeforeSignOut,
   }), [entryContext, isSigningOut]);
 
-  return <div className="application-shell paper-ui min-h-dvh bg-canvas text-ink">
+  return <div className="application-shell paper-ui min-h-dvh bg-[#f7f3e8] text-[#1d1813]">
     <header style={{ fontFamily: HEADER_FONT_FAMILY }} className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
       <div className="flex min-h-[72px] w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 min-[900px]:flex-nowrap min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
         <MobileNavigation pathname={location.pathname} {...navigation} />
-        <Link to="/" onClick={guardNavigation} aria-disabled={isSigningOut}
-          tabIndex={isSigningOut ? -1 : undefined} aria-label="Trang giới thiệu Exam Mirror" className="min-w-0 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
+        <Link to="/dashboard" onClick={guardNavigation} aria-disabled={isSigningOut}
+          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="min-w-0 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
           <BrandLogo size="sm" variant="light" className="!w-28 min-[900px]:!w-32 xl:!w-44" />
         </Link>
         <div className="hidden min-w-0 items-center min-[900px]:flex">
@@ -330,8 +331,14 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
           </button>
         </div>
       </div>
-      {signOut === 'error' && <p role="alert" className="w-full border-t border-white/10 px-4 py-2 text-sm text-[#fda4af] sm:px-6 lg:px-10">Không thể đăng xuất. Vui lòng thử lại.</p>}
     </header>
+    <AtelierToastStack>
+      {signOut === 'error' && (
+        <AtelierToast tone="error" role="alert">
+          <p>Không thể đăng xuất. Vui lòng thử lại.</p>
+        </AtelierToast>
+      )}
+    </AtelierToastStack>
     <div inert={isSigningOut ? "" : undefined} aria-busy={isSigningOut} className="application-shell-body">
       <Outlet context={outletContext} />
     </div>

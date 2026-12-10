@@ -21,13 +21,20 @@ const { api } = await import('../../services/api.js');
 const { default: Stage1Route } = await import('./Stage1Route.jsx');
 const { default: ProtectedRoute } = await import('../auth/ProtectedRoute.jsx');
 const { default: SourceQuestionPreview } = await import('./SourceQuestionPreview.jsx');
-const question = (id = 'qa', sessionId = 'session-a') => ({
-  id, session_id: sessionId, question_no: 1, raw_content: `Nguồn ${id}: rút gọn $\\frac{x^2-9}{x-3}$, với $x\\ne3$.`,
+const questionIds = new Map();
+const questionId = (label) => {
+  if (!questionIds.has(label)) questionIds.set(label, `40000000-0000-4000-8000-${String(questionIds.size + 1).padStart(12, '0')}`);
+  return questionIds.get(label);
+};
+const question = (id = 'qa', sessionId = '10000000-0000-4000-8000-00000000000a') => ({
+  id: questionId(id), session_id: sessionId, question_no: 1, raw_content: `Nguồn ${id}: rút gọn $\\frac{x^2-9}{x-3}$, với $x\\ne3$.`,
   options: { A: '$x-3$', B: '$x+3$', C: '$x$', D: '$3$' }, correct_key: 'B',
+  solution_md: null, has_missing_answer: false, has_security_warning: false,
   question_blueprints: { internal: 'PRIVATE_BLUEPRINT' },
 });
-const detail = (id = 'session-a', questions = [question('qa', id)], status = 'draft') => ({
+const detail = (id = '10000000-0000-4000-8000-00000000000a', questions = [question('qa', id)], status = 'draft') => ({
   id, user_id: 'account-a', title: `Phiên ${id}`, subject: 'Toán', grade: 12, status,
+  source_revision: '20000000-0000-4000-8000-000000000001',
   created_at: '2026-11-02T00:00:00Z', updated_at: '2026-11-02T00:00:00Z',
   source_questions: questions, exam_versions: [],
 });
@@ -47,7 +54,7 @@ beforeEach(() => {
     return response(config, detail(config.url.split('/').at(-1)));
   };
 });
-function mount(id = 'session-a') {
+function mount(id = '10000000-0000-4000-8000-00000000000a') {
   const container = document.createElement('div');
   const root = createRoot(container);
   let navigate;
@@ -124,13 +131,13 @@ test('file picker: chỉ chọn/đổi cách nhập không POST; reset chọn l�
   assert.deepEqual(calls, ['get']);
   api.defaults.adapter = async (config) => {
     calls.push(config.method);
-    if (config.method === 'get') return response(config, detail('session-a', [question('qb')]));
+    if (config.method === 'get') return response(config, detail('10000000-0000-4000-8000-00000000000a', [question('qb')]));
     assert(config.url.endsWith('/ingest-file'));
     assert(config.data instanceof FormData);
-    assert.deepEqual([...config.data.keys()], ['file']);
+    assert.deepEqual([...config.data.keys()], ['file', 'source_revision']);
     assert.equal(config.data.get('file').name, file.name);
     assert.equal(await config.data.get('file').text(), await file.text());
-    return response(config, { session_id: 'session-a', total_questions: 1, questions: [question('qb')] });
+    return response(config, { session_id: '10000000-0000-4000-8000-00000000000a', source_revision: '20000000-0000-4000-8000-000000000001', total_questions: 1, questions: [question('qb')] });
   };
   await act(async () => submit(app.container));
   assert(app.container.textContent.includes('Nguồn qb'));
@@ -214,13 +221,13 @@ test('file pending: đổi route hủy và bỏ progress/response cũ, không gi
     if (config.method === 'post') {
       configA = config;
       return new Promise((resolve) => { resolvePost = () => resolve(response(config, {
-        session_id: 'session-a', total_questions: 1, questions: [question('late-A')],
+        session_id: '10000000-0000-4000-8000-00000000000a', source_revision: '20000000-0000-4000-8000-000000000001', total_questions: 1, questions: [question('late-A')],
       })); });
     }
-    return Promise.resolve(response(config, detail('session-b', [question('qb', 'session-b')])));
+    return Promise.resolve(response(config, detail('10000000-0000-4000-8000-00000000000b', [question('qb', '10000000-0000-4000-8000-00000000000b')])));
   };
   await act(async () => submit(app.container));
-  await app.navigate('session-b');
+  await app.navigate('10000000-0000-4000-8000-00000000000b');
   assert(configA.signal.aborted);
   await act(async () => { configA.onUploadProgress({ loaded: 10, total: 10 }); resolvePost(); });
   assert(app.container.textContent.includes('Nguồn qb'));
@@ -241,10 +248,10 @@ test('sự kiện input/submit thật của React gọi service rồi đổi đ�
   api.defaults.adapter = async (config) => {
     calls.push(config.method);
     const questions = [question('qb'), { ...question('qc'), question_no: 2 }];
-    if (config.method === 'get') return response(config, detail('session-a', questions));
+    if (config.method === 'get') return response(config, detail('10000000-0000-4000-8000-00000000000a', questions));
     assert.equal(config.method, 'post');
-    assert.deepEqual(JSON.parse(config.data), { raw_text: 'Nguồn B' });
-    return response(config, { session_id: 'session-a', total_questions: 2, questions });
+    assert.deepEqual(JSON.parse(config.data), { raw_text: 'Nguồn B', source_revision: '20000000-0000-4000-8000-000000000001' });
+    return response(config, { session_id: '10000000-0000-4000-8000-00000000000a', source_revision: '20000000-0000-4000-8000-000000000001', total_questions: 2, questions });
   };
   await act(async () => submit(app.container));
   assert(app.container.textContent.includes('2 câu nguồn'));
@@ -263,23 +270,37 @@ test('sự kiện input/submit thật của React gọi service rồi đổi đ�
   await app.unmount();
 });
 
-test('timeout hiện cảnh báo, đọc lại nguồn không tự gửi hoặc mở khóa POST', async () => {
+test('timeout keeps source write pending until explicit fence settles, without replaying ingestion', async () => {
   const app = mount();
   await app.render();
   await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Nguồn B'));
+  const paths = [];
   api.defaults.adapter = async (config) => {
     calls.push(config.method);
+    paths.push(config.url);
+    if (config.url.endsWith('/source-writes/reconcile')) {
+      assert.deepEqual(JSON.parse(config.data), { source_revision: '20000000-0000-4000-8000-000000000001' });
+      return response(config, { session_id: '10000000-0000-4000-8000-00000000000a',
+        source_revision: '20000000-0000-4000-8000-000000000002', status: 'draft', outcome: 'fenced',
+        source_questions: [question('qa')] });
+    }
     if (config.method === 'post') throw Object.assign(new Error('Fixture timeout'), { config, code: 'ECONNABORTED' });
     return response(config, detail());
   };
   await act(async () => submit(app.container));
   assert(app.container.textContent.includes('Chưa xác nhận được kết quả'));
   assert.notEqual(button(app.container, 'Nạp nguồn').getAttribute('disabled'), null);
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
-  assert(app.container.textContent.includes('Chưa xác nhận được kết quả'));
-  assert.notEqual(button(app.container, 'Nạp nguồn').getAttribute('disabled'), null);
-  assert.deepEqual(calls, ['get', 'post', 'get']);
+  await act(async () => button(app.container, 'Thử lại').click());
+  assert(app.container.textContent.includes('Đã đối soát nguồn đã lưu'));
+  assert.equal(button(app.container, 'Nạp nguồn').getAttribute('disabled'), null);
+  assert.equal(app.container.querySelector('textarea').value, 'Nguồn B');
+  assert.notEqual(button(app.container, 'Xác nhận đề gốc và tiếp tục').getAttribute('disabled'), null);
+  assert.deepEqual(calls, ['get', 'post', 'post']);
+  assert.deepEqual(paths, [
+    '/sessions/10000000-0000-4000-8000-00000000000a/ingest-text',
+    '/sessions/10000000-0000-4000-8000-00000000000a/source-writes/reconcile',
+  ]);
   await app.unmount();
 });
 
@@ -299,35 +320,68 @@ test('route mount/F5 đọc nguồn qua GET, preview/count/key khớp và không
   assert.deepEqual(calls, ['get', 'get']);
 });
 
-test('đọc lại cập nhật preview nháp; lần đọc thấy confirmed bàn giao Stage 2', async () => {
-  const app = mount();
-  await app.render();
+test('đọc lại cập nhật preview nháp khi có lỗi nạp; lần đọc thấy confirmed bàn giao Stage 2', async () => {
+  const validRevision = '20000000-0000-4000-8000-000000000002';
   api.defaults.adapter = async (config) => {
     calls.push(config.method);
-    return response(config, detail('session-a', [question('qb'), { ...question('qc'), question_no: 2 }]));
+    return response(config, { ...detail('10000000-0000-4000-8000-00000000000a', [question('qa', '10000000-0000-4000-8000-00000000000a')]), source_revision: validRevision });
   };
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+  const app = mount();
+  await app.render();
+  assert.equal(button(app.container, 'Đọc lại nguồn đã lưu'), undefined);
+  assert.equal(button(app.container, 'Thử lại'), undefined);
+
+  await act(async () => button(app.container, 'Nhập trực tiếp').click());
+  await act(async () => input(app.container, 'Nguồn B'));
+  api.defaults.adapter = async (config) => {
+    calls.push(config.method);
+    if (config.method === 'post') return response(config, { session_id: '10000000-0000-4000-8000-00000000000a', source_revision: '20000000-0000-4000-8000-000000000003', total_questions: 2, questions: [question('qb'), { ...question('qc'), question_no: 2 }] });
+    throw { config, response: { status: 500 } };
+  };
+  await act(async () => submit(app.container));
+  const retryButton = button(app.container, 'Thử lại');
+  assert.ok(retryButton, 'Hiện nút Thử lại khi đọc bản mới thất bại');
+  assert.match(retryButton.getAttribute('class') || '', /bg-\[#b43c2e\]/);
+  assert.ok(retryButton.querySelector('svg'), 'Nút Thử lại có biểu tượng xoay vòng');
+
+  api.defaults.adapter = async (config) => {
+    calls.push(config.method);
+    return response(config, {
+      ...detail('10000000-0000-4000-8000-00000000000a', [question('qb'), { ...question('qc'), question_no: 2 }]),
+      source_revision: '20000000-0000-4000-8000-000000000003',
+    });
+  };
+  await act(async () => button(app.container, 'Thử lại').click());
   assert(app.container.textContent.includes('2 câu nguồn'), JSON.stringify({ text: app.container.textContent, calls }));
   assert(!app.container.textContent.includes('Nguồn qa'));
   assert(app.container.textContent.includes('Nguồn qb'));
+  assert.equal(button(app.container, 'Thử lại'), undefined, 'Ẩn nút Thử lại sau khi nạp thành công');
+
+  await act(async () => input(app.container, 'Nguồn C'));
   api.defaults.adapter = async (config) => {
     calls.push(config.method);
-    return response(config, detail('session-a', [question('qb')], 'configured'));
+    if (config.method === 'post') return response(config, { session_id: '10000000-0000-4000-8000-00000000000a', source_revision: '20000000-0000-4000-8000-000000000001', total_questions: 1, questions: [question('qb')] });
+    throw { config, response: { status: 500 } };
   };
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
-  assert.equal(app.container.textContent, 'Stage 2 · session-a');
-  assert.deepEqual(calls, ['get', 'get', 'get']);
+  await act(async () => submit(app.container));
+  assert.ok(button(app.container, 'Thử lại'));
+
+  api.defaults.adapter = async (config) => {
+    calls.push(config.method);
+    return response(config, { ...detail('10000000-0000-4000-8000-00000000000a', [question('qb')], 'configured'), source_revision: validRevision });
+  };
+  await act(async () => button(app.container, 'Thử lại').click());
+  assert.equal(app.container.textContent, 'Stage 2 · 10000000-0000-4000-8000-00000000000a');
   await app.unmount();
 });
-
 test('đổi route bỏ GET cũ trả muộn, không lộ nguồn phiên trước', async () => {
   let resolveA;
-  api.defaults.adapter = (config) => config.url.endsWith('/session-a')
+  api.defaults.adapter = (config) => config.url.endsWith('/10000000-0000-4000-8000-00000000000a')
     ? new Promise((resolve) => { resolveA = () => resolve(response(config, detail())); })
-    : Promise.resolve(response(config, detail('session-b', [question('qb', 'session-b')])));
+    : Promise.resolve(response(config, detail('10000000-0000-4000-8000-00000000000b', [question('qb', '10000000-0000-4000-8000-00000000000b')])));
   const app = mount();
   await app.render();
-  await app.navigate('session-b');
+  await app.navigate('10000000-0000-4000-8000-00000000000b');
   await act(async () => resolveA());
   assert(app.container.textContent.includes('Nguồn qb'));
   assert(!app.container.textContent.includes('Nguồn qa'));
@@ -351,10 +405,10 @@ test('đổi tài khoản xóa input/nguồn A; B bị404 phiên A rồi mở đ
   await act(async () => input(app.container, 'Bản nháp riêng của A'));
   api.defaults.adapter = async (config) => {
     assert.equal(config.headers.get('Authorization'), 'Bearer fixture-token-b');
-    if (config.url.endsWith('/session-a')) {
+    if (config.url.endsWith('/10000000-0000-4000-8000-00000000000a')) {
       throw new axios.AxiosError('Not found', 'ERR_BAD_RESPONSE', config, null, { status: 404, data: {}, config });
     }
-    return response(config, { ...detail('session-b', [question('qb', 'session-b')]), user_id: 'account-b' });
+    return response(config, { ...detail('10000000-0000-4000-8000-00000000000b', [question('qb', '10000000-0000-4000-8000-00000000000b')]), user_id: 'account-b' });
   };
   await act(async () => {
     useAuthStore.getState().setSession({ user: { id: 'account-b' }, access_token: 'fixture-token-b' });
@@ -363,7 +417,7 @@ test('đổi tài khoản xóa input/nguồn A; B bị404 phiên A rồi mở đ
   assert(app.container.textContent.includes('Không tìm thấy phiên'));
   assert(!app.container.textContent.includes('Nguồn qa'));
   assert.equal(app.container.querySelector('textarea'), null);
-  await app.navigate('session-b');
+  await app.navigate('10000000-0000-4000-8000-00000000000b');
   assert(app.container.textContent.includes('Nguồn qb'));
   await act(async () => button(app.container, 'Nhập trực tiếp').click());
   assert.equal(app.container.querySelector('textarea').value, '');
@@ -379,16 +433,16 @@ test('POST đang chờ khi đổi route: hủy signal, input mới rỗng, respo
     if (config.method === 'post') {
       signal = config.signal;
       return new Promise((resolve) => { resolvePost = () => resolve(response(config, {
-        session_id: 'session-a', total_questions: 1, questions: [question('late-post-A')],
+        session_id: '10000000-0000-4000-8000-00000000000a', source_revision: '20000000-0000-4000-8000-000000000001', total_questions: 1, questions: [question('late-post-A')],
       })); });
     }
-    return Promise.resolve(response(config, detail('session-b', [question('qb', 'session-b')])));
+    return Promise.resolve(response(config, detail('10000000-0000-4000-8000-00000000000b', [question('qb', '10000000-0000-4000-8000-00000000000b')])));
   };
   await act(async () => button(app.container, 'Nhập trực tiếp').click());
   await act(async () => input(app.container, 'Nguồn A đang gửi'));
   await act(async () => submit(app.container));
   assert.notEqual(button(app.container, 'Nạp nguồn').getAttribute('disabled'), null);
-  await app.navigate('session-b');
+  await app.navigate('10000000-0000-4000-8000-00000000000b');
   assert(signal.aborted);
   await act(async () => resolvePost());
   assert(app.container.textContent.includes('Nguồn qb'));
@@ -509,6 +563,7 @@ test('204: confirm pending ở lại Stage 1, sau khi ready bấm tiếp tục m
   assert.match(app.container.textContent, /Cấu trúc đề đã sẵn sàng/);
   assert.equal(app.container.querySelector('progress[aria-label="Tiến độ chuẩn bị cấu trúc đề"]').getAttribute('value'), '100');
   assert.equal(button(app.container, 'Đọc lại nguồn đã lưu'), undefined);
+  assert.equal(button(app.container, 'Thử lại'), undefined);
 
   const continueButtons = Array.from(app.container.querySelectorAll('button')).filter(
     (b) => b.textContent.includes('Tiếp tục cấu hình')
@@ -634,14 +689,16 @@ test('Issue 44: canonical failed hiển thị nút thử lại, bấm thử lạ
 
 test('F02: reload after another tab confirmed navigates without POST', async () => {
   let status = 'draft';
+  let revision = null;
   api.defaults.adapter = async (config) => {
     assert.equal(config.method, 'get');
-    return response(config, confirmDetail(status));
+    return response(config, { ...confirmDetail(status), source_revision: revision });
   };
   const app = mount(confirmSessionId);
   await app.render();
   status = 'configured';
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+  revision = confirmRevision;
+  await act(async () => button(app.container, 'Thử lại').click());
   assert.equal(app.container.textContent, `Stage 2 · ${confirmSessionId}`);
   await app.unmount();
 });
@@ -678,11 +735,11 @@ test('203b: text422 mở lỗi toàn đề/câu; đóng/đổi mode không POST,
   let attempts = 0;
   api.defaults.adapter = async config => {
     calls.push(config.method);
-    if (config.method === 'get') return response(config, detail('session-a', [question('qb')]));
+    if (config.method === 'get') return response(config, detail('10000000-0000-4000-8000-00000000000a', [question('qb')]));
     if (++attempts === 1) throw { config, response: incompleteResponse([
       { question_no: 0, error_type: 'INVALID_FORMAT' }, { question_no: 3, error_type: 'MISSING_ANSWER' },
     ]) };
-    return response(config, { session_id: 'session-a', total_questions: 1, questions: [question('qb')] });
+    return response(config, { session_id: '10000000-0000-4000-8000-00000000000a', source_revision: '20000000-0000-4000-8000-000000000001', total_questions: 1, questions: [question('qb')] });
   };
   await act(async () => submit(app.container));
   assert(dialog(app.container).textContent.includes('Toàn đề'));
@@ -773,8 +830,8 @@ test('203b: file422 → chuyển text đúng focus/giữ input; chọn lại cù
   assert.deepEqual(calls, ['get', 'post']);
   api.defaults.adapter = async config => {
     calls.push(config.method);
-    if (config.method === 'get') return response(config, detail('session-a', [question('qb')]));
-    return response(config, { session_id: 'session-a', total_questions: 1, questions: [question('qb')] });
+    if (config.method === 'get') return response(config, detail('10000000-0000-4000-8000-00000000000a', [question('qb')]));
+    return response(config, { session_id: '10000000-0000-4000-8000-00000000000a', source_revision: '20000000-0000-4000-8000-000000000001', total_questions: 1, questions: [question('qb')] });
   };
   await act(async () => submit(app.container));
   assert.equal(dialog(app.container), null);
@@ -840,7 +897,7 @@ test('203b: lỗi GET có envelope422 không mở nhầm dialog hoặc che cản
   api.defaults.adapter = async config => { calls.push(config.method); throw { config, response: incompleteResponse() }; };
   await act(async () => submit(app.container));
   await act(async () => dialogButton(app.container, 'Đóng').click());
-  await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+  await act(async () => button(app.container, 'Thử lại').click());
   assert.equal(dialog(app.container), null);
   assert(app.container.textContent.includes('Chưa đọc lại được phiên'));
   assert.notEqual(button(app.container, 'Nạp nguồn').getAttribute('disabled'), null);
@@ -857,10 +914,10 @@ test('203b: đổi route bỏ incomplete trả muộn; logout khi dialog đang m
   api.defaults.adapter = config => {
     calls.push(config.method);
     if (config.method === 'post') return new Promise((resolve, reject) => { rejectOld = () => reject({ config, response: incompleteResponse() }); });
-    return Promise.resolve(response(config, detail('session-b', [question('qb', 'session-b')])));
+    return Promise.resolve(response(config, detail('10000000-0000-4000-8000-00000000000b', [question('qb', '10000000-0000-4000-8000-00000000000b')])));
   };
   await act(async () => submit(app.container));
-  await app.navigate('session-b');
+  await app.navigate('10000000-0000-4000-8000-00000000000b');
   await act(async () => rejectOld());
   assert.equal(dialog(app.container), null);
   assert(app.container.textContent.includes('Nguồn qb'));
@@ -881,7 +938,7 @@ test('203b: đổi route bỏ incomplete trả muộn; logout khi dialog đang m
 });
 
 test('F91-R06: Stage 1 keeps polling stale failed status before restoring Retry', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
   const artifact = { session_id: confirmSessionId, ready: false, canonical_status: 'failed', supported_modes: null };
   let retryCalls = 0;
   let artifactReads = 0;
@@ -890,7 +947,7 @@ test('F91-R06: Stage 1 keeps polling stale failed status before restoring Retry'
       retryCalls++;
       return {
         status: 202,
-        data: { session_id: confirmSessionId, canonical_status: 'running', ready: false, supported_modes: null },
+        data: { session_id: confirmSessionId, canonical_status: 'failed', ready: false, supported_modes: null },
         headers: {},
         config,
       };
@@ -912,18 +969,20 @@ test('F91-R06: Stage 1 keeps polling stale failed status before restoring Retry'
     assert.equal(button(app.container, 'Thử lại'), undefined);
     assert.equal(button(app.container, 'Kiểm tra trạng thái'), undefined);
 
-    for (let cycle = 1; cycle <= 5; cycle++) {
+    for (let cycle = 1; cycle <= 14; cycle++) {
       await act(async () => t.mock.timers.tick(2000));
       assert.equal(artifactReads, 2 + cycle);
       assert.ok(!button(app.container, 'Thử lại'), `Hide Retry on poll ${cycle}`);
     }
 
     await act(async () => t.mock.timers.tick(2000));
-    assert.equal(artifactReads, 8);
+    assert.equal(artifactReads, 17);
     assert.equal(button(app.container, 'Thử lại').getAttribute('disabled'), null);
     await act(async () => t.mock.timers.tick(2000));
-    assert.equal(artifactReads, 8);
+    assert.equal(artifactReads, 18);
     assert.equal(retryCalls, 1);
+    assert.doesNotMatch(app.container.textContent, /Chưa chuẩn bị được cấu trúc đề|Đang kiểm tra cấu trúc đề…|Đã xác nhận đề nguồn/);
+    assert.match(app.container.textContent, /Chưa xác định được kết quả tạo lại/);
   } finally {
     await app.unmount();
   }
@@ -977,7 +1036,7 @@ test('Stage 1 compact header preserves metadata, accessible input guidance, coun
   assert.match(app.container.textContent, /10 \/ 100\.000 ký tự/);
   await app.unmount();
 
-  // New session uncertain error stays inside max-w-xl wrapper and provides dashboard recovery link.
+  // New session uncertain error renders inside top-right AtelierToastStack and provides dashboard recovery link.
   api.defaults.adapter = async (config) => {
     throw Object.assign(new Error('Network timeout'), { config, code: 'ECONNABORTED' });
   };
@@ -989,8 +1048,8 @@ test('Stage 1 compact header preserves metadata, accessible input guidance, coun
     titleInput.dispatchEvent({ type: 'input', bubbles: true });
   });
   await act(async () => submit(newApp.container));
-  const alertEl = newApp.container.querySelector('.max-w-xl')?.querySelector('[role="alert"]');
-  assert.ok(alertEl, 'Alert must be aligned inside the max-w-xl form container');
+  const alertEl = newApp.container.querySelector('[data-atelier-toast-stack]')?.querySelector('[role="alert"]');
+  assert.ok(alertEl, 'Alert must render inside the top-right AtelierToastStack');
   const dashboardLink = Array.from(alertEl.querySelectorAll('a')).find((a) => a.getAttribute('href') === '/dashboard');
   assert.ok(dashboardLink, 'Uncertain create error should include a Dashboard check link');
   await newApp.unmount();
@@ -1042,6 +1101,10 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
     assert.equal(continueBtn.getAttribute('disabled') !== null, expectContinueDisabled, `Continue disabled state for ${status}`);
     assert.doesNotMatch(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
     const card = app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]');
+    const blueprintCanvas = card.querySelector('[data-testid="s03-blueprint-canvas-stage"]');
+    assert.ok(blueprintCanvas, `S03 3D Blueprint canvas renders for ${status}`);
+    assert.ok(blueprintCanvas.querySelector('canvas'), 'S03 Blueprint stage contains canvas element');
+    assert.equal(blueprintCanvas.getAttribute('data-blueprint-state'), status);
     if (status === 'running') {
       assert.doesNotMatch(card.textContent, /Hệ thống đang phân tích cấu trúc đề từ các câu nguồn/);
       assert.match(card.textContent, /2\/4 câu đã chuẩn bị/);
@@ -1081,7 +1144,7 @@ test('Issue #55 UI: recovery marker -> submit B with failed/stale GET -> manual 
         source_questions: [question('qb', confirmSessionId)],
       };
       getStep = 1;
-      return response(config, { session_id: confirmSessionId, total_questions: 1, questions: [question('qb', confirmSessionId)] });
+      return response(config, { session_id: confirmSessionId, source_revision: revB, total_questions: 1, questions: [question('qb', confirmSessionId)] });
     }
     if (config.url.endsWith('/confirm-source')) {
       confirmCalls++;
@@ -1115,13 +1178,17 @@ test('Issue #55 UI: recovery marker -> submit B with failed/stale GET -> manual 
     assert.notEqual(button(app.container, confirmLabel).getAttribute('disabled'), null);
 
     // First manual reload still reads stale revA -> keep fence & preserve receipt.
-    await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
-    assert.match(app.container.textContent, /Không khôi phục được mã xác nhận cũ/);
+    await act(async () => button(app.container, 'Thử lại').click());
+    assert.match(app.container.textContent, /Bản đọc chưa cập nhật\. Hãy đọc lại nguồn đã lưu\./);
+    assert.deepEqual(JSON.parse(window.sessionStorage.getItem(key)), {
+      kind: 'replace-required', sourceRevision: confirmRevision,
+    });
     assert.notEqual(button(app.container, confirmLabel).getAttribute('disabled'), null);
 
     // Second manual reload observes revB -> clear recovery fence & confirm without another POST.
-    await act(async () => button(app.container, 'Đọc lại nguồn đã lưu').click());
+    await act(async () => button(app.container, 'Thử lại').click());
     assert.match(app.container.textContent, /Nguồn qb/);
+    assert.equal(button(app.container, 'Thử lại'), undefined);
     assert.equal(button(app.container, confirmLabel).getAttribute('disabled'), null);
 
     await act(async () => button(app.container, confirmLabel).click());
@@ -1411,7 +1478,7 @@ for (const change of ['session', 'account']) {
 
 test('S03 hides routine confirmation footer but preserves accessible help and actionable warnings', async () => {
   const emptyApp = mount();
-  api.defaults.adapter = async (config) => response(config, detail('session-a', []));
+  api.defaults.adapter = async (config) => response(config, detail('10000000-0000-4000-8000-00000000000a', []));
   try {
     await emptyApp.render();
     assert.doesNotMatch(
@@ -1425,7 +1492,7 @@ test('S03 hides routine confirmation footer but preserves accessible help and ac
 
   const loadedApp = mount();
   api.defaults.adapter = async (config) => response(config, {
-    ...detail('session-a'),
+    ...detail('10000000-0000-4000-8000-00000000000a'),
     source_revision: '11111111-1111-4111-8111-111111111111',
   });
   try {
@@ -1449,7 +1516,9 @@ test('S03 hides routine confirmation footer but preserves accessible help and ac
   }
 
   const missingRevisionApp = mount();
-  api.defaults.adapter = async config => response(config, detail('session-a'));
+  api.defaults.adapter = async config => response(config, {
+    ...detail('10000000-0000-4000-8000-00000000000a'), source_revision: undefined,
+  });
   try {
     await missingRevisionApp.render();
     const footer = missingRevisionApp.container.querySelector('.source-reader').querySelector('footer');
@@ -1499,5 +1568,203 @@ test('S03 ẩn 4 nhãn phụ đã bỏ ở trạng thái sẵn sàng và khi đ�
     assert.equal(badgeLabels.includes('Đề gốc'), false);
   } finally {
     await readyApp.unmount();
+  }
+});
+
+test('S03: chỉ hiện nút Thử lại màu đỏ kèm icon xoay vòng khi nạp thất bại, ẩn khi nạp thành công', async () => {
+  let failPost = false;
+  let savedRevision = confirmRevision;
+  api.defaults.adapter = async (config) => {
+    if (config.method === 'get') {
+      return response(config, { ...confirmDetail('draft'), source_revision: savedRevision });
+    }
+    if (failPost) throw { config, response: { status: 422, data: { detail: { message: 'Nguồn chưa hợp lệ.' } } } };
+    savedRevision = '20000000-0000-4000-8000-000000000009';
+    return response(config, { session_id: confirmSessionId, source_revision: savedRevision, total_questions: 1, questions: [question('qb', confirmSessionId)] });
+  };
+  const app = mount(confirmSessionId);
+  try {
+    await app.render();
+    assert.equal(button(app.container, 'Đọc lại nguồn đã lưu'), undefined);
+    assert.equal(button(app.container, 'Thử lại'), undefined);
+
+    await act(async () => button(app.container, 'Nhập trực tiếp').click());
+    await act(async () => input(app.container, 'Nguồn mới'));
+    await act(async () => submit(app.container));
+    assert.equal(button(app.container, 'Thử lại'), undefined, 'Nạp thành công không hiện nút Thử lại');
+
+    failPost = true;
+    await act(async () => input(app.container, 'Nguồn bị lỗi'));
+    await act(async () => submit(app.container));
+    const retryBtn = button(app.container, 'Thử lại');
+    assert.ok(retryBtn, 'Nạp thất bại phải hiện nút Thử lại');
+    assert.match(retryBtn.getAttribute('class') || '', /bg-\[#b43c2e\]/);
+    assert.ok(retryBtn.querySelector('svg'), 'Nút Thử lại phải kèm biểu tượng RefreshCw');
+
+    await act(async () => retryBtn.click());
+    assert.equal(button(app.container, 'Thử lại'), undefined, 'Đọc lại thành công phải ẩn nút Thử lại');
+  } finally {
+    await app.unmount();
+  }
+});
+
+test('S03: ẩn nút Thử lại/Đối soát/Đọc lại trạng thái khi đang xử lý hoặc lỗi nhập cục bộ; chỉ hiện khi có lỗi thật và bấm được', async () => {
+  let savedRevision = confirmRevision;
+  let resolvePost;
+  let resolveReload;
+  let resolveConfirm;
+  let holdReload = false;
+
+  const waitUntil = async (predicate) => {
+    for (let i = 0; i < 40; i += 1) {
+      if (predicate()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error('Timed out waiting for async test condition');
+  };
+
+  api.defaults.adapter = async (config) => {
+    if (config.method === 'get' && !config.url.endsWith('/source-artifacts')) {
+      if (holdReload) {
+        return await new Promise((resolve) => {
+          resolveReload = () => resolve(response(config, { ...confirmDetail('draft'), source_revision: savedRevision }));
+        });
+      }
+      return response(config, { ...confirmDetail('draft'), source_revision: savedRevision });
+    }
+    if (config.url.endsWith('/confirm-source')) {
+      return await new Promise((resolve, reject) => {
+        resolveConfirm = { resolve: () => resolve(confirmedResponse(config)), reject };
+      });
+    }
+    return await new Promise((resolve) => {
+      resolvePost = () => {
+        savedRevision = '20000000-0000-4000-8000-000000000010';
+        resolve(response(config, {
+          session_id: confirmSessionId,
+          source_revision: savedRevision,
+          total_questions: 1,
+          questions: [question('qb', confirmSessionId)],
+        }));
+      };
+    });
+  };
+
+  const app = mount(confirmSessionId);
+  try {
+    await app.render();
+
+    // 1. Lỗi validation cục bộ (ERR_INGEST_INPUT): không hiện nút đỏ "Thử lại"
+    await act(async () => button(app.container, 'Nhập trực tiếp').click());
+    await act(async () => input(app.container, '   '));
+    await act(async () => submit(app.container));
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false, 'Lỗi nhập rỗng cục bộ không được hiện nút Thử lại');
+    assert.equal(Boolean(button(app.container, 'Đọc lại trạng thái phiên')), false);
+
+    // 2. Trong lúc submitting (và PDF submitting) lẫn post-ingest reloading: không hiện nút đỏ bị khóa
+    await act(async () => button(app.container, 'Tải tệp').click());
+    const pdfFile = new File(['%PDF-1.4'], 'de-thi.pdf', { type: 'application/pdf' });
+    await act(async () => { selectFile(app.container, [pdfFile]); });
+    holdReload = true;
+    await act(async () => {
+      submit(app.container);
+      await waitUntil(() => Boolean(resolvePost));
+    });
+    assert.equal(Boolean(button(app.container, 'Đối soát lượt nạp PDF')), false, 'Không hiện nút đỏ Đối soát khi đang tải PDF');
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false, 'Không hiện nút đỏ Thử lại khi đang tải PDF');
+
+    await act(async () => {
+      resolvePost();
+      await waitUntil(() => Boolean(resolveReload));
+    });
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false, 'Không hiện nút đỏ Thử lại khi đang reloading sau khi nạp');
+    assert.equal(Boolean(button(app.container, 'Đối soát lượt nạp PDF')), false);
+
+    await act(async () => {
+      resolveReload();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    holdReload = false;
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false);
+
+    // 3. Trong lúc confirming: không hiện nút đỏ Đọc lại trạng thái phiên khi đang khóa; khi confirm lỗi mạng về idle thì hiện và bấm được
+    await act(async () => {
+      button(app.container, confirmLabel).click();
+      await waitUntil(() => Boolean(resolveConfirm));
+    });
+    assert.equal(Boolean(button(app.container, 'Đọc lại trạng thái phiên')), false, 'Không hiện nút đỏ Đọc lại trạng thái phiên khi đang confirming');
+    assert.equal(Boolean(button(app.container, 'Thử lại')), false);
+
+    await act(async () => {
+      resolveConfirm.reject(new Error('Network timeout during confirm'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const statusRetryBtn = button(app.container, 'Đọc lại trạng thái phiên');
+    assert.ok(statusRetryBtn, 'Phải hiện nút Đọc lại trạng thái phiên khi confirm lỗi thật');
+    assert.equal(statusRetryBtn.getAttribute('disabled'), null, 'Nút Đọc lại trạng thái phiên khi hiện phải ở trạng thái bấm được');
+  } finally {
+    await app.unmount();
+  }
+});
+
+
+test('FIX-03: automatic Blueprint polls preserve the confirmation toast without loading notifications', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let resolvePoll;
+  let polling = false;
+  api.defaults.adapter = async config => {
+    if (config.url.endsWith('/source-artifacts')) {
+      if (polling) return new Promise(resolve => { resolvePoll = () => resolve(response(config,
+        { session_id: confirmSessionId, canonical_status: 'running', ready: false, supported_modes: null, total_questions: 1, completed_count: 0 })); });
+      return response(config, { session_id: confirmSessionId, canonical_status: 'pending', ready: false });
+    }
+    return config.method === 'get' ? response(config, confirmDetail()) : confirmedResponse(config);
+  };
+  const app = mount(confirmSessionId);
+  try {
+    await app.render();
+    await act(async () => button(app.container, confirmLabel).click());
+    const toast = app.container.querySelector('.atelier-toast--success');
+    assert.match(toast.textContent, /Đã xác nhận đề nguồn/);
+    polling = true;
+    await act(async () => t.mock.timers.tick(2000));
+    assert.equal(app.container.querySelector('.atelier-toast--success'), toast);
+    assert.equal(app.container.querySelector('.atelier-toast--loading'), null);
+    assert.doesNotMatch(app.container.textContent, /Đang kiểm tra cấu trúc đề…/);
+    await act(async () => { resolvePoll(); await new Promise(resolve => globalThis.setImmediate(resolve)); });
+    assert.equal(app.container.querySelector('.atelier-toast--success'), toast);
+    assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, /Đang chuẩn bị/);
+  } finally { await app.unmount(); }
+});
+
+
+test('503-exhausted card uses the exact safe message, keeps Continue disabled and replaces it during retry', async () => {
+  const { default: BlueprintStatusCard } = await import('./BlueprintStatusCard.jsx');
+  const message = 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau';
+  const props = { status: 'failed', ready: false, failureCode: 'API_SERVICE_UNAVAILABLE',
+    progress: { completed: 2, total: 3 }, onRetry: () => {}, onProceed: () => {} };
+  const html = renderToStaticMarkup(React.createElement(BlueprintStatusCard, props));
+  assert(html.includes(message));
+  assert.match(html, /disabled=""/);
+  assert(!html.includes('API_SERVICE_UNAVAILABLE'));
+  const retrying = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, retryAccepted: true }));
+  assert(!retrying.includes(message));
+  assert(retrying.includes('Đã gửi yêu cầu tạo lại'));
+  const unknown = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, failureCode: 'API_REQUEST' }));
+  assert(!unknown.includes(message));
+  assert(unknown.includes('Quá trình chuẩn bị bị gián đoạn'));
+});
+
+
+test('503 message yields to new retry sending/unresolved states while preserving the Canvas', async () => {
+  const { default: BlueprintStatusCard } = await import('./BlueprintStatusCard.jsx');
+  const props = { status: 'failed', ready: false, failureCode: 'API_SERVICE_UNAVAILABLE',
+    progress: { completed: 2, total: 3 }, onRetry: () => {}, onProceed: () => {} };
+  for (const extra of [{ retrySending: true }, { retryOutcomeUnresolved: true }]) {
+    const html = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, ...extra }));
+    assert(!html.includes('Dịch vụ AI tạm thời không khả dụng'));
+    assert(html.includes(extra.retrySending ? 'Đang gửi yêu cầu tạo lại cấu trúc đề.' : 'Chưa xác định được kết quả tạo lại.'));
+    assert(html.includes('<canvas'));
+    assert.match(html, /disabled=""/);
   }
 });

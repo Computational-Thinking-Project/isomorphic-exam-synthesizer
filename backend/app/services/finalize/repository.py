@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.models.exam_bank import BankPreviewContext, FinalizeReceipt
@@ -164,6 +165,9 @@ class FinalizeRepository:
         return ledger_by_qid, snapshot
 
     async def get_session_meta(self, session_id: str) -> Optional[Dict[str, Any]]:
+        return await run_in_threadpool(self._get_session_meta, session_id)
+
+    def _get_session_meta(self, session_id: str) -> Optional[Dict[str, Any]]:
         """Fetch session metadata including current status and approval timestamp."""
         res = (
             self.db.table("exam_sessions")
@@ -176,6 +180,9 @@ class FinalizeRepository:
         return rows[0] if rows else None
 
     async def fetch_shuffle_snapshot(self, session_id: str) -> Dict[str, Any]:
+        return await run_in_threadpool(self._fetch_shuffle_snapshot, session_id)
+
+    def _fetch_shuffle_snapshot(self, session_id: str) -> Dict[str, Any]:
         """Read inputs for computation; the writer must revalidate them under lock."""
         configs = _get_rows(
             self.db.table("generation_configs")
@@ -222,6 +229,15 @@ class FinalizeRepository:
         }
 
     async def persist_shuffle_rpc(
+        self,
+        session_id: str,
+        payload: Dict[str, Any],
+        expected_versions: List[Dict[str, Any]],
+        question_count: int,
+    ) -> Dict[str, Any]:
+        return await run_in_threadpool(self._persist_shuffle_rpc, session_id, payload, expected_versions, question_count)
+
+    def _persist_shuffle_rpc(
         self,
         session_id: str,
         payload: Dict[str, Any],
@@ -311,6 +327,9 @@ class FinalizeRepository:
         return receipt
 
     async def check_preconditions(self, session_id: str) -> Dict[str, Any]:
+        return await run_in_threadpool(self._check_preconditions, session_id)
+
+    def _check_preconditions(self, session_id: str) -> Dict[str, Any]:
         """Aggregate counts for approval preconditions across versions and questions.
 
         Returns:
@@ -448,6 +467,14 @@ class FinalizeRepository:
         }
 
     async def update_session_approved(
+        self,
+        session_id: str,
+        expected_updated_at: Optional[str] = None,
+        user_id: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        return await run_in_threadpool(self._update_session_approved, session_id, expected_updated_at, user_id)
+
+    def _update_session_approved(
         self,
         session_id: str,
         expected_updated_at: Optional[str] = None,
@@ -598,6 +625,9 @@ class FinalizeRepository:
     finalize_approve_rpc = update_session_approved
 
     async def fetch_matrix_raw(self, session_id: str) -> Tuple[List[str], List[Dict[str, Any]]]:
+        return await run_in_threadpool(self._fetch_matrix_raw, session_id)
+
+    def _fetch_matrix_raw(self, session_id: str) -> Tuple[List[str], List[Dict[str, Any]]]:
         """Read only complete, validated display keys produced by shuffle."""
 
         def inconsistent() -> ReviewDomainException:
@@ -665,6 +695,10 @@ class FinalizeRepository:
         return codes, rows
 
     async def fetch_preview_snapshot(self, session_id: str) -> Dict[str, Any]:
+        session_meta = await self.get_session_meta(session_id)
+        return await run_in_threadpool(self._fetch_preview_snapshot, session_id, session_meta)
+
+    def _fetch_preview_snapshot(self, session_id: str, session_meta: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         """Fetch and assemble post-shuffle pre-approval preview projection (W4-MVP-05).
 
         Enforces:
@@ -693,7 +727,6 @@ class FinalizeRepository:
             return ReviewDomainException(409, "ERR_INCONSISTENT_ANSWER_KEYS", detail)
 
         # Step 1: Session meta
-        session_meta = await self.get_session_meta(session_id)
         if not session_meta:
             raise ReviewDomainException(
                 404, "ERR_SESSION_NOT_FOUND", f"Phiên làm việc '{session_id}' không tồn tại"

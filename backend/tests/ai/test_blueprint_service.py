@@ -147,3 +147,74 @@ async def test_extraction_repair_uses_shared_gateway_and_same_request_budget(set
     assert budget.used == metadata[0]["requests"] == 2
     assert sdk.aio.models.generate_content.await_count == 2
     assert "VALIDATION_ERRORS" in sdk.aio.models.generate_content.await_args.kwargs["contents"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("all_unavailable", [False, True])
+async def test_blueprint_503_failover_uses_budget_beyond_three_logical_attempts(setup_service, monkeypatch, all_unavailable):
+    from google.genai import errors
+    _, fake_gateway, item = setup_service
+    valid = fake_gateway.generate_content.return_value
+    clients = []
+    def create(**kwargs):
+        unavailable = all_unavailable or len(clients) < 3
+        sdk = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(
+            generate_content=AsyncMock(side_effect=errors.ServerError(503, {}) if unavailable else None,
+                                       return_value=valid)), aclose=AsyncMock()), close=Mock())
+        clients.append(sdk)
+        return sdk
+    monkeypatch.setattr(gateway_module.genai, "Client", create)
+    config = Settings(_env_file=None, GEMINI_API_KEY="fake0", GEMINI_API_KEY_1="fake1",
+                      GEMINI_API_KEY_2="fake2", GEMINI_API_KEY_3="fake3")
+    async with GeminiGateway(config) as gateway:
+        service = BlueprintService(gateway)
+        assert service.request_budget_per_item == 7
+        budget = RequestBudget(service.request_budget_per_item)
+        results, metadata = await service.extract_confirmed([item], confirmed_source_hash=source_fingerprint([item]),
+            context=RequestContext(time.monotonic() + 10, budget.reserve))
+    assert budget.used == 4 and metadata[0]["requests"] == 1
+    assert [c.aio.models.generate_content.await_count for c in clients] == [1, 1, 1, 1]
+    if all_unavailable:
+        assert results[0]["blueprint"] is None
+        assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
+    else:
+        assert results[0]["error"] is None
+        assert results[0]["blueprint"]["requirement"]["source"] == item["source"]
+
+
+@pytest.mark.asyncio
+async def test_blueprint_retry_recovers_on_same_gateway_after_cooldown(setup_service, monkeypatch):
+    from google.genai import errors
+
+    _, fake_gateway, item = setup_service
+    valid = fake_gateway.generate_content.return_value
+    sdk = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(
+        generate_content=AsyncMock(side_effect=errors.ServerError(503, {}), return_value=valid)),
+        aclose=AsyncMock()), close=Mock())
+    monkeypatch.setattr(gateway_module.genai, "Client", lambda **kwargs: sdk)
+    now = [time.monotonic()]
+    monkeypatch.setattr(gateway_module, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    config = Settings(_env_file=None, GEMINI_API_KEY="fake", GEMINI_API_KEY_1="",
+                      GEMINI_API_KEY_2="", GEMINI_API_KEY_3="")
+    original = copy.deepcopy(item)
+    fingerprint = source_fingerprint([item])
+    budget = RequestBudget(8)
+    async with GeminiGateway(config) as gateway:
+        service = BlueprintService(gateway)
+
+        async def extract():
+            return await service.extract_confirmed([item], confirmed_source_hash=fingerprint,
+                context=RequestContext(now[0] + 10, budget.reserve))
+
+        results, _ = await extract()
+        assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
+        results, _ = await extract()
+        assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
+        assert budget.used == sdk.aio.models.generate_content.await_count == 1
+        now[0] += gateway._cooldown
+        sdk.aio.models.generate_content.side_effect = None
+        results, _ = await extract()
+        assert results[0]["error"] is None
+        assert results[0]["blueprint"]["requirement"]["source"] == original["source"]
+        assert item == original
+        assert budget.used == sdk.aio.models.generate_content.await_count == 2

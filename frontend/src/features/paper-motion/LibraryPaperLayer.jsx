@@ -197,7 +197,6 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
       const incomingBook = root.querySelector('.lbs-incoming-book');
       const neighborLeft = root.querySelector('.lbs-binder--neighbor-left');
       const neighborRight = root.querySelector('.lbs-binder--neighbor-right');
-      const glint = root.querySelector('.lbs-nameplate-glint');
 
       const master = gsap.timeline();
 
@@ -290,16 +289,6 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
         );
       }
 
-      if (glint) {
-        const ambient = gsap.timeline({ repeat: -1, yoyo: true });
-        ambient.fromTo(
-          glint,
-          { xPercent: -45, opacity: 0.25 },
-          { xPercent: 55, opacity: 0.8, duration: 4.8, ease: 'sine.inOut' },
-        );
-        master.add(ambient, requested ? LIBRARY_SHELF_TRANSITION_MS / 1000 : 0);
-      }
-
       timelineRef.current = master;
       syncPlayback();
     },
@@ -366,12 +355,7 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
 
           <div className="lbs-plank">
             <div className="lbs-plank-top" />
-            <div className="lbs-plank-front">
-              <div className="lbs-nameplate">
-                <span>THƯ VIỆN ĐỀ</span>
-                <div className="lbs-nameplate-glint" />
-              </div>
-            </div>
+            <div className="lbs-plank-front" />
           </div>
         </div>
       </div>

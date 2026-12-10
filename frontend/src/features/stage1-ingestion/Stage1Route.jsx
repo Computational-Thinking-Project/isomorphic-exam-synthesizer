@@ -1,7 +1,7 @@
+import { loadNavigationSession, stageSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import {
-  AlertCircle,
   ArrowLeft,
   BookOpen,
   Check,
@@ -13,6 +13,8 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
+import { SkeletonBlock, SkeletonRegion, SkeletonText } from '../../components/AtelierSkeleton.jsx';
 import { stage1Path, stage2Path } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { createSession, getSessionDetail, updateSession } from '../../services/sessions.js';
@@ -24,9 +26,9 @@ import SessionMetadataFields from './SessionMetadataFields.jsx';
 import '../../styles/source.css';
 
 const buttonClass =
-  'inline-flex items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2.5 text-sm font-semibold text-white ' +
-  'shadow-sm focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all';
+  'source-cta-cobalt inline-flex items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2.5 text-sm font-semibold text-white ' +
+  'focus-visible:outline-none focus-visible:ring-2 ' +
+  'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
 const GRADES = Array.from({ length: 12 }, (_, index) => index + 1);
 
@@ -52,12 +54,14 @@ export default function Stage1Route() {
 
 function SessionEntry({ sessionId, accountKey }) {
   const navigate = useNavigate();
-  const { key: routeKey } = useLocation();
+  const location = useLocation();
+  const { key: routeKey } = location;
   const { prepareConfigArrival, setConfigPreloadReady } = useOutletContext() || {};
   const isNew = sessionId === 'new';
   const headingRef = useRef(null);
   const screenRef = useRef(null);
   const preloadOwner = useRef({});
+  const latestMetadata = useRef(null);
 
   const isCurrent = useCallback(() => {
     const auth = useAuthStore.getState();
@@ -87,7 +91,9 @@ function SessionEntry({ sessionId, accountKey }) {
       if (triggerEvent) {
         prepareConfigArrival?.(triggerEvent, path);
       }
-      navigate(path, { replace: true });
+      const handedDetail = latestMetadata.current && sameSessionId(latestMetadata.current.id, detail.id)
+        ? { ...detail, ...latestMetadata.current } : detail;
+      navigate(path, { replace: true, state: stageSessionHandoff(handedDetail, path) });
     },
     [isCurrent, navigate, prepareConfigArrival, sessionId],
   );
@@ -101,7 +107,7 @@ function SessionEntry({ sessionId, accountKey }) {
   const [controller] = useState(() =>
     createSessionEntryController({
       create: createSession,
-      load: getSessionDetail,
+      load: (id, options) => loadNavigationSession(getSessionDetail, id, location, options),
       isCurrent,
       onCreated: (id) => navigate(stage1Path(id), { replace: true }),
     }),
@@ -114,6 +120,7 @@ function SessionEntry({ sessionId, accountKey }) {
   );
 
   const [metaOverride, setMetaOverride] = useState(null);
+  latestMetadata.current = metaOverride;
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [savingMeta, setSavingMeta] = useState(false);
@@ -278,9 +285,14 @@ function SessionEntry({ sessionId, accountKey }) {
               id="source-heading"
               ref={headingRef}
               tabIndex={-1}
-              className="m-0 min-w-0 break-words text-[clamp(26px,2.1vw,32px)] font-bold leading-[1.15] tracking-[-0.022em] text-[#1d1813]"
+              className="m-0 min-w-0 flex-1 break-words text-[clamp(26px,2.1vw,32px)] font-bold leading-[1.15] tracking-[-0.022em] text-[#1d1813]"
             >
-              {detail ? detail.title : 'Đang tải…'}
+              {detail ? detail.title : state.error ? 'Không tải được phiên' : (
+                <>
+                  <SkeletonBlock width="78%" height={30} radius={8} />
+                  <span className="atelier-sr-only">Đang tải…</span>
+                </>
+              )}
             </h1>
             {canEditMeta && (
               <button
@@ -302,6 +314,12 @@ function SessionEntry({ sessionId, accountKey }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-[#6f685b]">
+        {!detail && !state.error && (
+          <>
+            <SkeletonBlock width={76} height={18} radius={6} />
+            <SkeletonBlock width={84} height={18} radius={6} />
+          </>
+        )}
         {detail && (
           <>
             <span className="inline-flex items-center gap-1 text-[#48443b]">
@@ -316,7 +334,7 @@ function SessionEntry({ sessionId, accountKey }) {
                   value={detail.grade}
                   disabled={savingMeta}
                   onChange={(event) => void saveMetaUpdate({ grade: Number(event.target.value) })}
-                  className="rounded-lg border border-[#1d1813]/15 bg-[#fbf7ee] px-2 py-0.5 text-[12px] font-semibold text-[#1d1813] cursor-pointer"
+                  className="rounded-lg border border-[#1d1813]/15 bg-[#fbf7ee] px-2 py-0.5 text-[12px] font-semibold text-[#1d1813] cursor-default"
                 >
                   {GRADES.map((g) => (
                     <option key={g} value={g}>{`Khối ${g}`}</option>
@@ -332,12 +350,6 @@ function SessionEntry({ sessionId, accountKey }) {
           </>
         )}
       </div>
-
-      {metaError && (
-        <p role="alert" className="m-0 rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] px-3 py-2 text-xs font-medium text-[#8f2e22]">
-          {metaError}
-        </p>
-      )}
     </div>
   );
 
@@ -359,7 +371,7 @@ function SessionEntry({ sessionId, accountKey }) {
               className="source-paper-card border border-[#1d1813]/10 p-5 sm:p-8"
             >
               <span className="inline-flex items-center rounded-full bg-[#efe8d9] px-3 py-1 text-xs font-semibold text-[#8c5828]">
-                Bước 1/4 — Nhập đề gốc
+                Nhập đề gốc
               </span>
               <h1 id="create-title" className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#1d1813]">
                 Tạo bộ đề mới
@@ -398,33 +410,6 @@ function SessionEntry({ sessionId, accountKey }) {
                     </button>
                   </div>
                 </fieldset>
-
-                {creating && (
-                  <p role="status" className="text-xs text-[#6f685b] flex items-center gap-1.5">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#304c9d]" aria-hidden="true" />
-                    <span>Đang lưu thông tin phiên…</span>
-                  </p>
-                )}
-
-                {state.error && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-3.5 text-xs text-[#8f2e22] flex items-start gap-2.5"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <div className="space-y-1.5">
-                      <p className="font-medium">{state.error}</p>
-                      {state.createUncertain && (
-                        <Link
-                          to="/dashboard"
-                          className="inline-block font-semibold text-[#304c9d] underline"
-                        >
-                          Mở Tổng quan để kiểm tra
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                )}
               </form>
             </section>
           </div>
@@ -450,38 +435,23 @@ function SessionEntry({ sessionId, accountKey }) {
               <div className="source-controls-column md:col-span-4 z-10 min-h-0">
                 <div data-source-controls className="flex flex-col gap-4">
                   {sessionHeader}
-
-                  {state.error && (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-4 text-xs text-[#8f2e22] flex items-start gap-2.5"
-                    >
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{state.error}</span>
-                    </div>
-                  )}
-
-                  {state.phase === 'error' && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        className="source-pill-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold cursor-pointer"
-                        onClick={() => void controller.load(sessionId)}
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Thử tải lại</span>
-                      </button>
-                    </div>
-                  )}
                 </div>
               </div>
 
               <div className="source-reader-column md:col-span-8 min-h-0 z-10">
                 {(state.phase === 'idle' || state.phase === 'loading') && !detail && !state.error && (
-                  <div className="source-reader flex h-56 items-center justify-center gap-2 text-sm text-[#6f685b]">
-                    <Loader2 className="h-4 w-4 animate-spin text-[#304c9d]" aria-hidden="true" />
-                    <p role="status">Đang tải phiên…</p>
-                  </div>
+                  <SkeletonRegion label="Đang tải phiên…" className="stage1-skeleton-panel">
+                    <div className="stage1-skeleton-tabs">
+                      <SkeletonBlock width={96} height={34} radius={999} />
+                      <SkeletonBlock width={116} height={34} radius={999} />
+                    </div>
+                    <div className="stage1-skeleton-dropzone">
+                      <SkeletonBlock width={44} height={44} radius={12} />
+                      <SkeletonBlock width="48%" height={18} radius={7} />
+                      <SkeletonBlock width="34%" height={13} radius={6} />
+                    </div>
+                    <SkeletonText lines={['62%', '44%']} height={13} gap={8} />
+                  </SkeletonRegion>
                 )}
 
                 {detail && <Stage1NonDraftStatus detail={detail} />}
@@ -490,6 +460,49 @@ function SessionEntry({ sessionId, accountKey }) {
           )}
         </section>
       )}
+      <AtelierToastStack>
+        {metaError && (
+          <AtelierToast tone="error" role="alert">
+            <p>{metaError}</p>
+          </AtelierToast>
+        )}
+        {isNew && creating && (
+          <AtelierToast tone="loading">
+            <p>Đang lưu thông tin phiên…</p>
+          </AtelierToast>
+        )}
+        {isNew && state.error && (
+          <AtelierToast
+            tone="error"
+            role="alert"
+            actions={state.createUncertain ? (
+              <Link to="/dashboard" className="atelier-toast-action">
+                Mở Tổng quan để kiểm tra
+              </Link>
+            ) : null}
+          >
+            <p>{state.error}</p>
+          </AtelierToast>
+        )}
+        {!isNew && (!detail || !['draft', 'blueprinted'].includes(detail.status)) && state.error && (
+          <AtelierToast
+            tone="error"
+            role="alert"
+            actions={state.phase === 'error' ? (
+              <button
+                type="button"
+                className="atelier-toast-action"
+                onClick={() => void controller.load(sessionId)}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Thử tải lại</span>
+              </button>
+            ) : null}
+          >
+            <p>{state.error}</p>
+          </AtelierToast>
+        )}
+      </AtelierToastStack>
     </div>
   );
 }

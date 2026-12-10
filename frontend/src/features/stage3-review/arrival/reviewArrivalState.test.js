@@ -6,20 +6,24 @@ test('all chrome groups must finish before scene; stale visit events and duplica
   let state = createReviewArrivalState('account:A:visit:run', true);
   const send = (type, extra = {}) => { state = advanceReviewArrival(state, { key: state.key, type, ...extra }); };
   assert.equal(advanceReviewArrival(state, { key: 'old', type: 'SETTLE' }), state);
-  send('CHROME_DONE', { group: 'header' }); send('CHROME_DONE', { group: 'header' });
+  send('CHROME_DONE', { group: 'header' });
+  send('CHROME_DONE', { group: 'header' });
   send('CHROME_DONE', { group: 'index' });
   assert.equal(state.phase, 'chrome');
+  assert.equal(reviewVisibility(state).shellsVisible, false);
   send('CHROME_DONE', { group: 'bottom' });
   assert.equal(state.phase, 'scene');
-  assert.equal(reviewVisibility(state, 'dom-rotation').shellsVisible, true);
-  assert.equal(reviewVisibility(state, 'video').shellsVisible, false);
-  send('TICK', { time: 5360 });
+  assert.equal(reviewVisibility(state).shellsVisible, true);
+  send('TICK', { time: 2560 });
   assert.equal(reviewVisibility(state).paperReadable, true);
   assert.equal(reviewVisibility(state).mirrorReadable, false);
-  send('TICK', { time: 8900 });
+  send('TICK', { time: 4100 });
   assert.equal(reviewVisibility(state).mirrorReadable, true);
-  send('END'); const done = state; send('END');
+  send('END');
+  const done = state;
+  send('END');
   assert.equal(state, done);
+  assert.equal(state.sceneTime, 4400);
 });
 
 test('static entry and cancellation expose both cards immediately', () => {

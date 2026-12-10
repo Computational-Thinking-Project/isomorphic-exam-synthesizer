@@ -6,9 +6,6 @@ import S05ProgressDetails from './S05ProgressDetails.jsx';
 import { useS05Presentation } from './useS05Presentation.js';
 import { canLeaveS05, summarizeS05, S05_TIMING } from './s05Presentation.js';
 import './s05.css';
-import { REVIEW_MEDIA } from '../stage3-review/arrival/reviewArrivalAssets.js';
-import { selectReviewVariant } from '../stage3-review/arrival/reviewArrivalLayout.js';
-import { prepareReviewArrivalMedia } from '../stage3-review/arrival/reviewArrivalMedia.js';
 
 export default function GenerationProgressView({
   sessionId, sessionTitle = '', numVersions = null, totalSourceQuestions = null,
@@ -28,18 +25,10 @@ export default function GenerationProgressView({
   const [leaving, setLeaving] = useState(false);
   const headingRef = useRef(null);
   const handedOff = useRef(false);
-  const arrivalMedia = useRef(null);
   const { rows, dots, holdDone, visible, reduced } = useS05Presentation({
     runKey, mode: generationMode, paused: partial || failed, staticComplete: complete && !automatic,
   });
   const summary = summarizeS05({ progress, questionStatuses, numVersions, totalSourceQuestions, status });
-  useEffect(() => {
-    if (!automatic || reduced || partial || failed) return undefined;
-    const selected = selectReviewVariant(window.innerWidth, window.innerHeight, window.visualViewport?.scale ?? 1);
-    const lease = prepareReviewArrivalMedia({ owner: runKey, variant: REVIEW_MEDIA[selected?.id] });
-    arrivalMedia.current = lease;
-    return () => { lease?.releaseOwner(); if (arrivalMedia.current === lease) arrivalMedia.current = null; };
-  }, [runKey, automatic, reduced, partial, failed]);
   useEffect(() => { headingRef.current?.focus?.({ preventScroll: true }); }, []);
   useEffect(() => { handedOff.current = false; setLeaving(false); setDetailsOpen(false); }, [runKey]);
   useEffect(() => {
@@ -50,7 +39,7 @@ export default function GenerationProgressView({
     const timer = setTimeout(() => {
       if (document.hidden || handedOff.current) return;
       handedOff.current = true;
-      onComplete?.({ automatic: true, reduced, runKey, lease: arrivalMedia.current });
+      onComplete?.({ automatic: true, reduced, runKey });
     }, reduced ? 0 : S05_TIMING.exit);
     return () => clearTimeout(timer);
   }, [status, partial, holdDone, visible, detailsOpen, automatic, reduced, onComplete, runKey]);
@@ -59,7 +48,13 @@ export default function GenerationProgressView({
     data-s05-ready={complete ? 'true' : 'false'} data-s05-run={runKey} aria-labelledby="s05-heading">
     <div className="s05-brand"><img src={entryAssets.logo} alt="Exam Mirror" draggable="false" /></div>
     <div className="s05-center" inert={leaving ? '' : undefined}>
-      <S05ArtworkLoop reduced={reduced} paused={recovering} />
+      <S05ArtworkLoop
+        reduced={reduced}
+        paused={recovering}
+        numVersions={numVersions}
+        generationMode={generationMode}
+        complete={complete}
+      />
       <h1 id="s05-heading" ref={headingRef} tabIndex={-1} className="s05-heading">
         <span>{complete && !automatic ? 'Đã tạo đủ mã đề' : 'Mirroring'}</span>
         {!(complete && !automatic) && <span className="s05-heading-dots" aria-hidden="true">{recovering ? '...' : dots}</span>}

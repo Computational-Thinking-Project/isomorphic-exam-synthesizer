@@ -150,3 +150,24 @@ test('metadata form wires edits to sparse PATCH and stays separate from local pr
   assert.equal(container.querySelector('#metadata-school').value, '');
   assert.equal(container.querySelectorAll('input[type="radio"]').length, 4);
 });
+
+test('Settings allows combining Cuối kỳ with Học kỳ 2 without semester conflict error', async (t) => {
+  const baseline = { school: null, subject: 'Toán', exam_type: null, grade: 12, semester: null, academic_year: null, exam_date: null, duration_minutes: null };
+  let sent;
+  const container = await renderSettings(t, { status: 'authenticated', user: { id: 'sem-free-teacher' }, session: null }, undefined, {
+    load: async () => baseline,
+    save: async (patch) => { sent = patch; return { ...baseline, ...patch }; },
+  });
+
+  const semester = container.querySelector('#metadata-semester');
+  const semesterProps = Object.keys(semester).find((key) => key.startsWith('__reactProps$'));
+  await act(async () => semester[semesterProps].onChange({ target: { value: '2' } }));
+
+  const examType = container.querySelector('#metadata-exam_type');
+  const examTypeProps = Object.keys(examType).find((key) => key.startsWith('__reactProps$'));
+  await act(async () => examType[examTypeProps].onChange({ target: { value: 'Cuối kỳ' } }));
+
+  await act(async () => container.querySelector('#settings-exam-metadata').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} }));
+  assert.deepEqual(sent, { exam_type: 'Cuối kỳ', semester: 2 });
+  assert.match(container.textContent, /Đã lưu thông tin đề mặc định trên tài khoản/);
+});

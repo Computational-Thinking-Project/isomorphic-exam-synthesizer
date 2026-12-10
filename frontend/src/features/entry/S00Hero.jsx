@@ -1,5 +1,6 @@
 import { Link, useOutletContext } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { useAuthStore } from '../auth/authStore.js';
 import EntryStory from './EntryStory.jsx';
 import { ENTRY_CTA_COPY } from './entryCtaCopy.js';
@@ -21,7 +22,11 @@ export default function S00Hero({ restoring = false }) {
   };
 
   return restoring ? (
-    <p role="status" className="entry-restoring">Đang khôi phục phiên đăng nhập…</p>
+    <AtelierToastStack>
+      <AtelierToast tone="loading" className="entry-restoring">
+        <p>Đang khôi phục phiên đăng nhập…</p>
+      </AtelierToast>
+    </AtelierToastStack>
   ) : (
     <div className="entry-copy">
       <EntryStory />

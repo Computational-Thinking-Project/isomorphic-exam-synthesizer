@@ -343,6 +343,7 @@ test('entry renders sharp DOM Mirror Lens and inline SVG brand logo without rast
   assert.equal(header.tagName.toLowerCase(), 'header');
   const brand = header.querySelector('.entry-brand');
   assert.ok(brand);
+  assert.equal(brand.getAttribute('href'), '/');
   assert.equal(brand.getAttribute('aria-label'), 'Trang giới thiệu Exam Mirror');
   assert.ok(brand.querySelector('svg'));
   assert.equal(brand.querySelector('img'), null);
@@ -623,6 +624,10 @@ test('authenticated S00 "Bắt đầu" triggers 420ms CTA bridge to S02 "+ Tạo
   t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
 
   const container = await mount(t, '/');
+  const heroBrand = container.querySelector('.entry-header').querySelector('.entry-brand');
+  assert.ok(heroBrand);
+  assert.equal(heroBrand.getAttribute('href'), '/dashboard');
+  assert.equal(heroBrand.getAttribute('aria-label'), 'Tổng quan Exam Mirror');
   assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Bắt đầu');
   await act(async () => container.querySelector('[data-entry-cta]').dispatchEvent({
     type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
@@ -636,10 +641,13 @@ test('authenticated S00 "Bắt đầu" triggers 420ms CTA bridge to S02 "+ Tạo
   assert.ok(createTarget);
   assert.match(createTarget.textContent, /Tạo bộ đề mới/);
 
-  const brandLink = container.querySelector('header').querySelector('a[aria-label="Trang giới thiệu Exam Mirror"]');
+  await click(container.querySelector('header').querySelector('a[href="/settings"]'));
+  assert.equal(container.querySelector('output').textContent, '/settings');
+  const brandLink = container.querySelector('header').querySelector('a[aria-label="Tổng quan Exam Mirror"]');
   assert.ok(brandLink);
+  assert.equal(brandLink.getAttribute('href'), '/dashboard');
   await click(brandLink);
-  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
 });
 
 test('header nav indicator slides cross-shell via WAAPI ease-in-out and ignores initial ResizeObserver callback', async (t) => {
@@ -730,7 +738,7 @@ test('header nav indicator slides cross-shell via WAAPI ease-in-out and ignores 
     { transform: 'translate3d(208px, 4px, 0) scaleX(1) scaleY(1)' },
   ]);
 
-  const dashboardLink = container.querySelector('header').querySelector('a[href="/dashboard"]');
+  const dashboardLink = container.querySelector('nav[aria-label="Điều hướng chính"]').querySelector('a[href="/dashboard"]');
   assert.ok(dashboardLink);
   await click(dashboardLink);
   assert.equal(container.querySelector('output').textContent, '/dashboard');

@@ -151,6 +151,64 @@ export async function renameDraft(sessionId, name, { signal } = {}) {
         { new_display_name: value }, { signal, authReplay: false });
 }
 
+export async function patchSessionMetadata(sessionId, patch = {}, { signal } = {}) {
+    const id = typeof sessionId === 'string' ? sessionId.trim() : '';
+    if (!id || ['new', '.', '..'].includes(id.toLowerCase())) {
+        throw new Error('Phiên cần cập nhật không hợp lệ.');
+    }
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+        throw new Error('Thông tin cập nhật cấu hình không hợp lệ.');
+    }
+
+    const body = {};
+    if (patch.title !== undefined) {
+        const trimmedTitle = typeof patch.title === 'string' ? patch.title.trim().normalize('NFC') : '';
+        if (!trimmedTitle || [...trimmedTitle].length > 255) {
+            throw new Error('Tiêu đề phiên phải có từ 1 đến 255 ký tự.');
+        }
+        body.title = trimmedTitle;
+    }
+    if (patch.metadata !== undefined) {
+        if (!patch.metadata || typeof patch.metadata !== 'object' || Array.isArray(patch.metadata)) {
+            throw new Error('Thông tin cấu hình đề thi không hợp lệ.');
+        }
+        body.metadata = patch.metadata;
+    }
+    if (patch.new_tags !== undefined) {
+        if (!Array.isArray(patch.new_tags) || !patch.new_tags.every((tag) => typeof tag === 'string')) {
+            throw new Error('Danh sách thẻ phân loại không hợp lệ.');
+        }
+        const normalized = [];
+        const seen = new Set();
+        for (const rawTag of patch.new_tags) {
+            const tag = rawTag.normalize('NFC').trim();
+            if (!tag) continue;
+            if ([...tag].length > 64) {
+                throw new Error('Mỗi thẻ phân loại tối đa 64 ký tự.');
+            }
+            if (!seen.has(tag)) {
+                seen.add(tag);
+                normalized.push(tag);
+            }
+        }
+        if (normalized.length > 20) {
+            throw new Error('Chỉ được gắn tối đa 20 thẻ phân loại.');
+        }
+        body.new_tags = normalized;
+    }
+
+    if (Object.keys(body).length === 0) {
+        throw new Error('Không có thông tin cần cập nhật.');
+    }
+
+    const { data } = await api.patch(
+        `/sessions/${encodeURIComponent(id)}/metadata`,
+        body,
+        { signal, authReplay: false },
+    );
+    return data;
+}
+
 export async function cloneSession(sessionId, title, options) {
     if (typeof sessionId !== 'string' || !sessionId.trim()) {
         throw new Error('Phiên cần nhân bản không hợp lệ.');

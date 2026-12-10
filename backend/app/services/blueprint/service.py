@@ -60,6 +60,10 @@ class BlueprintService:
         self.api_schema, self.schema_manifest = build_api_schema(self.schema)
         self.prompts = Prompts(self.config.prompt_directory)
 
+    @property
+    def request_budget_per_item(self) -> int:
+        return self.config.max_requests_per_item + self.gateway.credential_count
+
     def input_fingerprint(self, item: dict[str, Any]) -> str:
         return hashlib.sha256(canonical({
             "item": item, "model": self.gateway.model,

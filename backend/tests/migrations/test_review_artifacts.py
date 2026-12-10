@@ -386,6 +386,7 @@ class ReviewArtifactTests(PostgresCase):
                 "8fff9da5f09217ad047447120b72a2f682e0f8ac:backend/migrations/006_stage3_review_and_shuffle.sql",
             ],
             cwd=ROOT,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             encoding="utf-8",

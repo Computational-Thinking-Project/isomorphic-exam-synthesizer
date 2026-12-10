@@ -86,6 +86,7 @@ function isSavedQuestion(question, sessionId) {
 function readIngestResponse(data, sessionId) {
     // The current ingestion contract accepts 1–20 source questions per request.
     if (!isRecord(data) || !sameId(data.session_id, sessionId)
+        || !isSourceUuid(data.source_revision)
         || !Number.isInteger(data.total_questions) || data.total_questions < 1
         || data.total_questions > 20 || !Array.isArray(data.questions)
         || data.questions.length !== data.total_questions
@@ -98,25 +99,29 @@ function readIngestResponse(data, sessionId) {
     return data;
 }
 
-export async function ingestText(sessionId, rawText, { signal } = {}) {
+export async function ingestText(sessionId, rawText, { signal, sourceRevision } = {}) {
     const { id, path } = sessionPath(sessionId);
     const text = validateIngestText(rawText);
-    const { data } = await api.post(`${path}/ingest-text`, { raw_text: text }, { signal });
+    if (!isSourceUuid(sourceRevision)) throw new IngestionInputError('Hãy đọc lại phiên trước khi nạp nguồn.');
+    const { data } = await api.post(`${path}/ingest-text`, { raw_text: text, source_revision: sourceRevision },
+        { signal, authReplay: false });
     return readIngestResponse(data, id);
 }
 
-export async function ingestFile(sessionId, file, { signal, onUploadProgress, pdfIntent } = {}) {
+export async function ingestFile(sessionId, file, { signal, onUploadProgress, pdfIntent, sourceRevision } = {}) {
     const { id, path } = sessionPath(sessionId);
     validateIngestFile(file);
     const body = new FormData();
     body.append('file', file, file.name);
     // The browser sets the multipart boundary; upload completion is not parser completion.
-    const config = { signal, onUploadProgress };
+    const config = { signal, onUploadProgress, authReplay: false };
+    const revision = pdfIntent?.sourceRevision ?? sourceRevision;
+    if (!isSourceUuid(revision)) throw new IngestionInputError('Hãy đọc lại phiên trước khi nạp nguồn.');
+    body.append('source_revision', revision);
     if (isPdfIngestFile(file)) {
         if (!isSourceUuid(pdfIntent?.operationId) || !isSourceUuid(pdfIntent.sourceRevision)) {
             throw new IngestionInputError('Hãy đọc lại phiên trước khi nạp PDF.');
         }
-        body.append('source_revision', pdfIntent.sourceRevision);
         config.headers = { 'Idempotency-Key': pdfIntent.operationId };
         config.timeout = 50_000;
     }

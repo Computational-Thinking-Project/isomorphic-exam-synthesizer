@@ -2,6 +2,12 @@
 Unit tests for SymPy Mathematical Evaluator (VAL-03 / TASK-107b).
 """
 
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
 from app.models.schemas import GeneratedVariant, SourceQuestion
 from app.services.validator.sympy_evaluator import (
     MAX_EXPRESSION_LENGTH,
@@ -14,6 +20,90 @@ from app.services.validator.sympy_evaluator import (
     verify_question_math,
     verify_variant_math,
 )
+
+
+_RECIPROCAL_MINIMUM_STEM = (
+    r"Cho các số thực dương $a, b$ thỏa mãn $a + b = 4$. "
+    r"Giá trị nhỏ nhất của biểu thức $P = \frac{1}{a} + \frac{1}{b}$ là:"
+)
+
+
+@pytest.mark.parametrize("answer,status", [
+    ("2", EvaluationStatus.FAILED),
+    ("1", EvaluationStatus.VERIFIED),
+    ("1.00", EvaluationStatus.VERIFIED),
+    (r"$\dfrac{2}{2}$", EvaluationStatus.VERIFIED),
+    ("1/0", EvaluationStatus.UNSUPPORTED),
+    ("1 hoặc 2", EvaluationStatus.UNSUPPORTED),
+])
+def test_reciprocal_minimum_checks_exact_answer(answer, status):
+    result = verify_question_math(_RECIPROCAL_MINIMUM_STEM, answer)
+
+    assert result.status == status
+    assert result.passed is (status == EvaluationStatus.VERIFIED)
+
+
+@pytest.mark.parametrize("stem", [
+    "Cho hai số dương a, b sao cho a + b = 4. Tìm giá trị nhỏ nhất của 1/a + 1/b.",
+    "Với hai số thực dương a và b thỏa b + a = 4, GTNN của biểu thức 1/b + 1/a?",
+    "Cho các số dương a, b thỏa mãn a + b = 4. Tìm GTNN của P = 1/a + 1/b là bao nhiêu?",
+    "Cho hai số dương $a, b$ thoả mãn $a + b = 4$. Tìm giá trị nhỏ nhất của 1/a + 1/b.",
+])
+def test_reciprocal_minimum_accepts_common_wording(stem):
+    assert verify_question_math(stem, "1").status == EvaluationStatus.VERIFIED
+    assert verify_question_math(stem, "2").status == EvaluationStatus.FAILED
+
+
+@pytest.mark.parametrize("command", [r"\frac", r"\dfrac", r"\tfrac"])
+@pytest.mark.parametrize("space", ["", " "])
+def test_reciprocal_minimum_shares_fraction_syntax(command, space):
+    stem = _RECIPROCAL_MINIMUM_STEM.replace(r"\frac", command + space)
+    correct = f"{command}{space}{{2}}{space}{{2}}"
+    incorrect = f"{command}{space}{{2}}{space}{{1}}"
+
+    assert verify_question_math(stem, "1").status == EvaluationStatus.VERIFIED
+    assert verify_question_math(_RECIPROCAL_MINIMUM_STEM, correct).status == EvaluationStatus.VERIFIED
+    assert verify_question_math(_RECIPROCAL_MINIMUM_STEM, incorrect).status == EvaluationStatus.FAILED
+
+
+@pytest.mark.parametrize("answer", [
+    r"$\tfrac {1}{0}$",
+    r"$\dfrac {2}{1$",
+    r"$\tfrac{2}{\frac{1}{2}}$",
+    r"$\tfracx{2}{1}$",
+])
+def test_reciprocal_minimum_leaves_unsupported_fraction_answers(answer):
+    result = verify_question_math(_RECIPROCAL_MINIMUM_STEM, answer)
+
+    assert result.status == EvaluationStatus.UNSUPPORTED
+    assert not result.passed
+
+
+def test_reciprocal_minimum_uses_the_sum_and_allows_reordered_variables():
+    stem = "Với hai số thực dương x và y thỏa mãn y + x = 8, giá trị nhỏ nhất của 1/y + 1/x là?"
+
+    assert verify_question_math(stem, "1/2").status == EvaluationStatus.VERIFIED
+    assert verify_question_math(stem, "1").status == EvaluationStatus.FAILED
+
+
+@pytest.mark.parametrize("before,after", [
+    ("= 4$", "= 4$ và $a > 3$"),
+    ("= 4$", "= 0$"),
+    ("= 4$", "= -4$"),
+    ("$a, b$", "$a, a$"),
+    ("a + b = 4", "a + c = 4"),
+    ("P =", "a ="),
+    (r"\frac{1}{b}", r"\frac{1}{a}"),
+    (r"\frac{1}{b}", r"\frac{2}{b}"),
+    ("nhỏ nhất", "lớn nhất"),
+    ("a, b$ thỏa", "a, b$ với $a > 3$ và thỏa"),
+    ("là:", "với $a > 3$ là:"),
+])
+def test_reciprocal_minimum_leaves_other_stems_unsupported(before, after):
+    result = verify_question_math(_RECIPROCAL_MINIMUM_STEM.replace(before, after), "1")
+
+    assert result.status == EvaluationStatus.UNSUPPORTED
+    assert not result.passed
 
 
 class TestLatexCleaningAndParsing:
@@ -418,3 +508,112 @@ class TestRegressionPhilipFeedbackPR12:
         assert res_before_unicode.status == EvaluationStatus.UNSUPPORTED
         assert res_before_unicode.passed is False
         assert res_before_unicode.confidence == "rule_only"
+
+
+@pytest.mark.parametrize("expression", ["0", "-9", "x+1", "x-(2-y)", "I+E", "(+3)-(-2)"])
+def test_integer_sum_fast_path_matches_strict_latex(expression):
+    from sympy import simplify
+    from sympy.parsing.latex import parse_latex
+
+    from app.services.validator.sympy_evaluator import _parse_integer_sum
+
+    parsed = _parse_integer_sum(expression)
+    assert parsed is not None
+    assert simplify(parsed - parse_latex(expression, strict=True)) == 0
+
+
+@pytest.mark.parametrize("expression", [
+    "0.5", "1/2", "2*x", "2x", "xy", "x^2", "x**2", "sin(x)",
+    r"\frac{1}{2}", "__import__('os')", "x.y", "True", "x,1", "x+", "0x10", "0b10", "0o10", "1e3", "1E+3",
+])
+def test_integer_sum_fast_path_leaves_other_syntax_to_existing_parser(expression):
+    from app.services.validator.sympy_evaluator import _parse_integer_sum
+
+    assert _parse_integer_sum(expression) is None
+
+
+def test_cold_equation_validation_checks_answer_without_latex_import():
+    code = r"""
+import sys
+from app.services.validator.worker import _validate_four_tiers
+wrong = _validate_four_tiers('Giải phương trình $x+1=3$.', ['9','2','3','4'], 'A', None, 5)
+assert any(c.check_name == 'sympy_evaluator' and not c.passed for c in wrong.checks)
+assert not wrong.passed
+right = _validate_four_tiers('Giải phương trình $x+1=3$.', ['9','2','3','4'], 'B', None, 5)
+assert right.passed
+assert any(c.check_name == 'sympy_evaluator' and c.passed for c in right.checks)
+assert 'sympy.parsing.latex' not in sys.modules
+assert 'antlr4' not in sys.modules
+"""
+    subprocess.run(
+        [sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2],
+        check=True, timeout=45,
+    )
+
+
+@pytest.mark.parametrize("expression,expected", [
+    ("x^2 - 5x + 6", "x**2 - 5*x + 6"),
+    ("-x^2 + 2x - 3", "-x**2 + 2*x - 3"),
+    ("2 x ^ 2 - x + 1", "2*x**2 - x + 1"),
+    ("x^1+3", "x+3"),
+])
+def test_integer_quadratic_subset_preserves_expression(expression, expected):
+    from sympy import Symbol, sympify
+
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+    x = Symbol("x")
+    assert _parse_integer_quadratic(expression).equals(sympify(expected, locals={"x": x}))
+
+
+@pytest.mark.parametrize("expression", [
+    "0x10", "0b10", "1e3", "1e+3", "1E-3", "x--2", "x+-2", "𝑥^2", "x^2^2", "x^3", "x^{2}", "x**2",
+    "x*y", "xy", "x+y", "sin(x)", "x/2", "1 2x", "x_1", "(x+1)^2",
+])
+def test_integer_quadratic_other_syntax_keeps_existing_parser(expression):
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+    assert _parse_integer_quadratic(expression) is None
+
+
+def test_cold_quadratic_checks_both_answers_without_latex_import():
+    code = r"""
+import sys
+from app.services.validator.worker import _validate_four_tiers
+for key, expected in [('A', True), ('B', False)]:
+    report = _validate_four_tiers('Tìm nghiệm của phương trình $x^2 - 5x + 6 = 0$', ['2','4','5','7'], key, None, 5)
+    check = next(c for c in report.checks if c.check_name == 'sympy_evaluator')
+    assert check.passed is expected, report
+assert 'sympy.parsing.latex' not in sys.modules
+assert 'antlr4' not in sys.modules
+"""
+    subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2], check=True, timeout=45)
+
+
+@pytest.mark.parametrize("expression", [
+    "x^2 - 5x + 6", "-x^2 + 5x - 6", "2x^2-3x+1", "3x-4", "2 x ^ 2 - x + 1",
+])
+def test_integer_quadratic_matches_strict_latex(expression):
+    from sympy.parsing.latex import parse_latex
+
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+    fast = _parse_integer_quadratic(expression)
+    assert fast is not None
+    assert (fast - parse_latex(expression, strict=True)).simplify() == 0
+
+
+@pytest.mark.parametrize("expression", ["00", "000", "x+00", "x+02", "02x", "00x", "x^2+00", "-2x^2+03x-1"])
+def test_leading_zero_tokens_keep_legacy_parser(expression):
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic, _parse_integer_sum
+
+    assert _parse_integer_sum(expression) is None
+    assert _parse_integer_quadratic(expression) is None
+
+
+@pytest.mark.parametrize("expression", ["0x", "10x", "x+0", "x^2+10"])
+def test_zero_and_normal_decimal_coefficients_still_use_fast_path(expression):
+    from sympy.parsing.latex import parse_latex
+
+    from app.services.validator.sympy_evaluator import _parse_integer_quadratic
+
+    fast = _parse_integer_quadratic(expression)
+    assert fast is not None
+    assert (fast - parse_latex(expression, strict=True)).simplify() == 0

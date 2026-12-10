@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -6,11 +6,11 @@ import {
   CheckCircle2,
   FileText,
   KeyRound,
-  Loader2,
   RefreshCw,
   Upload,
   X,
 } from 'lucide-react';
+import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { ingestFile, ingestText, isPdfIngestFile, MAX_INGEST_TEXT_LENGTH, reconcilePdfIngest, validateIngestFile, validateIngestText } from '../../services/ingestion.js';
 import { getSessionDetail } from '../../services/sessions.js';
 import { confirmSource, getSourceArtifactStatus, isSourceUuid, retrySourceArtifacts } from '../../services/sourceConfirmation.js';
@@ -21,6 +21,10 @@ import { createPdfIngestIntentStore } from './pdfIngestIntent.js';
 import { createSourceIngestionController } from './sourceIngestion.js';
 import BlueprintStatusCard from './BlueprintStatusCard.jsx';
 import SourceQuestionPreview from './SourceQuestionPreview.jsx';
+import SourceQuestionEditor from './SourceQuestionEditor.jsx';
+import SourceEditorLeaveGuard from './SourceEditorLeaveGuard.jsx';
+import { createSourceWriteIntentStore } from './sourceWriteIntent.js';
+import { updateSourceQuestion, reconcileSourceWrite } from '../../services/sourceQuestions.js';
 import Stage1FlowStepper from './Stage1FlowStepper.jsx';
 import { readIncompleteError } from './stage1Errors.js';
 import IncompleteContentDialog from './IncompleteContentDialog.jsx';
@@ -30,8 +34,12 @@ const buttonClass =
   'disabled:cursor-not-allowed disabled:opacity-50';
 
 const primaryButtonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-5 py-2.5 text-sm font-semibold text-white ' +
-  'disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
+  'source-cta-cobalt inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-5 py-2.5 text-sm font-semibold text-white ' +
+  'disabled:cursor-not-allowed disabled:opacity-50';
+
+const retryButtonClass =
+  'inline-flex items-center justify-center gap-1.5 rounded-full border border-[#b43c2e]/35 bg-[#b43c2e] px-4 py-2 text-sm font-semibold text-white ' +
+  'hover:bg-[#993024] disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
 
 function fileExtensionBadge(filename) {
   if (typeof filename !== 'string') return 'FILE';
@@ -43,6 +51,9 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
   const inputId = useId();
   const [controller] = useState(() => createSourceIngestionController({
     initialDetail: detail,
+    updateSourceQuestion,
+    reconcileSourceWrite,
+    sourceWriteStore: createSourceWriteIntentStore(useAuthStore.getState().session?.user.id, detail.id),
     ingestText,
     ingestFile,
     load: getSessionDetail,
@@ -59,6 +70,21 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
     initialMode: 'file',
   }));
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
+  const editTrigger = useRef(null);
+  const editingOriginal = useRef(null);
+  const previousEditor = useRef(null);
+  useLayoutEffect(() => {
+    if (previousEditor.current && !state.editingQuestionId) editTrigger.current?.focus();
+    previousEditor.current = state.editingQuestionId;
+  }, [state.editingQuestionId]);
+  const markEditorDirty = useCallback(dirty => controller.setEditorDirty(dirty), [controller]);
+  const closeEditor = () => {
+    if (state.editorDirty && !window.confirm('Bỏ các chỉnh sửa câu hỏi chưa lưu?')) return;
+    controller.closeEditor();
+  };
+  const saveEditor = async payload => {
+    await controller.saveQuestion(payload);
+  };
   useLayoutEffect(() => {
     onSourceStateChange?.({ sessionId: state.detail.id, sourceRevision: state.detail.source_revision,
       status: state.detail.status });
@@ -89,7 +115,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
   }, [controller, state.mode, dismissedCause]);
   const retryInProgress = state.retryAccepted || state.retryOutcomeUnknown;
   const preparing = state.detail.status === 'blueprinted' && !state.canonicalReady
-    && (!state.canonicalStatus || ['pending', 'running'].includes(state.canonicalStatus) || retryInProgress)
+    && (!state.canonicalStatus || ['pending', 'running'].includes(state.canonicalStatus) || retryInProgress || state.retryUnresolved)
     && !state.unavailable;
   useEffect(() => {
     if (!preparing) return;
@@ -100,7 +126,8 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
   const busy = state.phase !== 'idle';
   const readOnly = state.detail.status !== 'draft';
-  const inputDisabled = busy || readOnly || state.unavailable;
+  const inputDisabled = busy || readOnly || state.unavailable || Boolean(state.editingQuestionId)
+    || state.sourceWritePending || state.sourceWriteStorageError;
   const uploadPercent = state.upload?.total === null || !state.upload ? undefined
     : Math.min(100, Math.floor(state.upload.loaded / state.upload.total * 100));
   const chooseInput = (mode) => {
@@ -118,8 +145,21 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
   const nearCharLimit = charCount > Math.floor(MAX_INGEST_TEXT_LENGTH * 0.9);
   const overCharLimit = charCount > MAX_INGEST_TEXT_LENGTH;
   const missingRevision = !readOnly && questionCount > 0 && !isSourceUuid(state.detail.source_revision);
-  const shouldShowReload = !readOnly || state.uncertain || state.requiresReload
-    || state.unavailable || state.confirmationPending || state.error || missingRevision;
+  const hasServerOrSyncError = Boolean(
+    state.error && state.cause?.code !== 'ERR_INGEST_INPUT'
+  );
+  const shouldShowReload = !busy && Boolean(
+    state.uncertain
+    || state.requiresReload
+    || state.unavailable
+    || state.confirmationPending
+    || hasServerOrSyncError
+    || state.confirmationError
+    || state.pdfPending
+    || state.sourceWritePending
+    || state.sourceWriteStorageError
+    || missingRevision
+  );
 
   const statusText = state.phase === 'submitting' ? state.upload
     ? state.upload.complete ? (isPdfIngestFile(state.file) ? 'Đã tải tệp lên. Đang đọc PDF…' : 'Đã tải tệp lên. Đang xử lý nguồn…')
@@ -129,7 +169,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
       : state.phase === 'confirming' ? 'Đang xác nhận đề nguồn…'
         : state.phase === 'reconciling_pdf' ? 'Đang đối soát lượt nạp PDF…'
           : state.phase === 'reconciling' ? 'Đang kiểm tra kết quả xác nhận…'
-          : state.phase === 'checking_status' ? 'Đang kiểm tra cấu trúc đề…'
             : state.phase === 'retrying_canonical' ? 'Đang yêu cầu chuẩn bị lại cấu trúc đề…' : state.message;
 
   const canConfirmReady = controller.canConfirm();
@@ -149,6 +188,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
   return (
     <section aria-label="Nhập nguồn đề" className="flex h-full min-h-0 flex-1 flex-col gap-3">
+      <SourceEditorLeaveGuard blocked={state.editorDirty || state.sourceWritePending} />
       {!readOnly && (
         <div className="flex md:hidden rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee] p-1 shrink-0" role="group" aria-label="Vùng làm việc">
           <button
@@ -192,6 +232,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!controller.canSubmit()) return;
+                  if (state.hasManualEdits && !window.confirm('Nạp lại nguồn sẽ thay thế các chỉnh sửa câu hỏi đã lưu. Tiếp tục?')) return;
                   setDismissedCause(null);
                   void controller.submit();
                 }}
@@ -200,7 +241,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   <div role="group" aria-label="Cách nhập nguồn" className="flex items-end gap-6">
                     <button
                       type="button"
-                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-pointer disabled:opacity-50"
+                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-default disabled:opacity-50"
                       aria-pressed={state.mode === 'file'}
                       disabled={inputDisabled}
                       onClick={() => controller.setMode('file')}
@@ -216,7 +257,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
                     <button
                       type="button"
-                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-pointer disabled:opacity-50"
+                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-default disabled:opacity-50"
                       aria-pressed={state.mode === 'text'}
                       disabled={inputDisabled}
                       onClick={() => {
@@ -268,7 +309,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       className="source-scrollbar max-h-[24vh] min-h-[120px] w-full resize-none rounded-[12px] border border-[#1d1813]/15 bg-[#fbf7ee] p-3.5 text-[14px] leading-[1.55] text-[#1d1813] outline-none focus:border-[#aa6627]"
                     />
                     <details className="rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee]/80 px-3 py-2 text-xs text-[#6f685b]">
-                      <summary className="cursor-pointer font-semibold text-[#48443b] select-none">
+                      <summary className="cursor-default font-semibold text-[#48443b] select-none">
                         Gợi ý định dạng đề nguồn chuẩn
                       </summary>
                       <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-[#1d1813]/10 bg-[#f7f3e8] p-2.5 font-mono text-[11px] leading-relaxed text-[#1d1813]">
@@ -326,7 +367,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     type="file"
                     accept=".docx,.tex,.md,.pdf"
                     disabled={inputDisabled}
-                    className="w-full min-w-0 bg-transparent p-0 text-xs text-[#6f685b] file:mr-2.5 file:min-h-9 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:bg-[#efe8d9] file:text-xs file:font-semibold file:text-[#1d1813] hover:file:bg-[#e5dccb] cursor-pointer"
+                    className="w-full min-w-0 bg-transparent p-0 text-xs text-[#6f685b] file:mr-2.5 file:min-h-9 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:bg-[#efe8d9] file:text-xs file:font-semibold file:text-[#1d1813] hover:file:bg-[#e5dccb] cursor-default"
                     aria-describedby={`${inputId}-file-help${state.error ? ` ${inputId}-error` : ''}`}
                     aria-invalid={state.cause?.code === 'ERR_INGEST_INPUT'}
                     onChange={(event) => {
@@ -383,12 +424,18 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   {shouldShowReload && (
                     <button
                       type="button"
-                      className={buttonClass}
+                      className={retryButtonClass}
                       disabled={busy}
                       onClick={() => void controller.reload()}
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{state.pdfPending ? 'Đối soát lượt nạp PDF' : state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
+                      <span>
+                        {state.pdfPending
+                          ? 'Đối soát lượt nạp PDF'
+                          : state.confirmationPending
+                            ? 'Đọc lại trạng thái phiên'
+                            : 'Thử lại'}
+                      </span>
                     </button>
                   )}
 
@@ -410,52 +457,19 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className={buttonClass}
+                  className={retryButtonClass}
                   disabled={busy}
                   onClick={() => void controller.reload()}
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{state.pdfPending ? 'Đối soát lượt nạp PDF' : state.confirmationPending ? 'Đọc lại trạng thái phiên' : 'Đọc lại nguồn đã lưu'}</span>
+                  <span>
+                    {state.pdfPending
+                      ? 'Đối soát lượt nạp PDF'
+                      : state.confirmationPending
+                        ? 'Đọc lại trạng thái phiên'
+                        : 'Thử lại'}
+                  </span>
                 </button>
-              </div>
-            )}
-
-            {state.error && (
-              <div
-                role="alert"
-                aria-hidden={dialogOpen || undefined}
-                id={`${inputId}-error`}
-                className="flex items-start gap-2 rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-3 text-xs font-medium text-[#8f2e22]"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{state.error}</span>
-              </div>
-            )}
-
-            {state.confirmationError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-3 text-xs font-medium text-[#8f2e22]"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{state.confirmationError}</span>
-              </div>
-            )}
-
-            {(statusText || state.upload) && (
-              <div className="space-y-1.5 rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee] px-3.5 py-2.5">
-                <p role="status" aria-live="polite" className="m-0 flex items-center gap-2 text-xs font-medium text-[#48443b]">
-                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#304c9d] shrink-0" aria-hidden="true" />}
-                  <span>{statusText}</span>
-                </p>
-                {state.upload && (
-                  <progress
-                    aria-label="Tiến độ tải tệp lên"
-                    className="w-full h-1.5 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#efe8d9] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
-                    max="100"
-                    value={uploadPercent}
-                  />
-                )}
               </div>
             )}
 
@@ -506,7 +520,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Xác nhận đề gốc và tiếp tục</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <ArrowRight className="source-cta-arrow h-3.5 w-3.5" aria-hidden="true" />
                     </>
                   )}
                 </button>
@@ -520,6 +534,10 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   <div>
                     <span className="font-bold block mb-0.5">Nguồn đã thay đổi — bản đọc chưa cập nhật</span>
                     <span>Nội dung đã thay đổi. Nạp lại để cập nhật bản đọc.</span>
+                    <button type="button" className={`${buttonClass} mt-2`}
+                      disabled={inputDisabled} onClick={() => controller.useSavedSource()}>
+                      Bỏ đầu vào chưa nạp, dùng bản đã lưu
+                    </button>
                   </div>
                 </div>
               )}
@@ -527,34 +545,18 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
               {state.detail.status === 'blueprinted' && (
                 <BlueprintStatusCard
                   status={state.canonicalStatus}
+                  failureCode={state.canonicalFailureCode}
                   ready={state.canonicalReady}
                   retryAccepted={state.retryAccepted}
+                  retryOutcomeUnresolved={state.retryUnresolved}
+                  retrySending={state.phase === 'retrying_canonical'}
                   retryOutcomeUnknown={state.retryOutcomeUnknown}
                   progress={state.canonicalProgress}
+                  questionCount={questionCount}
                   busy={busy}
                   onRetry={() => void controller.retryCanonical()}
                   onProceed={(event) => controller.proceedToStage2(event)}
                 />
-              )}
-
-              {state.canonicalError && (
-                <div role="alert" className="shrink-0 rounded-xl border border-[#b43c2e]/25 bg-[#f8e5e0] p-3.5 text-sm text-[#8f2e22] flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <p className="m-0 font-medium">{state.canonicalError}</p>
-                  </div>
-                  {state.unavailable && (
-                    <button
-                      type="button"
-                      className={buttonClass}
-                      disabled={busy}
-                      onClick={() => void controller.checkCanonicalStatus()}
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Kiểm tra trạng thái</span>
-                    </button>
-                  )}
-                </div>
               )}
 
               {state.unavailable ? (
@@ -563,7 +565,22 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   <p className="m-0">Chưa thể hiển thị nguồn. Hãy kiểm tra lại quyền truy cập phiên.</p>
                 </div>
               ) : (
-                <SourceQuestionPreview questions={state.detail.source_questions} embedded />
+                <SourceQuestionPreview questions={state.editingQuestionId && editingOriginal.current
+                  && !state.detail.source_questions.some(q => q.id === state.editingQuestionId)
+                  ? [...state.detail.source_questions, editingOriginal.current] : state.detail.source_questions} embedded
+                  editable={!readOnly} disabled={!controller.canEdit()}
+                  editingQuestionId={!readOnly ? state.editingQuestionId : null}
+                  onEdit={(questionId, event) => {
+                    editTrigger.current = event.currentTarget;
+                    editingOriginal.current = state.detail.source_questions.find(q => q.id === questionId);
+                    controller.openEditor(questionId);
+                  }}
+                  renderEditor={question => <SourceQuestionEditor key={question.id} question={question}
+                    saving={state.phase === 'saving_source'}
+                    disabled={busy || state.sourceWritePending || state.sourceWriteStorageError}
+                    conflict={state.editorConflict} errors={{ form: state.editorError }}
+                    onSave={saveEditor} onCancel={closeEditor} onDirtyChange={markEditorDirty} />}
+                />
               )}
             </div>
 
@@ -597,6 +614,57 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
           </div>
         </div>
       </div>
+
+      <AtelierToastStack>
+        {(statusText || state.upload) && (
+          <AtelierToast tone={busy && state.phase !== 'checking_status' ? 'loading' : 'success'} resetKey={statusText}>
+            <p>{statusText}</p>
+            {state.upload && (
+              <progress
+                aria-label="Tiến độ tải tệp lên"
+                className="w-full h-1.5 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#efe8d9] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
+                max="100"
+                value={uploadPercent}
+              />
+            )}
+          </AtelierToast>
+        )}
+        {state.error && (
+          <AtelierToast
+            id={`${inputId}-error`}
+            tone="error"
+            role="alert"
+            resetKey={state.error}
+            ariaHidden={dialogOpen || undefined}
+          >
+            <p>{state.error}</p>
+          </AtelierToast>
+        )}
+        {state.confirmationError && (
+          <AtelierToast tone="error" role="alert">
+            <p>{state.confirmationError}</p>
+          </AtelierToast>
+        )}
+        {state.canonicalError && (
+          <AtelierToast
+            tone="error"
+            role="alert"
+            actions={state.unavailable && !busy ? (
+              <button
+                type="button"
+                className="atelier-toast-action"
+                disabled={busy}
+                onClick={() => void controller.checkCanonicalStatus()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Kiểm tra trạng thái</span>
+              </button>
+            ) : null}
+          >
+            <p>{state.canonicalError}</p>
+          </AtelierToast>
+        )}
+      </AtelierToastStack>
 
       <IncompleteContentDialog
         open={dialogOpen}

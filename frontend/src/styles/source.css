@@ -85,8 +85,13 @@
 .entry-mode-source .source-reader,
 .entry-mode-source .source-flow-stepper,
 .entry-mode-source [role='group'],
-.entry-mode-source [role='dialog'] {
+.entry-mode-source [role='dialog'],
+.entry-mode-source .atelier-toast {
   pointer-events: auto;
+}
+
+.entry-mode-source .atelier-toast-stack {
+  pointer-events: none;
 }
 
 .source-reader {
@@ -180,6 +185,33 @@
   box-shadow: 0 2px 6px rgba(29, 24, 19, 0.04), 0 12px 28px rgba(175, 142, 104, 0.17), inset 0 1px 0 rgba(255, 255, 255, 0.94);
 }
 
+/* S03 3D Isometric Blueprint Drafting Rack */
+.s03-blueprint-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(160px, 20vw, 204px);
+  border-radius: 14px;
+  border: 1px solid rgba(29, 24, 19, 0.09);
+  background: linear-gradient(180deg, rgba(251, 247, 238, 0.94) 0%, rgba(239, 232, 217, 0.72) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -4px 12px rgba(140, 88, 40, 0.06);
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+.s03-blueprint-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+
+@media (max-width: 639px) {
+  .s03-blueprint-stage {
+    height: 148px;
+  }
+}
+
 .source-pill-btn {
   border-radius: 999px;
   background: #efe8d9;
@@ -200,6 +232,36 @@
 
 .source-route .bg-highlight:hover:not(:disabled) {
   background-color: #263f86;
+}
+
+.source-route .source-cta-cobalt {
+  background-color: #304c9d;
+  color: #fbf7ee;
+  box-shadow: 0 3px 8px #1d181324, 0 10px 22px #304c9d47;
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1), background-color 200ms ease;
+}
+
+.source-route .source-cta-cobalt:hover:not(:disabled) {
+  background-color: #263f86;
+  transform: translateY(-1px);
+}
+
+.source-route .source-cta-cobalt:active:not(:disabled) {
+  transform: translateY(0) scale(.985);
+}
+
+.source-route .source-cta-cobalt:focus-visible {
+  outline: 2px solid #304c9d;
+  outline-offset: 5px;
+}
+
+.source-route .source-cta-cobalt .source-cta-arrow {
+  flex-shrink: 0;
+  transition: transform 200ms ease;
+}
+
+.source-route .source-cta-cobalt:hover:not(:disabled) .source-cta-arrow {
+  transform: translateX(4px);
 }
 
 .source-route .bg-approved-bg {
@@ -325,7 +387,7 @@
   perspective: 520px;
   transform-style: preserve-3d;
   pointer-events: auto;
-  cursor: pointer;
+  cursor: default;
 }
 
 .source-paper-layer[data-source-transitioning='true'] .sit-folder-slot {
@@ -467,31 +529,6 @@
   box-shadow: 0 8px 18px rgba(44, 27, 14, 0.28), inset 0 -1px 0 rgba(35, 19, 8, 0.45);
 }
 
-.sit-nameplate {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(2px, 0.6cqw, 3.5px) clamp(8px, 2.4cqw, 14px);
-  border-radius: 999px;
-  border: 1px solid rgba(236, 212, 168, 0.65);
-  background: linear-gradient(135deg, #f4e6cc 0%, #dfd0b2 48%, #f7ebd4 100%);
-  color: #472913;
-  font-size: clamp(8px, 2.2cqw, 9.5px);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 1.25;
-  box-shadow: 0 1px 4px rgba(28, 15, 6, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  overflow: hidden;
-}
-
-.sit-nameplate-glint {
-  position: absolute;
-  inset: -40% 20%;
-  background: linear-gradient(115deg, transparent 20%, rgba(255, 254, 248, 0.7) 50%, transparent 80%);
-  pointer-events: none;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .source-paper-layer:not([data-source-transitioning='true']) .sit-folder-slot[data-hovered='true'] .sit-folder {
     filter: brightness(1.04);
@@ -535,16 +572,22 @@
   .source-paper-layer,
   .source-paper-layer *,
   .sit-folder,
-  .sit-sheet,
-  .sit-nameplate-glint {
+  .sit-sheet {
     animation-duration: 0s !important;
     transition-duration: 0s !important;
   }
 
   .source-paper-layer:not([data-source-transitioning='true']) .sit-folder-slot[data-hovered='true'] .sit-folder,
   .source-paper-layer:not([data-source-transitioning='true']) .sit-folder-slot .sit-folder,
-  .source-paper-layer:not([data-source-transitioning='true']) .sit-folder-slot .sit-sheet {
+  .source-paper-layer:not([data-source-transitioning='true']) .sit-folder-slot .sit-sheet,
+  .source-route .source-cta-cobalt,
+  .source-route .source-cta-cobalt .source-cta-arrow {
     transform: none !important;
     filter: none;
+  }
+
+  .source-route .source-cta-cobalt,
+  .source-route .source-cta-cobalt .source-cta-arrow {
+    transition: none;
   }
 }

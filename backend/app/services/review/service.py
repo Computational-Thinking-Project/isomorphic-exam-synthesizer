@@ -334,9 +334,24 @@ class ReviewService:
         lock = session_lock_registry.get_lock(UUID(session_id))
         async with lock:
             await self.repo.recover_stale_operations(session_id)
-            reservation = await self._reserve_receipt(
+            # A cancelled threadpool await cannot stop an in-flight SQL write.
+            # Retain the lock and receipt until reservation finishes, then settle
+            # only an operation this request actually created.
+            reservation_task = asyncio.create_task(self._reserve_receipt(
                 session_id, question_id, op, reasons=canonical_reasons
-            )
+            ))
+            try:
+                reservation = await asyncio.shield(reservation_task)
+            except asyncio.CancelledError:
+                try:
+                    reservation = await asyncio.shield(reservation_task)
+                    if not reservation.replayed and reservation.operation_status == "active":
+                        await asyncio.shield(self._settle(
+                            reservation, RollbackErrorCode.CLIENT_CANCELLED.value
+                        ))
+                except Exception:
+                    logger.error("Cancellation reservation unresolved for operation %s", op)
+                raise
         if reservation.replayed or reservation.operation_status != "active":
             return await self._replay(reservation, expected_reasons=canonical_reasons)
         if reservation.reasons != canonical_reasons:

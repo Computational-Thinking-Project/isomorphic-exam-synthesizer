@@ -1,3 +1,4 @@
+import { invalidateSessionHandoff } from './sessionHandoff.js';
 import axios from 'axios';
 import { getSupabase } from './supabase.js';
 import { refreshSessionOnce } from './authRefresh.js';
@@ -72,6 +73,9 @@ async function getCurrentSession(config) {
 
 api.interceptors.request.use(async (config) => {
     const state = useAuthStore.getState();
+    if (!['get', 'head', 'options'].includes(config.method?.toLowerCase() ?? 'get')) {
+        invalidateSessionHandoff();
+    }
 
     config._authScope ??= {
         version: state.sessionVersion,
@@ -91,11 +95,13 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
     (response) => {
+        if (!['get', 'head', 'options'].includes(response.config.method?.toLowerCase() ?? 'get')) invalidateSessionHandoff();
         assertSameAccount(response.config);
         return response;
     },
     async (error) => {
         const config = error.config;
+        if (config && !['get', 'head', 'options'].includes(config.method?.toLowerCase() ?? 'get')) invalidateSessionHandoff();
 
         if (!config || axios.isCancel(error)) throw error;
         if (config._authScope) assertSameAccount(config);

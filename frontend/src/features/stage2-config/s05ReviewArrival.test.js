@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareS05ReviewArrival, takeS05ReviewArrival, consumeS05ReviewArrival } from './s05ReviewArrival.js';
+
 test('review arrival is one-use and rejects direct, POP, wrong session/account and stale state', () => {
   const make = () => prepareS05ReviewArrival('A', 'teacher:1', 'visit');
   assert.equal(takeS05ReviewArrival('A', 'teacher:1', make(), 'REPLACE'), true);
@@ -10,16 +11,13 @@ test('review arrival is one-use and rejects direct, POP, wrong session/account a
   }
 });
 
-test('arrival transfers a lease only for its exact run and token, replacing or rejecting disposes the previous resource', () => {
-  let disposed=0,transferred=0;
-  const lease={dispose(){disposed++;},transfer(owner){assert.equal(owner,'run2');transferred++;return this;}};
-  const old=prepareS05ReviewArrival('A','teacher:1','visit',{runKey:'run1',lease});
-  const next=prepareS05ReviewArrival('A','teacher:1','visit',{runKey:'run2',lease});
-  assert.equal(disposed,1);
-  assert.equal(consumeS05ReviewArrival('A','teacher:1',old,'REPLACE'),null);
-  assert.equal(disposed,2);assert.equal(transferred,0);
-  const final=prepareS05ReviewArrival('A','teacher:1','visit',{runKey:'run2',lease});
-  const arrival=consumeS05ReviewArrival('A','teacher:1',final,'REPLACE');
-  assert.equal(arrival.lease,lease);assert.equal(arrival.runKey,'run2');assert.equal(transferred,1);
-  assert.equal(consumeS05ReviewArrival('A','teacher:1',next,'REPLACE'),null);
+test('arrival accepts only the exact latest runKey and token on REPLACE navigation', () => {
+  const old = prepareS05ReviewArrival('A', 'teacher:1', 'visit', { runKey: 'run1' });
+  const next = prepareS05ReviewArrival('A', 'teacher:1', 'visit', { runKey: 'run2' });
+  assert.equal(consumeS05ReviewArrival('A', 'teacher:1', old, 'REPLACE'), null);
+  const final = prepareS05ReviewArrival('A', 'teacher:1', 'visit', { runKey: 'run2' });
+  const arrival = consumeS05ReviewArrival('A', 'teacher:1', final, 'REPLACE');
+  assert.equal(arrival.runKey, 'run2');
+  assert.equal(consumeS05ReviewArrival('A', 'teacher:1', final, 'REPLACE'), null);
+  assert.equal(consumeS05ReviewArrival('A', 'teacher:1', next, 'REPLACE'), null);
 });

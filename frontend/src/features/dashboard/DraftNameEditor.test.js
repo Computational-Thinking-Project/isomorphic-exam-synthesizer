@@ -94,3 +94,31 @@ test('cancel discards the unsaved management name without changing printed title
     assert.equal(writes, 0);
   } finally { await editor.unmount(); }
 });
+
+
+for (const initialName of ['Old', 'Taken (2)']) test(`authoritative reread replaces submitted name from ${initialName}`, async () => {
+  const { createDraftRenameStore } = await import('./draftRenameStore.js');
+  const store = createDraftRenameStore({ write: async () => ({ new_display_name: 'Taken (2)' }) });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const controller = store.entry('draft/a');
+  const render = (display_name) => root.render(React.createElement(DraftNameEditor, {
+    session: { id: 'draft/a', display_name }, controller, onRefresh: () => {},
+  }));
+  try {
+    await act(async () => render(initialName));
+    await act(async () => container.querySelector('button').click());
+    await act(async () => props(container.querySelector('input')).onChange({ target: { value: 'Taken' } }));
+    await act(async () => props(container.querySelector('form')).onSubmit({ preventDefault() {} }));
+    assert.equal(container.querySelector('input').value, 'Taken');
+    await act(async () => {
+      render('Taken (2)');
+      store.reconcile([{ id: 'draft/a' }], store.beginRead());
+    });
+    assert.equal(container.querySelector('input').value, 'Taken (2)');
+    assert.equal(props(container.querySelector('input')).disabled, false);
+  } finally {
+    await act(async () => root.unmount());
+    store.dispose();
+  }
+});

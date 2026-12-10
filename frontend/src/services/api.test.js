@@ -11,6 +11,7 @@ import {
 } from '@supabase/supabase-js';
 import { useAuthStore } from '../features/auth/authStore.js';
 import { auth } from './test-support/supabase.stub.js';
+import { stageSessionHandoff, takeSessionHandoff } from './sessionHandoff.js';
 
 // Đăng ký trước dynamic import để nạp source thực với Auth giả lập.
 // Mỗi test file được Node test runner chạy trong process riêng.
@@ -21,6 +22,29 @@ const { createFinalizeController } = await import('../features/stage3-preview/fi
 const { examSettingsClient } = await import('./examSettingsService.js');
 const { createMetadataController } = await import('../features/settings/metadataController.js');
 const { emptyDraft } = await import('../features/settings/examMetadata.js');
+
+for (const rejected of [false, true]) {
+    test(`session mutation clears handoff before dispatch and after settlement (rejected=${rejected})`, async () => {
+        const context = fixture();
+        const authState = useAuthStore.getState();
+        const owner = authState.session.user.id;
+        authState.setProfile({ id: owner, email: 'teacher@example.test' }, authState.sessionVersion);
+        const path = '/session/s/stage2';
+        const detail = { id: 's', user_id: owner, source_questions: [], exam_versions: [] };
+        const stage = () => ({ pathname: path, state: stageSessionHandoff(detail, path) });
+        const before = stage();
+        let during;
+        context.adapter((config) => {
+            assert.equal(takeSessionHandoff(before, 's'), null);
+            during = stage();
+            if (rejected) fail(config, 500);
+            return ok(config);
+        });
+        if (rejected) await assert.rejects(api.patch('/sessions/s', { title: 'New' }));
+        else await api.patch('/sessions/s', { title: 'New' });
+        assert.equal(takeSessionHandoff(during, 's'), null);
+    });
+}
 
 test('Settings 401 never replays PATCH; explicit GET refreshes auth and preserves edits before another confirmation', async () => {
     const context = fixture();

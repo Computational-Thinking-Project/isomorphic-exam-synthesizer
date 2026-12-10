@@ -135,7 +135,7 @@ test('SessionExportPage khóa Export và OMR khi thiếu feature flags', async (
     getStatus: async () => assert.fail('Private Export is disabled'),
   });
   assert.match(view.container.textContent, /Tính năng xuất đề đang tắt/);
-  assert.equal(view.container.querySelector('[data-testid="purpose-omr"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="toggle-omr-sheet"]'), null);
   await view.unmount();
 });
 
@@ -647,10 +647,19 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
     await Promise.resolve();
   });
 
+  assert.equal(view.container.querySelector('[data-testid="purpose-standard"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="purpose-omr"]'), null);
+  assert.match(view.container.textContent, /Giấy làm bài kiểm tra/);
+
+  const omrToggle = view.container.querySelector('[data-testid="toggle-omr-sheet"]');
+  assert.ok(omrToggle, 'Phải có checkbox Giấy làm bài kiểm tra');
+  assert.equal(omrToggle.checked, false);
+
   await act(async () => {
-    view.container.querySelector('[data-testid="purpose-omr"]').click();
+    omrToggle.click();
     await Promise.resolve();
   });
+  assert.equal(omrToggle.checked, true);
 
   // Hiện phiếu tô OMR độc lập chuẩn A4
   const omrSheet = view.container.querySelector('[data-testid="omr-sheet-preview"]');
@@ -677,6 +686,14 @@ test('SessionExportPage: chuyển sang chế độ OMR hiện phiếu ext03-omr-
   });
   assert.equal(view.container.querySelector('[data-testid="student-box-preview"]'), null);
   assert.ok(view.container.querySelector('[data-testid="exam-pdf-sheet"]').textContent.includes('Thí sinh tô đáp án vào phiếu'));
+
+  // Bỏ chọn Giấy làm bài kiểm tra -> quay về gói không kèm omr_sheet.pdf
+  await act(async () => {
+    view.container.querySelector('[data-testid="toggle-omr-sheet"]').click();
+    await Promise.resolve();
+  });
+  assert.equal(view.container.querySelector('[data-testid="toggle-omr-sheet"]').checked, false);
+  assert.ok(!view.container.querySelector('[data-testid="output-documents-list"]').textContent.includes('omr_sheet.pdf'));
 
   await view.unmount();
 });
@@ -713,6 +730,12 @@ test('SessionExportPage: mục Định dạng nâng cao mặc định thu gọn,
   assert.equal(view.container.querySelector('[data-testid="toggle-format-tex"]'), null);
   assert.equal(view.container.querySelector('[data-testid="toggle-format-md"]'), null);
   assert.match(view.container.querySelector('[data-testid="toggle-other-formats"]').textContent, /Định dạng nâng cao/);
+
+  // Định dạng nâng cao phải nằm phía trên khu vực Gói tài liệu sẽ tải
+  const allDivs = view.container.querySelectorAll('div');
+  const formatsIdx = allDivs.findIndex((el) => el.getAttribute('data-testid') === 'other-formats-drawer');
+  const packageIdx = allDivs.findIndex((el) => el.getAttribute('data-testid') === 'export-package-section');
+  assert.ok(formatsIdx !== -1 && packageIdx !== -1 && formatsIdx < packageIdx, 'Định dạng nâng cao phải nằm trên khu vực tải gói');
 
   // Mở mục Định dạng nâng cao
   await act(async () => {
@@ -817,7 +840,8 @@ test('SessionExportPage F116-05: snapshot thiếu public_version_code / số câ
       await Promise.resolve();
     });
 
-    assert.ok(view.container.querySelector('[data-testid="preview-unavailable"]'), `Case ${detail.id} phải hiện preview-unavailable`);
+    assert.equal(view.container.querySelector('[data-testid="export-pdf-preview"]'), null, `Case ${detail.id} phải ẩn toàn bộ vùng xem trước PDF`);
+    assert.equal(view.container.querySelector('[data-testid="preview-unavailable"]'), null);
     assert.equal(view.container.querySelector('[data-testid="exam-pdf-sheet"]'), null);
     assert.ok(!view.container.textContent.includes('[object Object]'));
     assert.ok(!view.container.textContent.includes('MÃ ĐỀ THI: 101'));

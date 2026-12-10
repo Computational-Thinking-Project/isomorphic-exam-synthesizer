@@ -647,6 +647,7 @@ def test_clone_session_default_title(client, mock_auth_user, test_user_id, auth_
             exec_ins = MagicMock()
             exec_ins.data = [{
                 "id": "session-cloned-uuid",
+                "source_content_revision": "22222222-2222-2222-2222-222222222222",
                 "user_id": test_user_id,
                 "title": "Đề thi ban đầu (Bản sao)",
                 "subject": "Toán",
@@ -667,7 +668,10 @@ def test_clone_session_default_title(client, mock_auth_user, test_user_id, auth_
                 "session_id": "session-orig",
                 "question_no": 1,
                 "raw_content": "Câu 1 gốc...",
-                "options": {"A": "1", "B": "2", "C": "3", "D": "4"},
+                "options": ["1", "2", "3", "4"],
+                "solution_md": "Historical e\u0301\r\n$unclosed",
+                "has_missing_answer": True,
+                "has_security_warning": True,
                 "correct_key": "A",
             }]
             mock_t.select.return_value.eq.return_value.order.return_value.execute.return_value = exec_sq
@@ -689,10 +693,24 @@ def test_clone_session_default_title(client, mock_auth_user, test_user_id, auth_
         return mock_t
 
     mock_db.table.side_effect = table_router
+    def replace_rpc(name, params):
+        assert name == "replace_source_questions"
+        assert params["p_questions"][0]["solution_md"] == "Historical e\u0301\r\n$unclosed"
+        assert params["p_questions"][0]["options"] == ["1", "2", "3", "4"]
+        assert params["p_questions"][0]["has_missing_answer"] is True
+        assert params["p_questions"][0]["has_security_warning"] is True
+        assert params["p_actor_id"] == test_user_id
+        assert params["p_expected_source_revision"] == "22222222-2222-2222-2222-222222222222"
+        rows = [{**params["p_questions"][0], "session_id": "session-cloned-uuid",
+                 "id": "33333333-3333-3333-3333-333333333333"}]
+        return MagicMock(execute=lambda: MagicMock(data={"success": True, "count": 1,
+            "source_revision": "44444444-4444-4444-4444-444444444444", "questions": rows}))
+    mock_db.rpc.side_effect = replace_rpc
 
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post("/api/sessions/session-orig/clone", headers=auth_headers)
 
@@ -750,6 +768,7 @@ def test_clone_session_custom_title(client, mock_auth_user, test_user_id, auth_h
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post(
             "/api/sessions/session-orig/clone",
@@ -800,13 +819,21 @@ def test_clone_session_whitespace_title_rejected(client, mock_auth_user, auth_he
     assert response.status_code == 422
 
 
-def test_clone_session_fails_and_cleans_up_when_question_insert_returns_empty(
+def test_clone_session_fails_and_cleans_up_when_guarded_replacement_returns_empty(
     client, mock_auth_user, test_user_id, auth_headers, monkeypatch):
-    """POST /api/sessions/{id}/clone triggers cleanup when question insert returns empty data."""
+    """POST /api/sessions/{id}/clone uses authorized cleanup when guarded replacement returns empty data."""
     monkeypatch.setattr(settings, "EXT04_REHEARSAL_ENABLED", False)
     mock_db = MagicMock()
     mock_db.rpc.return_value.execute.return_value.data = {"ready": False, "reason": "NO_CONFIRMATION"}
     deleted_session_ids = []
+    def cleanup_rpc(name, params):
+        if name == "delete_draft_session":
+            deleted_session_ids.append(params["p_session_id"])
+            return MagicMock(execute=lambda: MagicMock(data=None))
+        assert name == "replace_source_questions"
+        return MagicMock(execute=lambda: MagicMock(data={"success": True, "count": 0,
+            "source_revision": "44444444-4444-4444-4444-444444444444", "questions": []}))
+    mock_db.rpc.side_effect = cleanup_rpc
 
     def table_router(table_name):
         mock_t = MagicMock()
@@ -826,6 +853,7 @@ def test_clone_session_fails_and_cleans_up_when_question_insert_returns_empty(
             exec_ins = MagicMock()
             exec_ins.data = [{
                 "id": "session-cloned-uuid-temp",
+                "source_content_revision": "22222222-2222-2222-2222-222222222222",
                 "user_id": test_user_id,
                 "title": "Đề thi gốc (Bản sao)",
                 "subject": "Toán",
@@ -874,6 +902,7 @@ def test_clone_session_fails_and_cleans_up_when_question_insert_returns_empty(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post("/api/sessions/session-orig/clone", headers=auth_headers)
 
@@ -889,6 +918,14 @@ def test_clone_session_fails_and_cleans_up_on_db_exception(
     mock_db = MagicMock()
     mock_db.rpc.return_value.execute.return_value.data = {"ready": False, "reason": "NO_CONFIRMATION"}
     deleted_session_ids = []
+    def cleanup_rpc(name, params):
+        if name == "delete_draft_session":
+            deleted_session_ids.append(params["p_session_id"])
+            return MagicMock(execute=lambda: MagicMock(data=None))
+        assert name == "replace_source_questions"
+        return MagicMock(execute=lambda: MagicMock(data={"success": True, "count": 0,
+            "source_revision": "44444444-4444-4444-4444-444444444444", "questions": []}))
+    mock_db.rpc.side_effect = cleanup_rpc
 
     def table_router(table_name):
         mock_t = MagicMock()
@@ -937,6 +974,7 @@ def test_clone_session_fails_and_cleans_up_on_db_exception(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post("/api/sessions/session-orig/clone", headers=auth_headers)
 
@@ -1072,6 +1110,7 @@ def test_clone_session_default_title_and_subject_encoding(
     with (
         patch("app.api.dependencies.get_supabase_client", return_value=mock_auth_user),
         patch("app.api.dependencies.get_authenticated_client", return_value=mock_db),
+        patch("app.api.dependencies.get_service_role_client", return_value=mock_db),
     ):
         response = client.post("/api/sessions/session-orig/clone", json={}, headers=auth_headers)
 

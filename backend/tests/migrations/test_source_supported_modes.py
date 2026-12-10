@@ -10,7 +10,7 @@ import test_source_confirmation_revision as revision_fixtures
 from test_review_rpcs import OWNER, SID, literal
 
 
-class SupportedModeTests(revision_fixtures.SourceRevisionTests):
+class SupportedModeTests(revision_fixtures.SourceRevisionFixture):
     def state(self):
         return self.call("get_source_artifacts", SID, worker=False)
 

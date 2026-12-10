@@ -2946,10 +2946,19 @@ for (const terminal of ['reviewed', 'approved', 'exported']) {
       if (recovery === 'done') { stream.isDone = true; await h.render(); }
       else await act(async () => onStreamError({ code: 'STREAM_CLOSED' }));
       assert.equal(snapshots, 1);
-      const next = h.container.querySelector('[data-testid="stage2-btn-goto-locked-target"]');
-      assert.ok(next, 'Authoritative reviewed must leave S05 and expose final review');
-      await act(async () => next.click());
-      assert.equal(h.getLocation(), terminal === 'reviewed' ? `/session/${sid}/stage3/preview` : `/session/${sid}/export`);
+      if (terminal === 'reviewed') {
+        assert.equal(
+          h.container.querySelector('[data-testid="stage2-btn-goto-locked-target"]'),
+          null,
+          'Luồng Chỉ xáo trộn hoàn tất không dừng ở trang trung gian trước Rà soát và phê duyệt',
+        );
+        assert.equal(h.getLocation(), `/session/${sid}/stage3/preview`);
+      } else {
+        const next = h.container.querySelector('[data-testid="stage2-btn-goto-locked-target"]');
+        assert.ok(next, 'Authoritative terminal must leave S05 and expose locked destination');
+        await act(async () => next.click());
+        assert.equal(h.getLocation(), `/session/${sid}/export`);
+      }
       assert.equal(starts, 1);
       assert.equal(saves, 1);
     });

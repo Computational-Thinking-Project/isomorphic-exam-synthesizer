@@ -1,6 +1,6 @@
 import { Component } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { katexPlugins, markdownListComponents } from './mathRendererCore.js';
+import { katexPlugins, markdownListComponents, normalizeBareLatex } from './mathRendererCore.js';
 import 'katex/dist/katex.min.css';
 
 /**
@@ -71,8 +71,9 @@ export default function MathRenderer({
   inline = false,
 }) {
   const safeContent = typeof content === 'string' ? content : String(content ?? '');
+  const normalizedContent = normalizeBareLatex(safeContent);
 
-  if (!safeContent.trim()) {
+  if (!normalizedContent.trim()) {
     return null;
   }
 
@@ -98,7 +99,7 @@ export default function MathRenderer({
               : {}),
           }}
         >
-          {safeContent}
+          {normalizedContent}
         </ReactMarkdown>
       </Container>
     </MathErrorBoundary>

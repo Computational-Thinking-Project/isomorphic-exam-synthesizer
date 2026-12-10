@@ -1323,7 +1323,9 @@ def check_distractor_reasonableness(
         letter_resolved = _resolve_option_letter(correct_answer, options)
         label_match = letter_resolved is not None
         norm_ans = normalize_latex_string(correct_answer.strip())
-        content_match = any(
+        # A resolved option label already establishes membership. Comparing
+        # the label symbol itself with option contents needlessly starts CAS.
+        content_match = label_match or any(
             norm_ans == normalize_latex_string(opt.strip())
             or are_expressions_equivalent(correct_answer.strip(), opt.strip())
             for opt in options

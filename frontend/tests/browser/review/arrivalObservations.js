@@ -11,7 +11,7 @@ export function observeReviewArrival() {
     if (root !== previousRoot) { previousRoot = root; seen.clear(); }
     const time = Number(root.dataset.reviewSceneTime || 0);
     const phase = root.dataset.reviewPhase;
-    const milestone = phase === 'scene' ? [0,5000,5400,7100,8000,9000].filter(value => time >= value).at(-1) : phase;
+    const milestone = phase === 'scene' ? [0, 1200, 2200, 2600, 2700, 3400, 4100].filter(value => time >= value).at(-1) : phase;
     const key = `${phase}:${milestone}`; if (seen.has(key)) return; seen.add(key);
     const surface = element => ({ opacity: getComputedStyle(element).opacity, inert: element.inert,
       mask: getComputedStyle(element).maskImage });

@@ -7,6 +7,7 @@ export default function S04ConfirmDialog({
   summary,
   fileName,
   isShuffleOnly = false,
+  shuffleQuestions = false,
   restoreTarget,
   isSubmitting = false,
   onCancel,
@@ -77,6 +78,9 @@ export default function S04ConfirmDialog({
               {isShuffleOnly
                 ? 'Tiếp theo, hệ thống tạo bản sao theo số mã đã chọn để kiểm tra trước khi xuất.'
                 : 'Tiếp theo, theo dõi tiến trình và duyệt các câu biến thể.'}
+            </li>
+            <li>
+              Thứ tự câu hỏi: {shuffleQuestions ? 'Xáo trộn giữa các mã đề' : 'Giữ nguyên thứ tự đề gốc'}.
             </li>
             <li>Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại.</li>
           </ul>

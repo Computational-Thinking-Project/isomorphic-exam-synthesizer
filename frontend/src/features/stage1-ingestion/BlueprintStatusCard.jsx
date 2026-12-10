@@ -1,4 +1,5 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Loader2, RefreshCw } from 'lucide-react';
+import S03BlueprintCanvas from './S03BlueprintCanvas.jsx';
 
 const STATUS_META = {
   pending: {
@@ -59,20 +60,31 @@ function StatusIcon({ status }) {
  */
 export default function BlueprintStatusCard({
   status,
+  failureCode,
   ready,
   retryAccepted,
+  retryOutcomeUnresolved,
+  retrySending,
   retryOutcomeUnknown,
   progress,
+  questionCount,
   busy,
   onRetry,
   onProceed,
 }) {
-  const retryInProgress = Boolean(retryAccepted || retryOutcomeUnknown);
-  const meta = STATUS_META[status] ?? UNKNOWN_META;
+  const retryInProgress = Boolean(retryAccepted || retryOutcomeUnknown || retrySending);
+  const displayStatus = retryInProgress || retryOutcomeUnresolved ? 'pending' : status;
+  const meta = retryOutcomeUnresolved ? UNKNOWN_META : STATUS_META[displayStatus] ?? UNKNOWN_META;
   const guidanceText =
-    status === 'failed' && retryInProgress
+    retryOutcomeUnresolved
+      ? 'Chưa xác định được kết quả tạo lại. Bạn có thể thử lại; tiến độ vẫn tự cập nhật.'
+      : retrySending
+        ? 'Đang gửi yêu cầu tạo lại cấu trúc đề.'
+        : retryInProgress
       ? 'Đã gửi yêu cầu tạo lại. Hệ thống đang chờ tiến trình mới khởi chạy.'
-      : meta.guidance;
+      : status === 'failed' && failureCode === 'API_SERVICE_UNAVAILABLE'
+        ? 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau'
+        : meta.guidance;
   const measuredProgress =
     Number.isInteger(progress?.completed) &&
     Number.isInteger(progress?.total) &&
@@ -92,7 +104,7 @@ export default function BlueprintStatusCard({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <div className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${meta.iconBoxClass}`}>
-            <StatusIcon status={status} />
+            <StatusIcon status={displayStatus} />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -102,7 +114,7 @@ export default function BlueprintStatusCard({
               </span>
             </div>
             <p className="mt-0.5 text-base font-bold text-[#1d1813]" data-testid="canonical-status-text">
-              {status ? meta.heading : ''}
+              {displayStatus ? meta.heading : ''}
             </p>
             {guidanceText && (
               <p className="mt-1 text-xs leading-relaxed text-[#48443b]">
@@ -113,7 +125,9 @@ export default function BlueprintStatusCard({
               <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#304c9d]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 <span>
-                  {retryOutcomeUnknown
+                  {retrySending
+                    ? 'Đang gửi yêu cầu tạo lại…'
+                    : retryOutcomeUnknown
                     ? 'Đang kiểm tra kết quả yêu cầu tạo lại. Tiến độ sẽ tự cập nhật.'
                     : 'Đã tiếp nhận yêu cầu tạo lại. Tiến độ sẽ tự cập nhật.'}
                 </span>
@@ -123,7 +137,7 @@ export default function BlueprintStatusCard({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {(status === 'failed' || (status === 'pending' && !ready)) && !retryInProgress && (
+          {(retryOutcomeUnresolved || status === 'failed' || (status === 'pending' && !ready)) && !retryInProgress && (
             <button
               type="button"
               className={
@@ -140,29 +154,37 @@ export default function BlueprintStatusCard({
           )}
           <button
             type="button"
-            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+            className="source-cta-cobalt inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             disabled={busy || !ready}
             onClick={onProceed}
           >
             <span>Tiếp tục cấu hình</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRight className="source-cta-arrow h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <div className="mt-4 space-y-1.5">
+      <div className="mt-4 space-y-2">
         <progress
           aria-label="Tiến độ chuẩn bị cấu trúc đề"
           max="100"
-          value={status === 'failed' && !retryInProgress ? (progressPercent ?? 0) : progressPercent}
-          className="h-2 w-full overflow-hidden rounded-full accent-[#304c9d] [&::-webkit-progress-bar]:bg-[#fbf7ee] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
+          value={status === 'failed' && !retryInProgress && !retryOutcomeUnresolved ? (progressPercent ?? 0) : progressPercent}
+          className="sr-only"
+        />
+        <S03BlueprintCanvas
+          status={displayStatus}
+          ready={ready}
+          retryInProgress={retryInProgress}
+          progress={progress}
+          questionCount={questionCount}
+          progressPercent={progressPercent}
         />
         {ready ? (
           <p role="status" className="sr-only">Chuẩn bị cấu trúc đề hoàn tất.</p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6f685b]">
             <p role="status">
-              {status === 'failed' && !retryInProgress
+              {status === 'failed' && !retryInProgress && !retryOutcomeUnresolved
                 ? 'Chuẩn bị chưa thành công. Hãy thử lại.'
                 : measuredProgress
                   ? `${Math.min(progress.completed, progress.total)}/${progress.total} câu đã chuẩn bị`

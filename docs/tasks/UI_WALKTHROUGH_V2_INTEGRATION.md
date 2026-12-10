@@ -1,5 +1,37 @@
 # UI Walkthrough v2 — M2 tích hợp vào frontend sản phẩm
 
+## Stage3 (S06): chuyển 2 thẻ phẳng (CSS 3D) & dọn video S05/S06 — 07/12/2026
+
+Baseline `feat/frontend-vector-migration-v2@44a473a`. Đã triển khai 2 commit code/cleanup local:
+C1 `0755e9f` (`refactor(stage3): flatten S06 paper-mirror cards and migrate arrival to CSS 3D`) và
+C2 `e4d3cff` (`chore(stage3): remove obsolete S05 and S05-S06 transition videos and playback layer`).
+Không sửa backend/API, nghiệp vụ duyệt, Skeleton Loader Giai đoạn 2 hoặc dependency; chưa push/tạo PR.
+
+- **2 thẻ phẳng S06 ([stage3Review.css](../../frontend/src/features/stage3-review/stage3Review.css)):** bỏ
+  `transform: rotateY(±8deg)` và `rotateY(±4deg)` (`@media (max-width: 1120px)`); hai thẻ nghỉ ở trạng
+  thái phẳng hoàn toàn (`transform: none`), giữ `perspective: 1400px` trên `.stage3-comparison` cho
+  duy nhất pha xoay 3D lúc arrival.
+- **Motion xoay vào S05 → S06 CSS 3D (`4,4s`, bỏ 2s đứng im):** dùng trực tiếp 2 thẻ DOM/CSS
+  (`strategy: 'css-cards'`, bỏ toàn bộ nhánh `<video>` / `lease` / `ReviewArrivalLayer`):
+  - `0 → 2200ms`: thẻ trái (`+108deg → 0deg`) và thẻ gương phải (`-102deg → 0deg`) xoay mượt theo
+    `smoothstep` từ hai biên về phẳng `0deg` rồi xóa sạch inline `transform`; kèm mặt sau kraft/bạc
+    (`--review-back-opacity`, `--review-mirror-back-opacity`) và vệt sáng gương (`--review-glint-x`).
+  - `2200 → 2560ms`: fade nội dung thẻ trái; `2700 → 4100ms`: mask tích lũy + sweep mặt gương phải;
+    `4400ms`: hoàn tất scene (`phase: 'complete'`). Click/phím hoặc resize thật vẫn settle tức thì về
+    hai thẻ phẳng; tab ẩn (`document.hidden`) tạm dừng clock.
+- **Dọn dẹp asset & code thừa (C2):** xóa `25` file (~`9,69 MB`), gồm `10` file video/poster trong
+  `frontend/src/assets/exam-mirror/s05-s06-transition/` (`7,28 MB`), `9` module/test video-layer trong
+  `stage3-review/arrival/`, cùng `6` file video mồ côi của S05 (`s05Assets{,.test}.js` và `assets/exam-mirror/s05/`
+  — `2,41 MB`). `dist/assets/` sau build không còn `.mp4` của S05 hay S05→S06.
+- **Kiểm tra:** targeted C1 (**175/175 PASS**) và ESLint scoped PASS; sau C2: `eslint . --max-warnings 0`
+  PASS, `vite build` PASS (`26,86s`), full serial `npm.cmd run test -- --test-concurrency=1` đạt **1120/1121 PASS**
+  (1 fail sẵn có không liên quan tại `StatisticsPage.test.js:80` kiểm link `/dashboard` vs `/`).
+- **Native browser fixture (`127.0.0.1:3020`):** xem cả chế độ tĩnh (`1366×650`, `1440×915`, `1920×1080`)
+  và `?arrival=1` (`1440×915`): `0` console error, `0` request thất bại/MP4, hai thẻ nghỉ phẳng tuyệt
+  đối (`transform: none`, kích thước bằng nhau `621,90×534px` ở `1440×915`), xoay CSS 3D mượt về `0deg`,
+  click giữa pha xoay settle ngay về `complete` và chuyển tab `#ALG-B` bình thường (xem
+  [checklist review](../../frontend/tests/browser/review/README.md#s06-2-thẻ-phẳng--css-3d-arrival--07122026)).
+
 ## Cập nhật sau cutover Exam Mirror (PR #144 — 05/12/2026)
 
 Các mục checkpoint ngày 04/12/2026 bên dưới ghi nhận lịch sử tích hợp ban đầu. Kể từ PR #144 (tham chiếu [DEC-PR144-CUTOVER-01](../change_log.md#dec-pr144-cutover-01) và [exam-mirror-ia-cutover.md](../decisions/exam-mirror-ia-cutover.md)):

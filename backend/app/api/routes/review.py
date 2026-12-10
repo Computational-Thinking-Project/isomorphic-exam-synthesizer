@@ -11,6 +11,7 @@ import logging
 from typing import Annotated, Any, Callable, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, Request, Response, status
+from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.api.dependencies import assert_ownership, get_current_user, get_service_db, get_user_db
@@ -71,8 +72,8 @@ async def accept_question_endpoint(
     resource_ids(session_id, version_question_id)
     if idempotency_key is not None:
         action_key(idempotency_key)
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
-    assert_ownership("version_questions", version_question_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "version_questions", version_question_id, current_user.id, db=db)
 
     service = ReviewService(db)
     return await service.accept_question(
@@ -107,8 +108,8 @@ async def reject_question_endpoint(
     resource_ids(session_id, version_question_id)
     if idempotency_key is not None:
         action_key(idempotency_key)
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
-    assert_ownership("version_questions", version_question_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "version_questions", version_question_id, current_user.id, db=db)
 
     service = ReviewService(db=db, service_db=service_db, ai_generator=ai_generator)
     return await service.reject_question(
@@ -137,8 +138,8 @@ async def revert_question_endpoint(
     resource_ids(session_id, version_question_id)
     if idempotency_key is not None:
         action_key(idempotency_key)
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
-    assert_ownership("version_questions", version_question_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "version_questions", version_question_id, current_user.id, db=db)
 
     service = ReviewService(db)
     return await service.revert_question(
@@ -159,7 +160,7 @@ async def get_review_progress_endpoint(
 ) -> ReviewProgressResponse:
     """Query current review progress metrics for the session."""
     resource_ids(session_id)
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
 
     service = ReviewService(db=db)
     return await service.get_progress(session_id, current_user.id)
@@ -198,5 +199,5 @@ async def recover_review_endpoint(
     service_db: Client = Depends(get_service_db),
 ) -> ReviewRecoveryResponse:
     resource_ids(session_id)
-    assert_ownership("exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
     return await ReviewService(db=db, service_db=service_db).recover(session_id)
