@@ -1,14 +1,58 @@
 // Presentation only: snapshot identity, mutations and readiness remain with the controller.
+const IGNORABLE_FAILED_CHECKS = new Set([
+  'solution_reasoning:unknown',
+  'blueprint_equivalence:unknown',
+  'parameter_coverage:unknown',
+  'validation_confidence:unknown',
+  'answer_verified:unsupported',
+  'answer_verified:timeout',
+]);
+
+function hasOnlyIgnorableCheckFailures(variant) {
+  const checks = variant?.validation_report?.checks;
+  if (!Array.isArray(checks) || checks.length === 0) return false;
+  let sawIgnorableFailure = false;
+  for (const check of checks) {
+    if (
+      !check ||
+      typeof check !== 'object' ||
+      typeof check.passed !== 'boolean' ||
+      typeof check.check_name !== 'string' ||
+      !check.check_name.trim()
+    ) {
+      return false;
+    }
+    if (check.passed === true) continue;
+    if (typeof check.status !== 'string') {
+      return false;
+    }
+    if (!IGNORABLE_FAILED_CHECKS.has(`${check.check_name}:${check.status}`)) {
+      return false;
+    }
+    sawIgnorableFailure = true;
+  }
+  return sawIgnorableFailure;
+}
+
 export function getVariantWarningFlags(variant) {
   const isFallback = Boolean(
     variant?.is_fallback || variant?.source_fallback || variant?.warning_flag === 'fallback' ||
     variant?.origin === 'confirmed_source_fallback' ||
     (variant?.attempts >= 4 && variant?.is_fallback !== false)
   ) && variant?.origin !== 'original_clone';
-  const hasWarning = Boolean(
-    variant?.has_warning || variant?.warning_flag || variant?.status === 'warning' ||
+  const hasReportWarning = [
+    variant?.validation_report?.warning,
+    variant?.validation_report?.message,
+  ].some(value => typeof value === 'string' && value.trim().length > 0);
+  const hasExplicitWarningSignal = Boolean(
+    variant?.warning_flag || variant?.status === 'warning' ||
     variant?.status === 'needs_review' || variant?.warning_message ||
-    variant?.validation_report?.is_valid === false
+    variant?.validation_report?.is_valid === false ||
+    hasReportWarning
+  );
+  const suppressAggregateWarning = !isFallback && hasOnlyIgnorableCheckFailures(variant);
+  const hasWarning = Boolean(
+    hasExplicitWarningSignal || (variant?.has_warning && !suppressAggregateWarning)
   );
   return { isFallback, hasWarning };
 }
