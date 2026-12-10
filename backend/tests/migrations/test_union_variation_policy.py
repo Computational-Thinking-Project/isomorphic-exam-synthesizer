@@ -60,7 +60,7 @@ async def test_union_freeze_persist_review_regenerate_and_retry(db, mode):
             "SELECT review_reserve_regeneration($1,$2,$3,'[]'::jsonb)",
             db.sid, candidate["candidate_id"], str(uuid4()),
         ))
-        assert receipt["variation_dimensions"] == ["values", "context", "wording"]
+        assert receipt["variation_dimensions"] == ["wording"]
     else:
         await interrupt(db)
         retried = await rpc(db.owner, "claim_generation_job", db.sid, True)

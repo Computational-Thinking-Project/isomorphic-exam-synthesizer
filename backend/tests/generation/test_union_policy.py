@@ -127,3 +127,188 @@ async def test_adapter_union_batch_and_resume_keep_profile(ai_case, handoff):
     result = await execute(case, inputs=resumed, plan=replace(case.plan, saved=frozenset(case.plan.targets)))
     assert result.status == "generated"
     assert case.store.count == 1
+
+
+@pytest.mark.asyncio
+async def test_mixed_wording_and_option_order_only_persists_ai_and_clone_without_clone_quota(ai_case, handoff):
+    from uuid import UUID, uuid4
+
+    from app.services.blueprint.adapters import prepare_sources, source_to_item
+    from app.services.blueprint.service import source_fingerprint
+    from app.services.generation.events import GenerationEventBroker
+    from app.services.generation.job_contracts import GenerationPlan, QuestionTarget
+    from app.services.generation.jobs import GenerationJobRunner
+    from app.services.observability.runtime_registry import RuntimeRegistry
+
+    case = ai_case
+    case.service.validator = handoff.validator
+    ai_source = case.inputs.sources[0]
+    ai_bp = deepcopy(case.inputs.blueprints[ai_source.id])
+    ai_bp["requirement"]["variation_policy"]["allowed_transformations"] = [
+        {**ai_bp["requirement"]["variation_policy"]["allowed_transformations"][0], "dimension": "wording"}
+    ]
+    clone_source = ai_source.model_copy(update={"id": str(uuid4()), "order_index": 2})
+    clone_bp = json.loads(
+        json.dumps(ai_bp).replace(
+            source_to_item(ai_source)["source"]["question_id"],
+            source_to_item(clone_source)["source"]["question_id"],
+        )
+    )
+    clone_bp["requirement"]["variation_policy"]["allowed_transformations"] = [
+        {**clone_bp["requirement"]["variation_policy"]["allowed_transformations"][0], "dimension": "option_order"}
+    ]
+    ai_policy = question_policy(ai_bp, "1.3")
+    clone_policy = question_policy(clone_bp, "1.3")
+    assert ai_policy == {"canonical_dimensions": ["wording"], "result_kind": "AI_RESULT"}
+    assert clone_policy == {"canonical_dimensions": [], "result_kind": "ORIGINAL_CLONE"}
+
+    sources = (ai_source, clone_source)
+    blueprints = {ai_source.id: ai_bp, clone_source.id: clone_bp}
+    targets = (QuestionTarget(UUID(ai_source.id), 1, 1), QuestionTarget(UUID(clone_source.id), 2, 1))
+    plan = GenerationPlan(uuid4(), uuid4(), targets, frozenset(), 0, None)
+    inputs = case.inputs.model_copy(update={
+        "sources": sources,
+        "blueprints": blueprints,
+        "confirmed_source_hash": source_fingerprint(prepare_sources(list(sources))),
+        "mapping_version": "1.3",
+        "variation_modes": ("wording",),
+        "source_variation_modes": {ai_source.id: ("wording",), clone_source.id: ()},
+        "clone_source_ids": frozenset({clone_source.id}),
+    })
+
+    class _PolicyJobStore:
+        def __init__(self, plan_obj, inputs_obj, *, forbid_ai_save=False):
+            self._plan = replace(plan_obj, inputs=inputs_obj)
+            self._forbid_ai_save = forbid_ai_save
+            self.saved_ai = []
+            self.saved_clones = []
+            self.quota_reserves = 0
+
+        async def fail_stale(self, _session_id, *, cutoff):
+            return None
+
+        async def claim(self, _session_id, *, retry=False):
+            return self._plan
+
+        async def reserve_gemini_call(self, _plan):
+            self.quota_reserves += 1
+            return self.quota_reserves
+
+        async def save_result(self, _plan, prepared):
+            if self._forbid_ai_save:
+                pytest.fail("All-clone ai_generation job must not persist AI results")
+            if prepared.draft is not None:
+                self.saved_ai.append(prepared.target)
+
+        async def save_clone(self, _plan, target):
+            self.saved_clones.append(target)
+
+        async def finish(self, _plan, _status, *, error_code=None):
+            return None
+
+        async def emit_event(self, *_args, **_kwargs):
+            return None
+
+    registry = RuntimeRegistry()
+    registry.start()
+    runner = GenerationJobRunner(None, GenerationEventBroker(), registry, batch=case.adapter)
+    store = _PolicyJobStore(plan, inputs)
+    claimed = await runner.claim(store, plan.session_id)
+    outcome = await runner.run(claimed, store)
+    assert outcome.status == "generated"
+    assert outcome.completed == 2
+    assert store.saved_ai == [targets[0]]
+    assert store.saved_clones == [targets[1]]
+    assert store.quota_reserves == 1
+    assert len(case.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_all_option_order_only_in_ai_generation_keeps_mode_and_skips_ai(ai_case):
+    from uuid import UUID, uuid4
+
+    from app.services.blueprint.adapters import prepare_sources
+    from app.services.blueprint.service import source_fingerprint
+    from app.services.generation.events import GenerationEventBroker
+    from app.services.generation.job_contracts import GenerationPlan, QuestionTarget
+    from app.services.generation.jobs import GenerationJobRunner
+    from app.services.generation.mode_mapper import frozen_generation_mode
+    from app.services.observability.runtime_registry import RuntimeRegistry
+
+    case = ai_case
+    source = case.inputs.sources[0]
+    blueprint = deepcopy(case.inputs.blueprints[source.id])
+    blueprint["requirement"]["variation_policy"]["allowed_transformations"] = [
+        {**blueprint["requirement"]["variation_policy"]["allowed_transformations"][0], "dimension": "option_order"}
+    ]
+    assert mode_question_policy("ai_generation", blueprint, "1.3") == {
+        "canonical_dimensions": [],
+        "result_kind": "ORIGINAL_CLONE",
+    }
+    assert frozen_generation_mode(
+        {"generation_mode": "ai_generation", "mapping_version": "1.3"},
+        {"generation_mode": "ai_generation", "mapping_version": "1.3"},
+    ) == "ai_generation"
+
+    targets = (QuestionTarget(UUID(source.id), 1, 1), QuestionTarget(UUID(source.id), 1, 2))
+    plan = GenerationPlan(uuid4(), uuid4(), targets, frozenset(), 0, None)
+    inputs = case.inputs.model_copy(update={
+        "blueprints": {source.id: blueprint},
+        "confirmed_source_hash": source_fingerprint(prepare_sources([source])),
+        "mapping_version": "1.3",
+        "variation_modes": (),
+        "source_variation_modes": {source.id: ()},
+        "clone_source_ids": frozenset({source.id}),
+    })
+
+    class _AllCloneJobStore:
+        def __init__(self, plan_obj, inputs_obj):
+            self._plan = replace(plan_obj, inputs=inputs_obj)
+            self.saved_clones = []
+            self.quota_reserves = 0
+
+        async def fail_stale(self, _session_id, *, cutoff):
+            return None
+
+        async def claim(self, _session_id, *, retry=False):
+            return self._plan
+
+        async def reserve_gemini_call(self, _plan):
+            self.quota_reserves += 1
+            return self.quota_reserves
+
+        async def save_result(self, _plan, _prepared):
+            pytest.fail("All-clone ai_generation job must not persist AI results")
+
+        async def save_clone(self, _plan, target):
+            self.saved_clones.append(target)
+
+        async def finish(self, _plan, _status, *, error_code=None):
+            return None
+
+        async def emit_event(self, *_args, **_kwargs):
+            return None
+
+    registry = RuntimeRegistry()
+    registry.start()
+    orig_run = case.adapter.run
+    exc_box = []
+
+    async def spy_run(*args, **kwargs):
+        try:
+            return await orig_run(*args, **kwargs)
+        except Exception as exc:
+            import traceback
+            exc_box.append(traceback.format_exc())
+            raise
+
+    case.adapter.run = spy_run
+    runner = GenerationJobRunner(None, GenerationEventBroker(), registry, batch=case.adapter)
+    store = _AllCloneJobStore(plan, inputs)
+    claimed = await runner.claim(store, plan.session_id)
+    outcome = await runner.run(claimed, store)
+    assert outcome.status == "generated", (outcome, exc_box)
+    assert outcome.completed == 2
+    assert store.saved_clones == list(targets)
+    assert store.quota_reserves == 0
+    assert len(case.calls) == 0

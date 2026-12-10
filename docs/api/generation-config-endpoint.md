@@ -1,22 +1,28 @@
 # Generation configuration and persistence — TASK-207a/b
 
-## Union policy — mapping 1.3 (local implementation, pending deployment)
+## Blueprint-driven policy — mapping 1.3 (local implementation, pending deployment)
 
-New confirmed jobs use `B union {values, context}`, where B is the set of
+New confirmed jobs use `D = B \ {option_order}`, where `B` is the set of
 `allowed_transformations[].dimension` in the confirmed canonical Blueprint.
-Canonical order: `values`, `context`, `wording`, `names`, `representation`,
-`option_order`. Thus a wording-only Blueprint schedules AI with
-`["values", "context", "wording"]`, not Original Clone. Public aliases remain
-receipt summaries for values/context; they do not enumerate the full canonical set.
+Canonical order for AI content transformation: `values`, `context`, `wording`,
+`names`, `representation`. `option_order` is excluded from AI dimensions and
+handled by the existing `shuffle_options` mechanism. Thus a `wording`-only
+Blueprint schedules `AI_RESULT` with `["wording"]`, and an `option_order`-only
+Blueprint schedules `ORIGINAL_CLONE` with `[]` (no AI call or Gemini quota
+reservation). Public aliases remain receipt summaries for `values`/`context`;
+they do not enumerate the full canonical set.
 
-The union grants permission to **consider** these dimensions, not an obligation
-to change every dimension in every candidate. All invariants, forbidden changes,
-constraints, parameter domains, preconditions and limits remain binding. The
-stored Blueprint is never rewritten. No new semantic-proof guarantee is added:
-free-text constraints still depend on model compliance, existing validators and
-human review. If no valid candidate survives validation, the existing bounded
-retry/failure or explicitly labelled confirmed-source fallback applies; do not
-silently relabel an AI slot as Original Clone.
+Mapping 1.3 grants permission to **consider** only the Blueprint-allowed content
+dimensions (`D`), not an obligation to change every allowed dimension in every
+candidate. AI must not expand permissions outside the Blueprint, and must
+produce content differences on at least one valid dimension rather than only
+shuffling options. All invariants, forbidden changes, constraints, parameter
+domains, preconditions and limits remain binding. The stored Blueprint is never
+rewritten. No new semantic-proof guarantee is added: free-text constraints still
+depend on model compliance, existing validators and human review. If no valid
+candidate survives validation, the existing bounded retry/failure or explicitly
+labelled confirmed-source fallback applies; do not silently relabel an AI slot as
+Original Clone.
 
 `shuffle_only` remains Original Clone with zero provider reservations. Invalid,
 empty or unconfirmed Blueprint evidence is still rejected. Mapping 1.0–1.2 jobs
