@@ -2,14 +2,41 @@
 Unit tests for Syntax & Option Integrity Checker (VAL-01 / TASK-107a).
 """
 
+import pytest
+
 from app.models.schemas import GeneratedVariant, SourceQuestion
 from app.services.validator.syntax_checker import (
     check_four_options,
+    check_generated_math_delimiters,
     check_latex_delimiters,
     check_question_not_empty,
     check_syntax,
     validate_syntax_variant,
 )
+
+
+@pytest.mark.parametrize("formula", [r"\frac{1}{2}", r"\sqrt{4}"])
+def test_generated_math_commands_require_delimiters(formula):
+    result = check_generated_math_delimiters(r"Already wrapped $\frac{2}{3}$, then " + formula, "option_D")
+    assert result.status == "failed"
+    assert "option_D" in result.detail
+
+
+@pytest.mark.parametrize("text", [
+    r"$\frac{1}{2}$",
+    r"$$\sqrt{4}$$",
+    r"\(\frac{1}{2}\)",
+    r"\[\sqrt{4}\]",
+    r"Plain text: 2 và 5, or \$5.",
+    r"Document the command `\frac` or its escaped name \\sqrt.",
+    "```tex\n\\frac{1}{2}\n```",
+])
+def test_generated_math_delimiters_preserve_legitimate_text(text):
+    assert check_generated_math_delimiters(text).passed
+
+
+def test_escaped_dollar_does_not_hide_bare_math():
+    assert not check_generated_math_delimiters(r"\$5 costs \frac{1}{2} of the total").passed
 
 
 class TestQuestionNotEmpty:

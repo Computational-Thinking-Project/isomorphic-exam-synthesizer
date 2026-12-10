@@ -10,7 +10,7 @@ from app.services.blueprint.adapters import normalized_text
 from .base import CheckResult
 from .base import ValidationReport as AggregateReport
 from .process_runner import ProcessResult, run_with_timeout
-from .syntax_checker import check_latex_delimiters
+from .syntax_checker import check_generated_math_delimiters, check_latex_delimiters
 from .worker import _validate_four_tiers
 
 
@@ -20,7 +20,10 @@ def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
     answer_matches = normalized_text(solution.final_answer) == normalized_text(
         candidate.options["ABCD".index(candidate.correct_key)]
     )
-    latex = check_latex_delimiters(render_solution(solution), "solution")
+    solution_md = render_solution(solution)
+    latex = check_latex_delimiters(solution_md, "solution")
+    if latex.passed:
+        latex = check_generated_math_delimiters(solution_md, "solution")
     latex.check_name = "solution_latex"
     return [
         CheckResult(
@@ -98,6 +101,16 @@ class CandidateValidator:
                 cas_timeout = min(self.timeout, remaining)
                 process_timeout = min(self.timeout + self._OVERALL_OVERHEAD_SECONDS, remaining)
                 solution_checks = validate_solution(candidate)
+                fields = [
+                    ("question_text", candidate.question_text),
+                    *[(f"option_{key}", value) for key, value in zip("ABCD", candidate.options, strict=True)],
+                ]
+                format_failures = [
+                    check for field, value in fields
+                    if not (check := check_generated_math_delimiters(value, field)).passed
+                ]
+                if format_failures:
+                    return ValidationReport(checks=[*format_failures, *solution_checks])
                 cancel_signal = threading.Event()
                 worker = asyncio.create_task(
                     asyncio.to_thread(
