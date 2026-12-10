@@ -545,8 +545,18 @@ async def assert_shuffle_and_export(db):
         return asyncio.run_coroutine_threadsafe(db.owner.fetchval(query), loop).result(timeout=10)
 
     client = SqlReadClient(SimpleNamespace(value=value), actor=OWNER)
+
+    def provenance_value(script):
+        query = script[script.index("SELECT"):]
+        return asyncio.run_coroutine_threadsafe(db.worker.fetchval(query), loop).result(timeout=10)
+
+    provenance_client = SqlReadClient(
+        SimpleNamespace(value=provenance_value), actor=OWNER, role="service_role"
+    )
     exported = await asyncio.to_thread(
-        lambda: asyncio.run(load_approved_export_snapshot(client, db.sid, OWNER))
+        lambda: asyncio.run(
+            load_approved_export_snapshot(client, db.sid, OWNER, provenance_db=provenance_client)
+        )
     )
     assert exported.status == "approved"
     assert len(exported.versions) == 2
