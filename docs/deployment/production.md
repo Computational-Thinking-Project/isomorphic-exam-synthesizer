@@ -193,3 +193,7 @@ Required owner credential maintenance before version deployment:
 5. Verify the historical credential is rejected and replacement read-only checks pass; record statuses without values. If the user cannot perform the cutover, stop for credential-maintenance authorization. Do not set release readiness or deploy a new version while this gate is open.
 
 No credential rotation, Azure secret update/revision restart or production version deployment was executed by these checks.
+
+## Owner release authorization — 2026-12-10
+
+Owner explicitly accepted the still-active historical service-role credential exposure as a known security risk for this course project and deferred rotation. This is **risk acceptance, not remediation**. Keep credentials/JWT configuration unchanged; the previous credential NO-GO is superseded for this release by this owner decision. Owner also accepted the reconstructed frontend recovery build limitations and approved the first production version deployment. First release run: 48572091521, source `88db3bc7c7a045922275e9ab78beac46ed28cacf`. AUTO_DEPLOY_ENABLED remains false until smoke checks pass. No migration is authorized or included.

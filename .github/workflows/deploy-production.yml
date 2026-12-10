@@ -181,11 +181,12 @@ jobs:
         run: |
           test -n "$DIGEST"
           printf '%s@%s\n' "$IMAGE" "$DIGEST" > release-evidence/backend-image.txt
-          az containerapp update -g "$RG" -n "$APP" --container-name "$APP" --image "$IMAGE@$DIGEST" --revision-suffix "sha-${GITHUB_SHA:0:12}" --output none
+          az containerapp update -g "$RG" -n "$APP" --container-name "$APP" --image "$IMAGE@$DIGEST" --no-wait --output none
           ready=false
           for attempt in $(seq 1 60); do
-            state=$(az containerapp revision show -g "$RG" -n "$APP" --revision "$APP--sha-${GITHUB_SHA:0:12}" --query properties.healthState -o tsv)
-            if [ "$state" = Healthy ]; then ready=true; break; fi
+            # Read actual revisions: do not assume the platform honored a suffix.
+            count=$(az containerapp revision list -g "$RG" -n "$APP" --query "length([?properties.active && properties.healthState=='Healthy' && properties.template.containers[0].image=='$IMAGE@$DIGEST'])" -o tsv)
+            if [ "$count" -ge 1 ]; then ready=true; break; fi
             sleep 10
           done
           test "$ready" = true
