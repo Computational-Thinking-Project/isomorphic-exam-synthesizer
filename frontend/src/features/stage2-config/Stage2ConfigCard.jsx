@@ -10,7 +10,7 @@ import './s04FolioDesk.css';
 /**
  * Stage2ConfigCard: Màn S04 cấu hình số mã đề Đại số theo chuẩn Paper Atelier.
  * Tích hợp EXT-02: chọn "Sinh đề tương tự" (ai_generation) hoặc "Chỉ xáo trộn" (shuffle_only),
- * gửi generation_mode và cảnh báo khi chỉ xáo trộn với N > 1 khi hai cờ xáo trộn đều tắt.
+ * gửi generation_mode và luôn xáo trộn thứ tự câu hỏi khi chọn Chỉ xáo trộn.
  */
 export default function Stage2ConfigCard({
   session,
@@ -21,7 +21,6 @@ export default function Stage2ConfigCard({
   handoffStamping = false,
   onStampComplete = null,
   error = null,
-  onBack = null,
   onReturnToStage1 = null,
   configArrival = false,
   onOpenConfirmModal = null,
@@ -51,12 +50,7 @@ export default function Stage2ConfigCard({
     Boolean(initialConfig?.ordering_preferences?.shuffle_questions ?? false)
   );
   const isShuffleOnly = generationMode === 'shuffle_only';
-  // Both flags off in shuffle-only mode: every code would be an identical copy.
-  const identicalVersionsWarning =
-    isShuffleOnly &&
-    numVersions > 1 &&
-    !shuffleQuestions &&
-    !hadShuffleOptions;
+  const effectiveShuffleQuestions = isShuffleOnly || shuffleQuestions;
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -107,7 +101,7 @@ export default function Stage2ConfigCard({
           active_variation_modes: [],
           generation_mode: generationMode,
           ordering_preferences: {
-            shuffle_questions: shuffleQuestions,
+            shuffle_questions: effectiveShuffleQuestions,
             shuffle_options: Boolean(
               initialConfig?.ordering_preferences?.shuffle_options ?? false
             ),
@@ -119,7 +113,7 @@ export default function Stage2ConfigCard({
         );
       }
     },
-    [onSubmit, summary.n, initialConfig, generationMode, shuffleQuestions]
+    [onSubmit, summary.n, initialConfig, generationMode, effectiveShuffleQuestions]
   );
 
   return (
@@ -232,7 +226,7 @@ export default function Stage2ConfigCard({
               </div>
               <p id="generation-mode-hint" className="s04-mode-hint">
                 {isShuffleOnly
-                  ? 'Mỗi mã đề giữ nguyên câu hỏi gốc; thứ tự theo tùy chọn xáo trộn bên dưới. Không dùng AI.'
+                  ? 'Mỗi mã đề giữ nguyên câu hỏi gốc và tự động xáo trộn thứ tự câu hỏi. Không dùng AI.'
                   : 'AI tạo câu hỏi tương tự cho từng mã đề; bạn duyệt từng câu ở bước sau.'}
               </p>
             </fieldset>
@@ -289,7 +283,7 @@ export default function Stage2ConfigCard({
               )}
             </fieldset>
 
-            <fieldset className="s04-ordering-fieldset" disabled={!isBlueprintReady || locked}>
+            {!isShuffleOnly && <fieldset className="s04-ordering-fieldset" disabled={!isBlueprintReady || locked}>
               <legend>Thứ tự câu hỏi</legend>
               <label className="s04-ordering-option" htmlFor="s04-shuffle-questions">
                 <input
@@ -310,15 +304,7 @@ export default function Stage2ConfigCard({
                   </small>
                 </span>
               </label>
-            </fieldset>
-
-            {identicalVersionsWarning && (
-              <div className="s04-notice is-readonly" role="note" data-identical-versions-warning>
-                <span>
-                  <strong>Các mã đề sẽ giống nhau:</strong> xáo trộn câu hỏi và xáo trộn đáp án đang tắt, nên {summary.n} mã đề có cùng thứ tự câu và phương án. Hãy bật tùy chọn xáo trộn thứ tự câu hỏi ở trên nếu muốn mỗi mã đề có thứ tự khác nhau.
-                </span>
-              </div>
-            )}
+            </fieldset>}
 
             {hadShuffleOptions && (
               <div className="s04-notice is-readonly" role="status">
@@ -341,15 +327,7 @@ export default function Stage2ConfigCard({
               </p>
             </div>
 
-            <div className="s04-footer">
-              <button
-                type="button"
-                className="s04-back"
-                disabled={locked || !onBack}
-                onClick={onBack || undefined}
-              >
-                Quay về Tổng quan
-              </button>
+            <div className="s04-footer" style={{ justifyContent: 'flex-end' }}>
               <button
                 ref={triggerRef}
                 type="submit"
@@ -380,7 +358,7 @@ export default function Stage2ConfigCard({
           summary={summary}
           fileName={fileName}
           isShuffleOnly={isShuffleOnly}
-          shuffleQuestions={shuffleQuestions}
+          shuffleQuestions={effectiveShuffleQuestions}
           restoreTarget={triggerRef.current ? triggerRef : headingRef}
           isSubmitting={isSubmitting}
           onCancel={handleCloseConfirm}

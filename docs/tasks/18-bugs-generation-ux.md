@@ -43,3 +43,10 @@ After each group run related tests and diff check, fix regressions and commit. F
 - Frontend related suites: 189 passed; additional superseded-read regression: 1 passed. Target production ESLint and diff check passed.
 - PostgreSQL 15 disposable container, synthetic fixture: lazy-generation window suite 8 passed (20 sources, 1/4 versions, focus revision, lease fencing, HTTP early review, first-source retry and validator timeout). AI transport mocked; real SQL and dispatch assertions. Initial fixture setup lacked Supabase roles; created roles only in test container, rerun passed. Live Gemini not tested.
 - Groups 3–5 and browser import-to-export remain pending.
+
+
+## Group 3 evidence
+
+- Shuffle-only uses an effective true value both in confirmation and submitted ordering_preferences; its complete ordering section is hidden. AI-mode checkbox preference survives mode switching. Preserved shuffle_options behavior and existing no-AI backend path.
+- Removed lower dashboard button, right-aligned submit, removed only the redundant final confirmation row; adjusted mode hint to match automatic shuffle.
+- Related frontend config suite: 19 passed; backend generation-mode suite: 66 passed. Changed-file lint and diff check passed.
