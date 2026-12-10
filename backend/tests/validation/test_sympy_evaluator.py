@@ -47,6 +47,7 @@ def test_reciprocal_minimum_checks_exact_answer(answer, status):
     "Cho hai số dương a, b sao cho a + b = 4. Tìm giá trị nhỏ nhất của 1/a + 1/b.",
     "Với hai số thực dương a và b thỏa b + a = 4, GTNN của biểu thức 1/b + 1/a?",
     "Cho các số dương a, b thỏa mãn a + b = 4. Tìm GTNN của P = 1/a + 1/b là bao nhiêu?",
+    "Cho hai số dương $a, b$ thoả mãn $a + b = 4$. Tìm giá trị nhỏ nhất của 1/a + 1/b.",
 ])
 def test_reciprocal_minimum_accepts_common_wording(stem):
     assert verify_question_math(stem, "1").status == EvaluationStatus.VERIFIED
