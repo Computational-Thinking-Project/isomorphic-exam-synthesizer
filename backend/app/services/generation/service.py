@@ -35,7 +35,13 @@ from app.services.blueprint.input_adapter import Contracts
 from app.services.blueprint.service import source_fingerprint
 from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError
 
-from .prompts import BLUEPRINT_PROMPT_VERSION, BLUEPRINT_SYSTEM, PROMPT_VERSION, SYSTEM, build_prompt
+from .prompts import (
+    BLUEPRINT_PROMPT_VERSION,
+    BLUEPRINT_SYSTEM,
+    PROMPT_VERSION,
+    SYSTEM,
+    build_prompt,
+)
 
 ResultCallback = Callable[[QuestionResult], Awaitable[None]]
 AcceptCandidate = Callable[[CandidatePayload], Awaitable[bool]]

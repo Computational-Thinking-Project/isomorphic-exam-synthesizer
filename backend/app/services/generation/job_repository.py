@@ -31,11 +31,11 @@ from app.services.generation.job_contracts import (
     QuestionTarget,
 )
 from app.services.generation.mode_mapper import (
+    BLUEPRINT_MAPPING_VERSION,
     CANONICAL_DIMENSIONS,
     MODE_MAPPING_VERSION,
     PER_QUESTION_MAPPING_VERSION,
     PUBLIC_TO_CANONICAL_DIMENSIONS,
-    BLUEPRINT_MAPPING_VERSION,
     frozen_generation_mode,
     mode_question_policy,
 )
