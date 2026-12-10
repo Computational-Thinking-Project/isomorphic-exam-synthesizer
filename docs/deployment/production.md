@@ -96,7 +96,7 @@ Release scope confirmed by the deployment owner: functions for migrations 037, 0
 
 `AUTO_DEPLOY_ENABLED` now has a single source: a **repository variable**, currently `false`. The previous environment variable was removed. Job `if` evaluates before environment variables become available, so an environment-scoped switch must not be used. Missing configuration disables automatic deployment. Do not enable it until the first production release succeeds and the owner approves enabling automation.
 
-The `production` Environment contains secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, and `AZURE_STATIC_WEB_APPS_API_TOKEN`, configured after explicit owner approval on 2026-12-10. Values were transferred directly without logging. No long-lived Azure client secret was created. OIDC identity `isomorphic-exam-github-production` has Contributor only on Container App `exam-backend-kr`; role assignment inventory showed no broader assignment. Federation issuer is `https://token.actions.githubusercontent.com`, subject is `repo:Computational-Thinking-Project/isomorphic-exam-synthesizer:environment:production`, audience is `api://AzureADTokenExchange`. Actual GitHub runner OIDC login is still to be exercised.
+The `production` Environment contains secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, and `AZURE_STATIC_WEB_APPS_API_TOKEN`, configured after explicit owner approval on 2026-12-10. Values were transferred directly without logging. No long-lived Azure client secret was created. OIDC identity `isomorphic-exam-github-production` has Contributor only on Container App `exam-backend-kr`; role assignment inventory showed no broader assignment. Federation issuer is `https://token.actions.githubusercontent.com`, subject is `repo:Computational-Thinking-Project@335308063/isomorphic-exam-synthesizer@1417861867:environment:production`, audience is `api://AzureADTokenExchange`. GitHub runner OIDC login and reading the scoped Container App passed in authentication-only run 48540357576, attempt 2. The first attempt exposed GitHub's ID-qualified subject; federation was corrected to that exact claim without broadening scope.
 
 GHCR publishing now uses `GITHUB_TOKEN` with job permission `packages: write`. For the existing personal package, the owner must open package `exam-backend` → Package settings → Manage Actions access → Add repository → `Computational-Thinking-Project/isomorphic-exam-synthesizer`, role **Write**. This works for personal packages too; a PAT is not inherently required. Package access has not yet been verified: the local GitHub OAuth session lacks `read:packages` and the metadata API returned 403. Follow [GitHub's Actions access instructions](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility). Do not create a new package to bypass missing access.
 
@@ -135,3 +135,15 @@ For a valid exposed service-role key, the owner should follow [Supabase's leaked
 3. Apply only reviewed, missing, backward-compatible migrations under the database owner's authorization. Then deploy the backend and verify health/readiness and traffic before deploying the frontend built with the confirmed API URL.
 4. Smoke-test read-only routes first. Use only explicitly authorized test accounts/resources for workflows that write data.
 5. For rollback, use the platform's previously observed healthy revision/image and frontend deployment artifact only after confirming they remain available and compatible with the applied schema. The command, target revision, artifact retention, and database rollback path are **UNVERIFIED**; do not improvise a rollback command or reverse a migration.
+
+## Authentication-only verification
+
+Run without deployment or repeated CI/build suites:
+
+```powershell
+gh workflow run deploy-production.yml --ref chore/azure-frontend-deploy -f verify_auth_only=true -f approve_deployment=false
+```
+
+This mode logs in via OIDC, reads only the scoped Container App, and probes GHCR access. The registry check first reads existing `v1`, then opens and cancels an empty blob upload; no blob, image, tag or manifest is published. Release, CI and Docker build jobs are skipped in this mode. Never combine this with release approval.
+
+Run [48540357576](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/actions/runs/48540357576), attempt 2: Azure login and resource read PASS; GHCR manifest HEAD returned HTTP 403 before any upload was opened. Package owner must grant this repository Actions access, role Write. Rerun the failed auth job after access is granted. Auto-deploy remains false; readiness gate remains unset. No production release was performed.
