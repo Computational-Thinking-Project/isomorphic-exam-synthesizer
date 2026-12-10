@@ -11,21 +11,27 @@ const IGNORABLE_FAILED_CHECKS = new Set([
 function hasOnlyIgnorableCheckFailures(variant) {
   const checks = variant?.validation_report?.checks;
   if (!Array.isArray(checks) || checks.length === 0) return false;
-  let sawValidCheckRecord = false;
+  let sawIgnorableFailure = false;
   for (const check of checks) {
-    if (!check || typeof check !== 'object' || typeof check.passed !== 'boolean') {
+    if (
+      !check ||
+      typeof check !== 'object' ||
+      typeof check.passed !== 'boolean' ||
+      typeof check.check_name !== 'string' ||
+      !check.check_name.trim()
+    ) {
       return false;
     }
-    sawValidCheckRecord = true;
     if (check.passed === true) continue;
-    if (typeof check.check_name !== 'string' || typeof check.status !== 'string') {
+    if (typeof check.status !== 'string') {
       return false;
     }
     if (!IGNORABLE_FAILED_CHECKS.has(`${check.check_name}:${check.status}`)) {
       return false;
     }
+    sawIgnorableFailure = true;
   }
-  return sawValidCheckRecord;
+  return sawIgnorableFailure;
 }
 
 export function getVariantWarningFlags(variant) {
@@ -34,10 +40,15 @@ export function getVariantWarningFlags(variant) {
     variant?.origin === 'confirmed_source_fallback' ||
     (variant?.attempts >= 4 && variant?.is_fallback !== false)
   ) && variant?.origin !== 'original_clone';
+  const hasReportWarning = [
+    variant?.validation_report?.warning,
+    variant?.validation_report?.message,
+  ].some(value => typeof value === 'string' && value.trim().length > 0);
   const hasExplicitWarningSignal = Boolean(
     variant?.warning_flag || variant?.status === 'warning' ||
     variant?.status === 'needs_review' || variant?.warning_message ||
-    variant?.validation_report?.is_valid === false
+    variant?.validation_report?.is_valid === false ||
+    hasReportWarning
   );
   const suppressAggregateWarning = !isFallback && hasOnlyIgnorableCheckFailures(variant);
   const hasWarning = Boolean(

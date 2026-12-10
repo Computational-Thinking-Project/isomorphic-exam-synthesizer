@@ -4360,6 +4360,82 @@ test('getVariantWarningFlags suppresses only non-actionable validation warnings 
     }).hasWarning,
     true
   );
+
+  // T01: All checks passed but backend still reports has_warning=true
+  assert.equal(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [{ check_name: 'answer_verified', passed: true, status: 'verified' }],
+      },
+    }).hasWarning,
+    true
+  );
+
+  // T02: Report contains malformed check (missing check_name)
+  assert.equal(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [
+          { passed: true },
+          { check_name: 'answer_verified', passed: false, status: 'unsupported' },
+        ],
+      },
+    }).hasWarning,
+    true
+  );
+
+  // T03: Independent warning in validation_report.message
+  assert.equal(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        message: 'Cần kiểm tra điều kiện xác định',
+        checks: [{ check_name: 'answer_verified', passed: false, status: 'unsupported' }],
+      },
+    }).hasWarning,
+    true
+  );
+
+  // T04: Independent warning in validation_report.warning
+  assert.equal(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        warning: 'Cần kiểm tra nghiệm',
+        checks: [{ check_name: 'answer_verified', passed: false, status: 'unsupported' }],
+      },
+    }).hasWarning,
+    true
+  );
+
+  // T05: Whitespace-only warning/message in validation_report
+  assert.equal(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        warning: '   ',
+        message: '   ',
+        checks: [{ check_name: 'answer_verified', passed: false, status: 'unsupported' }],
+      },
+    }).hasWarning,
+    false
+  );
+
+  // T06: Valid check with status=null alongside ignorable failure
+  assert.equal(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [
+          { check_name: 'syntax_valid', passed: true, status: null },
+          { check_name: 'answer_verified', passed: false, status: 'unsupported' },
+        ],
+      },
+    }).hasWarning,
+    false
+  );
 });
 
 test('Stage3ReviewPage đồng bộ ẩn cảnh báo dư thừa và giữ cảnh báo thật trên badge, thanh điều hướng và hộp thoại kiểm tra', async () => {
