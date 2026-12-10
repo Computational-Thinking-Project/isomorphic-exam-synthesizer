@@ -212,6 +212,90 @@ def clean_latex(text: str) -> str:
     return s.strip()
 
 
+def _parse_integer_sum(cleaned: str) -> Optional[Any]:
+    """Parse an unambiguous integer/one-letter sum without loading LaTeX.
+
+    Everything else keeps the existing strict LaTeX-first parser. Construct
+    expressions from a restricted AST; never evaluate user-provided Python.
+    """
+    # Do not broaden the legacy parser's accepted numeric spelling.
+    if re.search(r"(?<![0-9])0[0-9]+", cleaned):
+        return None
+    if not re.fullmatch(r"[0-9a-zA-Z+()\s-]+", cleaned):
+        return None
+    # Python would turn base-prefixed literals such as 0x10 into integers;
+    # LaTeX may interpret their letters as symbols. Keep them on its parser.
+    if re.search(r"[0-9][a-zA-Z]|[a-zA-Z][0-9]", cleaned):
+        return None
+    try:
+        tree = ast.parse(cleaned, mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    allowed = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Add, ast.Sub,
+               ast.UAdd, ast.USub, ast.Constant, ast.Name, ast.Load)
+    for node in ast.walk(tree):
+        if not isinstance(node, allowed):
+            return None
+        if isinstance(node, ast.Constant) and type(node.value) is not int:
+            return None
+        if isinstance(node, ast.Name) and not re.fullmatch(r"[a-zA-Z]", node.id):
+            return None
+    from sympy import Integer, Symbol  # type: ignore[import-untyped]
+
+    def build(node: ast.AST) -> Any:
+        if isinstance(node, ast.Constant):
+            return Integer(node.value)
+        if isinstance(node, ast.Name):
+            return Symbol(node.id)
+        if isinstance(node, ast.UnaryOp):
+            value = build(node.operand)
+            return -value if isinstance(node.op, ast.USub) else value
+        if isinstance(node, ast.BinOp):
+            left, right = build(node.left), build(node.right)
+            return left - right if isinstance(node.op, ast.Sub) else left + right
+        raise ValueError("Unsupported sum node.")
+
+    try:
+        return build(tree.body)
+    except RecursionError:
+        return None
+
+
+def _parse_integer_quadratic(cleaned: str) -> Optional[Any]:
+    """Construct only univariate integer polynomials of degree at most two.
+
+    This existing LaTeX subset needs no grammar startup. All other syntax keeps
+    the strict LaTeX parser, including powers with braces and mixed variables.
+    """
+    if re.search(r"[0-9]\s+[0-9]", cleaned):
+        return None  # Never merge separate numeric tokens.
+    compact = re.sub(r"\s+", "", cleaned)
+    if re.search(r"(?<![0-9])0[0-9]+", compact):
+        return None  # Leading-zero coefficients/constants keep the existing parser.
+    if re.search(r"[0-9][eE][+-][0-9]", compact):
+        return None  # Ambiguous scientific notation stays on the existing parser.
+    term = r"(?:[0-9]*[a-zA-Z](?:\^[12])?|[0-9]+)"
+    if not re.fullmatch(rf"[+-]?{term}(?:[+-]{term})*", compact):
+        return None
+    variables = set(re.findall(r"[a-zA-Z]", compact))
+    if len(variables) != 1:
+        return None
+    from sympy import Integer, Symbol  # type: ignore[import-untyped]
+
+    symbol = Symbol(next(iter(variables)))
+    result = Integer(0)
+    for signed in re.findall(r"[+-]?[^+-]+", compact):
+        sign = -1 if signed.startswith("-") else 1
+        body = signed.lstrip("+-")
+        match = re.fullmatch(r"([0-9]*)([a-zA-Z])(?:\^([12]))?", body)
+        if match:
+            coefficient, _, power = match.groups()
+            result += sign * Integer(coefficient or "1") * symbol ** int(power or "1")
+        else:
+            result += sign * Integer(body)
+    return result
+
+
 def parse_to_sympy(expr_str: str) -> Tuple[Optional[Any], Optional[str]]:
     """
     Parse a mathematical string or LaTeX expression into a SymPy expression.
@@ -231,6 +315,14 @@ def parse_to_sympy(expr_str: str) -> Tuple[Optional[Any], Optional[str]]:
     # Reject dangling operators or unclosed expressions (e.g. "2 +", "x -", "2 *")
     if re.search(r"[+\-*/^=,\\]\s*$", cleaned):
         return None, f"Expression '{cleaned}' has trailing or dangling operators."
+
+    integer_sum = _parse_integer_sum(cleaned)
+    if integer_sum is not None:
+        return integer_sum, None
+
+    quadratic = _parse_integer_quadratic(cleaned)
+    if quadratic is not None:
+        return quadratic, None
 
     # First attempt: parse_latex with strict=True
     try:

@@ -33,7 +33,7 @@ from app.services.blueprint.common import ToolError, canonical, load_json
 from app.services.blueprint.config import Config
 from app.services.blueprint.input_adapter import Contracts
 from app.services.blueprint.service import source_fingerprint
-from app.services.validator.pipeline import CandidateValidator
+from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError
 
 from .prompts import PROMPT_VERSION, SYSTEM, build_prompt
 
@@ -240,6 +240,9 @@ class GenerationService:
                     repair_candidate = candidate if solution_only and solution_repairs == 0 else None
                     if repair_candidate:
                         solution_repairs += 1
+        except ValidationTimeoutError:
+            result._exhausted_attempts = False
+            last_code = "VALIDATION_TIMEOUT"
         except TimeoutError:
             result._exhausted_attempts = False
             last_code = "JOB_DEADLINE"

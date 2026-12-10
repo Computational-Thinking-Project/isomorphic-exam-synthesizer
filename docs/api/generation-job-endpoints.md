@@ -304,6 +304,21 @@ Historical action receipts replay unchanged. Approved/exported sessions stay loc
 
 When `LAZY_GENERATION_ENABLED=true`, `POST /api/sessions/{session_id}/generate` can create a lazy job for a new confirmed AI-generation session. Its HTTP 202 response includes `lazy: true` alongside `session_id` and `status`. The server schedules the current source position and up to three subsequent positions from the frozen source order. Each position covers all versions.
 
+### Validation worker timeout versus job deadline
+
+A persisted `QuestionResult.error_code` of `VALIDATION_TIMEOUT` means that the
+isolated four-tier validation worker exhausted its bounded budget while the
+shared generation deadline was still live. `JOB_DEADLINE` remains the shared-job
+or generic timeout code. These result codes do not change the HTTP 202 start
+response or turn unsupported/inconclusive math checks into hard failures.
+
+Neither timeout invents a candidate or marks four provider attempts exhausted.
+Actual outbound calls retain their normal quota accounting. In lazy generation,
+the failed slot remains blocked, other sources may continue and an ordinary
+worker wake does not retry it. The owner must explicitly retry the focused source
+using its current snapshot/revision. The Review snapshot remains the authority
+for available candidates and progress; an SDK call count is not a completion signal.
+
 ### Update focus or retry the focused source
 
 `PUT /api/sessions/{session_id}/generation-focus` requires the authenticated session owner.

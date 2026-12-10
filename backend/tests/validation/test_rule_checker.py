@@ -3,9 +3,13 @@ Unit tests for Rule-Based Fallback Checker (VAL-04 / TASK-107c).
 """
 
 import json
+import subprocess
+import sys
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
+
+import pytest
 
 from app.models.schemas import GeneratedVariant, SourceQuestion
 from app.services.validator.base import CheckResult
@@ -1209,3 +1213,49 @@ class TestRuleCheckerReviewRegressionFixes:
         assert safe_eval_radical_expr("sqrt(2)") is not None
         assert safe_eval_radical_expr("sqrt(18)").to_fraction() is None
         assert safe_eval_radical_expr("sqrt(18) / sqrt(2)").to_fraction() == 3
+
+
+@pytest.mark.parametrize("answer", ["A", "B", "C", "D", "A.", "(B)", "Option C", "Phương án D"])
+def test_resolved_answer_label_never_needs_symbolic_content_comparison(monkeypatch, answer):
+    def unexpected_cas(*args):
+        raise AssertionError("A resolved answer label must not invoke symbolic equivalence")
+
+    monkeypatch.setattr("app.services.validator.rule_checker.are_expressions_equivalent", unexpected_cas)
+    assert check_distractor_reasonableness(["1856", "1334", "928", "2552"], answer).passed
+    assert not check_distractor_reasonableness(["", "1334", "928", "2552"], answer).passed
+    assert not check_distractor_reasonableness(["1856", "1856", "928", "2552"], answer).passed
+
+
+def test_content_answer_still_requires_equivalence_when_not_a_label(monkeypatch):
+    calls = []
+
+    def equivalent(answer, option):
+        calls.append((answer, option))
+        return option == "0.5"
+
+    monkeypatch.setattr("app.services.validator.rule_checker.are_expressions_equivalent", equivalent)
+    assert check_distractor_reasonableness(["0.5", "2", "3", "4"], "1/2").passed
+    assert calls == [("1/2", "0.5")]
+    monkeypatch.setattr("app.services.validator.rule_checker.are_expressions_equivalent", lambda *args: False)
+    assert not check_distractor_reasonableness(["0.5", "2", "3", "4"], "invalid answer").passed
+
+
+def test_out_of_scope_numeric_fixture_validation_does_not_import_sympy():
+    # A fresh interpreter catches accidental cold imports hidden by suite order.
+    script = """
+import json, sys
+from pathlib import Path
+
+import pytest
+from app.services.validator.worker import _validate_four_tiers
+fixture = json.loads(Path('tests/fixtures/ai_pipeline.json').read_text(encoding='utf-8'))
+candidate = fixture['candidates'][0]
+report = _validate_four_tiers(candidate['question_text'], candidate['options'], candidate['correct_key'], fixture['blueprint'], 1)
+assert report.passed and report.confidence == 'rule_only'
+assert not any(name == 'sympy' or name.startswith('sympy.') for name in sys.modules)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[2],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
