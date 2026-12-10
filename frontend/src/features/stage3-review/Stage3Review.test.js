@@ -12,6 +12,7 @@ ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
 const { default: Stage3ReviewPage } = await import('./Stage3ReviewPage.jsx');
 const { default: Stage3Comparison } = await import('./Stage3Comparison.jsx');
+const { getVariantWarningFlags } = await import('./stage3ReviewPresentation.js');
 const { prepareS05ReviewArrival } = await import('../stage2-config/s05ReviewArrival.js');
 const { useAuthStore } = await import('../auth/authStore.js');
 
@@ -4201,6 +4202,219 @@ test('S06 optimistic approval rolls back and pops top-right toast on failure and
     toasts = harness.container.querySelectorAll('[data-review-toast]');
     assert.equal(toasts.length, 1);
     assert.match(toasts[0].textContent, /hoàn tác/i);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('getVariantWarningFlags suppresses only non-actionable validation warnings and keeps real/fallback warnings', () => {
+  // 1. Valid question
+  assert.deepEqual(
+    getVariantWarningFlags({
+      has_warning: false,
+      validation_report: {
+        checks: [{ check_name: 'answer_verified', passed: true, status: 'verified' }],
+      },
+    }),
+    { isFallback: false, hasWarning: false }
+  );
+
+  // 2. Only listed unknown checks
+  assert.deepEqual(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [
+          { check_name: 'solution_reasoning', passed: false, status: 'unknown' },
+          { check_name: 'blueprint_equivalence', passed: false, status: 'unknown' },
+          { check_name: 'parameter_coverage', passed: false, status: 'unknown' },
+          { check_name: 'validation_confidence', passed: false, status: 'unknown' },
+        ],
+      },
+    }),
+    { isFallback: false, hasWarning: false }
+  );
+
+  // 3. answer_verified = unsupported
+  assert.deepEqual(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [{ check_name: 'answer_verified', passed: false, status: 'unsupported' }],
+      },
+    }),
+    { isFallback: false, hasWarning: false }
+  );
+
+  // 4. answer_verified = timeout
+  assert.deepEqual(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [{ check_name: 'answer_verified', passed: false, status: 'timeout' }],
+      },
+    }),
+    { isFallback: false, hasWarning: false }
+  );
+
+  // 5. Legacy report with all 6 ignorable check pairs
+  assert.deepEqual(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [
+          { check_name: 'solution_consistency', passed: true, status: 'verified' },
+          { check_name: 'solution_reasoning', passed: false, status: 'unknown' },
+          { check_name: 'blueprint_equivalence', passed: false, status: 'unknown' },
+          { check_name: 'parameter_coverage', passed: false, status: 'unknown' },
+          { check_name: 'validation_confidence', passed: false, status: 'unknown' },
+          { check_name: 'answer_verified', passed: false, status: 'unsupported' },
+          { check_name: 'answer_verified', passed: false, status: 'timeout' },
+        ],
+      },
+    }),
+    { isFallback: false, hasWarning: false }
+  );
+
+  // 6. answer_verified = failed
+  assert.deepEqual(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [{ check_name: 'answer_verified', passed: false, status: 'failed' }],
+      },
+    }),
+    { isFallback: false, hasWarning: true }
+  );
+
+  // 7. Real failure mixed with ignorable warnings
+  assert.deepEqual(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [
+          { check_name: 'solution_reasoning', passed: false, status: 'unknown' },
+          { check_name: 'answer_verified', passed: false, status: 'unsupported' },
+          { check_name: 'parameter_bounds', passed: false, status: 'failed' },
+        ],
+      },
+    }),
+    { isFallback: false, hasWarning: true }
+  );
+
+  // 8. Unclassified failed check (including unknown/timeout for other check names)
+  assert.deepEqual(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [{ check_name: 'other_check', passed: false, status: 'unknown' }],
+      },
+    }),
+    { isFallback: false, hasWarning: true }
+  );
+  assert.deepEqual(
+    getVariantWarningFlags({
+      has_warning: true,
+      validation_report: {
+        checks: [{ check_name: 'other_check', passed: false, status: 'timeout' }],
+      },
+    }),
+    { isFallback: false, hasWarning: true }
+  );
+
+  // 9. has_warning=true but missing, empty, or malformed validation_report
+  assert.equal(getVariantWarningFlags({ has_warning: true }).hasWarning, true);
+  assert.equal(getVariantWarningFlags({ has_warning: true, validation_report: { checks: [] } }).hasWarning, true);
+  assert.equal(getVariantWarningFlags({ has_warning: true, validation_report: { checks: ['bad'] } }).hasWarning, true);
+
+  // 10. Fallback to source question preserves warning even with ignorable checks
+  assert.deepEqual(
+    getVariantWarningFlags({
+      origin: 'confirmed_source_fallback',
+      has_warning: true,
+      validation_report: {
+        checks: [{ check_name: 'answer_verified', passed: false, status: 'unsupported' }],
+      },
+    }),
+    { isFallback: true, hasWarning: true }
+  );
+
+  // 11. Independent warning signals stay active
+  assert.equal(
+    getVariantWarningFlags({
+      has_warning: true,
+      warning_message: 'Cần kiểm tra nghiệm',
+      validation_report: {
+        checks: [{ check_name: 'answer_verified', passed: false, status: 'unsupported' }],
+      },
+    }).hasWarning,
+    true
+  );
+  assert.equal(
+    getVariantWarningFlags({
+      has_warning: true,
+      warning_flag: 'manual_check',
+      validation_report: {
+        checks: [{ check_name: 'answer_verified', passed: false, status: 'unsupported' }],
+      },
+    }).hasWarning,
+    true
+  );
+});
+
+test('Stage3ReviewPage đồng bộ ẩn cảnh báo dư thừa và giữ cảnh báo thật trên badge, thanh điều hướng và hộp thoại kiểm tra', async () => {
+  const data = comparisonSession('review-warning-sync');
+  data.exam_versions[0].questions[0] = {
+    ...data.exam_versions[0].questions[0],
+    has_warning: true,
+    validation_report: {
+      checks: [
+        { check_name: 'solution_consistency', passed: true, status: 'verified' },
+        { check_name: 'solution_reasoning', passed: false, status: 'unknown' },
+        { check_name: 'blueprint_equivalence', passed: false, status: 'unknown' },
+        { check_name: 'parameter_coverage', passed: false, status: 'unknown' },
+        { check_name: 'validation_confidence', passed: false, status: 'unknown' },
+        { check_name: 'answer_verified', passed: false, status: 'unsupported' },
+      ],
+    },
+  };
+  data.exam_versions[0].questions[1] = {
+    ...data.exam_versions[0].questions[1],
+    has_warning: true,
+    validation_report: {
+      checks: [
+        { check_name: 'solution_reasoning', passed: false, status: 'unknown' },
+        { check_name: 'answer_verified', passed: false, status: 'failed' },
+      ],
+    },
+  };
+
+  const harness = renderStage3Page(data.id, { loadSession: async () => structuredClone(data) });
+  try {
+    await harness.render();
+
+    // Q1: suppressed on badge, nav bar, and inspection dialog
+    const nav1 = harness.container.querySelector('[data-review-nav-q="1"]');
+    assert.equal(nav1.getAttribute('aria-label'), 'Câu 1: Chờ duyệt');
+    assert.equal(harness.container.textContent.includes('Cần thẩm định (Có cảnh báo)'), false);
+    assert.equal(harness.container.textContent.includes('Câu hỏi có cảnh báo nghiệm hoặc ràng buộc cần lưu ý.'), false);
+
+    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    let dialog = harness.container.querySelector('[role="dialog"]');
+    assert.ok(dialog);
+    assert.equal(dialog.querySelector('.stage3-dialog-callout-warn'), null);
+    await act(async () => dialog.querySelector('[aria-label="Đóng kiểm tra đáp án"]').click());
+
+    // Q2: real failure shown on nav bar, badge, and inspection dialog
+    const nav2 = harness.container.querySelector('[data-review-nav-q="2"]');
+    assert.equal(nav2.getAttribute('aria-label'), 'Câu 2: Có cảnh báo');
+    await act(async () => nav2.click());
+    assert.equal(harness.container.textContent.includes('Cần thẩm định (Có cảnh báo)'), true);
+
+    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    dialog = harness.container.querySelector('[role="dialog"]');
+    assert.ok(dialog);
+    assert.ok(dialog.querySelector('.stage3-dialog-callout-warn'));
   } finally {
     await harness.unmount();
   }

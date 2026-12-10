@@ -343,7 +343,8 @@ def test_right_key_never_certifies_wrong_freeform_reasoning(pipeline, wrong_reas
     candidate.solution.steps[0].explanation = wrong_reasoning
     checks = {check.check_name: check for check in validate_solution(candidate)}
     assert checks["solution_consistency"].passed  # Internal agreement only.
-    assert not checks["solution_reasoning"].passed and checks["solution_reasoning"].status == "unknown"
+    assert "solution_latex" in checks
+    assert "solution_reasoning" not in checks
 
 
 @pytest.mark.parametrize("solution_key,final_answer,valid", [
@@ -551,7 +552,76 @@ async def test_candidate_validator_passes_frozen_blueprint_to_four_tiers(pipelin
     assert received[0][3]["blueprint"] == blueprint
     assert received[0][3]["parameters"] is None
     assert any(check.check_name == "parameter_bounds" for check in report.failures)
-    assert any(check.check_name == "parameter_coverage" for check in report.checks)
+    removed_checks = {
+        "solution_reasoning",
+        "parameter_coverage",
+        "blueprint_equivalence",
+        "validation_confidence",
+    }
+    assert not any(check.check_name in removed_checks for check in report.checks)
+
+
+@pytest.mark.asyncio
+async def test_normal_validation_report_omits_removed_checks_and_preserves_sympy_timeout(pipeline, monkeypatch):
+    from app.services.validator.base import ValidationReport as AggregateReport
+
+    candidate = CandidatePayload.model_validate(pipeline.candidates[0])
+
+    def fake_validate_ok(question_text, options, correct_answer, **kwargs):
+        return AggregateReport(
+            passed=True,
+            status="verified",
+            confidence="rule_only",
+            checks=[
+                CheckResult(check_name="sympy_evaluator", passed=True, status="verified"),
+                CheckResult(check_name="parameter_bounds", passed=True, status="verified"),
+            ],
+        )
+
+    monkeypatch.setattr("app.services.validator.worker.validate_question", fake_validate_ok)
+    monkeypatch.setattr(
+        "app.services.validator.pipeline.run_with_timeout",
+        lambda target, *, args=(), **kwargs: ProcessResult(success=True, data=target(*args)),
+    )
+    report = await CandidateValidator().validate(
+        candidate,
+        deadline=time.monotonic() + 5,
+        blueprint={"requirement": {"parameter_domains": {"x": [1, 5]}}},
+    )
+    removed_checks = {
+        "solution_reasoning",
+        "parameter_coverage",
+        "blueprint_equivalence",
+        "validation_confidence",
+    }
+    assert not any(check.check_name in removed_checks for check in report.checks)
+    assert not report.failures
+
+    def fake_validate_timeout(question_text, options, correct_answer, **kwargs):
+        return AggregateReport(
+            passed=True,
+            status="unknown",
+            confidence="rule_only",
+            checks=[
+                CheckResult(
+                    check_name="sympy_evaluator",
+                    passed=False,
+                    status="timeout",
+                    detail="SymPy timed out.",
+                )
+            ],
+        )
+
+    monkeypatch.setattr("app.services.validator.worker.validate_question", fake_validate_timeout)
+    timeout_report = await CandidateValidator().validate(
+        candidate,
+        deadline=time.monotonic() + 5,
+    )
+    answer_check = next(c for c in timeout_report.checks if c.check_name == "answer_verified")
+    assert answer_check.status == "timeout"
+    assert not answer_check.passed
+    assert not timeout_report.failures
+    assert timeout_report.has_warning
 
 
 @pytest.mark.asyncio
