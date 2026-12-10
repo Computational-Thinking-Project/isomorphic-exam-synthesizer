@@ -43,6 +43,41 @@ def test_reciprocal_minimum_checks_exact_answer(answer, status):
     assert result.passed is (status == EvaluationStatus.VERIFIED)
 
 
+@pytest.mark.parametrize("stem", [
+    "Cho hai số dương a, b sao cho a + b = 4. Tìm giá trị nhỏ nhất của 1/a + 1/b.",
+    "Với hai số thực dương a và b thỏa b + a = 4, GTNN của biểu thức 1/b + 1/a?",
+    "Cho các số dương a, b thỏa mãn a + b = 4. Tìm GTNN của P = 1/a + 1/b là bao nhiêu?",
+])
+def test_reciprocal_minimum_accepts_common_wording(stem):
+    assert verify_question_math(stem, "1").status == EvaluationStatus.VERIFIED
+    assert verify_question_math(stem, "2").status == EvaluationStatus.FAILED
+
+
+@pytest.mark.parametrize("command", [r"\frac", r"\dfrac", r"\tfrac"])
+@pytest.mark.parametrize("space", ["", " "])
+def test_reciprocal_minimum_shares_fraction_syntax(command, space):
+    stem = _RECIPROCAL_MINIMUM_STEM.replace(r"\frac", command + space)
+    correct = f"{command}{space}{{2}}{space}{{2}}"
+    incorrect = f"{command}{space}{{2}}{space}{{1}}"
+
+    assert verify_question_math(stem, "1").status == EvaluationStatus.VERIFIED
+    assert verify_question_math(_RECIPROCAL_MINIMUM_STEM, correct).status == EvaluationStatus.VERIFIED
+    assert verify_question_math(_RECIPROCAL_MINIMUM_STEM, incorrect).status == EvaluationStatus.FAILED
+
+
+@pytest.mark.parametrize("answer", [
+    r"$\tfrac {1}{0}$",
+    r"$\dfrac {2}{1$",
+    r"$\tfrac{2}{\frac{1}{2}}$",
+    r"$\tfracx{2}{1}$",
+])
+def test_reciprocal_minimum_leaves_unsupported_fraction_answers(answer):
+    result = verify_question_math(_RECIPROCAL_MINIMUM_STEM, answer)
+
+    assert result.status == EvaluationStatus.UNSUPPORTED
+    assert not result.passed
+
+
 def test_reciprocal_minimum_uses_the_sum_and_allows_reordered_variables():
     stem = "Với hai số thực dương x và y thỏa mãn y + x = 8, giá trị nhỏ nhất của 1/y + 1/x là?"
 
@@ -60,6 +95,8 @@ def test_reciprocal_minimum_uses_the_sum_and_allows_reordered_variables():
     (r"\frac{1}{b}", r"\frac{1}{a}"),
     (r"\frac{1}{b}", r"\frac{2}{b}"),
     ("nhỏ nhất", "lớn nhất"),
+    ("a, b$ thỏa", "a, b$ với $a > 3$ và thỏa"),
+    ("là:", "với $a > 3$ là:"),
 ])
 def test_reciprocal_minimum_leaves_other_stems_unsupported(before, after):
     result = verify_question_math(_RECIPROCAL_MINIMUM_STEM.replace(before, after), "1")

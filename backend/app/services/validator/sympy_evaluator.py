@@ -711,16 +711,21 @@ SUPPORTED_STEM_REGEX = re.compile(
 
 _MATH_SEGMENTS = re.compile(r"\$\$([^$]+)\$\$|\$([^$]+)\$|\\\[(.*?)\\\]|\\\((.*?)\\\)")
 _RECIPROCAL_MINIMUM_STEM = re.compile(
-    r"(?:cho|với)\s+(?:(?:các|hai)\s+)?số\s+thực\s+dương\s+"
-    r"(?P<first>[a-z])\s*(?:,|\bvà\b)\s*(?P<second>[a-z])\s+thỏa\s+mãn\s+"
+    r"(?:cho|với)\s+(?:(?:các|hai)\s+)?số\s+(?:thực\s+)?dương\s+"
+    r"(?P<first>[a-z])\s*(?:,|\bvà\b)\s*(?P<second>[a-z])\s+(?:thỏa(?:\s+mãn)?|sao\s+cho)\s+"
     r"(?P<sum_left>[a-z])\s*\+\s*(?P<sum_right>[a-z])\s*=\s*(?P<total>[0-9]+)\s*[,.;]?\s*"
-    r"(?:tìm\s+)?giá\s+trị\s+nhỏ\s+nhất\s+của\s+(?:biểu\s+thức\s+)?"
-    r"(?:(?P<label>[a-z])\s*=\s*)?(?P<expression>.+?)\s*(?:là(?:\s+bao\s+nhiêu)?\s*[:.?]?|\?)",
+    r"(?:tìm\s+)?(?:giá\s+trị\s+nhỏ\s+nhất|gtnn)\s+của\s+(?:biểu\s+thức\s+)?"
+    r"(?:(?P<label>[a-z])\s*=\s*)?(?P<expression>.+?)\s*(?:là(?:\s+bao\s+nhiêu)?\s*[:.?]?|[.?])",
     re.IGNORECASE,
 )
-_RECIPROCAL_TERM = re.compile(r"1\s*/\s*([a-zA-Z])|\\d?frac\s*\{\s*1\s*\}\s*\{\s*([a-zA-Z])\s*\}")
+_RECIPROCAL_FRACTION_COMMAND = r"\\[dt]?frac\s*"
+_RECIPROCAL_TERM = re.compile(
+    rf"1\s*/\s*([a-zA-Z])|{_RECIPROCAL_FRACTION_COMMAND}" r"\{\s*1\s*\}\s*\{\s*([a-zA-Z])\s*\}"
+)
 _EXACT_NUMBER = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+|\s*/\s*[0-9]+)?")
-_EXACT_LATEX_FRACTION = re.compile(r"([+-]?)\\frac\s*\{\s*([+-]?[0-9]+)\s*\}\s*\{\s*([0-9]+)\s*\}")
+_EXACT_LATEX_FRACTION = re.compile(
+    rf"([+-]?){_RECIPROCAL_FRACTION_COMMAND}" r"\{\s*([+-]?[0-9]+)\s*\}\s*\{\s*([0-9]+)\s*\}"
+)
 
 
 def _reciprocal_minimum_total(question_text: str) -> int | None:

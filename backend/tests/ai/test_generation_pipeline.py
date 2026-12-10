@@ -184,14 +184,21 @@ def reciprocal_minimum_candidate():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("variant", ["canonical", "alternate_stem", "latex_fraction"])
 async def test_reciprocal_minimum_wrong_key_retries_candidate(
-    real_candidate_validation, reciprocal_minimum_candidate
+    real_candidate_validation, reciprocal_minimum_candidate, variant
 ):
     p = real_candidate_validation
     fixed = reciprocal_minimum_candidate
+    if variant == "alternate_stem":
+        fixed["question_text"] = (
+            "Cho hai số dương a, b sao cho a + b = 4. Tìm giá trị nhỏ nhất của 1/a + 1/b."
+        )
+    if variant == "latex_fraction":
+        fixed["options"][1] = r"$\dfrac {2}{1}$"
     broken = copy.deepcopy(fixed)
     broken["correct_key"] = "B"
-    broken["solution"].update(correct_key="B", final_answer="2")
+    broken["solution"].update(correct_key="B", final_answer=broken["options"][1])
     p.responses[:] = [broken, fixed]
 
     result = await generate(p)
@@ -215,7 +222,7 @@ async def test_reciprocal_minimum_preserves_warning_and_uniqueness_checks(
     if variant == "extra_condition":
         candidate["question_text"] = candidate["question_text"].replace("= 4$", "= 4$ và $a > 3$")
     else:
-        candidate["options"][1] = r"$\frac{2}{2}$"
+        candidate["options"][1] = r"$\tfrac {2}{2}$"
 
     report = await p.service.validator.validate(
         CandidatePayload.model_validate(candidate), deadline=time.monotonic() + 10
