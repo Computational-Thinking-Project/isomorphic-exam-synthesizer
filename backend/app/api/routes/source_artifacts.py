@@ -82,9 +82,9 @@ def status_payload(state: SourceArtifactState) -> SourceArtifactStatus:
 async def run_producer(
     worker: Client, blueprints: BlueprintService, session_id: str, count: int
 ) -> None:
-    # One job-wide budget, three requests per source; each claimed source has a
+    # Three logical extraction attempts plus a failover allowance per key; each claimed source has a
     # 360s deadline and420s DB lease. No review permits/counter are consumed here.
-    budget = RequestBudget(3 * count)
+    budget = RequestBudget(blueprints.request_budget_per_item * count)
     context = RequestContext(time.monotonic() + 360 * count + 60, budget.reserve)
     try:
         await ConfirmedArtifactProducer(SourceArtifactRepository(worker), blueprints).resume(

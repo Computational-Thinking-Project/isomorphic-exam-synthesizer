@@ -155,6 +155,65 @@
   for peer review; this is not GitHub Approve. Full TASK-12, live generation,
   Golden and frozen-head acceptance remain open; keep PR73 Draft.
 
+### HTTP503 policy and midnight quota implementation — 10/12/2026
+
+- Author continuation on PR73, parent367fdcf, workflowv0.1 proposed /
+  INPUT-20261109. Hùng authorized503 failover across eligible keys, dated daily
+  flags and the exact unavailable message; remaining implementation details
+  were discussed with independent GPT-6.1 Sol High.
+- Implement shared-gateway transport failover, process-local Pacific-day flags,
+  per-dispatch reservation/observer/concurrency, all503 nonretryable diagnostic,
+  and Blueprint local budget `(3 + distinct_key_count) * total_question_count`.
+  Preserve source/answer/invariants/prohibitions, three logical repair attempts,
+  source360s deadline/420s lease and durable review/generation quota contracts.
+  CLI/legacy/PDF are not promised an unlimited/full-pool retry.
+- Fix independently reproduced quota undercount across Pacific midnight with
+  day-scoped, idempotently released reservation tokens and atomic current-day
+  quota transfer at dispatch. No migration or hosted DB operation is needed.
+- Stage1 maps only the allowlisted exhausted-pool code (all failed entries) to
+  "Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau"; mixed errors stay
+  generic, accepted retry uses its waiting text, and Continue remains blocked.
+- Initial targeted regression90PASS/1deselected (3.62s), before the later
+  concurrency/durable-cancel/generation-fallback regressions were added. Ruff
+  passed with the repository config; mypy144files passed on the same product
+  code before the docstring-only edit. An earlier lint command omitted that
+  config and reported1139 unrelated stricter-rule errors; no mass fix was made.
+- Final expanded offline suite: `python run-tests.py` runs `tests/ai` and
+  `tests/api/test_generation_jobs.py` with pytest `-q -p no:cacheprovider`,
+  excluding only the unrelated self-contained resource subprocess test:
+  **226 PASS / 1 SKIP / 1 deselected**, exit0,21.22s. The skipped opt-in live
+  Gemini case was not run. Tests use fake keys/SDK, disable dotenv reads and
+  network, and run in a fresh Docker container with `--network none`, no env file.
+  Root's first expanded runner lacked a Python main guard: spawned validator
+  workers reran pytest recursively, producing **220 PASS / 6 FAIL** timeouts
+  (85.78s). Adding `if __name__ == "__main__"` only to the ignored runner fixed
+  this; product/test assertions and validator deadlines were not changed.
+  That failed trace is retained in chat tool history, not as a raw log file.
+- Final `ruff check app` with repository configuration PASS; `mypy app
+  --ignore-missing-imports` PASS,144files. Frontend `node --test
+  src/features/stage1-ingestion/sourceIngestion.test.js
+  src/features/stage1-ingestion/Stage1SourcePanel.test.js`: **139 PASS**,14.39s.
+  `npm run lint` and `npm run build` PASS (22.94s); existing OpenCV browser
+  externalization/chunk-size warnings remain. All checks used isolated copies.
+- Hùng approved UI-13: actual BlueprintStatusCard browser fixture on visible
+  Chrome1440x900. Exact503 text/Continue disabled/no horizontal overflow,
+  keyboard Retry replacing stale error, generic non503 failure and ready state
+  all passed; zero API/outbound requests and zero page errors. This is not a
+  full Stage1 HTTP/controller/E2E check; production-code-to-state mapping is
+  covered by the controller tests. Initial fixture startup failed on an invalid
+  plugin import path and is kept separately from the final PASS receipt.
+- Ignored evidence under scratch/task12-refresh-20261209: `ui13-receipt.json`,
+  `ui13-setup-failed-receipt.json`, `ui13-503.png`, `ui13-retry.png`; backend log
+  `final-503-backend.log` copied from `/tmp/503audit/final-backend.log` in
+  audit container task12-503-audit-be.
+  No real Gemini request, environment-file read, migration or app localhost
+  reload was performed. Original application containers were left stopped.
+  Independent GPT-6.1 Sol High reviewed code/tests, independently read the final
+  backend log, verified UI receipt/images, and agrees with the author: no open
+  implementation blocker. Frontend command results are author-run evidence.
+  This is not GitHub Approve or live E2E acceptance. PR73 stays Draft and its
+  pre-existing conflict with dev is not resolved by this implementation.
+
 ### Provider failure on the real retry — 10/12/2026
 
 - The user retried localhost after535cdb2; the actual runtime log at01:40:25

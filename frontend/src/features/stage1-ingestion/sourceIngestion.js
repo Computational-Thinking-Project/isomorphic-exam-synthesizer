@@ -12,6 +12,13 @@ const CONFIRM_STORAGE = 'Chưa thể lưu thông tin xác nhận trong tab này.
 const CONFIRM_RECOVERY = 'Không khôi phục được mã xác nhận cũ. Hãy nạp lại nguồn; chỉ xác nhận sau khi bản mới đã được lưu.';
 const isUnavailable = (status) => [401, 403, 404].includes(status);
 
+function canonicalFailureCode(artifact) {
+  const failed = Array.isArray(artifact?.production)
+    ? artifact.production.filter((item) => item?.status === 'failed') : [];
+  return failed.length > 0 && failed.every((item) => item.error_code === 'API_SERVICE_UNAVAILABLE')
+    ? 'API_SERVICE_UNAVAILABLE' : null;
+}
+
 function errorMessage(cause) {
   if (cause?.code === 'ERR_INGEST_INPUT') return cause.message;
   switch (cause?.response?.status) {
@@ -65,6 +72,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     canonicalStatus: initialCanonicalStatus,
     canonicalReady: initialCanonicalReady,
     canonicalError: '',
+    canonicalFailureCode: null,
     canonicalProgress: null,
     retryAccepted: false,
     retryOutcomeUnknown: false,
@@ -409,6 +417,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       publish({
         phase: 'idle',
         canonicalStatus: artifact.canonical_status,
+        canonicalFailureCode: canonicalFailureCode(artifact),
         canonicalProgress: { completed: artifact.completed_count, total: artifact.total_questions },
         canonicalReady: isReady,
         canonicalError: '',
@@ -474,6 +483,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     publish({
       phase: 'idle',
       canonicalStatus: artifact?.canonical_status ?? state.canonicalStatus,
+      canonicalFailureCode: artifact ? canonicalFailureCode(artifact) : state.canonicalFailureCode,
       canonicalReady: isReady,
       canonicalError,
       retryAccepted: awaitingProducer && !outcomeUnknown,

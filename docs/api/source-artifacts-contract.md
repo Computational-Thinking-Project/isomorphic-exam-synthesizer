@@ -76,3 +76,48 @@ warning means the durable result is uncertain, not that an RPC was confirmed.
 The background summary does not reinterpret timeout after waiting for settlement
 or other sources. The current frontend's general failed card is unchanged;
 operator diagnosis uses the per-source status and sanitized backend logs.
+
+
+## HTTP 503 failover policy — 10/12/2026
+
+This policy supersedes the no-budget-increase/general-failed-card statements in
+its preceding diagnostics-only checkpoint. It is authorized by Hùng for the
+Blueprint preparation failure; no schema/RPC/migration change is required.
+
+- Shared gateway SDK calls returning HTTP503 flag that credential with the
+  current Pacific calendar date. Selection skips it; dispatch rechecks the flag
+  after waiting for a permit. A later successful in-flight request does not clear
+  the flag. On a later Pacific date the flag is cleared lazily and the key may
+  be tried again. This matches the existing quota reset day, not local midnight.
+- The gateway retries the same payload with other eligible keys. Every actual
+  SDK dispatch has its own request reservation, observer event and concurrency
+  slot. SDK retries remain disabled. Deadline, quota and durable permit errors
+  retain their own codes and stop dispatch; they are not service-exhaustion proof.
+- Once all non-disabled keys are503-flagged, the final application code is
+  `API_SERVICE_UNAVAILABLE`, nonretryable by the extractor/generator. All-auth
+  disablement stays `API_NO_AVAILABLE_KEYS`; mixed503/quota exhaustion stays
+  `API_RATE_LIMIT`. Generation exhaustion does not enable automatic clone fallback.
+- Blueprint keeps3 logical extraction/repair attempts. Its shared local request
+  budget becomes `(3 + distinct_key_count) * total_question_count` to allow
+  transport failover without consuming all logical repair attempts. This is a
+  hard upper allowance, not a statement of actual provider calls. Extractor
+  `metadata.requests` counts logical wrapper calls, not SDK dispatches; use the
+  reservation counters to enforce the hard budget; observer events record
+  dispatched attempts. A reservation can be charged without a provider send if
+  a later deadline/recheck stops it. Neither counter proves remote receipt.
+- Existing360s per-source deadline and420s DB lease remain. Other gateway
+  consumers, including PDF and durable generation/review, keep their existing
+  hard budgets; they may stop before every key is tried. CLI/legacy clients do
+  not inherit shared-gateway rotation. No unlimited retry is introduced.
+- `production[].error_code` may now expose the allowlisted code above. Stage1
+  shows exactly "Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau" when
+  failed entries all carry that code. Mixed/unknown failures keep the generic
+  message. Ready entries are preserved, Continue stays disabled, and an accepted
+  retry uses the existing waiting/running guidance rather than a stale error.
+- Flags and quota counters are scoped to the running gateway/process. Restarting
+  the process clears them; multiple workers/external CLI calls do not share them.
+  This change does not provide durable cross-process quarantine or verify that
+  configured keys belong to separate Google projects.
+- Pending quota reservations carry their allocation day and are released once.
+  Releasing an old-day hold never refunds the new day's count. A hold dispatched
+  across midnight must atomically acquire current-day quota or reselect a key.

@@ -212,3 +212,36 @@ def test_unique_id_locations_ignore_reference_strings_and_bound_feedback():
     issues = unique_id_issues({"nodes": [{"id": "Q_x"} for _ in range(12)]})
     assert len(issues) == 1 and len(issues[0]["locations"]) == 8
     assert issues[0]["locations"][0] == "/nodes/0/id"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("all_unavailable", [False, True])
+async def test_blueprint_503_failover_uses_budget_beyond_three_logical_attempts(setup_service, monkeypatch, all_unavailable):
+    from google.genai import errors
+    _, fake_gateway, item = setup_service
+    valid = fake_gateway.generate_content.return_value
+    clients = []
+    def create(**kwargs):
+        unavailable = all_unavailable or len(clients) < 3
+        sdk = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(
+            generate_content=AsyncMock(side_effect=errors.ServerError(503, {}) if unavailable else None,
+                                       return_value=valid)), aclose=AsyncMock()), close=Mock())
+        clients.append(sdk)
+        return sdk
+    monkeypatch.setattr(gateway_module.genai, "Client", create)
+    config = Settings(_env_file=None, GEMINI_API_KEY="fake0", GEMINI_API_KEY_1="fake1",
+                      GEMINI_API_KEY_2="fake2", GEMINI_API_KEY_3="fake3")
+    async with GeminiGateway(config) as gateway:
+        service = BlueprintService(gateway)
+        assert service.request_budget_per_item == 7
+        budget = RequestBudget(service.request_budget_per_item)
+        results, metadata = await service.extract_confirmed([item], confirmed_source_hash=source_fingerprint([item]),
+            context=RequestContext(time.monotonic() + 10, budget.reserve))
+    assert budget.used == 4 and metadata[0]["requests"] == 1
+    assert [c.aio.models.generate_content.await_count for c in clients] == [1, 1, 1, 1]
+    if all_unavailable:
+        assert results[0]["blueprint"] is None
+        assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
+    else:
+        assert results[0]["error"] is None
+        assert results[0]["blueprint"]["requirement"]["source"] == item["source"]

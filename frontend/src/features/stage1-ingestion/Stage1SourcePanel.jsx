@@ -515,6 +515,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
               {state.detail.status === 'blueprinted' && (
                 <BlueprintStatusCard
                   status={state.canonicalStatus}
+                  failureCode={state.canonicalFailureCode}
                   ready={state.canonicalReady}
                   retryAccepted={state.retryAccepted}
                   retryOutcomeUnknown={state.retryOutcomeUnknown}

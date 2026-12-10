@@ -1576,3 +1576,25 @@ test('F99-R01: immediate GET returning stale A inside submit() preserves receipt
   assert.equal(dirtyAfterStale.controller.getSnapshot().isInputDirty, true);
   assert.equal(dirtyAfterStale.controller.canConfirm(), false);
 });
+
+
+test('503 exhaustion is allowlisted, clears on running and does not classify mixed/unknown failures', async () => {
+  let artifact = { canonical_status: 'failed', ready: false, completed_count: 2, total_questions: 3,
+    production: [{ status: 'ready' }, { status: 'failed', error_code: 'API_SERVICE_UNAVAILABLE' }] };
+  const { controller } = confirmationFixture({
+    initialDetail: detail({ status: 'blueprinted', source_revision: revA }),
+    readArtifacts: async () => artifact,
+  });
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().canonicalFailureCode, 'API_SERVICE_UNAVAILABLE');
+  assert.equal(controller.getSnapshot().canonicalReady, false);
+  artifact = { ...artifact, canonical_status: 'running', production: [{ status: 'running' }] };
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().canonicalFailureCode, null);
+  for (const code of ['API_REQUEST', 'PRIVATE_ERROR_SENTINEL']) {
+    artifact = { ...artifact, canonical_status: 'failed', production: [
+      { status: 'failed', error_code: 'API_SERVICE_UNAVAILABLE' }, { status: 'failed', error_code: code }] };
+    await controller.checkCanonicalStatus();
+    assert.equal(controller.getSnapshot().canonicalFailureCode, null);
+  }
+});

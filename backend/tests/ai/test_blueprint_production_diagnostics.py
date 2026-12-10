@@ -44,7 +44,7 @@ def production_case():
         fail=AsyncMock(return_value={"settled": True}),
         publish=AsyncMock(return_value=SimpleNamespace(published=True)),
     )
-    service = SimpleNamespace(extract_confirmed=AsyncMock())
+    service = SimpleNamespace(extract_confirmed=AsyncMock(), request_budget_per_item=6)
     context = RequestContext(time.monotonic() + 30, RequestBudget(3).reserve)
     return SimpleNamespace(
         producer=ConfirmedArtifactProducer(repository, service), repository=repository,
@@ -54,7 +54,7 @@ def production_case():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("code", ["API_TIMEOUT", "API_AUTH", "AI_TRUNCATED", "ITEM_TIMEOUT", "BLUEPRINT_INVALID"])
+@pytest.mark.parametrize("code", ["API_TIMEOUT", "API_AUTH", "AI_TRUNCATED", "ITEM_TIMEOUT", "BLUEPRINT_INVALID", "API_SERVICE_UNAVAILABLE"])
 async def test_extractor_failure_retains_code_without_logging_payload(production_case, caplog, code):
     p = production_case
     secret = "PRIVATE_SENTINEL_do_not_log"

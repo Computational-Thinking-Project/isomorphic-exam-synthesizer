@@ -1675,3 +1675,21 @@ test('S03: ẩn nút Thử lại/Đối soát/Đọc lại trạng thái khi đa
     await app.unmount();
   }
 });
+
+
+test('503-exhausted card uses the exact safe message, keeps Continue disabled and replaces it during retry', async () => {
+  const { default: BlueprintStatusCard } = await import('./BlueprintStatusCard.jsx');
+  const message = 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau';
+  const props = { status: 'failed', ready: false, failureCode: 'API_SERVICE_UNAVAILABLE',
+    progress: { completed: 2, total: 3 }, onRetry: () => {}, onProceed: () => {} };
+  const html = renderToStaticMarkup(React.createElement(BlueprintStatusCard, props));
+  assert(html.includes(message));
+  assert.match(html, /disabled=""/);
+  assert(!html.includes('API_SERVICE_UNAVAILABLE'));
+  const retrying = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, retryAccepted: true }));
+  assert(!retrying.includes(message));
+  assert(retrying.includes('Đã gửi yêu cầu tạo lại'));
+  const unknown = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, failureCode: 'API_REQUEST' }));
+  assert(!unknown.includes(message));
+  assert(unknown.includes('Quá trình chuẩn bị bị gián đoạn'));
+});

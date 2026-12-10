@@ -1,3 +1,17 @@
+## TASK-12 · HTTP503 failover và quota qua ngày · 10/12/2026
+
+- Theo yêu cầu của Hùng, gateway đánh dấu key trả503 theo ngày Pacific, skip
+  trong ngày và bỏ cờ khi sang ngày sau. Thử key còn khả dụng với cùng payload;
+  mỗi dispatch vẫn tính request/permit riêng, không có SDK retry ngầm.
+- Cạn key vì503 trả `API_SERVICE_UNAVAILABLE` không retry/clone fallback; UI
+  Stage1 dùng thông báo đã chốt. Blueprint tăng local budget thành
+  `(3 + số key khác nhau) × số câu`, giữ3 logical attempts, deadline360s và
+  lease420s. Quota/permit/deadline cứng của các consumer khác giữ nguyên.
+- Reservation có ngày và trạng thái release; không hoàn quota ngày mới cho hold
+  ngày cũ, kiểm quota nguyên tử khi gửi qua ngày. Cờ/counter chỉ trong RAM của
+  một gateway, không bảo đảm qua restart/multiple workers.
+- [Contract](api/source-artifacts-contract.md#http-503-failover-policy--10122026).
+
 ## TASK-12 · Safe Gemini HTTP failure diagnostic · 10/12/2026
 
 - Log mã HTTP dạng số đã kiểm range và số thứ tự credential tại gateway khi
