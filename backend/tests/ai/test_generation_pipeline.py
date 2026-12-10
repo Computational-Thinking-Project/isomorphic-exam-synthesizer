@@ -113,6 +113,59 @@ async def test_solution_only_repair_freezes_question_and_uses_same_budget(pipeli
     assert "solution_consistency" in p.calls[1]["contents"]
 
 
+@pytest.fixture
+def real_candidate_validation(pipeline, monkeypatch):
+    # Run the actual checkers, with the process boundary exercised by separate tests.
+    def run_in_test_process(target, *, args=(), **kwargs):
+        return ProcessResult(success=True, data=target(*args))
+
+    monkeypatch.setattr("app.services.validator.pipeline.run_with_timeout", run_in_test_process)
+    pipeline.service.validator = CandidateValidator()
+    return pipeline
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("field", ["question_text", "option_D"])
+async def test_unwrapped_candidate_latex_retries_generation(real_candidate_validation, field):
+    p = real_candidate_validation
+    fixed = copy.deepcopy(p.candidates[0])
+    broken = copy.deepcopy(fixed)
+    if field == "question_text":
+        fixed[field] += r" Biểu thức tham chiếu là $\frac{1}{2}$."
+        broken[field] += r" Biểu thức tham chiếu là \frac{1}{2}."
+    else:
+        fixed["options"][3] = r"$\frac{1}{2}$"
+        broken["options"][3] = r"\frac{1}{2}"
+    p.responses[:] = [broken, fixed]
+
+    result = await generate(p)
+
+    assert result.candidate is not None and result.attempts == p.budget.used == 2
+    assert result.candidate.question_text == fixed["question_text"]
+    assert result.candidate.options == fixed["options"]
+    assert p.calls[1]["config"].response_json_schema == CandidatePayload.model_json_schema()
+    assert "generated_math_delimiters" in p.calls[1]["contents"]
+    assert field in p.calls[1]["contents"]
+
+
+@pytest.mark.asyncio
+async def test_unwrapped_solution_latex_reuses_solution_repair(real_candidate_validation):
+    p = real_candidate_validation
+    fixed = copy.deepcopy(p.candidates[0])
+    broken = copy.deepcopy(fixed)
+    fixed["solution"]["steps"][0]["explanation"] += r" Tỉ lệ là $\frac{1}{2}$."
+    broken["solution"]["steps"][0]["explanation"] += r" Tỉ lệ là \frac{1}{2}."
+    p.responses[:] = [broken, fixed["solution"]]
+
+    result = await generate(p)
+
+    assert result.candidate is not None and result.attempts == p.budget.used == 2
+    assert result.candidate.question_text == broken["question_text"]
+    assert r"$\frac{1}{2}$" in result.candidate.solution_md
+    assert p.calls[1]["config"].response_json_schema == StepByStepSolution.model_json_schema()
+    assert "solution_latex" in p.calls[1]["contents"]
+
+
 @pytest.mark.asyncio
 async def test_bad_schema_and_known_validator_error_retry_but_unknown_does_not(pipeline):
     p = pipeline

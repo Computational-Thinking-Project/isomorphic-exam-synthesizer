@@ -13,6 +13,43 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 from app.services.validator.base import CheckResult
 
+_MATH_COMMANDS = frozenset(
+    {r"\frac", r"\dfrac", r"\tfrac", r"\cfrac", r"\sqrt", r"\binom", r"\sum", r"\prod", r"\int", r"\lim"}
+)
+_FORMATTING_TOKEN = re.compile(r"\$+|`+|~{3,}|\\[A-Za-z]+|\\.")
+_MATH_CLOSERS = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
+
+
+def check_generated_math_delimiters(text: str, field_name: str = "text") -> CheckResult:
+    """Flag clear math commands in prose, allowing math and Markdown code spans."""
+    closing = None
+    pending_command = None
+    bare_command = None
+    for match in _FORMATTING_TOKEN.finditer(text):
+        token = match.group()
+        if closing is not None:
+            if token == closing:
+                closing = None
+                pending_command = None
+            elif pending_command is None and token in _MATH_COMMANDS:
+                pending_command = token
+        elif token in _MATH_COMMANDS:
+            bare_command = token
+            break
+        elif token.startswith(("`", "~")):
+            closing = token
+        else:
+            closing = _MATH_CLOSERS.get(token)
+
+    # An unmatched opener does not protect commands through the end of the field.
+    if command := bare_command or pending_command:
+        detail = f"Wrap the LaTeX command {command} in {field_name} in math delimiters."
+        return CheckResult(
+            check_name="generated_math_delimiters", passed=False, status="failed",
+            detail=detail, errors=[detail],
+        )
+    return CheckResult(check_name="generated_math_delimiters", passed=True)
+
 
 def check_question_not_empty(question_text: Optional[str]) -> CheckResult:
     """Check that the question stem is not empty or whitespace only."""
