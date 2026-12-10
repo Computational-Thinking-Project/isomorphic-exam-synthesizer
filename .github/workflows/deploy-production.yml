@@ -1,0 +1,163 @@
+name: Production deployment
+
+on:
+  push:
+    branches: [chore/azure-frontend-deploy]
+  workflow_dispatch:
+    inputs:
+      approve_deployment:
+        description: 'Approve production update after reviewing CI, credentials and rollback evidence'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify backend image before release
+        run: docker build --platform linux/amd64 -t backend-verification:${{ github.sha }} backend
+
+  release:
+    needs: [ci, docker-build]
+    if: >-
+      github.ref == 'refs/heads/chore/azure-frontend-deploy' &&
+      (vars.AUTO_DEPLOY_ENABLED == 'true' ||
+       (github.event_name == 'workflow_dispatch' && inputs.approve_deployment))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      APP: exam-backend-kr
+      RG: rg-isomorphic-exam
+      BACKEND: https://exam-backend-kr.delightfulflower-b00f03e2.koreacentral.azurecontainerapps.io
+      FRONTEND: https://mango-dune-0f2505600.3.azurestaticapps.net
+      IMAGE: ghcr.io/johannguyen015/exam-backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require release gates
+        env:
+          READY: ${{ vars.RELEASE_READINESS_VERIFIED }}
+          PUBLIC_URL: ${{ vars.VITE_SUPABASE_URL }}
+          PUBLIC_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          SWA_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          REGISTRY_TOKEN: ${{ secrets.GHCR_PUSH_TOKEN }}
+        run: |
+          test "$READY" = true
+          test -n "$PUBLIC_URL" && test -n "$PUBLIC_KEY" && test -n "$SWA_TOKEN"
+          test -n "$REGISTRY_TOKEN"
+          # Never accept a privileged JWT in the public browser configuration.
+          python - <<'PY'
+          import os, json, base64
+          key = os.environ['PUBLIC_KEY']
+          if key.startswith('eyJ'):
+              claims = json.loads(base64.urlsafe_b64decode(key.split('.')[1] + '==='))
+              assert claims.get('role') == 'anon', 'Public key must be anon'
+          else:
+              assert key.startswith('sb_publishable_'), 'Expected public key'
+          PY
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Capture backend rollback target
+        run: |
+          mkdir -p release-evidence
+          az containerapp show -g "$RG" -n "$APP" --query '{containers:properties.template.containers[].{name:name,image:image},mode:properties.configuration.activeRevisionsMode}' -o json > release-evidence/backend-before.json
+          az containerapp revision list -g "$RG" -n "$APP" --query '[].{name:name,active:properties.active,image:properties.template.containers[0].image}' -o json > release-evidence/revisions-before.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build public frontend
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: https://exam-backend-kr.delightfulflower-b00f03e2.koreacentral.azurecontainerapps.io/api
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_EXT04_FINALIZE_ENABLED: 'true'
+          VITE_EXT04_BANK_ENABLED: 'true'
+          VITE_PRIVATE_EXPORT_ENABLED: 'true'
+          VITE_PDF_GRADING_PILOT: 'true'
+          VITE_EXT03_CONFIGURED_EXPORT_ENABLED: 'true'
+          VITE_EXT03_OMR_EXPORT_ENABLED: 'true'
+          VITE_EXT03_ANSWER_KEY_API_ENABLED: 'false'
+        run: |
+          npm ci
+          npm run build
+          printf '{"commit":"%s"}\n' "$GITHUB_SHA" > dist/release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-${{ github.sha }}
+          path: frontend/dist
+          retention-days: 90
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: johannguyen015
+          password: ${{ secrets.GHCR_PUSH_TOKEN }}
+      - name: Build and push backend
+        id: backend
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+      - name: Deploy immutable backend image
+        env:
+          DIGEST: ${{ steps.backend.outputs.digest }}
+        run: |
+          test -n "$DIGEST"
+          printf '%s@%s\n' "$IMAGE" "$DIGEST" > release-evidence/backend-image.txt
+          az containerapp update -g "$RG" -n "$APP" --container-name "$APP" --image "$IMAGE@$DIGEST" --revision-suffix "sha-${GITHUB_SHA:0:12}" --output none
+          ready=false
+          for attempt in $(seq 1 60); do
+            state=$(az containerapp revision show -g "$RG" -n "$APP" --revision "$APP--sha-${GITHUB_SHA:0:12}" --query properties.healthState -o tsv)
+            if [ "$state" = Healthy ]; then ready=true; break; fi
+            sleep 10
+          done
+          test "$ready" = true
+          curl --fail --retry 6 --retry-delay 10 "$BACKEND/health" | python -c 'import json,sys; assert json.load(sys.stdin)["status"] == "healthy"'
+      - name: Check browser CORS before frontend update
+        run: |
+          curl --fail -sS -D /tmp/cors -o /dev/null -X OPTIONS "$BACKEND/api/sessions" -H "Origin: $FRONTEND" -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type,idempotency-key'
+          grep -iF "access-control-allow-origin: $FRONTEND" /tmp/cors
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: frontend/dist
+          output_location: ''
+          skip_app_build: true
+          skip_api_build: true
+          production_branch: chore/azure-frontend-deploy
+      - name: Production read-only smoke
+        run: |
+          curl --fail --retry 6 --retry-delay 10 "$FRONTEND/release.json" | python -c 'import json,os,sys; assert json.load(sys.stdin)["commit"] == os.environ["GITHUB_SHA"]'
+          curl --fail "$FRONTEND/login" -o /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$BACKEND/api/users/me")" = 401
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deployment-evidence-${{ github.run_id }}
+          path: release-evidence
+          retention-days: 90

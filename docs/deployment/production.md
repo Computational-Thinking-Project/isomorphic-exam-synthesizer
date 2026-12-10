@@ -88,7 +88,23 @@ All items below remain **UNVERIFIED** unless a dated evidence record is added:
 - Gemini runtime connectivity/configuration.
 - Recoverable prior revision/image and tested rollback procedure.
 
-The source tree currently contains migrations 037, 039, and 040 but not 038. Git history has migration 038 (`038_union_variation_policy.sql`) on `codex/generation-union-policy`, not on the deployment branch. Current application code consumes `variation_policy`; reconcile the owning change and production ledger before release. Do not recreate the migration or infer production application state from filenames.
+Release scope confirmed by the deployment owner: functions for migrations 037, 039 and 040 were compared against Supabase; do not reapply them. Migration 038 belongs to the unmerged union-policy branch and is excluded from this release. Its absence is not a release prerequisite. Do not add or run it.
+
+## CI/CD preparation checkpoint — 2026-12-10
+
+`.github/workflows/deploy-production.yml` is being prepared; it has not yet been run or accepted for production. It calls the existing CI workflow on the same commit, and serializes releases using `production-deployment` concurrency. Only pushes or manual dispatch on `chore/azure-frontend-deploy` can release. A manual dispatch requires `approve_deployment=true`.
+
+`AUTO_DEPLOY_ENABLED` now has a single source: a **repository variable**, currently `false`. The previous environment variable was removed. Job `if` evaluates before environment variables become available, so an environment-scoped switch must not be used. Missing configuration disables automatic deployment. Do not enable it until the first production release succeeds and the owner approves enabling automation.
+
+The `production` Environment must contain secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_STATIC_WEB_APPS_API_TOKEN`, and `GHCR_PUSH_TOKEN`. The last token must authorize writing the existing personal package `ghcr.io/johannguyen015/exam-backend`; an organization repository's GITHUB_TOKEN does not establish this permission. Configure tokens through the GitHub Environment UI or interactive `gh secret set NAME --env production`; never paste values in chat or command literals.
+
+Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (public browser configuration), and `RELEASE_READINESS_VERIFIED=true` only after credential exposure, recoverable backend digest, existing frontend artifact, and old-frontend/new-backend compatibility are checked. This gate remains unset while preparation is incomplete.
+
+Live read-only inspection confirmed the Azure frontend origin in backend CORS and true values for lazy generation, EXT03 configured/OMR export, EXT04 rehearsal and private export. Existing registry uses `ghcr.io` with username `johannguyen015`. Keep registry credentials and runtime environment untouched during image updates. The workflow explicitly builds frontend API base URL with the backend `/api` suffix and matching feature flags.
+
+Release artifacts retain frontend output and sanitized backend revision/image evidence for 90 days. An initial frontend rollback artifact is still required; do not treat downloading index.html alone as a complete backup. Before first release, resolve the existing `v1` image to its registry digest and confirm it is pullable. Manual backend rollback uses `az containerapp update --name exam-backend-kr --resource-group rg-isomorphic-exam --container-name exam-backend-kr --image <verified-prior-image@sha256:digest>`, then checks revision readiness and `/health`. Frontend rollback redeploys the complete retained prior build artifact using the existing SWA deployment token. Neither rollback runs SQL.
+
+Preparation checks so far: backend linux/amd64 Docker build succeeded locally at source `259a7741`; YAML parsed and backend Ruff passed. Full target-commit CI, OIDC configuration, GHCR push access, frontend rollback artifact and credential revocation evidence remain pending. No production image update has been executed.
 
 The repository contains credential-shaped Supabase values in `.env.example`. Their active/placeholder status is unresolved. Confirm whether any high-privilege value was ever valid or used; if so, follow the credential owner's revocation/rotation procedure before deployment. Do not copy credential values into this document or logs.
 
