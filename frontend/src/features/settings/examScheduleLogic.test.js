@@ -5,37 +5,40 @@ import {
   getExamTypePresetsForSemester,
   inferSemesterFromExamType,
   isValidCalendarDate,
+  normalizeLegacyExamType,
   reconcileOnSemesterChange,
   validateExamStructureAndSchedule,
 } from './examScheduleLogic.js';
 
-test('Semester filters exam type presets and distinguishes exam period vs semester', () => {
+test('Exam type presets omit semester I/II indices and stay identical across semesters', () => {
   const sem1 = getExamTypePresetsForSemester('1');
   const sem2 = getExamTypePresetsForSemester('2');
+  const all = getExamTypePresetsForSemester('');
 
-  assert.equal(sem1.includes('Giữa học kỳ I'), true);
-  assert.equal(sem1.includes('Cuối học kỳ I'), true);
-  assert.equal(sem1.includes('Giữa học kỳ II'), false);
+  assert.deepEqual(sem1, all);
+  assert.deepEqual(sem2, all);
+  assert.equal(all.includes('Giữa kỳ'), true);
+  assert.equal(all.includes('Cuối kỳ'), true);
+  assert.equal(all.some((label) => /\b(I|II)\b/.test(label)), false);
 
-  assert.equal(sem2.includes('Giữa học kỳ II'), true);
-  assert.equal(sem2.includes('Cuối học kỳ II'), true);
-  assert.equal(sem2.includes('Giữa học kỳ I'), false);
-
-  assert.equal(inferSemesterFromExamType('Giữa kì I'), '1');
-  assert.equal(inferSemesterFromExamType('Cuối học kỳ II'), '2');
-  assert.equal(inferSemesterFromExamType('Kiểm tra 15 phút'), null);
+  assert.equal(normalizeLegacyExamType('Giữa học kỳ I'), 'Giữa kỳ');
+  assert.equal(normalizeLegacyExamType('Giữa học kỳ II'), 'Giữa kỳ');
+  assert.equal(normalizeLegacyExamType('Cuối học kỳ I'), 'Cuối kỳ');
+  assert.equal(normalizeLegacyExamType('Cuối kỳ II'), 'Cuối kỳ');
+  assert.equal(normalizeLegacyExamType('Kiểm tra 15 phút'), 'Kiểm tra 15 phút');
+  assert.equal(inferSemesterFromExamType('Cuối kỳ'), null);
 });
 
-test('validateExamStructureAndSchedule allows valid calendar dates without arbitrary min/max cutoffs', () => {
+test('validateExamStructureAndSchedule allows Cuối kỳ/Giữa kỳ with any semester and validates calendar dates', () => {
   const validDates = [
-    '2026-12-09', // 09/12/2026 (reported blocking case)
-    '2027-01-16', // 16/01/2027
-    '2027-01-15', // one day before the old erroneous 16/01/2027 cutoff
-    '2026-12-07', // current date
-    '2026-12-31', // end of month / year
-    '2027-01-01', // new year boundary
-    '2027-02-28', // end of Feb (non-leap)
-    '2028-02-29', // leap day
+    '2026-12-09',
+    '2027-01-16',
+    '2027-01-15',
+    '2026-12-07',
+    '2026-12-31',
+    '2027-01-01',
+    '2027-02-28',
+    '2028-02-29',
   ];
 
   for (const examDate of validDates) {
@@ -43,20 +46,18 @@ test('validateExamStructureAndSchedule allows valid calendar dates without arbit
     assert.equal(
       validateExamStructureAndSchedule({
         semester: '1',
-        examType: 'Giữa học kỳ I',
+        examType: 'Cuối kỳ',
         examDate,
       }).valid,
       true,
-      `Expected ${examDate} to pass under HK1`,
     );
     assert.equal(
       validateExamStructureAndSchedule({
         semester: '2',
-        examType: 'Kiểm tra 15 phút',
+        examType: 'Cuối kỳ',
         examDate,
       }).valid,
       true,
-      `Expected ${examDate} to pass under HK2`,
     );
   }
 
@@ -70,21 +71,22 @@ test('validateExamStructureAndSchedule allows valid calendar dates without arbit
     assert.equal(isValidCalendarDate(badDate), false, `Expected ${badDate} to be invalid`);
     const res = validateExamStructureAndSchedule({
       semester: '1',
-      examType: 'Giữa học kỳ I',
+      examType: 'Giữa kỳ',
       examDate: badDate,
     });
     assert.equal(res.valid, false);
     assert.ok(res.errors.exam_date);
   }
 
-  // Semester vs exam type conflict still enforced cleanly
-  const conflictingSem = validateExamStructureAndSchedule({
-    semester: '2',
-    examType: 'Giữa học kỳ I',
-    examDate: '2026-12-09',
-  });
-  assert.equal(conflictingSem.valid, false);
-  assert.match(conflictingSem.errors.exam_type, /Học kỳ 2/);
+  // Switching semester never rejects Cuối kỳ / Giữa kỳ or user dates
+  assert.equal(
+    validateExamStructureAndSchedule({
+      semester: '2',
+      examType: 'Cuối kỳ I',
+      examDate: '2026-12-09',
+    }).valid,
+    true,
+  );
 
   // Empty fields remain allowed
   assert.equal(
@@ -97,15 +99,24 @@ test('validateExamStructureAndSchedule allows valid calendar dates without arbit
   );
 });
 
-test('Cascading reconciliation updates semester exam type while preserving selected exam date', () => {
-  const switched = reconcileOnSemesterChange({
+test('Changing semester preserves unindexed exam types and normalizes legacy indexed strings', () => {
+  const unchanged = reconcileOnSemesterChange({
     nextSemester: '2',
-    currentExamType: 'Giữa học kỳ I',
+    currentExamType: 'Cuối kỳ',
     currentExamDate: '2026-12-09',
   });
-  assert.equal(switched.examType, 'Giữa học kỳ II');
-  assert.equal(switched.updatedExamType, true);
-  assert.equal(switched.examDate, '2026-12-09');
-  assert.equal(switched.clearedExamDate, false);
-  assert.match(switched.notice, /Học kỳ 2/);
+  assert.equal(unchanged.examType, 'Cuối kỳ');
+  assert.equal(unchanged.updatedExamType, false);
+  assert.equal(unchanged.examDate, '2026-12-09');
+  assert.equal(unchanged.clearedExamDate, false);
+  assert.equal(unchanged.notice, '');
+
+  const normalized = reconcileOnSemesterChange({
+    nextSemester: '2',
+    currentExamType: 'Cuối học kỳ I',
+    currentExamDate: '2026-12-09',
+  });
+  assert.equal(normalized.examType, 'Cuối kỳ');
+  assert.equal(normalized.updatedExamType, true);
+  assert.equal(normalized.examDate, '2026-12-09');
 });

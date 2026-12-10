@@ -3,6 +3,8 @@ import { ArrowRight, Loader2, RotateCcw, X } from 'lucide-react';
 import { createSession, patchSessionMetadata } from '../../services/sessions.js';
 import { examSettingsClient } from '../../services/examSettingsService.js';
 import { METADATA_FIELDS, emptyDraft, parseDraft, toDraft } from '../settings/examMetadata.js';
+import { EXAM_TYPE_PRESETS } from '../settings/k12ProfileCatalog.js';
+import { normalizeLegacyExamType } from '../settings/examScheduleLogic.js';
 import { createSessionEntryController } from '../stage1-ingestion/sessionEntry.js';
 import { isSignOutPending, useAuthStore } from '../auth/authStore.js';
 import './createSessionModal.css';
@@ -210,7 +212,11 @@ export default function CreateSessionModal({
     void examSettingsClient.load({ signal: abortController.signal })
       .then((loaded) => {
         if (!active || abortController.signal.aborted) return;
-        const loadedDraft = toDraft(loaded);
+        const rawDraft = toDraft(loaded);
+        const loadedDraft = {
+          ...rawDraft,
+          exam_type: normalizeLegacyExamType(rawDraft.exam_type),
+        };
         const hasSavedValues = METADATA_FIELDS.some(({ key }) => loadedDraft[key] !== '');
         setDraft((previous) => {
           const next = { ...previous };
@@ -337,11 +343,15 @@ export default function CreateSessionModal({
       const loaded = await examSettingsClient.load({ signal: abortController.signal });
       if (abortController.signal.aborted) return;
       const loadedDraft = toDraft(loaded);
-      const hasAnyValue = METADATA_FIELDS.some(({ key }) => loadedDraft[key] !== '');
-      setDraft({
+      const normalizedDraft = {
         ...loadedDraft,
-        subject: loadedDraft.subject || 'Toán',
-        grade: loadedDraft.grade || '12',
+        exam_type: normalizeLegacyExamType(loadedDraft.exam_type),
+      };
+      const hasAnyValue = METADATA_FIELDS.some(({ key }) => normalizedDraft[key] !== '');
+      setDraft({
+        ...normalizedDraft,
+        subject: normalizedDraft.subject || 'Toán',
+        grade: normalizedDraft.grade || '12',
       });
       for (const { key } of METADATA_FIELDS) {
         dirtyFieldsRef.current.delete(key);
@@ -501,7 +511,7 @@ export default function CreateSessionModal({
                         return next;
                       });
                     }}
-                    placeholder="Ví dụ: Đề kiểm tra giữa kỳ I — Toán 12"
+                    placeholder="Ví dụ: Đề kiểm tra giữa kỳ — Toán 12"
                     className={`create-modal-input${fieldErrors.title ? ' is-invalid' : ''}`}
                   />
                   {fieldErrors.title && (
@@ -606,12 +616,18 @@ export default function CreateSessionModal({
                     <input
                       id={`${fieldId}-exam_type`}
                       type="text"
+                      list={`${fieldId}-exam_type-options`}
                       disabled={formDisabled}
                       value={draft.exam_type}
                       onChange={(event) => updateDraftField('exam_type', event.target.value)}
-                      placeholder="Ví dụ: Kiểm tra giữa kỳ I"
+                      placeholder="Ví dụ: Kiểm tra 15 phút, Giữa kỳ, Cuối kỳ"
                       className={`create-modal-input${fieldErrors.exam_type ? ' is-invalid' : ''}`}
                     />
+                    <datalist id={`${fieldId}-exam_type-options`}>
+                      {EXAM_TYPE_PRESETS.map((preset) => (
+                        <option key={preset} value={preset} />
+                      ))}
+                    </datalist>
                     {fieldErrors.exam_type && (
                       <p className="create-modal-field-error">{fieldErrors.exam_type}</p>
                     )}
