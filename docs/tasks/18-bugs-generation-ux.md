@@ -24,4 +24,11 @@ Highest risks: control escapes versus intentional newlines; stale snapshots over
 
 After each group run related tests and diff check, fix regressions and commit. Final checks: frontend tests/lint/build; backend tests/lint/type checks as applicable; actual import-to-export workflow including 10-source lookahead with 1/4 versions and dispatch evidence; independent full-diff review. Record mock versus live evidence and NOT_RUN explicitly. PR body will include all 18 BUG IDs, commit list, checks and remaining limitations. Agent review does not constitute GitHub Approve.
 
-Implementation and runtime checks: pending.
+## Group 1 evidence
+
+- Fixed known single-backslash commands before JSON decode; preserved escaped pairs and JSON containing fenced text. Prompt requires math delimiters in prose fields and raw math in step.latex (render_solution wraps it).
+- Extended existing generated-content formatting gate with explicit scripts/equalities and times/Greek commands. Existing retry/solution repair handles failures; no renderer guessing or legacy backfill.
+- Independent read-only review caught fenced-string parsing and step.latex delimiter conflicts; both corrected. It also isolated valid TeX fraction whitespace rejected by the fallback parser; normalized fraction macro whitespace.
+- Windows Python 3.14 lacked the declared antlr runtime. Installed antlr4-python3-runtime 4.11.1 into ignored .artifacts/test-python-deps and included it in PYTHONPATH (no dependency manifest change).
+- Related backend suites: 266 passed plus 3 assertion failures caused by comparing an unevaluated SymPy expression structurally; corrected assertions and reran those 3: passed. Frontend MathRenderer: 14 passed. Changed production Python files Ruff: passed. git diff --check: passed.
+- Browser, database roundtrip and generated PDF checks remain pending. Groups 2–5 pending.

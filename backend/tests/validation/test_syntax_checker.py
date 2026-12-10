@@ -175,6 +175,23 @@ class TestLaTeXDelimiters:
         assert result.passed is True
 
 
+@pytest.mark.parametrize("expression", ["u_n = u_1 + (n - 1)d", "u_5", "u_1 = 5", "d = 2", r"4 \times 2", r"\alpha"])
+def test_generated_bare_math_requests_format_repair(expression):
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    assert not check_generated_math_delimiters(f"Ta có {expression} nên kết luận.").passed
+    assert check_generated_math_delimiters(f"Ta có ${expression}$ nên kết luận.").passed
+    assert check_generated_math_delimiters(f"$$ {expression} $$").passed
+    assert check_generated_math_delimiters(f"`{expression}`").passed
+
+
+@pytest.mark.parametrize("text", ["source_question_id", "user_id", "x_y.txt", "/x_y/file", "Đề 1, câu 2."])
+def test_generated_math_check_preserves_identifiers_and_prose(text):
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    assert check_generated_math_delimiters(text).passed
+
+
 class TestCompositeSyntaxCheck:
     def test_valid_question_and_options(self):
         q = "Tính tích phân $I = \\int_0^1 x dx$?"

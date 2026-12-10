@@ -113,6 +113,12 @@ class TestLatexCleaningAndParsing:
         assert clean_latex(r"\left( x + 1 \right)") == "( x + 1 )"
         assert clean_latex(r"\dfrac{a}{b}") == r"\frac{a}{b}"
 
+    @pytest.mark.parametrize("command", ["frac", "dfrac", "tfrac"])
+    def test_fraction_allows_tex_space_before_argument(self, command):
+        expr, err = parse_to_sympy("$\\" + command + " {2}{1}$")
+        assert err is None
+        assert (expr - 2).simplify() == 0
+
     def test_parse_to_sympy_fraction(self):
         expr, err = parse_to_sympy(r"\frac{1}{2}")
         assert err is None

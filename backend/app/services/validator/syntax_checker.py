@@ -14,9 +14,12 @@ from typing import Any, List, Optional, Sequence, Tuple
 from app.services.validator.base import CheckResult
 
 _MATH_COMMANDS = frozenset(
-    {r"\frac", r"\dfrac", r"\tfrac", r"\cfrac", r"\sqrt", r"\binom", r"\sum", r"\prod", r"\int", r"\lim"}
+    {r"\frac", r"\dfrac", r"\tfrac", r"\cfrac", r"\sqrt", r"\binom", r"\sum", r"\prod", r"\int", r"\lim",
+     r"\times", r"\alpha", r"\beta", r"\theta", r"\rho", r"\nu", r"\nabla"}
 )
-_FORMATTING_TOKEN = re.compile(r"\$+|`+|~{3,}|\\[A-Za-z]+|\\.")
+# Only explicit single-letter scripts/equalities; identifiers and filenames are prose.
+_BARE_MATH = r"(?<![\w./\\])(?:[A-Za-z][_^](?:\{[A-Za-z0-9+ -]+\}|[A-Za-z0-9]+)|[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?)(?!\w|\.[A-Za-z])"
+_FORMATTING_TOKEN = re.compile(r"\$+|`+|~{3,}|\\[A-Za-z]+|\\.|" + _BARE_MATH)
 _MATH_CLOSERS = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
 
 
@@ -33,7 +36,7 @@ def check_generated_math_delimiters(text: str, field_name: str = "text") -> Chec
                 pending_command = None
             elif pending_command is None and token in _MATH_COMMANDS:
                 pending_command = token
-        elif token in _MATH_COMMANDS:
+        elif token in _MATH_COMMANDS or re.fullmatch(_BARE_MATH, token):
             bare_command = token
             break
         elif token.startswith(("`", "~")):

@@ -17,8 +17,20 @@ class SchemaRepairFailedError(Exception):
 
 
 def sanitize_latex_backslashes(json_str: str) -> str:
-    """Tự động sửa các ký tự escape LaTeX phổ biến (như \\pm, \\sqrt, \\dfrac) không hợp lệ trong cú pháp JSON."""
-    return re.sub(r'\\(?![/"\\bfnrtu])', r'\\\\', json_str)
+    """Preserve escaped pairs; repair known commands before JSON consumes them.
+
+    Commands beginning with t/f/r/b/n are otherwise valid JSON escapes and
+    silently lose their backslash. Do not reinterpret ordinary newline escapes.
+    """
+    commands = (
+        r"(?:times|frac|tfrac|text|theta|tan|rightarrow|right|rho|"
+        r"beta|begin|binom|boxed|bar|nu|nabla|ne|neq|notin|forall|to|underbrace)\b"
+    )
+    return re.sub(
+        r'\\\\|\\(?=' + commands + r')|\\(?![/"\\bfnrtu])',
+        lambda match: match.group() if match.group() == "\\\\" else "\\\\",
+        json_str,
+    )
 
 
 def extract_json_str(text: str) -> str:

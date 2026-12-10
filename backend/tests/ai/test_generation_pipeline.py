@@ -192,7 +192,7 @@ async def test_reciprocal_minimum_wrong_key_retries_candidate(
     fixed = reciprocal_minimum_candidate
     if variant == "alternate_stem":
         fixed["question_text"] = (
-            "Cho hai số dương a, b sao cho a + b = 4. Tìm giá trị nhỏ nhất của 1/a + 1/b."
+            "Cho hai số dương $a, b$ sao cho $a + b = 4$. Tìm giá trị nhỏ nhất của $1/a + 1/b$."
         )
     if variant == "latex_fraction":
         fixed["options"][1] = r"$\dfrac {2}{1}$"

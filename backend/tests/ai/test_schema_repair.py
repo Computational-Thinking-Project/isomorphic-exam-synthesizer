@@ -10,6 +10,37 @@ from app.services.ai.schema_repair import (
 )
 
 
+@pytest.mark.parametrize("command", [
+    "times", "frac", "sqrt", "alpha", "sum", "theta", "right", "beta", "nu", "to", "ne", "underbrace",
+])
+def test_latex_commands_survive_single_and_double_json_escaping(command):
+    from pydantic import BaseModel
+
+    from app.services.ai.structured_output import parse_model_output
+
+    class MathText(BaseModel):
+        text: str
+
+    expected = "$4 \\" + command + "{2}$"
+    raw = '{"text":"' + expected + '"}'
+    assert parse_model_output(raw, MathText).text == expected
+    correct = json.dumps({"text": expected})
+    assert extract_json_str(correct) == correct
+    assert parse_model_output(correct, MathText).text == expected
+
+    fenced = 'literal ```json {"text":"different"} ``` end'
+    assert parse_model_output(json.dumps({"text": fenced}), MathText).text == fenced
+
+
+def test_latex_cleanup_preserves_json_newlines_quotes_and_roundtrip():
+    from app.services.blueprint.common import canonical
+
+    data = {"text": 'Dòng một\nDòng hai: "kết quả" $u_5 = 4 \\times 2$.'}
+    encoded = canonical(data)
+    assert json.loads(extract_json_str(encoded)) == data
+    assert canonical(json.loads(extract_json_str(encoded))) == encoded
+
+
 def test_extract_json_str_with_markdown_fences():
     """Kiểm tra trích xuất JSON khi AI bọc trong markdown code fence."""
     raw = """```json
