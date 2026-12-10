@@ -1,0 +1,27 @@
+# 18 BUG — implementation plan
+
+- Source: user supplied UX requirements, BUG-01–03 and BUG-05–19; BUG-04 excluded.
+- Mode: author; workflow v0.1 proposed, M2/M3. Base: dev f71e56978ae99279baae96976e76223d7f7e3457, fetched 2026-12-11.
+- One branch and Draft PR into dev; separate functional commits. No merge or production deployment.
+
+## Verified baseline and implementation
+
+| Group | Evidence and change | Main files | Acceptance and regression checks |
+| --- | --- | --- | --- |
+| 1: LaTeX | Structured parsing first accepts valid JSON, including accidentally valid control escapes; repair excludes b/f/n/r/t/u escapes. Generation prompts lack an explicit math delimiter/JSON escaping contract. Trace and repair AI boundary, preserve valid math and ordinary JSON escapes; avoid broad prose rewriting. | backend/app/services/ai/{structured_output,schema_repair,client}.py; backend/app/services/generation/prompts.py; relevant parser/render/export tests | Inline/display math, subscripts, fractions, roots, multiplication, Greek letters; correctly escaped input unchanged; control escape cases; preview/export roundtrip. |
+| 2: generation/review | S05 auto-exit requires generated, early readiness accepts any source; next-slot search skips missing candidates and wraps; Accept advances only after snapshot. Reuse focus API/scheduler and candidate keyed optimistic state. Advance before awaiting, reconcile independent requests and preserve newer optimistic work. | frontend/src/features/stage2-config/{Stage2ConfigPage,GenerationProgressView}.jsx; s05Presentation.js; frontend/src/features/stage3-review/Stage3ReviewPage.jsx and related cards/tests | Persisted first-source candidate opens Review once; missing slots remain navigable; focus changes only across sources; slow/out-of-order Accept, timeout reconciliation and scoped rollback; finalization blocked until backend confirmation. |
+| 3: config | Shuffle value currently comes directly from checkbox state; redundant back button and confirmation row present. Force effective shuffle for shuffle-only and hide its section; remove specified controls. | frontend/src/features/stage2-config/{Stage2ConfigCard,S04ConfirmDialog}.jsx | Both modes, mode switching, actual payload; shuffle-only performs no AI generation; other confirmation controls preserved. |
+| 4: ingestion | Stage1Route renders subject/grade row; selected file includes prefix/size; Blueprint card exposes proceed action. Reuse controller canonical readiness and existing stale-response guards for automatic transition. | frontend/src/features/stage1-ingestion/{Stage1Route,Stage1SourcePanel,BlueprintStatusCard}.jsx | Success/retry transition once only after canonical readiness; failed/pending/stale session cannot navigate; picker/remove unchanged. |
+| 5: metadata | CreateSessionModal and preview edit have separate inputs; canonical grade/exam/school catalog already exists. Share metadata input presentation while preserving independent submit/patch flows and existing validation. | frontend/src/features/dashboard/CreateSessionModal.jsx; frontend/src/features/stage1-ingestion/SessionMetadataFields.jsx; frontend/src/features/stage3-preview/Stage3PreviewMetadataCard.jsx; frontend/src/features/settings catalogs/forms; library consumers | Math fixed on new inputs/payload; legacy untouched unless edited; standard exam types with legacy display/filter; account-scoped accent-insensitive unique school suggestions; cancel and lock behavior; no duplicate title. |
+
+## Dependencies and risk
+
+Implement groups 1–5 in order; group 2 shares navigation, focus, pending and snapshot logic and must be integrated as one package. Group 5 reuses catalog and validation without schema changes or rewriting Settings. Preserve outputs/ (pre-existing untracked directory). No backfill, scheduler rewrite, lookahead/quota/concurrency change or semester 3.
+
+Highest risks: control escapes versus intentional newlines; stale snapshots overwriting pending approvals; lost responses mistaken for failed writes; source/session changes causing stale navigation; default settings overwriting legacy metadata. Add focused regressions for each boundary before broad checks.
+
+## Validation and handoff
+
+After each group run related tests and diff check, fix regressions and commit. Final checks: frontend tests/lint/build; backend tests/lint/type checks as applicable; actual import-to-export workflow including 10-source lookahead with 1/4 versions and dispatch evidence; independent full-diff review. Record mock versus live evidence and NOT_RUN explicitly. PR body will include all 18 BUG IDs, commit list, checks and remaining limitations. Agent review does not constitute GitHub Approve.
+
+Implementation and runtime checks: pending.
