@@ -1,3 +1,16 @@
+## DEC-T12-001 — Validation worker budget and isolated imports — local continuation, pending review — 2026-12-10
+
+
+## DEC-AI-503-RECOVERY - Transient Gemini cooldown - implemented locally, pending review - 2026-12-10
+
+- **Context:** PR #160 retired credentials for the Pacific day after transient HTTP 503, preventing recovery even after Gemini became available again.
+- **Decision:** Replace daily retirement with monotonic cooldown using existing `GEMINI_KEY_COOLDOWN_SECONDS` (default 30s), separately from 429/quota state. Fail fast while all eligible keys cool down; retry after expiry without restart. Bound actual 503 dispatches per gateway call by credential count. Preserve budgets, permits, deadlines, observers and concurrency. Safe warnings distinguish provider failure, pool cooldown and failover exhaustion.
+- **Impact:** Shared gateway and regression tests; [contract](api/source-artifacts-contract.md#http-503-failover-policy--10122026) and [handoff](tasks/GEMINI-503-FAILOVER.md). Supersedes the daily retirement policy below. No configuration, model, database, frontend or deployment change. Live acceptance, peer approval and CI remain pending.
+
+- **Context:** TASK-12 exposed cold worker startup overhead and ambiguous timeout classification in generation; the old #73 was closed without merging its remaining fixes.
+- **Decision:** Isolate the PDF inspection and validation worker import targets. Avoid unnecessary CAS for an already resolved answer label and use bounded, conservative arithmetic/quadratic parsing shortcuts. A validator worker timeout while the job deadline remains live yields `VALIDATION_TIMEOUT`; an expired job deadline remains `JOB_DEADLINE`. Unsupported math does not become verified, and no synthetic fallback clone is persisted.
+- **Impact:** Failed slots require explicit retry and retain existing quota accounting. No migration, source-edit, 503 policy or frontend behavior is changed here. See [generation contract](api/generation-job-endpoints.md#validation-worker-timeout-versus-job-deadline) and [TASK-12 evidence and remaining gates](tasks/W4-MVP-12.md#continuation-on-current-dev--10122026). Offline results are separate from hosted acceptance.
+
 ## DEC-AI-503-001 — Gemini 503 key failover — implemented locally, pending review/merge — 2026-12-10
 
 - **Context:** A real Blueprint retry encountered upstream 503 and failed; the requested policy is to exhaust eligible keys within existing limits.

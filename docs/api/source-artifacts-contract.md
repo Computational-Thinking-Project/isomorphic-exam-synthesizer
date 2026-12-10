@@ -55,16 +55,22 @@ valid Blueprint whose transformations have only unmapped known dimensions.
 Authorized by Hùng for the Blueprint preparation failure; no schema/RPC/migration
 change is required. Implemented on the dedicated 503 branch, pending peer review/merge.
 
-- Shared gateway SDK calls returning HTTP 503 flag that credential with the
-  current Pacific calendar date. Selection skips it; dispatch rechecks the flag
-  after waiting for a permit. A later successful in-flight request does not clear
-  the flag. On a later Pacific date the flag is cleared lazily and the key may
-  be tried again. This matches the existing quota reset day, not local midnight.
+- Shared gateway SDK calls returning HTTP 503 put that credential into transient
+  cooldown until monotonic time plus `GEMINI_KEY_COOLDOWN_SECONDS` (default 30s).
+  Selection skips it and dispatch rechecks after reserving budget. Concurrent
+  failures never shorten cooldown; successful in-flight requests cannot clear it.
+  The key becomes eligible at expiry in the same Pacific day, without restart.
+  This cooldown is separate from HTTP 429 `available_at` and daily quota state.
 - The gateway retries the same payload with other eligible keys. Every actual
   SDK dispatch has its own request reservation, observer event and concurrency
   slot. SDK retries remain disabled. Deadline, quota and durable permit errors
   retain their own codes and stop dispatch; they are not service-exhaustion proof.
-- Once all non-disabled keys are 503-flagged, the final application code is
+- A single `generate_content()` permits at most `credential_count` SDK dispatches
+  returning 503, even if cooldown expires during failover. Reusing an eligible key
+  is allowed; the bound counts dispatches, not distinct credentials. Reaching the
+  bound returns nonretryable `API_SERVICE_UNAVAILABLE`.
+- When all non-disabled keys cool down, selection fails immediately without
+  another budget reservation or waiting for recovery. The final application code is
   `API_SERVICE_UNAVAILABLE`, nonretryable by the extractor/generator. All-auth
   disablement stays `API_NO_AVAILABLE_KEYS`; mixed 503/quota exhaustion stays
   `API_RATE_LIMIT`. Generation exhaustion does not enable automatic clone fallback.
@@ -85,9 +91,9 @@ change is required. Implemented on the dedicated 503 branch, pending peer review
   failed entries all carry that code. Mixed/unknown failures keep the generic
   message. Ready entries are preserved, Continue stays disabled, and an accepted
   retry uses the existing waiting/running guidance rather than a stale error.
-- Flags and quota counters are scoped to the running gateway/process. Restarting
+- Cooldowns and quota counters are scoped to the running gateway/process. Restarting
   the process clears them; multiple workers/external CLI calls do not share them.
-  This change does not provide durable cross-process quarantine or verify that
+  This change does not provide durable cross-process cooldown or verify that
   configured keys belong to separate Google projects.
 - Pending quota reservations carry their allocation day and are released once.
   Releasing an old-day hold never refunds the new day's count. A hold dispatched

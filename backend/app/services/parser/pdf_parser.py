@@ -1,7 +1,5 @@
 """Validate the PDF container and adapt a faithful Gemini transcription."""
 
-import io
-import logging
 import re
 import time
 from collections import defaultdict
@@ -9,8 +7,6 @@ from typing import Literal
 
 from google.genai import types
 from pydantic import BaseModel, ConfigDict, ValidationError
-from pypdf import PdfReader
-from pypdf.errors import PdfReadError
 
 from app.models.schemas import ParsedQuestionItem, ParserErrorItem
 from app.services.ai.gateway import GeminiGateway, RequestBudget, RequestContext
@@ -24,9 +20,11 @@ from app.services.parser.utils import (
     normalize_unicode_nfc,
 )
 from app.services.parser.validator import MAX_QUESTIONS, assert_zero_mutation_or_raise
+from app.services.pdf_inspection import MAX_PDF_BYTES as MAX_PDF_BYTES
+from app.services.pdf_inspection import MAX_PDF_PAGES as MAX_PDF_PAGES
+from app.services.pdf_inspection import PdfFileError as PdfFileError
+from app.services.pdf_inspection import inspect_pdf as inspect_pdf
 
-MAX_PDF_BYTES = 10 * 1024 * 1024
-MAX_PDF_PAGES = 10
 PDF_EXTRACTION_SECONDS = 30
 
 SYSTEM_INSTRUCTION = """
@@ -74,10 +72,6 @@ _ARGUMENT_BOUNDARIES = _TWO_ARGUMENT_COMMANDS | {
 
 
 
-class PdfFileError(ValueError):
-    pass
-
-
 class PdfOutputError(ValueError):
     pass
 
@@ -119,30 +113,6 @@ class PdfExtraction(PdfFieldModel):
     answer_evidence: list[PdfAnswer]
     issues: list[PdfIssue]
 
-
-def inspect_pdf(file_bytes: bytes) -> int:
-    """Called in a killable worker, without rendering or extracting page content."""
-    if not file_bytes or len(file_bytes) > MAX_PDF_BYTES:
-        raise PdfFileError("PDF_FILE_SIZE")
-    if not file_bytes.startswith(b"%PDF-"):
-        raise PdfFileError("PDF_FILE_INVALID")
-    pdf_logger = logging.getLogger("pypdf")
-    previous_level = pdf_logger.level
-    pdf_logger.setLevel(logging.CRITICAL + 1)
-    try:
-        reader = PdfReader(io.BytesIO(file_bytes), strict=True)
-        if reader.is_encrypted:
-            raise PdfFileError("PDF_FILE_ENCRYPTED")
-        count = len(reader.pages)
-    except PdfFileError:
-        raise
-    except (PdfReadError, ValueError, TypeError, KeyError, OSError, RecursionError, NotImplementedError):
-        raise PdfFileError("PDF_FILE_INVALID") from None
-    finally:
-        pdf_logger.setLevel(previous_level)
-    if not 1 <= count <= MAX_PDF_PAGES:
-        raise PdfFileError("PDF_PAGE_LIMIT")
-    return count
 
 
 def _math_content_error(segment: str) -> str | None:

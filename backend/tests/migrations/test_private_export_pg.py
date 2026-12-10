@@ -569,6 +569,75 @@ class PrivateExportPostgresTests(ExportSnapshotPostgresFixture):
         with self.assertRaises(ReviewDomainException):
             user_snapshot_loader(SqlReadClient(self, OTHER))(self.sid, OTHER)
 
+    def test_post_cutover_client_ledger_writes_and_mutation_rpcs_denied(self):
+        """SQL-layer ACL after EXT cutover; not hosted JWT/PostgREST evidence."""
+        for name in (
+            "030_ext04_bank_finalize_schema.sql",
+            "031_ext04_write_cutover.sql",
+            "032_pdf_ingest_receipts.sql",
+        ):
+            self.sql((ROOT / "backend/migrations" / name).read_text(encoding="utf-8"))
+        # Positive control: a valid privileged command really creates a ledger row.
+        claim = self.ledger.claim(self.identity)
+        self.assertIsNotNone(claim.token)
+
+        def snapshot():
+            return self.value(
+                "SELECT jsonb_build_object('ledger', "
+                "(SELECT jsonb_agg(to_jsonb(l) ORDER BY packaging_key) "
+                "FROM public.private_export_ledger l), 'session', "
+                f"(SELECT to_jsonb(s) FROM public.exam_sessions s WHERE id='{self.sid}'));"
+            )
+
+        before = snapshot()
+        insert = (
+            "INSERT INTO public.private_export_ledger "
+            "(session_id,packaging_key,revision,packager_version,approved_at,snapshot_title,"
+            "state,phase,token,lease_until) VALUES "
+            f"('{self.sid}',repeat('e',64),'{self.identity.revision}','w4-export-v2',"
+            "now(),'Synthetic forbidden insert','preparing','build',gen_random_uuid(),now());"
+        )
+        writes = (
+            insert,
+            "UPDATE public.private_export_ledger SET snapshot_title='MUST NOT APPLY' "
+            f"WHERE session_id='{self.sid}';",
+            f"DELETE FROM public.private_export_ledger WHERE session_id='{self.sid}';",
+        )
+        principals = ((OWNER, "authenticated"), (OTHER, "authenticated"), (OWNER, "anon"))
+        for actor, role in principals:
+            for operation, sql in zip(("insert", "update", "delete"), writes, strict=True):
+                with self.subTest(role=role, actor=actor, operation=operation):
+                    result = self.sql(auth(actor, role) + sql, check=False)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("permission denied", result.stderr)
+                    self.assertEqual(snapshot(), before)
+            for action in ("claim", "checkpoint", "complete", "fail", "restart"):
+                with self.subTest(role=role, actor=actor, action=action):
+                    result = self.command(
+                        self.params(action, token=claim.token), role=role, actor=actor, check=False,
+                    )
+                    # Must fail at function permission, before payload validation.
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("permission denied", result.stderr)
+                    self.assertEqual(snapshot(), before)
+        # Defense in depth: even an accidental EXECUTE grant cannot trust a forged
+        # JWT role claim in place of the actual PostgreSQL invoker role.
+        self.sql(
+            "GRANT EXECUTE ON FUNCTION public.private_export_ledger_command"
+            "(uuid,uuid,jsonb,text,uuid,jsonb,text) TO authenticated;"
+        )
+        query = "SELECT public.private_export_ledger_command(" + ",".join(
+            sql_literal(self.params("claim").get(name)) for name in (
+                "p_session_id", "p_actor_id", "p_identity", "p_action", "p_token",
+                "p_receipt", "p_reason",
+            )
+        ) + ");"
+        result = self.sql(
+            auth() + "SET request.jwt.claim.role='service_role';" + query, check=False,
+        )
+        self.assertIn("ERR_UNAUTHORIZED", result.stderr)
+        self.assertEqual(snapshot(), before)
+
     def test_storage_policy_blocks_export_mutations_even_with_permissive_policy(self):
         self.sql("""ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
             GRANT USAGE ON SCHEMA storage TO authenticated,service_role;
