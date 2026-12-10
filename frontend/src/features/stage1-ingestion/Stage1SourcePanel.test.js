@@ -1101,6 +1101,10 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
     assert.equal(continueBtn.getAttribute('disabled') !== null, expectContinueDisabled, `Continue disabled state for ${status}`);
     assert.doesNotMatch(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
     const card = app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]');
+    const blueprintCanvas = card.querySelector('[data-testid="s03-blueprint-canvas-stage"]');
+    assert.ok(blueprintCanvas, `S03 3D Blueprint canvas renders for ${status}`);
+    assert.ok(blueprintCanvas.querySelector('canvas'), 'S03 Blueprint stage contains canvas element');
+    assert.equal(blueprintCanvas.getAttribute('data-blueprint-state'), status);
     if (status === 'running') {
       assert.doesNotMatch(card.textContent, /Hệ thống đang phân tích cấu trúc đề từ các câu nguồn/);
       assert.match(card.textContent, /2\/4 câu đã chuẩn bị/);
@@ -1731,4 +1735,36 @@ test('FIX-03: automatic Blueprint polls preserve the confirmation toast without 
     assert.equal(app.container.querySelector('.atelier-toast--success'), toast);
     assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, /Đang chuẩn bị/);
   } finally { await app.unmount(); }
+});
+
+
+test('503-exhausted card uses the exact safe message, keeps Continue disabled and replaces it during retry', async () => {
+  const { default: BlueprintStatusCard } = await import('./BlueprintStatusCard.jsx');
+  const message = 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau';
+  const props = { status: 'failed', ready: false, failureCode: 'API_SERVICE_UNAVAILABLE',
+    progress: { completed: 2, total: 3 }, onRetry: () => {}, onProceed: () => {} };
+  const html = renderToStaticMarkup(React.createElement(BlueprintStatusCard, props));
+  assert(html.includes(message));
+  assert.match(html, /disabled=""/);
+  assert(!html.includes('API_SERVICE_UNAVAILABLE'));
+  const retrying = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, retryAccepted: true }));
+  assert(!retrying.includes(message));
+  assert(retrying.includes('Đã gửi yêu cầu tạo lại'));
+  const unknown = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, failureCode: 'API_REQUEST' }));
+  assert(!unknown.includes(message));
+  assert(unknown.includes('Quá trình chuẩn bị bị gián đoạn'));
+});
+
+
+test('503 message yields to new retry sending/unresolved states while preserving the Canvas', async () => {
+  const { default: BlueprintStatusCard } = await import('./BlueprintStatusCard.jsx');
+  const props = { status: 'failed', ready: false, failureCode: 'API_SERVICE_UNAVAILABLE',
+    progress: { completed: 2, total: 3 }, onRetry: () => {}, onProceed: () => {} };
+  for (const extra of [{ retrySending: true }, { retryOutcomeUnresolved: true }]) {
+    const html = renderToStaticMarkup(React.createElement(BlueprintStatusCard, { ...props, ...extra }));
+    assert(!html.includes('Dịch vụ AI tạm thời không khả dụng'));
+    assert(html.includes(extra.retrySending ? 'Đang gửi yêu cầu tạo lại cấu trúc đề.' : 'Chưa xác định được kết quả tạo lại.'));
+    assert(html.includes('<canvas'));
+    assert.match(html, /disabled=""/);
+  }
 });

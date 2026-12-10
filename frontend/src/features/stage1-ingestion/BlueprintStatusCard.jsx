@@ -1,4 +1,5 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Loader2, RefreshCw } from 'lucide-react';
+import S03BlueprintCanvas from './S03BlueprintCanvas.jsx';
 
 const STATUS_META = {
   pending: {
@@ -59,12 +60,14 @@ function StatusIcon({ status }) {
  */
 export default function BlueprintStatusCard({
   status,
+  failureCode,
   ready,
   retryAccepted,
   retryOutcomeUnresolved,
   retrySending,
   retryOutcomeUnknown,
   progress,
+  questionCount,
   busy,
   onRetry,
   onProceed,
@@ -79,7 +82,9 @@ export default function BlueprintStatusCard({
         ? 'Đang gửi yêu cầu tạo lại cấu trúc đề.'
         : retryInProgress
       ? 'Đã gửi yêu cầu tạo lại. Hệ thống đang chờ tiến trình mới khởi chạy.'
-      : meta.guidance;
+      : status === 'failed' && failureCode === 'API_SERVICE_UNAVAILABLE'
+        ? 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau'
+        : meta.guidance;
   const measuredProgress =
     Number.isInteger(progress?.completed) &&
     Number.isInteger(progress?.total) &&
@@ -159,12 +164,20 @@ export default function BlueprintStatusCard({
         </div>
       </div>
 
-      <div className="mt-4 space-y-1.5">
+      <div className="mt-4 space-y-2">
         <progress
           aria-label="Tiến độ chuẩn bị cấu trúc đề"
           max="100"
           value={status === 'failed' && !retryInProgress && !retryOutcomeUnresolved ? (progressPercent ?? 0) : progressPercent}
-          className="h-2 w-full overflow-hidden rounded-full accent-[#304c9d] [&::-webkit-progress-bar]:bg-[#fbf7ee] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
+          className="sr-only"
+        />
+        <S03BlueprintCanvas
+          status={displayStatus}
+          ready={ready}
+          retryInProgress={retryInProgress}
+          progress={progress}
+          questionCount={questionCount}
+          progressPercent={progressPercent}
         />
         {ready ? (
           <p role="status" className="sr-only">Chuẩn bị cấu trúc đề hoàn tất.</p>

@@ -61,13 +61,24 @@ const OUTGOING_SPREAD_OFFSETS = Object.freeze({
   4: [-0.78, -0.26, 0.26, 0.78],
 });
 
-const LINE_US = Object.freeze([0.14, 0.28, 0.42, 0.56, 0.70, 0.84]);
-const LINE_HALF_THICK_U = 0.020;
-const LINE_START_V = -0.78;
+const LINE_US = Object.freeze([0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90]);
+const LINE_HALF_THICK_U = 0.015;
+const LINE_START_V = -0.80;
 const BAR_V_STEPS = 3;
-const LINE_TONES = Object.freeze(['inkStrong', 'ink', 'inkSoft', 'inkStrong', 'ink', 'inkSoft']);
+const CAP_ARC_STEPS = 5;
+const LINE_TONES = Object.freeze([
+  'inkStrong',
+  'ink',
+  'ink',
+  'inkSoft',
+  'inkStrong',
+  'ink',
+  'inkSoft',
+  'inkStrong',
+  'ink',
+]);
 
-const INCOMING_LINE_ENDS_V = Object.freeze([0.76, 0.36, 0.60, 0.70, 0.22, 0.52]);
+const INCOMING_LINE_ENDS_V = Object.freeze([0.78, 0.64, 0.44, 0.74, 0.58, 0.80, 0.38, 0.76, 0.52]);
 
 const INCOMING_BARS = Object.freeze(
   LINE_US.map((u, lineIdx) => ({
@@ -80,17 +91,17 @@ const INCOMING_BARS = Object.freeze(
 );
 
 const AI_LINE_ENDS_V = Object.freeze([
-  [0.72, 0.30, 0.64, 0.50, 0.20, 0.58],
-  [0.56, 0.76, 0.24, 0.66, 0.42, 0.18],
-  [0.78, 0.22, 0.58, 0.38, 0.70, 0.32],
-  [0.46, 0.64, 0.18, 0.76, 0.34, 0.54],
+  [0.76, 0.60, 0.40, 0.78, 0.68, 0.46, 0.74, 0.64, 0.50],
+  [0.66, 0.80, 0.48, 0.62, 0.76, 0.38, 0.70, 0.78, 0.44],
+  [0.80, 0.54, 0.72, 0.42, 0.66, 0.78, 0.46, 0.60, 0.36],
+  [0.64, 0.76, 0.44, 0.80, 0.52, 0.70, 0.76, 0.40, 0.58],
 ]);
 
 const SHUFFLE_LINE_ENDS_V = Object.freeze([
-  [0.66, 0.26, 0.54, 0.76, 0.36, 0.48],
-  [0.44, 0.62, 0.22, 0.52, 0.76, 0.30],
-  [0.70, 0.34, 0.56, 0.24, 0.64, 0.72],
-  [0.50, 0.72, 0.38, 0.58, 0.20, 0.66],
+  [0.72, 0.48, 0.78, 0.60, 0.38, 0.74, 0.66, 0.80, 0.46],
+  [0.60, 0.76, 0.40, 0.70, 0.80, 0.50, 0.64, 0.42, 0.72],
+  [0.76, 0.64, 0.46, 0.78, 0.54, 0.40, 0.72, 0.68, 0.52],
+  [0.66, 0.80, 0.56, 0.44, 0.74, 0.62, 0.38, 0.76, 0.50],
 ]);
 
 /**
@@ -372,6 +383,50 @@ function computeSliceLighting({ side, sMid, targetY, phase, complete, index, yaw
 }
 
 /**
+ * Project a true 3D semicircular pill cap lying flat in the paper surface plane.
+ */
+function buildProjectedCap({
+  side,
+  barS0,
+  barS1,
+  barSMid,
+  vEnd,
+  dirV,
+  targetY,
+  phase,
+  complete,
+  index,
+  width,
+  height,
+  yawRad,
+}) {
+  const halfS = (barS1 - barS0) * 0.5;
+  const capDv = halfS / MIRROR_DIMENSIONS.ribbonHalfWidthZ;
+  const poly = [];
+  for (let step = 0; step <= CAP_ARC_STEPS; step += 1) {
+    const theta = -Math.PI * 0.5 + (Math.PI * step) / CAP_ARC_STEPS;
+    const sPt = barSMid + Math.sin(theta) * halfS;
+    const vPt = vEnd + dirV * Math.cos(theta) * capDv;
+    poly.push(
+      project3D(
+        sampleRibbonPointAtS({ side, s: sPt, v: vPt, targetY, phase, complete, index }),
+        width,
+        height,
+        yawRad,
+      ),
+    );
+  }
+  const c0 = poly[0];
+  const c1 = poly[poly.length - 1];
+  return {
+    x: (c0.x + c1.x) * 0.5,
+    y: (c0.y + c1.y) * 0.5,
+    r: Math.max(0.5, Math.hypot(c1.x - c0.x, c1.y - c0.y) * 0.5),
+    poly,
+  };
+}
+
+/**
  * Build curved 3D mesh slices + surface normals + clipped structural bars for an incoming or outgoing sheet.
  */
 export function buildPaperRibbonMesh({
@@ -495,7 +550,7 @@ export function buildPaperRibbonMesh({
       const bar = barRanges[bIdx];
       const segS0 = Math.max(s0, bar.barS0);
       const segS1 = Math.min(s1, bar.barS1);
-      if (segS1 - segS0 <= 0.004) continue;
+      if (segS1 - segS0 <= 0.002) continue;
 
       const hasMidCap =
         bar.fullOnSide &&
@@ -533,44 +588,40 @@ export function buildPaperRibbonMesh({
 
         let capStart = null;
         if (hasMidCap && vIdx === 0) {
-          const c0 = project3D(
-            sampleRibbonPointAtS({ side, s: bar.barS0, v: bar.v0, targetY, phase, complete, index }),
+          capStart = buildProjectedCap({
+            side,
+            barS0: bar.barS0,
+            barS1: bar.barS1,
+            barSMid: bar.barSMid,
+            vEnd: bar.v0,
+            dirV: -1,
+            targetY,
+            phase,
+            complete,
+            index,
             width,
             height,
             yawRad,
-          );
-          const c1 = project3D(
-            sampleRibbonPointAtS({ side, s: bar.barS1, v: bar.v0, targetY, phase, complete, index }),
-            width,
-            height,
-            yawRad,
-          );
-          capStart = {
-            x: (c0.x + c1.x) * 0.5,
-            y: (c0.y + c1.y) * 0.5,
-            r: Math.max(0.5, Math.hypot(c1.x - c0.x, c1.y - c0.y) * 0.5),
-          };
+          });
         }
 
         let capEnd = null;
         if (hasMidCap && vIdx === BAR_V_STEPS - 1) {
-          const c0 = project3D(
-            sampleRibbonPointAtS({ side, s: bar.barS0, v: bar.v1, targetY, phase, complete, index }),
+          capEnd = buildProjectedCap({
+            side,
+            barS0: bar.barS0,
+            barS1: bar.barS1,
+            barSMid: bar.barSMid,
+            vEnd: bar.v1,
+            dirV: 1,
+            targetY,
+            phase,
+            complete,
+            index,
             width,
             height,
             yawRad,
-          );
-          const c1 = project3D(
-            sampleRibbonPointAtS({ side, s: bar.barS1, v: bar.v1, targetY, phase, complete, index }),
-            width,
-            height,
-            yawRad,
-          );
-          capEnd = {
-            x: (c0.x + c1.x) * 0.5,
-            y: (c0.y + c1.y) * 0.5,
-            r: Math.max(0.5, Math.hypot(c1.x - c0.x, c1.y - c0.y) * 0.5),
-          };
+          });
         }
 
         const segment = {

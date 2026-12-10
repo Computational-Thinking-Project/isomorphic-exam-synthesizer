@@ -865,3 +865,14 @@ async def test_batch_retry_stops_without_fallback_on_quota_deadline_auth_or_canc
     code = {"quota": "REQUEST_BUDGET_EXHAUSTED", "deadline": "JOB_DEADLINE", "auth": "API_AUTH"}[stop]
     assert result.status == "failed" and len(p.calls) == 1
     assert all(r.error_code == code and not r._exhausted_attempts for r in result.results)
+
+
+@pytest.mark.asyncio
+async def test_503_pool_exhaustion_does_not_mark_generation_for_clone_fallback(pipeline):
+    p = pipeline
+    p.responses[:] = [GatewayError("API_SERVICE_UNAVAILABLE")]
+    result = await generate_batch(p)
+    assert result.status == "failed" and p.budget.used == len(p.calls) == 1
+    assert all(r.candidate is None and not r._exhausted_attempts for r in result.results)
+    assert all(r.error_code == "API_SERVICE_UNAVAILABLE" for r in result.results)
+    p.validator.validate.assert_not_awaited()

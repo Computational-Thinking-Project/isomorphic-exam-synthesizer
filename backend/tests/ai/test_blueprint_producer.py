@@ -33,7 +33,7 @@ def production():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('code', ['BLUEPRINT_INVALID', 'API_TIMEOUT', 'API_RATE_LIMIT', 'ITEM_INTERNAL',
-                                  'REQUEST_BUDGET_EXHAUSTED'])
+                                  'REQUEST_BUDGET_EXHAUSTED', 'API_SERVICE_UNAVAILABLE'])
 async def test_extractor_failure_is_preserved_and_logs_only_safe_fields(production, caplog, code):
     receipt, repository, service, context = production
     service.extract_confirmed.return_value = ([{'blueprint': None, 'error': {

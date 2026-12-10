@@ -1713,3 +1713,45 @@ test('FIX-04: reload of canonical ready clears unresolved retry guidance', async
   assert.equal(controller.getSnapshot().retryUnresolved, false);
   assert.equal(controller.getSnapshot().canonicalError, '');
 });
+
+
+test('503 exhaustion is allowlisted, clears on running and does not classify mixed/unknown failures', async () => {
+  let artifact = { canonical_status: 'failed', ready: false, completed_count: 2, total_questions: 3,
+    production: [{ status: 'ready' }, { status: 'failed', error_code: 'API_SERVICE_UNAVAILABLE' }] };
+  const { controller } = confirmationFixture({
+    initialDetail: detail({ status: 'blueprinted', source_revision: revA }),
+    readArtifacts: async () => artifact,
+  });
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().canonicalFailureCode, 'API_SERVICE_UNAVAILABLE');
+  assert.equal(controller.getSnapshot().canonicalReady, false);
+  artifact = { ...artifact, canonical_status: 'running', production: [{ status: 'running' }] };
+  await controller.checkCanonicalStatus();
+  assert.equal(controller.getSnapshot().canonicalFailureCode, null);
+  for (const code of ['API_REQUEST', 'PRIVATE_ERROR_SENTINEL']) {
+    artifact = { ...artifact, canonical_status: 'failed', production: [
+      { status: 'failed', error_code: 'API_SERVICE_UNAVAILABLE' }, { status: 'failed', error_code: code }] };
+    await controller.checkCanonicalStatus();
+    assert.equal(controller.getSnapshot().canonicalFailureCode, null);
+  }
+});
+
+
+test('503 is restored on reload and cleared by ready or pending recovery', async () => {
+  let artifact = { canonical_status: 'failed', ready: false,
+    production: [{ status: 'failed', error_code: 'API_SERVICE_UNAVAILABLE' }] };
+  const { controller } = confirmationFixture({
+    initialDetail: detail({ status: 'blueprinted' }),
+    load: async () => detail({ status: 'blueprinted' }),
+    readArtifacts: async () => artifact,
+  });
+  await controller.reload();
+  assert.equal(controller.getSnapshot().canonicalFailureCode, 'API_SERVICE_UNAVAILABLE');
+  assert.equal(controller.getSnapshot().canonicalReady, false);
+  for (const status of ['pending', 'ready']) {
+    artifact = { ...artifact, canonical_status: status, ready: status === 'ready' };
+    await controller.reload();
+    assert.equal(controller.getSnapshot().canonicalFailureCode, null);
+    assert.equal(controller.getSnapshot().canonicalReady, status === 'ready');
+  }
+});
