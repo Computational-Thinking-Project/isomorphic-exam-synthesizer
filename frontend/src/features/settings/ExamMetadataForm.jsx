@@ -10,7 +10,6 @@ import {
 } from './k12ProfileCatalog.js';
 import {
   getExamTypePresetsForSemester,
-  inferSemesterFromExamType,
   isValidCalendarDate,
   reconcileOnSemesterChange,
   validateExamStructureAndSchedule,
@@ -197,15 +196,10 @@ export default function ExamMetadataForm({
     }));
   }, [activeSchool, hasSchool, hasValidGrade, state.draft.grade]);
 
-  const examTypeOptions = useMemo(() => {
-    const sem = state.draft.semester.trim();
-    const compatibleCustom = customOptions.exam_type.filter((item) => {
-      if (sem !== '1' && sem !== '2') return true;
-      const inferred = inferSemesterFromExamType(item);
-      return !inferred || inferred === sem;
-    });
-    return mergeUniqueOptions(compatibleCustom, getExamTypePresetsForSemester(sem));
-  }, [customOptions.exam_type, state.draft.semester]);
+  const examTypeOptions = useMemo(
+    () => mergeUniqueOptions(customOptions.exam_type, getExamTypePresetsForSemester()),
+    [customOptions.exam_type],
+  );
 
   const academicYearOptions = useMemo(
     () => mergeUniqueOptions(customOptions.academic_year, ACADEMIC_YEAR_PRESETS),
@@ -477,30 +471,9 @@ export default function ExamMetadataForm({
     setScheduleNotice('');
   }
 
-  function validateCandidateExamType(candidateType) {
-    const sem = state.draft.semester.trim();
-    const inferred = inferSemesterFromExamType(candidateType);
-    if ((sem === '1' || sem === '2') && inferred && inferred !== sem) {
-      return `Loại bài kiểm tra "${candidateType}" không thuộc Học kỳ ${sem}.`;
-    }
-    return '';
-  }
-
   function handleExamTypeChange(nextType) {
     controller.edit('exam_type', nextType);
     setSubmitAlert('');
-
-    const sem = state.draft.semester.trim();
-    const inferred = inferSemesterFromExamType(nextType);
-    if ((sem === '1' || sem === '2') && inferred && inferred !== sem) {
-      setScheduleErrors((prev) => ({
-        ...prev,
-        exam_type: `Loại bài kiểm tra "${nextType}" không khớp với Học kỳ ${sem}.`,
-      }));
-      setScheduleNotice('');
-      return;
-    }
-
     setScheduleErrors((prev) => ({ ...prev, exam_type: undefined }));
     setScheduleNotice('');
   }
@@ -834,7 +807,7 @@ export default function ExamMetadataForm({
                     Cấu trúc đề
                   </p>
                   <span className="text-xs text-[#5b5145]">
-                    Học kỳ là gốc xác định loại bài kiểm tra phù hợp
+                    Học kỳ, năm học và loại bài kiểm tra mặc định
                   </span>
                 </div>
 
@@ -901,12 +874,7 @@ export default function ExamMetadataForm({
                       onClear={() => handleExamTypeChange('')}
                       options={examTypeOptions}
                       creatable
-                      validateCreate={validateCandidateExamType}
-                      placeholder={
-                        state.draft.semester.trim()
-                          ? `Chọn loại đề thuộc Học kỳ ${state.draft.semester.trim()}…`
-                          : 'Chọn loại bài kiểm tra…'
-                      }
+                      placeholder="Chọn loại bài kiểm tra…"
                       disabled={busy}
                       error={examTypeError}
                       ariaInvalid={Boolean(examTypeError)}

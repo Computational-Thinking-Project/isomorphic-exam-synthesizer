@@ -705,4 +705,84 @@ describe('CreateSessionModal (F02 & F03)', () => {
       await modal.unmount();
     }
   });
+
+  it('Loại bài kiểm tra dùng danh sách không đánh số học kỳ, chuẩn hóa dữ liệu cũ và cho phép Cuối kỳ + Học kỳ 2', async () => {
+    const requests = [];
+    api.defaults.adapter = async (config) => {
+      requests.push({
+        method: config.method,
+        url: config.url,
+        data: config.data ? JSON.parse(config.data) : null,
+      });
+      if (config.url === '/users/me/settings' && config.method === 'get') {
+        return {
+          status: 200,
+          headers: {},
+          config,
+          data: {
+            school: 'THPT Gia Định',
+            subject: 'Toán',
+            exam_type: 'Cuối học kỳ I',
+            grade: 12,
+            semester: 1,
+            academic_year: '2026-2027',
+            exam_date: null,
+            duration_minutes: 90,
+          },
+        };
+      }
+      if (config.url === '/sessions' && config.method === 'post') {
+        return {
+          status: 201,
+          headers: {},
+          config,
+          data: {
+            id: 'session-unindexed-type',
+            user_id: 'account-a',
+            title: 'Đề cuối kỳ HK2',
+            subject: 'Toán',
+            grade: 12,
+            status: 'draft',
+            created_at: '2026-11-17T00:00:00Z',
+            updated_at: '2026-11-17T00:00:00Z',
+          },
+        };
+      }
+      if (config.url === '/sessions/session-unindexed-type/metadata' && config.method === 'patch') {
+        return { status: 200, headers: {}, config, data: {} };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    const modal = await mountModal();
+    try {
+      const datalist = modal.container.querySelector('datalist');
+      assert.ok(datalist);
+      const datalistOptions = Array.from(datalist.querySelectorAll('option')).map(
+        (opt) => opt.getAttribute('value') ?? opt.value,
+      );
+      assert.equal(datalistOptions.includes('Giữa kỳ'), true);
+      assert.equal(datalistOptions.includes('Cuối kỳ'), true);
+      assert.equal(datalistOptions.some((val) => /\b(I|II)\b/.test(val)), false);
+
+      const examTypeInput = modal.container.querySelectorAll('input').find((el) => el.getAttribute('list'));
+      assert.ok(examTypeInput);
+      assert.equal(examTypeInput.value, 'Cuối kỳ');
+
+      await modal.changeTitle('Đề cuối kỳ HK2');
+      const semesterSelect = modal.container.querySelectorAll('select')[1];
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(DOMElement.prototype, 'value').set.call(semesterSelect, '2');
+        semesterSelect.dispatchEvent({ type: 'change', bubbles: true });
+      });
+
+      await modal.submitForm();
+      const patchMeta = requests.find((req) => req.url === '/sessions/session-unindexed-type/metadata');
+      assert.ok(patchMeta);
+      assert.equal(patchMeta.data.metadata.exam_type, 'Cuối kỳ');
+      assert.equal(patchMeta.data.metadata.semester, 2);
+    } finally {
+      await modal.unmount();
+    }
+  });
 });

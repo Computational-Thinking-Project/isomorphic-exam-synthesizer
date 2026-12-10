@@ -284,6 +284,8 @@ export default function Stage3ReviewPage({
   const [pendingActions, setPendingActions] = useState(new Map());
   const [isShuffle409, setIsShuffle409] = useState(false);
   const [approvedVariantIds, setApprovedVariantIds] = useState(new Set());
+  const [optimisticApprovedIds, setOptimisticApprovedIds] = useState(new Set());
+  const toastNonceRef = useRef(0);
 
   const loadOperationRef = useRef(0);
   const retryOperationRef = useRef(0);
@@ -451,6 +453,7 @@ export default function Stage3ReviewPage({
     setInspection(null);
     setApprovalFocus(null);
     setApprovedVariantIds(new Set());
+    setOptimisticApprovedIds(new Set());
     setActionMessage(null);
     setPendingActions(new Map());
     actionKeysRef.current.clear();
@@ -501,6 +504,14 @@ export default function Stage3ReviewPage({
     actionKeysRef.current.set(binding, attempt);
     pendingRef.current.set(id, action);
     setPendingActions(new Map(pendingRef.current));
+    if (action === 'accept') {
+      setOptimisticApprovedIds((prev) => {
+        if (prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.add(id);
+        return next;
+      });
+    }
     ++loadOperationRef.current;
     setActionMessage(null);
     let response;
@@ -512,10 +523,20 @@ export default function Stage3ReviewPage({
       failure = err;
     }
     if (!current()) return;
+    const clearOptimistic = () => {
+      if (action !== 'accept') return;
+      setOptimisticApprovedIds((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    };
     try {
       const latest = await loadData({ background: true, recover: false });
       if (!current()) return;
       if (failure) {
+        clearOptimistic();
         const code = failure.response?.data?.error_code ?? failure.errorCode;
         const rejectedBeforeReservation = action === 'reject' && failure.response?.status === 503
           && code === 'ERR_AI_SERVICE_UNAVAILABLE';
@@ -524,15 +545,37 @@ export default function Stage3ReviewPage({
             ['ERR_OPERATION_FINISHED', 'ERR_ATTEMPT_REPLAYED'].includes(code)) {
           actionKeysRef.current.delete(binding);
         }
-        setActionMessage({ type: 'error', text: extractErrorString(failure) });
+        const reasonText = extractErrorString(failure, '');
+        const messageText = action === 'accept'
+          ? `Chưa lưu được thao tác duyệt câu ${qNo} (${versionLabel(latest ?? session, versionIndex)}).${reasonText ? ` ${reasonText}` : ''} Đã hoàn tác về trạng thái chưa duyệt.`
+          : reasonText || 'Đã xảy ra lỗi.';
+        setActionMessage({ type: 'error', nonce: ++toastNonceRef.current, text: messageText });
       }
-      if (!latest) return;
+      if (!latest) {
+        clearOptimistic();
+        if (!failure && action === 'accept') {
+          setActionMessage({
+            type: 'error',
+            nonce: ++toastNonceRef.current,
+            text: `Thao tác duyệt câu ${qNo} (${versionLabel(session, versionIndex)}) chưa đối soát được; đã hoàn tác về trạng thái chưa duyệt.`,
+          });
+        }
+        return;
+      }
       const candidate = findVariantInSession(latest, versionIndex, qNo);
       const latestId = candidate?.candidate_id || candidate?.id || candidate?.question_id;
       if (failure) return;
       const confirmed = action === 'accept' ? latestId === id && candidate.status === 'approved'
         : latestId && latestId === response?.question_id && (action === 'reject' ? latestId !== id : candidate.is_reverted);
+      clearOptimistic();
       if (!confirmed) {
+        if (action === 'accept') {
+          setActionMessage({
+            type: 'error',
+            nonce: ++toastNonceRef.current,
+            text: `Chưa lưu hoặc chưa đối soát được thao tác duyệt câu ${qNo} (${versionLabel(latest, versionIndex)}). Đã hoàn tác về trạng thái chưa duyệt.`,
+          });
+        }
         setReviewSyncRequired(true);
         return;
       }
@@ -632,19 +675,26 @@ export default function Stage3ReviewPage({
     }
   }, [activeVersionTab, numVersions]);
 
+  const effectiveApprovedIds = useMemo(() => {
+    if (optimisticApprovedIds.size === 0) return approvedVariantIds;
+    const merged = new Set(approvedVariantIds);
+    for (const optId of optimisticApprovedIds) merged.add(optId);
+    return merged;
+  }, [approvedVariantIds, optimisticApprovedIds]);
+
   // Tính số câu đã duyệt
   const approvedCount = useMemo(() => {
     let count = 0;
     for (let vIdx = 1; vIdx <= numVersions; vIdx++) {
       for (const qNo of sourceNumbers) {
         const v = findVariantInSession(session, vIdx, qNo);
-        if (isVariantApproved(v, approvedVariantIds)) {
+        if (isVariantApproved(v, effectiveApprovedIds)) {
           count++;
         }
       }
     }
     return count;
-  }, [session, numVersions, sourceNumbers, approvedVariantIds]);
+  }, [session, numVersions, sourceNumbers, effectiveApprovedIds]);
 
   // All source positions stay reachable, including missing and already approved pairs.
   const currentQuestionNo = selectedSolution?.versionIndex === activeVersionTab
@@ -820,8 +870,8 @@ export default function Stage3ReviewPage({
     session?.progress?.ready !== true || session?.status !== 'reviewed' || activeRecovery || isPreviewBlocked || reviewSyncRequired || pendingActions.size > 0 || isRetryingAll;
 
   const isSelectedVariantApproved = useMemo(() => {
-    return isVariantApproved(selectedSolution?.variant, approvedVariantIds);
-  }, [selectedSolution, approvedVariantIds]);
+    return isVariantApproved(selectedSolution?.variant, effectiveApprovedIds);
+  }, [selectedSolution, effectiveApprovedIds]);
 
   const currentArrival = reviewArrival?.sessionId === sessionId && reviewArrival?.accountKey === accountKey ? reviewArrival : null;
   const arrival = useReviewArrival({ rootRef: workspaceRef,
@@ -955,7 +1005,8 @@ export default function Stage3ReviewPage({
 
   const currentCandidateId = currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id;
   const currentBusy = Boolean(currentCandidateId && pendingActions.has(currentCandidateId)) || currentVariant?.status === 'regenerating';
-  const currentApproved = isVariantApproved(currentVariant, approvedVariantIds);
+  const currentApproved = isVariantApproved(currentVariant, effectiveApprovedIds);
+  const currentOptimisticApproved = Boolean(currentCandidateId && optimisticApprovedIds.has(currentCandidateId));
   const mirrorActions = <>
         <button type="button" data-review-inspect={true}
           disabled={!currentVariant || isRetryingAll}
@@ -975,10 +1026,21 @@ export default function Stage3ReviewPage({
       {currentVariant && currentVariant.result_kind !== 'ORIGINAL_CLONE' && <button type="button" data-review-card-regenerate
         disabled={currentBusy || reviewSyncRequired || isRetryingAll || activeRecovery || [...pendingActions.values()].includes('reject') || !currentCandidateId}
         onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'regenerate')}>Tạo lại</button>}
-      <button type="button" data-review-inline-approve className="stage3-primary-button"
+      <button type="button" data-review-inline-approve
+        data-optimistic-approved={currentOptimisticApproved ? 'true' : undefined}
+        className={`stage3-primary-button inline-flex items-center justify-center gap-1.5${currentApproved ? ' is-approved' : ''}`}
         disabled={currentApproved || reviewSyncRequired || currentBusy || isRetryingAll || !currentCandidateId}
         onClick={() => void mutate('accept', { variant: currentVariant, qNo: currentQuestionNo, versionIndex: activeVersionTab })}>
-        {currentApproved ? 'Đã duyệt' : currentBusy ? 'Đang xử lý…' : 'Duyệt biến thể'}
+        {currentApproved ? (
+          <>
+            <CheckCircle className="h-4 w-4" aria-hidden="true" />
+            <span>Đã duyệt</span>
+          </>
+        ) : currentBusy ? (
+          'Đang xử lý…'
+        ) : (
+          'Duyệt biến thể'
+        )}
       </button>
     </div>}
   </>;
@@ -1071,7 +1133,7 @@ export default function Stage3ReviewPage({
           const pairs = Array.from({ length: numVersions }, (_, offset) => {
             const variant = findVariantInSession(session, offset + 1, number);
             return reviewPairPresentation(variant, {
-              approved: isVariantApproved(variant, approvedVariantIds),
+              approved: isVariantApproved(variant, effectiveApprovedIds),
               busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
             });
           });
@@ -1102,7 +1164,7 @@ export default function Stage3ReviewPage({
 
               >
                 <span>{versionLabel(session, vIdx)}</span><span className="stage3-tab-count">
-                  {Array.from({length: totalSourceQuestions}, (_, i) => i+1).filter(n => isVariantApproved(findVariantInSession(session,vIdx,n), approvedVariantIds)).length}/{totalSourceQuestions}
+                  {Array.from({length: totalSourceQuestions}, (_, i) => i+1).filter(n => isVariantApproved(findVariantInSession(session,vIdx,n), effectiveApprovedIds)).length}/{totalSourceQuestions}
                 </span>
               </button>
             );
@@ -1170,7 +1232,7 @@ export default function Stage3ReviewPage({
           }
 
           // Hiển thị câu hỏi đã hoàn tất
-          const isApproved = isVariantApproved(variant, approvedVariantIds);
+          const isApproved = isVariantApproved(variant, effectiveApprovedIds);
 
           const { isFallback, hasWarning } = getVariantWarningFlags(variant);
 
@@ -1198,15 +1260,15 @@ export default function Stage3ReviewPage({
                   </span>
 
                   {/* Badge trạng thái duyệt */}
-                  {isCardBusy ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 text-[11px] font-medium text-[#304c9d]">
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                      {busyAction === 'reject' || variant.status === 'regenerating' ? 'Đang tạo lại' : busyAction === 'revert' ? 'Đang khôi phục' : 'Đang duyệt'}
-                    </span>
-                  ) : isApproved ? (
+                  {isApproved ? (
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#2f6b4f]/30 bg-[#eaf5ed] px-2.5 py-0.5 text-[11px] font-medium text-[#255c3b]">
                       <CheckCircle className="h-3 w-3" />
                       Đã duyệt
+                    </span>
+                  ) : isCardBusy ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 text-[11px] font-medium text-[#304c9d]">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      {busyAction === 'reject' || variant.status === 'regenerating' ? 'Đang tạo lại' : busyAction === 'revert' ? 'Đang khôi phục' : 'Đang duyệt'}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-full border border-[rgba(140,88,40,0.22)] bg-[#efe8d9] px-2.5 py-0.5 text-[11px] font-medium text-[#332920]">

@@ -4096,3 +4096,112 @@ test('S06 direct card confirmation keeps modal open with alert when mutation fai
     await harness.unmount();
   }
 });
+
+test('S06 optimistic approval updates button and progress immediately before server confirms', async () => {
+  const data = comparisonSession('s06-optimistic-ok');
+  data.config = { n_versions: 1 };
+  data.source_questions = [data.source_questions[0]];
+  data.exam_versions = [
+    { ...data.exam_versions[0], questions: [data.exam_versions[0].questions[0]] },
+  ];
+  let resolveAccept;
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async () => new Promise((resolve) => {
+      resolveAccept = () => {
+        data.exam_versions[0].questions[0].status = 'approved';
+        data.status = 'reviewed';
+        data.progress = { ready: true };
+        resolve({ question_id: data.exam_versions[0].questions[0].id, question_status: 'approved' });
+      };
+    }),
+  });
+  try {
+    await harness.render();
+    const approveBtn = harness.container.querySelector('[data-review-inline-approve]');
+    const finalizeBtn = harness.container.querySelector('[data-review-finalize]');
+    assert.equal(approveBtn.textContent.trim(), 'Duyệt biến thể');
+    assert.match(harness.container.textContent, /Đã duyệt 0\/1 câu/);
+
+    await act(async () => {
+      approveBtn.click();
+    });
+
+    // While accept request is still in flight, UI shows approved state optimistically
+    assert.equal(approveBtn.textContent.trim(), 'Đã duyệt');
+    assert.equal(approveBtn.getAttribute('data-optimistic-approved'), 'true');
+    assert.ok((approveBtn.getAttribute('class') || '').includes('is-approved'));
+    assert.notEqual(approveBtn.getAttribute('disabled'), null);
+    assert.match(harness.container.textContent, /Đã duyệt 1\/1 câu/);
+    // Finalize stays locked until server confirms
+    assert.notEqual(finalizeBtn.getAttribute('disabled'), null);
+
+    await act(async () => resolveAccept());
+    assert.equal(approveBtn.getAttribute('data-optimistic-approved'), null);
+    assert.equal(finalizeBtn.getAttribute('disabled'), null);
+  } finally {
+    await harness.unmount();
+  }
+});
+
+test('S06 optimistic approval rolls back and pops top-right toast on failure and repeat retry', async () => {
+  const data = comparisonSession('s06-optimistic-rollback');
+  data.config = { n_versions: 1 };
+  data.source_questions = [data.source_questions[0]];
+  data.exam_versions = [
+    { ...data.exam_versions[0], questions: [data.exam_versions[0].questions[0]] },
+  ];
+  let rejectAccept;
+  let acceptCalls = 0;
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async () => {
+      acceptCalls += 1;
+      return new Promise((_, reject) => {
+        rejectAccept = () => reject({
+          response: { status: 500, data: { error_message: 'Lỗi kết nối máy chủ' } },
+        });
+      });
+    },
+  });
+  try {
+    await harness.render();
+    const approveBtn = harness.container.querySelector('[data-review-inline-approve]');
+
+    // First attempt -> optimistic -> server rejects -> rollback + toast
+    await act(async () => {
+      approveBtn.click();
+    });
+    assert.equal(approveBtn.textContent.trim(), 'Đã duyệt');
+    assert.match(harness.container.textContent, /Đã duyệt 1\/1 câu/);
+
+    await act(async () => rejectAccept());
+
+    assert.equal(approveBtn.textContent.trim(), 'Duyệt biến thể');
+    assert.equal(approveBtn.getAttribute('disabled'), null);
+    assert.equal(approveBtn.getAttribute('data-optimistic-approved'), null);
+    assert.match(harness.container.textContent, /Đã duyệt 0\/1 câu/);
+
+    let toasts = harness.container.querySelectorAll('[data-review-toast]');
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0].getAttribute('role'), 'alert');
+    assert.match(toasts[0].textContent, /Chưa lưu được thao tác duyệt/);
+    assert.match(toasts[0].textContent, /Lỗi kết nối máy chủ/);
+
+    // Dismiss toast and retry with the same server error -> toast must appear again
+    await act(async () => toasts[0].querySelector('[aria-label="Đóng thông báo"]').click());
+    assert.equal(harness.container.querySelectorAll('[data-review-toast]').length, 0);
+
+    await act(async () => {
+      approveBtn.click();
+    });
+    assert.equal(acceptCalls, 2);
+    await act(async () => rejectAccept());
+
+    toasts = harness.container.querySelectorAll('[data-review-toast]');
+    assert.equal(toasts.length, 1);
+    assert.match(toasts[0].textContent, /hoàn tác/i);
+  } finally {
+    await harness.unmount();
+  }
+});

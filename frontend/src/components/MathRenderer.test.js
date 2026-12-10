@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { createMathElement } from './mathRendererCore.js';
+import { createMathElement, normalizeBareLatex } from './mathRendererCore.js';
 
 // Đăng ký test-loader để Node có thể import trực tiếp MathRenderer.jsx và xử lý CSS
 register('../test-loader.mjs', import.meta.url);
@@ -146,4 +146,38 @@ test('MathErrorBoundary render fallback span khi hasError = true', () => {
 
   assert.ok(html.includes('text-rose-400'), 'Phải có class màu cảnh báo');
   assert.ok(html.includes('Nội dung dự phòng'), 'Phải hiển thị fallbackContent');
+});
+
+test('tự bọc lệnh LaTeX trần như P = \\frac{1}{a} + \\frac{1}{b} thành công thức KaTeX và giữ ngữ cảnh tiếng Việt', () => {
+  const input = 'Cho các số thực dương a, b thỏa mãn a + b = 4. Giá trị nhỏ nhất của biểu thức P = \\frac{1}{a} + \\frac{1}{b} là:';
+  const normalized = normalizeBareLatex(input);
+  assert.equal(
+    normalized,
+    'Cho các số thực dương a, b thỏa mãn a + b = 4. Giá trị nhỏ nhất của biểu thức $P = \\frac{1}{a} + \\frac{1}{b}$ là:',
+  );
+
+  const html = renderToString(React.createElement(MathRenderer, { content: input }));
+  assert.ok(html.includes('class="katex"'), 'Phải render KaTeX cho công thức trần');
+  assert.ok(!html.includes('\\frac{1}{a}</p>'), 'Không để nguyên raw \\frac làm text ngoài KaTeX');
+  assert.ok(html.includes('là:'), 'Giữ phần tiếng Việt và dấu hai chấm bên ngoài công thức');
+});
+
+test('tự bọc ngoặc lồng nhau trong phân số, giữ dấu câu và không bọc đúp công thức đã có $', () => {
+  assert.equal(
+    normalizeBareLatex('Rút gọn \\frac{x^{2}-9}{x-3}, với x \\neq 3.'),
+    'Rút gọn $\\frac{x^{2}-9}{x-3}$, với $x \\neq 3$.',
+  );
+  assert.equal(
+    normalizeBareLatex('Đã chuẩn sẵn $P = \\frac{1}{a} + \\frac{1}{b}$ và \\(x^2 = 4\\).'),
+    'Đã chuẩn sẵn $P = \\frac{1}{a} + \\frac{1}{b}$ và $x^2 = 4$.',
+  );
+  assert.equal(
+    normalizeBareLatex('Hiển thị khối \\[\\frac{1}{2} + \\frac{1}{3}\\] và văn bản thường P = 1/a + 1/b là 2.'),
+    'Hiển thị khối $$\\frac{1}{2} + \\frac{1}{3}$$ và văn bản thường P = 1/a + 1/b là 2.',
+  );
+
+  const html = renderToString(createMathElement({
+    content: 'Rút gọn \\frac{x^{2}-9}{x-3}, với x \\neq 3.',
+  }));
+  assert.ok(html.includes('class="katex"'));
 });
