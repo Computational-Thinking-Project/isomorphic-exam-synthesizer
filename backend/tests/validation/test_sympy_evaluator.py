@@ -2,6 +2,8 @@
 Unit tests for SymPy Mathematical Evaluator (VAL-03 / TASK-107b).
 """
 
+import pytest
+
 from app.models.schemas import GeneratedVariant, SourceQuestion
 from app.services.validator.sympy_evaluator import (
     MAX_EXPRESSION_LENGTH,
@@ -14,6 +16,52 @@ from app.services.validator.sympy_evaluator import (
     verify_question_math,
     verify_variant_math,
 )
+
+
+_RECIPROCAL_MINIMUM_STEM = (
+    r"Cho các số thực dương $a, b$ thỏa mãn $a + b = 4$. "
+    r"Giá trị nhỏ nhất của biểu thức $P = \frac{1}{a} + \frac{1}{b}$ là:"
+)
+
+
+@pytest.mark.parametrize("answer,status", [
+    ("2", EvaluationStatus.FAILED),
+    ("1", EvaluationStatus.VERIFIED),
+    ("1.00", EvaluationStatus.VERIFIED),
+    (r"$\dfrac{2}{2}$", EvaluationStatus.VERIFIED),
+    ("1/0", EvaluationStatus.UNSUPPORTED),
+    ("1 hoặc 2", EvaluationStatus.UNSUPPORTED),
+])
+def test_reciprocal_minimum_checks_exact_answer(answer, status):
+    result = verify_question_math(_RECIPROCAL_MINIMUM_STEM, answer)
+
+    assert result.status == status
+    assert result.passed is (status == EvaluationStatus.VERIFIED)
+
+
+def test_reciprocal_minimum_uses_the_sum_and_allows_reordered_variables():
+    stem = "Với hai số thực dương x và y thỏa mãn y + x = 8, giá trị nhỏ nhất của 1/y + 1/x là?"
+
+    assert verify_question_math(stem, "1/2").status == EvaluationStatus.VERIFIED
+    assert verify_question_math(stem, "1").status == EvaluationStatus.FAILED
+
+
+@pytest.mark.parametrize("before,after", [
+    ("= 4$", "= 4$ và $a > 3$"),
+    ("= 4$", "= 0$"),
+    ("= 4$", "= -4$"),
+    ("$a, b$", "$a, a$"),
+    ("a + b = 4", "a + c = 4"),
+    ("P =", "a ="),
+    (r"\frac{1}{b}", r"\frac{1}{a}"),
+    (r"\frac{1}{b}", r"\frac{2}{b}"),
+    ("nhỏ nhất", "lớn nhất"),
+])
+def test_reciprocal_minimum_leaves_other_stems_unsupported(before, after):
+    result = verify_question_math(_RECIPROCAL_MINIMUM_STEM.replace(before, after), "1")
+
+    assert result.status == EvaluationStatus.UNSUPPORTED
+    assert not result.passed
 
 
 class TestLatexCleaningAndParsing:

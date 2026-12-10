@@ -166,6 +166,70 @@ async def test_unwrapped_solution_latex_reuses_solution_repair(real_candidate_va
     assert "solution_latex" in p.calls[1]["contents"]
 
 
+@pytest.fixture
+def reciprocal_minimum_candidate():
+    return {
+        "question_text": (
+            r"Cho các số thực dương $a, b$ thỏa mãn $a + b = 4$. "
+            r"Giá trị nhỏ nhất của biểu thức $P = \frac{1}{a} + \frac{1}{b}$ là:"
+        ),
+        "options": ["1", "2", "4", "8"],
+        "correct_key": "A",
+        "solution": {
+            "correct_key": "A",
+            "final_answer": "1",
+            "steps": [{"explanation": r"Từ $a+b=4$ có $ab\le 4$ và $P\ge 1$, đẳng thức tại $a=b=2$."}],
+        },
+    }
+
+
+@pytest.mark.asyncio
+async def test_reciprocal_minimum_wrong_key_retries_candidate(
+    real_candidate_validation, reciprocal_minimum_candidate
+):
+    p = real_candidate_validation
+    fixed = reciprocal_minimum_candidate
+    broken = copy.deepcopy(fixed)
+    broken["correct_key"] = "B"
+    broken["solution"].update(correct_key="B", final_answer="2")
+    p.responses[:] = [broken, fixed]
+
+    result = await generate(p)
+
+    assert result.candidate is not None and result.attempts == p.budget.used == 2
+    assert result.candidate.correct_key == "A"
+    assert result.candidate.solution.final_answer == "1"
+    assert result.validation is not None and not result.validation.failures
+    assert p.calls[1]["config"].response_json_schema == CandidatePayload.model_json_schema()
+    assert "answer_verified" in p.calls[1]["contents"]
+    assert "selected option is 2" in p.calls[1]["contents"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("variant", ["extra_condition", "duplicate_answer"])
+async def test_reciprocal_minimum_preserves_warning_and_uniqueness_checks(
+    real_candidate_validation, reciprocal_minimum_candidate, variant
+):
+    p = real_candidate_validation
+    candidate = reciprocal_minimum_candidate
+    if variant == "extra_condition":
+        candidate["question_text"] = candidate["question_text"].replace("= 4$", "= 4$ và $a > 3$")
+    else:
+        candidate["options"][1] = r"$\frac{2}{2}$"
+
+    report = await p.service.validator.validate(
+        CandidatePayload.model_validate(candidate), deadline=time.monotonic() + 10
+    )
+
+    math = next(check for check in report.checks if check.check_name == "answer_verified")
+    if variant == "extra_condition":
+        assert math.status == "unsupported"
+        assert not report.failures and report.has_warning and report.requires_teacher_review
+    else:
+        assert math.status == "failed"
+        assert "Multiple options" in math.detail
+
+
 @pytest.mark.asyncio
 async def test_bad_schema_and_known_validator_error_retry_but_unknown_does_not(pipeline):
     p = pipeline
