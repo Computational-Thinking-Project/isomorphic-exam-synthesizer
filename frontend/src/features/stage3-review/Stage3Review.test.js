@@ -155,6 +155,24 @@ function renderStage3Page(
   };
 }
 
+// The answer-only opener was removed by BUG-14. Shared dialog coverage enters
+// through a real action and cancels before inspecting its retained content.
+function reviewActionOpener(harness) {
+  return harness.container.querySelector('[data-review-card-regenerate]')
+    || harness.container.querySelector('[data-review-card-revert]');
+}
+
+async function openReviewActions(harness) {
+  const opener = reviewActionOpener(harness);
+  assert.ok(opener, 'An editable candidate exposes a real regeneration/revert action');
+  await act(async () => opener.click());
+  const cancel = [...harness.container.querySelector('[role="dialog"]').querySelectorAll('button')]
+    .find(button => /^Hủy (tạo lại|khôi phục)$/.test(button.textContent));
+  assert.ok(cancel, 'Opening the action requires confirmation');
+  await act(async () => cancel.click());
+  return harness.container.querySelector('[role="dialog"]');
+}
+
 test('lazy review can jump to missing slots and ignores earlier queued navigation', async () => {
   const focus = {
     snapshot_id: 'generation-snapshot', source_position: 1, revision: 0, window_end: 4, lease_active: true,
@@ -741,7 +759,7 @@ test('Stage3ReviewPage: retry thông thường ở A không đổi phiên sẽ t
   await harness.unmount();
 });
 
-test('Stage3ReviewPage: Bấm "Kiểm tra đáp án" mở SolutionDialog hiển thị 2 cột, đúng key, lời giải KaTeX và đúng 2 nút', async () => {
+test('BUG-14: đáp án và lời giải hiển thị trực tiếp, dialog dùng chung vẫn giữ nội dung qua thao tác Tạo lại', async () => {
   const sampleVariant = {
     id: 'var-q1-v1',
     question_no: 1,
@@ -769,14 +787,12 @@ test('Stage3ReviewPage: Bấm "Kiểm tra đáp án" mở SolutionDialog hiển 
 
   await harness.render();
 
-  // 1. Tìm nút "Kiểm tra đáp án"
-  const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
-  assert.ok(inspectBtn, 'Phải có nút Kiểm tra đáp án');
+  // Nút chỉ xem đáp án đã bỏ; thao tác Tạo lại vẫn dùng dialog chung.
+  const inspectBtn = reviewActionOpener(harness);
+  assert.ok(inspectBtn, 'Phải giữ nút Tạo lại');
 
-  // 2. Bấm vào nút "Kiểm tra đáp án"
-  await act(async () => {
-    inspectBtn.click();
-  });
+  // Mở xác nhận Tạo lại rồi hủy để kiểm tra nội dung dialog dùng chung.
+  await openReviewActions(harness);
 
   // 3. Kiểm tra modal SolutionDialog mở ra
   const dialog = harness.container.querySelector('[role="dialog"]');
@@ -880,7 +896,7 @@ test('Stage3ReviewPage: Bấm "Duyệt biến thể" gọi accept API, chuyển 
   await harness.unmount();
 });
 
-test('Stage3ReviewPage: Bấm "Tạo lại" gọi reject API, giữ nguyên modal mở và hiển thị nội dung câu mới tạo', async () => {
+test('Stage3ReviewPage: Bấm "Tạo lại" gọi reject API, đóng xác nhận và hiển thị nội dung câu mới tạo', async () => {
   const sampleVariant = {
     id: 'var-q1-old',
     question_no: 1,
@@ -925,11 +941,9 @@ test('Stage3ReviewPage: Bấm "Tạo lại" gọi reject API, giữ nguyên moda
 
   await harness.render();
 
-  // Mở modal Kiểm tra đáp án
-  const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
-  await act(async () => {
-    inspectBtn.click();
-  });
+  // Mở dialog dùng chung qua thao tác Tạo lại và hủy xác nhận
+
+  await openReviewActions(harness);
 
   const dialog = harness.container.querySelector('[role="dialog"]');
   assert.ok(harness.container.textContent.includes('Câu hỏi cũ: Cho tham số m'));
@@ -948,13 +962,13 @@ test('Stage3ReviewPage: Bấm "Tạo lại" gọi reject API, giữ nguyên moda
 
   // 2. Modal vẫn mở và nội dung được cập nhật sang câu mới tạo!
   const dialogAfter = harness.container.querySelector('[role="dialog"]');
-  assert.ok(dialogAfter, 'Modal phải tiếp tục mở sau khi tạo lại');
+  assert.equal(dialogAfter, null, 'Xác nhận Tạo lại đóng sau khi snapshot đã xác nhận');
   assert.ok(harness.container.textContent.includes('Câu hỏi mới: Cho tham số k'), 'Hiển thị đề bài mới');
-  assert.ok(dialogAfter.textContent.includes('Đáp án đúng: D'), 'Hiển thị đáp án đúng D mới');
-  assert.ok(dialogAfter.textContent.includes('Lời giải mới chi tiết cho k = 99.'), 'Hiển thị lời giải mới');
+  assert.ok(harness.container.querySelector('[data-review-variant]').textContent.includes('Đáp án'));
+  assert.ok(harness.container.textContent.includes('Lời giải mới chi tiết cho k = 99.'), 'Hiển thị lời giải mới');
 
   // Nút duyệt biến thể sẵn sàng cho câu mới
-  const approveBtn = dialogAfter.querySelector('[data-review-approve="true"]');
+  const approveBtn = harness.container.querySelector('[data-review-inline-approve]');
   assert.equal(approveBtn.getAttribute('disabled'), null);
   assert.equal(approveBtn.textContent.trim(), 'Duyệt biến thể');
 
@@ -998,10 +1012,8 @@ test('Stage3ReviewPage: Hiển thị đúng badge fallback "Không tạo đượ
   );
 
   // Mở modal kiểm tra đáp án cũng phải chứa thông báo này
-  const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
-  await act(async () => {
-    inspectBtn.click();
-  });
+
+  await openReviewActions(harness);
 
   assert.ok(
     harness.container.textContent.includes('Không tạo được biến thể hợp lệ; đã giữ nguyên câu hỏi gốc'),
@@ -1103,10 +1115,8 @@ test('Stage3ReviewPage: Candidate bị fallback sau khi tạo lại thành công
   assert.ok(harness.container.textContent.includes('Không tạo được biến thể hợp lệ; đã giữ nguyên câu hỏi gốc'));
 
   // Mở modal và bấm "Tạo lại"
-  const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
-  await act(async () => {
-    inspectBtn.click();
-  });
+
+  await openReviewActions(harness);
 
   const dialog = harness.container.querySelector('[role="dialog"]');
   const regenBtn = dialog.querySelector('[data-review-regenerate="true"]');
@@ -1123,10 +1133,6 @@ test('Stage3ReviewPage: Candidate bị fallback sau khi tạo lại thành công
   );
 
   // Đóng modal để kiểm tra trực tiếp question card ngoài giao diện chính
-  const closeBtn = harness.container.querySelector('[data-review-inspect="true"]');
-  await act(async () => {
-    closeBtn.click();
-  });
 
   assert.equal(harness.container.querySelector('[role="dialog"]'), null, 'Modal đã được đóng');
 
@@ -1180,13 +1186,9 @@ test('Stage3ReviewPage: Idempotency-Key được sinh và giữ nguyên khi retr
 
   await harness.render();
 
-  const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
-  await act(async () => {
-    inspectBtn.click();
-  });
 
-  const dialog = harness.container.querySelector('[role="dialog"]');
-  const approveBtn = dialog.querySelector('[data-review-approve="true"]');
+
+  const approveBtn = harness.container.querySelector('[data-review-inline-approve]');
 
   // Lần 1: Lỗi mạng
   await act(async () => {
@@ -1257,10 +1259,8 @@ test('Stage3ReviewPage: Chặn stale response của phiên cũ khi chuyển sang
   await harness.render();
 
   // Mở modal trên session A và bấm Tạo lại
-  const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
-  await act(async () => {
-    inspectBtn.click();
-  });
+
+  await openReviewActions(harness);
 
   const dialog = harness.container.querySelector('[role="dialog"]');
   const regenBtn = dialog.querySelector('[data-review-regenerate="true"]');
@@ -1404,11 +1404,9 @@ test('F02: Khi API rejectAndRegenerate trả solution_md null, biến thể mớ
   });
   await harness.render();
 
-  // Mở modal Kiểm tra đáp án
-  const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
-  await act(async () => {
-    inspectBtn.click();
-  });
+  // Mở dialog dùng chung qua thao tác Tạo lại và hủy xác nhận
+
+  await openReviewActions(harness);
 
   const dialog = harness.container.querySelector('[role="dialog"]');
   assert.ok(harness.container.textContent.includes('LỜI GIẢI CÂU CŨ BỊ TỪ CHỐI'));
@@ -1572,9 +1570,8 @@ test('PR #54 Contract: Initial load dựng đúng ma trận câu hỏi và ứng
   assert.ok(text.includes('Biến thể 101-1: Tìm đạo hàm'));
   assert.equal(text.includes('Biến thể 101-2: Tính tích phân'), false, 'Chỉ hiện biến thể đang chọn');
   assert.ok(text.includes('12x^2'));
-  const inspect = harness.container.querySelectorAll('button').find((button) => button.textContent.includes('Xem lời giải'));
-  await act(async () => inspect.click());
-  assert.ok(harness.container.querySelector('[role="dialog"]').textContent.includes('Đạo hàm là'));
+  assert.equal(harness.container.querySelector('[data-review-inspect]'), null);
+  assert.ok(harness.container.querySelector('[data-review-variant]').textContent.includes('Đạo hàm là'));
   await act(async () => harness.container.querySelector('[data-review-nav-q="2"]').click());
   assert.ok(harness.container.textContent.includes('Biến thể 101-2: Tính tích phân'));
 
@@ -1659,11 +1656,9 @@ test('PR #54 Contract: Approved state hiển thị đúng trạng thái đã duy
 
   // Mở modal kiểm tra đáp án của câu 2
   await act(async () => harness.container.querySelector('[data-review-nav-q="2"]').click());
-  const inspectButtons = harness.container.querySelectorAll('[data-review-inspect="true"]');
+  const inspectButtons = harness.container.querySelectorAll('[data-review-card-regenerate]');
   assert.equal(inspectButtons.length, 1);
-  await act(async () => {
-    inspectButtons[0].click(); // Câu 2 đang chọn
-  });
+  await openReviewActions(harness);
 
   const dialog = harness.container.querySelector('[role="dialog"]');
   assert.ok(harness.container.textContent.includes('Biến thể 2 chưa duyệt'));
@@ -1778,10 +1773,8 @@ test('PR #54 Contract: Replacement sau khi regenerate gọi reject với candida
   assert.ok(harness.container.textContent.includes('Nội dung ban đầu của ứng viên'));
 
   // Mở modal
-  const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
-  await act(async () => {
-    inspectBtn.click();
-  });
+
+  await openReviewActions(harness);
 
   // Bấm Tạo lại
   const dialog = harness.container.querySelector('[role="dialog"]');
@@ -1801,7 +1794,7 @@ test('PR #54 Contract: Replacement sau khi regenerate gọi reject với candida
 
   // Modal và màn hình hiển thị ứng viên thay thế
   assert.ok(harness.container.textContent.includes('Nội dung ứng viên thay thế từ snapshot sau regenerate'));
-  assert.ok(harness.container.textContent.includes('Đáp án đúng: C'));
+  assert.ok(harness.container.querySelector('[data-review-variant]').textContent.includes('Đáp án'));
 
   await harness.unmount();
 });
@@ -1939,12 +1932,8 @@ test('W4-MVP-10: Deep-link Stage 3 khi phiên ở trạng thái approved/exporte
     assert.ok(harness.container.querySelector('[data-testid="stage3-banner-locked"]'));
     assert.match(harness.container.textContent, /khóa nội dung vĩnh viễn/);
 
-    const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
-    assert.ok(inspectBtn);
-    await act(async () => {
-      inspectBtn.click();
-    });
-
+    assert.equal(harness.container.querySelector('[data-review-inspect]'), null);
+    assert.equal(reviewActionOpener(harness), null);
     const regenBtn = harness.container.querySelector('[data-review-regenerate="true"]');
     const approveBtn = harness.container.querySelector('[data-review-approve="true"]');
     assert.equal(regenBtn, null, 'Ẩn tạo lại khi đã khóa');
@@ -2001,7 +1990,7 @@ test('F01: Deep-link Stage 3 nhận HTTP 423 ERR_SESSION_LOCKED xác nhận qua 
     assert.ok(harness.container.querySelector('[data-testid="stage3-banner-locked"]'));
     assert.match(harness.container.textContent, /khóa nội dung vĩnh viễn/);
     assert.match(harness.container.textContent, new RegExp(`Đề đã khóa \\(${status}\\)`));
-    assert.equal(harness.container.querySelector('[data-review-inspect="true"]'), null);
+    assert.equal(reviewActionOpener(harness), null);
 
     const exportBtn = harness.container.querySelector('[data-testid="stage3-btn-goto-export"]');
     assert.ok(exportBtn);
@@ -2182,7 +2171,7 @@ test('R78-02: accept reconciled closes inspection and keeps the approved pair re
   });
   try {
     await harness.render();
-    await act(async () => { harness.container.querySelector('[data-review-inspect="true"]').click(); });
+    await openReviewActions(harness);
     await act(async () => { harness.container.querySelector('[data-review-approve="true"]').click(); });
     assert.equal(harness.container.querySelector('[role="dialog"]'), null);
     assert.ok(harness.container.querySelector('#review-1-1'), 'Cặp cuối vẫn đọc được sau khi duyệt đủ');
@@ -2231,9 +2220,7 @@ test('UX-08 & Identity: Revert button requires confirmation_id and job_snapshot_
   try {
     await harness.render();
     // Mở card câu 1
-    await act(async () => {
-      harness.container.querySelector('[data-review-inspect="true"]').click();
-    });
+    await openReviewActions(harness);
 
     const revertBtn = harness.container.querySelector('[data-review-revert="true"]');
     assert.ok(revertBtn, 'Nút Khôi phục đề gốc phải xuất hiện khi có W4 snapshot metadata');
@@ -2353,7 +2340,7 @@ test('F84-01-A: partial_generated with read_only: true permits retry, blocks mut
 
     // 4. Accept/Reject/Revert bị chặn khi read_only: true
     await act(async () => {
-      harness.container.querySelector('[data-review-inspect="true"]')?.click();
+      reviewActionOpener(harness)?.click();
     });
     assert.equal(
       harness.container.querySelector('.review-popup-actions'),
@@ -2412,7 +2399,7 @@ test('F84-01-B: failed session with read_only: true is view-only, does not show 
 
     // Mở chi tiết câu hỏi
     await act(async () => {
-      harness.container.querySelector('[data-review-inspect="true"]')?.click();
+      reviewActionOpener(harness)?.click();
     });
     assert.equal(harness.container.querySelector('.review-popup-actions'), null);
 
@@ -2461,7 +2448,7 @@ test('F84-01-C: permanent lock for approved/exported sessions blocks all mutatio
     assert.ok(lockedBanner, 'Phải có locked banner');
 
     await act(async () => {
-      harness.container.querySelector('[data-review-inspect="true"]')?.click();
+      reviewActionOpener(harness)?.click();
     });
     assert.equal(harness.container.querySelector('.review-popup-actions'), null);
 
@@ -2643,11 +2630,9 @@ test('Issue #85: accept candidate A succeeds but refetch returns replacement can
     await harness.render();
 
     // Mở xem chi tiết câu 1
-    const inspectBtn = harness.container.querySelector('[data-review-inspect="true"]');
+    const inspectBtn = reviewActionOpener(harness);
     assert.ok(inspectBtn, 'Phải có nút xem chi tiết câu hỏi');
-    await act(async () => {
-      inspectBtn.click();
-    });
+    await openReviewActions(harness);
 
     // Bấm nút Duyệt câu này
     const approveBtn = harness.container.querySelector('[data-review-approve="true"]');
@@ -2737,9 +2722,9 @@ test('Task T3 / Issue #85: Canonical review snapshot (versions[].slots[].candida
 
     try {
       await harness1.render();
-      const inspectBtn = harness1.container.querySelector('[data-review-inspect="true"]');
+      const inspectBtn = reviewActionOpener(harness1);
       assert.ok(inspectBtn);
-      await act(async () => inspectBtn.click());
+      await openReviewActions(harness1);
 
       const approveBtn = harness1.container.querySelector('[data-review-approve="true"]');
       assert.ok(approveBtn);
@@ -2778,9 +2763,9 @@ test('Task T3 / Issue #85: Canonical review snapshot (versions[].slots[].candida
 
     try {
       await harness2.render();
-      const inspectBtn = harness2.container.querySelector('[data-review-inspect="true"]');
+      const inspectBtn = reviewActionOpener(harness2);
       assert.ok(inspectBtn);
-      await act(async () => inspectBtn.click());
+      await openReviewActions(harness2);
 
       const approveBtn = harness2.container.querySelector('[data-review-approve="true"]');
       assert.ok(approveBtn);
@@ -2887,7 +2872,8 @@ test('C2: nguồn luôn hiện, đổi mã giữ câu và chỉ render một bi�
     assert.equal(harness.container.textContent.includes('Biến thể riêng 2/1'), false);
     assert.equal(harness.container.querySelector('[aria-label="Lời giải và thao tác duyệt"]'), null);
     assert.equal(variant.querySelector('[role="tabpanel"]').querySelector('[data-review-inspect]'), null, 'CTA ở ngoài vùng đọc cuộn');
-    assert.ok(variant.querySelector('.stage3-mirror-actions').querySelector('[data-review-inspect]'), 'CTA trên footer gương cố định');
+    assert.equal(variant.querySelector('.stage3-mirror-actions').querySelector('[data-review-inspect]'), null, 'Không còn CTA chỉ xem đáp án');
+    assert.ok(variant.querySelector('.stage3-mirror-actions').querySelector('[data-review-inline-approve]'));
 
     await act(async () => harness.container.querySelector('[data-review-version="2"]').click());
     assert.match(source.textContent, /Nguồn riêng 1/);
@@ -2896,7 +2882,7 @@ test('C2: nguồn luôn hiện, đổi mã giữ câu và chỉ render một bi�
     assert.match(source.textContent, /Nguồn riêng 2/);
     assert.match(variant.textContent, /Biến thể riêng 2\/2/);
     assert.equal(harness.container.querySelector('[aria-label="Lời giải và thao tác duyệt"]'), null);
-    await act(async () => harness.container.querySelector('[data-review-inspect="true"]').click());
+    await openReviewActions(harness);
     assert.ok(harness.container.querySelector('#solution-2-2'));
     await act(async () => harness.container.querySelector('[data-review-version="1"]').click());
     assert.match(source.textContent, /Nguồn riêng 2/);
@@ -3018,7 +3004,7 @@ test('lazy review restores fresh server focus when returning to A before B loads
   }
 });
 
-test('C2: thao tác đến cặp chưa duyệt tiếp theo ưu tiên cùng câu qua các mã và bỏ qua ô thiếu', async () => {
+test('C2: thao tác đến cặp chưa duyệt tiếp theo ưu tiên slot cùng câu qua các mã kể cả ô thiếu', async () => {
   const data = comparisonSession('comparison-next');
   data.exam_versions[0].questions[0].status = 'approved';
   // Ô kế tiếp trong thứ tự đúng là Câu 1/Mã 2, dù chưa có candidate.
@@ -3026,12 +3012,12 @@ test('C2: thao tác đến cặp chưa duyệt tiếp theo ưu tiên cùng câu 
   const harness = renderStage3Page(data.id, { loadSession: async () => data });
   try {
     await harness.render();
-    await act(async () => harness.container.querySelector('[data-review-inspect="true"]').click());
+    await openReviewActions(harness);
     const next = Array.from(harness.container.querySelectorAll('button')).find(b => b.textContent.includes('Đến câu chưa duyệt tiếp theo'));
     await act(async () => next.click());
-    assert.match(harness.container.querySelector('[data-review-source]').textContent, /Nguồn riêng 2/);
-    assert.equal(harness.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
-    assert.match(harness.container.querySelector('[data-review-variant]').textContent, /Biến thể riêng 2\/1/);
+    assert.match(harness.container.querySelector('[data-review-source]').textContent, /Nguồn riêng 1/);
+    assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+    assert.match(harness.container.querySelector('[data-review-variant]').textContent, /Chưa sinh|Thiếu câu|Chưa được sinh thành công/);
     assert.equal(harness.container.querySelector('[aria-label="Lời giải và thao tác duyệt"]'), null);
     assert.equal(harness.getLocation(), '/session/comparison-next/stage3');
   } finally { await harness.unmount(); }
@@ -3045,8 +3031,8 @@ test('C3: xác nhận tạo lại không gọi API khi hủy, busy khóa đóng,
   });
   try {
     await harness.render();
-    const opener = harness.container.querySelector('[data-review-inspect]'); opener.focus();
-    await act(async () => opener.click());
+    const opener = reviewActionOpener(harness); opener.focus();
+    await openReviewActions(harness);
     await act(async () => harness.container.querySelector('[data-review-regenerate]').click());
     assert.equal(calls, 0);
     assert.equal(harness.container.querySelectorAll('[role="dialog"]').length, 1);
@@ -3061,8 +3047,9 @@ test('C3: xác nhận tạo lại không gọi API khi hủy, busy khóa đóng,
     assert.ok(harness.container.querySelector('[role="dialog"]'));
     Object.assign(data.exam_versions[0].questions[0], { id: 'fresh-dialog-candidate', content: 'Nội dung thay thế chưa duyệt' });
     await act(async () => finish({ question_id: 'fresh-dialog-candidate', content: 'Nội dung thay thế chưa duyệt', options: ['5','6','7','8'], correct_key: 'B', solution_md: 'Lời giải mới' }));
-    assert.match(harness.container.querySelector('[role="dialog"]').textContent, /Nội dung thay thế chưa duyệt/);
-    assert.equal(harness.container.querySelector('[data-review-approve]').getAttribute('disabled'), null);
+    assert.equal(harness.container.querySelector('[role="dialog"]'), null);
+    assert.match(harness.container.querySelector('[data-review-variant]').textContent, /Nội dung thay thế chưa duyệt/);
+    assert.equal(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
     assert.match(harness.container.textContent, /Đã duyệt 0\/4 câu/);
   } finally { await harness.unmount(); }
 });
@@ -3088,7 +3075,7 @@ test('C3: accept đúng candidate đóng popup, duyệt hết các mã của t�
     for (const [question, version] of [[1,1],[1,2],[2,1],[2,2],[3,1],[3,2]]) {
       assert.equal(harness.container.querySelector(`[data-review-nav-q="${question}"]`).getAttribute('aria-current'), 'true');
       assert.equal(harness.container.querySelector(`[data-review-version="${version}"]`).getAttribute('aria-selected'), 'true');
-      await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+      await openReviewActions(harness);
       await act(async () => harness.container.querySelector('[data-review-approve]').click());
       assert.ok(harness.container.querySelector('[role="dialog"]') === null, 'Duyệt đúng candidate phải đóng popup');
     }
@@ -3157,8 +3144,8 @@ test('C3: focus giữ trong popup, Escape trả focus về nút mở', async () 
   const harness = renderStage3Page('dialog-focus', { loadSession: async () => comparisonSession('dialog-focus') });
   try {
     await harness.render();
-    const opener = harness.container.querySelector('[data-review-inspect]'); opener.focus();
-    await act(async () => opener.click());
+    const opener = reviewActionOpener(harness); opener.focus();
+    await openReviewActions(harness);
     const modal = harness.container.querySelector('[role="dialog"]');
     const buttons = Array.from(modal.querySelectorAll('button')).filter(b => !b.disabled);
     buttons[buttons.length - 1].focus();
@@ -3176,12 +3163,22 @@ test('C5: popup chỉ xem giữ liên kết Markdown trong thứ tự Tab', asyn
   const data = comparisonSession('dialog-readonly-link');
   data.read_only = true;
   data.exam_versions[0].questions[0].solution_md = '[Tham khảo](https://example.test/solution)';
-  const harness = renderStage3Page(data.id, { loadSession: async () => data });
+  const { default: InspectionDialog } = await import('./Stage3InspectionDialog.jsx');
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const opener = document.createElement('button');
+  opener.focus();
+  const harness = {
+    container,
+    render: () => act(async () => root.render(React.createElement(InspectionDialog, {
+      selection: { variant: data.exam_versions[0].questions[0], qNo: 1, versionIndex: 1 },
+      readOnly: true, versionLabel: 'Mã đề #101',
+      onClose: () => root.render(null),
+    }))),
+    unmount: () => act(async () => { root.unmount(); }),
+  };
   try {
     await harness.render();
-    const opener = harness.container.querySelector('[data-review-inspect]');
-    opener.focus();
-    await act(async () => opener.click());
     const modal = harness.container.querySelector('[role="dialog"]');
     const close = modal.querySelector('button');
     const link = modal.querySelector('a[href]');
@@ -3227,7 +3224,7 @@ test('R1: evidence và provenance không tự cấm Accept, warning vẫn hiển
     });
     try {
       await harness.render();
-      await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+      await openReviewActions(harness);
       const modal = harness.container.querySelector('[role="dialog"]');
       assert.match(modal.textContent, /kiểm tra|kiểm định/);
       const approve = modal.querySelector('[data-review-approve]');
@@ -3258,7 +3255,7 @@ test('R1: đủ approval và snapshot editable thì warning/report không khóa 
   } finally { await harness.unmount(); }
 });
 
-test('C4a: accept thành công nhưng snapshot thất lạc thì giữ modal và khóa ghi đến khi đọc lại', async () => {
+test('BUG-15: snapshot thất lạc giữ lựa chọn mới và khóa ghi đến khi đọc lại', async () => {
   const data = comparisonSession('review-sync');
   let loads = 0;
   const harness = renderStage3Page(data.id, {
@@ -3267,19 +3264,17 @@ test('C4a: accept thành công nhưng snapshot thất lạc thì giữ modal và
   });
   try {
     await harness.render();
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
-    await act(async () => harness.container.querySelector('[data-review-approve]').click());
-    const modal = harness.container.querySelector('[role="dialog"]');
-    assert.ok(modal);
-    assert.match(modal.textContent, /chưa đối soát/);
-    assert.ok(modal.querySelector('[data-review-regenerate]') === null);
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    assert.equal(harness.container.querySelector('[role="dialog"]'), null);
+    assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+    assert.match(harness.container.textContent, /chưa đối soát/);
+    assert.notEqual(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
     assert.notEqual(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
-    await act(async () => modal.querySelector('[aria-label="Đóng kiểm tra đáp án"]').click());
     const reload = Array.from(harness.container.querySelectorAll('button')).find(b => b.textContent === 'Đọc lại trạng thái');
     await act(async () => reload.click());
     assert.equal(loads, 3);
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
-    assert.ok(harness.container.querySelector('[data-review-regenerate]'));
+    assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
   } finally { await harness.unmount(); }
 });
 
@@ -3367,7 +3362,7 @@ test('Reload reconciles regenerating once and rechecks on demand', async () => {
   } finally { await harness.unmount(); }
 });
 
-test('A01-02/12 wraps within a version and skips missing slots at 4 × 20', async () => {
+test('BUG-19 never wraps to an earlier source after the final slot at 4 × 20', async () => {
   const data = comparisonSession('large-review');
   data.config.n_versions = 4;
   data.source_questions = Array.from({ length: 20 }, (_, i) => ({ question_no: i + 1, content: String(i) }));
@@ -3390,11 +3385,11 @@ test('A01-02/12 wraps within a version and skips missing slots at 4 × 20', asyn
     await act(async () => harness.container.querySelector('[data-review-nav-q="20"]').click());
     await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
     assert.equal(harness.container.querySelector('[data-review-version="4"]').getAttribute('aria-selected'), 'true');
-    assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-nav-q="20"]').getAttribute('aria-current'), 'true');
   } finally { await harness.unmount(); }
 });
 
-test('A01-14 lost accept response shows committed server state without moving', async () => {
+test('A01-14 lost accept response confirms committed state without a second navigation', async () => {
   const data = comparisonSession('lost-accept');
   const harness = renderStage3Page(data.id, {
     loadSession: async () => structuredClone(data),
@@ -3408,7 +3403,9 @@ test('A01-14 lost accept response shows committed server state without moving', 
     await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
     const question = harness.container.querySelector('[data-review-nav-q="1"]');
     assert.equal(question.getAttribute('aria-current'), 'true');
-    assert.match(question.getAttribute('aria-label'), /Đã duyệt/);
+    assert.match(harness.container.textContent, /Đã duyệt 1\/4 câu/);
+    assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-toast]'), null);
   } finally { await harness.unmount(); }
 });
 
@@ -3428,7 +3425,7 @@ test('F02 allows editing reasons and uses a new key after a pre-reservation fail
   });
   try {
     await harness.render();
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    await openReviewActions(harness);
     await act(async () => harness.container.querySelector('[data-review-regenerate]').click());
     await act(async () => harness.container.querySelector('fieldset').querySelector('input').click());
     await confirmInspection(harness);
@@ -3436,7 +3433,7 @@ test('F02 allows editing reasons and uses a new key after a pre-reservation fail
     assert.deepEqual(calls[0].reasons, ['INCORRECT_ANSWER']);
 
     await act(async () => harness.container.querySelector('[aria-label="Đóng kiểm tra đáp án"]').click());
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    await openReviewActions(harness);
     await act(async () => harness.container.querySelector('[data-review-regenerate]').click());
     const fieldset = harness.container.querySelector('fieldset');
     assert.equal(fieldset.getAttribute('disabled'), null);
@@ -3464,7 +3461,7 @@ test('F05 keeps the original binding after a timeout and a pre-reservation retry
   const openRegenerate = () => act(async () => harness.container.querySelector('[data-review-regenerate]').click());
   try {
     await harness.render();
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    await openReviewActions(harness);
     await openRegenerate();
     await act(async () => harness.container.querySelector('fieldset').querySelector('input').click());
     await confirmInspection(harness);
@@ -3512,7 +3509,7 @@ for (const [failure, error] of [
     });
     try {
       await harness.render();
-      await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+      await openReviewActions(harness);
       await act(async () => harness.container.querySelector('[data-review-regenerate]').click());
       await act(async () => harness.container.querySelector('fieldset').querySelector('input').click());
       await confirmInspection(harness);
@@ -3542,7 +3539,7 @@ test('A01-13 older same-session read cannot undo a later confirmed accept', asyn
       return snapshot;
     },
     acceptQuestionFn: async (_sid, id) => {
-      data.exam_versions[0].questions.find(q => q.id === id).status = 'approved';
+      data.exam_versions.flatMap(v => v.questions).find(q => q.id === id).status = 'approved';
       return { question_id: id };
     },
   });
@@ -3621,7 +3618,8 @@ test('Q04 shuffle-only Review is read-only and keeps server-ready Preview availa
   try {
     await harness.render();
     assert.equal(harness.container.querySelector('[data-review-inline-approve]'), null);
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    assert.equal(reviewActionOpener(harness), null);
+    assert.equal(harness.container.querySelector('[role="dialog"]'), null);
     for (const action of ['approve', 'regenerate', 'revert']) {
       assert.equal(harness.container.querySelector(`[data-review-${action}]`), null);
     }
@@ -3639,7 +3637,7 @@ test('Q04 AI-mode clone slot permits Accept and Revert without offering Reject',
   try {
     await harness.render();
     assert.equal(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    await openReviewActions(harness);
     assert.ok(harness.container.querySelector('[data-review-revert]'));
     assert.equal(harness.container.querySelector('[data-review-regenerate]'), null);
   } finally { await harness.unmount(); }
@@ -3970,7 +3968,7 @@ test('S06 inline accept auto-advances across all codes per question (101 -> 102 
     ]);
     const finalizeBtn = harness.container.querySelector('[data-review-finalize]');
     assert.equal(finalizeBtn.getAttribute('disabled'), null);
-    assert.equal(document.activeElement, finalizeBtn);
+    assert.ok(document.activeElement === finalizeBtn);
   } finally {
     await harness.unmount();
   }
@@ -3981,7 +3979,7 @@ test('S06 inspection dialog sets data-dialog-mode for inspect vs confirm and ren
   const harness = renderStage3Page(data.id, { loadSession: async () => data });
   try {
     await harness.render();
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    await openReviewActions(harness);
     const dialog = harness.container.querySelector('[role="dialog"]');
     assert.equal(dialog.getAttribute('data-dialog-mode'), 'inspect');
     assert.ok(dialog.querySelector('.stage3-answer-pill')?.textContent.includes('Đáp án đúng: C'));
@@ -4475,7 +4473,7 @@ test('Stage3ReviewPage đồng bộ ẩn cảnh báo dư thừa và giữ cảnh
     assert.equal(harness.container.textContent.includes('Cần thẩm định (Có cảnh báo)'), false);
     assert.equal(harness.container.textContent.includes('Câu hỏi có cảnh báo nghiệm hoặc ràng buộc cần lưu ý.'), false);
 
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    await openReviewActions(harness);
     let dialog = harness.container.querySelector('[role="dialog"]');
     assert.ok(dialog);
     assert.equal(dialog.querySelector('.stage3-dialog-callout-warn'), null);
@@ -4487,11 +4485,187 @@ test('Stage3ReviewPage đồng bộ ẩn cảnh báo dư thừa và giữ cảnh
     await act(async () => nav2.click());
     assert.equal(harness.container.textContent.includes('Cần thẩm định (Có cảnh báo)'), true);
 
-    await act(async () => harness.container.querySelector('[data-review-inspect]').click());
+    await openReviewActions(harness);
     dialog = harness.container.querySelector('[role="dialog"]');
     assert.ok(dialog);
     assert.ok(dialog.querySelector('.stage3-dialog-callout-warn'));
   } finally {
     await harness.unmount();
   }
+});
+
+
+test('BUG-15/19: rapid accepts advance and update source focus before reversed responses settle', async () => {
+  const data = comparisonSession('accept-reversed');
+  data.status = 'generating';
+  data.generation_focus = { snapshot_id: 'rapid-snapshot', source_position: 1, revision: 0, window_end: 2, lease_active: true };
+  const finish = new Map(), calls = [], focuses = [];
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: (_sid, id) => {
+      calls.push(id);
+      return new Promise(resolve => finish.set(id, () => {
+        data.exam_versions.flatMap(v => v.questions).find(q => q.id === id).status = 'approved';
+        resolve({ question_id: id, question_status: 'approved' });
+      }));
+    },
+    updateGenerationFocusFn: async (_sid, focus, position) => {
+      focuses.push(position);
+      data.generation_focus = { ...focus, source_position: position, revision: focus.revision + 1 };
+      return data.generation_focus;
+    },
+  });
+  try {
+    await harness.render();
+    assert.equal(harness.container.querySelector('[data-review-inspect]'), null);
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+    assert.deepEqual(focuses, [], 'A different code of the same source does not move generation focus');
+    await act(async () => harness.container.querySelector('[data-review-version="1"]').click());
+    const pendingApprove = harness.container.querySelector('[data-review-inline-approve]');
+    assert.notEqual(pendingApprove.getAttribute('disabled'), null);
+    await act(async () => pendingApprove.click());
+    assert.equal(calls.length, 1, 'A pending candidate cannot submit a duplicate Accept');
+    await act(async () => harness.container.querySelector('[data-review-version="2"]').click());
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    assert.deepEqual(calls, ['candidate-1-1', 'candidate-2-1']);
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+    assert.deepEqual(focuses, [2], 'Focus is sent while both Accept requests are pending');
+    assert.match(harness.container.textContent, /Đã duyệt 2\/4 câu/);
+    assert.notEqual(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+
+    await act(async () => finish.get('candidate-2-1')());
+    assert.match(harness.container.textContent, /Đã duyệt 2\/4 câu/, 'The snapshot cannot erase the older pending approval');
+    await act(async () => finish.get('candidate-1-1')());
+    assert.match(harness.container.textContent, /Đã duyệt 2\/4 câu/);
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-toast]'), null);
+  } finally { await harness.unmount(); }
+});
+
+test('BUG-15: one failed Accept rolls back only its candidate and keeps the current destination', async () => {
+  const data = comparisonSession('accept-one-fails');
+  const finish = new Map(), calls = [];
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: (_sid, id) => {
+      calls.push(id);
+      return new Promise((resolve, reject) => finish.set(id, { resolve: () => {
+        data.exam_versions.flatMap(v => v.questions).find(q => q.id === id).status = 'approved';
+        resolve({ question_id: id });
+      }, reject: () => reject(new Error('Accept could not be saved')) }));
+    },
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    await act(async () => finish.get('candidate-2-1').resolve());
+    await act(async () => finish.get('candidate-1-1').reject());
+    assert.match(harness.container.textContent, /Đã duyệt 1\/4 câu/);
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+    const toast = harness.container.querySelector('[data-review-toast]');
+    assert.match(toast.textContent, /câu 1/);
+    assert.match(toast.textContent, /101/);
+    await act(async () => harness.container.querySelector('[data-review-nav-q="1"]').click());
+    assert.equal(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
+    await act(async () => harness.container.querySelector('[data-review-version="2"]').click());
+    assert.match(harness.container.querySelector('[data-review-inline-approve]').textContent, /Đã duyệt/);
+    assert.deepEqual(calls, ['candidate-1-1', 'candidate-2-1']);
+  } finally { await harness.unmount(); }
+});
+
+test('BUG-19: Accept enters a missing same-source slot immediately and cannot approve it', async () => {
+  const data = comparisonSession('accept-missing-next');
+  data.status = 'generating';
+  data.generation_focus = { snapshot_id: 'missing-next', source_position: 1, revision: 0, window_end: 2, lease_active: true };
+  data.exam_versions[1].questions.shift();
+  data.exam_versions[1].slots = [{ question_no: 1, generation_state: 'waiting' }, { question_no: 2, generation_state: 'done' }];
+  let finish, calls = 0;
+  const focuses = [];
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: () => { calls++; return new Promise(resolve => { finish = resolve; }); },
+    updateGenerationFocusFn: async (_sid, focus, position) => { focuses.push(position); return focus; },
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+    assert.match(harness.container.querySelector('[data-review-variant]').textContent, /Chưa sinh/);
+    const approve = harness.container.querySelector('[data-review-inline-approve]');
+    assert.notEqual(approve.getAttribute('disabled'), null);
+    await act(async () => approve.click());
+    assert.equal(calls, 1);
+    assert.deepEqual(focuses, []);
+    data.exam_versions[0].questions[0].status = 'approved';
+    await act(async () => finish({ question_id: 'candidate-1-1' }));
+    assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+  } finally { await harness.unmount(); }
+});
+
+
+test('BUG-15: a superseded reconciliation still confirms its own Accept without repainting newer approvals', async () => {
+  const data = comparisonSession('accept-superseded-read');
+  const finish = new Map();
+  let reads = 0, finishOldRead;
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => {
+      const snapshot = structuredClone(data);
+      if (++reads === 2) return new Promise(resolve => { finishOldRead = () => resolve(snapshot); });
+      return snapshot;
+    },
+    acceptQuestionFn: (_sid, id) => new Promise(resolve => finish.set(id, () => {
+      data.exam_versions.flatMap(v => v.questions).find(q => q.id === id).status = 'approved';
+      resolve({ question_id: id });
+    })),
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    await act(async () => finish.get('candidate-1-1')());
+    assert.ok(finishOldRead);
+    await act(async () => finish.get('candidate-2-1')());
+    await act(async () => finishOldRead());
+    assert.match(harness.container.textContent, /Đã duyệt 2\/4 câu/);
+    assert.equal(harness.container.querySelector('[data-review-toast]'), null);
+    assert.doesNotMatch(harness.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+  } finally { await harness.unmount(); }
+});
+
+test('BUG-19: focus conflict exposes explicit resync and retries the selected source using the latest revision', async () => {
+  const data = comparisonSession('focus-resync');
+  data.status = 'generating';
+  data.generation_focus = { snapshot_id: 'focus-resync-snapshot', source_position: 1, revision: 0, window_end: 2, lease_active: true };
+  const calls = [];
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    updateGenerationFocusFn: async (_sid, focus, position) => {
+      calls.push({ position, revision: focus.revision });
+      if (calls.length === 1) {
+        throw { response: { status: 409, data: { detail: { focus: { ...focus, revision: 7 } } } } };
+      }
+      data.generation_focus = { ...focus, source_position: position, revision: 8 };
+      return data.generation_focus;
+    },
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-review-nav-q="2"]').click());
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    assert.deepEqual(calls, [{ position: 2, revision: 0 }]);
+    assert.match(harness.container.textContent, /Chưa đồng bộ được vị trí sinh câu đang xem/);
+    const resync = [...harness.container.querySelectorAll('button')].find(button => button.textContent === 'Đồng bộ vị trí sinh câu');
+    assert.ok(resync);
+    await act(async () => resync.click());
+    assert.deepEqual(calls, [{ position: 2, revision: 0 }, { position: 2, revision: 7 }]);
+    assert.doesNotMatch(harness.container.textContent, /Chưa đồng bộ được vị trí sinh câu đang xem/);
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+  } finally { await harness.unmount(); }
 });

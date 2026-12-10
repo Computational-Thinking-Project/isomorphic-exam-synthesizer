@@ -32,3 +32,14 @@ After each group run related tests and diff check, fix regressions and commit. F
 - Windows Python 3.14 lacked the declared antlr runtime. Installed antlr4-python3-runtime 4.11.1 into ignored .artifacts/test-python-deps and included it in PYTHONPATH (no dependency manifest change).
 - Related backend suites: 266 passed plus 3 assertion failures caused by comparing an unevaluated SymPy expression structurally; corrected assertions and reran those 3: passed. Frontend MathRenderer: 14 passed. Changed production Python files Ruff: passed. git diff --check: passed.
 - Browser, database roundtrip and generated PDF checks remain pending. Groups 2–5 pending.
+
+
+## Group 2 evidence
+
+- Reused generation-focus API and scheduler. Persisted first-source readiness now automatically enters Review, including restored completed lazy runs. No SSE-only readiness or restarted generation.
+- Accept updates overlay/count and navigates before API completion, including missing slots; source focus moves immediately. Independent candidate reads can reconcile even when superseded without repainting; a timeout confirmed approved is success. Explicit focus resync retains latest conflict revision; automatic wakeup cannot dispatch an old window after failed focus.
+- Removed answer-inspection-only entry; retained shared regenerate/revert dialog coverage. Finalization still requires backend reviewed/ready and no pending or unresolved writes.
+- Native test worker owned only Stage3Review.test.js; parent inspected diff and independently ran integrated suites. Independent review caught restored-lazy completion regression; fixed with route regression.
+- Frontend related suites: 189 passed; additional superseded-read regression: 1 passed. Target production ESLint and diff check passed.
+- PostgreSQL 15 disposable container, synthetic fixture: lazy-generation window suite 8 passed (20 sources, 1/4 versions, focus revision, lease fencing, HTTP early review, first-source retry and validator timeout). AI transport mocked; real SQL and dispatch assertions. Initial fixture setup lacked Supabase roles; created roles only in test container, rerun passed. Live Gemini not tested.
+- Groups 3–5 and browser import-to-export remain pending.
