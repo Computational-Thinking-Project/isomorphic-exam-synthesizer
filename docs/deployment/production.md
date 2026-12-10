@@ -175,3 +175,21 @@ ghcr.io/computational-thinking-project/exam-backend@sha256:abbae270cd391fd515018
 The package API returned repository `Computational-Thinking-Project/isomorphic-exam-synthesizer`, visibility **private**. This verifies publish access without PAT. The earlier 403 on the personal package is superseded for new releases; keep that package for rollback. Sanitized API evidence is an artifact named `package-verification-89b40e41d7d7e78a61c981452a0a06898b2523c7` on the run. The application image scan found no matching credentials or forbidden data files, with the bounded limitations described above; no claim of a comprehensive personal-data audit is made.
 
 No organization settings change was required for creation. Proposed next operator step, after approving public visibility: open [organization package settings](https://github.com/orgs/Computational-Thinking-Project/packages/container/exam-backend/settings) → Danger Zone → Change visibility → Public, complete GitHub confirmation. Do not supply a PAT. Verify unauthenticated digest pull after the change. Visibility has not been changed by this task. AUTO_DEPLOY_ENABLED remains false, and the Azure image is still the old personal `v1`. Credential revocation and frontend recovery acceptance remain separate release gates.
+
+## Release checkpoint — public pull and live credential exposure
+
+On 2026-12-10, anonymous registry token/manifest GET returned HTTP 200 for organization digest `sha256:abbae270cd391fd5150183790622f498c54cb7536805c74717968478e057bd69`. Docker pull using a newly created empty Docker config succeeded for the same digest. The pinned SDK in that image accepts `sb_secret_` and `sb_publishable_` formats in an offline client-construction check; no real replacement credential was used. This does not establish live replacement-key authorization.
+
+Owner accepted the reconstructed frontend recovery build and documented asset limitations. Keep the old personal backend package for rollback. AUTO_DEPLOY_ENABLED remains false.
+
+**Credential gate remains NO-GO:** a HEAD request to `/rest/v1/` using the historical `.env.example` service-role credential from commit `259a7741` returned HTTP 200. No response body or user records were read. The credential is still accepted by the production gateway at the time checked; do not treat it as a harmless placeholder or as revoked. Values were never included in the evidence record.
+
+Required owner credential maintenance before version deployment:
+
+1. Supabase project Settings → API Keys: create a new server secret key. Keep it out of chat, Git and frontend VITE variables. Keep the existing public publishable key for public consumers.
+2. Azure Portal → Container Apps → `exam-backend-kr` → Secrets: replace `supabase-service-role-key`. In Containers → Edit and deploy, preserve the current image and unrelated settings; replace backend `SUPABASE_ANON_KEY` with the project's public publishable key (or reference an appropriate secret). The existing service-role variable must retain its secret reference. Credential-only cutover/restart is a production maintenance action; it must be executed by the owner or separately authorized, not silently included in preparation.
+3. Restart/redeploy the existing revision as needed so every active worker uses the replacement; clients/settings are cached. Confirm health and authenticated reads and check all other consumers before retiring old keys. Updating a secret in storage alone does not prove running workers switched.
+4. Supabase Settings → API Keys: deactivate legacy anon/service-role keys after consumers switch. Follow Settings → JWT Signing Keys migration/revocation instructions to retire the legacy signing secret as prescribed by Supabase. Coordinate session invalidation. Do not run SQL or re-enable compromised keys for rollback.
+5. Verify the historical credential is rejected and replacement read-only checks pass; record statuses without values. If the user cannot perform the cutover, stop for credential-maintenance authorization. Do not set release readiness or deploy a new version while this gate is open.
+
+No credential rotation, Azure secret update/revision restart or production version deployment was executed by these checks.
