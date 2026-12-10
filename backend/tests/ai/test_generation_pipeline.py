@@ -113,6 +113,130 @@ async def test_solution_only_repair_freezes_question_and_uses_same_budget(pipeli
     assert "solution_consistency" in p.calls[1]["contents"]
 
 
+@pytest.fixture
+def real_candidate_validation(pipeline, monkeypatch):
+    # Run the actual checkers, with the process boundary exercised by separate tests.
+    def run_in_test_process(target, *, args=(), **kwargs):
+        return ProcessResult(success=True, data=target(*args))
+
+    monkeypatch.setattr("app.services.validator.pipeline.run_with_timeout", run_in_test_process)
+    pipeline.service.validator = CandidateValidator()
+    return pipeline
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("field", ["question_text", "option_D"])
+async def test_unwrapped_candidate_latex_retries_generation(real_candidate_validation, field):
+    p = real_candidate_validation
+    fixed = copy.deepcopy(p.candidates[0])
+    broken = copy.deepcopy(fixed)
+    if field == "question_text":
+        fixed[field] += r" Biểu thức tham chiếu là $\frac{1}{2}$."
+        broken[field] += r" Biểu thức tham chiếu là \frac{1}{2}."
+    else:
+        fixed["options"][3] = r"$\frac{1}{2}$"
+        broken["options"][3] = r"\frac{1}{2}"
+    p.responses[:] = [broken, fixed]
+
+    result = await generate(p)
+
+    assert result.candidate is not None and result.attempts == p.budget.used == 2
+    assert result.candidate.question_text == fixed["question_text"]
+    assert result.candidate.options == fixed["options"]
+    assert p.calls[1]["config"].response_json_schema == CandidatePayload.model_json_schema()
+    assert "generated_math_delimiters" in p.calls[1]["contents"]
+    assert field in p.calls[1]["contents"]
+
+
+@pytest.mark.asyncio
+async def test_unwrapped_solution_latex_reuses_solution_repair(real_candidate_validation):
+    p = real_candidate_validation
+    fixed = copy.deepcopy(p.candidates[0])
+    broken = copy.deepcopy(fixed)
+    fixed["solution"]["steps"][0]["explanation"] += r" Tỉ lệ là $\frac{1}{2}$."
+    broken["solution"]["steps"][0]["explanation"] += r" Tỉ lệ là \frac{1}{2}."
+    p.responses[:] = [broken, fixed["solution"]]
+
+    result = await generate(p)
+
+    assert result.candidate is not None and result.attempts == p.budget.used == 2
+    assert result.candidate.question_text == broken["question_text"]
+    assert r"$\frac{1}{2}$" in result.candidate.solution_md
+    assert p.calls[1]["config"].response_json_schema == StepByStepSolution.model_json_schema()
+    assert "solution_latex" in p.calls[1]["contents"]
+
+
+@pytest.fixture
+def reciprocal_minimum_candidate():
+    return {
+        "question_text": (
+            r"Cho các số thực dương $a, b$ thỏa mãn $a + b = 4$. "
+            r"Giá trị nhỏ nhất của biểu thức $P = \frac{1}{a} + \frac{1}{b}$ là:"
+        ),
+        "options": ["1", "2", "4", "8"],
+        "correct_key": "A",
+        "solution": {
+            "correct_key": "A",
+            "final_answer": "1",
+            "steps": [{"explanation": r"Từ $a+b=4$ có $ab\le 4$ và $P\ge 1$, đẳng thức tại $a=b=2$."}],
+        },
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("variant", ["canonical", "alternate_stem", "latex_fraction"])
+async def test_reciprocal_minimum_wrong_key_retries_candidate(
+    real_candidate_validation, reciprocal_minimum_candidate, variant
+):
+    p = real_candidate_validation
+    fixed = reciprocal_minimum_candidate
+    if variant == "alternate_stem":
+        fixed["question_text"] = (
+            "Cho hai số dương a, b sao cho a + b = 4. Tìm giá trị nhỏ nhất của 1/a + 1/b."
+        )
+    if variant == "latex_fraction":
+        fixed["options"][1] = r"$\dfrac {2}{1}$"
+    broken = copy.deepcopy(fixed)
+    broken["correct_key"] = "B"
+    broken["solution"].update(correct_key="B", final_answer=broken["options"][1])
+    p.responses[:] = [broken, fixed]
+
+    result = await generate(p)
+
+    assert result.candidate is not None and result.attempts == p.budget.used == 2
+    assert result.candidate.correct_key == "A"
+    assert result.candidate.solution.final_answer == "1"
+    assert result.validation is not None and not result.validation.failures
+    assert p.calls[1]["config"].response_json_schema == CandidatePayload.model_json_schema()
+    assert "answer_verified" in p.calls[1]["contents"]
+    assert "selected option is 2" in p.calls[1]["contents"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("variant", ["extra_condition", "duplicate_answer"])
+async def test_reciprocal_minimum_preserves_warning_and_uniqueness_checks(
+    real_candidate_validation, reciprocal_minimum_candidate, variant
+):
+    p = real_candidate_validation
+    candidate = reciprocal_minimum_candidate
+    if variant == "extra_condition":
+        candidate["question_text"] = candidate["question_text"].replace("= 4$", "= 4$ và $a > 3$")
+    else:
+        candidate["options"][1] = r"$\tfrac {2}{2}$"
+
+    report = await p.service.validator.validate(
+        CandidatePayload.model_validate(candidate), deadline=time.monotonic() + 10
+    )
+
+    math = next(check for check in report.checks if check.check_name == "answer_verified")
+    if variant == "extra_condition":
+        assert math.status == "unsupported"
+        assert not report.failures and report.has_warning and report.requires_teacher_review
+    else:
+        assert math.status == "failed"
+        assert "Multiple options" in math.detail
+
+
 @pytest.mark.asyncio
 async def test_bad_schema_and_known_validator_error_retry_but_unknown_does_not(pipeline):
     p = pipeline

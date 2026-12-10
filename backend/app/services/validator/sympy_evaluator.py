@@ -709,6 +709,88 @@ SUPPORTED_STEM_REGEX = re.compile(
     re.IGNORECASE,
 )
 
+_MATH_SEGMENTS = re.compile(r"\$\$([^$]+)\$\$|\$([^$]+)\$|\\\[(.*?)\\\]|\\\((.*?)\\\)")
+_RECIPROCAL_MINIMUM_STEM = re.compile(
+    r"(?:cho|với)\s+(?:(?:các|hai)\s+)?số\s+(?:thực\s+)?dương\s+"
+    r"(?P<first>[a-z])\s*(?:,|\bvà\b)\s*(?P<second>[a-z])\s+"
+    r"(?:thỏa(?:\s+mãn)?|thoả\s+mãn|sao\s+cho)\s+"
+    r"(?P<sum_left>[a-z])\s*\+\s*(?P<sum_right>[a-z])\s*=\s*(?P<total>[0-9]+)\s*[,.;]?\s*"
+    r"(?:tìm\s+)?(?:giá\s+trị\s+nhỏ\s+nhất|gtnn)\s+của\s+(?:biểu\s+thức\s+)?"
+    r"(?:(?P<label>[a-z])\s*=\s*)?(?P<expression>.+?)\s*(?:là(?:\s+bao\s+nhiêu)?\s*[:.?]?|[.?])",
+    re.IGNORECASE,
+)
+_RECIPROCAL_FRACTION_COMMAND = r"\\[dt]?frac\s*"
+_RECIPROCAL_TERM = re.compile(
+    rf"1\s*/\s*([a-zA-Z])|{_RECIPROCAL_FRACTION_COMMAND}" r"\{\s*1\s*\}\s*\{\s*([a-zA-Z])\s*\}"
+)
+_EXACT_NUMBER = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+|\s*/\s*[0-9]+)?")
+_EXACT_LATEX_FRACTION = re.compile(
+    rf"([+-]?){_RECIPROCAL_FRACTION_COMMAND}" r"\{\s*([+-]?[0-9]+)\s*\}\s*\{\s*([0-9]+)\s*\}"
+)
+
+
+def _reciprocal_minimum_total(question_text: str) -> int | None:
+    """Recognize the entire positive-variable stem, including its domain."""
+    if len(question_text) > MAX_EXPRESSION_LENGTH:
+        return None
+    unwrapped = _MATH_SEGMENTS.sub(
+        lambda match: next(part for part in match.groups() if part is not None), question_text
+    )
+    stem = _RECIPROCAL_MINIMUM_STEM.fullmatch(" ".join(unwrapped.split()))
+    if stem is None:
+        return None
+
+    variables = {stem["first"], stem["second"]}
+    if len(variables) != 2 or variables != {stem["sum_left"], stem["sum_right"]}:
+        return None
+    if stem["label"] in variables:
+        return None
+    terms = stem["expression"].split("+")
+    if len(terms) != 2:
+        return None
+    denominators = set()
+    for term in terms:
+        reciprocal = _RECIPROCAL_TERM.fullmatch(term.strip())
+        if reciprocal is None:
+            return None
+        denominators.add(reciprocal[1] or reciprocal[2])
+    total = int(stem["total"])
+    return total if denominators == variables and total > 0 else None
+
+
+def _verify_reciprocal_minimum_answer(total: int, correct_answer: str) -> EvaluationResult:
+    # Keep the option grammar finite and use exact SymPy rationals, not general parsing.
+    if len(correct_answer) <= MAX_EXPRESSION_LENGTH:
+        from sympy import Rational  # type: ignore[import-untyped]
+
+        answer = clean_latex(correct_answer)
+        fraction = _EXACT_LATEX_FRACTION.fullmatch(answer)
+        try:
+            value = None
+            if fraction is not None:
+                sign, numerator, denominator = fraction.groups()
+                value = Rational((-1 if sign == "-" else 1) * int(numerator), int(denominator))
+            elif _EXACT_NUMBER.fullmatch(answer):
+                value = Rational(re.sub(r"\s+", "", answer))
+        except (ValueError, ZeroDivisionError):
+            value = None
+
+        if value is not None and value.is_Rational:
+            # For x,y > 0 with x+y=S, xy <= S²/4. Equality is attained at x=y=S/2.
+            expected = Rational(4, total)
+            matches = value == expected
+            return EvaluationResult(
+                status=EvaluationStatus.VERIFIED if matches else EvaluationStatus.FAILED,
+                passed=matches,
+                confidence="sympy_verified",
+                detail=f"The minimum of the reciprocal sum is {expected}. The selected option is {value}.",
+            )
+
+    return EvaluationResult(
+        status=EvaluationStatus.UNSUPPORTED, passed=False, confidence="rule_only",
+        detail="The selected reciprocal-sum answer is not a supported exact number.",
+    )
+
 
 def verify_question_math(
     question_text: str,
@@ -717,8 +799,8 @@ def verify_question_math(
 ) -> EvaluationResult:
     """
     Attempt formal mathematical verification of a question stem and its correct answer.
-    Strictly verifies that the entire input matches a supported single-variable equation
-    solving question without extra conditions, intervals, or inequalities.
+    Matches an entire supported equation-solving or positive reciprocal-sum
+    minimum question without extra conditions.
 
     If question contains extra formulas, root selection conditions, intervals,
     or unsupported math, gracefully returns UNSUPPORTED with confidence 'rule_only'
@@ -732,10 +814,12 @@ def verify_question_math(
             detail="Question text is empty.",
         )
 
+    total = _reciprocal_minimum_total(question_text)
+    if total is not None:
+        return _verify_reciprocal_minimum_answer(total, correct_answer)
+
     # 1. Extract all mathematical segments (inline $...$, $$, \(...\), \[...\])
-    math_segments = list(
-        re.finditer(r"\$\$([^\$]+)\$\$|\$([^\$]+)\$|\\\[(.*?)\\\]|\\\((.*?)\\\)", question_text)
-    )
+    math_segments = list(_MATH_SEGMENTS.finditer(question_text))
     if len(math_segments) == 0:
         return EvaluationResult(
             status=EvaluationStatus.UNSUPPORTED,
