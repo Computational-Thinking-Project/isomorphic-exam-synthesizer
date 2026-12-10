@@ -5,6 +5,10 @@ on:
     branches: [chore/azure-frontend-deploy]
   workflow_dispatch:
     inputs:
+      verify_auth_only:
+        description: 'Verify Azure OIDC and GHCR authorization without build, push or deployment'
+        type: boolean
+        default: false
       approve_deployment:
         description: 'Approve production update after reviewing CI, credentials and rollback evidence'
         type: boolean
@@ -19,19 +23,68 @@ concurrency:
 
 jobs:
   ci:
+    if: ${{ !inputs.verify_auth_only }}
     uses: ./.github/workflows/ci.yml
 
   docker-build:
+    if: ${{ !inputs.verify_auth_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Verify backend image before release
         run: docker build --platform linux/amd64 -t backend-verification:${{ github.sha }} backend
 
+  verify-auth:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_auth_only && github.ref == 'refs/heads/chore/azure-frontend-deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Verify resource-scoped Azure access
+        run: az containerapp show -g rg-isomorphic-exam -n exam-backend-kr --query name -o tsv
+      - name: Verify GHCR token grants push to existing package
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, json, base64, urllib.request
+          package = 'johannguyen015/exam-backend'
+          auth = base64.b64encode((os.environ['GITHUB_ACTOR'] + ':' + os.environ['GHCR_TOKEN']).encode()).decode()
+          req = urllib.request.Request('https://ghcr.io/token?service=ghcr.io&scope=repository:' + package + ':pull,push', headers={'Authorization': 'Basic ' + auth})
+          with urllib.request.urlopen(req, timeout=30) as response:
+              token = json.load(response)['token']
+          headers = {'Authorization': 'Bearer ' + token}
+          # Confirm existing package, then open and cancel an empty upload.
+          # No blob, image, manifest or tag is published by this permission probe.
+          req = urllib.request.Request('https://ghcr.io/v2/' + package + '/manifests/v1', headers={**headers, 'Accept': 'application/vnd.oci.image.index.v1+json'}, method='HEAD')
+          with urllib.request.urlopen(req, timeout=30):
+              pass
+          req = urllib.request.Request('https://ghcr.io/v2/' + package + '/blobs/uploads/', headers=headers, method='POST', data=b'')
+          with urllib.request.urlopen(req, timeout=30) as response:
+              assert response.status == 202
+              location = response.headers['Location']
+          from urllib.parse import urljoin, urlparse
+          location = urljoin('https://ghcr.io', location)
+          assert urlparse(location).netloc == 'ghcr.io'
+          with urllib.request.urlopen(urllib.request.Request(location, headers=headers, method='DELETE'), timeout=30) as response:
+              assert response.status == 204
+          print('GHCR write permission verified; empty upload cancelled; no image published')
+          PY
+
   release:
     needs: [ci, docker-build]
     if: >-
       github.ref == 'refs/heads/chore/azure-frontend-deploy' &&
+      !inputs.verify_auth_only &&
       (vars.AUTO_DEPLOY_ENABLED == 'true' ||
        (github.event_name == 'workflow_dispatch' && inputs.approve_deployment))
     runs-on: ubuntu-latest
