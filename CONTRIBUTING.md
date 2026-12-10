@@ -6,6 +6,8 @@ Nhằm đảm bảo tính nhất quán, an toàn bảo mật và chất lượng
 
 ## 0. Docker local cho từng thành viên — policy đề xuất
 
+Với thay đổi hoặc thao tác deployment production, đọc [tài liệu kiến trúc và runbook production](docs/deployment/production.md); đây là snapshot có ngày, phải xác minh lại thông tin live trước khi triển khai.
+
 Nội dung dưới đây đang được đề xuất trong [PR #56](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/56); chưa có xác nhận nhóm thông qua. GitHub Approve, merge tài liệu và chấp thuận policy là các trạng thái riêng.
 
 - Mỗi thành viên phát triển hoặc kiểm thử ứng dụng **phải tự cài Docker và Docker Compose trên máy cá nhân**, clone repo và chạy môi trường local của chính mình. Trên Windows/macOS dùng Docker Desktop (Windows bật WSL 2 và Linux containers); Linux có thể dùng Docker Engine + Compose. Không phụ thuộc vào máy của Đạt hay một Docker host cá nhân dùng chung.

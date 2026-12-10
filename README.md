@@ -17,6 +17,8 @@ Quy định này áp dụng cho chạy ứng dụng và kiểm thử phát tri�
 
 Hướng dẫn tham gia: [CONTRIBUTING](CONTRIBUTING.md), [quy trình giao việc/review](docs/review/WORKFLOW.md) và [5 mẫu dùng chung](docs/review/TEMPLATES.md). Agent bắt đầu từ [AGENTS.md](AGENTS.md). Bộ workflow v0.1 đang chờ review/pilot; lịch tuần và trạng thái được ghi trong WORKFLOW.
 
+Thông tin và runbook production đã được ghi tại [Production deployment architecture](docs/deployment/production.md). Đây là snapshot bằng chứng ngày 2026-12-10; xác minh lại trạng thái live trước mọi lần triển khai.
+
 Install Git and Docker (Docker Desktop + WSL 2/Linux containers on Windows;
 Docker Desktop on macOS; Docker Engine with Compose on Linux). Reopen your
 terminal after installation. No host Python or Node installation is needed.

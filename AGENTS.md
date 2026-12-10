@@ -2,6 +2,8 @@
 
 Đây là repo **Isomorphic Exam Synthesizer** của nhóm 04. Làm đúng task và quyền người phụ trách giao; không tự mở rộng scope hoặc phân công thành viên.
 
+Với task liên quan deployment, đọc [tài liệu production](docs/deployment/production.md) trước. Không mặc định backend production chạy trên Google Cloud Run; không đổi Azure/Supabase nếu chưa được yêu cầu rõ. Không suy commit production từ tag image `v1`. Phân biệt dữ kiện đã xác minh, thông tin được báo cáo và mục chưa xác minh; kiểm tra lại dữ liệu có thể thay đổi trước thao tác deployment.
+
 ## Bắt đầu một task hoặc một lượt review
 
 1. Đọc [CONTRIBUTING.md](CONTRIBUTING.md), [WORKFLOW.md](docs/review/WORKFLOW.md) và mẫu phù hợp trong [TEMPLATES.md](docs/review/TEMPLATES.md).
