@@ -123,3 +123,82 @@ async def test_exhausted_request_timeout_is_not_validation_failure():
     assert results[0]['error']['code'] == 'API_TIMEOUT'
     assert metadata[0]['requests'] == 1
     assert results[0]['blueprint'] is None
+
+
+@pytest.mark.asyncio
+async def test_partial_retry_preserves_ready_blueprint_and_edited_source(production):
+    import json
+    from copy import deepcopy
+    from pathlib import Path
+
+    from app.models.schemas import SourceQuestion
+    from app.services.blueprint.adapters import source_to_item
+    from app.services.blueprint.artifacts import prepare_source_artifacts
+    from app.services.blueprint.common import load_json
+    from app.services.blueprint.producer import BlueprintPublication
+
+    receipt, repository, service, context = production
+    fixture = load_json(Path(__file__).parents[1] / 'fixtures/ai_pipeline.json')
+    source = fixture['source']
+    rows = [dict(id=str(uuid4()), session_id=str(receipt.session_id), question_no=n + 1,
+                 raw_content=source['question_text'], options=source['options'],
+                 correct_key=source['correct_answer'], solution_md=source.get('solution', ''))
+            for n in range(2)]
+    rows[1]['raw_content'] += ' (edited source)'
+    artifacts = prepare_source_artifacts(str(receipt.session_id), rows)
+    receipt = SourceConfirmation.model_validate({**receipt.model_dump(mode='json'),
+        'sources': artifacts, 'total_questions': 2, 'total_blueprints': 1})
+    ready, failed = receipt.sources
+    stored_ready_revision = uuid4()
+    storage = {ready.source_question_id: stored_ready_revision}
+    pending = {failed.source_question_id}
+    statuses = {ready.source_question_id: 'ready', failed.source_question_id: 'pending'}
+    original = receipt.model_dump()
+
+    async def load(session):
+        return SimpleNamespace(ready=not pending, confirmation=receipt.model_copy(deep=True),
+            pending_source_question_ids=list(pending), production=deepcopy(statuses))
+
+    async def fail(session, revision, job, code):
+        assert revision == failed.source_revision_id and code == 'API_SERVICE_UNAVAILABLE'
+        statuses[failed.source_question_id] = 'failed'
+
+    async def publish(session, publication):
+        assert publication['source_revision_id'] == str(failed.source_revision_id)
+        pending.remove(failed.source_question_id)
+        statuses[failed.source_question_id] = 'ready'
+        storage[failed.source_question_id] = publication['blueprint_revision_id']
+        return BlueprintPublication(session_id=session, source_question_id=failed.source_question_id,
+            source_revision_id=failed.source_revision_id,
+            blueprint_revision_id=publication['blueprint_revision_id'], replayed=False)
+
+    repository.load = AsyncMock(side_effect=load)
+    repository.fail.side_effect = fail
+    repository.publish.side_effect = publish
+    # Provider recovery itself is tested with the real gateway/service separately.
+    # Here exercise producer resume/selection/persistence with an explicit service fixture.
+    blueprint = deepcopy(fixture['blueprint'])
+    new_source = source_to_item(SourceQuestion.model_validate(failed.confirmed_input))['source']
+    old_id = blueprint['requirement']['source']['question_id']
+    blueprint = json.loads(json.dumps(blueprint).replace(old_id, new_source['question_id']))
+    blueprint['requirement']['source'] = new_source
+    service.extract_confirmed.side_effect = [
+        ([{'blueprint': None, 'error': {'code': 'API_SERVICE_UNAVAILABLE'}}], []),
+        ([{'blueprint': blueprint, 'error': None}], []),
+    ]
+    producer = ConfirmedArtifactProducer(repository, service)
+    with pytest.raises(ToolError) as caught:
+        await producer.resume(str(receipt.session_id), context)
+    assert caught.value.code == 'API_SERVICE_UNAVAILABLE'
+    assert (await repository.load(str(receipt.session_id))).production[failed.source_question_id] == 'failed'
+    assert len(await producer.resume(str(receipt.session_id), context)) == 1
+    reloaded = ConfirmedArtifactProducer(repository, service)
+    assert await reloaded.resume(str(receipt.session_id), context) == []
+    assert set(statuses.values()) == {'ready'} and not pending
+    assert storage[ready.source_question_id] == stored_ready_revision
+    assert receipt.model_dump() == original
+    assert service.extract_confirmed.await_count == 2
+    for call in service.extract_confirmed.await_args_list:
+        assert call.args[0][0]['source']['content'][0]['text'] == rows[1]['raw_content']
+    assert all(call.args[1].source_question_id == failed.source_question_id for call in repository.claim.await_args_list)
+    repository.publish.assert_awaited_once()
