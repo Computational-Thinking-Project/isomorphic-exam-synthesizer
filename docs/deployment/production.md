@@ -152,7 +152,7 @@ Run [48540357576](https://github.com/Computational-Thinking-Project/isomorphic-e
 
 New release destination: `ghcr.io/computational-thinking-project/exam-backend`. Keep personal package `ghcr.io/johannguyen015/exam-backend` and its known digest unchanged for rollback. Azure currently still uses the personal image; changing this document/workflow does not migrate the running app.
 
-Manual workflow `publish-backend.yml` creates the organization package through first publish using repository `GITHUB_TOKEN` and `packages: write`. It only runs from `chore/azure-frontend-deploy`, independent of `AUTO_DEPLOY_ENABLED`, with no Azure login or deployment command. It builds the exact commit, scans the application payload before push, publishes the inspected SHA tag with source/revision OCI labels, and verifies package repository linkage using the GitHub API. No PAT or new registry is required.
+Workflow `publish-backend.yml` creates the organization package through first publish using repository `GITHUB_TOKEN` and `packages: write`. It runs on pushes changing `backend/**` or its workflow file, and supports manual dispatch once registered by GitHub. It only runs from `chore/azure-frontend-deploy`, independent of `AUTO_DEPLOY_ENABLED`, with no Azure login or deployment command. It builds the exact commit, scans the application payload before push, publishes the inspected SHA tag with source/revision OCI labels, and verifies package repository linkage using the GitHub API. No PAT or new registry is required.
 
 ```powershell
 gh workflow run publish-backend.yml --ref chore/azure-frontend-deploy
@@ -163,3 +163,15 @@ Backend build context excludes `.env*`, test fixtures, uploads, generated output
 If first publish is denied, an organization owner should open Organization Settings → Packages → Package creation and allow creation of private container packages by the relevant role, then review repository Settings → Actions → General for organization restrictions on token write permissions. For an existing package, Package settings → Manage Actions access must give this repository Write. Do not create a PAT to work around an organization policy.
 
 After inspection passes, the simplest proposed Azure pull setup is making this organization package public: package page → Package settings → Danger Zone → Change visibility → Public. This exposes all published image contents; obtain owner approval first. Then verify anonymous pull by immutable digest before proposing Azure image update. While private, Azure cannot pull this new namespace using the old personal-registry credential without verified access. No Azure registry or image configuration is changed by package publishing.
+
+### First organization publish evidence
+
+[Publish run 48547812410](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/actions/runs/48547812410) succeeded from commit `89b40e41d7d7e78a61c981452a0a06898b2523c7`: Docker build, application payload scan, GITHUB_TOKEN login/push, and package linkage verification all PASS. Published image:
+
+```text
+ghcr.io/computational-thinking-project/exam-backend@sha256:abbae270cd391fd5150183790622f498c54cb7536805c74717968478e057bd69
+```
+
+The package API returned repository `Computational-Thinking-Project/isomorphic-exam-synthesizer`, visibility **private**. This verifies publish access without PAT. The earlier 403 on the personal package is superseded for new releases; keep that package for rollback. Sanitized API evidence is an artifact named `package-verification-89b40e41d7d7e78a61c981452a0a06898b2523c7` on the run. The application image scan found no matching credentials or forbidden data files, with the bounded limitations described above; no claim of a comprehensive personal-data audit is made.
+
+No organization settings change was required for creation. Proposed next operator step, after approving public visibility: open [organization package settings](https://github.com/orgs/Computational-Thinking-Project/packages/container/exam-backend/settings) → Danger Zone → Change visibility → Public, complete GitHub confirmation. Do not supply a PAT. Verify unauthenticated digest pull after the change. Visibility has not been changed by this task. AUTO_DEPLOY_ENABLED remains false, and the Azure image is still the old personal `v1`. Credential revocation and frontend recovery acceptance remain separate release gates.
