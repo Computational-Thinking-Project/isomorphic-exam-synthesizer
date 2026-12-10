@@ -12,7 +12,12 @@ export default function Stage3ReviewNotifications({ message }) {
     setItems(queue.current);
   };
   useEffect(() => {
-    if (!message?.text || queue.current.some(item => item.text === message.text && item.type === message.type)) return;
+    if (!message?.text) return;
+    if (message.nonce != null) {
+      if (queue.current.some(item => item.nonce === message.nonce)) return;
+    } else if (queue.current.some(item => item.text === message.text && item.type === message.type)) {
+      return;
+    }
     const item = { ...message, id: ++counter.current };
     const removed = queue.current.length === 2 ? queue.current[0] : null;
     if (removed) { clearTimeout(timers.current.get(removed.id)); timers.current.delete(removed.id); }

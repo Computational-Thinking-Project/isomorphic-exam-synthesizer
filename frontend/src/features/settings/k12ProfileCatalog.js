@@ -22,10 +22,8 @@ export const ALL_GRADE_OPTIONS = Array.from({ length: 12 }, (_, idx) => ({
 export const EXAM_TYPE_PRESETS = [
   'Kiểm tra 15 phút',
   'Kiểm tra 1 tiết (45 phút)',
-  'Giữa học kỳ I',
-  'Cuối học kỳ I',
-  'Giữa học kỳ II',
-  'Cuối học kỳ II',
+  'Giữa kỳ',
+  'Cuối kỳ',
   'Thi thử THPT',
 ];
 
