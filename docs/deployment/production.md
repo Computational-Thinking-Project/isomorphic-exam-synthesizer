@@ -197,3 +197,13 @@ No credential rotation, Azure secret update/revision restart or production versi
 ## Owner release authorization — 2026-12-10
 
 Owner explicitly accepted the still-active historical service-role credential exposure as a known security risk for this course project and deferred rotation. This is **risk acceptance, not remediation**. Keep credentials/JWT configuration unchanged; the previous credential NO-GO is superseded for this release by this owner decision. Owner also accepted the reconstructed frontend recovery build limitations and approved the first production version deployment. First release run: 48572091521, source `88db3bc7c7a045922275e9ab78beac46ed28cacf`. AUTO_DEPLOY_ENABLED remains false until smoke checks pass. No migration is authorized or included.
+
+## First production rollout evidence — 2026-12-10
+
+[Run 48573422945](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/actions/runs/48573422945) completed successfully. Frontend `/release.json` independently reports source commit `9e379b136ebb4157af04cdbfc176f466e8c782a1`. Active Azure revision `exam-backend-kr--latest` is Healthy and uses `ghcr.io/computational-thinking-project/exam-backend@sha256:d4329523f4dc69fae73fdf26a5e5434abc67a52266558088d3a2931e7e1cbe32`. Backend and frontend were built from that same commit. Frontend build and sanitized deployment evidence are retained as Actions artifacts on the run.
+
+Earlier run 48572091521 applied a healthy backend image but failed because the workflow assumed Azure honored a requested revision suffix; no frontend upload occurred in that run. The workflow now waits for an actual active Healthy revision matching the immutable digest instead of inventing its name. Backend stayed healthy, so rollback was not necessary.
+
+Pipeline health/CORS, frontend upload, release SHA check, login SPA route and unauthenticated REST smoke passed. Independent read-only checks returned `/health` 200, `/api/users/me` 401 without auth, and events route 401 for an invalid ticket, with the expected CORS origin. Supabase Auth settings indicate Google provider enabled. These checks do not establish authenticated OAuth success or complete business workflows.
+
+Owner chose to perform browser smoke tests personally. Google login/session/logout, test-exam creation/source editing/Blueprint, generation/SSE progress/review, PDF/OMR export and grading acceptance remain pending owner results. AUTO_DEPLOY_ENABLED remains false until that smoke acceptance. Credentials and JWT configuration were preserved; exposure remains an accepted, unresolved security risk. No migration was run.
