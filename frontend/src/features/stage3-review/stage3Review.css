@@ -98,7 +98,9 @@
 .stage3-mirror-actions > [data-review-inspect] { align-self: flex-start; padding: 0; min-height: 28px; background: transparent; color: var(--support-text); border: 0; font-size: 12px; }
 .stage3-mutation-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
 .stage3-mutation-actions button,.stage3-footer button { min-height: 40px; padding: 9px 16px; border: 1px solid #a3978580; border-radius: 999px; background: #f5f4ec; font-size: 13px; font-weight: 600; }
-.stage3-mutation-actions .stage3-primary-button,.stage3-footer [data-review-finalize] { background: var(--highlight); color: #fbf7ee; border-color: var(--highlight); }
+.stage3-mutation-actions .stage3-primary-button,.stage3-footer [data-review-finalize] { background: var(--highlight); color: #fbf7ee; border-color: var(--highlight); transition: background-color 180ms ease-out, border-color 180ms ease-out, transform 160ms cubic-bezier(.22,1,.36,1), box-shadow 180ms ease-out; }
+.stage3-mutation-actions .stage3-primary-button.is-approved,
+.stage3-mutation-actions .stage3-primary-button.is-approved:disabled { background: #255c3b; border-color: #255c3b; color: #fbf7ee; opacity: 1; box-shadow: 0 2px 8px rgba(37, 92, 59, 0.2); animation: stage3-approve-pop 220ms cubic-bezier(.22,1,.36,1); }
 .stage3-mutation-actions .stage3-action-link { margin-right: auto; padding-inline: 0; border-color: transparent; background: transparent; font-size: 11px; font-weight: 500; }
 .stage3-footer { padding-top: 12px; margin-top: auto; font-size: 12px; }
 .stage3-footer > div { gap: 12px 24px; }
@@ -119,9 +121,12 @@
 .stage3-review-state { display: flex; align-items: center; justify-content: center; padding: 32px; }
 .stage3-review-state > * { width: 100%; max-width: 720px; }
 .stage3-toast-region { position: fixed; top: 20px; right: 20px; z-index: 30; width: min(360px,calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.stage3-toast { display: flex; align-items: start; gap: 8px; padding: 12px; border: 1px solid var(--support-line); border-radius: 8px; background: var(--surface); color: var(--support-text); box-shadow: 0 4px 16px #3329201a; pointer-events: auto; }
+.stage3-toast { display: flex; align-items: start; gap: 10px; padding: 12px 12px 12px 14px; border: 1px solid var(--support-line); border-radius: 10px; background: var(--surface); color: var(--support-text); box-shadow: 0 8px 24px rgba(29, 24, 19, 0.14); pointer-events: auto; font-size: 13px; line-height: 1.45; }
 .stage3-toast p { flex: 1; min-width: 0; overflow-wrap: anywhere; max-height: 24dvh; overflow: auto; }
-.stage3-toast-error { border-color: var(--danger); color: var(--danger); }
+.stage3-toast button { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; border: 0; background: transparent; color: currentColor; font-size: 16px; line-height: 1; opacity: .7; }
+.stage3-toast button:hover { opacity: 1; background: rgba(29, 24, 19, 0.08); }
+.stage3-toast-error { border-color: rgba(163, 43, 50, 0.35); background: #fff1f2; color: #a32b32; }
+.stage3-toast-error button:hover { background: rgba(163, 43, 50, 0.12); }
 .stage3-inspection { width: min(1040px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1px solid #d9cbb6; border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 64px -12px rgba(29, 24, 19, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.72); overflow: hidden; }
 .stage3-inspection[data-dialog-mode="confirm"] { width: min(600px, calc(100vw - 32px)); }
 .stage3-inspection[open] { display: flex; flex-direction: column; animation: stage3-dialog-enter 180ms cubic-bezier(.22,1,.36,1); }
@@ -164,8 +169,11 @@
 .stage3-inspection-actions .stage3-dialog-secondary:hover:not(:disabled) { background: #fffdf8; border-color: var(--control-border); }
 .stage3-inspection-actions .stage3-dialog-primary { background: var(--highlight); border-color: var(--highlight); color: #fbf7ee; }
 .stage3-inspection-actions .stage3-dialog-primary:hover:not(:disabled) { opacity: .92; }
+.stage3-inspection-actions .stage3-dialog-primary.is-approved,
+.stage3-inspection-actions .stage3-dialog-primary.is-approved:disabled { background: #255c3b; border-color: #255c3b; color: #fbf7ee; opacity: 1; }
 .stage3-inspection-actions .stage3-revert { padding-inline: 8px; border-color: transparent; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; }
 .stage3-inspection-actions .stage3-revert:hover:not(:disabled) { color: var(--strong); background: rgba(29, 24, 19, 0.05); }
+@keyframes stage3-approve-pop { 0% { transform: scale(.96); } 55% { transform: scale(1.02); } 100% { transform: scale(1); } }
 @keyframes stage3-dialog-enter { from { opacity: 0; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes stage3-content-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-height: 780px) {
@@ -201,6 +209,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .stage3-reading-content,
+  .stage3-mutation-actions .stage3-primary-button.is-approved,
   .stage3-inspection[open] { animation: none; }
   .stage3-question-nav button,
   .stage3-question-nav button::after,
@@ -208,6 +217,7 @@
   .stage3-nav-prefix > span,
   .stage3-version-slider,
   .stage3-version-tabs button,
+  .stage3-mutation-actions .stage3-primary-button,
   .stage3-inspection-close,
   .stage3-reason-option,
   .stage3-inspection-actions button { transition: none; }

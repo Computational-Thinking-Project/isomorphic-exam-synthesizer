@@ -173,9 +173,9 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
                 <span>Tạo lại</span>
               </button>
             )}
-            <button type="button" className="stage3-dialog-primary" data-review-approve disabled={isBusy || approved || !candidateId} onClick={() => void onApprove()}>
-              {isBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
-              <span>{isBusy ? 'Đang xử lý…' : approved ? 'Đã duyệt' : 'Duyệt biến thể'}</span>
+            <button type="button" className={`stage3-dialog-primary${approved ? ' is-approved' : ''}`} data-review-approve disabled={isBusy || approved || !candidateId} onClick={() => void onApprove()}>
+              {approved ? <CheckCircle2 size={15} aria-hidden="true" /> : isBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
+              <span>{approved ? 'Đã duyệt' : isBusy ? 'Đang xử lý…' : 'Duyệt biến thể'}</span>
             </button>
             {approved && (
               <button type="button" className="stage3-dialog-secondary" onClick={onNext} disabled={isBusy}>
