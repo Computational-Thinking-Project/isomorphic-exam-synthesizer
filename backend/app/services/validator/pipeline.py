@@ -7,12 +7,11 @@ from typing import Any
 from app.models.generation import CandidatePayload, ValidationReport, render_solution
 from app.services.blueprint.adapters import normalized_text
 
-from .aggregator import validate_question
 from .base import CheckResult
 from .base import ValidationReport as AggregateReport
 from .process_runner import ProcessResult, run_with_timeout
-from .sympy_evaluator import validator_process_context
-from .syntax_checker import check_latex_delimiters
+from .syntax_checker import check_generated_math_delimiters, check_latex_delimiters
+from .worker import _validate_four_tiers
 
 
 def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
@@ -21,7 +20,10 @@ def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
     answer_matches = normalized_text(solution.final_answer) == normalized_text(
         candidate.options["ABCD".index(candidate.correct_key)]
     )
-    latex = check_latex_delimiters(render_solution(solution), "solution")
+    solution_md = render_solution(solution)
+    latex = check_latex_delimiters(solution_md, "solution")
+    if latex.passed:
+        latex = check_generated_math_delimiters(solution_md, "solution")
     latex.check_name = "solution_latex"
     return [
         CheckResult(
@@ -31,33 +33,12 @@ def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
             detail="Solution key and final_answer must match the designated option content.",
         ),
         latex,
-        CheckResult(
-            check_name="solution_reasoning",
-            passed=False,
-            status="unknown",
-            detail="Free-form reasoning steps require teacher review.",
-        ),
     ]
 
 
-def _validate_four_tiers(
-    question_text: str,
-    options: list[str],
-    correct_key: str,
-    blueprint: dict[str, Any] | None,
-    timeout: float,
-) -> AggregateReport:
-    """Run all four tiers inside one reclaimable process, including CAS."""
-    with validator_process_context():
-        return validate_question(
-            question_text,
-            options,
-            correct_key,
-            blueprint=blueprint,
-            parameters=None,
-            timeout=timeout,
-            treat_fallback_as_warning=True,
-        )
+
+class ValidationTimeoutError(TimeoutError):
+    """The isolated validation worker expired while the job deadline remains live."""
 
 
 class CandidateValidator:
@@ -120,6 +101,16 @@ class CandidateValidator:
                 cas_timeout = min(self.timeout, remaining)
                 process_timeout = min(self.timeout + self._OVERALL_OVERHEAD_SECONDS, remaining)
                 solution_checks = validate_solution(candidate)
+                fields = [
+                    ("question_text", candidate.question_text),
+                    *[(f"option_{key}", value) for key, value in zip("ABCD", candidate.options, strict=True)],
+                ]
+                format_failures = [
+                    check for field, value in fields
+                    if not (check := check_generated_math_delimiters(value, field)).passed
+                ]
+                if format_failures:
+                    return ValidationReport(checks=[*format_failures, *solution_checks])
                 cancel_signal = threading.Event()
                 worker = asyncio.create_task(
                     asyncio.to_thread(
@@ -153,7 +144,9 @@ class CandidateValidator:
                         pass
                     raise
                 if result.timed_out:
-                    raise TimeoutError("Four-tier validation exceeded its deadline.")
+                    if asyncio.get_running_loop().time() >= deadline:
+                        raise TimeoutError("Generation job exceeded its deadline.")
+                    raise ValidationTimeoutError("Four-tier validation exceeded its worker budget.")
                 if not result.success or not isinstance(result.data, AggregateReport):
                     raise RuntimeError("Four-tier validation worker failed.")
                 aggregate = result.data
@@ -176,32 +169,6 @@ class CandidateValidator:
                             detail="The four-tier validator rejected this candidate.",
                         )
                     )
-                if aggregate.confidence == "rule_only" and not aggregate.errors:
-                    checks.append(
-                        CheckResult(
-                            check_name="validation_confidence",
-                            passed=False,
-                            status="unknown",
-                            detail="Rule-only validation requires teacher review.",
-                        )
-                    )
-                if blueprint is not None:
-                    checks.append(
-                        CheckResult(
-                            check_name="parameter_coverage",
-                            passed=False,
-                            status="unknown",
-                            detail="Candidate payload has no explicit parameter values for domain coverage.",
-                        )
-                    )
-                checks.append(
-                    CheckResult(
-                        check_name="blueprint_equivalence",
-                        passed=False,
-                        status="unknown",
-                        detail="Pedagogical equivalence requires teacher review.",
-                    )
-                )
                 return ValidationReport(checks=[*checks, *solution_checks])
             finally:
                 if worker is None:

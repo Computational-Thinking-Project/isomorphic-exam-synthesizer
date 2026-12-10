@@ -152,7 +152,7 @@ class FinalizeRepository:
         if not snapshots or not snapshots[0].get("id") or snapshots[0].get("session_id") != session_id:
             return ledger_by_qid, None
         snapshot = snapshots[0]
-        if snapshot.get("mapping_version") == "1.2":
+        if snapshot.get("mapping_version") in {"1.2", "1.3"}:
             mode_rows = _get_rows(
                 provenance_db.table("generation_job_snapshots")
                 .select("generation_mode")

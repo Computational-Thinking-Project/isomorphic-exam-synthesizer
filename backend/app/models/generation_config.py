@@ -36,8 +36,8 @@ class SavedGenerationConfig(BaseModel):
     active_variation_modes: list[StrictStr] = Field(strict=True)
     ordering_preferences: OrderingPreferences
     source_manifest: dict[str, object]
-    canonical_dimensions: list[Literal["values", "context"]]
-    mapping_version: Literal["1.0", "1.1", "1.2"]
+    canonical_dimensions: list[Literal["values", "context", "wording", "names", "representation", "option_order"]]
+    mapping_version: Literal["1.0", "1.1", "1.2", "1.3"]
     generation_mode: GenerationMode = "ai_generation"
 
 

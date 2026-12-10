@@ -147,7 +147,7 @@ def test_frozen_mode_reads_snapshot(config: dict, context: dict, expected: str) 
         ({}, {"mapping_version": "1.2", "generation_mode": "shuffle_only"}),
         ({"generation_mode": "ai_generation"}, {"mapping_version": "1.2", "generation_mode": "shuffle_only"}),
         ({"generation_mode": "bogus"}, {"mapping_version": "1.2", "generation_mode": "bogus"}),
-        ({"generation_mode": "ai_generation"}, {"mapping_version": "1.3", "generation_mode": "ai_generation"}),
+        ({"generation_mode": "ai_generation"}, {"mapping_version": "1.4", "generation_mode": "ai_generation"}),
     ],
 )
 def test_frozen_mode_fails_closed(config: dict, context: dict) -> None:
@@ -240,7 +240,7 @@ def test_reader_1_2_reads_mode_and_slots(mode: str) -> None:
     snapshot_row("1.1", policies={}),  # missing slot
     snapshot_row("1.1", policies={SID_AI: {"result_kind": "CONFIRMED_SOURCE_FALLBACK"}}),
     snapshot_row("1.1", policies={SID_AI: "AI_RESULT"}),
-    snapshot_row("1.3", "ai_generation", {SID_AI: AI_POLICY}),  # unknown version
+    snapshot_row("1.4", "ai_generation", {SID_AI: AI_POLICY}),  # unknown version
     snapshot_row("1.2", None, {SID_AI: AI_POLICY}),  # null mode
     {**snapshot_row("1.2", "ai_generation", {SID_AI: AI_POLICY}), "generation_mode": "shuffle_only"},
     {**snapshot_row("1.2", "ai_generation", {SID_AI: AI_POLICY}), "snapshot_payload": None},
