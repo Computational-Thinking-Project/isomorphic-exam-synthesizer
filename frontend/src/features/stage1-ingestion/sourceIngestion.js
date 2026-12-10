@@ -15,6 +15,14 @@ const RETRY_OBSERVATION_MS = 30_000;
 const RETRY_UNRESOLVED = 'Chưa xác định được kết quả tạo lại. Bạn có thể thử lại an toàn; tiến độ vẫn tự cập nhật.';
 const isUnavailable = (status) => [401, 403, 404].includes(status);
 
+function canonicalFailureCode(artifact) {
+  const failed = Array.isArray(artifact?.production)
+    ? artifact.production.filter((item) => item?.status === 'failed') : [];
+  return artifact?.canonical_status === 'failed' && failed.length > 0
+    && failed.every((item) => item.error_code === 'API_SERVICE_UNAVAILABLE')
+    ? 'API_SERVICE_UNAVAILABLE' : null;
+}
+
 function errorMessage(cause) {
   if (cause?.code === 'ERR_INGEST_INPUT') return cause.message;
   switch (cause?.response?.status) {
@@ -75,6 +83,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     canonicalStatus: initialCanonicalStatus,
     canonicalReady: initialCanonicalReady,
     canonicalError: '',
+    canonicalFailureCode: null,
     canonicalProgress: null,
     retryAccepted: false,
     retryOutcomeUnknown: false,
@@ -173,7 +182,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     intent = null;
   }
 
-  function markBlueprinted(detail, canonicalStatus = null, canonicalReady = false, canonicalError = '', notify = Boolean(intent)) {
+  function markBlueprinted(detail, canonicalStatus = null, canonicalReady = false, canonicalError = '', notify = Boolean(intent), failureCode = null) {
     try { clearIntent(); } catch { /* a later verified GET may clear the entry */ }
     storageBlocked = false;
     recoveryRevision = null;
@@ -191,6 +200,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       confirmationError: '',
       message: notify ? 'Đã xác nhận đề nguồn.' : '',
       canonicalStatus,
+      canonicalFailureCode: failureCode,
       canonicalReady,
       canonicalError,
       retryAccepted: false,
@@ -210,6 +220,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     let cStatus = null;
     let cReady = false;
     let cError = '';
+    let failureCode = null;
     let updatedDetail = detail;
     if (readArtifacts) {
       try {
@@ -218,6 +229,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         const validStatuses = ['pending', 'running', 'failed', 'ready'];
         if (validStatuses.includes(artifact?.canonical_status)) {
           cStatus = artifact.canonical_status;
+          failureCode = canonicalFailureCode(artifact);
           cReady = artifact.ready === true && artifact.canonical_status === 'ready';
           if (cReady) {
             updatedDetail = {
@@ -241,7 +253,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         cError = 'Không xác định được trạng thái Blueprint. Vui lòng kiểm tra lại.';
       }
     }
-    markBlueprinted(updatedDetail, cStatus, cReady, cError);
+    markBlueprinted(updatedDetail, cStatus, cReady, cError, Boolean(intent), failureCode);
   }
 
   function finishConfirmation(detail) {
@@ -558,6 +570,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       publish({
         phase: 'idle',
         canonicalStatus: artifact.canonical_status,
+        canonicalFailureCode: canonicalFailureCode(artifact),
         canonicalProgress: { completed: artifact.completed_count, total: artifact.total_questions },
         canonicalReady: isReady,
         canonicalError: expired || (state.retryUnresolved && !observed) ? RETRY_UNRESOLVED : '',
@@ -635,6 +648,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     publish({
       phase: 'idle',
       canonicalStatus: artifact?.canonical_status ?? state.canonicalStatus,
+      canonicalFailureCode: artifact ? canonicalFailureCode(artifact) : state.canonicalFailureCode,
       canonicalReady: isReady,
       canonicalError,
       retryAccepted: awaitingProducer && !outcomeUnknown,

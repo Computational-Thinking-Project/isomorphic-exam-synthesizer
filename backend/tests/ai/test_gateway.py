@@ -694,3 +694,199 @@ async def test_released_slot_wakes_a_waiting_request(pool, clock):
     assert order == [1] and clock.now == start
     assert gateway._credentials[0].day_count == 1
     await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_503_failover_visits_four_keys_and_accounts_each_dispatch(pool):
+    events = []
+    gateway = GeminiGateway(settings(GEMINI_API_KEY="test-zero", GEMINI_API_KEY_3="test-three"),
+                            attempt_observer=lambda: events.append)
+    for _, client in pool[:3]:
+        client.aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    budget = RequestBudget(4)
+    assert await send(gateway, context(budget)) == "response"
+    assert budget.used == 4
+    assert [c.aio.models.generate_content.await_count for _, c in pool] == [1, 1, 1, 1]
+    assert [e.error_code for e in events] == ["API_SERVICE_UNAVAILABLE"] * 3 + [None]
+    assert [e.outcome for e in events] == ["error"] * 3 + ["success"]
+    assert all(e.pending == 0 for e in gateway._credentials)
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_all_503_skip_same_day_and_reset_next_pacific_day(pool, monkeypatch):
+    today = [date(2026, 12, 9)]
+    monkeypatch.setattr(module, "_pacific_day", lambda: today[0])
+    gateway = GeminiGateway(settings())
+    for _, client in pool:
+        client.aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    budget = RequestBudget(5)
+    for _ in range(2):
+        with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE") as caught:
+            await send(gateway, context(budget))
+        assert caught.value.retryable is False
+        assert budget.used == 2
+    assert [c.aio.models.generate_content.await_count for _, c in pool] == [1, 1]
+    today[0] = date(2026, 12, 10)
+    for _, client in pool:
+        client.aio.models.generate_content.side_effect = None
+    assert await send(gateway, context(budget)) == "response"
+    assert budget.used == 3
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_503_failover_preserves_budget_and_deadline_errors(pool):
+    gateway = GeminiGateway(settings())
+    pool[0][1].aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    budget = RequestBudget(1)
+    with pytest.raises(GatewayError, match="REQUEST_BUDGET_EXHAUSTED"):
+        await send(gateway, context(budget))
+    pool[1][1].aio.models.generate_content.assert_not_awaited()
+    assert all(e.pending == 0 for e in gateway._credentials)
+    with pytest.raises(GatewayError, match="JOB_DEADLINE"):
+        await send(gateway, context(RequestBudget(2), seconds=-1))
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_503_flag_during_reservation_reselects_without_double_charge(pool):
+    gateway = GeminiGateway(settings())
+    budget = RequestBudget(1)
+    async def reserve():
+        await budget.reserve()
+        gateway._credentials[0].unavailable_day = module._pacific_day()
+        gateway._notify()
+    ctx = RequestContext(time.monotonic() + 2, reserve)
+    assert await send(gateway, ctx) == "response"
+    assert budget.used == 1
+    assert [c.aio.models.generate_content.await_count for _, c in pool] == [0, 1]
+    assert all(e.pending == 0 for e in gateway._credentials)
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_old_day_release_does_not_refund_new_day_quota(pool, monkeypatch):
+    today = [date(2026, 12, 9)]
+    monkeypatch.setattr(module, "_pacific_day", lambda: today[0])
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2="", GEMINI_KEY_RPD=1))
+    deadline = time.monotonic() + 2
+    old = await gateway._select(deadline)
+    today[0] = date(2026, 12, 10)
+    current = await gateway._select(deadline)
+    gateway._release(old)
+    gateway._release(old)  # cancellation cleanup is idempotent
+    assert current.credential.day_count == 1 and current.credential.pending == 1
+    entry = await gateway._dispatch(current, deadline)
+    await gateway._send(entry, "offline", types.GenerateContentConfig())
+    with pytest.raises(GatewayError, match="API_RATE_LIMIT"):
+        await send(gateway, context(RequestBudget(1)))
+    assert pool[0][1].aio.models.generate_content.await_count == 1
+    assert entry.pending == 0 and entry.day_count == 1
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("new_day_already_used", [False, True])
+async def test_dispatch_transfers_old_hold_into_new_day_quota(pool, monkeypatch, new_day_already_used):
+    today = [date(2026, 12, 9)]
+    monkeypatch.setattr(module, "_pacific_day", lambda: today[0])
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2="", GEMINI_KEY_RPD=1))
+    deadline = time.monotonic() + 2
+    old = await gateway._select(deadline)
+    today[0] = date(2026, 12, 10)
+    if new_day_already_used:
+        await send(gateway, context(RequestBudget(1)))
+        with pytest.raises(GatewayError, match="API_RATE_LIMIT"):
+            await gateway._dispatch(old, deadline)
+    else:
+        entry = await gateway._dispatch(old, deadline)
+        await gateway._send(entry, "offline", types.GenerateContentConfig())
+        with pytest.raises(GatewayError, match="API_RATE_LIMIT"):
+            await send(gateway, context(RequestBudget(1)))
+    assert pool[0][1].aio.models.generate_content.await_count == 1
+    assert gateway._credentials[0].day_count == 1 and gateway._credentials[0].pending == 0
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_mixed_503_and_daily_quota_keeps_quota_error(pool):
+    gateway = GeminiGateway(settings())
+    pool[0][1].aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    gateway._credentials[1].day_exhausted = module._pacific_day()
+    budget = RequestBudget(3)
+    with pytest.raises(GatewayError, match="API_RATE_LIMIT"):
+        await send(gateway, context(budget))
+    assert budget.used == 1
+    pool[1][1].aio.models.generate_content.assert_not_awaited()
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stop", ["deny", "cancel"])
+async def test_503_failover_cannot_bypass_durable_permit_or_cancellation(pool, stop):
+    events, grants = [], []
+    async def acquire(op, attempt):
+        grants.append(attempt)
+        if len(grants) == 2 and stop == "cancel":
+            raise asyncio.CancelledError()
+        return AttemptPermit(operation_id=op, attempt_id=attempt, dispatch_permitted=len(grants)==1,
+            calls_used=1, remaining_calls=29, replayed=False)
+    gateway = GeminiGateway(settings(), attempt_observer=lambda: events.append)
+    pool[0][1].aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    budget = DurableAttemptBudget(4, uuid4(), acquire)
+    if stop == "cancel":
+        with pytest.raises(asyncio.CancelledError):
+            await send(gateway, context(budget))
+    else:
+        with pytest.raises(GatewayError, match="REVIEW_QUOTA_EXHAUSTED"):
+            await send(gateway, context(budget))
+    assert budget.used == 1 and len(grants) == 2 and len(events) == 1
+    assert [c.aio.models.generate_content.await_count for _, c in pool] == [1, 0]
+    assert all(e.pending == 0 for e in gateway._credentials)
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_inflight_success_does_not_clear_another_requests_503_flag(pool):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2="", GEMINI_MAX_CONCURRENCY=2))
+    started, release = asyncio.Event(), asyncio.Event()
+    calls = 0
+    async def response(**kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            started.set()
+            await release.wait()
+            return "response"
+        raise errors.ServerError(503, {})
+    pool[0][1].aio.models.generate_content.side_effect = response
+    budget = RequestBudget(5)
+    first = asyncio.create_task(send(gateway, context(budget)))
+    await started.wait()
+    try:
+        with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE"):
+            await send(gateway, context(budget))
+    finally:
+        release.set()
+    assert await first == "response"
+    with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE"):
+        await send(gateway, context(budget))
+    assert budget.used == calls == 2
+    assert gateway._credentials[0].unavailable_day == module._pacific_day()
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_mixed_503_and_auth_does_not_retry_disabled_keys(pool):
+    gateway = GeminiGateway(settings())
+    pool[0][1].aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    pool[1][1].aio.models.generate_content.side_effect = errors.ClientError(403, {})
+    budget = RequestBudget(4)
+    with pytest.raises(GatewayError, match="API_AUTH"):
+        await send(gateway, context(budget))
+    with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE"):
+        await send(gateway, context(budget))
+    assert budget.used == 2 and gateway._credentials[1].disabled
+    assert [c.aio.models.generate_content.await_count for _, c in pool] == [1, 1]
+    await gateway.aclose()
