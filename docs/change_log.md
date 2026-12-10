@@ -1535,3 +1535,8 @@ Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của m�
 - Stage 3 khôi phục vị trí câu từ backend kể cả khi storage trình duyệt lỗi hoặc khi mở lại phiên trước lúc phiên trung gian tải xong. Dashboard tiếp tục mở phiên đang sinh ở Stage 2.
 - Test HTTP của Grading chạy qua bộ đọc snapshot chung cho hai lượt EXT với cùng mã nội bộ, mã công khai khác nhau và đáp án theo thứ tự in. Các ca kiểm gồm mã sai lượt, revision cũ, sai owner, lượt chưa duyệt và thiếu snapshot.
 - Nghiệm thu chuỗi trình duyệt có xác thực và in/tô/scan vật lý vẫn cần bằng chứng riêng. Xem [contract Grading](api/exam-grading.md) để bật pilot PDF.
+## DEC-DEPLOY-001 — Azure production CI/CD preparation — 2026-12-10
+
+- **Context:** Production uses Azure Static Web Apps and Azure Container Apps; the deployment branch previously had no automated release pipeline.
+- **Decision:** Reuse CI through `workflow_call`, build Docker on deployment-branch pushes, and gate sequential backend digest/frontend releases behind the production Environment and one repository-level `AUTO_DEPLOY_ENABLED` switch. Keep it false until first release acceptance. No automatic migrations or database rollback.
+- **Impact:** `.github/workflows/deploy-production.yml`, reusable CI entry, production runbook, and sanitized `.env.example`. CI preparation passed at `8309cbdc`; production deployment, IAM setup, registry write access, credential revocation and initial frontend rollback artifact remain pending. This entry does not claim release acceptance.
