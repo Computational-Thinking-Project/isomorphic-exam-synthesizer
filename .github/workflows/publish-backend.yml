@@ -1,5 +1,10 @@
 name: Publish backend image
 on:
+  push:
+    branches: [chore/azure-frontend-deploy]
+    paths:
+      - '.github/workflows/publish-backend.yml'
+      - 'backend/**'
   workflow_dispatch:
 permissions:
   contents: read
