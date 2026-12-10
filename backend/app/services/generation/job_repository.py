@@ -31,6 +31,8 @@ from app.services.generation.job_contracts import (
     QuestionTarget,
 )
 from app.services.generation.mode_mapper import (
+    BLUEPRINT_MAPPING_VERSION,
+    CANONICAL_DIMENSIONS,
     MODE_MAPPING_VERSION,
     PER_QUESTION_MAPPING_VERSION,
     PUBLIC_TO_CANONICAL_DIMENSIONS,
@@ -79,7 +81,7 @@ def _check_frozen_config(config: dict[str, Any], context: dict[str, Any]) -> tup
             for key in ("shuffle_questions", "shuffle_options")
         )
         or context["mapping_version"]
-        not in {"1.0", PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION}
+        not in {"1.0", PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION, BLUEPRINT_MAPPING_VERSION}
     ):
         raise ValueError("Claim configuration differs from its frozen context.")
     if (
@@ -87,7 +89,9 @@ def _check_frozen_config(config: dict[str, Any], context: dict[str, Any]) -> tup
         or any(not isinstance(dimension, str) for dimension in dimensions)
         or len(modes) != len(set(modes))
         or len(dimensions) != len(set(dimensions))
-        or set(dimensions) != {PUBLIC_TO_CANONICAL_DIMENSIONS[mode] for mode in modes}
+        or not set(dimensions) <= set(CANONICAL_DIMENSIONS)
+        or (set(dimensions) & {"values", "context"} if context["mapping_version"] == BLUEPRINT_MAPPING_VERSION else set(dimensions))
+        != {PUBLIC_TO_CANONICAL_DIMENSIONS[mode] for mode in modes}
     ):
         raise ValueError("Frozen public modes and AI dimensions disagree.")
     # W2 can store one alias for values and order dimensions differently from 019.
@@ -346,12 +350,12 @@ class GenerationJobRepository:
             mode = frozen_generation_mode(config, context)
             sources = _check_frozen_sources(context, session_id)
             policies = None
-            if context["mapping_version"] in {PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION}:
+            if context["mapping_version"] in {PER_QUESTION_MAPPING_VERSION, MODE_MAPPING_VERSION, BLUEPRINT_MAPPING_VERSION}:
                 # shuffle_only freezes every slot as ORIGINAL_CLONE, so the plan below
                 # takes the clone-only path: no AI client call and no quota reservation.
                 policies = {
                     row["source_question_id"]: mode_question_policy(
-                        mode, _object(row["canonical_blueprint"])
+                        mode, _object(row["canonical_blueprint"]), context["mapping_version"]
                     )
                     for row in sources
                 }
@@ -453,6 +457,7 @@ class GenerationJobRepository:
                     confirmed_source_hash=context["confirmed_source_hash"],
                     base_seed=context["base_seed"],
                     variation_modes=dimensions,
+                    mapping_version=context["mapping_version"],
                     completed=tuple(ai_completed),
                     snapshot_id=snapshot_id,
                     confirmation_id=_uuid(context["confirmation_id"]),

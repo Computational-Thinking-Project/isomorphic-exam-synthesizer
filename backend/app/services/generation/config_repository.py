@@ -231,7 +231,10 @@ class GenerationConfigRepository:
             result = GenerationConfigResponse.model_validate(data)
             dimensions = result.config.canonical_dimensions
             ordered_dimensions = [
-                dimension for dimension in ("values", "context") if dimension in dimensions
+                dimension for dimension in (
+                    ("values", "context", "wording", "names", "representation", "option_order")
+                    if result.config.mapping_version == "1.3" else ("values", "context")
+                ) if dimension in dimensions
             ]
             ordered_modes = [
                 mode

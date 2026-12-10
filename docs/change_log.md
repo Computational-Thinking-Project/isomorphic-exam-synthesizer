@@ -1,3 +1,9 @@
+## Blueprint-driven generation policy — 11/12/2026
+
+- User decision: replace the Union policy with `D = B \ {option_order}` so AI only transforms dimensions allowed by the confirmed Blueprint, and `option_order`-only questions use `ORIGINAL_CLONE` with teacher `shuffle_options`.
+- Local implementation on `codex/generation-union-policy`: mapping 1.3 (`BLUEPRINT_MAPPING_VERSION`), forward migration 038 (`_generation_profile_policy` with `COALESCE` and `ORIGINAL_CLONE` for empty AI dimensions), versioned prompt 2.1.0 (`BLUEPRINT_SYSTEM`); config, generation, targeted regeneration, finalize and export agree on the frozen policy.
+- Historical 1.0–1.2 jobs and shuffle-only retain their previous semantics. No hosted migration or live AI test is implied. See [contract](api/generation-config-endpoint.md#union-policy--mapping-13-local-implementation-pending-deployment) and [plan](tasks/GENERATION_UNION_POLICY.md).
+
 ## DEC-T12-001 — Validation worker budget and isolated imports — local continuation, pending review — 2026-12-10
 
 

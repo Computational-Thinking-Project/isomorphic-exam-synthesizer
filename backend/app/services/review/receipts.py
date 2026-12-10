@@ -75,7 +75,8 @@ class ReservationReceipt(BaseModel):
     expires_at: AwareDatetime
     max_attempts: Annotated[StrictInt, Field(ge=4, le=4)]
     reasons: list[ReviewReasonCode] = Field(default_factory=list)
-    variation_dimensions: list[Literal["values", "context"]] | None = None
+    variation_mapping_version: Literal["1.0", "1.1", "1.2", "1.3"] | None = None
+    variation_dimensions: list[Literal["values", "context", "wording", "names", "representation", "option_order"]] | None = None
     snapshot: dict[str, Any]
     operation_status: Literal["active", "completed", "failed", "recovered"]
     completion_candidate: dict[str, Any] | None = None
