@@ -32,7 +32,8 @@ _BARE_MATH = (
     r"|[A-Za-z](?:\([A-Za-z]\))?\s*=\s*(?:-?\d+(?:\.\d+)?|[A-Za-z](?!\w))"
     r"|\d{1,3}/\d{1,3}\s*[+\-]\s*\d{1,3}/\d{1,3})(?!\w|\.[A-Za-z])"
 )
-_FORMATTING_TOKEN = re.compile(r"https?://[^\s`$]+|\$+|`+|~{3,}|\\[A-Za-z]+|\\.|" + _BARE_MATH)
+_AMBIGUOUS_MATH_CONTROL = re.compile(r"[\b\f]|[\n\r\t](?=[^\W\d_])")
+_FORMATTING_TOKEN = re.compile(_AMBIGUOUS_MATH_CONTROL.pattern + r"|https?://[^\s`$]+|\$+|`+|~{3,}|\\[A-Za-z]+|\\.|" + _BARE_MATH)
 _MATH_CLOSERS = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
 _RAW_DELIMITER = re.compile(r"\\.|\$+")
 
@@ -44,6 +45,8 @@ def normalize_solution_latex(value: str | None) -> str | None:
     """
     if value is None:
         return None
+    if _AMBIGUOUS_MATH_CONTROL.search(value):
+        raise ValueError("Ambiguous control escape in raw solution math; JSON-escape LaTeX backslashes.")
     raw = value.strip()
     for opening, closing in sorted(_MATH_CLOSERS.items(), key=lambda pair: -len(pair[0])):
         tokens = list(_RAW_DELIMITER.finditer(raw))
@@ -75,6 +78,9 @@ def check_generated_math_delimiters(text: str, field_name: str = "text") -> Chec
             if token == code:
                 code = None
             continue
+        if closing is not None and _AMBIGUOUS_MATH_CONTROL.match(token + text[match.end():match.end() + 1]):
+            error = "Ambiguous control escape in math; JSON-escape LaTeX backslashes."
+            break
         if closing is None and token.startswith(("`", "~")):
             line_start = text.rfind("\n", 0, match.start()) + 1
             fence = len(token) >= 3 and re.fullmatch(r" {0,3}", text[line_start:match.start()])

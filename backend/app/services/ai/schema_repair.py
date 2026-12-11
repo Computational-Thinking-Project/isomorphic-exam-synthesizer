@@ -1,3 +1,4 @@
+import json
 import logging
 import math
 import re
@@ -21,9 +22,6 @@ class SchemaRepairFailedError(Exception):
 # Work on JSON string lexemes so escaped quotes and existing escaped slashes
 # remain byte-for-byte intact. This is deliberately not a Markdown parser.
 _JSON_STRING = re.compile(r'"(?:\\.|[^"\\])*"', re.DOTALL)
-_COMMAND = re.compile(
-    r"(?:times|frac|tfrac|text|theta|tau|tan|tanh|to|tilde|triangle|rightarrow|right|rangle|rceil|rho|beta|begin|binom|boxed|bar|big|bigg|nabla|neq|ne|neg|notin|nexists|not|nu|nthroot|forall|underbrace)\b"
-)
 
 
 def _math_context(content: str, raw_math: bool) -> set[int]:
@@ -96,14 +94,17 @@ def sanitize_latex_backslashes(json_str: str) -> str:
                     continue
                 unicode_escape = following == "u" and re.match(r"[0-9a-fA-F]{4}", content[index + 2:index + 6])
                 invalid = following not in '/"\\bfnrtu' or following == "u" and not unicode_escape
-                command = _COMMAND.match(content, index + 1)
-                # A newline after an operand (including trailing whitespace)
-                # followed by u=...
-                # is indistinguishable from a missing JSON slash in nu. Keep
-                # this existing valid control escape rather than guessing.
-                if command and command.group() == "nu" and re.search(r"[\w})\]]\s*$", content[:index]):
-                    command = None
-                repair_slash = index in math_offsets and (invalid or command) and not unicode_escape
+                in_math = index in math_offsets
+                ambiguous_control = following in "bf" or (
+                    following in "nrt" and index + 2 < len(content)
+                    and content[index + 2].isalpha()
+                )
+                if in_math and ambiguous_control:
+                    raise ToolError(
+                        "AI_AMBIGUOUS_MATH_ESCAPE",
+                        "Ambiguous JSON control escape in math; JSON-escape LaTeX backslashes.",
+                    )
+                repair_slash = in_math and invalid and not unicode_escape
                 output.append("\\\\" if repair_slash else "\\")
                 output.append(following)
                 index += 2
@@ -134,15 +135,21 @@ def decode_model_json(text: str) -> Any:
     if len(text.encode("utf-8")) > MAX_RESPONSE_BYTES:
         raise ToolError("AI_OUTPUT_TOO_LARGE", "Output AI vượt giới hạn kích thước.")
     data = strict_json(extract_json_str(text))
-    pending = [data]
+    pending = [(None, data)]
     while pending:
-        value = pending.pop()
+        field, value = pending.pop()
         if isinstance(value, float) and not math.isfinite(value):
             raise ToolError("INVALID_JSON", "JSON must not contain nonfinite numbers.")
-        if isinstance(value, dict):
-            pending.extend(value.values())
+        if isinstance(value, str):
+            # Decode Unicode context markers first, then inspect their actual
+            # math/code context. Re-encoding protects literal LaTeX slashes.
+            sanitize_latex_backslashes(json.dumps(
+                {"latex" if field == "latex" else "text": value}, ensure_ascii=False,
+            ))
+        elif isinstance(value, dict):
+            pending.extend(value.items())
         elif isinstance(value, list):
-            pending.extend(value)
+            pending.extend((field, item) for item in value)
     return data
 
 
@@ -171,7 +178,6 @@ def repair_json_output(
     # Bước 1: Thử làm sạch cơ bản (Heuristic repair)
     if len(raw_text.encode("utf-8")) > MAX_RESPONSE_BYTES:
         raise SchemaRepairFailedError("AI_OUTPUT_TOO_LARGE: response exceeds the size limit.")
-    cleaned_text = extract_json_str(raw_text)
     try:
         data = decode_model_json(raw_text)
         return target_schema(**data)
@@ -179,7 +185,7 @@ def repair_json_output(
         logger.info("Heuristic repair không đủ, tiến hành gọi AI repair: %s", e)
 
     # Bước 2: AI-Assisted Repair Loop (tối đa max_attempts lượt)
-    current_text = cleaned_text
+    current_text = raw_text
     current_error = str(error_details)
 
     for attempt in range(1, max_attempts + 1):

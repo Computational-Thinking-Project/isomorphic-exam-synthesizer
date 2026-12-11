@@ -4,6 +4,16 @@ Unit tests for Syntax & Option Integrity Checker (VAL-01 / TASK-107a).
 
 import pytest
 
+from app.models.schemas import GeneratedVariant, SourceQuestion
+from app.services.validator.syntax_checker import (
+    check_four_options,
+    check_generated_math_delimiters,
+    check_latex_delimiters,
+    check_question_not_empty,
+    check_syntax,
+    validate_syntax_variant,
+)
+
 
 @pytest.mark.parametrize("text", [r"\gamma", r"x \geq 2", r"x \cdot y", "f(x) = x + 1", "x^2 + 2x + 1", "1/2 + 3/4"])
 def test_g1_common_unwrapped_math(text):
@@ -41,15 +51,7 @@ def test_g1_reject_ambiguous_raw_solution(value):
     with pytest.raises(ValueError):
         normalize_solution_latex(value)
 
-from app.models.schemas import GeneratedVariant, SourceQuestion
-from app.services.validator.syntax_checker import (
-    check_four_options,
-    check_generated_math_delimiters,
-    check_latex_delimiters,
-    check_question_not_empty,
-    check_syntax,
-    validate_syntax_variant,
-)
+
 
 
 @pytest.mark.parametrize("formula", [r"\frac{1}{2}", r"\sqrt{4}"])
@@ -283,3 +285,27 @@ class TestCompositeSyntaxCheck:
         )
         result = validate_syntax_variant(source)
         assert result.passed is True
+
+@pytest.mark.parametrize('text', ['$x=1\nu=2$', '$x\tunknown$', '$x\rvert$', '$x\futurecommand$'])
+def test_f166_01_decoded_math_controls_request_formatting_retry(text):
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    result = check_generated_math_delimiters(text)
+    assert not result.passed
+    assert result.check_name == 'generated_math_delimiters'
+    assert 'escape' in result.detail
+
+
+@pytest.mark.parametrize('text', ['prose\nnext\ttext\rnext', '$1 +\n2 +\t3$', '`$x\nu$`', '```\n$x\tau$\n```'])
+def test_f166_01_validator_preserves_safe_whitespace_and_code(text):
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    assert check_generated_math_delimiters(text).passed
+
+
+@pytest.mark.parametrize('text', ['x\nu=2', 'x\tunknown', 'x\rvert', 'x\futurecommand'])
+def test_f166_01_raw_solution_controls_request_solution_repair(text):
+    from app.services.validator.syntax_checker import normalize_solution_latex
+
+    with pytest.raises(ValueError, match='escape'):
+        normalize_solution_latex(text)

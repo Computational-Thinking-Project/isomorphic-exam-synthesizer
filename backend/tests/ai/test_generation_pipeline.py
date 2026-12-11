@@ -1207,3 +1207,23 @@ async def test_503_pool_exhaustion_does_not_mark_generation_for_clone_fallback(p
     assert all(r.candidate is None and not r._exhausted_attempts for r in result.results)
     assert all(r.error_code == "API_SERVICE_UNAVAILABLE" for r in result.results)
     p.validator.validate.assert_not_awaited()
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('field', ['question', 'raw_solution'])
+async def test_f166_01_ambiguous_math_escape_uses_bounded_schema_retry(pipeline, field):
+    p = pipeline
+    broken = copy.deepcopy(p.candidates[0])
+    if field == 'question':
+        broken['question_text'] = r'Tính $2\nu + 1$.'
+    else:
+        broken['solution']['steps'][0]['latex'] = r'2\nu + 1'
+    raw = json.dumps(broken).replace(r'\\nu', r'\nu')
+    p.responses[:] = [raw, copy.deepcopy(p.candidates[0])]
+
+    result = await generate(p)
+
+    assert result.candidate is not None
+    assert result.attempts == p.budget.used == 2
+    assert 'AI_AMBIGUOUS_MATH_ESCAPE' in p.calls[1]['contents']
+    assert p.calls[1]['config'].response_json_schema == CandidatePayload.model_json_schema()
+    assert result.candidate.question_text == p.candidates[0]['question_text']

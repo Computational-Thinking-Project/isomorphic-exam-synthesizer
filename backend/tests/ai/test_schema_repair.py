@@ -8,13 +8,14 @@ from app.services.ai.schema_repair import (
     extract_json_str,
     repair_json_output,
 )
+from app.services.blueprint.common import ToolError
 
 
 @pytest.mark.parametrize("command", [
     "times", "frac", "sqrt", "alpha", "sum", "theta", "right", "beta", "underbrace",
     "tanh", "rangle", "rceil", "nexists", "not",
 ])
-def test_latex_commands_survive_single_and_double_json_escaping(command):
+def test_latex_commands_reject_ambiguous_single_and_preserve_correct_json_escaping(command):
     from pydantic import BaseModel
 
     from app.services.ai.structured_output import parse_model_output
@@ -24,7 +25,11 @@ def test_latex_commands_survive_single_and_double_json_escaping(command):
 
     expected = "$4 \\" + command + "{2}$"
     raw = '{"text":"' + expected + '"}'
-    assert parse_model_output(raw, MathText).text == expected
+    if command[0] in "bfnrt":
+        with pytest.raises(ToolError, match="escape"):
+            parse_model_output(raw, MathText)
+    else:
+        assert parse_model_output(raw, MathText).text == expected
     correct = json.dumps({"text": expected})
     assert extract_json_str(correct) == correct
     assert parse_model_output(correct, MathText).text == expected
@@ -43,10 +48,14 @@ def test_latex_cleanup_preserves_json_newlines_quotes_and_roundtrip():
 
 
 @pytest.mark.parametrize("prose", ["line one\nu", "column\text", "line\rightarrow", "line\frac", "$$x=1\ny=2$$", "$$x=1\nu=2$$", "$a\tb$", r"$\nu\ne 2\to x$"])
-def test_prose_control_escapes_are_not_reinterpreted_as_math(prose):
+def test_control_escapes_preserve_prose_and_reject_ambiguous_math(prose):
     data = {"text": prose}
     encoded = json.dumps(data)
-    assert json.loads(extract_json_str(encoded)) == data
+    if prose.startswith(("$$", "$a")) and "\\" not in prose:
+        with pytest.raises(ToolError):
+            extract_json_str(encoded)
+    else:
+        assert json.loads(extract_json_str(encoded)) == data
 
 
 @pytest.mark.parametrize("command", ["times", "tanh", "rangle", "rceil", "nexists", "not"])
@@ -62,7 +71,9 @@ def test_raw_solution_latex_field_is_math_before_delimiters_are_added(command):
     data["solution"]["steps"][0]["latex"] = expected
     correct = json.dumps(data)
     raw = correct.replace("4 \\\\" + command + " 2", expected)
-    parsed = parse_model_output(raw, CandidatePayload)
+    with pytest.raises(ToolError, match="escape"):
+        parse_model_output(raw, CandidatePayload)
+    parsed = parse_model_output(correct, CandidatePayload)
     assert parsed.solution.steps[0].latex == expected
     assert "$$" + expected + "$$" in render_solution(parsed.solution)
     assert all(check.passed for check in validate_solution(parsed))
@@ -200,7 +211,7 @@ def test_repair_rejects_strict_json_violations(raw):
 
 @pytest.mark.parametrize('command', ['times', 'frac', 'theta', 'neq', 'geq', 'cdot', 'nu', 'tau', 'ne', 'neg', 'to', 'tilde', 'triangle', 'tanh', 'rangle', 'rceil', 'nexists', 'not'])
 @pytest.mark.parametrize("delimiter", ["$", "$$"])
-def test_shared_boundary_repairs_math_idempotently(command, delimiter):
+def test_shared_boundary_rejects_ambiguous_and_repairs_safe_math_idempotently(command, delimiter):
     from pydantic import BaseModel
 
     from app.services.ai.schema_repair import sanitize_latex_backslashes
@@ -211,14 +222,23 @@ def test_shared_boundary_repairs_math_idempotently(command, delimiter):
 
     expected = (delimiter if command == 'nu' else delimiter + 'x ') + '\\' + command + ' 2' + delimiter
     raw = '{"text":"' + expected + '"}'
-    cleaned = sanitize_latex_backslashes(raw)
-    assert sanitize_latex_backslashes(cleaned) == cleaned
-    assert parse_model_output(raw, Text).text == expected
-    assert repair_json_output(raw, 'escape', Text).text == expected
+    correct = json.dumps({"text": expected})
+    assert sanitize_latex_backslashes(correct) == correct
+    assert parse_model_output(correct, Text).text == expected
+    if command[0] in "bfnrt":
+        with pytest.raises(ToolError, match="escape"):
+            parse_model_output(raw, Text)
+        with pytest.raises(SchemaRepairFailedError):
+            repair_json_output(raw, 'escape', Text)
+    else:
+        cleaned = sanitize_latex_backslashes(raw)
+        assert sanitize_latex_backslashes(cleaned) == cleaned
+        assert parse_model_output(raw, Text).text == expected
+        assert repair_json_output(raw, 'escape', Text).text == expected
 
     class RepairClient:
         def repair_response(self, text):
-            return raw
+            return correct
 
     assert repair_json_output('broken', 'invalid', Text, ai_client=RepairClient()).text == expected
 
@@ -287,13 +307,13 @@ def test_escaped_dollar_parity_does_not_create_math_context(slash_count):
 
 
 @pytest.mark.parametrize('slash_count', [2, 4])
-def test_even_slash_pairs_allow_unescaped_dollar_math(slash_count):
+def test_even_slash_pairs_expose_ambiguous_dollar_math(slash_count):
     from app.services.ai.schema_repair import sanitize_latex_backslashes
 
     text = '\\' * slash_count + '$' + '\t' + 'imes' + '\\' * slash_count + '$'
     raw = json.dumps({'text': text})
-    repaired = json.loads(sanitize_latex_backslashes(raw))
-    assert repaired['text'] == text.replace('\t' + 'imes', r'\times')
+    with pytest.raises(ToolError, match="escape"):
+        sanitize_latex_backslashes(raw)
 
 @pytest.mark.parametrize('raw', [
     r'{"text":"\u0060$\times$\u0060"}',
@@ -307,12 +327,14 @@ def test_unicode_context_characters_are_not_guessed(raw):
     assert sanitize_latex_backslashes(raw) == raw
 
 
-def test_unicode_prose_does_not_prevent_explicit_math_repair():
+def test_unicode_prose_does_not_bypass_ambiguous_math_guard():
     from app.services.ai.schema_repair import sanitize_latex_backslashes
 
     raw = r'{"text":"Ti\u1ebfng Vi\u1ec7t $2 \times 3$"}'
-    repaired = json.loads(sanitize_latex_backslashes(raw))
-    assert repaired['text'] == 'Tiếng Việt $2 \\times 3$'
+    with pytest.raises(ToolError, match="escape"):
+        sanitize_latex_backslashes(raw)
+    escaped = raw.replace(r"\times", r"\\times")
+    assert json.loads(sanitize_latex_backslashes(escaped))["text"] == r"Tiếng Việt $2 \times 3$"
 
 @pytest.mark.parametrize('command', ['nu', 'tau', 'ne', 'neg', 'to', 'tilde', 'triangle', 'tanh', 'rangle', 'rceil', 'nexists', 'not'])
 def test_collision_commands_remain_controls_in_prose(command):
@@ -322,11 +344,12 @@ def test_collision_commands_remain_controls_in_prose(command):
     assert sanitize_latex_backslashes(raw) == raw
 
 @pytest.mark.parametrize('text', ['$x={1}\nu=2$', '$f(x)\nu=2$', '$x=1 \nu=2$'])
-def test_ambiguous_newline_after_operand_is_preserved(text):
+def test_ambiguous_newline_after_operand_is_rejected(text):
     from app.services.ai.schema_repair import sanitize_latex_backslashes
 
     raw = json.dumps({'text': text})
-    assert sanitize_latex_backslashes(raw) == raw
+    with pytest.raises(ToolError, match="escape"):
+        sanitize_latex_backslashes(raw)
 
 @pytest.mark.parametrize('command', ['tanh', 'rangle', 'rceil', 'nexists', 'not'])
 @pytest.mark.parametrize('code_marker', ['`', '```'])
@@ -338,3 +361,76 @@ def test_remaining_collision_commands_in_code_are_preserved(command, code_marker
     assert sanitize_latex_backslashes(raw) == raw
     escaped = json.dumps({'text': text})
     assert sanitize_latex_backslashes(escaped) == escaped
+
+
+@pytest.mark.parametrize('context', ['inline', 'display', 'raw'])
+@pytest.mark.parametrize('command', ['nu', 'frac', 'times', 'rvert', 'textstyle', 'futurecommand'])
+def test_f166_01_ambiguous_controls_reject_before_decoding(context, command):
+    from app.services.ai.schema_repair import decode_model_json
+    from app.services.blueprint.common import ToolError
+
+    value = '2 \\' + command + ' + 1'
+    field = 'latex' if context == 'raw' else 'text'
+    if context != 'raw':
+        delimiter = '$' if context == 'inline' else '$$'
+        value = delimiter + value + delimiter
+    raw = '{"' + field + '":"' + value + '"}'
+    # Ambiguous JSON controls may never silently decode to different math.
+    with pytest.raises(ToolError, match='escape'):
+        decode_model_json(raw)
+    assert decode_model_json(json.dumps({field: value}))[field] == value
+
+
+@pytest.mark.parametrize('text', ['$x=1\nu=2$', '$x={1}\nu=2$', '$f(x)\nu=2$', '$x=1 \nu=2$', '$a\tb$', '$x\rvert$'])
+def test_f166_01_ambiguous_math_whitespace_rejects(text):
+    from app.services.ai.schema_repair import decode_model_json
+    from app.services.blueprint.common import ToolError
+
+    with pytest.raises(ToolError):
+        decode_model_json(json.dumps({'text': text}))
+
+
+def test_f166_01_safe_math_whitespace_and_prose_survive():
+    from app.services.ai.schema_repair import decode_model_json
+
+    data = {'text': 'prose\nu=2\ttext\rnext $1 +\n2 +\t3$', 'latex': '1 +\n2'}
+    assert decode_model_json(json.dumps(data)) == data
+
+
+def test_f166_01_legacy_repair_receives_original_ambiguous_response():
+    from pydantic import BaseModel
+
+    class Text(BaseModel):
+        text: str
+
+    raw = r'{"text":"$2\nu$"}'
+    class Client:
+        seen = None
+        def repair_response(self, text):
+            self.seen = text
+            return json.dumps({'text': r'$2\nu$'})
+    client = Client()
+    assert repair_json_output(raw, 'ambiguous escape', Text, client).text == r'$2\nu$'
+    assert client.seen == raw
+
+@pytest.mark.parametrize('field,value', [
+    ('text', '$x=1\nu=2$'), ('text', '$x\tunknown$'), ('text', '$x\rvert$'),
+    ('latex', 'x\nu=2'), ('latex', 'x\futurecommand'),
+])
+def test_f166_01_unicode_control_spelling_cannot_bypass_math_guard(field, value):
+    from app.services.ai.schema_repair import decode_model_json
+
+    raw = json.dumps({field: value}).replace(r'\n', r'\u000a').replace(r'\r', r'\u000d').replace(r'\t', r'\u0009').replace(r'\f', r'\u000c')
+    if field == 'text':
+        raw = raw.replace('$', r'\u0024')
+    else:
+        raw = raw.replace('latex', r'\u006catex')
+    with pytest.raises(ToolError, match='escape'):
+        decode_model_json(raw)
+
+
+def test_f166_01_unicode_encoded_code_preserves_actual_controls():
+    from app.services.ai.schema_repair import decode_model_json
+
+    raw = r'{"text":"\u0060$\times$\u0060"}'
+    assert decode_model_json(raw)['text'] == '`$\times$`'
