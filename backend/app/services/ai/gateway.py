@@ -1,7 +1,8 @@
 """Shared async transport: each SDK dispatch is one accounted Gemini request.
 
 Content repair and ordinary retries belong to the caller. This module handles
-503 failover across keys, cools down temporarily unavailable keys, and bounds
+503 failover across keys, cools a key after two consecutive completed 503
+responses, waits for cooling keys within the caller deadline, and bounds
 concurrency, waiting and transport time. Flags and quota counters are process-local.
 
 Keys are used in turn, each within its own requests-per-minute and per-day quota
@@ -164,6 +165,7 @@ class _Credential:
     day_count: int = 0  # chosen today, pending included
     day_exhausted: date | None = None
     unavailable_until: float = 0.0
+    consecutive_503s: int = 0
 
 
 @dataclass
@@ -212,6 +214,9 @@ class GeminiGateway:
         return len(self._credentials)
 
     def _unavailable(self, entry: _Credential, now: float) -> bool:
+        if entry.unavailable_until and now >= entry.unavailable_until:
+            entry.unavailable_until = 0.0
+            entry.consecutive_503s = 0
         return now < entry.unavailable_until
 
     @asynccontextmanager
@@ -278,23 +283,23 @@ class GeminiGateway:
                 now = time.monotonic()
                 today = _pacific_day()
                 count = len(self._credentials)
-                if all(entry.disabled or self._unavailable(entry, now) for entry in self._credentials):
-                    logger.warning(
-                        "Gemini pool cooldown: cooling=%d disabled=%d code=API_SERVICE_UNAVAILABLE",
-                        sum(not entry.disabled and self._unavailable(entry, now) for entry in self._credentials),
-                        sum(entry.disabled for entry in self._credentials),
-                    )
-                    raise GatewayError("API_SERVICE_UNAVAILABLE")
+                if now >= deadline:
+                    raise GatewayError("JOB_DEADLINE")
                 waits = []
                 for step in range(count):
                     entry = self._credentials[(self._next + step) % count]
-                    if entry.disabled or self._unavailable(entry, now):
+                    if entry.disabled:
                         continue
+                    cooling = self._unavailable(entry, now)
                     free = self._free_at(entry, now, today)
                     if free is None:
                         continue
+                    reason = "API_RATE_LIMIT"
+                    if cooling and entry.unavailable_until > free:
+                        free = entry.unavailable_until
+                        reason = "JOB_DEADLINE"
                     if free > now:
-                        waits.append(free)
+                        waits.append((free, reason))
                         continue
                     self._next = entry.number % count
                     if entry.day != today:
@@ -305,11 +310,14 @@ class GeminiGateway:
                 if not waits:
                     logger.warning("Every Gemini key has used its daily quota.")
                     raise GatewayError("API_RATE_LIMIT", retryable=True)
-                ready_at = min(waits)
+                ready_at, wait_error = min(waits, key=lambda item: item[0])
                 if ready_at >= deadline and math.isfinite(ready_at):
-                    # Waiting cannot finish in time; report the quota, not a timeout.
-                    raise GatewayError("API_RATE_LIMIT", retryable=True)
+                    # Cooling keys wait within the caller deadline; quota waits
+                    # retain their existing rate-limit classification.
+                    raise GatewayError(wait_error, retryable=wait_error == "API_RATE_LIMIT")
             # A key blocked only by pending slots frees up when one is sent or released.
+            if wait_error == "JOB_DEADLINE":
+                logger.info("Gemini pool waiting for cooldown; wait_seconds=%.3f", ready_at - now)
             await self._wait(min(ready_at, deadline) - now)
 
     def _release(self, reservation: _Reservation) -> None:
@@ -393,19 +401,13 @@ class GeminiGateway:
     async def generate_content(
         self, *, contents: types.ContentListUnion, config: types.GenerateContentConfig, context: RequestContext
     ) -> types.GenerateContentResponse:
-        # Cooldown may expire during failover; bound actual 503 dispatches even
-        # when a previously failed key becomes eligible again.
-        for attempt in range(self.credential_count):
+        # Every dispatch still requires the caller's request reservation. Waiting
+        # never creates a new task, deadline or budget; exhaustion propagates.
+        while True:
             try:
                 return await self._generate_once(contents=contents, config=config, context=context)
             except _ProviderUnavailable:
-                if attempt + 1 == self.credential_count:
-                    logger.warning(
-                        "Gemini failover exhausted: provider_503_count=%d limit=%d code=API_SERVICE_UNAVAILABLE",
-                        attempt + 1, self.credential_count,
-                    )
-                    raise GatewayError("API_SERVICE_UNAVAILABLE") from None
-        raise AssertionError("Gemini credential pool must not be empty")
+                continue
 
     async def _generate_once(
         self, *, contents: types.ContentListUnion, config: types.GenerateContentConfig, context: RequestContext
@@ -473,19 +475,29 @@ class GeminiGateway:
     ) -> types.GenerateContentResponse:
         try:
             async with asyncio.timeout(self._timeout):
-                return await entry.client.aio.models.generate_content(
+                response = await entry.client.aio.models.generate_content(
                     model=self.model, contents=contents, config=config
                 )
         except errors.APIError as exc:
             status = exc.code
             if status == 503:
-                entry.unavailable_until = max(entry.unavailable_until, time.monotonic() + self._cooldown)
+                now = time.monotonic()
+                # A response can outlive cooldown without another selection.
+                # Normalize expiry before counting it in the new streak.
+                self._unavailable(entry, now)
+                entry.consecutive_503s += 1
+                if entry.consecutive_503s >= 2:
+                    entry.unavailable_until = max(entry.unavailable_until, now + self._cooldown)
                 logger.warning(
-                    "Gemini provider unavailable: model=%s status=503 credential=%d cooldown_seconds=%.3f",
-                    self.model, entry.number, self._cooldown,
+                    "Gemini provider unavailable: model=%s status=503 credential=%d cooldown_seconds=%.3f streak=%d",
+                    self.model, entry.number, self._cooldown if entry.consecutive_503s >= 2 else 0,
+                    entry.consecutive_503s,
                 )
                 self._notify()
                 raise _ProviderUnavailable() from None
+            # Streaks are ordered by completed provider responses. An older
+            # in-flight success/error must not clear an active cooldown flag.
+            entry.consecutive_503s = 0
             if status in {401, 403}:
                 entry.disabled = True
                 self._notify()
@@ -507,6 +519,9 @@ class GeminiGateway:
         except Exception:
             # SDK exceptions may contain credentials or request URLs.
             raise GatewayError("API_CLIENT") from None
+        else:
+            entry.consecutive_503s = 0
+            return response
 
     async def aclose(self) -> None:
         if self._closed:
