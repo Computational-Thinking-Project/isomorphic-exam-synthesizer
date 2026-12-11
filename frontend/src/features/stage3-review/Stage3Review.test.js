@@ -4805,3 +4805,47 @@ test('F166-G2-02: manual wrap reaches missing/failed source and updates mapped g
     assert.match(h.container.querySelector('[data-review-variant]').textContent, /Cần thử lại/);
   } finally { await h.unmount(); }
 });
+
+test('F166-G2-03: stale reconciliation snapshot cannot restore old approval or trigger finalize after replacement', async () => {
+  const data = restoreFocusSession(1);
+  data.status = 'reviewed';
+  data.generation_focus = null;
+  data.config = { n_versions: 1 };
+  data.source_questions = [data.source_questions[0]];
+  data.exam_versions = [{
+    version_index: 1,
+    code: '101',
+    questions: [{ id: 'cand-a', question_no: 10, status: 'pending', content_md: 'A' }],
+  }];
+  let loadCount = 0;
+  let resolveS1;
+  const s1Promise = new Promise(r => { resolveS1 = r; });
+  const s2Replacement = structuredClone(data);
+  s2Replacement.exam_versions[0].questions[0] = { id: 'cand-b', question_no: 10, status: 'pending', content_md: 'B' };
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => {
+      loadCount += 1;
+      if (loadCount === 1) return structuredClone(data);
+      if (loadCount === 2) return s1Promise;
+      return structuredClone(s2Replacement);
+    },
+    acceptQuestionFn: async () => ({ question_id: 'cand-a', status: 'approved' }),
+  });
+  try {
+    await h.render();
+    const acceptBtn = [...h.container.querySelectorAll('button')].find(b => b.textContent.includes('Duyệt biến thể'));
+    await act(async () => acceptBtn.click());
+    // Trigger a newer load (S2) while S1 reconciliation is still in flight.
+    await act(async () => h.navigate('temporary'));
+    await act(async () => h.navigate(data.id));
+    const s1 = structuredClone(data);
+    s1.exam_versions[0].questions[0].status = 'approved';
+    s1.progress = { ready: true, approved: 1, total: 1 };
+    await act(async () => { resolveS1(s1); });
+    // Canonical state must remain S2 (cand-b pending), not cand-a approved, and finalize must stay disabled.
+    const acceptAfter = [...h.container.querySelectorAll('button')].find(b => b.textContent.includes('Duyệt'));
+    assert.match(acceptAfter.textContent, /Duyệt biến thể/);
+    assert.doesNotMatch(acceptAfter.textContent, /Đã duyệt/);
+    assert.notEqual(h.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+  } finally { await h.unmount(); }
+});

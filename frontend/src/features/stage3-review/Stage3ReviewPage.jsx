@@ -338,7 +338,7 @@ export default function Stage3ReviewPage({
       }
       let data = adaptReviewSnapshot(rawData);
       // A superseded read still reconciles its own mutation; it cannot repaint UI.
-      if (loadOperationRef.current !== currentOp) return reconcile ? data : undefined;
+      if (loadOperationRef.current !== currentOp) return reconcile ? { data, superseded: true } : undefined;
       let active = data?.exam_versions?.some(v => v.questions?.some(q => q.status === 'regenerating'));
       if (active && recover && !data.read_only && data.generation_mode !== 'shuffle_only') {
         const response = await recoverSession(targetSessionId);
@@ -359,7 +359,7 @@ export default function Stage3ReviewPage({
       setOptimisticApprovedIds(prev => new Set([...prev].filter(id =>
         pendingRef.current.has(id) && !initialApproved.has(id))));
       setIsLoading(false);
-      return data;
+      return reconcile ? { data, superseded: false } : data;
     } catch (err) {
       if (quiet) return;
       if (
@@ -558,8 +558,10 @@ export default function Stage3ReviewPage({
       });
     };
     try {
-      const latest = await loadData({ background: true, recover: false, reconcile: true });
+      const result = await loadData({ background: true, recover: false, reconcile: true });
       if (!current()) return;
+      let latest = result?.data;
+      let superseded = Boolean(result?.superseded);
       if (!latest) {
         // Keep the overlay until a real snapshot resolves this unknown outcome.
         setReviewSyncRequired(true);
@@ -567,14 +569,26 @@ export default function Stage3ReviewPage({
           text: `Thao tác câu ${qNo} (${versionLabel(session, versionIndex)}) chưa đối soát được. Vui lòng đọc lại trạng thái.` });
         return;
       }
-      const candidate = findVariantInSession(latest, versionIndex, qNo);
-      const latestId = candidate?.candidate_id || candidate?.id || candidate?.question_id;
-      const confirmed = action === 'accept'
-        ? latestId === id && candidate.status === 'approved'
-        : latestId && latestId === response?.question_id && (action === 'reject' ? latestId !== id : candidate.is_reverted);
+      const isConfirmedIn = (snap) => {
+        const cand = findVariantInSession(snap, versionIndex, qNo);
+        const candId = cand?.candidate_id || cand?.id || cand?.question_id;
+        return action === 'accept'
+          ? candId === id && cand.status === 'approved'
+          : candId && candId === response?.question_id && (action === 'reject' ? candId !== id : cand.is_reverted);
+      };
+      let confirmed = isConfirmedIn(latest);
+      if (!confirmed && superseded && !failure) {
+        const canonical = await loadData({ background: true, recover: false });
+        if (!current()) return;
+        if (canonical) {
+          latest = canonical;
+          superseded = false;
+          confirmed = isConfirmedIn(canonical);
+        }
+      }
       if (confirmed) {
-        if (action === 'accept') setApprovedVariantIds(prev => new Set([...prev, id]));
-        if (action === 'accept' && pendingRef.current.size === 1 && latest.progress?.ready
+        if (!superseded && action === 'accept') setApprovedVariantIds(prev => new Set([...prev, id]));
+        if (!superseded && action === 'accept' && pendingRef.current.size === 1 && latest.progress?.ready
             && latest.status === 'reviewed' && completionEpoch === navigationEpoch.current
             && !latest.read_only) setApprovalFocus('finalize');
         clearOptimistic();
