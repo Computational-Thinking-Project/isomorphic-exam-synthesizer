@@ -10,7 +10,11 @@ from app.services.blueprint.adapters import normalized_text
 from .base import CheckResult
 from .base import ValidationReport as AggregateReport
 from .process_runner import ProcessResult, run_with_timeout
-from .syntax_checker import check_generated_math_delimiters, check_latex_delimiters
+from .syntax_checker import (
+    check_generated_math_delimiters,
+    check_latex_delimiters,
+    normalize_solution_latex,
+)
 from .worker import _validate_four_tiers
 
 
@@ -25,6 +29,15 @@ def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
     if latex.passed:
         latex = check_generated_math_delimiters(solution_md, "solution")
     latex.check_name = "solution_latex"
+    for index, step in enumerate(solution.steps):
+        try:
+            if normalize_solution_latex(step.latex) != step.latex:
+                raise ValueError("step.latex must be normalized before validation.")
+        except ValueError as exc:
+            detail = f"solution.steps[{index}].latex: {exc}"
+            latex = CheckResult(check_name="solution_latex", passed=False, status="failed",
+                                detail=detail, errors=[detail])
+            break
     return [
         CheckResult(
             check_name="solution_consistency",

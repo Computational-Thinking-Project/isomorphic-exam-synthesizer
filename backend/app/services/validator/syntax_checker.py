@@ -23,6 +23,32 @@ _FORMATTING_TOKEN = re.compile(r"\$+|`+|~{3,}|\\[A-Za-z]+|\\.|" + _BARE_MATH)
 _MATH_CLOSERS = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
 
 
+_RAW_DELIMITER = re.compile(r"\\.|\$+")
+
+
+def normalize_solution_latex(value: str | None) -> str | None:
+    """Remove one whole-expression wrapper, rejecting nested/multiple math regions.
+
+    Called for newly generated content only, never during stored-model loading.
+    """
+    if value is None:
+        return None
+    raw = value.strip()
+    for opening, closing in sorted(_MATH_CLOSERS.items(), key=lambda pair: -len(pair[0])):
+        tokens = list(_RAW_DELIMITER.finditer(raw))
+        if (tokens and tokens[0].start() == 0 and tokens[0].group() == opening
+                and tokens[-1].end() == len(raw) and tokens[-1].group() == closing
+                and len(raw) >= len(opening) + len(closing)):
+            raw = raw[len(opening):-len(closing)].strip()
+            if not raw:
+                raise ValueError("Empty wrapped solution expression.")
+            break
+    if any(m.group().startswith("$") or m.group() in {r"\(", r"\)", r"\[", r"\]"}
+           for m in _RAW_DELIMITER.finditer(raw)):
+        raise ValueError("step.latex must contain one raw expression without math delimiters.")
+    return raw
+
+
 def check_generated_math_delimiters(text: str, field_name: str = "text") -> CheckResult:
     """Flag clear math commands in prose, allowing math and Markdown code spans."""
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", text):

@@ -66,6 +66,97 @@ async def generate(p, **kwargs):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("wrapper", [("", ""), ("$", "$"), ("$$", "$$"), (r"\(", r"\)"), (r"\[", r"\]")])
+@pytest.mark.parametrize("versions", [1, 4])
+async def test_g1_raw_latex_single_and_batch(pipeline, wrapper, versions):
+    p = pipeline
+    candidates = []
+    for i in range(versions):
+        candidate = copy.deepcopy(p.candidates[0])
+        candidate["question_text"] += f" Phiên bản {i + 1}."
+        candidate["solution"]["steps"][0]["latex"] = wrapper[0] + "x+1" + wrapper[1]
+        candidates.append(candidate)
+    p.responses[:] = [candidates[0]] if versions == 1 else [
+        {"variants": [{"version_index": i + 1, "candidate": c} for i, c in enumerate(candidates)]}
+    ]
+    if versions == 1:
+        rows = [await generate(p)]
+    else:
+        rows = (await p.service.generate_exam_drafts([p.source], {p.source.id: p.blueprint},
+            confirmed_source_hash=p.confirmed, n_versions=versions, context=p.context)).results
+    assert len(rows) == versions
+    for row in rows:
+        assert row.candidate and row.candidate.solution.steps[0].latex == "x+1"
+        assert "$$x+1$$" in row.candidate.solution_md
+        assert "$$$" not in row.candidate.solution_md
+    assert p.budget.used == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad", ["$x+1", "$$$x+1$$$", "$x$ + $y$", r"\[$x$\]"])
+async def test_g1_raw_latex_solution_only_repair(pipeline, bad):
+    p = pipeline
+    candidate = copy.deepcopy(p.candidates[0])
+    candidate["solution"]["steps"][0]["latex"] = bad
+    repaired = copy.deepcopy(candidate["solution"])
+    repaired["steps"][0]["latex"] = r"\(x+1\)"
+    p.responses[:] = [candidate, repaired]
+    result = await generate(p)
+    assert result.candidate and result.attempts == p.budget.used == 2
+    assert "solution_latex" in p.calls[1]["contents"]
+    assert p.calls[1]["config"].response_json_schema == StepByStepSolution.model_json_schema()
+    for field in ("question_text", "options", "correct_key"):
+        assert getattr(result.candidate, field) == candidate[field]
+    assert result.candidate.solution.steps[0].latex == "x+1"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outside_window", [False, True])
+@pytest.mark.parametrize("mapping,previous_prompt", [("1.2", "2.0.1"), ("1.3", "2.1.0")])
+async def test_g1_mixed_prompt_resume_keeps_old_records_and_uniqueness(pipeline, outside_window, mapping, previous_prompt):
+    p = pipeline
+    candidates = copy.deepcopy(p.candidates[:2])
+    p.responses[:] = [{"variants": [{"version_index": i + 1, "candidate": c} for i, c in enumerate(candidates)]}]
+    kwargs = dict(confirmed_source_hash=p.confirmed, context=p.context, mapping_version=mapping)
+    first = await p.service.generate_exam_drafts([p.source], {p.source.id: p.blueprint}, n_versions=2, **kwargs)
+    assert first.status == "generated"
+    saved = first.results
+    saved[0].request_fingerprint = p.service._request_fingerprint(
+        source_to_item(p.source), p.blueprint, saved[0].candidate.seed, [],
+        mapping_version=mapping, prompt_version=previous_prompt)
+    # Old persisted wrappers must deserialize and resume without being rewritten.
+    saved[0].candidate.solution.steps[0].latex = "$x+1$"
+    snapshot = [row.model_dump() for row in saved]
+    p.responses[:] = [*candidates, p.candidates[2]]
+    resumed = await p.service.generate_exam_drafts([p.source], {p.source.id: p.blueprint},
+        n_versions=3, completed=saved,
+        selected_slots=frozenset({(3, p.source.id)}) if outside_window else None, **kwargs)
+    assert resumed.status == "generated"
+    assert [row.model_dump() for row in saved] == snapshot
+    result = next(row for row in resumed.results if row.version_index == 3)
+    assert result.candidate.question_text == p.candidates[2]["question_text"]
+    assert result.attempts == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mapping", ["1.2", "1.3"])
+async def test_g1_unsupported_stored_prompt_is_rejected(pipeline, mapping):
+    p = pipeline
+    batch = await p.service.generate_exam_drafts([p.source], {p.source.id: p.blueprint},
+        confirmed_source_hash=p.confirmed, context=p.context, mapping_version=mapping, n_versions=1)
+    result = batch.results[0]
+    result.request_fingerprint = p.service._request_fingerprint(
+        source_to_item(p.source), p.blueprint, result.candidate.seed, [],
+        mapping_version=mapping, prompt_version="unsupported")
+    before = p.budget.used
+    with pytest.raises(ToolError, match="nguồn/config"):
+        await p.service.generate_exam_drafts([p.source], {p.source.id: p.blueprint},
+            confirmed_source_hash=p.confirmed, context=p.context, mapping_version=mapping,
+            base_seed=result.candidate.seed - 1000, completed=[result], n_versions=1)
+    assert p.budget.used == before
+
+
+@pytest.mark.asyncio
 async def test_one_call_returns_question_answer_solution_with_honest_validation(pipeline):
     p = pipeline
     result = await generate(p)

@@ -34,6 +34,7 @@ from app.services.blueprint.config import Config
 from app.services.blueprint.input_adapter import Contracts
 from app.services.blueprint.service import source_fingerprint
 from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError
+from app.services.validator.syntax_checker import normalize_solution_latex
 
 from .prompts import (
     BLUEPRINT_PROMPT_VERSION,
@@ -225,6 +226,14 @@ class GenerationService:
                             break
                         continue
 
+                    # Normalize only new provider output, including batch and solution repair.
+                    # Invalid expressions stay intact so solution_latex can request repair.
+                    candidate = candidate.model_copy(deep=True)
+                    for step in candidate.solution.steps:
+                        try:
+                            step.latex = normalize_solution_latex(step.latex)
+                        except ValueError:
+                            pass
                     result.validation = await self.validator.validate(
                         candidate, deadline=context.deadline, blueprint=blueprint
                     )
