@@ -1216,7 +1216,7 @@ export default function Stage2ConfigPage({
           onStampComplete={handleStampComplete}
           error={configError}
           onBack={() => navigate('/dashboard')}
-          onReturnToStage1={() => navigate(stage1Path(sessionId))}
+          onReturnToStage1={() => navigate(stage1Path(sessionId), { state: { viewSourceOnly: true } })}
           configArrival={Boolean(configArrival)}
           onOpenConfirmModal={settleConfigMotion}
         />

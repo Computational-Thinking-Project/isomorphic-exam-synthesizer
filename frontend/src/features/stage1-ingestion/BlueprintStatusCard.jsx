@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Loader2, RefreshCw } from 'lucide-react';
 import S03BlueprintCanvas from './S03BlueprintCanvas.jsx';
 
 const STATUS_META = {
@@ -70,6 +70,8 @@ export default function BlueprintStatusCard({
   questionCount,
   busy,
   onRetry,
+  showContinue = false,
+  onProceed,
 }) {
   const retryInProgress = Boolean(retryAccepted || retryOutcomeUnknown || retrySending);
   const displayStatus = retryInProgress || retryOutcomeUnresolved ? 'pending' : status;
@@ -136,6 +138,17 @@ export default function BlueprintStatusCard({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {showContinue && ready && !retryInProgress && !retryOutcomeUnresolved && (
+            <button
+              type="button"
+              className="source-cta-cobalt inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              disabled={busy || !onProceed}
+              onClick={onProceed}
+            >
+              <span>Tiếp tục cấu hình</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
           {(retryOutcomeUnresolved || status === 'failed' || (status === 'pending' && !ready)) && !retryInProgress && (
             <button
               type="button"

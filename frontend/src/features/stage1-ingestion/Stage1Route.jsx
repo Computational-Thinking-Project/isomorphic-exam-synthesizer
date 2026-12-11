@@ -52,6 +52,7 @@ function SessionEntry({ sessionId, accountKey }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { key: routeKey } = location;
+  const viewSourceOnly = location.state?.viewSourceOnly === true;
   const { prepareConfigArrival, setConfigPreloadReady } = useOutletContext() || {};
   const isNew = sessionId === 'new';
   const headingRef = useRef(null);
@@ -148,8 +149,8 @@ function SessionEntry({ sessionId, accountKey }) {
   }, [controller, isNew, sessionId]);
 
   useEffect(() => {
-    openConfirmed(state.detail);
-  }, [openConfirmed, state.detail]);
+    if (!viewSourceOnly) openConfirmed(state.detail);
+  }, [openConfirmed, state.detail, viewSourceOnly]);
 
   useEffect(() => {
     if (isNew || !state.detail) return;
@@ -384,6 +385,7 @@ function SessionEntry({ sessionId, accountKey }) {
           {detail && (detail.status === 'draft' || detail.status === 'blueprinted') ? (
             <Stage1SourcePanel
               detail={detail}
+              viewSourceOnly={viewSourceOnly}
               isCurrent={isCurrent}
               onConfirmed={openConfirmed}
               onConfigPreloadChange={onConfigPreloadChange}

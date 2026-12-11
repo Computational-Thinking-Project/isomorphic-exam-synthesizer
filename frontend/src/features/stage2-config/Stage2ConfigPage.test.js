@@ -2969,3 +2969,20 @@ for (const terminal of ['reviewed', 'approved', 'exported']) {
     });
   }
 }
+
+
+test('F166-02 Xem đề gốc carries explicit source-review navigation state', async () => {
+  const app = renderPage('source-review', {
+    loadSession: async id => ({ id, title: 'Review original', status: 'analyzed', config: null,
+      source_questions: [{ id: 'q1' }], blueprint_summary: { is_ready: true, supported_modes: [] } }),
+    useSSEHook: () => ({ progress: null, questionStatuses: {}, warnings: [], connectionState: 'idle', isDone: false }),
+  });
+  try {
+    await app.render();
+    const sourceButton = app.container.querySelectorAll('button').find(node => node.textContent === 'Xem đề gốc');
+    assert.ok(sourceButton);
+    await act(async () => sourceButton.click());
+    assert.equal(app.getLocation(), '/session/source-review/stage1');
+    assert.equal(app.getState()?.viewSourceOnly, true);
+  } finally { await app.unmount(); }
+});

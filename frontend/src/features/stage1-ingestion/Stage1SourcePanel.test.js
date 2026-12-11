@@ -54,7 +54,7 @@ beforeEach(() => {
     return response(config, detail(config.url.split('/').at(-1)));
   };
 });
-function mount(id = '10000000-0000-4000-8000-00000000000a') {
+function mount(id = '10000000-0000-4000-8000-00000000000a', navigationState = null) {
   const container = document.createElement('div');
   const root = createRoot(container);
   let navigate;
@@ -68,7 +68,7 @@ function mount(id = '10000000-0000-4000-8000-00000000000a') {
     container,
     stage2Entries: () => stage2Entries,
     render: () => act(async () => root.render(React.createElement(MemoryRouter,
-      { initialEntries: ['/dashboard', `/session/${id}/stage1`], initialIndex: 1 }, React.createElement(Navigation),
+      { initialEntries: ['/dashboard', { pathname: `/session/${id}/stage1`, state: navigationState }], initialIndex: 1 }, React.createElement(Navigation),
       React.createElement(Routes, null,
         React.createElement(Route, { element: React.createElement(ProtectedRoute) },
           React.createElement(Route, { path: '/session/:sessionId/stage1', element: React.createElement(Stage1Route) }),
@@ -1779,4 +1779,63 @@ test('503 message yields to new retry sending/unresolved states while preserving
     assert(html.includes('<canvas'));
     assert(!html.includes('Tiếp tục cấu hình'));
   }
+});
+
+
+for (const detailReady of [true, false]) {
+  test(`F166-02 explicit source review stays on Stage 1 with detail readiness ${detailReady} and permits manual Continue`, async () => {
+    api.defaults.adapter = async config => {
+      if (config.url.endsWith('/source-artifacts')) return response(config, {
+        session_id: confirmSessionId, ready: true, canonical_status: 'ready', supported_modes: [],
+      });
+      return response(config, confirmDetail('blueprinted', detailReady));
+    };
+    const app = mount(confirmSessionId, { viewSourceOnly: true });
+    try {
+      await app.render();
+      assert.equal(app.stage2Entries(), 0, 'Neither readiness auto-navigation path may override explicit source review');
+      assert.match(app.container.textContent, /Nguồn qa/);
+      const continueButton = button(app.container, 'Tiếp tục cấu hình');
+      assert.ok(continueButton, 'Ready canonical Blueprint exposes an explicit way back to configuration');
+      assert.equal(continueButton.getAttribute('disabled'), null);
+      await act(async () => continueButton.click());
+      assert.equal(app.container.textContent, `Stage 2 · ${confirmSessionId}`);
+      assert.equal(app.stage2Entries(), 1, 'Manual navigation remains available exactly once');
+    } finally { await app.unmount(); }
+  });
+}
+
+for (const canonicalStatus of ['pending', 'failed']) {
+  test(`F166-02 explicit source review cannot Continue while Blueprint is ${canonicalStatus}`, async () => {
+    api.defaults.adapter = async config => config.url.endsWith('/source-artifacts')
+      ? response(config, { session_id: confirmSessionId, ready: false, canonical_status: canonicalStatus })
+      : response(config, confirmDetail('blueprinted', false));
+    const app = mount(confirmSessionId, { viewSourceOnly: true });
+    try {
+      await app.render();
+      assert.equal(app.stage2Entries(), 0);
+      assert.match(app.container.textContent, /Nguồn qa/);
+      assert.equal(button(app.container, 'Tiếp tục cấu hình'), undefined);
+    } finally { await app.unmount(); }
+  });
+}
+
+
+test('F166-02 source-only intent does not leak into another session navigation', async () => {
+  const otherSession = '10000000-0000-4000-8000-000000000002';
+  api.defaults.adapter = async config => {
+    const id = config.url.split('/')[2];
+    if (config.url.endsWith('/source-artifacts')) return response(config, {
+      session_id: id, ready: true, canonical_status: 'ready', supported_modes: [],
+    });
+    return response(config, { ...confirmDetail('blueprinted', true), id, source_questions: [question('qa', id)] });
+  };
+  const app = mount(confirmSessionId, { viewSourceOnly: true });
+  try {
+    await app.render();
+    assert.equal(app.stage2Entries(), 0);
+    await app.navigate(otherSession);
+    assert.equal(app.container.textContent, `Stage 2 · ${otherSession}`);
+    assert.equal(app.stage2Entries(), 1);
+  } finally { await app.unmount(); }
 });
