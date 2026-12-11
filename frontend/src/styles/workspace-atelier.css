@@ -1,6 +1,6 @@
 /* Paper Atelier Workspace Design System (Bank · Grading · Statistics · Help) */
 
-.ws-canvas {
+:root {
   --ws-cream: #f7f3e8;
   --ws-linen: #efe8d9;
   --ws-paper: #fbf7ee;
@@ -21,7 +21,9 @@
   --ws-carmine-soft: #fff1f2;
   --ws-seam: rgba(140, 88, 40, 0.22);
   --ws-seam-strong: rgba(140, 88, 40, 0.36);
+}
 
+.ws-canvas {
   background-color: var(--ws-cream);
   color: var(--ws-ink);
   font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
@@ -738,8 +740,8 @@
   max-height: 15.5rem;
   overflow-y: auto;
   border-radius: 14px;
-  border: 1px solid var(--ws-seam-strong);
-  background: var(--ws-paper);
+  border: 1px solid var(--ws-seam-strong, rgba(140, 88, 40, 0.36));
+  background: var(--ws-paper, #fbf7ee);
   padding: 0.35rem;
   box-shadow:
     0 4px 12px rgba(42, 28, 18, 0.08),
