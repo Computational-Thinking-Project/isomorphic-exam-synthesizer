@@ -42,6 +42,7 @@ def settings(**kwargs):
         "GEMINI_API_KEY_1": "test-one",
         "GEMINI_API_KEY_2": "test-two",
         "GEMINI_API_KEY_3": "",
+        "GEMINI_API_KEY_4": "",
     }
     values.update(kwargs)
     return Settings(_env_file=None, **values)
@@ -715,52 +716,40 @@ async def test_503_failover_visits_four_keys_and_accounts_each_dispatch(pool):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("key_count", [1, 4])
-async def test_all_503_recover_after_cooldown_same_pacific_day(pool, clock, monkeypatch, key_count):
-    today = date(2026, 12, 9)
-    monkeypatch.setattr(module, "_pacific_day", lambda: today)
-    config = settings(GEMINI_API_KEY_2="") if key_count == 1 else settings(
+async def test_all_503_wait_then_recover_without_new_context(pool, clock, key_count):
+    cfg = settings(GEMINI_API_KEY_2="") if key_count == 1 else settings(
         GEMINI_API_KEY="test-zero", GEMINI_API_KEY_3="test-three")
-    gateway = GeminiGateway(config)
+    gateway = GeminiGateway(cfg)
+    gateway._sleep = clock.sleep
     for _, client in pool:
-        client.aio.models.generate_content.side_effect = errors.ServerError(503, {})
-    budget = RequestBudget(key_count + 1)
-    for _ in range(2):
-        with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE") as caught:
-            await send(gateway, deadline_context(budget, clock))
-        assert not caught.value.retryable
-        assert budget.used == key_count
-        if _ == 0:
-            clock.now += gateway._cooldown - 0.001
-    assert [c.aio.models.generate_content.await_count for _, c in pool] == [1] * key_count
-    clock.now += 0.001
-    for _, client in pool:
-        client.aio.models.generate_content.side_effect = None
+        client.aio.models.generate_content.side_effect = [
+            errors.ServerError(503, {}), errors.ServerError(503, {}), "response"]
+    budget = RequestBudget(2 * key_count + 1)
     assert await send(gateway, deadline_context(budget, clock)) == "response"
-    assert budget.used == key_count + 1
-    assert module._pacific_day() == today
+    assert budget.used == 2 * key_count + 1
+    assert clock.slept == [5.0]
+    assert [c.aio.models.generate_content.await_count for _, c in pool] == [3] + [2] * (key_count - 1)
+    assert gateway._credentials[0].consecutive_503s == 0
     await gateway.aclose()
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("key_count", [1, 4])
-async def test_503_dispatches_bounded_even_if_cooldown_expires(pool, clock, key_count, caplog):
-    gateway = GeminiGateway(settings(GEMINI_API_KEY_2="") if key_count == 1 else settings(
-        GEMINI_API_KEY="test-zero", GEMINI_API_KEY_3="test-three"))
-
-    async def unavailable(**kwargs):
-        clock.now += gateway._cooldown + 1
-        raise errors.ServerError(503, {"message": "secret-provider-detail"})
-
+async def test_persistent_503_stops_at_existing_budget_without_leaks(pool, clock, key_count, caplog):
+    cfg = settings(GEMINI_API_KEY_2="") if key_count == 1 else settings(
+        GEMINI_API_KEY="test-zero", GEMINI_API_KEY_3="test-three")
+    gateway = GeminiGateway(cfg)
+    gateway._sleep = clock.sleep
     for _, client in pool:
-        client.aio.models.generate_content.side_effect = unavailable
-    budget = RequestBudget(20)
-    with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE") as caught:
+        client.aio.models.generate_content.side_effect = errors.ServerError(
+            503, {"message": "secret-provider-detail"})
+    budget = RequestBudget(2 * key_count + 1)
+    with pytest.raises(GatewayError, match="REQUEST_BUDGET_EXHAUSTED"):
         await send(gateway, deadline_context(budget, clock))
-    assert not caught.value.retryable
-    assert budget.used == key_count
-    assert sum(c.aio.models.generate_content.await_count for _, c in pool) == key_count
+    assert budget.used == 2 * key_count + 1
+    assert sum(c.aio.models.generate_content.await_count for _, c in pool) == budget.used
     assert all(e.pending == 0 for e in gateway._credentials)
-    assert "failover exhausted" in caplog.text
+    assert gateway._semaphore._value == cfg.GEMINI_MAX_CONCURRENCY
     assert "secret" not in caplog.text and "test-zero" not in caplog.text
     await gateway.aclose()
 
@@ -840,14 +829,15 @@ async def test_dispatch_transfers_old_hold_into_new_day_quota(pool, monkeypatch,
 
 
 @pytest.mark.asyncio
-async def test_mixed_503_and_daily_quota_keeps_quota_error(pool):
+async def test_cooling_key_can_recover_while_other_key_daily_quota_is_spent(pool, clock):
     gateway = GeminiGateway(settings())
-    pool[0][1].aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    gateway._sleep = clock.sleep
+    pool[0][1].aio.models.generate_content.side_effect = [
+        errors.ServerError(503, {}), errors.ServerError(503, {}), "response"]
     gateway._credentials[1].day_exhausted = module._pacific_day()
     budget = RequestBudget(3)
-    with pytest.raises(GatewayError, match="API_RATE_LIMIT"):
-        await send(gateway, context(budget))
-    assert budget.used == 1
+    assert await send(gateway, deadline_context(budget, clock)) == "response"
+    assert budget.used == 3 and clock.slept == [5.0]
     pool[1][1].aio.models.generate_content.assert_not_awaited()
     await gateway.aclose()
 
@@ -882,6 +872,7 @@ async def test_inflight_success_does_not_clear_another_requests_503_flag(pool):
     gateway = GeminiGateway(settings(GEMINI_API_KEY_2="", GEMINI_MAX_CONCURRENCY=2))
     started, release = asyncio.Event(), asyncio.Event()
     calls = 0
+
     async def response(**kwargs):
         nonlocal calls
         calls += 1
@@ -890,74 +881,173 @@ async def test_inflight_success_does_not_clear_another_requests_503_flag(pool):
             await release.wait()
             return "response"
         raise errors.ServerError(503, {})
+
     pool[0][1].aio.models.generate_content.side_effect = response
     budget = RequestBudget(5)
     first = asyncio.create_task(send(gateway, context(budget)))
     await started.wait()
     try:
-        with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE"):
-            await send(gateway, context(budget))
+        with pytest.raises(GatewayError, match="JOB_DEADLINE"):
+            await send(gateway, context(budget, seconds=0.1))
+        assert gateway._credentials[0].consecutive_503s == 2
     finally:
         release.set()
     assert await first == "response"
-    with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE"):
-        await send(gateway, context(budget))
-    assert budget.used == calls == 2
+    assert gateway._credentials[0].consecutive_503s == 0
+    with pytest.raises(GatewayError, match="JOB_DEADLINE"):
+        await send(gateway, context(budget, seconds=0.1))
+    assert budget.used == calls == 3
     assert gateway._credentials[0].unavailable_until > time.monotonic()
     await gateway.aclose()
 
 
 @pytest.mark.asyncio
-async def test_mixed_503_and_auth_does_not_retry_disabled_keys(pool):
+async def test_mixed_503_and_auth_does_not_retry_disabled_keys(pool, clock):
     gateway = GeminiGateway(settings())
-    pool[0][1].aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    gateway._sleep = clock.sleep
+    pool[0][1].aio.models.generate_content.side_effect = [
+        errors.ServerError(503, {}), errors.ServerError(503, {}), "response"]
     pool[1][1].aio.models.generate_content.side_effect = errors.ClientError(403, {})
     budget = RequestBudget(4)
     with pytest.raises(GatewayError, match="API_AUTH"):
-        await send(gateway, context(budget))
-    with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE"):
-        await send(gateway, context(budget))
-    assert budget.used == 2 and gateway._credentials[1].disabled
-    assert [c.aio.models.generate_content.await_count for _, c in pool] == [1, 1]
+        await send(gateway, deadline_context(budget, clock))
+    assert await send(gateway, deadline_context(budget, clock)) == "response"
+    assert budget.used == 4 and gateway._credentials[1].disabled
+    assert [c.aio.models.generate_content.await_count for _, c in pool] == [3, 1]
+    assert clock.slept == [5.0]
     await gateway.aclose()
 
 
 @pytest.mark.asyncio
-async def test_concurrent_503_extends_cooldown_without_leaking_slots(pool, clock, caplog):
+async def test_concurrent_503_waiters_do_not_leak_slots(pool, clock):
     gateway = GeminiGateway(settings(GEMINI_API_KEY_2="", GEMINI_MAX_CONCURRENCY=2))
-    started, release = asyncio.Event(), asyncio.Event()
-    active = peak = entered = 0
+    gateway._sleep = clock.sleep
 
     async def unavailable(**kwargs):
-        nonlocal active, peak, entered
-        active += 1
-        entered += 1
-        peak = max(peak, active)
-        if entered == 2:
-            started.set()
-        try:
-            await release.wait()
-            # Deliberately model a pre-existing longer cooldown: a later 503
-            # must preserve it rather than reset it to a shorter interval.
-            if active == 2:
-                gateway._credentials[0].unavailable_until = clock.now + 90
-            raise errors.ServerError(503, {"message": "secret-provider-detail"})
-        finally:
-            active -= 1
+        await asyncio.sleep(0)
+        raise errors.ServerError(503, {})
 
     pool[0][1].aio.models.generate_content.side_effect = unavailable
-    budget = RequestBudget(5)
-    tasks = [asyncio.create_task(send(gateway, deadline_context(budget, clock))) for _ in range(2)]
-    await started.wait()
-    third = asyncio.create_task(send(gateway, deadline_context(budget, clock)))
-    await asyncio.sleep(0)
-    release.set()
-    results = await asyncio.gather(*tasks, third, return_exceptions=True)
-    assert all(isinstance(result, GatewayError) and result.code == "API_SERVICE_UNAVAILABLE" for result in results)
-    assert budget.used == entered == peak == 2
-    assert gateway._credentials[0].unavailable_until == clock.now + 90
+    budget = RequestBudget(6)
+    results = await asyncio.gather(*(send(gateway, deadline_context(budget, clock))
+                                    for _ in range(3)), return_exceptions=True)
+    assert all(isinstance(r, GatewayError) and r.code == "REQUEST_BUDGET_EXHAUSTED" for r in results)
+    assert budget.used == pool[0][1].aio.models.generate_content.await_count == 6
     assert gateway._credentials[0].pending == 0
     assert gateway._semaphore._value == 2
-    assert "provider unavailable" in caplog.text and "pool cooldown" in caplog.text
-    assert "secret" not in caplog.text and "test-one" not in caplog.text
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_non503_response_breaks_streak_without_cooling_after_first_503(pool):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    entry = gateway._credentials[0]
+    sdk = pool[0][1].aio.models.generate_content
+    sdk.side_effect = [errors.ServerError(503, {}), errors.ServerError(500, {}),
+                       errors.ServerError(503, {}), "response"]
+    for code in ["API_SERVICE_UNAVAILABLE", "API_REQUEST", "API_SERVICE_UNAVAILABLE"]:
+        with pytest.raises(GatewayError, match=code):
+            await gateway._send(entry, "offline", types.GenerateContentConfig())
+        assert entry.unavailable_until == 0
+    assert entry.consecutive_503s == 1
+    await gateway._send(entry, "offline", types.GenerateContentConfig())
+    assert entry.consecutive_503s == 0
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_cooldown_wait_cancel_is_free_and_releases_concurrency(pool):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    entry = gateway._credentials[0]
+    entry.unavailable_until = time.monotonic() + 5
+    waiting = asyncio.Event()
+
+    async def sleep(seconds):
+        waiting.set()
+        await asyncio.Event().wait()
+
+    gateway._sleep = sleep
+    budget = RequestBudget(1)
+    task = asyncio.create_task(send(gateway, context(budget, seconds=10)))
+    await waiting.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert budget.used == entry.pending == 0
+    assert pool[0][1].aio.models.generate_content.await_count == 0
+    assert gateway._semaphore._value == 3
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_fourth_key_rotates_and_deduplicates_without_exposing_secrets(pool, clock):
+    cfg = settings(GEMINI_API_KEY_4="test-four")
+    assert cfg.GEMINI_KEY_COOLDOWN_SECONDS == 5
+    assert "test-four" not in repr(cfg)
+    gateway = GeminiGateway(cfg)
+    order = calls(pool)
+    budget = RequestBudget(6)
+    for _ in range(6):
+        await send(gateway, deadline_context(budget, clock))
+    assert gateway.credential_count == 3
+    assert order == [1, 2, 3, 1, 2, 3]
+    await gateway.aclose()
+    duplicate = GeminiGateway(settings(GEMINI_API_KEY_4=" test-one "))
+    assert duplicate.credential_count == 2
+    await duplicate.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", [httpx.ReadError("private"), TimeoutError()])
+async def test_no_provider_response_does_not_reset_503_streak(pool, failure):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    entry = gateway._credentials[0]
+    pool[0][1].aio.models.generate_content.side_effect = [
+        errors.ServerError(503, {}), failure, errors.ServerError(503, {})]
+    for _ in range(3):
+        with pytest.raises(GatewayError):
+            await gateway._send(entry, "offline", types.GenerateContentConfig())
+    assert entry.consecutive_503s == 2
+    assert entry.unavailable_until > time.monotonic()
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_cooldown_longer_than_deadline_does_not_charge_or_send(pool):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    gateway._credentials[0].unavailable_until = time.monotonic() + 5
+    budget = RequestBudget(1)
+    with pytest.raises(GatewayError, match="JOB_DEADLINE"):
+        await send(gateway, context(budget, seconds=0.05))
+    assert budget.used == 0
+    pool[0][1].aio.models.generate_content.assert_not_awaited()
+    assert gateway._credentials[0].pending == 0
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_late_inflight_503_after_expiry_starts_new_streak(pool, clock):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    entry = gateway._credentials[0]
+    entry.consecutive_503s = 2
+    entry.unavailable_until = clock.now + 5
+    clock.now += 6
+    pool[0][1].aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE"):
+        await gateway._send(entry, "offline", types.GenerateContentConfig())
+    assert entry.consecutive_503s == 1 and entry.unavailable_until == 0
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_later_503_never_shortens_active_cooldown(pool, clock):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    entry = gateway._credentials[0]
+    entry.consecutive_503s = 2
+    until = clock.now + 90
+    entry.unavailable_until = until
+    pool[0][1].aio.models.generate_content.side_effect = errors.ServerError(503, {})
+    with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE"):
+        await gateway._send(entry, "offline", types.GenerateContentConfig())
+    assert entry.consecutive_503s == 3 and entry.unavailable_until == until
     await gateway.aclose()

@@ -11,10 +11,11 @@ class Settings(BaseSettings):
     GEMINI_API_KEY_1: SecretStr = SecretStr("")
     GEMINI_API_KEY_2: SecretStr = SecretStr("")
     GEMINI_API_KEY_3: SecretStr = SecretStr("")
+    GEMINI_API_KEY_4: SecretStr = SecretStr("")
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_MAX_CONCURRENCY: int = Field(default=3, ge=1, le=3)
     GEMINI_REQUEST_TIMEOUT_SECONDS: float = Field(default=120, gt=0, allow_inf_nan=False)
-    GEMINI_KEY_COOLDOWN_SECONDS: float = Field(default=30, gt=0, allow_inf_nan=False)
+    GEMINI_KEY_COOLDOWN_SECONDS: float = Field(default=5, gt=0, allow_inf_nan=False)
     # Per-key quota. Gemini counts quota per Google Cloud project, so these hold
     # only when each key belongs to its own project. Defaults match the free tier
     # of Gemini 3.5 Flash Lite (AI Studio, 12/2026).
@@ -29,6 +30,7 @@ class Settings(BaseSettings):
             self.GEMINI_API_KEY_1,
             self.GEMINI_API_KEY_2,
             self.GEMINI_API_KEY_3,
+            self.GEMINI_API_KEY_4,
         )
         return list(
             dict.fromkeys(

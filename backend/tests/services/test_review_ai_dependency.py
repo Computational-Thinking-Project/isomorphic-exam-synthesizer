@@ -11,12 +11,12 @@ from app.services.generation.targeted_service import TargetedRegenerator
 
 def configured(**overrides):
     values = dict.fromkeys(
-        ["GEMINI_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"], ""
+        ["GEMINI_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4"], ""
     )
     return Settings(_env_file=None, **(values | overrides))
 
 
-@pytest.mark.parametrize("key", ["GEMINI_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_3"])
+@pytest.mark.parametrize("key", ["GEMINI_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4"])
 def test_real_settings_configured_keys_enable_targeted_adapter(key):
     runtime = SimpleNamespace(settings=configured(**{key: "offline-fixture"}), generation=object())
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(ai_services=runtime)))

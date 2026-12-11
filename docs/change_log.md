@@ -1560,3 +1560,11 @@ Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của m�
 - Context: explicit delimiters/escaping strengthen generated-content formatting; changing versioned prompts would otherwise reject completed slots when resuming an existing generation session.
 - Decision: use prompt 2.0.2/2.1.1 for new requests; allow only the complete fingerprints of their known 2.0.1/2.1.0 predecessors for already completed, otherwise valid cached results. Never rewrite stored hashes or relax source/config/validation/uniqueness checks.
 - Impact: generation service cache validation and W2 integration documentation/tests. No migration, database backfill, scheduler or lookahead change. Shared metadata UI retains existing REST payload contracts and patches touched fields only.
+
+## DEC-TV7-20261211 — Gemini 503 streak and pool cooldown waiting
+
+- Date/owner: 11/12/2026, Hùng; requested by the project owner in the local TASK-12 continuation. Implementation under local verification; not a statement of team-wide acceptance.
+- Context: one transient 503 caused immediate cooldown and queued Blueprint failures when every configured key was cooling.
+- Decision: default cooldown 5s; support `GEMINI_API_KEY_4`; enter temporary cooldown only after two consecutive completed provider 503 responses for the same key. Success/non-503 HTTP responses reset the streak; transport/timeouts do not. Existing active cooldown is never shortened by an in-flight response. Expiry starts a new streak. Auth 401/403 remains a separate disabling condition.
+- Waiting/retries: when keys are cooling, wait for availability within the original deadline; every SDK dispatch still requires the caller reservation. No task restart, deadline renewal or request/durable-budget increase. Blueprint batch budgets remain shared and can be exhausted by repeated failures.
+- Impact: backend settings/gateway and AI callers; owner Hùng for this patch, AI integration Đạt for peer review. No schema/migration changes. Local E2E uses synthetic data only; results recorded separately from the implementation decision.
