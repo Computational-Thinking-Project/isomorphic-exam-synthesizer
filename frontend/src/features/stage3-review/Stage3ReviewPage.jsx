@@ -255,8 +255,15 @@ const isNetworkOrTimeoutError = (err) => !getHttpStatus(err) && (
 
 const getRetryAfterMs = (err) => {
   const raw = err?.response?.headers?.['retry-after'] ?? err?.response?.headers?.['Retry-After'];
+  if (raw == null || raw === '') return 0;
   const seconds = Number(raw);
-  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, 30000) : 0;
+  if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+  const parsedDate = Date.parse(String(raw));
+  if (Number.isFinite(parsedDate)) {
+    const diff = parsedDate - Date.now();
+    return diff > 0 ? diff : 0;
+  }
+  return 0;
 };
 
 export default function Stage3ReviewPage({
@@ -380,8 +387,8 @@ export default function Stage3ReviewPage({
         continue;
       }
 
-      // Only settle as failed when POST itself returned a deterministic failure (or non-accept action).
-      if (record.status === 'failed' || record.action !== 'accept') {
+      // Only settle as failed when POST itself returned a deterministic failure (or reject failure).
+      if (record.status === 'failed' || (record.action === 'reject' && record.failure)) {
         unresolvedRef.current.delete(id);
         const failure = record.failure;
         const code = extractErrorCode(failure);
@@ -570,6 +577,21 @@ export default function Stage3ReviewPage({
       return;
     }
 
+    if (result?.status === 'superseded') {
+      setReviewSyncRequired(true);
+      setActionMessage({
+        type: 'error',
+        reconciliation: true,
+        nonce: ++toastNonceRef.current,
+        text: 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.',
+      });
+      reconcileTimerRef.current = setTimeout(() => {
+        reconcileTimerRef.current = null;
+        void runBoundedReconciliation();
+      }, 200);
+      return;
+    }
+
     let nextDelay = null;
     for (const record of unresolvedRef.current.values()) {
       if (record.watermark === null) continue;
@@ -585,11 +607,17 @@ export default function Stage3ReviewPage({
       }
     }
 
+    const retryAfter = getHttpStatus(result?.error) === 429 ? getRetryAfterMs(result.error) : 0;
+    if (retryAfter > 30000) {
+      for (const record of unresolvedRef.current.values()) {
+        if (record.watermark !== null) record.needsSync = true;
+      }
+      setReviewSyncRequired(true);
+      return;
+    }
+
     if (nextDelay !== null) {
-      if (result?.status === 'failed' || result?.status === 'superseded') {
-        for (const record of unresolvedRef.current.values()) {
-          if (record.watermark !== null) record.needsSync = true;
-        }
+      if (result?.status === 'failed') {
         setReviewSyncRequired(true);
         setActionMessage({
           type: 'error',
@@ -598,7 +626,6 @@ export default function Stage3ReviewPage({
           text: 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.',
         });
       }
-      const retryAfter = getHttpStatus(result?.error) === 429 ? getRetryAfterMs(result.error) : 0;
       const delay = Math.max(nextDelay, retryAfter);
       reconcileTimerRef.current = setTimeout(() => {
         reconcileTimerRef.current = null;
@@ -675,7 +702,7 @@ export default function Stage3ReviewPage({
   const canRetryPartial = session?.status === 'partial_generated' && !isFinalLocked && !isShuffleOnly;
 
   async function mutate(action, selection, reasons = []) {
-    if (!selection || isReviewReadOnly || reviewSyncRequired || isRetryingAll) return;
+    if (!selection || isReviewReadOnly || isRetryingAll) return;
     const { variant, versionIndex, qNo } = selection;
     const id = variant.candidate_id || variant.id || variant.question_id;
     if (!id || pendingRef.current.has(id) || unresolvedRef.current.has(id) || variant.status === 'regenerating') return;
@@ -740,11 +767,13 @@ export default function Stage3ReviewPage({
           ? 'confirmed'
           : 'unknown';
       } else if (action === 'revert') {
-        record.status = (validSession && response?.question_id === id && response?.is_reverted === true)
+        record.status = (validSession && response?.question_id === id && response?.is_current === true && response?.is_reverted === true)
           ? 'confirmed'
           : 'unknown';
       } else {
-        record.status = (validSession && response?.question_id) ? 'confirmed' : 'unknown';
+        record.status = (validSession && response?.regenerated_from_id === id && response?.question_id && response.question_id !== id)
+          ? 'confirmed'
+          : 'unknown';
       }
     } else {
       const httpStatus = getHttpStatus(failure);
@@ -955,23 +984,29 @@ export default function Stage3ReviewPage({
               return;
             }
 
+            if (retry) {
+              await loadData({ background: true, recover: false, quiet: true, reconcile: true });
+              if (isLatestValid()) setFocusSyncRequired(true);
+              return;
+            }
+
             const snap = await loadData({ background: true, recover: false, quiet: true, reconcile: true });
             if (!isLatestValid()) return;
             const latestFocus = snap?.data?.generation_focus;
             if (latestFocus?.snapshot_id === commands.snapshot) {
               if (latestFocus.revision >= commands.focus.revision) commands.focus = latestFocus;
-              if (latestFocus.source_position === position && !retry) {
+              if (latestFocus.source_position === position) {
                 setFocusSyncRequired(false);
                 return;
               }
             }
 
-            if (attempt >= FOCUS_MAX_RETRIES) {
+            const retryAfter = httpStatus === 429 ? getRetryAfterMs(err) : 0;
+            if (attempt >= FOCUS_MAX_RETRIES || retryAfter > 30000) {
               setFocusSyncRequired(true);
               return;
             }
 
-            const retryAfter = httpStatus === 429 ? getRetryAfterMs(err) : 0;
             const delay = retryAfter > 0 ? retryAfter : 500 * (attempt + 1);
             await new Promise((resolve) => setTimeout(resolve, delay));
           }
@@ -1252,15 +1287,15 @@ export default function Stage3ReviewPage({
     {!isReviewReadOnly && <div className="stage3-mutation-actions">
       {currentVariant && session?.confirmation_id && session?.job_snapshot_id && <button type="button"
         className="stage3-action-link" data-review-card-revert
-        disabled={currentBusy || reviewSyncRequired || isRetryingAll || !currentCandidateId}
+        disabled={currentBusy || isRetryingAll || !currentCandidateId}
         onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'revert')}>Khôi phục đề gốc</button>}
       {currentVariant && currentVariant.result_kind !== 'ORIGINAL_CLONE' && <button type="button" data-review-card-regenerate
-        disabled={currentBusy || reviewSyncRequired || isRetryingAll || activeRecovery || [...pendingActions.values()].includes('reject') || !currentCandidateId}
+        disabled={currentBusy || isRetryingAll || activeRecovery || [...pendingActions.values()].includes('reject') || !currentCandidateId}
         onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'regenerate')}>Tạo lại</button>}
       <button type="button" data-review-inline-approve
         data-optimistic-approved={currentOptimisticApproved ? 'true' : undefined}
         className={`stage3-primary-button inline-flex items-center justify-center gap-1.5${currentApproved ? ' is-approved' : ''}`}
-        disabled={currentApproved || reviewSyncRequired || currentBusy || isRetryingAll || !currentCandidateId}
+        disabled={currentApproved || currentBusy || isRetryingAll || !currentCandidateId}
         onClick={() => void mutate('accept', { variant: currentVariant, qNo: currentQuestionNo, versionIndex: activeVersionTab })}>
         {currentApproved ? (
           <>

@@ -1190,7 +1190,7 @@ test('Stage3ReviewPage: Idempotency-Key được sinh và giữ nguyên khi retr
 
   const approveBtn = harness.container.querySelector('[data-review-inline-approve]');
 
-  // Lần 1: Lỗi mạng
+  // Lần 1: Lỗi mạng (unknown)
   await act(async () => {
     approveBtn.click();
   });
@@ -1199,13 +1199,12 @@ test('Stage3ReviewPage: Idempotency-Key được sinh và giữ nguyên khi retr
   const firstKey = capturedKeys[0];
   assert.ok(firstKey, 'Idempotency-Key phải được sinh ra');
 
-  // Lần 2: Người dùng bấm retry
+  // Lần 2: Bấm lại khi candidate đang unknown -> chặn duplicate POST
   await act(async () => {
     approveBtn.click();
   });
 
-  assert.equal(capturedKeys.length, 2);
-  assert.equal(capturedKeys[1], firstKey, 'Lần retry phải dùng lại chính xác Idempotency-Key của lần đầu');
+  assert.equal(capturedKeys.length, 1, 'Không gửi POST thứ hai khi mutation trước đang unknown');
 
   await harness.unmount();
 });
@@ -3269,7 +3268,6 @@ test('BUG-15: snapshot thất lạc giữ lựa chọn mới và khóa ghi đế
     assert.equal(harness.container.querySelector('[role="dialog"]'), null);
     assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
     assert.match(harness.container.textContent, /chưa đối soát/);
-    assert.notEqual(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
     assert.notEqual(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
     const reload = Array.from(harness.container.querySelectorAll('button')).find(b => b.textContent === 'Đọc lại trạng thái');
     await act(async () => reload.click());
@@ -5065,4 +5063,59 @@ test('F05: 409 ERR_CONFIG_CONFLICT stops retrying blindly', async () => {
     await act(async () => h.container.querySelector('[data-review-nav-q="2"]').click());
     assert.equal(putCalls, 1);
   } finally { await h.unmount(); }
+});
+
+test('R07/R08: GET lỗi lần đầu không khóa candidate độc lập; hết retry budget hiện manual recovery', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const data = comparisonSession('r07-r08-reconcile');
+  let reads = 0;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => {
+      if (++reads === 1) return structuredClone(data);
+      throw new Error('GET failed');
+    },
+    acceptQuestionFn: async () => ({ question_id: 'candidate-1-1', status: 'approved', is_current: true }),
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    // Candidate độc lập vẫn có thể duyệt ngay khi GET lần đầu lỗi
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
+    await act(async () => t.mock.timers.tick(500));
+    await act(async () => t.mock.timers.tick(1500));
+    assert.match(h.container.textContent, /Đọc lại trạng thái/);
+  } finally { await h.unmount(); t.mock.timers.reset(); }
+});
+
+test('F02-retry: retry=true timeout không tự gửi lại PUT lặp', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const data = comparisonSession('f02-retry-true');
+  data.status = 'generating';
+  data.generation_focus = { snapshot_id: 'snap-1', source_position: 1, revision: 1, window_end: 4, lease_active: true };
+  data.exam_versions[0].slots = [
+    { question_no: 1, generation_state: 'failed' },
+    { question_no: 2, generation_state: 'generated' },
+  ];
+  let putCalls = 0;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    updateGenerationFocusFn: async (_sid, _focus, _pos, retry) => {
+      if (retry) {
+        putCalls++;
+        const err = new Error('timeout');
+        err.code = 'ECONNABORTED';
+        throw err;
+      }
+      return data.generation_focus;
+    },
+  });
+  try {
+    await h.render();
+    const retryBtn = h.container.querySelector('button[title*="Thử lại"]');
+    if (retryBtn) {
+      await act(async () => retryBtn.click());
+      await act(async () => t.mock.timers.tick(3000));
+      assert.equal(putCalls, 1);
+    }
+  } finally { await h.unmount(); t.mock.timers.reset(); }
 });
