@@ -74,3 +74,10 @@ After each group run related tests and diff check, fix regressions and commit. F
 - Changed backend suites at final code: 191 passed. Real Typst export suites in isolated no-network Linux: 89 passed. Frontend all tests: 1222 passed. Ruff, mypy and frontend lint/build passed.
 - User explicitly chose to record browser verification as NOT_RUN (11/12/2026). No browser or authenticated live Gemini/Supabase import-to-export acceptance is claimed; no production deploy or merge performed.
 
+## Final validation
+
+- Final no-network Linux backend suite, run without concurrent heavy tests: **3453 passed, 425 skipped, 0 failed**, 170.49s. Skips remain skips, not PASS. Synthetic Supabase URL/anon key only allow mocked dependency construction; no real credentials or external API calls.
+- Earlier Windows run: 25 failures (encoding/subprocess environment and prompt-fingerprint compatibility); compatibility fixed and covered. Earlier Linux run: missing synthetic dependency settings, then one PDF-inspection 3-second deadline under concurrent load; isolated recheck passed and final complete serial run passed. No unrelated PDF runtime timeout was relaxed.
+- Frontend **1222 passed**, lint/build passed; backend Ruff/mypy passed; real Typst **89 passed**; disposable PostgreSQL lazy-window **8 passed**. Independent review corrections and delegated test changes verified by primary.
+- All 18 BUG implementations are committed. Browser acceptance remains NOT_RUN by the user's explicit choice; authenticated live Gemini/Supabase workflow is not claimed. Keep Draft for human review; no merge/deploy.
+
