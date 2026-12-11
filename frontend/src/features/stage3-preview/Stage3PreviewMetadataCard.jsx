@@ -212,10 +212,6 @@ export default function Stage3PreviewMetadataCard({
           );
         })()
       )}
-
-      <p className="s07-provisional-note text-sm text-accent-ink">
-        Mã đề đang xem là dự kiến. Mã chính thức chỉ được xác nhận sau khi duyệt và lưu.
-      </p>
     </section>
   );
 }

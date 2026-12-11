@@ -2290,3 +2290,34 @@ test('S07 metadata modal renders outside folio', async () => {
     assert.equal((document.body || harness.container).querySelector('.s07-metadata-modal-portal'), null);
   }
 });
+
+test('UI-04..UI-07: preview removes redundant mode descriptions, provisional note, shuffle note, live header and code stamp', async () => {
+  const harness = renderPreviewWithProps('sess-ui-simplified', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-ui-simplified',
+      status: 'reviewed',
+      is_finalized: true,
+      preview_revision: 'rev-1',
+      title: 'Đề kiểm tra',
+      save_action: 'create_new',
+      bank_display_name: 'Bộ đề 1',
+      metadata: { school: 'THPT A', subject: 'Toán' },
+    }),
+  });
+
+  try {
+    await harness.render();
+    assert.equal(harness.container.querySelector('.s07-provisional-note'), null);
+    assert.equal(harness.container.querySelector('[data-testid="s07-live-paper-header"]'), null);
+    assert.equal(harness.container.querySelector('.s07-code-stamp'), null);
+    assert.equal(harness.container.textContent.includes('Đang xem chế độ'), false);
+    assert.equal(harness.container.textContent.includes('Mã đề đang xem là dự kiến'), false);
+    assert.equal(harness.container.textContent.includes('Đã áp dụng thứ tự cuối'), false);
+    assert.equal(harness.container.textContent.includes('Chế độ giáo viên:'), false);
+    assert.equal(harness.container.textContent.includes('Chế độ học sinh:'), false);
+    assert.match(harness.container.querySelector('.s07-sheet-title-row').querySelector('h2').textContent, /Bản xem trước — Mã đề 101/);
+  } finally {
+    await harness.unmount();
+  }
+});

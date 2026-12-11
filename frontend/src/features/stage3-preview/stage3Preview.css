@@ -246,15 +246,6 @@
   background: var(--danger-soft);
 }
 
-.s07-provisional-note {
-  margin: 0;
-  padding-top: 8px;
-  border-top: 1px dashed #af8e684d;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--accent-ink);
-}
-
 .s07-gate-card {
   display: flex;
   flex-direction: column;
@@ -548,27 +539,9 @@
 }
 
 .s07-sheet-masthead {
-  padding: 20px 28px 16px;
+  padding: 18px 28px;
   border-bottom: 1px solid #af8e6840;
   background: linear-gradient(180deg, #fffdf9, var(--surface));
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.s07-live-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 10px 24px;
-  padding-bottom: 10px;
-  border-bottom: 1px dashed #af8e6840;
-  font-size: 12.5px;
-  color: var(--ink);
-}
-
-.s07-live-header strong {
-  color: var(--strong);
 }
 
 .s07-sheet-title-row {
@@ -584,34 +557,6 @@
   font-size: 18px;
   font-weight: 700;
   color: var(--strong);
-}
-
-.s07-code-stamp {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 14px;
-  border-radius: 10px;
-  border: 1.5px solid var(--strong);
-  background: var(--canvas);
-  color: var(--strong);
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-}
-
-.s07-code-stamp span {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.s07-code-stamp strong {
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.15;
 }
 
 .s07-question-list {
