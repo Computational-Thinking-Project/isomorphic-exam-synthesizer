@@ -8,6 +8,7 @@ import SharedMetadataFields from '../settings/SharedMetadataFields.jsx';
 import { normalizeLegacyExamType } from '../settings/examScheduleLogic.js';
 import { createSessionEntryController } from '../stage1-ingestion/sessionEntry.js';
 import { isSignOutPending, useAuthStore } from '../auth/authStore.js';
+import { countExamTitleChars, MAX_EXAM_TITLE_LENGTH, validateExamTitle } from '../../utils/examTitle.js';
 import './createSessionModal.css';
 
 const BASE_METADATA_KEYS = ['grade', 'subject'];
@@ -36,9 +37,10 @@ function normalizeTagList(list) {
 
 function validateExtraDraft({ title, draft, tags }) {
   const errors = {};
-  const trimmedTitle = title.normalize('NFC').trim();
-  if (!trimmedTitle || [...trimmedTitle].length > 255) {
-    errors.title = 'Tên bộ đề phải có từ 1 đến 255 ký tự.';
+  const titleCheck = validateExamTitle(title);
+  const trimmedTitle = titleCheck.value;
+  if (!titleCheck.valid) {
+    errors.title = titleCheck.error;
   }
 
   const trimmedSubject = draft.subject.normalize('NFC').trim();
@@ -517,9 +519,14 @@ export default function CreateSessionModal({
                     placeholder="Ví dụ: Đề kiểm tra giữa kỳ — Toán 12"
                     className={`create-modal-input${fieldErrors.title ? ' is-invalid' : ''}`}
                   />
-                  {fieldErrors.title && (
-                    <p className="create-modal-field-error">{fieldErrors.title}</p>
-                  )}
+                  <div className="mt-1 flex items-start justify-between gap-2">
+                    {fieldErrors.title ? (
+                      <p role="alert" className="create-modal-field-error">{fieldErrors.title}</p>
+                    ) : <span />}
+                    <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(title) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
+                      {countExamTitleChars(title)}/{MAX_EXAM_TITLE_LENGTH}
+                    </span>
+                  </div>
                 </div>
 
                 <SharedMetadataFields id={fieldId} draft={draft} onChange={updateDraftField}

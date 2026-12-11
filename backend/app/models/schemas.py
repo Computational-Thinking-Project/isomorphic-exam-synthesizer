@@ -14,6 +14,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.models.exam_title import validate_exam_title
+
 
 class SourceQuestion(BaseModel):
     """Đại diện cho 1 câu hỏi nguồn được trích xuất từ đề thi gốc."""
@@ -117,24 +119,21 @@ class SessionStatisticsResponse(BaseModel):
 class SessionCreate(BaseModel):
     """Payload tạo mới phiên làm việc (Stage 1)."""
 
-    title: str = Field(..., min_length=1, max_length=255, description="Tiêu đề phiên làm việc")
+    title: str = Field(..., description="Tiêu đề phiên làm việc")
     subject: str = Field(default="Toán", max_length=100, description="Môn học")
     grade: int = Field(default=12, ge=1, le=12, description="Khối lớp (mặc định 12)")
 
     @field_validator("title")
     @classmethod
     def validate_title(cls, v: str) -> str:
-        trimmed = v.strip()
-        if not trimmed:
-            raise ValueError("Title must not be empty or whitespace only")
-        return trimmed
+        return validate_exam_title(v)
 
 
 class SessionUpdate(BaseModel):
     """Payload cập nhật thông tin phiên làm việc."""
 
     title: Optional[str] = Field(
-        None, min_length=1, max_length=255, description="Tiêu đề phiên làm việc"
+        None, description="Tiêu đề phiên làm việc"
     )
     subject: Optional[str] = Field(None, max_length=100, description="Môn học")
     grade: Optional[int] = Field(None, ge=1, le=12, description="Khối lớp")
@@ -143,10 +142,7 @@ class SessionUpdate(BaseModel):
     @classmethod
     def validate_title(cls, v: Optional[str]) -> Optional[str]:
         if v is not None:
-            trimmed = v.strip()
-            if not trimmed:
-                raise ValueError("Title must not be empty or whitespace only")
-            return trimmed
+            return validate_exam_title(v)
         return v
 
 
@@ -154,17 +150,14 @@ class SessionCloneRequest(BaseModel):
     """Payload nhân bản phiên làm việc (UC03 / TASK-103b)."""
 
     new_title: Optional[str] = Field(
-        None, max_length=255, description="Tiêu đề mới cho bản sao chép"
+        None, description="Tiêu đề mới cho bản sao chép"
     )
 
     @field_validator("new_title")
     @classmethod
     def validate_new_title(cls, v: Optional[str]) -> Optional[str]:
         if v is not None:
-            trimmed = v.strip()
-            if not trimmed:
-                raise ValueError("New title must not be empty or whitespace only")
-            return trimmed
+            return validate_exam_title(v)
         return v
 
 

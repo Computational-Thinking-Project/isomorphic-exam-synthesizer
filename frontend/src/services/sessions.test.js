@@ -50,7 +50,7 @@ test('rename draft sends only normalized management name to exact session metada
     assert.deepEqual(JSON.parse(calls[0].data), { new_display_name: 'Tên nháp' });
     await renameDraft('draft/a', null);
     assert.deepEqual(JSON.parse(calls[1].data), { new_display_name: null });
-    for (const bad of ['', ' '.repeat(3), 'a'.repeat(256), 12]) await assert.rejects(renameDraft('a', bad));
+    for (const bad of ['', ' '.repeat(3), 'a'.repeat(101), 12]) await assert.rejects(renameDraft('a', bad));
     assert.equal(calls.length, 2);
 });
 
@@ -294,8 +294,8 @@ test('clone gửi POST đúng ID/tên và Bearer, trả trực tiếp phiên m�
     assert.equal(useAuthStore.getState(), initial);
 });
 
-test('clone nhận tên 255 ký tự Unicode theo giới hạn backend', options, async () => {
-    const title = '📚'.repeat(255);
+test('clone nhận tên 100 ký tự Unicode theo giới hạn backend', options, async () => {
+    const title = '📚'.repeat(100);
     const data = clonedItem({ title });
     api.defaults.adapter = async (config) => {
         assert.deepEqual(JSON.parse(config.data), { new_title: title });
@@ -311,8 +311,8 @@ test('clone chặn ID/tên không hợp lệ trước Auth và HTTP', options, a
     for (const id of [undefined, null, 123, '', ' \n ']) {
         await assert.rejects(cloneSession(id, 'Bản sao'), /Phiên cần nhân bản không hợp lệ/);
     }
-    for (const title of [undefined, null, 123, '', ' \n ', 'a'.repeat(256), '📚'.repeat(256)]) {
-        await assert.rejects(cloneSession(item.id, title), /Tên bản sao phải có/);
+    for (const title of [undefined, null, 123, '', ' \n ', 'a'.repeat(101), '📚'.repeat(101)]) {
+        await assert.rejects(cloneSession(item.id, title), /Tên bộ đề phải có từ 1 đến 100 ký tự/);
     }
     assert.equal(calls, 0);
 });
@@ -439,7 +439,7 @@ test('create gửi metadata chuẩn, bỏ trường owner/status từ caller và
 });
 
 test('create giữ môn/lớp đã chọn và giới hạn Unicode theo backend', options, async () => {
-    const title = '📚'.repeat(255);
+    const title = '📚'.repeat(100);
     const subject = '🧪'.repeat(100);
     const data = createdItem({ title, subject, grade: 1 });
     api.defaults.adapter = async (config) => {
@@ -455,11 +455,11 @@ test('create chặn metadata sai trước Auth/HTTP', options, async () => {
     api.defaults.adapter = async () => { calls += 1; throw new Error('Unexpected HTTP'); };
     for (const metadata of [
         undefined, null, [], '', {}, { title: 5 }, { title: ' \n ' },
-        { title: '📚'.repeat(256) }, { title: 'A', subject: null },
+        { title: '📚'.repeat(101) }, { title: 'A', subject: null },
         { title: 'A', subject: 'a'.repeat(101) },
         ...[0, 13, 1.5, '12', null].map((grade) => ({ title: 'A', grade })),
     ]) {
-        await assert.rejects(createSession(metadata), /Thông tin tạo phiên|Tiêu đề phiên|Môn học|Khối lớp/);
+        await assert.rejects(createSession(metadata), /Thông tin tạo phiên|Tên bộ đề|Môn học|Khối lớp/);
     }
     assert.equal(calls, 0);
 });
@@ -652,8 +652,8 @@ test('updateSession chặn ID, payload hoặc giá trị sai trước Auth/HTTP'
     for (const badId of [undefined, null, '', 'new']) {
         await assert.rejects(updateSession(badId, { title: 'A' }), /Phiên cần cập nhật không hợp lệ/);
     }
-    for (const badPayload of [undefined, null, [], {}, { title: '' }, { title: 'a'.repeat(256) }, { subject: null }, { grade: 0 }, { grade: 13 }]) {
-        await assert.rejects(updateSession(item.id, badPayload), /Thông tin cập nhật|Không có thông tin|Tiêu đề phiên|Môn học|Khối lớp/);
+    for (const badPayload of [undefined, null, [], {}, { title: '' }, { title: 'a'.repeat(101) }, { subject: null }, { grade: 0 }, { grade: 13 }]) {
+        await assert.rejects(updateSession(item.id, badPayload), /Thông tin cập nhật|Không có thông tin|Tên bộ đề|Môn học|Khối lớp/);
     }
     assert.equal(calls, 0);
 });
@@ -723,7 +723,7 @@ test('patchSessionMetadata chặn ID hoặc payload không hợp lệ trước A
         [],
         {},
         { title: '   ' },
-        { title: 'a'.repeat(256) },
+        { title: 'a'.repeat(101) },
         { metadata: null },
         { metadata: [] },
         { new_tags: 'tag' },
@@ -733,7 +733,7 @@ test('patchSessionMetadata chặn ID hoặc payload không hợp lệ trước A
     ]) {
         await assert.rejects(
             patchSessionMetadata('session-a', badPatch),
-            /Thông tin cập nhật|Không có thông tin|Tiêu đề phiên|Thông tin cấu hình|thẻ phân loại/,
+            /Thông tin cập nhật|Không có thông tin|Tên bộ đề|Thông tin cấu hình|thẻ phân loại/,
         );
     }
     assert.equal(calls, 0);

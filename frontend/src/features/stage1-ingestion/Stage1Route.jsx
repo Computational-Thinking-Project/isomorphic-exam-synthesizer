@@ -19,6 +19,7 @@ import { createSession, getSessionDetail, updateSession } from '../../services/s
 import { sessionDestination } from '../dashboard/sessionDestination.js';
 import { createConfirmationIntentStore } from './confirmationIntent.js';
 import { createSessionEntryController } from './sessionEntry.js';
+import { countExamTitleChars, MAX_EXAM_TITLE_LENGTH, validateExamTitle } from '../../utils/examTitle.js';
 import Stage1SourcePanel from './Stage1SourcePanel.jsx';
 import SessionMetadataFields from './SessionMetadataFields.jsx';
 import '../../styles/source.css';
@@ -205,11 +206,12 @@ function SessionEntry({ sessionId, accountKey }) {
 
   async function commitTitleEdit() {
     if (!detail) return;
-    const trimmed = draftTitle.trim();
-    if (!trimmed) {
-      setMetaError('Tiêu đề phiên phải có từ 1 đến 255 ký tự.');
+    const titleCheck = validateExamTitle(draftTitle);
+    if (!titleCheck.valid) {
+      setMetaError(titleCheck.error);
       return;
     }
+    const trimmed = titleCheck.value;
     if (trimmed === detail.title) {
       setEditingTitle(false);
       setMetaError('');
@@ -232,7 +234,7 @@ function SessionEntry({ sessionId, accountKey }) {
       <div className="flex items-start gap-2 min-w-0">
         {editingTitle && canEditMeta ? (
           <form
-            className="flex w-full items-center gap-1.5"
+            className="flex w-full flex-wrap items-center gap-1.5"
             onSubmit={(event) => {
               event.preventDefault();
               void commitTitleEdit();
@@ -244,8 +246,10 @@ function SessionEntry({ sessionId, accountKey }) {
               aria-label="Tên bộ đề"
               value={draftTitle}
               disabled={savingMeta}
-              maxLength={255}
-              onChange={(event) => setDraftTitle(event.target.value)}
+              onChange={(event) => {
+                setDraftTitle(event.target.value);
+                if (metaError) setMetaError('');
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.preventDefault();
@@ -275,6 +279,14 @@ function SessionEntry({ sessionId, accountKey }) {
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
+            <div className="flex w-full items-start justify-between gap-2">
+              {metaError ? (
+                <p role="alert" className="text-xs font-medium text-[#a32b32]">{metaError}</p>
+              ) : <span />}
+              <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(draftTitle) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
+                {countExamTitleChars(draftTitle)}/{MAX_EXAM_TITLE_LENGTH}
+              </span>
+            </div>
           </form>
         ) : (
           <>
@@ -282,7 +294,7 @@ function SessionEntry({ sessionId, accountKey }) {
               id="source-heading"
               ref={headingRef}
               tabIndex={-1}
-              className="m-0 min-w-0 flex-1 break-words text-[clamp(26px,2.1vw,32px)] font-bold leading-[1.15] tracking-[-0.022em] text-[#1d1813]"
+              className="m-0 min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-[clamp(26px,2.1vw,32px)] font-bold leading-[1.15] tracking-[-0.022em] text-[#1d1813]"
             >
               {detail ? detail.title : state.error ? 'Không tải được phiên' : (
                 <>
@@ -353,7 +365,12 @@ function SessionEntry({ sessionId, accountKey }) {
                   disabled={creating || state.createUncertain}
                   className="space-y-5"
                 >
-                  <SessionMetadataFields metadata={metadata} onChange={update} disabled={creating || state.createUncertain} />
+                  <SessionMetadataFields
+                    metadata={metadata}
+                    onChange={update}
+                    disabled={creating || state.createUncertain}
+                    titleError={state.error}
+                  />
 
                   <div className="pt-2">
                     <button type="submit" className={buttonClass}>

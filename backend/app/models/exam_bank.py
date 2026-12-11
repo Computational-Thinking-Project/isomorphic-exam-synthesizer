@@ -7,20 +7,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.exam_metadata import ExamMetadata
+from app.models.exam_title import validate_exam_title
 from app.models.schemas import AnswersMatrixResponse, PreviewSnapshotResponse, SessionDetailResponse
-
-
-def _label(value: str) -> str:
-    value = value.strip()
-    if not value:
-        raise ValueError("Name must not be blank")
-    return value
 
 
 class BankItemPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    display_name: str | None = Field(default=None, max_length=255)
+    display_name: str | None = None
     tags: list[str] | None = None
 
     @model_validator(mode="after")
@@ -34,22 +28,22 @@ class BankItemPatch(BaseModel):
     @field_validator("display_name")
     @classmethod
     def validate_name(cls, value: str | None) -> str | None:
-        return _label(value) if value is not None else None
+        return validate_exam_title(value) if value is not None else None
 
 
 class DraftMetadataPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: str | None = Field(default=None, max_length=255)
+    title: str | None = None
     metadata: ExamMetadata | None = None
     save_action: Literal["append_existing", "create_new"] | None = None
-    new_display_name: str | None = Field(default=None, max_length=255)
+    new_display_name: str | None = None
     new_tags: list[str] | None = None
 
     @field_validator("title", "new_display_name")
     @classmethod
     def validate_name(cls, value: str | None) -> str | None:
-        return _label(value) if value is not None else None
+        return validate_exam_title(value) if value is not None else None
 
     @model_validator(mode="after")
     def validate_patch(self) -> "DraftMetadataPatch":

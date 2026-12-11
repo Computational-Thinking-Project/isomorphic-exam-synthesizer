@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Check, Pencil, X } from 'lucide-react';
 import { createDraftRenameStore } from './draftRenameStore.js';
+import { countExamTitleChars, MAX_EXAM_TITLE_LENGTH, validateExamTitle } from '../../utils/examTitle.js';
 
 export default function DraftNameEditor({ session, onRefresh, controller, children }) {
   const [ownStore] = useState(() => controller ? null : createDraftRenameStore({ onSaved: onRefresh }));
@@ -17,12 +18,12 @@ export default function DraftNameEditor({ session, onRefresh, controller, childr
   async function save(event) {
     event.preventDefault();
     if (phase !== 'idle') return;
-    const value = name.trim().normalize('NFC');
-    if (!value || [...value].length > 255) {
-      setError('Tên quản lý phải có từ 1 đến 255 ký tự.'); return;
+    const titleCheck = validateExamTitle(name);
+    if (!titleCheck.valid) {
+      setError(titleCheck.error); return;
     }
     setError('');
-    await item.save(value);
+    await item.save(titleCheck.value);
   }
 
   function cancelEdit() {
@@ -57,10 +58,12 @@ export default function DraftNameEditor({ session, onRefresh, controller, childr
           type="text"
           autoFocus
           aria-label="Tên quản lý"
-          maxLength={255}
           value={phase === 'idle' ? name : submittedName}
           disabled={phase !== 'idle'}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            if (error) setError('');
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && phase === 'idle') {
               event.preventDefault();
@@ -98,7 +101,12 @@ export default function DraftNameEditor({ session, onRefresh, controller, childr
           </>
         )}
       </div>
-      {(error || saveError) && <p role="alert" className="library-draft-error">{error || saveError}</p>}
+      <div className="library-draft-meta">
+        {(error || saveError) ? <p role="alert" className="library-draft-error">{error || saveError}</p> : <span />}
+        <span className={`library-draft-counter${countExamTitleChars(phase === 'idle' ? name : submittedName) > MAX_EXAM_TITLE_LENGTH ? ' is-over' : ''}`}>
+          {countExamTitleChars(phase === 'idle' ? name : submittedName)}/{MAX_EXAM_TITLE_LENGTH}
+        </span>
+      </div>
     </form>
   );
 }

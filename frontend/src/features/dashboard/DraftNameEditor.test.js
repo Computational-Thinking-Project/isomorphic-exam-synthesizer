@@ -122,3 +122,19 @@ for (const initialName of ['Old', 'Taken (2)']) test(`authoritative reread repla
     store.dispose();
   }
 });
+
+test('UI-08: DraftNameEditor enforces 100-char limit without truncating paste and displays n/100 counter', async () => {
+  let writes = 0;
+  api.defaults.adapter = async () => { writes += 1; throw new Error('Unexpected write'); };
+  const editor = await mount(() => {});
+  try {
+    const over = 'C'.repeat(101);
+    await act(async () => props(editor.container.querySelector('input')).onChange({ target: { value: over } }));
+    assert.equal(editor.container.querySelector('input').value, over);
+    assert.match(editor.container.textContent, /101\/100/);
+    await act(async () => props(editor.container.querySelector('form')).onSubmit({ preventDefault() {} }));
+    assert.equal(writes, 0);
+    assert.match(editor.container.querySelector('[role="alert"]').textContent, /Tên bộ đề phải có từ 1 đến 100 ký tự\./);
+    assert.equal(editor.session.title, 'Tiêu đề in');
+  } finally { await editor.unmount(); }
+});

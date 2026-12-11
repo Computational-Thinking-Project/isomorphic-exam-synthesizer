@@ -43,7 +43,7 @@ test('adapter giữ thông báo kiểm input, không gửi HTTP', options, async
   let calls = 0;
   api.defaults.adapter = async () => { calls += 1; throw new Error('Unexpected request'); };
   await assert.rejects(cloneSessionForDashboard('', 'Bản sao'), /Phiên cần nhân bản không hợp lệ/);
-  await assert.rejects(cloneSessionForDashboard('source-a', ' '), /Tên bản sao phải có/);
+  await assert.rejects(cloneSessionForDashboard('source-a', ' '), /Tên bộ đề phải có từ 1 đến 100 ký tự/);
   assert.equal(calls, 0);
 });
 
