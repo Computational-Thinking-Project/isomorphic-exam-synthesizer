@@ -77,3 +77,19 @@ test('S00 -> S02 PUSH transition only animates for the matching authenticated ac
   assert.equal(committedHeroLibraryIntent(intent, 'other', location, 'PUSH', 'A:2', false), null);
   assert.equal(committedHeroLibraryIntent(intent, 'hero', { ...location, pathname: '/settings' }, 'PUSH', 'A:2', false), null);
 });
+
+test('omitted navigation reads the browser navigation entry', (t) => {
+  const storage = memory();
+  beginLibraryLogin({ detail: 1 }, { storage, now: () => 1000 });
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+  t.after(() => Object.defineProperty(globalThis, 'performance', original));
+  for (const [type, expected] of [['navigate', 'pointer'], ['reload', null]]) {
+    Object.defineProperty(globalThis, 'performance', {
+      configurable: true,
+      value: { getEntriesByType: (kind) => (kind === 'navigation' ? [{ type }] : []) },
+    });
+    assert.equal(peekLibraryLogin({ storage, now: () => 1000 })?.input ?? null, expected);
+  }
+  Object.defineProperty(globalThis, 'performance', { configurable: true, value: {} });
+  assert.equal(peekLibraryLogin({ storage, now: () => 1000 }), null);
+});
