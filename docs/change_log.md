@@ -1554,3 +1554,12 @@ Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của m�
 - Stage 3 khôi phục vị trí câu từ backend kể cả khi storage trình duyệt lỗi hoặc khi mở lại phiên trước lúc phiên trung gian tải xong. Dashboard tiếp tục mở phiên đang sinh ở Stage 2.
 - Test HTTP của Grading chạy qua bộ đọc snapshot chung cho hai lượt EXT với cùng mã nội bộ, mã công khai khác nhau và đáp án theo thứ tự in. Các ca kiểm gồm mã sai lượt, revision cũ, sai owner, lượt chưa duyệt và thiếu snapshot.
 - Nghiệm thu chuỗi trình duyệt có xác thực và in/tô/scan vật lý vẫn cần bằng chứng riêng. Xem [contract Grading](api/exam-grading.md) để bật pilot PDF.
+
+
+## DEC-TV7-20261211 — Gemini 503 streak and pool cooldown waiting
+
+- Date/owner: 11/12/2026, Hùng; requested by the project owner in the local TASK-12 continuation. Implementation under local verification; not a statement of team-wide acceptance.
+- Context: one transient 503 caused immediate cooldown and queued Blueprint failures when every configured key was cooling.
+- Decision: default cooldown 5s; support `GEMINI_API_KEY_4`; enter temporary cooldown only after two consecutive completed provider 503 responses for the same key. Success/non-503 HTTP responses reset the streak; transport/timeouts do not. Existing active cooldown is never shortened by an in-flight response. Expiry starts a new streak. Auth 401/403 remains a separate disabling condition.
+- Waiting/retries: when keys are cooling, wait for availability within the original deadline; every SDK dispatch still requires the caller reservation. No task restart, deadline renewal or request/durable-budget increase. Blueprint batch budgets remain shared and can be exhausted by repeated failures.
+- Impact: backend settings/gateway and AI callers; owner Hùng for this patch, AI integration Đạt for peer review. No schema/migration changes. Local E2E uses synthetic data only; results recorded separately from the implementation decision.
