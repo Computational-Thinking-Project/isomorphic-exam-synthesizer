@@ -974,3 +974,32 @@
     transform: none;
   }
 }
+
+.create-modal-backdrop.s07-metadata-modal-portal {
+  --canvas: #f7f3e8;
+  --surface: #fbf7ee;
+  --rail: #f2ede2;
+  --ink: #332920;
+  --strong: #1d1813;
+  --muted: #71695e;
+  --line: #dfd5c4;
+  --control-border: #a39785;
+  --highlight: #304c9d;
+  --accent: #304c9d;
+  --accent-soft: #f1e6d4;
+  --accent-ink: #75491e;
+  --accent-border: #d9bd96;
+  --support-bg: #efede7;
+  --support-line: #d7d2c8;
+  --support-text: #48443b;
+  --approved-bg: #e6ede2;
+  --approved-ink: #244e35;
+  --approved-border: #386e50;
+  --danger: #9f2d2d;
+  --danger-soft: #fdf2f2;
+  --danger-border: #e5b8b8;
+
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  z-index: 1000;
+}

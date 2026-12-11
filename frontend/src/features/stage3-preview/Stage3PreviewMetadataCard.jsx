@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Pencil, X } from 'lucide-react';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { useAuthStore } from '../auth/authStore.js';
@@ -135,7 +136,9 @@ export default function Stage3PreviewMetadataCard({
       </div>
 
       {editing && !readOnly ? (
-        <div className="create-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="edit-metadata-title">
+        (() => {
+          const modal = (
+            <div className="create-modal-backdrop s07-metadata-modal-portal" role="dialog" aria-modal="true" aria-labelledby="edit-metadata-title">
         <div ref={dialogRef} tabIndex={-1} className="create-modal-outer"><div className="create-modal-inner">
         <header className="create-modal-header"><h2 id="edit-metadata-title" className="create-modal-title">Chỉnh sửa bộ đề</h2>
           <button type="button" className="create-modal-close" aria-label="Đóng hộp thoại" disabled={saving} onClick={handleCancel}><X aria-hidden="true" /></button>
@@ -178,6 +181,9 @@ export default function Stage3PreviewMetadataCard({
           </div>
         </form>
         </div></div></div>
+          );
+          return typeof document !== 'undefined' && document.body ? createPortal(modal, document.body) : modal;
+        })()
       ) : (
         (() => {
           const filledEntries = Object.entries(READ_METADATA_LABELS).filter(([key]) => {
