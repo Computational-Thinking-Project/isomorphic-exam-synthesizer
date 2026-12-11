@@ -83,21 +83,37 @@ class _WorkerSlot:
         self._stopped = False
         self._exit_code: int | None = None
         self.tainted = False
-        self.process.start()
+        try:
+            self.process.start()
+        except BaseException:
+            for q in (self.req_queue, self.res_queue):
+                try:
+                    q.close()
+                    q.cancel_join_thread()
+                except Exception:
+                    pass
+            raise
         self._pid: int | None = self.process.pid
 
     @property
     def pid(self) -> int | None:
         return self._pid
 
+    @property
+    def is_stopped(self) -> bool:
+        return self._stopped
+
+    @property
+    def exit_code(self) -> int | None:
+        return self._exit_code
+
     def is_alive(self) -> bool:
-        with self._stop_lock:
-            if self._stopped:
-                return False
-            try:
-                return self.process.is_alive()
-            except ValueError:
-                return False
+        if self._stopped:
+            return False
+        try:
+            return self.process.is_alive()
+        except (ValueError, OSError):
+            return False
 
     def stop(self, *, force: bool = False) -> int | None:
         with self._stop_lock:
@@ -161,62 +177,139 @@ class IsolatedWorkerPool:
         self._cond = threading.Condition(self._lock)
         self._idle: collections.deque[_WorkerSlot] = collections.deque()
         self._in_use: set[_WorkerSlot] = set()
+        self._reaping: set[_WorkerSlot] = set()
+        self._unreaped: set[_WorkerSlot] = set()
         self._starting = 0
         self._closed = False
 
-    def _acquire_slot(self) -> _WorkerSlot:
-        stale: list[_WorkerSlot] = []
-        slot: _WorkerSlot | None = None
-        need_spawn = False
+    def _tracked_count_locked(self) -> int:
+        return (
+            len(self._idle)
+            + len(self._in_use)
+            + self._starting
+            + len(self._reaping)
+            + len(self._unreaped)
+        )
+
+    def _has_pending_workers_locked(self) -> bool:
+        return bool(self._idle or self._in_use or self._starting > 0 or self._reaping)
+
+    def _reap_slot(
+        self, slot: _WorkerSlot, *, force: bool
+    ) -> tuple[bool, int | None, Exception | None]:
+        """Stop and reap one slot outside the pool condition lock."""
+        exit_code: int | None = None
+        error: Exception | None = None
+        reaped = False
+        try:
+            exit_code = slot.stop(force=force)
+            reaped = not slot.is_alive() and slot.is_stopped
+        except Exception as exc:
+            error = exc
+            logger.warning("Failed to reap validation worker process %s: %s", slot.pid, exc)
         with self._cond:
+            self._reaping.discard(slot)
+            if reaped:
+                self._unreaped.discard(slot)
+            else:
+                slot.tainted = True
+                self._unreaped.add(slot)
+            self._cond.notify_all()
+        return reaped, exit_code, error
+
+    def _acquire_slot(
+        self,
+        *,
+        deadline: float | None = None,
+        cancel_signal: threading.Event | None = None,
+    ) -> _WorkerSlot | None:
+        slot: _WorkerSlot | None = None
+        while True:
+            stale: list[_WorkerSlot] = []
+            need_spawn = False
+            with self._cond:
+                if self._closed:
+                    raise RuntimeError("Worker pool is closed.")
+                if cancel_signal is not None and cancel_signal.is_set():
+                    return None
+                while self._idle:
+                    candidate = self._idle.popleft()
+                    if not candidate.tainted and candidate.is_alive():
+                        self._in_use.add(candidate)
+                        return candidate
+                    candidate.tainted = True
+                    self._reaping.add(candidate)
+                    stale.append(candidate)
+                if not stale:
+                    if self._tracked_count_locked() < self.max_workers:
+                        self._starting += 1
+                        need_spawn = True
+                    else:
+                        if len(self._unreaped) >= self.max_workers:
+                            raise RuntimeError("Worker pool capacity exceeded.")
+                        if deadline is None:
+                            if not self._reaping:
+                                raise RuntimeError("Worker pool capacity exceeded.")
+                            self._cond.wait(timeout=0.05)
+                            continue
+                        remaining = deadline - time.perf_counter()
+                        if remaining <= 0:
+                            return None
+                        self._cond.wait(timeout=min(remaining, 0.05))
+                        continue
+            if stale:
+                for dead in stale:
+                    self._reap_slot(dead, force=True)
+                continue
+            if need_spawn:
+                break
+
+        try:
+            created = _WorkerSlot(self._start_method)
+        except BaseException:
+            with self._cond:
+                self._starting -= 1
+                self._cond.notify_all()
+            raise
+
+        to_reap: _WorkerSlot | None = None
+        closed_during_spawn = False
+        with self._cond:
+            self._starting -= 1
             if self._closed:
+                closed_during_spawn = True
+                created.tainted = True
+                self._reaping.add(created)
+                to_reap = created
+            elif cancel_signal is not None and cancel_signal.is_set():
+                created.tainted = True
+                self._reaping.add(created)
+                to_reap = created
+            else:
+                self._in_use.add(created)
+                slot = created
+            self._cond.notify_all()
+
+        if to_reap is not None:
+            self._reap_slot(to_reap, force=True)
+            if closed_during_spawn:
                 raise RuntimeError("Worker pool is closed.")
-            while self._idle:
-                candidate = self._idle.popleft()
-                if not candidate.tainted and candidate.is_alive():
-                    slot = candidate
-                    self._in_use.add(slot)
-                    break
-                candidate.tainted = True
-                stale.append(candidate)
-            if slot is None:
-                if len(self._in_use) + self._starting >= self.max_workers:
-                    raise RuntimeError("Worker pool capacity exceeded.")
-                self._starting += 1
-                need_spawn = True
-        for dead in stale:
-            try:
-                dead.stop(force=True)
-            except Exception:
-                pass
-        if need_spawn:
-            created: _WorkerSlot | None = None
-            try:
-                created = _WorkerSlot(self._start_method)
-                with self._cond:
-                    if self._closed:
-                        raise RuntimeError("Worker pool is closed.")
-                    self._in_use.add(created)
-                    slot = created
-                    created = None
-            finally:
-                with self._cond:
-                    self._starting -= 1
-                    self._cond.notify_all()
-                if created is not None:
-                    try:
-                        created.stop(force=True)
-                    except Exception:
-                        pass
+            return None
+
         assert slot is not None
         return slot
 
     def _release_slot(self, slot: _WorkerSlot, *, healthy: bool) -> int | None:
-        reap = not healthy or slot.tainted
         with self._cond:
+            if slot not in self._in_use:
+                while slot in self._reaping:
+                    self._cond.wait(timeout=0.05)
+                if slot in self._unreaped:
+                    raise RuntimeError(f"Validation process {slot.pid} could not be reaped.")
+                return slot.exit_code
             self._in_use.discard(slot)
             if (
-                not reap
+                healthy
                 and not self._closed
                 and not slot.tainted
                 and slot.is_alive()
@@ -225,10 +318,15 @@ class IsolatedWorkerPool:
                 self._idle.append(slot)
                 self._cond.notify_all()
                 return None
-            reap = True
             slot.tainted = True
+            self._reaping.add(slot)
             self._cond.notify_all()
-        return slot.stop(force=not healthy)
+        reaped, exit_code, error = self._reap_slot(slot, force=not healthy)
+        if not reaped:
+            if error is not None:
+                raise error
+            raise RuntimeError(f"Validation process {slot.pid} could not be reaped.")
+        return exit_code
 
     def run(
         self,
@@ -245,7 +343,22 @@ class IsolatedWorkerPool:
         if cancel_signal is not None and cancel_signal.is_set():
             return ProcessResult(success=False, error="Execution cancelled before start.")
 
-        slot = self._acquire_slot()
+        slot = self._acquire_slot(deadline=start_time + timeout, cancel_signal=cancel_signal)
+        if slot is None:
+            duration = time.perf_counter() - start_time
+            if cancel_signal is not None and cancel_signal.is_set():
+                return ProcessResult(
+                    success=False,
+                    error="Execution cancelled before start.",
+                    duration_sec=duration,
+                )
+            return ProcessResult(
+                success=False,
+                timed_out=True,
+                error=f"Execution timed out after {timeout:.1f}s.",
+                duration_sec=duration,
+            )
+
         pid = slot.pid
         got_result = False
         result_tuple = None
@@ -269,7 +382,7 @@ class IsolatedWorkerPool:
                         timed_out = True
                         break
                     try:
-                        poll_timeout = min(remaining, 0.05 if cancel_signal is not None else 0.25)
+                        poll_timeout = min(remaining, 0.05)
                         result_tuple = slot.res_queue.get(timeout=poll_timeout)
                         got_result = True
                     except queue.Empty:
@@ -339,46 +452,52 @@ class IsolatedWorkerPool:
         deadline = time.monotonic() + max(0.0, timeout_seconds)
         with self._cond:
             self._closed = True
-            idle = list(self._idle)
+            idle_to_reap = list(self._idle)
             self._idle.clear()
+            for slot in idle_to_reap:
+                self._reaping.add(slot)
             self._cond.notify_all()
 
         all_reaped = True
-        for slot in idle:
-            try:
-                slot.stop(force=False)
-            except Exception:
+        for slot in idle_to_reap:
+            reaped, _, _ = self._reap_slot(slot, force=False)
+            if not reaped:
                 all_reaped = False
 
         with self._cond:
-            while self._in_use or self._starting > 0:
+            while self._has_pending_workers_locked():
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     break
                 self._cond.wait(timeout=remaining)
-            active = list(self._in_use)
 
-        if active and force:
-            for slot in active:
-                slot.tainted = True
-                try:
-                    slot.stop(force=True)
-                except Exception:
-                    all_reaped = False
+        if force:
             with self._cond:
-                drain_until = min(deadline, time.monotonic() + 0.5)
-                while self._in_use or self._starting > 0:
-                    remaining = drain_until - time.monotonic()
+                to_force_reap = list(self._in_use) + list(self._unreaped)
+                self._in_use.clear()
+                self._unreaped.clear()
+                for slot in to_force_reap:
+                    slot.tainted = True
+                    self._reaping.add(slot)
+                if to_force_reap:
+                    self._cond.notify_all()
+
+            for slot in to_force_reap:
+                reaped, _, _ = self._reap_slot(slot, force=True)
+                if not reaped:
+                    all_reaped = False
+
+            with self._cond:
+                drain_deadline = max(deadline, time.monotonic() + min(1.0, max(0.25, timeout_seconds)))
+                while self._has_pending_workers_locked():
+                    remaining = drain_deadline - time.monotonic()
                     if remaining <= 0:
                         break
                     self._cond.wait(timeout=remaining)
 
         with self._cond:
-            if self._idle or self._starting > 0:
+            if self._has_pending_workers_locked() or self._unreaped:
                 all_reaped = False
-            for slot in self._in_use:
-                if slot.is_alive():
-                    all_reaped = False
         return all_reaped
 
 

@@ -98,9 +98,21 @@ class CandidateValidator:
                 workers_done = False
         pool_reaped = await asyncio.to_thread(
             self._pool.close,
-            timeout_seconds=max(0.5, deadline - time.monotonic()),
+            timeout_seconds=max(0.05, deadline - time.monotonic()),
             force=True,
         )
+        if not workers_done and self._workers:
+            try:
+                await asyncio.wait_for(
+                    asyncio.gather(
+                        *(asyncio.shield(worker) for worker in tuple(self._workers)),
+                        return_exceptions=True,
+                    ),
+                    timeout=0.2,
+                )
+            except TimeoutError:
+                pass
+            workers_done = not self._workers
         return workers_done and pool_reaped
 
     async def validate(
