@@ -379,10 +379,10 @@ function BankList({ client, resolveBankPath }) {
                         )}
                       </div>
 
-                      <h2 className="text-lg font-extrabold leading-snug text-[#1d1813] sm:text-xl">
+                      <h2 className="min-w-0 max-w-full text-lg font-extrabold leading-snug text-[#1d1813] sm:text-xl">
                         <button
                           type="button"
-                          className="break-words text-left font-extrabold text-[#304c9d] underline decoration-[#304c9d]/35 underline-offset-4 transition-colors hover:text-[#1d1813] hover:decoration-[#9a5b13]"
+                          className="max-w-full break-words [overflow-wrap:anywhere] text-left font-extrabold text-[#304c9d] underline decoration-[#304c9d]/35 underline-offset-4 transition-colors hover:text-[#1d1813] hover:decoration-[#9a5b13]"
                           onClick={() => openItemDetail(item.bank_item_id)}
                         >
                           {item.display_name}
@@ -1047,7 +1047,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       <div className="ws-paper-sheet p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#8c5828]/20 pb-4">
           <div className="min-w-0 flex-1">
-            <h2 ref={heading} tabIndex={-1} className="break-words text-2xl font-extrabold text-[#1d1813] focus:outline-none">
+            <h2 ref={heading} tabIndex={-1} className="break-words [overflow-wrap:anywhere] text-2xl font-extrabold text-[#1d1813] focus:outline-none">
               {detail.display_name}
             </h2>
             <p className="mt-1 text-xs font-mono text-[#5b5145]">

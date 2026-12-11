@@ -37,13 +37,13 @@ test('entry khởi tạo không tự tạo/đọc phiên; chỉ submit mới POS
 
 test('input không hợp lệ không gửi request hoặc điều hướng; chấp nhận môn/lớp ngoài default', options, async () => {
   const { controller, calls, destinations } = setup();
-  for (const invalid of [{ title: '   ' }, { title: 'a'.repeat(256) }, { subject: 'a'.repeat(101) }, { grade: '' }, { grade: 1.5 }, { grade: 13 }]) {
+  for (const invalid of [{ title: '   ' }, { title: 'a'.repeat(101) }, { subject: 'a'.repeat(101) }, { grade: '' }, { grade: 1.5 }, { grade: 13 }]) {
     await controller.submit({ ...metadata, ...invalid });
     assert.ok(controller.getSnapshot().error);
   }
   assert.equal(calls.length, 0);
   assert.deepEqual(destinations, []);
-  assert.equal(validateSessionMetadata({ title: '😀'.repeat(255), subject: 'Hóa học', grade: 1 }), '');
+  assert.equal(validateSessionMetadata({ title: '😀'.repeat(100), subject: 'Hóa học', grade: 1 }), '');
 });
 
 test('submit liên tiếp khi pending chỉ tạo đúng một phiên', options, async () => {

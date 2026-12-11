@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { validateExamTitle } from '../utils/examTitle.js';
 
 function isSessionItem(item) {
     return (
@@ -33,10 +34,11 @@ export async function createSession(metadata = {}, { signal } = {}) {
     }
 
     const { title, subject = 'Toán', grade = 12 } = metadata;
-    const trimmedTitle = typeof title === 'string' ? title.trim() : '';
-    if (!trimmedTitle || [...trimmedTitle].length > 255) {
-        throw new Error('Tiêu đề phiên phải có từ 1 đến 255 ký tự.');
+    const titleCheck = validateExamTitle(title);
+    if (!titleCheck.valid) {
+        throw new Error(titleCheck.error);
     }
+    const trimmedTitle = titleCheck.value;
     if (typeof subject !== 'string' || [...subject.trim()].length > 100) {
         throw new Error('Môn học phải là văn bản, tối đa 100 ký tự.');
     }
@@ -143,8 +145,13 @@ export async function listSessions({
 
 export async function renameDraft(sessionId, name, { signal } = {}) {
     if (typeof sessionId !== 'string' || !sessionId.trim()) throw new Error('Phiên không hợp lệ.');
-    const value = name === null ? null : typeof name === 'string' ? name.trim().normalize('NFC') : '';
-    if (value !== null && (!value || [...value].length > 255)) throw new Error('Tên quản lý phải có từ 1 đến 255 ký tự.');
+    let value = null;
+    if (name !== null) {
+        if (typeof name !== 'string') throw new Error('Tên bộ đề phải có từ 1 đến 100 ký tự.');
+        const check = validateExamTitle(name);
+        if (!check.valid) throw new Error(check.error);
+        value = check.value;
+    }
     // The PATCH response is DraftMetadataState, not SessionItem. Reread the list
     // to obtain the authoritative management name; never rewrite printed title.
     await api.patch(`/sessions/${encodeURIComponent(sessionId.trim())}/metadata`,
@@ -162,11 +169,11 @@ export async function patchSessionMetadata(sessionId, patch = {}, { signal } = {
 
     const body = {};
     if (patch.title !== undefined) {
-        const trimmedTitle = typeof patch.title === 'string' ? patch.title.trim().normalize('NFC') : '';
-        if (!trimmedTitle || [...trimmedTitle].length > 255) {
-            throw new Error('Tiêu đề phiên phải có từ 1 đến 255 ký tự.');
+        const titleCheck = validateExamTitle(patch.title);
+        if (!titleCheck.valid) {
+            throw new Error(titleCheck.error);
         }
-        body.title = trimmedTitle;
+        body.title = titleCheck.value;
     }
     if (patch.metadata !== undefined) {
         if (!patch.metadata || typeof patch.metadata !== 'object' || Array.isArray(patch.metadata)) {
@@ -215,11 +222,12 @@ export async function cloneSession(sessionId, title, options) {
     }
 
     const sourceId = sessionId.trim();
-    const newTitle = typeof title === 'string' ? title.trim() : '';
+    const titleCheck = validateExamTitle(title);
 
-    if (!newTitle || [...newTitle].length > 255) {
-        throw new Error('Tên bản sao phải có từ 1 đến 255 ký tự.');
+    if (!titleCheck.valid) {
+        throw new Error(titleCheck.error);
     }
+    const newTitle = titleCheck.value;
 
     const { data } = await api.post(
         `/sessions/${encodeURIComponent(sourceId)}/clone`,
@@ -254,11 +262,11 @@ export async function updateSession(sessionId, updates = {}, { signal } = {}) {
 
     const payload = {};
     if (updates.title !== undefined) {
-        const trimmedTitle = typeof updates.title === 'string' ? updates.title.trim() : '';
-        if (!trimmedTitle || [...trimmedTitle].length > 255) {
-            throw new Error('Tiêu đề phiên phải có từ 1 đến 255 ký tự.');
+        const titleCheck = validateExamTitle(updates.title);
+        if (!titleCheck.valid) {
+            throw new Error(titleCheck.error);
         }
-        payload.title = trimmedTitle;
+        payload.title = titleCheck.value;
     }
     if (updates.subject !== undefined) {
         if (typeof updates.subject !== 'string' || [...updates.subject.trim()].length > 100) {

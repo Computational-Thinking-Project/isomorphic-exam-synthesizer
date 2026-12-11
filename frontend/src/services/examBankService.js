@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { validateExamTitle } from '../utils/examTitle.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -79,8 +80,9 @@ export function createExamBankClient(http = api) {
     async patch(bankId, patch, { signal } = {}) {
       const body = {};
       if (Object.hasOwn(patch, 'display_name')) {
-        const name = patch.display_name?.normalize('NFC').trim();
-        check(name && [...name].length <= 255); body.display_name = name;
+        const titleCheck = validateExamTitle(patch.display_name);
+        check(titleCheck.valid);
+        body.display_name = titleCheck.value;
       }
       if (Object.hasOwn(patch, 'tags')) {
         check(tags(patch.tags)); body.tags = [...new Set(patch.tags.map((t) => t.normalize('NFC').trim()).filter(Boolean))];

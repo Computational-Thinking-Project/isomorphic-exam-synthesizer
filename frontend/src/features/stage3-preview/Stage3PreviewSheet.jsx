@@ -2,34 +2,6 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Eye, FileText, Grid } from 'lucide-react';
 import MathRenderer from '../../components/MathRenderer.jsx';
 
-function formatLiveHeaderParts(metadata, title, currentVersion) {
-  const school = typeof metadata?.school === 'string' && metadata.school.trim() ? metadata.school.trim() : null;
-  const examType = typeof metadata?.exam_type === 'string' && metadata.exam_type.trim() ? metadata.exam_type.trim() : null;
-  const subject = typeof metadata?.subject === 'string' && metadata.subject.trim() ? metadata.subject.trim() : null;
-  const grade = Number.isInteger(metadata?.grade) ? `Khối ${metadata.grade}` : null;
-  const semester = Number.isInteger(metadata?.semester) ? `Học kỳ ${metadata.semester}` : null;
-  const academicYear = typeof metadata?.academic_year === 'string' && metadata.academic_year.trim()
-    ? `Năm học ${metadata.academic_year.trim()}`
-    : null;
-  const duration = Number.isInteger(metadata?.duration_minutes) && metadata.duration_minutes > 0
-    ? `${metadata.duration_minutes} phút`
-    : null;
-  const examDate = typeof metadata?.exam_date === 'string' && metadata.exam_date.trim() ? metadata.exam_date.trim() : null;
-
-  const leftLine = [school?.toUpperCase(), examType, semester, academicYear].filter(Boolean);
-  const rightLine = [subject ? `Môn: ${subject}` : null, grade, duration ? `Thời gian: ${duration}` : null, examDate]
-    .filter(Boolean);
-
-  if (leftLine.length === 0 && rightLine.length === 0 && !title) return null;
-
-  return {
-    leftLine,
-    rightLine,
-    title: title || null,
-    versionCode: currentVersion?.version_code || null,
-  };
-}
-
 export default function Stage3PreviewSheet({
   previewData,
   selectedTab,
@@ -40,9 +12,6 @@ export default function Stage3PreviewSheet({
   currentVersion,
   activeQuestionNo = null,
 }) {
-  const liveHeader = currentVersion
-    ? formatLiveHeaderParts(previewData?.metadata, previewData?.title, currentVersion)
-    : null;
 
   const tabListRef = useRef(null);
   const tabRefs = useRef({});
@@ -180,38 +149,8 @@ export default function Stage3PreviewSheet({
           className="s07-paper-sheet focus:outline-none"
         >
           <div className="s07-sheet-masthead">
-            {liveHeader && (
-              <div className="s07-live-header" data-testid="s07-live-paper-header">
-                <div className="space-y-0.5">
-                  {liveHeader.leftLine.length > 0 && (
-                    <p className="font-semibold">{liveHeader.leftLine.join(' · ')}</p>
-                  )}
-                  {liveHeader.title && <p>{liveHeader.title}</p>}
-                </div>
-                <div className="space-y-0.5 sm:text-right">
-                  {liveHeader.rightLine.length > 0 && <p>{liveHeader.rightLine.join(' · ')}</p>}
-                  {liveHeader.versionCode && (
-                    <p>
-                      <strong>Mã đề {liveHeader.versionCode}</strong>
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-
             <div className="s07-sheet-title-row">
-              <div>
-                <h2>Bản xem trước — Mã đề {currentVersion.version_code}</h2>
-                <p className="text-xs text-muted mt-1">
-                  {isTeacherMode
-                    ? 'Chế độ giáo viên: kiểm tra nội dung, đáp án và lời giải trước khi phê duyệt.'
-                    : 'Chế độ học sinh: xem cấu trúc đề thi thực tế (ẩn đáp án và lời giải).'}
-                </p>
-              </div>
-              <div className="s07-code-stamp" aria-hidden="true">
-                <span>Mã đề</span>
-                <strong>{currentVersion.version_code}</strong>
-              </div>
+              <h2>Bản xem trước — Mã đề {currentVersion.version_code}</h2>
             </div>
           </div>
 

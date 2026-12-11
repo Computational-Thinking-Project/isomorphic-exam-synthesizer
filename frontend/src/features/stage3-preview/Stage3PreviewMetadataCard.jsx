@@ -7,6 +7,7 @@ import { addCustomOption } from '../settings/k12ProfileCatalog.js';
 import SharedMetadataFields from '../settings/SharedMetadataFields.jsx';
 import '../dashboard/createSessionModal.css';
 import { METADATA_FIELDS, changedFields, emptyDraft, toDraft } from '../settings/examMetadata.js';
+import { countExamTitleChars, MAX_EXAM_TITLE_LENGTH, normalizeExamTitle, validateExamTitle } from '../../utils/examTitle.js';
 
 const READ_METADATA_LABELS = Object.fromEntries(METADATA_FIELDS.map(({ key, label }) => [key, label]));
 
@@ -81,9 +82,10 @@ export default function Stage3PreviewMetadataCard({
     const changed = changedFields(draft, baseline, editedFields);
     const errors = Object.fromEntries(Object.entries(changed.errors).filter(([key]) => editedFields.includes(key)));
     const patch = Object.fromEntries(Object.entries(changed.patch).filter(([key]) => editedFields.includes(key)));
-    const trimmedTitle = draftTitle.normalize('NFC').trim();
-    const titleChanged = titleTouched && trimmedTitle !== title;
-    if (titleChanged && (!trimmedTitle || [...trimmedTitle].length > 255)) errors.title = 'Tên bộ đề phải có từ 1 đến 255 ký tự.';
+    const titleCheck = validateExamTitle(draftTitle);
+    const trimmedTitle = titleCheck.value;
+    const titleChanged = titleTouched && trimmedTitle !== normalizeExamTitle(title ?? '');
+    if (titleChanged && !titleCheck.valid) errors.title = titleCheck.error;
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -115,7 +117,7 @@ export default function Stage3PreviewMetadataCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h2 className="font-semibold text-lg text-strong">{title}</h2>
+          <h2 className="font-semibold text-lg text-strong [overflow-wrap:anywhere]">{title}</h2>
           {saveAction === 'append_existing' && <p className="text-sm text-ink">
             Thêm vào bộ đề: <strong>{bankDisplayName}</strong>
           </p>}
@@ -147,8 +149,22 @@ export default function Stage3PreviewMetadataCard({
         <div className="create-modal-body">
           <div className="create-modal-field"><label htmlFor="s07-meta-title" className="create-modal-label">Tên bộ đề</label>
             <input id="s07-meta-title" className="create-modal-input" value={draftTitle} disabled={saving}
-              onChange={event => { setDraftTitle(event.target.value); setTitleTouched(true); }} />
-            {fieldErrors.title && <p role="alert" className="create-modal-field-error">{fieldErrors.title}</p>}
+              onChange={event => {
+                setDraftTitle(event.target.value);
+                setTitleTouched(true);
+                setFieldErrors((prev) => {
+                  if (!prev.title) return prev;
+                  const next = { ...prev };
+                  delete next.title;
+                  return next;
+                });
+              }} />
+            <div className="mt-1 flex items-start justify-between gap-2">
+              {fieldErrors.title ? <p role="alert" className="create-modal-field-error">{fieldErrors.title}</p> : <span />}
+              <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(draftTitle) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
+                {countExamTitleChars(draftTitle)}/{MAX_EXAM_TITLE_LENGTH}
+              </span>
+            </div>
           </div>
           {saveError && (
             <p role="alert" className="s07-form-alert rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger">
@@ -212,10 +228,6 @@ export default function Stage3PreviewMetadataCard({
           );
         })()
       )}
-
-      <p className="s07-provisional-note text-sm text-accent-ink">
-        Mã đề đang xem là dự kiến. Mã chính thức chỉ được xác nhận sau khi duyệt và lưu.
-      </p>
     </section>
   );
 }

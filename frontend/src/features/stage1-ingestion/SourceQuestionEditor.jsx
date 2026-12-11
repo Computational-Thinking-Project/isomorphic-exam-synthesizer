@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import MathRenderer from '../../components/MathRenderer.jsx';
 import { SOURCE_OPTION_KEYS, sourceQuestionOptions } from './sourceQuestionOptions.js';
 
 const normalize = (text) => text.replace(/\r\n?/g, '\n').replace(/\uFEFF/g, '').normalize('NFC');
@@ -36,7 +35,6 @@ export default function SourceQuestionEditor({
   const [initial] = useState(() => draftFrom(question));
   const [draft, setDraft] = useState(initial);
   const [localErrors, setLocalErrors] = useState({});
-  const [preview, setPreview] = useState(null);
   const id = useId();
   const firstField = useRef(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
@@ -49,7 +47,6 @@ export default function SourceQuestionEditor({
       ? { ...current, options: { ...current.options, [key]: value } }
       : { ...current, [field]: value });
     setLocalErrors({});
-    setPreview(null);
   };
   const fieldError = (field, key) => key
     ? localErrors.options?.[key] || errors.options?.[key]
@@ -107,18 +104,9 @@ export default function SourceQuestionEditor({
         {fieldError('correct_key') && <p id={`${id}-key-error`} role="alert" className="text-xs text-red-700">{fieldError('correct_key')}</p>}
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={locked} onClick={() => setPreview({ ...draft, options: { ...draft.options } })} className={buttonClass}>Xem trước</button>
         <button type="submit" disabled={locked || Boolean(conflict)} className={buttonClass}>{saving ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
         <button type="button" disabled={saving} onClick={() => onCancel?.()} className={buttonClass}>Hủy</button>
       </div>
-      {preview && (
-        <section aria-label="Xem trước câu đang chỉnh sửa" className="min-w-0 space-y-2 overflow-x-auto rounded-[8px] border border-[#1d1813]/10 p-3">
-          <MathRenderer content={preview.raw_content} />
-          <ol className="space-y-1">
-            {SOURCE_OPTION_KEYS.map((key) => <li key={key}><span className="font-semibold">{key}. </span><MathRenderer inline content={preview.options[key]} />{preview.correct_key === key && <span className="ml-2 text-xs font-semibold text-approved-ink">Đúng</span>}</li>)}
-          </ol>
-        </section>
-      )}
     </form>
   );
 }

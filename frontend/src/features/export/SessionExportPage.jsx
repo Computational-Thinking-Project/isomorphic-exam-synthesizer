@@ -440,7 +440,7 @@ function SessionExportView({
           <section className="ws-paper-sheet p-5 sm:p-7 space-y-6">
             {/* 1. Snapshot Exam Summary (Read-only) */}
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[rgba(140,88,40,0.22)] pb-4">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-full sm:basis-0">
                 <h2 className="break-words text-xl font-bold text-[#1d1813]">{state.detail.title}</h2>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[#5b5145]">
                   {typeof state.detail.school === 'string' && state.detail.school.trim() !== '' && (

@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+import time
 from typing import Any
 
 from app.models.generation import CandidatePayload, ValidationReport, render_solution
@@ -9,13 +10,15 @@ from app.services.blueprint.adapters import normalized_text
 
 from .base import CheckResult
 from .base import ValidationReport as AggregateReport
-from .process_runner import ProcessResult, run_with_timeout
+from .process_runner import IsolatedWorkerPool, ProcessResult, run_with_timeout
 from .syntax_checker import (
     check_generated_math_delimiters,
     check_latex_delimiters,
     normalize_solution_latex,
 )
 from .worker import _validate_four_tiers
+
+_DEFAULT_RUN_WITH_TIMEOUT = run_with_timeout
 
 
 def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
@@ -62,6 +65,7 @@ class CandidateValidator:
     def __init__(self, timeout: float = 5):
         self.timeout = timeout
         self._semaphore = asyncio.Semaphore(3)
+        self._pool = IsolatedWorkerPool(max_workers=3, start_method="spawn")
         self._workers: set[asyncio.Task[ProcessResult]] = set()
         self._cancel_signals: dict[asyncio.Task[ProcessResult], threading.Event] = {}
         self._closing = False
@@ -77,21 +81,39 @@ class CandidateValidator:
     async def aclose(self, timeout_seconds: float = 10) -> bool:
         """Stop outstanding calculations before app shutdown closes its runtime."""
         self._closing = True
+        deadline = time.monotonic() + max(0.0, timeout_seconds)
         for signal in tuple(self._cancel_signals.values()):
             signal.set()
-        if not self._workers:
-            return True
-        try:
-            await asyncio.wait_for(
-                asyncio.gather(
-                    *(asyncio.shield(worker) for worker in tuple(self._workers)),
-                    return_exceptions=True,
-                ),
-                timeout=timeout_seconds,
-            )
-        except TimeoutError:
-            return False
-        return True
+        workers_done = True
+        if self._workers:
+            try:
+                await asyncio.wait_for(
+                    asyncio.gather(
+                        *(asyncio.shield(worker) for worker in tuple(self._workers)),
+                        return_exceptions=True,
+                    ),
+                    timeout=max(0.1, deadline - time.monotonic()),
+                )
+            except TimeoutError:
+                workers_done = False
+        pool_reaped = await asyncio.to_thread(
+            self._pool.close,
+            timeout_seconds=max(0.05, deadline - time.monotonic()),
+            force=True,
+        )
+        if not workers_done and self._workers:
+            try:
+                await asyncio.wait_for(
+                    asyncio.gather(
+                        *(asyncio.shield(worker) for worker in tuple(self._workers)),
+                        return_exceptions=True,
+                    ),
+                    timeout=0.2,
+                )
+            except TimeoutError:
+                pass
+            workers_done = not self._workers
+        return workers_done and pool_reaped
 
     async def validate(
         self,
@@ -125,22 +147,34 @@ class CandidateValidator:
                 if format_failures:
                     return ValidationReport(checks=[*format_failures, *solution_checks])
                 cancel_signal = threading.Event()
-                worker = asyncio.create_task(
-                    asyncio.to_thread(
-                        run_with_timeout,
-                        _validate_four_tiers,
-                        args=(
-                            candidate.question_text,
-                            candidate.options,
-                            candidate.correct_key,
-                            blueprint,
-                            cas_timeout,
-                        ),
-                        timeout=process_timeout,
-                        start_method="spawn",
-                        cancel_signal=cancel_signal,
-                    )
+                worker_args = (
+                    candidate.question_text,
+                    candidate.options,
+                    candidate.correct_key,
+                    blueprint,
+                    cas_timeout,
                 )
+                if run_with_timeout is _DEFAULT_RUN_WITH_TIMEOUT:
+                    worker = asyncio.create_task(
+                        asyncio.to_thread(
+                            self._pool.run,
+                            _validate_four_tiers,
+                            args=worker_args,
+                            timeout=process_timeout,
+                            cancel_signal=cancel_signal,
+                        )
+                    )
+                else:
+                    worker = asyncio.create_task(
+                        asyncio.to_thread(
+                            run_with_timeout,
+                            _validate_four_tiers,
+                            args=worker_args,
+                            timeout=process_timeout,
+                            start_method="spawn",
+                            cancel_signal=cancel_signal,
+                        )
+                    )
                 self._workers.add(worker)
                 self._cancel_signals[worker] = cancel_signal
                 worker.add_done_callback(self._worker_done)
@@ -174,12 +208,18 @@ class CandidateValidator:
                     and check.status not in {"unknown", "unsupported", "inconclusive", "timeout"}
                     for check in checks
                 ):
+                    reasons = "; ".join(aggregate.errors[:3]) if aggregate.errors else ""
+                    detail = (
+                        f"The four-tier validator rejected this candidate: {reasons[:500]}"
+                        if reasons
+                        else "The four-tier validator rejected this candidate."
+                    )
                     checks.append(
                         CheckResult(
                             check_name="validation_aggregate",
                             passed=False,
                             status="failed",
-                            detail="The four-tier validator rejected this candidate.",
+                            detail=detail,
                         )
                     )
                 return ValidationReport(checks=[*checks, *solution_checks])

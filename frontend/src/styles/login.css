@@ -81,3 +81,30 @@
   .login-card-stack:hover .login-card-sheet--back { transform: translate(2px, 18px) rotate(2.4deg); }
   .login-card-stack:hover .login-card-sheet--front { transform: translate(-5px, -4px) rotate(-1.9deg); }
 }
+
+/* Narrow screens: one column, story above the sign-in card. */
+@media (max-width: 899px) {
+  .entry-login-layout {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    align-content: start;
+    gap: 32px;
+    padding: 32px 20px 48px;
+  }
+  .login-story-column,
+  .login-card-column { grid-column: 1 / -1; }
+  .login-story-column { display: block; padding-top: 0; }
+  .login-paper-anchor { display: none; }
+  .login-card-column { justify-content: center; }
+  .login-card-stack { max-width: 520px; }
+  .exam-entry .entry-story--login .entry-headline { font-size: clamp(30px, 7vw, 42px); }
+  .exam-entry .entry-story--login em { font-size: clamp(32px, 7.4vw, 46px); }
+}
+
+@media (max-width: 479px) {
+  .entry-login-layout { padding: 24px 14px 40px; }
+  .login-card { padding: 24px 20px; }
+  .login-card-sheet--back { transform: translate(1px, 10px) rotate(1.4deg); }
+  .login-card-sheet--front { transform: translate(-3px, -2px) rotate(-1.1deg); }
+  .login-google { padding: 12px 16px; }
+}

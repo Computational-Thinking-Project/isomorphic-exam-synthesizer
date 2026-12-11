@@ -64,19 +64,17 @@ test('editor prefills only five textareas and four key radios; save excludes sol
   await app.unmount();
 });
 
-test('preview is explicit and scoped; cancel only calls parent and pristine warning is conditional', async () => {
+test('preview button is removed; cancel only calls parent and pristine warning is conditional', async () => {
   let canceled = 0;
   const saves = [];
   const app = mount({ question: question({ solution_md: ' ' }), onCancel: () => canceled++, onSave: (value) => saves.push(value) });
   await app.render();
   assert(!app.container.textContent.includes('không được tự động cập nhật'));
+  assert.equal(button(app.container, 'Xem trước'), undefined);
   assert.equal(app.container.querySelectorAll('.math-renderer').length, 0);
-  await act(async () => button(app.container, 'Xem trước').click());
-  assert.equal(app.container.querySelectorAll('.math-renderer').length, 5);
-  assert(app.container.querySelector('.katex'));
+  assert(button(app.container, 'Lưu thay đổi'));
+  assert(button(app.container, 'Hủy'));
   await act(async () => input(app.container, 'raw_content', 'Unfinished $\\frac{'));
-  assert.equal(app.container.querySelectorAll('.math-renderer').length, 0);
-  await act(async () => button(app.container, 'Xem trước').click());
   assert(app.container.querySelector('form'));
   await act(async () => button(app.container, 'Hủy').click());
   assert.equal(canceled, 1);

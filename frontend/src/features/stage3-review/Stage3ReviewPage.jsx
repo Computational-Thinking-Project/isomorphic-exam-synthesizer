@@ -1095,6 +1095,8 @@ export default function Stage3ReviewPage({
 
   const lazySnapshotId = generationFocus?.snapshot_id;
   const viewedSourcePosition = sourceNumbers.indexOf(currentQuestionNo) + 1;
+  const viewedTargetRef = useRef({ version: activeVersionTab, questionNo: currentQuestionNo });
+  viewedTargetRef.current = { version: activeVersionTab, questionNo: currentQuestionNo };
   useEffect(() => {
     if (!lazySnapshotId || session?.status !== 'generating') return;
     let active = true;
@@ -1104,6 +1106,7 @@ export default function Stage3ReviewPage({
         if (active) timer = setTimeout(refresh, 2000);
         return;
       }
+      let nextDelay = 2000;
       {
         const data = await loadData({ background: true, recover: false, quiet: true });
         const focus = data?.generation_focus;
@@ -1121,8 +1124,14 @@ export default function Stage3ReviewPage({
             await changeFocus(focus, focus.source_position);
           }
         }
+        const { version: targetVersion, questionNo: targetQuestionNo } = viewedTargetRef.current;
+        const viewedSlot = data?.exam_versions?.[targetVersion - 1]?.slots
+          ?.find(slot => slot.question_no === targetQuestionNo);
+        if (viewedSlot && !viewedSlot.candidate && viewedSlot.generation_state !== 'failed') {
+          nextDelay = 1000;
+        }
       }
-      if (active) timer = setTimeout(refresh, 2000);
+      if (active) timer = setTimeout(refresh, nextDelay);
     };
     timer = setTimeout(refresh, 0);
     return () => { active = false; clearTimeout(timer); };
@@ -1420,11 +1429,6 @@ export default function Stage3ReviewPage({
         <button type="button" className="text-highlight underline" onClick={() => void runBoundedReconciliation({ manual: true })}>Đọc lại trạng thái</button>
       </div>}
 
-      {!isReviewReadOnly && <div className="flex justify-end">
-        <button type="button" data-review-next-unreviewed className="stage3-secondary-button"
-          onClick={goToNextUnreviewed}>Đến câu chưa duyệt tiếp theo</button>
-      </div>}
-
       {/* Cảnh báo phiên đã khóa nội dung (approved / exported) */}
       {isFinalLocked && (
         <div
@@ -1618,12 +1622,7 @@ export default function Stage3ReviewPage({
                   </span>
 
                   {/* Badge trạng thái duyệt */}
-                  {isApproved ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#2f6b4f]/30 bg-[#eaf5ed] px-2.5 py-0.5 text-[11px] font-medium text-[#255c3b]">
-                      <CheckCircle className="h-3 w-3" />
-                      Đã duyệt
-                    </span>
-                  ) : isCardBusy ? (
+                  {isApproved ? null : isCardBusy ? (
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 text-[11px] font-medium text-[#304c9d]">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       {busyAction === 'reject' || variant.status === 'regenerating' ? 'Đang tạo lại' : busyAction === 'revert' ? 'Đang khôi phục' : 'Đang duyệt'}

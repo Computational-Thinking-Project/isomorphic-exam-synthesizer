@@ -22,7 +22,7 @@ from app.services.generation.service import GenerationService
 from app.services.observability.ai_instrumentation import make_gemini_attempt_observer
 from app.services.observability.runtime_registry import RuntimeRegistry
 from app.services.validator.base import CheckResult
-from app.services.validator.pipeline import CandidateValidator, validate_solution
+from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError, validate_solution
 from app.services.validator.process_runner import ProcessResult, run_with_timeout
 
 
@@ -1227,3 +1227,125 @@ async def test_f166_01_ambiguous_math_escape_uses_bounded_schema_retry(pipeline,
     assert 'AI_AMBIGUOUS_MATH_ESCAPE' in p.calls[1]['contents']
     assert p.calls[1]['config'].response_json_schema == CandidatePayload.model_json_schema()
     assert result.candidate.question_text == p.candidates[0]['question_text']
+
+
+@pytest.mark.asyncio
+async def test_four_version_batch_validates_initial_candidates_concurrently_and_saves_in_order(pipeline):
+    p = pipeline
+    p.responses[:] = [four_version_payload(p)]
+    active = 0
+    max_active = 0
+    all_started = asyncio.Event()
+
+    async def slow_validate(candidate, **kwargs):
+        nonlocal active, max_active
+        active += 1
+        max_active = max(max_active, active)
+        if active >= 4:
+            all_started.set()
+        try:
+            await asyncio.wait_for(all_started.wait(), timeout=1.0)
+        finally:
+            active -= 1
+        return ValidationReport(checks=[
+            *validate_solution(candidate),
+            CheckResult(check_name="answer_verified", passed=False, status="unsupported", detail="arbitrary math"),
+        ])
+
+    p.validator.validate = AsyncMock(side_effect=slow_validate)
+    saved = []
+
+    async def on_result(result):
+        saved.append(result.version_index)
+
+    batch = await p.service.generate_exam_drafts(
+        [p.source], {p.source.id: p.blueprint},
+        confirmed_source_hash=p.confirmed, n_versions=4, context=p.context, on_result=on_result,
+    )
+    assert batch.status == "generated"
+    assert max_active == 4
+    assert saved == [1, 2, 3, 4]
+    assert p.validator.validate.await_count == 4
+
+
+@pytest.mark.asyncio
+async def test_gateway_thinking_budget_propagates_to_generate_content_config(pipeline):
+    p = pipeline
+    p.gateway.thinking_budget = 0
+    result = await generate(p)
+    assert result.candidate is not None
+    config = p.calls[0]["config"]
+    assert config.thinking_config is not None
+    assert config.thinking_config.thinking_budget == 0
+
+
+@pytest.mark.asyncio
+async def test_validation_aggregate_includes_underlying_error_detail(pipeline, monkeypatch):
+    from app.services.validator.base import ValidationReport as AggregateReport
+
+    def fake_worker(target, *, args=(), **kwargs):
+        return ProcessResult(
+            success=True,
+            data=AggregateReport(
+                passed=False,
+                status="failed",
+                confidence="rule_only",
+                checks=[CheckResult(check_name="no_duplicates", passed=False, status="inconclusive", detail="x +")],
+                errors=["Option 1 ('x +') could not be verified for uniqueness (inconclusive expression)."],
+            ),
+        )
+
+    monkeypatch.setattr("app.services.validator.pipeline.run_with_timeout", fake_worker)
+    validator = CandidateValidator()
+    candidate = CandidatePayload.model_validate(pipeline.candidates[0])
+    report = await validator.validate(candidate, deadline=time.monotonic() + 10)
+    agg = next(check for check in report.checks if check.check_name == "validation_aggregate")
+    assert agg.status == "failed"
+    assert "Option 1 ('x +')" in (agg.detail or "")
+    assert await validator.aclose()
+
+
+@pytest.mark.asyncio
+async def test_f173_04_prefix_valid_candidates_persist_before_slow_tail_timeout(pipeline):
+    p = pipeline
+    p.responses[:] = [four_version_payload(p)]
+    tail_started = asyncio.Event()
+    saved_before_tail: list[int] = []
+    tail_finished = False
+
+    async def validate_with_slow_v4(candidate, **kwargs):
+        nonlocal tail_finished
+        if "Biến thể mới 4" in candidate.question_text:
+            tail_started.set()
+            await asyncio.sleep(0.25)
+            tail_finished = True
+            raise ValidationTimeoutError("v4 timed out")
+        return ValidationReport(checks=[
+            *validate_solution(candidate),
+            CheckResult(check_name="answer_verified", passed=False, status="unsupported", detail="arbitrary math"),
+        ])
+
+    p.validator.validate = AsyncMock(side_effect=validate_with_slow_v4)
+    saved: list[int] = []
+
+    async def on_result(result):
+        saved.append(result.version_index)
+        if not tail_finished and result.candidate is not None:
+            saved_before_tail.append(result.version_index)
+
+    batch = await p.service.generate_exam_drafts(
+        [p.source], {p.source.id: p.blueprint},
+        confirmed_source_hash=p.confirmed, n_versions=4, context=p.context, on_result=on_result,
+    )
+    assert saved == [1, 2, 3, 4]
+    assert saved_before_tail == [1, 2, 3]
+    assert batch.status == "partial_generated"
+    assert len(p.calls) == 1
+    assert batch.results[3].error_code == "VALIDATION_TIMEOUT"
+
+
+@pytest.mark.asyncio
+async def test_f173_03_aclose_returns_false_when_pool_cannot_reap_workers(pipeline, monkeypatch):
+    validator = CandidateValidator()
+    monkeypatch.setattr(validator._pool, "close", lambda **kwargs: False)
+    assert await validator.aclose(timeout_seconds=0.2) is False

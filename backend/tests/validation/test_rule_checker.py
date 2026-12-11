@@ -1259,3 +1259,51 @@ assert not any(name == 'sympy' or name.startswith('sympy.') for name in sys.modu
         capture_output=True, text=True, timeout=30,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_transcendental_and_compound_radicals_do_not_false_fail_invariants():
+    valid_cases = [
+        (r"Tính diện tích:", [r"$\frac{1}{\pi}$", r"$\frac{2}{\pi}$", r"$\frac{3}{\pi}$", r"$\frac{4}{\pi}$"]),
+        (r"Tính bán kính:", [r"$\sqrt{\pi}$", r"$2\sqrt{\pi}$", r"$3\sqrt{\pi}$", r"$4\sqrt{\pi}$"]),
+        (r"Tính độ dài:", [r"$\sqrt{1 + \sqrt{2}}$", r"$\sqrt{2 + \sqrt{2}}$", r"$\sqrt{3 + \sqrt{2}}$", r"$\sqrt{4 + \sqrt{2}}$"]),
+        (r"Tính giá trị:", [r"$\ln(\pi)$", r"$\ln(2\pi)$", r"$\ln(\sin 1)$", r"$\log_2(\pi)$"]),
+        (r"Tính tỉ số:", [r"$\frac{1}{\ln 2}$", r"$\frac{1}{\sqrt[3]{2}}$", r"$\frac{1}{\sin 30^\circ}$", r"$1$"]),
+    ]
+    for stem, opts in valid_cases:
+        res = check_mathematical_invariants(stem, opts)
+        assert res.passed is True, f"False positive on {opts}: {res.errors}"
+
+
+def test_evaluate_rule_fallback_reuses_precomputed_checks(monkeypatch):
+    dist = check_distractor_reasonableness(["1", "2", "3", "4"], "A")
+    bounds = check_parameter_bounds("Câu hỏi", ["1", "2", "3", "4"])
+    inv = check_mathematical_invariants("Câu hỏi", ["1", "2", "3", "4"])
+
+    def should_not_be_called(*args, **kwargs):
+        raise AssertionError("Precomputed Stage 4 checks must not be recomputed")
+
+    monkeypatch.setattr("app.services.validator.rule_checker.check_distractor_reasonableness", should_not_be_called)
+    monkeypatch.setattr("app.services.validator.rule_checker.check_parameter_bounds", should_not_be_called)
+    monkeypatch.setattr("app.services.validator.rule_checker.check_mathematical_invariants", should_not_be_called)
+    res = evaluate_rule_fallback(
+        "Câu hỏi",
+        ["1", "2", "3", "4"],
+        "A",
+        precomputed_checks=(dist, bounds, inv),
+    )
+    assert res.passed is True
+
+
+def test_f173_02_transcendental_domain_violations_are_caught():
+    invalid_cases = [
+        r"Tính \frac{1}{\pi - \pi}",
+        r"Tính \sqrt{-\pi}",
+        r"Tính \ln(-\pi)",
+        r"Tính \frac{1}{\ln 1}",
+        r"Tính \ln(\sin 4)",
+        r"Tính \log_{\ln e}(5)",
+    ]
+    for expr in invalid_cases:
+        res = check_mathematical_invariants(expr)
+        assert res.passed is False, f"Expected domain violation for {expr}"
+        assert res.errors
