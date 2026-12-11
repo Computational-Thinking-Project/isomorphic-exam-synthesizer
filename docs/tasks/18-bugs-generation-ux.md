@@ -50,3 +50,9 @@ After each group run related tests and diff check, fix regressions and commit. F
 - Shuffle-only uses an effective true value both in confirmation and submitted ordering_preferences; its complete ordering section is hidden. AI-mode checkbox preference survives mode switching. Preserved shuffle_options behavior and existing no-AI backend path.
 - Removed lower dashboard button, right-aligned submit, removed only the redundant final confirmation row; adjusted mode hint to match automatic shuffle.
 - Related frontend config suite: 19 passed; backend generation-mode suite: 66 passed. Changed-file lint and diff check passed.
+
+## Group 4 evidence
+
+- Removed redundant source metadata row, selected-file prefix/size and routine Blueprint label/Continue action. Auto-proceed uses canonical backend readiness, idle state and session/revision guard; retry/error paths preserved.
+- Parent inspected worker test changes and independently ran Stage1SourcePanel: 61 passed; unchanged sourceIngestion controller: 86 passed. Stale account/session/PATCH and retry/readiness guards covered. Production lint and diff check passed.
+
