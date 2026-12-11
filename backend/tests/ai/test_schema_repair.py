@@ -12,6 +12,7 @@ from app.services.ai.schema_repair import (
 
 @pytest.mark.parametrize("command", [
     "times", "frac", "sqrt", "alpha", "sum", "theta", "right", "beta", "underbrace",
+    "tanh", "rangle", "rceil", "nexists", "not",
 ])
 def test_latex_commands_survive_single_and_double_json_escaping(command):
     from pydantic import BaseModel
@@ -48,7 +49,8 @@ def test_prose_control_escapes_are_not_reinterpreted_as_math(prose):
     assert json.loads(extract_json_str(encoded)) == data
 
 
-def test_raw_solution_latex_field_is_math_before_delimiters_are_added():
+@pytest.mark.parametrize("command", ["times", "tanh", "rangle", "rceil", "nexists", "not"])
+def test_raw_solution_latex_field_is_math_before_delimiters_are_added(command):
     from pathlib import Path
 
     from app.models.generation import CandidatePayload, render_solution
@@ -56,12 +58,13 @@ def test_raw_solution_latex_field_is_math_before_delimiters_are_added():
     from app.services.validator.pipeline import validate_solution
 
     data = json.loads((Path(__file__).parents[1] / "fixtures/ai_pipeline.json").read_text(encoding="utf-8"))["candidates"][0]
-    data["solution"]["steps"][0]["latex"] = r"4 \times 2"
+    expected = "4 \\" + command + " 2"
+    data["solution"]["steps"][0]["latex"] = expected
     correct = json.dumps(data)
-    raw = correct.replace(r"4 \\times 2", r"4 \times 2")
+    raw = correct.replace("4 \\\\" + command + " 2", expected)
     parsed = parse_model_output(raw, CandidatePayload)
-    assert parsed.solution.steps[0].latex == r"4 \times 2"
-    assert r"$$4 \times 2$$" in render_solution(parsed.solution)
+    assert parsed.solution.steps[0].latex == expected
+    assert "$$" + expected + "$$" in render_solution(parsed.solution)
     assert all(check.passed for check in validate_solution(parsed))
     assert parse_model_output(correct, CandidatePayload) == parsed
 
@@ -195,8 +198,9 @@ def test_repair_rejects_strict_json_violations(raw):
     with pytest.raises(SchemaRepairFailedError):
         repair_json_output(raw, 'invalid', Text, max_attempts=0)
 
-@pytest.mark.parametrize('command', ['times', 'frac', 'theta', 'neq', 'geq', 'cdot', 'nu', 'tau', 'ne', 'neg', 'to', 'tilde', 'triangle'])
-def test_shared_boundary_repairs_math_idempotently(command):
+@pytest.mark.parametrize('command', ['times', 'frac', 'theta', 'neq', 'geq', 'cdot', 'nu', 'tau', 'ne', 'neg', 'to', 'tilde', 'triangle', 'tanh', 'rangle', 'rceil', 'nexists', 'not'])
+@pytest.mark.parametrize("delimiter", ["$", "$$"])
+def test_shared_boundary_repairs_math_idempotently(command, delimiter):
     from pydantic import BaseModel
 
     from app.services.ai.schema_repair import sanitize_latex_backslashes
@@ -205,12 +209,18 @@ def test_shared_boundary_repairs_math_idempotently(command):
     class Text(BaseModel):
         text: str
 
-    expected = ('$' if command == 'nu' else '$x ') + '\\' + command + ' 2$'
+    expected = (delimiter if command == 'nu' else delimiter + 'x ') + '\\' + command + ' 2' + delimiter
     raw = '{"text":"' + expected + '"}'
     cleaned = sanitize_latex_backslashes(raw)
     assert sanitize_latex_backslashes(cleaned) == cleaned
     assert parse_model_output(raw, Text).text == expected
     assert repair_json_output(raw, 'escape', Text).text == expected
+
+    class RepairClient:
+        def repair_response(self, text):
+            return raw
+
+    assert repair_json_output('broken', 'invalid', Text, ai_client=RepairClient()).text == expected
 
 
 @pytest.mark.parametrize('text', [
@@ -304,7 +314,7 @@ def test_unicode_prose_does_not_prevent_explicit_math_repair():
     repaired = json.loads(sanitize_latex_backslashes(raw))
     assert repaired['text'] == 'Tiếng Việt $2 \\times 3$'
 
-@pytest.mark.parametrize('command', ['nu', 'tau', 'ne', 'neg', 'to', 'tilde', 'triangle'])
+@pytest.mark.parametrize('command', ['nu', 'tau', 'ne', 'neg', 'to', 'tilde', 'triangle', 'tanh', 'rangle', 'rceil', 'nexists', 'not'])
 def test_collision_commands_remain_controls_in_prose(command):
     from app.services.ai.schema_repair import sanitize_latex_backslashes
 
@@ -317,3 +327,14 @@ def test_ambiguous_newline_after_operand_is_preserved(text):
 
     raw = json.dumps({'text': text})
     assert sanitize_latex_backslashes(raw) == raw
+
+@pytest.mark.parametrize('command', ['tanh', 'rangle', 'rceil', 'nexists', 'not'])
+@pytest.mark.parametrize('code_marker', ['`', '```'])
+def test_remaining_collision_commands_in_code_are_preserved(command, code_marker):
+    from app.services.ai.schema_repair import sanitize_latex_backslashes
+
+    text = code_marker + '$\\' + command + '$' + code_marker
+    raw = '{"text":"' + text + '"}'
+    assert sanitize_latex_backslashes(raw) == raw
+    escaped = json.dumps({'text': text})
+    assert sanitize_latex_backslashes(escaped) == escaped

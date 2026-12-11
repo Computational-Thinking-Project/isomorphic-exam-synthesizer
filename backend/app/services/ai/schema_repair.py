@@ -22,7 +22,7 @@ class SchemaRepairFailedError(Exception):
 # remain byte-for-byte intact. This is deliberately not a Markdown parser.
 _JSON_STRING = re.compile(r'"(?:\\.|[^"\\])*"', re.DOTALL)
 _COMMAND = re.compile(
-    r"(?:times|frac|tfrac|text|theta|tau|tan|to|tilde|triangle|rightarrow|right|rho|beta|begin|binom|boxed|bar|big|bigg|nabla|neq|ne|neg|notin|nu|nthroot|forall|underbrace)\b"
+    r"(?:times|frac|tfrac|text|theta|tau|tan|tanh|to|tilde|triangle|rightarrow|right|rangle|rceil|rho|beta|begin|binom|boxed|bar|big|bigg|nabla|neq|ne|neg|notin|nexists|not|nu|nthroot|forall|underbrace)\b"
 )
 
 
