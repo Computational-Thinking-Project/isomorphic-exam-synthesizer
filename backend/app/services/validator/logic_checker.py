@@ -173,6 +173,9 @@ def _try_parse_to_sympy(expr_str: str) -> Optional[Any]:
         py_str = re.sub(r"\\(?:d)?frac\{([^{}]+)\}\{([^{}]+)\}", r"((\1)/(\2))", py_str)
         # \sqrt{a} -> sqrt(a)
         py_str = re.sub(r"\\sqrt\{([^{}]+)\}", r"sqrt(\1)", py_str)
+        # Implicit multiplication between digit and variable or opening parenthesis
+        py_str = re.sub(r"(\d)\s*([a-zA-Z])", r"\1*\2", py_str)
+        py_str = re.sub(r"(\d)\s*\(", r"\1*(", py_str)
         py_str = py_str.replace("^", "**")
 
         # If any backslash remains, it is unparsed LaTeX, do not pass to Python parser
@@ -192,6 +195,57 @@ def _try_parse_to_sympy(expr_str: str) -> Optional[Any]:
         pass
 
     return None
+
+
+_STRUCTURED_NON_CAS_MATH = re.compile(
+    r"(?:"
+    r";|"
+    r"\\(?:infty|cup|cap|setminus|mathbb|vec|overrightarrow|widehat|overline|"
+    r"circ|degree|angle|perp|parallel|triangle|text|mathrm|mathbf|le|leq|ge|geq|"
+    r"ne|neq|in|notin|subset|subseteq|emptyset|varnothing|pm|mp|approx|equiv|sim|"
+    r"cong|Rightarrow|Leftrightarrow|to|rightarrow|log|ln|lg|sin|cos|tan|cot|"
+    r"arcsin|arccos|arctan|pi|alpha|beta|gamma|delta|theta|lambda|omega|phi|"
+    r"varphi|int|sum|prod|lim|binom|sqrt|d?t?frac|cdot|times|div|ldots|cdots)(?![a-zA-Z])|"
+    r"[a-zA-Z]'|"
+    r"[<>≤≥≠∈∉∪∩∞°]"
+    r")"
+)
+_UNSAFE_CODE_TOKEN = re.compile(r"(?:__|\b(?:import|eval|exec|open|getattr|setattr|delattr)\b)")
+
+
+def _has_malformed_math_syntax(raw: str, norm: str) -> bool:
+    """Detect malformed or unsafe math expressions that must remain inconclusive."""
+    if not norm:
+        return True
+    if _UNSAFE_CODE_TOKEN.search(raw):
+        return True
+    # Trailing/dangling operator or bare backslash (e.g., "x +", "2 -", "3 *")
+    if re.search(r"[+\-*/^=,\\]\s*$", norm):
+        return True
+    # Check curly brace balance (ignoring escaped braces \{ and \})
+    sanitized = re.sub(r"\\[{}]", "", norm)
+    depth = 0
+    for ch in sanitized:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                return True
+    if depth != 0:
+        return True
+    # Check unescaped '$' parity on raw string
+    no_escaped = re.sub(r"\\\$", "", raw)
+    no_display = re.sub(r"\$\$", "", no_escaped)
+    if no_display.count("$") % 2 != 0:
+        return True
+    return False
+
+
+def _compact_structural_math(norm: str) -> str:
+    """Normalize whitespace around structural math punctuation for comparison."""
+    s = re.sub(r"\s*([;,=+\-*/^(){}\[\]])\s*", r"\1", norm)
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def _compare_equations(norm_a: str, norm_b: str) -> Optional[bool]:
@@ -272,7 +326,15 @@ def _compare_equations(norm_a: str, norm_b: str) -> Optional[bool]:
             pass
 
     # If cannot prove equivalent or distinct, return None (inconclusive)
-    # Crucial: DO NOT return False just because LHS strings differ
+    # Crucial: DO NOT return False just because LHS strings differ when both
+    # sides are SymPy-parseable (e.g., "x = 1" vs "y = 1").
+    if (
+        (sym_lhs_a is None or sym_rhs_a is None or sym_lhs_b is None or sym_rhs_b is None)
+        and not _has_malformed_math_syntax(norm_a, norm_a)
+        and not _has_malformed_math_syntax(norm_b, norm_b)
+        and (_STRUCTURED_NON_CAS_MATH.search(norm_a) or _STRUCTURED_NON_CAS_MATH.search(norm_b))
+    ):
+        return _compact_structural_math(norm_a) == _compact_structural_math(norm_b)
     return None
 
 
@@ -303,7 +365,12 @@ def aggregate_statuses(results: Sequence[CheckResult]) -> Tuple[bool, str, str]:
     return True, "verified", "sympy_verified" if all_sympy else "rule_only"
 
 
-def are_expressions_equivalent(expr_a: str, expr_b: str) -> Optional[bool]:
+def are_expressions_equivalent(
+    expr_a: str,
+    expr_b: str,
+    *,
+    _sympy_cache: Optional[dict[str, Optional[Any]]] = None,
+) -> Optional[bool]:
     """
     Check if two option expressions are mathematically or textually equivalent.
     Returns:
@@ -335,7 +402,7 @@ def are_expressions_equivalent(expr_a: str, expr_b: str) -> Optional[bool]:
         rhs_clean = rhs.strip()
         # Only unpack if LHS is a single standalone variable name (e.g. x = 2 matching 2)
         if re.fullmatch(r"^[a-zA-Z]$", lhs_clean):
-            return are_expressions_equivalent(rhs_clean, other_side)
+            return are_expressions_equivalent(rhs_clean, other_side, _sympy_cache=_sympy_cache)
         else:
             # Complex equation like x+1=2 cannot match a scalar like 2
             return False
@@ -352,8 +419,16 @@ def are_expressions_equivalent(expr_a: str, expr_b: str) -> Optional[bool]:
         pass
 
     # 5. SymPy symbolic equivalence (e.g., 1/2 vs 0.5, 2x+2 vs 2(x+1))
-    sym_a = _try_parse_to_sympy(expr_a)
-    sym_b = _try_parse_to_sympy(expr_b)
+    if _sympy_cache is not None:
+        if expr_a not in _sympy_cache:
+            _sympy_cache[expr_a] = _try_parse_to_sympy(expr_a)
+        if expr_b not in _sympy_cache:
+            _sympy_cache[expr_b] = _try_parse_to_sympy(expr_b)
+        sym_a = _sympy_cache[expr_a]
+        sym_b = _sympy_cache[expr_b]
+    else:
+        sym_a = _try_parse_to_sympy(expr_a)
+        sym_b = _try_parse_to_sympy(expr_b)
 
     if sym_a is not None and sym_b is not None:
         try:
@@ -372,7 +447,16 @@ def are_expressions_equivalent(expr_a: str, expr_b: str) -> Optional[bool]:
     if not has_math_a and not has_math_b:
         return False
 
-    # Inconclusive when mathematical expression could not be parsed
+    # 7. Well-formed structured non-CAS math (intervals, coordinates, sets, logs, trig,
+    #    degrees, derivatives, etc.): compare structurally rather than failing as inconclusive.
+    if (
+        not _has_malformed_math_syntax(expr_a, norm_a)
+        and not _has_malformed_math_syntax(expr_b, norm_b)
+        and (_STRUCTURED_NON_CAS_MATH.search(norm_a) or _STRUCTURED_NON_CAS_MATH.search(norm_b))
+    ):
+        return _compact_structural_math(norm_a) == _compact_structural_math(norm_b)
+
+    # Inconclusive when mathematical expression is malformed or genuinely ambiguous
     return None
 
 
@@ -514,13 +598,14 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
     errors: List[str] = []
     duplicates_found: List[Tuple[int, int]] = []
     inconclusive_found: List[Tuple[int, int]] = []
+    sympy_cache: dict[str, Optional[Any]] = {}
 
     for i in range(len(options)):
         for j in range(i + 1, len(options)):
             opt_i = str(options[i])
             opt_j = str(options[j])
 
-            eq = are_expressions_equivalent(opt_i, opt_j)
+            eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache)
             if eq is True:
                 duplicates_found.append((i, j))
                 errors.append(

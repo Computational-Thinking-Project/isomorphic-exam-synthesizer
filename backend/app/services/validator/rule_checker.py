@@ -722,6 +722,57 @@ class SafeNumericEvaluator(ast.NodeVisitor):
         raise ValueError(f"Disallowed AST node: {type(node).__name__}")
 
 
+_TRANSCENDENTAL_OR_SYMBOLIC = re.compile(
+    r"(?:\\(?:pi|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|log|ln|lg|exp|"
+    r"theta|alpha|beta|gamma|varphi|phi|infty|circ|degree)(?![a-zA-Z])|"
+    r"(?<![a-zA-Z])(?:pi|sin|cos|tan|cot|log|ln|exp|theta|alpha|beta)(?![a-zA-Z]))",
+    re.IGNORECASE,
+)
+
+_UNSUPPORTED_RADICAL_VALUE_ERRORS = (
+    "Square root of compound radical not supported",
+    "General division of multi-term radical not supported",
+    "Irrational root cannot be represented",
+    "Irrational exponent unsupported",
+    "Modulo unsupported for irrational radicals",
+)
+
+
+def _eval_invariant_radical(expr_str: str) -> Tuple[Optional[RadicalFraction], bool]:
+    """Evaluate an invariant sub-expression, distinguishing domain errors from
+    valid symbolic/transcendental/compound-radical expressions outside RadicalFraction.
+
+    Returns (value, should_report_uncomputable).
+    """
+    if not expr_str or not expr_str.strip():
+        return None, False
+
+    if _contains_algebraic_variables(expr_str) or _TRANSCENDENTAL_OR_SYMBOLIC.search(expr_str):
+        return None, False
+
+    cleaned = _latex_to_python_numeric(expr_str)
+    try:
+        tree = ast.parse(cleaned, mode="eval")
+        evaluator = SafeNumericEvaluator(source=cleaned)
+        res = evaluator.visit(tree)
+        if isinstance(res, RadicalFraction):
+            return res, False
+        if isinstance(res, Fraction):
+            return RadicalFraction.from_rational(res), False
+        return None, False
+    except ZeroDivisionError:
+        return None, True
+    except ValueError as exc:
+        msg = str(exc)
+        if any(marker in msg for marker in _UNSUPPORTED_RADICAL_VALUE_ERRORS):
+            return None, False
+        return None, True
+    except (SyntaxError, OverflowError, InvalidOperation):
+        return None, True
+    except Exception:
+        return None, True
+
+
 def safe_eval_radical_expr(expr_str: str) -> Optional[RadicalFraction]:
     """
     Safely evaluate an expression with exact radical and rational arithmetic.
@@ -1046,13 +1097,13 @@ def check_mathematical_invariants(
                     f"Zero denominator detected in fraction: '\\frac{{{num_str}}}{{{denom_str}}}'"
                 )
                 continue
-            rad_denom = safe_eval_radical_expr(denom_str)
+            rad_denom, uncomputable = _eval_invariant_radical(denom_str)
             if rad_denom is not None:
                 if rad_denom.is_zero():
                     errors.append(
                         f"Zero denominator detected: denominator '{denom_str}' evaluates to 0 in '\\frac{{{num_str}}}{{{denom_str}}}'"
                     )
-            elif not _contains_algebraic_variables(denom_str):
+            elif uncomputable:
                 errors.append(
                     f"Zero or uncomputable denominator detected: '{denom_str}' cannot be evaluated in '\\frac{{{num_str}}}{{{denom_str}}}'"
                 )
@@ -1060,13 +1111,13 @@ def check_mathematical_invariants(
         # Check plain fractions: A / B
         for match in PLAIN_FRACTION_REGEX.finditer(text_segment):
             num_str, denom_str = match.group(1).strip(), match.group(2).strip()
-            rad_denom = safe_eval_radical_expr(denom_str)
+            rad_denom, uncomputable = _eval_invariant_radical(denom_str)
             if rad_denom is not None:
                 if rad_denom.is_zero():
                     errors.append(
                         f"Zero denominator detected in numerical fraction: '{num_str}/{denom_str}'"
                     )
-            elif not _contains_algebraic_variables(denom_str):
+            elif uncomputable:
                 errors.append(
                     f"Zero or uncomputable denominator detected in numerical fraction: '{num_str}/{denom_str}'"
                 )
@@ -1077,7 +1128,7 @@ def check_mathematical_invariants(
             deg = degree if degree is not None else 2
             # Even root requires radicand >= 0 in real domain
             if deg % 2 == 0:
-                rad_val = safe_eval_radical_expr(radicand_str)
+                rad_val, uncomputable = _eval_invariant_radical(radicand_str)
                 if rad_val is not None:
                     s = rad_val.sign()
                     if s == -1:
@@ -1089,7 +1140,7 @@ def check_mathematical_invariants(
                         errors.append(
                             f"Uncomputable radicand sign in even root (index {deg}): '{radicand_str}' cannot be conclusively determined."
                         )
-                elif not _contains_algebraic_variables(radicand_str):
+                elif uncomputable:
                     errors.append(
                         f"Uncomputable radicand in even root (index {deg}): '{radicand_str}' cannot be evaluated."
                     )
@@ -1099,7 +1150,7 @@ def check_mathematical_invariants(
         # \log_b(A)
         for base_str, arg_str in _extract_latex_logs(text_segment):
             if arg_str:
-                arg_val = safe_eval_radical_expr(arg_str.strip())
+                arg_val, uncomputable = _eval_invariant_radical(arg_str.strip())
                 if arg_val is not None:
                     s = arg_val.sign()
                     if s == -1 or s == 0:
@@ -1110,12 +1161,12 @@ def check_mathematical_invariants(
                         errors.append(
                             f"Uncomputable logarithm argument sign: '{arg_str}' cannot be conclusively determined."
                         )
-                elif not _contains_algebraic_variables(arg_str):
+                elif uncomputable:
                     errors.append(
                         f"Uncomputable logarithm argument: '{arg_str}' cannot be evaluated."
                     )
             if base_str:
-                base_val = safe_eval_radical_expr(base_str.strip())
+                base_val, uncomputable = _eval_invariant_radical(base_str.strip())
                 if base_val is not None:
                     s = base_val.sign()
                     if s == -1 or s == 0:
@@ -1130,13 +1181,13 @@ def check_mathematical_invariants(
                         errors.append(
                             f"Uncomputable logarithm base sign: '{base_str}' cannot be conclusively determined."
                         )
-                elif not _contains_algebraic_variables(base_str):
+                elif uncomputable:
                     errors.append(f"Uncomputable logarithm base: '{base_str}' cannot be evaluated.")
 
         # \ln(A)
         for arg_str in _extract_latex_lns(text_segment):
             if arg_str:
-                arg_val = safe_eval_radical_expr(arg_str.strip())
+                arg_val, uncomputable = _eval_invariant_radical(arg_str.strip())
                 if arg_val is not None:
                     s = arg_val.sign()
                     if s == -1 or s == 0:
@@ -1147,7 +1198,7 @@ def check_mathematical_invariants(
                         errors.append(
                             f"Uncomputable logarithm argument sign: '{arg_str}' cannot be conclusively determined."
                         )
-                elif not _contains_algebraic_variables(arg_str):
+                elif uncomputable:
                     errors.append(
                         f"Uncomputable logarithm argument: '{arg_str}' cannot be evaluated."
                     )
@@ -1372,6 +1423,8 @@ def evaluate_rule_fallback(
     blueprint: Optional[Dict[str, Any]] = None,
     parameters: Optional[Dict[str, Any]] = None,
     sympy_result: Optional[Any] = None,
+    *,
+    precomputed_checks: Optional[Tuple[CheckResult, CheckResult, CheckResult]] = None,
 ) -> CheckResult:
     """
     Orchestrate rule-based mathematical validation and fallback routing.
@@ -1383,16 +1436,18 @@ def evaluate_rule_fallback(
     """
     all_errors: List[str] = []
 
-    # 1. Run common sanity checks
-    dist_res = check_distractor_reasonableness(options, correct_answer)
+    # 1. Run common sanity checks (or reuse already computed Stage 4 results)
+    if precomputed_checks is not None:
+        dist_res, bounds_res, inv_res = precomputed_checks
+    else:
+        dist_res = check_distractor_reasonableness(options, correct_answer)
+        bounds_res = check_parameter_bounds(question_text, options, blueprint, parameters)
+        inv_res = check_mathematical_invariants(question_text, options, blueprint)
+
     if not dist_res.passed:
         all_errors.extend(dist_res.errors)
-
-    bounds_res = check_parameter_bounds(question_text, options, blueprint, parameters)
     if not bounds_res.passed:
         all_errors.extend(bounds_res.errors)
-
-    inv_res = check_mathematical_invariants(question_text, options, blueprint)
     if not inv_res.passed:
         all_errors.extend(inv_res.errors)
 

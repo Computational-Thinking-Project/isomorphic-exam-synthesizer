@@ -6,6 +6,7 @@ Ensures thorough process cleanup (terminate -> kill -> join) upon timeout,
 preventing GIL deadlocks, IPC pipe deadlocks, and orphan background tasks.
 """
 
+import collections
 import logging
 import multiprocessing
 import queue
@@ -47,6 +48,243 @@ def _worker_wrapper(
         result_queue.put((True, result, None))
     except Exception as exc:
         result_queue.put((False, None, f"{type(exc).__name__}: {str(exc)}"))
+
+
+def _persistent_worker_loop(req_queue: Any, res_queue: Any) -> None:
+    """Long-lived isolated worker loop; reuses interpreter and imported modules."""
+    while True:
+        try:
+            item = req_queue.get()
+        except (EOFError, OSError):
+            break
+        if item is None:
+            break
+        target_func, args, kwargs = item
+        try:
+            result = target_func(*args, **kwargs)
+            res_queue.put((True, result, None))
+        except Exception as exc:
+            res_queue.put((False, None, f"{type(exc).__name__}: {str(exc)}"))
+
+
+class _WorkerSlot:
+    """One persistent spawned OS worker process with isolated request/result queues."""
+
+    def __init__(self, start_method: str | None = "spawn") -> None:
+        self._ctx = multiprocessing.get_context(start_method)
+        self.req_queue = self._ctx.Queue()
+        self.res_queue = self._ctx.Queue()
+        self.process = self._ctx.Process(  # type: ignore[attr-defined]
+            target=_persistent_worker_loop,
+            args=(self.req_queue, self.res_queue),
+            daemon=True,
+        )
+        self.process.start()
+
+    @property
+    def pid(self) -> int | None:
+        return self.process.pid
+
+    def is_alive(self) -> bool:
+        return self.process.is_alive()
+
+    def stop(self, *, force: bool = False) -> int | None:
+        exit_code: int | None = None
+        try:
+            if not force and self.process.is_alive():
+                try:
+                    self.req_queue.put_nowait(None)
+                except Exception:
+                    pass
+                self.process.join(timeout=0.5)
+            if self.process.is_alive():
+                logger.warning("Stopping validation worker process %s.", self.process.pid)
+                self.process.terminate()
+                self.process.join(timeout=0.5)
+                if self.process.is_alive():
+                    self.process.kill()
+                    self.process.join(timeout=0.5)
+            if self.process.is_alive():
+                raise RuntimeError(f"Validation process {self.process.pid} could not be reaped.")
+            exit_code = self.process.exitcode
+        finally:
+            for q in (self.req_queue, self.res_queue):
+                try:
+                    q.close()
+                    q.cancel_join_thread()
+                except Exception:
+                    pass
+            if hasattr(self.process, "close"):
+                try:
+                    self.process.close()
+                except Exception:
+                    pass
+        return exit_code
+
+
+class IsolatedWorkerPool:
+    """Bounded pool of warm spawned worker processes with hard timeout/kill isolation.
+
+    Healthy workers are reused across calls to eliminate per-call interpreter startup
+    and SymPy import overhead. Any worker that times out, is cancelled, or errors
+    at the IPC/process level is terminated, killed, and reaped immediately before
+    returning to the caller.
+    """
+
+    def __init__(self, max_workers: int = 3, *, start_method: str | None = "spawn") -> None:
+        if max_workers < 1:
+            raise ValueError("max_workers must be positive.")
+        self.max_workers = max_workers
+        self._start_method = start_method
+        self._lock = threading.Lock()
+        self._idle: collections.deque[_WorkerSlot] = collections.deque()
+        self._in_use: set[_WorkerSlot] = set()
+        self._closed = False
+
+    def _acquire_slot(self) -> _WorkerSlot:
+        stale: list[_WorkerSlot] = []
+        slot: _WorkerSlot | None = None
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("Worker pool is closed.")
+            while self._idle:
+                candidate = self._idle.popleft()
+                if candidate.is_alive():
+                    slot = candidate
+                    self._in_use.add(slot)
+                    break
+                stale.append(candidate)
+            if slot is None:
+                if len(self._in_use) >= self.max_workers:
+                    raise RuntimeError("Worker pool capacity exceeded.")
+                slot = _WorkerSlot(self._start_method)
+                self._in_use.add(slot)
+        for dead in stale:
+            try:
+                dead.stop(force=True)
+            except Exception:
+                pass
+        return slot
+
+    def _release_slot(self, slot: _WorkerSlot, *, healthy: bool) -> int | None:
+        reap = not healthy
+        with self._lock:
+            self._in_use.discard(slot)
+            if not reap and not self._closed and slot.is_alive() and len(self._idle) < self.max_workers:
+                self._idle.append(slot)
+                return None
+            reap = True
+        return slot.stop(force=not healthy)
+
+    def run(
+        self,
+        target_func: Callable,
+        args: Tuple[Any, ...] = (),
+        kwargs: Optional[Dict[str, Any]] = None,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        *,
+        cancel_signal: threading.Event | None = None,
+    ) -> ProcessResult:
+        if kwargs is None:
+            kwargs = {}
+        start_time = time.perf_counter()
+        if cancel_signal is not None and cancel_signal.is_set():
+            return ProcessResult(success=False, error="Execution cancelled before start.")
+
+        slot = self._acquire_slot()
+        pid = slot.pid
+        got_result = False
+        result_tuple = None
+        cancelled = False
+        timed_out = False
+        worker_error: str | None = None
+        healthy = False
+        exit_code: int | None = None
+
+        try:
+            if cancel_signal is not None and cancel_signal.is_set():
+                cancelled = True
+            else:
+                slot.req_queue.put((target_func, args, kwargs))
+                while not got_result:
+                    if cancel_signal is not None and cancel_signal.is_set():
+                        cancelled = True
+                        break
+                    remaining = timeout - (time.perf_counter() - start_time)
+                    if remaining <= 0:
+                        timed_out = True
+                        break
+                    try:
+                        result_tuple = slot.res_queue.get(
+                            timeout=min(remaining, 0.05) if cancel_signal is not None else remaining
+                        )
+                        got_result = True
+                    except queue.Empty:
+                        if not slot.is_alive():
+                            worker_error = "Worker exited without returning a result."
+                            break
+                    except (EOFError, OSError, ValueError) as exc:
+                        worker_error = f"Worker result could not be read: {exc}"
+                        break
+
+                elapsed = time.perf_counter() - start_time
+                if got_result and elapsed > timeout:
+                    timed_out = True
+                if got_result and not timed_out and not cancelled and slot.is_alive():
+                    healthy = True
+        except Exception as exc:
+            worker_error = f"Worker pool dispatch failed: {exc}"
+        finally:
+            exit_code = self._release_slot(slot, healthy=healthy)
+
+        duration = time.perf_counter() - start_time
+        if cancelled:
+            return ProcessResult(
+                success=False,
+                error="Execution cancelled.",
+                duration_sec=duration,
+                exit_code=exit_code,
+                metadata={"pid": pid},
+            )
+        if timed_out:
+            return ProcessResult(
+                success=False,
+                timed_out=True,
+                error=f"Execution timed out after {timeout:.1f}s.",
+                duration_sec=duration,
+                exit_code=exit_code,
+                metadata={"pid": pid},
+            )
+        if result_tuple is not None:
+            success, data, err = result_tuple
+            return ProcessResult(
+                success=success,
+                data=data,
+                error=err,
+                timed_out=False,
+                duration_sec=duration,
+                exit_code=exit_code,
+                metadata={"pid": pid},
+            )
+        return ProcessResult(
+            success=False,
+            timed_out=False,
+            error=worker_error or f"Process terminated with exit code {exit_code} without returning data.",
+            duration_sec=duration,
+            exit_code=exit_code,
+            metadata={"pid": pid},
+        )
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            idle = list(self._idle)
+            self._idle.clear()
+        for slot in idle:
+            try:
+                slot.stop(force=False)
+            except Exception:
+                pass
 
 
 def run_with_timeout(

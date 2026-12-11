@@ -280,3 +280,27 @@ class TestRegressionPhilipFeedback:
         res3 = check_logic(["1", "2", "3", "4"], "A")
         assert res3.passed is True
         assert res3.status == "verified"
+
+
+class TestStructuredVietnameseMathOptions:
+    def test_valid_structured_math_notations_are_not_inconclusive(self):
+        cases = [
+            [r"$(-\infty; 2)$", r"$(2; +\infty)$", r"$(-\infty; -2)$", r"$(0; 2)$"],
+            [r"$[1; 3)$", r"$(1; 3]$", r"$[1; 3]$", r"$(1; 3)$"],
+            [r"$A(1; 2; -3)$", r"$A(1; -2; 3)$", r"$A(-1; 2; 3)$", r"$A(2; 1; -3)$"],
+            [r"$S = \{1; 2\}$", r"$S = \{-1; 2\}$", r"$S = \{1; -2\}$", r"$S = \{-1; -2\}$"],
+            [r"$30^\circ$", r"$45^\circ$", r"$60^\circ$", r"$90^\circ$"],
+            [r"$y' = 3x^2 - 1$", r"$y' = 3x^2 + 1$", r"$y' = x^2 - 1$", r"$y' = 6x$"],
+            [r"$\log_2(3)$", r"$\log_2(5)$", r"$\frac{\pi}{3}$", r"$\frac{\pi}{6}$"],
+        ]
+        for options in cases:
+            dup_res = check_duplicate_options(options)
+            assert dup_res.passed is True, f"Failed for {options}: {dup_res.detail}"
+            logic_res = check_logic(options, "A")
+            assert logic_res.passed is True, f"Logic failed for {options}: {logic_res.detail}"
+
+    def test_structural_spacing_duplicate_is_still_caught(self):
+        options = [r"$(-\infty; 2)$", r"$(-\infty;2)$", r"$(2; +\infty)$", r"$(0; 2)$"]
+        dup_res = check_duplicate_options(options)
+        assert dup_res.passed is False
+        assert dup_res.status == "failed"

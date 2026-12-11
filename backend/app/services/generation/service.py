@@ -100,14 +100,32 @@ class GenerationService:
             "prompt_version": prompt_version or (BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION),
         })
 
+    def _generation_config(
+        self,
+        *,
+        system_instruction: str,
+        response_json_schema: dict[str, Any],
+        max_output_tokens: int,
+    ) -> types.GenerateContentConfig:
+        kwargs: dict[str, Any] = {
+            "system_instruction": system_instruction,
+            "response_mime_type": "application/json",
+            "response_json_schema": response_json_schema,
+            "max_output_tokens": max_output_tokens,
+        }
+        thinking_budget = getattr(self.gateway, "thinking_budget", None)
+        if thinking_budget is not None:
+            kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=thinking_budget)
+        return types.GenerateContentConfig(**kwargs)
+
     async def _request_candidate(
         self, prompt: str, context: RequestContext, repair: CandidatePayload | None,
         *, mapping_version: str = "1.2",
     ) -> CandidatePayload:
         response = await self.gateway.generate_content(
             contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=BLUEPRINT_SYSTEM if mapping_version == "1.3" else SYSTEM, response_mime_type="application/json",
+            config=self._generation_config(
+                system_instruction=BLUEPRINT_SYSTEM if mapping_version == "1.3" else SYSTEM,
                 response_json_schema=(
                     StepByStepSolution if repair else CandidatePayload
                 ).model_json_schema(),
@@ -139,9 +157,10 @@ class GenerationService:
         )
         response = await self.gateway.generate_content(
             contents=prompt, context=context,
-            config=types.GenerateContentConfig(
-                system_instruction=BLUEPRINT_SYSTEM if mapping_version == "1.3" else SYSTEM, response_mime_type="application/json",
-                response_json_schema=QuestionCandidates.model_json_schema(), max_output_tokens=32768,
+            config=self._generation_config(
+                system_instruction=BLUEPRINT_SYSTEM if mapping_version == "1.3" else SYSTEM,
+                response_json_schema=QuestionCandidates.model_json_schema(),
+                max_output_tokens=32768,
             ),
         )
         batch = parse_model_output(reply_from_response(response).text, QuestionCandidates)
@@ -163,6 +182,18 @@ class GenerationService:
             raise ToolError("SOURCE_NOT_CONFIRMED", "Nguồn chưa được xác nhận hoặc đã thay đổi.")
         return await self._generate(source, item, blueprint, context, seed, version_index, modes)
 
+    @staticmethod
+    def _normalize_candidate(candidate: CandidatePayload) -> CandidatePayload:
+        # Normalize only new provider output, including batch and solution repair.
+        # Invalid expressions stay intact so solution_latex can request repair.
+        normalized = candidate.model_copy(deep=True)
+        for step in normalized.solution.steps:
+            try:
+                step.latex = normalize_solution_latex(step.latex)
+            except ValueError:
+                pass
+        return normalized
+
     async def _generate(
         self, source: SourceQuestion, item: dict[str, Any], blueprint: dict[str, Any],
         context: RequestContext, seed: int, version_index: int, variation_modes: list[str],
@@ -170,6 +201,7 @@ class GenerationService:
         excluded_identities: set[str] | None = None, max_math_retries: int | None = None,
         initial_candidate: CandidatePayload | None = None,
         initial_attempt: int = 1,
+        initial_validation: Any = None,
         mapping_version: str = "1.2",
         teacher_feedback: list[dict[str, str]] | None = None,
     ) -> QuestionResult:
@@ -226,17 +258,15 @@ class GenerationService:
                             break
                         continue
 
-                    # Normalize only new provider output, including batch and solution repair.
-                    # Invalid expressions stay intact so solution_latex can request repair.
-                    candidate = candidate.model_copy(deep=True)
-                    for step in candidate.solution.steps:
-                        try:
-                            step.latex = normalize_solution_latex(step.latex)
-                        except ValueError:
-                            pass
-                    result.validation = await self.validator.validate(
-                        candidate, deadline=context.deadline, blueprint=blueprint
-                    )
+                    if attempt == initial_attempt and initial_candidate is not None and initial_validation is not None:
+                        if isinstance(initial_validation, BaseException):
+                            raise initial_validation
+                        result.validation = initial_validation
+                    else:
+                        candidate = self._normalize_candidate(candidate)
+                        result.validation = await self.validator.validate(
+                            candidate, deadline=context.deadline, blueprint=blueprint
+                        )
                     failures = result.validation.failures
                     duplicate = candidate_identity(candidate) in excluded
                     if not failures and not duplicate and accept is not None:
@@ -494,6 +524,28 @@ class GenerationService:
                 seen[source.id].add(identity)
                 return True
 
+            prevalidated: dict[int, tuple[CandidatePayload, Any]] = {}
+            if not batch_error and len(pending) > 1 and initial:
+                to_validate = [
+                    (version, self._normalize_candidate(initial[version]))
+                    for _, version, _ in pending
+                    if version in initial
+                ]
+                if to_validate:
+                    outcomes = await asyncio.gather(
+                        *(
+                            self.validator.validate(
+                                candidate, deadline=context.deadline, blueprint=blueprints[source.id]
+                            )
+                            for _, candidate in to_validate
+                        ),
+                        return_exceptions=True,
+                    )
+                    for (version, candidate), outcome in zip(to_validate, outcomes, strict=True):
+                        if isinstance(outcome, asyncio.CancelledError):
+                            raise outcome
+                        prevalidated[version] = (candidate, outcome)
+
             for position, version, seed in pending:
                 if batch_error:
                     result = QuestionResult(
@@ -505,11 +557,13 @@ class GenerationService:
                     )
                     result._exhausted_attempts = batch_exhausted
                 else:
+                    pre = prevalidated.get(version)
                     result = await self._generate(
                         source, items[index], blueprints[source.id], request_context((version,)),
                         seed, version, per_source_modes[source.id], accept=accept,
-                        initial_candidate=initial.get(version),
+                        initial_candidate=pre[0] if pre is not None else initial.get(version),
                         initial_attempt=batch_attempt,
+                        initial_validation=pre[1] if pre is not None else None,
                         mapping_version=mapping_version,
                     )
                 if on_result:

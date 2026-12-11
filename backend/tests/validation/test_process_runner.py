@@ -7,7 +7,11 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from app.services.validator.process_runner import ProcessResult, run_with_timeout
+from app.services.validator.process_runner import (
+    IsolatedWorkerPool,
+    ProcessResult,
+    run_with_timeout,
+)
 
 
 def _fast_add(a: int, b: int) -> int:
@@ -119,3 +123,41 @@ def test_cancel_signal_reaps_spawned_worker():
         result = future.result(timeout=2)
     assert not result.success and not result.timed_out
     assert result.metadata["pid"] not in {child.pid for child in multiprocessing.active_children()}
+
+
+def _return_pid(value):
+    import os
+
+    return os.getpid(), value
+
+
+def test_isolated_worker_pool_reuses_warm_worker_and_replaces_on_timeout():
+    before = {child.pid for child in multiprocessing.active_children()}
+    pool = IsolatedWorkerPool(max_workers=2, start_method="spawn")
+    try:
+        r1 = pool.run(_return_pid, args=("first",), timeout=10.0)
+        assert r1.success is True
+        pid1, val1 = r1.data
+        assert val1 == "first"
+
+        t0 = time.perf_counter()
+        r2 = pool.run(_return_pid, args=("second",), timeout=10.0)
+        warm_elapsed = time.perf_counter() - t0
+        assert r2.success is True
+        pid2, val2 = r2.data
+        assert val2 == "second"
+        assert pid2 == pid1
+        assert warm_elapsed < 1.0
+
+        timed = pool.run(_infinite_loop, timeout=0.3)
+        assert timed.timed_out is True and not timed.success
+        assert timed.metadata["pid"] not in {child.pid for child in multiprocessing.active_children()}
+
+        r3 = pool.run(_return_pid, args=("after_timeout",), timeout=10.0)
+        assert r3.success is True
+        pid3, val3 = r3.data
+        assert val3 == "after_timeout"
+        assert pid3 != pid1
+    finally:
+        pool.close()
+    assert {child.pid for child in multiprocessing.active_children()} - before == set()

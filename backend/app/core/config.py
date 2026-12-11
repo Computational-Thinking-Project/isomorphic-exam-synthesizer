@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY_3: SecretStr = SecretStr("")
     GEMINI_API_KEY_4: SecretStr = SecretStr("")
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_THINKING_BUDGET: int | None = Field(default=None, ge=0, le=24576)
     GEMINI_MAX_CONCURRENCY: int = Field(default=3, ge=1, le=3)
     GEMINI_REQUEST_TIMEOUT_SECONDS: float = Field(default=120, gt=0, allow_inf_nan=False)
     GEMINI_KEY_COOLDOWN_SECONDS: float = Field(default=5, gt=0, allow_inf_nan=False)
