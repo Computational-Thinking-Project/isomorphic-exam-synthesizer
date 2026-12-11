@@ -222,4 +222,4 @@ async def test_blueprint_recovers_within_same_call_after_two_503_and_cooldown(se
         assert item == original
         assert budget.used == sdk.aio.models.generate_content.await_count == 3
         assert metadata[0]["requests"] == 1
-        assert waits == [5.0]
+        assert len(waits) == 1 and waits[0] == pytest.approx(5.0)
