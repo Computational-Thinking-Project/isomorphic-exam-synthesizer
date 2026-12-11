@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 
-ALLOWED_CORS_METHODS = ("GET", "POST", "PATCH", "DELETE")
+ALLOWED_CORS_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 ALLOWED_CORS_HEADERS = ("Authorization", "Content-Type", "Idempotency-Key")
 
 
