@@ -1292,3 +1292,18 @@ def test_evaluate_rule_fallback_reuses_precomputed_checks(monkeypatch):
         precomputed_checks=(dist, bounds, inv),
     )
     assert res.passed is True
+
+
+def test_f173_02_transcendental_domain_violations_are_caught():
+    invalid_cases = [
+        r"Tính \frac{1}{\pi - \pi}",
+        r"Tính \sqrt{-\pi}",
+        r"Tính \ln(-\pi)",
+        r"Tính \frac{1}{\ln 1}",
+        r"Tính \ln(\sin 4)",
+        r"Tính \log_{\ln e}(5)",
+    ]
+    for expr in invalid_cases:
+        res = check_mathematical_invariants(expr)
+        assert res.passed is False, f"Expected domain violation for {expr}"
+        assert res.errors

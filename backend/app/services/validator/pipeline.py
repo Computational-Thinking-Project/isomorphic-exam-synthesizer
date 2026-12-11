@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+import time
 from typing import Any
 
 from app.models.generation import CandidatePayload, ValidationReport, render_solution
@@ -10,14 +11,14 @@ from app.services.blueprint.adapters import normalized_text
 from .base import CheckResult
 from .base import ValidationReport as AggregateReport
 from .process_runner import IsolatedWorkerPool, ProcessResult, run_with_timeout
-
-_DEFAULT_RUN_WITH_TIMEOUT = run_with_timeout
 from .syntax_checker import (
     check_generated_math_delimiters,
     check_latex_delimiters,
     normalize_solution_latex,
 )
 from .worker import _validate_four_tiers
+
+_DEFAULT_RUN_WITH_TIMEOUT = run_with_timeout
 
 
 def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
@@ -80,24 +81,27 @@ class CandidateValidator:
     async def aclose(self, timeout_seconds: float = 10) -> bool:
         """Stop outstanding calculations before app shutdown closes its runtime."""
         self._closing = True
+        deadline = time.monotonic() + max(0.0, timeout_seconds)
         for signal in tuple(self._cancel_signals.values()):
             signal.set()
-        if not self._workers:
-            await asyncio.to_thread(self._pool.close)
-            return True
-        try:
-            await asyncio.wait_for(
-                asyncio.gather(
-                    *(asyncio.shield(worker) for worker in tuple(self._workers)),
-                    return_exceptions=True,
-                ),
-                timeout=timeout_seconds,
-            )
-        except TimeoutError:
-            await asyncio.to_thread(self._pool.close)
-            return False
-        await asyncio.to_thread(self._pool.close)
-        return True
+        workers_done = True
+        if self._workers:
+            try:
+                await asyncio.wait_for(
+                    asyncio.gather(
+                        *(asyncio.shield(worker) for worker in tuple(self._workers)),
+                        return_exceptions=True,
+                    ),
+                    timeout=max(0.1, deadline - time.monotonic()),
+                )
+            except TimeoutError:
+                workers_done = False
+        pool_reaped = await asyncio.to_thread(
+            self._pool.close,
+            timeout_seconds=max(0.5, deadline - time.monotonic()),
+            force=True,
+        )
+        return workers_done and pool_reaped
 
     async def validate(
         self,

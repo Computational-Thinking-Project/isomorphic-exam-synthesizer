@@ -161,3 +161,72 @@ def test_isolated_worker_pool_reuses_warm_worker_and_replaces_on_timeout():
     finally:
         pool.close()
     assert {child.pid for child in multiprocessing.active_children()} - before == set()
+
+
+def _crash_worker():
+    import os
+
+    os._exit(1)
+
+
+def test_isolated_worker_pool_cancel_crash_concurrency_and_busy_shutdown():
+    before = {child.pid for child in multiprocessing.active_children()}
+    pool = IsolatedWorkerPool(max_workers=3, start_method="spawn")
+    try:
+        # 1. Abnormal worker exit (os._exit(1)) is isolated and slot is replaced
+        crashed = pool.run(_crash_worker, timeout=5.0)
+        assert not crashed.success
+        assert crashed.metadata["pid"] not in {child.pid for child in multiprocessing.active_children()}
+
+        # 2. Cancellation mid-execution reaps the worker and never reuses it
+        sig = threading.Event()
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            fut = ex.submit(pool.run, _infinite_loop, timeout=5.0, cancel_signal=sig)
+            time.sleep(0.3)
+            sig.set()
+            cancelled_res = fut.result(timeout=5.0)
+        assert not cancelled_res.success and not cancelled_res.timed_out
+        assert cancelled_res.metadata["pid"] not in {child.pid for child in multiprocessing.active_children()}
+
+        # 3. 3 concurrent validations stay bounded and succeed
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            futs = [ex.submit(pool.run, _return_pid, args=(i,), timeout=10.0) for i in range(3)]
+            results = [f.result(timeout=10.0) for f in futs]
+        assert all(r.success for r in results)
+        assert len({r.metadata["pid"] for r in results}) <= 3
+
+        # 4. Shutdown while all 3 workers are busy reaps every OS process
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            busy = [ex.submit(pool.run, _infinite_loop, timeout=15.0) for _ in range(3)]
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline:
+                if len({child.pid for child in multiprocessing.active_children()} - before) == 3:
+                    break
+                time.sleep(0.02)
+            assert pool.close(timeout_seconds=0.2, force=True) is True
+            busy_results = [f.result(timeout=5.0) for f in busy]
+        assert all(not r.success for r in busy_results)
+    finally:
+        pool.close(timeout_seconds=1.0, force=True)
+    assert {child.pid for child in multiprocessing.active_children()} - before == set()
+
+
+def test_isolated_worker_pool_close_concurrent_with_acquire_blocks_new_workers():
+    before = {child.pid for child in multiprocessing.active_children()}
+    pool = IsolatedWorkerPool(max_workers=2, start_method="spawn")
+    results: list[object] = []
+
+    def try_run():
+        try:
+            results.append(pool.run(_return_pid, args=("late",), timeout=5.0))
+        except RuntimeError as exc:
+            results.append(exc)
+
+    t_close = threading.Thread(target=lambda: pool.close(timeout_seconds=1.0, force=True))
+    t_run = threading.Thread(target=try_run)
+    t_close.start()
+    t_run.start()
+    t_close.join(timeout=5.0)
+    t_run.join(timeout=5.0)
+    assert len(results) == 1
+    assert {child.pid for child in multiprocessing.active_children()} - before == set()

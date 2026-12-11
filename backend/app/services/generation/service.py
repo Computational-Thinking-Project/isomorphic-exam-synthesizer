@@ -524,51 +524,63 @@ class GenerationService:
                 seen[source.id].add(identity)
                 return True
 
-            prevalidated: dict[int, tuple[CandidatePayload, Any]] = {}
+            val_tasks: dict[int, tuple[CandidatePayload, asyncio.Task[Any]]] = {}
             if not batch_error and len(pending) > 1 and initial:
-                to_validate = [
-                    (version, self._normalize_candidate(initial[version]))
-                    for _, version, _ in pending
-                    if version in initial
-                ]
-                if to_validate:
-                    outcomes = await asyncio.gather(
-                        *(
-                            self.validator.validate(
-                                candidate, deadline=context.deadline, blueprint=blueprints[source.id]
-                            )
-                            for _, candidate in to_validate
-                        ),
+                for _, version, _ in pending:
+                    if version in initial:
+                        normalized = self._normalize_candidate(initial[version])
+                        val_tasks[version] = (
+                            normalized,
+                            asyncio.create_task(
+                                self.validator.validate(
+                                    normalized,
+                                    deadline=context.deadline,
+                                    blueprint=blueprints[source.id],
+                                )
+                            ),
+                        )
+
+            try:
+                for position, version, seed in pending:
+                    if batch_error:
+                        result = QuestionResult(
+                            version_index=version, source_question_id=source.id,
+                            request_fingerprint=self._request_fingerprint(
+                                items[index], blueprints[source.id], seed, per_source_modes[source.id],
+                                mapping_version=mapping_version,
+                            ), error_code=batch_error, attempts=batch_attempt,
+                        )
+                        result._exhausted_attempts = batch_exhausted
+                    else:
+                        init_cand = initial.get(version)
+                        init_val: Any = None
+                        if version in val_tasks:
+                            init_cand, task = val_tasks.pop(version)
+                            try:
+                                init_val = await task
+                            except asyncio.CancelledError:
+                                raise
+                            except Exception as exc:
+                                init_val = exc
+                        result = await self._generate(
+                            source, items[index], blueprints[source.id], request_context((version,)),
+                            seed, version, per_source_modes[source.id], accept=accept,
+                            initial_candidate=init_cand,
+                            initial_attempt=batch_attempt,
+                            initial_validation=init_val,
+                            mapping_version=mapping_version,
+                        )
+                    if on_result:
+                        await on_result(result.model_copy(deep=True))
+                    results[position] = result
+            finally:
+                if val_tasks:
+                    for _, task in val_tasks.values():
+                        task.cancel()
+                    await asyncio.gather(
+                        *(task for _, task in val_tasks.values()),
                         return_exceptions=True,
                     )
-                    for (version, candidate), outcome in zip(to_validate, outcomes, strict=True):
-                        if isinstance(outcome, asyncio.CancelledError):
-                            raise outcome
-                        prevalidated[version] = (candidate, outcome)
-
-            for position, version, seed in pending:
-                if batch_error:
-                    result = QuestionResult(
-                        version_index=version, source_question_id=source.id,
-                        request_fingerprint=self._request_fingerprint(
-                            items[index], blueprints[source.id], seed, per_source_modes[source.id],
-                            mapping_version=mapping_version,
-                        ), error_code=batch_error, attempts=batch_attempt,
-                    )
-                    result._exhausted_attempts = batch_exhausted
-                else:
-                    pre = prevalidated.get(version)
-                    result = await self._generate(
-                        source, items[index], blueprints[source.id], request_context((version,)),
-                        seed, version, per_source_modes[source.id], accept=accept,
-                        initial_candidate=pre[0] if pre is not None else initial.get(version),
-                        initial_attempt=batch_attempt,
-                        initial_validation=pre[1] if pre is not None else None,
-                        mapping_version=mapping_version,
-                    )
-                if on_result:
-                    await on_result(result.model_copy(deep=True))
-                results[position] = result
         ordered = [result for result in results if result is not None]
         count = len(committed_fallbacks) + len(clone_slots) + sum(result.candidate is not None for result in ordered)
         status: Literal["generated", "partial_generated", "failed"] = (

@@ -22,7 +22,7 @@ from app.services.generation.service import GenerationService
 from app.services.observability.ai_instrumentation import make_gemini_attempt_observer
 from app.services.observability.runtime_registry import RuntimeRegistry
 from app.services.validator.base import CheckResult
-from app.services.validator.pipeline import CandidateValidator, validate_solution
+from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError, validate_solution
 from app.services.validator.process_runner import ProcessResult, run_with_timeout
 
 
@@ -1303,3 +1303,49 @@ async def test_validation_aggregate_includes_underlying_error_detail(pipeline, m
     assert agg.status == "failed"
     assert "Option 1 ('x +')" in (agg.detail or "")
     assert await validator.aclose()
+
+
+@pytest.mark.asyncio
+async def test_f173_04_prefix_valid_candidates_persist_before_slow_tail_timeout(pipeline):
+    p = pipeline
+    p.responses[:] = [four_version_payload(p)]
+    tail_started = asyncio.Event()
+    saved_before_tail: list[int] = []
+    tail_finished = False
+
+    async def validate_with_slow_v4(candidate, **kwargs):
+        nonlocal tail_finished
+        if "Biến thể mới 4" in candidate.question_text:
+            tail_started.set()
+            await asyncio.sleep(0.25)
+            tail_finished = True
+            raise ValidationTimeoutError("v4 timed out")
+        return ValidationReport(checks=[
+            *validate_solution(candidate),
+            CheckResult(check_name="answer_verified", passed=False, status="unsupported", detail="arbitrary math"),
+        ])
+
+    p.validator.validate = AsyncMock(side_effect=validate_with_slow_v4)
+    saved: list[int] = []
+
+    async def on_result(result):
+        saved.append(result.version_index)
+        if not tail_finished and result.candidate is not None:
+            saved_before_tail.append(result.version_index)
+
+    batch = await p.service.generate_exam_drafts(
+        [p.source], {p.source.id: p.blueprint},
+        confirmed_source_hash=p.confirmed, n_versions=4, context=p.context, on_result=on_result,
+    )
+    assert saved == [1, 2, 3, 4]
+    assert saved_before_tail == [1, 2, 3]
+    assert batch.status == "partial_generated"
+    assert len(p.calls) == 1
+    assert batch.results[3].error_code == "VALIDATION_TIMEOUT"
+
+
+@pytest.mark.asyncio
+async def test_f173_03_aclose_returns_false_when_pool_cannot_reap_workers(pipeline, monkeypatch):
+    validator = CandidateValidator()
+    monkeypatch.setattr(validator._pool, "close", lambda **kwargs: False)
+    assert await validator.aclose(timeout_seconds=0.2) is False

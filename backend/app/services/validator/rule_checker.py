@@ -40,8 +40,10 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.services.validator.base import CheckResult
 from app.services.validator.logic_checker import (
+    _convert_latex_to_python,
     _resolve_option_letter,
     are_expressions_equivalent,
+    is_safe_math_ast,
     normalize_latex_string,
 )
 
@@ -722,13 +724,6 @@ class SafeNumericEvaluator(ast.NodeVisitor):
         raise ValueError(f"Disallowed AST node: {type(node).__name__}")
 
 
-_TRANSCENDENTAL_OR_SYMBOLIC = re.compile(
-    r"(?:\\(?:pi|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|log|ln|lg|exp|"
-    r"theta|alpha|beta|gamma|varphi|phi|infty|circ|degree)(?![a-zA-Z])|"
-    r"(?<![a-zA-Z])(?:pi|sin|cos|tan|cot|log|ln|exp|theta|alpha|beta)(?![a-zA-Z]))",
-    re.IGNORECASE,
-)
-
 _UNSUPPORTED_RADICAL_VALUE_ERRORS = (
     "Square root of compound radical not supported",
     "General division of multi-term radical not supported",
@@ -737,40 +732,170 @@ _UNSUPPORTED_RADICAL_VALUE_ERRORS = (
     "Modulo unsupported for irrational radicals",
 )
 
+_MAX_CONSTANT_INVARIANT_LEN = 500
 
-def _eval_invariant_radical(expr_str: str) -> Tuple[Optional[RadicalFraction], bool]:
-    """Evaluate an invariant sub-expression, distinguishing domain errors from
-    valid symbolic/transcendental/compound-radical expressions outside RadicalFraction.
 
-    Returns (value, should_report_uncomputable).
+def _check_ast_exponent_bounds(expr: str) -> bool:
+    """Ensure AST has safe nodes and bounded constant exponents before SymPy evaluation."""
+    if not is_safe_math_ast(expr):
+        return False
+    try:
+        tree = ast.parse(expr, mode="eval")
+    except Exception:
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            if isinstance(node.right, ast.Constant) and isinstance(node.right.value, (int, float)):
+                if abs(node.right.value) > 20:
+                    return False
+    return True
+
+
+def _eval_constant_sympy_sign(expr_str: str) -> Tuple[str, Optional[int], bool]:
+    """Safely evaluate a variable-free transcendental/compound-radical expression via SymPy.
+
+    Returns (status, sign, is_one) where status is one of:
+    - 'evaluated' (sign in {-1, 0, 1})
+    - 'invalid_domain' (division by zero, log<=0, even root<0, non-real, inf/nan)
+    - 'uncomputable' (cannot determine sign or unsafe/unparseable)
+    """
+    if len(expr_str) > _MAX_CONSTANT_INVARIANT_LEN:
+        return "uncomputable", None, False
+
+    cleaned = normalize_latex_string(expr_str)
+    if not cleaned:
+        return "uncomputable", None, False
+
+    cleaned = re.sub(
+        r"(\([^()]+\)|[0-9]+(?:\.[0-9]+)?)\s*(?:\^\s*\{\s*\\circ\s*\}|\^\s*\\circ|\\degree|°)",
+        r"((\1)*\\pi/180)",
+        cleaned,
+    )
+    py_str = _convert_latex_to_python(cleaned)
+    if py_str is None or "\\" in py_str or re.search(r"[+\-*/^=,\\]\s*$", py_str):
+        return "uncomputable", None, False
+
+    py_str = re.sub(r"\be\b", "E", py_str)
+    if not _check_ast_exponent_bounds(py_str):
+        return "uncomputable", None, False
+
+    try:
+        from sympy import (  # type: ignore[import-untyped]
+            Pow,
+            Rational,
+            fraction,
+            im,
+            log,
+            nan,
+            oo,
+            re as sym_re,
+            simplify,
+            sympify,
+            zoo,
+        )
+
+        sym_expr = sympify(py_str)
+        if getattr(sym_expr, "free_symbols", set()):
+            return "uncomputable", None, False
+        if any(atom in (zoo, nan, oo, -oo) for atom in sym_expr.atoms()):
+            return "invalid_domain", None, False
+
+        # Check inner sub-expressions for domain errors before evaluating outer sign
+        _, denom = fraction(sym_expr)
+        if denom != 1:
+            d_val = denom.evalf(50)
+            if abs(im(d_val)) < 1e-40 and abs(sym_re(d_val)) < 1e-35:
+                return "invalid_domain", None, False
+
+        for p_node in sym_expr.atoms(Pow):
+            base, exp = p_node.as_base_exp()
+            b_val = base.evalf(50)
+            if abs(im(b_val)) < 1e-40:
+                if exp.is_negative and abs(sym_re(b_val)) < 1e-35:
+                    return "invalid_domain", None, False
+                if isinstance(exp, Rational) and exp.q % 2 == 0 and sym_re(b_val) < -1e-35:
+                    return "invalid_domain", None, False
+
+        for l_node in sym_expr.atoms(log):
+            arg_val = l_node.args[0].evalf(50)
+            if abs(im(arg_val)) >= 1e-40 or sym_re(arg_val) <= 1e-35:
+                return "invalid_domain", None, False
+
+        if sym_expr == 0 or getattr(sym_expr, "is_zero", None) is True:
+            return "evaluated", 0, False
+
+        simplified = simplify(sym_expr)
+        if simplified == 0 or getattr(simplified, "is_zero", None) is True:
+            return "evaluated", 0, False
+
+        is_one = bool(sym_expr == 1 or simplify(sym_expr - 1) == 0)
+        if getattr(simplified, "is_positive", None) is True:
+            return "evaluated", 1, is_one
+        if getattr(simplified, "is_negative", None) is True:
+            return "evaluated", -1, False
+
+        val = simplified.evalf(50)
+        if abs(im(val)) > 1e-40:
+            return "invalid_domain", None, False
+        re_val = sym_re(val)
+        if abs(re_val) <= 1e-35:
+            # Close to 0 numerically without symbolic proof -> fail safely as uncomputable/zero risk
+            return "uncomputable", None, False
+        sign = 1 if re_val > 0 else -1
+        is_one = is_one or bool(abs(re_val - 1) < 1e-35)
+        return "evaluated", sign, is_one
+    except ZeroDivisionError:
+        return "invalid_domain", None, False
+    except Exception:
+        return "uncomputable", None, False
+
+
+def _evaluate_invariant_sign(expr_str: str) -> Tuple[str, Optional[int], bool]:
+    """Evaluate sign and unity of a domain sub-expression safely.
+
+    Returns (status, sign, is_one) where status is one of:
+    - 'algebraic_variable': expression contains free algebraic variables
+    - 'evaluated': exact or high-precision sign in {-1, 0, 1} determined
+    - 'invalid_domain': explicit domain violation (zero divisor, even root < 0, non-real)
+    - 'uncomputable': cannot determine sign safely
     """
     if not expr_str or not expr_str.strip():
-        return None, False
+        return "uncomputable", None, False
 
-    if _contains_algebraic_variables(expr_str) or _TRANSCENDENTAL_OR_SYMBOLIC.search(expr_str):
-        return None, False
+    if _contains_algebraic_variables(expr_str):
+        return "algebraic_variable", None, False
 
     cleaned = _latex_to_python_numeric(expr_str)
     try:
         tree = ast.parse(cleaned, mode="eval")
         evaluator = SafeNumericEvaluator(source=cleaned)
         res = evaluator.visit(tree)
-        if isinstance(res, RadicalFraction):
-            return res, False
         if isinstance(res, Fraction):
-            return RadicalFraction.from_rational(res), False
-        return None, False
+            res = RadicalFraction.from_rational(res)
+        if isinstance(res, RadicalFraction):
+            sign = res.sign()
+            if sign is None:
+                return "uncomputable", None, False
+            is_one = (res - RadicalFraction.from_rational(Fraction(1))).is_zero()
+            return "evaluated", sign, is_one
     except ZeroDivisionError:
-        return None, True
+        return "invalid_domain", None, False
     except ValueError as exc:
         msg = str(exc)
+        if "Square-free decomposition exceeded computation budget" in msg:
+            return "uncomputable", None, False
+        if "Square root of negative number" in msg or "Even root of negative number" in msg:
+            return "invalid_domain", None, False
         if any(marker in msg for marker in _UNSUPPORTED_RADICAL_VALUE_ERRORS):
-            return None, False
-        return None, True
+            return _eval_constant_sympy_sign(expr_str)
+        # Fall through to constant SymPy evaluator for transcendental/log/pi expressions
+        return _eval_constant_sympy_sign(expr_str)
     except (SyntaxError, OverflowError, InvalidOperation):
-        return None, True
+        return _eval_constant_sympy_sign(expr_str)
     except Exception:
-        return None, True
+        return "uncomputable", None, False
+
+    return "uncomputable", None, False
 
 
 def safe_eval_radical_expr(expr_str: str) -> Optional[RadicalFraction]:
@@ -817,7 +942,7 @@ def _contains_algebraic_variables(text: str) -> bool:
     """
     s = re.sub(r"\\[a-zA-Z]+", "", text)
     s = re.sub(
-        r"\b(?:sqrt|abs|sin|cos|tan|cot|log|ln|exp|min|max|pi|theta|alpha|beta)\b",
+        r"\b(?:sqrt|abs|sin|cos|tan|cot|log|ln|exp|min|max|pi|theta|alpha|beta|e)\b",
         "",
         s,
         flags=re.IGNORECASE,
@@ -1097,13 +1222,12 @@ def check_mathematical_invariants(
                     f"Zero denominator detected in fraction: '\\frac{{{num_str}}}{{{denom_str}}}'"
                 )
                 continue
-            rad_denom, uncomputable = _eval_invariant_radical(denom_str)
-            if rad_denom is not None:
-                if rad_denom.is_zero():
-                    errors.append(
-                        f"Zero denominator detected: denominator '{denom_str}' evaluates to 0 in '\\frac{{{num_str}}}{{{denom_str}}}'"
-                    )
-            elif uncomputable:
+            status, sign, _ = _evaluate_invariant_sign(denom_str)
+            if status == "evaluated" and sign == 0:
+                errors.append(
+                    f"Zero denominator detected: denominator '{denom_str}' evaluates to 0 in '\\frac{{{num_str}}}{{{denom_str}}}'"
+                )
+            elif status in ("invalid_domain", "uncomputable"):
                 errors.append(
                     f"Zero or uncomputable denominator detected: '{denom_str}' cannot be evaluated in '\\frac{{{num_str}}}{{{denom_str}}}'"
                 )
@@ -1111,13 +1235,12 @@ def check_mathematical_invariants(
         # Check plain fractions: A / B
         for match in PLAIN_FRACTION_REGEX.finditer(text_segment):
             num_str, denom_str = match.group(1).strip(), match.group(2).strip()
-            rad_denom, uncomputable = _eval_invariant_radical(denom_str)
-            if rad_denom is not None:
-                if rad_denom.is_zero():
-                    errors.append(
-                        f"Zero denominator detected in numerical fraction: '{num_str}/{denom_str}'"
-                    )
-            elif uncomputable:
+            status, sign, _ = _evaluate_invariant_sign(denom_str)
+            if status == "evaluated" and sign == 0:
+                errors.append(
+                    f"Zero denominator detected in numerical fraction: '{num_str}/{denom_str}'"
+                )
+            elif status in ("invalid_domain", "uncomputable"):
                 errors.append(
                     f"Zero or uncomputable denominator detected in numerical fraction: '{num_str}/{denom_str}'"
                 )
@@ -1128,19 +1251,13 @@ def check_mathematical_invariants(
             deg = degree if degree is not None else 2
             # Even root requires radicand >= 0 in real domain
             if deg % 2 == 0:
-                rad_val, uncomputable = _eval_invariant_radical(radicand_str)
-                if rad_val is not None:
-                    s = rad_val.sign()
-                    if s == -1:
-                        errors.append(
-                            f"Negative radicand in even root (index {deg}): radicand '{radicand_str}' "
-                            f"evaluates to negative."
-                        )
-                    elif s is None:
-                        errors.append(
-                            f"Uncomputable radicand sign in even root (index {deg}): '{radicand_str}' cannot be conclusively determined."
-                        )
-                elif uncomputable:
+                status, sign, _ = _evaluate_invariant_sign(radicand_str)
+                if (status == "evaluated" and sign == -1) or status == "invalid_domain":
+                    errors.append(
+                        f"Negative radicand in even root (index {deg}): radicand '{radicand_str}' "
+                        f"evaluates to negative."
+                    )
+                elif status == "uncomputable":
                     errors.append(
                         f"Uncomputable radicand in even root (index {deg}): '{radicand_str}' cannot be evaluated."
                     )
@@ -1150,55 +1267,37 @@ def check_mathematical_invariants(
         # \log_b(A)
         for base_str, arg_str in _extract_latex_logs(text_segment):
             if arg_str:
-                arg_val, uncomputable = _eval_invariant_radical(arg_str.strip())
-                if arg_val is not None:
-                    s = arg_val.sign()
-                    if s == -1 or s == 0:
-                        errors.append(
-                            f"Logarithm argument must be strictly positive: argument '{arg_str}' evaluates to <= 0."
-                        )
-                    elif s is None:
-                        errors.append(
-                            f"Uncomputable logarithm argument sign: '{arg_str}' cannot be conclusively determined."
-                        )
-                elif uncomputable:
+                status, sign, _ = _evaluate_invariant_sign(arg_str.strip())
+                if (status == "evaluated" and sign in (-1, 0)) or status == "invalid_domain":
+                    errors.append(
+                        f"Logarithm argument must be strictly positive: argument '{arg_str}' evaluates to <= 0."
+                    )
+                elif status == "uncomputable":
                     errors.append(
                         f"Uncomputable logarithm argument: '{arg_str}' cannot be evaluated."
                     )
             if base_str:
-                base_val, uncomputable = _eval_invariant_radical(base_str.strip())
-                if base_val is not None:
-                    s = base_val.sign()
-                    if s == -1 or s == 0:
-                        errors.append(
-                            f"Logarithm base must be strictly positive: base '{base_str}' evaluates to <= 0."
-                        )
-                    elif (base_val - RadicalFraction.from_rational(Fraction(1))).is_zero():
-                        errors.append(
-                            f"Logarithm base cannot be equal to 1: base '{base_str}' evaluates to 1."
-                        )
-                    elif s is None:
-                        errors.append(
-                            f"Uncomputable logarithm base sign: '{base_str}' cannot be conclusively determined."
-                        )
-                elif uncomputable:
+                status, sign, is_one = _evaluate_invariant_sign(base_str.strip())
+                if (status == "evaluated" and sign in (-1, 0)) or status == "invalid_domain":
+                    errors.append(
+                        f"Logarithm base must be strictly positive: base '{base_str}' evaluates to <= 0."
+                    )
+                elif status == "evaluated" and is_one:
+                    errors.append(
+                        f"Logarithm base cannot be equal to 1: base '{base_str}' evaluates to 1."
+                    )
+                elif status == "uncomputable":
                     errors.append(f"Uncomputable logarithm base: '{base_str}' cannot be evaluated.")
 
         # \ln(A)
         for arg_str in _extract_latex_lns(text_segment):
             if arg_str:
-                arg_val, uncomputable = _eval_invariant_radical(arg_str.strip())
-                if arg_val is not None:
-                    s = arg_val.sign()
-                    if s == -1 or s == 0:
-                        errors.append(
-                            f"Logarithm argument must be strictly positive: argument '{arg_str}' evaluates to <= 0."
-                        )
-                    elif s is None:
-                        errors.append(
-                            f"Uncomputable logarithm argument sign: '{arg_str}' cannot be conclusively determined."
-                        )
-                elif uncomputable:
+                status, sign, _ = _evaluate_invariant_sign(arg_str.strip())
+                if (status == "evaluated" and sign in (-1, 0)) or status == "invalid_domain":
+                    errors.append(
+                        f"Logarithm argument must be strictly positive: argument '{arg_str}' evaluates to <= 0."
+                    )
+                elif status == "uncomputable":
                     errors.append(
                         f"Uncomputable logarithm argument: '{arg_str}' cannot be evaluated."
                     )
