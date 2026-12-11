@@ -4972,3 +4972,97 @@ test('F166-03: quiet polling failure before HTTP completion keeps parallel Accep
     assert.equal(calls, 2);
   } finally { await h.unmount(); t.mock.timers.reset(); }
 });
+
+test('A02/A18: POST 200 valid identity with GET failure keeps optimistic overlay and does not report failure', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const data = comparisonSession('a02-get-fail');
+  let reads = 0;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => {
+      if (++reads === 1) return structuredClone(data);
+      throw new Error('GET snapshot failed');
+    },
+    acceptQuestionFn: async () => ({ question_id: 'candidate-1-1', status: 'approved', is_current: true }),
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    assert.doesNotMatch(h.container.textContent, /Đã hoàn tác biến thể này/);
+    assert.match(h.container.textContent, /Đã duyệt 1\/4 câu/);
+  } finally { await h.unmount(); t.mock.timers.reset(); }
+});
+
+test('A17: HTTP 503 ERR_RESULT_UNAVAILABLE does not rollback and reconciles on subsequent GET', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const data = comparisonSession('a17-503');
+  let reads = 0;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => {
+      reads++;
+      const snap = structuredClone(data);
+      if (reads >= 3) snap.exam_versions[0].questions[0].status = 'approved';
+      return snap;
+    },
+    acceptQuestionFn: async () => {
+      const err = new Error('Result unavailable');
+      err.response = { status: 503, data: { detail: { code: 'ERR_RESULT_UNAVAILABLE' } } };
+      throw err;
+    },
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    assert.doesNotMatch(h.container.textContent, /Đã hoàn tác biến thể này/);
+    await act(async () => t.mock.timers.tick(500));
+    assert.match(h.container.textContent, /Đã duyệt 1\/4 câu/);
+    assert.doesNotMatch(h.container.textContent, /Chưa đối soát được trạng thái review/);
+  } finally { await h.unmount(); t.mock.timers.reset(); }
+});
+
+test('F01/F02: PUT Network Error does not show raw Axios Network Error and auto-recovers when backend updated', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const data = comparisonSession('f01-f02-focus');
+  data.status = 'generating';
+  data.generation_focus = { snapshot_id: 'snap-1', source_position: 1, revision: 1, window_end: 4, lease_active: true };
+  let putCalls = 0;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => {
+      const snap = structuredClone(data);
+      if (putCalls > 0) snap.generation_focus = { snapshot_id: 'snap-1', source_position: 2, revision: 2, window_end: 5, lease_active: true };
+      return snap;
+    },
+    updateGenerationFocusFn: async () => {
+      putCalls++;
+      const err = new Error('Network Error');
+      err.isAxiosError = true;
+      throw err;
+    },
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-nav-q="2"]').click());
+    assert.doesNotMatch(h.container.textContent, /Network Error/);
+    assert.equal(putCalls, 1);
+  } finally { await h.unmount(); t.mock.timers.reset(); }
+});
+
+test('F05: 409 ERR_CONFIG_CONFLICT stops retrying blindly', async () => {
+  const data = comparisonSession('f05-config-conflict');
+  data.status = 'generating';
+  data.generation_focus = { snapshot_id: 'snap-1', source_position: 1, revision: 1, window_end: 4, lease_active: true };
+  let putCalls = 0;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    updateGenerationFocusFn: async () => {
+      putCalls++;
+      const err = new Error('Config conflict');
+      err.response = { status: 409, data: { detail: { code: 'ERR_CONFIG_CONFLICT' } } };
+      throw err;
+    },
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-nav-q="2"]').click());
+    assert.equal(putCalls, 1);
+  } finally { await h.unmount(); }
+});

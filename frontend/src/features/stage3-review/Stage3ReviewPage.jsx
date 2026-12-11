@@ -234,6 +234,31 @@ function generateClientUUID() {
  * Stage3ReviewPage: Màn hình Xem & Duyệt đề thi đẳng cấu (Giai đoạn 3)
  * Route: /session/:sessionId/stage3
  */
+const RECONCILE_RETRY_DELAYS_MS = [500, 1500];
+const FOCUS_MAX_RETRIES = 2;
+
+const getHttpStatus = (err) => err?.response?.status ?? err?.status ?? null;
+
+const extractErrorCode = (err) => (
+  err?.response?.data?.detail?.code ??
+  err?.response?.data?.error_code ??
+  err?.response?.data?.code ??
+  err?.errorCode ??
+  null
+);
+
+const isNetworkOrTimeoutError = (err) => !getHttpStatus(err) && (
+  Boolean(err?.isAxiosError) ||
+  ['ECONNABORTED', 'ERR_NETWORK', 'ETIMEDOUT'].includes(err?.code) ||
+  /network|timeout|aborted/i.test(err?.message || '')
+);
+
+const getRetryAfterMs = (err) => {
+  const raw = err?.response?.headers?.['retry-after'] ?? err?.response?.headers?.['Retry-After'];
+  const seconds = Number(raw);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, 30000) : 0;
+};
+
 export default function Stage3ReviewPage({
   loadSession = fetchReviewSnapshot,
   recoverSession = recoverReviewSession,
@@ -311,6 +336,15 @@ export default function Stage3ReviewPage({
   const focusCommandsRef = useRef(null);
   const [focusSyncRequired, setFocusSyncRequired] = useState(false);
   const restoredViewRef = useRef(null);
+  const reconcileTimerRef = useRef(null);
+  const wakeAfterRef = useRef(0);
+
+  const clearReconcileTimer = useCallback(() => {
+    if (reconcileTimerRef.current) {
+      clearTimeout(reconcileTimerRef.current);
+      reconcileTimerRef.current = null;
+    }
+  }, []);
 
   const reconcileAppliedSnapshot = useCallback((data, readOperation) => {
     let message = null;
@@ -324,32 +358,56 @@ export default function Stage3ReviewPage({
         ? candidateId === id && candidate.status === 'approved'
         : candidateId && candidateId === record.response?.question_id
           && (record.action === 'reject' ? candidateId !== id : candidate.is_reverted);
-      unresolvedRef.current.delete(id);
+
       if (confirmed) {
+        unresolvedRef.current.delete(id);
         actionKeysRef.current.delete(record.binding);
         if (record.action === 'accept') finalizeCandidate = record;
         else setInspection(prev => prev?.initialConfirmation ? null : prev);
-      } else {
+        continue;
+      }
+
+      // Candidate was replaced in snapshot: retire old accept overlay without affecting new candidate.
+      if (record.action === 'accept' && candidateId && candidateId !== id) {
+        unresolvedRef.current.delete(id);
+        actionKeysRef.current.delete(record.binding);
+        message = {
+          type: 'error',
+          candidateId: id,
+          nonce: ++toastNonceRef.current,
+          text: `Chưa lưu được thao tác duyệt câu ${record.qNo} (${versionLabel(data, record.versionIndex)}). Đã hoàn tác biến thể này.`,
+        };
+        continue;
+      }
+
+      // Only settle as failed when POST itself returned a deterministic failure (or non-accept action).
+      if (record.status === 'failed' || record.action !== 'accept') {
+        unresolvedRef.current.delete(id);
         const failure = record.failure;
-        const code = failure?.response?.data?.error_code ?? failure?.errorCode;
+        const code = extractErrorCode(failure);
+        const httpStatus = getHttpStatus(failure);
         const rejectedBeforeReservation = record.action === 'reject'
-          && failure?.response?.status === 503 && code === 'ERR_AI_SERVICE_UNAVAILABLE';
+          && httpStatus === 503 && code === 'ERR_AI_SERVICE_UNAVAILABLE';
         if ((!record.previousAttempt && rejectedBeforeReservation)
             || ['ERR_OPERATION_FINISHED', 'ERR_ATTEMPT_REPLAYED'].includes(code)) {
           actionKeysRef.current.delete(record.binding);
         }
-        message = { type: 'error', nonce: ++toastNonceRef.current,
+        message = {
+          type: 'error',
+          candidateId: id,
+          nonce: ++toastNonceRef.current,
           text: record.action === 'accept'
             ? `Chưa lưu được thao tác duyệt câu ${record.qNo} (${versionLabel(data, record.versionIndex)}). Đã hoàn tác biến thể này. ${failure ? extractErrorString(failure, '') : ''}`
-            : extractErrorString(failure, 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.') };
+            : extractErrorString(failure, 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.'),
+        };
       }
     }
     setUnresolvedCount(unresolvedRef.current.size);
     setReviewSyncRequired([...unresolvedRef.current.values()].some(record => record.needsSync));
-    setOptimisticApprovedIds(prev => new Set([...prev].filter(id => unresolvedRef.current.has(id))));
+    setOptimisticApprovedIds(prev => new Set([...prev].filter(cid => unresolvedRef.current.has(cid))));
     if (message) setActionMessage(message);
-    else setActionMessage(prev => prev?.reconciliation ? null : prev);
-    if (finalizeCandidate && unresolvedRef.current.size === 0 && pendingRef.current.size === 1
+    else if (unresolvedRef.current.size === 0) setActionMessage(prev => prev?.reconciliation ? null : prev);
+    if (finalizeCandidate && unresolvedRef.current.size === 0 && pendingRef.current.size === 0
         && data.progress?.ready && data.status === 'reviewed' && !data.read_only
         && finalizeCandidate.completionEpoch === navigationEpoch.current) setApprovalFocus('finalize');
   }, []);
@@ -366,30 +424,37 @@ export default function Stage3ReviewPage({
     const currentOp = ++loadOperationRef.current;
     const targetSessionId = sessionId;
     const targetAccountKey = currentAccountRef.current;
+    const targetVisit = currentReviewVisit();
 
     if (!background) setIsLoading(true);
     setError(null);
     setIsShuffle409(false);
     setLockedDetail(null);
 
+    const isStillValidContext = () => (
+      isMountedRef.current &&
+      activeSessionIdRef.current === targetSessionId &&
+      currentAccountRef.current === targetAccountKey &&
+      currentReviewVisit() === targetVisit
+    );
+
     try {
       const rawData = await loadSession(targetSessionId);
-      if (
-        !isMountedRef.current ||
-        activeSessionIdRef.current !== targetSessionId ||
-        currentAccountRef.current !== targetAccountKey
-      ) {
-        return;
+      if (!isStillValidContext()) {
+        return reconcile ? { status: 'cancelled' } : undefined;
       }
       let data = adaptReviewSnapshot(rawData);
       // A superseded read still reconciles its own mutation; it cannot repaint UI.
-      if (loadOperationRef.current !== currentOp) return reconcile ? { data, superseded: true } : undefined;
+      if (loadOperationRef.current !== currentOp) {
+        return reconcile ? { status: 'superseded', data } : undefined;
+      }
       let active = data?.exam_versions?.some(v => v.questions?.some(q => q.status === 'regenerating'));
       if (active && recover && !data.read_only && data.generation_mode !== 'shuffle_only') {
         const response = await recoverSession(targetSessionId);
-        if (!isMountedRef.current || loadOperationRef.current !== currentOp ||
-            activeSessionIdRef.current !== targetSessionId ||
-            currentAccountRef.current !== targetAccountKey) return;
+        if (!isStillValidContext()) return reconcile ? { status: 'cancelled' } : undefined;
+        if (loadOperationRef.current !== currentOp) {
+          return reconcile ? { status: 'superseded', data } : undefined;
+        }
         data = adaptReviewSnapshot(response.snapshot);
         active = response.has_active_operation;
       }
@@ -402,22 +467,17 @@ export default function Stage3ReviewPage({
       setApprovedVariantIds(initialApproved);
       reconcileAppliedSnapshot(data, currentOp);
       setIsLoading(false);
-      return reconcile ? { data, superseded: false } : data;
+      return reconcile ? { status: 'applied', data, superseded: false } : data;
     } catch (err) {
-      if (
-        !isMountedRef.current ||
-        loadOperationRef.current !== currentOp ||
-        activeSessionIdRef.current !== targetSessionId || currentAccountRef.current !== targetAccountKey
-      ) {
-        return;
+      if (!isStillValidContext()) {
+        return reconcile ? { status: 'cancelled', error: err } : undefined;
+      }
+      if (loadOperationRef.current !== currentOp) {
+        return reconcile ? { status: 'superseded', error: err } : undefined;
       }
 
-      for (const record of unresolvedRef.current.values()) {
-        if (record.watermark !== null && currentOp > record.watermark) record.needsSync = true;
-      }
-      if (quiet) {
-        if ([...unresolvedRef.current.values()].some(record => record.needsSync)) setReviewSyncRequired(true);
-        return;
+      if (quiet || reconcile) {
+        return reconcile ? { status: 'failed', error: err } : undefined;
       }
       const httpStatus = err?.response?.status ?? err?.status;
       const errCode =
@@ -480,7 +540,74 @@ export default function Stage3ReviewPage({
       else setError(extractErrorString(err, 'Không thể tải chi tiết lượt tạo đề.'));
       setIsLoading(false);
     }
-  }, [sessionId, loadSession, loadSessionDetail, recoverSession, reconcileAppliedSnapshot]);
+  }, [sessionId, loadSession, loadSessionDetail, recoverSession, reconcileAppliedSnapshot, currentReviewVisit]);
+
+  const runBoundedReconciliation = useCallback(async ({ manual = false } = {}) => {
+    clearReconcileTimer();
+    const targetSessionId = sessionId;
+    const targetAccountKey = currentAccountRef.current;
+    const targetVisit = currentReviewVisit();
+
+    if (manual) {
+      for (const record of unresolvedRef.current.values()) {
+        record.retryCount = 0;
+        record.needsSync = false;
+      }
+      setReviewSyncRequired(false);
+    }
+
+    const result = await loadData({ background: true, recover: false, reconcile: true });
+    if (
+      !isMountedRef.current ||
+      activeSessionIdRef.current !== targetSessionId ||
+      currentAccountRef.current !== targetAccountKey ||
+      currentReviewVisit() !== targetVisit
+    ) {
+      return;
+    }
+
+    if (unresolvedRef.current.size === 0) {
+      return;
+    }
+
+    let nextDelay = null;
+    for (const record of unresolvedRef.current.values()) {
+      if (record.watermark === null) continue;
+      const attemptIndex = record.retryCount ?? 0;
+      if (attemptIndex < RECONCILE_RETRY_DELAYS_MS.length) {
+        record.retryCount = attemptIndex + 1;
+        const candidateDelay = RECONCILE_RETRY_DELAYS_MS[attemptIndex];
+        nextDelay = nextDelay === null ? candidateDelay : Math.min(nextDelay, candidateDelay);
+      } else {
+        record.needsSync = true;
+        if (record.status === 'confirmed') record.status = 'sync_pending';
+        else if (record.status !== 'sync_pending') record.status = 'unconfirmed';
+      }
+    }
+
+    if (nextDelay !== null) {
+      if (result?.status === 'failed' || result?.status === 'superseded') {
+        for (const record of unresolvedRef.current.values()) {
+          if (record.watermark !== null) record.needsSync = true;
+        }
+        setReviewSyncRequired(true);
+        setActionMessage({
+          type: 'error',
+          reconciliation: true,
+          nonce: ++toastNonceRef.current,
+          text: 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.',
+        });
+      }
+      const retryAfter = getHttpStatus(result?.error) === 429 ? getRetryAfterMs(result.error) : 0;
+      const delay = Math.max(nextDelay, retryAfter);
+      reconcileTimerRef.current = setTimeout(() => {
+        reconcileTimerRef.current = null;
+        void runBoundedReconciliation();
+      }, delay);
+    } else {
+      setReviewSyncRequired([...unresolvedRef.current.values()].some(r => r.needsSync));
+    }
+  }, [clearReconcileTimer, currentReviewVisit, loadData, sessionId]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -496,6 +623,7 @@ export default function Stage3ReviewPage({
       clearTimeout(navigationTimerRef.current);
       navigationTimerRef.current = null;
     }
+    clearReconcileTimer();
 
     // Reset sạch sẽ dữ liệu của phiên trước để tránh rò rỉ hoặc hiển thị nhầm khi đang tải phiên mới
     setSession(null);
@@ -533,7 +661,7 @@ export default function Stage3ReviewPage({
         navigationTimerRef.current = null;
       }
     };
-  }, [loadData, sessionId, accountKey]);
+  }, [clearReconcileTimer, loadData, sessionId, accountKey]);
 
   const handleOpenSolutionModal = (_variant, qNo, versionIndex, initialConfirmation = null) => {
     setSelectedQuestionNo(qNo);
@@ -562,7 +690,7 @@ export default function Stage3ReviewPage({
     actionKeysRef.current.set(binding, attempt);
     pendingRef.current.set(id, action);
     setPendingActions(new Map(pendingRef.current));
-    const record = { action, versionIndex, qNo, binding, previousAttempt, watermark: null, needsSync: false };
+    const record = { action, versionIndex, qNo, binding, previousAttempt, watermark: null, needsSync: false, status: 'pending', retryCount: 0 };
     unresolvedRef.current.set(id, record);
     setUnresolvedCount(unresolvedRef.current.size);
     if (action === 'accept') {
@@ -602,26 +730,35 @@ export default function Stage3ReviewPage({
       failure = err;
     }
     if (!current()) return;
+    pendingRef.current.delete(id);
+    setPendingActions(new Map(pendingRef.current));
+
+    if (!failure) {
+      const validSession = !response?.session_id || response.session_id === sessionId;
+      if (action === 'accept') {
+        record.status = (validSession && response?.question_id === id && response?.status === 'approved' && response?.is_current === true)
+          ? 'confirmed'
+          : 'unknown';
+      } else if (action === 'revert') {
+        record.status = (validSession && response?.question_id === id && response?.is_reverted === true)
+          ? 'confirmed'
+          : 'unknown';
+      } else {
+        record.status = (validSession && response?.question_id) ? 'confirmed' : 'unknown';
+      }
+    } else {
+      const httpStatus = getHttpStatus(failure);
+      const code = extractErrorCode(failure);
+      const uncertain = isNetworkOrTimeoutError(failure)
+        || (httpStatus === 503 && code === 'ERR_RESULT_UNAVAILABLE');
+      record.status = uncertain ? 'unknown' : 'failed';
+    }
+
     record.response = response;
     record.failure = failure;
     record.completionEpoch = completionEpoch;
     record.watermark = loadOperationRef.current;
-    try {
-      await loadData({ background: true, recover: false, reconcile: true });
-      if (!current()) return;
-      if (unresolvedRef.current.get(id) === record) {
-        // A superseded or failed read cannot settle this candidate or its key.
-        record.needsSync = true;
-        setReviewSyncRequired(true);
-        setActionMessage({ type: 'error', reconciliation: true, nonce: ++toastNonceRef.current,
-          text: `Thao tác câu ${qNo} (${versionLabel(session, versionIndex)}) chưa đối soát được. Vui lòng đọc lại trạng thái.` });
-      }
-    } finally {
-      if (current()) {
-        pendingRef.current.delete(id);
-        setPendingActions(new Map(pendingRef.current));
-      }
-    }
+    await runBoundedReconciliation();
   }
 
   const handleRetryAllMissing = async () => {
@@ -732,41 +869,119 @@ export default function Stage3ReviewPage({
 
   const changeFocus = useCallback((focus, position, retry = false) => {
     const targetAccountKey = currentAccountRef.current;
+    const targetVisit = currentReviewVisit();
     let commands = focusCommandsRef.current;
-    if (commands?.snapshot !== focus.snapshot_id || commands?.sessionId !== sessionId || commands?.accountKey !== targetAccountKey) {
-      commands = { snapshot: focus.snapshot_id, sessionId, accountKey: targetAccountKey, focus, sequence: 0, tail: Promise.resolve() };
+    if (
+      commands?.snapshot !== focus.snapshot_id ||
+      commands?.sessionId !== sessionId ||
+      commands?.accountKey !== targetAccountKey ||
+      commands?.reviewVisit !== targetVisit
+    ) {
+      commands = {
+        snapshot: focus.snapshot_id,
+        sessionId,
+        accountKey: targetAccountKey,
+        reviewVisit: targetVisit,
+        focus,
+        sequence: 0,
+        tail: Promise.resolve(),
+      };
       focusCommandsRef.current = commands;
     }
     if (focus.revision > commands.focus.revision) commands.focus = focus;
     const sequence = ++commands.sequence;
     commands.pending = true;
+
+    const isLatestValid = () => (
+      focusCommandsRef.current === commands &&
+      sequence === commands.sequence &&
+      isMountedRef.current &&
+      activeSessionIdRef.current === sessionId &&
+      currentAccountRef.current === targetAccountKey &&
+      currentReviewVisit() === targetVisit
+    );
+
     commands.tail = commands.tail.then(async () => {
-      if (focusCommandsRef.current !== commands || sequence !== commands.sequence
-          || !isMountedRef.current || activeSessionIdRef.current !== sessionId
-          || currentAccountRef.current !== targetAccountKey) return;
+      if (!isLatestValid()) return;
       try {
-        commands.focus = await updateGenerationFocusFn(sessionId, commands.focus, position, retry);
-        if (sequence === commands.sequence && focusCommandsRef.current === commands
-            && isMountedRef.current && activeSessionIdRef.current === sessionId
-            && currentAccountRef.current === targetAccountKey) setFocusSyncRequired(false);
-      } catch (err) {
-        const latest = err.response?.data?.detail?.focus;
-        if (latest?.snapshot_id === commands.snapshot) {
-          commands.focus = latest;
-        }
-        if (sequence === commands.sequence && isMountedRef.current
-            && activeSessionIdRef.current === sessionId && currentAccountRef.current === targetAccountKey) {
-          setFocusSyncRequired(true);
-          setActionMessage({ type: 'error', text: latest
-            ? 'Một tab khác đã đổi vị trí sinh câu. Chọn lại câu để tiếp tục.'
-            : extractErrorString(err) });
+        for (let attempt = 0; attempt <= FOCUS_MAX_RETRIES; attempt += 1) {
+          if (!isLatestValid()) return;
+          try {
+            commands.focus = await updateGenerationFocusFn(sessionId, commands.focus, position, retry);
+            if (isLatestValid()) setFocusSyncRequired(false);
+            return;
+          } catch (err) {
+            if (!isLatestValid()) return;
+            const httpStatus = getHttpStatus(err);
+            const code = extractErrorCode(err);
+            const latest = err?.response?.data?.detail?.focus;
+            if (latest?.snapshot_id === commands.snapshot && latest.revision >= commands.focus.revision) {
+              commands.focus = latest;
+            }
+
+            if (httpStatus === 401 || httpStatus === 403 || httpStatus === 422) {
+              setFocusSyncRequired(true);
+              setActionMessage({ type: 'error', text: extractErrorString(err, 'Chưa đồng bộ được vị trí sinh câu đang xem.') });
+              return;
+            }
+
+            if (httpStatus === 409 && code === 'ERR_CONFIG_CONFLICT') {
+              await loadData({ background: true, recover: false, quiet: true });
+              if (isLatestValid()) setFocusSyncRequired(true);
+              return;
+            }
+
+            if (httpStatus === 409 && code === 'ERR_GENERATION_FOCUS_CONFLICT') {
+              if (latest?.source_position === position && !retry) {
+                if (isLatestValid()) setFocusSyncRequired(false);
+                return;
+              }
+              if (attempt >= FOCUS_MAX_RETRIES) {
+                if (isLatestValid()) {
+                  setFocusSyncRequired(true);
+                  setActionMessage({
+                    type: 'error',
+                    text: 'Một tab khác đã đổi vị trí sinh câu. Chọn lại câu để tiếp tục.',
+                  });
+                }
+                return;
+              }
+              continue;
+            }
+
+            const retryable = isNetworkOrTimeoutError(err) || httpStatus === 429 || (httpStatus >= 500 && httpStatus < 600);
+            if (!retryable) {
+              setFocusSyncRequired(true);
+              return;
+            }
+
+            const snap = await loadData({ background: true, recover: false, quiet: true, reconcile: true });
+            if (!isLatestValid()) return;
+            const latestFocus = snap?.data?.generation_focus;
+            if (latestFocus?.snapshot_id === commands.snapshot) {
+              if (latestFocus.revision >= commands.focus.revision) commands.focus = latestFocus;
+              if (latestFocus.source_position === position && !retry) {
+                setFocusSyncRequired(false);
+                return;
+              }
+            }
+
+            if (attempt >= FOCUS_MAX_RETRIES) {
+              setFocusSyncRequired(true);
+              return;
+            }
+
+            const retryAfter = httpStatus === 429 ? getRetryAfterMs(err) : 0;
+            const delay = retryAfter > 0 ? retryAfter : 500 * (attempt + 1);
+            await new Promise((resolve) => setTimeout(resolve, delay));
+          }
         }
       } finally {
         if (sequence === commands.sequence) commands.pending = false;
       }
     });
     return commands.tail;
-  }, [sessionId, updateGenerationFocusFn]);
+  }, [currentReviewVisit, loadData, sessionId, updateGenerationFocusFn]);
 
   const lazySnapshotId = generationFocus?.snapshot_id;
   const viewedSourcePosition = sourceNumbers.indexOf(currentQuestionNo) + 1;
@@ -774,22 +989,21 @@ export default function Stage3ReviewPage({
     if (!lazySnapshotId || session?.status !== 'generating') return;
     let active = true;
     let timer;
-    let wakeAfter = 0;
     const refresh = async () => {
       {
         const data = await loadData({ background: true, recover: false, quiet: true });
         const focus = data?.generation_focus;
+        const commands = focusCommandsRef.current;
         if (active && focus && !focusSyncRequired && focus.source_position === viewedSourcePosition
-            && !focus.lease_active && Date.now() >= wakeAfter) {
+            && !focus.lease_active && Date.now() >= wakeAfterRef.current) {
           const hasWaiting = data.exam_versions.some(version => version.slots
             .slice(focus.source_position - 1, focus.window_end)
             .some(slot => slot.generation_state === 'waiting'));
           const needsFinish = data.progress?.expected_slots > 0 &&
             data.progress.current_slots === data.progress.expected_slots;
-          const commands = focusCommandsRef.current;
           if ((hasWaiting || needsFinish) &&
               (!commands || (!commands.pending && commands.focus.revision <= focus.revision))) {
-            wakeAfter = Date.now() + 6000;
+            wakeAfterRef.current = Date.now() + 6000;
             await changeFocus(focus, focus.source_position);
           }
         }
@@ -1089,7 +1303,7 @@ export default function Stage3ReviewPage({
         onClick={() => void loadData()}>Kiểm tra lại</button></div>}
       {reviewSyncRequired && <div role="alert" className="stage3-session-notice">
         Chưa đối soát được trạng thái review.
-        <button type="button" className="text-highlight underline" onClick={() => void loadData({ background: true, recover: false })}>Đọc lại trạng thái</button>
+        <button type="button" className="text-highlight underline" onClick={() => void runBoundedReconciliation({ manual: true })}>Đọc lại trạng thái</button>
       </div>}
 
       {!isReviewReadOnly && <div className="flex justify-end">
