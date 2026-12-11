@@ -1,2 +1,0 @@
-PASS: 35 assets / 9112856 bytes; 33 motion URLs only in lazy chunk; fixture excluded.
-PASS: source/output fingerprints recorded for 45 files on the final candidate.
