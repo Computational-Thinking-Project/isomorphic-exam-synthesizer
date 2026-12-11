@@ -1,6 +1,9 @@
+import { normalizeExamTitle, validateExamTitle } from '../../utils/examTitle.js';
+
 export function validateSessionMetadata({ title, subject, grade }) {
-  if (typeof title !== 'string' || !title.trim() || [...title.trim()].length > 255) {
-    return 'Tên phiên phải có từ 1 đến 255 ký tự.';
+  const titleCheck = validateExamTitle(title);
+  if (!titleCheck.valid) {
+    return titleCheck.error;
   }
   if (typeof subject !== 'string' || [...subject.trim()].length > 100) {
     return 'Môn học tối đa 100 ký tự.';
@@ -67,7 +70,7 @@ export function createSessionEntryController({ create, load, onCreated, isCurren
       publish({ phase: 'creating', error: '' });
       try {
         const created = await create({
-          title: metadata.title.trim(), subject: metadata.subject.trim(), grade: metadata.grade,
+          title: normalizeExamTitle(metadata.title), subject: metadata.subject.trim(), grade: metadata.grade,
         }, { signal: operation.signal });
         if (!operation.current()) return;
         publish({ phase: 'created' });

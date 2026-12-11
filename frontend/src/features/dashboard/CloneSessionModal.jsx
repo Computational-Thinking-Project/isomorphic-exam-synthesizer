@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSignOutPending, registerBeforeSignOut } from '../auth/authStore.js';
 import { mockCloneSession } from '../../services/mocks/cloneMock.js';
+import {
+  buildDefaultCloneTitle,
+  countExamTitleChars,
+  MAX_EXAM_TITLE_LENGTH,
+  validateExamTitle,
+} from '../../utils/examTitle.js';
 
 const primaryButtonClass =
   'rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] ' +
@@ -16,7 +22,7 @@ const secondaryButtonClass =
 
 function getDefaultTitle(session) {
   if (!session) return '';
-  return session.title ? `[Bản sao] ${session.title}` : '[Bản sao] Đề mới';
+  return buildDefaultCloneTitle(session.title);
 }
 
 /**
@@ -228,7 +234,10 @@ export default function CloneSessionModal({
     return null;
   }
 
-  const isTitleValid = Boolean(title && title.trim().length > 0);
+  const titleCheck = validateExamTitle(title);
+  const isTitleValid = titleCheck.valid;
+  const titleCount = titleCheck.length;
+  const titleValidationError = titleCount > MAX_EXAM_TITLE_LENGTH ? titleCheck.error : '';
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -247,7 +256,7 @@ export default function CloneSessionModal({
     request.current = new AbortController();
 
     try {
-      const clonedSession = await cloneFn(session.id, title.trim(), { signal: request.current.signal });
+      const clonedSession = await cloneFn(session.id, titleCheck.value, { signal: request.current.signal });
 
       // Nếu modal đã đóng/ẩn (isOpen=false), unmount, hoặc đã có request mới hơn:
       // BỎ QUA HOÀN TOÀN, không gọi onSuccess, không gọi handleClose và KHÔNG mở khóa cờ submit!
@@ -380,8 +389,17 @@ export default function CloneSessionModal({
                   }
                 }}
                 placeholder="Nhập tiêu đề cho phiên nhân bản..."
+                aria-invalid={titleValidationError ? true : undefined}
                 className="w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 transition-all disabled:opacity-50"
               />
+              <div className="mt-1 flex items-start justify-between gap-2">
+                {titleValidationError ? (
+                  <p role="alert" className="text-xs font-medium text-[#a32b32]">{titleValidationError}</p>
+                ) : <span />}
+                <span className={`ml-auto shrink-0 text-xs tabular-nums ${titleCount > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
+                  {countExamTitleChars(title)}/{MAX_EXAM_TITLE_LENGTH}
+                </span>
+              </div>
             </div>
 
             <footer className="mt-6 flex flex-wrap justify-end gap-3 border-t border-[rgba(140,88,40,0.22)] pt-4">

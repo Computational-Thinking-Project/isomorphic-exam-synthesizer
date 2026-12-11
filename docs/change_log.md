@@ -1,3 +1,13 @@
+## PR #173 — Validator & IsolatedWorkerPool Lifecycle (Gói A) · 11/12/2026
+
+- **Ngữ cảnh:** Tối ưu bộ kiểm Toán THPT (`logic_checker.py`, `rule_checker.py`, `aggregator.py`), tái sử dụng warm worker process có cách ly (`IsolatedWorkerPool` trong `process_runner.py` & `pipeline.py`), validate song song và lưu theo thứ tự trong `service.py`, cùng các bản sửa review `F173-01`..`F173-07`.
+- **Worker Pool Lifecycle (F173-07):** Theo dõi đầy đủ mọi worker qua các trạng thái `_starting`, `_idle`, `_in_use`, `_reaping`, `_unreaped` dưới `threading.Condition`; thực hiện `slot.stop()` ngoài lock và chỉ trả về `close() == True` / `CandidateValidator.aclose() == True` khi mọi process đã được thu hồi hoàn toàn.
+- **Known Limitations (không chặn merge PR #173, ghi nhận backlog):**
+  - **F173-08 — Semantic equivalence của hợp khoảng (`backend/app/services/validator/logic_checker.py`):** Bộ so sánh hiện hỗ trợ so sánh hợp khoảng theo từng thành phần và hoán đổi thứ tự, nhưng chưa chuẩn hóa các khoảng giao nhau hoặc hợp nhất thành cùng tập hợp (ví dụ `(0;2)` vs `(0;1) ∪ (0.5;2)`), đồng thời hợp chứa khoảng nửa mở như `(-\infty; 0] \cup (1; +\infty)` có thể giữ `inconclusive` do `_split_top_level` đếm độ sâu `(` và `[` riêng biệt. Hướng xử lý tương lai: chuẩn hóa bằng `sympy.Interval` / `sympy.Union` trước khi so sánh, xử lý tách `\cup` cho khoảng nửa mở, giữ `inconclusive` khi không đủ cơ sở, và bổ sung regression tests.
+  - **F173-09 — Giới hạn ngân sách tính toán AST (`backend/app/services/validator/rule_checker.py`):** `_check_ast_exponent_bounds()` hiện chỉ kiểm tra trực tiếp số mũ dạng `ast.Constant`, chưa giới hạn tổng số AST nodes, độ sâu AST, số mũ phức hợp hoặc lũy thừa lồng nhau trước khi gọi SymPy (hiện được giảm thiểu bởi process isolation, hard timeout và thu hồi worker). Hướng xử lý tương lai: bổ sung computation budget cho AST và stress tests trong PR riêng.
+
+---
+
 ## Blueprint-driven generation policy — 11/12/2026
 
 - User decision: replace the Union policy with `D = B \ {option_order}` so AI only transforms dimensions allowed by the confirmed Blueprint, and `option_order`-only questions use `ORIGINAL_CLONE` with teacher `shuffle_options`.

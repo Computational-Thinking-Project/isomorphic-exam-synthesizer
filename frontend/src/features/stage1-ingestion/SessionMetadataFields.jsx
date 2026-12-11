@@ -1,11 +1,13 @@
 import { useId } from 'react';
 import { ALL_GRADE_OPTIONS } from '../settings/k12ProfileCatalog.js';
+import { countExamTitleChars, MAX_EXAM_TITLE_LENGTH } from '../../utils/examTitle.js';
 
 const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-sm text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 disabled:opacity-50';
 
 // Both creation entry points keep the same fields and API metadata.
-export default function SessionMetadataFields({ metadata, onChange, disabled = false, titleRef }) {
+export default function SessionMetadataFields({ metadata, onChange, disabled = false, titleRef, titleError = '' }) {
   const id = useId();
+  const titleCount = countExamTitleChars(metadata.title);
 
   return (
     <fieldset disabled={disabled} className="min-w-0 space-y-5">
@@ -21,10 +23,19 @@ export default function SessionMetadataFields({ metadata, onChange, disabled = f
           required
           disabled={disabled}
           value={metadata.title}
+          aria-invalid={titleError ? true : undefined}
           onChange={(event) => onChange('title', event.target.value)}
           placeholder="Ví dụ: Đề kiểm tra giữa kỳ I — Toán 12"
           className={inputClass}
         />
+        <div className="mt-1 flex items-start justify-between gap-2">
+          {titleError ? (
+            <p role="alert" className="text-xs font-medium text-[#a32b32]">{titleError}</p>
+          ) : <span />}
+          <span className={`ml-auto shrink-0 text-xs tabular-nums ${titleCount > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
+            {titleCount}/{MAX_EXAM_TITLE_LENGTH}
+          </span>
+        </div>
       </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>

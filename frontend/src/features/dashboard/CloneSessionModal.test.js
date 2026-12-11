@@ -735,3 +735,38 @@ test('Cùng một modal chuyển A -> B: A trả về LỖI khi B đang gửi kh
   assert.equal(closeCallCount, 1);
   await harness.unmount();
 });
+
+test('UI-08: CloneSessionModal caps default title at 100 chars, shows n/100 counter, and blocks >100-char input without truncating', async () => {
+  let called = 0;
+  const longSession = { id: 'long-1', title: 'A'.repeat(120) };
+  const harness = await renderRealModal({
+    isOpen: true,
+    session: longSession,
+    onClose: () => {},
+    onSuccess: () => {},
+    cloneFn: async () => {
+      called += 1;
+      return { id: 'cloned-long', title: 'ok' };
+    },
+  });
+
+  const initial = harness.getElements();
+  assert.equal([...initial.input.value].length, 100);
+  assert.equal(initial.submitDisabled, false);
+  assert.match(initial.dialog.textContent, /100\/100/);
+
+  const over = 'B'.repeat(101);
+  await act(async () => {
+    const propsKey = Object.keys(initial.input).find((k) => k.startsWith('__reactProps$'));
+    initial.input.value = over;
+    initial.input[propsKey].onChange({ target: { value: over } });
+  });
+  const afterOver = harness.getElements();
+  assert.equal(afterOver.input.value, over);
+  assert.equal(Object.hasOwn(afterOver.submitButton.attributes, 'disabled'), true);
+  assert.match(afterOver.alertMessage || '', /Tên bộ đề phải có từ 1 đến 100 ký tự\./);
+
+  await harness.submitForm();
+  assert.equal(called, 0);
+  await harness.unmount();
+});

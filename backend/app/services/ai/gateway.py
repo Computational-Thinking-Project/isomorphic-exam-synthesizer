@@ -181,6 +181,7 @@ class GeminiGateway:
         if not keys:
             raise GatewayError("API_KEY_MISSING")
         self.model = config.GEMINI_MODEL
+        self.thinking_budget = config.GEMINI_THINKING_BUDGET
         self._timeout = config.GEMINI_REQUEST_TIMEOUT_SECONDS
         self._cooldown = config.GEMINI_KEY_COOLDOWN_SECONDS
         self._rpm = config.GEMINI_KEY_RPM

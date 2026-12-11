@@ -280,3 +280,59 @@ class TestRegressionPhilipFeedback:
         res3 = check_logic(["1", "2", "3", "4"], "A")
         assert res3.passed is True
         assert res3.status == "verified"
+
+
+class TestStructuredVietnameseMathOptions:
+    def test_valid_structured_math_notations_are_not_inconclusive(self):
+        cases = [
+            [r"$(-\infty; 2)$", r"$(2; +\infty)$", r"$(-\infty; -2)$", r"$(0; 2)$"],
+            [r"$[1; 3)$", r"$(1; 3]$", r"$[1; 3]$", r"$(1; 3)$"],
+            [r"$A(1; 2; -3)$", r"$A(1; -2; 3)$", r"$A(-1; 2; 3)$", r"$A(2; 1; -3)$"],
+            [r"$S = \{1; 2\}$", r"$S = \{-1; 2\}$", r"$S = \{1; -2\}$", r"$S = \{-1; -2\}$"],
+            [r"$30^\circ$", r"$45^\circ$", r"$60^\circ$", r"$90^\circ$"],
+            [r"$y' = 3x^2 - 1$", r"$y' = 3x^2 + 1$", r"$y' = x^2 - 1$", r"$y' = 6x$"],
+            [r"$\log_2(3)$", r"$\log_2(5)$", r"$\frac{\pi}{3}$", r"$\frac{\pi}{6}$"],
+        ]
+        for options in cases:
+            dup_res = check_duplicate_options(options)
+            assert dup_res.passed is True, f"Failed for {options}: {dup_res.detail}"
+            logic_res = check_logic(options, "A")
+            assert logic_res.passed is True, f"Logic failed for {options}: {logic_res.detail}"
+
+    def test_structural_spacing_duplicate_is_still_caught(self):
+        options = [r"$(-\infty; 2)$", r"$(-\infty;2)$", r"$(2; +\infty)$", r"$(0; 2)$"]
+        dup_res = check_duplicate_options(options)
+        assert dup_res.passed is False
+        assert dup_res.status == "failed"
+
+    def test_f173_01_semantic_equivalence_detected_as_duplicates(self):
+        equivalent_pairs = [
+            (r"$\{1; 2\}$", r"$\{2; 1\}$"),
+            (r"$(0; 2)$", r"$(0; 1+1)$"),
+            (r"$(1; 2; 3)$", r"$(1; 4/2; 3)$"),
+            (r"$A(1; 2; 3)$", r"$A(1; \frac{4}{2}; 3)$"),
+            (r"$y' = 2x + 2$", r"$y' = 2(x + 1)$"),
+            (r"$30^\circ$", r"$(15+15)^\circ$"),
+            (r"$(0; 1) \cup (2; 3)$", r"$(2; 3) \cup (0; 1)$"),
+        ]
+        for opt_a, opt_b in equivalent_pairs:
+            assert are_expressions_equivalent(opt_a, opt_b) is True, f"Expected True for {opt_a} vs {opt_b}"
+            dup = check_duplicate_options([opt_a, opt_b, "$99$", "$100$"])
+            assert dup.passed is False and dup.status == "failed"
+
+    def test_f173_01_distinct_and_malformed_or_unprovable_cases(self):
+        # Distinct ordered tuples / brackets
+        assert are_expressions_equivalent(r"$(1; 2; 3)$", r"$(1; 3; 2)$") is False
+        assert are_expressions_equivalent(r"$[0; 2)$", r"$(0; 2)$") is False
+        assert are_expressions_equivalent(r"$[0; 2]$", r"$30^\circ$") is False
+
+        # Malformed or unprovable math must remain inconclusive (None)
+        for bad_opts in (
+            [r"$((1; 2)$", "$2$", "$3$", "$4$"],
+            [r"$[1; 2$", "$2$", "$3$", "$4$"],
+        ):
+            res = check_duplicate_options(bad_opts)
+            assert res.passed is False and res.status == "inconclusive"
+
+        assert are_expressions_equivalent(r"$\vec{u} = (1; 2; 3)$", r"$\vec{v} = (1; 2; 3)$") is None
+        assert are_expressions_equivalent(r"$x = 1$", r"$y = 1$") is None

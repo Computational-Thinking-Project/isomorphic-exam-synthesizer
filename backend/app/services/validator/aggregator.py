@@ -363,6 +363,7 @@ def validate_question(
         blueprint=blueprint,
         parameters=parameters,
         sympy_result=sympy_res,
+        precomputed_checks=(res_dist, res_bounds, res_inv),
     )
     checks.append(res_fallback)
     if not res_fallback.passed:

@@ -561,11 +561,6 @@ export default function Stage3PreviewPage({
                       )}
                     </div>
                   )}
-                  <p className="text-xs text-muted">
-                    {isTeacherMode
-                      ? 'Đang xem chế độ Giáo viên (hiện đáp án, lời giải & bảng đáp án)'
-                      : 'Đang xem chế độ Đề học sinh (ẩn đáp án & lời giải)'}
-                  </p>
                 </section>
 
                 {previewData?.preview_revision && (
@@ -621,7 +616,7 @@ export default function Stage3PreviewPage({
                     </>
                   ) : canApprove ? (
                     <>
-                      <div className="space-y-1">
+                      <div>
                         <span
                           data-testid="badge-status-ready"
                           className="s07-status-pill is-ready"
@@ -629,9 +624,6 @@ export default function Stage3PreviewPage({
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
                           Sẵn sàng phê duyệt
                         </span>
-                        <p className="text-xs text-approved-ink font-medium pt-1">
-                          Đã áp dụng thứ tự cuối — bản đang xem đã được xác nhận
-                        </p>
                       </div>
                       <button
                         type="button"

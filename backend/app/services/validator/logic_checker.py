@@ -141,6 +141,213 @@ def normalize_latex_string(text: str) -> str:
     return s.strip()
 
 
+def _extract_balanced_group(text: str, start_pos: int, open_ch: str = "{", close_ch: str = "}") -> Optional[Tuple[str, int]]:
+    """Extract balanced delimiter content starting at start_pos."""
+    if start_pos >= len(text) or text[start_pos] != open_ch:
+        return None
+    depth = 0
+    for i in range(start_pos, len(text)):
+        ch = text[i]
+        if ch == open_ch and (i == 0 or text[i - 1] != "\\"):
+            depth += 1
+        elif ch == close_ch and (i == 0 or text[i - 1] != "\\"):
+            depth -= 1
+            if depth == 0:
+                return text[start_pos + 1 : i], i + 1
+    return None
+
+
+def _split_top_level(text: str, sep: str) -> List[str]:
+    """Split text on separator only at depth 0 of (), [], {}."""
+    parts: List[str] = []
+    depth_paren = depth_brack = depth_brace = 0
+    start = 0
+    i = 0
+    n = len(text)
+    sep_len = len(sep)
+    while i < n:
+        ch = text[i]
+        if ch == "\\" and i + 1 < n:
+            nxt = text[i + 1]
+            if nxt in "{}":
+                # Escaped brace delimiter inside set/math
+                if nxt == "{":
+                    depth_brace += 1
+                else:
+                    depth_brace = max(0, depth_brace - 1)
+                i += 2
+                continue
+        if ch == "(":
+            depth_paren += 1
+        elif ch == ")":
+            depth_paren = max(0, depth_paren - 1)
+        elif ch == "[":
+            depth_brack += 1
+        elif ch == "]":
+            depth_brack = max(0, depth_brack - 1)
+        elif ch == "{":
+            depth_brace += 1
+        elif ch == "}":
+            depth_brace = max(0, depth_brace - 1)
+        elif (
+            depth_paren == 0
+            and depth_brack == 0
+            and depth_brace == 0
+            and text.startswith(sep, i)
+        ):
+            parts.append(text[start:i].strip())
+            i += sep_len
+            start = i
+            continue
+        i += 1
+    parts.append(text[start:].strip())
+    return parts
+
+
+def _convert_latex_to_python(cleaned: str) -> Optional[str]:
+    """Convert common LaTeX expressions (with nested braces and standard functions)
+    into safe Python syntax for AST-checked SymPy parsing."""
+    py_str = cleaned
+
+    # 1. \frac{a}{b}, \dfrac{a}{b}, \tfrac{a}{b} with nested braces
+    frac_pat = re.compile(r"\\(?:d|t)?frac(?=[^a-zA-Z]|$)")
+    while True:
+        m = frac_pat.search(py_str)
+        if not m:
+            break
+        idx = m.end()
+        while idx < len(py_str) and py_str[idx].isspace():
+            idx += 1
+        num_res = _extract_balanced_group(py_str, idx, "{", "}")
+        if not num_res:
+            return None
+        num_str, idx2 = num_res
+        while idx2 < len(py_str) and py_str[idx2].isspace():
+            idx2 += 1
+        den_res = _extract_balanced_group(py_str, idx2, "{", "}")
+        if not den_res:
+            return None
+        den_str, end_idx = den_res
+        py_str = py_str[: m.start()] + f"(({num_str})/({den_str}))" + py_str[end_idx:]
+
+    # 2. \sqrt[n]{a} and \sqrt{a} with nested braces
+    sqrt_pat = re.compile(r"\\sqrt(?=[^a-zA-Z]|$)")
+    while True:
+        m = sqrt_pat.search(py_str)
+        if not m:
+            break
+        idx = m.end()
+        degree: Optional[str] = None
+        while idx < len(py_str) and py_str[idx].isspace():
+            idx += 1
+        if idx < len(py_str) and py_str[idx] == "[":
+            end_br = py_str.find("]", idx)
+            if end_br == -1:
+                return None
+            degree = py_str[idx + 1 : end_br].strip()
+            idx = end_br + 1
+            while idx < len(py_str) and py_str[idx].isspace():
+                idx += 1
+        rad_res = _extract_balanced_group(py_str, idx, "{", "}")
+        if not rad_res:
+            return None
+        rad_str, end_idx = rad_res
+        if degree and degree != "2":
+            rep = f"(({rad_str})**(1/({degree})))"
+        else:
+            rep = f"sqrt({rad_str})"
+        py_str = py_str[: m.start()] + rep + py_str[end_idx:]
+
+    # 3. \log_{b}(a), \log_b(a), \log(a), \ln(a)
+    log_pat = re.compile(r"\\log(?=[^a-zA-Z]|$)")
+    while True:
+        m = log_pat.search(py_str)
+        if not m:
+            break
+        idx = m.end()
+        base_str: Optional[str] = None
+        while idx < len(py_str) and py_str[idx].isspace():
+            idx += 1
+        if idx < len(py_str) and py_str[idx] == "_":
+            idx += 1
+            while idx < len(py_str) and py_str[idx].isspace():
+                idx += 1
+            if idx < len(py_str) and py_str[idx] == "{":
+                b_res = _extract_balanced_group(py_str, idx, "{", "}")
+                if not b_res:
+                    return None
+                base_str, idx = b_res
+            else:
+                m_b = re.match(r"([0-9]+|[a-zA-Z])", py_str[idx:])
+                if not m_b:
+                    return None
+                base_str = m_b.group(1)
+                idx += m_b.end()
+            while idx < len(py_str) and py_str[idx].isspace():
+                idx += 1
+        if idx < len(py_str) and py_str[idx] == "(":
+            a_res = _extract_balanced_group(py_str, idx, "(", ")")
+        elif idx < len(py_str) and py_str[idx] == "{":
+            a_res = _extract_balanced_group(py_str, idx, "{", "}")
+        else:
+            m_a = re.match(r"([0-9]+(?:\.[0-9]+)?|\\?[a-zA-Z]+)", py_str[idx:])
+            if not m_a:
+                return None
+            a_res = (m_a.group(1), idx + m_a.end())
+        if not a_res:
+            return None
+        arg_str, end_idx = a_res
+        rep = f"log(({arg_str}), ({base_str}))" if base_str is not None else f"log(({arg_str}), 10)"
+        py_str = py_str[: m.start()] + rep + py_str[end_idx:]
+
+    # 4. \ln and trigonometric functions
+    for cmd, py_fn in (
+        ("ln", "log"),
+        ("arcsin", "asin"),
+        ("arccos", "acos"),
+        ("arctan", "atan"),
+        ("sin", "sin"),
+        ("cos", "cos"),
+        ("tan", "tan"),
+        ("cot", "cot"),
+    ):
+        fn_pat = re.compile(rf"\\{cmd}(?=[^a-zA-Z]|$)")
+        while True:
+            m = fn_pat.search(py_str)
+            if not m:
+                break
+            idx = m.end()
+            while idx < len(py_str) and py_str[idx].isspace():
+                idx += 1
+            if idx < len(py_str) and py_str[idx] == "(":
+                a_res = _extract_balanced_group(py_str, idx, "(", ")")
+            elif idx < len(py_str) and py_str[idx] == "{":
+                a_res = _extract_balanced_group(py_str, idx, "{", "}")
+            else:
+                m_a = re.match(r"([0-9]+(?:\.[0-9]+)?|\\?[a-zA-Z]+)", py_str[idx:])
+                if not m_a:
+                    return None
+                a_res = (m_a.group(1), idx + m_a.end())
+            if not a_res:
+                return None
+            arg_str, end_idx = a_res
+            py_str = py_str[: m.start()] + f"{py_fn}({arg_str})" + py_str[end_idx:]
+
+    # 5. Constants and operators
+    py_str = re.sub(r"\\pi(?![a-zA-Z])", " pi ", py_str)
+    py_str = re.sub(r"\\infty(?![a-zA-Z])", " oo ", py_str)
+    py_str = re.sub(r"\\(?:cdot|times)(?![a-zA-Z])", " * ", py_str)
+    py_str = py_str.replace("{", "(").replace("}", ")").replace("^", "**")
+
+    # Implicit multiplication: digit followed by identifier/paren (never inside log2/log10)
+    py_str = re.sub(r"(?<!log)(\d)\s*([a-zA-Z])", r"\1*\2", py_str)
+    py_str = re.sub(r"(\d)\s*\(", r"\1*(", py_str)
+    py_str = re.sub(r"\)\s*\(", ")*(", py_str)
+    py_str = re.sub(r"\)\s*([a-zA-Z])", r")*\1", py_str)
+    py_str = re.sub(r"\bpi\s*\(", "pi*(", py_str)
+    return py_str.strip()
+
+
 def _try_parse_to_sympy(expr_str: str) -> Optional[Any]:
     """
     Attempt to parse a LaTeX or math expression string into a SymPy expression.
@@ -168,12 +375,9 @@ def _try_parse_to_sympy(expr_str: str) -> Optional[Any]:
     try:
         from sympy import sympify  # type: ignore[import-untyped]
 
-        py_str = cleaned
-        # \frac{a}{b} -> ((a)/(b))
-        py_str = re.sub(r"\\(?:d)?frac\{([^{}]+)\}\{([^{}]+)\}", r"((\1)/(\2))", py_str)
-        # \sqrt{a} -> sqrt(a)
-        py_str = re.sub(r"\\sqrt\{([^{}]+)\}", r"sqrt(\1)", py_str)
-        py_str = py_str.replace("^", "**")
+        py_str = _convert_latex_to_python(cleaned)
+        if py_str is None:
+            return None
 
         # If any backslash remains, it is unparsed LaTeX, do not pass to Python parser
         if "\\" in py_str:
@@ -194,7 +398,277 @@ def _try_parse_to_sympy(expr_str: str) -> Optional[Any]:
     return None
 
 
-def _compare_equations(norm_a: str, norm_b: str) -> Optional[bool]:
+_UNSAFE_CODE_TOKEN = re.compile(r"(?:__|\b(?:import|eval|exec|open|getattr|setattr|delattr)\b)")
+
+
+def _has_balanced_parens_and_brackets(norm: str) -> bool:
+    """Verify () and [] are properly nested and matched."""
+    stack: List[str] = []
+    pairs = {")": "(", "]": "["}
+    for ch in norm:
+        if ch in "([":
+            stack.append(ch)
+        elif ch in ")]":
+            if not stack or stack[-1] != pairs[ch]:
+                return False
+            stack.pop()
+    return not stack
+
+
+def _has_malformed_math_syntax(raw: str, norm: str, *, allow_interval_brackets: bool = False) -> bool:
+    """Detect malformed or unsafe math expressions that must remain inconclusive."""
+    if not norm:
+        return True
+    if _UNSAFE_CODE_TOKEN.search(raw):
+        return True
+    # Trailing/dangling operator or bare backslash (e.g., "x +", "2 -", "3 *")
+    if re.search(r"[+\-*/^=,\\]\s*$", norm):
+        return True
+    # Check curly brace balance (ignoring escaped braces \{ and \})
+    sanitized = re.sub(r"\\[{}]", "", norm)
+    depth = 0
+    for ch in sanitized:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                return True
+    if depth != 0:
+        return True
+    # Check () and [] balance unless explicitly validated as an interval/union
+    if not allow_interval_brackets and not _has_balanced_parens_and_brackets(norm):
+        return True
+    # Check unescaped '$' parity on raw string
+    no_escaped = re.sub(r"\\\$", "", raw)
+    no_display = re.sub(r"\$\$", "", no_escaped)
+    if no_display.count("$") % 2 != 0:
+        return True
+    return False
+
+
+def _parse_set_expr(norm: str) -> Optional[List[str]]:
+    """Parse a finite set such as '\\{1; 2\\}' or '{1; 2}' into element strings."""
+    if norm.startswith(r"\{") and norm.endswith(r"\}") and len(norm) >= 4:
+        inner = norm[2:-2].strip()
+    elif norm.startswith("{") and norm.endswith("}") and len(norm) >= 2:
+        inner = norm[1:-1].strip()
+    else:
+        return None
+    if not inner:
+        return []
+    elements = _split_top_level(inner, ";")
+    if any(not elem for elem in elements):
+        return None
+    return elements
+
+
+def _parse_interval_union(norm: str) -> Optional[List[Tuple[str, str, str, str]]]:
+    """Parse an interval or '\\cup'-union of intervals into (left_br, left, right, right_br)."""
+    segments = _split_top_level(norm, r"\cup")
+    if not segments:
+        return None
+    intervals: List[Tuple[str, str, str, str]] = []
+    for seg in segments:
+        s = seg.strip()
+        if len(s) < 5 or s[0] not in "([" or s[-1] not in ")]":
+            return None
+        left_br, right_br = s[0], s[-1]
+        inner = s[1:-1].strip()
+        if not _has_balanced_parens_and_brackets(inner):
+            return None
+        parts = _split_top_level(inner, ";")
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            return None
+        intervals.append((left_br, parts[0], parts[1], right_br))
+    return intervals
+
+
+def _parse_tuple_or_point(norm: str) -> Optional[Tuple[str, List[str]]]:
+    """Parse an ordered coordinate/vector tuple like 'A(1; 2; -3)' or '(1; 2; 3)'."""
+    m = re.match(r"^((?:\\vec\s*\{[^{}]+\}|[A-Za-z](?:_[0-9a-zA-Z]+)?))?\s*\((.+)\)$", norm)
+    if not m:
+        return None
+    prefix = re.sub(r"\s+", "", m.group(1) or "")
+    inner = m.group(2).strip()
+    if not _has_balanced_parens_and_brackets(inner):
+        return None
+    parts = _split_top_level(inner, ";")
+    if len(parts) < 2 or any(not p for p in parts):
+        return None
+    # Unlabeled 2-tuples like (0; 2) are indistinguishable from open intervals
+    # without context; require a point/vector label or >= 3 components here.
+    if not prefix and len(parts) < 3:
+        return None
+    return prefix, parts
+
+
+def _parse_degree_expr(norm: str) -> Optional[str]:
+    """Parse an angle in degrees like '30^\\circ', '(15+15)^{\\circ}', or '30\\degree'."""
+    m = re.fullmatch(r"(.+?)\s*(?:\^\s*\{\s*\\circ\s*\}|\^\s*\\circ|\\degree|°)", norm)
+    if not m:
+        return None
+    inner = m.group(1).strip()
+    return inner if inner else None
+
+
+def _infinity_kind(expr: str) -> Optional[str]:
+    compact = re.sub(r"\s+", "", expr)
+    if compact in {r"-\infty", "-inf", "-∞"}:
+        return "-inf"
+    if compact in {r"+\infty", r"\infty", "+inf", "inf", "+∞", "∞"}:
+        return "+inf"
+    return None
+
+
+def _compare_endpoints(
+    ep_a: str,
+    ep_b: str,
+    sympy_cache: Optional[dict[str, Optional[Any]]],
+) -> Optional[bool]:
+    inf_a = _infinity_kind(ep_a)
+    inf_b = _infinity_kind(ep_b)
+    if inf_a is not None or inf_b is not None:
+        return inf_a == inf_b
+    return are_expressions_equivalent(ep_a, ep_b, _sympy_cache=sympy_cache)
+
+
+def _compare_intervals(
+    iv_a: Tuple[str, str, str, str],
+    iv_b: Tuple[str, str, str, str],
+    sympy_cache: Optional[dict[str, Optional[Any]]],
+) -> Optional[bool]:
+    if iv_a[0] != iv_b[0] or iv_a[3] != iv_b[3]:
+        return False
+    left_eq = _compare_endpoints(iv_a[1], iv_b[1], sympy_cache)
+    if left_eq is False:
+        return False
+    right_eq = _compare_endpoints(iv_a[2], iv_b[2], sympy_cache)
+    if right_eq is False:
+        return False
+    if left_eq is True and right_eq is True:
+        return True
+    return None
+
+
+def _compare_unordered_collections(
+    items_a: Sequence[Any],
+    items_b: Sequence[Any],
+    item_eq: Any,
+) -> Optional[bool]:
+    """Compare two finite collections up to permutation and semantic deduplication."""
+    def dedup(items: Sequence[Any]) -> Optional[List[Any]]:
+        unique: List[Any] = []
+        for candidate in items:
+            matched = False
+            for existing in unique:
+                eq = item_eq(candidate, existing)
+                if eq is None:
+                    return None
+                if eq is True:
+                    matched = True
+                    break
+            if not matched:
+                unique.append(candidate)
+        return unique
+
+    uniq_a = dedup(items_a)
+    uniq_b = dedup(items_b)
+    if uniq_a is None or uniq_b is None:
+        return None
+    if len(uniq_a) != len(uniq_b):
+        return False
+    used: set[int] = set()
+    for elem_a in uniq_a:
+        matched_idx: Optional[int] = None
+        saw_inconclusive = False
+        for idx, elem_b in enumerate(uniq_b):
+            if idx in used:
+                continue
+            eq = item_eq(elem_a, elem_b)
+            if eq is True:
+                matched_idx = idx
+                break
+            if eq is None:
+                saw_inconclusive = True
+        if matched_idx is not None:
+            used.add(matched_idx)
+        elif saw_inconclusive:
+            return None
+        else:
+            return False
+    return True
+
+
+def _compare_structured_math(
+    norm_a: str,
+    norm_b: str,
+    sympy_cache: Optional[dict[str, Optional[Any]]],
+) -> Optional[bool]:
+    """Compare typed non-CAS math structures semantically."""
+    set_a, set_b = _parse_set_expr(norm_a), _parse_set_expr(norm_b)
+    tup_a, tup_b = _parse_tuple_or_point(norm_a), _parse_tuple_or_point(norm_b)
+    deg_a, deg_b = _parse_degree_expr(norm_a), _parse_degree_expr(norm_b)
+    # Check interval/union only when not already classified as a labeled point/3D tuple
+    iv_a = None if tup_a is not None else _parse_interval_union(norm_a)
+    iv_b = None if tup_b is not None else _parse_interval_union(norm_b)
+
+    def kind_of(s: Any, t: Any, iv: Any, d: Any) -> Optional[str]:
+        if s is not None:
+            return "set"
+        if t is not None:
+            return "tuple"
+        if iv is not None:
+            return "interval"
+        if d is not None:
+            return "degree"
+        return None
+
+    kind_a = kind_of(set_a, tup_a, iv_a, deg_a)
+    kind_b = kind_of(set_b, tup_b, iv_b, deg_b)
+    if kind_a is not None and kind_b is not None and kind_a != kind_b:
+        return False
+
+    if set_a is not None and set_b is not None:
+        return _compare_unordered_collections(
+            set_a,
+            set_b,
+            lambda x, y: are_expressions_equivalent(x, y, _sympy_cache=sympy_cache),
+        )
+
+    if tup_a is not None and tup_b is not None:
+        prefix_a, parts_a = tup_a
+        prefix_b, parts_b = tup_b
+        if prefix_a != prefix_b or len(parts_a) != len(parts_b):
+            return False
+        saw_inconclusive = False
+        for pa, pb in zip(parts_a, parts_b):
+            eq = are_expressions_equivalent(pa, pb, _sympy_cache=sympy_cache)
+            if eq is False:
+                return False
+            if eq is None:
+                saw_inconclusive = True
+        return None if saw_inconclusive else True
+
+    if iv_a is not None and iv_b is not None:
+        return _compare_unordered_collections(
+            iv_a,
+            iv_b,
+            lambda x, y: _compare_intervals(x, y, sympy_cache),
+        )
+
+    if deg_a is not None and deg_b is not None:
+        return are_expressions_equivalent(deg_a, deg_b, _sympy_cache=sympy_cache)
+
+    return None
+
+
+def _compare_equations(
+    norm_a: str,
+    norm_b: str,
+    *,
+    _sympy_cache: Optional[dict[str, Optional[Any]]] = None,
+) -> Optional[bool]:
     """
     Compare two equation strings for mathematical equivalence.
     Returns:
@@ -210,11 +684,11 @@ def _compare_equations(norm_a: str, norm_b: str) -> Optional[bool]:
     lhs_b_clean = lhs_b_str.strip()
     rhs_b_clean = rhs_b_str.strip()
 
-    # 1. Fast path: exact same LHS string
+    # 1. Fast path: exact same LHS string (e.g., y' = ..., S = {...}, x = ...)
     if lhs_a_clean == lhs_b_clean:
         if re.fullmatch(r"^[a-zA-Z]$", lhs_a_clean):
-            return are_expressions_equivalent(rhs_a_clean, rhs_b_clean)
-        eq_rhs = are_expressions_equivalent(rhs_a_clean, rhs_b_clean)
+            return are_expressions_equivalent(rhs_a_clean, rhs_b_clean, _sympy_cache=_sympy_cache)
+        eq_rhs = are_expressions_equivalent(rhs_a_clean, rhs_b_clean, _sympy_cache=_sympy_cache)
         if eq_rhs is True:
             return True
         elif eq_rhs is False:
@@ -272,7 +746,6 @@ def _compare_equations(norm_a: str, norm_b: str) -> Optional[bool]:
             pass
 
     # If cannot prove equivalent or distinct, return None (inconclusive)
-    # Crucial: DO NOT return False just because LHS strings differ
     return None
 
 
@@ -303,7 +776,12 @@ def aggregate_statuses(results: Sequence[CheckResult]) -> Tuple[bool, str, str]:
     return True, "verified", "sympy_verified" if all_sympy else "rule_only"
 
 
-def are_expressions_equivalent(expr_a: str, expr_b: str) -> Optional[bool]:
+def are_expressions_equivalent(
+    expr_a: str,
+    expr_b: str,
+    *,
+    _sympy_cache: Optional[dict[str, Optional[Any]]] = None,
+) -> Optional[bool]:
     """
     Check if two option expressions are mathematically or textually equivalent.
     Returns:
@@ -327,7 +805,7 @@ def are_expressions_equivalent(expr_a: str, expr_b: str) -> Optional[bool]:
     has_eq_b = norm_b.count("=") == 1
 
     if has_eq_a and has_eq_b:
-        return _compare_equations(norm_a, norm_b)
+        return _compare_equations(norm_a, norm_b, _sympy_cache=_sympy_cache)
     elif has_eq_a ^ has_eq_b:
         eq_side, other_side = (norm_a, norm_b) if has_eq_a else (norm_b, norm_a)
         lhs, rhs = eq_side.split("=", 1)
@@ -335,7 +813,7 @@ def are_expressions_equivalent(expr_a: str, expr_b: str) -> Optional[bool]:
         rhs_clean = rhs.strip()
         # Only unpack if LHS is a single standalone variable name (e.g. x = 2 matching 2)
         if re.fullmatch(r"^[a-zA-Z]$", lhs_clean):
-            return are_expressions_equivalent(rhs_clean, other_side)
+            return are_expressions_equivalent(rhs_clean, other_side, _sympy_cache=_sympy_cache)
         else:
             # Complex equation like x+1=2 cannot match a scalar like 2
             return False
@@ -352,8 +830,16 @@ def are_expressions_equivalent(expr_a: str, expr_b: str) -> Optional[bool]:
         pass
 
     # 5. SymPy symbolic equivalence (e.g., 1/2 vs 0.5, 2x+2 vs 2(x+1))
-    sym_a = _try_parse_to_sympy(expr_a)
-    sym_b = _try_parse_to_sympy(expr_b)
+    if _sympy_cache is not None:
+        if expr_a not in _sympy_cache:
+            _sympy_cache[expr_a] = _try_parse_to_sympy(expr_a)
+        if expr_b not in _sympy_cache:
+            _sympy_cache[expr_b] = _try_parse_to_sympy(expr_b)
+        sym_a = _sympy_cache[expr_a]
+        sym_b = _sympy_cache[expr_b]
+    else:
+        sym_a = _try_parse_to_sympy(expr_a)
+        sym_b = _try_parse_to_sympy(expr_b)
 
     if sym_a is not None and sym_b is not None:
         try:
@@ -372,7 +858,20 @@ def are_expressions_equivalent(expr_a: str, expr_b: str) -> Optional[bool]:
     if not has_math_a and not has_math_b:
         return False
 
-    # Inconclusive when mathematical expression could not be parsed
+    # 7. Typed semantic structures (sets, intervals/unions, coordinates/tuples, degrees).
+    # Unrecognized or malformed math stays None (inconclusive).
+    allow_iv_a = _parse_interval_union(norm_a) is not None
+    allow_iv_b = _parse_interval_union(norm_b) is not None
+    if _has_malformed_math_syntax(expr_a, norm_a, allow_interval_brackets=allow_iv_a) or _has_malformed_math_syntax(
+        expr_b, norm_b, allow_interval_brackets=allow_iv_b
+    ):
+        return None
+
+    structured_eq = _compare_structured_math(norm_a, norm_b, _sympy_cache)
+    if structured_eq is not None:
+        return structured_eq
+
+    # Inconclusive when mathematical expression cannot be verified
     return None
 
 
@@ -514,13 +1013,14 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
     errors: List[str] = []
     duplicates_found: List[Tuple[int, int]] = []
     inconclusive_found: List[Tuple[int, int]] = []
+    sympy_cache: dict[str, Optional[Any]] = {}
 
     for i in range(len(options)):
         for j in range(i + 1, len(options)):
             opt_i = str(options[i])
             opt_j = str(options[j])
 
-            eq = are_expressions_equivalent(opt_i, opt_j)
+            eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache)
             if eq is True:
                 duplicates_found.append((i, j))
                 errors.append(

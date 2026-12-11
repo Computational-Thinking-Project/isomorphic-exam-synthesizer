@@ -42,6 +42,12 @@ from app.api.routes.source_artifacts import confirm_source_flow, source_preview
 from app.core.config import settings
 from app.core.rate_limit import crud_rate_limit
 from app.models.exam_bank import BankSessionDetailResponse, DraftMetadataPatch, DraftMetadataState
+from app.models.exam_title import (
+    CLONE_SUFFIX,
+    MAX_EXAM_TITLE_LENGTH,
+    default_clone_title,
+    normalize_exam_title,
+)
 from app.models.schemas import (
     ConfirmSourceRequest,
     ConfirmSourceResponse,
@@ -615,8 +621,19 @@ def clone_session(
     """Deep clone a session: creates a new session in draft status and duplicates all questions and blueprints."""
     assert_ownership("exam_sessions", session_id, current_user.id, db=db)
     if settings.EXT04_REHEARSAL_ENABLED:
+        rpc_title = payload.new_title if payload and payload.new_title else None
+        if rpc_title is None:
+            orig_res = db.table("exam_sessions").select("title").eq("id", session_id).execute()
+            rpc_orig_rows = orig_res.data
+            if isinstance(rpc_orig_rows, list) and rpc_orig_rows and isinstance(rpc_orig_rows[0], dict):
+                raw_title = rpc_orig_rows[0].get("title")
+                if isinstance(raw_title, str) and (
+                    len(raw_title) > MAX_EXAM_TITLE_LENGTH - len(CLONE_SUFFIX)
+                    or len(normalize_exam_title(raw_title)) > MAX_EXAM_TITLE_LENGTH - len(CLONE_SUFFIX)
+                ):
+                    rpc_title = default_clone_title(raw_title)
         return SessionItem.model_validate(exam_bank_rpc(db, "ext04_create_draft", {
-            "p_title": payload.new_title if payload else None,
+            "p_title": rpc_title,
             "p_subject": None,
             "p_grade": None,
             "p_source_id": session_id,
@@ -632,8 +649,8 @@ def clone_session(
     orig = orig_rows[0]
 
     # 2. Determine new title
-    custom_title = payload.new_title.strip() if payload and payload.new_title else None
-    new_title = custom_title if custom_title else f"{orig.get('title', '')} (Bản sao)"
+    custom_title = payload.new_title if payload and payload.new_title else None
+    new_title = custom_title if custom_title else default_clone_title(orig.get("title"))
 
     # 3. Insert cloned session record
     # SEC-04 / F07: Only insert client-editable columns. DB assigns defaults for status and counters.
