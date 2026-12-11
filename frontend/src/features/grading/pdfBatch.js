@@ -10,6 +10,16 @@ const renderScale = 200 / 72;
 const timeoutMs = 30_000;
 const workerFailureLimit = 3;
 const workerSystemMessage = 'Không thể tiếp tục đọc phiếu OMR do lỗi bộ nhận diện. Vui lòng thử lại.';
+const recognitionMessages = {
+  MARKERS_NOT_FOUND: 'Không tìm đủ bốn mốc căn chỉnh của phiếu OMR.',
+  ORIENTATION_NOT_FOUND: 'Không xác định được hướng của phiếu OMR.',
+  ALIGNMENT_FAILED: 'Không căn chỉnh được vùng SBD, mã đề hoặc đáp án trên phiếu OMR.',
+  LAYOUT_MISMATCH: 'Bố cục hoặc số hàng câu trả lời không khớp mẫu phiếu OMR.',
+};
+
+function workerError(code) {
+  return Object.assign(new Error(workerSystemMessage), { code });
+}
 
 function withTimeout(operation, message, signal, duration = timeoutMs) {
   let timer;
@@ -121,7 +131,7 @@ function requestWorker(worker, message, transfer, signal, duration) {
       duration,
     );
     signal.addEventListener('abort', abort, { once: true });
-    worker.onerror = () => fail(new Error(workerSystemMessage));
+    worker.onerror = () => fail(workerError('OMR_RUNTIME_FAILED'));
     worker.onmessageerror = worker.onerror;
     worker.onmessage = ({ data }) => {
       cleanup();
@@ -188,7 +198,7 @@ export async function readPdfBatch(
             worker = createWorker();
             const ready = await requestWorker(worker, { init: true }, [], signal, pageTimeoutMs);
             signal.throwIfAborted();
-            if (ready?.ready !== true) throw new Error(workerSystemMessage);
+            if (ready?.ready !== true) throw workerError('OMR_INIT_FAILED');
           } catch (error) {
             signal.throwIfAborted();
             throw new Error(workerSystemMessage, { cause: error });
@@ -199,10 +209,11 @@ export async function readPdfBatch(
             worker, { pixels, template, page: number }, [pixels.data.buffer], signal, pageTimeoutMs,
           );
           signal.throwIfAborted();
-          if (!Object.hasOwn(response ?? {}, 'result')) throw new Error(workerSystemMessage);
+          if (!Object.hasOwn(response ?? {}, 'result')) throw workerError('OMR_RUNTIME_FAILED');
           consecutiveWorkerFailures = 0;
           result = response.result;
-          if (!result) readIssues[number] = 'Không nhận diện được bố cục phiếu OMR.';
+          if (!result) readIssues[number] = Object.hasOwn(recognitionMessages, response.reason)
+            ? recognitionMessages[response.reason] : 'Không nhận diện được bố cục phiếu OMR.';
         } catch (error) {
           signal.throwIfAborted();
           worker.terminate();
