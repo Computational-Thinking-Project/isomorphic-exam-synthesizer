@@ -81,3 +81,38 @@ After each group run related tests and diff check, fix regressions and commit. F
 - Frontend **1222 passed**, lint/build passed; backend Ruff/mypy passed; real Typst **89 passed**; disposable PostgreSQL lazy-window **8 passed**. Independent review corrections and delegated test changes verified by primary.
 - All 18 BUG implementations are committed. Browser acceptance remains NOT_RUN by the user's explicit choice; authenticated live Gemini/Supabase workflow is not claimed. Keep Draft for human review; no merge/deploy.
 - Final aggregate diff whitespace validation: `git diff origin/dev --check` passed.
+
+
+## Follow-up cuối — baseline 513581fe, ngày 11/12/2026
+
+- Author, WORKFLOW v0.1 proposed / M2-M3-M5; tiếp tục PR #166 trên `fix/18-bugs-generation-ux`, target `dev`.
+- Đã fetch và xác nhận local/remote `513581fe54d2dee3c4f3b23d8933145f1a8451c4`, đã tích hợp PR #167 (`92822b25`). Giữ thư mục `outputs/` có sẵn.
+- Scope mới chỉ gồm ba finding dưới đây, thực hiện/commit theo thứ tự F166-02 → F166-01 → F166-03. Không đổi gateway/cooldown/quota, scheduler/lookahead, fingerprint, DB schema, dependency hoặc dữ liệu cũ. Không merge/deploy/Approve.
+- Các chính sách trong phần này thay thế kết luận cũ về preserve ambiguous math whitespace và superseded mutation reconciliation. Bằng chứng cũ phía trên giữ làm lịch sử, không đại diện HEAD mới.
+
+| Finding | Trạng thái | Commit code | Cách xử lý / regression |
+| --- | --- | --- | --- |
+| F166-02 P1 | RESOLVED | `8421bd9f` | Stage 2 truyền `viewSourceOnly`; chặn cả route-effect và panel-effect tự chuyển khi xem lại nguồn. Nút Tiếp tục cấu hình chỉ hiện khi canonical-ready, vẫn dùng callback/guard cũ. Normal auto-advance, retry và session/account guards giữ nguyên. Tái hiện 3 failure trước sửa; primary source/config 141 PASS, worker bộ liên quan 259 PASS. |
+| F166-01 P1 | RESOLVED | `d8808e9` | Bỏ whitelist command và heuristic riêng cho nu; single b/f hoặc n/r/t + chữ trong math/raw latex là mơ hồ, trả `AI_AMBIGUOUS_MATH_ESCAPE` cho bounded schema retry. Invalid JSON escapes sửa được vẫn được sửa; correctly escaped LaTeX/prose/code/Unicode giữ nguyên. Kiểm lại actual Unicode context sau decode, validator bắt control corruption; legacy repair bắt lỗi heuristic và giữ raw response. Tái hiện 25 failure trước sửa; 399 targeted Linux PASS, gồm generation retry và fingerprint/union regression. |
+| F166-03 P2 | RESOLVED | `5908ae71` | Unresolved reconciliation theo candidate độc lập pending request; ghi read watermark khi HTTP resolve/reject. Chỉ applied snapshot có GET bắt đầu sau watermark mới settle candidate tương ứng. Superseded/pre-completion GET không xóa overlay/key. Finally chỉ dọn network pending; failed reread giữ workspace/overlay và khóa finalize. Applied replacement rollback đúng candidate; reset khi đổi account/session. Hai deferred repro mới thất bại trước sửa; 4 regression mới PASS cùng Review suite. |
+
+### Contract và kiểm chứng độc lập
+
+- Read-operation watermark chỉ xác định eligibility đối với mutation trong UI, không phải DB revision. Không so sánh freshness hash hay coi thứ tự response là revision.
+- S1 approved → S2 supersede nhưng GET lỗi: overlay/unresolved còn nguyên, không gửi Accept trùng. GET lỗi nhiều lần rồi đọc lại approved/replacement đều được kiểm; Accept vẫn chuyển câu ngay và request song song.
+- GET trước HTTP completion không đủ để rollback; canonical replacement không kế thừa approval. Issue #85 regression vẫn kiểm pending replacement, giờ xác nhận replacement có thể tiếp tục duyệt và finalize vẫn khóa khi canonical chưa ready. Đây là cập nhật theo contract mới về settlement, không bỏ coverage.
+- Regression account/polling F144 dùng mock timers và focus stub thay sleep, giữ nguyên assertions chống stale account response. Không tăng timeout, retry budget hoặc nới readiness.
+- Native Codex worker phụ trách source navigation rồi backend theo thứ tự, primary kiểm diff và chạy lại bộ tích hợp; không dùng AGY/provider ngoài. Model/usage worker không báo riêng.
+- Native reviewer độc lập tại `5908ae71`: không còn actionable blocker; 4 deferred tests và 2 replacement/account tests PASS, source probes/tests PASS, 29 backend policy probes PASS. Đây không phải GitHub Approve.
+
+### Validation HEAD mới
+
+- Frontend full: **1241 PASS, 0 FAIL, 0 skipped**; ESLint PASS; production build PASS (bundle-size warning hiện hữu).
+- Backend targeted Linux: **399 PASS**; Ruff PASS; mypy PASS (144 files); diff check PASS.
+- Full Linux backend + Blueprint scripts: **3716 PASS, 426 skipped, 0 FAIL**, 227.12s, Python 3.11 image dự án, `--network none`, cấu hình Supabase giả, không API/credential thật. Skipped không phải PASS.
+- Regression Gemini gateway/Blueprint riêng (PR #167): **86 PASS**; actual Typst export riêng: **94 PASS**.
+- Full Review/presentation trước regression quiet-poll bổ sung: **118 PASS**; cả 4 deferred F166-03 PASS và đã nằm trong frontend full **1241 PASS**.
+- Các lượt full cũ trước HEAD này có PDF deadline/rate-boundary failure dưới tải; không sửa ngoài scope hay tăng timeout. Lượt full serial hiện tại PASS toàn bộ test được chạy.
+- Aggregate diff với `origin/dev`: đã kiểm phạm vi file và `git diff origin/dev --check` PASS; PR #167 nằm trong base, không sửa lại gateway.
+- Browser smoke / authenticated live Gemini-Supabase acceptance: **NOT_RUN**; không có phiên browser kiểm thử đã được nối để xác minh luồng đã đăng nhập. Không gọi DOM regression hoặc mock transport là browser/live PASS.
+- CI trên HEAD cuối và mergeability: kiểm trên PR sau push, ghi link/kết quả trong PR description. Local checks không thay hosted CI hoặc approval.
