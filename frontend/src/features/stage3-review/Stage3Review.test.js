@@ -2650,8 +2650,9 @@ test('Issue #85: accept candidate A succeeds but refetch returns replacement can
     );
     assert.ok(!text.includes('Đã duyệt 1/1 câu'), 'Không được báo đã duyệt 1/1 câu');
 
-    assert.notEqual(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
-    assert.match(text, /Chưa đối soát/);
+    assert.equal(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null, 'Authoritative replacement resolves A; B remains editable and unapproved');
+    assert.notEqual(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+    assert.match(text, /Đã hoàn tác biến thể này/);
   } finally {
     await harness.unmount();
   }
@@ -3774,7 +3775,8 @@ test('F144-10 / F166-G2-01: restore giữ focus câu 1 chưa xong, vẫn cho ch�
   }
 });
 
-test('F144-10: polling trong generating cập nhật câu mới, bảo toàn kết quả duyệt cũ và chặn callback khi đổi tài khoản', async () => {
+test('F144-10: polling trong generating cập nhật câu mới, bảo toàn kết quả duyệt cũ và chặn callback khi đổi tài khoản', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const originalAuth = useAuthStore.getState();
   let resolvePoll;
   let loadCalls = 0;
@@ -3802,6 +3804,7 @@ test('F144-10: polling trong generating cập nhật câu mới, bảo toàn k�
     }],
   };
   const harness = renderStage3Page('early-poll', {
+    updateGenerationFocusFn: async (_sid, focus, position) => ({ ...focus, source_position: position, revision: focus.revision + 1 }),
     loadSession: async () => {
       loadCalls += 1;
       if (loadCalls === 1) return structuredClone(base);
@@ -3838,11 +3841,14 @@ test('F144-10: polling trong generating cập nhật câu mới, bảo toàn k�
     assert.match(harness.container.textContent, /Đã duyệt 1\/2 câu/);
 
     // Đợi poll lần 2 (timer 0ms / 2000ms) cập nhật câu 2 mới xuất hiện nhưng giữ câu 1 đã duyệt
-    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    await act(async () => t.mock.timers.tick(0));
     assert.match(harness.container.textContent, /Đã sinh 2\/2 biến thể/);
     assert.match(harness.container.textContent, /Đã duyệt 1\/2 câu/);
     await act(async () => harness.container.querySelector('[data-review-nav-q="2"]').click());
     assert.match(harness.container.textContent, /Biến thể 2 mới xuất hiện/);
+
+    await act(async () => t.mock.timers.tick(0));
+    assert.ok(resolvePoll, 'An old-account polling response is held before switching');
 
     // Đổi tài khoản -> hủy tác động của response tài khoản cũ
     await act(async () => useAuthStore.setState({
@@ -3860,6 +3866,7 @@ test('F144-10: polling trong generating cập nhật câu mới, bảo toàn k�
   } finally {
     await harness.unmount();
     useAuthStore.setState(originalAuth);
+    t.mock.timers.reset();
   }
 });
 
@@ -4848,4 +4855,120 @@ test('F166-G2-03: stale reconciliation snapshot cannot restore old approval or t
     assert.doesNotMatch(acceptAfter.textContent, /Đã duyệt/);
     assert.notEqual(h.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
   } finally { await h.unmount(); }
+});
+
+
+function deferredReview() {
+  let resolve, reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+function rereadReview(h) {
+  const button = [...h.container.querySelectorAll('button')].find(b => b.textContent === 'Đọc lại trạng thái');
+  assert.ok(button, 'Unresolved mutations expose canonical reread');
+  return button.click();
+}
+
+for (const outcome of ['approved', 'replacement']) test(`F166-03: superseded positive and failed reads retain per-candidate overlay until ${outcome}`, async () => {
+  const data = comparisonSession(`watermark-${outcome}`);
+  const replies = new Map();
+  const stale = deferredReview();
+  let reads = 0, staleData;
+  const calls = [];
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => {
+      reads++;
+      if (reads === 2) { staleData = structuredClone(data); return stale.promise; }
+      if (reads === 3 || reads === 4) throw new Error('GET unavailable');
+      return structuredClone(data);
+    },
+    acceptQuestionFn: (_sid, id, key) => {
+      calls.push([id, key]);
+      const reply = deferredReview(); replies.set(id, reply); return reply.promise;
+    },
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    data.exam_versions[0].questions[0].status = 'approved';
+    await act(async () => replies.get('candidate-1-1').resolve({ question_id: 'candidate-1-1' }));
+    data.exam_versions[1].questions[0].status = 'approved';
+    await act(async () => replies.get('candidate-2-1').resolve({ question_id: 'candidate-2-1' }));
+    await act(async () => stale.resolve(staleData));
+    assert.match(h.container.textContent, /Đã duyệt 2\/4 câu/);
+    await act(async () => h.container.querySelector('[data-review-nav-q="1"]').click());
+    await act(async () => h.container.querySelector('[data-review-version="1"]').click());
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('data-optimistic-approved'), 'true');
+    assert.notEqual(h.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    assert.equal(calls.length, 2, 'Unresolved candidate cannot send duplicate Accept');
+    await act(async () => rereadReview(h));
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('data-optimistic-approved'), 'true');
+    if (outcome === 'replacement') Object.assign(data.exam_versions[0].questions[0], {
+      id: 'replacement-a', status: 'pending_review', content: 'Replacement stays unapproved',
+    });
+    await act(async () => rereadReview(h));
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('data-optimistic-approved'), null);
+    assert.match(h.container.textContent, outcome === 'approved' ? /Đã duyệt 2\/4 câu/ : /Đã duyệt 1\/4 câu/);
+    assert.doesNotMatch(h.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.equal(h.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    if (outcome === 'replacement') assert.match(h.container.querySelector('[data-review-inline-approve]').textContent, /Duyệt biến thể/);
+  } finally { await h.unmount(); }
+});
+
+test('F166-03: a GET started before mutation settles cannot roll it back after its own GET fails', async () => {
+  const data = comparisonSession('watermark-precompletion');
+  const replies = new Map(), early = deferredReview();
+  let reads = 0, beforeA;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => {
+      reads++;
+      if (reads === 2) { beforeA = structuredClone(data); return early.promise; }
+      if (reads === 3) throw new Error('A reconciliation failed');
+      return structuredClone(data);
+    },
+    acceptQuestionFn: (_sid, id) => { const reply = deferredReview(); replies.set(id, reply); return reply.promise; },
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    data.exam_versions[1].questions[0].status = 'approved';
+    await act(async () => replies.get('candidate-2-1').resolve({ question_id: 'candidate-2-1' }));
+    data.exam_versions[0].questions[0].status = 'approved';
+    await act(async () => replies.get('candidate-1-1').resolve({ question_id: 'candidate-1-1' }));
+    await act(async () => early.resolve(beforeA));
+    await act(async () => h.container.querySelector('[data-review-nav-q="1"]').click());
+    await act(async () => h.container.querySelector('[data-review-version="1"]').click());
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('data-optimistic-approved'), 'true');
+    assert.notEqual(h.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+    await act(async () => rereadReview(h));
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('data-optimistic-approved'), null);
+    assert.match(h.container.textContent, /Đã duyệt 2\/4 câu/);
+    assert.doesNotMatch(h.container.textContent, /Đã hoàn tác biến thể này/);
+  } finally { await h.unmount(); }
+});
+
+
+test('F166-03: quiet polling failure before HTTP completion keeps parallel Accept available', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const data = comparisonSession('watermark-quiet-pending');
+  data.status = 'generating';
+  data.generation_focus = { snapshot_id: 'quiet-pending', source_position: 1, revision: 0, window_end: 2, lease_active: true };
+  let reads = 0, calls = 0;
+  const replies = [];
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => { if (++reads > 1) throw new Error('Polling unavailable'); return structuredClone(data); },
+    acceptQuestionFn: () => { calls++; const reply = deferredReview(); replies.push(reply); return reply.promise; },
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    await act(async () => t.mock.timers.tick(0));
+    assert.doesNotMatch(h.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    assert.equal(calls, 2);
+  } finally { await h.unmount(); t.mock.timers.reset(); }
 });
