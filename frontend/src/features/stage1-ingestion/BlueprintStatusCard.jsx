@@ -70,6 +70,7 @@ export default function BlueprintStatusCard({
   questionCount,
   busy,
   onRetry,
+  showContinue = false,
   onProceed,
 }) {
   const retryInProgress = Boolean(retryAccepted || retryOutcomeUnknown || retrySending);
@@ -108,7 +109,7 @@ export default function BlueprintStatusCard({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-medium text-[#6f685b]">Chuẩn bị cấu trúc đề</p>
+              {displayStatus === 'failed' && <p className="text-xs font-medium text-[#6f685b]">Chuẩn bị cấu trúc đề</p>}
               <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}>
                 {meta.badge}
               </span>
@@ -137,6 +138,17 @@ export default function BlueprintStatusCard({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {showContinue && ready && !retryInProgress && !retryOutcomeUnresolved && (
+            <button
+              type="button"
+              className="source-cta-cobalt inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              disabled={busy || !onProceed}
+              onClick={onProceed}
+            >
+              <span>Tiếp tục cấu hình</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
           {(retryOutcomeUnresolved || status === 'failed' || (status === 'pending' && !ready)) && !retryInProgress && (
             <button
               type="button"
@@ -152,15 +164,7 @@ export default function BlueprintStatusCard({
               <span>Thử lại</span>
             </button>
           )}
-          <button
-            type="button"
-            className="source-cta-cobalt inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={busy || !ready}
-            onClick={onProceed}
-          >
-            <span>Tiếp tục cấu hình</span>
-            <ArrowRight className="source-cta-arrow h-4 w-4" aria-hidden="true" />
-          </button>
+
         </div>
       </div>
 

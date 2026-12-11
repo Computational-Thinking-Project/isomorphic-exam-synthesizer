@@ -206,7 +206,7 @@ def clean_latex(text: str) -> str:
         s = s[2:-2].strip()
 
     # Normalize macros
-    s = re.sub(r"\\dfrac(?={)", r"\\frac", s)
+    s = re.sub(r"\\(?:d|t)?frac\s*(?=\{)", r"\\frac", s)
     s = re.sub(r"\\left|\\right", "", s)
     s = re.sub(r"\\cdot|\\times", "*", s)
     return s.strip()

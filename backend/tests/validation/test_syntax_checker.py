@@ -15,6 +15,45 @@ from app.services.validator.syntax_checker import (
 )
 
 
+@pytest.mark.parametrize("text", [r"\gamma", r"x \geq 2", r"x \cdot y", "f(x) = x + 1", "x^2 + 2x + 1", "1/2 + 3/4"])
+def test_g1_common_unwrapped_math(text):
+    assert not check_generated_math_delimiters(text, "option_A").passed
+    for left, right in [("$", "$"), ("$$", "$$"), (r"\(", r"\)"), (r"\[", r"\]")]:
+        assert check_generated_math_delimiters(left + text + right).passed
+
+
+@pytest.mark.parametrize("text", ["2026/2027", "file_name", "https://example.org/x_y", "https://example.org/?x=2", "Đề 1, câu 2.", "x_y.txt", "`$ x^2`", "```tex\n$ x^2\n```"])
+def test_g1_prose_and_code_preserved(text):
+    assert check_generated_math_delimiters(text).passed
+
+
+@pytest.mark.parametrize("text", ["$$$x+1$$$", "$x+1", r"$x\)$", r"\[$x$\]", r"\(x\]", "$$x$y$$"])
+def test_g1_malformed_math_is_not_protected(text):
+    assert not check_generated_math_delimiters(text).passed
+
+
+@pytest.mark.parametrize("text", [r"Ta có `\frac{1}{2}", "Ta có `x^2", r"Ta có ```\frac{1}{2}"])
+def test_g1_unmatched_inline_code_does_not_hide_math(text):
+    assert not check_generated_math_delimiters(text).passed
+
+
+@pytest.mark.parametrize("value,expected", [(None, None), ("x+1", "x+1"), ("$x+1$", "x+1"), ("$$x+1$$", "x+1"), (r"\(x+1\)", "x+1"), (r"\[x+1\]", "x+1"), (r"x+\$5", r"x+\$5")])
+def test_g1_normalize_raw_solution(value, expected):
+    from app.services.validator.syntax_checker import normalize_solution_latex
+
+    assert normalize_solution_latex(value) == expected
+
+
+@pytest.mark.parametrize("value", ["$x+1", r"$x+\$", "$$$x+1$$$", "$x$ + $y$", r"\[$x$\]", r"\(x\]", "$$"])
+def test_g1_reject_ambiguous_raw_solution(value):
+    from app.services.validator.syntax_checker import normalize_solution_latex
+
+    with pytest.raises(ValueError):
+        normalize_solution_latex(value)
+
+
+
+
 @pytest.mark.parametrize("formula", [r"\frac{1}{2}", r"\sqrt{4}"])
 def test_generated_math_commands_require_delimiters(formula):
     result = check_generated_math_delimiters(r"Already wrapped $\frac{2}{3}$, then " + formula, "option_D")
@@ -175,6 +214,31 @@ class TestLaTeXDelimiters:
         assert result.passed is True
 
 
+@pytest.mark.parametrize("expression", ["u_n = u_1 + (n - 1)d", "u_5", "u_1 = 5", "d = 2", r"4 \times 2", r"\alpha"])
+def test_generated_bare_math_requests_format_repair(expression):
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    assert not check_generated_math_delimiters(f"Ta có {expression} nên kết luận.").passed
+    assert check_generated_math_delimiters(f"Ta có ${expression}$ nên kết luận.").passed
+    assert check_generated_math_delimiters(f"$$ {expression} $$").passed
+    assert check_generated_math_delimiters(f"`{expression}`").passed
+
+
+@pytest.mark.parametrize("text", ["source_question_id", "user_id", "x_y.txt", "/x_y/file", "Đề 1, câu 2."])
+def test_generated_math_check_preserves_identifiers_and_prose(text):
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    assert check_generated_math_delimiters(text).passed
+
+
+def test_generated_control_escape_corruption_requests_repair_without_changing_text():
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    assert not check_generated_math_delimiters("Ta có \frac{1}{2}").passed
+    assert not check_generated_math_delimiters("\beta").passed
+    assert check_generated_math_delimiters("Dòng 1\nDòng 2\tghi chú").passed
+
+
 class TestCompositeSyntaxCheck:
     def test_valid_question_and_options(self):
         q = "Tính tích phân $I = \\int_0^1 x dx$?"
@@ -221,3 +285,27 @@ class TestCompositeSyntaxCheck:
         )
         result = validate_syntax_variant(source)
         assert result.passed is True
+
+@pytest.mark.parametrize('text', ['$x=1\nu=2$', '$x\tunknown$', '$x\rvert$', '$x\futurecommand$'])
+def test_f166_01_decoded_math_controls_request_formatting_retry(text):
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    result = check_generated_math_delimiters(text)
+    assert not result.passed
+    assert result.check_name == 'generated_math_delimiters'
+    assert 'escape' in result.detail
+
+
+@pytest.mark.parametrize('text', ['prose\nnext\ttext\rnext', '$1 +\n2 +\t3$', '`$x\nu$`', '```\n$x\tau$\n```'])
+def test_f166_01_validator_preserves_safe_whitespace_and_code(text):
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    assert check_generated_math_delimiters(text).passed
+
+
+@pytest.mark.parametrize('text', ['x\nu=2', 'x\tunknown', 'x\rvert', 'x\futurecommand'])
+def test_f166_01_raw_solution_controls_request_solution_repair(text):
+    from app.services.validator.syntax_checker import normalize_solution_latex
+
+    with pytest.raises(ValueError, match='escape'):
+        normalize_solution_latex(text)

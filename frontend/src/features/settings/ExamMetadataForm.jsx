@@ -5,6 +5,7 @@ import { useAuthStore } from '../auth/authStore.js';
 import CreatableCombobox from './CreatableCombobox.jsx';
 import {
   ACADEMIC_YEAR_PRESETS,
+  EXAM_TYPE_PRESETS,
   addCustomOption,
   readCustomOptions,
 } from './k12ProfileCatalog.js';
@@ -197,8 +198,8 @@ export default function ExamMetadataForm({
   }, [activeSchool, hasSchool, hasValidGrade, state.draft.grade]);
 
   const examTypeOptions = useMemo(
-    () => mergeUniqueOptions(customOptions.exam_type, getExamTypePresetsForSemester()),
-    [customOptions.exam_type],
+    () => mergeUniqueOptions(state.draft.exam_type && !EXAM_TYPE_PRESETS.includes(state.draft.exam_type) ? [state.draft.exam_type] : [], getExamTypePresetsForSemester()),
+    [state.draft.exam_type],
   );
 
   const academicYearOptions = useMemo(
@@ -864,23 +865,14 @@ export default function ExamMetadataForm({
                   </div>
 
                   <div className="sm:col-span-2">
-                    <CreatableCombobox
-                      id="metadata-exam_type"
-                      name="exam_type"
-                      label={examTypeMeta.label}
-                      value={state.draft.exam_type}
-                      onChange={handleExamTypeChange}
-                      onSelectOption={(entry) => handleExamTypeChange(entry.value)}
-                      onClear={() => handleExamTypeChange('')}
-                      options={examTypeOptions}
-                      creatable
-                      placeholder="Chọn loại bài kiểm tra…"
-                      disabled={busy}
-                      error={examTypeError}
-                      ariaInvalid={Boolean(examTypeError)}
-                      ariaDescribedBy={getFieldDescribedBy('exam_type')}
-                      onCreateOption={(value) => handleCreateMetadataOption('exam_type', value)}
-                    />
+                    <label htmlFor="metadata-exam_type" className="block text-sm font-semibold">{examTypeMeta.label}</label>
+                    <select id="metadata-exam_type" name="exam_type" value={state.draft.exam_type}
+                      onChange={event => handleExamTypeChange(event.target.value)} disabled={busy}
+                      aria-invalid={Boolean(examTypeError)} aria-describedby={getFieldDescribedBy('exam_type')}
+                      className="ws-input">
+                      <option value="">Chưa chọn</option>
+                      {examTypeOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
                     {state.errors.exam_type && (
                       <p id="metadata-exam_type-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
                         {state.errors.exam_type}

@@ -41,6 +41,16 @@ test('PR139 elapsed timing settles presentation without asserting backend checks
   }
 });
 
+test('BUG-13 persisted early readiness skips presentation delay only for a visible generating run', () => {
+  const ready = { status: 'generating', earlyReviewReady: true, visible: true,
+    automatic: false, holdDone: false, detailsOpen: false };
+  assert.equal(canLeaveS05(ready), true);
+  assert.equal(canLeaveS05({ ...ready, earlyReviewReady: false }), false);
+  assert.equal(canLeaveS05({ ...ready, visible: false }), false);
+  assert.equal(canLeaveS05({ ...ready, status: 'failed' }), false);
+  assert.equal(canLeaveS05({ ...ready, status: 'partial_generated' }), false);
+});
+
 test('real progress distinguishes unknown and zero without inventing per-version counts', () => {
   assert.equal(summarizeS05({}).total, null);
   assert.equal(summarizeS05({}).completed, null);

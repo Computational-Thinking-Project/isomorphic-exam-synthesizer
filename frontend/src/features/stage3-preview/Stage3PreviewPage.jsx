@@ -311,14 +311,14 @@ export default function Stage3PreviewPage({
     previewData?.status === 'reviewed' &&
     previewData?.is_finalized === true;
 
-  const handleSaveMetadata = async (metadataPatch) => {
+  const handleSaveMetadata = async (metadataPatch, titlePatch) => {
     const targetSessionId = sessionId;
     if (isLocked || activeSessionIdRef.current !== targetSessionId || typeof saveMetadata !== 'function') {
       return;
     }
     setSavingMetadata(true);
     try {
-      await saveMetadata(targetSessionId, { metadata: metadataPatch });
+      await saveMetadata(targetSessionId, { metadata: metadataPatch, ...(titlePatch !== undefined ? { title: titlePatch } : {}) });
       if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
       await loadData();
       if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;

@@ -161,7 +161,7 @@ function buildMetadataLines(detail, visibleFields) {
   }
   const grade = resolvePositiveNumber(detail?.grade);
   if (visible.has('grade') && grade) {
-    subjectParts.push(`Lớp ${grade}`);
+    subjectParts.push(`Khối ${grade}`);
   }
   if (subjectParts.length > 0) {
     right.push({ text: subjectParts.join(' · '), bold: false });

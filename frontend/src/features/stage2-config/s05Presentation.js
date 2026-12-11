@@ -31,7 +31,8 @@ export function s05PresentationAt(elapsed, mode = 'ai_generation', reduced = fal
   return { rows: [activeRow], holdDone: reduced || time >= S05_MINIMUM_MS, dots: reduced ? '...' : '.'.repeat(1 + Math.floor(time / S05_TIMING.dots) % 3) };
 }
 
-export function canLeaveS05({ status, holdDone, visible, detailsOpen, automatic }) {
+export function canLeaveS05({ status, holdDone, visible, detailsOpen, automatic, earlyReviewReady = false }) {
+  if (['generating', 'generated'].includes(status) && earlyReviewReady) return visible;
   return status === 'generated' && holdDone && visible && !detailsOpen && automatic;
 }
 

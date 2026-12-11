@@ -1,12 +1,7 @@
 import { normalizeSearchText } from './schoolHierarchyStore.js';
 
-export const STANDARD_EXAM_TYPES = [
-  'Kiểm tra 15 phút',
-  'Kiểm tra 1 tiết (45 phút)',
-  'Giữa kỳ',
-  'Cuối kỳ',
-  'Thi thử THPT',
-];
+export { EXAM_TYPE_PRESETS as STANDARD_EXAM_TYPES } from './k12ProfileCatalog.js';
+import { EXAM_TYPE_PRESETS as STANDARD_EXAM_TYPES } from './k12ProfileCatalog.js';
 
 export function parseAcademicYearRange(academicYear) {
   const match = /^([0-9]{4})-([0-9]{4})$/.exec(String(academicYear ?? '').trim());
@@ -22,10 +17,10 @@ export function normalizeLegacyExamType(examType) {
   if (!trimmed) return '';
   const norm = normalizeSearchText(trimmed);
 
-  if (/^giua\s+(?:hoc\s+)?k[yi]\s+(?:i+|1|2)$/.test(norm)) {
+  if (/^(?:kiem\s+tra\s+)?giua\s+(?:hoc\s+)?k[yi]\s+(?:i+|1|2)$/.test(norm)) {
     return 'Giữa kỳ';
   }
-  if (/^cuoi\s+(?:hoc\s+)?k[yi]\s+(?:i+|1|2)$/.test(norm)) {
+  if (/^(?:kiem\s+tra\s+)?cuoi\s+(?:hoc\s+)?k[yi]\s+(?:i+|1|2)$/.test(norm)) {
     return 'Cuối kỳ';
   }
   return trimmed;
