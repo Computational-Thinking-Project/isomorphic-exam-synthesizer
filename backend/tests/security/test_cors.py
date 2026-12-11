@@ -111,7 +111,7 @@ def test_cors_uses_settings_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     assert response.headers["access-control-allow-origin"] == "https://configured.example"
 
 
-@pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
+@pytest.mark.parametrize("method", ["GET", "POST", "PUT", "PATCH", "DELETE"])
 def test_configured_methods_pass_preflight(client: TestClient, method: str) -> None:
     response = client.options(
         "/resource",
@@ -127,16 +127,62 @@ def test_configured_methods_pass_preflight(client: TestClient, method: str) -> N
     assert response.headers["access-control-allow-credentials"] == "true"
 
 
-def test_put_method_is_rejected_by_preflight(client: TestClient) -> None:
+def test_unsupported_method_is_rejected_by_preflight(client: TestClient) -> None:
     response = client.options(
         "/resource",
         headers={
             "Origin": LOCALHOST_ORIGIN,
-            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Method": "TRACE",
         },
     )
 
     assert response.status_code == 400
+
+
+def test_generation_focus_put_preflight(client: TestClient) -> None:
+    path = "/api/sessions/test-session-id/generation-focus"
+
+    ok_response = client.options(
+        path,
+        headers={
+            "Origin": LOCALHOST_ORIGIN,
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "Authorization,Content-Type",
+        },
+    )
+    assert ok_response.status_code == 200
+    assert ok_response.headers["access-control-allow-origin"] == LOCALHOST_ORIGIN
+    assert "PUT" in ok_response.headers["access-control-allow-methods"]
+    assert ok_response.headers["access-control-allow-credentials"] == "true"
+
+    bad_origin = client.options(
+        path,
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "Authorization,Content-Type",
+        },
+    )
+    assert bad_origin.status_code == 400
+
+    bad_header = client.options(
+        path,
+        headers={
+            "Origin": LOCALHOST_ORIGIN,
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "X-Unapproved-Header",
+        },
+    )
+    assert bad_header.status_code == 400
+
+    bad_method = client.options(
+        path,
+        headers={
+            "Origin": LOCALHOST_ORIGIN,
+            "Access-Control-Request-Method": "TRACE",
+        },
+    )
+    assert bad_method.status_code == 400
 
 
 @pytest.mark.parametrize("raw_origins", ["*", " */ ", f"{LOCALHOST_ORIGIN},*/"])

@@ -2062,12 +2062,13 @@ test('S07 metadata edit saves patch, refreshes preview_revision, and passes upda
     assert.match(harness.container.textContent, /THPT A/);
 
     await act(async () => harness.container.querySelector('[data-testid="btn-edit-metadata"]').click());
-    const form = harness.container.querySelector('[data-testid="metadata-edit-form"]');
+    const modalRoot = document.body || harness.container;
+    const form = modalRoot.querySelector('[data-testid="metadata-edit-form"]');
     assert.ok(form);
 
     await act(async () => {
-      setDomInputValue(harness.container.querySelector('[data-testid="metadata-input-school"]'), 'THPT Chuyên B');
-      setDomInputValue(harness.container.querySelector('[data-testid="metadata-input-duration_minutes"]'), '60');
+      setDomInputValue(modalRoot.querySelector('[data-testid="metadata-input-school"]'), 'THPT Chuyên B');
+      setDomInputValue(modalRoot.querySelector('[data-testid="metadata-input-duration_minutes"]'), '60');
     });
     await act(async () => {
       form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} });
@@ -2079,7 +2080,7 @@ test('S07 metadata edit saves patch, refreshes preview_revision, and passes upda
       patch: { metadata: { school: 'THPT Chuyên B', duration_minutes: 60 } },
     });
     assert.equal(previewReads, 2);
-    assert.equal(harness.container.querySelector('[data-testid="metadata-edit-form"]'), null);
+    assert.equal(modalRoot.querySelector('.s07-metadata-modal-portal'), null);
     assert.match(harness.container.textContent, /THPT Chuyên B/);
     assert.match(harness.container.textContent, /60/);
 
@@ -2113,9 +2114,10 @@ test('S07 metadata form shows validation error for invalid academic_year and ski
   try {
     await harness.render();
     await act(async () => harness.container.querySelector('[data-testid="btn-edit-metadata"]').click());
-    const form = harness.container.querySelector('[data-testid="metadata-edit-form"]');
+    const modalRoot = document.body || harness.container;
+    const form = modalRoot.querySelector('[data-testid="metadata-edit-form"]');
     await act(async () => {
-      setDomInputValue(harness.container.querySelector('[data-testid="metadata-input-academic_year"]'), '2026-2029');
+      setDomInputValue(modalRoot.querySelector('[data-testid="metadata-input-academic_year"]'), '2026-2029');
     });
     await act(async () => {
       form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} });
@@ -2251,5 +2253,40 @@ test('S07 Answer Ledger Matrix: bảng đáp án căn phải số câu và hỗ 
     assert.equal(rows[1].getAttribute('class').includes('is-cross-row'), false);
   } finally {
     await harness.unmount();
+  }
+});
+
+test('S07 metadata modal renders outside folio', async () => {
+  const harness = renderPreviewWithProps('sess-meta-portal', {
+    loadPreview: async () => ({
+      ...GOLDEN_PREVIEW_FIXTURE,
+      session_id: 'sess-meta-portal',
+      status: 'reviewed',
+      is_finalized: true,
+      preview_revision: 'rev-1',
+      title: 'Đề kiểm tra',
+      save_action: 'create_new',
+      bank_display_name: 'Bộ đề 1',
+      metadata: { school: 'THPT A' },
+    }),
+    saveMetadata: async (sid) => ({ session_id: sid, metadata: { school: 'THPT A' } }),
+  });
+
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('[data-testid="btn-edit-metadata"]').click());
+    const modalRoot = document.body || harness.container;
+    const modal = modalRoot.querySelector('.s07-metadata-modal-portal');
+    assert.ok(modal);
+    assert.equal(modal.closest?.('.s07-folio') ?? null, null);
+    assert.ok(modal.querySelector('[data-testid="metadata-edit-form"]'));
+
+    const cancelBtn = Array.from(modal.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Hủy');
+    assert.ok(cancelBtn);
+    await act(async () => cancelBtn.click());
+    assert.equal(modalRoot.querySelector('.s07-metadata-modal-portal'), null);
+  } finally {
+    await harness.unmount();
+    assert.equal((document.body || harness.container).querySelector('.s07-metadata-modal-portal'), null);
   }
 });
