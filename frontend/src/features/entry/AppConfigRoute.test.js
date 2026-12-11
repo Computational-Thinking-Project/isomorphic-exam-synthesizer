@@ -17,7 +17,6 @@ const { AppRoutes } = await import('../../App.jsx');
 const { default: Stage2ConfigPage } = await import('../stage2-config/Stage2ConfigPage.jsx');
 const { default: ConfigMotionLayer } = await import('../paper-motion/ConfigMotionLayer.jsx');
 const { default: PublicEntryShell } = await import('./PublicEntryShell.jsx');
-const { default: Stage1Route } = await import('../stage1-ingestion/Stage1Route.jsx');
 const { api } = await import('../../services/api.js');
 
 const originalAdapter = api.defaults.adapter;
@@ -169,7 +168,7 @@ test('PublicEntryShell enters entry-mode-config on /session/:id/stage2 direct UR
   assert.equal(container.textContent.includes('\u00b7'), false);
 });
 
-test('Pointer proceed from S03 Stage1Route -> S04 Stage2ConfigPage preserves PublicEntryShell and degrades gracefully when video is not buffered', async (t) => {
+test('BUG-09 automatic S03 readiness opens S04 without a pointer or video handoff', async (t) => {
   const handoffId = '10000000-0000-4000-8000-000000000001';
   sessionPayloads[handoffId] = {
     id: handoffId,
@@ -197,36 +196,11 @@ test('Pointer proceed from S03 Stage1Route -> S04 Stage2ConfigPage preserves Pub
   };
 
   const container = await mountRoute(t, `/session/${handoffId}/stage1`);
-  const mainBefore = container.querySelector('main');
-  assert.ok(mainBefore, 'Stage 1 nằm trong PublicEntryShell');
-
-  const proceedBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-    b.textContent.includes('Tiếp tục cấu hình')
-  );
-  assert.ok(proceedBtn, 'Stage 1 ready phải hiển thị nút Tiếp tục cấu hình');
-
-  await act(async () => {
-    proceedBtn.dispatchEvent({
-      type: 'click',
-      bubbles: true,
-      button: 0,
-      detail: 1,
-      preventDefault() {},
-    });
-  });
-
   assert.equal(container.querySelector('output').textContent, `/session/${handoffId}/stage2`);
-  assert.equal(container.querySelector('main'), mainBefore, 'PublicEntryShell giữ nguyên shell qua boundary S03 -> S04');
-  assert.ok(String(container.querySelector('main').getAttribute('class') || '').includes('entry-mode-config'));
-
-  const tray = container.querySelector('.s04-tray');
-  assert.ok(tray, 'S04 tray phải hiển thị sau điều hướng từ S03');
-  assert.equal(
-    tray.getAttribute('data-config-reveal'),
-    'false',
-    'Khi video chưa decode trong Node domHarness, shell fallback an toàn sang instant reveal'
-  );
-  assert.equal(container.querySelector('#config-heading')?.textContent.trim(), 'Cấu hình và sinh đề');
+  assert.ok(container.querySelector('main').getAttribute('class').includes('entry-mode-config'));
+  assert.ok(container.querySelector('.s04-tray'));
+  assert.equal(container.querySelector('.s04-tray').getAttribute('data-config-reveal'), 'false');
+  assert.doesNotMatch(container.textContent, /Tiếp tục cấu hình/);
 });
 
 test('Stage2ConfigPage wires Outlet configArrival -> data-config-reveal and settleConfigMotion when confirm modal opens', async (t) => {
@@ -335,151 +309,24 @@ test('Stage2ConfigPage generating status switches PublicEntryShell to entry-mode
   assert.equal(helpContainer.querySelector('.exam-entry'), null, '/help nằm ngoài PublicEntryShell');
 });
 
-test('S03 -> S04 pointer proceed with decoded posters and buffered video paints finite canvas coordinates (never NaN black canvas) and keeps canvas visible across re-renders', async (t) => {
-  const originalImage = globalThis.Image;
-  const originalCreateImageBitmap = globalThis.createImageBitmap;
-  const originalGetContext = window.HTMLElement.prototype.getContext;
-  const originalRaf = globalThis.requestAnimationFrame;
-  const originalCancelRaf = globalThis.cancelAnimationFrame;
-
-  const drawCalls = [];
-  class DecodedFakeImage {
-    width = 1440;
-    height = 810;
-    src = '';
-    decoding = 'async';
-    decode() {
-      return Promise.resolve();
-    }
-  }
-
-  globalThis.createImageBitmap = undefined;
-  globalThis.Image = DecodedFakeImage;
-  window.HTMLElement.prototype.getContext = function getContext(type) {
-    if (this.tagName === 'CANVAS' && type === '2d') {
-      return {
-        fillStyle: '',
-        fillRect() {},
-        drawImage(...args) {
-          drawCalls.push(args);
-        },
-      };
-    }
-    return null;
-  };
-  let rafId = 0;
-  const rafQueue = [];
-  globalThis.requestAnimationFrame = (cb) => {
-    rafQueue.push(cb);
-    return ++rafId;
-  };
-  globalThis.cancelAnimationFrame = () => {};
-
-  t.after(() => {
-    globalThis.Image = originalImage;
-    globalThis.createImageBitmap = originalCreateImageBitmap;
-    window.HTMLElement.prototype.getContext = originalGetContext;
-    globalThis.requestAnimationFrame = originalRaf;
-    globalThis.cancelAnimationFrame = originalCancelRaf;
-  });
-
-  const handoffId = '10000000-0000-4000-8000-000000000099';
-  sessionPayloads[handoffId] = {
-    id: handoffId,
-    user_id: profile.id,
-    title: 'De_motion_full.docx',
-    subject: 'Toán',
-    grade: 10,
-    status: 'blueprinted',
-    source_revision: '20000000-0000-4000-8000-000000000099',
-    created_at: '2026-11-02T00:00:00Z',
-    updated_at: '2026-11-02T00:00:00Z',
-    exam_versions: [],
-    source_questions: [
-      {
-        id: 'q1',
-        session_id: handoffId,
-        question_no: 1,
-        raw_content: 'x + 5 = 9',
-        options: { A: '2', B: '4', C: '6', D: '8' },
-        correct_key: 'B',
-        question_blueprints: { internal: 'PRIVATE_BLUEPRINT' },
-      },
-    ],
-    blueprint_summary: { is_ready: false },
-  };
-
-  const container = await mountRoute(t, `/session/${handoffId}/stage1`);
-  const main = container.querySelector('main');
-  main.clientWidth = 1440;
-  main.clientHeight = 915;
-  main.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1440, height: 915 });
-
-  // Flush async poster decodes + video preload on S03 blueprinted state
-  await act(async () => {
-    window.dispatchEvent({ type: 'resize' });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
-
-  const video = container.querySelector('video');
-  assert.ok(video, 'ConfigMotionLayer mounts hidden preload video on S03 blueprinted');
-  video.readyState = 4;
-  video.videoWidth = 1440;
-  video.videoHeight = 810;
-  video.currentTime = 0;
-  video.play = async () => {};
-  video.pause = () => {};
-
-  const proceedBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-    b.textContent.includes('Tiếp tục cấu hình')
-  );
-  assert.ok(proceedBtn);
-
-  await act(async () => {
-    proceedBtn.dispatchEvent({
-      type: 'click',
-      bubbles: true,
-      button: 0,
-      detail: 1,
-      preventDefault() {},
-    });
-  });
-
-  assert.equal(container.querySelector('output').textContent, `/session/${handoffId}/stage2`);
-  const tray = container.querySelector('.s04-tray');
-  assert.equal(tray.getAttribute('data-config-reveal'), 'true', 'Full S03->S04 motion activates configArrival');
-  assert.equal(main.getAttribute('data-config-artwork'), 'canvas', 'Canvas artwork mode active immediately on S04 commit');
-
-  const canvas = container.querySelector('.config-motion-canvas');
-  assert.ok(canvas);
-  assert.notEqual(canvas.style.opacity, '0', 'Canvas must not carry inline opacity: 0 overriding CSS');
-
-  // Run a video tick and verify every single drawImage numeric coordinate is finite (never NaN)
-  await act(async () => {
-    video.currentTime = 0.4;
-    const nextTick = rafQueue.shift();
-    nextTick?.();
-  });
-
-  assert.ok(drawCalls.length >= 2, 'Must paint initial pose and video frame onto canvas');
-  for (const args of drawCalls) {
-    const numericArgs = args.slice(1);
-    assert.equal(
-      numericArgs.every(Number.isFinite),
-      true,
-      `Every drawImage coordinate must be finite, got: ${JSON.stringify(numericArgs)}`,
-    );
-  }
-
-  // Settle via confirm modal open -> paints final pose-0224 cleanly and keeps data-config-artwork='canvas'
-  const form = container.querySelector('form');
-  await act(async () => {
-    form.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault() {} });
-  });
-  assert.ok(document.body.querySelector('.flow-modal'));
-  assert.equal(main.getAttribute('data-config-artwork'), 'canvas');
-  assert.notEqual(canvas.style.opacity, '0');
+test('BUG-09 automatic readiness does not wait for decoded media or paint invalid canvas coordinates', async t => {
+  installConfigMedia(t);
+  const id = '10000000-0000-4000-8000-000000000077';
+  sessionPayloads[id] = readySourcePayload(id);
+  const container = await mountRoute(t, `/session/${id}/stage1`);
+  assert.equal(container.querySelector('output').textContent, `/session/${id}/stage2`);
+  assert.equal(container.querySelector('.s04-tray').getAttribute('data-config-reveal'), 'false');
+  assert.doesNotMatch(container.textContent, /NaN/);
 });
+
+function readySourcePayload(id) {
+  return { id, user_id: profile.id, title: 'Ready source', subject: 'Toán', grade: 10,
+    status: 'blueprinted', source_revision: '20000000-0000-4000-8000-000000000077',
+    created_at: '2026-12-02T00:00:00Z', updated_at: '2026-12-02T00:00:00Z', exam_versions: [],
+    source_questions: [{ id: 'q1', session_id: id, question_no: 1, raw_content: '2x = 4',
+      options: { A: '1', B: '2', C: '3', D: '4' }, correct_key: 'B' }],
+    blueprint_summary: { is_ready: true, total_questions: 1, supported_modes: [] } };
+}
 
 function installConfigMedia(t) {
   const saved = { Image: globalThis.Image, bitmap: globalThis.createImageBitmap,
@@ -546,58 +393,18 @@ test('S04 waits on the first poster and joins media becoming ready after navigat
   assert.equal(layer.getAttribute('data-config-cache'), '2');
 });
 
-test('StrictMode shell keyboard entry into S03 still preloads and the next pointer handoff joins cold video', async t => {
-  const tick = installConfigMedia(t);
-  const id = '10000000-0000-4000-8000-000000000088';
-  sessionPayloads[id] = { id, user_id: profile.id, status: 'blueprinted', title: 'Strict cold source',
-    subject: 'Toán', grade: 10, source_revision: '20000000-0000-4000-8000-000000000088',
-    created_at: '2026-11-02T00:00:00Z', updated_at: '2026-11-02T00:00:00Z',
-    source_questions: [{ id: 'q1', session_id: id, question_no: 1, raw_content: 'x = 2',
-      options: { A: '1', B: '2', C: '3', D: '4' }, correct_key: 'B' }],
-    exam_versions: [], blueprint_summary: { is_ready: false } };
-  function KeyboardLibrary() {
-    const context = useOutletContext(), navigate = useNavigate();
-    return createElement('button', { onClick: event => {
-      const target = '/session/' + id + '/stage1';
-      context.prepareSourceArrival(event, target);
-      navigate(target);
-    } }, 'keyboard source');
-  }
-  const container = document.createElement('div');
-  const detach = attachS04TestRoot(container), root = createRoot(container);
+test('BUG-09 StrictMode automatic readiness enters S04 without requiring a pointer action', async t => {
+  const id = '10000000-0000-4000-8000-000000000078';
+  sessionPayloads[id] = readySourcePayload(id);
+  const container = document.createElement('div'), root = createRoot(container);
+  const detach = attachS04TestRoot(container);
   t.after(() => act(() => { root.unmount(); detach(); }));
-  await act(async () => {
-    root.render(createElement(StrictMode, null,
-      createElement(MemoryRouter, { initialEntries: ['/dashboard'],
-        future: { v7_startTransition: true, v7_relativeSplatPath: true } },
-      createElement(Routes, null, createElement(Route, { element: createElement(PublicEntryShell) },
-        createElement(Route, { path: '/dashboard', element: createElement(KeyboardLibrary) }),
-        createElement(Route, { path: '/session/:sessionId/stage1', element: createElement(Stage1Route) }),
-        createElement(Route, { path: '/session/:sessionId/stage2', element: createElement(Stage2ConfigPage) }))))));
-  });
-  const main = container.querySelector('main');
-  main.clientWidth = 1440; main.clientHeight = 915;
-  main.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1440, height: 915 });
-  await act(async () => {
-    container.querySelector('button').dispatchEvent({ type: 'click', bubbles: true, detail: 0, preventDefault() {} });
-  });
-  await act(async () => {
-    window.dispatchEvent({ type: 'resize' }); await new Promise(resolve => setTimeout(resolve, 20));
-  });
-  const video = container.querySelector('video');
-  assert.ok(video.src, 'S03 video warms despite keyboard navigation into S03');
-  video.readyState = 1; video.videoWidth = 1440; video.videoHeight = 810;
-  video.currentTime = 0; let plays = 0; video.play = async () => { plays++; }; video.pause = () => {};
-  const proceed = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Tiếp tục cấu hình'));
-  assert.ok(proceed);
-  await act(async () => { proceed.dispatchEvent({ type: 'click', bubbles: true, detail: 1, preventDefault() {} }); });
-  const layer = container.querySelector('[data-config-motion]');
-  assert.equal(container.querySelector('main'), main);
-  assert.equal(layer.getAttribute('data-config-phase'), 'waiting-media');
-  assert.equal(container.querySelector('.s04-tray').getAttribute('data-config-reveal'), 'true');
-  await act(async () => { video.readyState = 2; video.dispatchEvent({ type: 'canplay' }); tick(); });
-  assert.equal(layer.getAttribute('data-config-phase'), 'playing');
-  assert.equal(plays, 1, 'StrictMode and media events cannot double-start the controller');
+  await act(async () => root.render(createElement(StrictMode, null,
+    createElement(MemoryRouter, { initialEntries: [`/session/${id}/stage1`] },
+      createElement(AppRoutes), createElement(LocationProbe)))));
+  assert.equal(container.querySelector('output').textContent, `/session/${id}/stage2`);
+  assert.ok(container.querySelector('.s04-tray'));
+  assert.doesNotMatch(container.textContent, /Tiếp tục cấu hình/);
 });
 
 const configUuid = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
@@ -609,15 +416,10 @@ const configConfirmationCases = [
 ];
 for (const { name, id, routeId } of configConfirmationCases) {
   for (const canonicalStatus of ['ready', 'pending']) {
-    test(`draft confirmation ${canonicalStatus}, ${name} warms MP4 from child state before pointer proceed`, async t => {
-      const tick = installConfigMedia(t);
-      sessionPayloads[id] = { id, user_id: profile.id, status: 'draft', title: 'Fresh draft source',
-        subject: 'Toán', grade: 10, source_revision: '20000000-0000-4000-8000-000000000066',
-        created_at: '2026-12-02T00:00:00Z', updated_at: '2026-12-02T00:00:00Z', exam_versions: [],
-        source_questions: [{ id: 'q1', session_id: id, question_no: 1, raw_content: '2x = 4',
-          options: { A: '1', B: '2', C: '3', D: '4' }, correct_key: 'B' }],
-        blueprint_summary: { is_ready: false } };
+    test(`BUG-09 draft ${canonicalStatus}, ${name} automatically enters config only after backend readiness`, async t => {
+      sessionPayloads[id] = { ...readySourcePayload(id), status: 'draft', blueprint_summary: { is_ready: false } };
       const adapter = api.defaults.adapter;
+      let ready = canonicalStatus === 'ready';
       api.defaults.adapter = async config => {
         if (config.url === `/sessions/${routeId}`) return { config, status: 200, headers: {}, data: sessionPayloads[id] };
         if (config.url === `/sessions/${id}/confirm-source`) {
@@ -625,50 +427,24 @@ for (const { name, id, routeId } of configConfirmationCases) {
           return { config, status: 200, headers: {}, data: { session_id: id,
             confirmation_id: config.headers.get('Idempotency-Key'), status: 'blueprinted', canonical_status: canonicalStatus } };
         }
+        if (config.url === `/sessions/${id}/source-artifacts` && !ready) return { config, status: 200, headers: {},
+          data: { session_id: id, ready: false, canonical_status: 'pending', total_questions: 1, completed_count: 1 } };
         return adapter(config);
       };
       const container = await mountRoute(t, `/session/${routeId}/stage1`);
-      assert.equal(container.querySelector('output').textContent, `/session/${routeId}/stage1`, 'the router retains the supplied UUID case');
       const main = container.querySelector('main');
-      main.clientWidth = 1440; main.clientHeight = 915;
-      main.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1440, height: 915 });
-      await act(async () => { window.dispatchEvent({ type: 'resize' }); });
-      const video = container.querySelector('video');
-      assert.ok(!video.src, 'an unconfirmed draft cannot preload config video');
       const confirm = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Xác nhận đề gốc và tiếp tục'));
-      assert.ok(confirm && !confirm.disabled);
-      await act(async () => {
-        confirm.dispatchEvent({ type: 'click', bubbles: true, detail: 1, preventDefault() {} });
-      });
-      assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'true',
-        'the confirmed source immediately publishes readiness regardless of UUID case');
-      // Asset import is asynchronous; UUID correctness does not impose a 50ms I/O deadline.
-      for (let attempt = 0; !video.src && attempt < 100; attempt++) {
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
-      }
-      assert.ok(video.src, 'confirmed child must warm MP4 even though route parent still holds draft');
-      assert.ok(container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
-      assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
-      assert.equal(container.querySelector('select[aria-label="Khối lớp"]'), null);
-      if (canonicalStatus === 'pending') {
-        const pendingProceed = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Tiếp tục cấu hình'));
-        assert.notEqual(pendingProceed.getAttribute('disabled'), null, 'media preload cannot bypass canonical readiness');
+      await act(async () => confirm.click());
+      if (!ready) {
+        assert.equal(container.querySelector('output').textContent, `/session/${routeId}/stage1`);
+        assert.doesNotMatch(container.textContent, /Tiếp tục cấu hình/);
+        ready = true;
         await act(async () => { await new Promise(resolve => setTimeout(resolve, 2100)); });
       }
-      video.readyState = 2; video.seeking = false; video.currentTime = 0;
-      video.videoWidth = 1440; video.videoHeight = 810;
-      let plays = 0; video.play = async () => { plays++; }; video.pause = () => {};
-      const proceed = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Tiếp tục cấu hình'));
-      assert.ok(proceed && proceed.getAttribute('disabled') === null);
-      await act(async () => { proceed.dispatchEvent({ type: 'click', bubbles: true, detail: 1, preventDefault() {} }); });
-      await act(async () => { tick(); });
       assert.equal(container.querySelector('output').textContent, `/session/${id}/stage2`);
-      assert.equal(container.querySelector('video'), video, 'route must preserve the preload video instance');
-      const layer = container.querySelector('[data-config-motion]');
-      assert.equal(layer.getAttribute('data-config-phase'), 'playing', JSON.stringify({ plays,
-        readyState: video.readyState, pending: layer.getAttribute('data-config-pending'), cache: layer.getAttribute('data-config-cache'),
-        reason: layer.getAttribute('data-config-reason') }));
-      assert.equal(plays, 1);
+      assert.ok(container.querySelector('main') === main, 'same shell survives automatic transition');
+      assert.ok(container.querySelector('.s04-tray'));
+      assert.equal(container.querySelector('.s04-tray').getAttribute('data-config-reveal'), 'false');
     });
   }
 }

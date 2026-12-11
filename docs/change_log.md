@@ -1554,3 +1554,9 @@ Theo yêu cầu Đạt và phối hợp PR #109, gom các biến thể của m�
 - Stage 3 khôi phục vị trí câu từ backend kể cả khi storage trình duyệt lỗi hoặc khi mở lại phiên trước lúc phiên trung gian tải xong. Dashboard tiếp tục mở phiên đang sinh ở Stage 2.
 - Test HTTP của Grading chạy qua bộ đọc snapshot chung cho hai lượt EXT với cùng mã nội bộ, mã công khai khác nhau và đáp án theo thứ tự in. Các ca kiểm gồm mã sai lượt, revision cũ, sai owner, lượt chưa duyệt và thiếu snapshot.
 - Nghiệm thu chuỗi trình duyệt có xác thực và in/tô/scan vật lý vẫn cần bằng chứng riêng. Xem [contract Grading](api/exam-grading.md) để bật pilot PDF.
+
+## 11/12/2026 — DEC-UX166: LaTeX formatting and completed-result compatibility
+
+- Context: explicit delimiters/escaping strengthen generated-content formatting; changing versioned prompts would otherwise reject completed slots when resuming an existing generation session.
+- Decision: use prompt 2.0.2/2.1.1 for new requests; allow only the complete fingerprints of their known 2.0.1/2.1.0 predecessors for already completed, otherwise valid cached results. Never rewrite stored hashes or relax source/config/validation/uniqueness checks.
+- Impact: generation service cache validation and W2 integration documentation/tests. No migration, database backfill, scheduler or lookahead change. Shared metadata UI retains existing REST payload contracts and patches touched fields only.

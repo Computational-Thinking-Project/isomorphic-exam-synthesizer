@@ -11,7 +11,7 @@ from app.services.ai.schema_repair import (
 
 
 @pytest.mark.parametrize("command", [
-    "times", "frac", "sqrt", "alpha", "sum", "theta", "right", "beta", "nu", "to", "ne", "underbrace",
+    "times", "frac", "sqrt", "alpha", "sum", "theta", "right", "beta", "underbrace",
 ])
 def test_latex_commands_survive_single_and_double_json_escaping(command):
     from pydantic import BaseModel
@@ -39,6 +39,31 @@ def test_latex_cleanup_preserves_json_newlines_quotes_and_roundtrip():
     encoded = canonical(data)
     assert json.loads(extract_json_str(encoded)) == data
     assert canonical(json.loads(extract_json_str(encoded))) == encoded
+
+
+@pytest.mark.parametrize("prose", ["line one\nu", "column\text", "line\rightarrow", "line\frac", "$$x=1\ny=2$$", "$$x=1\nu=2$$", "$a\tb$", r"$\nu\ne 2\to x$"])
+def test_prose_control_escapes_are_not_reinterpreted_as_math(prose):
+    data = {"text": prose}
+    encoded = json.dumps(data)
+    assert json.loads(extract_json_str(encoded)) == data
+
+
+def test_raw_solution_latex_field_is_math_before_delimiters_are_added():
+    from pathlib import Path
+
+    from app.models.generation import CandidatePayload, render_solution
+    from app.services.ai.structured_output import parse_model_output
+    from app.services.validator.pipeline import validate_solution
+
+    data = json.loads((Path(__file__).parents[1] / "fixtures/ai_pipeline.json").read_text(encoding="utf-8"))["candidates"][0]
+    data["solution"]["steps"][0]["latex"] = r"4 \times 2"
+    correct = json.dumps(data)
+    raw = correct.replace(r"4 \\times 2", r"4 \times 2")
+    parsed = parse_model_output(raw, CandidatePayload)
+    assert parsed.solution.steps[0].latex == r"4 \times 2"
+    assert r"$$4 \times 2$$" in render_solution(parsed.solution)
+    assert all(check.passed for check in validate_solution(parsed))
+    assert parse_model_output(correct, CandidatePayload) == parsed
 
 
 def test_extract_json_str_with_markdown_fences():

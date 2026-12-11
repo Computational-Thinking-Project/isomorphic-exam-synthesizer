@@ -17,20 +17,71 @@ class SchemaRepairFailedError(Exception):
 
 
 def sanitize_latex_backslashes(json_str: str) -> str:
-    """Preserve escaped pairs; repair known commands before JSON consumes them.
+    """Repair invalid escapes; disambiguate JSON control escapes only in math.
 
-    Commands beginning with t/f/r/b/n are otherwise valid JSON escapes and
-    silently lose their backslash. Do not reinterpret ordinary newline escapes.
+    Outside explicit math, a newline followed by ``u`` is ordinary prose and
+    must not be silently rewritten to the LaTeX command for nu.
     """
-    commands = (
-        r"(?:times|frac|tfrac|text|theta|tan|rightarrow|right|rho|"
-        r"beta|begin|binom|boxed|bar|nu|nabla|ne|neq|notin|forall|to|underbrace)\b"
-    )
-    return re.sub(
-        r'\\\\|\\(?=' + commands + r')|\\(?![/"\\bfnrtu])',
-        lambda match: match.group() if match.group() == "\\\\" else "\\\\",
-        json_str,
-    )
+    result: list[str] = []
+    in_string = False
+    math: str | None = None
+    index = 0
+    while index < len(json_str):
+        char = json_str[index]
+        if char == '"':
+            in_string = not in_string
+            math = None
+            if in_string:
+                # SolutionStep.latex is explicitly raw math; render_solution
+                # supplies its delimiters later. Recognize the JSON field key.
+                before = index - 1
+                while before >= 0 and json_str[before].isspace():
+                    before -= 1
+                if before >= 0 and json_str[before] == ":":
+                    before -= 1
+                    while before >= 0 and json_str[before].isspace():
+                        before -= 1
+                    if json_str[max(0, before - 6):before + 1] == '"latex"':
+                        math = "raw"
+        if in_string and char == "$":
+            delimiter = "$$" if json_str.startswith("$$", index) else "$"
+            math = None if math == delimiter else delimiter
+            result.append(delimiter)
+            index += len(delimiter)
+            continue
+        if in_string and char == "\\" and index + 1 < len(json_str):
+            following = json_str[index + 1]
+            if following == "\\":
+                # Correctly JSON-escaped LaTeX is already lossless.
+                result.append(json_str[index:index + 2])
+                index += 2
+                if index < len(json_str) and json_str[index] in "()[]$":
+                    token = json_str[index]
+                    if token in "([":
+                        math = token
+                    elif token in ")]":
+                        math = None
+                    result.append(token)
+                    index += 1
+                continue
+            if following in "([":
+                math = following
+            elif following in ")]":
+                math = None
+            valid_unicode = following == "u" and re.match(r"[0-9a-fA-F]{4}", json_str[index + 2:index + 6])
+            command = re.match(
+                r"(?:times|frac|tfrac|text|theta|tan|rightarrow|right|rho|beta|begin|binom|boxed|bar|nabla|neq|notin|forall|underbrace)\b",
+                json_str[index + 1:],
+            )
+            invalid_escape = following not in '/"\\bfnrtu' or following == "u" and not valid_unicode
+            ambiguous_math_command = math is not None and command and not valid_unicode
+            result.append("\\\\" if invalid_escape or ambiguous_math_command else "\\")
+            result.append(following)
+            index += 2
+            continue
+        result.append(char)
+        index += 1
+    return "".join(result)
 
 
 def extract_json_str(text: str) -> str:

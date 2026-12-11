@@ -90,13 +90,13 @@ class GenerationService:
 
     def _request_fingerprint(
         self, item: dict[str, Any], blueprint: dict[str, Any], seed: int, variation_modes: list[str],
-        *, mapping_version: str = "1.2",
+        *, mapping_version: str = "1.2", prompt_version: str | None = None,
     ) -> str:
         return fingerprint({
             "source": item, "blueprint": blueprint, "seed": seed,
             "variation_modes": sorted(set(variation_modes)),
             "model": self.gateway.model,
-            "prompt_version": BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION,
+            "prompt_version": prompt_version or (BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION),
         })
 
     async def _request_candidate(
@@ -390,8 +390,18 @@ class GenerationService:
             saved = cached.get((version, source.id))
             if saved:
                 expected = self._request_fingerprint(items[index], blueprints[source.id], seed, per_source_modes[source.id], mapping_version=mapping_version)
+                compatible = {expected}
+                current_prompt = BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION
+                previous_prompt = {"2.0.2": "2.0.1", "2.1.1": "2.1.0"}.get(current_prompt)
+                if previous_prompt:
+                    # Formatting-only update: preserve completed slots, never rewrite
+                    # their stored fingerprints or relax the rest of the frozen tuple.
+                    compatible.add(self._request_fingerprint(
+                        items[index], blueprints[source.id], seed, per_source_modes[source.id],
+                        mapping_version=mapping_version, prompt_version=previous_prompt,
+                    ))
                 if (
-                    saved.request_fingerprint != expected or saved.candidate is None or saved.error_code
+                    saved.request_fingerprint not in compatible or saved.candidate is None or saved.error_code
                     or saved.candidate.source_question_id != source.id
                     or saved.candidate.seed != seed
                     or saved.candidate.blueprint_fingerprint != fingerprint(blueprints[source.id])

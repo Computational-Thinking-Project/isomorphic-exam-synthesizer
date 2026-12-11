@@ -192,6 +192,14 @@ def test_generated_math_check_preserves_identifiers_and_prose(text):
     assert check_generated_math_delimiters(text).passed
 
 
+def test_generated_control_escape_corruption_requests_repair_without_changing_text():
+    from app.services.validator.syntax_checker import check_generated_math_delimiters
+
+    assert not check_generated_math_delimiters("Ta có \frac{1}{2}").passed
+    assert not check_generated_math_delimiters("\beta").passed
+    assert check_generated_math_delimiters("Dòng 1\nDòng 2\tghi chú").passed
+
+
 class TestCompositeSyntaxCheck:
     def test_valid_question_and_options(self):
         q = "Tính tích phân $I = \\int_0^1 x dx$?"

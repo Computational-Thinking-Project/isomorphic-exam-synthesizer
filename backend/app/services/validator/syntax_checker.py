@@ -25,6 +25,12 @@ _MATH_CLOSERS = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
 
 def check_generated_math_delimiters(text: str, field_name: str = "text") -> CheckResult:
     """Flag clear math commands in prose, allowing math and Markdown code spans."""
+    if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", text):
+        detail = f"Invalid control character in {field_name}; JSON-escape LaTeX backslashes."
+        return CheckResult(
+            check_name="generated_math_delimiters", passed=False, status="failed",
+            detail=detail, errors=[detail],
+        )
     closing = None
     pending_command = None
     bare_command = None

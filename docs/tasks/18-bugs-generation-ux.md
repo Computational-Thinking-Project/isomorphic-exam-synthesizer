@@ -42,7 +42,7 @@ After each group run related tests and diff check, fix regressions and commit. F
 - Native test worker owned only Stage3Review.test.js; parent inspected diff and independently ran integrated suites. Independent review caught restored-lazy completion regression; fixed with route regression.
 - Frontend related suites: 189 passed; additional superseded-read regression: 1 passed. Target production ESLint and diff check passed.
 - PostgreSQL 15 disposable container, synthetic fixture: lazy-generation window suite 8 passed (20 sources, 1/4 versions, focus revision, lease fencing, HTTP early review, first-source retry and validator timeout). AI transport mocked; real SQL and dispatch assertions. Initial fixture setup lacked Supabase roles; created roles only in test container, rerun passed. Live Gemini not tested.
-- Groups 3–5 and browser import-to-export remain pending.
+- Groups 3–5 are recorded below; browser import-to-export remains NOT_RUN.
 
 
 ## Group 3 evidence
@@ -61,7 +61,16 @@ After each group run related tests and diff check, fix regressions and commit. F
 - SharedMetadataFields supplies create/edit grade labels, fixed new-session Mathematics, canonical exam-type selects, semester 1/2 and existing validation. Settings exam-type choices now share the catalog; legacy edit/filter values remain available without backfill.
 - Reused CreatableCombobox for accent/case-insensitive unique school suggestions from presets, account-local hierarchy/history and ACL-protected paginated bank data; stale account/session responses are discarded. Free typing remains supported. Successful new school use is remembered under the current account.
 - Preview uses the same modal field controls, preserves legacy subject/type, only patches touched metadata, and sends an edited title separately via the existing top-level title API. Cancel leaves metadata unchanged. Append-existing identity remains; duplicate create-new title removed. PDF preview grade label is Khối.
-- Full frontend suite: 1222 passed, 0 failed. Frontend lint and production build passed (existing bundle-size warning). Backend Ruff passed; mypy passed across 144 files. Full backend run in progress.
+- Full frontend suite: 1222 passed, 0 failed. Frontend lint and production build passed (existing bundle-size warning). Backend Ruff passed; mypy passed across 144 files. Final backend results are recorded below.
 - Independent full-diff review found consumed Escape cancelling metadata edits and AI control-escape collisions. Escape propagation corrected with regression; parser correction and roundtrip regressions are recorded in a separate review-fix commit.
 - Browser NOT_RUN: in-app localhost connection timed out; native Brave access was denied by the computer-use tool. No browser or live import-to-export PASS claimed.
+
+## Independent review and closeout corrections
+
+- Native Codex independent reviewer inspected the full diff and verified eight focused parser/validation assertions; no remaining confirmed blocker in the reviewed corrections. This is agent verification, not GitHub Approve. Parent integrated and ran checks independently. Native workers owned only bounded test files; no AGY used, model/usage not separately reported. Group 4 worker stopped at a usage limit; parent completed verification of its edits.
+- Fixed fenced JSON parsing, solution.latex delimiter ownership, ordinary prose and display whitespace collisions, raw solution.latex field escaping, and C0-corruption validation. New math formatting never backfills or guesses already-corrupted stored formulas.
+- Prompt versions advance for new output while exact known predecessor fingerprints remain compatible for completed results, including siblings outside the lazy window. Source/config/model/seed/Blueprint/validation/uniqueness checks remain enforced and old results are returned unchanged; 44 cache/union contract tests passed. See W2 integration documentation and DEC-UX166.
+- Updated route regression tests to automatic Blueprint navigation (including StrictMode/UUID case/readiness) and removed obsolete pointer/button/warning expectations; lower-level media tests remain.
+- Changed backend suites at final code: 191 passed. Real Typst export suites in isolated no-network Linux: 89 passed. Frontend all tests: 1222 passed. Ruff, mypy and frontend lint/build passed.
+- User explicitly chose to record browser verification as NOT_RUN (11/12/2026). No browser or authenticated live Gemini/Supabase import-to-export acceptance is claimed; no production deploy or merge performed.
 

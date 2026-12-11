@@ -336,7 +336,7 @@ test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hi
   await harness.unmount();
 });
 
-test('Phillip F02: Khi Blueprint đã ready, footer hiển thị nút Quay về Dashboard và điều hướng đúng', async () => {
+test('BUG-11: ready configuration omits redundant footer dashboard action', async () => {
   const mockLoadSession = async () => ({
     id: 'ready-session-1',
     title: 'Đề đã ready',
@@ -358,13 +358,8 @@ test('Phillip F02: Khi Blueprint đã ready, footer hiển thị nút Quay về 
 
   const buttons = Array.from(harness.container.querySelectorAll('button'));
   const footerBackBtn = buttons.find((b) => b.textContent.includes('Quay về Tổng quan'));
-  assert.ok(footerBackBtn, 'Phải có nút Quay về Tổng quan ở footer (Phillip F02)');
-  assert.equal(footerBackBtn.getAttribute('disabled'), null);
-
-  await act(async () => {
-    footerBackBtn.click();
-  });
-  assert.equal(harness.getLocation(), '/dashboard', 'Footer back điều hướng về Dashboard, tránh vòng lặp redirect (Phillip F02)');
+  assert.equal(footerBackBtn, undefined, 'BUG-11 removes the redundant configuration footer back button');
+  assert.equal(harness.getLocation(), '/session/ready-session-1/stage2');
 
   await harness.unmount();
 });
@@ -517,8 +512,7 @@ test('Stage2ConfigPage xử lý lỗi Axios 400 có ERR_CONFIG_CONFLICT: đọc 
   });
 
   const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
-  assert.match(document.body.querySelector('.flow-modal').textContent,
-    /Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại\./);
+  assert.doesNotMatch(document.body.querySelector('.flow-modal').textContent, /Tạo lượt mới sẽ thay bản nháp/);
   if (confirmBtn) {
     await act(async () => {
       confirmBtn.click();

@@ -341,3 +341,7 @@ Nếu thất bại, giữ nguyên câu cũ. Khi thành công, BE khóa session h
 Revert to Source là thao tác riêng, không gọi Gemini và không đi qua regenerate. Chưa triển khai endpoint này; khi triển khai phải ghi provenance và cho phép ngoại lệ câu nguồn có chủ đích, vẫn yêu cầu giáo viên duyệt. Không tự thêm nút này trong phạm vi AI.
 
 Các kết quả kiểm thử 24/10 ở trên là lịch sử. Trạng thái hiện tại: PR #18 đã merge, live smoke đã đạt và Docker CI đã đạt; flow HTTP/DB/SSE/UI W2 vẫn chưa nghiệm thu vì các điểm nối chưa được triển khai trong baseline.
+
+### Formatting-only prompt compatibility (PR #166, 11/12/2026)
+
+New output uses prompt 2.0.2 (legacy mapping) / 2.1.1 (mapping 1.3) with explicit LaTeX formatting. Completed results from immediately preceding 2.0.1 / 2.1.0 may resume unchanged: the service recomputes the entire frozen fingerprint tuple using that known predecessor and still verifies source, model, seed, modes, Blueprint, validation and uniqueness. Stored fingerprints/results are never rewritten. Compatibility applies only to these exact current/predecessor pairs, not arbitrary prompt changes. Cached siblings outside the lazy window remain validated before filtering, without new AI calls or persistence callbacks.
