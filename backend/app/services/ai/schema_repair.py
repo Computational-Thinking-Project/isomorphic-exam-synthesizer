@@ -1,10 +1,12 @@
-import json
 import logging
+import math
 import re
 from typing import Any, Optional, Type, TypeVar
 
 from google.genai import types
 from pydantic import BaseModel
+
+from app.services.blueprint.common import MAX_RESPONSE_BYTES, ToolError, strict_json
 
 logger = logging.getLogger(__name__)
 
@@ -16,81 +18,132 @@ class SchemaRepairFailedError(Exception):
     pass
 
 
-def sanitize_latex_backslashes(json_str: str) -> str:
-    """Repair invalid escapes; disambiguate JSON control escapes only in math.
+# Work on JSON string lexemes so escaped quotes and existing escaped slashes
+# remain byte-for-byte intact. This is deliberately not a Markdown parser.
+_JSON_STRING = re.compile(r'"(?:\\.|[^"\\])*"', re.DOTALL)
+_COMMAND = re.compile(
+    r"(?:times|frac|tfrac|text|theta|tau|tan|to|tilde|triangle|rightarrow|right|rho|beta|begin|binom|boxed|bar|big|bigg|nabla|neq|ne|neg|notin|nu|nthroot|forall|underbrace)\b"
+)
 
-    Outside explicit math, a newline followed by ``u`` is ordinary prose and
-    must not be silently rewritten to the LaTeX command for nu.
-    """
-    result: list[str] = []
-    in_string = False
-    math: str | None = None
-    index = 0
-    while index < len(json_str):
-        char = json_str[index]
-        if char == '"':
-            in_string = not in_string
-            math = None
-            if in_string:
-                # SolutionStep.latex is explicitly raw math; render_solution
-                # supplies its delimiters later. Recognize the JSON field key.
-                before = index - 1
-                while before >= 0 and json_str[before].isspace():
-                    before -= 1
-                if before >= 0 and json_str[before] == ":":
-                    before -= 1
-                    while before >= 0 and json_str[before].isspace():
-                        before -= 1
-                    if json_str[max(0, before - 6):before + 1] == '"latex"':
-                        math = "raw"
-        if in_string and char == "$":
-            delimiter = "$$" if json_str.startswith("$$", index) else "$"
-            math = None if math == delimiter else delimiter
-            result.append(delimiter)
-            index += len(delimiter)
+
+def _math_context(content: str, raw_math: bool) -> set[int]:
+    # Collapse only doubled backslashes for context inspection, keeping a map
+    # back to offsets in the original JSON spelling.
+    units = list(re.finditer(r"\\\\|\\.|[^\\]", content, re.DOTALL))
+    visible = "".join("\\" if m.group() == "\\\\" else m.group() for m in units)
+    offsets: list[int] = []
+    for unit in units:
+        offsets.extend([unit.start()] * (1 if unit.group() == "\\\\" else len(unit.group())))
+    protected: set[int] = set()
+    closing = None
+    for token in re.finditer(r"`+|~{3,}", visible):
+        if closing is None:
+            closing = (token.group(), token.start())
+        elif token.group() == closing[0]:
+            protected.update(range(closing[1], token.end()))
+            closing = None
+    if closing:
+        protected.update(range(closing[1], len(visible)))
+    if raw_math:
+        return {offsets[i] for i in range(len(visible)) if i not in protected}
+    closers = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
+    opener = None
+    spans = []
+    for token in re.finditer(r"\\\\|\\[()\[\]$]|\$+", visible):
+        if token.start() in protected or token.group() in {r"\$", r"\\"}:
             continue
-        if in_string and char == "\\" and index + 1 < len(json_str):
-            following = json_str[index + 1]
-            if following == "\\":
-                # Correctly JSON-escaped LaTeX is already lossless.
-                result.append(json_str[index:index + 2])
+        value = token.group()
+        if opener is None and value in closers:
+            opener = (value, token.start())
+        elif opener is not None and value == closers[opener[0]]:
+            spans.append((opener[1], token.end()))
+            opener = None
+        else:
+            # Mixed/nested/repeated delimiters are ambiguous. Leave this whole
+            # field to strict parsing and the existing repair/retry mechanism.
+            return set()
+    if opener is not None:
+        return set()
+    return {offsets[i] for start, end in spans for i in range(start, end) if i not in protected}
+
+
+def sanitize_latex_backslashes(json_str: str) -> str:
+    """Repair single LaTeX slashes only in explicit, balanced math contexts."""
+    previous_end = 0
+    previous_string = ""
+
+    def repair(match: re.Match[str]) -> str:
+        nonlocal previous_end, previous_string
+        content = match.group()[1:-1]
+        raw_math = previous_string == '"latex"' and json_str[previous_end:match.start()].strip() == ":"
+        previous_end, previous_string = match.end(), match.group()
+        if "\\" not in content:
+            return match.group()
+        # Unicode spellings of context markers can hide code or escaped math.
+        # Keep those ambiguous fields intact rather than guessing intent.
+        if re.search(r"\\u(?:002[489]|005[bcd]|0060|007e)", content, re.IGNORECASE):
+            return match.group()
+        math_offsets = _math_context(content, raw_math)
+        output = []
+        index = 0
+        while index < len(content):
+            char = content[index]
+            if char == "\\" and index + 1 < len(content):
+                following = content[index + 1]
+                if following == "\\":
+                    output.append(content[index:index + 2])
+                    index += 2
+                    continue
+                unicode_escape = following == "u" and re.match(r"[0-9a-fA-F]{4}", content[index + 2:index + 6])
+                invalid = following not in '/"\\bfnrtu' or following == "u" and not unicode_escape
+                command = _COMMAND.match(content, index + 1)
+                # A newline after an operand (including trailing whitespace)
+                # followed by u=...
+                # is indistinguishable from a missing JSON slash in nu. Keep
+                # this existing valid control escape rather than guessing.
+                if command and command.group() == "nu" and re.search(r"[\w})\]]\s*$", content[:index]):
+                    command = None
+                repair_slash = index in math_offsets and (invalid or command) and not unicode_escape
+                output.append("\\\\" if repair_slash else "\\")
+                output.append(following)
                 index += 2
-                if index < len(json_str) and json_str[index] in "()[]$":
-                    token = json_str[index]
-                    if token in "([":
-                        math = token
-                    elif token in ")]":
-                        math = None
-                    result.append(token)
-                    index += 1
                 continue
-            if following in "([":
-                math = following
-            elif following in ")]":
-                math = None
-            valid_unicode = following == "u" and re.match(r"[0-9a-fA-F]{4}", json_str[index + 2:index + 6])
-            command = re.match(
-                r"(?:times|frac|tfrac|text|theta|tan|rightarrow|right|rho|beta|begin|binom|boxed|bar|nabla|neq|notin|forall|underbrace)\b",
-                json_str[index + 1:],
-            )
-            invalid_escape = following not in '/"\\bfnrtu' or following == "u" and not valid_unicode
-            ambiguous_math_command = math is not None and command and not valid_unicode
-            result.append("\\\\" if invalid_escape or ambiguous_math_command else "\\")
-            result.append(following)
-            index += 2
-            continue
-        result.append(char)
-        index += 1
-    return "".join(result)
+            output.append(char)
+            index += 1
+        return '"' + "".join(output) + '"'
+
+    return _JSON_STRING.sub(repair, json_str)
 
 
 def extract_json_str(text: str) -> str:
-    """Trích xuất chuỗi JSON thuần từ văn bản thô (loại bỏ markdown code blocks nếu có)."""
+    """Strip an outer JSON fence, never a fence embedded in a JSON string."""
     text = text.strip()
-    match = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", text)
-    if match:
-        text = match.group(1).strip()
+    if not text.startswith(("{", "[", '"')):
+        # Permit the legacy client's explanatory prose around a standalone
+        # fenced document, but require fence boundaries on their own lines.
+        match = re.search(r"(?m)^```(?:json)?[ \t]*\r?\n", text)
+        if match:
+            closing = re.search(r"(?m)^[ \t]*```[ \t]*$", text[match.end():])
+            if closing:
+                text = text[match.end():match.end() + closing.start()].strip()
     return sanitize_latex_backslashes(text)
+
+
+def decode_model_json(text: str) -> Any:
+    """One bounded strict JSON boundary shared by generation and repair."""
+    if len(text.encode("utf-8")) > MAX_RESPONSE_BYTES:
+        raise ToolError("AI_OUTPUT_TOO_LARGE", "Output AI vượt giới hạn kích thước.")
+    data = strict_json(extract_json_str(text))
+    pending = [data]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ToolError("INVALID_JSON", "JSON must not contain nonfinite numbers.")
+        if isinstance(value, dict):
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+    return data
 
 
 def repair_json_output(
@@ -116,9 +169,11 @@ def repair_json_output(
     logger.warning("Bắt đầu quy trình Schema Repair Pass. Lỗi ban đầu: %s", error_details)
 
     # Bước 1: Thử làm sạch cơ bản (Heuristic repair)
+    if len(raw_text.encode("utf-8")) > MAX_RESPONSE_BYTES:
+        raise SchemaRepairFailedError("AI_OUTPUT_TOO_LARGE: response exceeds the size limit.")
     cleaned_text = extract_json_str(raw_text)
     try:
-        data = json.loads(cleaned_text)
+        data = decode_model_json(raw_text)
         return target_schema(**data)
     except Exception as e:
         logger.info("Heuristic repair không đủ, tiến hành gọi AI repair: %s", e)
@@ -160,8 +215,7 @@ YÊU CẦU:
                         contents=repair_prompt,
                         config=config,
                     )
-                repaired_raw = extract_json_str(response.text or "")
-                data = json.loads(repaired_raw)
+                data = decode_model_json(response.text or "")
                 repaired_obj = target_schema(**data)
                 logger.info("AI Repair thành công ở lượt %d!", attempt)
                 return repaired_obj
@@ -169,7 +223,7 @@ YÊU CẦU:
             elif ai_client is not None and hasattr(ai_client, "repair_response"):
                 # Dành cho MockClient trong unit test
                 repaired_raw = ai_client.repair_response(current_text)
-                data = json.loads(extract_json_str(repaired_raw))
+                data = decode_model_json(repaired_raw)
                 return target_schema(**data)
 
             else:

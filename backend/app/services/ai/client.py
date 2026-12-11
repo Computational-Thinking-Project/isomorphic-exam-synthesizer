@@ -13,7 +13,7 @@ from google.genai import types
 from app.core.config import settings
 from app.models.schemas import GeneratedVariant, SourceQuestion
 from app.services.ai.mock_client import BaseAIClient
-from app.services.ai.schema_repair import repair_json_output, sanitize_latex_backslashes
+from app.services.ai.schema_repair import decode_model_json, repair_json_output
 
 logger = logging.getLogger(__name__)
 
@@ -172,7 +172,7 @@ Yêu cầu:
                 if not raw_text:
                     raise ValueError("Gemini API trả về phản hồi rỗng.")
                 try:
-                    variant_data = json.loads(sanitize_latex_backslashes(raw_text))
+                    variant_data = decode_model_json(raw_text)
                     return GeneratedVariant(**variant_data)
                 except Exception as parse_err:
                     logger.warning(
