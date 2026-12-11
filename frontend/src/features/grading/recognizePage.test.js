@@ -93,7 +93,15 @@ test('rejects missing markers or answer rows and a later extra row', () => {
 });
 
 test('reads a skewed form with a boundary exam code', () => {
-  const result = recognizePage(cv, makeScan(1, { exam: '999', skew: true }), template, 1);
+  let reason = null;
+  const result = recognizePage(
+    cv,
+    makeScan(1, { exam: '999', skew: true }),
+    template,
+    1,
+    code => { reason = code; }
+  );
+  assert.ok(result, `OMR recognition failed: ${reason}`);
   assert.equal(result.student_id, ink.student);
   assert.equal(result.exam_code, '999');
   assert.deepEqual(result.answers.map(({ choice }) => choice), ['B', null, null]);

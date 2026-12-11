@@ -174,20 +174,54 @@ function regionOffset(image, points, radius, black) {
   candidates.sort((a, b) => b.score - a.score || Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
   const best = candidates[0];
   if (!best || best.score < 0.20) return null;
-    // Treat adjacent near-equal raster offsets as one broad optimum. Reject
-    // only when another disconnected set of offsets supports a competing
-    // alignment; isolated noisy pixels do not create a second hypothesis.
-    const nearBest = new Set(candidates.filter(item => best.score - item.score < 0.015)
-      .map(item => `${item.dx},${item.dy}`));
-    const connected = new Set([`${best.dx},${best.dy}`]), pending = [...connected];
-    while (pending.length) {
-      const [x, y] = pending.pop().split(',').map(Number);
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const key = `${x + dx},${y + dy}`;
-        if (nearBest.has(key) && !connected.has(key)) { connected.add(key); pending.push(key); }
+  // Treat adjacent near-equal raster offsets as one broad optimum. Reject
+  // only when another disconnected set of offsets supports a competing
+  // alignment; isolated noisy pixels do not create a second hypothesis.
+  // A rasterized circular rim can produce near-equal peaks
+  // separated by a small gap in the offset search grid.
+// Near-equal offsets may form a compact raster plateau
+// with gaps between individual candidates.
+const nearBest = candidates.filter(
+  item => best.score - item.score < 0.015
+);
+
+// Reject hypotheses spread across a large image region.
+const xs = nearBest.map(item => item.dx);
+const ys = nearBest.map(item => item.dy);
+
+if (
+  Math.max(...xs) - Math.min(...xs) > 4 ||
+  Math.max(...ys) - Math.min(...ys) > 4
+) {
+  return null;
+}
+
+// Check connectivity with a 2-pixel neighborhood.
+const visited = new Set([0]);
+const pending = [0];
+
+  while (pending.length) {
+    const current = nearBest[pending.pop()];
+
+    for (let i = 0; i < nearBest.length; i++) {
+      if (visited.has(i)) continue;
+
+      const candidate = nearBest[i];
+
+      if (
+        Math.abs(candidate.dx - current.dx) <= 2 &&
+        Math.abs(candidate.dy - current.dy) <= 2
+      ) {
+        visited.add(i);
+        pending.push(i);
       }
     }
-    if ([...nearBest].some(key => !connected.has(key))) return null;
+  }
+
+  if (visited.size !== nearBest.length) {
+    return null;
+  }
+
   return best;
 }
 
