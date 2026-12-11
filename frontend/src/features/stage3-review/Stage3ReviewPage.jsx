@@ -347,6 +347,8 @@ export default function Stage3ReviewPage({
   const reconcileTimerRef = useRef(null);
   const reconcileSupersededRef = useRef(0);
   const reconcileInFlightRef = useRef(false);
+  const reconcilePendingRef = useRef(false);
+  const reconcileFlightTokenRef = useRef(0);
   const wakeAfterRef = useRef(0);
 
   const clearReconcileTimer = useCallback(() => {
@@ -559,8 +561,6 @@ export default function Stage3ReviewPage({
 
   const runBoundedReconciliation = useCallback(async ({ manual = false } = {}) => {
     clearReconcileTimer();
-    reconcileSupersededRef.current = 0;
-    reconcileInFlightRef.current = false;
     const targetSessionId = sessionId;
     const targetAccountKey = currentAccountRef.current;
     const targetVisit = currentReviewVisit();
@@ -574,12 +574,16 @@ export default function Stage3ReviewPage({
       setReviewSyncRequired(false);
     }
 
+    const flightToken = ++reconcileFlightTokenRef.current;
     reconcileInFlightRef.current = true;
+    reconcilePendingRef.current = false;
     let result;
     try {
       result = await loadData({ background: true, recover: false, reconcile: true });
     } finally {
-      reconcileInFlightRef.current = false;
+      if (reconcileFlightTokenRef.current === flightToken) {
+        reconcileInFlightRef.current = false;
+      }
     }
     if (
       !isMountedRef.current ||
@@ -597,6 +601,13 @@ export default function Stage3ReviewPage({
     }
 
     if (unresolvedRef.current.size === 0) {
+      reconcilePendingRef.current = false;
+      return;
+    }
+
+    if (reconcilePendingRef.current) {
+      reconcilePendingRef.current = false;
+      void runBoundedReconciliation();
       return;
     }
 
@@ -801,8 +812,8 @@ export default function Stage3ReviewPage({
         code === 'ERR_AI_SERVICE_UNAVAILABLE';
       const uncertain =
         isNetworkOrTimeoutError(failure) ||
-        httpStatus == null ||
-        (httpStatus >= 500 && !knownPreReservationFailure);
+        (httpStatus === 409 && code === 'ERR_QUESTION_BUSY') ||
+        (httpStatus !== null && httpStatus >= 500 && !knownPreReservationFailure);
       record.status = uncertain ? 'unknown' : 'failed';
     }
 
