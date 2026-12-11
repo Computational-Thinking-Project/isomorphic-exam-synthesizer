@@ -4,6 +4,43 @@ Unit tests for Syntax & Option Integrity Checker (VAL-01 / TASK-107a).
 
 import pytest
 
+
+@pytest.mark.parametrize("text", [r"\gamma", r"x \geq 2", r"x \cdot y", "f(x) = x + 1", "x^2 + 2x + 1", "1/2 + 3/4"])
+def test_g1_common_unwrapped_math(text):
+    assert not check_generated_math_delimiters(text, "option_A").passed
+    for left, right in [("$", "$"), ("$$", "$$"), (r"\(", r"\)"), (r"\[", r"\]")]:
+        assert check_generated_math_delimiters(left + text + right).passed
+
+
+@pytest.mark.parametrize("text", ["2026/2027", "file_name", "https://example.org/x_y", "https://example.org/?x=2", "Đề 1, câu 2.", "x_y.txt", "`$ x^2`", "```tex\n$ x^2\n```"])
+def test_g1_prose_and_code_preserved(text):
+    assert check_generated_math_delimiters(text).passed
+
+
+@pytest.mark.parametrize("text", ["$$$x+1$$$", "$x+1", r"$x\)$", r"\[$x$\]", r"\(x\]", "$$x$y$$"])
+def test_g1_malformed_math_is_not_protected(text):
+    assert not check_generated_math_delimiters(text).passed
+
+
+@pytest.mark.parametrize("text", [r"Ta có `\frac{1}{2}", "Ta có `x^2", r"Ta có ```\frac{1}{2}"])
+def test_g1_unmatched_inline_code_does_not_hide_math(text):
+    assert not check_generated_math_delimiters(text).passed
+
+
+@pytest.mark.parametrize("value,expected", [(None, None), ("x+1", "x+1"), ("$x+1$", "x+1"), ("$$x+1$$", "x+1"), (r"\(x+1\)", "x+1"), (r"\[x+1\]", "x+1"), (r"x+\$5", r"x+\$5")])
+def test_g1_normalize_raw_solution(value, expected):
+    from app.services.validator.syntax_checker import normalize_solution_latex
+
+    assert normalize_solution_latex(value) == expected
+
+
+@pytest.mark.parametrize("value", ["$x+1", r"$x+\$", "$$$x+1$$$", "$x$ + $y$", r"\[$x$\]", r"\(x\]", "$$"])
+def test_g1_reject_ambiguous_raw_solution(value):
+    from app.services.validator.syntax_checker import normalize_solution_latex
+
+    with pytest.raises(ValueError):
+        normalize_solution_latex(value)
+
 from app.models.schemas import GeneratedVariant, SourceQuestion
 from app.services.validator.syntax_checker import (
     check_four_options,

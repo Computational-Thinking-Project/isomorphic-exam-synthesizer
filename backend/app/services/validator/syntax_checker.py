@@ -14,15 +14,26 @@ from typing import Any, List, Optional, Sequence, Tuple
 from app.services.validator.base import CheckResult
 
 _MATH_COMMANDS = frozenset(
-    {r"\frac", r"\dfrac", r"\tfrac", r"\cfrac", r"\sqrt", r"\binom", r"\sum", r"\prod", r"\int", r"\lim",
-     r"\times", r"\alpha", r"\beta", r"\theta", r"\rho", r"\nu", r"\nabla"}
+    "\\" + name for name in (
+        "frac dfrac tfrac cfrac sqrt binom sum prod int iint oint lim sup inf max min "
+        "times cdot div pm mp le leq ge geq ne neq approx equiv infty "
+        "sin cos tan cot sec csc arcsin arccos arctan log ln lg exp "
+        "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta lambda mu nu xi pi "
+        "rho sigma tau phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega nabla "
+        "in notin subset subseteq supset supseteq cup cap setminus emptyset varnothing "
+        "Rightarrow Leftarrow Leftrightarrow implies iff to rightarrow leftarrow leftrightarrow mapsto "
+        "forall exists neg land lor overline underline widehat widetilde vec dot bar hat tilde "
+        "text mathrm mathbf mathit left right big Big bigg Bigg begin end degree angle perp parallel triangle cong sim"
+    ).split()
 )
-# Only explicit single-letter scripts/equalities; identifiers and filenames are prose.
-_BARE_MATH = r"(?<![\w./\\])(?:[A-Za-z][_^](?:\{[A-Za-z0-9+ -]+\}|[A-Za-z0-9]+)|[A-Za-z]\s*=\s*-?\d+(?:\.\d+)?)(?!\w|\.[A-Za-z])"
-_FORMATTING_TOKEN = re.compile(r"\$+|`+|~{3,}|\\[A-Za-z]+|\\.|" + _BARE_MATH)
+# Deliberately narrow: dates, paths and multi-letter identifiers remain prose.
+_BARE_MATH = (
+    r"(?<![\w./\\])(?:[A-Za-z][_^](?:\{[A-Za-z0-9+ -]+\}|[A-Za-z0-9]+)"
+    r"|[A-Za-z](?:\([A-Za-z]\))?\s*=\s*(?:-?\d+(?:\.\d+)?|[A-Za-z](?!\w))"
+    r"|\d{1,3}/\d{1,3}\s*[+\-]\s*\d{1,3}/\d{1,3})(?!\w|\.[A-Za-z])"
+)
+_FORMATTING_TOKEN = re.compile(r"https?://[^\s`$]+|\$+|`+|~{3,}|\\[A-Za-z]+|\\.|" + _BARE_MATH)
 _MATH_CLOSERS = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
-
-
 _RAW_DELIMITER = re.compile(r"\\.|\$+")
 
 
@@ -50,39 +61,48 @@ def normalize_solution_latex(value: str | None) -> str | None:
 
 
 def check_generated_math_delimiters(text: str, field_name: str = "text") -> CheckResult:
-    """Flag clear math commands in prose, allowing math and Markdown code spans."""
+    """Validate generated math regions, skipping Markdown code content."""
+    error = None
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", text):
-        detail = f"Invalid control character in {field_name}; JSON-escape LaTeX backslashes."
-        return CheckResult(
-            check_name="generated_math_delimiters", passed=False, status="failed",
-            detail=detail, errors=[detail],
-        )
+        error = "Invalid control character; JSON-escape LaTeX backslashes."
     closing = None
-    pending_command = None
-    bare_command = None
+    code = None
     for match in _FORMATTING_TOKEN.finditer(text):
         token = match.group()
-        if closing is not None:
-            if token == closing:
+        if token.startswith(("https://", "http://")):
+            continue
+        if code is not None:
+            if token == code:
+                code = None
+            continue
+        if closing is None and token.startswith(("`", "~")):
+            line_start = text.rfind("\n", 0, match.start()) + 1
+            fence = len(token) >= 3 and re.fullmatch(r" {0,3}", text[line_start:match.start()])
+            if token.startswith("`") and not fence and not re.search(
+                r"(?<!`)" + re.escape(token) + r"(?!`)", text[match.end():]
+            ):
+                # An unmatched inline backtick run is literal prose, not code.
+                continue
+            code = token
+            continue
+        delimiter = token in _MATH_CLOSERS or token in {r"\)", r"\]"} or token.startswith("$")
+        if delimiter:
+            if closing is not None and token == closing:
                 closing = None
-                pending_command = None
-            elif pending_command is None and token in _MATH_COMMANDS:
-                pending_command = token
-        elif token in _MATH_COMMANDS or re.fullmatch(_BARE_MATH, token):
-            bare_command = token
+            elif closing is None and token in _MATH_CLOSERS:
+                closing = _MATH_CLOSERS[token]
+            else:
+                error = f"Invalid or nested math delimiter {token}."
+                break
+        elif closing is None and (token in _MATH_COMMANDS or re.fullmatch(_BARE_MATH, token)):
+            error = f"Wrap the math expression {token} in math delimiters."
             break
-        elif token.startswith(("`", "~")):
-            closing = token
-        else:
-            closing = _MATH_CLOSERS.get(token)
-
-    # An unmatched opener does not protect commands through the end of the field.
-    if command := bare_command or pending_command:
-        detail = f"Wrap the LaTeX command {command} in {field_name} in math delimiters."
-        return CheckResult(
-            check_name="generated_math_delimiters", passed=False, status="failed",
-            detail=detail, errors=[detail],
-        )
+    if closing is not None and error is None:
+        error = f"Unclosed math delimiter (expected {closing})."
+    if error:
+        detail = f"{field_name}: {error}"
+        return CheckResult(check_name="generated_math_delimiters", passed=False, status="failed",
+                           detail=detail, errors=[detail])
     return CheckResult(check_name="generated_math_delimiters", passed=True)
 
 
