@@ -348,6 +348,7 @@ export default function Stage3ReviewPage({
   const reconcileSupersededRef = useRef(0);
   const reconcileInFlightRef = useRef(false);
   const reconcilePendingRef = useRef(false);
+  const reconcilePendingManualRef = useRef(false);
   const reconcileFlightTokenRef = useRef(0);
   const wakeAfterRef = useRef(0);
 
@@ -381,18 +382,15 @@ export default function Stage3ReviewPage({
 
       // Candidate was replaced in snapshot: retire old accept overlay without affecting new candidate.
       if (record.action === 'accept' && candidateId && candidateId !== id) {
-        if (record.status === 'unknown') {
-          continue;
-        }
         unresolvedRef.current.delete(id);
         actionKeysRef.current.delete(record.binding);
         message = {
-          type: record.status === 'confirmed' ? 'info' : 'error',
+          type: record.status === 'failed' ? 'error' : 'info',
           candidateId: id,
           nonce: ++toastNonceRef.current,
-          text: record.status === 'confirmed'
-            ? `Biến thể câu ${record.qNo} (${versionLabel(data, record.versionIndex)}) đã được thay thế sau khi duyệt.`
-            : `Chưa lưu được thao tác duyệt câu ${record.qNo} (${versionLabel(data, record.versionIndex)}). Đã hoàn tác biến thể này.`,
+          text: record.status === 'failed'
+            ? `Chưa lưu được thao tác duyệt câu ${record.qNo} (${versionLabel(data, record.versionIndex)}). Đã hoàn tác biến thể này.`
+            : `Biến thể câu ${record.qNo} (${versionLabel(data, record.versionIndex)}) đã được thay thế.`,
         };
         continue;
       }
@@ -560,10 +558,23 @@ export default function Stage3ReviewPage({
   }, [sessionId, loadSession, loadSessionDetail, recoverSession, reconcileAppliedSnapshot, currentReviewVisit]);
 
   const runBoundedReconciliation = useCallback(async ({ manual = false } = {}) => {
-    clearReconcileTimer();
     const targetSessionId = sessionId;
     const targetAccountKey = currentAccountRef.current;
     const targetVisit = currentReviewVisit();
+    const validContext = () => (
+      isMountedRef.current &&
+      activeSessionIdRef.current === targetSessionId &&
+      currentAccountRef.current === targetAccountKey &&
+      currentReviewVisit() === targetVisit
+    );
+
+    if (reconcileInFlightRef.current) {
+      reconcilePendingRef.current = true;
+      if (manual) reconcilePendingManualRef.current = true;
+      return;
+    }
+
+    clearReconcileTimer();
 
     if (manual) {
       reconcileSupersededRef.current = 0;
@@ -577,88 +588,85 @@ export default function Stage3ReviewPage({
     const flightToken = ++reconcileFlightTokenRef.current;
     reconcileInFlightRef.current = true;
     reconcilePendingRef.current = false;
-    let result;
+    reconcilePendingManualRef.current = false;
+
     try {
-      result = await loadData({ background: true, recover: false, reconcile: true });
-    } finally {
-      if (reconcileFlightTokenRef.current === flightToken) {
-        reconcileInFlightRef.current = false;
+      const result = await loadData({ background: true, recover: false, reconcile: true });
+      if (!validContext()) return;
+      if (result?.status === 'cancelled') return;
+
+      if (result?.status === 'applied') {
+        reconcileSupersededRef.current = 0;
       }
-    }
-    if (
-      !isMountedRef.current ||
-      activeSessionIdRef.current !== targetSessionId ||
-      currentAccountRef.current !== targetAccountKey ||
-      currentReviewVisit() !== targetVisit
-    ) {
-      return;
-    }
 
-    if (result?.status === 'cancelled') return;
+      if (unresolvedRef.current.size === 0) {
+        return;
+      }
 
-    if (result?.status === 'applied') {
-      reconcileSupersededRef.current = 0;
-    }
+      if (reconcilePendingRef.current) {
+        return;
+      }
 
-    if (unresolvedRef.current.size === 0) {
-      reconcilePendingRef.current = false;
-      return;
-    }
+      if (result?.status === 'superseded') {
+        reconcileSupersededRef.current += 1;
+        if (reconcileSupersededRef.current <= MAX_SUPERSEDED_RETRIES) {
+          reconcileTimerRef.current = setTimeout(() => {
+            reconcileTimerRef.current = null;
+            void runBoundedReconciliation();
+          }, 500);
+        } else {
+          for (const record of unresolvedRef.current.values()) {
+            if (record.watermark !== null) record.needsSync = true;
+          }
+          setReviewSyncRequired(true);
+        }
+        return;
+      }
 
-    if (reconcilePendingRef.current) {
-      reconcilePendingRef.current = false;
-      void runBoundedReconciliation();
-      return;
-    }
+      let nextDelay = null;
+      for (const record of unresolvedRef.current.values()) {
+        if (record.watermark === null) continue;
+        const attemptIndex = record.retryCount ?? 0;
+        if (attemptIndex < RECONCILE_RETRY_DELAYS_MS.length) {
+          record.retryCount = attemptIndex + 1;
+          const candidateDelay = RECONCILE_RETRY_DELAYS_MS[attemptIndex];
+          nextDelay = nextDelay === null ? candidateDelay : Math.min(nextDelay, candidateDelay);
+        } else {
+          record.needsSync = true;
+          if (record.status === 'confirmed') record.status = 'sync_pending';
+          else if (record.status !== 'sync_pending') record.status = 'unconfirmed';
+        }
+      }
 
-    if (result?.status === 'superseded') {
-      reconcileSupersededRef.current += 1;
-      if (reconcileSupersededRef.current <= MAX_SUPERSEDED_RETRIES) {
-        reconcileTimerRef.current = setTimeout(() => {
-          reconcileTimerRef.current = null;
-          void runBoundedReconciliation();
-        }, 500);
-      } else {
+      const retryAfter = getHttpStatus(result?.error) === 429 ? getRetryAfterMs(result.error) : 0;
+      if (retryAfter > 30000) {
         for (const record of unresolvedRef.current.values()) {
           if (record.watermark !== null) record.needsSync = true;
         }
         setReviewSyncRequired(true);
+        return;
       }
-      return;
-    }
 
-    let nextDelay = null;
-    for (const record of unresolvedRef.current.values()) {
-      if (record.watermark === null) continue;
-      const attemptIndex = record.retryCount ?? 0;
-      if (attemptIndex < RECONCILE_RETRY_DELAYS_MS.length) {
-        record.retryCount = attemptIndex + 1;
-        const candidateDelay = RECONCILE_RETRY_DELAYS_MS[attemptIndex];
-        nextDelay = nextDelay === null ? candidateDelay : Math.min(nextDelay, candidateDelay);
+      if (nextDelay !== null) {
+        const delay = Math.max(nextDelay, retryAfter);
+        reconcileTimerRef.current = setTimeout(() => {
+          reconcileTimerRef.current = null;
+          void runBoundedReconciliation();
+        }, delay);
       } else {
-        record.needsSync = true;
-        if (record.status === 'confirmed') record.status = 'sync_pending';
-        else if (record.status !== 'sync_pending') record.status = 'unconfirmed';
+        setReviewSyncRequired([...unresolvedRef.current.values()].some(r => r.needsSync));
       }
-    }
-
-    const retryAfter = getHttpStatus(result?.error) === 429 ? getRetryAfterMs(result.error) : 0;
-    if (retryAfter > 30000) {
-      for (const record of unresolvedRef.current.values()) {
-        if (record.watermark !== null) record.needsSync = true;
+    } finally {
+      if (reconcileFlightTokenRef.current === flightToken) {
+        reconcileInFlightRef.current = false;
+        const pending = reconcilePendingRef.current;
+        const pendingManual = reconcilePendingManualRef.current;
+        reconcilePendingRef.current = false;
+        reconcilePendingManualRef.current = false;
+        if (pending && validContext()) {
+          void runBoundedReconciliation({ manual: pendingManual });
+        }
       }
-      setReviewSyncRequired(true);
-      return;
-    }
-
-    if (nextDelay !== null) {
-      const delay = Math.max(nextDelay, retryAfter);
-      reconcileTimerRef.current = setTimeout(() => {
-        reconcileTimerRef.current = null;
-        void runBoundedReconciliation();
-      }, delay);
-    } else {
-      setReviewSyncRequired([...unresolvedRef.current.values()].some(r => r.needsSync));
     }
   }, [clearReconcileTimer, currentReviewVisit, loadData, sessionId]);
 
@@ -679,6 +687,9 @@ export default function Stage3ReviewPage({
     clearReconcileTimer();
     reconcileSupersededRef.current = 0;
     reconcileInFlightRef.current = false;
+    reconcilePendingRef.current = false;
+    reconcilePendingManualRef.current = false;
+    reconcileFlightTokenRef.current += 1;
 
     // Reset sạch sẽ dữ liệu của phiên trước để tránh rò rỉ hoặc hiển thị nhầm khi đang tải phiên mới
     setSession(null);
@@ -715,6 +726,12 @@ export default function Stage3ReviewPage({
         clearTimeout(navigationTimerRef.current);
         navigationTimerRef.current = null;
       }
+      clearReconcileTimer();
+      reconcileSupersededRef.current = 0;
+      reconcileInFlightRef.current = false;
+      reconcilePendingRef.current = false;
+      reconcilePendingManualRef.current = false;
+      reconcileFlightTokenRef.current += 1;
     };
   }, [clearReconcileTimer, loadData, sessionId, accountKey]);
 
@@ -811,9 +828,10 @@ export default function Stage3ReviewPage({
         httpStatus === 503 &&
         code === 'ERR_AI_SERVICE_UNAVAILABLE';
       const uncertain =
+        httpStatus == null ||
         isNetworkOrTimeoutError(failure) ||
         (httpStatus === 409 && code === 'ERR_QUESTION_BUSY') ||
-        (httpStatus !== null && httpStatus >= 500 && !knownPreReservationFailure);
+        (httpStatus >= 500 && !knownPreReservationFailure);
       record.status = uncertain ? 'unknown' : 'failed';
     }
 
