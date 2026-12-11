@@ -542,7 +542,8 @@
 
 @media (max-width: 767px) {
   .library-layout { display: flex; flex-direction: column; }
-  .library-folio { padding-inline: 14px; }
+  .library-folio { padding-inline: 14px; flex-direction: column; align-items: stretch; gap: 12px; }
+  .library-row-actions { justify-content: flex-end; flex-wrap: wrap; }
   .library-paper-anchor { display: none; }
 }
 
