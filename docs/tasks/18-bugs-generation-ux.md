@@ -80,4 +80,4 @@ After each group run related tests and diff check, fix regressions and commit. F
 - Earlier Windows run: 25 failures (encoding/subprocess environment and prompt-fingerprint compatibility); compatibility fixed and covered. Earlier Linux run: missing synthetic dependency settings, then one PDF-inspection 3-second deadline under concurrent load; isolated recheck passed and final complete serial run passed. No unrelated PDF runtime timeout was relaxed.
 - Frontend **1222 passed**, lint/build passed; backend Ruff/mypy passed; real Typst **89 passed**; disposable PostgreSQL lazy-window **8 passed**. Independent review corrections and delegated test changes verified by primary.
 - All 18 BUG implementations are committed. Browser acceptance remains NOT_RUN by the user's explicit choice; authenticated live Gemini/Supabase workflow is not claimed. Keep Draft for human review; no merge/deploy.
-
+- Final aggregate diff whitespace validation: `git diff origin/dev --check` passed.
