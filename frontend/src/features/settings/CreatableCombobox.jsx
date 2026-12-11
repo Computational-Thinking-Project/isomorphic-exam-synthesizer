@@ -152,6 +152,7 @@ export default function CreatableCombobox({
       }
     } else if (event.key === 'Escape' && open) {
       event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
       setFilterActive(false);
     }

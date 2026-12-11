@@ -3,12 +3,14 @@ import { ArrowRight, Loader2, RotateCcw, X } from 'lucide-react';
 import { createSession, patchSessionMetadata } from '../../services/sessions.js';
 import { examSettingsClient } from '../../services/examSettingsService.js';
 import { METADATA_FIELDS, emptyDraft, parseDraft, toDraft } from '../settings/examMetadata.js';
-import { EXAM_TYPE_PRESETS } from '../settings/k12ProfileCatalog.js';
+import { addCustomOption, EXAM_TYPE_PRESETS } from '../settings/k12ProfileCatalog.js';
+import SharedMetadataFields from '../settings/SharedMetadataFields.jsx';
 import { normalizeLegacyExamType } from '../settings/examScheduleLogic.js';
 import { createSessionEntryController } from '../stage1-ingestion/sessionEntry.js';
 import { isSignOutPending, useAuthStore } from '../auth/authStore.js';
 import './createSessionModal.css';
 
+const BASE_METADATA_KEYS = ['grade', 'subject'];
 const EXTRA_METADATA_KEYS = ['school', 'exam_type', 'semester', 'academic_year', 'exam_date', 'duration_minutes'];
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -62,8 +64,8 @@ function validateExtraDraft({ title, draft, tags }) {
   return {
     errors,
     trimmedTitle,
-    createSubject: trimmedSubject || 'Toán',
-    parsedMetadata: parsed.data,
+    createSubject: 'Toán',
+    parsedMetadata: { ...parsed.data, subject: 'Toán' },
   };
 }
 
@@ -130,6 +132,7 @@ export default function CreateSessionModal({
               },
               { signal },
             );
+            if (isCurrent() && extra.parsedMetadata.school) addCustomOption(accountKey.split(':')[0], 'school', extra.parsedMetadata.school);
           } catch (cause) {
             if (cause?.name === 'AbortError' || cause?.code === 'ERR_CANCELED') throw cause;
             warnings.push('Đã tạo bộ đề nhưng chưa lưu được toàn bộ thông tin cấu hình hoặc thẻ phân loại.');
@@ -215,14 +218,14 @@ export default function CreateSessionModal({
         const rawDraft = toDraft(loaded);
         const loadedDraft = {
           ...rawDraft,
-          exam_type: normalizeLegacyExamType(rawDraft.exam_type),
+          exam_type: EXAM_TYPE_PRESETS.includes(normalizeLegacyExamType(rawDraft.exam_type)) ? normalizeLegacyExamType(rawDraft.exam_type) : '',
         };
         const hasSavedValues = METADATA_FIELDS.some(({ key }) => loadedDraft[key] !== '');
         setDraft((previous) => {
           const next = { ...previous };
           for (const { key } of METADATA_FIELDS) {
             if (dirtyFieldsRef.current.has(key)) continue;
-            if (key === 'subject') next.subject = loadedDraft.subject || 'Toán';
+            if (key === 'subject') next.subject = 'Toán';
             else if (key === 'grade') next.grade = loadedDraft.grade || '12';
             else if (loadedDraft[key]) next[key] = loadedDraft[key];
           }
@@ -345,12 +348,12 @@ export default function CreateSessionModal({
       const loadedDraft = toDraft(loaded);
       const normalizedDraft = {
         ...loadedDraft,
-        exam_type: normalizeLegacyExamType(loadedDraft.exam_type),
+        exam_type: EXAM_TYPE_PRESETS.includes(normalizeLegacyExamType(loadedDraft.exam_type)) ? normalizeLegacyExamType(loadedDraft.exam_type) : '',
       };
       const hasAnyValue = METADATA_FIELDS.some(({ key }) => normalizedDraft[key] !== '');
       setDraft({
         ...normalizedDraft,
-        subject: normalizedDraft.subject || 'Toán',
+        subject: 'Toán',
         grade: normalizedDraft.grade || '12',
       });
       for (const { key } of METADATA_FIELDS) {
@@ -458,7 +461,7 @@ export default function CreateSessionModal({
                 Tạo bộ đề mới
               </h2>
               <p className="create-modal-subtitle">
-                Mặc định môn Toán học, bạn có thể chỉnh lại thông tin trước khi xuất PDF.
+                Môn Toán. Bạn có thể bổ sung thông tin đề thi trước khi xuất PDF.
               </p>
             </div>
 
@@ -519,48 +522,8 @@ export default function CreateSessionModal({
                   )}
                 </div>
 
-                <div className="create-modal-grid-2">
-                  <div className="create-modal-field">
-                    <label htmlFor={`${fieldId}-grade`} className="create-modal-label">
-                      Khối lớp <span className="create-modal-required" aria-hidden="true">*</span>
-                    </label>
-                    <select
-                      id={`${fieldId}-grade`}
-                      required
-                      disabled={formDisabled}
-                      value={draft.grade}
-                      onChange={(event) => updateDraftField('grade', event.target.value)}
-                      className={`create-modal-input${fieldErrors.grade ? ' is-invalid' : ''}`}
-                    >
-                      {Array.from({ length: 12 }, (_, index) => index + 1).map((gradeValue) => (
-                        <option key={gradeValue} value={String(gradeValue)}>
-                          Lớp {gradeValue}
-                        </option>
-                      ))}
-                    </select>
-                    {fieldErrors.grade && (
-                      <p className="create-modal-field-error">{fieldErrors.grade}</p>
-                    )}
-                  </div>
-
-                  <div className="create-modal-field">
-                    <label htmlFor={`${fieldId}-subject`} className="create-modal-label">
-                      Môn học
-                    </label>
-                    <input
-                      id={`${fieldId}-subject`}
-                      type="text"
-                      disabled={formDisabled}
-                      value={draft.subject}
-                      onChange={(event) => updateDraftField('subject', event.target.value)}
-                      placeholder="Toán"
-                      className={`create-modal-input${fieldErrors.subject ? ' is-invalid' : ''}`}
-                    />
-                    {fieldErrors.subject && (
-                      <p className="create-modal-field-error">{fieldErrors.subject}</p>
-                    )}
-                  </div>
-                </div>
+                <SharedMetadataFields id={fieldId} draft={draft} onChange={updateDraftField}
+                  fieldKeys={BASE_METADATA_KEYS} disabled={formDisabled} errors={fieldErrors} />
               </div>
 
               <section className="create-modal-group" aria-labelledby={`${fieldId}-meta-heading`}>
@@ -590,124 +553,8 @@ export default function CreateSessionModal({
                   </p>
                 )}
 
-                <div className="create-modal-grid-2">
-                  <div className="create-modal-field">
-                    <label htmlFor={`${fieldId}-school`} className="create-modal-label">
-                      Trường học
-                    </label>
-                    <input
-                      id={`${fieldId}-school`}
-                      type="text"
-                      disabled={formDisabled}
-                      value={draft.school}
-                      onChange={(event) => updateDraftField('school', event.target.value)}
-                      placeholder="Ví dụ: Trường Lê Quý Đôn"
-                      className={`create-modal-input${fieldErrors.school ? ' is-invalid' : ''}`}
-                    />
-                    {fieldErrors.school && (
-                      <p className="create-modal-field-error">{fieldErrors.school}</p>
-                    )}
-                  </div>
-
-                  <div className="create-modal-field">
-                    <label htmlFor={`${fieldId}-exam_type`} className="create-modal-label">
-                      Loại bài kiểm tra
-                    </label>
-                    <input
-                      id={`${fieldId}-exam_type`}
-                      type="text"
-                      list={`${fieldId}-exam_type-options`}
-                      disabled={formDisabled}
-                      value={draft.exam_type}
-                      onChange={(event) => updateDraftField('exam_type', event.target.value)}
-                      placeholder="Ví dụ: Kiểm tra 15 phút, Giữa kỳ, Cuối kỳ"
-                      className={`create-modal-input${fieldErrors.exam_type ? ' is-invalid' : ''}`}
-                    />
-                    <datalist id={`${fieldId}-exam_type-options`}>
-                      {EXAM_TYPE_PRESETS.map((preset) => (
-                        <option key={preset} value={preset} />
-                      ))}
-                    </datalist>
-                    {fieldErrors.exam_type && (
-                      <p className="create-modal-field-error">{fieldErrors.exam_type}</p>
-                    )}
-                  </div>
-
-                  <div className="create-modal-field">
-                    <label htmlFor={`${fieldId}-semester`} className="create-modal-label">
-                      Học kỳ
-                    </label>
-                    <select
-                      id={`${fieldId}-semester`}
-                      disabled={formDisabled}
-                      value={draft.semester}
-                      onChange={(event) => updateDraftField('semester', event.target.value)}
-                      className={`create-modal-input${fieldErrors.semester ? ' is-invalid' : ''}`}
-                    >
-                      <option value="">Chưa chọn</option>
-                      <option value="1">Học kỳ 1</option>
-                      <option value="2">Học kỳ 2</option>
-                    </select>
-                    {fieldErrors.semester && (
-                      <p className="create-modal-field-error">{fieldErrors.semester}</p>
-                    )}
-                  </div>
-
-                  <div className="create-modal-field">
-                    <label htmlFor={`${fieldId}-academic_year`} className="create-modal-label">
-                      Năm học
-                    </label>
-                    <input
-                      id={`${fieldId}-academic_year`}
-                      type="text"
-                      disabled={formDisabled}
-                      value={draft.academic_year}
-                      onChange={(event) => updateDraftField('academic_year', event.target.value)}
-                      placeholder="2026-2027"
-                      className={`create-modal-input${fieldErrors.academic_year ? ' is-invalid' : ''}`}
-                    />
-                    {fieldErrors.academic_year && (
-                      <p className="create-modal-field-error">{fieldErrors.academic_year}</p>
-                    )}
-                  </div>
-
-                  <div className="create-modal-field">
-                    <label htmlFor={`${fieldId}-exam_date`} className="create-modal-label">
-                      Ngày thi
-                    </label>
-                    <input
-                      id={`${fieldId}-exam_date`}
-                      type="date"
-                      disabled={formDisabled}
-                      value={draft.exam_date}
-                      onChange={(event) => updateDraftField('exam_date', event.target.value)}
-                      className={`create-modal-input${fieldErrors.exam_date ? ' is-invalid' : ''}`}
-                    />
-                    {fieldErrors.exam_date && (
-                      <p className="create-modal-field-error">{fieldErrors.exam_date}</p>
-                    )}
-                  </div>
-
-                  <div className="create-modal-field">
-                    <label htmlFor={`${fieldId}-duration_minutes`} className="create-modal-label">
-                      Thời gian làm bài (phút)
-                    </label>
-                    <input
-                      id={`${fieldId}-duration_minutes`}
-                      type="number"
-                      min={1}
-                      step={1}
-                      disabled={formDisabled}
-                      value={draft.duration_minutes}
-                      onChange={(event) => updateDraftField('duration_minutes', event.target.value)}
-                      placeholder="Ví dụ: 45"
-                      className={`create-modal-input${fieldErrors.duration_minutes ? ' is-invalid' : ''}`}
-                    />
-                    {fieldErrors.duration_minutes && (
-                      <p className="create-modal-field-error">{fieldErrors.duration_minutes}</p>
-                    )}
-                  </div>
-                </div>
+                <SharedMetadataFields id={fieldId} draft={draft} onChange={updateDraftField}
+                  fieldKeys={EXTRA_METADATA_KEYS} disabled={formDisabled} errors={fieldErrors} />
               </section>
 
               <div className="create-modal-group">

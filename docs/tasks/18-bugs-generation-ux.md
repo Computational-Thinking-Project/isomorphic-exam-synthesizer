@@ -56,3 +56,12 @@ After each group run related tests and diff check, fix regressions and commit. F
 - Removed redundant source metadata row, selected-file prefix/size and routine Blueprint label/Continue action. Auto-proceed uses canonical backend readiness, idle state and session/revision guard; retry/error paths preserved.
 - Parent inspected worker test changes and independently ran Stage1SourcePanel: 61 passed; unchanged sourceIngestion controller: 86 passed. Stale account/session/PATCH and retry/readiness guards covered. Production lint and diff check passed.
 
+## Group 5 evidence
+
+- SharedMetadataFields supplies create/edit grade labels, fixed new-session Mathematics, canonical exam-type selects, semester 1/2 and existing validation. Settings exam-type choices now share the catalog; legacy edit/filter values remain available without backfill.
+- Reused CreatableCombobox for accent/case-insensitive unique school suggestions from presets, account-local hierarchy/history and ACL-protected paginated bank data; stale account/session responses are discarded. Free typing remains supported. Successful new school use is remembered under the current account.
+- Preview uses the same modal field controls, preserves legacy subject/type, only patches touched metadata, and sends an edited title separately via the existing top-level title API. Cancel leaves metadata unchanged. Append-existing identity remains; duplicate create-new title removed. PDF preview grade label is Khối.
+- Full frontend suite: 1222 passed, 0 failed. Frontend lint and production build passed (existing bundle-size warning). Backend Ruff passed; mypy passed across 144 files. Full backend run in progress.
+- Independent full-diff review found consumed Escape cancelling metadata edits and AI control-escape collisions. Escape propagation corrected with regression; parser correction and roundtrip regressions are recorded in a separate review-fix commit.
+- Browser NOT_RUN: in-app localhost connection timed out; native Brave access was denied by the computer-use tool. No browser or live import-to-export PASS claimed.
+

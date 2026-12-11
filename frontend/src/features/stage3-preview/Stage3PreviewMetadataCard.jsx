@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Pencil, X } from 'lucide-react';
+import useDialogFocus from '../../hooks/useDialogFocus.js';
+import { useAuthStore } from '../auth/authStore.js';
+import { addCustomOption } from '../settings/k12ProfileCatalog.js';
+import SharedMetadataFields from '../settings/SharedMetadataFields.jsx';
+import '../dashboard/createSessionModal.css';
 import { METADATA_FIELDS, changedFields, emptyDraft, toDraft } from '../settings/examMetadata.js';
 
 const READ_METADATA_LABELS = Object.fromEntries(METADATA_FIELDS.map(({ key, label }) => [key, label]));
@@ -20,10 +25,13 @@ export default function Stage3PreviewMetadataCard({
   disabled = false,
   onSave,
 }) {
+  const accountId = useAuthStore(state => state.user?.id);
   const baseline = useMemo(() => normalizeBaseline(metadata), [metadata]);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => (metadata ? toDraft(baseline) : emptyDraft()));
   const [editedFields, setEditedFields] = useState([]);
+  const [draftTitle, setDraftTitle] = useState(title ?? '');
+  const [titleTouched, setTitleTouched] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [saveError, setSaveError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -31,12 +39,14 @@ export default function Stage3PreviewMetadataCard({
   useEffect(() => {
     if (!editing || readOnly) {
       setDraft(toDraft(baseline));
+      setDraftTitle(title ?? '');
+      setTitleTouched(false);
       setEditedFields([]);
       setFieldErrors({});
       setSaveError(null);
       if (readOnly) setEditing(false);
     }
-  }, [baseline, editing, readOnly]);
+  }, [baseline, editing, readOnly, title]);
 
   const handleFieldChange = (key, value) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -53,22 +63,31 @@ export default function Stage3PreviewMetadataCard({
   const handleCancel = () => {
     if (saving) return;
     setDraft(toDraft(baseline));
+    setDraftTitle(title ?? '');
+      setTitleTouched(false);
     setEditedFields([]);
     setFieldErrors({});
     setSaveError(null);
     setEditing(false);
   };
 
+  const dialogRef = useDialogFocus(editing && !readOnly, saving, handleCancel);
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (readOnly || disabled || saving || typeof onSave !== 'function') return;
 
-    const { errors, patch } = changedFields(draft, baseline, editedFields);
+    const changed = changedFields(draft, baseline, editedFields);
+    const errors = Object.fromEntries(Object.entries(changed.errors).filter(([key]) => editedFields.includes(key)));
+    const patch = Object.fromEntries(Object.entries(changed.patch).filter(([key]) => editedFields.includes(key)));
+    const trimmedTitle = draftTitle.normalize('NFC').trim();
+    const titleChanged = titleTouched && trimmedTitle !== title;
+    if (titleChanged && (!trimmedTitle || [...trimmedTitle].length > 255)) errors.title = 'Tên bộ đề phải có từ 1 đến 255 ký tự.';
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
     }
-    if (Object.keys(patch).length === 0) {
+    if (Object.keys(patch).length === 0 && !titleChanged) {
       setEditing(false);
       return;
     }
@@ -76,7 +95,8 @@ export default function Stage3PreviewMetadataCard({
     setSaving(true);
     setSaveError(null);
     try {
-      await onSave(patch);
+      await onSave(patch, titleChanged ? trimmedTitle : undefined);
+      if (accountId && useAuthStore.getState().user?.id === accountId && patch.school) addCustomOption(accountId, 'school', patch.school);
       setEditing(false);
       setEditedFields([]);
       setFieldErrors({});
@@ -95,10 +115,9 @@ export default function Stage3PreviewMetadataCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h2 className="font-semibold text-lg text-strong">{title}</h2>
-          <p className="text-sm text-ink">
-            {saveAction === 'append_existing' ? 'Thêm vào bộ đề: ' : 'Tạo bộ đề mới: '}
-            <strong>{bankDisplayName}</strong>
-          </p>
+          {saveAction === 'append_existing' && <p className="text-sm text-ink">
+            Thêm vào bộ đề: <strong>{bankDisplayName}</strong>
+          </p>}
         </div>
 
         {!readOnly && !editing && typeof onSave === 'function' && (
@@ -116,44 +135,26 @@ export default function Stage3PreviewMetadataCard({
       </div>
 
       {editing && !readOnly ? (
-        <form onSubmit={handleSubmit} data-testid="metadata-edit-form" className="s07-metadata-form space-y-3 pt-1">
+        <div className="create-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="edit-metadata-title">
+        <div ref={dialogRef} tabIndex={-1} className="create-modal-outer"><div className="create-modal-inner">
+        <header className="create-modal-header"><h2 id="edit-metadata-title" className="create-modal-title">Chỉnh sửa bộ đề</h2>
+          <button type="button" className="create-modal-close" aria-label="Đóng hộp thoại" disabled={saving} onClick={handleCancel}><X aria-hidden="true" /></button>
+        </header>
+        <form onSubmit={handleSubmit} data-testid="metadata-edit-form" className="create-modal-form s07-metadata-form">
+        <div className="create-modal-body">
+          <div className="create-modal-field"><label htmlFor="s07-meta-title" className="create-modal-label">Tên bộ đề</label>
+            <input id="s07-meta-title" className="create-modal-input" value={draftTitle} disabled={saving}
+              onChange={event => { setDraftTitle(event.target.value); setTitleTouched(true); }} />
+            {fieldErrors.title && <p role="alert" className="create-modal-field-error">{fieldErrors.title}</p>}
+          </div>
           {saveError && (
             <p role="alert" className="s07-form-alert rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs text-danger">
               {saveError}
             </p>
           )}
-          <div className="s07-metadata-inputs grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {METADATA_FIELDS.map((field) => {
-              const errorText = fieldErrors[field.key];
-              const inputId = `s07-meta-${field.key}`;
-              return (
-                <div key={field.key} className="s07-field space-y-1">
-                  <label htmlFor={inputId} className="block text-xs font-medium text-muted">
-                    {field.label}
-                  </label>
-                  <input
-                    id={inputId}
-                    name={field.key}
-                    type={field.type || 'text'}
-                    min={field.min}
-                    max={field.max}
-                    placeholder={field.placeholder || ''}
-                    disabled={saving}
-                    value={draft[field.key] ?? ''}
-                    data-testid={`metadata-input-${field.key}`}
-                    aria-invalid={errorText ? 'true' : undefined}
-                    onChange={(event) => handleFieldChange(field.key, event.target.value)}
-                    className="s07-input w-full rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-sm text-strong"
-                  />
-                  {errorText && (
-                    <p role="alert" className="s07-field-error text-[11px] text-danger">
-                      {errorText}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <SharedMetadataFields id="s07-meta" draft={draft} onChange={handleFieldChange}
+            disabled={saving} errors={fieldErrors} preserveSubject />
+        </div>
           <div className="s07-metadata-form-actions flex flex-wrap items-center justify-end gap-2 pt-1">
             <button
               type="button"
@@ -176,6 +177,7 @@ export default function Stage3PreviewMetadataCard({
             </button>
           </div>
         </form>
+        </div></div></div>
       ) : (
         (() => {
           const filledEntries = Object.entries(READ_METADATA_LABELS).filter(([key]) => {
