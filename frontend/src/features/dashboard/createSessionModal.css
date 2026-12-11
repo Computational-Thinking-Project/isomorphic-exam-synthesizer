@@ -313,6 +313,39 @@
   border-color: #b42318;
 }
 
+.create-modal-field label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #2c241c;
+}
+
+.create-modal-field .ws-input {
+  min-height: 40px;
+  padding: 8px 64px 8px 12px;
+  border: 1px solid rgba(61, 41, 26, 0.16);
+  border-radius: 10px;
+  background: #fffdf9;
+  color: #1d1813;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.create-modal-field .ws-input:focus {
+  border-color: #304c9d;
+  box-shadow: 0 0 0 3px rgba(48, 76, 157, 0.14);
+}
+
+.create-modal-field .mt-2 {
+  margin-top: 5px;
+}
+
+.create-modal-field .ws-combobox-popover {
+  background: #fffdf9;
+  border-color: rgba(61, 41, 26, 0.18);
+  z-index: 40;
+}
+
 .create-modal-field-error {
   margin: 0;
   font-size: 12px;
