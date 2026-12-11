@@ -4727,3 +4727,81 @@ test('F166-G2-01: restore keeps canonical source with missing candidates, maps n
     });
   }
 });
+
+
+function nextUnreviewedControl(h) {
+  return h.container.querySelector('[data-review-next-unreviewed]');
+}
+
+test('F166-G2-02: manual navigation wraps to failed Accept while automatic navigation stays forward', async () => {
+  const data = comparisonSession('g2-manual-wrap');
+  let rejectFirst;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: (_sid, id) => id === 'candidate-1-1'
+      ? new Promise((_resolve, reject) => { rejectFirst = reject; })
+      : (data.exam_versions.flatMap(v => v.questions).find(q => q.id === id).status = 'approved', Promise.resolve({ question_id: id })),
+  });
+  try {
+    await h.render();
+    assert.ok(nextUnreviewedControl(h), 'Manual navigation is available directly in workspace');
+    for (let i = 0; i < 4; i++) await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    assert.equal(h.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    await act(async () => nextUnreviewedControl(h).click());
+    assert.match(h.container.textContent, /Đang lưu/);
+    assert.doesNotMatch(h.container.textContent, /Không còn câu chưa duyệt/);
+    await act(async () => rejectFirst(new Error('Accept failed')));
+    assert.equal(h.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    await act(async () => nextUnreviewedControl(h).click());
+    assert.equal(h.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.equal(h.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
+  } finally { await h.unmount(); }
+});
+
+test('F166-G2-02: manual navigation retains the sole current unreviewed candidate and waits for canonical readiness', async () => {
+  const data = comparisonSession('g2-current-only');
+  data.exam_versions.flatMap(v => v.questions).forEach(q => { q.status = 'approved'; });
+  data.exam_versions[0].questions[0].status = 'pending_review';
+  const h = renderStage3Page(data.id, { loadSession: async () => structuredClone(data) });
+  try {
+    await h.render();
+    await act(async () => nextUnreviewedControl(h).click());
+    assert.equal(h.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.doesNotMatch(h.container.textContent, /Không còn câu chưa duyệt/);
+    data.exam_versions[0].questions[0].status = 'approved';
+    await act(async () => h.navigate('temporary'));
+    await act(async () => h.navigate(data.id));
+    await act(async () => nextUnreviewedControl(h).click());
+    assert.match(h.container.textContent, /Đang chờ phiên sẵn sàng/);
+    assert.notEqual(h.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+  } finally { await h.unmount(); }
+});
+
+test('F166-G2-02: manual wrap reaches missing/failed source and updates mapped generation focus only on source change', async () => {
+  const data = restoreFocusSession(4);
+  data.generation_focus.source_position = 10;
+  data.generation_focus.window_end = 10;
+  data.exam_versions.forEach(v => { v.questions = v.questions.map(q => ({ ...q, status: 'approved' })); });
+  data.exam_versions[0].slots[0].generation_state = 'failed';
+  data.exam_versions[0].questions = [];
+  const calls = [];
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    updateGenerationFocusFn: async (_sid, focus, position) => { calls.push(position); return { ...focus, source_position: position, revision: focus.revision + 1 }; },
+  });
+  try {
+    await h.render();
+    await act(async () => nextUnreviewedControl(h).click());
+    // Same-source missing siblings are preferred before wrapping to earlier sources.
+    assert.equal(h.container.querySelector('[data-review-nav-q="28"]').getAttribute('aria-current'), 'true');
+    assert.deepEqual(calls, []);
+    for (const v of data.exam_versions) v.questions.push({ ...v.questions[0], id: `last-${v.version_index}`, question_no: 28, status: 'approved' });
+    await act(async () => h.navigate('temporary'));
+    await act(async () => h.navigate(data.id));
+    await act(async () => nextUnreviewedControl(h).click());
+    assert.equal(h.container.querySelector('[data-review-nav-q="10"]').getAttribute('aria-current'), 'true');
+    assert.deepEqual(calls, [1]);
+    assert.match(h.container.querySelector('[data-review-variant]').textContent, /Cần thử lại/);
+  } finally { await h.unmount(); }
+});

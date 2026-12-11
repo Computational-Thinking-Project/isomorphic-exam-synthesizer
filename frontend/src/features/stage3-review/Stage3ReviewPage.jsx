@@ -158,39 +158,35 @@ function findReadySlot(session, sourceNumbers, preferredVersion, preferredQuesti
   return checkQuestion(preferredQuestion);
 }
 
-function findNextUnreviewed(session, version, number, approvedIds = new Set()) {
+function findNextUnreviewed(session, version, number, approvedIds = new Set(), { wrapAround = false, pendingActions = new Map() } = {}) {
   if (!session) return null;
   const versions = session.config?.n_versions || session.exam_versions?.length || 0;
   const sourceNumbers = (session.source_questions ?? []).map(
     (source, index) => source.question_no ?? source.number ?? index + 1
   );
-  const questions = sourceNumbers.length;
-  if (versions <= 0 || questions <= 0) return null;
-
-  const qIdx = sourceNumbers.indexOf(number);
-  const startQ = qIdx >= 0 ? qIdx : 0;
-  const startV = version >= 1 && version <= versions ? version - 1 : 0;
-  const total = questions * versions;
-  const startSlot = startQ * versions + startV;
-
-  // Finish this source before leaving it, including an earlier failed approval.
-  for (let nextVersion = 1; nextVersion <= versions; nextVersion++) {
-    if (nextVersion === version) continue;
-    const candidate = findVariantInSession(session, nextVersion, number);
-    if (!candidate || !isVariantApproved(candidate, approvedIds)) {
-      return { version: nextVersion, number };
-    }
-  }
-  for (let slot = startSlot + 1; slot < total; slot++) {
-    const nextQIdx = Math.floor(slot / versions);
-    const nextVersion = (slot % versions) + 1;
-    const nextNumber = sourceNumbers[nextQIdx];
+  if (versions <= 0 || sourceNumbers.length === 0) return null;
+  const startQ = Math.max(0, sourceNumbers.indexOf(number));
+  const needsReview = (nextVersion, nextNumber) => {
     const candidate = findVariantInSession(session, nextVersion, nextNumber);
-    if (!candidate || !isVariantApproved(candidate, approvedIds)) {
-      return { version: nextVersion, number: nextNumber };
-    }
+    const id = candidate?.candidate_id || candidate?.id || candidate?.question_id;
+    return !candidate || (!isVariantApproved(candidate, approvedIds) && pendingActions.get(id) !== 'accept');
+  };
+  // Automatic Accept finishes siblings and moves forward; only manual navigation wraps.
+  const destinations = [];
+  for (let nextVersion = 1; nextVersion <= versions; nextVersion++) {
+    if (nextVersion !== version) destinations.push({ version: nextVersion, number: sourceNumbers[startQ] });
   }
-  return null;
+  const appendSources = (start, end) => {
+    for (let q = start; q < end; q++) for (let v = 1; v <= versions; v++) {
+      destinations.push({ version: v, number: sourceNumbers[q] });
+    }
+  };
+  appendSources(startQ + 1, sourceNumbers.length);
+  if (wrapAround) {
+    appendSources(0, startQ);
+    destinations.push({ version, number: sourceNumbers[startQ] });
+  }
+  return destinations.find(next => needsReview(next.version, next.number)) || null;
 }
 
 function versionLabel(session, index) {
@@ -529,14 +525,13 @@ export default function Stage3ReviewPage({
       for (const [pendingId, pendingAction] of pendingRef.current) {
         if (pendingAction === 'accept') approved.add(pendingId);
       }
-      const next = findNextUnreviewed(session, versionIndex, qNo, approved);
+      const next = findNextUnreviewed(session, versionIndex, qNo, approved, { pendingActions: pendingRef.current });
       if (next) {
         setActiveVersionTab(next.version);
         setSelectedQuestionNo(next.number);
         setApprovalFocus(next.number === qNo ? { version: next.version } : next.number);
         if (session.status === 'generating' && session.generation_focus && next.number !== qNo) {
-          const position = session.source_questions.findIndex(source =>
-            (source.question_no ?? source.number) === next.number) + 1;
+          const position = sourceNumbers.indexOf(next.number) + 1;
           if (position > 0) changeFocus(session.generation_focus, position);
         }
       }
@@ -804,7 +799,12 @@ export default function Stage3ReviewPage({
   };
   const goToNextUnreviewed = () => {
     ++navigationEpoch.current;
-    const next = findNextUnreviewed(session, activeVersionTab, currentQuestionNo ?? sourceNumbers[0] ?? 1, effectiveApprovedIds);
+    if (reviewSyncRequired) {
+      setActionMessage({ type: 'error', text: 'Cần đọc lại trạng thái review trước khi tiếp tục.' });
+      return;
+    }
+    const next = findNextUnreviewed(session, activeVersionTab, currentQuestionNo ?? sourceNumbers[0] ?? 1,
+      effectiveApprovedIds, { wrapAround: true, pendingActions: pendingRef.current });
     if (next) {
       const changedQuestion = next.number !== currentQuestionNo;
       setSelectedQuestionNo(next.number);
@@ -816,14 +816,11 @@ export default function Stage3ReviewPage({
       }
       return;
     }
-    if (generationFocus) {
-      const nextFallback = sourceNumbers[sourceNumbers.indexOf(currentQuestionNo) + 1];
-      if (nextFallback !== undefined) {
-        handleSelectNavigatorQuestion(nextFallback);
-        return;
-      }
-    }
-    setActionMessage({ type: 'success', text: 'Không còn câu chưa duyệt.' });
+    setActionMessage(pendingRef.current.size > 0
+      ? { type: 'info', text: 'Đang lưu các thao tác kiểm duyệt.' }
+      : isFinalizeDisabled
+      ? { type: 'info', text: 'Đang chờ phiên sẵn sàng xem trước.' }
+      : { type: 'success', text: 'Không còn câu chưa duyệt.' });
   };
 
   const handleSelectNavigatorQuestion = (qNo) => {
@@ -1074,6 +1071,11 @@ export default function Stage3ReviewPage({
       {reviewSyncRequired && <div role="alert" className="stage3-session-notice">
         Chưa đối soát được trạng thái review.
         <button type="button" className="text-highlight underline" onClick={() => void loadData()}>Đọc lại trạng thái</button>
+      </div>}
+
+      {!isReviewReadOnly && <div className="flex justify-end">
+        <button type="button" data-review-next-unreviewed className="stage3-secondary-button"
+          onClick={goToNextUnreviewed}>Đến câu chưa duyệt tiếp theo</button>
       </div>}
 
       {/* Cảnh báo phiên đã khóa nội dung (approved / exported) */}
