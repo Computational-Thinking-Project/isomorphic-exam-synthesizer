@@ -473,20 +473,22 @@ test('Bội Anh F128-03: portal makes the real root inert and restores focus and
 
 for (const generationMode of ['ai_generation', 'shuffle_only']) {
   for (const n of [1, 4]) {
-    test(`PR128 copy: ${generationMode}, N=${n} names workload and warns before replacing a run`, async () => {
+    test(`PR128 copy: ${generationMode}, N=${n} names workload without redundant replacement warning`, async () => {
       const harness = renderCard({ session: { ...sampleSession, status: 'generated' },
         initialConfig: { generation_mode: generationMode, n_versions: n } });
       try {
         await harness.render();
+        assert.equal(harness.container.querySelector('.s04-back'), null);
+        assert.equal(harness.container.querySelector('.s04-footer').style.justifyContent, 'flex-end');
         const workload = harness.container.querySelector('.s04-workload').textContent;
         if (generationMode === 'shuffle_only') {
           assert.match(workload, /Khối lượng tạo bản sao/);
           assert.doesNotMatch(workload, /biến thể|sinh tự động/);
-          assert.match(harness.container.querySelector('#generation-mode-hint').textContent, /tùy chọn xáo trộn bên dưới/);
+          assert.match(harness.container.querySelector('#generation-mode-hint').textContent, /tự động xáo trộn thứ tự câu hỏi/);
         } else assert.match(workload, /biến thể/);
         await act(async () => harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true }));
         const modal = document.body.querySelector('.flow-modal');
-        assert.match(modal.textContent, /Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại\./);
+        assert.doesNotMatch(modal.textContent, /Tạo lượt mới sẽ thay bản nháp/);
         if (generationMode === 'shuffle_only') {
           assert.match(modal.querySelector('.button-primary').textContent, /Tạo bản sao/);
           assert.doesNotMatch(modal.textContent, /sinh đề|câu biến thể/);
@@ -520,7 +522,7 @@ test('EXT-02: mặc định Sinh đề tương tự và gửi generation_mode ai
   await harness.unmount();
 });
 
-test('EXT-02: chọn Chỉ xáo trộn gửi generation_mode shuffle_only và cảnh báo mã đề giống nhau', async () => {
+test('BUG-10: Chỉ xáo trộn forces question shuffle in payload and hides ordering controls', async () => {
   let submittedPayload = null;
   const harness = renderCard({ session: sampleSession, onSubmit: async (payload) => { submittedPayload = payload; } });
   await harness.render();
@@ -529,10 +531,12 @@ test('EXT-02: chọn Chỉ xáo trộn gửi generation_mode shuffle_only và c�
     chooseMode(harness, 'shuffle_only');
   });
   assert.equal(modeRadio(harness, 'shuffle_only').checked, true);
-  assert.ok(harness.container.querySelector('[data-identical-versions-warning]'), 'N=2, hai cờ tắt: phải cảnh báo');
+  assert.equal(harness.container.querySelector('[data-identical-versions-warning]'), null);
+  assert.equal(harness.container.querySelector('[data-testid="s04-shuffle-questions"]'), null);
   assert.match(harness.container.textContent, /Không dùng AI/);
   await submitCard(harness, 3);
   assert.equal(submittedPayload.generation_mode, 'shuffle_only');
+  assert.equal(submittedPayload.ordering_preferences.shuffle_questions, true);
   assert.deepEqual(submittedPayload.active_variation_modes, [], 'Không suy chế độ từ mảng biến thể');
   await harness.unmount();
 });
@@ -565,13 +569,10 @@ test('EXT-02: không cảnh báo khi N=1 hoặc đã bật xáo trộn, và khô
   await act(async () => {
     chooseMode(toggled, 'shuffle_only');
   });
-  assert.ok(toggled.container.querySelector('[data-identical-versions-warning]'));
-  const checkbox = toggled.container.querySelector('[data-testid="s04-shuffle-questions"]');
-  await act(async () => {
-    checkbox.click();
-  });
-  assert.equal(checkbox.checked, true);
-  assert.equal(toggled.container.querySelector('[data-identical-versions-warning]'), null);
+  assert.equal(toggled.container.querySelector('[data-testid="s04-shuffle-questions"]'), null);
+  await act(async () => chooseMode(toggled, 'ai_generation'));
+  assert.equal(toggled.container.querySelector('[data-testid="s04-shuffle-questions"]').checked, false);
+  await act(async () => chooseMode(toggled, 'shuffle_only'));
   await act(async () => {
     toggled.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true, preventDefault: () => {} });
   });

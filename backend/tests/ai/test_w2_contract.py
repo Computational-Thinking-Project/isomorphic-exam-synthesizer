@@ -62,7 +62,7 @@ def test_full_result_fixture_preserves_answer_and_validation_evidence(handoff, c
     assert saved.model_dump(mode="json") == raw
     assert handoff.contract["blueprint_fingerprint"] == fingerprint(handoff.reference["blueprint"])
     assert saved.request_fingerprint == handoff.service._request_fingerprint(
-        prepare_sources([handoff.source])[0], handoff.reference["blueprint"], 1100, ["context"]
+        prepare_sources([handoff.source])[0], handoff.reference["blueprint"], 1100, ["context"], prompt_version="2.0.1",
     )
     if saved.candidate:
         candidate = saved.candidate
@@ -81,15 +81,17 @@ def test_full_result_fixture_preserves_answer_and_validation_evidence(handoff, c
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", ["success", "warning_timeout"])
-async def test_completed_resume_keeps_full_record_without_dispatch(handoff, case):
+@pytest.mark.parametrize("outside_window", [False, True])
+async def test_completed_resume_keeps_full_record_without_dispatch(handoff, case, outside_window):
     saved = QuestionResult.model_validate(handoff.contract["cases"][case]["result"])
     callback = AsyncMock()
     batch = await handoff.service.generate_exam_drafts(
         [handoff.source], {handoff.source.id: handoff.reference["blueprint"]},
-        completed=[saved], on_result=callback, **handoff.kwargs,
+        completed=[saved], on_result=callback,
+        selected_slots=frozenset() if outside_window else None, **handoff.kwargs,
     )
     assert batch.status == "generated"
-    assert batch.results[0].model_dump() == saved.model_dump()
+    assert [row.model_dump() for row in batch.results] == ([] if outside_window else [saved.model_dump()])
     handoff.gateway.generate_content.assert_not_called()
     callback.assert_not_called()
     assert handoff.budget.used == 0

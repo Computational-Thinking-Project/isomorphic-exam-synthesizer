@@ -172,24 +172,27 @@ async def test_blueprint_503_failover_uses_budget_beyond_three_logical_attempts(
         budget = RequestBudget(service.request_budget_per_item)
         results, metadata = await service.extract_confirmed([item], confirmed_source_hash=source_fingerprint([item]),
             context=RequestContext(time.monotonic() + 10, budget.reserve))
-    assert budget.used == 4 and metadata[0]["requests"] == 1
-    assert [c.aio.models.generate_content.await_count for c in clients] == [1, 1, 1, 1]
+    assert metadata[0]["requests"] == 1  # logical extractor call, not SDK dispatches
     if all_unavailable:
+        assert budget.used == 7
+        assert [c.aio.models.generate_content.await_count for c in clients] == [2, 2, 2, 1]
         assert results[0]["blueprint"] is None
-        assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
+        assert results[0]["error"]["code"] == "REQUEST_BUDGET_EXHAUSTED"
     else:
+        assert budget.used == 4
+        assert [c.aio.models.generate_content.await_count for c in clients] == [1, 1, 1, 1]
         assert results[0]["error"] is None
         assert results[0]["blueprint"]["requirement"]["source"] == item["source"]
 
 
 @pytest.mark.asyncio
-async def test_blueprint_retry_recovers_on_same_gateway_after_cooldown(setup_service, monkeypatch):
+async def test_blueprint_recovers_within_same_call_after_two_503_and_cooldown(setup_service, monkeypatch):
     from google.genai import errors
 
     _, fake_gateway, item = setup_service
     valid = fake_gateway.generate_content.return_value
     sdk = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(
-        generate_content=AsyncMock(side_effect=errors.ServerError(503, {}), return_value=valid)),
+        generate_content=AsyncMock(side_effect=[errors.ServerError(503, {}), errors.ServerError(503, {}), valid])),
         aclose=AsyncMock()), close=Mock())
     monkeypatch.setattr(gateway_module.genai, "Client", lambda **kwargs: sdk)
     now = [time.monotonic()]
@@ -206,15 +209,17 @@ async def test_blueprint_retry_recovers_on_same_gateway_after_cooldown(setup_ser
             return await service.extract_confirmed([item], confirmed_source_hash=fingerprint,
                 context=RequestContext(now[0] + 10, budget.reserve))
 
-        results, _ = await extract()
-        assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
-        results, _ = await extract()
-        assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
-        assert budget.used == sdk.aio.models.generate_content.await_count == 1
-        now[0] += gateway._cooldown
-        sdk.aio.models.generate_content.side_effect = None
-        results, _ = await extract()
+        waits = []
+
+        async def sleep(seconds):
+            waits.append(seconds)
+            now[0] += seconds
+
+        gateway._sleep = sleep
+        results, metadata = await extract()
         assert results[0]["error"] is None
         assert results[0]["blueprint"]["requirement"]["source"] == original["source"]
         assert item == original
-        assert budget.used == sdk.aio.models.generate_content.await_count == 2
+        assert budget.used == sdk.aio.models.generate_content.await_count == 3
+        assert metadata[0]["requests"] == 1
+        assert len(waits) == 1 and waits[0] == pytest.approx(5.0)

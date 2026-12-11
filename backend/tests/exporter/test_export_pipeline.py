@@ -208,3 +208,23 @@ def test_real_typst_solution_with_plain_multiplication(snapshot_data):
         root = f"exam_bundle_{snapshot.session_id}"
         md = archive.read(f"{root}/markdown/exam_101.md").decode("utf-8")
         assert "3190 * (32 / 55) = 1856" in md
+
+
+@pytest.mark.skipif(shutil.which("typst") is None, reason="Requires real Typst CLI")
+@pytest.mark.parametrize("expression", ["x+1", "$x+1$", "$$x+1$$", r"\(x+1\)", r"\[x+1\]"])
+def test_g1_normalized_solution_to_real_pdf(snapshot_data, expression):
+    from app.models.generation import StepByStepSolution, render_solution
+    from app.services.validator.syntax_checker import normalize_solution_latex
+
+    solution = StepByStepSolution(correct_key="A", final_answer="1", steps=[
+        {"explanation": "Tính biểu thức.", "latex": normalize_solution_latex(expression)}
+    ])
+    markdown = render_solution(solution)
+    assert "$$x+1$$" in markdown and "$$$" not in markdown
+    snapshot_data["versions"][0]["questions"][0]["solution_md"] = markdown
+    snapshot = ApprovedExportSnapshot.model_validate(snapshot_data)
+    artifact = build_compiled_bundle(snapshot)
+    with ZipFile(BytesIO(artifact.data)) as archive:
+        assert archive.testzip() is None
+        pdfs = [name for name in archive.namelist() if name.endswith(".pdf")]
+        assert pdfs and all(archive.read(name).startswith(b"%PDF-") for name in pdfs)

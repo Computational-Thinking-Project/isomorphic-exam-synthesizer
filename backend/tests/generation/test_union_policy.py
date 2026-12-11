@@ -74,7 +74,8 @@ def test_old_profile_rejects_union_and_preserves_cached_fingerprint():
         "source": item, "blueprint": blueprint, "seed": 1,
         "variation_modes": ["values"], "model": "fixture", "prompt_version": "2.0.1",
     })
-    assert service._request_fingerprint(item, blueprint, 1, ["values"]) == expected
+    assert service._request_fingerprint(item, blueprint, 1, ["values"], prompt_version="2.0.1") == expected
+    assert service._request_fingerprint(item, blueprint, 1, ["values"]) != expected
     assert service._request_fingerprint(item, blueprint, 1, ["values"], mapping_version="1.3") != expected
 
 
@@ -109,7 +110,8 @@ async def test_targeted_regeneration_uses_union_prompt(handoff):
 
 
 @pytest.mark.asyncio
-async def test_adapter_union_batch_and_resume_keep_profile(ai_case, handoff):
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_adapter_union_batch_and_resume_keep_profile(ai_case, handoff, legacy):
     case = ai_case
     # This test checks dispatch/persistence, not CAS timing (covered separately).
     case.service.validator = handoff.validator
@@ -123,10 +125,22 @@ async def test_adapter_union_batch_and_resume_keep_profile(ai_case, handoff):
     assert batch.status == "generated"
     assert case.calls[0]["config"].system_instruction == BLUEPRINT_SYSTEM
     assert case.store.count == 1
-    resumed = inputs.model_copy(update={"completed": tuple(batch.results)})
+    completed = [row.model_copy(deep=True) for row in batch.results]
+    if legacy:
+        item = case.service._prepare(source, inputs.blueprints[source.id], modes, mapping_version="1.3")
+        for row in completed:
+            row.request_fingerprint = case.service._request_fingerprint(
+                item, inputs.blueprints[source.id], row.candidate.seed, modes,
+                mapping_version="1.3", prompt_version="2.1.0",
+            )
+    before = [row.model_dump() for row in completed]
+    dispatched = len(case.calls)
+    resumed = inputs.model_copy(update={"completed": tuple(completed)})
     result = await execute(case, inputs=resumed, plan=replace(case.plan, saved=frozenset(case.plan.targets)))
     assert result.status == "generated"
     assert case.store.count == 1
+    assert len(case.calls) == dispatched
+    assert [row.model_dump() for row in result.results] == before
 
 
 @pytest.mark.asyncio

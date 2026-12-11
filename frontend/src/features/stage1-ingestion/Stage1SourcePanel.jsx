@@ -47,7 +47,7 @@ function fileExtensionBadge(filename) {
   return dot >= 0 ? filename.slice(dot + 1).toUpperCase() || 'FILE' : 'FILE';
 }
 
-export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onConfigPreloadChange, onSourceStateChange, headerSlot = null }) {
+export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onConfigPreloadChange, onSourceStateChange, headerSlot = null, viewSourceOnly = false }) {
   const inputId = useId();
   const [controller] = useState(() => createSourceIngestionController({
     initialDetail: detail,
@@ -123,6 +123,18 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
     const timer = setInterval(() => void controller.checkCanonicalStatus(), 2000);
     return () => clearInterval(timer);
   }, [controller, preparing]);
+
+  const proceededBlueprint = useRef(null);
+  useEffect(() => {
+    if (viewSourceOnly || state.detail.status !== 'blueprinted' || !state.canonicalReady || state.phase !== 'idle'
+        || state.retryAccepted || state.retryOutcomeUnknown || state.retryUnresolved || state.unavailable) return;
+    const key = `${state.detail.id}:${state.detail.source_revision}`;
+    if (proceededBlueprint.current === key) return;
+    proceededBlueprint.current = key;
+    controller.proceedToStage2();
+  }, [controller, viewSourceOnly, state.canonicalReady, state.detail.id, state.detail.source_revision,
+    state.detail.status, state.phase, state.retryAccepted, state.retryOutcomeUnknown,
+    state.retryUnresolved, state.unavailable]);
 
   const busy = state.phase !== 'idle';
   const readOnly = state.detail.status !== 'draft';
@@ -392,7 +404,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                             {fileExtensionBadge(state.file.name)}
                           </span>
                           <span className="text-[13.5px] font-semibold text-[#1d1813] break-all">
-                            {`Đã chọn: ${state.file.name} (${state.file.size.toLocaleString('vi-VN')} byte)`}
+                            {state.file.name}
                           </span>
                         </div>
                         <button
@@ -555,7 +567,8 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   questionCount={questionCount}
                   busy={busy}
                   onRetry={() => void controller.retryCanonical()}
-                  onProceed={(event) => controller.proceedToStage2(event)}
+                  showContinue={viewSourceOnly && !state.unavailable}
+                  onProceed={event => controller.proceedToStage2(event)}
                 />
               )}
 

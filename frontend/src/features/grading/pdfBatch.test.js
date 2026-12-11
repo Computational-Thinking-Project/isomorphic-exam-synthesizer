@@ -299,3 +299,20 @@ test('a completed invalid sheet resets recovery and final-page timeout creates n
   assert.deepEqual(Object.keys(batch.readIssues), ['1', '2', '3', '4', '5']);
   assert.ok(pdf.isClosed());
 });
+
+test('invalid sheets expose layout diagnostics without worker recovery or grading metadata', async (t) => {
+  withCanvasContext(t);
+  const reasons = ['MARKERS_NOT_FOUND', 'ORIENTATION_NOT_FOUND', 'ALIGNMENT_FAILED', 'LAYOUT_MISMATCH'];
+  const pdf = fakeOpenPdf(reasons.length);
+  const harness = workerHarness((worker, page) => {
+    queueMicrotask(() => worker.onmessage?.({ data: { result: null, reason: reasons[page - 1] } }));
+  });
+  const batch = await readPdfBatch(fakePdfFile(), 1, new AbortController().signal, () => {}, {
+    openPdf: pdf.openPdf, createWorker: harness.createWorker,
+  });
+  assert.equal(harness.created(), 1);
+  assert.equal(new Set(Object.values(batch.readIssues)).size, reasons.length);
+  assert.ok(batch.pages.every(page => page.student_id === null && page.answers[0].status === 'INVALID'
+    && !Object.hasOwn(page, 'reason')));
+  assert.ok(pdf.isClosed());
+});

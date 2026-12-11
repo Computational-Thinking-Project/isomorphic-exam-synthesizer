@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { ALL_GRADE_OPTIONS } from '../settings/k12ProfileCatalog.js';
 
 const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-sm text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 disabled:opacity-50';
 
@@ -29,7 +30,7 @@ export default function SessionMetadataFields({ metadata, onChange, disabled = f
         <div>
           <p className="text-sm font-semibold text-[#1d1813]">Môn học</p>
           <p className="mt-2 flex min-h-11 items-center rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#efe8d9]/65 px-3.5 py-2.5 text-sm text-[#1d1813]">
-            Toán học
+            Toán
           </p>
         </div>
         <div>
@@ -42,8 +43,8 @@ export default function SessionMetadataFields({ metadata, onChange, disabled = f
             onChange={(event) => onChange('grade', Number(event.target.value))}
             className={inputClass}
           >
-            {Array.from({ length: 12 }, (_, index) => index + 1).map((grade) => (
-              <option key={grade} value={grade}>Lớp {grade}</option>
+            {ALL_GRADE_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
             ))}
           </select>
         </div>

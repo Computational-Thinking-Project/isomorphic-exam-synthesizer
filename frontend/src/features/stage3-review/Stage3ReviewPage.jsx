@@ -155,35 +155,38 @@ function findReadySlot(session, sourceNumbers, preferredVersion, preferredQuesti
     }
     return null;
   };
-  return checkQuestion(preferredQuestion) || sourceNumbers.map(checkQuestion).find(Boolean) || null;
+  return checkQuestion(preferredQuestion);
 }
 
-function findNextUnreviewed(session, version, number) {
+function findNextUnreviewed(session, version, number, approvedIds = new Set(), { wrapAround = false, pendingActions = new Map() } = {}) {
   if (!session) return null;
   const versions = session.config?.n_versions || session.exam_versions?.length || 0;
   const sourceNumbers = (session.source_questions ?? []).map(
     (source, index) => source.question_no ?? source.number ?? index + 1
   );
-  const questions = sourceNumbers.length;
-  if (versions <= 0 || questions <= 0) return null;
-
-  const qIdx = sourceNumbers.indexOf(number);
-  const startQ = qIdx >= 0 ? qIdx : 0;
-  const startV = version >= 1 && version <= versions ? version - 1 : 0;
-  const total = questions * versions;
-  const startSlot = startQ * versions + startV;
-
-  for (let step = 1; step < total; step++) {
-    const slot = (startSlot + step) % total;
-    const nextQIdx = Math.floor(slot / versions);
-    const nextVersion = (slot % versions) + 1;
-    const nextNumber = sourceNumbers[nextQIdx];
+  if (versions <= 0 || sourceNumbers.length === 0) return null;
+  const startQ = Math.max(0, sourceNumbers.indexOf(number));
+  const needsReview = (nextVersion, nextNumber) => {
     const candidate = findVariantInSession(session, nextVersion, nextNumber);
-    if (candidate && !['approved', 'regenerating', 'rejected'].includes(candidate.status)) {
-      return { version: nextVersion, number: nextNumber };
-    }
+    const id = candidate?.candidate_id || candidate?.id || candidate?.question_id;
+    return !candidate || (!isVariantApproved(candidate, approvedIds) && pendingActions.get(id) !== 'accept');
+  };
+  // Automatic Accept finishes siblings and moves forward; only manual navigation wraps.
+  const destinations = [];
+  for (let nextVersion = 1; nextVersion <= versions; nextVersion++) {
+    if (nextVersion !== version) destinations.push({ version: nextVersion, number: sourceNumbers[startQ] });
   }
-  return null;
+  const appendSources = (start, end) => {
+    for (let q = start; q < end; q++) for (let v = 1; v <= versions; v++) {
+      destinations.push({ version: v, number: sourceNumbers[q] });
+    }
+  };
+  appendSources(startQ + 1, sourceNumbers.length);
+  if (wrapAround) {
+    appendSources(0, startQ);
+    destinations.push({ version, number: sourceNumbers[startQ] });
+  }
+  return destinations.find(next => needsReview(next.version, next.number)) || null;
 }
 
 function versionLabel(session, index) {
@@ -300,12 +303,58 @@ export default function Stage3ReviewPage({
   const navigationTimerRef = useRef(null);
   const navigationEpoch = useRef(0);
   const pendingRef = useRef(new Map());
+  // Network requests can finish before their outcomes are authoritatively read.
+  const unresolvedRef = useRef(new Map());
+  const [unresolvedCount, setUnresolvedCount] = useState(0);
   const [activeRecovery, setActiveRecovery] = useState(false);
   const actionKeysRef = useRef(new Map());
   const focusCommandsRef = useRef(null);
+  const [focusSyncRequired, setFocusSyncRequired] = useState(false);
   const restoredViewRef = useRef(null);
 
-  const loadData = useCallback(async ({ background = false, recover = true, quiet = false } = {}) => {
+  const reconcileAppliedSnapshot = useCallback((data, readOperation) => {
+    let message = null;
+    let finalizeCandidate = null;
+    for (const [id, record] of unresolvedRef.current) {
+      // A request watermark establishes causal eligibility, not database order.
+      if (record.watermark === null || readOperation <= record.watermark) continue;
+      const candidate = findVariantInSession(data, record.versionIndex, record.qNo);
+      const candidateId = candidate?.candidate_id || candidate?.id || candidate?.question_id;
+      const confirmed = record.action === 'accept'
+        ? candidateId === id && candidate.status === 'approved'
+        : candidateId && candidateId === record.response?.question_id
+          && (record.action === 'reject' ? candidateId !== id : candidate.is_reverted);
+      unresolvedRef.current.delete(id);
+      if (confirmed) {
+        actionKeysRef.current.delete(record.binding);
+        if (record.action === 'accept') finalizeCandidate = record;
+        else setInspection(prev => prev?.initialConfirmation ? null : prev);
+      } else {
+        const failure = record.failure;
+        const code = failure?.response?.data?.error_code ?? failure?.errorCode;
+        const rejectedBeforeReservation = record.action === 'reject'
+          && failure?.response?.status === 503 && code === 'ERR_AI_SERVICE_UNAVAILABLE';
+        if ((!record.previousAttempt && rejectedBeforeReservation)
+            || ['ERR_OPERATION_FINISHED', 'ERR_ATTEMPT_REPLAYED'].includes(code)) {
+          actionKeysRef.current.delete(record.binding);
+        }
+        message = { type: 'error', nonce: ++toastNonceRef.current,
+          text: record.action === 'accept'
+            ? `Chưa lưu được thao tác duyệt câu ${record.qNo} (${versionLabel(data, record.versionIndex)}). Đã hoàn tác biến thể này. ${failure ? extractErrorString(failure, '') : ''}`
+            : extractErrorString(failure, 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.') };
+      }
+    }
+    setUnresolvedCount(unresolvedRef.current.size);
+    setReviewSyncRequired([...unresolvedRef.current.values()].some(record => record.needsSync));
+    setOptimisticApprovedIds(prev => new Set([...prev].filter(id => unresolvedRef.current.has(id))));
+    if (message) setActionMessage(message);
+    else setActionMessage(prev => prev?.reconciliation ? null : prev);
+    if (finalizeCandidate && unresolvedRef.current.size === 0 && pendingRef.current.size === 1
+        && data.progress?.ready && data.status === 'reviewed' && !data.read_only
+        && finalizeCandidate.completionEpoch === navigationEpoch.current) setApprovalFocus('finalize');
+  }, []);
+
+  const loadData = useCallback(async ({ background = false, recover = true, quiet = false, reconcile = false } = {}) => {
     if (!sessionId) {
       if (isMountedRef.current) {
         setIsLoading(false);
@@ -327,13 +376,14 @@ export default function Stage3ReviewPage({
       const rawData = await loadSession(targetSessionId);
       if (
         !isMountedRef.current ||
-        loadOperationRef.current !== currentOp ||
         activeSessionIdRef.current !== targetSessionId ||
         currentAccountRef.current !== targetAccountKey
       ) {
         return;
       }
       let data = adaptReviewSnapshot(rawData);
+      // A superseded read still reconciles its own mutation; it cannot repaint UI.
+      if (loadOperationRef.current !== currentOp) return reconcile ? { data, superseded: true } : undefined;
       let active = data?.exam_versions?.some(v => v.questions?.some(q => q.status === 'regenerating'));
       if (active && recover && !data.read_only && data.generation_mode !== 'shuffle_only') {
         const response = await recoverSession(targetSessionId);
@@ -344,25 +394,31 @@ export default function Stage3ReviewPage({
         active = response.has_active_operation;
       }
       setActiveRecovery(Boolean(active));
-      setReviewSyncRequired(false);
       if (!background) setInspection(null);
       setSession(data);
       setLockedDetail(null);
 
       const initialApproved = extractApprovedIds(data);
       setApprovedVariantIds(initialApproved);
+      reconcileAppliedSnapshot(data, currentOp);
       setIsLoading(false);
-      return data;
+      return reconcile ? { data, superseded: false } : data;
     } catch (err) {
-      if (quiet) return;
       if (
         !isMountedRef.current ||
         loadOperationRef.current !== currentOp ||
-        activeSessionIdRef.current !== targetSessionId
+        activeSessionIdRef.current !== targetSessionId || currentAccountRef.current !== targetAccountKey
       ) {
         return;
       }
 
+      for (const record of unresolvedRef.current.values()) {
+        if (record.watermark !== null && currentOp > record.watermark) record.needsSync = true;
+      }
+      if (quiet) {
+        if ([...unresolvedRef.current.values()].some(record => record.needsSync)) setReviewSyncRequired(true);
+        return;
+      }
       const httpStatus = err?.response?.status ?? err?.status;
       const errCode =
         err?.response?.data?.error_code ??
@@ -424,7 +480,7 @@ export default function Stage3ReviewPage({
       else setError(extractErrorString(err, 'Không thể tải chi tiết lượt tạo đề.'));
       setIsLoading(false);
     }
-  }, [sessionId, loadSession, loadSessionDetail, recoverSession]);
+  }, [sessionId, loadSession, loadSessionDetail, recoverSession, reconcileAppliedSnapshot]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -458,8 +514,11 @@ export default function Stage3ReviewPage({
     setPendingActions(new Map());
     actionKeysRef.current.clear();
     focusCommandsRef.current = null;
+    setFocusSyncRequired(false);
     restoredViewRef.current = null;
     pendingRef.current.clear();
+    unresolvedRef.current.clear();
+    setUnresolvedCount(0);
     setActiveRecovery(false);
 
     loadData();
@@ -491,10 +550,9 @@ export default function Stage3ReviewPage({
     if (!selection || isReviewReadOnly || reviewSyncRequired || isRetryingAll) return;
     const { variant, versionIndex, qNo } = selection;
     const id = variant.candidate_id || variant.id || variant.question_id;
-    if (!id || pendingRef.current.has(id) || variant.status === 'regenerating') return;
+    if (!id || pendingRef.current.has(id) || unresolvedRef.current.has(id) || variant.status === 'regenerating') return;
     if (action === 'reject' && (variant.result_kind === 'ORIGINAL_CLONE' || activeRecovery || [...pendingRef.current.values()].includes('reject'))) return;
     const op = mutationOperationRef.current;
-    const epoch = navigationEpoch.current;
     const targetAccountKey = currentAccountRef.current;
     const current = () => isMountedRef.current && activeSessionIdRef.current === sessionId && currentAccountRef.current === targetAccountKey && mutationOperationRef.current === op;
     const binding = JSON.stringify([action, id]);
@@ -504,6 +562,9 @@ export default function Stage3ReviewPage({
     actionKeysRef.current.set(binding, attempt);
     pendingRef.current.set(id, action);
     setPendingActions(new Map(pendingRef.current));
+    const record = { action, versionIndex, qNo, binding, previousAttempt, watermark: null, needsSync: false };
+    unresolvedRef.current.set(id, record);
+    setUnresolvedCount(unresolvedRef.current.size);
     if (action === 'accept') {
       setOptimisticApprovedIds((prev) => {
         if (prev.has(id)) return prev;
@@ -511,9 +572,27 @@ export default function Stage3ReviewPage({
         next.add(id);
         return next;
       });
+      // Navigate before sending Accept; missing slots are real destinations.
+      ++navigationEpoch.current;
+      setInspection(null);
+      const approved = new Set([...approvedVariantIds, ...optimisticApprovedIds, id]);
+      for (const [pendingId, pendingAction] of pendingRef.current) {
+        if (pendingAction === 'accept') approved.add(pendingId);
+      }
+      const next = findNextUnreviewed(session, versionIndex, qNo, approved, { pendingActions: pendingRef.current });
+      if (next) {
+        setActiveVersionTab(next.version);
+        setSelectedQuestionNo(next.number);
+        setApprovalFocus(next.number === qNo ? { version: next.version } : next.number);
+        if (session.status === 'generating' && session.generation_focus && next.number !== qNo) {
+          const position = sourceNumbers.indexOf(next.number) + 1;
+          if (position > 0) changeFocus(session.generation_focus, position);
+        }
+      }
     }
     ++loadOperationRef.current;
     setActionMessage(null);
+    const completionEpoch = navigationEpoch.current;
     let response;
     let failure;
     try {
@@ -523,80 +602,19 @@ export default function Stage3ReviewPage({
       failure = err;
     }
     if (!current()) return;
-    const clearOptimistic = () => {
-      if (action !== 'accept') return;
-      setOptimisticApprovedIds((prev) => {
-        if (!prev.has(id)) return prev;
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    };
+    record.response = response;
+    record.failure = failure;
+    record.completionEpoch = completionEpoch;
+    record.watermark = loadOperationRef.current;
     try {
-      const latest = await loadData({ background: true, recover: false });
+      await loadData({ background: true, recover: false, reconcile: true });
       if (!current()) return;
-      if (failure) {
-        clearOptimistic();
-        const code = failure.response?.data?.error_code ?? failure.errorCode;
-        const rejectedBeforeReservation = action === 'reject' && failure.response?.status === 503
-          && code === 'ERR_AI_SERVICE_UNAVAILABLE';
-        // This response only rules out a reservation for the current request.
-        if ((!previousAttempt && rejectedBeforeReservation) ||
-            ['ERR_OPERATION_FINISHED', 'ERR_ATTEMPT_REPLAYED'].includes(code)) {
-          actionKeysRef.current.delete(binding);
-        }
-        const reasonText = extractErrorString(failure, '');
-        const messageText = action === 'accept'
-          ? `Chưa lưu được thao tác duyệt câu ${qNo} (${versionLabel(latest ?? session, versionIndex)}).${reasonText ? ` ${reasonText}` : ''} Đã hoàn tác về trạng thái chưa duyệt.`
-          : reasonText || 'Đã xảy ra lỗi.';
-        setActionMessage({ type: 'error', nonce: ++toastNonceRef.current, text: messageText });
-      }
-      if (!latest) {
-        clearOptimistic();
-        if (!failure && action === 'accept') {
-          setActionMessage({
-            type: 'error',
-            nonce: ++toastNonceRef.current,
-            text: `Thao tác duyệt câu ${qNo} (${versionLabel(session, versionIndex)}) chưa đối soát được; đã hoàn tác về trạng thái chưa duyệt.`,
-          });
-        }
-        return;
-      }
-      const candidate = findVariantInSession(latest, versionIndex, qNo);
-      const latestId = candidate?.candidate_id || candidate?.id || candidate?.question_id;
-      if (failure) return;
-      const confirmed = action === 'accept' ? latestId === id && candidate.status === 'approved'
-        : latestId && latestId === response?.question_id && (action === 'reject' ? latestId !== id : candidate.is_reverted);
-      clearOptimistic();
-      if (!confirmed) {
-        if (action === 'accept') {
-          setActionMessage({
-            type: 'error',
-            nonce: ++toastNonceRef.current,
-            text: `Chưa lưu hoặc chưa đối soát được thao tác duyệt câu ${qNo} (${versionLabel(latest, versionIndex)}). Đã hoàn tác về trạng thái chưa duyệt.`,
-          });
-        }
+      if (unresolvedRef.current.get(id) === record) {
+        // A superseded or failed read cannot settle this candidate or its key.
+        record.needsSync = true;
         setReviewSyncRequired(true);
-        return;
-      }
-      actionKeysRef.current.delete(binding);
-      if (action === 'accept' && epoch === navigationEpoch.current && !latest.read_only) {
-        setInspection(null);
-        const next = findNextUnreviewed(latest, versionIndex, qNo);
-        if (next) {
-          setActiveVersionTab(next.version);
-          setSelectedQuestionNo(next.number);
-          setApprovalFocus(next.number === qNo ? { version: next.version } : next.number);
-          if (latest.status === 'generating' && latest.generation_focus && next.number !== qNo) {
-            const latestSourceNumbers = (latest.source_questions ?? []).map(
-              (source, index) => source.question_no ?? source.number ?? index + 1
-            );
-            const nextPos = latestSourceNumbers.indexOf(next.number) + 1;
-            if (nextPos > 0) changeFocus(latest.generation_focus, nextPos);
-          }
-        } else if (latest.progress?.ready && latest.status === 'reviewed') setApprovalFocus('finalize');
-      } else if (action === 'reject' || action === 'revert') {
-        setInspection((prev) => (prev?.initialConfirmation ? null : prev));
+        setActionMessage({ type: 'error', reconciliation: true, nonce: ++toastNonceRef.current,
+          text: `Thao tác câu ${qNo} (${versionLabel(session, versionIndex)}) chưa đối soát được. Vui lòng đọc lại trạng thái.` });
       }
     } finally {
       if (current()) {
@@ -701,7 +719,6 @@ export default function Stage3ReviewPage({
     ? selectedSolution.qNo
     : sourceNumbers.includes(selectedQuestionNo) ? selectedQuestionNo : sourceNumbers[0] ?? null;
   const currentVariant = findVariantInSession(session, activeVersionTab, currentQuestionNo);
-  const inspectionOpen = selectedSolution?.qNo === currentQuestionNo && selectedSolution?.versionIndex === activeVersionTab;
   const currentSource = session?.source_questions?.find((source) =>
     currentVariant?.source_question_id && (source.source_question_id || source.id) === currentVariant.source_question_id
   ) || session?.source_questions?.find((source) => (source.question_no ?? source.number) === currentQuestionNo);
@@ -729,6 +746,9 @@ export default function Stage3ReviewPage({
           || currentAccountRef.current !== targetAccountKey) return;
       try {
         commands.focus = await updateGenerationFocusFn(sessionId, commands.focus, position, retry);
+        if (sequence === commands.sequence && focusCommandsRef.current === commands
+            && isMountedRef.current && activeSessionIdRef.current === sessionId
+            && currentAccountRef.current === targetAccountKey) setFocusSyncRequired(false);
       } catch (err) {
         const latest = err.response?.data?.detail?.focus;
         if (latest?.snapshot_id === commands.snapshot) {
@@ -736,6 +756,7 @@ export default function Stage3ReviewPage({
         }
         if (sequence === commands.sequence && isMountedRef.current
             && activeSessionIdRef.current === sessionId && currentAccountRef.current === targetAccountKey) {
+          setFocusSyncRequired(true);
           setActionMessage({ type: 'error', text: latest
             ? 'Một tab khác đã đổi vị trí sinh câu. Chọn lại câu để tiếp tục.'
             : extractErrorString(err) });
@@ -748,16 +769,18 @@ export default function Stage3ReviewPage({
   }, [sessionId, updateGenerationFocusFn]);
 
   const lazySnapshotId = generationFocus?.snapshot_id;
+  const viewedSourcePosition = sourceNumbers.indexOf(currentQuestionNo) + 1;
   useEffect(() => {
     if (!lazySnapshotId || session?.status !== 'generating') return;
     let active = true;
     let timer;
     let wakeAfter = 0;
     const refresh = async () => {
-      if (pendingRef.current.size === 0) {
+      {
         const data = await loadData({ background: true, recover: false, quiet: true });
         const focus = data?.generation_focus;
-        if (active && focus && !focus.lease_active && Date.now() >= wakeAfter) {
+        if (active && focus && !focusSyncRequired && focus.source_position === viewedSourcePosition
+            && !focus.lease_active && Date.now() >= wakeAfter) {
           const hasWaiting = data.exam_versions.some(version => version.slots
             .slice(focus.source_position - 1, focus.window_end)
             .some(slot => slot.generation_state === 'waiting'));
@@ -775,7 +798,7 @@ export default function Stage3ReviewPage({
     };
     timer = setTimeout(refresh, 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [changeFocus, lazySnapshotId, loadData, session?.status]);
+  }, [changeFocus, focusSyncRequired, lazySnapshotId, loadData, session?.status, viewedSourcePosition]);
 
   const selectVersion = (version) => {
     ++navigationEpoch.current;
@@ -795,7 +818,12 @@ export default function Stage3ReviewPage({
   };
   const goToNextUnreviewed = () => {
     ++navigationEpoch.current;
-    const next = findNextUnreviewed(session, activeVersionTab, currentQuestionNo ?? sourceNumbers[0] ?? 1);
+    if (reviewSyncRequired) {
+      setActionMessage({ type: 'error', text: 'Cần đọc lại trạng thái review trước khi tiếp tục.' });
+      return;
+    }
+    const next = findNextUnreviewed(session, activeVersionTab, currentQuestionNo ?? sourceNumbers[0] ?? 1,
+      effectiveApprovedIds, { wrapAround: true, pendingActions: pendingRef.current });
     if (next) {
       const changedQuestion = next.number !== currentQuestionNo;
       setSelectedQuestionNo(next.number);
@@ -807,21 +835,20 @@ export default function Stage3ReviewPage({
       }
       return;
     }
-    if (generationFocus) {
-      const nextFallback = sourceNumbers[sourceNumbers.indexOf(currentQuestionNo) + 1];
-      if (nextFallback !== undefined) {
-        handleSelectNavigatorQuestion(nextFallback);
-        return;
-      }
-    }
-    setActionMessage({ type: 'success', text: 'Không còn câu chưa duyệt.' });
+    setActionMessage(pendingRef.current.size > 0
+      ? { type: 'info', text: 'Đang lưu các thao tác kiểm duyệt.' }
+      : isFinalizeDisabled
+      ? { type: 'info', text: 'Đang chờ phiên sẵn sàng xem trước.' }
+      : { type: 'success', text: 'Không còn câu chưa duyệt.' });
   };
 
   const handleSelectNavigatorQuestion = (qNo) => {
     ++navigationEpoch.current;
     setSelectedQuestionNo(qNo);
     setInspection(null);
-    if (generationFocus) changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1);
+    if (generationFocus && (focusSyncRequired || qNo !== currentQuestionNo || generationFocus.source_position !== sourceNumbers.indexOf(qNo) + 1)) {
+      changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1);
+    }
   };
 
   useEffect(() => {
@@ -867,7 +894,7 @@ export default function Stage3ReviewPage({
   }, [approvalFocus, selectedSolution]);
 
   const isFinalizeDisabled =
-    session?.progress?.ready !== true || session?.status !== 'reviewed' || activeRecovery || isPreviewBlocked || reviewSyncRequired || pendingActions.size > 0 || isRetryingAll;
+    session?.progress?.ready !== true || session?.status !== 'reviewed' || activeRecovery || isPreviewBlocked || reviewSyncRequired || pendingActions.size > 0 || unresolvedCount > 0 || isRetryingAll;
 
   const isSelectedVariantApproved = useMemo(() => {
     return isVariantApproved(selectedSolution?.variant, effectiveApprovedIds);
@@ -1004,20 +1031,10 @@ export default function Stage3ReviewPage({
     : { label: 'Đang duyệt', className: 'border-[#304c9d]/25 bg-[#eef2fb] text-[#304c9d]' };
 
   const currentCandidateId = currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id;
-  const currentBusy = Boolean(currentCandidateId && pendingActions.has(currentCandidateId)) || currentVariant?.status === 'regenerating';
+  const currentBusy = Boolean(currentCandidateId && (pendingActions.has(currentCandidateId) || unresolvedRef.current.has(currentCandidateId))) || currentVariant?.status === 'regenerating';
   const currentApproved = isVariantApproved(currentVariant, effectiveApprovedIds);
   const currentOptimisticApproved = Boolean(currentCandidateId && optimisticApprovedIds.has(currentCandidateId));
   const mirrorActions = <>
-        <button type="button" data-review-inspect={true}
-          disabled={!currentVariant || isRetryingAll}
-          aria-expanded={Boolean(inspectionOpen)}
-          aria-controls={currentVariant ? `solution-${activeVersionTab}-${currentQuestionNo}` : undefined}
-          onClick={() => inspectionOpen ? setInspection(null) : handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab)}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#304c9d] hover:opacity-85 disabled:opacity-50">
-          <Eye className="h-4 w-4" aria-hidden="true" />
-          {inspectionOpen ? 'Đóng đối chiếu' : 'Kiểm tra đáp án'}
-          <span className="sr-only"> (Xem lời giải)</span>
-        </button>
     {!isReviewReadOnly && <div className="stage3-mutation-actions">
       {currentVariant && session?.confirmation_id && session?.job_snapshot_id && <button type="button"
         className="stage3-action-link" data-review-card-revert
@@ -1059,13 +1076,25 @@ export default function Stage3ReviewPage({
       />
 
       <Stage3ReviewNotifications key={sessionId} message={actionMessage} />
+      {focusSyncRequired && generationFocus && <div role="alert" className="stage3-session-notice">
+        Chưa đồng bộ được vị trí sinh câu đang xem.
+        <button type="button" className="text-highlight underline"
+          onClick={() => void changeFocus(generationFocus, sourceNumbers.indexOf(currentQuestionNo) + 1)}>
+          Đồng bộ vị trí sinh câu
+        </button>
+      </div>}
       <ShuffleOnlyConfirmRetry session={session} sessionId={sessionId} onConfirmed={loadData} loadDetail={loadSessionDetail}
         confirmFn={confirmShuffleOnlyFn} currentVisit={currentReviewVisit} />
       {activeRecovery && <div role="status">Đang tạo lại câu hỏi. <button type="button"
         onClick={() => void loadData()}>Kiểm tra lại</button></div>}
       {reviewSyncRequired && <div role="alert" className="stage3-session-notice">
         Chưa đối soát được trạng thái review.
-        <button type="button" className="text-highlight underline" onClick={() => void loadData()}>Đọc lại trạng thái</button>
+        <button type="button" className="text-highlight underline" onClick={() => void loadData({ background: true, recover: false })}>Đọc lại trạng thái</button>
+      </div>}
+
+      {!isReviewReadOnly && <div className="flex justify-end">
+        <button type="button" data-review-next-unreviewed className="stage3-secondary-button"
+          onClick={goToNextUnreviewed}>Đến câu chưa duyệt tiếp theo</button>
       </div>}
 
       {/* Cảnh báo phiên đã khóa nội dung (approved / exported) */}
@@ -1367,7 +1396,7 @@ export default function Stage3ReviewPage({
             <span className="stage3-review-progress">
               <span aria-hidden="true"
                 className={`flex h-2.5 w-2.5 rounded-full ${
-                  approvedCount === totalExpectedSlots && totalExpectedSlots > 0
+                  approvedCount === totalExpectedSlots && totalExpectedSlots > 0 && pendingActions.size === 0 && !reviewSyncRequired
                     ? 'bg-[#255c3b]'
                     : 'bg-[#304c9d]'
                 }`}
@@ -1411,7 +1440,7 @@ export default function Stage3ReviewPage({
             )}
             {isFinalizeDisabled && (
               <p className="text-xs sm:text-sm text-[#71695e]" role="status">
-                {reviewSyncRequired ? 'Cần đọc lại trạng thái review.' : isReviewReadOnly ? 'Phiên đang chỉ xem hoặc đã khóa.' : totalExpectedSlots === 0 ? 'Chưa có đủ dữ liệu câu hỏi.' : isPartial ? 'Cần sinh đủ câu và duyệt tất cả câu hỏi.' : approvedCount === totalExpectedSlots ? 'Đang chờ phiên sẵn sàng xem trước.' : `Còn ${Math.max(0, totalExpectedSlots - approvedCount)} câu chưa duyệt.`}
+                {reviewSyncRequired ? 'Cần đọc lại trạng thái review.' : pendingActions.size > 0 ? `Đang lưu ${pendingActions.size} thao tác kiểm duyệt.` : isReviewReadOnly ? 'Phiên đang chỉ xem hoặc đã khóa.' : totalExpectedSlots === 0 ? 'Chưa có đủ dữ liệu câu hỏi.' : isPartial ? 'Cần sinh đủ câu và duyệt tất cả câu hỏi.' : approvedCount === totalExpectedSlots ? 'Đang chờ phiên sẵn sàng xem trước.' : `Còn ${Math.max(0, totalExpectedSlots - approvedCount)} câu chưa duyệt.`}
               </p>
             )}
             <button

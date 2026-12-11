@@ -864,11 +864,13 @@ export default function Stage2ConfigPage({
   const currentRunKey = accountKey + ':' + sessionId + ':' + sessionVisit + ':' + runNonce;
   const restoredStatuses = session?.question_statuses || {};
   // Snapshot rows represent persisted variants. SSE state is also used for display and can outlive a run.
-  const hasPersistedVariant = Object.values(restoredStatuses).some(
-    (value) => value?.status === 'done',
+  const firstSourceNumber = session?.source_question_numbers?.[0]
+    ?? session?.source_questions?.[0]?.question_no ?? session?.source_questions?.[0]?.number;
+  const hasPersistedVariant = firstSourceNumber != null && Object.entries(restoredStatuses).some(
+    ([key, value]) => Number(key.split('-')[1]) === firstSourceNumber && value?.status === 'done',
   );
   const earlyReviewReady = Boolean(
-    session?.status === 'generating' && isLazyGeneration && hasPersistedVariant,
+    ['generating', 'generated'].includes(session?.status) && isLazyGeneration && hasPersistedVariant,
   );
   reviewNavigationRef.current = { runKey: currentRunKey, status: session?.status, earlyReviewReady };
 
@@ -878,7 +880,7 @@ export default function Stage2ConfigPage({
       || currentAccountRef.current !== accountKey || sessionOpRef.current !== sessionVisit
       || runKey !== currentRunKey) return;
     if (options?.automatic) {
-      if (status !== 'generated' || options.runKey !== runKey) return;
+      if ((!earlyReviewReady && status !== 'generated') || options.runKey !== runKey) return;
     } else if (!earlyReviewReady && !['generated', 'partial_generated'].includes(status)) return;
     // Reduced motion skips CSS animation but still transfers focus through the intent.
     const state = options?.automatic
@@ -1214,7 +1216,7 @@ export default function Stage2ConfigPage({
           onStampComplete={handleStampComplete}
           error={configError}
           onBack={() => navigate('/dashboard')}
-          onReturnToStage1={() => navigate(stage1Path(sessionId))}
+          onReturnToStage1={() => navigate(stage1Path(sessionId), { state: { viewSourceOnly: true } })}
           configArrival={Boolean(configArrival)}
           onOpenConfirmModal={settleConfigMotion}
         />
@@ -1233,7 +1235,8 @@ export default function Stage2ConfigPage({
         questionStatuses={isLazyGeneration ? restoredStatuses : mergedStatuses}
         earlyReviewReady={isLazyGeneration ? earlyReviewReady : null}
         serverStatus={session?.status}
-        generationMode={initialConfig?.generation_mode} config={initialConfig} automatic={automaticReview}
+        generationMode={initialConfig?.generation_mode} config={initialConfig}
+        automatic={automaticReview || (isLazyGeneration && session?.status === 'generated')}
         runKey={currentRunKey}
         connectionState={isConfirmedTerminalRun && session?.status === 'generated' ? 'completed' : sseState.connectionState}
         error={session?.status === 'generated' ? null : completionError || retryError || sseState.error || session?.generation_error_code || null}

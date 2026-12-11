@@ -16,21 +16,22 @@ function mount(t, props) {
   return { container, render };
 }
 const button = (container, text) => [...container.querySelectorAll('button')].find(node => node.textContent.includes(text));
-test('lazy review waits for the first source rather than any completed variant', async t => {
-  const props = {
-    sessionId: 'lazy-progress',
-    numVersions: 4,
-    totalSourceQuestions: 20,
-    progress: { completedCount: 1, totalCount: 80, percent: 1.25 },
-    earlyReviewReady: false,
-    onComplete() {},
-  };
+test('lazy review automatically opens once on persisted first-source readiness without a review button', async t => {
+  const clock = installS05Clock(); t.after(() => clock.restore());
+  let calls = 0;
+  const props = { sessionId: 'lazy-progress', serverStatus: 'generating', numVersions: 4,
+    totalSourceQuestions: 20, progress: { completedCount: 1, totalCount: 80, percent: 1.25 },
+    earlyReviewReady: false, onComplete: () => calls++ };
   const h = mount(t, props);
   await h.render();
-  assert.notEqual(button(h.container, 'Bắt đầu duyệt').getAttribute('disabled'), null);
+  assert.equal(button(h.container, 'Bắt đầu duyệt'), undefined);
+  await clock.advance(1000); assert.equal(calls, 0);
   await h.render({ ...props, earlyReviewReady: true });
-  assert.equal(button(h.container, 'Bắt đầu duyệt').getAttribute('disabled'), null);
+  await clock.advance(0); assert.equal(calls, 1);
+  await h.render({ ...props, earlyReviewReady: true });
+  await clock.advance(1000); assert.equal(calls, 1);
 });
+
 test('Glass Mirroring replaces legacy stepper/table and retains truthful details, offline and retry', async t => {
   let reads = 0, retries = 0;
   const props = { sessionId: 'A', numVersions: 2, totalSourceQuestions: 2,

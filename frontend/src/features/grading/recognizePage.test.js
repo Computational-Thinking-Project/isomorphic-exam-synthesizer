@@ -67,7 +67,10 @@ function makeScan(rotation, {
 
 for (const orient of [0, 1, 2, 3]) {
   test(`recognizes the same filled form at ${orient * 90} degrees`, () => {
-    assert.deepEqual(recognizePage(cv, makeScan(orient), template, 1), {
+    let reason;
+    const result = recognizePage(cv, makeScan(orient), template, 1, code => { reason = code; });
+    assert.ok(result, reason);
+    assert.deepEqual(result, {
       page: 1,
       student_id: '001027',
       exam_code: '102',
@@ -90,7 +93,15 @@ test('rejects missing markers or answer rows and a later extra row', () => {
 });
 
 test('reads a skewed form with a boundary exam code', () => {
-  const result = recognizePage(cv, makeScan(1, { exam: '999', skew: true }), template, 1);
+  let reason = null;
+  const result = recognizePage(
+    cv,
+    makeScan(1, { exam: '999', skew: true }),
+    template,
+    1,
+    code => { reason = code; }
+  );
+  assert.ok(result, `OMR recognition failed: ${reason}`);
   assert.equal(result.student_id, ink.student);
   assert.equal(result.exam_code, '999');
   assert.deepEqual(result.answers.map(({ choice }) => choice), ['B', null, null]);
@@ -104,6 +115,12 @@ test('keeps missing and multiply marked digit columns unresolved', () => {
 });
 
 test('separates borderline marks and unreadable regions', () => {
-  assert.equal(classifyMarks([0.02, 0.2, 0, 0.02]).status, 'AMBIGUOUS');
-  assert.equal(classifyMarks([NaN, 0.2, 0, 0]).status, 'INVALID');
+  const empty = { darkness: 0.02, fillRatio: 0.05 };
+  const marked = { darkness: 0.48, fillRatio: 0.96 };
+  assert.deepEqual(classifyMarks([empty, marked, empty, empty]), { status: 'SINGLE_MARK', choice: 1 });
+  assert.deepEqual(classifyMarks([empty, empty, empty, empty]), { status: 'BLANK', choice: null });
+  assert.deepEqual(classifyMarks([marked, empty, marked, empty]), { status: 'MULTIPLE_MARKS', choice: null });
+  assert.equal(classifyMarks([empty, { darkness: 0.2, fillRatio: 0.5 }, empty, empty]).status, 'AMBIGUOUS');
+  assert.equal(classifyMarks([null, marked, empty, empty]).status, 'INVALID');
+  assert.equal(classifyMarks([{ darkness: NaN, fillRatio: 0.9 }, marked]).status, 'INVALID');
 });

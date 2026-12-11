@@ -19,9 +19,10 @@ Tài liệu này cung cấp toàn bộ quy cách kỹ thuật (**Input**, **Outp
 
 ### Gemini key pool
 
-Backend nhận `GEMINI_API_KEY` cũ và ba biến tùy chọn `GEMINI_API_KEY_1`,
-`GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`. Bỏ key rỗng/trùng; mỗi request sinh câu,
-retry hoặc AI schema repair chọn ngẫu nhiên một key trong pool. Chọn ngẫu nhiên
+Backend nhận `GEMINI_API_KEY` cũ và bốn biến tùy chọn `GEMINI_API_KEY_1`,
+`GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`, `GEMINI_API_KEY_4`. Bỏ key rỗng/trùng.
+Client đồng bộ legacy chọn ngẫu nhiên một key cho mỗi request sinh câu,
+retry hoặc AI schema repair. Chọn ngẫu nhiên
 có thể lặp lại cùng key, không bảo đảm phân phối bằng nhau trong một batch nhỏ.
 Truyền `GeminiClient(api_key=...)` sẽ chỉ dùng key được chỉ định.
 
@@ -31,6 +32,22 @@ chia sẻ rate limit; pool không giảm tổng request/token và không bảo �
 Docker backend đã đọc `.env` qua `env_file`; sau thay đổi cần recreate container
 (và rebuild để nhận code mới). Không cần thêm dependency cho key pool.
 Key thật chỉ nằm trong `.env` được Git ignore; `.env.example` chỉ chứa placeholder.
+
+Gateway async W2 xoay tuần tự qua các key khả dụng, bỏ qua key bị khóa, cooldown
+hoặc hết quota. Cooldown mặc định là 5 giây (`GEMINI_KEY_COOLDOWN_SECONDS`);
+503 có thể xảy ra khi quota vẫn còn. Một key chỉ vào cooldown sau hai phản hồi
+503 liên tiếp, tính theo thứ tự phản hồi hoàn tất trên key đó. Phản hồi thành
+công hoặc HTTP khác 503 ngắt chuỗi lỗi; timeout/transport không có phản hồi
+không ngắt chuỗi. Phản hồi đến muộn không xóa cooldown đang hiệu lực.
+Sau khi hết cooldown, key bắt đầu chuỗi mới. Nếu toàn bộ key đang cooldown,
+gateway chờ key sớm nhất khả dụng rồi kiểm tra lại; chờ không tốn request.
+Mỗi lần gọi Gemini vẫn trừ ngân sách hiện có và dùng cùng deadline tuyệt đối;
+hết ngân sách/deadline thì dừng, không tạo lại task hay nới ngân sách. Budget
+Blueprint chia sẻ trong batch nên một câu gặp nhiều 503 có thể tiêu hao lượt
+của các câu khác. Các tác vụ đã kết thúc lỗi chỉ chạy lại qua thao tác retry.
+Lỗi xác thực 401/403 vẫn vô hiệu hóa key riêng, không áp ngưỡng hai lần 503.
+Biến cooldown cũng được dùng làm thời gian chờ tối thiểu cho lỗi 429 khi
+Google không trả `RetryInfo`; cửa sổ RPM vẫn được áp dụng riêng.
 
 ### 2.1. Cấu hình & Biến môi trường (Dành cho TV6 cấu hình Docker)
 Module AI đọc từ `backend/app/core/config.py` và yêu cầu 2 biến trong `.env`:

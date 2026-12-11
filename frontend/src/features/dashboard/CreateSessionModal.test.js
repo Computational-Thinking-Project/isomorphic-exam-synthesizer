@@ -140,6 +140,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
   it('Shared metadata: all grades are available and selecting grade 1 sends Mathematics metadata', async () => {
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
         return { status: 404, data: {}, headers: {}, config };
       }
@@ -154,8 +155,9 @@ describe('CreateSessionModal (F02 & F03)', () => {
       const grade = modal.container.querySelector('select');
       assert.equal(grade.options.length, 12);
       assert.equal(grade.options.find((option) => option.value === '12').selected, true);
-      assert(modal.container.textContent.includes('Toán học'));
-      assert(!modal.container.textContent.includes('THPT'));
+      assert.equal(modal.container.querySelector('[name="subject"]').value, 'Toán');
+      assert.notEqual(modal.container.querySelector('[name="subject"]').getAttribute('disabled'), null);
+      assert.deepEqual(grade.options.map(option => option.textContent), Array.from({ length: 12 }, (_, i) => `Khối ${i + 1}`));
       await modal.changeTitle('Toán lớp 1');
       await act(async () => {
         Object.getOwnPropertyDescriptor(DOMElement.prototype, 'value').set.call(grade, '1');
@@ -171,6 +173,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
   it('F02: HTTP 500 hiển thị nút "Kiểm tra danh sách phiên" và disable nút tạo', async () => {
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
         return { status: 404, data: {}, headers: {}, config };
       }
@@ -215,6 +218,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
   it('F02: Remount modal với key mới sau khi refresh cho phép submit lại bình thường', async () => {
     let callCount = 0;
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
         return { status: 404, data: {}, headers: {}, config };
       }
@@ -271,6 +275,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
     let abortedSignal = false;
 
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
         return { status: 404, data: {}, headers: {}, config };
       }
@@ -341,6 +346,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
   it('Tạo phiên thành công bình thường -> onCreated nhận đúng session ID', async () => {
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
         return { status: 404, data: {}, headers: {}, config };
       }
@@ -377,6 +383,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
   it('Tự động tải cấu hình mặc định từ /users/me/settings và điền sẵn các trường metadata', async () => {
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
         return {
           status: 200,
@@ -402,13 +409,13 @@ describe('CreateSessionModal (F02 & F03)', () => {
       const inputs = modal.container.querySelectorAll('input');
       const selects = modal.container.querySelectorAll('select');
       const gradeSelect = selects[0];
-      const semesterSelect = selects[1];
+      const semesterSelect = modal.container.querySelector('[name="semester"]');
 
       assert.equal(gradeSelect.options.find((o) => o.value === '11')?.selected, true);
       assert.equal(semesterSelect.options.find((o) => o.value === '1')?.selected, true);
-      assert.ok(inputs.some((el) => el.value === 'Đại số'));
+      assert.equal(modal.container.querySelector('[name="subject"]').value, 'Toán');
       assert.ok(inputs.some((el) => el.value === 'Trường Nguyễn Du'));
-      assert.ok(inputs.some((el) => el.value === 'Kiểm tra giữa kỳ I'));
+      assert.equal(modal.container.querySelector('[name="exam_type"]').options.find(o => o.value === 'Giữa kỳ')?.selected, true);
       assert.ok(inputs.some((el) => el.value === '2026-2027'));
       assert.ok(inputs.some((el) => el.value === '2026-11-20'));
       assert.ok(inputs.some((el) => el.value === '60'));
@@ -421,6 +428,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
   it('Nút "Áp dụng cấu hình mặc định" nạp lại cấu hình settings và giữ nguyên tên bộ đề', async () => {
     let settingsLoadCount = 0;
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
         settingsLoadCount += 1;
         return {
@@ -486,6 +494,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
   it('Submit kèm metadata, thẻ phân loại và lưu mặc định sẽ gọi đủ POST /sessions, PATCH metadata và PATCH /users/me/settings', async () => {
     const requests = [];
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       requests.push({
         method: config.method,
         url: config.url,
@@ -570,9 +579,12 @@ describe('CreateSessionModal (F02 & F03)', () => {
       };
 
       await setInput((el) => (el.getAttribute('placeholder') || '').includes('Lê Quý Đôn'), 'Trường Trần Phú');
-      await setInput((el) => (el.getAttribute('placeholder') || '').includes('Kiểm tra'), 'Giữa kỳ I');
+      await act(async () => {
+        const select = modal.container.querySelector('[name="exam_type"]');
+        setter.call(select, 'Giữa kỳ'); select.dispatchEvent({ type: 'change', bubbles: true });
+      });
       await setInput((el) => el.getAttribute('placeholder') === '2026-2027', '2026-2027');
-      await setInput((el) => (el.getAttribute('placeholder') || '').includes('45'), '45');
+      await setInput((el) => el.getAttribute('name') === 'duration_minutes', '45');
       await setInput((el) => (el.getAttribute('placeholder') || '').includes('Enter'), 'Đại số');
 
       const addTagBtn = modal.container.querySelectorAll('button').find((el) => el.textContent === 'Thêm thẻ');
@@ -584,7 +596,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
         addTagBtn.dispatchEvent({ type: 'click', bubbles: true });
       });
 
-      const semesterSelect = modal.container.querySelectorAll('select')[1];
+      const semesterSelect = modal.container.querySelector('[name="semester"]');
       await act(async () => {
         setter.call(semesterSelect, '1');
         semesterSelect.dispatchEvent({ type: 'change', bubbles: true });
@@ -610,7 +622,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
         metadata: {
           school: 'Trường Trần Phú',
           subject: 'Toán',
-          exam_type: 'Giữa kỳ I',
+          exam_type: 'Giữa kỳ',
           grade: 12,
           semester: 1,
           academic_year: '2026-2027',
@@ -628,6 +640,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
   it('Năm học sai định dạng (2026-2028) sẽ báo lỗi ngay tại trường và chặn submit', async () => {
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
         return { status: 404, data: {}, headers: {}, config };
       }
@@ -654,6 +667,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
   it('Nếu PATCH /sessions/{id}/metadata lỗi sau khi tạo, vẫn hoàn tất onCreated và báo warning qua onWarning', async () => {
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
         return { status: 404, data: {}, headers: {}, config };
       }
@@ -709,6 +723,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
   it('Loại bài kiểm tra dùng danh sách không đánh số học kỳ, chuẩn hóa dữ liệu cũ và cho phép Cuối kỳ + Học kỳ 2', async () => {
     const requests = [];
     api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       requests.push({
         method: config.method,
         url: config.url,
@@ -756,7 +771,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
     const modal = await mountModal();
     try {
-      const datalist = modal.container.querySelector('datalist');
+      const datalist = modal.container.querySelector('[name="exam_type"]');
       assert.ok(datalist);
       const datalistOptions = Array.from(datalist.querySelectorAll('option')).map(
         (opt) => opt.getAttribute('value') ?? opt.value,
@@ -765,12 +780,12 @@ describe('CreateSessionModal (F02 & F03)', () => {
       assert.equal(datalistOptions.includes('Cuối kỳ'), true);
       assert.equal(datalistOptions.some((val) => /\b(I|II)\b/.test(val)), false);
 
-      const examTypeInput = modal.container.querySelectorAll('input').find((el) => el.getAttribute('list'));
+      const examTypeInput = modal.container.querySelector('[name="exam_type"]');
       assert.ok(examTypeInput);
-      assert.equal(examTypeInput.value, 'Cuối kỳ');
+      assert.equal(examTypeInput.options.find(o => o.value === 'Cuối kỳ')?.selected, true);
 
       await modal.changeTitle('Đề cuối kỳ HK2');
-      const semesterSelect = modal.container.querySelectorAll('select')[1];
+      const semesterSelect = modal.container.querySelector('[name="semester"]');
       await act(async () => {
         Object.getOwnPropertyDescriptor(DOMElement.prototype, 'value').set.call(semesterSelect, '2');
         semesterSelect.dispatchEvent({ type: 'change', bubbles: true });

@@ -82,7 +82,6 @@ export default function S04ConfirmDialog({
             <li>
               Thứ tự câu hỏi: {shuffleQuestions ? 'Xáo trộn giữa các mã đề' : 'Giữ nguyên thứ tự đề gốc'}.
             </li>
-            <li>Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại.</li>
           </ul>
           <div className="s04-modal-actions">
             <button

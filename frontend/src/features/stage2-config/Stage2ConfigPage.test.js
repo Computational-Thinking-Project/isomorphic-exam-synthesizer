@@ -336,7 +336,7 @@ test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hi
   await harness.unmount();
 });
 
-test('Phillip F02: Khi Blueprint đã ready, footer hiển thị nút Quay về Dashboard và điều hướng đúng', async () => {
+test('BUG-11: ready configuration omits redundant footer dashboard action', async () => {
   const mockLoadSession = async () => ({
     id: 'ready-session-1',
     title: 'Đề đã ready',
@@ -358,13 +358,8 @@ test('Phillip F02: Khi Blueprint đã ready, footer hiển thị nút Quay về 
 
   const buttons = Array.from(harness.container.querySelectorAll('button'));
   const footerBackBtn = buttons.find((b) => b.textContent.includes('Quay về Tổng quan'));
-  assert.ok(footerBackBtn, 'Phải có nút Quay về Tổng quan ở footer (Phillip F02)');
-  assert.equal(footerBackBtn.getAttribute('disabled'), null);
-
-  await act(async () => {
-    footerBackBtn.click();
-  });
-  assert.equal(harness.getLocation(), '/dashboard', 'Footer back điều hướng về Dashboard, tránh vòng lặp redirect (Phillip F02)');
+  assert.equal(footerBackBtn, undefined, 'BUG-11 removes the redundant configuration footer back button');
+  assert.equal(harness.getLocation(), '/session/ready-session-1/stage2');
 
   await harness.unmount();
 });
@@ -517,8 +512,7 @@ test('Stage2ConfigPage xử lý lỗi Axios 400 có ERR_CONFIG_CONFLICT: đọc 
   });
 
   const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
-  assert.match(document.body.querySelector('.flow-modal').textContent,
-    /Tạo lượt mới sẽ thay bản nháp và các dấu duyệt, dấu rà hiện tại\./);
+  assert.doesNotMatch(document.body.querySelector('.flow-modal').textContent, /Tạo lượt mới sẽ thay bản nháp/);
   if (confirmBtn) {
     await act(async () => {
       confirmBtn.click();
@@ -2836,32 +2830,29 @@ test('S05 reduced motion skips the wait but keeps a one-use focus handoff after 
   assert.equal(typeof h.getState().s05ReviewArrival.token, 'number');
 });
 
-test('F144-10: Lazy Early Review stays locked when SSE says done without persisted snapshot data, and opens for any persisted variant', async t => {
+test('BUG-13: only a persisted first-source variant opens lazy Review automatically', async t => {
   const clock = installS05Clock();
-  const progress = { hasData: true, completedCount: 0, totalCount: 4 };
   let saved = {};
+  const progress = { hasData: true, completedCount: 1, totalCount: 8 };
   const h = renderPage('lazy-early', {
-    loadSession: async id => ({ id, status: 'generating', lazy: true, progress, config: { n_versions: 2 } }),
+    loadSession: async id => ({ id, status: 'generating', lazy: true, progress, config: { n_versions: 4 },
+      source_question_numbers: [7, 13], question_statuses: saved }),
     fetchGenSnapshot: async () => ({ session_status: 'generating', progress,
       source_question_numbers: [7, 13], generation_focus: { lease_active: true }, question_statuses: saved }),
-    useSSEHook: () => ({ connectionState: 'connected', isDone: true, questionStatuses: { '1-7': { status: 'done' } } }),
+    useSSEHook: () => ({ connectionState: 'connected', questionStatuses: { '1-7': { status: 'done' } } }),
   });
   t.after(async () => { await h.unmount(); clock.restore(); });
-  const review = () => h.container.querySelector('.s05-review-button');
   await h.render();
-  await clock.advance(0);
-  assert.notEqual(review().getAttribute('disabled'), null, 'SSE-only done must not unlock early review before snapshot persistence');
-  await act(async () => review().click());
+  assert.equal(h.container.querySelector('.s05-review-button'), null);
+  await clock.advance(2000);
   assert.equal(h.getLocation(), '/session/lazy-early/stage2');
-
-  // Second source question (13) persisted while first (7) is not yet saved -> unlocks early review
   saved = { '1-13': { status: 'done' } };
   await clock.advance(2000);
   assert.equal(h.getLocation(), '/session/lazy-early/stage2');
-  assert.equal(review().getAttribute('disabled'), null);
-  await act(async () => review().click());
+  saved = { '3-7': { status: 'done' } };
+  await clock.advance(2000);
   assert.equal(h.getLocation(), '/session/lazy-early/stage3');
-  assert.equal(h.getState(), null);
+  assert.ok(h.getState().s05ReviewArrival);
 });
 
 for (const [status, buttonText, expected] of [
@@ -2886,34 +2877,48 @@ for (const [status, buttonText, expected] of [
   });
 }
 
+test('BUG-13 restored completed lazy generation automatically enters Review', async t => {
+  const clock = installS05Clock();
+  const h = renderPage('lazy-completed', {
+    loadSession: async id => ({ id, status: 'generated', lazy: true, config: { n_versions: 1 },
+      source_question_numbers: [7], question_statuses: { '1-7': { status: 'done' } },
+      progress: { hasData: true, completedCount: 1, totalCount: 1 } }),
+    useSSEHook: () => ({ connectionState: 'completed' }),
+  });
+  t.after(async () => { await h.unmount(); clock.restore(); });
+  await h.render();
+  await clock.advance(0);
+  assert.equal(h.getLocation(), '/session/lazy-completed/stage3');
+});
+
 for (const change of ['session visit', 'account']) {
-  test(`Lazy Early Review ignores a callback from the previous ${change}`, async t => {
+  test(`BUG-13 ignores a persisted response from the previous ${change}`, async t => {
     const clock = installS05Clock();
     useAuthStore.getState().setUser({ id: 'lazy-owner' });
-    const progress = { hasData: true, completedCount: 1, totalCount: 2 };
-    const questionStatuses = { '1-7': { status: 'done' } };
+    let finishOld, reads = 0;
+    const progress = { hasData: true, completedCount: 0, totalCount: 2 };
     const h = renderPage('lazy-stale', {
       loadSession: async id => ({ id, status: 'generating', lazy: true, progress, config: { n_versions: 1 },
-        source_question_numbers: [7, 13], question_statuses: questionStatuses }),
-      fetchGenSnapshot: async () => ({ session_status: 'generating', progress,
-        source_question_numbers: [7, 13], generation_focus: { lease_active: true }, question_statuses: questionStatuses }),
+        source_question_numbers: [7, 13], question_statuses: {} }),
+      fetchGenSnapshot: async () => {
+        if (++reads === 1) return new Promise(resolve => { finishOld = resolve; });
+        return { session_status: 'generating', progress, source_question_numbers: [7, 13],
+          generation_focus: { lease_active: true }, question_statuses: {} };
+      },
       useSSEHook: () => ({ connectionState: 'connected' }),
     });
     t.after(async () => { await h.unmount(); clock.restore(); useAuthStore.getState().setChecking(); });
-    const review = () => h.container.querySelector('.s05-review-button');
     await h.render();
-    assert.equal(review().getAttribute('disabled'), null);
-    const previousButton = review();
-    const previousClick = previousButton[Object.keys(previousButton).find(key => key.startsWith('__reactProps$'))].onClick;
+    const reading = clock.advance(0);
+    await act(async () => {});
     if (change === 'account') await act(async () => useAuthStore.getState().setUser({ id: 'another-lazy-owner' }));
-    else {
-      await h.navigate('other-session');
-      await h.navigate('lazy-stale');
-    }
-    await act(async () => previousClick());
+    else { await h.navigate('other-session'); await h.navigate('lazy-stale'); }
+    if (finishOld) await act(async () => finishOld({ session_status: 'generating', progress,
+      source_question_numbers: [7, 13], generation_focus: { lease_active: true },
+      question_statuses: { '1-7': { status: 'done' } } }));
+    await reading;
+    await clock.advance(2000);
     assert.equal(h.getLocation(), '/session/lazy-stale/stage2');
-    await act(async () => review().click());
-    assert.equal(h.getLocation(), '/session/lazy-stale/stage3');
   });
 }
 
@@ -2964,3 +2969,20 @@ for (const terminal of ['reviewed', 'approved', 'exported']) {
     });
   }
 }
+
+
+test('F166-02 Xem đề gốc carries explicit source-review navigation state', async () => {
+  const app = renderPage('source-review', {
+    loadSession: async id => ({ id, title: 'Review original', status: 'analyzed', config: null,
+      source_questions: [{ id: 'q1' }], blueprint_summary: { is_ready: true, supported_modes: [] } }),
+    useSSEHook: () => ({ progress: null, questionStatuses: {}, warnings: [], connectionState: 'idle', isDone: false }),
+  });
+  try {
+    await app.render();
+    const sourceButton = app.container.querySelectorAll('button').find(node => node.textContent === 'Xem đề gốc');
+    assert.ok(sourceButton);
+    await act(async () => sourceButton.click());
+    assert.equal(app.getLocation(), '/session/source-review/stage1');
+    assert.equal(app.getState()?.viewSourceOnly, true);
+  } finally { await app.unmount(); }
+});

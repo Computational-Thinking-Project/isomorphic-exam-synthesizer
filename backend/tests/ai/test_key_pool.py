@@ -19,10 +19,12 @@ def test_settings_collect_distinct_nonempty_keys():
         GEMINI_API_KEY_1=" first-test ",
         GEMINI_API_KEY_2="first-test",
         GEMINI_API_KEY_3=" ",
+        GEMINI_API_KEY_4="fourth-test",
     )
-    assert config.get_gemini_api_keys() == ["legacy-test", "first-test"]
+    assert config.get_gemini_api_keys() == ["legacy-test", "first-test", "fourth-test"]
     assert "legacy-test" not in repr(config)
     assert "first-test" not in repr(config)
+    assert "fourth-test" not in repr(config)
 
 
 @pytest.fixture

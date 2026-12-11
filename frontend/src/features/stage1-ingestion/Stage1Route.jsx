@@ -3,10 +3,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  BookOpen,
   Check,
   ChevronLeft,
-  GraduationCap,
   Loader2,
   Pencil,
   Plus,
@@ -29,8 +27,6 @@ const buttonClass =
   'source-cta-cobalt inline-flex items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2.5 text-sm font-semibold text-white ' +
   'focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
-
-const GRADES = Array.from({ length: 12 }, (_, index) => index + 1);
 
 function sameSessionId(actual, expected) {
   return typeof actual === 'string' && actual.length > 0
@@ -56,6 +52,7 @@ function SessionEntry({ sessionId, accountKey }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { key: routeKey } = location;
+  const viewSourceOnly = location.state?.viewSourceOnly === true;
   const { prepareConfigArrival, setConfigPreloadReady } = useOutletContext() || {};
   const isNew = sessionId === 'new';
   const headingRef = useRef(null);
@@ -152,8 +149,8 @@ function SessionEntry({ sessionId, accountKey }) {
   }, [controller, isNew, sessionId]);
 
   useEffect(() => {
-    openConfirmed(state.detail);
-  }, [openConfirmed, state.detail]);
+    if (!viewSourceOnly) openConfirmed(state.detail);
+  }, [openConfirmed, state.detail, viewSourceOnly]);
 
   useEffect(() => {
     if (isNew || !state.detail) return;
@@ -313,43 +310,7 @@ function SessionEntry({ sessionId, accountKey }) {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-[#6f685b]">
-        {!detail && !state.error && (
-          <>
-            <SkeletonBlock width={76} height={18} radius={6} />
-            <SkeletonBlock width={84} height={18} radius={6} />
-          </>
-        )}
-        {detail && (
-          <>
-            <span className="inline-flex items-center gap-1 text-[#48443b]">
-              <BookOpen className="h-3.5 w-3.5 text-[#aa6627]" aria-hidden="true" />
-              <span>{detail.subject || 'Toán'}</span>
-            </span>
-            {canEditMeta ? (
-              <label className="inline-flex items-center gap-1 text-[#48443b]">
-                <GraduationCap className="h-3.5 w-3.5 text-[#aa6627]" aria-hidden="true" />
-                <select
-                  aria-label="Khối lớp"
-                  value={detail.grade}
-                  disabled={savingMeta}
-                  onChange={(event) => void saveMetaUpdate({ grade: Number(event.target.value) })}
-                  className="rounded-lg border border-[#1d1813]/15 bg-[#fbf7ee] px-2 py-0.5 text-[12px] font-semibold text-[#1d1813] cursor-default"
-                >
-                  {GRADES.map((g) => (
-                    <option key={g} value={g}>{`Khối ${g}`}</option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[#48443b]">
-                <GraduationCap className="h-3.5 w-3.5 text-[#aa6627]" aria-hidden="true" />
-                <span>{`Khối ${detail.grade}`}</span>
-              </span>
-            )}
-          </>
-        )}
-      </div>
+
     </div>
   );
 
@@ -424,6 +385,7 @@ function SessionEntry({ sessionId, accountKey }) {
           {detail && (detail.status === 'draft' || detail.status === 'blueprinted') ? (
             <Stage1SourcePanel
               detail={detail}
+              viewSourceOnly={viewSourceOnly}
               isCurrent={isCurrent}
               onConfirmed={openConfirmed}
               onConfigPreloadChange={onConfigPreloadChange}

@@ -32,7 +32,7 @@ export default function GenerationProgressView({
   useEffect(() => { headingRef.current?.focus?.({ preventScroll: true }); }, []);
   useEffect(() => { handedOff.current = false; setLeaving(false); setDetailsOpen(false); }, [runKey]);
   useEffect(() => {
-    if (handedOff.current || !canLeaveS05({ status: partial ? 'partial_generated' : status, holdDone, visible, detailsOpen, automatic })) {
+    if (handedOff.current || !canLeaveS05({ status: partial ? 'partial_generated' : status, holdDone, visible, detailsOpen, automatic, earlyReviewReady })) {
       setLeaving(false); return undefined;
     }
     setLeaving(true);
@@ -40,9 +40,9 @@ export default function GenerationProgressView({
       if (document.hidden || handedOff.current) return;
       handedOff.current = true;
       onComplete?.({ automatic: true, reduced, runKey });
-    }, reduced ? 0 : S05_TIMING.exit);
+    }, reduced || earlyReviewReady ? 0 : S05_TIMING.exit);
     return () => clearTimeout(timer);
-  }, [status, partial, holdDone, visible, detailsOpen, automatic, reduced, onComplete, runKey]);
+  }, [status, partial, holdDone, visible, detailsOpen, automatic, earlyReviewReady, reduced, onComplete, runKey]);
   const recovering = failed || partial;
   return <section className="s05-screen" data-s05-screen="glass-mirroring" data-s05-leaving={leaving ? 'true' : 'false'}
     data-s05-ready={complete ? 'true' : 'false'} data-s05-run={runKey} aria-labelledby="s05-heading">
@@ -81,7 +81,7 @@ export default function GenerationProgressView({
         {(recovering || summary.failed.length > 0) && onRetryGeneration && <button type="button" disabled={isRetrying || offline || leaving} onClick={onRetryGeneration}>
           {isRetrying ? 'Đang kích hoạt lại…' : partial ? 'Sinh bù các câu còn thiếu' : failed ? 'Thử lại tiến trình sinh đề' : 'Thử lại phần lỗi'}</button>}
         {partial && <button type="button" onClick={() => onComplete?.()} disabled={leaving}>Xem phần đã tạo</button>}
-        {((complete && !automatic) || (earlyReviewReady !== null && !recovering)) && (
+        {(complete && !automatic && earlyReviewReady === null) && (
           <button
             type="button"
             className="s05-review-button"
