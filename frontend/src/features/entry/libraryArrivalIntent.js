@@ -13,10 +13,17 @@ export function beginLibraryLogin(event, { storage, now = Date.now } = {}) {
   catch { return null; }
 }
 
-export function peekLibraryLogin({ storage, now = Date.now, navigation = globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type } = {}) {
+function currentNavigationType() {
+  return globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type;
+}
+
+// Keep the optional chain out of the parameter default: esbuild lowers it there into
+// nested arrows that reference an out-of-scope variable, crashing production /login.
+export function peekLibraryLogin({ storage, now = Date.now, navigation } = {}) {
+  const navigationType = navigation === undefined ? currentNavigationType() : navigation;
   try {
     const ticket = JSON.parse(storageFor(storage)?.getItem(KEY) ?? 'null');
-    if (navigation !== 'navigate' || ticket?.version !== 1 || !['pointer', 'keyboard'].includes(ticket.input)
+    if (navigationType !== 'navigate' || ticket?.version !== 1 || !['pointer', 'keyboard'].includes(ticket.input)
       || !Number.isFinite(ticket.issuedAt) || now() < ticket.issuedAt || now() - ticket.issuedAt > LIBRARY_TICKET_TTL) {
       return null;
     }
