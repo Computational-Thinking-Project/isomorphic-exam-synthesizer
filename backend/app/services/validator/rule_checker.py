@@ -788,10 +788,12 @@ def _eval_constant_sympy_sign(expr_str: str) -> Tuple[str, Optional[int], bool]:
             log,
             nan,
             oo,
-            re as sym_re,
             simplify,
             sympify,
             zoo,
+        )
+        from sympy import (  # type: ignore[import-untyped]
+            re as sym_re,
         )
 
         sym_expr = sympify(py_str)
