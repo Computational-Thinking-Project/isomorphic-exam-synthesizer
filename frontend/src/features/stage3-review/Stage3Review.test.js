@@ -3713,7 +3713,7 @@ test('F144-08: khi kiểm duyệt sớm song song với generating, bước 02 h
   } finally { await harness.unmount(); }
 });
 
-test('F144-10: khi mở kiểm duyệt sớm mà câu 1 chưa xong, ưu tiên mở câu 2 đã lưu, cho duyệt biến thể hợp lệ và khóa ô thiếu', async () => {
+test('F144-10 / F166-G2-01: restore giữ focus câu 1 chưa xong, vẫn cho chọn và duyệt câu 2 đã lưu', async () => {
   const acceptCalls = [];
   const snapshot = {
     id: 'early-q2',
@@ -3749,7 +3749,10 @@ test('F144-10: khi mở kiểm duyệt sớm mà câu 1 chưa xong, ưu tiên m�
   });
   try {
     await harness.render();
-    // Ưu tiên mở câu 2 đã sẵn sàng thay vì câu 1 đang sinh
+    // Canonical restore remains on the missing source; ready siblings stay navigable.
+    assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.notEqual(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
+    await act(async () => harness.container.querySelector('[data-review-nav-q="2"]').click());
     assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
     assert.match(harness.container.textContent, /Biến thể câu 2 sẵn sàng/);
     assert.notEqual(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
@@ -4668,4 +4671,59 @@ test('BUG-19: focus conflict exposes explicit resync and retries the selected so
     assert.doesNotMatch(harness.container.textContent, /Chưa đồng bộ được vị trí sinh câu đang xem/);
     assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
   } finally { await harness.unmount(); }
+});
+
+
+// Non-contiguous question numbers deliberately differ from source positions.
+function restoreFocusSession(versions, focusCandidateVersion = null) {
+  const data = comparisonSession('g2-restore-focus');
+  data.status = 'generating';
+  data.config = { n_versions: versions };
+  data.source_questions = Array.from({ length: 10 }, (_, i) => ({ id: `source-${i}`, question_no: 10 + i * 2, raw_content: `Nguồn ${i}` }));
+  data.progress = { ready: false, expected_slots: versions * 10, current_slots: versions, approved_slots: 0 };
+  data.generation_focus = { snapshot_id: 'restore-focus', source_position: 5, revision: 8, window_end: 8, lease_active: true };
+  const template = data.exam_versions[0].questions[0];
+  data.exam_versions = Array.from({ length: versions }, (_, i) => ({
+    version_index: i + 1, version_code: String(101 + i),
+    questions: [{ ...template, id: `first-${i}`, question_no: 10 },
+      ...(focusCandidateVersion === i + 1 ? [{ ...template, id: `focus-${i}`, question_no: 18 }] : [])],
+    slots: data.source_questions.map(source => ({ question_no: source.question_no, generation_state: source.question_no === 10 ? 'done' : 'waiting' })),
+  }));
+  return data;
+}
+
+test('F166-G2-01: restore keeps canonical source with missing candidates, maps numbers, and wakes only expired leases', async t => {
+  for (const versions of [1, 4]) for (const candidateVersion of [null, versions]) {
+    await t.test(`${versions} versions / focus candidate ${candidateVersion}`, async t => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const data = restoreFocusSession(versions, candidateVersion);
+      const storage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+      Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+        getItem: () => JSON.stringify({ question: 10, version: 1 }), setItem() {},
+      } });
+      const calls = [];
+      const h = renderStage3Page(data.id, {
+        loadSession: async () => structuredClone(data),
+        updateGenerationFocusFn: async (_sid, focus, position) => { calls.push(position); return { ...focus, source_position: position }; },
+      });
+      try {
+        await h.render();
+        assert.equal(h.container.querySelector('[aria-current="true"]').getAttribute('data-review-nav-q'), '18');
+        assert.equal(h.container.querySelector(`[data-review-version="${candidateVersion ?? 1}"]`).getAttribute('aria-selected'), 'true');
+        await act(async () => t.mock.timers.tick(0));
+        assert.deepEqual(calls, [], 'Restoring current focus and active lease does not send focus updates');
+        data.generation_focus.lease_active = false;
+        await act(async () => t.mock.timers.tick(2000));
+        assert.deepEqual(calls, [5], 'Expired waiting window wakes canonical source position');
+        await act(async () => h.container.querySelector('[data-review-nav-q="10"]').click());
+        assert.equal(h.container.querySelector('[aria-current="true"]').getAttribute('data-review-nav-q'), '10');
+        await act(async () => t.mock.timers.tick(2000));
+        assert.equal(h.container.querySelector('[aria-current="true"]').getAttribute('data-review-nav-q'), '10', 'Polling must not repeat restore');
+      } finally {
+        await h.unmount(); t.mock.timers.reset();
+        if (storage) Object.defineProperty(globalThis, 'sessionStorage', storage);
+        else delete globalThis.sessionStorage;
+      }
+    });
+  }
 });

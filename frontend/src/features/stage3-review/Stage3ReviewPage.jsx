@@ -155,7 +155,7 @@ function findReadySlot(session, sourceNumbers, preferredVersion, preferredQuesti
     }
     return null;
   };
-  return checkQuestion(preferredQuestion) || sourceNumbers.map(checkQuestion).find(Boolean) || null;
+  return checkQuestion(preferredQuestion);
 }
 
 function findNextUnreviewed(session, version, number, approvedIds = new Set()) {
