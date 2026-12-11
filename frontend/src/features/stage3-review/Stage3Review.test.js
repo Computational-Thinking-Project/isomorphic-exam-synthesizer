@@ -5092,6 +5092,10 @@ test('F02-retry: retry=true timeout không tự gửi lại PUT lặp', async t 
   const data = comparisonSession('f02-retry-true');
   data.status = 'generating';
   data.generation_focus = { snapshot_id: 'snap-1', source_position: 1, revision: 1, window_end: 4, lease_active: true };
+  if (data.exam_versions[0].variants) {
+    data.exam_versions[0].variants = data.exam_versions[0].variants.filter(q => q.question_no !== 1);
+  }
+  data.exam_versions[0].questions = (data.exam_versions[0].questions || []).filter(q => q.question_no !== 1);
   data.exam_versions[0].slots = [
     { question_no: 1, generation_state: 'failed' },
     { question_no: 2, generation_state: 'generated' },
@@ -5111,11 +5115,76 @@ test('F02-retry: retry=true timeout không tự gửi lại PUT lặp', async t 
   });
   try {
     await h.render();
-    const retryBtn = h.container.querySelector('button[title*="Thử lại"]');
-    if (retryBtn) {
-      await act(async () => retryBtn.click());
-      await act(async () => t.mock.timers.tick(3000));
-      assert.equal(putCalls, 1);
-    }
+    const retryBtn = h.container.querySelector('[data-testid="stage3-retry-generation"]');
+    assert.ok(retryBtn, 'Nút retry phải xuất hiện trong fixture');
+    await act(async () => retryBtn.click());
+    await act(async () => t.mock.timers.tick(3000));
+    assert.equal(putCalls, 1);
+  } finally { await h.unmount(); t.mock.timers.reset(); }
+});
+
+test('F02-retry-409: retry=true nhận HTTP 409 ERR_GENERATION_FOCUS_CONFLICT chỉ gửi một PUT', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const data = comparisonSession('f02-retry-409');
+  data.status = 'generating';
+  data.generation_focus = { snapshot_id: 'snap-1', source_position: 1, revision: 1, window_end: 4, lease_active: true };
+  if (data.exam_versions[0].variants) {
+    data.exam_versions[0].variants = data.exam_versions[0].variants.filter(q => q.question_no !== 1);
+  }
+  data.exam_versions[0].questions = (data.exam_versions[0].questions || []).filter(q => q.question_no !== 1);
+  data.exam_versions[0].slots = [
+    { question_no: 1, generation_state: 'failed' },
+    { question_no: 2, generation_state: 'generated' },
+  ];
+  let putCalls = 0;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    updateGenerationFocusFn: async (_sid, _focus, _pos, retry) => {
+      if (retry) {
+        putCalls++;
+        const err = new Error('Focus conflict');
+        err.response = {
+          status: 409,
+          data: {
+            detail: {
+              code: 'ERR_GENERATION_FOCUS_CONFLICT',
+              focus: { snapshot_id: 'snap-1', source_position: 2, revision: 2, window_end: 5, lease_active: true },
+            },
+          },
+        };
+        throw err;
+      }
+      return data.generation_focus;
+    },
+  });
+  try {
+    await h.render();
+    const retryBtn = h.container.querySelector('[data-testid="stage3-retry-generation"]');
+    assert.ok(retryBtn, 'Nút retry phải xuất hiện trong fixture');
+    await act(async () => retryBtn.click());
+    await act(async () => t.mock.timers.tick(3000));
+    assert.equal(putCalls, 1);
+  } finally { await h.unmount(); t.mock.timers.reset(); }
+});
+
+test('R-SUPERSEDED: GET reconciliation bị superseded không báo lỗi ngay và settle ở GET kế tiếp', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const data = comparisonSession('r-superseded');
+  let reads = 0;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => {
+      reads++;
+      const snap = structuredClone(data);
+      if (reads >= 3) snap.exam_versions[0].questions[0].status = 'approved';
+      return snap;
+    },
+    acceptQuestionFn: async () => ({ question_id: 'candidate-1-1', status: 'approved', is_current: true }),
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    await act(async () => t.mock.timers.tick(500));
+    assert.match(h.container.textContent, /Đã duyệt 1\/4 câu/);
+    assert.doesNotMatch(h.container.textContent, /Chưa đối soát được trạng thái review/);
   } finally { await h.unmount(); t.mock.timers.reset(); }
 });

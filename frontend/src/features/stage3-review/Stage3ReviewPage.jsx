@@ -235,6 +235,7 @@ function generateClientUUID() {
  * Route: /session/:sessionId/stage3
  */
 const RECONCILE_RETRY_DELAYS_MS = [500, 1500];
+const MAX_SUPERSEDED_RETRIES = 3;
 const FOCUS_MAX_RETRIES = 2;
 
 const getHttpStatus = (err) => err?.response?.status ?? err?.status ?? null;
@@ -344,6 +345,8 @@ export default function Stage3ReviewPage({
   const [focusSyncRequired, setFocusSyncRequired] = useState(false);
   const restoredViewRef = useRef(null);
   const reconcileTimerRef = useRef(null);
+  const reconcileSupersededRef = useRef(0);
+  const reconcileInFlightRef = useRef(false);
   const wakeAfterRef = useRef(0);
 
   const clearReconcileTimer = useCallback(() => {
@@ -376,19 +379,24 @@ export default function Stage3ReviewPage({
 
       // Candidate was replaced in snapshot: retire old accept overlay without affecting new candidate.
       if (record.action === 'accept' && candidateId && candidateId !== id) {
+        if (record.status === 'unknown') {
+          continue;
+        }
         unresolvedRef.current.delete(id);
         actionKeysRef.current.delete(record.binding);
         message = {
-          type: 'error',
+          type: record.status === 'confirmed' ? 'info' : 'error',
           candidateId: id,
           nonce: ++toastNonceRef.current,
-          text: `Chưa lưu được thao tác duyệt câu ${record.qNo} (${versionLabel(data, record.versionIndex)}). Đã hoàn tác biến thể này.`,
+          text: record.status === 'confirmed'
+            ? `Biến thể câu ${record.qNo} (${versionLabel(data, record.versionIndex)}) đã được thay thế sau khi duyệt.`
+            : `Chưa lưu được thao tác duyệt câu ${record.qNo} (${versionLabel(data, record.versionIndex)}). Đã hoàn tác biến thể này.`,
         };
         continue;
       }
 
-      // Only settle as failed when POST itself returned a deterministic failure (or reject failure).
-      if (record.status === 'failed' || (record.action === 'reject' && record.failure)) {
+      // Only settle as failed when POST itself returned a deterministic failure.
+      if (record.status === 'failed') {
         unresolvedRef.current.delete(id);
         const failure = record.failure;
         const code = extractErrorCode(failure);
@@ -551,11 +559,14 @@ export default function Stage3ReviewPage({
 
   const runBoundedReconciliation = useCallback(async ({ manual = false } = {}) => {
     clearReconcileTimer();
+    reconcileSupersededRef.current = 0;
+    reconcileInFlightRef.current = false;
     const targetSessionId = sessionId;
     const targetAccountKey = currentAccountRef.current;
     const targetVisit = currentReviewVisit();
 
     if (manual) {
+      reconcileSupersededRef.current = 0;
       for (const record of unresolvedRef.current.values()) {
         record.retryCount = 0;
         record.needsSync = false;
@@ -563,7 +574,13 @@ export default function Stage3ReviewPage({
       setReviewSyncRequired(false);
     }
 
-    const result = await loadData({ background: true, recover: false, reconcile: true });
+    reconcileInFlightRef.current = true;
+    let result;
+    try {
+      result = await loadData({ background: true, recover: false, reconcile: true });
+    } finally {
+      reconcileInFlightRef.current = false;
+    }
     if (
       !isMountedRef.current ||
       activeSessionIdRef.current !== targetSessionId ||
@@ -573,22 +590,29 @@ export default function Stage3ReviewPage({
       return;
     }
 
+    if (result?.status === 'cancelled') return;
+
+    if (result?.status === 'applied') {
+      reconcileSupersededRef.current = 0;
+    }
+
     if (unresolvedRef.current.size === 0) {
       return;
     }
 
     if (result?.status === 'superseded') {
-      setReviewSyncRequired(true);
-      setActionMessage({
-        type: 'error',
-        reconciliation: true,
-        nonce: ++toastNonceRef.current,
-        text: 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.',
-      });
-      reconcileTimerRef.current = setTimeout(() => {
-        reconcileTimerRef.current = null;
-        void runBoundedReconciliation();
-      }, 200);
+      reconcileSupersededRef.current += 1;
+      if (reconcileSupersededRef.current <= MAX_SUPERSEDED_RETRIES) {
+        reconcileTimerRef.current = setTimeout(() => {
+          reconcileTimerRef.current = null;
+          void runBoundedReconciliation();
+        }, 500);
+      } else {
+        for (const record of unresolvedRef.current.values()) {
+          if (record.watermark !== null) record.needsSync = true;
+        }
+        setReviewSyncRequired(true);
+      }
       return;
     }
 
@@ -617,15 +641,6 @@ export default function Stage3ReviewPage({
     }
 
     if (nextDelay !== null) {
-      if (result?.status === 'failed') {
-        setReviewSyncRequired(true);
-        setActionMessage({
-          type: 'error',
-          reconciliation: true,
-          nonce: ++toastNonceRef.current,
-          text: 'Thao tác chưa đối soát được. Vui lòng đọc lại trạng thái.',
-        });
-      }
       const delay = Math.max(nextDelay, retryAfter);
       reconcileTimerRef.current = setTimeout(() => {
         reconcileTimerRef.current = null;
@@ -651,6 +666,8 @@ export default function Stage3ReviewPage({
       navigationTimerRef.current = null;
     }
     clearReconcileTimer();
+    reconcileSupersededRef.current = 0;
+    reconcileInFlightRef.current = false;
 
     // Reset sạch sẽ dữ liệu của phiên trước để tránh rò rỉ hoặc hiển thị nhầm khi đang tải phiên mới
     setSession(null);
@@ -778,8 +795,14 @@ export default function Stage3ReviewPage({
     } else {
       const httpStatus = getHttpStatus(failure);
       const code = extractErrorCode(failure);
-      const uncertain = isNetworkOrTimeoutError(failure)
-        || (httpStatus === 503 && code === 'ERR_RESULT_UNAVAILABLE');
+      const knownPreReservationFailure =
+        action === 'reject' &&
+        httpStatus === 503 &&
+        code === 'ERR_AI_SERVICE_UNAVAILABLE';
+      const uncertain =
+        isNetworkOrTimeoutError(failure) ||
+        httpStatus == null ||
+        (httpStatus >= 500 && !knownPreReservationFailure);
       record.status = uncertain ? 'unknown' : 'failed';
     }
 
@@ -918,8 +941,12 @@ export default function Stage3ReviewPage({
       focusCommandsRef.current = commands;
     }
     if (focus.revision > commands.focus.revision) commands.focus = focus;
+    if (retry && commands.pending && commands.pendingRetryPosition === position) {
+      return commands.tail;
+    }
     const sequence = ++commands.sequence;
     commands.pending = true;
+    if (retry) commands.pendingRetryPosition = position;
 
     const isLatestValid = () => (
       focusCommandsRef.current === commands &&
@@ -961,7 +988,18 @@ export default function Stage3ReviewPage({
             }
 
             if (httpStatus === 409 && code === 'ERR_GENERATION_FOCUS_CONFLICT') {
-              if (latest?.source_position === position && !retry) {
+              if (retry) {
+                await loadData({ background: true, recover: false, quiet: true });
+                if (isLatestValid()) {
+                  setFocusSyncRequired(true);
+                  setActionMessage({
+                    type: 'info',
+                    text: 'Vị trí sinh câu đã thay đổi. Cần kiểm tra trạng thái trước khi thử lại.',
+                  });
+                }
+                return;
+              }
+              if (latest?.source_position === position) {
                 if (isLatestValid()) setFocusSyncRequired(false);
                 return;
               }
@@ -985,8 +1023,13 @@ export default function Stage3ReviewPage({
             }
 
             if (retry) {
-              await loadData({ background: true, recover: false, quiet: true, reconcile: true });
-              if (isLatestValid()) setFocusSyncRequired(true);
+              await loadData({ background: true, recover: false, quiet: true });
+              if (isLatestValid()) {
+                setActionMessage({
+                  type: 'info',
+                  text: 'Chưa xác minh được thao tác thử lại câu này. Vui lòng kiểm tra trạng thái sinh câu.',
+                });
+              }
               return;
             }
 
@@ -1012,7 +1055,10 @@ export default function Stage3ReviewPage({
           }
         }
       } finally {
-        if (sequence === commands.sequence) commands.pending = false;
+        if (sequence === commands.sequence) {
+          commands.pending = false;
+          commands.pendingRetryPosition = null;
+        }
       }
     });
     return commands.tail;
@@ -1025,6 +1071,10 @@ export default function Stage3ReviewPage({
     let active = true;
     let timer;
     const refresh = async () => {
+      if (reconcileInFlightRef.current) {
+        if (active) timer = setTimeout(refresh, 2000);
+        return;
+      }
       {
         const data = await loadData({ background: true, recover: false, quiet: true });
         const focus = data?.generation_focus;
@@ -1485,6 +1535,7 @@ export default function Stage3ReviewPage({
                   {generationFocus ? generationState(activeVersionTab, qNo) === 'failed' && (
                     <button
                       type="button"
+                      data-testid="stage3-retry-generation"
                       className="quiet-button"
                       onClick={() => changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1, true)}
                     >
