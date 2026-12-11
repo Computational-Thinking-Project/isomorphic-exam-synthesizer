@@ -749,3 +749,39 @@
   .entry-exit-story, .entry-cta-bridge { display: none; }
   .exam-entry .entry-cta, .exam-entry .entry-cta svg { transition: none; transform: none; }
 }
+
+/* Narrow screens: the hero paper is a desktop-only illustration positioned by JS.
+   Below 900px it is hidden and the copy flows as a single column. */
+@media (max-width: 899px) {
+  .entry-route-frame { min-height: 0; }
+  .exam-entry { min-height: 0; }
+  .exam-entry.entry-mode-hero .entry-paper,
+  .exam-entry.entry-mode-login .entry-paper { display: none !important; }
+  .exam-entry.entry-mode-hero .entry-ambient { height: 100%; }
+  .exam-entry.entry-mode-hero .entry-stage {
+    height: auto;
+    min-height: 0;
+    align-items: flex-start;
+    padding: 48px 20px 96px;
+  }
+  .entry-mode-hero .entry-copy {
+    min-height: 0;
+    max-width: 640px;
+    margin-inline: auto;
+    gap: 28px;
+  }
+  .entry-mode-hero .entry-story .entry-headline { font-size: clamp(32px, 7.4vw, 48px); }
+  .entry-mode-hero .entry-story p { max-width: 100%; font-size: 16px; }
+  .entry-workflow-steps { flex-wrap: wrap; row-gap: 8px; }
+  .entry-workflow-step { font-size: 12px; padding: 5px 10px; }
+  .entry-workflow-index { width: 16px; height: 16px; font-size: 10px; }
+}
+
+@media (max-width: 639px) {
+  .entry-header-inner { padding: 10px 12px; gap: 6px 8px; }
+  .entry-header-link, .entry-header-back { padding: 0 8px; }
+  .entry-header-action { padding-inline: 12px; }
+  .entry-story .entry-headline { font-size: clamp(30px, 8.6vw, 40px); }
+  .entry-cta { width: 100%; justify-content: center; }
+  .entry-actions { width: 100%; }
+}
