@@ -35,6 +35,7 @@ def sqe(client, current_user):
     worker = MagicMock()
     client.app.dependency_overrides[get_current_user] = lambda: current_user
     client.app.dependency_overrides[get_service_db] = lambda: worker
+    client.app.dependency_overrides[get_user_db] = lambda: MagicMock()
     try:
         yield client, worker, current_user
     finally:

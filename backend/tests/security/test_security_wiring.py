@@ -62,6 +62,11 @@ def test_real_app_preflight_uses_strict_cors_policy(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.headers["access-control-allow-credentials"] == "true"
     headers["Access-Control-Request-Method"] = "PUT"
+    response = client.options("/health", headers=headers)
+    assert response.status_code == 200
+    assert "PUT" in response.headers["access-control-allow-methods"]
+
+    headers["Access-Control-Request-Method"] = "TRACE"
     assert client.options("/health", headers=headers).status_code == 400
     headers["Access-Control-Request-Method"] = "POST"
     headers["Access-Control-Request-Headers"] = "X-Unapproved-Header"
