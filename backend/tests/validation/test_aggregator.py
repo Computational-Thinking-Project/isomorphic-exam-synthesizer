@@ -13,10 +13,22 @@ from app.services.validator.sympy_evaluator import EvaluationResult, EvaluationS
 
 
 class TestValidateQuestionSuccessSymPy:
+    def test_complete_solution_set_rejects_missing_root(self):
+        """A root is insufficient when the stem asks for the solution set."""
+        for answer, expected in [(r"$\{2\}$", False), (r"$\{2,3\}$", True)]:
+            report = validate_question(
+                question_text="Tìm tập nghiệm của phương trình $x^2-5x+6=0$",
+                options=[answer, r"$\{1,6\}$", r"$\{-2,-3\}$", r"$\{-1,-6\}$"],
+                correct_answer="A",
+            )
+            assert report.passed is expected
+            check = next(c for c in report.checks if c.check_name == "sympy_evaluator")
+            assert check.status == ("verified" if expected else "failed")
+
     def test_algebraic_equation_verified_by_sympy(self):
         # x^2 - 5x + 6 = 0 has roots x = 2 and x = 3
         report: ValidationReport = validate_question(
-            question_text="Tìm nghiệm của phương trình $x^2 - 5x + 6 = 0$",
+            question_text="Tìm một nghiệm của phương trình $x^2 - 5x + 6 = 0$",
             options=["2", "4", "5", "7"],
             correct_answer="2",
         )
@@ -38,7 +50,7 @@ class TestValidateQuestionSuccessSymPy:
     def test_correct_answer_by_label_letter(self):
         # Option A is root x = 3
         report: ValidationReport = validate_question(
-            question_text="Phương trình $x^2 - 4x + 3 = 0$ có nghiệm là",
+            question_text="Phương trình $x^2 - 4x + 3 = 0$ có một nghiệm là",
             options=["3", "5", "7", "9"],
             correct_answer="A",
         )
@@ -380,7 +392,7 @@ class TestAggregatorReviewRegressionFixes:
     def test_multiple_options_satisfying_equation_fails(self):
         # x^2 - 1 = 0 has roots x = 1 and x = -1; both A and B are roots
         report = validate_question(
-            question_text="Phương trình $x^2 - 1 = 0$ có nghiệm là",
+            question_text="Phương trình $x^2 - 1 = 0$ có một nghiệm là",
             options=["1", "-1", "2", "3"],
             correct_answer="A",
         )
@@ -391,7 +403,7 @@ class TestAggregatorReviewRegressionFixes:
     def test_unique_option_satisfying_equation_passes(self):
         # x^2 - 1 = 0 with only x = 1 in options
         report = validate_question(
-            question_text="Phương trình $x^2 - 1 = 0$ có nghiệm là",
+            question_text="Phương trình $x^2 - 1 = 0$ có một nghiệm là",
             options=["1", "2", "3", "4"],
             correct_answer="A",
         )
