@@ -5633,3 +5633,32 @@ test('S06 question index: supports Arrow/Home/End keys, auto-next across group b
     await harness.unmount();
   }
 });
+
+test('S06 top bar groups header stepper and question navigation inside stage3-top-bar-inner while notices stay separate', async () => {
+  const data = largeNavigationSession('nav-top-bar', 6);
+  data.status = 'partial_generated';
+  const harness = renderStage3Page(data.id, { loadSession: async () => structuredClone(data) });
+  try {
+    await harness.render();
+    const shell = harness.container.querySelector('.stage3-shell');
+    const topBar = shell.querySelector('.stage3-top-bar');
+    assert.ok(topBar);
+    const inner = topBar.querySelector('.stage3-top-bar-inner');
+    assert.ok(inner);
+    const header = inner.querySelector('.stage3-session-header');
+    const controls = inner.querySelector('.stage3-controls');
+    assert.ok(header);
+    assert.ok(controls);
+    assert.equal(header.getAttribute('data-review-chrome'), 'header');
+    assert.equal(controls.getAttribute('data-review-chrome'), 'index');
+    const innerChildren = inner.childNodes;
+    assert.deepEqual(innerChildren, [header, controls]);
+    const partialNotice = shell.querySelector('[role="alert"]');
+    assert.ok(partialNotice);
+    assert.equal(topBar.contains(partialNotice), false);
+    const footer = shell.querySelector('.stage3-footer');
+    assert.equal(footer?.getAttribute('data-review-chrome'), 'bottom');
+  } finally {
+    await harness.unmount();
+  }
+});

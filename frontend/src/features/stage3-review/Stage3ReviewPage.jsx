@@ -1485,11 +1485,29 @@ export default function Stage3ReviewPage({
       data-review-shells={arrival.shellsVisible ? 'true' : 'false'}
       onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
       <main className="stage3-shell">
-      <Stage3ReviewHeader
-        title={session?.title}
-        badge={headerBadge}
-        generatingInBackground={session?.status === 'generating'}
-      />
+      <div className="stage3-top-bar">
+        <div className="stage3-top-bar-inner">
+          <Stage3ReviewHeader
+            title={session?.title}
+            badge={headerBadge}
+            generatingInBackground={session?.status === 'generating'}
+          />
+          {totalSourceQuestions > 0 && <Stage3QuestionIndexBar activeQuestion={currentQuestionNo}
+            disabled={isRetryingAll} onSelect={handleSelectNavigatorQuestion}
+            items={sourceNumbers.map((number) => {
+              const pairs = Array.from({ length: numVersions }, (_, offset) => {
+                const variant = findVariantInSession(session, offset + 1, number);
+                return reviewPairPresentation(variant, {
+                  approved: isVariantApproved(variant, effectiveApprovedIds),
+                  busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
+                });
+              });
+              const activePair = pairs[activeVersionTab - 1];
+              const label = activePair.state === 'missing' ? missingLabel(activeVersionTab, number) : activePair.label;
+              return { number, ...activePair, label, ...summarizeReviewQuestion(pairs) };
+            })} />}
+        </div>
+      </div>
 
       <Stage3ReviewNotifications key={sessionId} message={actionMessage} />
       {focusSyncRequired && generationFocus && <div role="alert" className="stage3-session-notice">
@@ -1572,21 +1590,6 @@ export default function Stage3ReviewPage({
           </p>
         </div>
       )}
-
-      {totalSourceQuestions > 0 && <Stage3QuestionIndexBar activeQuestion={currentQuestionNo}
-        disabled={isRetryingAll} onSelect={handleSelectNavigatorQuestion}
-        items={sourceNumbers.map((number) => {
-          const pairs = Array.from({ length: numVersions }, (_, offset) => {
-            const variant = findVariantInSession(session, offset + 1, number);
-            return reviewPairPresentation(variant, {
-              approved: isVariantApproved(variant, effectiveApprovedIds),
-              busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
-            });
-          });
-          const activePair = pairs[activeVersionTab - 1];
-          const label = activePair.state === 'missing' ? missingLabel(activeVersionTab, number) : activePair.label;
-          return { number, ...activePair, label, ...summarizeReviewQuestion(pairs) };
-        })} />}
 
       <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab}
         paperReadable={arrival.paperReadable} mirrorReadable={arrival.mirrorReadable}
