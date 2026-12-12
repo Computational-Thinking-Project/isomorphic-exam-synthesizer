@@ -1,5 +1,7 @@
 export function validateReviewResponse(action, sessionId, id, response) {
-  if (!response || (response.session_id && response.session_id !== sessionId)) return false;
+  if (!response || !['accept', 'reject', 'revert'].includes(action)) return false;
+  if (action !== 'reject' && (typeof response.session_id !== 'string' || !response.session_id || response.session_id !== sessionId)) return false;
+  if (typeof response.question_id !== 'string' || !response.question_id.trim()) return false;
   if (action === 'reject') return response.regenerated_from_id === id && Boolean(response.question_id) && response.question_id !== id;
   return response.is_current === true && (action === 'accept' ? response.question_id === id && response.status === 'approved' : Boolean(response.question_id) && response.is_reverted === true);
 }

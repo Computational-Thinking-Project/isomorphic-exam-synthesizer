@@ -18,3 +18,16 @@ test('reconciliation only accepts matching mutation response identity', () => {
   assert.equal(validateReviewResponse('reject', 's', 'old', { question_id: 'new' }), false);
   assert.equal(validateReviewResponse('accept', 's', 'old', { session_id: 'other', question_id: 'old', status: 'approved', is_current: true }), false);
 });
+
+test('action receipts require session identity and accept legacy or replacement Revert candidates', () => {
+  for (const action of ['accept', 'revert']) {
+    const response = { question_id: 'old', status: 'approved', is_current: true, is_reverted: true };
+    assert.equal(validateReviewResponse(action, 's', 'old', response), false);
+    assert.equal(validateReviewResponse(action, 's', 'old', { ...response, session_id: '' }), false);
+    assert.equal(validateReviewResponse(action, 's', 'old', { ...response, session_id: 'other' }), false);
+    assert.equal(validateReviewResponse(action, 's', 'old', { ...response, session_id: 's' }), true);
+  }
+  assert.equal(validateReviewResponse('revert', 's', 'old', { session_id: 's', question_id: 'replacement', is_current: true, is_reverted: true }), true);
+  assert.equal(validateReviewResponse('accept', 's', 'old', { session_id: 's', question_id: 'replacement', is_current: true, status: 'approved' }), false);
+  assert.equal(validateReviewResponse('reject', 's', 'old', { question_id: 'replacement', regenerated_from_id: 'other' }), false);
+});

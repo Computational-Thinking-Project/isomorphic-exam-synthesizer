@@ -869,20 +869,7 @@ export default function Stage3ReviewPage({
     setPendingActions(new Map(pendingRef.current));
 
     if (!failure) {
-      const validSession = !response?.session_id || response.session_id === sessionId;
-      if (action === 'accept') {
-        record.status = (validSession && response?.question_id === id && response?.status === 'approved' && response?.is_current === true)
-          ? 'confirmed'
-          : 'unknown';
-      } else if (action === 'revert') {
-        record.status = (validSession && response?.question_id && response?.is_current === true && response?.is_reverted === true)
-          ? 'confirmed'
-          : 'unknown';
-      } else {
-        record.status = (validSession && response?.regenerated_from_id === id && response?.question_id && response.question_id !== id)
-          ? 'confirmed'
-          : 'unknown';
-      }
+      record.status = validateReviewResponse(action, sessionId, id, response) ? 'confirmed' : 'unknown';
     } else {
       const httpStatus = getHttpStatus(failure);
       const code = extractErrorCode(failure);
