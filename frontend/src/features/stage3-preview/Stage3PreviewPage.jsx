@@ -304,6 +304,10 @@ export default function Stage3PreviewPage({
     sessionStatus === 'exported'
   );
 
+  // Going back is offered only once this page's own shuffle has settled.
+  const canReopenReview = !isLocked && !loading && !shuffling && !approving
+    && previewData?.is_finalized === true;
+
   // F02: Chỉ cho phép phê duyệt khi previewData đã tải hoàn tất, hợp lệ và đã finalized
   const canApprove =
     !loading &&
@@ -367,6 +371,8 @@ export default function Stage3PreviewPage({
 
   const handleReopenReview = async () => {
     const targetSessionId = sessionId;
+    // A shuffle still in flight would land after the reopen and lock review again.
+    if (loading || shuffling || approving) return;
     setReopening(true);
     setReopenError(null);
     try {
@@ -453,7 +459,7 @@ export default function Stage3PreviewPage({
 
           <ExamFlowStepper
             currentStep={4}
-            selectableSteps={isLocked ? [] : [3]}
+            selectableSteps={canReopenReview ? [3] : []}
             onStepSelect={() => {
               setReopenError(null);
               setIsReopenModalOpen(true);
@@ -775,7 +781,7 @@ export default function Stage3PreviewPage({
               <button
                 type="button"
                 data-testid="btn-confirm-reopen"
-                disabled={reopening}
+                disabled={reopening || loading || shuffling || approving}
                 onClick={handleReopenReview}
                 className="s07-gate-primary-btn s07-modal-confirm"
               >
