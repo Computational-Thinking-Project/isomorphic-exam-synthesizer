@@ -12,6 +12,8 @@ export default function ExamFlowStepper({
   currentStep,
   generatingInBackground = false,
   className = '',
+  onStepSelect,
+  selectableSteps = [],
 }) {
   return (
     <ol
@@ -45,13 +47,29 @@ export default function ExamFlowStepper({
         }
 
         if (isCompleted) {
-          return (
-            <li key={step} className="exam-flow-step is-completed">
+          const content = (
+            <>
               <span className="exam-flow-check" aria-hidden="true">
                 <Check size={12} strokeWidth={2.5} />
               </span>
               <span className="sr-only">{number} </span>
               <span>{label}</span>
+            </>
+          );
+          const selectable = typeof onStepSelect === 'function' && selectableSteps.includes(step);
+          return (
+            <li key={step} className="exam-flow-step is-completed">
+              {selectable ? (
+                <button
+                  type="button"
+                  className="exam-flow-step-button"
+                  data-testid={`exam-flow-step-${step}`}
+                  title={`Quay lại bước ${label}`}
+                  onClick={() => onStepSelect(step)}
+                >
+                  {content}
+                </button>
+              ) : content}
             </li>
           );
         }
