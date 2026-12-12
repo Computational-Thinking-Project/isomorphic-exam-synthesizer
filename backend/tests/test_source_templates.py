@@ -40,3 +40,5 @@ def test_template_parses_without_errors(name: str) -> None:
         assert sorted(question.options) == ["A", "B", "C", "D"]
         assert not question.has_missing_answer
         assert not question.is_empty_stem
+        assert "HƯỚNG DẪN" not in question.raw_content
+        assert "đô la" not in question.raw_content

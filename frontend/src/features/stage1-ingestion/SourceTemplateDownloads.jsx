@@ -8,16 +8,9 @@ export const SOURCE_TEMPLATES = [
   { label: 'Markdown', ext: '.md', href: '/templates/de-mau.md' },
 ];
 
-export const TEMPLATE_RULES = [
-  'Mỗi câu bắt đầu bằng "Câu 1:", "Câu 2:"…',
-  'Đủ 4 phương án, mỗi phương án một dòng: A. B. C. D.',
-  'Đáp án gom vào mục "Đáp án:" ở cuối đề (1. B, 2. C…).',
-  'Công thức viết trong $…$.',
-];
-
 /**
  * Downloadable source templates. DOCX/TeX/MD are read by fixed rules, so the
- * teacher must follow one of these templates for the questions to be recognised.
+ * teacher must follow one of these templates; the usage guide lives inside each file.
  */
 export default function SourceTemplateDownloads({ compact = false }) {
   return (
@@ -36,10 +29,6 @@ export default function SourceTemplateDownloads({ compact = false }) {
       <p id="source-template-title" className="m-0 text-sm font-semibold text-[#1d1813]">
         Soạn đề theo đề mẫu
       </p>
-      <p className="m-0 text-xs leading-relaxed text-[#48443b]">
-        Tệp Word, LaTeX, Markdown và đề dán trực tiếp <strong>bắt buộc theo đúng định dạng đề mẫu</strong>.
-        Hệ thống chỉ nhận diện được câu hỏi, phương án và đáp án khi đề viết theo mẫu.
-      </p>
       <div className="flex flex-wrap gap-2">
         {SOURCE_TEMPLATES.map((template) => (
           <a
@@ -54,9 +43,6 @@ export default function SourceTemplateDownloads({ compact = false }) {
           </a>
         ))}
       </div>
-      <ul className="m-0 list-disc space-y-0.5 pl-4 text-[11.5px] leading-relaxed text-[#6f685b]">
-        {TEMPLATE_RULES.map((rule) => <li key={rule}>{rule}</li>)}
-      </ul>
     </section>
   );
 }

@@ -1840,13 +1840,14 @@ test('F166-02 source-only intent does not leak into another session navigation',
   } finally { await app.unmount(); }
 });
 
-test('đề mẫu: trạng thái trống có 3 file mẫu tải về và nêu rõ bắt buộc theo mẫu', () => {
+test('đề mẫu: trạng thái trống có 3 file mẫu tải về, hướng dẫn nằm trong file mẫu', () => {
   const html = renderToStaticMarkup(React.createElement(SourceQuestionPreview, { questions: [] }));
   for (const href of ['/templates/de-mau.docx', '/templates/de-mau.tex', '/templates/de-mau.md']) {
     assert(html.includes(`href="${href}"`), href);
   }
   assert.equal((html.match(/ download=""/g) ?? []).length, 3);
-  assert(html.includes('bắt buộc theo đúng định dạng đề mẫu'));
+  assert(html.includes('Soạn đề theo đề mẫu'));
+  assert(!html.includes('Công thức viết trong'));
   assert(html.includes('Hoặc'));
 });
 
