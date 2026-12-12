@@ -179,13 +179,8 @@ function ConcentricOverviewVisual({
 
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="font-mono text-xl font-extrabold leading-none tabular-nums text-[#fbf7ee]">
+            <span className="sr-only">{centerSpec.shortLabel}: </span>
             {centerPct}%
-          </span>
-          <span
-            className="mt-1 max-w-[74px] text-[10px] font-bold uppercase tracking-wider leading-tight"
-            style={{ color: total > 0 ? centerSpec.textAccent : 'rgba(251, 247, 238, 0.55)' }}
-          >
-            {centerSpec.shortLabel}
           </span>
         </div>
       </div>
@@ -616,6 +611,9 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
     null,
   );
   const centerSlice = activeSlice ?? topSlice;
+  const centerRatio = centerSlice
+    ? `${number.format(centerSlice.count)} / ${number.format(visibleTotal)}`
+    : '';
 
   function toggleStatusVisibility(key) {
     setHoveredKey((prev) => (prev === key ? null : prev));
@@ -775,17 +773,14 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
               {centerSlice ? (
                 <>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#5b5145]">
-                    {activeSlice ? 'Đang chọn' : 'Chiếm nhiều nhất'}
-                  </span>
-                  <span className="mt-1 font-mono text-3xl font-extrabold leading-none tabular-nums text-[#1d1813]">
+                  <span className="font-mono text-3xl font-extrabold leading-none tabular-nums text-[#1d1813]">
                     {centerSlice.pct}%
                   </span>
                   <span className="mt-1 line-clamp-2 max-w-[106px] text-xs font-bold leading-snug text-[#3d291a]">
                     {centerSlice.meta.shortLabel}
                   </span>
-                  <span className="mt-0.5 font-mono text-[11px] font-semibold text-[#5b5145]">
-                    {number.format(centerSlice.count)} / {number.format(visibleTotal)}
+                  <span className={centerRatio.length > 14 ? 'sr-only' : 'mt-0.5 font-mono text-[11px] font-semibold text-[#5b5145]'}>
+                    {centerRatio}
                   </span>
                 </>
               ) : (
