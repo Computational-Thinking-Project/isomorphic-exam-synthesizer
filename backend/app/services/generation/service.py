@@ -307,6 +307,9 @@ class GenerationService:
                         result.validation = initial_validation
                     else:
                         candidate = self._normalize_candidate(candidate)
+                        if context.priority == "review":
+                            event("candidate_ready", attempt=attempt,
+                                  elapsed_ms=round((time.monotonic() - started) * 1000))
                         result.validation = await self.validator.validate(
                             candidate, deadline=context.deadline, blueprint=blueprint
                         )

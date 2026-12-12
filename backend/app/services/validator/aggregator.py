@@ -85,6 +85,9 @@ def validate_question(
     # -------------------------------------------------------------------------
     # STAGE 1: Syntax Validation (VAL-01)
     # -------------------------------------------------------------------------
+    from .progress import mark
+
+    mark("syntax")
     res_stem = check_question_not_empty(question_text)
     checks.append(res_stem)
     if not res_stem.passed:
@@ -123,6 +126,7 @@ def validate_question(
     # -------------------------------------------------------------------------
     # STAGE 2: Logic Validation (VAL-02)
     # -------------------------------------------------------------------------
+    mark("logic")
     res_ans = check_designated_answer(correct_answer=correct_answer, options=options)
     checks.append(res_ans)
     if not res_ans.passed:
@@ -148,6 +152,7 @@ def validate_question(
     # -------------------------------------------------------------------------
     # STAGE 3: Formal Mathematical CAS Verification (VAL-03)
     # -------------------------------------------------------------------------
+    mark("cas")
     is_oos, oos_category = detect_out_of_scope_math(question_text or "")
     sympy_res: Optional[EvaluationResult] = None
     uniqueness_inconclusive: bool = False
@@ -185,6 +190,7 @@ def validate_question(
     else:
         # Attempt SymPy formal algebraic verification within isolated process
         try:
+            mark("answer")
             sympy_res = verify_question_math(
                 question_text=question_text or "",
                 correct_answer=resolved_answer or "",
@@ -252,12 +258,16 @@ def validate_question(
                             break
 
                 multiple_solutions_found: List[Tuple[str, str]] = []
+                ordinal = 0
                 for i, opt in enumerate(options):
                     if i == designated_idx:
                         continue
                     if not opt or not str(opt).strip():
                         continue
                     try:
+                        ordinal += 1
+                        if ordinal <= 4:
+                            mark(f"alternative_{ordinal}")
                         dist_res = verify_question_math(
                             question_text=question_text or "",
                             correct_answer=str(opt).strip(),
@@ -331,6 +341,7 @@ def validate_question(
     # -------------------------------------------------------------------------
     # STAGE 4: Deterministic Rule-Based Fallback & Invariants (VAL-04)
     # -------------------------------------------------------------------------
+    mark("rules")
     res_bounds = check_parameter_bounds(
         question_text=question_text,
         options=options,
