@@ -76,8 +76,9 @@
 }
 
 .entry-mode-source .application-shell > header {
-  position: relative;
-  z-index: 20;
+  position: sticky;
+  top: 0;
+  z-index: 40;
   pointer-events: auto;
 }
 

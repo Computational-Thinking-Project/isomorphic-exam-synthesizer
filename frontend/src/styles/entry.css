@@ -72,8 +72,9 @@
 }
 
 .entry-header {
-  position: relative;
-  z-index: 30;
+  position: sticky;
+  top: 0;
+  z-index: 40;
   width: 100%;
   flex-shrink: 0;
   background: #3d291a;

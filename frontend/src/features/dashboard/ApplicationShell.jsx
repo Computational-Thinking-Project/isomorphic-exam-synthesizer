@@ -303,7 +303,7 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
   }), [entryContext, isSigningOut]);
 
   return <div className="application-shell paper-ui min-h-dvh bg-[#f7f3e8] text-[#1d1813]">
-    <header style={{ fontFamily: HEADER_FONT_FAMILY }} className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
+    <header style={{ fontFamily: HEADER_FONT_FAMILY }} className="sticky top-0 z-40 border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
       <div className="grid min-h-[72px] w-full grid-cols-[1fr_auto_1fr] items-center gap-x-2 px-3 py-3 sm:min-h-[76px] sm:gap-x-4 sm:px-6 sm:py-3.5 min-[900px]:flex min-[900px]:flex-nowrap min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
         <MobileNavigation pathname={location.pathname} {...navigation} />
         <Link to="/dashboard" onClick={guardNavigation} aria-disabled={isSigningOut}

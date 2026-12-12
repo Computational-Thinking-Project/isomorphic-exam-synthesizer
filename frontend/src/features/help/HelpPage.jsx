@@ -146,7 +146,7 @@ export default function HelpPage({ insideShell = false }) {
       </a>
 
       {!insideShell && (
-        <header className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
+        <header className="sticky top-0 z-40 border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
           <div className="flex min-h-[72px] w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 lg:px-10">
             <Link to="/" aria-label="Về Trang chủ" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
               <BrandLogo size="sm" variant="light" className="!w-28 sm:!w-44" />

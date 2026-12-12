@@ -1,4 +1,4 @@
-.exam-entry.entry-mode-library { min-height: 480px; }
+.exam-entry.entry-mode-library { min-height: 480px; overflow-x: clip; overflow-y: visible; }
 .entry-route-frame.entry-route-frame-library { height: auto; min-height: 100dvh; }
 .entry-mode-library .entry-stage { display: block; max-width: none; padding: 0; min-height: 0; }
 .entry-mode-library .application-shell { background: transparent; }
