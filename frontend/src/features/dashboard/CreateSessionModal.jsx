@@ -658,7 +658,7 @@ export default function CreateSessionModal({
                     </>
                   ) : (
                     <>
-                      <span>Tạo bộ đề và nhập nguồn</span>
+                      <span>Tạo đề</span>
                       <ArrowRight className="h-4 w-4 create-modal-submit-arrow" aria-hidden="true" />
                     </>
                   )}
