@@ -320,17 +320,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       placeholder="Dán hoặc nhập đề thi (1–20 câu, kèm phương án A–D và đáp án đúng) tại đây…"
                       className="source-scrollbar max-h-[24vh] min-h-[120px] w-full resize-none rounded-[12px] border border-[#1d1813]/15 bg-[#fbf7ee] p-3.5 text-[14px] leading-[1.55] text-[#1d1813] outline-none focus:border-[#aa6627]"
                     />
-                    <details className="rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee]/80 px-3 py-2 text-xs text-[#6f685b]">
-                      <summary className="cursor-default font-semibold text-[#48443b] select-none">
-                        Gợi ý định dạng đề nguồn chuẩn
-                      </summary>
-                      <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-[#1d1813]/10 bg-[#f7f3e8] p-2.5 font-mono text-[11px] leading-relaxed text-[#1d1813]">
-                        {'Câu 1: Rút gọn $\\frac{x^2-9}{x-3}$, với $x \\neq 3$.\nA. $x-3$\nB. $x+3$\nC. $x$\nD. $3$\n\nĐáp án:\n1. B'}
-                      </pre>
-                      <p className="mt-2 text-[11px] leading-relaxed text-[#6f685b]">
-                        Gom đáp án thành một mục "Đáp án:" ở cuối đề (1. A, 2. C…) hoặc in đậm nhãn phương án đúng (ví dụ **B.**). Không ghi "Đáp án: X" riêng dưới từng câu.
-                      </p>
-                    </details>
                   </div>
                 )}
 
@@ -462,6 +451,21 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     </button>
                   )}
                 </div>
+
+                {/* Format hint sits below the submit row so opening it never hides "Nạp nguồn". */}
+                {state.mode === 'text' && (
+                  <details className="rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee]/80 px-3 py-2 text-xs text-[#6f685b]">
+                    <summary className="cursor-default font-semibold text-[#48443b] select-none">
+                      Gợi ý định dạng đề nguồn chuẩn
+                    </summary>
+                    <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-[#1d1813]/10 bg-[#f7f3e8] p-2.5 font-mono text-[11px] leading-relaxed text-[#1d1813]">
+                      {'Câu 1: Rút gọn $\\frac{x^2-9}{x-3}$, với $x \\neq 3$.\nA. $x-3$\nB. $x+3$\nC. $x$\nD. $3$\n\nĐáp án:\n1. B'}
+                    </pre>
+                    <p className="mt-2 text-[11px] leading-relaxed text-[#6f685b]">
+                      Gom đáp án thành một mục "Đáp án:" ở cuối đề (1. A, 2. C…) hoặc in đậm nhãn phương án đúng (ví dụ **B.**). Không ghi "Đáp án: X" riêng dưới từng câu.
+                    </p>
+                  </details>
+                )}
               </form>
             )}
 

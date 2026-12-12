@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { BANK_ROUTE, GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
@@ -304,30 +304,32 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
 
   return <div className="application-shell paper-ui min-h-dvh bg-[#f7f3e8] text-[#1d1813]">
     <header style={{ fontFamily: HEADER_FONT_FAMILY }} className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
-      <div className="flex min-h-[72px] w-full flex-wrap items-center gap-x-2 gap-y-2 px-3 sm:gap-x-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 min-[900px]:flex-nowrap min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
+      <div className="grid min-h-[72px] w-full grid-cols-[1fr_auto_1fr] items-center gap-x-2 px-3 py-3 sm:min-h-[76px] sm:gap-x-4 sm:px-6 sm:py-3.5 min-[900px]:flex min-[900px]:flex-nowrap min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
         <MobileNavigation pathname={location.pathname} {...navigation} />
         <Link to="/dashboard" onClick={guardNavigation} aria-disabled={isSigningOut}
-          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="min-w-0 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
-          <BrandLogo size="sm" variant="light" className="!w-28 min-[900px]:!w-32 xl:!w-44" />
+          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="flex min-w-0 shrink-0 items-center justify-self-center self-stretch rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
+          <BrandLogo size="sm" variant="light" className="!w-28 sm:!w-36 min-[900px]:!w-32 xl:!w-44" />
         </Link>
         <div className="hidden min-w-0 items-center min-[900px]:flex">
           <ManagementNavigation {...navigation} tone="dark" />
         </div>
-        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">
+        <div className="ml-auto flex min-w-0 shrink-0 items-center justify-self-end gap-1 sm:gap-2">
           <NavLink
             to="/settings"
             onClick={guardNavigation}
             aria-disabled={isSigningOut}
             tabIndex={isSigningOut ? -1 : undefined}
             title="Cài đặt tài khoản"
-            className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 text-[#efe8d9] transition-colors hover:bg-white/10 hover:text-[#fbf7ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:bg-white/15 aria-[current=page]:text-[#fbf7ee] aria-[current=page]:ring-1 aria-[current=page]:ring-[#e6ad5c]/50"
+            className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 py-1 text-[#efe8d9] sm:px-2.5 transition-colors hover:bg-white/10 hover:text-[#fbf7ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:bg-white/15 aria-[current=page]:text-[#fbf7ee] aria-[current=page]:ring-1 aria-[current=page]:ring-[#e6ad5c]/50"
           >
             <UserAvatar key={`${user?.id}:${avatar}`} src={avatar} name={name} />
             <span className="hidden max-w-44 truncate text-sm font-semibold sm:inline">{name}</span>
           </NavLink>
           <button type="button" disabled={signOut === 'pending'} onClick={handleSignOut}
-            className="min-h-11 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-[#e6ad5c] hover:bg-white/10 hover:text-[#f0bf78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] disabled:opacity-50 sm:text-sm">
-            {signOut === 'pending' ? 'Đang đăng xuất…' : 'Đăng xuất'}
+            aria-label={signOut === 'pending' ? 'Đang đăng xuất…' : 'Đăng xuất'}
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-1.5 text-xs sm:px-2.5 font-semibold text-[#e6ad5c] hover:bg-white/10 hover:text-[#f0bf78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] disabled:opacity-50 sm:text-sm">
+            <LogOut className="h-5 w-5 sm:hidden" aria-hidden="true" />
+            <span className="hidden sm:inline">{signOut === 'pending' ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
           </button>
         </div>
       </div>
