@@ -245,3 +245,8 @@
 @keyframes s05-leave { to { opacity: 0; } }
 @media(max-height: 710px) { .s05-center { padding-top: 96px; } .s05-notices { max-height: 64px; } .s05-library-link,.s05-details-link { bottom: 24px; } }
 @media(prefers-reduced-motion: reduce) { .s05-status-row,.s05-screen[data-s05-leaving='true'] { animation: none; } }
+
+/* Narrow screens: the app header already shows the logo. */
+@media (max-width: 899px) {
+  .s05-brand { display: none; }
+}
