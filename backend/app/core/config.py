@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
 
     # AI Service
+    OPENAI_API_KEY: SecretStr = SecretStr("")
     GEMINI_API_KEY: SecretStr = SecretStr("")
     GEMINI_API_KEY_1: SecretStr = SecretStr("")
     GEMINI_API_KEY_2: SecretStr = SecretStr("")
