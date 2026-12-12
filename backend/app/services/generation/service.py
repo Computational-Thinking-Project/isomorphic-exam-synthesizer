@@ -19,6 +19,7 @@ from app.models.generation import (
     QuestionCandidates,
     QuestionResult,
     StepByStepSolution,
+    ValidationReport,
     render_solution,
 )
 from app.models.schemas import SourceQuestion
@@ -64,10 +65,23 @@ def _failed_checks(failures: list[CheckResult]) -> str:
     for check in failures[:16]:
         name = check.check_name if check.check_name in _CHECKS else "unknown"
         status = check.status or "failed"
-        if status not in {"failed", "domain_error", "error", "invalid", "verified"}:
+        if status not in {"failed", "domain_error", "error", "invalid", "verified",
+                          "inconclusive", "unsupported", "timeout"}:
             status = "unknown"
         pairs.append(f"{name}:{status}")
     return ",".join(pairs) or "-"
+
+
+def _trace_aggregate(report: ValidationReport, attempt: int) -> None:
+    blockers = [check for check in report.checks if check._blocks_aggregate]
+    reasons = [reason for check in blockers for reason in check._pair_reasons]
+    categories = {"equation", "malformed", "relation", "unparsed", "symbolic"}
+    event(
+        "aggregate_rejected", attempt=attempt,
+        blockers=_failed_checks(blockers) if blockers else "unknown",
+        inconclusive_pairs=len(reasons),
+        reasons=",".join(sorted(categories.intersection(reasons))) or "unknown",
+    )
 
 
 def fingerprint(value: Any) -> str:
@@ -314,6 +328,8 @@ class GenerationService:
                             candidate, deadline=context.deadline, blueprint=blueprint
                         )
                     failures = result.validation.failures
+                    if context.priority == "review" and any(c.check_name == "validation_aggregate" for c in failures):
+                        _trace_aggregate(result.validation, attempt)
                     duplicate = candidate_identity(candidate) in excluded
                     if not failures and not duplicate and accept is not None:
                         duplicate = not await accept(candidate)

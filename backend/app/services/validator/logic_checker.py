@@ -784,6 +784,7 @@ def are_expressions_equivalent(
     expr_b: str,
     *,
     _sympy_cache: Optional[dict[str, Optional[Any]]] = None,
+    _reasons: Optional[list[str]] = None,
 ) -> Optional[bool]:
     """
     Check if two option expressions are mathematically or textually equivalent.
@@ -808,7 +809,10 @@ def are_expressions_equivalent(
     has_eq_b = norm_b.count("=") == 1
 
     if has_eq_a and has_eq_b:
-        return _compare_equations(norm_a, norm_b, _sympy_cache=_sympy_cache)
+        result = _compare_equations(norm_a, norm_b, _sympy_cache=_sympy_cache)
+        if result is None and _reasons is not None:
+            _reasons.append("equation")
+        return result
     elif has_eq_a ^ has_eq_b:
         eq_side, other_side = (norm_a, norm_b) if has_eq_a else (norm_b, norm_a)
         lhs, rhs = eq_side.split("=", 1)
@@ -816,7 +820,7 @@ def are_expressions_equivalent(
         rhs_clean = rhs.strip()
         # Only unpack if LHS is a single standalone variable name (e.g. x = 2 matching 2)
         if re.fullmatch(r"^[a-zA-Z]$", lhs_clean):
-            return are_expressions_equivalent(rhs_clean, other_side, _sympy_cache=_sympy_cache)
+            return are_expressions_equivalent(rhs_clean, other_side, _sympy_cache=_sympy_cache, _reasons=_reasons)
         else:
             # Complex equation like x+1=2 cannot match a scalar like 2
             return False
@@ -878,6 +882,8 @@ def are_expressions_equivalent(
     if _has_malformed_math_syntax(expr_a, norm_a, allow_interval_brackets=allow_iv_a) or _has_malformed_math_syntax(
         expr_b, norm_b, allow_interval_brackets=allow_iv_b
     ):
+        if _reasons is not None:
+            _reasons.append("malformed")
         return None
 
     structured_eq = _compare_structured_math(norm_a, norm_b, _sympy_cache)
@@ -885,6 +891,13 @@ def are_expressions_equivalent(
         return structured_eq
 
     # Inconclusive when mathematical expression cannot be verified
+    if _reasons is not None:
+        if re.search(r"[<>≤≥]|\\(?:le|ge|lt|gt)", norm_a + " " + norm_b):
+            _reasons.append("relation")
+        elif sym_a is None or sym_b is None:
+            _reasons.append("unparsed")
+        else:
+            _reasons.append("symbolic")
     return None
 
 
@@ -1026,6 +1039,7 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
     errors: List[str] = []
     duplicates_found: List[Tuple[int, int]] = []
     inconclusive_found: List[Tuple[int, int]] = []
+    pair_reasons: list[str] = []
     sympy_cache: dict[str, Optional[Any]] = {}
 
     for i in range(len(options)):
@@ -1033,7 +1047,7 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
             opt_i = str(options[i])
             opt_j = str(options[j])
 
-            eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache)
+            eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache, _reasons=pair_reasons)
             if eq is True:
                 duplicates_found.append((i, j))
                 errors.append(
@@ -1058,7 +1072,7 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
 
     if inconclusive_found:
         detail_msg = "; ".join(errors)
-        return CheckResult(
+        check = CheckResult(
             check_name="no_duplicates",
             passed=False,
             detail=f"Inconclusive option uniqueness: {detail_msg}",
@@ -1066,6 +1080,8 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
             status="inconclusive",
             confidence="rule_only",
         )
+        check._pair_reasons = pair_reasons
+        return check
 
     return CheckResult(
         check_name="no_duplicates",

@@ -130,6 +130,27 @@ async def test_reserved_budget_cannot_be_exceeded_and_failure_keeps_count(handof
 
 
 @pytest.mark.asyncio
+async def test_aggregate_trace_excludes_warnings_and_payload(handoff, caplog):
+    h = handoff
+    h.responses[:] = [h.data["candidates"][1]] * 4
+    blocker = CheckResult(check_name="no_duplicates", passed=False, status="inconclusive")
+    blocker._blocks_aggregate = True
+    blocker._pair_reasons = ["malformed", "PRIVATE_MARKER"]
+    assert "PRIVATE_MARKER" not in blocker.model_dump_json()
+    h.validator.validate = AsyncMock(return_value=ValidationReport(checks=[
+        blocker,
+        CheckResult(check_name="answer_verified", passed=False, status="unsupported"),
+        CheckResult(check_name="validation_aggregate", passed=False, status="failed", detail="PRIVATE_MARKER"),
+    ]))
+    with operation_scope(h.args["operation_id"]), pytest.raises(TargetedGenerationError) as exc:
+        await h.adapter(**h.args)
+    assert exc.value.code == "VALIDATION_FAILED"
+    assert caplog.text.count("blockers=no_duplicates:inconclusive inconclusive_pairs=2 reasons=malformed") == 4
+    assert "PRIVATE_MARKER" not in caplog.text
+    assert "answer_verified" not in caplog.text
+
+
+@pytest.mark.asyncio
 async def test_two_math_retries_within_total_attempt_cap(handoff, caplog):
     h = handoff
     h.responses[:] = [h.data["candidates"][1]] * 4
