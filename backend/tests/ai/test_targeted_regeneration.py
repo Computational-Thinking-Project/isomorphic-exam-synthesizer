@@ -141,6 +141,7 @@ async def test_aggregate_trace_excludes_warnings_and_payload(handoff, caplog):
     blocker = CheckResult(check_name="no_duplicates", passed=False, status="inconclusive")
     blocker._blocks_aggregate = True
     blocker._pair_reasons = ["malformed", "PRIVATE_MARKER"]
+    blocker._unparsed_pairs = ["PRIVATE_MARKER"]
     assert "PRIVATE_MARKER" not in blocker.model_dump_json()
     h.validator.validate = AsyncMock(return_value=ValidationReport(checks=[
         blocker,
@@ -219,6 +220,38 @@ async def test_worker_aggregate_retries_and_recovery(handoff, caplog):
         assert result["options"] == relations["options"]
         assert not result["validation_report"]["math_verified"]
         assert result["validation_report"]["requires_teacher_review"]
+    finally:
+        assert await validator.aclose()
+
+
+@pytest.mark.asyncio
+async def test_worker_traces_format_and_unparsed_pairs_before_numeric_recovery(handoff, caplog):
+    h = handoff
+    validator = CandidateValidator(timeout=20)
+    adapter = TargetedRegenerator(GenerationService(h.gateway, validator))
+
+    def candidate(last):
+        item = copy.deepcopy(h.data["candidates"][1])
+        item.update(question_text="Giải phương trình $x-1=0$.", options=["1", "3", "4", last], correct_key="A")
+        item["solution"].update(
+            correct_key="A", final_answer="1",
+            steps=[{"explanation": "Cộng một vào cả hai vế.", "latex": "x=1"}],
+        )
+        return item
+
+    try:
+        h.responses[:] = [
+            candidate("$PRIVATE_MARKER"),
+            candidate(r"$2\%$"),
+            candidate(r"$−\frac{1}{2}$"),
+        ]
+        with operation_scope(h.args["operation_id"]):
+            result = await adapter(**h.args)
+        assert result["api_calls_count"] == len(h.grants) == 3
+        assert "format_failures=1 issues=option_D:unclosed" in caplog.text
+        assert "inconclusive_pairs=3 reasons=unparsed unparsed_pairs=AD,BD,CD" in caplog.text
+        assert "PRIVATE_MARKER" not in caplog.text
+        assert result["options"][-1] == r"$−\frac{1}{2}$"
     finally:
         assert await validator.aclose()
 

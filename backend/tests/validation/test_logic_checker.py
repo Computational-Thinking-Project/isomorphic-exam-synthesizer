@@ -4,6 +4,7 @@ Unit tests for Answer Logic & Duplicate Checker (VAL-02 / TASK-107a).
 
 from app.models.schemas import GeneratedVariant, SourceQuestion
 from app.services.validator.logic_checker import (
+    _scalar_rational,
     are_expressions_equivalent,
     check_designated_answer,
     check_duplicate_options,
@@ -14,6 +15,27 @@ from app.services.validator.logic_checker import (
 
 
 class TestExpressionEquivalence:
+    def test_formatted_numbers_preserve_exact_duplicates(self, monkeypatch):
+        def unexpected(*args):
+            raise AssertionError("Unexpected parser startup")
+
+        monkeypatch.setattr("app.services.validator.logic_checker._try_parse_to_sympy", unexpected)
+        for option, same in [
+            (r"$−\frac{1}{2}$", "-0.5"),
+            (r"$-\tfrac{2}{4}$", "-1/2"),
+            (r"$\,2$", "2"),
+            ("$1{,}5$", "3/2"),
+            ("$−0{,}25$", "-0.25"),
+        ]:
+            assert check_duplicate_options(["1", "3", "4", option]).passed
+            assert check_duplicate_options(["1", "3", same, option]).status == "failed"
+        assert are_expressions_equivalent("$1{,}000000000000000001$", "1") is False
+
+    def test_scalar_normalization_keeps_ambiguous_or_invalid_inputs_out(self):
+        for value in ("1,5", "(1,5)", "{1,5}", "1{,}5x", "−", r"−\frac{1}{0}",
+                      r"−\frac{1}{2", "1{,}" + "9" * 19, r"2\%"):
+            assert _scalar_rational(value) is None
+
     def test_real_bounds_need_explicit_domain_and_preserve_duplicates(self):
         options = ["$x>1$", "$x<1$", "$x>2$", "$x<2$"]
         assert check_duplicate_options(options).status == "inconclusive"
