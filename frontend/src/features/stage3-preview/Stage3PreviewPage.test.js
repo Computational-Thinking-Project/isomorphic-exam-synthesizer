@@ -2251,3 +2251,58 @@ test('UI-04..UI-07: preview removes redundant mode descriptions, provisional not
     await harness.unmount();
   }
 });
+
+test('Bấm bước Kiểm duyệt: xác nhận thì gọi reopen-review rồi chuyển về trang kiểm duyệt', async () => {
+  const originalGet = api.get;
+  const originalPost = api.post;
+  const posts = [];
+  api.get = async () => ({
+    data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'sess-reopen', is_finalized: true, status: 'reviewed' },
+  });
+  api.post = async (url) => {
+    posts.push(url);
+    return { data: { session_id: 'sess-reopen', reopened: true } };
+  };
+
+  const harness = renderPreviewPage('sess-reopen');
+  try {
+    await harness.render();
+    const step = harness.container.querySelector('[data-testid="exam-flow-step-3"]');
+    assert.ok(step, 'Bước Kiểm duyệt phải bấm được khi đề chưa phê duyệt');
+
+    await act(async () => { step.click(); });
+    assert.ok(harness.container.querySelector('[data-testid="reopen-review-dialog"]'));
+
+    await act(async () => {
+      harness.container.querySelector('[data-testid="btn-cancel-reopen"]').click();
+    });
+    assert.equal(harness.container.querySelector('[data-testid="reopen-review-dialog"]'), null);
+    assert.equal(posts.length, 0);
+
+    await act(async () => { step.click(); });
+    await act(async () => {
+      harness.container.querySelector('[data-testid="btn-confirm-reopen"]').click();
+    });
+    assert.deepEqual(posts, ['/sessions/sess-reopen/finalize/reopen-review']);
+    assert.equal(harness.getLocation(), '/session/sess-reopen/stage3');
+  } finally {
+    api.get = originalGet;
+    api.post = originalPost;
+    await harness.unmount();
+  }
+});
+
+test('Đề đã phê duyệt: bước Kiểm duyệt không bấm được', async () => {
+  const originalGet = api.get;
+  api.get = async () => ({
+    data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'sess-locked', is_finalized: true, status: 'approved' },
+  });
+  const harness = renderPreviewPage('sess-locked');
+  try {
+    await harness.render();
+    assert.equal(harness.container.querySelector('[data-testid="exam-flow-step-3"]'), null);
+  } finally {
+    api.get = originalGet;
+    await harness.unmount();
+  }
+});

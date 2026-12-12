@@ -3,6 +3,7 @@
 Exposes:
 - POST /api/sessions/{session_id}/finalize/approve: Final approval and content lock
 - POST /api/sessions/{session_id}/finalize/shuffle: Persist a reviewed exam shuffle
+- POST /api/sessions/{session_id}/finalize/reopen-review: Undo the shuffle to go back to review
 - GET  /api/sessions/{session_id}/finalize/matrix: Answers matrix cross-check
 """
 
@@ -76,6 +77,26 @@ async def finalize_shuffle_endpoint(
 ) -> FinalizeShuffleResponse:
     await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
     return await FinalizeService(db, writer_repo=FinalizeRepository(writer_db)).shuffle_session(
+        session_id, current_user.id
+    )
+
+
+@router.post(
+    "/{session_id}/finalize/reopen-review",
+    status_code=status.HTTP_200_OK,
+    summary="Go back to review before approval",
+    description="Huỷ kết quả trộn đề của phiên chưa phê duyệt để quay lại bước kiểm duyệt.",
+)
+async def finalize_reopen_review_endpoint(
+    response: Response,
+    session_id: str = Depends(validate_session_uuid),
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Client = Depends(get_user_db),
+    writer_db: Client = Depends(get_service_db),
+) -> dict[str, object]:
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
+    response.headers["Cache-Control"] = "private, no-store"
+    return await FinalizeService(db, writer_repo=FinalizeRepository(writer_db)).reopen_review(
         session_id, current_user.id
     )
 

@@ -27,8 +27,9 @@ import {
   hasReliableOrderingPreferences,
   triggerFinalizeShuffle,
   triggerFinalizeApprove,
+  reopenReview,
 } from '../../services/stage3PreviewService.js';
-import { exportPath } from '../../sessionPaths.js';
+import { exportPath, stage3Path } from '../../sessionPaths.js';
 import { patchSessionMetadata } from '../../services/sessions.js';
 import Stage3PreviewMetadataCard from './Stage3PreviewMetadataCard.jsx';
 import Stage3PreviewSheet from './Stage3PreviewSheet.jsx';
@@ -56,6 +57,9 @@ export default function Stage3PreviewPage({
   const [approving, setApproving] = useState(false);
   const [selectedTab, setSelectedTab] = useState('');
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
+  const [isReopenModalOpen, setIsReopenModalOpen] = useState(false);
+  const [reopening, setReopening] = useState(false);
+  const [reopenError, setReopenError] = useState(null);
   const [approveError, setApproveError] = useState(null);
   const [toast, setToast] = useState(null);
   const [shuffleRecovery, setShuffleRecovery] = useState(null);
@@ -359,6 +363,27 @@ export default function Stage3PreviewPage({
   };
 
   const approveDialogRef = useDialogFocus(isApproveModalOpen, approving, () => setIsApproveModalOpen(false));
+  const reopenDialogRef = useDialogFocus(isReopenModalOpen, reopening, () => setIsReopenModalOpen(false));
+
+  const handleReopenReview = async () => {
+    const targetSessionId = sessionId;
+    setReopening(true);
+    setReopenError(null);
+    try {
+      await reopenReview(targetSessionId);
+      if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
+      setIsReopenModalOpen(false);
+      navigate(stage3Path(targetSessionId));
+    } catch (err) {
+      if (!isMountedRef.current || activeSessionIdRef.current !== targetSessionId) return;
+      const status = err?.response?.status ?? err?.status;
+      setReopenError(status === 423
+        ? 'Đề đã được phê duyệt nên không thể quay lại kiểm duyệt.'
+        : 'Chưa quay lại được bước kiểm duyệt. Vui lòng thử lại.');
+    } finally {
+      if (isMountedRef.current) setReopening(false);
+    }
+  };
 
   const handleTabKeyDown = (e) => {
     const tabs = [
@@ -426,7 +451,14 @@ export default function Stage3PreviewPage({
             )}
           </div>
 
-          <ExamFlowStepper currentStep={4} />
+          <ExamFlowStepper
+            currentStep={4}
+            selectableSteps={isLocked ? [] : [3]}
+            onStepSelect={() => {
+              setReopenError(null);
+              setIsReopenModalOpen(true);
+            }}
+          />
           <h1 className="sr-only">Xem trước và phê duyệt</h1>
         </header>
 
@@ -681,6 +713,85 @@ export default function Stage3PreviewPage({
           )}
         </main>
       </div>
+
+      {isReopenModalOpen && (
+        <div
+          ref={reopenDialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reopen-dialog-title"
+          className="s07-modal-backdrop"
+          data-testid="reopen-review-dialog"
+        >
+          <div className="s07-modal-panel">
+            <div className="s07-modal-head">
+              <div className="flex items-center gap-3">
+                <div className="s07-modal-icon">
+                  <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 id="reopen-dialog-title" className="text-base font-bold text-strong">
+                    Quay lại bước Kiểm duyệt?
+                  </h3>
+                  <p className="text-xs text-muted mt-0.5">Dùng khi cần duyệt lại hoặc sinh lại câu.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsReopenModalOpen(false)}
+                disabled={reopening}
+                aria-label="Đóng"
+                className="s07-modal-close"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="s07-modal-warn">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              <p>
+                Thứ tự câu và phương án đã trộn của các mã đề sẽ bị huỷ. Khi quay lại bước này, đề sẽ được trộn lại theo nội dung mới nhất.
+              </p>
+            </div>
+
+            {reopenError && (
+              <div className="mt-4 p-3.5 rounded-xl bg-danger-soft border border-danger-border text-danger text-xs flex items-start gap-2" role="alert">
+                <AlertCircle className="w-4 h-4 shrink-0 text-danger mt-0.5" aria-hidden="true" />
+                <p className="flex-1">{reopenError}</p>
+              </div>
+            )}
+
+            <div className="s07-modal-actions">
+              <button
+                type="button"
+                data-testid="btn-cancel-reopen"
+                disabled={reopening}
+                onClick={() => setIsReopenModalOpen(false)}
+                className="s07-btn-ghost"
+              >
+                Ở lại
+              </button>
+              <button
+                type="button"
+                data-testid="btn-confirm-reopen"
+                disabled={reopening}
+                onClick={handleReopenReview}
+                className="s07-gate-primary-btn s07-modal-confirm"
+              >
+                {reopening ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    <span>Đang quay lại…</span>
+                  </>
+                ) : (
+                  <span>Quay lại kiểm duyệt</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Confirmation Modal for Final Approval (Paper Atelier) */}
       {isApproveModalOpen && (
