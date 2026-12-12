@@ -356,19 +356,31 @@
 .create-modal-tags-row {
   display: flex;
   gap: 8px;
-  align-items: center;
+  align-items: stretch;
 }
 
-.create-modal-tag-add {
+.create-modal-tags-row .create-modal-input {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.create-modal-tags-row .create-modal-tag-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 96px;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid rgba(61, 41, 26, 0.16);
   border-radius: 10px;
   background: #fffdf9;
   color: #1d1813;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  cursor: default;
+  cursor: pointer;
   white-space: nowrap;
   transition: background-color 150ms ease;
 }
