@@ -1938,6 +1938,7 @@ test('W4-MVP-10: Deep-link Stage 3 khi phiên ở trạng thái approved/exporte
 
     await harness.render();
     assert.ok(harness.container.querySelector('[data-testid="stage3-banner-locked"]'));
+    assert.doesNotMatch(harness.container.textContent, /Về Tổng quan/);
     assert.match(harness.container.textContent, /khóa nội dung vĩnh viễn/);
 
     assert.equal(harness.container.querySelector('[data-review-inspect]'), null);
@@ -1996,6 +1997,7 @@ test('F01: Deep-link Stage 3 nhận HTTP 423 ERR_SESSION_LOCKED xác nhận qua 
     assert.equal(detailCalls, 1);
     assert.equal(harness.container.textContent.includes('Không thể tải đề thi'), false);
     assert.ok(harness.container.querySelector('[data-testid="stage3-banner-locked"]'));
+    assert.doesNotMatch(harness.container.textContent, /Về Tổng quan/);
     assert.match(harness.container.textContent, /khóa nội dung vĩnh viễn/);
     assert.match(harness.container.textContent, new RegExp(`Đề đã khóa \\(${status}\\)`));
     assert.equal(reviewActionOpener(harness), null);
@@ -2523,6 +2525,7 @@ test('F84-03-C: HTTP 409 with unknown error code is handled safely as general co
       (b) => b.textContent.includes('Thử lại'),
     );
     assert.ok(retryBtn, 'Phải có nút Thử lại');
+    assert.doesNotMatch(harness.container.textContent, /Về Tổng quan/);
   } finally {
     await harness.unmount();
   }
@@ -3682,7 +3685,7 @@ test('S06 không hiển thị badge Chỉ đọc trên card nguồn và nút Xem
     assert.equal(harness.container.querySelector('.stage3-readonly-badge'), null);
     assert.doesNotMatch(harness.container.textContent, /Chỉ đọc/);
     assert.doesNotMatch(harness.container.textContent, /Xem thông tin lần sinh/);
-    assert.match(harness.container.textContent, /Tổng quan/);
+    assert.equal(harness.container.querySelector('a[href="/dashboard"]'), null);
   } finally { await harness.unmount(); }
 });
 

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { Link, useParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
 import { reviewOperationStore, validateReviewResponse, clearReviewOperations } from './reviewOperationStore.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { consumeS05ReviewArrival } from '../stage2-config/s05ReviewArrival.js';
@@ -8,7 +8,6 @@ import { exportPath, stage2Path, stage3PreviewPath } from '../../sessionPaths.js
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   CheckCircle,
   Eye,
@@ -1389,14 +1388,6 @@ export default function Stage3ReviewPage({
             >
               Xem lại bản rà soát (chỉ đọc)
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Về Tổng quan
-            </button>
           </div>
         </div>
       </main>
@@ -1437,14 +1428,6 @@ export default function Stage3ReviewPage({
               )}
               <button type="button" onClick={() => navigate(stage2Path(sessionId))}
                 className="stage3-return-progress">Xem tiến trình tạo đề</button>
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Về Tổng quan
-              </button>
             </div>
           </div>
         </div>
@@ -1820,9 +1803,6 @@ export default function Stage3ReviewPage({
       <footer className="stage3-footer" data-review-chrome="bottom">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.22)] px-3 py-2 text-sm text-[#48443b]">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Tổng quan
-            </Link>
             <span className="stage3-review-progress">
               <span aria-hidden="true"
                 className={`flex h-2.5 w-2.5 rounded-full ${
