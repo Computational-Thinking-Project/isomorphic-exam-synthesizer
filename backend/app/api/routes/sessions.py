@@ -954,7 +954,7 @@ async def _process_pdf(
         try:
             if runtime is None:
                 raise GatewayError("API_KEY_MISSING")
-            questions = await extract_pdf(runtime.gateway, file_bytes, pages)
+            questions = await extract_pdf(runtime.pdf_gateway, file_bytes, pages)
         except PdfOutputError as exc:
             raise _pdf_error(502, str(exc), operation_id) from None
         except GatewayError as exc:

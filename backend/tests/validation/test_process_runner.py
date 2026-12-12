@@ -24,6 +24,31 @@ def _fast_add(a: int, b: int) -> int:
     return a + b
 
 
+def _marked_task(seconds):
+    from app.services.validator.progress import mark
+
+    mark("logic")
+    time.sleep(seconds)
+
+
+def test_progress_survives_worker_timeout_and_resets_on_reuse(monkeypatch):
+    pool = IsolatedWorkerPool(max_workers=1)
+    try:
+        first = pool.run(_marked_task, args=(0,), timeout=10)
+        assert "logic_ms" in first.metadata["timing"]
+        reused = pool.run(_fast_add, args=(1, 2), timeout=3)
+        assert "logic_ms" not in reused.metadata["timing"]
+        assert reused.metadata["timing"]["worker"] == "reused"
+        blocked = pool.run(_marked_task, args=(5,), timeout=1)
+        assert blocked.timed_out and blocked.metadata["timing"]["last_stage"] == "logic"
+        assert pool.run(_fast_add, args=(1, 2), timeout=10).data == 3
+        monkeypatch.setattr(pool, "_acquire_slot", lambda **kwargs: None)
+        waiting = pool.run(_fast_add, args=(1, 2), timeout=1)
+        assert waiting.timed_out and waiting.metadata["timing"]["last_stage"] == "slot_wait"
+    finally:
+        pool.close(force=True)
+
+
 def _slow_task(sleep_sec: float) -> str:
     time.sleep(sleep_sec)
     return "done"

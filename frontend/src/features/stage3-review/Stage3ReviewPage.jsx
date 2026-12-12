@@ -21,7 +21,7 @@ import Stage3InspectionDialog from './Stage3InspectionDialog.jsx';
 import Stage3ReviewNotifications from './Stage3ReviewNotifications.jsx';
 import Stage3ReviewHeader from './Stage3ReviewHeader.jsx';
 import Stage3QuestionIndexBar from './Stage3QuestionIndexBar.jsx';
-import { getVariantWarningFlags, reviewPairPresentation, summarizeReviewQuestion } from './stage3ReviewPresentation.js';
+import { getVariantWarningFlags, optionReviewWarning, reviewPairPresentation, summarizeReviewQuestion } from './stage3ReviewPresentation.js';
 import Stage3Comparison, { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
 import ShuffleOnlyConfirmRetry from './ShuffleOnlyConfirmRetry.jsx';
 import Stage3ReviewSkeleton from './Stage3ReviewSkeleton.jsx';
@@ -1699,6 +1699,7 @@ export default function Stage3ReviewPage({
           const { isFallback, hasWarning } = getVariantWarningFlags(variant);
 
           const warningMsg =
+            optionReviewWarning(variant) ||
             variant.warning_message ||
             variant.validation_report?.warning ||
             variant.validation_report?.message ||

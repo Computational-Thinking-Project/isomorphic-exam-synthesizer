@@ -15,6 +15,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Optional, Tuple
 
+from . import progress
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT_SECONDS: float = 5.0
@@ -50,8 +52,9 @@ def _worker_wrapper(
         result_queue.put((False, None, f"{type(exc).__name__}: {str(exc)}"))
 
 
-def _persistent_worker_loop(req_queue: Any, res_queue: Any) -> None:
+def _persistent_worker_loop(req_queue: Any, res_queue: Any, marks: Any) -> None:
     """Long-lived isolated worker loop; reuses interpreter and imported modules."""
+    progress.attach(marks)
     while True:
         try:
             item = req_queue.get()
@@ -61,7 +64,9 @@ def _persistent_worker_loop(req_queue: Any, res_queue: Any) -> None:
             break
         target_func, args, kwargs = item
         try:
+            progress.mark("entered")
             result = target_func(*args, **kwargs)
+            progress.mark("done")
             res_queue.put((True, result, None))
         except Exception as exc:
             res_queue.put((False, None, f"{type(exc).__name__}: {str(exc)}"))
@@ -74,9 +79,11 @@ class _WorkerSlot:
         self._ctx = multiprocessing.get_context(start_method)
         self.req_queue = self._ctx.Queue()
         self.res_queue = self._ctx.Queue()
+        self.marks = multiprocessing.RawArray("d", len(progress.STAGES))
+        self.fresh = True
         self.process = self._ctx.Process(  # type: ignore[attr-defined]
             target=_persistent_worker_loop,
-            args=(self.req_queue, self.res_queue),
+            args=(self.req_queue, self.res_queue, self.marks),
             daemon=True,
         )
         self._stop_lock = threading.Lock()
@@ -357,9 +364,15 @@ class IsolatedWorkerPool:
                 timed_out=True,
                 error=f"Execution timed out after {timeout:.1f}s.",
                 duration_sec=duration,
+                metadata={"timing": {"last_stage": "slot_wait", "slot_ms": round(duration * 1000)}},
             )
 
         pid = slot.pid
+        timing: dict[str, str | int] = {
+            "slot_ms": round((time.perf_counter() - start_time) * 1000),
+            "worker": "new" if slot.fresh else "reused",
+        }
+        slot.fresh = False
         got_result = False
         result_tuple = None
         cancelled = False
@@ -372,6 +385,10 @@ class IsolatedWorkerPool:
             if cancel_signal is not None and cancel_signal.is_set():
                 cancelled = True
             else:
+                # Only one in-flight job owns a slot. Reset before dispatch and read
+                # before release so another request cannot overwrite its timeline.
+                slot.marks[:] = [0.0] * len(progress.STAGES)
+                slot.marks[0] = time.perf_counter()
                 slot.req_queue.put((target_func, args, kwargs))
                 while not got_result:
                     if self._closed or (cancel_signal is not None and cancel_signal.is_set()):
@@ -407,7 +424,13 @@ class IsolatedWorkerPool:
             slot.tainted = True
             worker_error = f"Worker pool dispatch failed: {exc}"
         finally:
+            finished = time.perf_counter()
+            if not cancelled:
+                timing.update(progress.snapshot(slot.marks, finished))
+                if timed_out:
+                    timing["timeout_at"] = "late_result" if got_result else "waiting_result"
             exit_code = self._release_slot(slot, healthy=healthy)
+            timing["cleanup_ms"] = round((time.perf_counter() - finished) * 1000)
 
         duration = time.perf_counter() - start_time
         if cancelled:
@@ -425,7 +448,7 @@ class IsolatedWorkerPool:
                 error=f"Execution timed out after {timeout:.1f}s.",
                 duration_sec=duration,
                 exit_code=exit_code,
-                metadata={"pid": pid},
+                metadata={"pid": pid, "timing": timing},
             )
         if result_tuple is not None:
             success, data, err = result_tuple
@@ -436,7 +459,7 @@ class IsolatedWorkerPool:
                 timed_out=False,
                 duration_sec=duration,
                 exit_code=exit_code,
-                metadata={"pid": pid},
+                metadata={"pid": pid, "timing": timing},
             )
         return ProcessResult(
             success=False,

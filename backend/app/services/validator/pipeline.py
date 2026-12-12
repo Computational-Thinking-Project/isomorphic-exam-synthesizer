@@ -7,6 +7,7 @@ from typing import Any
 
 from app.models.generation import CandidatePayload, ValidationReport, render_solution
 from app.services.blueprint.adapters import normalized_text
+from app.services.observability.regeneration import event
 
 from .base import CheckResult
 from .base import ValidationReport as AggregateReport
@@ -125,7 +126,9 @@ class CandidateValidator:
         if self._closing:
             raise RuntimeError("Validator is shutting down.")
         async with asyncio.timeout_at(deadline):
+            started = time.monotonic()
             await self._semaphore.acquire()
+            acquired = time.monotonic()
             worker: asyncio.Task[ProcessResult] | None = None
             try:
                 if self._closing:
@@ -135,17 +138,24 @@ class CandidateValidator:
                     raise TimeoutError
                 cas_timeout = min(self.timeout, remaining)
                 process_timeout = min(self.timeout + self._OVERALL_OVERHEAD_SECONDS, remaining)
+                event("validation_start", queue_ms=round((acquired - started) * 1000),
+                      remaining_ms=round(remaining * 1000), budget_ms=round(process_timeout * 1000))
                 solution_checks = validate_solution(candidate)
                 fields = [
                     ("question_text", candidate.question_text),
                     *[(f"option_{key}", value) for key, value in zip("ABCD", candidate.options, strict=True)],
                 ]
-                format_failures = [
-                    check for field, value in fields
+                format_failures = {
+                    field: check for field, value in fields
                     if not (check := check_generated_math_delimiters(value, field)).passed
-                ]
+                }
+                event("precheck", elapsed_ms=round((time.monotonic() - acquired) * 1000),
+                      format_failures=len(format_failures),
+                      issues=",".join(f"{k}:{v._format_issue}" for k, v in format_failures.items()) or "-")
                 if format_failures:
-                    return ValidationReport(checks=[*format_failures, *solution_checks])
+                    for field, failure in format_failures.items():
+                        failure._format_field = field
+                    return ValidationReport(checks=[*format_failures.values(), *solution_checks])
                 cancel_signal = threading.Event()
                 worker_args = (
                     candidate.question_text,
@@ -190,6 +200,8 @@ class CandidateValidator:
                     except BaseException:
                         pass
                     raise
+                event("worker", warning=result.timed_out, timed_out=int(result.timed_out),
+                      worker_ms=round(result.duration_sec * 1000), **result.metadata.get("timing", {}))
                 if result.timed_out:
                     if asyncio.get_running_loop().time() >= deadline:
                         raise TimeoutError("Generation job exceeded its deadline.")
@@ -226,3 +238,4 @@ class CandidateValidator:
             finally:
                 if worker is None:
                     self._semaphore.release()
+                event("validation_end", elapsed_ms=round((time.monotonic() - started) * 1000))

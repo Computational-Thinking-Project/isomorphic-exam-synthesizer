@@ -22,6 +22,16 @@ from app.services.validator.sympy_evaluator import (
 )
 
 
+def test_bounded_fraction_parser():
+    from app.services.validator.rational import literal_fraction
+
+    for value in ("1/0", "1/02", "x/2", "1/2+3", "1/2/3", "1" * 19 + "/2", r"\frac{1}{0}"):
+        assert literal_fraction(value) is None
+    for value in ("-2/4", r"\frac{-2}{4}"):
+        result, error = parse_to_sympy(value)
+        assert error is None and str(result) == "-1/2"
+
+
 _RECIPROCAL_MINIMUM_STEM = (
     r"Cho các số thực dương $a, b$ thỏa mãn $a + b = 4$. "
     r"Giá trị nhỏ nhất của biểu thức $P = \frac{1}{a} + \frac{1}{b}$ là:"

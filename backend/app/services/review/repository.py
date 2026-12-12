@@ -6,7 +6,6 @@ or second operation ledger is implemented here.
 """
 
 import asyncio
-import logging
 import re
 from collections.abc import Iterable
 from typing import Any, Dict, List, Optional, Union, cast
@@ -23,6 +22,7 @@ from app.models.schemas import (
     canonicalize_review_reasons,
 )
 from app.services.generation.attempts import AttemptPermit
+from app.services.observability.regeneration import event
 from app.services.review.receipts import (
     ActionReceipt,
     CompletionReceipt,
@@ -36,8 +36,6 @@ from app.services.review.receipts import (
     settlement_receipt,
 )
 from app.services.review.validation import validate_candidate
-
-logger = logging.getLogger(__name__)
 
 
 def _canonical_reasons_or_422(
@@ -169,7 +167,7 @@ class ReviewRepository:
                 raise ValueError("Invalid dispatch authorization")
             return permit
         except Exception as exc:
-            logger.error("Permit unavailable for operation %s attempt %s", operation_id, attempt_id)
+            event("permit_unavailable", warning=True)
             raise ReviewAcquireUnavailableError(
                 "Durable permit could not be confirmed",
                 operation_id=operation_id,
@@ -482,7 +480,7 @@ class ReviewRepository:
                 .execute())
             )
         except Exception as exc:
-            logger.error("Failure settlement unavailable for operation %s", operation_id)
+            event("settlement_unavailable", warning=True)
             raise ReviewDomainException(
                 503, "ERR_SETTLEMENT_UNCERTAIN", "Operation settlement could not be confirmed"
             ) from exc

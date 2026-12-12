@@ -22,7 +22,11 @@ from app.services.generation.service import GenerationService
 from app.services.observability.ai_instrumentation import make_gemini_attempt_observer
 from app.services.observability.runtime_registry import RuntimeRegistry
 from app.services.validator.base import CheckResult
-from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError, validate_solution
+from app.services.validator.pipeline import (
+    CandidateValidator,
+    ValidationTimeoutError,
+    validate_solution,
+)
 from app.services.validator.process_runner import ProcessResult, run_with_timeout
 
 
@@ -112,7 +116,9 @@ async def test_g1_raw_latex_solution_only_repair(pipeline, bad):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("outside_window", [False, True])
-@pytest.mark.parametrize("mapping,previous_prompt", [("1.2", "2.0.1"), ("1.3", "2.1.0")])
+@pytest.mark.parametrize("mapping,previous_prompt", [
+    ("1.2", "2.0.1"), ("1.3", "2.1.0"), ("1.2", "2.0.2"), ("1.3", "2.1.1"),
+])
 async def test_g1_mixed_prompt_resume_keeps_old_records_and_uniqueness(pipeline, outside_window, mapping, previous_prompt):
     p = pipeline
     candidates = copy.deepcopy(p.candidates[:2])
@@ -1278,6 +1284,23 @@ async def test_gateway_thinking_budget_propagates_to_generate_content_config(pip
     config = p.calls[0]["config"]
     assert config.thinking_config is not None
     assert config.thinking_config.thinking_budget == 0
+
+
+@pytest.mark.asyncio
+async def test_regular_generation_keeps_inconclusive_relations_blocking(pipeline):
+    p = pipeline
+    candidate = copy.deepcopy(p.candidates[0])
+    candidate["options"] = ["$x>1$", "$x<1$", "$x>2$", "$x<2$"]
+    p.responses[:] = [candidate] * 4
+    check = CheckResult(check_name="no_duplicates", passed=False, status="inconclusive")
+    check._blocks_aggregate = True
+    check._pair_reasons = ["relation"] * 6
+    p.validator.validate = AsyncMock(return_value=ValidationReport(checks=[
+        check, CheckResult(check_name="validation_aggregate", passed=False, status="failed"),
+    ]))
+    result = await generate(p)
+    assert result.candidate is None and result.error_code == "VALIDATION_FAILED"
+    assert p.budget.used == 4
 
 
 @pytest.mark.asyncio

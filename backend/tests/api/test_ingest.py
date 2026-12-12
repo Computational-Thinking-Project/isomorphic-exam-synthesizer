@@ -319,7 +319,8 @@ def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, stat
             payload["questions"][1]["options"][2]["text"] = r"$\frac{1}$"
         model.return_value = provider_response(json.dumps(payload))
     runtime = MagicMock()
-    runtime.gateway.generate_content = model
+    runtime.pdf_gateway.generate_content = model
+    runtime.gateway.generate_content = AsyncMock(side_effect=AssertionError("PDF must use the Gemini PDF adapter"))
     client.app.dependency_overrides[get_service_db] = lambda: worker
     try:
         with (
