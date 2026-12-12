@@ -62,7 +62,8 @@ export default function Stage3PreviewPage({
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
   const [shuffleOptions, setShuffleOptions] = useState(false);
   const [sessionStatus, setSessionStatus] = useState('reviewed');
-  const [isTeacherMode, setIsTeacherMode] = useState(false);
+  // The preview always shows the teacher view (answers and answer matrix).
+  const isTeacherMode = true;
   const [savingMetadata, setSavingMetadata] = useState(false);
   const [activeQuestionNo, setActiveQuestionNo] = useState(null);
   const isMountedRef = useRef(true);
@@ -673,13 +674,6 @@ export default function Stage3PreviewPage({
                 onSelectTab={setSelectedTab}
                 onTabKeyDown={handleTabKeyDown}
                 isTeacherMode={isTeacherMode}
-                onToggleViewMode={() => {
-                  if (isTeacherMode && selectedTab === 'matrix') {
-                    const firstCode = previewData?.versions?.[0]?.version_code;
-                    if (firstCode) setSelectedTab(firstCode);
-                  }
-                  setIsTeacherMode((prev) => !prev);
-                }}
                 currentVersion={currentVersion}
                 activeQuestionNo={activeQuestionNo}
               />
