@@ -35,3 +35,14 @@ Implementation pending. Product checks not yet run. No independent approval clai
 - Frontend final: Stage3 129 passed; operation store 2 passed; lint and production build passed (OpenCV externalization/chunk-size warnings).
 - Native workers handled separate backend/frontend packages; primary inspected diffs and reran targeted backend tests, lint/typecheck and frontend lint/build. Worker model/usage not reported by runtime; no external delegation.
 - Browser manual checks and live DB/production evidence remain unverified. Keep Draft pending review and full subprocess-suite/environment follow-up.
+
+## Final findings F176-01 / F176-02 / F176-03
+- F176-01: eb3d6892 restores original scalar MCQ fixtures (including cold quadratic) and passes the whole option context to designated-answer/distractor checks. Explicit set requests remain complete-set checks; mixed/unsupported structures return UNSUPPORTED. Legacy helper calls without options retain membership semantics for scalar answers; production MCQ callers supply all options.
+- F176-02: 1b7f9ba4 adds reactive persistence failure state, independent mutation/replay/finalize blocking and safe read/validate/merge/write retry. Unreadable recovery records are preserved.
+- F176-03: 3c57c960 shares response identity validation across initial/replay/restoration; requires Accept/Revert session_id, preserves replacement/legacy Revert, and validates Reject regenerated_from_id. HTTP/database schema unchanged. Existing slot-scoped snapshot lookup retained.
+- PASS: Stage3 133; storage 3; aggregator + solution-set files 59; original condition controls/cold fixture 3; generation pipeline + real-validator integration 126; review API/service/receipt 113; Ruff/mypy; frontend lint/build.
+- FAIL (local environment): full validator command reached 178 passes then Windows WinError 6 subprocess handle failure. This is not a full-suite PASS; CI result must be checked separately.
+- SKIPPED: real PostgreSQL integration 4 tests (isolated DB unavailable).
+- NOT_RUN: browser E2E and actual PostgreSQL persistence. Docker local engine unavailable (dockerDesktopLinuxEngine pipe missing). No production checks claimed.
+- Delegation: native workers handled F176-01 and F176-02; primary inspected edits, checked contracts, ran review suites/store/lint/typecheck and integrated separate commits. Runtime model/usage not supplied. No external delegation.
+- Independent re-review requested on PR; author evidence is not independent acceptance. No approve, merge or deploy.
