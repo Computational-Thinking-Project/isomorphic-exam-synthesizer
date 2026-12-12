@@ -449,6 +449,7 @@ def _has_malformed_math_syntax(raw: str, norm: str, *, allow_interval_brackets: 
 
 def _parse_set_expr(norm: str) -> Optional[List[str]]:
     """Parse a finite set such as '\\{1; 2\\}' or '{1; 2}' into element strings."""
+    norm = re.sub(r"^S\s*=\s*", "", norm).strip()
     if norm.startswith(r"\{") and norm.endswith(r"\}") and len(norm) >= 4:
         inner = norm[2:-2].strip()
     elif norm.startswith("{") and norm.endswith("}") and len(norm) >= 2:
@@ -457,7 +458,7 @@ def _parse_set_expr(norm: str) -> Optional[List[str]]:
         return None
     if not inner:
         return []
-    elements = _split_top_level(inner, ";")
+    elements = _split_top_level(inner, ";" if len(_split_top_level(inner, ";")) > 1 else ",")
     if any(not elem for elem in elements):
         return None
     return elements

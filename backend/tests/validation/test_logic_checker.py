@@ -336,3 +336,11 @@ class TestStructuredVietnameseMathOptions:
 
         assert are_expressions_equivalent(r"$\vec{u} = (1; 2; 3)$", r"$\vec{v} = (1; 2; 3)$") is None
         assert are_expressions_equivalent(r"$x = 1$", r"$y = 1$") is None
+
+
+def test_finite_set_comma_and_semicolon_regression():
+    from app.services.validator.logic_checker import _parse_set_expr
+    assert _parse_set_expr(r"\{2,3\}") == ["2", "3"]
+    assert _parse_set_expr(r"S = \{2;3\}") == ["2", "3"]
+    assert _parse_set_expr(r"{f(1,2),3}") == ["f(1,2)", "3"]
+    assert _parse_set_expr(r"{2,,3}") is None

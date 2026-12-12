@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import logging
 import secrets
 import uuid
 from collections.abc import Awaitable, Callable
@@ -293,6 +294,12 @@ class GenerationService:
                     if duplicate:
                         feedback.append({"check": "duplicate_candidate", "code": "unchanged_question"})
                     last_code = "DUPLICATE_CANDIDATE" if duplicate else "VALIDATION_FAILED"
+                    logging.getLogger(__name__).info(
+                        "Generation validation attempt=%s code=%s checks=%s",
+                        attempt, last_code,
+                        [{"check": c.check_name[:80], "status": (c.status or "failed")[:40]}
+                         for c in failures[:10]],
+                    )
                     result._exhausted_attempts = attempt == self.MAX_ATTEMPTS
                     solution_only = (
                         not duplicate and failures

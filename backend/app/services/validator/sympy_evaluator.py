@@ -23,7 +23,7 @@ import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import Enum
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from app.services.validator.base import CheckResult
 from app.services.validator.process_runner import run_with_timeout
@@ -436,6 +436,8 @@ def _verify_solution_internal(
     equation_str: str,
     candidate_answer_str: str,
     variable_name: str = "x",
+    solution_mode: str = "one_solution",
+    domain: str = "real",
 ) -> Tuple[EvaluationStatus, str]:
     """
     Internal calculation function to verify if candidate_answer_str is a valid solution
@@ -494,18 +496,25 @@ def _verify_solution_internal(
     candidate_values: List[Any] = []
 
     # Handle multiple values separated by ';' or 'hoặc'
-    parts = re.split(r"[;,]|\bhoặc\b", cleaned_ans)
+    from app.services.validator.logic_checker import _parse_set_expr
+
+    set_values = _parse_set_expr(cleaned_ans)
+    parts = set_values if set_values is not None else re.split(r"[;,]|\bhoặc\b", cleaned_ans)
     for part in parts:
         part_clean = part.strip()
         if not part_clean:
-            continue
+            return EvaluationStatus.UNSUPPORTED, "Empty candidate solution element."
         if "=" in part_clean:
             _, val_part = part_clean.split("=", 1)
             val_part = val_part.strip()
         else:
             val_part = part_clean
 
-        parsed_val, err_val = parse_to_sympy(val_part)
+        if domain == "complex" and val_part in {"i", "+i", "-i"}:
+            from sympy import I
+            parsed_val, err_val = (-I if val_part == "-i" else I), None
+        else:
+            parsed_val, err_val = parse_to_sympy(val_part)
         if parsed_val is None:
             # Philip: Do not silently ignore unparseable parts!
             return (
@@ -514,7 +523,7 @@ def _verify_solution_internal(
             )
         candidate_values.append(parsed_val)
 
-    if not candidate_values:
+    if not candidate_values and not (solution_mode == "all_solutions" and set_values == []):
         return (
             EvaluationStatus.UNSUPPORTED,
             f"Candidate answer '{candidate_answer_str}' could not be parsed to mathematical value.",
@@ -522,6 +531,8 @@ def _verify_solution_internal(
 
     # 3. Check domain for candidate values
     for val in candidate_values:
+        if domain == "real" and val.is_real is not True:
+            return (EvaluationStatus.FAILED if val.is_real is False else EvaluationStatus.UNSUPPORTED), "Candidate is not a proven real value."
         val_map = {var_sym: val}
         ok_domain, domain_err = _check_domain_internal(equation.lhs - equation.rhs, val_map)
         if not ok_domain:
@@ -540,6 +551,22 @@ def _verify_solution_internal(
                 EvaluationStatus.FAILED,
                 f"Candidate value '{val}' does not satisfy equation: LHS - RHS = {diff}.",
             )
+
+    if solution_mode == "all_solutions":
+        from sympy import FiniteSet, S, solveset
+
+        if len(equation.free_symbols) != 1:
+            return EvaluationStatus.UNSUPPORTED, "Complete solution verification requires one variable."
+        actual = solveset(equation, var_sym, domain=S.Complexes if domain == "complex" else S.Reals)
+        if actual is not S.EmptySet and not isinstance(actual, FiniteSet):
+            return EvaluationStatus.UNSUPPORTED, "The complete solution set is not a supported finite set."
+        supplied = FiniteSet(*candidate_values)
+        equal = supplied.is_subset(actual) and actual.is_subset(supplied)
+        if equal is None:
+            return EvaluationStatus.UNSUPPORTED, "Solution set equality could not be established."
+        if not equal:
+            return EvaluationStatus.FAILED, "Candidate answer does not contain exactly the complete solution set."
+        return EvaluationStatus.VERIFIED, "Verified complete solution set."
 
     # 5. Check if equation has expected solutions
     try:
@@ -593,6 +620,8 @@ def verify_equation_solution(
     equation_str: str,
     candidate_answer_str: str,
     timeout: float = DEFAULT_EVALUATION_TIMEOUT,
+    solution_mode: str = "one_solution",
+    domain: str = "real",
 ) -> EvaluationResult:
     """
     Verify whether candidate_answer_str satisfies equation_str.
@@ -625,7 +654,7 @@ def verify_equation_solution(
 
     if _within_validator_process.get():
         try:
-            status, detail_msg = _verify_solution_internal(equation_str, candidate_answer_str)
+            status, detail_msg = _verify_solution_internal(equation_str, candidate_answer_str, "x", solution_mode, domain)
         except Exception as exc:
             return EvaluationResult(
                 status=EvaluationStatus.UNSUPPORTED,
@@ -636,7 +665,7 @@ def verify_equation_solution(
     else:
         proc_res = run_with_timeout(
             _verify_solution_internal,
-            args=(equation_str, candidate_answer_str),
+            args=(equation_str, candidate_answer_str, "x", solution_mode, domain),
             timeout=timeout,
         )
 
@@ -796,6 +825,7 @@ def verify_question_math(
     question_text: str,
     correct_answer: str,
     timeout: float = DEFAULT_EVALUATION_TIMEOUT,
+    options: Sequence[str] | None = None,
 ) -> EvaluationResult:
     """
     Attempt formal mathematical verification of a question stem and its correct answer.
@@ -805,6 +835,13 @@ def verify_question_math(
     If question contains extra formulas, root selection conditions, intervals,
     or unsupported math, gracefully returns UNSUPPORTED with confidence 'rule_only'
     for Rule Fallback Checker (VAL-04 / TV7).
+
+    Explicit full-set wording (`Giải [phương trình]`, `tập nghiệm`, `toàn bộ`,
+    `tất cả`) and explicit single-root wording (`một nghiệm`) take precedence
+    over option structure. For ambiguous stems, all options jointly determine
+    scalar membership versus set equality; callers must pass the same context
+    for designated and other options. Without options, ambiguous scalar answers
+    retain the legacy membership-check contract.
     """
     if not question_text or not question_text.strip():
         return EvaluationResult(
@@ -885,7 +922,11 @@ def verify_question_math(
     normalized_replaced = re.sub(
         r"\s+", " ", question_text[: seg.start()] + "<EQUATION>" + question_text[seg.end() :]
     ).strip()
-    if not SUPPORTED_STEM_REGEX.fullmatch(normalized_replaced):
+    domain = "complex" if re.search(r"trong\s+(?:tập\s+)?(?:số\s+)?phức", normalized_replaced, re.IGNORECASE) else "real"
+    normalized_replaced = re.sub(r"\s*trong\s+(?:tập\s+)?(?:số\s+)?(?:thực|phức)\b", "", normalized_replaced, flags=re.IGNORECASE)
+    one_solution_stem = re.fullmatch(r"(?:hãy\s*)?(?:tìm\s*một\s*nghiệm\s*(?:của\s*phương\s*trình)?|(?:cho\s*)?phương\s*trình)\s*<EQUATION>\s*(?:có\s*một\s*nghiệm\s*(?:là)?)?\s*[.?:]?", normalized_replaced, re.IGNORECASE)
+    one_solution_stem = one_solution_stem if re.search(r"\bmột\s+nghiệm\b", normalized_replaced, re.IGNORECASE) else None
+    if not SUPPORTED_STEM_REGEX.fullmatch(normalized_replaced) and not one_solution_stem:
         return EvaluationResult(
             status=EvaluationStatus.UNSUPPORTED,
             passed=False,
@@ -896,11 +937,61 @@ def verify_question_math(
             ),
         )
 
+    # Explicit stem semantics take precedence over option structure.
+    explicit_solve_stem = bool(
+        re.fullmatch(
+            r"(?:hãy\s*)?giải\s*(?:phương\s*trình)?\s*<EQUATION>\s*[.?:]?",
+            normalized_replaced,
+            re.IGNORECASE,
+        )
+    )
+    explicit_full_set = explicit_solve_stem or bool(
+        re.search(r"\btập\s+nghiệm\b|\btoàn\s+bộ\b|\btất\s+cả\b", normalized_replaced, re.IGNORECASE)
+    )
+    if explicit_full_set:
+        solution_mode = "all_solutions"
+    elif one_solution_stem:
+        solution_mode = "one_solution"
+    else:
+        # Resolve ambiguous legacy wording once from the whole option set. Distractors
+        # must use the same semantics as the designated answer, regardless of order.
+        from app.services.validator.logic_checker import _parse_set_expr
+
+        choices = options if options else [correct_answer]
+        set_shapes = [_parse_set_expr(clean_latex(str(value))) is not None for value in choices]
+        if all(set_shapes):
+            solution_mode = "all_solutions"
+        elif not any(set_shapes):
+            # Legacy scalar-only helpers check membership. For MCQ context require
+            # every option to be a proven scalar, never infer from the selected key.
+            if options:
+                for choice in choices:
+                    scalar_text = clean_latex(str(choice))
+                    scalar_text = re.sub(r"^x\s*=\s*", "", scalar_text)
+                    scalar, _ = parse_to_sympy(scalar_text)
+                    if scalar is None or getattr(scalar, "is_number", False) is not True:
+                        return EvaluationResult(
+                            status=EvaluationStatus.UNSUPPORTED,
+                            passed=False,
+                            confidence="rule_only",
+                            detail="Options do not establish scalar root semantics.",
+                        )
+            solution_mode = "one_solution"
+        else:
+            return EvaluationResult(
+                status=EvaluationStatus.UNSUPPORTED,
+                passed=False,
+                confidence="rule_only",
+                detail="Mixed scalar and set options leave solution semantics ambiguous.",
+            )
+
     # 4. Perform CAS verification in isolated process
     return verify_equation_solution(
         equation_str=formula,
         candidate_answer_str=correct_answer,
         timeout=timeout,
+        solution_mode=solution_mode,
+        domain=domain,
     )
 
 
@@ -914,8 +1005,10 @@ def verify_variant_math(
     """
     if isinstance(variant, dict):
         q_text = variant.get("question_text") or variant.get("stem_latex") or ""
+        options = variant.get("options")
         ans = variant.get("correct_answer") or variant.get("correct_option") or ""
     else:
+        options = getattr(variant, "options", None)
         q_text = (
             getattr(variant, "question_text", None) or getattr(variant, "stem_latex", None) or ""
         )
@@ -929,4 +1022,5 @@ def verify_variant_math(
         question_text=q_text,
         correct_answer=ans,
         timeout=timeout,
+        options=options,
     )

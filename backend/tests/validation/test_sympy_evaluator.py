@@ -219,7 +219,7 @@ class TestQuestionExtractionAndFallback:
         text = "Cho phương trình $x^2 - 5x + 6 = 0$. Nghiệm là gì?"
         result: EvaluationResult = verify_question_math(
             question_text=text,
-            correct_answer="x = 2",
+            correct_answer=r"\{2,3\}",
         )
         assert result.status == EvaluationStatus.VERIFIED
         assert result.passed is True
@@ -247,11 +247,11 @@ class TestQuestionExtractionAndFallback:
             solution_steps="x^2 = 4 -> x = 2 hoặc x = -2",
         )
         result = verify_variant_math(variant)
-        assert result.status == EvaluationStatus.VERIFIED
-        assert result.passed is True
+        assert result.status == EvaluationStatus.FAILED
+        assert result.passed is False
         # Check conversion to CheckResult
         check_res = result.to_check_result()
-        assert check_res.passed is True
+        assert check_res.passed is False
         assert check_res.check_name == "answer_verified"
 
     def test_source_question_model_integration(self):
@@ -358,7 +358,7 @@ class TestRegressionPhilipFeedbackPR12:
         """
         # 1. Simple equation without conditions: verified or failed
         eq_simple = "Giải $x^2-1=0$"
-        res_corr = verify_question_math(eq_simple, "1")
+        res_corr = verify_question_math(eq_simple, "{-1,1}")
         assert res_corr.status == EvaluationStatus.VERIFIED
         assert res_corr.passed is True
         assert res_corr.confidence == "sympy_verified"
@@ -460,9 +460,9 @@ class TestRegressionPhilipFeedbackPR12:
         assert res_ne_pos1.passed is False
         assert res_ne_pos1.confidence == "rule_only"
 
-        # 4. Standard equation without condition: verified for 1, failed for 2
+        # 4. Standard equation without condition: verified for complete set {-1,1}, failed for 2
         q_std = "Giải phương trình $x^2-1=0$"
-        res_ok = verify_question_math(q_std, "1")
+        res_ok = verify_question_math(q_std, "{-1,1}")
         assert res_ok.status == EvaluationStatus.VERIFIED
         assert res_ok.passed is True
         assert res_ok.confidence == "sympy_verified"
@@ -623,3 +623,15 @@ def test_zero_and_normal_decimal_coefficients_still_use_fast_path(expression):
     fast = _parse_integer_quadratic(expression)
     assert fast is not None
     assert (fast - parse_latex(expression, strict=True)).simplify() == 0
+
+
+@pytest.mark.parametrize("answer,expected", [
+    (r"\{2,3\}", EvaluationStatus.VERIFIED),
+    (r"\{3;2\}", EvaluationStatus.VERIFIED),
+    (r"\{2\}", EvaluationStatus.FAILED),
+    (r"\{2,4\}", EvaluationStatus.FAILED),
+])
+def test_complete_solution_set_regression(answer, expected):
+    from app.services.validator.sympy_evaluator import _verify_solution_internal
+    status, _ = _verify_solution_internal("x^2-5*x+6=0", answer, solution_mode="all_solutions")
+    assert status == expected
