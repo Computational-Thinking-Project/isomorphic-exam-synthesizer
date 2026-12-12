@@ -176,12 +176,12 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
       <div
         className={
           isLibrary
-            ? 'entry-route-frame entry-route-frame-library flex-1'
+            ? 'relative z-10 entry-route-frame entry-route-frame-library flex-1'
             : isHero
-              ? 'entry-route-frame entry-route-frame-hero flex-1'
+              ? 'relative z-10 entry-route-frame entry-route-frame-hero flex-1'
               : isEntry
-                ? 'entry-route-frame'
-                : 'flex flex-1 flex-col'
+                ? 'relative z-10 entry-route-frame'
+                : 'relative z-10 flex flex-1 flex-col'
         }
       >
         <AtelierToastStack>
