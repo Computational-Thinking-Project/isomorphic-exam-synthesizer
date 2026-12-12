@@ -13,6 +13,18 @@ from app.services.validator.sympy_evaluator import EvaluationResult, EvaluationS
 
 
 class TestValidateQuestionSuccessSymPy:
+    def test_scalar_context_multiple_correct_is_order_independent(self):
+        from app.services.validator.sympy_evaluator import validator_process_context
+
+        for options in [["2", "3", "4", "7"], ["7", "4", "3", "2"]]:
+            with validator_process_context():
+                report = validate_question(
+                    question_text="Tìm nghiệm của phương trình $x^2-5x+6=0$",
+                    options=options, correct_answer="2",
+                )
+            assert not report.passed
+            assert any("Multiple options satisfy the equation" in error for error in report.errors)
+
     def test_complete_solution_set_rejects_missing_root(self):
         """A root is insufficient when the stem asks for the solution set."""
         for answer, expected in [(r"$\{2\}$", False), (r"$\{2,3\}$", True)]:
@@ -28,7 +40,7 @@ class TestValidateQuestionSuccessSymPy:
     def test_algebraic_equation_verified_by_sympy(self):
         # x^2 - 5x + 6 = 0 has roots x = 2 and x = 3
         report: ValidationReport = validate_question(
-            question_text="Tìm một nghiệm của phương trình $x^2 - 5x + 6 = 0$",
+            question_text="Tìm nghiệm của phương trình $x^2 - 5x + 6 = 0$",
             options=["2", "4", "5", "7"],
             correct_answer="2",
         )
@@ -50,7 +62,7 @@ class TestValidateQuestionSuccessSymPy:
     def test_correct_answer_by_label_letter(self):
         # Option A is root x = 3
         report: ValidationReport = validate_question(
-            question_text="Phương trình $x^2 - 4x + 3 = 0$ có một nghiệm là",
+            question_text="Phương trình $x^2 - 4x + 3 = 0$ có nghiệm là",
             options=["3", "5", "7", "9"],
             correct_answer="A",
         )
@@ -392,7 +404,7 @@ class TestAggregatorReviewRegressionFixes:
     def test_multiple_options_satisfying_equation_fails(self):
         # x^2 - 1 = 0 has roots x = 1 and x = -1; both A and B are roots
         report = validate_question(
-            question_text="Phương trình $x^2 - 1 = 0$ có một nghiệm là",
+            question_text="Phương trình $x^2 - 1 = 0$ có nghiệm là",
             options=["1", "-1", "2", "3"],
             correct_answer="A",
         )
@@ -403,7 +415,7 @@ class TestAggregatorReviewRegressionFixes:
     def test_unique_option_satisfying_equation_passes(self):
         # x^2 - 1 = 0 with only x = 1 in options
         report = validate_question(
-            question_text="Phương trình $x^2 - 1 = 0$ có một nghiệm là",
+            question_text="Phương trình $x^2 - 1 = 0$ có nghiệm là",
             options=["1", "2", "3", "4"],
             correct_answer="A",
         )
@@ -442,7 +454,7 @@ class TestAggregatorReviewRegressionFixes:
         # the multiple solutions failure MUST NOT be overwritten or erased into passed!
         call_count = 0
 
-        def mock_verify(question_text: str, correct_answer: str, timeout: float):
+        def mock_verify(question_text: str, correct_answer: str, timeout: float, options=None):
             nonlocal call_count
             call_count += 1
             if correct_answer == "1":

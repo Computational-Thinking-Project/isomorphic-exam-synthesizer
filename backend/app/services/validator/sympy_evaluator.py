@@ -23,7 +23,7 @@ import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import Enum
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from app.services.validator.base import CheckResult
 from app.services.validator.process_runner import run_with_timeout
@@ -825,6 +825,7 @@ def verify_question_math(
     question_text: str,
     correct_answer: str,
     timeout: float = DEFAULT_EVALUATION_TIMEOUT,
+    options: Sequence[str] | None = None,
 ) -> EvaluationResult:
     """
     Attempt formal mathematical verification of a question stem and its correct answer.
@@ -834,6 +835,11 @@ def verify_question_math(
     If question contains extra formulas, root selection conditions, intervals,
     or unsupported math, gracefully returns UNSUPPORTED with confidence 'rule_only'
     for Rule Fallback Checker (VAL-04 / TV7).
+
+    Explicit solution-set wording always requires the complete set. For legacy
+    ambiguous MCQs, all options jointly determine scalar membership versus set
+    equality; callers must pass the same context for designated and other options.
+    Without options, scalar answers retain the legacy membership-check contract.
     """
     if not question_text or not question_text.strip():
         return EvaluationResult(
@@ -929,12 +935,41 @@ def verify_question_math(
             ),
         )
 
+    # Resolve ambiguous legacy wording once from the whole option set. Distractors
+    # must use the same semantics as the designated answer, regardless of order.
+    from app.services.validator.logic_checker import _parse_set_expr
+
+    explicit_full_set = bool(re.search(r"\btập\s+nghiệm\b|\btoàn\s+bộ\b|\btất\s+cả\b", normalized_replaced, re.IGNORECASE))
+    choices = options if options else [correct_answer]
+    set_shapes = [_parse_set_expr(clean_latex(str(value))) is not None for value in choices]
+    if explicit_full_set:
+        solution_mode = "all_solutions"
+    elif one_solution_stem:
+        solution_mode = "one_solution"
+    elif all(set_shapes):
+        solution_mode = "all_solutions"
+    elif not any(set_shapes):
+        # Legacy scalar-only helpers check membership. For MCQ context require
+        # every option to be a proven scalar, never infer from the selected key.
+        if options:
+            for choice in choices:
+                scalar_text = clean_latex(str(choice))
+                scalar_text = re.sub(r"^x\s*=\s*", "", scalar_text)
+                scalar, _ = parse_to_sympy(scalar_text)
+                if scalar is None or getattr(scalar, "is_number", False) is not True:
+                    return EvaluationResult(status=EvaluationStatus.UNSUPPORTED, passed=False,
+                                            confidence="rule_only", detail="Options do not establish scalar root semantics.")
+        solution_mode = "one_solution"
+    else:
+        return EvaluationResult(status=EvaluationStatus.UNSUPPORTED, passed=False,
+                                confidence="rule_only", detail="Mixed scalar and set options leave solution semantics ambiguous.")
+
     # 4. Perform CAS verification in isolated process
     return verify_equation_solution(
         equation_str=formula,
         candidate_answer_str=correct_answer,
         timeout=timeout,
-        solution_mode="one_solution" if one_solution_stem else "all_solutions",
+        solution_mode=solution_mode,
         domain=domain,
     )
 
@@ -949,8 +984,10 @@ def verify_variant_math(
     """
     if isinstance(variant, dict):
         q_text = variant.get("question_text") or variant.get("stem_latex") or ""
+        options = variant.get("options")
         ans = variant.get("correct_answer") or variant.get("correct_option") or ""
     else:
+        options = getattr(variant, "options", None)
         q_text = (
             getattr(variant, "question_text", None) or getattr(variant, "stem_latex", None) or ""
         )
@@ -964,4 +1001,5 @@ def verify_variant_math(
         question_text=q_text,
         correct_answer=ans,
         timeout=timeout,
+        options=options,
     )

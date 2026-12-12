@@ -23,12 +23,48 @@ def test_finite_domain_and_multiplicity(equation, answer, domain, expected):
 
 @pytest.mark.parametrize("stem,answer,expected", [
     ("Tìm một nghiệm của phương trình $x^2-5x+6=0$", "2", EvaluationStatus.VERIFIED),
-    ("Giải phương trình $x^2-5x+6=0$", "2", EvaluationStatus.FAILED),
+    ("Tìm tập nghiệm của phương trình $x^2-5x+6=0$", "2", EvaluationStatus.FAILED),
     ("Giải phương trình $x^2-5x+6=0$", "{2,3}", EvaluationStatus.VERIFIED),
 ])
 def test_question_semantics(stem, answer, expected):
     token = _within_validator_process.set(True)
     try:
         assert verify_question_math(stem, answer).status == expected
+    finally:
+        _within_validator_process.reset(token)
+
+
+@pytest.mark.parametrize("options", [
+    ["2", "4", "5", "7"], ["7", "5", "4", "2"],
+])
+def test_ambiguous_scalar_context_keeps_one_root_semantics(options):
+    token = _within_validator_process.set(True)
+    try:
+        result = verify_question_math("Tìm nghiệm của phương trình $x^2-5x+6=0$", "2", options=options)
+        assert result.status == EvaluationStatus.VERIFIED
+    finally:
+        _within_validator_process.reset(token)
+
+
+@pytest.mark.parametrize("answer,status", [("{2}", "failed"), ("{2,3,4}", "failed"), ("{3,2}", "verified")])
+def test_ambiguous_set_options_keep_complete_set_semantics(answer, status):
+    token = _within_validator_process.set(True)
+    try:
+        options = [answer, "{1,6}", "{-2,-3}", "{-1,-6}"]
+        assert verify_question_math("Tìm nghiệm của phương trình $x^2-5x+6=0$", answer, options=options).status.value == status
+    finally:
+        _within_validator_process.reset(token)
+
+
+@pytest.mark.parametrize("stem,options,expected", [
+    ("Tìm tập nghiệm của phương trình $x^2-5x+6=0$", ["2", "4", "5", "7"], "failed"),
+    ("Tìm nghiệm của phương trình $x^2-5x+6=0$", ["2", "{2,3}", "4", "7"], "unsupported"),
+    ("Tìm nghiệm của phương trình $x^2-5x+6=0$", ["2", "(2,3)", "4", "7"], "unsupported"),
+    ("Tìm nghiệm của phương trình $x^2-5x+6=0$", ["2", "[2,3]", "4", "7"], "unsupported"),
+])
+def test_context_never_weakens_explicit_sets_or_coerces_structures(stem, options, expected):
+    token = _within_validator_process.set(True)
+    try:
+        assert verify_question_math(stem, "2", options=options).status.value == expected
     finally:
         _within_validator_process.reset(token)
