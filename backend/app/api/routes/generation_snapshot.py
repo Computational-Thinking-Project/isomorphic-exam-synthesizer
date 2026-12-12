@@ -1,5 +1,6 @@
 """Durable Stage 2 progress projection for FE2 reload and SSE resync."""
 
+import asyncio
 import re
 from uuid import UUID
 
@@ -26,9 +27,6 @@ def create_generation_snapshot_router(
         db: Client = Depends(get_user_db),
     ) -> dict[str, object]:
         await run_in_threadpool(assert_ownership, "exam_sessions", str(session_id), user.id, db=db)
-        # Capture the replay mark first. Events published during the database
-        # reads will replay after this mark, even when the snapshot already sees them.
-        cursor = await events.cursor(session_id)
 
         def read_session_revision() -> object:
             return (
@@ -57,20 +55,29 @@ def create_generation_snapshot_router(
                 loaded = lazy if lazy is not None else db.rpc("load_generation_completed_results", args).execute().data
                 return before, loaded, read_session_revision()
 
-            before, loaded, rows = await run_in_threadpool(read_generation)
-            if (
-                not isinstance(loaded, dict)
-                or not isinstance(rows, list)
-                or len(rows) != 1
-                or not isinstance(rows[0], dict)
-            ):
-                raise ValueError("Malformed generation snapshot.")
-            if loaded.get("session_id") != str(session_id) or rows[0].get("id") != str(session_id):
-                raise ValueError("Generation snapshot session changed.")
-            if before != rows:
-                raise HTTPException(
-                    409, {"code": "ERR_CONFIG_CONFLICT", "message": "Reload session state."}
-                )
+            # Capture the replay mark on each attempt. Events published during the database
+            # reads will replay after this mark, even when the snapshot already sees them.
+            before = loaded = rows = None
+            cursor = 0
+            for attempt in range(1, 4):
+                cursor = await events.cursor(session_id)
+                before, loaded, rows = await run_in_threadpool(read_generation)
+                if (
+                    not isinstance(loaded, dict)
+                    or not isinstance(rows, list)
+                    or len(rows) != 1
+                    or not isinstance(rows[0], dict)
+                ):
+                    raise ValueError("Malformed generation snapshot.")
+                if loaded.get("session_id") != str(session_id) or rows[0].get("id") != str(session_id):
+                    raise ValueError("Generation snapshot session changed.")
+                if before == rows:
+                    break
+                if attempt == 3:
+                    raise HTTPException(
+                        409, {"code": "ERR_CONFIG_CONFLICT", "message": "Reload session state."}
+                    )
+                await asyncio.sleep(0.05 * attempt)
             context = loaded["context"]
             completed = loaded["completed"]
             failures = loaded["failures"]

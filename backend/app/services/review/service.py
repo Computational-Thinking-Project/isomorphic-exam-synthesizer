@@ -82,6 +82,7 @@ def failure_code(exc: Exception) -> str:
         "REVIEW_QUOTA_EXHAUSTED": RollbackErrorCode.QUOTA_EXHAUSTED,
         "REVIEW_ATTEMPT_EXHAUSTED": RollbackErrorCode.OPERATION_EXHAUSTED,
         "OPERATION_EXHAUSTED": RollbackErrorCode.OPERATION_EXHAUSTED,
+        "REQUEST_BUDGET_EXHAUSTED": RollbackErrorCode.OPERATION_EXHAUSTED,
         "REVIEW_ATTEMPT_REPLAYED": RollbackErrorCode.ATTEMPT_REPLAYED,
         "REVIEW_PERMIT_UNCERTAIN": RollbackErrorCode.PERMIT_UNCERTAIN,
         "REVIEW_PERMIT_INVALID": RollbackErrorCode.PERMIT_UNAVAILABLE,
@@ -90,6 +91,9 @@ def failure_code(exc: Exception) -> str:
         "ERR_INVALID_PAYLOAD": RollbackErrorCode.AI_INVALID_OUTPUT,
         "BLUEPRINT_INVALID": RollbackErrorCode.AI_INVALID_OUTPUT,
         "PREVIOUS_VARIANT_MISMATCH": RollbackErrorCode.AI_INVALID_OUTPUT,
+        "JOB_DEADLINE": RollbackErrorCode.AI_TIMEOUT,
+        "API_TIMEOUT": RollbackErrorCode.AI_TIMEOUT,
+        "VALIDATION_TIMEOUT": RollbackErrorCode.AI_TIMEOUT,
     }
     return codes.get(code, RollbackErrorCode.GENERATION_FAILED).value
 
@@ -102,9 +106,23 @@ def generation_error(exc: Exception) -> ReviewDomainException:
             503, "ERR_AI_GATEWAY_PERMIT_FAILURE", "AI permit service unavailable"
         )
     code = getattr(exc, "code", "")
-    if code in ("REVIEW_QUOTA_EXHAUSTED", "REVIEW_ATTEMPT_EXHAUSTED", "OPERATION_EXHAUSTED"):
+    if code in (
+        "REVIEW_QUOTA_EXHAUSTED",
+        "REVIEW_ATTEMPT_EXHAUSTED",
+        "OPERATION_EXHAUSTED",
+        "REQUEST_BUDGET_EXHAUSTED",
+    ):
         return ReviewDomainException(
             429, "ERR_REVIEW_QUOTA_EXHAUSTED", "Review attempt quota exhausted"
+        )
+    if code in (
+        "API_SERVICE_UNAVAILABLE",
+        "API_RATE_LIMIT",
+        "API_NO_AVAILABLE_KEYS",
+        "GATEWAY_CLOSED",
+    ):
+        return ReviewDomainException(
+            503, "ERR_AI_SERVICE_UNAVAILABLE", "AI service is temporarily unavailable"
         )
     if code == "REVIEW_ATTEMPT_REPLAYED":
         return ReviewDomainException(409, "ERR_ATTEMPT_REPLAYED", "Attempt already used")
@@ -123,7 +141,11 @@ def generation_error(exc: Exception) -> ReviewDomainException:
         "REGENERATION_INPUT_INVALID",
     ):
         return ReviewDomainException(422, "ERR_INVALID_PAYLOAD", "Regeneration input invalid")
-    if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+    if isinstance(exc, (TimeoutError, asyncio.TimeoutError)) or code in (
+        "JOB_DEADLINE",
+        "API_TIMEOUT",
+        "VALIDATION_TIMEOUT",
+    ):
         return ReviewDomainException(504, "ERR_AI_TIMEOUT", "Generation timed out")
     return ReviewDomainException(502, "ERR_AI_GENERATION_FAILED", "Generation failed")
 
@@ -399,7 +421,12 @@ class ReviewService:
                 logger.error("Cancellation settlement unresolved for operation %s", op)
             raise
         except Exception as exc:
-            logger.error("Review operation %s failed (%s)", op, type(exc).__name__)
+            logger.error(
+                "Review operation %s failed (%s, code=%s)",
+                op,
+                type(exc).__name__,
+                getattr(exc, "code", getattr(exc, "error_code", "unknown")),
+            )
             resolved = await self._settle(reservation, failure_code(exc))
             if resolved is not None:
                 return self._result(resolved)
