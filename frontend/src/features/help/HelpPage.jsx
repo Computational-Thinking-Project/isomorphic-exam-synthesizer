@@ -297,7 +297,7 @@ export default function HelpPage({ insideShell = false }) {
               <div className="divide-y divide-[#8c5828]/20 border-y border-[#8c5828]/25">
                 {questions.map(({ title, answer }) => (
                   <details key={title} className="group transition-colors open:bg-[#fbf7ee]">
-                    <summary className="flex min-h-[54px] cursor-default list-none items-center justify-between gap-4 px-2 py-3.5 text-base font-bold text-[#1d1813] transition-colors hover:text-[#304c9d] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#304c9d] sm:px-3 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-[54px] list-none items-center justify-between gap-4 px-2 py-3.5 text-base font-bold text-[#1d1813] transition-colors hover:text-[#304c9d] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#304c9d] sm:px-3 [&::-webkit-details-marker]:hidden">
                       <span>{title}</span>
                       <span className="ws-medallion h-8 w-8 shrink-0">
                         <ChevronDown className="h-4 w-4 text-[#9a5b13] transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />

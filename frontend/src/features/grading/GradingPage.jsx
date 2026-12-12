@@ -460,7 +460,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
             )}
             {batch.pages.filter(({ page }) => results.get(page)?.correct_count === null).map(({ page }) => (
               <details key={page} className="rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/70 p-4">
-                <summary className="cursor-default font-semibold text-[#1d1813]">Trang {page}</summary>
+                <summary className="font-semibold text-[#1d1813]">Trang {page}</summary>
                 {batch.readIssues?.[page] ? (
                   <p className="mt-2 text-sm text-[#a32b32]">{batch.readIssues[page]}</p>
                 ) : (
