@@ -1,5 +1,14 @@
 # Team Docker setup (TV6)
 
+### Optional local AI provider
+
+Existing Gemini-only environments work unchanged. For local web blueprint and generation tests set
+`AI_PRIMARY_PROVIDER=openai`, `OPENAI_MODEL=gpt-6-luna`, `OPENAI_API_KEY` and optionally
+`AI_FALLBACK_PROVIDER=gemini` in the ignored root .env. Leave fallback empty to disable runtime
+failover. A missing OpenAI key with Gemini keys present selects Gemini at startup of AI services.
+Invalid credentials and billing errors do not trigger failover. PDF extraction and the standalone
+blueprint CLI still require Gemini. Never put secrets in frontend variables or logs.
+
 ## Proposed per-member local environment
 
 **Policy status: proposed in [PR #56](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/56); team adoption has not been confirmed.**

@@ -1,4 +1,6 @@
-from pydantic import Field, SecretStr
+from typing import Literal
+
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +10,26 @@ class Settings(BaseSettings):
 
     # AI Service
     OPENAI_API_KEY: SecretStr = SecretStr("")
+    AI_PRIMARY_PROVIDER: Literal["gemini", "openai"] = "gemini"
+    AI_FALLBACK_PROVIDER: Literal["", "gemini", "openai"] = ""
+    OPENAI_MODEL: str = Field(default="gpt-6-luna", pattern=r"^[a-zA-Z0-9._-]{1,100}$")
+    OPENAI_MAX_CONCURRENCY: int = Field(default=2, ge=1, le=8)
+    OPENAI_REQUEST_TIMEOUT_SECONDS: float = Field(default=25, gt=0, allow_inf_nan=False)
+    AI_REVIEW_INTERVAL_WARNINGS: bool = False
+
+    @model_validator(mode="after")
+    def distinct_providers(self) -> "Settings":
+        if self.AI_PRIMARY_PROVIDER == self.AI_FALLBACK_PROVIDER:
+            raise ValueError("Primary and fallback providers must differ")
+        return self
+
+    def ai_providers(self) -> tuple[str, ...]:
+        available = {"gemini": bool(self.get_gemini_api_keys()),
+                     "openai": bool(self.OPENAI_API_KEY.get_secret_value().strip())}
+        names = (self.AI_PRIMARY_PROVIDER, self.AI_FALLBACK_PROVIDER)
+        if names[0] == "openai" and not available["openai"]:
+            return ("gemini",) if available["gemini"] else ()
+        return tuple(name for name in names if name and available[name])
     GEMINI_API_KEY: SecretStr = SecretStr("")
     GEMINI_API_KEY_1: SecretStr = SecretStr("")
     GEMINI_API_KEY_2: SecretStr = SecretStr("")
