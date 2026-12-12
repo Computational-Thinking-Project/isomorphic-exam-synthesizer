@@ -1,11 +1,12 @@
 """Package 01 (EXT-01 F01-1): Reject API & Reasons Canonicalization tests (A02-01, A02-02, A02-03, A02-29)."""
 
+import asyncio
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -23,6 +24,7 @@ from app.models.schemas import (
     ReviewSnapshotResponse,
     canonicalize_review_reasons,
 )
+from app.services.generation.targeted_service import TargetedGenerationError
 from app.services.review.receipts import CompletionReceipt, ProgressCounts, ReservationReceipt
 from app.services.review.service import ReviewService
 
@@ -148,6 +150,66 @@ def review_api_overrides():
         }
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_trace_failed_regeneration_and_replay(review_api_overrides, caplog):
+    provider = review_api_overrides["ai_generator"]
+    provider.side_effect = TargetedGenerationError("VALIDATION_FAILED", 4)
+    active = _make_active_reservation(UUID(IDEMPOTENCY_KEY))
+    failed = active.model_copy(update={"operation_status": "failed", "replayed": True})
+    repo = MagicMock()
+    repo.verify_question_in_session = AsyncMock(return_value=True)
+    repo.lookup_regeneration = AsyncMock(side_effect=[None, failed])
+    repo.get_session_status_and_quota = AsyncMock(return_value={"status": "generated"})
+    repo.recover_stale_operations = AsyncMock()
+    repo.reserve_regeneration = AsyncMock(return_value=active)
+    repo.settle_failure = AsyncMock()
+    headers = {"Idempotency-Key": IDEMPOTENCY_KEY, "Authorization": "Bearer PRIVATE_MARKER"}
+    with (
+        patch("app.api.routes.review.assert_ownership"),
+        patch("app.services.review.service.ReviewRepository", return_value=repo),
+        patch("app.services.review.service.frozen_inputs", return_value={"source_snapshot": "PRIVATE_MARKER"}),
+    ):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            first = await client.post(REJECT_URL, headers=headers)
+            replay = await client.post(REJECT_URL, headers=headers)
+    assert (first.status_code, replay.status_code) == (502, 409)
+    assert replay.json()["error_code"] == "ERR_OPERATION_FINISHED"
+    provider.assert_awaited_once()
+    repo.settle_failure.assert_awaited_once()
+    logs = [msg for msg in caplog.messages if msg.startswith("regenerate ")]
+    assert len({msg.split()[1] for msg in logs}) == 2
+    assert len({msg.split()[2] for msg in logs}) == 1
+    assert "operation=-" not in "".join(logs)
+    assert "event=settle outcome=rolled_back" in caplog.text
+    assert "event=replay receipt=failed" in caplog.text
+    assert "event=response status=502 code=ERR_AI_GENERATION_FAILED" in caplog.text
+    assert "event=response status=409 code=ERR_OPERATION_FINISHED" in caplog.text
+    assert all(value not in "".join(logs) for value in (IDEMPOTENCY_KEY, SESSION_ID, QUESTION_ID, "PRIVATE_MARKER"))
+
+
+@pytest.mark.asyncio
+async def test_concurrent_requests_keep_separate_trace_ids(review_api_overrides, caplog):
+    async def busy(*args, **kwargs):
+        await asyncio.sleep(0)
+        raise ReviewDomainException(409, "ERR_QUESTION_BUSY", "PRIVATE_MARKER")
+
+    with (
+        patch("app.api.routes.review.assert_ownership"),
+        patch.object(ReviewService, "_question", side_effect=busy),
+    ):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            responses = await asyncio.gather(*(
+                client.post(REJECT_URL, headers={"Idempotency-Key": str(uuid4())}) for _ in range(2)
+            ))
+    assert all(response.status_code == 409 for response in responses)
+    logs = [msg for msg in caplog.messages if msg.startswith("regenerate ")]
+    starts = [msg.split()[1:3] for msg in logs if "event=start" in msg]
+    ends = [msg.split()[1:3] for msg in logs if "event=response status=409 code=ERR_QUESTION_BUSY" in msg]
+    assert len(starts) == 2 and sorted(starts) == sorted(ends)
+    assert starts[0][0] != starts[1][0] and starts[0][1] != starts[1][1]
+    assert "PRIVATE_MARKER" not in caplog.text
 
 
 # ---------------------------------------------------------------------------

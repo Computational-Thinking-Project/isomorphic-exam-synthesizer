@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import logging
 import secrets
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 from copy import deepcopy
@@ -18,6 +19,7 @@ from app.models.generation import (
     QuestionCandidates,
     QuestionResult,
     StepByStepSolution,
+    ValidationReport,
     render_solution,
 )
 from app.models.schemas import SourceQuestion
@@ -34,7 +36,10 @@ from app.services.blueprint.common import ToolError, canonical, load_json
 from app.services.blueprint.config import Config
 from app.services.blueprint.input_adapter import Contracts
 from app.services.blueprint.service import source_fingerprint
+from app.services.observability.regeneration import event, safe_code
+from app.services.validator.base import CheckResult
 from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError
+from app.services.validator.review_relations import reviewable_relations, with_review_warning
 from app.services.validator.syntax_checker import normalize_solution_latex
 
 from .prompts import (
@@ -47,6 +52,37 @@ from .prompts import (
 
 ResultCallback = Callable[[QuestionResult], Awaitable[None]]
 AcceptCandidate = Callable[[CandidatePayload], Awaitable[bool]]
+
+_CHECKS = {
+    "answer_verified", "distractor_reasonableness", "four_options", "generated_math_delimiters",
+    "latex_syntax", "logic_valid", "mathematical_invariants", "no_duplicates", "one_correct",
+    "parameter_bounds", "rule_fallback", "solution_consistency", "solution_latex",
+    "sympy_evaluator", "syntax_valid", "validation_aggregate",
+}
+
+
+def _failed_checks(failures: list[CheckResult]) -> str:
+    pairs = []
+    for check in failures[:16]:
+        name = check.check_name if check.check_name in _CHECKS else "unknown"
+        status = check.status or "failed"
+        if status not in {"failed", "domain_error", "error", "invalid", "verified",
+                          "inconclusive", "unsupported", "timeout"}:
+            status = "unknown"
+        pairs.append(f"{name}:{status}")
+    return ",".join(pairs) or "-"
+
+
+def _trace_aggregate(report: ValidationReport, attempt: int) -> None:
+    blockers = [check for check in report.checks if check._blocks_aggregate]
+    reasons = [reason for check in blockers for reason in check._pair_reasons]
+    categories = {"equation", "malformed", "relation", "unparsed", "symbolic"}
+    event(
+        "aggregate_rejected", attempt=attempt,
+        blockers=_failed_checks(blockers) if blockers else "unknown",
+        inconclusive_pairs=len(reasons),
+        reasons=",".join(sorted(categories.intersection(reasons))) or "unknown",
+    )
 
 
 def fingerprint(value: Any) -> str:
@@ -203,6 +239,7 @@ class GenerationService:
         initial_candidate: CandidatePayload | None = None,
         initial_attempt: int = 1,
         initial_validation: Any = None,
+        allow_relation_warning: bool = False,
         mapping_version: str = "1.2",
         teacher_feedback: list[dict[str, str]] | None = None,
     ) -> QuestionResult:
@@ -224,10 +261,27 @@ class GenerationService:
         repair_candidate: CandidatePayload | None = None
         solution_repairs = schema_failures = math_failures = 0
         last_code = "GENERATION_INVALID"
+        started = time.monotonic()
+        mode = "new"
+
+        def record_attempt(
+            code: str, decision: str, failed: list[CheckResult] | None = None, duplicate: bool = False,
+        ) -> None:
+            if context.priority != "review":
+                return
+            event(
+                "attempt", warning=decision == "stop", attempt=result.attempts,
+                mode=mode, code=safe_code(code), checks=_failed_checks(failed or []),
+                duplicate=int(duplicate), decision=decision,
+                elapsed_ms=int((time.monotonic() - started) * 1000),
+            )
+
         try:
             async with asyncio.timeout_at(context.deadline):
                 for attempt in range(initial_attempt, self.MAX_ATTEMPTS + 1):
                     result.attempts = attempt
+                    started = time.monotonic()
+                    mode = "repair_solution" if repair_candidate is not None else "new"
                     prompt = build_prompt(
                         blueprint=blueprint, seed=seed, variation_modes=variation_modes,
                         feedback=[*(teacher_feedback or []), *feedback], previous=previous_payload,
@@ -245,7 +299,9 @@ class GenerationService:
                         last_code = exc.code
                         result._exhausted_attempts = exc.retryable and attempt == self.MAX_ATTEMPTS
                         if not exc.retryable or attempt == self.MAX_ATTEMPTS:
+                            record_attempt(last_code, "stop")
                             break
+                        record_attempt(last_code, "retry")
                         repair_candidate = None
                         await asyncio.sleep(min(2 ** (attempt - 1), 4))
                         continue
@@ -256,7 +312,9 @@ class GenerationService:
                         repair_candidate = None
                         result._exhausted_attempts = attempt == self.MAX_ATTEMPTS
                         if schema_failures > 2:
+                            record_attempt(last_code, "stop")
                             break
+                        record_attempt(last_code, "stop" if result._exhausted_attempts else "retry")
                         continue
 
                     if attempt == initial_attempt and initial_candidate is not None and initial_validation is not None:
@@ -265,11 +323,20 @@ class GenerationService:
                         result.validation = initial_validation
                     else:
                         candidate = self._normalize_candidate(candidate)
+                        if context.priority == "review":
+                            event("candidate_ready", attempt=attempt,
+                                  elapsed_ms=round((time.monotonic() - started) * 1000))
                         result.validation = await self.validator.validate(
                             candidate, deadline=context.deadline, blueprint=blueprint
                         )
-                    failures = result.validation.failures
                     duplicate = candidate_identity(candidate) in excluded
+                    if (allow_relation_warning and not duplicate
+                            and reviewable_relations(candidate.options, result.validation)):
+                        result.validation = with_review_warning(result.validation)
+                        event("validation_warning", attempt=attempt, check="no_duplicates", reason="relation")
+                    failures = result.validation.failures
+                    if context.priority == "review" and any(c.check_name == "validation_aggregate" for c in failures):
+                        _trace_aggregate(result.validation, attempt)
                     if not failures and not duplicate and accept is not None:
                         duplicate = not await accept(candidate)
                     if not failures and not duplicate:
@@ -279,11 +346,13 @@ class GenerationService:
                             seed=seed, solution_md=render_solution(candidate.solution),
                             has_warning=result.validation.has_warning,
                         )
+                        record_attempt("VALID", "accept")
                         return result
                     if any(check.check_name == "answer_verified" for check in failures):
                         math_failures += 1
                         if max_math_retries is not None and math_failures > max_math_retries:
                             last_code = "MATH_RETRIES_EXHAUSTED"
+                            record_attempt(last_code, "stop", failures, duplicate)
                             break
                     previous_payload = candidate.model_dump()
                     feedback = [
@@ -294,12 +363,11 @@ class GenerationService:
                     if duplicate:
                         feedback.append({"check": "duplicate_candidate", "code": "unchanged_question"})
                     last_code = "DUPLICATE_CANDIDATE" if duplicate else "VALIDATION_FAILED"
-                    logging.getLogger(__name__).info(
-                        "Generation validation attempt=%s code=%s checks=%s",
-                        attempt, last_code,
-                        [{"check": c.check_name[:80], "status": (c.status or "failed")[:40]}
-                         for c in failures[:10]],
-                    )
+                    if context.priority != "review":
+                        logging.getLogger(__name__).info(
+                            "Generation validation attempt=%s code=%s checks=%s",
+                            attempt, last_code, _failed_checks(failures),
+                        )
                     result._exhausted_attempts = attempt == self.MAX_ATTEMPTS
                     solution_only = (
                         not duplicate and failures
@@ -308,17 +376,23 @@ class GenerationService:
                     repair_candidate = candidate if solution_only and solution_repairs == 0 else None
                     if repair_candidate:
                         solution_repairs += 1
+                    decision = "repair_solution" if repair_candidate else "retry"
+                    record_attempt(last_code, "stop" if result._exhausted_attempts else decision, failures, duplicate)
         except ValidationTimeoutError:
             result._exhausted_attempts = False
             last_code = "VALIDATION_TIMEOUT"
+            record_attempt(last_code, "stop")
         except TimeoutError:
             result._exhausted_attempts = False
             last_code = "JOB_DEADLINE"
+            record_attempt(last_code, "stop")
         except asyncio.CancelledError:
+            record_attempt("CANCELLED", "stop")
             raise
         except Exception:
             result._exhausted_attempts = False
             last_code = "GENERATION_INTERNAL"
+            record_attempt(last_code, "stop")
         result.error_code = last_code
         return result
 
@@ -336,10 +410,13 @@ class GenerationService:
         item = self._prepare(source, blueprint, modes, mapping_version=mapping_version)
         if not confirmed_source_hash or source_fingerprint([item]) != confirmed_source_hash:
             raise ToolError("SOURCE_NOT_CONFIRMED", "Nguồn chưa được xác nhận hoặc đã thay đổi.")
-        return await self._generate(
+        result = await self._generate(
             source, item, blueprint, context, secrets.randbelow(2 ** 31), 1, modes,
+            allow_relation_warning=context.priority == "review",
             excluded_identities=set(excluded_identities), max_math_retries=2, teacher_feedback=teacher_feedback, mapping_version=mapping_version,
         )
+        event("generation", attempts=result.attempts, code=safe_code(result.error_code or "VALID"))
+        return result
 
     async def regenerate_question(
         self, source: SourceQuestion, blueprint: dict[str, Any], previous: GeneratedQuestion, *,

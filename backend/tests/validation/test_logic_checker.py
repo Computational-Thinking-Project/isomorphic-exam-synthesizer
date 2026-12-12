@@ -14,6 +14,27 @@ from app.services.validator.logic_checker import (
 
 
 class TestExpressionEquivalence:
+    def test_real_bounds_need_explicit_domain_and_preserve_duplicates(self):
+        options = ["$x>1$", "$x<1$", "$x>2$", "$x<2$"]
+        assert check_duplicate_options(options).status == "inconclusive"
+        assert check_duplicate_options(options, real_domain=True).passed
+        assert check_duplicate_options(["x>1", "1.0<x", "x<1", "x<2"], real_domain=True).status == "failed"
+        assert check_duplicate_options(
+            [r"$x\leq \frac{1}{2}$", "$0.5≥x$", "$x<0.5$", "$x>2$"], real_domain=True,
+        ).status == "failed"
+        assert check_duplicate_options(["x>1", "x>=1", "x<1", "x<=1"], real_domain=True).passed
+        assert check_duplicate_options(["$x+$", *options[1:]], real_domain=True).status == "inconclusive"
+
+    def test_small_rational_options_skip_symbolic_parser(self, monkeypatch):
+        def unexpected(*args):
+            raise AssertionError("Unexpected parser startup")
+
+        monkeypatch.setattr("app.services.validator.logic_checker._try_parse_to_sympy", unexpected)
+        assert are_expressions_equivalent(r"$\dfrac{-1}{2}$", "-0.5")
+        assert are_expressions_equivalent("1/2", r"\frac{2}{4}")
+        assert not are_expressions_equivalent("1/3", "0.3333333333333333")
+        assert not check_duplicate_options(["1/2", "0.5", "2", "4"]).passed
+
     def test_normalize_latex_string(self):
         assert normalize_latex_string(r"$\dfrac{1}{2}$") == r"\frac{1}{2}"
         assert normalize_latex_string(r"$$\frac{a}{b}$$") == r"\frac{a}{b}"

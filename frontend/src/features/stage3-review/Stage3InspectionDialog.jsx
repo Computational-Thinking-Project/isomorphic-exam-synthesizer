@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, Loader2, RefreshCw, RotateCcw, X } from 'lucide-react';
 import { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
-import { getVariantWarningFlags } from './stage3ReviewPresentation.js';
+import { getVariantWarningFlags, optionReviewWarning } from './stage3ReviewPresentation.js';
 const reasons = {
   INCORRECT_ANSWER: 'Đáp án sai / không có đáp án đúng',
   MULTIPLE_CORRECT_ANSWERS: 'Nhiều đáp án đúng / phương án trùng',
@@ -24,7 +24,7 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
   const candidateId = variant.candidate_id || variant.id || variant.question_id;
   const { hasWarning } = getVariantWarningFlags(variant);
   const warning = hasWarning
-    ? ([variant.warning_message, variant.validation_report?.warning, variant.validation_report?.message]
+    ? ([optionReviewWarning(variant), variant.warning_message, variant.validation_report?.warning, variant.validation_report?.message]
         .find(value => typeof value === 'string' && value.trim())
         || 'Có cảnh báo kiểm định; vui lòng kiểm tra đáp án và lời giải.')
     : null;

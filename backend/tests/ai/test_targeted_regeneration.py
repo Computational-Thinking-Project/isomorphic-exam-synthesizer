@@ -11,6 +11,7 @@ import pytest
 from app.models.generation import ValidationReport
 from app.models.schemas import ReviewReasonCode, SourceQuestion
 from app.models.targeted import RegeneratedVariantResult
+from app.services.ai.gateway import GatewayError
 from app.services.blueprint.adapters import prepare_sources
 from app.services.blueprint.common import canonical
 from app.services.blueprint.service import source_fingerprint
@@ -21,8 +22,14 @@ from app.services.generation.targeted_service import (
     TargetedRegenerator,
     mock_regenerate_question_variant,
 )
+from app.services.observability.regeneration import operation_scope
+from app.services.review.validation import validate_candidate
 from app.services.validator.base import CheckResult
-from app.services.validator.pipeline import validate_solution
+from app.services.validator.pipeline import (
+    CandidateValidator,
+    ValidationTimeoutError,
+    validate_solution,
+)
 
 
 @pytest.fixture
@@ -101,15 +108,16 @@ async def test_invalid_snapshots_fail_before_quota(handoff, mutation):
 
 
 @pytest.mark.asyncio
-async def test_peer_and_rejected_question_are_excluded_including_display_labels(handoff):
+async def test_peer_and_rejected_question_are_excluded_including_display_labels(handoff, caplog):
     h = handoff
     candidate = h.data["candidates"][1]
     h.args["peer_variants"] = [{"source_question_id": h.args["source_snapshot"]["id"],
                                "content": candidate["question_text"],
                                "options": [f"{k}. {v}" for k, v in zip("ABCD", candidate["options"], strict=True)]}]
     h.responses[:] = [h.data["candidates"][0], candidate, candidate, candidate]
-    with pytest.raises(TargetedGenerationError) as exc:
+    with operation_scope(h.args["operation_id"]), pytest.raises(TargetedGenerationError) as exc:
         await h.adapter(**h.args)
+    assert caplog.text.count("duplicate=1") == 4
     assert exc.value.code == "DUPLICATE_CANDIDATE"
     assert exc.value.api_calls_count == 4
 
@@ -127,15 +135,109 @@ async def test_reserved_budget_cannot_be_exceeded_and_failure_keeps_count(handof
 
 
 @pytest.mark.asyncio
-async def test_two_math_retries_within_total_attempt_cap(handoff):
+async def test_aggregate_trace_excludes_warnings_and_payload(handoff, caplog):
+    h = handoff
+    h.responses[:] = [h.data["candidates"][1]] * 4
+    blocker = CheckResult(check_name="no_duplicates", passed=False, status="inconclusive")
+    blocker._blocks_aggregate = True
+    blocker._pair_reasons = ["malformed", "PRIVATE_MARKER"]
+    assert "PRIVATE_MARKER" not in blocker.model_dump_json()
+    h.validator.validate = AsyncMock(return_value=ValidationReport(checks=[
+        blocker,
+        CheckResult(check_name="answer_verified", passed=False, status="unsupported"),
+        CheckResult(check_name="validation_aggregate", passed=False, status="failed", detail="PRIVATE_MARKER"),
+    ]))
+    with operation_scope(h.args["operation_id"]), pytest.raises(TargetedGenerationError) as exc:
+        await h.adapter(**h.args)
+    assert exc.value.code == "VALIDATION_FAILED"
+    assert caplog.text.count("blockers=no_duplicates:inconclusive inconclusive_pairs=2 reasons=malformed") == 4
+    assert "PRIVATE_MARKER" not in caplog.text
+    assert "answer_verified" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_worker_aggregate_retries_and_recovery(handoff, caplog):
+    h = handoff
+    validator = CandidateValidator(timeout=20)
+    adapter = TargetedRegenerator(GenerationService(h.gateway, validator))
+
+    def candidate(options):
+        item = copy.deepcopy(h.data["candidates"][1])
+        item.update(question_text="Tìm tập nghiệm của bất phương trình $x-1>0$ trên tập số thực.",
+                    options=options, correct_key="A")
+        item["solution"].update(
+            correct_key="A", final_answer=options[0],
+            steps=[{"explanation": "Cộng một vào cả hai vế.", "latex": "x>1"}],
+        )
+        return item
+
+    try:
+        relations = candidate(["$x>1$", "$x<1$", "$x>2$", "$x<2$"])
+        ambiguous = copy.deepcopy(relations)
+        ambiguous["question_text"] = "Tìm tập nghiệm của bất phương trình $x-1>0$."
+        h.responses[:] = [ambiguous]
+        with operation_scope(h.args["operation_id"]):
+            review = await adapter(**h.args)
+        report = validate_candidate(review)["validation_report"]
+        assert review["api_calls_count"] == len(h.grants) == 1
+        assert report["is_valid"] and report["requires_teacher_review"] and not report["math_verified"]
+        assert any("kiểm tra từng phương án" in warning for warning in report["warnings"])
+        assert not any(c["check_name"] == "validation_aggregate" for c in report["checks"])
+        assert any(c["check_name"] == "no_duplicates" and not c["passed"] and c["status"] == "inconclusive"
+                   for c in report["checks"])
+        assert "event=validation_warning attempt=1 check=no_duplicates reason=relation" in caplog.text
+
+        h.args["operation_id"] = uuid4()
+        h.grants.clear()
+        h.gateway.generate_content.reset_mock()
+        equivalent = candidate(["$x>1$", "$1<x$", "$x>2$", "$x<2$"])
+        equivalent["question_text"] = ambiguous["question_text"]
+        h.responses[:] = [equivalent] * 4
+        with operation_scope(h.args["operation_id"]), pytest.raises(TargetedGenerationError) as exc:
+            await adapter(**h.args)
+        assert exc.value.code == "VALIDATION_FAILED"
+        assert exc.value.api_calls_count == len(h.grants) == 4
+        assert caplog.text.count("blockers=no_duplicates:inconclusive inconclusive_pairs=6 reasons=relation") == 4
+        assert caplog.text.count("checks=validation_aggregate:failed") == 4
+        assert "$x>1$" not in caplog.text
+        retry = h.gateway.generate_content.await_args_list[1].kwargs["contents"]
+        feedback = json.loads(retry.split("\nINPUT_JSON:\n", 1)[1])["feedback"]
+        assert any(f["check"] == "validation_aggregate" and "uniqueness" in f["message"] for f in feedback)
+
+        h.args["operation_id"] = uuid4()
+        h.grants.clear()
+        h.responses[:] = [
+            candidate(["$x=1$", "$y=1$", "2", "3"]),
+            candidate(["$x>1$", "$1<x$", "$x>2$", "$x<2$"]),
+            relations,
+        ]
+        with operation_scope(h.args["operation_id"]):
+            result = await adapter(**h.args)
+        assert result["api_calls_count"] == len(h.grants) == 3
+        assert "inconclusive_pairs=1 reasons=equation" in caplog.text
+        assert "checks=no_duplicates:failed" in caplog.text
+        assert result["options"] == relations["options"]
+        assert not result["validation_report"]["math_verified"]
+        assert result["validation_report"]["requires_teacher_review"]
+    finally:
+        assert await validator.aclose()
+
+
+@pytest.mark.asyncio
+async def test_two_math_retries_within_total_attempt_cap(handoff, caplog):
     h = handoff
     h.responses[:] = [h.data["candidates"][1]] * 4
     h.validator.validate = AsyncMock(return_value=ValidationReport(checks=[CheckResult(
         check_name="answer_verified", passed=False, status="failed", detail="Wrong answer",
     )]))
-    with pytest.raises(TargetedGenerationError) as exc:
+    with operation_scope(h.args["operation_id"]), pytest.raises(TargetedGenerationError) as exc:
         await h.adapter(**h.args)
     assert exc.value.code == "MATH_RETRIES_EXHAUSTED"
+    assert caplog.text.count("checks=answer_verified:failed") == 3
+    assert "event=attempt attempt=3 mode=new code=MATH_RETRIES_EXHAUSTED" in caplog.text
+    assert "event=generation attempts=3 code=MATH_RETRIES_EXHAUSTED" in caplog.text
+    assert "event=budget permits=3" in caplog.text
+    assert "Wrong answer" not in caplog.text
     assert exc.value.api_calls_count == 3
 
 
@@ -199,17 +301,46 @@ async def test_teacher_feedback_survives_schema_and_duplicate_retries(handoff):
     assert all(len(prompt["feedback"]) > 1 for prompt in prompts[1:])
 
 @pytest.mark.asyncio
-async def test_teacher_feedback_survives_solution_only_repair(handoff):
+async def test_teacher_feedback_survives_solution_only_repair(handoff, caplog):
     h = handoff
     candidate = h.data["candidates"][1]
     broken = copy.deepcopy(candidate)
     broken["solution"]["correct_key"] = next(key for key in "ABCD" if key != candidate["correct_key"])
     h.responses[:] = [broken, candidate["solution"]]
-    result = await h.adapter(**h.args, teacher_reasons=(ReviewReasonCode.INCORRECT_SOLUTION,))
+    with operation_scope(h.args["operation_id"]):
+        result = await h.adapter(**h.args, teacher_reasons=(ReviewReasonCode.INCORRECT_SOLUTION,))
+    assert "checks=solution_consistency:failed duplicate=0 decision=repair_solution" in caplog.text
+    assert "attempt=2 mode=repair_solution code=VALID" in caplog.text
+    assert "INCORRECT_SOLUTION" not in caplog.text
     assert result["api_calls_count"] == 2
     repair = json.loads(h.gateway.generate_content.await_args_list[1].kwargs["contents"].split("\nINPUT_JSON:\n", 1)[1])
     assert repair["feedback"][0]["code"] == "INCORRECT_SOLUTION"
     assert repair["previous"]["question_text"] == candidate["question_text"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", ["VALIDATION_TIMEOUT", "JOB_DEADLINE", "API_RATE_LIMIT", "VALIDATION_FAILED"])
+async def test_terminal_trace_is_safe(handoff, caplog, code):
+    h = handoff
+    if code == "API_RATE_LIMIT":
+        h.gateway.generate_content.side_effect = GatewayError(code)
+    elif code == "VALIDATION_FAILED":
+        h.responses *= 4
+        h.validator.validate = AsyncMock(return_value=ValidationReport(checks=[
+            CheckResult(check_name="one_correct", passed=False, status="failed", detail="PRIVATE_MARKER"),
+            CheckResult(check_name="PRIVATE_MARKER", passed=False, status="PRIVATE_MARKER"),
+        ]))
+    else:
+        error = ValidationTimeoutError if code == "VALIDATION_TIMEOUT" else TimeoutError
+        h.validator.validate.side_effect = error("PRIVATE_MARKER")
+    with operation_scope(h.args["operation_id"]), pytest.raises(TargetedGenerationError) as exc:
+        await h.adapter(**h.args)
+    assert exc.value.code == code
+    assert "PRIVATE_MARKER" not in caplog.text
+    assert sum("event=attempt" in msg and f"code={code}" in msg and "decision=stop" in msg
+               for msg in caplog.messages) == 1
+    if code == "VALIDATION_FAILED":
+        assert caplog.text.count("checks=one_correct:failed,unknown:unknown") == 4
 
 
 @pytest.mark.skipif(os.getenv("RUN_EXT01_LIVE_AI") != "1", reason="opt-in Gemini smoke")

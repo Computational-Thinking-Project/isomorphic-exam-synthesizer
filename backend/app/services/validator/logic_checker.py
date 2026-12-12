@@ -17,9 +17,11 @@ import builtins
 import logging
 import re
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from typing import Any, List, Optional, Sequence, Set, Tuple
 
 from app.services.validator.base import CheckResult
+from app.services.validator.rational import literal_fraction
 
 logger = logging.getLogger(__name__)
 
@@ -782,6 +784,7 @@ def are_expressions_equivalent(
     expr_b: str,
     *,
     _sympy_cache: Optional[dict[str, Optional[Any]]] = None,
+    _reasons: Optional[list[str]] = None,
 ) -> Optional[bool]:
     """
     Check if two option expressions are mathematically or textually equivalent.
@@ -806,7 +809,10 @@ def are_expressions_equivalent(
     has_eq_b = norm_b.count("=") == 1
 
     if has_eq_a and has_eq_b:
-        return _compare_equations(norm_a, norm_b, _sympy_cache=_sympy_cache)
+        result = _compare_equations(norm_a, norm_b, _sympy_cache=_sympy_cache)
+        if result is None and _reasons is not None:
+            _reasons.append("equation")
+        return result
     elif has_eq_a ^ has_eq_b:
         eq_side, other_side = (norm_a, norm_b) if has_eq_a else (norm_b, norm_a)
         lhs, rhs = eq_side.split("=", 1)
@@ -814,7 +820,7 @@ def are_expressions_equivalent(
         rhs_clean = rhs.strip()
         # Only unpack if LHS is a single standalone variable name (e.g. x = 2 matching 2)
         if re.fullmatch(r"^[a-zA-Z]$", lhs_clean):
-            return are_expressions_equivalent(rhs_clean, other_side, _sympy_cache=_sympy_cache)
+            return are_expressions_equivalent(rhs_clean, other_side, _sympy_cache=_sympy_cache, _reasons=_reasons)
         else:
             # Complex equation like x+1=2 cannot match a scalar like 2
             return False
@@ -830,7 +836,17 @@ def are_expressions_equivalent(
     except (InvalidOperation, ValueError, TypeError):
         pass
 
-    # 5. SymPy symbolic equivalence (e.g., 1/2 vs 0.5, 2x+2 vs 2(x+1))
+    # Avoid starting the LaTeX parser for exact rational distractors.
+    def rational(text: str) -> Fraction | None:
+        if re.fullmatch(r"-?[0-9]{1,18}(?:\.[0-9]{1,18})?", text):
+            return Fraction(text)
+        return literal_fraction(text)
+
+    left, right = rational(norm_a), rational(norm_b)
+    if left is not None and right is not None:
+        return left == right
+
+    # 5. SymPy symbolic equivalence
     if _sympy_cache is not None:
         if expr_a not in _sympy_cache:
             _sympy_cache[expr_a] = _try_parse_to_sympy(expr_a)
@@ -866,6 +882,8 @@ def are_expressions_equivalent(
     if _has_malformed_math_syntax(expr_a, norm_a, allow_interval_brackets=allow_iv_a) or _has_malformed_math_syntax(
         expr_b, norm_b, allow_interval_brackets=allow_iv_b
     ):
+        if _reasons is not None:
+            _reasons.append("malformed")
         return None
 
     structured_eq = _compare_structured_math(norm_a, norm_b, _sympy_cache)
@@ -873,6 +891,13 @@ def are_expressions_equivalent(
         return structured_eq
 
     # Inconclusive when mathematical expression cannot be verified
+    if _reasons is not None:
+        if re.search(r"[<>≤≥]|\\(?:le|ge|lt|gt)", norm_a + " " + norm_b):
+            _reasons.append("relation")
+        elif sym_a is None or sym_b is None:
+            _reasons.append("unparsed")
+        else:
+            _reasons.append("symbolic")
     return None
 
 
@@ -994,7 +1019,39 @@ def check_designated_answer(
     )
 
 
-def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
+_BOUND_OPERATOR = re.compile(r"<=|>=|[<>≤≥]|\\(?:leq?|geq?)(?![a-zA-Z])")
+
+
+def _real_bound(option: str) -> tuple[str, str, Fraction] | None:
+    """Canonical real half-line with a single variable and an exact finite endpoint."""
+    text = normalize_latex_string(option)
+    match = _BOUND_OPERATOR.search(text)
+    if not match:
+        return None
+    left, right = text[:match.start()].strip(), text[match.end():].strip()
+    op = match.group()
+    if op in ("≤", r"\le", r"\leq"):
+        op = "<="
+    elif op in ("≥", r"\ge", r"\geq"):
+        op = ">="
+    if re.fullmatch("[a-zA-Z]", right):
+        left, right = right, left
+        op = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}[op]
+    if not re.fullmatch("[a-zA-Z]", left):
+        return None
+    if re.fullmatch(r"-?[0-9]{1,18}(?:\.[0-9]{1,18})?", right):
+        value = Fraction(right)
+    else:
+        fraction = literal_fraction(right)
+        if fraction is None:
+            return None
+        value = fraction
+    return left, op, value
+
+
+def check_duplicate_options(
+    options: Optional[Sequence[str]], *, real_domain: bool = False,
+) -> CheckResult:
     """
     Validate that all 4 options are mutually unique and distinct.
     Detects both textual duplicates and mathematical symbolic equivalents
@@ -1014,14 +1071,21 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
     errors: List[str] = []
     duplicates_found: List[Tuple[int, int]] = []
     inconclusive_found: List[Tuple[int, int]] = []
+    pair_reasons: list[str] = []
     sympy_cache: dict[str, Optional[Any]] = {}
+    # Distinct real half-lines may coincide over integers or restricted domains.
+    bounds = [_real_bound(str(opt)) for opt in options] if real_domain else []
 
     for i in range(len(options)):
         for j in range(i + 1, len(options)):
             opt_i = str(options[i])
             opt_j = str(options[j])
 
-            eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache)
+            a, b = (bounds[i], bounds[j]) if bounds else (None, None)
+            if a is not None and b is not None and a[0] == b[0]:
+                eq: Optional[bool] = a == b
+            else:
+                eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache, _reasons=pair_reasons)
             if eq is True:
                 duplicates_found.append((i, j))
                 errors.append(
@@ -1046,7 +1110,7 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
 
     if inconclusive_found:
         detail_msg = "; ".join(errors)
-        return CheckResult(
+        check = CheckResult(
             check_name="no_duplicates",
             passed=False,
             detail=f"Inconclusive option uniqueness: {detail_msg}",
@@ -1054,6 +1118,8 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
             status="inconclusive",
             confidence="rule_only",
         )
+        check._pair_reasons = pair_reasons
+        return check
 
     return CheckResult(
         check_name="no_duplicates",

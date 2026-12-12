@@ -10,6 +10,7 @@ ValidationReport:
 """
 
 import logging
+import re
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -82,31 +83,33 @@ def validate_question(
     errors: List[str] = []
     warnings: List[str] = []
 
+    def collect(check: CheckResult) -> None:
+        checks.append(check)
+        if not check.passed and check.errors:
+            check._blocks_aggregate = True
+            errors.extend(check.errors)
+
     # -------------------------------------------------------------------------
     # STAGE 1: Syntax Validation (VAL-01)
     # -------------------------------------------------------------------------
+    from .progress import mark
+
+    mark("syntax")
     res_stem = check_question_not_empty(question_text)
-    checks.append(res_stem)
-    if not res_stem.passed:
-        errors.extend(res_stem.errors)
+    collect(res_stem)
 
     res_four = check_four_options(options)
-    checks.append(res_four)
-    if not res_four.passed:
-        errors.extend(res_four.errors)
+    collect(res_four)
 
     res_stem_delim = check_latex_delimiters(question_text or "", field_name="question_text")
-    checks.append(res_stem_delim)
-    if not res_stem_delim.passed:
-        errors.extend(res_stem_delim.errors)
+    collect(res_stem_delim)
 
     if options:
         for idx, opt in enumerate(options):
             if opt and str(opt).strip():
                 res_opt_delim = check_latex_delimiters(str(opt), field_name=f"option_{idx + 1}")
                 if not res_opt_delim.passed:
-                    checks.append(res_opt_delim)
-                    errors.extend(res_opt_delim.errors)
+                    collect(res_opt_delim)
 
     if fail_fast and errors:
         exec_ms = (time.perf_counter() - start_time) * 1000.0
@@ -123,15 +126,17 @@ def validate_question(
     # -------------------------------------------------------------------------
     # STAGE 2: Logic Validation (VAL-02)
     # -------------------------------------------------------------------------
+    mark("logic")
     res_ans = check_designated_answer(correct_answer=correct_answer, options=options)
-    checks.append(res_ans)
-    if not res_ans.passed:
-        errors.extend(res_ans.errors)
+    collect(res_ans)
 
-    res_dup = check_duplicate_options(options)
-    checks.append(res_dup)
-    if not res_dup.passed:
-        errors.extend(res_dup.errors)
+    real_domain = bool(re.search(
+        r"\b(?:trên|trong)\s+(?:(?:tập\s+)?(?:các\s+)?số\s+thực|\$?\\mathbb\{R\}\$?)"
+        r"\s*[.?!]?\s*$",
+        question_text or "", re.IGNORECASE,
+    ))
+    res_dup = check_duplicate_options(options, real_domain=real_domain)
+    collect(res_dup)
 
     if fail_fast and errors:
         exec_ms = (time.perf_counter() - start_time) * 1000.0
@@ -148,6 +153,7 @@ def validate_question(
     # -------------------------------------------------------------------------
     # STAGE 3: Formal Mathematical CAS Verification (VAL-03)
     # -------------------------------------------------------------------------
+    mark("cas")
     is_oos, oos_category = detect_out_of_scope_math(question_text or "")
     sympy_res: Optional[EvaluationResult] = None
     uniqueness_inconclusive: bool = False
@@ -185,6 +191,7 @@ def validate_question(
     else:
         # Attempt SymPy formal algebraic verification within isolated process
         try:
+            mark("answer")
             sympy_res = verify_question_math(
                 question_text=question_text or "",
                 correct_answer=resolved_answer or "",
@@ -218,6 +225,7 @@ def validate_question(
                 EvaluationStatus.FAILED,
                 EvaluationStatus.DOMAIN_ERROR,
             ):
+                sympy_check._blocks_aggregate = True
                 detail_err = (
                     sympy_res.detail
                     or f"SymPy CAS evaluation rejected candidate answer ({raw_status_val})."
@@ -252,12 +260,16 @@ def validate_question(
                             break
 
                 multiple_solutions_found: List[Tuple[str, str]] = []
+                ordinal = 0
                 for i, opt in enumerate(options):
                     if i == designated_idx:
                         continue
                     if not opt or not str(opt).strip():
                         continue
                     try:
+                        ordinal += 1
+                        if ordinal <= 4:
+                            mark(f"alternative_{ordinal}")
                         dist_res = verify_question_math(
                             question_text=question_text or "",
                             correct_answer=str(opt).strip(),
@@ -281,6 +293,7 @@ def validate_question(
                             sympy_res.passed = False
                             sympy_res.status = EvaluationStatus.FAILED
                             sympy_res.detail = err_msg
+                            sympy_check._blocks_aggregate = True
                             sympy_check.passed = False
                             sympy_check.status = "failed"
                             sympy_check.detail = err_msg
@@ -331,32 +344,27 @@ def validate_question(
     # -------------------------------------------------------------------------
     # STAGE 4: Deterministic Rule-Based Fallback & Invariants (VAL-04)
     # -------------------------------------------------------------------------
+    mark("rules")
     res_bounds = check_parameter_bounds(
         question_text=question_text,
         options=options,
         blueprint=blueprint,
         parameters=parameters,
     )
-    checks.append(res_bounds)
-    if not res_bounds.passed:
-        errors.extend(res_bounds.errors)
+    collect(res_bounds)
 
     res_inv = check_mathematical_invariants(
         question_text=question_text,
         options=options,
         blueprint=blueprint,
     )
-    checks.append(res_inv)
-    if not res_inv.passed:
-        errors.extend(res_inv.errors)
+    collect(res_inv)
 
     res_dist = check_distractor_reasonableness(
         options=options,
         correct_answer=correct_answer,
     )
-    checks.append(res_dist)
-    if not res_dist.passed:
-        errors.extend(res_dist.errors)
+    collect(res_dist)
 
     res_fallback = evaluate_rule_fallback(
         question_text=question_text,
@@ -367,9 +375,7 @@ def validate_question(
         sympy_result=sympy_res,
         precomputed_checks=(res_dist, res_bounds, res_inv),
     )
-    checks.append(res_fallback)
-    if not res_fallback.passed:
-        errors.extend(res_fallback.errors)
+    collect(res_fallback)
 
     # -------------------------------------------------------------------------
     # CONSOLIDATION: Determine Overall Status and Confidence

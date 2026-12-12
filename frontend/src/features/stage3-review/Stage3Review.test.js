@@ -3256,6 +3256,26 @@ test('C5: popup chỉ xem giữ liên kết Markdown trong thứ tự Tab', asyn
   } finally { await harness.unmount(); }
 });
 
+test('Regenerated relations show the uniqueness warning before teacher approval', async () => {
+  const data = comparisonSession('review-relation-warning');
+  Object.assign(data.exam_versions[0].questions[0], {
+    origin: 'regenerated', has_warning: false,
+    validation_report: {
+      is_valid: true, math_verified: false, requires_teacher_review: true,
+      checks: [{ check_name: 'no_duplicates', passed: false, status: 'inconclusive' }],
+    },
+  });
+  const harness = renderStage3Page(data.id, { loadSession: async () => structuredClone(data) });
+  try {
+    await harness.render();
+    assert.equal(getVariantWarningFlags(data.exam_versions[0].questions[0]).hasWarning, true);
+    await openReviewActions(harness);
+    const modal = harness.container.querySelector('[role="dialog"]');
+    assert.match(modal.textContent, /kiểm tra từng phương án trước khi duyệt/);
+    assert.equal(modal.querySelector('[data-review-approve]').getAttribute('disabled'), null);
+  } finally { await harness.unmount(); }
+});
+
 test('R1: evidence và provenance không tự cấm Accept, warning vẫn hiển thị', async () => {
   const reports = [
     ['ai_generated', null],
