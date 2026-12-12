@@ -3,8 +3,18 @@
 .s00-scroll-cue {
   position: absolute;
   left: 50%;
-  bottom: clamp(12px, 2vh, 22px);
+  --cue-travel: 5px;
+  bottom: calc(clamp(12px, 2vh, 22px) - var(--cue-travel));
   z-index: 15;
+  display: flex;
+  padding-block: var(--cue-travel);
+  border-radius: 999px;
+  text-decoration: none;
+  transform: translateX(-50%);
+}
+
+.s00-scroll-cue-label {
+  pointer-events: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -15,12 +25,10 @@
   color: #3d291a;
   font-size: 12px;
   font-weight: 600;
-  text-decoration: none;
-  transform: translateX(-50%);
   transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
 }
 
-.s00-scroll-cue:is(:hover, :focus-visible) {
+.s00-scroll-cue:is(:hover, :focus-visible) .s00-scroll-cue-label {
   color: #304c9d;
   border-color: rgba(48, 76, 157, 0.4);
   background-color: rgba(251, 247, 238, 0.7);
@@ -29,6 +37,28 @@
 .s00-scroll-cue:focus-visible {
   outline: 2px solid #304c9d;
   outline-offset: 3px;
+}
+
+@keyframes s00-cue-float {
+  50% { transform: translateY(var(--cue-travel)); }
+}
+
+@keyframes s00-cue-pulse {
+  50% { opacity: 0.65; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .s00-scroll-cue-label {
+    animation: s00-cue-float 2400ms ease-in-out infinite;
+  }
+
+  .s00-scroll-cue-label svg {
+    animation: s00-cue-pulse 2400ms ease-in-out infinite;
+  }
+
+  .s00-scroll-cue:is(:hover, :focus) :is(.s00-scroll-cue-label, svg) {
+    animation-play-state: paused;
+  }
 }
 
 @media (max-height: 720px) {
@@ -1878,7 +1908,7 @@
     animation: none;
   }
 
-  .s00-scroll-cue,
+  .s00-scroll-cue-label,
   .s00-artifact,
   .s00-stagger-node,
   .s00-final-cta-btn {
