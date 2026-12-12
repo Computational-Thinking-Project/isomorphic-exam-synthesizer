@@ -211,7 +211,6 @@
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
-  cursor: default;
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
@@ -498,7 +497,6 @@
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-primary);
-  cursor: default;
 }
 
 .s04-inline-link-btn:hover {
@@ -541,7 +539,6 @@
   font-weight: 600;
   line-height: 18px;
   color: var(--text-secondary);
-  cursor: default;
   transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
 }
 
@@ -608,7 +605,6 @@
   border: 1px solid var(--border-alpha);
   border-radius: 12px;
   background: var(--bg-canvas);
-  cursor: default;
   transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
@@ -746,7 +742,6 @@
 .s04-choice {
   position: relative;
   min-width: 0;
-  cursor: default;
 }
 
 .s04-choice input {
@@ -921,7 +916,6 @@
   font-size: 13.5px;
   font-weight: 500;
   color: var(--text-muted);
-  cursor: default;
 }
 
 .s04-back:hover:not(:disabled) {
@@ -962,7 +956,6 @@
   font-size: 14.5px;
   line-height: 20px;
   font-weight: 600;
-  cursor: default;
   white-space: nowrap;
 }
 
@@ -1121,7 +1114,6 @@
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
-  cursor: default;
   white-space: nowrap;
 }
 

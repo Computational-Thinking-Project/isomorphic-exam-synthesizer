@@ -104,7 +104,6 @@
   border-radius: 10px;
   background: transparent;
   color: #6b6054;
-  cursor: default;
   flex-shrink: 0;
   transition: background-color 150ms ease, color 150ms ease;
 }
@@ -164,7 +163,6 @@
   font-size: 12.5px;
   font-weight: 600;
   color: #9e241b;
-  cursor: default;
 }
 
 .create-modal-alert-action:hover {
@@ -219,7 +217,6 @@
   color: #5c5145;
   font-size: 12.5px;
   font-weight: 600;
-  cursor: default;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
@@ -425,7 +422,6 @@
   border-radius: 999px;
   background: transparent;
   color: #6b6054;
-  cursor: default;
 }
 
 .create-modal-tag-remove:hover:not(:disabled) {
@@ -438,7 +434,6 @@
   align-items: center;
   gap: 9px;
   padding: 6px 0;
-  cursor: default;
   font-size: 13px;
   font-weight: 500;
   line-height: 19px;
@@ -450,7 +445,6 @@
   width: 17px;
   height: 17px;
   accent-color: #304c9d;
-  cursor: default;
   flex-shrink: 0;
 }
 
@@ -483,7 +477,6 @@
   font-family: inherit;
   font-size: 14px;
   font-weight: 600;
-  cursor: default;
   white-space: nowrap;
   transition: background-color 150ms ease;
 }
@@ -518,7 +511,6 @@
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
-  cursor: default;
   box-shadow: 0 3px 8px rgba(29, 24, 19, 0.14), 0 10px 22px rgba(48, 76, 157, 0.28);
   transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms ease, opacity 160ms ease;
 }

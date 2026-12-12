@@ -168,7 +168,6 @@
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  cursor: default;
 }
 
 @media (min-width: 640px) {
@@ -184,7 +183,6 @@
 
 .entry-header-signout:disabled {
   opacity: 0.5;
-  cursor: default;
 }
 
 .entry-header-error {

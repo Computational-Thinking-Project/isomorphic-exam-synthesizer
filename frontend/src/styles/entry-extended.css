@@ -219,7 +219,6 @@
   border-radius: 16px;
   background: transparent;
   text-align: left;
-  cursor: default;
   transition: background-color 180ms ease;
 }
 
@@ -313,7 +312,7 @@
 
 .s00-artifact {
   position: absolute;
-  cursor: default;
+  cursor: pointer;
   opacity: 0.8;
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, filter 200ms ease;
 }
@@ -1652,7 +1651,6 @@
   font-weight: 700;
   line-height: 1.4;
   text-align: left;
-  cursor: default;
 }
 
 .s00-faq-num {
