@@ -1095,3 +1095,4 @@ def test_reject_maps_ai_domain_codes_and_logs_sanitized_code(
         expected_rollback
     ]
     assert f"code={exc_code}" in caplog.text
+    assert key not in caplog.text

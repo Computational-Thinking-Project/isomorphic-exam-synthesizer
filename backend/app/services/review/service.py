@@ -26,6 +26,7 @@ from app.models.schemas import (
     RollbackErrorCode,
     canonicalize_review_reasons,
 )
+from app.services.observability.regeneration import event, operation_scope, safe_code
 from app.services.review.receipts import ReservationReceipt, completion_receipt
 from app.services.review.repository import ReviewRepository
 from app.services.review.validation import frozen_inputs, validate_candidate
@@ -223,6 +224,7 @@ class ReviewService:
         )
         try:
             await self.repo.settle_failure(sid, qid, op, error_code)
+            event("settle", outcome="rolled_back")
             return None
         except ReviewDomainException as uncertain:
             # A completion may have committed while its response was lost. The
@@ -232,11 +234,14 @@ class ReviewService:
                     sid, qid, op, reasons=reservation.reasons
                 )
                 if replay is not None and replay.operation_status == "completed":
+                    event("settle", outcome="already_committed")
                     return replay
                 if replay is not None and replay.operation_status in ("failed", "recovered"):
+                    event("settle", outcome=replay.operation_status)
                     return None
             except ReviewDomainException:
                 pass
+            event("settle", warning=True, outcome="uncertain")
             raise uncertain
 
     async def _reserve_receipt(
@@ -283,6 +288,7 @@ class ReviewService:
         reservation: ReservationReceipt,
         expected_reasons: Iterable[ReviewReasonCode | str] | None = None,
     ) -> RegeneratedQuestionResponse:
+        event("replay", receipt=reservation.operation_status)
         if expected_reasons is not None:
             try:
                 canonical_expected = canonicalize_review_reasons(expected_reasons)
@@ -319,8 +325,16 @@ class ReviewService:
                 422, "ERR_INVALID_PAYLOAD", "Invalid rejection reasons"
             ) from exc
         op = action_key(idempotency_key)
+        with operation_scope(op):
+            return await self._regenerate(session_id, question_id, op, idempotency_key is not None, canonical_reasons)
+
+    async def _regenerate(
+        self, session_id: str, question_id: str, op: UUID,
+        has_key: bool, canonical_reasons: list[ReviewReasonCode],
+    ) -> RegeneratedQuestionResponse:
+        event("start")
         await self._question(session_id, question_id)
-        if idempotency_key is not None:
+        if has_key:
             existing = await self.repo.lookup_regeneration(
                 session_id, question_id, op, reasons=canonical_reasons
             )
@@ -372,7 +386,7 @@ class ReviewService:
                             reservation, RollbackErrorCode.CLIENT_CANCELLED.value
                         ))
                 except Exception:
-                    logger.error("Cancellation reservation unresolved for operation %s", op)
+                    event("reservation_unresolved", warning=True)
                 raise
         if reservation.replayed or reservation.operation_status != "active":
             return await self._replay(reservation, expected_reasons=canonical_reasons)
@@ -383,6 +397,7 @@ class ReviewService:
                 "Reservation could not be confirmed; retry with the same key",
             )
 
+        event("reserved")
         committed_id: UUID
         try:
             inputs = frozen_inputs(reservation)
@@ -407,8 +422,10 @@ class ReviewService:
                         session_id, question_id, op, candidate
                     )
                     committed_id = completed.question_id
+                    event("complete", db_attempt=attempt + 1)
                     break
                 except ReviewDomainException as exc:
+                    event("complete_failed", db_attempt=attempt + 1, code=safe_code(exc.error_code))
                     if exc.status_code != 503 or attempt == 2:
                         raise
                     await asyncio.sleep(0.1 * 2**attempt)
@@ -418,15 +435,11 @@ class ReviewService:
                     self._settle(reservation, RollbackErrorCode.CLIENT_CANCELLED.value)
                 )
             except Exception:
-                logger.error("Cancellation settlement unresolved for operation %s", op)
+                event("settlement_unresolved", warning=True)
             raise
         except Exception as exc:
-            logger.error(
-                "Review operation %s failed (%s, code=%s)",
-                op,
-                type(exc).__name__,
-                getattr(exc, "code", getattr(exc, "error_code", "unknown")),
-            )
+            code = getattr(exc, "code", getattr(exc, "error_code", "UNKNOWN"))
+            event("failure", warning=True, code=safe_code(code), rollback_code=failure_code(exc))
             resolved = await self._settle(reservation, failure_code(exc))
             if resolved is not None:
                 return self._result(resolved)
