@@ -106,13 +106,25 @@ test('Tổng quan is the dedicated draft workspace', async (t) => {
 });
 
 test('Old draft bookmarks preserve allowed list state through login and redirect', async (t) => {
-  const guest = await mount(t, '/drafts?status=review&page=2&q=de&sort=created');
-  assert.equal(guest.querySelector('output').textContent, '/login');
-  readSession = async () => ({ data: { session }, error: null });
-  await act(async () => listener('SIGNED_IN', session));
-  assert.equal(guest.querySelector('output').textContent, '/dashboard?q=de&status=review&page=2');
-  assert.equal(guest.querySelector('h1').textContent, 'Tổng quan');
-  assert.equal(guest.querySelector('[aria-current="page"]').textContent, 'Tổng quan');
+  const prevAdapter = api.defaults.adapter;
+  api.defaults.adapter = async (config) => {
+    requests.push({ url: config.url, method: config.method, params: config.params });
+    if (config.url === '/users/me') {
+      return { config, data: await readProfile(), status: 200, headers: {} };
+    }
+    return { config, data: { items: [], total: 10, page: config.params?.page ?? 1, page_size: 20 }, status: 200, headers: {} };
+  };
+  try {
+    const guest = await mount(t, '/drafts?status=review&page=2&q=de&sort=created');
+    assert.equal(guest.querySelector('output').textContent, '/login');
+    readSession = async () => ({ data: { session }, error: null });
+    await act(async () => listener('SIGNED_IN', session));
+    assert.equal(guest.querySelector('output').textContent, '/dashboard?q=de&status=review&page=2');
+    assert.equal(guest.querySelector('h1').textContent, 'Tổng quan');
+    assert.equal(guest.querySelector('[aria-current="page"]').textContent, 'Tổng quan');
+  } finally {
+    api.defaults.adapter = prevAdapter;
+  }
 });
 
 test('Grading is protected and available from Dashboard with its own feature gate', async (t) => {
@@ -775,6 +787,8 @@ test('all authenticated stage, export, and grading routes render ApplicationShel
     assert.ok(shell, `Expected .application-shell on ${path}`);
     const header = shell.querySelector('header');
     assert.ok(header && header.parentNode === shell, `Expected .application-shell > header on ${path}`);
+    const headerClasses = (header.getAttribute('class') || '').split(/\s+/);
+    assert.ok(headerClasses.includes('sticky') && headerClasses.includes('top-0'), `Expected sticky top-0 header on ${path}`);
     assert.ok(
       header.querySelector('nav[aria-label="Điều hướng chính"]'),
       `Expected primary navigation in header on ${path}`,
