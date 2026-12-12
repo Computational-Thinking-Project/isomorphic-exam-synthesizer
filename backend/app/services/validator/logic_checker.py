@@ -1019,7 +1019,39 @@ def check_designated_answer(
     )
 
 
-def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
+_BOUND_OPERATOR = re.compile(r"<=|>=|[<>≤≥]|\\(?:leq?|geq?)(?![a-zA-Z])")
+
+
+def _real_bound(option: str) -> tuple[str, str, Fraction] | None:
+    """Canonical real half-line with a single variable and an exact finite endpoint."""
+    text = normalize_latex_string(option)
+    match = _BOUND_OPERATOR.search(text)
+    if not match:
+        return None
+    left, right = text[:match.start()].strip(), text[match.end():].strip()
+    op = match.group()
+    if op in ("≤", r"\le", r"\leq"):
+        op = "<="
+    elif op in ("≥", r"\ge", r"\geq"):
+        op = ">="
+    if re.fullmatch("[a-zA-Z]", right):
+        left, right = right, left
+        op = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}[op]
+    if not re.fullmatch("[a-zA-Z]", left):
+        return None
+    if re.fullmatch(r"-?[0-9]{1,18}(?:\.[0-9]{1,18})?", right):
+        value = Fraction(right)
+    else:
+        fraction = literal_fraction(right)
+        if fraction is None:
+            return None
+        value = fraction
+    return left, op, value
+
+
+def check_duplicate_options(
+    options: Optional[Sequence[str]], *, real_domain: bool = False,
+) -> CheckResult:
     """
     Validate that all 4 options are mutually unique and distinct.
     Detects both textual duplicates and mathematical symbolic equivalents
@@ -1041,13 +1073,19 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
     inconclusive_found: List[Tuple[int, int]] = []
     pair_reasons: list[str] = []
     sympy_cache: dict[str, Optional[Any]] = {}
+    # Distinct real half-lines may coincide over integers or restricted domains.
+    bounds = [_real_bound(str(opt)) for opt in options] if real_domain else []
 
     for i in range(len(options)):
         for j in range(i + 1, len(options)):
             opt_i = str(options[i])
             opt_j = str(options[j])
 
-            eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache, _reasons=pair_reasons)
+            a, b = (bounds[i], bounds[j]) if bounds else (None, None)
+            if a is not None and b is not None and a[0] == b[0]:
+                eq: Optional[bool] = a == b
+            else:
+                eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache, _reasons=pair_reasons)
             if eq is True:
                 duplicates_found.append((i, j))
                 errors.append(

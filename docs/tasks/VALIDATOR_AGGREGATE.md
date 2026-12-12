@@ -52,3 +52,10 @@ Các đường dẫn dịch vụ bên dưới tính từ `backend/app/services/`
 Chạy pytest validation, generation pipeline, targeted regeneration, review flow và reject API, Ruff file sửa, mypy theo CI. Đối chiếu trước và sau trên cùng fixture, kiểm kết quả đúng/sai từng loại, thời gian và số permit. Không đổi timeout, model, quota, rollback, replay hay frontend trong đợt này. Tối ưu khởi động worker và UX 409 là đầu việc riêng.
 
 Lượt 1 đã thêm `event=aggregate_rejected` tại generation sau khi nhận report để gắn đúng attempt. Worker chuyển nguồn lỗi và nhóm so sánh qua thuộc tính riêng của check. Test giả lập bốn lượt đã qua. Chưa xác nhận tên check gốc trên đề thực tế.
+
+## Kết quả kiểm chứng ngoại tuyến
+
+- Tại `20dc69c5`, gateway giả và worker thật tái hiện bốn lượt bị loại với các phương án `x>1`, `x<1`, `x>2`, `x<2`. Sáu cặp chưa kết luận ở mỗi lượt, bốn permit. Feedback lần hai có lỗi uniqueness. Test nằm ở `tests/ai/test_targeted_regeneration.py` để kiểm luôn quota của luồng review.
+- Sau sửa, khi cuối câu nêu rõ miền số thực bằng cụm tiếng Việt được hỗ trợ, validator so sánh nửa trục cùng biến theo chiều, dấu bằng và mốc hữu tỉ chính xác. Cặp đảo vế tương đương vẫn bị loại. Thiếu miền xác định thì giữ đường kiểm cũ vì hai nửa trục khác nhau có thể trùng trên số nguyên. CAS chưa xác minh vẫn cần giáo viên duyệt.
+- Docker ngoại tuyến chạy nhóm test nêu trên, 711 pass, 1 live skip, 1 cảnh báo Starlette. Ruff qua, mypy theo CI qua 148 file. Sau khi siết nhận dạng cuối câu và thêm bước kiểm cặp đảo vế, chạy riêng lại hai test trọng tâm đều qua. Timeout 20 giây chỉ trong test worker để tránh nhiễu khởi động. Không đo cải thiện tốc độ production.
+- Chưa có trace thực tế sau sửa. Khi thử lại, dùng thao tác mới và đối chiếu `event=aggregate_rejected`, `blockers`, `inconclusive_pairs`, `reasons` với `event=attempt` theo request. Chỉ chia sẻ log đã lọc. Không suy ra đề thật thuộc dạng bất đẳng thức từ fixture.

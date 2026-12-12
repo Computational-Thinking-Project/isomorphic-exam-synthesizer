@@ -24,7 +24,11 @@ from app.services.generation.targeted_service import (
 )
 from app.services.observability.regeneration import operation_scope
 from app.services.validator.base import CheckResult
-from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError, validate_solution
+from app.services.validator.pipeline import (
+    CandidateValidator,
+    ValidationTimeoutError,
+    validate_solution,
+)
 
 
 @pytest.fixture
@@ -158,14 +162,19 @@ async def test_worker_aggregate_retries_and_recovery(handoff, caplog):
 
     def candidate(options):
         item = copy.deepcopy(h.data["candidates"][1])
-        item.update(question_text="Tìm tập nghiệm của bất phương trình $x-1>0$.",
+        item.update(question_text="Tìm tập nghiệm của bất phương trình $x-1>0$ trên tập số thực.",
                     options=options, correct_key="A")
-        item["solution"].update(correct_key="A", final_answer=options[0])
+        item["solution"].update(
+            correct_key="A", final_answer=options[0],
+            steps=[{"explanation": "Cộng một vào cả hai vế.", "latex": "x>1"}],
+        )
         return item
 
     try:
         relations = candidate(["$x>1$", "$x<1$", "$x>2$", "$x<2$"])
-        h.responses[:] = [relations] * 4
+        ambiguous = copy.deepcopy(relations)
+        ambiguous["question_text"] = "Tìm tập nghiệm của bất phương trình $x-1>0$."
+        h.responses[:] = [ambiguous] * 4
         with operation_scope(h.args["operation_id"]), pytest.raises(TargetedGenerationError) as exc:
             await adapter(**h.args)
         assert exc.value.code == "VALIDATION_FAILED"
@@ -179,11 +188,18 @@ async def test_worker_aggregate_retries_and_recovery(handoff, caplog):
 
         h.args["operation_id"] = uuid4()
         h.grants.clear()
-        h.responses[:] = [candidate(["$x=1$", "$y=1$", "2", "3"]), h.data["candidates"][1]]
+        h.responses[:] = [
+            candidate(["$x=1$", "$y=1$", "2", "3"]),
+            candidate(["$x>1$", "$1<x$", "$x>2$", "$x<2$"]),
+            relations,
+        ]
         with operation_scope(h.args["operation_id"]):
             result = await adapter(**h.args)
-        assert result["api_calls_count"] == len(h.grants) == 2
+        assert result["api_calls_count"] == len(h.grants) == 3
         assert "inconclusive_pairs=1 reasons=equation" in caplog.text
+        assert "checks=no_duplicates:failed" in caplog.text
+        assert result["options"] == relations["options"]
+        assert not result["validation_report"]["math_verified"]
         assert result["validation_report"]["requires_teacher_review"]
     finally:
         assert await validator.aclose()

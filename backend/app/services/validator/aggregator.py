@@ -10,6 +10,7 @@ ValidationReport:
 """
 
 import logging
+import re
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -129,7 +130,12 @@ def validate_question(
     res_ans = check_designated_answer(correct_answer=correct_answer, options=options)
     collect(res_ans)
 
-    res_dup = check_duplicate_options(options)
+    real_domain = bool(re.search(
+        r"\b(?:trên|trong)\s+(?:(?:tập\s+)?(?:các\s+)?số\s+thực|\$?\\mathbb\{R\}\$?)"
+        r"\s*[.?!]?\s*$",
+        question_text or "", re.IGNORECASE,
+    ))
+    res_dup = check_duplicate_options(options, real_domain=real_domain)
     collect(res_dup)
 
     if fail_fast and errors:
