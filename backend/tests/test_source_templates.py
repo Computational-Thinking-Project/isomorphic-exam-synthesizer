@@ -27,6 +27,10 @@ def _load(name: str):
     return parse_latex(text) if name.endswith(".tex") else parse_markdown(text)
 
 
+@pytest.mark.skipif(
+    not TEMPLATES.is_dir(),
+    reason="frontend templates are not in this image; the full-checkout CI job runs this test",
+)
 @pytest.mark.parametrize("name", ["de-mau.docx", "de-mau.tex", "de-mau.md"])
 def test_template_parses_without_errors(name: str) -> None:
     questions, errors = _load(name)
