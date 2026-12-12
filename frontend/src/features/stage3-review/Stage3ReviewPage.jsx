@@ -1471,15 +1471,15 @@ export default function Stage3ReviewPage({
     {!isReviewReadOnly && <div className="stage3-mutation-actions">
       {currentVariant && session?.confirmation_id && session?.job_snapshot_id && <button type="button"
         className="stage3-action-link" data-review-card-revert
-        disabled={currentBusy || isRetryingAll || !currentCandidateId}
+        disabled={currentBusy || isRetryingAll || Boolean(persistenceError) || !currentCandidateId}
         onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'revert')}>Khôi phục đề gốc</button>}
       {currentVariant && currentVariant.result_kind !== 'ORIGINAL_CLONE' && <button type="button" data-review-card-regenerate
-        disabled={currentBusy || isRetryingAll || activeRecovery || [...pendingActions.values()].includes('reject') || !currentCandidateId}
+        disabled={currentBusy || isRetryingAll || Boolean(persistenceError) || activeRecovery || [...pendingActions.values()].includes('reject') || !currentCandidateId}
         onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'regenerate')}>Tạo lại</button>}
       <button type="button" data-review-inline-approve
         data-optimistic-approved={currentOptimisticApproved ? 'true' : undefined}
         className={`stage3-primary-button inline-flex items-center justify-center gap-1.5${currentApproved ? ' is-approved' : ''}`}
-        disabled={currentApproved || currentBusy || isRetryingAll || !currentCandidateId}
+        disabled={currentApproved || currentBusy || isRetryingAll || Boolean(persistenceError) || !currentCandidateId}
         onClick={() => void mutate('accept', { variant: currentVariant, qNo: currentQuestionNo, versionIndex: activeVersionTab })}>
         {currentApproved ? (
           <>

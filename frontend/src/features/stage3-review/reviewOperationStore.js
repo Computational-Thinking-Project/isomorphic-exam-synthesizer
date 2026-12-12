@@ -1,9 +1,16 @@
+const VALID_REVERT_STATUSES = ['approved', 'pending_review'];
+
 export function validateReviewResponse(action, sessionId, id, response) {
   if (!response || !['accept', 'reject', 'revert'].includes(action)) return false;
-  if (action !== 'reject' && (typeof response.session_id !== 'string' || !response.session_id || response.session_id !== sessionId)) return false;
   if (typeof response.question_id !== 'string' || !response.question_id.trim()) return false;
-  if (action === 'reject') return response.regenerated_from_id === id && Boolean(response.question_id) && response.question_id !== id;
-  return response.is_current === true && (action === 'accept' ? response.question_id === id && response.status === 'approved' : Boolean(response.question_id) && response.is_reverted === true);
+  if (action === 'reject') {
+    if (response.session_id !== undefined && response.session_id !== null && response.session_id !== sessionId) return false;
+    return response.regenerated_from_id === id && response.question_id !== id;
+  }
+  if (typeof response.session_id !== 'string' || !response.session_id || response.session_id !== sessionId) return false;
+  if (response.is_current !== true) return false;
+  if (action === 'accept') return response.question_id === id && response.status === 'approved';
+  return response.is_reverted === true && VALID_REVERT_STATUSES.includes(response.status);
 }
 export function reviewOperationStore(userId, sessionId, storage = globalThis.sessionStorage) {
   const key = `review:operations:v1:${userId}:${sessionId}`;

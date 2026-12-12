@@ -78,14 +78,13 @@ function renderStage3Page(
   { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn,
     updateGenerationFocusFn, arrivalState } = {},
 ) {
-  // Review endpoints include the request session in their response contract.
+  // Accept/Revert return ReviewActionResponse (with session_id); Reject returns RegeneratedQuestionResponse (without session_id).
   const withSession = fn => fn && (async (sid, ...args) => {
     const result = await fn(sid, ...args);
     return result && { session_id: sid, ...result };
   });
   acceptQuestionFn = withSession(acceptQuestionFn);
   revertQuestionFn = withSession(revertQuestionFn);
-  regenerateQuestionFn = withSession(regenerateQuestionFn);
   const container = document.createElement('div');
   const root = createRoot(container);
   let navigateFn = null;
@@ -4094,7 +4093,7 @@ test('S06 direct card revert closes modal after confirmed snapshot and updates r
         is_reverted: true,
         origin: 'reverted',
       });
-      return { question_id: 'candidate-1-1-reverted', is_current: true, is_reverted: true };
+      return { question_id: 'candidate-1-1-reverted', status: 'pending_review', is_current: true, is_reverted: true };
     },
   });
   try {
@@ -5299,7 +5298,7 @@ test('receipt recovery replays lost Reject response with identical key and reaso
         data.exam_versions[0].questions[0].id = 'receipt-new-candidate';
         throw new Error('Lost committed response');
       }
-      return { session_id: sid, question_id: 'receipt-new-candidate', regenerated_from_id: id };
+      return { question_id: 'receipt-new-candidate', regenerated_from_id: id };
     },
   });
   try {
@@ -5370,11 +5369,11 @@ for (const failure of ['malformed JSON', 'invalid schema', 'read exception', 'wr
     const originalAuth = useAuthStore.getState();
     const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
     const userId = 'persistence-account';
-    const data = comparisonSession(`persistence-${failure}`);
+    const data = { ...comparisonSession(`persistence-${failure}`), confirmation_id: 'conf-persist', job_snapshot_id: 'job-persist' };
     const storageKey = `review:operations:v1:${userId}:${data.id}`;
     const raw = failure === 'malformed JSON' ? '{broken' : failure === 'invalid schema' ? '[{}]' : null;
     const values = new Map(raw ? [[storageKey, raw]] : []);
-    let broken = true, posts = 0, writes = 0, removed = 0;
+    let broken = true, getCalls = 0, posts = 0, writes = 0, removed = 0;
     const storage = {
       getItem(key) { if (broken && failure === 'read exception') throw new Error('read denied'); return values.get(key); },
       setItem(key, value) { writes++; if (broken && failure === 'write exception') throw new Error('write denied'); values.set(key, value); },
@@ -5384,27 +5383,49 @@ for (const failure of ['malformed JSON', 'invalid schema', 'read exception', 'wr
     Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: storage });
     useAuthStore.setState({ user: { id: userId } });
     const h = renderStage3Page(data.id, {
-      loadSession: async () => structuredClone(data),
+      loadSession: async () => { getCalls++; return structuredClone(data); },
       acceptQuestionFn: async (sid, id) => { posts++; data.exam_versions[0].questions[0].status = 'approved'; return { session_id: sid, question_id: id, status: 'approved', is_current: true }; },
     });
+    const approveBtn = () => h.container.querySelector('[data-review-inline-approve]');
+    const regenBtn = () => h.container.querySelector('[data-review-card-regenerate]');
+    const revertBtn = () => h.container.querySelector('[data-review-card-revert]');
+    const assertActionsDisabled = () => {
+      assert.notEqual(approveBtn().getAttribute('disabled'), null);
+      assert.notEqual(regenBtn().getAttribute('disabled'), null);
+      assert.notEqual(revertBtn().getAttribute('disabled'), null);
+      assert.notEqual(h.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+    };
     try {
       await h.render();
-      if (failure === 'write exception') await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+      assert.ok(getCalls >= 1);
+      if (failure === 'write exception') await act(async () => approveBtn().click());
       const retry = () => [...h.container.querySelectorAll('button')].find(button => button.textContent === 'Thử lại bộ nhớ phục hồi');
       assert.ok(retry(), 'Storage failure must remain visible after successful GET');
-      await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+      assertActionsDisabled();
+      await act(async () => { approveBtn().click(); regenBtn().click(); revertBtn().click(); });
       assert.equal(posts, 0);
-      assert.notEqual(h.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+      assert.equal(h.container.querySelector('[role="dialog"]'), null);
       const priorWrites = writes, priorRemoves = removed;
       await act(async () => retry().click());
       assert.ok(retry(), 'Unsuccessful reread cannot clear persistence failure');
+      assertActionsDisabled();
       if (raw) { assert.equal(values.get(storageKey), raw); assert.equal(writes, priorWrites); assert.equal(removed, priorRemoves); }
       // Once storage is repaired, explicitly reread before allowing further actions.
       broken = false; values.set(storageKey, '[]');
       await act(async () => retry().click());
       assert.equal(retry(), undefined);
-      if (failure !== 'write exception') await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
-      assert.equal(posts, 1);
+      assert.equal(regenBtn().getAttribute('disabled'), null);
+      assert.equal(revertBtn().getAttribute('disabled'), null);
+      if (failure === 'write exception') {
+        assert.equal(posts, 1, 'Retained operation must replay once without duplicate mutation');
+        assert.notEqual(approveBtn().getAttribute('disabled'), null);
+        await act(async () => approveBtn().click());
+        assert.equal(posts, 1);
+      } else {
+        assert.equal(approveBtn().getAttribute('disabled'), null);
+        await act(async () => approveBtn().click());
+        assert.equal(posts, 1);
+      }
     } finally {
       await h.unmount(); useAuthStore.setState(originalAuth);
       if (originalStorage) Object.defineProperty(globalThis, 'sessionStorage', originalStorage); else delete globalThis.sessionStorage;
