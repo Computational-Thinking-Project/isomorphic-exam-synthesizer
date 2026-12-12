@@ -371,3 +371,21 @@ def test_configured_pdf_compiles_with_written_boxes(count):
     )
     pdf = TypstCompiler().compile_document(_render(config, count=count), "configured.pdf")
     assert pdf.startswith(b"%PDF-")
+
+
+def test_long_unbroken_metadata_and_title_are_soft_wrapped():
+    long_title = "u" * 100
+    long_school = "s" * 100
+    config = parse_export_config({"visible_fields": ["title", "school", "exam_type"]})
+    exam = _exam_part(
+        _render(
+            config,
+            metadata=ExamMetadata(school=long_school, exam_type="Cuối kỳ"),
+            title=long_title,
+        )
+    )
+    assert f"{'u' * 24}\u200b{'u' * 24}" in exam
+    assert f"{'S' * 24}\u200b{'S' * 24}" in exam
+    assert "Cuối kỳ" in exam
+    normal_exam = _exam_part(_render(config))
+    assert "\u200b" not in normal_exam

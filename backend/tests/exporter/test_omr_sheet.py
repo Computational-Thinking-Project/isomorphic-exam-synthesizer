@@ -296,3 +296,12 @@ def test_omr_document_uses_standard_exam_code_field_without_alias_table():
     assert "MÃ ĐỀ" in source
     assert "MÃ TÔ" not in source
     assert "Mã đề → Mã tô" not in source
+
+
+def test_omr_sheet_soft_wraps_and_clips_long_unbroken_title():
+    long_title = "u" * 100
+    before = omr_template(10)
+    source = render_omr_sheet(title=long_title, question_count=10)
+    assert f"{'u' * 24}\u200b{'u' * 24}" in source
+    assert "height: 7.5mm, clip: true" in source
+    assert omr_template(10) == before
