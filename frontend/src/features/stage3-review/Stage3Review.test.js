@@ -4767,20 +4767,17 @@ test('F166-G2-01: restore keeps canonical source with missing candidates, maps n
 });
 
 
-test('UI-02: workspace removes next-unreviewed button while keeping prev/next arrow navigation', async () => {
+test('UI-02: short question index has no paging or single-question arrows', async () => {
   const data = comparisonSession('ui-02-arrows');
   const h = renderStage3Page(data.id, { loadSession: async () => structuredClone(data) });
   try {
     await h.render();
     assert.equal(h.container.querySelector('[data-review-next-unreviewed]'), null);
-    const prevBtn = h.container.querySelector('[aria-label="Câu trước"]');
-    const nextBtn = h.container.querySelector('[aria-label="Câu tiếp theo"]');
-    assert.ok(prevBtn && nextBtn);
-    assert.notEqual(prevBtn.getAttribute('disabled'), null);
-    assert.equal(nextBtn.getAttribute('disabled'), null);
-    await act(async () => nextBtn.click());
+    assert.equal(h.container.querySelector('[aria-label="Câu trước"]'), null);
+    assert.equal(h.container.querySelector('[aria-label="Câu tiếp theo"]'), null);
+    assert.equal(h.container.querySelector('.stage3-page-arrow'), null);
+    await act(async () => h.container.querySelector('[data-review-nav-q="2"]').click());
     assert.equal(h.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
-    assert.equal(prevBtn.getAttribute('disabled'), null);
   } finally { await h.unmount(); }
 });
 

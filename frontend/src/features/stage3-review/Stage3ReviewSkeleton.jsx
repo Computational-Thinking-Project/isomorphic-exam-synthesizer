@@ -22,7 +22,7 @@ export default function Stage3ReviewSkeleton({ arrivalPending = false }) {
           </div>
 
           <div className="stage3-controls">
-            <div className="stage3-question-nav">
+            <div className="stage3-question-nav stage3-question-group">
               {Array.from({ length: INDEX_COUNT }, (_, idx) => (
                 <SkeletonBlock
                   key={idx}
@@ -31,10 +31,6 @@ export default function Stage3ReviewSkeleton({ arrivalPending = false }) {
                   radius={10}
                 />
               ))}
-            </div>
-            <div className="stage3-nav-controls">
-              <SkeletonBlock width={52} height={52} radius={8} />
-              <SkeletonBlock width={52} height={52} radius={8} />
             </div>
           </div>
 
