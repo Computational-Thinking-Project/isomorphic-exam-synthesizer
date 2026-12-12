@@ -118,7 +118,7 @@ test('Stage2ConfigCard hiển thị đúng Stepper S04 4 bước đồng bộ St
   await harness.unmount();
 });
 
-test('Stage2ConfigCard hiển thị numeral tile, 4 Radio Cards (1-4), ghi chú N=4, Home/End và workload không có ETA giây giả', async () => {
+test('Stage2ConfigCard hỗ trợ Home/End, cập nhật workload và không hiện ghi chú khi chọn 4 mã', async () => {
   const harness = renderCard({ session: sampleSession });
   await harness.render();
 
@@ -142,12 +142,8 @@ test('Stage2ConfigCard hiển thị numeral tile, 4 Radio Cards (1-4), ghi chú 
     getRadioByValue(harness.container, 4).click();
   });
   assert.equal(getCheckedRadio(harness.container)?.value, '4');
-  assert.ok(
-    harness.container.querySelector('.s04-max-note')?.textContent.includes(
-      'Đã chọn mức tối đa 4 mã đề cho một lượt tạo.'
-    ),
-    'Phải hiện ghi chú khi chọn mức tối đa 4 mã đề'
-  );
+  assert.doesNotMatch(harness.container.textContent, /Đã chọn mức tối đa/);
+  assert.ok(workload.textContent.includes('20 biến thể'));
   assert.ok(tile.textContent.includes('04'));
   assert.ok(tile.textContent.includes('Mã 101 – 104'));
 

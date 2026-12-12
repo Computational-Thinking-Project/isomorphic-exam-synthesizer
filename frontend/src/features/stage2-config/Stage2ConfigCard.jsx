@@ -276,11 +276,6 @@ export default function Stage2ConfigCard({
                   ))}
                 </div>
               </div>
-              {summary.n === 4 && (
-                <p className="s04-max-note">
-                  Đã chọn mức tối đa 4 mã đề cho một lượt tạo.
-                </p>
-              )}
             </fieldset>
 
             {!isShuffleOnly && <fieldset className="s04-ordering-fieldset" disabled={!isBlueprintReady || locked}>
