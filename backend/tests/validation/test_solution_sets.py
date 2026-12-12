@@ -24,6 +24,7 @@ def test_finite_domain_and_multiplicity(equation, answer, domain, expected):
 @pytest.mark.parametrize("stem,answer,expected", [
     ("Tìm một nghiệm của phương trình $x^2-5x+6=0$", "2", EvaluationStatus.VERIFIED),
     ("Tìm tập nghiệm của phương trình $x^2-5x+6=0$", "2", EvaluationStatus.FAILED),
+    ("Giải phương trình $x^2-5x+6=0$", "2", EvaluationStatus.FAILED),
     ("Giải phương trình $x^2-5x+6=0$", "{2,3}", EvaluationStatus.VERIFIED),
 ])
 def test_question_semantics(stem, answer, expected):
@@ -58,6 +59,7 @@ def test_ambiguous_set_options_keep_complete_set_semantics(answer, status):
 
 @pytest.mark.parametrize("stem,options,expected", [
     ("Tìm tập nghiệm của phương trình $x^2-5x+6=0$", ["2", "4", "5", "7"], "failed"),
+    ("Giải phương trình $x^2-5x+6=0$", ["2", "4", "5", "7"], "failed"),
     ("Tìm nghiệm của phương trình $x^2-5x+6=0$", ["2", "{2,3}", "4", "7"], "unsupported"),
     ("Tìm nghiệm của phương trình $x^2-5x+6=0$", ["2", "(2,3)", "4", "7"], "unsupported"),
     ("Tìm nghiệm của phương trình $x^2-5x+6=0$", ["2", "[2,3]", "4", "7"], "unsupported"),

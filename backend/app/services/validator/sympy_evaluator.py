@@ -836,10 +836,12 @@ def verify_question_math(
     or unsupported math, gracefully returns UNSUPPORTED with confidence 'rule_only'
     for Rule Fallback Checker (VAL-04 / TV7).
 
-    Explicit solution-set wording always requires the complete set. For legacy
-    ambiguous MCQs, all options jointly determine scalar membership versus set
-    equality; callers must pass the same context for designated and other options.
-    Without options, scalar answers retain the legacy membership-check contract.
+    Explicit full-set wording (`Giải [phương trình]`, `tập nghiệm`, `toàn bộ`,
+    `tất cả`) and explicit single-root wording (`một nghiệm`) take precedence
+    over option structure. For ambiguous stems, all options jointly determine
+    scalar membership versus set equality; callers must pass the same context
+    for designated and other options. Without options, ambiguous scalar answers
+    retain the legacy membership-check contract.
     """
     if not question_text or not question_text.strip():
         return EvaluationResult(
@@ -935,34 +937,53 @@ def verify_question_math(
             ),
         )
 
-    # Resolve ambiguous legacy wording once from the whole option set. Distractors
-    # must use the same semantics as the designated answer, regardless of order.
-    from app.services.validator.logic_checker import _parse_set_expr
-
-    explicit_full_set = bool(re.search(r"\btập\s+nghiệm\b|\btoàn\s+bộ\b|\btất\s+cả\b", normalized_replaced, re.IGNORECASE))
-    choices = options if options else [correct_answer]
-    set_shapes = [_parse_set_expr(clean_latex(str(value))) is not None for value in choices]
+    # Explicit stem semantics take precedence over option structure.
+    explicit_solve_stem = bool(
+        re.fullmatch(
+            r"(?:hãy\s*)?giải\s*(?:phương\s*trình)?\s*<EQUATION>\s*[.?:]?",
+            normalized_replaced,
+            re.IGNORECASE,
+        )
+    )
+    explicit_full_set = explicit_solve_stem or bool(
+        re.search(r"\btập\s+nghiệm\b|\btoàn\s+bộ\b|\btất\s+cả\b", normalized_replaced, re.IGNORECASE)
+    )
     if explicit_full_set:
         solution_mode = "all_solutions"
     elif one_solution_stem:
         solution_mode = "one_solution"
-    elif all(set_shapes):
-        solution_mode = "all_solutions"
-    elif not any(set_shapes):
-        # Legacy scalar-only helpers check membership. For MCQ context require
-        # every option to be a proven scalar, never infer from the selected key.
-        if options:
-            for choice in choices:
-                scalar_text = clean_latex(str(choice))
-                scalar_text = re.sub(r"^x\s*=\s*", "", scalar_text)
-                scalar, _ = parse_to_sympy(scalar_text)
-                if scalar is None or getattr(scalar, "is_number", False) is not True:
-                    return EvaluationResult(status=EvaluationStatus.UNSUPPORTED, passed=False,
-                                            confidence="rule_only", detail="Options do not establish scalar root semantics.")
-        solution_mode = "one_solution"
     else:
-        return EvaluationResult(status=EvaluationStatus.UNSUPPORTED, passed=False,
-                                confidence="rule_only", detail="Mixed scalar and set options leave solution semantics ambiguous.")
+        # Resolve ambiguous legacy wording once from the whole option set. Distractors
+        # must use the same semantics as the designated answer, regardless of order.
+        from app.services.validator.logic_checker import _parse_set_expr
+
+        choices = options if options else [correct_answer]
+        set_shapes = [_parse_set_expr(clean_latex(str(value))) is not None for value in choices]
+        if all(set_shapes):
+            solution_mode = "all_solutions"
+        elif not any(set_shapes):
+            # Legacy scalar-only helpers check membership. For MCQ context require
+            # every option to be a proven scalar, never infer from the selected key.
+            if options:
+                for choice in choices:
+                    scalar_text = clean_latex(str(choice))
+                    scalar_text = re.sub(r"^x\s*=\s*", "", scalar_text)
+                    scalar, _ = parse_to_sympy(scalar_text)
+                    if scalar is None or getattr(scalar, "is_number", False) is not True:
+                        return EvaluationResult(
+                            status=EvaluationStatus.UNSUPPORTED,
+                            passed=False,
+                            confidence="rule_only",
+                            detail="Options do not establish scalar root semantics.",
+                        )
+            solution_mode = "one_solution"
+        else:
+            return EvaluationResult(
+                status=EvaluationStatus.UNSUPPORTED,
+                passed=False,
+                confidence="rule_only",
+                detail="Mixed scalar and set options leave solution semantics ambiguous.",
+            )
 
     # 4. Perform CAS verification in isolated process
     return verify_equation_solution(
