@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, FileText } from 'lucide-react';
+import SourceTemplateDownloads from './SourceTemplateDownloads.jsx';
 import MathRenderer from '../../components/MathRenderer.jsx';
 import { SOURCE_OPTION_KEYS, sourceQuestionOptions } from './sourceQuestionOptions.js';
 
@@ -9,7 +10,7 @@ const VALID_OPTION_KEYS = SOURCE_OPTION_KEYS;
  */
 export default function SourceQuestionPreview({
   questions, embedded = false, editable = false, disabled = false,
-  onEdit, editingQuestionId = null, renderEditor,
+  onEdit, editingQuestionId = null, renderEditor, fromPdf = false,
 }) {
   const invalidKeyCount = questions.filter((q) => !VALID_OPTION_KEYS.includes(q.correct_key)).length;
 
@@ -25,12 +26,26 @@ export default function SourceQuestionPreview({
         Chọn tệp hoặc nhập trực tiếp ở khung bên cạnh để nạp đề.
       </p>
       <ol className="mt-5 w-full max-w-md space-y-2 border-t border-[#1d1813]/[0.08] pt-4 text-left text-xs leading-relaxed text-[#48443b]">
-        <li>1. Chọn tệp DOCX, TeX, MD, PDF hoặc dán đề kèm 4 phương án A–D và đáp án.</li>
+        <li>1. Chọn tệp DOCX, TeX, MD (soạn theo đề mẫu bên dưới), PDF hoặc dán đề kèm 4 phương án A–D và đáp án.</li>
         <li>2. Bấm <strong>Nạp nguồn</strong> để kiểm tra hiển thị công thức và đáp án.</li>
         <li>3. Bấm <strong>Xác nhận đề gốc và tiếp tục</strong> khi bản đọc đã chính xác.</li>
       </ol>
+      <div className="mt-5 flex w-full justify-center">
+        <SourceTemplateDownloads />
+      </div>
     </div>
   ) : (
+    <>
+    {fromPdf && (
+      <p
+        role="note"
+        data-testid="pdf-source-reminder"
+        className="mb-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
+      >
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        Nội dung này do AI trích từ PDF. Hãy đối chiếu từng câu, công thức và đáp án với đề gốc trước khi xác nhận.
+      </p>
+    )}
     <ol className="space-y-5">
       {questions.map((question, idx) => {
         const hasValidKey = VALID_OPTION_KEYS.includes(question.correct_key);
@@ -144,6 +159,7 @@ export default function SourceQuestionPreview({
         );
       })}
     </ol>
+    </>
   );
 
   if (embedded) {

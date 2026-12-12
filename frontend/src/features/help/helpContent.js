@@ -20,7 +20,7 @@ export const stages = [
 export const questions = [
   {
     title: 'Website hỗ trợ những định dạng đề nguồn nào?',
-    answer: 'Bạn có thể tải tệp Word (.docx), LaTeX (.tex), Markdown (.md) hoặc dán nội dung Markdown hay LaTeX vào ô nhập văn bản.',
+    answer: 'Bạn có thể tải tệp Word (.docx), LaTeX (.tex), Markdown (.md) hoặc dán nội dung Markdown hay LaTeX vào ô nhập văn bản. Các định dạng này bắt buộc soạn theo đề mẫu (tải ở Bước 1), vì hệ thống nhận diện câu hỏi theo đúng mẫu. Tệp PDF được trích xuất bằng AI nên có thể sai sót, cần kiểm tra kỹ.',
   },
   {
     title: 'Có thể tải PDF lên làm đề nguồn không?',

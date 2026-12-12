@@ -358,7 +358,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       Chọn hoặc kéo thả một tệp đề nguồn
                     </label>
                     <p id={`${inputId}-file-help`} className="m-0 text-[12.5px] leading-relaxed text-[#6f685b]">
-                      DOCX, TeX, MD hoặc PDF, tối đa 10 MiB. PDF tối đa 10 trang, 20 câu. Chưa hỗ trợ câu hình học hoặc đồ thị trong PDF.
+                      DOCX, TeX, MD hoặc PDF, tối đa 10 MiB. DOCX, TeX, MD phải soạn theo đúng đề mẫu. PDF tối đa 10 trang, 20 câu. Chưa hỗ trợ câu hình học hoặc đồ thị trong PDF.
                     </p>
                   </div>
 
@@ -408,6 +408,21 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     </div>
                   ) : (
                     <p className="m-0 text-xs text-[#6f685b]">Chưa chọn tệp.</p>
+                  )}
+
+                  {state.file && isPdfIngestFile(state.file) && (
+                    <div
+                      role="note"
+                      data-testid="pdf-ai-warning"
+                      className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <p className="m-0">
+                        <strong>PDF được trích xuất bằng AI nên có thể sai sót.</strong> Đề bài, công thức, phương án
+                        hoặc đáp án có thể bị chép sai; hãy kiểm tra kỹ từng câu trước khi xác nhận. Để chính xác nhất,
+                        hãy dùng Word, LaTeX hoặc Markdown theo đề mẫu.
+                      </p>
+                    </div>
                   )}
                 </div>
 
@@ -585,6 +600,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                 <SourceQuestionPreview questions={state.editingQuestionId && editingOriginal.current
                   && !state.detail.source_questions.some(q => q.id === state.editingQuestionId)
                   ? [...state.detail.source_questions, editingOriginal.current] : state.detail.source_questions} embedded
+                  fromPdf={state.sourceFromPdf}
                   editable={!readOnly} disabled={!controller.canEdit()}
                   editingQuestionId={!readOnly ? state.editingQuestionId : null}
                   onEdit={(questionId, event) => {

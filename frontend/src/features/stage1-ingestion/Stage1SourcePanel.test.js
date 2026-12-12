@@ -1839,3 +1839,41 @@ test('F166-02 source-only intent does not leak into another session navigation',
     assert.equal(app.stage2Entries(), 1);
   } finally { await app.unmount(); }
 });
+
+test('đề mẫu: trạng thái trống có 3 file mẫu tải về và nêu rõ bắt buộc theo mẫu', () => {
+  const html = renderToStaticMarkup(React.createElement(SourceQuestionPreview, { questions: [] }));
+  for (const href of ['/templates/de-mau.docx', '/templates/de-mau.tex', '/templates/de-mau.md']) {
+    assert(html.includes(`href="${href}"`), href);
+  }
+  assert.equal((html.match(/ download=""/g) ?? []).length, 3);
+  assert(html.includes('bắt buộc theo đúng định dạng đề mẫu'));
+  assert(html.includes('Hoặc'));
+});
+
+test('đề mẫu: đã có câu nguồn thì không hiện khối tải mẫu', () => {
+  const html = renderToStaticMarkup(React.createElement(SourceQuestionPreview, { questions: [question()] }));
+  assert(!html.includes('source-template-downloads'));
+});
+
+test('PDF: chọn tệp PDF hiện cảnh báo AI có thể sai, tệp khác thì không; không nêu tên mô hình', async () => {
+  const app = mount();
+  await app.render();
+  await act(async () => { selectFile(app.container, [new File(['x'], 'de.md')]); });
+  assert.equal(app.container.querySelector('[data-testid="pdf-ai-warning"]'), null);
+  await act(async () => { selectFile(app.container, [new File(['%PDF-1.4'], 'de thi.PDF')]); });
+  const warning = app.container.querySelector('[data-testid="pdf-ai-warning"]');
+  assert(warning);
+  assert.match(warning.textContent, /trích xuất bằng AI nên có thể sai sót/);
+  assert.doesNotMatch(warning.textContent, /gemini/i);
+  await act(async () => button(app.container, 'Bỏ chọn tệp').click());
+  assert.equal(app.container.querySelector('[data-testid="pdf-ai-warning"]'), null);
+});
+
+test('PDF: danh sách câu trích từ PDF có dòng nhắc đối chiếu, nguồn thường thì không', () => {
+  const fromPdf = renderToStaticMarkup(React.createElement(SourceQuestionPreview, { questions: [question()], fromPdf: true }));
+  assert(fromPdf.includes('data-testid="pdf-source-reminder"'));
+  assert(fromPdf.includes('do AI trích từ PDF'));
+  assert(!/gemini/i.test(fromPdf));
+  const plain = renderToStaticMarkup(React.createElement(SourceQuestionPreview, { questions: [question()] }));
+  assert(!plain.includes('pdf-source-reminder'));
+});
