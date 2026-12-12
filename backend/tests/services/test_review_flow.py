@@ -1063,3 +1063,35 @@ def test_expired_same_key_recovers_before_ai_availability(state):
     assert error.value.error_code == "ERR_OPERATION_FINISHED"
     assert state.operations[str(key)]["operation_status"] == "recovered"
     assert state.charges == state.provider_calls == 0
+
+
+@pytest.mark.parametrize(
+    ("exc_code", "expected_status", "expected_error_code", "expected_rollback"),
+    [
+        ("API_SERVICE_UNAVAILABLE", 503, "ERR_AI_SERVICE_UNAVAILABLE", "GENERATION_FAILED"),
+        ("API_RATE_LIMIT", 503, "ERR_AI_SERVICE_UNAVAILABLE", "GENERATION_FAILED"),
+        ("JOB_DEADLINE", 504, "ERR_AI_TIMEOUT", "AI_TIMEOUT"),
+        ("API_TIMEOUT", 504, "ERR_AI_TIMEOUT", "AI_TIMEOUT"),
+        ("VALIDATION_TIMEOUT", 504, "ERR_AI_TIMEOUT", "AI_TIMEOUT"),
+        ("REQUEST_BUDGET_EXHAUSTED", 429, "ERR_REVIEW_QUOTA_EXHAUSTED", "OPERATION_EXHAUSTED"),
+    ],
+)
+def test_reject_maps_ai_domain_codes_and_logs_sanitized_code(
+    state, caplog, exc_code, expected_status, expected_error_code, expected_rollback
+):
+    from app.services.generation.targeted_service import TargetedGenerationError
+
+    async def fail_ai(**kwargs):
+        raise TargetedGenerationError(exc_code, api_calls_count=1)
+
+    key = str(uuid4())
+    with caplog.at_level("ERROR"):
+        with pytest.raises(ReviewDomainException) as error:
+            immediate(state.service(fail_ai).reject_question(state.sid, state.qid, "owner", key))
+    assert error.value.status_code == expected_status
+    assert error.value.error_code == expected_error_code
+    assert state.operations[key]["operation_status"] == "failed"
+    assert [p["p_error_code"] for _, n, p in state.calls if n == "review_fail_regeneration"] == [
+        expected_rollback
+    ]
+    assert f"code={exc_code}" in caplog.text

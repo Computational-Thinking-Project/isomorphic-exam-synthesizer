@@ -70,6 +70,18 @@ async function mount(t, path = '/', strict = false, flags) {
   return container;
 }
 
+test('Global footer is available on landing and help only, including signed-in help', async (t) => {
+  const footer = 'nav[aria-label="Điều hướng chân trang"]';
+  assert.ok((await mount(t, '/')).querySelector(footer));
+  assert.ok((await mount(t, '/help?topic=review')).querySelector(footer));
+  assert.equal((await mount(t, '/login')).querySelector(footer), null);
+  readSession = async () => ({ data: { session }, error: null });
+  assert.ok((await mount(t, '/help/')).querySelector(footer));
+  const dashboard = await mount(t, '/dashboard');
+  assert.equal(dashboard.querySelector('output').textContent, '/dashboard');
+  assert.equal(dashboard.querySelector(footer), null);
+});
+
 test('Bank deep links and legacy URLs resolve outside the Dashboard shell', async (t) => {
   readSession = async () => ({ data: { session }, error: null });
   const id = '10000000-0000-4000-8000-000000000001';
@@ -106,13 +118,25 @@ test('Tổng quan is the dedicated draft workspace', async (t) => {
 });
 
 test('Old draft bookmarks preserve allowed list state through login and redirect', async (t) => {
-  const guest = await mount(t, '/drafts?status=review&page=2&q=de&sort=created');
-  assert.equal(guest.querySelector('output').textContent, '/login');
-  readSession = async () => ({ data: { session }, error: null });
-  await act(async () => listener('SIGNED_IN', session));
-  assert.equal(guest.querySelector('output').textContent, '/dashboard?q=de&status=review&page=2');
-  assert.equal(guest.querySelector('h1').textContent, 'Tổng quan');
-  assert.equal(guest.querySelector('[aria-current="page"]').textContent, 'Tổng quan');
+  const prevAdapter = api.defaults.adapter;
+  api.defaults.adapter = async (config) => {
+    requests.push({ url: config.url, method: config.method, params: config.params });
+    if (config.url === '/users/me') {
+      return { config, data: await readProfile(), status: 200, headers: {} };
+    }
+    return { config, data: { items: [], total: 10, page: config.params?.page ?? 1, page_size: 20 }, status: 200, headers: {} };
+  };
+  try {
+    const guest = await mount(t, '/drafts?status=review&page=2&q=de&sort=created');
+    assert.equal(guest.querySelector('output').textContent, '/login');
+    readSession = async () => ({ data: { session }, error: null });
+    await act(async () => listener('SIGNED_IN', session));
+    assert.equal(guest.querySelector('output').textContent, '/dashboard?q=de&status=review&page=2');
+    assert.equal(guest.querySelector('h1').textContent, 'Tổng quan');
+    assert.equal(guest.querySelector('[aria-current="page"]').textContent, 'Tổng quan');
+  } finally {
+    api.defaults.adapter = prevAdapter;
+  }
 });
 
 test('Grading is protected and available from Dashboard with its own feature gate', async (t) => {
@@ -161,6 +185,18 @@ test('OAuth callback opens the saved Bank deep link once', async (t) => {
   assert.equal(readWorkspaceLoginTarget(), null);
 });
 
+test('S00 explore link scrolls to the pain points section without leaving the hero route', async (t) => {
+  const container = await mount(t, '/');
+  const cue = container.querySelector('a[href="#s00-pain-points"]');
+  assert.equal(cue.textContent, 'Khám phá thêm');
+  const target = container.querySelector('#s00-pain-points');
+  let options;
+  target.scrollIntoView = (value) => { options = value; };
+  await click(cue);
+  assert.deepEqual(options, { behavior: 'smooth', block: 'start' });
+  assert.equal(container.querySelector('output').textContent, '/');
+});
+
 async function click(node) {
   assert.ok(node, 'Expected an interactive element');
   await act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 0, preventDefault() {} }));
@@ -171,6 +207,9 @@ test('create has one main landmark and the shared mobile menu closes and restore
   const create = await mount(t, '/session/new/stage1');
   assert.equal(create.querySelectorAll('main').length, 1);
   const library = await mount(t, '/dashboard/drafts');
+  const header = library.querySelector('header');
+  const brand = header.querySelector('a[aria-label="Tổng quan Exam Mirror"]');
+  assert.equal(header.querySelector('a, button'), brand, 'The logo precedes the collapsed menu in keyboard order');
   const menu = library.querySelector('button[aria-label="Mở menu điều hướng"]');
   const dialog = library.querySelector('dialog');
   // The lightweight DOM harness does not implement the native dialog methods.
@@ -775,6 +814,8 @@ test('all authenticated stage, export, and grading routes render ApplicationShel
     assert.ok(shell, `Expected .application-shell on ${path}`);
     const header = shell.querySelector('header');
     assert.ok(header && header.parentNode === shell, `Expected .application-shell > header on ${path}`);
+    const headerClasses = (header.getAttribute('class') || '').split(/\s+/);
+    assert.ok(headerClasses.includes('sticky') && headerClasses.includes('top-0'), `Expected sticky top-0 header on ${path}`);
     assert.ok(
       header.querySelector('nav[aria-label="Điều hướng chính"]'),
       `Expected primary navigation in header on ${path}`,

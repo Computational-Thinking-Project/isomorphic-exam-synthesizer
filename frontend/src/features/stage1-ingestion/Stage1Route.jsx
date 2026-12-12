@@ -294,7 +294,8 @@ function SessionEntry({ sessionId, accountKey }) {
               id="source-heading"
               ref={headingRef}
               tabIndex={-1}
-              className="m-0 min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-[clamp(26px,2.1vw,32px)] font-bold leading-[1.15] tracking-[-0.022em] text-[#1d1813]"
+              title={detail?.title || undefined}
+              className="m-0 min-w-0 flex-1 line-clamp-2 break-words [overflow-wrap:anywhere] text-[clamp(26px,2.1vw,32px)] font-bold leading-[1.15] tracking-[-0.022em] text-[#1d1813]"
             >
               {detail ? detail.title : state.error ? 'Không tải được phiên' : (
                 <>

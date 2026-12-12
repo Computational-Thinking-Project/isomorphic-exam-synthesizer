@@ -298,7 +298,7 @@ class GeminiGateway:
                     reason = "API_RATE_LIMIT"
                     if cooling and entry.unavailable_until > free:
                         free = entry.unavailable_until
-                        reason = "JOB_DEADLINE"
+                        reason = "API_SERVICE_UNAVAILABLE"
                     if free > now:
                         waits.append((free, reason))
                         continue
@@ -317,7 +317,7 @@ class GeminiGateway:
                     # retain their existing rate-limit classification.
                     raise GatewayError(wait_error, retryable=wait_error == "API_RATE_LIMIT")
             # A key blocked only by pending slots frees up when one is sent or released.
-            if wait_error == "JOB_DEADLINE":
+            if wait_error == "API_SERVICE_UNAVAILABLE":
                 logger.info("Gemini pool waiting for cooldown; wait_seconds=%.3f", ready_at - now)
             await self._wait(min(ready_at, deadline) - now)
 
@@ -402,16 +402,36 @@ class GeminiGateway:
     async def generate_content(
         self, *, contents: types.ContentListUnion, config: types.GenerateContentConfig, context: RequestContext
     ) -> types.GenerateContentResponse:
-        # Every dispatch still requires the caller's request reservation. Waiting
-        # never creates a new task, deadline or budget; exhaustion propagates.
+        # Reserve the caller's logical budget at most once per call; 503 failover
+        # across keys is bounded without consuming additional caller permits.
+        reserved = False
+        failovers = 0
+        max_failovers = 2 * len(self._credentials)
         while True:
             try:
-                return await self._generate_once(contents=contents, config=config, context=context)
+                return await self._generate_once(
+                    contents=contents,
+                    config=config,
+                    context=context,
+                    reserve=not reserved,
+                )
             except _ProviderUnavailable:
-                continue
+                reserved = True
+                failovers += 1
+                if failovers > max_failovers:
+                    raise GatewayError("API_SERVICE_UNAVAILABLE", retryable=False) from None
+            except GatewayError as exc:
+                if reserved and exc.code == "JOB_DEADLINE":
+                    raise GatewayError("API_SERVICE_UNAVAILABLE", retryable=False) from None
+                raise
 
     async def _generate_once(
-        self, *, contents: types.ContentListUnion, config: types.GenerateContentConfig, context: RequestContext
+        self,
+        *,
+        contents: types.ContentListUnion,
+        config: types.GenerateContentConfig,
+        context: RequestContext,
+        reserve: bool = True,
     ) -> types.GenerateContentResponse:
         if self._closed:
             raise GatewayError("GATEWAY_CLOSED")
@@ -427,10 +447,11 @@ class GeminiGateway:
                     try:
                         if time.monotonic() >= context.deadline:
                             raise GatewayError("JOB_DEADLINE")
-                        # Reserve immediately before transport, never when merely queued.
-                        await context.reserve_request()
-                        if time.monotonic() >= context.deadline:
-                            raise GatewayError("JOB_DEADLINE")
+                        if reserve:
+                            # Reserve immediately before transport, never when merely queued.
+                            await context.reserve_request()
+                            if time.monotonic() >= context.deadline:
+                                raise GatewayError("JOB_DEADLINE")
                     except BaseException:
                         self._release(reservation)
                         raise

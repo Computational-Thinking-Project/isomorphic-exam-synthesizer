@@ -148,9 +148,9 @@ const StatusLedgerSection = memo(function StatusLedgerSection({
                         type="button"
                         aria-pressed={active}
                         onClick={() => onSelectPhase(chip.id)}
-                        className={`inline-flex min-h-[36px] items-center rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                        className={`inline-flex min-h-[36px] items-center rounded-full border px-3 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#304c9d] ${
                           active
-                            ? 'border-[#3d291a] bg-[#3d291a] text-[#1d1813]'
+                            ? 'border-[#3d291a] bg-[#3d291a] text-[#fbf7ee] hover:bg-[#503725] hover:text-[#fbf7ee]'
                             : 'border-[#8c5828]/25 bg-[#f7f3e8] text-[#5b5145] hover:bg-[#efe8d9] hover:text-[#1d1813]'
                         }`}
                       >

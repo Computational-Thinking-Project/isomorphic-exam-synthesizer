@@ -310,6 +310,47 @@ test('preserves WCAG semantic landmarks, headings, and accessible descriptions',
   assert.ok(dls.length >= 2, 'Should have <dl> for summary deck and status chart');
 });
 
+test('quick filters keep light text on the selected dark chip including the incident filter', async () => {
+  api.defaults.adapter = async (config) => response(config, mixed);
+  await mount();
+  const group = container.querySelector('[aria-label="Lọc bảng trạng thái"]');
+  const chips = Array.from(group.querySelectorAll('button'));
+  assert.equal(chips.length, 6);
+  for (const chip of chips) {
+    await act(async () => chip.dispatchEvent({ type: 'click', bubbles: true }));
+    assert.deepEqual(chips.filter((item) => item.getAttribute('aria-pressed') === 'true'), [chip]);
+    assert.ok(chip.getAttribute('class').split(/\s+/).includes('text-[#fbf7ee]'));
+    assert.ok(chip.getAttribute('class').includes('hover:text-[#fbf7ee]'));
+  }
+});
+
+test('chart centers keep exported figures clear while pinning a single status', async () => {
+  api.defaults.adapter = async (config) => response(config, {
+    ...empty, total_sessions: 1, exported_sessions: 1, by_status: { ...empty.by_status, exported: 1 },
+  });
+  await mount();
+
+  const charts = Array.from(container.querySelectorAll('[role="img"]'));
+  const rings = charts.find((chart) => chart.getAttribute('aria-label').startsWith('Biểu đồ vòng tròn'));
+  const donut = charts.find((chart) => chart.getAttribute('aria-label').startsWith('Biểu đồ tròn phân bố'));
+  const center = rings.parentNode.querySelector('div');
+  assert.match(center.querySelector('.sr-only').textContent, /Đã xuất gói/);
+  assert.match(center.textContent, /100%$/);
+  assert.equal(donut.parentNode.querySelector('div').textContent, '100%Đã xuất1 / 1');
+  await act(async () => donut.querySelector('.ws-donut-slice').dispatchEvent({ type: 'click', bubbles: true }));
+  assert.match(container.querySelector('[aria-labelledby="status-donut-heading"]').querySelector('[role="status"]').textContent, /1 lượt/);
+  assert.doesNotMatch(donut.parentNode.textContent, /Chiếm nhiều nhất|Đang chọn/);
+});
+
+test('keeps oversized donut counts available to assistive technology outside the visible label', async () => {
+  api.defaults.adapter = async (config) => response(config, {
+    ...empty, total_sessions: 1000000, exported_sessions: 1000000, by_status: { ...empty.by_status, exported: 1000000 },
+  });
+  await mount();
+  const donut = container.querySelector('.ws-donut-slice').parentNode;
+  assert.equal(donut.parentNode.querySelector('.sr-only').textContent, '1.000.000 / 1.000.000');
+});
+
 test('handles boundary condition: 100% of sessions in a single status bucket', async () => {
   const singleBucketFixture = {
     total_sessions: 10,

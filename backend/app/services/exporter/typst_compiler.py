@@ -17,7 +17,12 @@ from app.services.exporter.exceptions import (
     TypstNotFoundError,
     TypstTimeoutError,
 )
-from app.services.exporter.print_layout import ExamMetadata, ExportConfig, render_exam_header
+from app.services.exporter.print_layout import (
+    ExamMetadata,
+    ExportConfig,
+    _soft_wrap_long_tokens,
+    render_exam_header,
+)
 from app.services.exporter.snapshot_provenance import (
     MISSING_SOLUTION_LABEL,
     is_missing_solution,
@@ -254,8 +259,8 @@ class TypstCompiler:
         Supports both display_* schema (shuffler) and persisted question models.
         """
         clean_title_meta = _clean_typst_string(exam_title)
-        clean_title_display = escape_typst_text(exam_title)
-        clean_subject_display = escape_typst_text(subject)
+        clean_title_display = escape_typst_text(_soft_wrap_long_tokens(exam_title))
+        clean_subject_display = escape_typst_text(_soft_wrap_long_tokens(subject))
         clean_version_display = escape_typst_text(str(version_code))
         total_pages_label = " / #t" if include_total_pages else ""
 
@@ -566,8 +571,8 @@ class TypstCompiler:
             subject: Subject name.
         """
         clean_title_meta = _clean_typst_string(exam_title)
-        clean_title_display = escape_typst_text(exam_title)
-        clean_subject_display = escape_typst_text(subject)
+        clean_title_display = escape_typst_text(_soft_wrap_long_tokens(exam_title))
+        clean_subject_display = escape_typst_text(_soft_wrap_long_tokens(subject))
 
         # Normalize version codes and their answer mappings
         version_data: List[Tuple[str, Dict[int, str]]] = []

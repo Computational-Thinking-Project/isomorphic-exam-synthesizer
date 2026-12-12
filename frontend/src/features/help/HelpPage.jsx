@@ -146,7 +146,7 @@ export default function HelpPage({ insideShell = false }) {
       </a>
 
       {!insideShell && (
-        <header className="border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
+        <header className="sticky top-0 z-40 border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
           <div className="flex min-h-[72px] w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 lg:px-10">
             <Link to="/" aria-label="Về Trang chủ" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
               <BrandLogo size="sm" variant="light" className="!w-28 sm:!w-44" />
@@ -297,7 +297,7 @@ export default function HelpPage({ insideShell = false }) {
               <div className="divide-y divide-[#8c5828]/20 border-y border-[#8c5828]/25">
                 {questions.map(({ title, answer }) => (
                   <details key={title} className="group transition-colors open:bg-[#fbf7ee]">
-                    <summary className="flex min-h-[54px] cursor-default list-none items-center justify-between gap-4 px-2 py-3.5 text-base font-bold text-[#1d1813] transition-colors hover:text-[#304c9d] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#304c9d] sm:px-3 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-[54px] list-none items-center justify-between gap-4 px-2 py-3.5 text-base font-bold text-[#1d1813] transition-colors hover:text-[#304c9d] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#304c9d] sm:px-3 [&::-webkit-details-marker]:hidden">
                       <span>{title}</span>
                       <span className="ws-medallion h-8 w-8 shrink-0">
                         <ChevronDown className="h-4 w-4 text-[#9a5b13] transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />

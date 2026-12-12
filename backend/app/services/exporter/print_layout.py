@@ -14,11 +14,22 @@ from typing import Any, Literal, Mapping, Sequence
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 _TYPST_MARKUP = re.compile(r"([\\#$*_\[\]<>@`~=+/-])")
+_LONG_TOKEN = re.compile(r"\S{25,}")
+
+
+def _soft_wrap_long_tokens(text: str, chunk: int = 24) -> str:
+    """Insert zero-width spaces into unbroken runs > 24 chars so Typst grid cells wrap."""
+    return _LONG_TOKEN.sub(
+        lambda m: "\u200b".join(
+            m.group(0)[i : i + chunk] for i in range(0, len(m.group(0)), chunk)
+        ),
+        text,
+    )
 
 
 def _plain(text: str) -> str:
     """Escape every Typst markup character, so metadata and titles print as literal text."""
-    return _TYPST_MARKUP.sub(r"\\\1", text.replace("\n", " "))
+    return _TYPST_MARKUP.sub(r"\\\1", _soft_wrap_long_tokens(text.replace("\n", " ")))
 
 
 METADATA_FIELDS = (

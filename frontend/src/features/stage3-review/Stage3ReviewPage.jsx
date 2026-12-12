@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { Link, useParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
 import { reviewOperationStore, validateReviewResponse, clearReviewOperations } from './reviewOperationStore.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { consumeS05ReviewArrival } from '../stage2-config/s05ReviewArrival.js';
@@ -8,7 +8,6 @@ import { exportPath, stage2Path, stage3PreviewPath } from '../../sessionPaths.js
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   CheckCircle,
   Eye,
@@ -1389,14 +1388,6 @@ export default function Stage3ReviewPage({
             >
               Xem lại bản rà soát (chỉ đọc)
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Về Tổng quan
-            </button>
           </div>
         </div>
       </main>
@@ -1437,14 +1428,6 @@ export default function Stage3ReviewPage({
               )}
               <button type="button" onClick={() => navigate(stage2Path(sessionId))}
                 className="stage3-return-progress">Xem tiến trình tạo đề</button>
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Về Tổng quan
-              </button>
             </div>
           </div>
         </div>
@@ -1502,11 +1485,29 @@ export default function Stage3ReviewPage({
       data-review-shells={arrival.shellsVisible ? 'true' : 'false'}
       onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
       <main className="stage3-shell">
-      <Stage3ReviewHeader
-        title={session?.title}
-        badge={headerBadge}
-        generatingInBackground={session?.status === 'generating'}
-      />
+      <div className="stage3-top-bar">
+        <div className="stage3-top-bar-inner">
+          <Stage3ReviewHeader
+            title={session?.title}
+            badge={headerBadge}
+            generatingInBackground={session?.status === 'generating'}
+          />
+          {totalSourceQuestions > 0 && <Stage3QuestionIndexBar activeQuestion={currentQuestionNo}
+            disabled={isRetryingAll} onSelect={handleSelectNavigatorQuestion}
+            items={sourceNumbers.map((number) => {
+              const pairs = Array.from({ length: numVersions }, (_, offset) => {
+                const variant = findVariantInSession(session, offset + 1, number);
+                return reviewPairPresentation(variant, {
+                  approved: isVariantApproved(variant, effectiveApprovedIds),
+                  busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
+                });
+              });
+              const activePair = pairs[activeVersionTab - 1];
+              const label = activePair.state === 'missing' ? missingLabel(activeVersionTab, number) : activePair.label;
+              return { number, ...activePair, label, ...summarizeReviewQuestion(pairs) };
+            })} />}
+        </div>
+      </div>
 
       <Stage3ReviewNotifications key={sessionId} message={actionMessage} />
       {focusSyncRequired && generationFocus && <div role="alert" className="stage3-session-notice">
@@ -1589,21 +1590,6 @@ export default function Stage3ReviewPage({
           </p>
         </div>
       )}
-
-      {totalSourceQuestions > 0 && <Stage3QuestionIndexBar activeQuestion={currentQuestionNo}
-        disabled={isRetryingAll} onSelect={handleSelectNavigatorQuestion}
-        items={sourceNumbers.map((number) => {
-          const pairs = Array.from({ length: numVersions }, (_, offset) => {
-            const variant = findVariantInSession(session, offset + 1, number);
-            return reviewPairPresentation(variant, {
-              approved: isVariantApproved(variant, effectiveApprovedIds),
-              busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
-            });
-          });
-          const activePair = pairs[activeVersionTab - 1];
-          const label = activePair.state === 'missing' ? missingLabel(activeVersionTab, number) : activePair.label;
-          return { number, ...activePair, label, ...summarizeReviewQuestion(pairs) };
-        })} />}
 
       <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab}
         paperReadable={arrival.paperReadable} mirrorReadable={arrival.mirrorReadable}
@@ -1820,9 +1806,6 @@ export default function Stage3ReviewPage({
       <footer className="stage3-footer" data-review-chrome="bottom">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.22)] px-3 py-2 text-sm text-[#48443b]">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Tổng quan
-            </Link>
             <span className="stage3-review-progress">
               <span aria-hidden="true"
                 className={`flex h-2.5 w-2.5 rounded-full ${

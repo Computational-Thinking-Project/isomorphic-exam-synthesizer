@@ -31,8 +31,15 @@ test('Stage3ReviewSkeleton renders full 2-card skeleton without spinner on direc
 
   const comparison = container.querySelector('[data-s06-skeleton-cards]');
   assert.equal(comparison.getAttribute('data-s06-skeleton-cards'), 'visible');
-  assert.ok(container.querySelector('.stage3-session-header'));
-  assert.ok(container.querySelector('.stage3-question-nav'));
+  const topBarInner = container.querySelector('.stage3-top-bar-inner');
+  assert.ok(container.querySelector('.stage3-top-bar'));
+  assert.ok(topBarInner);
+  const header = topBarInner.querySelector('.stage3-session-header');
+  const controls = topBarInner.querySelector('.stage3-controls');
+  assert.deepEqual(topBarInner.childNodes, [header, controls]);
+  const nav = container.querySelector('.stage3-question-nav');
+  assert.ok(nav);
+  assert.equal(nav.childNodes.length, 5);
   assert.ok(container.querySelector('.stage3-paper-card'));
   assert.ok(container.querySelector('.stage3-mirror-pose'));
   assert.ok(container.querySelector('.stage3-skeleton-footer'));
@@ -59,8 +66,13 @@ test('Stage3ReviewSkeleton keeps comparison cards empty while preserving top chr
 
   const comparison = container.querySelector('[data-s06-skeleton-cards]');
   assert.equal(comparison.getAttribute('data-s06-skeleton-cards'), 'hidden');
-  assert.ok(container.querySelector('.stage3-session-header'));
-  assert.ok(container.querySelector('.stage3-question-nav'));
+  const topBarInner = container.querySelector('.stage3-top-bar-inner');
+  assert.ok(container.querySelector('.stage3-top-bar'));
+  assert.ok(topBarInner);
+  const header = topBarInner.querySelector('.stage3-session-header');
+  const controls = topBarInner.querySelector('.stage3-controls');
+  assert.deepEqual(topBarInner.childNodes, [header, controls]);
+  assert.equal(container.querySelector('.stage3-question-nav').childNodes.length, 5);
   assert.equal(container.querySelectorAll('.stage3-paper-card').length, 0);
   assert.equal(container.querySelectorAll('.stage3-mirror-pose').length, 0);
   assert.equal(container.querySelectorAll('.stage3-skeleton-footer').length, 0);

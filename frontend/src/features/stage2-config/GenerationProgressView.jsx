@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { entryAssets } from '../entry/entryAssets.js';
 import S05ArtworkLoop from './S05ArtworkLoop.jsx';
 import S05ProgressDetails from './S05ProgressDetails.jsx';
 import { useS05Presentation } from './useS05Presentation.js';
@@ -46,7 +45,6 @@ export default function GenerationProgressView({
   const recovering = failed || partial;
   return <section className="s05-screen" data-s05-screen="glass-mirroring" data-s05-leaving={leaving ? 'true' : 'false'}
     data-s05-ready={complete ? 'true' : 'false'} data-s05-run={runKey} aria-labelledby="s05-heading">
-    <div className="s05-brand"><img src={entryAssets.logo} alt="Exam Mirror" draggable="false" /></div>
     <div className="s05-center" inert={leaving ? '' : undefined}>
       <S05ArtworkLoop
         reduced={reduced}
