@@ -6,7 +6,7 @@ from app.services.validator.sympy_evaluator import EvaluationStatus, _verify_sol
     (r"\{2,3\}", "verified"), (r"{3;2}", "verified"),
     (r"S = \{2,3\}", "verified"), (r"{2,2,3}", "verified"),
     (r"{2}", "failed"), (r"{2,3,4}", "failed"),
-    (r"{2,,3}", "unsupported"), (r"{2,garbage}", "unsupported"),
+    (r"{2,,3}", "unsupported"), (r"x=2;;x=3", "unsupported"), (r"{2,garbage}", "unsupported"),
 ])
 def test_exact_complete_sets(answer, expected):
     status, _ = _verify_solution_internal("x^2-5*x+6=0", answer, solution_mode="all_solutions")

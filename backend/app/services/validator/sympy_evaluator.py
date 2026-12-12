@@ -503,7 +503,7 @@ def _verify_solution_internal(
     for part in parts:
         part_clean = part.strip()
         if not part_clean:
-            continue
+            return EvaluationStatus.UNSUPPORTED, "Empty candidate solution element."
         if "=" in part_clean:
             _, val_part = part_clean.split("=", 1)
             val_part = val_part.strip()
