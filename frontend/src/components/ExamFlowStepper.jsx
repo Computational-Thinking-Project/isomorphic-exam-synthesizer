@@ -1,5 +1,4 @@
 import { Check } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import './examFlowStepper.css';
 
 export const EXAM_FLOW_STEPS = [
@@ -13,7 +12,6 @@ export default function ExamFlowStepper({
   currentStep,
   generatingInBackground = false,
   className = '',
-  stepLinks = {},
 }) {
   return (
     <ol
@@ -47,23 +45,13 @@ export default function ExamFlowStepper({
         }
 
         if (isCompleted) {
-          const content = (
-            <>
+          return (
+            <li key={step} className="exam-flow-step is-completed">
               <span className="exam-flow-check" aria-hidden="true">
                 <Check size={12} strokeWidth={2.5} />
               </span>
               <span className="sr-only">{number} </span>
               <span>{label}</span>
-            </>
-          );
-          const href = stepLinks[step];
-          return (
-            <li key={step} className="exam-flow-step is-completed">
-              {href ? (
-                <Link to={href} className="exam-flow-step-link" title={`Quay lại bước ${label}`}>
-                  {content}
-                </Link>
-              ) : content}
             </li>
           );
         }

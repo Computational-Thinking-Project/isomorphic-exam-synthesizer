@@ -1260,10 +1260,6 @@ test('Preview luôn hiện bản giáo viên: không có nút đổi chế độ
       harness.container.querySelector('[data-testid="tab-matrix"]').click();
     });
     assert.ok(harness.container.querySelector('[data-testid="matrix-table"]'));
-
-    const back = harness.container.querySelector('.exam-flow-step-link');
-    assert.ok(back, 'Bước Kiểm duyệt phải là liên kết quay lại');
-    assert.equal(back.getAttribute('href'), '/session/sess-teacher-view/stage3');
   } finally {
     api.get = originalGet;
     await harness.unmount();

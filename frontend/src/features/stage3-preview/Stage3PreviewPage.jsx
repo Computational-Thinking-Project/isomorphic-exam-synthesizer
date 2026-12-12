@@ -28,7 +28,7 @@ import {
   triggerFinalizeShuffle,
   triggerFinalizeApprove,
 } from '../../services/stage3PreviewService.js';
-import { exportPath, stage3Path } from '../../sessionPaths.js';
+import { exportPath } from '../../sessionPaths.js';
 import { patchSessionMetadata } from '../../services/sessions.js';
 import Stage3PreviewMetadataCard from './Stage3PreviewMetadataCard.jsx';
 import Stage3PreviewSheet from './Stage3PreviewSheet.jsx';
@@ -426,7 +426,7 @@ export default function Stage3PreviewPage({
             )}
           </div>
 
-          <ExamFlowStepper currentStep={4} stepLinks={{ 3: stage3Path(sessionId) }} />
+          <ExamFlowStepper currentStep={4} />
           <h1 className="sr-only">Xem trước và phê duyệt</h1>
         </header>
 
