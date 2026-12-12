@@ -79,21 +79,14 @@ test('S00 renders 5 sculptural vector sections without raster images, U+00B7, ex
   assert.equal(loginContainer.textContent.toLowerCase().includes('đẳng cấu'), true);
 });
 
-test('Pain Points interactive spine switches active collage artifact cleanly', async (t) => {
+test('S00 comparison exposes both equations and the review caveat without decorative controls', async (t) => {
   const container = await mountEntry(t);
-  const painSection = container.querySelector('#s00-pain-points');
-  const triggers = painSection.querySelectorAll('.s00-pain-trigger');
-  assert.equal(triggers.length, 3);
-  assert.equal(triggers[0].getAttribute('aria-pressed'), 'true');
-
-  await click(triggers[1]);
-  assert.equal(triggers[0].getAttribute('aria-pressed'), 'false');
-  assert.equal(triggers[1].getAttribute('aria-pressed'), 'true');
-  assert.ok(painSection.querySelector('.s00-artifact--loupe').getAttribute('class').includes('is-active'));
-
-  await click(triggers[2]);
-  assert.equal(triggers[2].getAttribute('aria-pressed'), 'true');
-  assert.ok(painSection.querySelector('.s00-artifact--cylinders').getAttribute('class').includes('is-active'));
+  const section = container.querySelector('#s00-pain-points');
+  assert.equal(section.querySelectorAll('article').length, 2);
+  assert.equal(section.querySelectorAll('button').length, 0);
+  assert.match(section.textContent, /Nghiệm 2 và 3/);
+  assert.match(section.textContent, /Nghiệm 3 và 4/);
+  assert.match(section.textContent, /kiểm tra câu hỏi, đáp án và lời giải/);
 });
 
 test('S00ProcessShowcase, S00FeatureBento, and global AppFooter render cleanly without duplicate footer', async (t) => {
