@@ -108,7 +108,9 @@ class TargetedRegenerator:
             if result.candidate is None or result.validation is None:
                 raise TargetedGenerationError(result.error_code or "GENERATION_INVALID", budget.used)
             report = result.validation
-            math_verified = any(
+            math_verified = not any(
+                check.check_name == "no_duplicates" and not check.passed for check in report.checks
+            ) and any(
                 check.check_name == "answer_verified" and check.passed
                 and check.status == "verified" and check.confidence == "sympy_verified"
                 for check in report.checks

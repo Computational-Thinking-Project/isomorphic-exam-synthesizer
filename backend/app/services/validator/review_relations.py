@@ -55,3 +55,12 @@ def reviewable_relations(options: list[str], report: ValidationReport) -> bool:
     forms = [_bounds(option) for option in options]
     valid = [form for form in forms if form is not None]
     return len(options) == len(valid) == len(set(valid)) == 4 and len({form[0][0] for form in valid}) == 1
+
+
+def with_review_warning(report: ValidationReport) -> ValidationReport:
+    """Keep the original inconclusive status, without exposing internal error strings."""
+    return report.model_copy(update={"checks": [
+        check.model_copy(update={"detail": REVIEW_WARNING, "errors": []})
+        if check.check_name == "no_duplicates" else check
+        for check in report.checks if check.check_name != "validation_aggregate"
+    ]})

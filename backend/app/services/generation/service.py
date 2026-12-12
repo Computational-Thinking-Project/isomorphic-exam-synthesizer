@@ -39,6 +39,7 @@ from app.services.blueprint.service import source_fingerprint
 from app.services.observability.regeneration import event, safe_code
 from app.services.validator.base import CheckResult
 from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError
+from app.services.validator.review_relations import reviewable_relations, with_review_warning
 from app.services.validator.syntax_checker import normalize_solution_latex
 
 from .prompts import (
@@ -238,6 +239,7 @@ class GenerationService:
         initial_candidate: CandidatePayload | None = None,
         initial_attempt: int = 1,
         initial_validation: Any = None,
+        allow_relation_warning: bool = False,
         mapping_version: str = "1.2",
         teacher_feedback: list[dict[str, str]] | None = None,
     ) -> QuestionResult:
@@ -327,10 +329,14 @@ class GenerationService:
                         result.validation = await self.validator.validate(
                             candidate, deadline=context.deadline, blueprint=blueprint
                         )
+                    duplicate = candidate_identity(candidate) in excluded
+                    if (allow_relation_warning and not duplicate
+                            and reviewable_relations(candidate.options, result.validation)):
+                        result.validation = with_review_warning(result.validation)
+                        event("validation_warning", attempt=attempt, check="no_duplicates", reason="relation")
                     failures = result.validation.failures
                     if context.priority == "review" and any(c.check_name == "validation_aggregate" for c in failures):
                         _trace_aggregate(result.validation, attempt)
-                    duplicate = candidate_identity(candidate) in excluded
                     if not failures and not duplicate and accept is not None:
                         duplicate = not await accept(candidate)
                     if not failures and not duplicate:
@@ -406,6 +412,7 @@ class GenerationService:
             raise ToolError("SOURCE_NOT_CONFIRMED", "Nguồn chưa được xác nhận hoặc đã thay đổi.")
         result = await self._generate(
             source, item, blueprint, context, secrets.randbelow(2 ** 31), 1, modes,
+            allow_relation_warning=context.priority == "review",
             excluded_identities=set(excluded_identities), max_math_retries=2, teacher_feedback=teacher_feedback, mapping_version=mapping_version,
         )
         event("generation", attempts=result.attempts, code=safe_code(result.error_code or "VALID"))
