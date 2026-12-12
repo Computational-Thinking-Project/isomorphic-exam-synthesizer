@@ -70,6 +70,18 @@ async function mount(t, path = '/', strict = false, flags) {
   return container;
 }
 
+test('Global footer is available on landing and help only, including signed-in help', async (t) => {
+  const footer = 'nav[aria-label="Điều hướng chân trang"]';
+  assert.ok((await mount(t, '/')).querySelector(footer));
+  assert.ok((await mount(t, '/help?topic=review')).querySelector(footer));
+  assert.equal((await mount(t, '/login')).querySelector(footer), null);
+  readSession = async () => ({ data: { session }, error: null });
+  assert.ok((await mount(t, '/help/')).querySelector(footer));
+  const dashboard = await mount(t, '/dashboard');
+  assert.equal(dashboard.querySelector('output').textContent, '/dashboard');
+  assert.equal(dashboard.querySelector(footer), null);
+});
+
 test('Bank deep links and legacy URLs resolve outside the Dashboard shell', async (t) => {
   readSession = async () => ({ data: { session }, error: null });
   const id = '10000000-0000-4000-8000-000000000001';
