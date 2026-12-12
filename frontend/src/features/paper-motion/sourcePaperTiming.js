@@ -11,4 +11,3 @@ export const SOURCE_PAPER_PLACEMENT = timelineProfile([
 export const SOURCE_PAPER_EDGE_PLACEMENT = timelineProfile([
   [0, 0], [75, 0.1], [200, 0.75], [365, 1],
 ]);
-

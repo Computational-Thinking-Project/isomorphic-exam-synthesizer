@@ -239,3 +239,22 @@ rotation cùng nhịp, giữ layout hiện hành. Tab/chọn câu/mã settle nga
 reload/Back/reduced motion không buộc chờ scene. Không đổi gate generated/server.
 [Plan và scope commit](../docs/tasks/UI_WALKTHROUGH_V2_S05_S06_MOTION_PLAN.md),
 [packet kiểm/giới hạn](../docs/tasks/evidence/ui-v2-s05-s06-motion/README.md).
+
+## Frontend cleanup — 13/12/2026
+
+Raster assets for entry, library and the retired 33-frame S01–S02 animation
+have been removed following vector migration. Legacy canvas playback and
+the unused 93-pose schedule have also been retired. Current DOM artwork,
+placement profiles and the S03–S04 MP4 with its posters remain in use.
+
+The obsolete public PNG logo and library artwork were removed. The current
+application logo is the shared SVG component. External consumers of the old
+public image URLs must use their own retained copy or the current branding asset.
+
+Development previews remain available. The library browser fixture rejects
+create/clone mutations, and the Stage2 preview links to the Dashboard preview.
+These previews therefore still cover behavior beyond the read-only fixture.
+Keep the statistics, math and SSE previews until replacement coverage is confirmed.
+
+Cleanup reduces the tracked source tree. Existing Git history still contains
+the deleted assets. Local dependencies and generated build output are separate.
