@@ -180,7 +180,25 @@ async function openReviewActions(harness) {
   return harness.container.querySelector('[role="dialog"]');
 }
 
-test('lazy review can jump to missing slots and ignores earlier queued navigation', async () => {
+function mockIndexWidth(t, width) {
+  const previous = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(element) {
+      if (element.getAttribute('class') !== 'stage3-controls') return;
+      Object.defineProperty(element, 'clientWidth', { configurable: true, value: width });
+      this.callback();
+    }
+    disconnect() {}
+  };
+  t.after(() => {
+    if (previous) globalThis.ResizeObserver = previous;
+    else delete globalThis.ResizeObserver;
+  });
+}
+
+test('lazy review can jump to missing slots and ignores earlier queued navigation', async t => {
+  mockIndexWidth(t, 310);
   const focus = {
     snapshot_id: 'generation-snapshot', source_position: 1, revision: 0, window_end: 4, lease_active: true,
   };
@@ -214,7 +232,16 @@ test('lazy review can jump to missing slots and ignores earlier queued navigatio
   });
   try {
     await harness.render();
+    const nextGroup = harness.container.querySelector('[aria-label="Nhóm câu tiếp theo"]');
+    const prevGroup = harness.container.querySelector('[aria-label="Nhóm câu trước"]');
+    assert.equal(prevGroup.getAttribute('aria-disabled'), 'true');
+    await act(async () => nextGroup.click());
+    assert.equal(nextGroup.getAttribute('aria-disabled'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-nav-q="3"]').getAttribute('tabindex'), '0');
+    assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
     assert.ok(harness.container.textContent.includes('Ready candidate'));
+    await act(async () => prevGroup.click());
+    assert.deepEqual(calls, []);
     assert.ok(harness.container.querySelector('[aria-label="Câu 2: Chưa sinh"]'));
     assert.ok(harness.container.querySelector('[aria-label="Câu 3: Đang sinh"]'));
     await act(async () => {
@@ -3074,7 +3101,8 @@ test('C3: xác nhận tạo lại không gọi API khi hủy, busy khóa đóng,
   } finally { await harness.unmount(); }
 });
 
-test('C3: accept đúng candidate đóng popup, duyệt hết các mã của từng câu trước khi sang câu kế và không tự chuyển S07', async () => {
+test('C3: accept đúng candidate đóng popup, duyệt hết các mã của từng câu trước khi sang câu kế và không tự chuyển S07', async t => {
+  mockIndexWidth(t, 260);
   const data = comparisonSession('dialog-next');
   data.source_questions.push({ id: 'source-3', question_no: 3, content: 'Nguồn riêng 3' });
   for (const version of data.exam_versions) version.questions.push({
@@ -3095,6 +3123,7 @@ test('C3: accept đúng candidate đóng popup, duyệt hết các mã của t�
     for (const [question, version] of [[1,1],[1,2],[2,1],[2,2],[3,1],[3,2]]) {
       assert.equal(harness.container.querySelector(`[data-review-nav-q="${question}"]`).getAttribute('aria-current'), 'true');
       assert.equal(harness.container.querySelector(`[data-review-version="${version}"]`).getAttribute('aria-selected'), 'true');
+      assert.equal(harness.container.querySelector('[aria-current="true"]').getAttribute('tabindex'), '0');
       await openReviewActions(harness);
       await act(async () => harness.container.querySelector('[data-review-approve]').click());
       assert.ok(harness.container.querySelector('[role="dialog"]') === null, 'Duyệt đúng candidate phải đóng popup');
@@ -3105,7 +3134,8 @@ test('C3: accept đúng candidate đóng popup, duyệt hết các mã của t�
   } finally { await harness.unmount(); }
 });
 
-test('S06: source navigation moves real focus through 40 questions and retains the selected code', async () => {
+test('S06: source navigation moves real focus through 40 questions and retains the selected code', async t => {
+  mockIndexWidth(t, 720);
   const data = comparisonSession('s06-long-nav');
   data.source_questions = Array.from({ length: 40 }, (_, i) => ({ id: `source-${i + 1}`, question_no: i + 1, content: `Nguồn ${i + 1}` }));
   data.exam_versions[1].version_code = 'ALG-B';
@@ -3117,6 +3147,8 @@ test('S06: source navigation moves real focus through 40 questions and retains t
     await act(async () => first.dispatchEvent({ type: 'keydown', key: 'End', bubbles: true, preventDefault() {} }));
     const last = harness.container.querySelector('[data-review-nav-q="40"]');
     assert.ok(document.activeElement === last);
+    assert.equal(last.getAttribute('tabindex'), '0');
+    assert.equal(first.getAttribute('tabindex'), '-1');
     assert.equal(last.getAttribute('aria-current'), 'true');
     assert.match(harness.container.querySelector('[data-review-source]').textContent, /Nguồn 40/);
     assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
