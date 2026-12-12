@@ -784,3 +784,8 @@
   .entry-cta { width: 100%; justify-content: center; }
   .entry-actions { width: 100%; }
 }
+
+/* Keep the landing headline distinct from the shared Login story. */
+.entry-mode-hero .entry-headline-top { display: block; }
+.entry-mode-hero .entry-headline-bottom { text-wrap: balance; }
+.entry-mode-hero .entry-story p { max-width: 42ch; color: #514a40; }

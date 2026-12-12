@@ -90,7 +90,7 @@ export default function EntryCtaBridge({ transition, hostRef }) {
     <div ref={ref} className="entry-cta entry-cta-bridge" data-entry-bridge="" aria-hidden="true" inert="" style={{ visibility: 'hidden' }}>
       {isHeroToLibrary ? (
         <span className="entry-cta-bridge-stack">
-          <span ref={fromLabelRef} className="entry-cta-bridge-label">{ENTRY_CTA_COPY.landingToLogin}</span>
+          <span ref={fromLabelRef} className="entry-cta-bridge-label">{ENTRY_CTA_COPY.landingToLibrary}</span>
           <span ref={toLabelRef} className="entry-cta-bridge-label" style={{ opacity: 0 }}>{ENTRY_CTA_COPY.createExamSet}</span>
         </span>
       ) : (
