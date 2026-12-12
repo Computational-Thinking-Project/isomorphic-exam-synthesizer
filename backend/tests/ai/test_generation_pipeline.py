@@ -116,7 +116,9 @@ async def test_g1_raw_latex_solution_only_repair(pipeline, bad):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("outside_window", [False, True])
-@pytest.mark.parametrize("mapping,previous_prompt", [("1.2", "2.0.1"), ("1.3", "2.1.0")])
+@pytest.mark.parametrize("mapping,previous_prompt", [
+    ("1.2", "2.0.1"), ("1.3", "2.1.0"), ("1.2", "2.0.2"), ("1.3", "2.1.1"),
+])
 async def test_g1_mixed_prompt_resume_keeps_old_records_and_uniqueness(pipeline, outside_window, mapping, previous_prompt):
     p = pipeline
     candidates = copy.deepcopy(p.candidates[:2])
