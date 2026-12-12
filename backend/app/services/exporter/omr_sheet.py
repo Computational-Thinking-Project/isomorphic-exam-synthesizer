@@ -20,6 +20,8 @@ printed, filled and scanned sheet is recorded under I-EXT-04.
 
 from typing import Any, Iterable, Mapping
 
+from app.services.exporter.print_layout import _soft_wrap_long_tokens
+
 OMR_TEMPLATE_VERSION = "ext03-omr-a4-v2"
 PAGE_MM = (210.0, 297.0)
 MARKER_MM = 8.0
@@ -105,19 +107,30 @@ def omr_template(question_count: int) -> dict[str, Any]:
 
 
 def _escape(text: str) -> str:
-    return "".join(f"\\{c}" if c in '\\#$*_[]<>@`~=+/-"' else c for c in text.replace("\n", " "))
+    wrapped = _soft_wrap_long_tokens(text.replace("\n", " "))
+    return "".join(f"\\{c}" if c in '\\#$*_[]<>@`~=+/-"' else c for c in wrapped)
 
 
 def _at(x: float, y: float, body: str) -> str:
     return f"#place(top + left, dx: {x:.2f}mm, dy: {y:.2f}mm, {body})"
 
 
-def _label(x: float, y: float, text: str, *, width: float = 10.0, size: str = "8pt") -> str:
+def _label(
+    x: float,
+    y: float,
+    text: str,
+    *,
+    width: float = 10.0,
+    size: str = "8pt",
+    height: float = 3.6,
+    clip: bool = False,
+) -> str:
     """Text centred on (x, y)."""
+    clip_arg = ", clip: true" if clip else ""
     return _at(
         x - width / 2,
-        y - 1.8,
-        f"box(width: {width}mm, height: 3.6mm, align(center + horizon, text(size: {size})[{text}]))",
+        y - height / 2,
+        f"box(width: {width}mm, height: {height}mm{clip_arg}, align(center + horizon, text(size: {size})[{text}]))",
     )
 
 
@@ -173,7 +186,7 @@ def render_omr_sheet(
             size="14pt",
         )
     )
-    parts.append(_label(105, 31, _escape(title), width=150, size="10pt"))
+    parts.append(_label(105, 31, _escape(title), width=150, size="10pt", height=7.5, clip=True))
     parts.append(
         _label(
             105,

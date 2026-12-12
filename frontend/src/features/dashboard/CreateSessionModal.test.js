@@ -585,12 +585,14 @@ describe('CreateSessionModal (F02 & F03)', () => {
       });
       await setInput((el) => el.getAttribute('placeholder') === '2026-2027', '2026-2027');
       await setInput((el) => el.getAttribute('name') === 'duration_minutes', '45');
-      await setInput((el) => (el.getAttribute('placeholder') || '').includes('Enter'), 'Đại số');
-
       const addTagBtn = modal.container.querySelectorAll('button').find((el) => el.textContent === 'Thêm thẻ');
+      assert.notEqual(addTagBtn.getAttribute('disabled'), null);
+      await setInput((el) => (el.getAttribute('placeholder') || '').includes('Enter'), 'Đại số');
+      assert.equal(addTagBtn.getAttribute('disabled'), null);
       await act(async () => {
         addTagBtn.dispatchEvent({ type: 'click', bubbles: true });
       });
+      assert.notEqual(addTagBtn.getAttribute('disabled'), null);
       await setInput((el) => (el.getAttribute('placeholder') || '').includes('Enter'), 'Giữa kỳ');
       await act(async () => {
         addTagBtn.dispatchEvent({ type: 'click', bubbles: true });

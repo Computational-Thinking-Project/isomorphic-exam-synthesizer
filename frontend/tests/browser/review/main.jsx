@@ -13,7 +13,10 @@ observeReviewArrival();
 const params = new window.URLSearchParams(window.location.search);
 const scenario = params.get('scenario') || 'default';
 const id = 's06-local-review';
-const count = scenario === 'long' ? 40 : 5;
+const requestedCount = Number(params.get('count'));
+const count = Number.isInteger(requestedCount) && requestedCount >= 1 && requestedCount <= 100
+  ? requestedCount
+  : scenario === 'long' ? 40 : 5;
 const versions = Math.max(1, Math.min(4, Number(params.get('n')) || 2));
 const delay = params.get('delay') === 'slow' ? 1600 : 160;
 const wait = () => new Promise(resolve => setTimeout(resolve, delay));

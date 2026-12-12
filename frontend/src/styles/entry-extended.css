@@ -3,33 +3,62 @@
 .s00-scroll-cue {
   position: absolute;
   left: 50%;
-  bottom: clamp(12px, 2vh, 22px);
+  --cue-travel: 5px;
+  bottom: calc(clamp(12px, 2vh, 22px) - var(--cue-travel));
   z-index: 15;
+  display: flex;
+  padding-block: var(--cue-travel);
+  border-radius: 999px;
+  text-decoration: none;
+  transform: translateX(-50%);
+}
+
+.s00-scroll-cue-label {
+  pointer-events: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 6px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(175, 142, 104, 0.34);
-  background: rgba(251, 247, 238, 0.9);
-  box-shadow: 0 2px 8px rgba(29, 24, 19, 0.06);
-  color: #5b5145;
+  border: 1px solid rgba(175, 142, 104, 0.18);
+  background: rgba(251, 247, 238, 0.35);
+  color: #3d291a;
   font-size: 12px;
   font-weight: 600;
-  text-decoration: none;
-  transform: translateX(-50%);
-  transition: color 180ms ease, border-color 180ms ease, transform 180ms ease;
+  transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
 }
 
-.s00-scroll-cue:hover {
+.s00-scroll-cue:is(:hover, :focus-visible) .s00-scroll-cue-label {
   color: #304c9d;
   border-color: rgba(48, 76, 157, 0.4);
-  transform: translateX(-50%) translateY(1px);
+  background-color: rgba(251, 247, 238, 0.7);
 }
 
 .s00-scroll-cue:focus-visible {
   outline: 2px solid #304c9d;
   outline-offset: 3px;
+}
+
+@keyframes s00-cue-float {
+  50% { transform: translateY(var(--cue-travel)); }
+}
+
+@keyframes s00-cue-pulse {
+  50% { opacity: 0.65; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .s00-scroll-cue-label {
+    animation: s00-cue-float 2400ms ease-in-out infinite;
+  }
+
+  .s00-scroll-cue-label svg {
+    animation: s00-cue-pulse 2400ms ease-in-out infinite;
+  }
+
+  .s00-scroll-cue:is(:hover, :focus) :is(.s00-scroll-cue-label, svg) {
+    animation-play-state: paused;
+  }
 }
 
 @media (max-height: 720px) {
@@ -153,10 +182,10 @@
 
 .s00-heading em {
   color: #9a5b13;
-  font-family: 'Newsreader', Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
-  letter-spacing: -0.012em;
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .s00-heading--light {
@@ -219,7 +248,6 @@
   border-radius: 16px;
   background: transparent;
   text-align: left;
-  cursor: default;
   transition: background-color 180ms ease;
 }
 
@@ -313,7 +341,7 @@
 
 .s00-artifact {
   position: absolute;
-  cursor: default;
+  cursor: pointer;
   opacity: 0.8;
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, filter 200ms ease;
 }
@@ -1652,7 +1680,6 @@
   font-weight: 700;
   line-height: 1.4;
   text-align: left;
-  cursor: default;
 }
 
 .s00-faq-num {
@@ -1881,7 +1908,7 @@
     animation: none;
   }
 
-  .s00-scroll-cue,
+  .s00-scroll-cue-label,
   .s00-artifact,
   .s00-stagger-node,
   .s00-final-cta-btn {

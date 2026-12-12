@@ -53,6 +53,22 @@ class FinalizeService:
         )
         self.writer_repo = writer_repo
 
+    async def reopen_review(self, session_id: str, user_id: str) -> Dict[str, object]:
+        """Go back from preview to review before approval by undoing the shuffle."""
+        try:
+            session_id = str(UUID(session_id))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ReviewDomainException(
+                400, "ERR_INVALID_SESSION_ID", "Mã phiên không hợp lệ"
+            ) from exc
+        if self.writer_repo is None:
+            raise ReviewDomainException(
+                503, "ERR_REOPEN_UNAVAILABLE", "Trusted writer is not configured"
+            )
+        # Ownership, approval lock and state are all re-checked in SQL under a row lock.
+        receipt = await self.writer_repo.reopen_review_rpc(session_id, user_id)
+        return {"session_id": session_id, "reopened": receipt["reopened"]}
+
     async def shuffle_session(self, session_id: str, user_id: str) -> FinalizeShuffleResponse:
         """Compute from canonical inputs and return only a validated RPC receipt."""
         try:

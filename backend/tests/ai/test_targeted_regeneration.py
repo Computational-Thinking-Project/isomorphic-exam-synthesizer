@@ -232,3 +232,64 @@ async def test_frozen_variation_modes_reach_targeted_prompt(handoff):
     await handoff.adapter(**handoff.args, variation_modes=["values", "context"])
     prompt = handoff.gateway.generate_content.await_args.kwargs["contents"]
     assert json.loads(prompt.split("INPUT_JSON:\n", 1)[1])["variation_modes"] == ["values", "context"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("persistent_503", [False, True])
+async def test_targeted_regeneration_503_failover_consumes_single_permit(handoff, monkeypatch, persistent_503):
+    from google.genai import errors
+
+    from app.core.config import Settings
+    from app.services.ai import gateway as gateway_module
+    from app.services.ai.gateway import GeminiGateway
+
+    h = handoff
+    clients = []
+    valid_text = canonical(h.data["candidates"][1])
+
+    def make_response():
+        return SimpleNamespace(
+            text=valid_text,
+            candidates=[SimpleNamespace(finish_reason="STOP")],
+            model_version="offline",
+            usage_metadata=None,
+        )
+
+    def create(**kwargs):
+        idx = len(clients)
+        if persistent_503:
+            side_effect = errors.ServerError(503, {})
+        else:
+            side_effect = [errors.ServerError(503, {}), make_response()] if idx == 0 else errors.ServerError(503, {})
+        client = SimpleNamespace(
+            aio=SimpleNamespace(
+                models=SimpleNamespace(generate_content=AsyncMock(side_effect=side_effect)),
+                aclose=AsyncMock(),
+            ),
+            close=lambda: None,
+        )
+        clients.append(client)
+        return client
+
+    monkeypatch.setattr(gateway_module.genai, "Client", create)
+    cfg = Settings(
+        _env_file=None,
+        GEMINI_API_KEY="k0",
+        GEMINI_API_KEY_1="k1",
+        GEMINI_API_KEY_2="k2",
+        GEMINI_API_KEY_3="k3",
+        GEMINI_API_KEY_4="k4",
+        GEMINI_KEY_COOLDOWN_SECONDS=5,
+    )
+    async with GeminiGateway(cfg) as gw:
+        gw._sleep = AsyncMock()
+        adapter = TargetedRegenerator(GenerationService(gw, h.validator))
+        if persistent_503:
+            with pytest.raises(TargetedGenerationError) as exc:
+                await adapter(**h.args)
+            assert exc.value.code == "API_SERVICE_UNAVAILABLE"
+            assert exc.value.api_calls_count == len(h.grants) == 1
+        else:
+            result = await adapter(**h.args)
+            assert result["api_calls_count"] == len(h.grants) == 1
+            assert sum(c.aio.models.generate_content.await_count for c in clients) == 6

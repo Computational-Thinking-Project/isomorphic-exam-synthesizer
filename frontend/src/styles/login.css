@@ -52,7 +52,7 @@
 .login-card-intro { display: flex; flex-direction: column; gap: 10px; }
 .login-card h2 { margin: 0; font-size: clamp(24px, 1.9vw, 28px); line-height: 1.18; font-weight: 700; letter-spacing: -.018em; }
 .login-card-intro p { margin: 0; font-size: 15px; line-height: 1.55; color: #48443b; }
-.login-google { justify-content: center; width: 100%; min-height: 52px; border: 0; padding: 12px 24px; font: inherit; font-size: 15px; font-weight: 600; cursor: default; transition: transform 200ms cubic-bezier(.2, .8, .2, 1), background-color 200ms ease; }
+.login-google { justify-content: center; width: 100%; min-height: 52px; border: 0; padding: 12px 24px; font: inherit; font-size: 15px; font-weight: 600; transition: transform 200ms cubic-bezier(.2, .8, .2, 1), background-color 200ms ease; }
 .login-google:disabled,
 .login-google:disabled:hover,
 .login-google:disabled:active { opacity: .5; cursor: not-allowed; background: var(--entry-cobalt); transform: none; }
@@ -63,7 +63,7 @@
 .login-card-help { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 6px; padding-top: 14px; border-top: 1px solid #1d18131a; font-size: 14px; color: #48443b; }
 .login-card-help a { color: #304c9d; font-weight: 600; text-decoration: none; }
 .login-card-help a:hover { text-decoration: underline; }
-.login-secondary { display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid #af8e68; background: #fbf7ee; color: #48443b; font-size: 13px; font-weight: 600; cursor: default; }
+.login-secondary { display: inline-flex; justify-content: center; align-items: center; gap: 8px; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid #af8e68; background: #fbf7ee; color: #48443b; font-size: 13px; font-weight: 600; }
 .login-secondary:disabled { opacity: .55; cursor: not-allowed; }
 .login-feedback { display: flex; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #1d18131a; background: #efe8d9; color: #48443b; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
 .login-feedback p { margin: 0; min-width: 0; }

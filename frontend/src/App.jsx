@@ -6,6 +6,7 @@ import {
   RouterProvider,
   Routes,
   useLocation,
+  useMatch,
 } from 'react-router-dom';
 import LoginPage from './features/auth/LoginPage.jsx';
 import ProtectedRoute from './features/auth/ProtectedRoute.jsx';
@@ -67,6 +68,7 @@ export function AppRoutes({
 function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
   const { pathname: path, search } = useLocation();
   const isHero = path === '/';
+  const isHelp = useMatch('/help');
   const isLibrary = path === '/dashboard';
   const isEntry = ['/', '/login'].includes(path)
     || isSourceRoutePath(path) || isSourceNewPath(path) || isConfigRoutePath(path);
@@ -174,12 +176,12 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
       <div
         className={
           isLibrary
-            ? 'entry-route-frame entry-route-frame-library flex-1'
+            ? 'relative z-10 entry-route-frame entry-route-frame-library flex-1'
             : isHero
-              ? 'entry-route-frame entry-route-frame-hero flex-1'
+              ? 'relative z-10 entry-route-frame entry-route-frame-hero flex-1'
               : isEntry
-                ? 'entry-route-frame'
-                : 'flex flex-1 flex-col'
+                ? 'relative z-10 entry-route-frame'
+                : 'relative z-10 flex flex-1 flex-col'
         }
       >
         <AtelierToastStack>
@@ -239,12 +241,14 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </div>
-      <AppFooter
-        authenticated={authenticated}
-        bankEnabled={bankEnabled}
-        gradingEnabled={gradingEnabled}
-        isSigningOut={isSigningOut}
-      />
+      {(isHero || isHelp) && (
+        <AppFooter
+          authenticated={authenticated}
+          bankEnabled={bankEnabled}
+          gradingEnabled={gradingEnabled}
+          isSigningOut={isSigningOut}
+        />
+      )}
     </div>
   );
 }

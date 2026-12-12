@@ -16,7 +16,7 @@ Query `?scenario=...&n=4&delay=slow`:
 | scenario | Ca kiểm |
 | --- | --- |
 | default | Pending, Accept/refetch/auto-next trong mã hiện tại; Tạo lại có reasons; Khôi phục nguồn |
-| long | 40 câu, nội dung/lời giải dài; tab mã ALG-B; cuộn hai reader và thanh câu |
+| long | 40 câu, nội dung và lời giải dài, tab mã ALG-B, cuộn độc lập hai thẻ, chuyển nhóm câu bằng mũi tên |
 | warning | Fallback/validation warning vẫn đọc được và được duyệt |
 | partial | Missing candidate, nguồn vẫn đọc được, read-only và sinh bù cấp phiên |
 | recovery | Regenerating, recovery và kiểm tra lại |
@@ -26,6 +26,21 @@ Query `?scenario=...&n=4&delay=slow`:
 | locked | 423 và detail exported, CTA Export/Preview chỉ đọc |
 | generating | 409 chưa đủ điều kiện, đường về tiến trình |
 | sync-error | Mutation đã commit nhưng GET đầu lỗi; khóa ghi đến khi đọc lại |
+
+### Kiểm thanh câu và con trỏ
+
+Thêm `&count=41` vào query để đổi số câu của fixture (1–100). Thử ở 1366×650,
+1440×915, 1920×1080 và zoom 200%.
+
+- Với `?scenario=default&count=1`, không có mũi tên. Nút thao tác được có con trỏ bàn tay.
+- Với `?scenario=long&count=41&n=4`, chọn mã thứ hai rồi bấm mũi tên phải.
+  Chỉ dải số trượt trong khung, hai thẻ và mã đang duyệt giữ nguyên. Không cuộn ngang.
+  Đổi chiều liên tục và kiểm nhóm cuối. Mũi tên ở giới hạn bị khóa và có con trỏ cấm.
+- Tab tới câu trong nhóm đang xem. Dùng Home, End và phím ngang để chọn câu.
+  Kiểm focus, trạng thái từng câu và tự chuyển nhóm sau khi duyệt hết các mã của một câu.
+  Đổi chiều rộng cửa sổ để kiểm tra câu đang chọn vẫn trong khung.
+- Bật giảm chuyển động để kiểm đổi nhóm tức thời. Với `?scenario=readonly&count=40`,
+  kiểm vẫn chuyển nhóm, đọc lời giải và giữ nguyên quyền chỉ đọc.
 
 Kiểm 1366×650, 1440×915, 1920×1080 và browser zoom200%; N=1/2/4. Ghi browser/version,
 viewport, zoom, HEAD/working diff khi chụp. Kiểm Arrow/Home/End đưa focus thật tới câu/mã,
@@ -66,6 +81,17 @@ trên nhánh `feat/integrate-ui-walkthrough-v2-stage2`:
   `badge`) ẩn hoàn toàn trên màn hình.
 - Giới hạn fixture: mock snapshot local, chưa kiểm trên live API/Auth hoặc true zoom `200%`. Server
   `3020` đã tắt sau khi kiểm.
+
+## S06 question navigation and progress layout — 12/12/2026
+
+- `9652d37c` giới hạn thanh chọn câu ở tối đa 5 tag mỗi nhóm. Số nhóm và sức chứa vẫn
+  thích ứng với chiều rộng thực của thanh. Các mũi tên chỉ xuất hiện khi có nhóm khác.
+- `696e0ddb` đặt thanh câu và thanh tiến độ cùng hàng khi vùng trên đủ rộng. Container
+  query chuyển thành hai hàng khi thiếu chỗ, thanh tiến độ nằm trên thanh câu. Cảnh báo
+  và thông báo phục hồi tiếp tục chiếm hàng riêng.
+- C3 đồng bộ skeleton tải với bố cục này và hiển thị 5 tag.
+- Kiểm DOM/unit là bằng chứng bố cục cấu trúc. Kiểm native tại các viewport desktop và
+  zoom lớn cần được ghi riêng, không suy ra từ test.
 
 ## S06 2 thẻ phẳng & CSS 3D arrival — 07/12/2026
 

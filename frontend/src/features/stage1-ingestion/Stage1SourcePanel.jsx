@@ -253,7 +253,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                   <div role="group" aria-label="Cách nhập nguồn" className="flex items-end gap-6">
                     <button
                       type="button"
-                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-default disabled:opacity-50"
+                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 disabled:opacity-50"
                       aria-pressed={state.mode === 'file'}
                       disabled={inputDisabled}
                       onClick={() => controller.setMode('file')}
@@ -269,7 +269,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
 
                     <button
                       type="button"
-                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-default disabled:opacity-50"
+                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 disabled:opacity-50"
                       aria-pressed={state.mode === 'text'}
                       disabled={inputDisabled}
                       onClick={() => {
@@ -358,7 +358,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                       Chọn hoặc kéo thả một tệp đề nguồn
                     </label>
                     <p id={`${inputId}-file-help`} className="m-0 text-[12.5px] leading-relaxed text-[#6f685b]">
-                      DOCX, TeX, MD hoặc PDF, tối đa 10 MiB. PDF tối đa 10 trang, 20 câu. Chưa hỗ trợ câu hình học hoặc đồ thị trong PDF.
+                      DOCX, TeX, MD hoặc PDF, tối đa 10 MiB. DOCX, TeX, MD phải soạn theo đúng đề mẫu. PDF tối đa 10 trang, 20 câu. Chưa hỗ trợ câu hình học hoặc đồ thị trong PDF.
                     </p>
                   </div>
 
@@ -368,7 +368,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     type="file"
                     accept=".docx,.tex,.md,.pdf"
                     disabled={inputDisabled}
-                    className="w-full min-w-0 bg-transparent p-0 text-xs text-[#6f685b] file:mr-2.5 file:min-h-9 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:bg-[#efe8d9] file:text-xs file:font-semibold file:text-[#1d1813] hover:file:bg-[#e5dccb] cursor-default"
+                    className="w-full min-w-0 bg-transparent p-0 text-xs text-[#6f685b] file:mr-2.5 file:min-h-9 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:bg-[#efe8d9] file:text-xs file:font-semibold file:text-[#1d1813] hover:file:bg-[#e5dccb]"
                     aria-describedby={`${inputId}-file-help${state.error ? ` ${inputId}-error` : ''}`}
                     aria-invalid={state.cause?.code === 'ERR_INGEST_INPUT'}
                     onChange={(event) => {
@@ -408,6 +408,21 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                     </div>
                   ) : (
                     <p className="m-0 text-xs text-[#6f685b]">Chưa chọn tệp.</p>
+                  )}
+
+                  {state.file && isPdfIngestFile(state.file) && (
+                    <div
+                      role="note"
+                      data-testid="pdf-ai-warning"
+                      className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <p className="m-0">
+                        <strong>PDF được trích xuất bằng AI nên có thể sai sót.</strong> Đề bài, công thức, phương án
+                        hoặc đáp án có thể bị chép sai; hãy kiểm tra kỹ từng câu trước khi xác nhận. Để chính xác nhất,
+                        hãy dùng Word, LaTeX hoặc Markdown theo đề mẫu.
+                      </p>
+                    </div>
                   )}
                 </div>
 
@@ -455,7 +470,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                 {/* Format hint sits below the submit row so opening it never hides "Nạp nguồn". */}
                 {state.mode === 'text' && (
                   <details className="rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee]/80 px-3 py-2 text-xs text-[#6f685b]">
-                    <summary className="cursor-default font-semibold text-[#48443b] select-none">
+                    <summary className="font-semibold text-[#48443b] select-none">
                       Gợi ý định dạng đề nguồn chuẩn
                     </summary>
                     <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-[#1d1813]/10 bg-[#f7f3e8] p-2.5 font-mono text-[11px] leading-relaxed text-[#1d1813]">
@@ -585,6 +600,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                 <SourceQuestionPreview questions={state.editingQuestionId && editingOriginal.current
                   && !state.detail.source_questions.some(q => q.id === state.editingQuestionId)
                   ? [...state.detail.source_questions, editingOriginal.current] : state.detail.source_questions} embedded
+                  fromPdf={state.sourceFromPdf}
                   editable={!readOnly} disabled={!controller.canEdit()}
                   editingQuestionId={!readOnly ? state.editingQuestionId : null}
                   onEdit={(questionId, event) => {

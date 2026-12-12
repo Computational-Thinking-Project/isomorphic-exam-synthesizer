@@ -134,7 +134,7 @@ async def test_extraction_repair_uses_shared_gateway_and_same_request_budget(set
     monkeypatch.setattr(gateway_module.genai, "Client", lambda **kwargs: sdk)
     config = Settings(
         _env_file=None, GEMINI_API_KEY="test-only", GEMINI_API_KEY_1="",
-        GEMINI_API_KEY_2="", GEMINI_API_KEY_3="",
+        GEMINI_API_KEY_2="", GEMINI_API_KEY_3="", GEMINI_API_KEY_4="",
     )
     budget = RequestBudget(2)
     ctx = RequestContext(time.monotonic() + 10, budget.reserve)
@@ -165,7 +165,7 @@ async def test_blueprint_503_failover_uses_budget_beyond_three_logical_attempts(
         return sdk
     monkeypatch.setattr(gateway_module.genai, "Client", create)
     config = Settings(_env_file=None, GEMINI_API_KEY="fake0", GEMINI_API_KEY_1="fake1",
-                      GEMINI_API_KEY_2="fake2", GEMINI_API_KEY_3="fake3")
+                      GEMINI_API_KEY_2="fake2", GEMINI_API_KEY_3="fake3", GEMINI_API_KEY_4="")
     async with GeminiGateway(config) as gateway:
         service = BlueprintService(gateway)
         assert service.request_budget_per_item == 7
@@ -174,12 +174,12 @@ async def test_blueprint_503_failover_uses_budget_beyond_three_logical_attempts(
             context=RequestContext(time.monotonic() + 10, budget.reserve))
     assert metadata[0]["requests"] == 1  # logical extractor call, not SDK dispatches
     if all_unavailable:
-        assert budget.used == 7
-        assert [c.aio.models.generate_content.await_count for c in clients] == [2, 2, 2, 1]
+        assert budget.used == 1
+        assert [c.aio.models.generate_content.await_count for c in clients] == [3, 2, 2, 2]
         assert results[0]["blueprint"] is None
-        assert results[0]["error"]["code"] == "REQUEST_BUDGET_EXHAUSTED"
+        assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
     else:
-        assert budget.used == 4
+        assert budget.used == 1
         assert [c.aio.models.generate_content.await_count for c in clients] == [1, 1, 1, 1]
         assert results[0]["error"] is None
         assert results[0]["blueprint"]["requirement"]["source"] == item["source"]
@@ -198,7 +198,7 @@ async def test_blueprint_recovers_within_same_call_after_two_503_and_cooldown(se
     now = [time.monotonic()]
     monkeypatch.setattr(gateway_module, "time", SimpleNamespace(monotonic=lambda: now[0]))
     config = Settings(_env_file=None, GEMINI_API_KEY="fake", GEMINI_API_KEY_1="",
-                      GEMINI_API_KEY_2="", GEMINI_API_KEY_3="")
+                      GEMINI_API_KEY_2="", GEMINI_API_KEY_3="", GEMINI_API_KEY_4="")
     original = copy.deepcopy(item)
     fingerprint = source_fingerprint([item])
     budget = RequestBudget(8)
@@ -220,6 +220,39 @@ async def test_blueprint_recovers_within_same_call_after_two_503_and_cooldown(se
         assert results[0]["error"] is None
         assert results[0]["blueprint"]["requirement"]["source"] == original["source"]
         assert item == original
-        assert budget.used == sdk.aio.models.generate_content.await_count == 3
+        assert budget.used == 1 and sdk.aio.models.generate_content.await_count == 3
         assert metadata[0]["requests"] == 1
         assert len(waits) == 1 and waits[0] == pytest.approx(5.0)
+
+
+@pytest.mark.asyncio
+async def test_blueprint_preserves_service_unavailable_when_cooldown_exceeds_request_timeout(
+    setup_service, monkeypatch
+):
+    _, _, item = setup_service
+    monkeypatch.setattr(gateway_module.genai, "Client", lambda **kwargs: SimpleNamespace(
+        aio=SimpleNamespace(models=SimpleNamespace(generate_content=AsyncMock()), aclose=AsyncMock()),
+        close=Mock(),
+    ))
+    config = Settings(
+        _env_file=None,
+        GEMINI_API_KEY="fake",
+        GEMINI_API_KEY_1="",
+        GEMINI_API_KEY_2="",
+        GEMINI_API_KEY_3="",
+        GEMINI_API_KEY_4="",
+        GEMINI_KEY_COOLDOWN_SECONDS=30,
+    )
+    async with GeminiGateway(config) as gateway:
+        service = BlueprintService(gateway)
+        service.config.request_timeout_seconds = 5
+        gateway._credentials[0].unavailable_until = time.monotonic() + 30
+        budget = RequestBudget(service.request_budget_per_item)
+        results, _ = await service.extract_confirmed(
+            [item],
+            confirmed_source_hash=source_fingerprint([item]),
+            context=RequestContext(time.monotonic() + 360, budget.reserve),
+        )
+    assert results[0]["blueprint"] is None
+    assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
+    assert budget.used == 0

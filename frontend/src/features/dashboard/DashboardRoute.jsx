@@ -17,6 +17,9 @@ import { isSourceRoutePath } from '../entry/sourceArrivalIntent.js';
 import '../../styles/library.css';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
+import { buildPaginationTokens, useDashboardPageSize } from './dashboardPagination.js';
+
+const DEFAULT_SERVER_PAGE_SIZE = 20;
 
 const deleteConflicts = {
   ERR_SESSION_BUSY_GENERATING: 'Đang sinh đề, chưa thể xóa.',
@@ -77,6 +80,12 @@ function DashboardContent({ accountKey, bankEnabled }) {
     return next;
   }, { replace }), [page, setParams]);
   const recoveryPage = useRef(null);
+  const displayPageSize = useDashboardPageSize();
+  const serverPageSizeRef = useRef(DEFAULT_SERVER_PAGE_SIZE);
+  const blockCacheRef = useRef(new Map());
+  const cacheGenerationRef = useRef('');
+  const listRef = useRef(null);
+  const scrollTargetPageRef = useRef(null);
   const [cloningSession, setCloningSession] = useState(null);
   const [deletion, setDeletion] = useState(null);
   const deleteRequest = useRef(null);
@@ -141,95 +150,224 @@ function DashboardContent({ accountKey, bankEnabled }) {
     ? Math.max(1, Math.ceil(pageInfo.total / pageInfo.pageSize))
     : 1;
 
-  const isPageReady = pageInfo?.page === page && pageInfo?.query === query && pageInfo?.status === status;
+  const isPageReady = pageInfo?.page === page
+    && pageInfo?.query === query
+    && pageInfo?.status === status
+    && pageInfo?.pageSize === displayPageSize;
+
+  const cacheGeneration = `${refreshKey}:${accountKey}:${bankEnabled}:${query}:${status}`;
+  if (cacheGenerationRef.current !== cacheGeneration) {
+    blockCacheRef.current.clear();
+    cacheGenerationRef.current = cacheGeneration;
+  }
+
+  useEffect(() => {
+    if (!pageInfo || pageInfo.query !== query || pageInfo.status !== status) return;
+    const nextTotalPages = Math.max(1, Math.ceil(pageInfo.total / displayPageSize));
+    if (page > nextTotalPages) {
+      setPage(nextTotalPages, { replace: true });
+    }
+  }, [displayPageSize, page, pageInfo, query, setPage, status]);
 
   const loadSessions = useCallback(async ({ signal } = {}) => {
     setPageInfo(null);
+    const cache = blockCacheRef.current;
+    const startIndex = (page - 1) * displayPageSize;
+    const estimatedServerPageSize = serverPageSizeRef.current || DEFAULT_SERVER_PAGE_SIZE;
 
     try {
       if (status === 'completed') {
-        const result = bankEnabled
-          ? await listWorkspace('recent', { sort: 'updated', status: 'completed', query, signal })
-          : await listWorkspace('grading', { page, query, sort: 'updated', signal });
+        if (bankEnabled) {
+          const cacheKey = `completed:${query}`;
+          let cached = cache.get(cacheKey);
+          if (!cached) {
+            const result = await listWorkspace('recent', { sort: 'updated', status: 'completed', query, signal });
+            signal?.throwIfAborted();
+            const allItems = result.items.map((item) => normalizeCompletedItem(item, user?.id));
+            cached = { items: allItems, total: allItems.length };
+            cache.set(cacheKey, cached);
+          }
+          const lastPage = Math.max(1, Math.ceil(cached.total / displayPageSize));
+          if (page > lastPage) {
+            recoveryPage.current = lastPage;
+            cache.delete(cacheKey);
+            setPage(lastPage, { replace: true });
+            return [];
+          }
+          recoveryPage.current = null;
+          setPageInfo({
+            query,
+            status,
+            total: cached.total,
+            page,
+            pageSize: displayPageSize,
+          });
+          return cached.items.slice(startIndex, startIndex + displayPageSize);
+        }
 
-        signal?.throwIfAborted();
-        const items = result.items.map((item) => normalizeCompletedItem(item, user?.id));
-        const pageSize = result.page_size || 20;
-        const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
+        const readGradingBlock = async (targetApiPage) => {
+          const cacheKey = `grading:${query}:${targetApiPage}`;
+          const existing = cache.get(cacheKey);
+          if (existing) return existing;
+          const result = await listWorkspace('grading', { page: targetApiPage, query, sort: 'updated', signal });
+          signal?.throwIfAborted();
+          const resolvedSize = result.page_size || estimatedServerPageSize;
+          serverPageSizeRef.current = resolvedSize;
+          const block = {
+            items: result.items.map((item) => normalizeCompletedItem(item, user?.id)),
+            total: result.total,
+            page: result.page,
+            pageSize: resolvedSize,
+          };
+          cache.set(cacheKey, block);
+          return block;
+        };
 
-        if (!bankEnabled && page > lastPage) {
+        let targetApiPage = Math.floor(startIndex / estimatedServerPageSize) + 1;
+        let primaryBlock = await readGradingBlock(targetApiPage);
+        if (primaryBlock.pageSize !== estimatedServerPageSize) {
+          const actualApiPage = Math.floor(startIndex / primaryBlock.pageSize) + 1;
+          if (actualApiPage !== targetApiPage) {
+            targetApiPage = actualApiPage;
+            primaryBlock = await readGradingBlock(targetApiPage);
+          }
+        }
+
+        const lastPage = Math.max(1, Math.ceil(primaryBlock.total / displayPageSize));
+        if (page > lastPage) {
           if (recoveryPage.current === page) {
             recoveryPage.current = null;
+            cache.clear();
             throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
           }
           recoveryPage.current = lastPage;
+          cache.clear();
           setPage(lastPage, { replace: true });
           return [];
         }
         recoveryPage.current = null;
 
+        const blockStartGlobal = (primaryBlock.page - 1) * primaryBlock.pageSize;
+        const localStart = Math.max(0, startIndex - blockStartGlobal);
+        let items = primaryBlock.items.slice(localStart, localStart + displayPageSize);
+        if (items.length < displayPageSize && primaryBlock.page * primaryBlock.pageSize < primaryBlock.total) {
+          const nextBlock = await readGradingBlock(primaryBlock.page + 1);
+          items = items.concat(nextBlock.items.slice(0, displayPageSize - items.length));
+        }
+
         setPageInfo({
           query,
           status,
-          total: result.total,
-          page: result.page,
-          pageSize,
+          total: primaryBlock.total,
+          page,
+          pageSize: displayPageSize,
         });
-
         return items;
       }
 
-      const readRevision = renameStore.beginRead();
-      const draftsPromise = listWorkspace('drafts', { page, query, status: status || undefined, sort: 'updated', signal });
-      const completedPromise = status === '' && bankEnabled && page === 1
-        ? listWorkspace('recent', { sort: 'updated', status: 'completed', query, signal }).catch(() => null)
-        : Promise.resolve(null);
-      const [draftsResult, completedResult] = await Promise.all([draftsPromise, completedPromise]);
+      const readDraftsBlock = async (targetApiPage) => {
+        const cacheKey = `drafts:${query}:${status}:${targetApiPage}`;
+        const existing = cache.get(cacheKey);
+        if (existing) return existing;
 
-      signal?.throwIfAborted();
-      const draftItems = draftsResult.items.map((item) => ({ ...item, title: item.title ?? item.display_name, user_id: user?.id }));
-      if (bankEnabled) renameStore.reconcile(draftItems, readRevision);
+        const readRevision = renameStore.beginRead();
+        const draftsPromise = listWorkspace('drafts', { page: targetApiPage, query, status: status || undefined, sort: 'updated', signal });
+        const completedPromise = status === '' && bankEnabled && targetApiPage === 1
+          ? listWorkspace('recent', { sort: 'updated', status: 'completed', query, signal }).catch(() => null)
+          : Promise.resolve(null);
+        const [draftsResult, completedResult] = await Promise.all([draftsPromise, completedPromise]);
 
-      const lastPage = Math.max(
-        1,
-        Math.ceil(draftsResult.total / draftsResult.page_size),
-      );
+        signal?.throwIfAborted();
+        const draftItems = draftsResult.items.map((item) => ({ ...item, title: item.title ?? item.display_name, user_id: user?.id }));
+        if (bankEnabled) renameStore.reconcile(draftItems, readRevision);
 
+        const resolvedSize = draftsResult.page_size || estimatedServerPageSize;
+        serverPageSizeRef.current = resolvedSize;
+
+        let items = draftItems;
+        let total = draftsResult.total;
+        let completedOffset = 0;
+        if (completedResult?.items?.length > 0) {
+          const completedItems = completedResult.items.map((item) => normalizeCompletedItem(item, user?.id));
+          const seenIds = new Set(draftItems.map((item) => item.id));
+          const uniqueCompleted = completedItems.filter((item) => !seenIds.has(item.id));
+          completedOffset = uniqueCompleted.length;
+          items = [...draftItems, ...uniqueCompleted].sort((a, b) => {
+            const tb = updatedTimestamp(b.updated_at);
+            const ta = updatedTimestamp(a.updated_at);
+            if (tb === ta) return 0;
+            return tb > ta ? 1 : -1;
+          });
+          total = draftsResult.total + (Number.isInteger(completedResult.total) ? completedResult.total : completedItems.length);
+        }
+
+        const block = {
+          items,
+          total,
+          draftsTotal: draftsResult.total,
+          page: draftsResult.page,
+          pageSize: resolvedSize,
+          completedOffset,
+        };
+        cache.set(cacheKey, block);
+        return block;
+      };
+
+      const cachedBlock1 = cache.get(`drafts:${query}:${status}:1`);
+      const knownCompletedOffset = cachedBlock1?.completedOffset ?? 0;
+
+      let primaryBlock;
+      if (cachedBlock1 && startIndex < cachedBlock1.items.length) {
+        primaryBlock = cachedBlock1;
+      } else {
+        const draftIndex = Math.max(0, startIndex - knownCompletedOffset);
+        let targetApiPage = Math.floor(draftIndex / estimatedServerPageSize) + 1;
+        primaryBlock = await readDraftsBlock(targetApiPage);
+        if (primaryBlock.page === 1 && primaryBlock.pageSize !== estimatedServerPageSize && startIndex >= primaryBlock.items.length) {
+          const actualApiPage = Math.floor(Math.max(0, startIndex - primaryBlock.completedOffset) / primaryBlock.pageSize) + 1;
+          if (actualApiPage > 1 && actualApiPage <= Math.max(1, Math.ceil(primaryBlock.total / displayPageSize))) {
+            primaryBlock = await readDraftsBlock(actualApiPage);
+          }
+        }
+      }
+
+      const lastPage = Math.max(1, Math.ceil(primaryBlock.total / displayPageSize));
       if (page > lastPage) {
         if (recoveryPage.current === page) {
           recoveryPage.current = null;
+          cache.clear();
           throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
         }
         recoveryPage.current = lastPage;
+        cache.clear();
         setPage(lastPage, { replace: true });
         return [];
       }
       recoveryPage.current = null;
 
-      let items = draftItems;
-      let total = draftsResult.total;
-      if (completedResult?.items?.length > 0) {
-        const completedItems = completedResult.items.map((item) => normalizeCompletedItem(item, user?.id));
-        const seenIds = new Set(draftItems.map((item) => item.id));
-        const uniqueCompleted = completedItems.filter((item) => !seenIds.has(item.id));
-        items = [...draftItems, ...uniqueCompleted].sort((a, b) => {
-          const tb = updatedTimestamp(b.updated_at);
-          const ta = updatedTimestamp(a.updated_at);
-          if (tb === ta) return 0;
-          return tb > ta ? 1 : -1;
-        });
-        total = draftsResult.total + (Number.isInteger(completedResult.total) ? completedResult.total : completedItems.length);
+      const blockStartGlobal = primaryBlock.page === 1
+        ? 0
+        : (primaryBlock.page - 1) * primaryBlock.pageSize + knownCompletedOffset;
+      const localStart = Math.max(0, startIndex - blockStartGlobal);
+      let pagedItems = primaryBlock.items.slice(localStart, localStart + displayPageSize);
+
+      if (
+        pagedItems.length < displayPageSize
+        && primaryBlock.page * primaryBlock.pageSize < primaryBlock.draftsTotal
+      ) {
+        const nextBlock = await readDraftsBlock(primaryBlock.page + 1);
+        pagedItems = pagedItems.concat(nextBlock.items.slice(0, displayPageSize - pagedItems.length));
       }
 
       setPageInfo({
         query,
         status,
-        total,
-        page: draftsResult.page,
-        pageSize: draftsResult.page_size,
+        total: primaryBlock.total,
+        page,
+        pageSize: displayPageSize,
       });
 
-      return items;
+      return pagedItems;
     } catch (cause) {
       if (signal?.aborted) throw cause;
 
@@ -244,7 +382,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
         { cause },
       );
     }
-  }, [page, bankEnabled, query, status, renameStore, setPage, user?.id]);
+  }, [page, bankEnabled, query, status, displayPageSize, renameStore, setPage, user?.id]);
 
   function handleCloneSuccess(newSession) {
     if (!isCurrent()) return;
@@ -300,10 +438,28 @@ function DashboardContent({ accountKey, bankEnabled }) {
     });
   }
 
-  function handleCancelOpen() {
+  const handleCancelOpen = useCallback(() => {
     opener.cancel();
     entryRef.current?.cancelSourceWarmup?.();
-  }
+  }, [opener]);
+
+  const goToPage = useCallback((targetPage) => {
+    const safePage = Math.max(1, targetPage);
+    handleCancelOpen();
+    scrollTargetPageRef.current = safePage;
+    setPage(safePage);
+  }, [handleCancelOpen, setPage]);
+
+  const handleResultsReady = useCallback(() => {
+    if (scrollTargetPageRef.current == null || scrollTargetPageRef.current !== page) return;
+    scrollTargetPageRef.current = null;
+    const reduced = typeof window !== 'undefined'
+      && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    listRef.current?.scrollIntoView?.({
+      behavior: reduced ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  }, [page]);
 
   function handleSelectDelete(selected) {
     if (isSignOutPending() || signingOutRef.current || isSigningOut || !isPageReady || deletion || deleteRequest.current || cloningSession?.id === selected.id ||
@@ -396,19 +552,54 @@ function DashboardContent({ accountKey, bankEnabled }) {
     }
   }
 
+  const paginationTokens = buildPaginationTokens(page, totalPages);
   const pagination = isPageReady && totalPages > 1 ? <nav aria-label="Phân trang phiên đề" className="library-pagination">
-    <button type="button" disabled={page <= 1} onClick={() => { handleCancelOpen(); setPage((value) => value - 1); }}>
+    <button
+      type="button"
+      className="library-pagination-nav"
+      disabled={page <= 1}
+      onClick={() => goToPage(page - 1)}
+    >
       <ChevronLeft size={16} aria-hidden="true" /><span>Trước</span>
     </button>
-    <p role="status">{`Trang ${page} / ${totalPages}`}<span>{`Tổng ${pageInfo.total} phiên`}</span></p>
-    <button type="button" disabled={page >= totalPages} onClick={() => { handleCancelOpen(); setPage((value) => value + 1); }}>
+    <div className="library-pagination-pages" role="group" aria-label="Chọn trang">
+      {paginationTokens.map((token) => (
+        token.type === 'ellipsis' ? (
+          <span key={token.key} aria-hidden="true" className="library-pagination-ellipsis">…</span>
+        ) : (
+          <button
+            key={token.page}
+            type="button"
+            aria-label={`Trang ${token.page}`}
+            aria-current={token.page === page ? 'page' : undefined}
+            className={`library-pagination-page${token.page === page ? ' is-active' : ''}`}
+            onClick={() => {
+              if (token.page !== page) goToPage(token.page);
+            }}
+          >
+            {token.page}
+          </button>
+        )
+      ))}
+    </div>
+    <button
+      type="button"
+      className="library-pagination-nav"
+      disabled={page >= totalPages}
+      onClick={() => goToPage(page + 1)}
+    >
       <span>Sau</span><ChevronRight size={16} aria-hidden="true" />
     </button>
+    <p role="status" className="library-pagination-status">
+      {`Trang ${page} / ${totalPages}`}
+      <span>{`Tổng ${pageInfo.total} phiên`}</span>
+    </p>
   </nav> : null;
 
   return <div className="library-route paper-ui">
     <DashboardPage key={`page-${refreshKey}`} loadSessions={loadSessions}
       allowRename={bankEnabled} query={query} statusFilter={status} renameStore={renameStore}
+      listRef={listRef} pageTransitionKey={page} onResultsReady={handleResultsReady}
       onStatusChange={(value) => {
         handleCancelOpen();
         setParams((previous) => {

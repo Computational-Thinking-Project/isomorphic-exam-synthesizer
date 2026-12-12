@@ -36,7 +36,8 @@ const STAGE_FILTER_OPTIONS = [
 
 export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, openingSessionId = null,
   isCreating = false, total = null, pagination, children, arrival,
-  allowRename = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore }) {
+  allowRename = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore,
+  listRef = null, pageTransitionKey = 1, onResultsReady = null }) {
   const location = useLocation();
   const [requestKey, setRequestKey] = useState(0);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -95,6 +96,12 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
     return () => { active = false; controller.abort(); };
   }, [loadSessions, requestKey]);
 
+  useEffect(() => {
+    if (status === 'success') {
+      onResultsReady?.();
+    }
+  }, [status, pageTransitionKey, items, onResultsReady]);
+
   const search = query.trim();
   const emptyTitle = search || statusFilter ? 'Không có kết quả phù hợp' : 'Chưa có bộ đề nào';
 
@@ -110,7 +117,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
           </div>
           <div className="library-paper-anchor" aria-hidden="true" />
         </div>
-        <div className="library-list" data-library-list>
+        <div ref={listRef} className="library-list" data-library-list>
           <h2 className="library-section-title">Danh sách bộ đề</h2>
           <div className="library-toolbar">
             <label className="library-search">
@@ -176,7 +183,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
               <FolderOpen size={32} aria-hidden="true" /><h2>{emptyTitle}</h2>
               {search && <button type="button" className="library-secondary" onClick={() => onQueryChange?.('')}>Xóa tìm kiếm</button>}
             </div>}
-            {status === 'success' && items.length > 0 && <ul className="library-folios" aria-label="Danh sách bộ đề"
+            {status === 'success' && items.length > 0 && <ul key={pageTransitionKey} className="library-folios" aria-label="Danh sách bộ đề" data-page-key={pageTransitionKey}
               style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>
               {items.map((session) => <li key={session.id}><DashboardSessionCard session={session}
                 onOpen={onOpen ? (selected, event) => {

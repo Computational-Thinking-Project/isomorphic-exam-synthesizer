@@ -145,3 +145,26 @@
     display: none;
   }
 }
+
+.exam-flow-step-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.exam-flow-step-button:hover span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.exam-flow-step-button:focus-visible {
+  outline: 2px solid #9a5b13;
+  outline-offset: 3px;
+}

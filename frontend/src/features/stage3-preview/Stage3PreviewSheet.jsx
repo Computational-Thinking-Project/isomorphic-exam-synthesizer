@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { Check, Eye, FileText, Grid } from 'lucide-react';
+import { Check, FileText, Grid } from 'lucide-react';
 import MathRenderer from '../../components/MathRenderer.jsx';
 
 export default function Stage3PreviewSheet({
@@ -8,7 +8,6 @@ export default function Stage3PreviewSheet({
   onSelectTab,
   onTabKeyDown,
   isTeacherMode,
-  onToggleViewMode,
   currentVersion,
   activeQuestionNo = null,
 }) {
@@ -122,22 +121,6 @@ export default function Stage3PreviewSheet({
             </button>
           )}
         </nav>
-
-        <button
-          type="button"
-          data-testid="btn-toggle-view-mode"
-          aria-pressed={isTeacherMode}
-          onClick={onToggleViewMode}
-          className="s07-mode-switch"
-        >
-          <span className="s07-mode-segment" data-active={!isTeacherMode ? 'true' : 'false'}>
-            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Đề học sinh</span>
-          </span>
-          <span className="s07-mode-segment" data-active={isTeacherMode ? 'true' : 'false'}>
-            <span>Bản giáo viên</span>
-          </span>
-        </button>
       </div>
 
       {selectedTab !== 'matrix' && currentVersion && (

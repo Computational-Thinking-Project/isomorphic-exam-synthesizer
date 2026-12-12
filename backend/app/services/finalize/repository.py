@@ -228,6 +228,54 @@ class FinalizeRepository:
             "questions": questions,
         }
 
+    async def reopen_review_rpc(self, session_id: str, actor_id: str) -> Dict[str, Any]:
+        return await run_in_threadpool(self._reopen_review_rpc, session_id, actor_id)
+
+    def _reopen_review_rpc(self, session_id: str, actor_id: str) -> Dict[str, Any]:
+        """Undo a pre-approval shuffle so step 3 review is open again (migration 041)."""
+        try:
+            response = self.db.rpc(
+                "finalize_reopen_review",
+                {"p_session_id": session_id, "p_actor_id": actor_id},
+            ).execute()
+        except Exception as exc:
+            message = str(exc)
+            if "ERR_SESSION_LOCKED" in message:
+                raise ReviewDomainException(
+                    423, "ERR_SESSION_LOCKED", "Phiên đề đã được phê duyệt và khóa"
+                ) from exc
+            if "ERR_REOPEN_NOT_READY" in message:
+                raise ReviewDomainException(
+                    409, "ERR_INVALID_SESSION_STATE", "Phiên đề chưa ở bước rà soát"
+                ) from exc
+            if "ERR_UNAUTHORIZED" in message or "42501" in message:
+                raise ReviewDomainException(
+                    403, "ERR_UNAUTHORIZED", "Không có quyền mở lại kiểm duyệt"
+                ) from exc
+            if "PGRST202" in message or "Could not find the function" in message:
+                raise ReviewDomainException(
+                    503, "ERR_REOPEN_UNAVAILABLE", "Chức năng mở lại kiểm duyệt chưa sẵn sàng"
+                ) from exc
+            if isinstance(exc, (TimeoutError, ConnectionError, OSError)):
+                raise ReviewDomainException(
+                    504, "ERR_UPSTREAM_TIMEOUT", "Mất kết nối khi mở lại kiểm duyệt"
+                ) from exc
+            raise ReviewDomainException(
+                500, "ERR_REOPEN_FAILED", "Không mở lại được kiểm duyệt"
+            ) from exc
+        receipt = getattr(response, "data", None)
+        if isinstance(receipt, list) and len(receipt) == 1:
+            receipt = receipt[0]
+        if (
+            not isinstance(receipt, dict)
+            or receipt.get("session_id") != session_id
+            or not isinstance(receipt.get("reopened"), bool)
+        ):
+            raise ReviewDomainException(
+                502, "ERR_INVALID_REOPEN_RECEIPT", "Phản hồi mở lại kiểm duyệt không hợp lệ"
+            )
+        return receipt
+
     async def persist_shuffle_rpc(
         self,
         session_id: str,

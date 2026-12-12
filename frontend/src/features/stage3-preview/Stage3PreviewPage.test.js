@@ -309,9 +309,6 @@ test('Stage3PreviewPage: Hiển thị đầy đủ danh sách mã đề, câu h�
     await harness.render();
 
     // Chuyển sang Teacher Mode để xem đáp án đúng, lời giải và bảng đáp án
-    await act(async () => {
-      harness.container.querySelector('[data-testid="btn-toggle-view-mode"]').click();
-    });
 
     // Tabs mã đề
     const tab101 = harness.container.querySelector('[data-testid="tab-version-101"]');
@@ -373,9 +370,6 @@ test('Stage3PreviewPage: Bấm Tab "Ma trận đáp án đối soát" hiển th�
     await harness.render();
 
     // Chuyển sang Teacher Mode để hiển thị tab ma trận
-    await act(async () => {
-      harness.container.querySelector('[data-testid="btn-toggle-view-mode"]').click();
-    });
 
     const tabMatrix = harness.container.querySelector('[data-testid="tab-matrix"]');
     assert.ok(tabMatrix);
@@ -693,9 +687,6 @@ test('F04: Chuyển đổi giữa các tab không gọi lại API GET preview', 
     assert.equal(getCallCount, 1, 'Lần đầu tải trang chỉ gọi GET đúng 1 lần');
 
     // Chuyển sang Teacher Mode để hiển thị tab ma trận
-    await act(async () => {
-      harness.container.querySelector('[data-testid="btn-toggle-view-mode"]').click();
-    });
 
     // Chuyển sang tab 102
     const tab102Btn = harness.container.querySelector('[data-testid="tab-version-102"]');
@@ -1250,83 +1241,25 @@ test('F84-04-D: Session switching bỏ qua response cũ khi đối soát', async
   }
 });
 
-test('F84-05: Student Mode DOM isolation — không có badge-correct, lời giải hoặc bảng đáp án trong DOM', async () => {
+test('Preview luôn hiện bản giáo viên: không có nút đổi chế độ, có đáp án, lời giải và bảng đáp án', async () => {
   const originalGet = api.get;
   api.get = async () => ({
-    data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'sess-student-mode', is_finalized: true, status: 'reviewed' },
+    data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'sess-teacher-view', is_finalized: true, status: 'reviewed' },
   });
 
-  const harness = renderPreviewPage('sess-student-mode');
+  const harness = renderPreviewPage('sess-teacher-view');
   try {
     await harness.render();
 
-    // Mặc định là Student Mode (isTeacherMode = false)
-    // 1. [data-testid="badge-correct"] không tồn tại trong DOM
-    assert.equal(
-      harness.container.querySelector('[data-testid="badge-correct"]'),
-      null,
-      'Student mode: [data-testid="badge-correct"] không được tồn tại trong DOM',
-    );
+    assert.equal(harness.container.querySelector('[data-testid="btn-toggle-view-mode"]'), null);
+    assert.ok(harness.container.querySelector('[data-testid="badge-correct"]'));
+    assert.ok(harness.container.textContent.includes('Lời giải chi tiết'));
+    assert.ok(harness.container.querySelector('[data-testid="tab-matrix"]'));
 
-    // 2. Không có lời giải chi tiết trong DOM
-    assert.equal(
-      harness.container.textContent.includes('Lời giải chi tiết'),
-      false,
-      'Student mode: lời giải không được xuất hiện trong DOM',
-    );
-
-    // 3. Tab bảng đáp án không tồn tại trong DOM
-    assert.equal(
-      harness.container.querySelector('[data-testid="tab-matrix"]'),
-      null,
-      'Student mode: tab bảng đáp án không được hiển thị',
-    );
-    assert.equal(
-      harness.container.querySelector('[data-testid="matrix-table"]'),
-      null,
-      'Student mode: bảng đáp án matrix-table không được xuất hiện',
-    );
-
-    // Chuyển sang Teacher Mode
-    const toggleBtn = harness.container.querySelector('[data-testid="btn-toggle-view-mode"]');
-    assert.ok(toggleBtn);
-    await act(async () => {
-      toggleBtn.click();
-    });
-
-    // 4. Trong Teacher Mode: badge-correct, lời giải và tab bảng đáp án xuất hiện
-    assert.ok(
-      harness.container.querySelector('[data-testid="badge-correct"]'),
-      'Teacher mode: badge-correct phải xuất hiện',
-    );
-    assert.ok(
-      harness.container.textContent.includes('Lời giải chi tiết'),
-      'Teacher mode: lời giải phải xuất hiện',
-    );
-    assert.ok(
-      harness.container.querySelector('[data-testid="tab-matrix"]'),
-      'Teacher mode: tab bảng đáp án phải xuất hiện',
-    );
-
-    // Mở tab matrix trong Teacher mode
     await act(async () => {
       harness.container.querySelector('[data-testid="tab-matrix"]').click();
     });
-    assert.ok(
-      harness.container.querySelector('[data-testid="matrix-table"]'),
-      'Teacher mode: bảng ma trận đáp án phải hiển thị khi chọn tab',
-    );
-
-    // Chuyển lại về Student Mode
-    await act(async () => {
-      toggleBtn.click();
-    });
-
-    // Tự động trở về tab version và cách ly DOM
-    assert.equal(harness.container.querySelector('[data-testid="badge-correct"]'), null);
-    assert.equal(harness.container.querySelector('[data-testid="tab-matrix"]'), null);
-    assert.equal(harness.container.querySelector('[data-testid="matrix-table"]'), null);
-    assert.equal(harness.container.textContent.includes('Lời giải chi tiết'), false);
+    assert.ok(harness.container.querySelector('[data-testid="matrix-table"]'));
   } finally {
     api.get = originalGet;
     await harness.unmount();
@@ -2225,9 +2158,6 @@ test('S07 Answer Ledger Matrix: bảng đáp án căn phải số câu và hỗ 
   try {
     await harness.render();
     await act(async () => {
-      harness.container.querySelector('[data-testid="btn-toggle-view-mode"]').click();
-    });
-    await act(async () => {
       harness.container.querySelector('[data-testid="tab-matrix"]').click();
     });
 
@@ -2318,6 +2248,116 @@ test('UI-04..UI-07: preview removes redundant mode descriptions, provisional not
     assert.equal(harness.container.textContent.includes('Chế độ học sinh:'), false);
     assert.match(harness.container.querySelector('.s07-sheet-title-row').querySelector('h2').textContent, /Bản xem trước — Mã đề 101/);
   } finally {
+    await harness.unmount();
+  }
+});
+
+test('Bấm bước Kiểm duyệt: xác nhận thì gọi reopen-review rồi chuyển về trang kiểm duyệt', async () => {
+  const originalGet = api.get;
+  const originalPost = api.post;
+  const posts = [];
+  api.get = async () => ({
+    data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'sess-reopen', is_finalized: true, status: 'reviewed' },
+  });
+  api.post = async (url) => {
+    posts.push(url);
+    return { data: { session_id: 'sess-reopen', reopened: true } };
+  };
+
+  const harness = renderPreviewPage('sess-reopen');
+  try {
+    await harness.render();
+    const step = harness.container.querySelector('[data-testid="exam-flow-step-3"]');
+    assert.ok(step, 'Bước Kiểm duyệt phải bấm được khi đề chưa phê duyệt');
+
+    await act(async () => { step.click(); });
+    assert.ok(harness.container.querySelector('[data-testid="reopen-review-dialog"]'));
+
+    await act(async () => {
+      harness.container.querySelector('[data-testid="btn-cancel-reopen"]').click();
+    });
+    assert.equal(harness.container.querySelector('[data-testid="reopen-review-dialog"]'), null);
+    assert.equal(posts.length, 0);
+
+    await act(async () => { step.click(); });
+    await act(async () => {
+      harness.container.querySelector('[data-testid="btn-confirm-reopen"]').click();
+    });
+    assert.deepEqual(posts, ['/sessions/sess-reopen/finalize/reopen-review']);
+    assert.equal(harness.getLocation(), '/session/sess-reopen/stage3');
+  } finally {
+    api.get = originalGet;
+    api.post = originalPost;
+    await harness.unmount();
+  }
+});
+
+test('Đề đã phê duyệt: bước Kiểm duyệt không bấm được', async () => {
+  const originalGet = api.get;
+  api.get = async () => ({
+    data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'sess-locked', is_finalized: true, status: 'approved' },
+  });
+  const harness = renderPreviewPage('sess-locked');
+  try {
+    await harness.render();
+    assert.equal(harness.container.querySelector('[data-testid="exam-flow-step-3"]'), null);
+  } finally {
+    api.get = originalGet;
+    await harness.unmount();
+  }
+});
+
+test('Bước Kiểm duyệt chỉ bấm được sau khi trang tự trộn đề xong', async () => {
+  const originalGet = api.get;
+  const originalPost = api.post;
+  let previewGetCalls = 0;
+  let releaseShuffle;
+  const shuffleDone = new Promise((resolve) => { releaseShuffle = resolve; });
+
+  api.get = async (url) => {
+    if (url.includes('/finalize/preview')) {
+      previewGetCalls += 1;
+      if (previewGetCalls === 1) {
+        const error = new Error('Cần thực hiện xáo trộn đề trước khi xem bản chiếu');
+        error.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
+        throw error;
+      }
+      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'sess-race', is_finalized: true, status: 'reviewed' } };
+    }
+    return {
+      data: {
+        id: 'sess-race',
+        status: 'reviewed',
+        generation_config: { ordering_preferences: { shuffle_questions: true, shuffle_options: false } },
+      },
+    };
+  };
+  api.post = async (url) => {
+    if (url.endsWith('/finalize/shuffle')) {
+      await shuffleDone;
+      return { data: { session_id: 'sess-race', is_finalized: true } };
+    }
+    throw new Error(`unexpected POST ${url}`);
+  };
+
+  const harness = renderPreviewPage('sess-race');
+  try {
+    await harness.render();
+    assert.equal(
+      harness.container.querySelector('[data-testid="exam-flow-step-3"]'),
+      null,
+      'Đang trộn đề thì chưa cho quay lại kiểm duyệt',
+    );
+
+    await act(async () => {
+      releaseShuffle();
+      await shuffleDone;
+    });
+    await act(async () => {});
+    assert.ok(harness.container.querySelector('[data-testid="exam-flow-step-3"]'));
+  } finally {
+    api.get = originalGet;
+    api.post = originalPost;
     await harness.unmount();
   }
 });

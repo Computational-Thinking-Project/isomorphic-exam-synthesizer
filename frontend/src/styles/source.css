@@ -76,8 +76,9 @@
 }
 
 .entry-mode-source .application-shell > header {
-  position: relative;
-  z-index: 20;
+  position: sticky;
+  top: 0;
+  z-index: 40;
   pointer-events: auto;
 }
 
@@ -589,5 +590,14 @@
   .source-route .source-cta-cobalt,
   .source-route .source-cta-cobalt .source-cta-arrow {
     transition: none;
+  }
+}
+
+/* Stacked (single-column) Stage 1: the intake tray is pinned to the viewport bottom by
+   JS geometry, outside the layout flow, so it would cover the submit row. It is
+   decorative only; hide it until the two-column layout leaves room for it. */
+@media (max-width: 767px) {
+  .entry-mode-source .source-paper-layer {
+    display: none;
   }
 }

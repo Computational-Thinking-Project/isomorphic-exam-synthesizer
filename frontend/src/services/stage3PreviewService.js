@@ -382,6 +382,22 @@ export async function triggerFinalizeShuffle(sessionId, config = {}) {
 }
 
 /**
+ * Quay lại bước Kiểm duyệt trước khi phê duyệt: huỷ kết quả trộn đề đã chốt.
+ * POST /api/sessions/{session_id}/finalize/reopen-review
+ *
+ * @param {string} sessionId
+ * @returns {Promise<{session_id: string, reopened: boolean}>}
+ */
+export async function reopenReview(sessionId) {
+  if (!sessionId) {
+    throw new Error('Cần cung cấp sessionId hợp lệ.');
+  }
+  const encodedId = encodeURIComponent(sessionId);
+  const response = await api.post(`/sessions/${encodedId}/finalize/reopen-review`, null);
+  return response.data;
+}
+
+/**
  * Thực hiện chuỗi xáo trộn / chốt thứ tự hoàn chỉnh: Lưu preferences và kích hoạt Shuffle RPC
  * @param {string} sessionId
  * @param {object} preferences - { shuffle_questions: boolean, shuffle_options: boolean }

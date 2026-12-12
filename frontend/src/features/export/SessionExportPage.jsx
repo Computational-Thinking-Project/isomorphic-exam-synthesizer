@@ -419,7 +419,7 @@ function SessionExportView({
           <div className="space-y-1.5 pt-1">
             <span className="ws-eyebrow">Xuất bản &amp; in ấn</span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1d1813]">
-              Xuất <span className="ws-serif-italic font-normal text-[#3d291a]">tài liệu</span>
+              Xuất tài liệu
             </h1>
             <p className="mt-1 text-sm text-[#5b5145] leading-relaxed">
               Chọn mục đích in, xem trước bản PDF đại diện và tải trọn bộ đề thi đã phê duyệt.
@@ -494,8 +494,8 @@ function SessionExportView({
                       !omrExportEnabled || isBusy
                         ? 'border-[rgba(140,88,40,0.18)] bg-[#f7f3e8]/50 text-[#5b5145] opacity-65 cursor-not-allowed'
                         : isOmrMode
-                          ? 'border-[#304c9d] bg-[#304c9d]/[0.06] ring-1 ring-[#304c9d] text-[#1d1813] cursor-default'
-                          : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]/80 cursor-default'
+                          ? 'border-[#304c9d] bg-[#304c9d]/[0.06] ring-1 ring-[#304c9d] text-[#1d1813]'
+                          : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]/80'
                     }`}
                   >
                     <input
@@ -606,8 +606,8 @@ function SessionExportView({
                                 className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${!configuredExportEnabled
                                     ? 'border-[rgba(140,88,40,0.16)] bg-[#f7f3e8]/45 text-[#5b5145] opacity-65 cursor-not-allowed'
                                     : isChecked
-                                      ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813] cursor-default'
-                                      : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9] cursor-default'
+                                      ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813]'
+                                      : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]'
                                   }`}
                               >
                                 <input
@@ -645,8 +645,8 @@ function SessionExportView({
                                 className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${fieldDisabled
                                     ? 'border-[rgba(140,88,40,0.16)] bg-[#f7f3e8]/45 text-[#5b5145] opacity-60 cursor-not-allowed'
                                     : isChecked
-                                      ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813] cursor-default'
-                                      : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9] cursor-default'
+                                      ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813]'
+                                      : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]'
                                   }`}
                               >
                                 <input
@@ -678,8 +678,8 @@ function SessionExportView({
                           className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${!configuredExportEnabled || isOmrMode
                               ? 'border-[rgba(140,88,40,0.16)] bg-[#f7f3e8]/45 text-[#5b5145] opacity-60 cursor-not-allowed'
                               : selectedConfig.answer_sheet === 'written_boxes'
-                                ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813] cursor-default'
-                                : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9] cursor-default'
+                                ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813]'
+                                : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]'
                             }`}
                         >
                           <input
@@ -709,7 +709,7 @@ function SessionExportView({
                           Chọn các tài liệu giáo viên đi kèm trong gói tải về (tách riêng <code>answer_key.pdf</code> và <code>solutions.pdf</code> khỏi đề thi <code>exam_&lt;mã&gt;.pdf</code>).
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                          <label className="flex items-center gap-2 rounded-lg border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/75 px-3 py-2 text-[#1d1813] cursor-default">
+                          <label className="flex items-center gap-2 rounded-lg border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/75 px-3 py-2 text-[#1d1813]">
                             <input
                               type="checkbox"
                               data-testid="toggle-doc-answer-key"
@@ -726,7 +726,7 @@ function SessionExportView({
                             />
                             <span className="font-medium">Kèm bảng đáp án (answer_key.pdf)</span>
                           </label>
-                          <label className="flex items-center gap-2 rounded-lg border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/75 px-3 py-2 text-[#1d1813] cursor-default">
+                          <label className="flex items-center gap-2 rounded-lg border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/75 px-3 py-2 text-[#1d1813]">
                             <input
                               type="checkbox"
                               data-testid="toggle-doc-solutions"
@@ -877,8 +877,8 @@ function SessionExportView({
                               className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${!configuredExportEnabled
                                   ? 'border-[rgba(140,88,40,0.16)] bg-[#f7f3e8]/45 text-[#5b5145] opacity-60 cursor-not-allowed'
                                   : checked
-                                    ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813] cursor-default'
-                                    : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9] cursor-default'
+                                    ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813]'
+                                    : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]'
                                 }`}
                             >
                               <input

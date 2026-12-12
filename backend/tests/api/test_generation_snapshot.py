@@ -15,13 +15,14 @@ from app.services.generation.events import GenerationEventBroker
 
 
 class SnapshotDB:
-    def __init__(self, session_id, snapshot_id, next_status):
+    def __init__(self, session_id, snapshot_id, next_status, unstable_reads=3):
         self.session_id = session_id
         self.snapshot_id = snapshot_id
         self.calls = []
         self.status = "generating" if next_status == "generated" else "partial_generated"
         self.updated_at = "2026-11-10T09:00:00+00:00"
         self.next_status = next_status
+        self.unstable_reads = unstable_reads
 
     def rpc(self, name, params):
         self.calls.append((name, params))
@@ -40,9 +41,9 @@ class SnapshotDB:
         }
 
         def execute():
-            if self.next_status is not None:
+            if self.next_status is not None and len(self.calls) <= self.unstable_reads:
                 self.status = self.next_status
-                self.updated_at = "2026-11-10T09:00:01+00:00"
+                self.updated_at = f"2026-11-10T09:00:0{len(self.calls)}+00:00"
             return SimpleNamespace(data=result)
 
         return SimpleNamespace(execute=execute)
@@ -73,13 +74,27 @@ class SnapshotDB:
 
 
 @pytest.mark.parametrize(
-    "next_status",
-    [None, "generated", "partial_generated"],
-    ids=["stable", "finish-during-read", "same-status-new-revision"],
+    ("next_status", "unstable_reads", "expect_status"),
+    [
+        (None, 0, 200),
+        ("generated", 1, 200),
+        ("partial_generated", 1, 200),
+        ("generated", 3, 409),
+        ("partial_generated", 3, 409),
+    ],
+    ids=[
+        "stable",
+        "transient-finish-during-read-recovers",
+        "transient-same-status-new-revision-recovers",
+        "persistent-finish-during-read-409",
+        "persistent-same-status-new-revision-409",
+    ],
 )
-def test_snapshot_projects_progress_only_for_a_stable_session_revision(monkeypatch, next_status):
+def test_snapshot_retries_transient_revision_drift_and_rejects_persistent_conflict(
+    monkeypatch, next_status, unstable_reads, expect_status
+):
     session_id, user_id, snapshot_id = uuid4(), uuid4(), uuid4()
-    db = SnapshotDB(session_id, snapshot_id, next_status)
+    db = SnapshotDB(session_id, snapshot_id, next_status, unstable_reads=unstable_reads)
     broker = GenerationEventBroker()
     asyncio.run(
         broker.publish(
@@ -101,14 +116,15 @@ def test_snapshot_projects_progress_only_for_a_stable_session_revision(monkeypat
     monkeypatch.setattr("app.api.routes.generation_snapshot.assert_ownership", lambda *a, **k: None)
     with TestClient(app) as client:
         response = client.get(f"/api/sessions/{session_id}/generation-snapshot")
-    assert db.calls == [("load_generation_completed_results", {"p_session_id": str(session_id)})]
-    if next_status is not None:
+    expected_calls = 1 if next_status is None else (2 if unstable_reads == 1 else 3)
+    assert len(db.calls) == expected_calls
+    if expect_status == 409:
         assert response.status_code == 409
         assert response.json()["detail"]["code"] == "ERR_CONFIG_CONFLICT"
         return
     assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
     data = response.json()
-    assert data["session_status"] == "partial_generated"
+    assert data["session_status"] == ("generated" if next_status == "generated" else "partial_generated")
     assert data["generation_error_code"] == "ERR_GENERATION_INCOMPLETE"
     assert data["progress"]["completed_count"] == 1
     assert data["progress"]["total_count"] == 2

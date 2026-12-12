@@ -120,7 +120,7 @@ function ConcentricOverviewVisual({
               <g
                 key={spec.key}
                 transform="rotate(-90 110 110)"
-                className={total > 0 ? 'cursor-default outline-none' : 'outline-none'}
+                className={total > 0 ? 'cursor-pointer outline-none' : 'outline-none'}
                 tabIndex={total > 0 ? 0 : -1}
                 onMouseEnter={total > 0 ? () => onHoverRing(spec.key) : undefined}
                 onMouseLeave={total > 0 ? () => onHoverRing(null) : undefined}
@@ -179,13 +179,8 @@ function ConcentricOverviewVisual({
 
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="font-mono text-xl font-extrabold leading-none tabular-nums text-[#fbf7ee]">
+            <span className="sr-only">{centerSpec.shortLabel}: </span>
             {centerPct}%
-          </span>
-          <span
-            className="mt-1 max-w-[74px] text-[10px] font-bold uppercase tracking-wider leading-tight"
-            style={{ color: total > 0 ? centerSpec.textAccent : 'rgba(251, 247, 238, 0.55)' }}
-          >
-            {centerSpec.shortLabel}
           </span>
         </div>
       </div>
@@ -306,7 +301,7 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
                     : undefined
                 }
                 className={`rounded-xl px-3 py-3 transition-colors duration-100 ${
-                  total > 0 ? 'cursor-default' : 'cursor-default'
+                  total > 0 ? 'cursor-pointer' : 'cursor-default'
                 } ${
                   isSelected
                     ? 'bg-[#fbf7ee]/15 ring-1 ring-[#e6ad5c]/45'
@@ -353,6 +348,11 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
     </dl>
   );
 });
+
+// The amber gauge color is too light for small text or a light label on a solid bar.
+function phaseContrastColor(phase) {
+  return phase.id === 'production' ? '#885015' : phase.accent;
+}
 
 /**
  * Section 2: Geometric Phase Architecture (Cream band) — proportional phase bar + cylindrical gauges.
@@ -435,10 +435,10 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                   aria-pressed={isSelected}
                   aria-label={`${phase.label}: ${number.format(phase.count)} lượt (${phase.pct}%)`}
                   title={`${phase.label}: ${number.format(phase.count)} lượt (${phase.pct}%)`}
-                  className={`flex h-full !min-h-0 min-w-[2.75rem] items-center justify-center rounded-xl px-2 font-mono text-xs font-bold leading-none text-[#fbf7ee] transition-opacity duration-100 ${
-                    selectedPhase !== 'all' && !isSelected ? 'opacity-45' : 'opacity-100 hover:opacity-90'
+                  className={`flex h-full !min-h-0 min-w-[2.75rem] items-center justify-center rounded-xl px-2 font-mono text-xs font-bold leading-none text-[#fbf7ee] hover:underline underline-offset-2 ${
+                    selectedPhase !== 'all' && !isSelected ? 'saturate-50' : ''
                   }`}
-                  style={{ width: `${widthPct}%`, backgroundColor: phase.accent }}
+                  style={{ width: `${widthPct}%`, backgroundColor: phaseContrastColor(phase) }}
                 >
                   <span className="truncate">
                     {phase.pct >= 12 ? `${phase.shortLabel} · ${phase.pct}%` : `${phase.pct}%`}
@@ -495,7 +495,7 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                 <div className="min-w-0 flex-1">
                   <span
                     className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-                    style={{ backgroundColor: phase.softBg, color: phase.accent }}
+                    style={{ backgroundColor: phase.softBg, color: phaseContrastColor(phase) }}
                   >
                     {phase.shortLabel}
                   </span>
@@ -506,7 +506,7 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                     <span className="font-mono text-3xl font-extrabold tracking-tight tabular-nums text-[#1d1813]">
                       {number.format(phase.count)}
                     </span>
-                    <span className="font-mono text-xs font-bold tabular-nums" style={{ color: phase.accent }}>
+                    <span className="font-mono text-xs font-bold tabular-nums" style={{ color: phaseContrastColor(phase) }}>
                       {phase.pct}%
                     </span>
                   </div>
@@ -616,6 +616,9 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
     null,
   );
   const centerSlice = activeSlice ?? topSlice;
+  const centerRatio = centerSlice
+    ? `${number.format(centerSlice.count)} / ${number.format(visibleTotal)}`
+    : '';
 
   function toggleStatusVisibility(key) {
     setHoveredKey((prev) => (prev === key ? null : prev));
@@ -737,7 +740,7 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
                         fill="none"
                         stroke={slice.meta.hex}
                         strokeWidth={42}
-                        className="ws-donut-slice cursor-default outline-none"
+                        className="ws-donut-slice cursor-pointer outline-none"
                         style={{ opacity: isDimmed ? 0.34 : 1 }}
                         tabIndex={0}
                         onMouseEnter={() => setHoveredKey(slice.key)}
@@ -758,7 +761,7 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
                       fill={slice.meta.hex}
                       stroke="#fbf7ee"
                       strokeWidth={isActive ? 2.5 : 0}
-                      className="ws-donut-slice cursor-default outline-none"
+                      className="ws-donut-slice cursor-pointer outline-none"
                       style={{ opacity: isDimmed ? 0.34 : 1 }}
                       tabIndex={0}
                       onMouseEnter={() => setHoveredKey(slice.key)}
@@ -775,17 +778,14 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
               {centerSlice ? (
                 <>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#5b5145]">
-                    {activeSlice ? 'Đang chọn' : 'Chiếm nhiều nhất'}
-                  </span>
-                  <span className="mt-1 font-mono text-3xl font-extrabold leading-none tabular-nums text-[#1d1813]">
+                  <span className="font-mono text-3xl font-extrabold leading-none tabular-nums text-[#1d1813]">
                     {centerSlice.pct}%
                   </span>
                   <span className="mt-1 line-clamp-2 max-w-[106px] text-xs font-bold leading-snug text-[#3d291a]">
                     {centerSlice.meta.shortLabel}
                   </span>
-                  <span className="mt-0.5 font-mono text-[11px] font-semibold text-[#5b5145]">
-                    {number.format(centerSlice.count)} / {number.format(visibleTotal)}
+                  <span className={centerRatio.length > 14 ? 'sr-only' : 'mt-0.5 font-mono text-[11px] font-semibold text-[#5b5145]'}>
+                    {centerRatio}
                   </span>
                 </>
               ) : (
@@ -831,7 +831,7 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
                   onMouseLeave={() => setHoveredKey(null)}
                   className={`flex min-h-[44px] items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-100 ${
                     isHidden
-                      ? 'border-[#8c5828]/15 bg-[#f7f3e8]/65 opacity-55 hover:opacity-85'
+                      ? 'border-[#8c5828]/15 bg-[#f7f3e8]/65 hover:bg-[#efe8d9]'
                       : isHighlighted
                         ? 'border-[#3d291a]/45 bg-[#efe8d9]/80'
                         : 'border-[#8c5828]/20 bg-[#fbf7ee] hover:bg-[#efe8d9]/50'

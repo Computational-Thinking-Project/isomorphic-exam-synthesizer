@@ -311,9 +311,9 @@ export function OmrSheetPreview({ detail }) {
     >
       <div className="flex items-start justify-between gap-2">
         <div className="w-4 h-4 bg-[#111827] shrink-0" title="Mốc định vị góc trên trái" />
-        <div className="text-center space-y-0.5">
+        <div className="min-w-0 flex-1 text-center space-y-0.5">
           <div className="text-sm font-bold tracking-wide">PHIẾU TRẢ LỜI TRẮC NGHIỆM</div>
-          <div className="text-[11px] text-[#4b5563]">
+          <div className="text-[11px] text-[#4b5563] break-words [overflow-wrap:anywhere]">
             {title} · Số câu: {questionCount}
           </div>
         </div>
@@ -399,14 +399,14 @@ export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
           className="grid gap-3 items-center text-center leading-snug"
           style={{ gridTemplateColumns: '1.2fr 1fr' }}
         >
-          <div className="space-y-0.5">
+          <div className="min-w-0 space-y-0.5 break-words [overflow-wrap:anywhere]">
             {left.map((item, idx) => (
               <div key={idx} className={item.bold ? 'font-bold' : ''}>
                 {item.text}
               </div>
             ))}
           </div>
-          <div className="space-y-0.5">
+          <div className="min-w-0 space-y-0.5 break-words [overflow-wrap:anywhere]">
             {right.map((item, idx) => (
               <div key={idx} className={item.bold ? 'font-bold' : ''}>
                 {item.text}
@@ -416,7 +416,7 @@ export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
           </div>
         </div>
       ) : (
-        <div className="text-center space-y-0.5 leading-snug">
+        <div className="min-w-0 text-center space-y-0.5 leading-snug break-words [overflow-wrap:anywhere]">
           {right.map((item, idx) => (
             <div key={idx} className={item.bold ? 'font-bold' : ''}>
               {item.text}

@@ -11,7 +11,7 @@ const reasons = {
   DIFFICULTY_MISMATCH: 'Mức độ khó không tương đương',
 };
 
-export default function Stage3InspectionDialog({ selection, boundReasons, versionLabel, message, readOnly, approved, initialConfirmation = null,
+export default function Stage3InspectionDialog({ selection, boundReasons, versionLabel, message, readOnly, approved, onUnapprove, initialConfirmation = null,
   busy, rejectBusy, canRevert, canRegenerate, onClose, onApprove, onRegenerate, onRevert, onNext }) {
   const dialog = useRef(null);
   const heading = useRef(null);
@@ -177,7 +177,10 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
                 <span>Tạo lại</span>
               </button>
             )}
-            <button type="button" className={`stage3-dialog-primary${approved ? ' is-approved' : ''}`} data-review-approve disabled={isBusy || approved || !candidateId} onClick={() => void onApprove()}>
+            <button type="button" className={`stage3-dialog-primary${approved ? ' is-approved' : ''}`} data-review-approve aria-pressed={approved}
+              title={approved && onUnapprove ? 'Bấm lần nữa để bỏ duyệt' : undefined}
+              disabled={isBusy || !candidateId || (approved && !onUnapprove)}
+              onClick={() => void (approved ? onUnapprove() : onApprove())}>
               {approved ? <CheckCircle2 size={15} aria-hidden="true" /> : isBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
               <span>{approved ? 'Đã duyệt' : isBusy ? 'Đang xử lý…' : 'Duyệt biến thể'}</span>
             </button>

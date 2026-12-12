@@ -82,6 +82,35 @@ async def accept_question_endpoint(
 
 
 @router.post(
+    "/{session_id}/questions/{version_question_id}/unapprove",
+    response_model=ReviewActionResponse,
+    summary="Take back the approval of a question variant",
+    description=(
+        "Bỏ duyệt câu hỏi biến thể hiện hành, đưa về trạng thái chờ duyệt. "
+        "Chỉ trước khi chốt thứ tự đề; thao tác có tính chất idempotent."
+    ),
+)
+async def unapprove_question_endpoint(
+    session_id: str,
+    version_question_id: str,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Client = Depends(get_user_db),
+) -> ReviewActionResponse:
+    """Return an approved version question to pending review."""
+    resource_ids(session_id, version_question_id)
+    if idempotency_key is not None:
+        action_key(idempotency_key)
+    await run_in_threadpool(assert_ownership, "exam_sessions", session_id, current_user.id, db=db)
+    await run_in_threadpool(assert_ownership, "version_questions", version_question_id, current_user.id, db=db)
+
+    service = ReviewService(db)
+    return await service.unapprove_question(
+        session_id, version_question_id, current_user.id, idempotency_key=idempotency_key
+    )
+
+
+@router.post(
     "/{session_id}/questions/{version_question_id}/reject",
     response_model=RegeneratedQuestionResponse,
     status_code=status.HTTP_200_OK,

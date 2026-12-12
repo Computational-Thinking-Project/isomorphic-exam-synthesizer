@@ -211,7 +211,6 @@
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
-  cursor: default;
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
@@ -498,7 +497,6 @@
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-primary);
-  cursor: default;
 }
 
 .s04-inline-link-btn:hover {
@@ -541,7 +539,6 @@
   font-weight: 600;
   line-height: 18px;
   color: var(--text-secondary);
-  cursor: default;
   transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
 }
 
@@ -608,7 +605,6 @@
   border: 1px solid var(--border-alpha);
   border-radius: 12px;
   background: var(--bg-canvas);
-  cursor: default;
   transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
@@ -746,7 +742,6 @@
 .s04-choice {
   position: relative;
   min-width: 0;
-  cursor: default;
 }
 
 .s04-choice input {
@@ -853,29 +848,6 @@
   color: var(--accent-ochre);
 }
 
-.s04-max-note {
-  position: relative;
-  margin: 14px 0 0;
-  padding: 9px 14px 9px 27px;
-  min-height: 40px;
-  border: 1px solid #af8e6859;
-  border-radius: 12px;
-  font-size: 12.5px;
-  line-height: 20px;
-  color: var(--text-secondary);
-  background: var(--bg-canvas);
-}
-
-.s04-max-note::before {
-  content: '';
-  position: absolute;
-  top: 10px;
-  bottom: 10px;
-  left: 14px;
-  width: 2px;
-  background: var(--accent-ochre);
-}
-
 .s04-workload {
   min-height: 63px;
   padding: 14px 22px;
@@ -944,7 +916,6 @@
   font-size: 13.5px;
   font-weight: 500;
   color: var(--text-muted);
-  cursor: default;
 }
 
 .s04-back:hover:not(:disabled) {
@@ -985,7 +956,6 @@
   font-size: 14.5px;
   line-height: 20px;
   font-weight: 600;
-  cursor: default;
   white-space: nowrap;
 }
 
@@ -1089,7 +1059,7 @@
   padding: 5px 11px;
   border-radius: 999px;
   background: var(--bg-paper-mid);
-  color: var(--accent-ochre);
+  color: #8c4f19;
   font-size: 11px;
   line-height: 14px;
   font-weight: 700;
@@ -1116,6 +1086,7 @@
   flex-direction: column;
   gap: 8px;
   list-style: disc;
+  color: var(--text-primary);
   font-size: 13.5px;
   line-height: 20px;
   overflow-wrap: anywhere;
@@ -1123,11 +1094,6 @@
 
 .s04-confirm-summary strong {
   font-weight: 600;
-}
-
-.s04-confirm-summary li:last-child {
-  font-size: 13px;
-  color: var(--text-secondary);
 }
 
 .s04-modal-actions {
@@ -1148,7 +1114,6 @@
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
-  cursor: default;
   white-space: nowrap;
 }
 

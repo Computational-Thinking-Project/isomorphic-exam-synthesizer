@@ -17,7 +17,20 @@ api.defaults.adapter = async (config) => {
   await new Promise((resolve) => setTimeout(resolve, config.url === '/users/me' ? 350 : 160));
   let data;
   if (config.url === '/users/me') data = { id: 'fixture-teacher', email: 'fixture@example.test', name: 'Giáo viên thử nghiệm' };
-  else if (config.url === '/sessions' && config.method === 'get') {
+  else if (config.url === '/sessions/workspace-list' && config.method === 'get') {
+    if (scenario === 'error') throw new axios.AxiosError('Fixture unavailable', 'ERR_BAD_RESPONSE', config, null, { status: 503 });
+    const searchQ = (config.params?.q || '').trim().toLowerCase();
+    const statusParam = config.params?.status;
+    const filtered = items.filter((item) => {
+      if (statusParam && statusParam !== 'completed' && item.status !== statusParam) return false;
+      if (statusParam === 'completed' && !['approved', 'exported'].includes(item.status)) return false;
+      if (searchQ && !item.title.toLowerCase().includes(searchQ)) return false;
+      return true;
+    });
+    const page = config.params?.page ?? 1;
+    const pageSize = 20;
+    data = { items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, page, page_size: pageSize };
+  } else if (config.url === '/sessions' && config.method === 'get') {
     if (scenario === 'error') throw new axios.AxiosError('Fixture unavailable', 'ERR_BAD_RESPONSE', config, null, { status: 503 });
     const filtered = items.filter((item) => !config.params.status || item.status === config.params.status);
     const { page, page_size: pageSize } = config.params;

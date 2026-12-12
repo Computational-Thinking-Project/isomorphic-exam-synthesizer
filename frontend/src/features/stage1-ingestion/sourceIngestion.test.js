@@ -202,6 +202,7 @@ for (const committed of [true, false]) {
     assert.equal(stored, null);
     assert.equal(second.controller.getSnapshot().detail.source_revision, committed ? revB : revA);
     assert.equal(second.controller.getSnapshot().detail.source_questions, committed ? b : a);
+    assert.equal(second.controller.getSnapshot().sourceFromPdf, committed);
     assert(second.controller.canSubmit());
     assert(second.controller.canConfirm());
   });
@@ -222,6 +223,7 @@ test('PDF mất phản hồi: đối soát thành công trong cùng tab mở xá
   await controller.reload();
   assert(controller.canConfirm());
   assert.equal(controller.getSnapshot().detail.source_revision, revB);
+  assert.equal(controller.getSnapshot().sourceFromPdf, true);
 });
 
 test('PDF timeout trước ghi được báo rõ và cho thử lại chủ động', async () => {

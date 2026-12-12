@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { Link, useParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
 import { reviewOperationStore, validateReviewResponse, clearReviewOperations } from './reviewOperationStore.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { consumeS05ReviewArrival } from '../stage2-config/s05ReviewArrival.js';
@@ -8,7 +8,6 @@ import { exportPath, stage2Path, stage3PreviewPath } from '../../sessionPaths.js
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   CheckCircle,
   Eye,
@@ -34,6 +33,7 @@ import {
   acceptQuestion,
   rejectAndRegenerateQuestion,
   revertQuestion,
+  unapproveQuestion,
   fetchReviewSnapshot,
   recoverReviewSession,
   adaptReviewSnapshot,
@@ -277,6 +277,7 @@ export default function Stage3ReviewPage({
   acceptQuestionFn = acceptQuestion,
   regenerateQuestionFn = rejectAndRegenerateQuestion,
   revertQuestionFn = revertQuestion,
+  unapproveQuestionFn = unapproveQuestion,
   confirmShuffleOnlyFn = undefined,
 }) {
   const params = useParams();
@@ -390,6 +391,8 @@ export default function Stage3ReviewPage({
       if (record.status === 'unknown' || record.status === 'pending') continue;
       const confirmed = record.status === 'confirmed' && (record.action === 'accept'
         ? candidateId === id && candidate.status === 'approved'
+        : record.action === 'unapprove'
+        ? candidateId === id && candidate.status === 'pending_review'
         : candidateId && candidateId === record.response?.question_id
           && (record.action === 'reject' ? candidateId !== id : candidate.is_reverted));
 
@@ -402,7 +405,7 @@ export default function Stage3ReviewPage({
       }
 
       // Candidate was replaced in snapshot: retire old accept overlay without affecting new candidate.
-      if (record.status === 'confirmed' && candidateId && candidateId !== (record.action === 'accept' ? id : record.response?.question_id)) {
+      if (record.status === 'confirmed' && candidateId && candidateId !== (['accept', 'unapprove'].includes(record.action) ? id : record.response?.question_id)) {
         unresolvedRef.current.delete(id);
         actionKeysRef.current.delete(record.binding);
         message = {
@@ -624,7 +627,7 @@ export default function Stage3ReviewPage({
         try {
           const response = record.action === 'reject'
             ? await regenerateQuestionFn(targetSessionId, id, record.attempt.key, { reasons: record.attempt.reasons })
-            : await (record.action === 'accept' ? acceptQuestionFn : revertQuestionFn)(targetSessionId, id, record.attempt.key);
+            : await ({ accept: acceptQuestionFn, unapprove: unapproveQuestionFn }[record.action] || revertQuestionFn)(targetSessionId, id, record.attempt.key);
           if (!validContext()) return;
           record.response = response;
           if (validateReviewResponse(record.action, targetSessionId, id, response)) record.status = 'confirmed';
@@ -717,7 +720,7 @@ export default function Stage3ReviewPage({
         }
       }
     }
-  }, [clearReconcileTimer, currentReviewVisit, loadData, sessionId, persistOperations, regenerateQuestionFn, acceptQuestionFn, revertQuestionFn]);
+  }, [clearReconcileTimer, currentReviewVisit, loadData, sessionId, persistOperations, regenerateQuestionFn, acceptQuestionFn, revertQuestionFn, unapproveQuestionFn]);
   runReconciliationRef.current = runBoundedReconciliation;
 
   useEffect(() => {
@@ -869,6 +872,9 @@ export default function Stage3ReviewPage({
       return;
     }
     setUnresolvedCount(unresolvedRef.current.size);
+    if (action === 'unapprove') {
+      setOptimisticApprovedIds(prev => (prev.has(id) ? new Set([...prev].filter(candidate => candidate !== id)) : prev));
+    }
     if (action === 'accept') {
       setOptimisticApprovedIds((prev) => {
         if (prev.has(id)) return prev;
@@ -901,7 +907,7 @@ export default function Stage3ReviewPage({
     let failure;
     try {
       if (action === 'reject') response = await regenerateQuestionFn(sessionId, id, key, { reasons: attempt.reasons });
-      else response = await (action === 'accept' ? acceptQuestionFn : revertQuestionFn)(sessionId, id, key);
+      else response = await ({ accept: acceptQuestionFn, unapprove: unapproveQuestionFn }[action] || revertQuestionFn)(sessionId, id, key);
     } catch (err) {
       failure = err;
     }
@@ -1389,14 +1395,6 @@ export default function Stage3ReviewPage({
             >
               Xem lại bản rà soát (chỉ đọc)
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Về Tổng quan
-            </button>
           </div>
         </div>
       </main>
@@ -1437,14 +1435,6 @@ export default function Stage3ReviewPage({
               )}
               <button type="button" onClick={() => navigate(stage2Path(sessionId))}
                 className="stage3-return-progress">Xem tiến trình tạo đề</button>
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] hover:bg-[#efe8d9] transition-colors"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Về Tổng quan
-              </button>
             </div>
           </div>
         </div>
@@ -1467,6 +1457,7 @@ export default function Stage3ReviewPage({
   const currentBusy = Boolean(currentCandidateId && (pendingActions.has(currentCandidateId) || unresolvedRef.current.has(currentCandidateId))) || currentVariant?.status === 'regenerating';
   const currentApproved = isVariantApproved(currentVariant, effectiveApprovedIds);
   const currentOptimisticApproved = Boolean(currentCandidateId && optimisticApprovedIds.has(currentCandidateId));
+  const currentUnapproving = Boolean(currentCandidateId && pendingActions.get(currentCandidateId) === 'unapprove');
   const mirrorActions = <>
     {!isReviewReadOnly && <div className="stage3-mutation-actions">
       {currentVariant && session?.confirmation_id && session?.job_snapshot_id && <button type="button"
@@ -1479,9 +1470,13 @@ export default function Stage3ReviewPage({
       <button type="button" data-review-inline-approve
         data-optimistic-approved={currentOptimisticApproved ? 'true' : undefined}
         className={`stage3-primary-button inline-flex items-center justify-center gap-1.5${currentApproved ? ' is-approved' : ''}`}
-        disabled={currentApproved || currentBusy || isRetryingAll || Boolean(persistenceError) || !currentCandidateId}
-        onClick={() => void mutate('accept', { variant: currentVariant, qNo: currentQuestionNo, versionIndex: activeVersionTab })}>
-        {currentApproved ? (
+        aria-pressed={currentApproved}
+        title={currentApproved ? 'Bấm lần nữa để bỏ duyệt' : undefined}
+        disabled={currentBusy || isRetryingAll || Boolean(persistenceError) || !currentCandidateId}
+        onClick={() => void mutate(currentApproved ? 'unapprove' : 'accept', { variant: currentVariant, qNo: currentQuestionNo, versionIndex: activeVersionTab })}>
+        {currentUnapproving ? (
+          'Đang xử lý…'
+        ) : currentApproved ? (
           <>
             <CheckCircle className="h-4 w-4" aria-hidden="true" />
             <span>Đã duyệt</span>
@@ -1502,11 +1497,29 @@ export default function Stage3ReviewPage({
       data-review-shells={arrival.shellsVisible ? 'true' : 'false'}
       onPointerDownCapture={settleArrival} onKeyDownCapture={settleArrival} onClickCapture={settleArrival}>
       <main className="stage3-shell">
-      <Stage3ReviewHeader
-        title={session?.title}
-        badge={headerBadge}
-        generatingInBackground={session?.status === 'generating'}
-      />
+      <div className="stage3-top-bar">
+        <div className="stage3-top-bar-inner">
+          <Stage3ReviewHeader
+            title={session?.title}
+            badge={headerBadge}
+            generatingInBackground={session?.status === 'generating'}
+          />
+          {totalSourceQuestions > 0 && <Stage3QuestionIndexBar activeQuestion={currentQuestionNo}
+            disabled={isRetryingAll} onSelect={handleSelectNavigatorQuestion}
+            items={sourceNumbers.map((number) => {
+              const pairs = Array.from({ length: numVersions }, (_, offset) => {
+                const variant = findVariantInSession(session, offset + 1, number);
+                return reviewPairPresentation(variant, {
+                  approved: isVariantApproved(variant, effectiveApprovedIds),
+                  busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
+                });
+              });
+              const activePair = pairs[activeVersionTab - 1];
+              const label = activePair.state === 'missing' ? missingLabel(activeVersionTab, number) : activePair.label;
+              return { number, ...activePair, label, ...summarizeReviewQuestion(pairs) };
+            })} />}
+        </div>
+      </div>
 
       <Stage3ReviewNotifications key={sessionId} message={actionMessage} />
       {focusSyncRequired && generationFocus && <div role="alert" className="stage3-session-notice">
@@ -1589,21 +1602,6 @@ export default function Stage3ReviewPage({
           </p>
         </div>
       )}
-
-      {totalSourceQuestions > 0 && <Stage3QuestionIndexBar activeQuestion={currentQuestionNo}
-        disabled={isRetryingAll} onSelect={handleSelectNavigatorQuestion}
-        items={sourceNumbers.map((number) => {
-          const pairs = Array.from({ length: numVersions }, (_, offset) => {
-            const variant = findVariantInSession(session, offset + 1, number);
-            return reviewPairPresentation(variant, {
-              approved: isVariantApproved(variant, effectiveApprovedIds),
-              busy: Boolean(variant && pendingActions.has(variant.candidate_id || variant.id || variant.question_id)),
-            });
-          });
-          const activePair = pairs[activeVersionTab - 1];
-          const label = activePair.state === 'missing' ? missingLabel(activeVersionTab, number) : activePair.label;
-          return { number, ...activePair, label, ...summarizeReviewQuestion(pairs) };
-        })} />}
 
       <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab}
         paperReadable={arrival.paperReadable} mirrorReadable={arrival.mirrorReadable}
@@ -1813,6 +1811,7 @@ export default function Stage3ReviewPage({
         rejectBusy={activeRecovery || [...pendingActions.values()].includes('reject')}
         canRevert={Boolean(session?.confirmation_id && session?.job_snapshot_id && (selectedSolution.variant.candidate_id || selectedSolution.variant.id || selectedSolution.variant.question_id))}
         onClose={() => setInspection(null)} onApprove={() => mutate('accept', selectedSolution)}
+        onUnapprove={() => mutate('unapprove', selectedSolution)}
         onRegenerate={reasons => mutate('reject', selectedSolution, reasons)} onRevert={() => mutate('revert', selectedSolution)} onNext={goToNextUnreviewed}
       />}
 
@@ -1820,9 +1819,6 @@ export default function Stage3ReviewPage({
       <footer className="stage3-footer" data-review-chrome="bottom">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.22)] px-3 py-2 text-sm text-[#48443b]">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />Tổng quan
-            </Link>
             <span className="stage3-review-progress">
               <span aria-hidden="true"
                 className={`flex h-2.5 w-2.5 rounded-full ${

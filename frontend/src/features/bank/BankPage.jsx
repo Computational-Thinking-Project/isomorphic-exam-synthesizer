@@ -820,7 +820,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
           onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
           className="rounded-xl border border-[#8c5828]/15 bg-[#f7f3e8]/80 px-3.5 py-2.5"
         >
-          <summary className="flex cursor-default items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#3d291a]">
+          <summary className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#3d291a]">
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#9a5b13]" aria-hidden="true" />
             <span>Bộ lọc nâng cao &amp; mốc thời gian</span>
           </summary>

@@ -15,6 +15,7 @@ register('../../services/test-support/auth-loader.js', import.meta.url);
 const { api } = await import('../../services/api.js');
 const { default: SessionExportPage } = await import('./SessionExportPage.jsx');
 const { DEFAULT_EXPORT_CONFIG } = await import('./exportController.js');
+const { OmrSheetPreview, ExamPdfPreview } = await import('./ExamPdfPreview.jsx');
 
 function findButtons(root, text) {
   const buttons = [];
@@ -1092,5 +1093,56 @@ test('Export has no Grading entry for approved or exported rounds', async () => 
     } finally {
       await view.unmount();
     }
+  }
+});
+
+test('OmrSheetPreview and ExamPdfPreview wrap unbroken 100-char exam titles cleanly', async () => {
+  const longTitle = 'u'.repeat(100);
+  const host = document.createElement('div');
+  const root = createRoot(host);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement(OmrSheetPreview, {
+            detail: { id: 's-long', title: longTitle, question_count: 9 },
+          }),
+          React.createElement(ExamPdfPreview, {
+            detail: {
+              id: 's-long',
+              title: longTitle,
+              school: 's'.repeat(60),
+              exam_type: 'Cuối kỳ',
+              question_count: 9,
+              public_version_codes: ['101'],
+            },
+            config: { visible_fields: ['title', 'school', 'exam_type'], answer_sheet: 'none' },
+          }),
+        ),
+      );
+    });
+
+    const omr = host.querySelector('[data-testid="omr-sheet-preview"]');
+    assert.ok(omr);
+    const titleNode = omr.querySelectorAll('div').find((el) => (el.textContent || '').includes(longTitle) && (el.getAttribute('class') || '').includes('[overflow-wrap:anywhere]'));
+    assert.ok(titleNode, 'Dòng title trong OmrSheetPreview phải có [overflow-wrap:anywhere]');
+    const centerBox = titleNode.parentNode;
+    const centerClass = centerBox?.getAttribute('class') || '';
+    assert.ok(centerClass.includes('min-w-0') && centerClass.includes('flex-1'), 'Container giữa của OmrSheetPreview phải có min-w-0 và flex-1');
+
+    const sheet = host.querySelector('[data-testid="exam-pdf-sheet"]');
+    assert.ok(sheet);
+    const colWrappers = sheet.querySelectorAll('div').filter((el) => {
+      const cls = el.getAttribute('class') || '';
+      return cls.includes('min-w-0') && cls.includes('[overflow-wrap:anywhere]');
+    });
+    assert.ok(colWrappers.length >= 2, 'Các cột metadata trong ExamPdfPreview phải có min-w-0 và [overflow-wrap:anywhere]');
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
   }
 });
