@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import time
 from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from typing import Any
@@ -27,12 +28,29 @@ def source_fingerprint(items: list[dict[str, Any]]) -> str:
 
 
 class _GatewayClient:
-    def __init__(self, gateway: GeminiGateway, context: RequestContext, max_tokens: int):
+    def __init__(
+        self,
+        gateway: GeminiGateway,
+        context: RequestContext,
+        max_tokens: int,
+        *,
+        request_timeout_seconds: float | None = None,
+    ):
         self.gateway = gateway
         self.context = context
         self.max_tokens = max_tokens
+        self.request_timeout_seconds = request_timeout_seconds
 
     async def generate(self, *, item, prompt, system, api_schema):
+        context = self.context
+        if self.request_timeout_seconds is not None:
+            clamped_deadline = min(context.deadline, time.monotonic() + self.request_timeout_seconds)
+            if clamped_deadline < context.deadline:
+                context = RequestContext(
+                    clamped_deadline,
+                    context.reserve_request,
+                    priority=context.priority,
+                )
         try:
             response = await self.gateway.generate_content(
                 contents=prompt,
@@ -42,7 +60,7 @@ class _GatewayClient:
                     response_json_schema=api_schema,
                     max_output_tokens=self.max_tokens,
                 ),
-                context=self.context,
+                context=context,
             )
         except GatewayError as exc:
             raise ProviderError(exc.code, exc.code, retryable=exc.retryable) from None
@@ -151,7 +169,12 @@ class BlueprintService:
             self.api_schema,
             self.contracts,
             self.prompts,
-            _GatewayClient(self.gateway, context, self.config.max_output_tokens),
+            _GatewayClient(
+                self.gateway,
+                context,
+                self.config.max_output_tokens,
+                request_timeout_seconds=self.config.request_timeout_seconds,
+            ),
         )
         async with asyncio.timeout_at(context.deadline):
             return await extractor.run(snapshot)

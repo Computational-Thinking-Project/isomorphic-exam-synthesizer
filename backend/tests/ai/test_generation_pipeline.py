@@ -659,6 +659,7 @@ async def test_real_gateway_shares_reservations_across_extraction_and_generation
         GEMINI_API_KEY_1="",
         GEMINI_API_KEY_2="",
         GEMINI_API_KEY_3="",
+        GEMINI_API_KEY_4="",
     )
     if not accept_candidate:
         p.validator.validate.side_effect = None

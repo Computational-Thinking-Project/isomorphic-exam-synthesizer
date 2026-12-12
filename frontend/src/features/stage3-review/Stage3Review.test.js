@@ -78,6 +78,13 @@ function renderStage3Page(
   { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn,
     updateGenerationFocusFn, arrivalState } = {},
 ) {
+  // Accept/Revert return ReviewActionResponse (with session_id); Reject returns RegeneratedQuestionResponse (without session_id).
+  const withSession = fn => fn && (async (sid, ...args) => {
+    const result = await fn(sid, ...args);
+    return result && { session_id: sid, ...result };
+  });
+  acceptQuestionFn = withSession(acceptQuestionFn);
+  revertQuestionFn = withSession(revertQuestionFn);
   const container = document.createElement('div');
   const root = createRoot(container);
   let navigateFn = null;
@@ -847,7 +854,7 @@ test('Stage3ReviewPage: Bấm "Duyệt biến thể" gọi accept API, chuyển 
   const mockAcceptQuestion = async (sId, qId) => {
     sampleVariant.status = 'approved';
     acceptCalls.push({ sId, qId });
-    return { question_id: qId, question_status: 'approved' };
+    return { session_id: sId, question_id: qId, status: 'approved', is_current: true };
   };
 
   const harness = renderStage3Page('session-review-approve', {
@@ -1094,6 +1101,7 @@ test('Stage3ReviewPage: Candidate bị fallback sau khi tạo lại thành công
   const mockRegenerate = async () => {
     const replacement = {
     question_id: 'var-q1-fresh',
+    regenerated_from_id: 'var-q1-fallback',
     status: 'pending_review',
     content: 'Biến thể sinh lại thành công hợp lệ',
     options: ['10', '20', '30', '40'],
@@ -1195,7 +1203,8 @@ test('Stage3ReviewPage: Idempotency-Key được sinh và giữ nguyên khi retr
     approveBtn.click();
   });
 
-  assert.equal(capturedKeys.length, 1);
+  assert.equal(capturedKeys.length, 2);
+  assert.equal(capturedKeys[0], capturedKeys[1], 'Recovery replays the same operation key');
   const firstKey = capturedKeys[0];
   assert.ok(firstKey, 'Idempotency-Key phải được sinh ra');
 
@@ -1204,7 +1213,7 @@ test('Stage3ReviewPage: Idempotency-Key được sinh và giữ nguyên khi retr
     approveBtn.click();
   });
 
-  assert.equal(capturedKeys.length, 1, 'Không gửi POST thứ hai khi mutation trước đang unknown');
+  assert.equal(capturedKeys.length, 2, 'User cannot create another operation while recovery remains unresolved');
 
   await harness.unmount();
 });
@@ -1641,7 +1650,7 @@ test('PR #54 Contract: Approved state hiển thị đúng trạng thái đã duy
   const mockAccept = async (sId, qId, idempotencyKey) => {
     pr54SnapshotWithApproved.versions[0].slots[1].candidate.status = 'approved';
     acceptCalls.push({ sId, qId, idempotencyKey });
-    return { question_id: qId, question_status: 'approved' };
+    return { session_id: sId, question_id: qId, status: 'approved', is_current: true };
   };
 
   const harness = renderStage3Page('sess-snap-contract-2', {
@@ -2166,7 +2175,7 @@ test('R78-02: accept reconciled closes inspection and keeps the approved pair re
           options: { A: '1' }, correct_key: 'A', solution_md: 'Solution' }],
       }],
     }),
-    acceptQuestionFn: async () => { approved = true; return { question_id: 'pinned-candidate', question_status: 'approved' }; },
+    acceptQuestionFn: async () => { approved = true; return { question_id: 'pinned-candidate', status: 'approved', is_current: true }; },
   });
   try {
     await harness.render();
@@ -2183,7 +2192,7 @@ test('UX-08 & Identity: Revert button requires confirmation_id and job_snapshot_
   const revertCalls = [];
   const mockRevertFn = async (sid, qid, key) => {
     revertCalls.push({ sid, qid, key });
-    return { question_id: 'cand-rev-1', status: 'pending_review', is_reverted: true };
+    return { question_id: 'cand-rev-1', status: 'pending_review', is_reverted: true, is_current: true };
   };
 
   // 1. Session WITH confirmation_id and job_snapshot_id
@@ -2724,7 +2733,7 @@ test('Task T3 / Issue #85: Canonical review snapshot (versions[].slots[].candida
       },
       acceptQuestionFn: async (sId, qId) => {
         assert.equal(qId, 'cand-canon-A');
-        return { question_id: 'cand-canon-A', question_status: 'approved' };
+        return { question_id: 'cand-canon-A', status: 'approved', is_current: true };
       },
     });
 
@@ -2765,7 +2774,7 @@ test('Task T3 / Issue #85: Canonical review snapshot (versions[].slots[].candida
       },
       acceptQuestionFn: async (sId, qId) => {
         assert.equal(qId, 'cand-canon-A');
-        return { question_id: 'cand-canon-A', question_status: 'approved' };
+        return { question_id: 'cand-canon-A', status: 'approved', is_current: true };
       },
     });
 
@@ -3054,7 +3063,7 @@ test('C3: xác nhận tạo lại không gọi API khi hủy, busy khóa đóng,
     await act(async () => modal.dispatchEvent({ type: 'keydown', key: 'Escape', bubbles: true, preventDefault() {} }));
     assert.ok(harness.container.querySelector('[role="dialog"]'));
     Object.assign(data.exam_versions[0].questions[0], { id: 'fresh-dialog-candidate', content: 'Nội dung thay thế chưa duyệt' });
-    await act(async () => finish({ question_id: 'fresh-dialog-candidate', content: 'Nội dung thay thế chưa duyệt', options: ['5','6','7','8'], correct_key: 'B', solution_md: 'Lời giải mới' }));
+    await act(async () => finish({ regenerated_from_id: 'candidate-1-1', question_id: 'fresh-dialog-candidate', content: 'Nội dung thay thế chưa duyệt', options: ['5','6','7','8'], correct_key: 'B', solution_md: 'Lời giải mới' }));
     assert.equal(harness.container.querySelector('[role="dialog"]'), null);
     assert.match(harness.container.querySelector('[data-review-variant]').textContent, /Nội dung thay thế chưa duyệt/);
     assert.equal(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
@@ -3075,7 +3084,7 @@ test('C3: accept đúng candidate đóng popup, duyệt hết các mã của t�
       calls.push(id);
       for (const v of data.exam_versions) for (const q of v.questions) if (q.id === id) q.status = 'approved';
       if (calls.length === 6) Object.assign(data, { status: 'reviewed', progress: { ready: true } });
-      return { question_id: id, question_status: 'approved' };
+      return { question_id: id, status: 'approved', is_current: true };
     },
   });
   try {
@@ -3125,7 +3134,7 @@ test('S06: mirror actions confirm regeneration with reasons and expose revert wi
     regenerateQuestionFn: async (session, candidate, key, options) => {
       calls.push({ session, candidate, key, options });
       data.exam_versions[0].questions[0].id = 'replacement';
-      return { question_id: 'replacement' };
+      return { question_id: 'replacement', regenerated_from_id: candidate };
     }, revertQuestionFn: async () => { throw new Error('Cancel must not write'); },
   });
   try {
@@ -3227,7 +3236,7 @@ test('R1: evidence và provenance không tự cấm Accept, warning vẫn hiển
       acceptQuestionFn: async () => {
         calls++;
         candidate.status = 'approved';
-        return { question_id: candidate.id, question_status: 'approved' };
+        return { question_id: candidate.id, status: 'approved', is_current: true };
       },
     });
     try {
@@ -3296,7 +3305,7 @@ test('BUG-15: snapshot thất lạc giữ lựa chọn mới và khóa ghi đế
     assert.doesNotMatch(harness.container.textContent, /Đọc lại trạng thái/);
 
     await act(async () => { t.mock.timers.tick(1500); await Promise.resolve(); });
-    assert.match(harness.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.match(harness.container.textContent, /Chưa xác định được kết quả thao tác|Thao tác đã được lưu/);
     assert.notEqual(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
 
     data.exam_versions[0].questions[0].status = 'approved';
@@ -3307,7 +3316,7 @@ test('BUG-15: snapshot thất lạc giữ lựa chọn mới và khóa ghi đế
     assert.equal(acceptCalls, 1);
     assert.equal(harness.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
     assert.equal(harness.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
-    assert.doesNotMatch(harness.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.doesNotMatch(harness.container.textContent, /Chưa xác định được kết quả thao tác|Thao tác đã được lưu/);
   } finally { await harness.unmount(); t.mock.timers.reset(); }
 });
 
@@ -3502,7 +3511,10 @@ test('F05 keeps the original binding after a timeout and a pre-reservation retry
 
     await openRegenerate();
     await confirmInspection(harness);
-    assert.equal(calls.length, 1, 'Không gửi POST thứ hai khi mutation đầu đang unknown');
+    assert.equal(calls.length, 3, 'Recovery and explicit retry reuse the original operation');
+    assert.equal(calls[0].key, calls[2].key);
+    assert.equal(calls[0].key, calls[1].key);
+    assert.deepEqual(calls[0].reasons, calls[1].reasons);
     const boundFieldset = harness.container.querySelector('fieldset');
     if (boundFieldset) {
       assert.equal(boundFieldset.querySelector('input').checked, true);
@@ -3536,7 +3548,9 @@ for (const [failure, error] of [
 
       await act(async () => harness.container.querySelector('[data-review-regenerate]').click());
       await confirmInspection(harness);
-      assert.equal(calls.length, 1, 'Không gửi POST thứ hai khi thao tác trước chưa đối soát');
+      assert.equal(calls.length, 2, 'Only original request and safe replay are sent');
+      assert.equal(calls[0].key, calls[1].key);
+      assert.deepEqual(calls[0].reasons, calls[1].reasons);
     } finally { await harness.unmount(); }
   });
 }
@@ -3552,7 +3566,7 @@ test('A01-13 older same-session read cannot undo a later confirmed accept', asyn
     },
     acceptQuestionFn: async (_sid, id) => {
       data.exam_versions.flatMap(v => v.questions).find(q => q.id === id).status = 'approved';
-      return { question_id: id };
+      return { question_id: id, status: 'approved', is_current: true };
     },
   });
   try {
@@ -3757,7 +3771,7 @@ test('F144-10 / F166-G2-01: restore giữ focus câu 1 chưa xong, vẫn cho ch�
       acceptCalls.push(qId);
       snapshot.exam_versions[0].questions[0].status = 'approved';
       snapshot.progress.approved_slots = 1;
-      return { question_id: qId };
+      return { question_id: qId, status: 'approved', is_current: true };
     },
   });
   try {
@@ -3961,7 +3975,7 @@ test('S06 inline accept auto-advances across all codes per question (101 -> 102 
         data.status = 'reviewed';
         data.progress.ready = true;
       }
-      return { question_id: id, question_status: 'approved' };
+      return { question_id: id, status: 'approved', is_current: true };
     },
   });
   try {
@@ -4039,7 +4053,7 @@ test('S06 direct card regenerate closes modal after confirmed snapshot and preve
         resolveRegen = () => {
           data.exam_versions[0].questions[0].id = 'candidate-1-1-regen';
           data.exam_versions[0].questions[0].content = 'Biến thể mới đã xác nhận';
-          resolve({ question_id: 'candidate-1-1-regen' });
+          resolve({ question_id: 'candidate-1-1-regen', regenerated_from_id: candidate });
         };
       });
     },
@@ -4079,7 +4093,7 @@ test('S06 direct card revert closes modal after confirmed snapshot and updates r
         is_reverted: true,
         origin: 'reverted',
       });
-      return { question_id: 'candidate-1-1-reverted' };
+      return { question_id: 'candidate-1-1-reverted', status: 'pending_review', is_current: true, is_reverted: true };
     },
   });
   try {
@@ -4133,7 +4147,7 @@ test('S06 optimistic approval updates button and progress immediately before ser
         data.exam_versions[0].questions[0].status = 'approved';
         data.status = 'reviewed';
         data.progress = { ready: true };
-        resolve({ question_id: data.exam_versions[0].questions[0].id, question_status: 'approved' });
+        resolve({ question_id: data.exam_versions[0].questions[0].id, status: 'approved', is_current: true });
       };
     }),
   });
@@ -4528,7 +4542,7 @@ test('BUG-15/19: rapid accepts advance and update source focus before reversed r
       calls.push(id);
       return new Promise(resolve => finish.set(id, () => {
         data.exam_versions.flatMap(v => v.questions).find(q => q.id === id).status = 'approved';
-        resolve({ question_id: id, question_status: 'approved' });
+        resolve({ question_id: id, status: 'approved', is_current: true });
       }));
     },
     updateGenerationFocusFn: async (_sid, focus, position) => {
@@ -4576,7 +4590,7 @@ test('BUG-15: one failed Accept rolls back only its candidate and keeps the curr
       calls.push(id);
       return new Promise((resolve, reject) => finish.set(id, { resolve: () => {
         data.exam_versions.flatMap(v => v.questions).find(q => q.id === id).status = 'approved';
-        resolve({ question_id: id });
+        resolve({ question_id: id, status: 'approved', is_current: true });
       }, reject: () => reject({
         response: { status: 409, data: { error_code: 'ERR_QUESTION_NOT_CURRENT', error_message: 'Accept could not be saved' } },
       }) }));
@@ -4645,7 +4659,7 @@ test('BUG-15: a superseded reconciliation still confirms its own Accept without 
     },
     acceptQuestionFn: (_sid, id) => new Promise(resolve => finish.set(id, () => {
       data.exam_versions.flatMap(v => v.questions).find(q => q.id === id).status = 'approved';
-      resolve({ question_id: id });
+      resolve({ question_id: id, status: 'approved', is_current: true });
     })),
   });
   try {
@@ -4658,7 +4672,7 @@ test('BUG-15: a superseded reconciliation still confirms its own Accept without 
     await act(async () => finishOldRead());
     assert.match(harness.container.textContent, /Đã duyệt 2\/4 câu/);
     assert.equal(harness.container.querySelector('[data-review-toast]'), null);
-    assert.doesNotMatch(harness.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.doesNotMatch(harness.container.textContent, /Chưa xác định được kết quả thao tác|Thao tác đã được lưu/);
     assert.equal(harness.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
   } finally { await harness.unmount(); }
 });
@@ -4898,7 +4912,7 @@ for (const outcome of ['approved', 'replacement']) test(`F166-03: superseded pos
     await act(async () => { t.mock.timers.tick(500); await Promise.resolve(); });
     assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('data-optimistic-approved'), null);
     assert.match(h.container.textContent, outcome === 'approved' ? /Đã duyệt 2\/4 câu/ : /Đã duyệt 1\/4 câu/);
-    assert.doesNotMatch(h.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.doesNotMatch(h.container.textContent, /Chưa xác định được kết quả thao tác|Thao tác đã được lưu/);
     assert.equal(h.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
     if (outcome === 'replacement') assert.match(h.container.querySelector('[data-review-inline-approve]').textContent, /Duyệt biến thể/);
   } finally { await h.unmount(); t.mock.timers.reset(); }
@@ -4923,9 +4937,9 @@ test('F166-03: a GET started before mutation settles cannot roll it back after i
     await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
     await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
     data.exam_versions[1].questions[0].status = 'approved';
-    await act(async () => replies.get('candidate-2-1').resolve({ question_id: 'candidate-2-1' }));
+    await act(async () => replies.get('candidate-2-1').resolve({ question_id: 'candidate-2-1', status: 'approved', is_current: true }));
     data.exam_versions[0].questions[0].status = 'approved';
-    await act(async () => replies.get('candidate-1-1').resolve({ question_id: 'candidate-1-1' }));
+    await act(async () => replies.get('candidate-1-1').resolve({ question_id: 'candidate-1-1', status: 'approved', is_current: true }));
     await act(async () => early.resolve(beforeA));
     await act(async () => h.container.querySelector('[data-review-nav-q="1"]').click());
     await act(async () => h.container.querySelector('[data-review-version="1"]').click());
@@ -4956,7 +4970,7 @@ test('F166-03: quiet polling failure before HTTP completion keeps parallel Accep
     await h.render();
     await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
     await act(async () => t.mock.timers.tick(0));
-    assert.doesNotMatch(h.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.doesNotMatch(h.container.textContent, /Chưa xác định được kết quả thao tác|Thao tác đã được lưu/);
     assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
     await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
     assert.equal(calls, 2);
@@ -5005,7 +5019,7 @@ test('A17: HTTP 503 ERR_RESULT_UNAVAILABLE does not rollback and reconciles on s
     assert.doesNotMatch(h.container.textContent, /Đã hoàn tác biến thể này/);
     await act(async () => t.mock.timers.tick(500));
     assert.match(h.container.textContent, /Đã duyệt 1\/4 câu/);
-    assert.doesNotMatch(h.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.doesNotMatch(h.container.textContent, /Chưa xác định được kết quả thao tác|Thao tác đã được lưu/);
   } finally { await h.unmount(); t.mock.timers.reset(); }
 });
 
@@ -5195,7 +5209,7 @@ test('R-SUPERSEDED-A: single-flight reconciliation queue với hai Accept liên 
     await act(async () => firstReconcile.resolve(structuredClone(data)));
     assert.equal(reads, 3, 'Sau khi GET A xong phải chạy lượt đối soát kế tiếp cho B');
     assert.match(h.container.textContent, /Đã duyệt 2\/4 câu/);
-    assert.doesNotMatch(h.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.doesNotMatch(h.container.textContent, /Chưa xác định được kết quả thao tác|Thao tác đã được lưu/);
   } finally { await h.unmount(); t.mock.timers.reset(); }
 });
 
@@ -5238,11 +5252,11 @@ test('R-SUPERSEDED-B: GET reconciliation thực sự bị superseded tuân thủ
       await act(async () => reconcileGet.resolve(structuredClone(data)));
       await act(async () => focusReloadGet.resolve(structuredClone(data)));
       if (i < 3) {
-        assert.doesNotMatch(h.container.textContent, /Chưa đối soát được trạng thái review/);
+        assert.doesNotMatch(h.container.textContent, /Chưa xác định được kết quả thao tác|Thao tác đã được lưu/);
         await act(async () => { t.mock.timers.tick(500); await Promise.resolve(); });
       }
     }
-    assert.match(h.container.textContent, /Chưa đối soát được trạng thái review/);
+    assert.match(h.container.textContent, /Chưa xác định được kết quả thao tác|Thao tác đã được lưu/);
     const readsAfterBudget = reads;
     await act(async () => { t.mock.timers.tick(5000); await Promise.resolve(); });
     assert.equal(reads, readsAfterBudget, 'Không retry vô hạn sau khi vượt MAX_SUPERSEDED_RETRIES');
@@ -5269,6 +5283,152 @@ test('BUG-15-unknown: generic Error không có HTTP status giữ unknown và kh�
     await act(async () => h.container.querySelector('[data-review-nav-q="1"]').click());
     await act(async () => h.container.querySelector('[data-review-version="1"]').click());
     await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
-    assert.equal(acceptCalls, 1, 'Không gửi duplicate POST khi outcome unknown');
+    assert.equal(acceptCalls, 2, 'Only original POST and same-key recovery are sent');
   } finally { await h.unmount(); t.mock.timers.reset(); }
 });
+
+test('receipt recovery replays lost Reject response with identical key and reasons', async () => {
+  const data = comparisonSession('receipt-lost-reject');
+  const calls = [];
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    regenerateQuestionFn: async (sid, id, key, body) => {
+      calls.push({ key, body: structuredClone(body) });
+      if (calls.length === 1) {
+        data.exam_versions[0].questions[0].id = 'receipt-new-candidate';
+        throw new Error('Lost committed response');
+      }
+      return { question_id: 'receipt-new-candidate', regenerated_from_id: id };
+    },
+  });
+  try {
+    await h.render(); await openReviewActions(h);
+    await act(async () => h.container.querySelector('[data-review-regenerate]').click());
+    await confirmInspection(h);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0], calls[1]);
+    assert.equal(h.container.querySelector('[role="dialog"]'), null);
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('disabled'), null);
+  } finally { await h.unmount(); }
+});
+
+test('confirmed Accept retains success across repeated GET failures without replay', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const data = comparisonSession('receipt-confirmed-get-error');
+  let saved = false; let posts = 0;
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => { if (saved) throw new Error('GET unavailable'); return structuredClone(data); },
+    acceptQuestionFn: async (sid, id) => { saved = true; posts++; return { session_id: sid, question_id: id, status: 'approved', is_current: true }; },
+  });
+  try {
+    await h.render();
+    await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+    await act(async () => t.mock.timers.tick(500));
+    await act(async () => t.mock.timers.tick(1500));
+    assert.equal(posts, 1);
+    assert.match(h.container.textContent, /Thao tác đã được lưu/);
+    assert.doesNotMatch(h.container.textContent, /Đã hoàn tác/);
+  } finally { await h.unmount(); t.mock.timers.reset(); }
+});
+
+test('reload restores uncertain operation only for authenticated account and replays original key', async () => {
+  const { reviewOperationStore } = await import('./reviewOperationStore.js');
+  const originalAuth = useAuthStore.getState();
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  const values = new Map();
+  const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key), get length() { return values.size; }, key: index => [...values.keys()][index] };
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: storage });
+  useAuthStore.setState({ user: { id: 'reload-account' } });
+  const data = comparisonSession('reload-receipt');
+  const key = '00000000-0000-4000-8000-000000000001';
+  reviewOperationStore('reload-account', data.id).write([['candidate-1-1', {
+    action: 'accept', status: 'pending', qNo: 1, versionIndex: 1,
+    attempt: { key, reasons: [] }, binding: JSON.stringify(['accept', 'candidate-1-1']),
+  }]]);
+  const calls = [];
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async (sid, id, operationKey) => {
+      calls.push(operationKey); data.exam_versions[0].questions[0].status = 'approved';
+      return { session_id: sid, question_id: id, status: 'approved', is_current: true };
+    },
+  });
+  try {
+    await h.render();
+    assert.deepEqual(calls, [key]);
+    assert.deepEqual(reviewOperationStore('reload-account', data.id).read(), []);
+  } finally {
+    await h.unmount(); useAuthStore.setState(originalAuth);
+    if (originalStorage) Object.defineProperty(globalThis, 'sessionStorage', originalStorage);
+    else delete globalThis.sessionStorage;
+  }
+});
+
+for (const failure of ['malformed JSON', 'invalid schema', 'read exception', 'write exception']) {
+  test(`F176-02 persistence failure ${failure} survives successful snapshot and blocks mutations/finalize`, async () => {
+    const originalAuth = useAuthStore.getState();
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    const userId = 'persistence-account';
+    const data = { ...comparisonSession(`persistence-${failure}`), confirmation_id: 'conf-persist', job_snapshot_id: 'job-persist' };
+    const storageKey = `review:operations:v1:${userId}:${data.id}`;
+    const raw = failure === 'malformed JSON' ? '{broken' : failure === 'invalid schema' ? '[{}]' : null;
+    const values = new Map(raw ? [[storageKey, raw]] : []);
+    let broken = true, getCalls = 0, posts = 0, writes = 0, removed = 0;
+    const storage = {
+      getItem(key) { if (broken && failure === 'read exception') throw new Error('read denied'); return values.get(key); },
+      setItem(key, value) { writes++; if (broken && failure === 'write exception') throw new Error('write denied'); values.set(key, value); },
+      removeItem(key) { removed++; values.delete(key); },
+      get length() { return values.size; }, key: index => [...values.keys()][index],
+    };
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: storage });
+    useAuthStore.setState({ user: { id: userId } });
+    const h = renderStage3Page(data.id, {
+      loadSession: async () => { getCalls++; return structuredClone(data); },
+      acceptQuestionFn: async (sid, id) => { posts++; data.exam_versions[0].questions[0].status = 'approved'; return { session_id: sid, question_id: id, status: 'approved', is_current: true }; },
+    });
+    const approveBtn = () => h.container.querySelector('[data-review-inline-approve]');
+    const regenBtn = () => h.container.querySelector('[data-review-card-regenerate]');
+    const revertBtn = () => h.container.querySelector('[data-review-card-revert]');
+    const assertActionsDisabled = () => {
+      assert.notEqual(approveBtn().getAttribute('disabled'), null);
+      assert.notEqual(regenBtn().getAttribute('disabled'), null);
+      assert.notEqual(revertBtn().getAttribute('disabled'), null);
+      assert.notEqual(h.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+    };
+    try {
+      await h.render();
+      assert.ok(getCalls >= 1);
+      if (failure === 'write exception') await act(async () => approveBtn().click());
+      const retry = () => [...h.container.querySelectorAll('button')].find(button => button.textContent === 'Thử lại bộ nhớ phục hồi');
+      assert.ok(retry(), 'Storage failure must remain visible after successful GET');
+      assertActionsDisabled();
+      await act(async () => { approveBtn().click(); regenBtn().click(); revertBtn().click(); });
+      assert.equal(posts, 0);
+      assert.equal(h.container.querySelector('[role="dialog"]'), null);
+      const priorWrites = writes, priorRemoves = removed;
+      await act(async () => retry().click());
+      assert.ok(retry(), 'Unsuccessful reread cannot clear persistence failure');
+      assertActionsDisabled();
+      if (raw) { assert.equal(values.get(storageKey), raw); assert.equal(writes, priorWrites); assert.equal(removed, priorRemoves); }
+      // Once storage is repaired, explicitly reread before allowing further actions.
+      broken = false; values.set(storageKey, '[]');
+      await act(async () => retry().click());
+      assert.equal(retry(), undefined);
+      assert.equal(regenBtn().getAttribute('disabled'), null);
+      assert.equal(revertBtn().getAttribute('disabled'), null);
+      if (failure === 'write exception') {
+        assert.equal(posts, 1, 'Retained operation must replay once without duplicate mutation');
+        assert.notEqual(approveBtn().getAttribute('disabled'), null);
+        await act(async () => approveBtn().click());
+        assert.equal(posts, 1);
+      } else {
+        assert.equal(approveBtn().getAttribute('disabled'), null);
+        await act(async () => approveBtn().click());
+        assert.equal(posts, 1);
+      }
+    } finally {
+      await h.unmount(); useAuthStore.setState(originalAuth);
+      if (originalStorage) Object.defineProperty(globalThis, 'sessionStorage', originalStorage); else delete globalThis.sessionStorage;
+    }
+  });
+}
