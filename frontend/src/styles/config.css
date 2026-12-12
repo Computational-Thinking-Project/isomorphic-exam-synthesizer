@@ -1066,7 +1066,7 @@
   padding: 5px 11px;
   border-radius: 999px;
   background: var(--bg-paper-mid);
-  color: var(--accent-ochre);
+  color: #8c4f19;
   font-size: 11px;
   line-height: 14px;
   font-weight: 700;
@@ -1093,6 +1093,7 @@
   flex-direction: column;
   gap: 8px;
   list-style: disc;
+  color: var(--text-primary);
   font-size: 13.5px;
   line-height: 20px;
   overflow-wrap: anywhere;
@@ -1100,11 +1101,6 @@
 
 .s04-confirm-summary strong {
   font-weight: 600;
-}
-
-.s04-confirm-summary li:last-child {
-  font-size: 13px;
-  color: var(--text-secondary);
 }
 
 .s04-modal-actions {
