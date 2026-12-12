@@ -75,6 +75,32 @@ def handoff():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_mixed_notation_requires_review_flag_and_targeted_retry(handoff, enabled):
+    candidate = copy.deepcopy(handoff.data["candidates"][1])
+    candidate.update(options=["$0<x<1$", "$[0;1)$", "$x<0$", "$(1;2)$"], correct_key="A")
+    candidate["solution"].update(correct_key="A", final_answer="$0<x<1$")
+    handoff.responses[:] = [candidate] * 4
+    blocker = CheckResult(check_name="no_duplicates", passed=False, status="inconclusive")
+    blocker._pair_reasons = ["relation"]
+    blocker._blocks_aggregate = True
+    handoff.validator.validate = AsyncMock(return_value=ValidationReport(checks=[
+        blocker, CheckResult(check_name="validation_aggregate", passed=False, status="failed"),
+    ]))
+    handoff.adapter.service.interval_warnings = enabled
+    if enabled:
+        result = await handoff.adapter(**handoff.args)
+        assert result["api_calls_count"] == 2
+        report = result["validation_report"]
+        assert report["requires_teacher_review"] and not report["math_verified"]
+        assert "đầu mút" in report["warnings"][0]
+    else:
+        with pytest.raises(TargetedGenerationError, match="VALIDATION_FAILED"):
+            await handoff.adapter(**handoff.args)
+        assert len(handoff.grants) == 4
+
+
+@pytest.mark.asyncio
 async def test_review_payload_matches_key_and_keeps_unknown_honest(handoff):
     h = handoff
     before = copy.deepcopy(h.args)

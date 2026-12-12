@@ -2,7 +2,7 @@ import pytest
 
 from app.models.generation import ValidationReport
 from app.services.validator.base import CheckResult
-from app.services.validator.review_relations import reviewable_relations
+from app.services.validator.review_relations import reviewable_intervals, reviewable_relations
 
 
 @pytest.fixture
@@ -30,6 +30,15 @@ def test_interval_orientation_and_boundary_inclusion(report):
     assert not reviewable_relations(options, report)
     options[-1] = "$1>x>0$"
     assert reviewable_relations(options, report)
+
+
+def test_mixed_interval_review_requires_distinct_forms_and_evidence(report):
+    options = ["$0<x<1$", "$[0;1)$", "$x<0$", "$(1;2)$"]
+    assert reviewable_intervals(options, report)
+    for invalid in ["(0;1)", "(-∞;0)", "y>2", "[0;0)", "(a;b)", "x>"]:
+        assert not reviewable_intervals([*options[:3], invalid], report)
+    report.checks[0]._pair_reasons = ["unparsed"]
+    assert not reviewable_intervals(options, report)
 
 
 @pytest.mark.parametrize("name", ["answer_verified", "solution_consistency", "no_duplicates", "latex_syntax"])

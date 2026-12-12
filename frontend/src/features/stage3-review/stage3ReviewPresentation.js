@@ -39,6 +39,11 @@ export function optionReviewWarning(variant) {
   const uncertain = Array.isArray(checks) && checks.some(check =>
     check?.check_name === 'no_duplicates' && check.passed === false && check.status === 'inconclusive'
   );
+  if (uncertain && variant.validation_report.warnings?.some?.(warning =>
+    typeof warning === 'string' && warning.startsWith('Các phương án dùng cả khoảng và bất phương trình.')
+  )) {
+    return 'Các phương án dùng cả khoảng và bất phương trình. Hãy kiểm tra miền xét và các đầu mút trước khi duyệt.';
+  }
   return uncertain
     ? 'Chưa xác minh được các phương án có trùng nhau trên miền đã cho hay không. Vui lòng kiểm tra từng phương án trước khi duyệt.'
     : null;

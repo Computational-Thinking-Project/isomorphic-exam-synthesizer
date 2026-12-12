@@ -28,6 +28,9 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
             continue
         pairs = sorted({"AB", "AC", "AD", "BC", "BD", "CD"}.intersection(blocker._unparsed_pairs))
         if not pairs:
+            if set(blocker._pair_reasons) == {"relation"}:
+                result.append({"check": "no_duplicates", "code": "relation",
+                               "message": "Dùng cùng cách viết cho cả bốn phương án. Kiểm tra miền và đầu mút."})
             continue
         common = set("ABCD").intersection(*map(set, pairs))
         hint = {"check": "no_duplicates", "code": "unparsed", "pairs": ",".join(pairs)}

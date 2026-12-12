@@ -38,7 +38,12 @@ from app.services.blueprint.service import source_fingerprint
 from app.services.observability.regeneration import event, safe_code
 from app.services.validator.base import CheckResult
 from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError
-from app.services.validator.review_relations import reviewable_relations, with_review_warning
+from app.services.validator.review_relations import (
+    INTERVAL_WARNING,
+    reviewable_intervals,
+    reviewable_relations,
+    with_review_warning,
+)
 from app.services.validator.syntax_checker import normalize_solution_latex
 
 from .feedback import schema_feedback, validation_feedback
@@ -338,6 +343,11 @@ class GenerationService:
                             and reviewable_relations(candidate.options, result.validation)):
                         result.validation = with_review_warning(result.validation)
                         event("validation_warning", attempt=attempt, check="no_duplicates", reason="relation")
+                    elif (allow_relation_warning and self.interval_warnings and not duplicate
+                          and any(f.get("code") == "relation" for f in feedback)
+                          and reviewable_intervals(candidate.options, result.validation)):
+                        result.validation = with_review_warning(result.validation, INTERVAL_WARNING)
+                        event("validation_warning", attempt=attempt, check="no_duplicates", reason="mixed_interval")
                     failures = result.validation.failures
                     if context.priority == "review" and any(c.check_name == "validation_aggregate" for c in failures):
                         _trace_aggregate(result.validation, attempt)
