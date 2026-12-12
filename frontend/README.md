@@ -245,7 +245,8 @@ reload/Back/reduced motion không buộc chờ scene. Không đổi gate generat
 Raster assets for entry, library and the retired 33-frame S01–S02 animation
 have been removed following vector migration. Legacy canvas playback and
 the unused 93-pose schedule have also been retired. Current DOM artwork,
-placement profiles and the S03–S04 MP4 with its posters remain in use.
+placement profiles remain in use. The hidden S03–S04 video layer and its posters
+have subsequently been removed; S04 retains the existing CSS background.
 
 The obsolete public PNG logo and library artwork were removed. The current
 application logo is the shared SVG component. External consumers of the old
@@ -258,3 +259,9 @@ Keep the statistics, math and SSE previews until replacement coverage is confirm
 
 Cleanup reduces the tracked source tree. Existing Git history still contains
 the deleted assets. Local dependencies and generated build output are separate.
+
+S03–S04 cleanup removes hidden media work without adding replacement artwork.
+Source confirmation, server readiness and the existing config tray reveal remain.
+Use the config browser fixture to check pointer/keyboard, direct/Back, reduced
+motion, confirm dialog and the source readiness gate. Native verification of this
+cleanup is pending.

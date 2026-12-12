@@ -2,12 +2,12 @@
 
 Run from frontend: `node tests/browser/config/server.mjs`.
 Open `http://127.0.0.1:3018/session/10000000-0000-4000-8000-000000000077/stage1`.
-The real App, controller, artwork, media decoder and StrictMode run with a stub Auth
+The real App, controller, CSS background and StrictMode run with a stub Auth
 SDK and an in-memory axios adapter. The only accepted POST is confirm-source, handled
 entirely in memory; every other mutation is rejected locally. No real backend or database writes.
 The initial detail is draft with a saved sample source. Click the existing source confirmation
 button; the fixture returns pending, then pending/ready on two polls of source-artifacts.
-Check the Continue button stays disabled while pending, even though media can preload.
+Check the Continue button stays disabled while pending.
 
 For confirmation that is immediately ready, open the stage1 URL with `?ready=instant`.
 For a stable running state, open it with `?canonical=running`, then confirm the source.
@@ -15,12 +15,8 @@ This keeps source-artifacts at running with 0/1 prepared and Continue disabled u
 reload/navigation. It takes precedence over `ready=instant` if both are supplied;
 the default pending-to-ready scenario is unchanged. This switch exists only in the
 in-memory fixture adapter and never changes product readiness.
-For cold posters/video, use `?ready=instant&media=late`: native media responses are delayed
-900 ms by the fixture server. Click confirmation then Continue promptly. The server logs
-actual media status/Range/content type/timing; the browser still decodes the real MP4.
-There are no new UI controls or global test APIs; inspect the existing data-config attributes
-and video DOM properties. Reload resets fixture data. Use one fixture browser tab at a time
-because the server delay scenario is local to this one test server.
+S04 uses its existing CSS background. No transition video, poster cache or media delay
+scenario is loaded. Reload resets fixture data.
 
 For keyboard S03 arrival, open `/dashboard`, focus the exam title and press Enter,
 then use the mouse for Continue. Reload resets the fixture. Returning to S03 after
@@ -76,3 +72,13 @@ Verify S04 (`?ready=instant` -> confirm -> `Continue`) at `1366x650`, `1440x915`
   `blueprinted/ready` auto-redirects back to `/stage2` per `Stage1Route` recovery policy. Long
   title ellipsis is covered by CSS/component assertions; live Auth/API and true zoom 200% remain
   outside this fixture. Temporary fixture server on `3018` was stopped after verification.
+
+## Hidden S03–S04 media cleanup — 13/12/2026
+
+The hidden video layer and source preload wiring were retired in 078c6422;
+media, decoder, canvas painter and legacy CSS were removed in b68c715b.
+The existing S04 CSS background and config tray reveal remain.
+Candidate verification: full serial frontend suite 1236/1236 passed, lint passed,
+production build passed (2073 modules), and no MP4 is emitted in dist/assets.
+OpenCV externalization and chunk-size warnings remain. Native browser and
+Network verification after cleanup have not been performed.
