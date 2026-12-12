@@ -32,8 +32,8 @@
 }
 
 .ws-serif-italic {
-  font-family: 'Newsreader', Georgia, serif;
-  font-style: italic;
+  font-family: inherit;
+  font-style: normal;
   font-weight: 700;
 }
 
@@ -535,9 +535,9 @@
 }
 
 .ws-editorial-numeral {
-  font-family: 'Newsreader', Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  font-style: normal;
+  font-weight: 800;
   font-size: clamp(5rem, 9vw, 8rem);
   line-height: 0.74;
   letter-spacing: -0.05em;
@@ -581,9 +581,9 @@
 }
 
 .ws-chapter-numeral {
-  font-family: 'Newsreader', Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  font-style: normal;
+  font-weight: 800;
   font-size: clamp(2.75rem, 4.5vw, 3.6rem);
   line-height: 0.88;
   letter-spacing: -0.04em;

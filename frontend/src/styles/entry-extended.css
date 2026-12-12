@@ -153,10 +153,10 @@
 
 .s00-heading em {
   color: #9a5b13;
-  font-family: 'Newsreader', Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
-  letter-spacing: -0.012em;
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .s00-heading--light {

@@ -576,10 +576,10 @@
 
 .entry-story em {
   color: var(--entry-ochre);
-  font-family: 'Newsreader', Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
-  letter-spacing: -.015em;
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: -.02em;
 }
 
 .entry-mode-hero .epa-stage {

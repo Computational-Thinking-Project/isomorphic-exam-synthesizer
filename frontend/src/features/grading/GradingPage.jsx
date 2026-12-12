@@ -363,7 +363,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
           </div>
           <span className="ws-eyebrow">Chấm phiếu OMR</span>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-3xl">
-            Chấm phiếu <span className="ws-serif-italic font-normal text-[#3d291a]">trắc nghiệm</span>
+            Chấm phiếu trắc nghiệm
           </h1>
           {isRoundReady && (
             <div className="space-y-2 pt-1 [overflow-wrap:anywhere]">

@@ -419,7 +419,7 @@ function SessionExportView({
           <div className="space-y-1.5 pt-1">
             <span className="ws-eyebrow">Xuất bản &amp; in ấn</span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1d1813]">
-              Xuất <span className="ws-serif-italic font-normal text-[#3d291a]">tài liệu</span>
+              Xuất tài liệu
             </h1>
             <p className="mt-1 text-sm text-[#5b5145] leading-relaxed">
               Chọn mục đích in, xem trước bản PDF đại diện và tải trọn bộ đề thi đã phê duyệt.
