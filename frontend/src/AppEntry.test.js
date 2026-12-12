@@ -185,6 +185,18 @@ test('OAuth callback opens the saved Bank deep link once', async (t) => {
   assert.equal(readWorkspaceLoginTarget(), null);
 });
 
+test('S00 explore link scrolls to the pain points section without leaving the hero route', async (t) => {
+  const container = await mount(t, '/');
+  const cue = container.querySelector('a[href="#s00-pain-points"]');
+  assert.equal(cue.textContent, 'Khám phá thêm');
+  const target = container.querySelector('#s00-pain-points');
+  let options;
+  target.scrollIntoView = (value) => { options = value; };
+  await click(cue);
+  assert.deepEqual(options, { behavior: 'smooth', block: 'start' });
+  assert.equal(container.querySelector('output').textContent, '/');
+});
+
 async function click(node) {
   assert.ok(node, 'Expected an interactive element');
   await act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 0, preventDefault() {} }));

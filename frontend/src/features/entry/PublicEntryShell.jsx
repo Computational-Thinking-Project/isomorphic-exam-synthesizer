@@ -555,7 +555,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
               }
             }}
           >
-            <span>Khám phá chi tiết</span>
+            <span>Khám phá thêm</span>
             <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
           </a>
         )}

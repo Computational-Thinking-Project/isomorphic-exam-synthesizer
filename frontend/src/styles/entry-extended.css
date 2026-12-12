@@ -10,21 +10,20 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(175, 142, 104, 0.34);
-  background: rgba(251, 247, 238, 0.9);
-  box-shadow: 0 2px 8px rgba(29, 24, 19, 0.06);
-  color: #5b5145;
+  border: 1px solid rgba(175, 142, 104, 0.18);
+  background: rgba(251, 247, 238, 0.35);
+  color: #3d291a;
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
   transform: translateX(-50%);
-  transition: color 180ms ease, border-color 180ms ease, transform 180ms ease;
+  transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
 }
 
-.s00-scroll-cue:hover {
+.s00-scroll-cue:is(:hover, :focus-visible) {
   color: #304c9d;
   border-color: rgba(48, 76, 157, 0.4);
-  transform: translateX(-50%) translateY(1px);
+  background-color: rgba(251, 247, 238, 0.7);
 }
 
 .s00-scroll-cue:focus-visible {
