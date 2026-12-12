@@ -1,7 +1,7 @@
 import { SkeletonBlock, SkeletonRegion, SkeletonText } from '../../components/AtelierSkeleton.jsx';
 
 const STEPPER_WIDTHS = [92, 118, 96, 112];
-const INDEX_COUNT = 7;
+const INDEX_COUNT = 5;
 const PAPER_OPTION_WIDTHS = ['72%', '64%', '78%', '58%'];
 const MIRROR_OPTION_WIDTHS = ['68%', '76%', '60%', '72%'];
 
@@ -13,24 +13,28 @@ export default function Stage3ReviewSkeleton({ arrivalPending = false }) {
     >
       <SkeletonRegion label="Đang tải chi tiết đề thi và các câu hỏi biến thể…">
         <div className="stage3-shell">
-          <div className="stage3-session-header">
-            <div className="stage3-skeleton-stepper">
-              {STEPPER_WIDTHS.map((stepWidth, idx) => (
-                <SkeletonBlock key={idx} width={stepWidth} height={28} radius={999} />
-              ))}
-            </div>
-          </div>
+          <div className="stage3-top-bar">
+            <div className="stage3-top-bar-inner">
+              <div className="stage3-session-header">
+                <div className="stage3-skeleton-stepper">
+                  {STEPPER_WIDTHS.map((stepWidth, idx) => (
+                    <SkeletonBlock key={idx} width={stepWidth} height={28} radius={999} />
+                  ))}
+                </div>
+              </div>
 
-          <div className="stage3-controls">
-            <div className="stage3-question-nav stage3-question-group">
-              {Array.from({ length: INDEX_COUNT }, (_, idx) => (
-                <SkeletonBlock
-                  key={idx}
-                  width={idx === 0 ? 82 : 48}
-                  height={52}
-                  radius={10}
-                />
-              ))}
+              <div className="stage3-controls">
+                <div className="stage3-question-nav stage3-question-group">
+                  {Array.from({ length: INDEX_COUNT }, (_, idx) => (
+                    <SkeletonBlock
+                      key={idx}
+                      width={idx === 0 ? 82 : 48}
+                      height={52}
+                      radius={10}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 

@@ -82,6 +82,17 @@ trên nhánh `feat/integrate-ui-walkthrough-v2-stage2`:
 - Giới hạn fixture: mock snapshot local, chưa kiểm trên live API/Auth hoặc true zoom `200%`. Server
   `3020` đã tắt sau khi kiểm.
 
+## S06 question navigation and progress layout — 12/12/2026
+
+- `9652d37c` giới hạn thanh chọn câu ở tối đa 5 tag mỗi nhóm. Số nhóm và sức chứa vẫn
+  thích ứng với chiều rộng thực của thanh. Các mũi tên chỉ xuất hiện khi có nhóm khác.
+- `696e0ddb` đặt thanh câu và thanh tiến độ cùng hàng khi vùng trên đủ rộng. Container
+  query chuyển thành hai hàng khi thiếu chỗ, thanh tiến độ nằm trên thanh câu. Cảnh báo
+  và thông báo phục hồi tiếp tục chiếm hàng riêng.
+- C3 đồng bộ skeleton tải với bố cục này và hiển thị 5 tag.
+- Kiểm DOM/unit là bằng chứng bố cục cấu trúc. Kiểm native tại các viewport desktop và
+  zoom lớn cần được ghi riêng, không suy ra từ test.
+
 ## S06 2 thẻ phẳng & CSS 3D arrival — 07/12/2026
 
 Commits C1 `0755e9f` và C2 `e4d3cff` trên nhánh `feat/frontend-vector-migration-v2`:
