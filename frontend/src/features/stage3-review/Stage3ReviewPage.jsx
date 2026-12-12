@@ -33,6 +33,7 @@ import {
   acceptQuestion,
   rejectAndRegenerateQuestion,
   revertQuestion,
+  unapproveQuestion,
   fetchReviewSnapshot,
   recoverReviewSession,
   adaptReviewSnapshot,
@@ -276,6 +277,7 @@ export default function Stage3ReviewPage({
   acceptQuestionFn = acceptQuestion,
   regenerateQuestionFn = rejectAndRegenerateQuestion,
   revertQuestionFn = revertQuestion,
+  unapproveQuestionFn = unapproveQuestion,
   confirmShuffleOnlyFn = undefined,
 }) {
   const params = useParams();
@@ -389,6 +391,8 @@ export default function Stage3ReviewPage({
       if (record.status === 'unknown' || record.status === 'pending') continue;
       const confirmed = record.status === 'confirmed' && (record.action === 'accept'
         ? candidateId === id && candidate.status === 'approved'
+        : record.action === 'unapprove'
+        ? candidateId === id && candidate.status === 'pending_review'
         : candidateId && candidateId === record.response?.question_id
           && (record.action === 'reject' ? candidateId !== id : candidate.is_reverted));
 
@@ -401,7 +405,7 @@ export default function Stage3ReviewPage({
       }
 
       // Candidate was replaced in snapshot: retire old accept overlay without affecting new candidate.
-      if (record.status === 'confirmed' && candidateId && candidateId !== (record.action === 'accept' ? id : record.response?.question_id)) {
+      if (record.status === 'confirmed' && candidateId && candidateId !== (['accept', 'unapprove'].includes(record.action) ? id : record.response?.question_id)) {
         unresolvedRef.current.delete(id);
         actionKeysRef.current.delete(record.binding);
         message = {
@@ -623,7 +627,7 @@ export default function Stage3ReviewPage({
         try {
           const response = record.action === 'reject'
             ? await regenerateQuestionFn(targetSessionId, id, record.attempt.key, { reasons: record.attempt.reasons })
-            : await (record.action === 'accept' ? acceptQuestionFn : revertQuestionFn)(targetSessionId, id, record.attempt.key);
+            : await ({ accept: acceptQuestionFn, unapprove: unapproveQuestionFn }[record.action] || revertQuestionFn)(targetSessionId, id, record.attempt.key);
           if (!validContext()) return;
           record.response = response;
           if (validateReviewResponse(record.action, targetSessionId, id, response)) record.status = 'confirmed';
@@ -716,7 +720,7 @@ export default function Stage3ReviewPage({
         }
       }
     }
-  }, [clearReconcileTimer, currentReviewVisit, loadData, sessionId, persistOperations, regenerateQuestionFn, acceptQuestionFn, revertQuestionFn]);
+  }, [clearReconcileTimer, currentReviewVisit, loadData, sessionId, persistOperations, regenerateQuestionFn, acceptQuestionFn, revertQuestionFn, unapproveQuestionFn]);
   runReconciliationRef.current = runBoundedReconciliation;
 
   useEffect(() => {
@@ -868,6 +872,9 @@ export default function Stage3ReviewPage({
       return;
     }
     setUnresolvedCount(unresolvedRef.current.size);
+    if (action === 'unapprove') {
+      setOptimisticApprovedIds(prev => (prev.has(id) ? new Set([...prev].filter(candidate => candidate !== id)) : prev));
+    }
     if (action === 'accept') {
       setOptimisticApprovedIds((prev) => {
         if (prev.has(id)) return prev;
@@ -900,7 +907,7 @@ export default function Stage3ReviewPage({
     let failure;
     try {
       if (action === 'reject') response = await regenerateQuestionFn(sessionId, id, key, { reasons: attempt.reasons });
-      else response = await (action === 'accept' ? acceptQuestionFn : revertQuestionFn)(sessionId, id, key);
+      else response = await ({ accept: acceptQuestionFn, unapprove: unapproveQuestionFn }[action] || revertQuestionFn)(sessionId, id, key);
     } catch (err) {
       failure = err;
     }
@@ -1450,6 +1457,7 @@ export default function Stage3ReviewPage({
   const currentBusy = Boolean(currentCandidateId && (pendingActions.has(currentCandidateId) || unresolvedRef.current.has(currentCandidateId))) || currentVariant?.status === 'regenerating';
   const currentApproved = isVariantApproved(currentVariant, effectiveApprovedIds);
   const currentOptimisticApproved = Boolean(currentCandidateId && optimisticApprovedIds.has(currentCandidateId));
+  const currentUnapproving = Boolean(currentCandidateId && pendingActions.get(currentCandidateId) === 'unapprove');
   const mirrorActions = <>
     {!isReviewReadOnly && <div className="stage3-mutation-actions">
       {currentVariant && session?.confirmation_id && session?.job_snapshot_id && <button type="button"
@@ -1462,9 +1470,13 @@ export default function Stage3ReviewPage({
       <button type="button" data-review-inline-approve
         data-optimistic-approved={currentOptimisticApproved ? 'true' : undefined}
         className={`stage3-primary-button inline-flex items-center justify-center gap-1.5${currentApproved ? ' is-approved' : ''}`}
-        disabled={currentApproved || currentBusy || isRetryingAll || Boolean(persistenceError) || !currentCandidateId}
-        onClick={() => void mutate('accept', { variant: currentVariant, qNo: currentQuestionNo, versionIndex: activeVersionTab })}>
-        {currentApproved ? (
+        aria-pressed={currentApproved}
+        title={currentApproved ? 'Bấm lần nữa để bỏ duyệt' : undefined}
+        disabled={currentBusy || isRetryingAll || Boolean(persistenceError) || !currentCandidateId}
+        onClick={() => void mutate(currentApproved ? 'unapprove' : 'accept', { variant: currentVariant, qNo: currentQuestionNo, versionIndex: activeVersionTab })}>
+        {currentUnapproving ? (
+          'Đang xử lý…'
+        ) : currentApproved ? (
           <>
             <CheckCircle className="h-4 w-4" aria-hidden="true" />
             <span>Đã duyệt</span>
@@ -1799,6 +1811,7 @@ export default function Stage3ReviewPage({
         rejectBusy={activeRecovery || [...pendingActions.values()].includes('reject')}
         canRevert={Boolean(session?.confirmation_id && session?.job_snapshot_id && (selectedSolution.variant.candidate_id || selectedSolution.variant.id || selectedSolution.variant.question_id))}
         onClose={() => setInspection(null)} onApprove={() => mutate('accept', selectedSolution)}
+        onUnapprove={() => mutate('unapprove', selectedSolution)}
         onRegenerate={reasons => mutate('reject', selectedSolution, reasons)} onRevert={() => mutate('revert', selectedSolution)} onNext={goToNextUnreviewed}
       />}
 

@@ -359,7 +359,7 @@ class ReviewRepository:
     async def perform_action(
         self, action: str, session_id: str, question_id: str, action_id: UUID
     ) -> Dict[str, Any]:
-        if action not in ("accept", "revert"):
+        if action not in ("accept", "revert", "unapprove"):
             raise ValueError("Unknown review action")
         data = await run_in_threadpool(self._rpc,
             f"review_{action}_question",
@@ -387,6 +387,11 @@ class ReviewRepository:
                             raise ValueError("Revert did not require review")
             if action == "accept" and receipt.question_id != UUID(question_id):
                 raise ValueError("Accept replaced a candidate")
+            if action == "unapprove" and (
+                receipt.question_id != UUID(question_id)
+                or receipt.question_status != "pending_review"
+            ):
+                raise ValueError("Unapprove did not return the candidate to review")
         except (ValueError, TypeError) as exc:
             raise ReviewDomainException(
                 503,
