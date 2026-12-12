@@ -5464,3 +5464,172 @@ for (const failure of ['malformed JSON', 'invalid schema', 'read exception', 'wr
     }
   });
 }
+
+function largeNavigationSession(id, count) {
+  return {
+    id,
+    status: 'generated',
+    generation_mode: 'ai_generation',
+    config: { n_versions: 1 },
+    progress: { ready: false, expected_slots: count, approved_slots: 0 },
+    source_questions: Array.from({ length: count }, (_, idx) => ({
+      id: `src-${idx + 1}`,
+      question_no: idx + 1,
+      content: `Nguồn ${idx + 1}`,
+      options: ['A', 'B', 'C', 'D'],
+      correct_key: 'A',
+    })),
+    exam_versions: [{
+      version_index: 1,
+      version_code: '101',
+      questions: Array.from({ length: count }, (_, idx) => ({
+        id: `cand-${idx + 1}`,
+        question_no: idx + 1,
+        status: 'pending_review',
+        content: `Biến thể ${idx + 1}`,
+        options: ['1', '2', '3', '4'],
+        correct_key: 'A',
+        solution_md: 'Lời giải',
+      })),
+    }],
+  };
+}
+
+function mockResizableIndexWidth(t, initialWidth) {
+  const previous = globalThis.ResizeObserver;
+  const instances = [];
+  globalThis.ResizeObserver = class {
+    constructor(callback) {
+      this.callback = callback;
+      this.element = null;
+      instances.push(this);
+    }
+    observe(element) {
+      if (element.getAttribute('class') !== 'stage3-controls') return;
+      this.element = element;
+      Object.defineProperty(element, 'clientWidth', { configurable: true, writable: true, value: initialWidth });
+      this.callback();
+    }
+    disconnect() {}
+  };
+  t.after(() => {
+    if (previous) globalThis.ResizeObserver = previous;
+    else delete globalThis.ResizeObserver;
+  });
+  return {
+    resizeTo(nextWidth) {
+      for (const instance of instances) {
+        if (!instance.element) continue;
+        Object.defineProperty(instance.element, 'clientWidth', { configurable: true, writable: true, value: nextWidth });
+        instance.callback();
+      }
+    },
+  };
+}
+
+test('S06 question index: 5 items hide arrows when wide enough; 6, 40, and 100 items paginate by 5 on desktop', async (t) => {
+  mockIndexWidth(t, 1366);
+  // 5 questions: single group, no arrows
+  const h5 = renderStage3Page('nav-5', { loadSession: async () => largeNavigationSession('nav-5', 5) });
+  try {
+    await h5.render();
+    assert.equal(h5.container.querySelectorAll('.stage3-page-arrow').length, 0);
+    assert.equal(h5.container.querySelectorAll('.stage3-question-group').length, 1);
+    assert.equal(h5.container.querySelector('.stage3-question-group').querySelectorAll('button').length, 5);
+  } finally { await h5.unmount(); }
+
+  // 6 questions: split 5 + 1 with arrows
+  const h6 = renderStage3Page('nav-6', { loadSession: async () => largeNavigationSession('nav-6', 6) });
+  try {
+    await h6.render();
+    assert.equal(h6.container.querySelectorAll('.stage3-page-arrow').length, 2);
+    const groups6 = [...h6.container.querySelectorAll('.stage3-question-group')];
+    assert.deepEqual(groups6.map(g => g.querySelectorAll('button').length), [5, 1]);
+    assert.match(h6.container.textContent, /Nhóm câu 1 trên 2/);
+    const prev = h6.container.querySelector('[aria-label="Nhóm câu trước"]');
+    const next = h6.container.querySelector('[aria-label="Nhóm câu tiếp theo"]');
+    assert.equal(prev.getAttribute('aria-disabled'), 'true');
+    assert.equal(next.getAttribute('aria-disabled'), 'false');
+    await act(async () => next.click());
+    assert.match(h6.container.textContent, /Nhóm câu 2 trên 2/);
+    assert.equal(groups6[0].getAttribute('inert'), '');
+    assert.equal(groups6[1].getAttribute('inert'), null);
+    assert.equal(next.getAttribute('aria-disabled'), 'true');
+  } finally { await h6.unmount(); }
+
+  // 40 questions -> 8 groups
+  const h40 = renderStage3Page('nav-40', { loadSession: async () => largeNavigationSession('nav-40', 40) });
+  try {
+    await h40.render();
+    const groups40 = [...h40.container.querySelectorAll('.stage3-question-group')];
+    assert.equal(groups40.length, 8);
+    assert.ok(groups40.every(g => g.querySelectorAll('button').length === 5));
+    assert.match(h40.container.textContent, /Nhóm câu 1 trên 8/);
+  } finally { await h40.unmount(); }
+
+  // 100 questions -> 20 groups
+  const h100 = renderStage3Page('nav-100', { loadSession: async () => largeNavigationSession('nav-100', 100) });
+  try {
+    await h100.render();
+    const groups100 = [...h100.container.querySelectorAll('.stage3-question-group')];
+    assert.equal(groups100.length, 20);
+    assert.ok(groups100.every(g => g.querySelectorAll('button').length === 5));
+    assert.match(h100.container.textContent, /Nhóm câu 1 trên 20/);
+  } finally { await h100.unmount(); }
+});
+
+test('S06 question index: supports Arrow/Home/End keys, auto-next across group boundary (Q5 -> Q6), and keeps focus on resize', async (t) => {
+  const resizer = mockResizableIndexWidth(t, 480);
+  const data = largeNavigationSession('nav-flow', 6);
+  const harness = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async (_sid, id) => {
+      const target = data.exam_versions[0].questions.find(q => q.id === id);
+      if (target) target.status = 'approved';
+      data.progress.approved_slots += 1;
+      return { question_id: id, status: 'approved', is_current: true };
+    },
+  });
+  try {
+    await harness.render();
+    const q1 = harness.container.querySelector('[data-review-nav-q="1"]');
+    q1.focus();
+    await act(async () => q1.dispatchEvent({ type: 'keydown', key: 'End', bubbles: true, preventDefault() {} }));
+    assert.equal(harness.container.querySelector('[aria-current="true"]').getAttribute('data-review-nav-q'), '6');
+    assert.match(harness.container.textContent, /Nhóm câu 2 trên 2/);
+
+    const q6 = harness.container.querySelector('[data-review-nav-q="6"]');
+    await act(async () => q6.dispatchEvent({ type: 'keydown', key: 'ArrowLeft', bubbles: true, preventDefault() {} }));
+    assert.equal(harness.container.querySelector('[aria-current="true"]').getAttribute('data-review-nav-q'), '5');
+    assert.match(harness.container.textContent, /Nhóm câu 1 trên 2/);
+
+    // Approve question 5 -> auto-next selects question 6 and slides to group 2
+    await act(async () => harness.container.querySelector('[data-review-inline-approve]').click());
+    assert.equal(harness.container.querySelector('[aria-current="true"]').getAttribute('data-review-nav-q'), '6');
+    assert.match(harness.container.textContent, /Nhóm câu 2 trên 2/);
+
+    // Home returns to question 1 in group 1
+    const q6After = harness.container.querySelector('[data-review-nav-q="6"]');
+    q6After.focus();
+    await act(async () => q6After.dispatchEvent({ type: 'keydown', key: 'Home', bubbles: true, preventDefault() {} }));
+    assert.equal(harness.container.querySelector('[aria-current="true"]').getAttribute('data-review-nav-q'), '1');
+    assert.match(harness.container.textContent, /Nhóm câu 1 trên 2/);
+
+    // Move to Q5 with ArrowRight, keep focus on resize shrinking capacity (< 480)
+    const q1Now = harness.container.querySelector('[data-review-nav-q="1"]');
+    q1Now.focus();
+    for (const qNo of [1, 2, 3, 4]) {
+      const btn = harness.container.querySelector(`[data-review-nav-q="${qNo}"]`);
+      await act(async () => btn.dispatchEvent({ type: 'keydown', key: 'ArrowRight', bubbles: true, preventDefault() {} }));
+    }
+    const q5 = harness.container.querySelector('[data-review-nav-q="5"]');
+    assert.equal(q5.getAttribute('aria-current'), 'true');
+    assert.equal(document.activeElement, q5);
+
+    await act(async () => resizer.resizeTo(360));
+    assert.equal(document.activeElement, harness.container.querySelector('[data-review-nav-q="5"]'));
+    assert.equal(harness.container.querySelector('.stage3-question-group[inert]')?.contains?.(document.activeElement) ?? false, false);
+  } finally {
+    await harness.unmount();
+  }
+});

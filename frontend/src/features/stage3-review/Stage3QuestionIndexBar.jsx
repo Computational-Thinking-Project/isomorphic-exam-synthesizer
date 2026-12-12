@@ -12,6 +12,7 @@ export default function Stage3QuestionIndexBar({ items, activeQuestion, disabled
   const pageCount = Math.ceil(items.length / capacity);
   const selectedPage = questionPage(activeIndex, capacity);
   const [page, setPage] = useState(selectedPage);
+  const activePage = Math.min(page, Math.max(0, pageCount - 1));
 
   useLayoutEffect(() => {
     const element = controls.current;
@@ -50,12 +51,14 @@ export default function Stage3QuestionIndexBar({ items, activeQuestion, disabled
   function pageButton(direction) {
     const previous = direction < 0;
     const Icon = previous ? ChevronLeft : ChevronRight;
-    const atEdge = previous ? page === 0 : page >= pageCount - 1;
+    const atEdge = previous ? activePage === 0 : activePage >= pageCount - 1;
     return <button type="button" className="stage3-page-arrow" disabled={disabled}
       aria-label={previous ? 'Nhóm câu trước' : 'Nhóm câu tiếp theo'}
       aria-disabled={atEdge || disabled}
       onClick={() => {
-        if (!atEdge && !disabled) setPage(current => Math.max(0, Math.min(pageCount - 1, current + direction)));
+        if (!atEdge && !disabled) {
+          setPage(current => Math.max(0, Math.min(pageCount - 1, Math.min(current, pageCount - 1) + direction)));
+        }
       }}>
       <Icon size={20} aria-hidden="true" />
     </button>;
@@ -95,18 +98,18 @@ export default function Stage3QuestionIndexBar({ items, activeQuestion, disabled
   return <section ref={controls} className="stage3-controls" data-review-chrome="index" aria-label="Điều hướng mã đề và câu hỏi">
     {pageCount > 1 && pageButton(-1)}
     <nav ref={nav} aria-label="Điều hướng câu hỏi" className="stage3-question-nav">
-      <div className="stage3-question-track" style={{ transform: `translateX(-${page * 100}%)` }}>
+      <div className="stage3-question-track" style={{ transform: `translateX(-${activePage * 100}%)` }}>
         {Array.from({ length: pageCount }, (_, group) => {
           const start = group * capacity;
           const tabStop = group === selectedPage ? activeIndex : start;
-          return <div key={group} className="stage3-question-group" inert={group !== page ? '' : undefined}>
+          return <div key={group} className="stage3-question-group" inert={group !== activePage ? '' : undefined}>
             {items.slice(start, start + capacity).map((item, offset) =>
-              renderQuestion(item, start + offset, group === page && start + offset === tabStop))}
+              renderQuestion(item, start + offset, group === activePage && start + offset === tabStop))}
           </div>;
         })}
       </div>
     </nav>
     {pageCount > 1 && pageButton(1)}
-    {pageCount > 1 && <span className="sr-only" role="status">Nhóm câu {page + 1} trên {pageCount}</span>}
+    {pageCount > 1 && <span className="sr-only" role="status">Nhóm câu {activePage + 1} trên {pageCount}</span>}
   </section>;
 }
