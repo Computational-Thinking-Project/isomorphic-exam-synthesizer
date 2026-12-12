@@ -23,6 +23,7 @@ from app.services.generation.targeted_service import (
     mock_regenerate_question_variant,
 )
 from app.services.observability.regeneration import operation_scope
+from app.services.review.validation import validate_candidate
 from app.services.validator.base import CheckResult
 from app.services.validator.pipeline import (
     CandidateValidator,
@@ -174,7 +175,24 @@ async def test_worker_aggregate_retries_and_recovery(handoff, caplog):
         relations = candidate(["$x>1$", "$x<1$", "$x>2$", "$x<2$"])
         ambiguous = copy.deepcopy(relations)
         ambiguous["question_text"] = "Tìm tập nghiệm của bất phương trình $x-1>0$."
-        h.responses[:] = [ambiguous] * 4
+        h.responses[:] = [ambiguous]
+        with operation_scope(h.args["operation_id"]):
+            review = await adapter(**h.args)
+        report = validate_candidate(review)["validation_report"]
+        assert review["api_calls_count"] == len(h.grants) == 1
+        assert report["is_valid"] and report["requires_teacher_review"] and not report["math_verified"]
+        assert any("kiểm tra từng phương án" in warning for warning in report["warnings"])
+        assert not any(c["check_name"] == "validation_aggregate" for c in report["checks"])
+        assert any(c["check_name"] == "no_duplicates" and not c["passed"] and c["status"] == "inconclusive"
+                   for c in report["checks"])
+        assert "event=validation_warning attempt=1 check=no_duplicates reason=relation" in caplog.text
+
+        h.args["operation_id"] = uuid4()
+        h.grants.clear()
+        h.gateway.generate_content.reset_mock()
+        equivalent = candidate(["$x>1$", "$1<x$", "$x>2$", "$x<2$"])
+        equivalent["question_text"] = ambiguous["question_text"]
+        h.responses[:] = [equivalent] * 4
         with operation_scope(h.args["operation_id"]), pytest.raises(TargetedGenerationError) as exc:
             await adapter(**h.args)
         assert exc.value.code == "VALIDATION_FAILED"
