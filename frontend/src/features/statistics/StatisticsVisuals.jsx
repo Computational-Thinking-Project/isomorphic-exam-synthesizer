@@ -349,6 +349,11 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
   );
 });
 
+// The amber gauge color is too light for small text or a light label on a solid bar.
+function phaseContrastColor(phase) {
+  return phase.id === 'production' ? '#885015' : phase.accent;
+}
+
 /**
  * Section 2: Geometric Phase Architecture (Cream band) — proportional phase bar + cylindrical gauges.
  */
@@ -430,10 +435,10 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                   aria-pressed={isSelected}
                   aria-label={`${phase.label}: ${number.format(phase.count)} lượt (${phase.pct}%)`}
                   title={`${phase.label}: ${number.format(phase.count)} lượt (${phase.pct}%)`}
-                  className={`flex h-full !min-h-0 min-w-[2.75rem] items-center justify-center rounded-xl px-2 font-mono text-xs font-bold leading-none text-[#fbf7ee] transition-opacity duration-100 ${
-                    selectedPhase !== 'all' && !isSelected ? 'opacity-45' : 'opacity-100 hover:opacity-90'
+                  className={`flex h-full !min-h-0 min-w-[2.75rem] items-center justify-center rounded-xl px-2 font-mono text-xs font-bold leading-none text-[#fbf7ee] hover:underline underline-offset-2 ${
+                    selectedPhase !== 'all' && !isSelected ? 'saturate-50' : ''
                   }`}
-                  style={{ width: `${widthPct}%`, backgroundColor: phase.accent }}
+                  style={{ width: `${widthPct}%`, backgroundColor: phaseContrastColor(phase) }}
                 >
                   <span className="truncate">
                     {phase.pct >= 12 ? `${phase.shortLabel} · ${phase.pct}%` : `${phase.pct}%`}
@@ -490,7 +495,7 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                 <div className="min-w-0 flex-1">
                   <span
                     className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-                    style={{ backgroundColor: phase.softBg, color: phase.accent }}
+                    style={{ backgroundColor: phase.softBg, color: phaseContrastColor(phase) }}
                   >
                     {phase.shortLabel}
                   </span>
@@ -501,7 +506,7 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                     <span className="font-mono text-3xl font-extrabold tracking-tight tabular-nums text-[#1d1813]">
                       {number.format(phase.count)}
                     </span>
-                    <span className="font-mono text-xs font-bold tabular-nums" style={{ color: phase.accent }}>
+                    <span className="font-mono text-xs font-bold tabular-nums" style={{ color: phaseContrastColor(phase) }}>
                       {phase.pct}%
                     </span>
                   </div>
@@ -826,7 +831,7 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
                   onMouseLeave={() => setHoveredKey(null)}
                   className={`flex min-h-[44px] items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-100 ${
                     isHidden
-                      ? 'border-[#8c5828]/15 bg-[#f7f3e8]/65 opacity-55 hover:opacity-85'
+                      ? 'border-[#8c5828]/15 bg-[#f7f3e8]/65 hover:bg-[#efe8d9]'
                       : isHighlighted
                         ? 'border-[#3d291a]/45 bg-[#efe8d9]/80'
                         : 'border-[#8c5828]/20 bg-[#fbf7ee] hover:bg-[#efe8d9]/50'

@@ -310,6 +310,20 @@ test('preserves WCAG semantic landmarks, headings, and accessible descriptions',
   assert.ok(dls.length >= 2, 'Should have <dl> for summary deck and status chart');
 });
 
+test('quick filters keep light text on the selected dark chip including the incident filter', async () => {
+  api.defaults.adapter = async (config) => response(config, mixed);
+  await mount();
+  const group = container.querySelector('[aria-label="Lọc bảng trạng thái"]');
+  const chips = Array.from(group.querySelectorAll('button'));
+  assert.equal(chips.length, 6);
+  for (const chip of chips) {
+    await act(async () => chip.dispatchEvent({ type: 'click', bubbles: true }));
+    assert.deepEqual(chips.filter((item) => item.getAttribute('aria-pressed') === 'true'), [chip]);
+    assert.ok(chip.getAttribute('class').split(/\s+/).includes('text-[#fbf7ee]'));
+    assert.ok(chip.getAttribute('class').includes('hover:text-[#fbf7ee]'));
+  }
+});
+
 test('chart centers keep exported figures clear while pinning a single status', async () => {
   api.defaults.adapter = async (config) => response(config, {
     ...empty, total_sessions: 1, exported_sessions: 1, by_status: { ...empty.by_status, exported: 1 },
