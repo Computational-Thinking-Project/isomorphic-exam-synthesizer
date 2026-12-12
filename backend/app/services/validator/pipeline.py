@@ -153,6 +153,8 @@ class CandidateValidator:
                       format_failures=len(format_failures),
                       issues=",".join(f"{k}:{v._format_issue}" for k, v in format_failures.items()) or "-")
                 if format_failures:
+                    for field, failure in format_failures.items():
+                        failure._format_field = field
                     return ValidationReport(checks=[*format_failures.values(), *solution_checks])
                 cancel_signal = threading.Event()
                 worker_args = (

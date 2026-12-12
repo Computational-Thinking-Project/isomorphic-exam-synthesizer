@@ -249,6 +249,10 @@ async def test_worker_traces_format_and_unparsed_pairs_before_numeric_recovery(h
             result = await adapter(**h.args)
         assert result["api_calls_count"] == len(h.grants) == 3
         assert "format_failures=1 issues=option_D:unclosed" in caplog.text
+        retries = [json.loads(call.kwargs["contents"].split("\nINPUT_JSON:\n", 1)[1])["feedback"]
+                   for call in h.gateway.generate_content.await_args_list[1:]]
+        assert any(row.get("field") == "option_D" and row["issue"] == "unclosed" for row in retries[0])
+        assert any(row.get("pairs") == "AD,BD,CD" and row["suspected_option"] == "D" for row in retries[1])
         assert "inconclusive_pairs=3 reasons=unparsed unparsed_pairs=AD,BD,CD" in caplog.text
         assert "PRIVATE_MARKER" not in caplog.text
         assert result["options"][-1] == r"$−\frac{1}{2}$"

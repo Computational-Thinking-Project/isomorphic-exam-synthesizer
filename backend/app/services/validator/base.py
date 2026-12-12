@@ -18,6 +18,7 @@ class CheckResult(BaseModel):
     _pair_reasons: list[str] = PrivateAttr(default_factory=list)
     _unparsed_pairs: list[str] = PrivateAttr(default_factory=list)
     _format_issue: str = PrivateAttr(default="unknown")
+    _format_field: str = PrivateAttr(default="unknown")
 
     check_name: str = Field(..., description="Name/identifier of the check performed")
     passed: bool = Field(..., description="Whether the check passed")

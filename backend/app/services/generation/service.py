@@ -41,6 +41,7 @@ from app.services.validator.pipeline import CandidateValidator, ValidationTimeou
 from app.services.validator.review_relations import reviewable_relations, with_review_warning
 from app.services.validator.syntax_checker import normalize_solution_latex
 
+from .feedback import schema_feedback, validation_feedback
 from .prompts import (
     BLUEPRINT_PROMPT_VERSION,
     BLUEPRINT_SYSTEM,
@@ -311,7 +312,7 @@ class GenerationService:
                     except ToolError as exc:
                         last_code = exc.code
                         schema_failures += 1
-                        feedback = [{"check": "output_schema", "code": exc.code}]
+                        feedback = schema_feedback(exc.code)
                         repair_candidate = None
                         result._exhausted_attempts = attempt == self.MAX_ATTEMPTS
                         if schema_failures > 2:
@@ -362,13 +363,7 @@ class GenerationService:
                             record_attempt(last_code, "stop", failures, duplicate)
                             break
                     previous_payload = candidate.model_dump()
-                    feedback = [
-                        {"check": check.check_name, "code": check.status or "failed",
-                         "message": (check.detail or "")[:1000]}
-                        for check in failures
-                    ]
-                    if duplicate:
-                        feedback.append({"check": "duplicate_candidate", "code": "unchanged_question"})
+                    feedback = validation_feedback(result.validation, feedback, duplicate)
                     last_code = "DUPLICATE_CANDIDATE" if duplicate else "VALIDATION_FAILED"
                     if context.priority != "review":
                         logging.getLogger(__name__).info(
@@ -605,7 +600,7 @@ class GenerationService:
                             except ToolError as exc:
                                 batch_error = exc.code
                                 schema_failures += 1
-                                batch_feedback = [{"check": "output_schema", "code": exc.code}]
+                                batch_feedback = schema_feedback(exc.code)
                                 batch_exhausted = batch_attempt == self.MAX_ATTEMPTS
                                 if schema_failures > 2:
                                     break
