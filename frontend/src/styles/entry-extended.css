@@ -948,18 +948,10 @@
    Responsive Breakpoints
    ============================================================================ */
 @media (max-width: 1100px) {
-  .s00-pain-layout,
-  .s00-feat-spread,
-  .s00-feat-mid-row,
-  .s00-feat-folio,
   .s00-faq-layout {
     grid-template-columns: 1fr;
   }
 
-  .s00-pain-collage {
-    max-width: 560px;
-    margin-inline: auto;
-  }
 
   .s00-trajectory-svg {
     display: none;
@@ -984,29 +976,10 @@
     padding: 56px 0;
   }
 
-  .s00-pain-collage {
-    height: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 20px;
-  }
 
-  .s00-artifact {
-    position: relative;
-    top: auto;
-    right: auto;
-    bottom: auto;
-    left: auto;
-    transform: none;
-  }
 
-  .s00-artifact--cylinders.is-active {
-    transform: scale(1.03);
-  }
 
-  .s00-process-staggered,
-  .s00-trust-strip {
+  .s00-process-staggered {
     grid-template-columns: 1fr;
   }
 
@@ -1048,7 +1021,10 @@
     transform: none;
   }
 
-  .s00-artifact--cylinders {
-    transform: translateX(-44%);
-  }
 }
+
+/* The closing action is a short bookend, not a second hero. */
+#s00-faq .s00-heading { font-size:clamp(28px,3vw,40px); }
+#s00-final-cta .s00-archway { padding:16px 0; border:0; border-radius:0; box-shadow:none; background:none; }
+#s00-final-cta .s00-final-heading { max-width:none; font-size:clamp(30px,3.6vw,48px); }
+#s00-final-cta .s00-final-actions { margin-top:28px; }

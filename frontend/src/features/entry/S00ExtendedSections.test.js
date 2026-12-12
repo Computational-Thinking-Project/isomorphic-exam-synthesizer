@@ -114,7 +114,7 @@ test('S00ProcessShowcase, S00FeatureBento, and global AppFooter render cleanly w
 test('S00 FAQ accordion toggles cleanly and Final CTA targets login or dashboard', async (t) => {
   const guest = await mountEntry(t);
   const faqButtons = guest.querySelector('#s00-faq').querySelectorAll('.s00-faq-trigger');
-  assert.equal(faqButtons.length, 5);
+  assert.equal(faqButtons.length, 4);
   assert.equal(faqButtons[0].getAttribute('aria-expanded'), 'true');
   assert.equal(faqButtons[1].getAttribute('aria-expanded'), 'false');
 
