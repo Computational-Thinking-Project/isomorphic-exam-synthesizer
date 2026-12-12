@@ -78,6 +78,9 @@ def create_generation_snapshot_router(
                         409, {"code": "ERR_CONFIG_CONFLICT", "message": "Reload session state."}
                     )
                 await asyncio.sleep(0.05 * attempt)
+            # The loop exits only after these checks pass; restate them for the type checker.
+            if not isinstance(loaded, dict) or not isinstance(rows, list):
+                raise ValueError("Malformed generation snapshot.")
             context = loaded["context"]
             completed = loaded["completed"]
             failures = loaded["failures"]
