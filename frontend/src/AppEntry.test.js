@@ -195,6 +195,9 @@ test('create has one main landmark and the shared mobile menu closes and restore
   const create = await mount(t, '/session/new/stage1');
   assert.equal(create.querySelectorAll('main').length, 1);
   const library = await mount(t, '/dashboard/drafts');
+  const header = library.querySelector('header');
+  const brand = header.querySelector('a[aria-label="Tổng quan Exam Mirror"]');
+  assert.equal(header.querySelector('a, button'), brand, 'The logo precedes the collapsed menu in keyboard order');
   const menu = library.querySelector('button[aria-label="Mở menu điều hướng"]');
   const dialog = library.querySelector('dialog');
   // The lightweight DOM harness does not implement the native dialog methods.

@@ -304,16 +304,16 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
 
   return <div className="application-shell paper-ui min-h-dvh bg-[#f7f3e8] text-[#1d1813]">
     <header style={{ fontFamily: HEADER_FONT_FAMILY }} className="sticky top-0 z-40 border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
-      <div className="grid min-h-[72px] w-full grid-cols-[1fr_auto_1fr] items-center gap-x-2 px-3 py-3 sm:min-h-[76px] sm:gap-x-4 sm:px-6 sm:py-3.5 min-[900px]:flex min-[900px]:flex-nowrap min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
-        <MobileNavigation pathname={location.pathname} {...navigation} />
+      <div className="flex min-h-[72px] w-full items-center gap-x-2 px-3 py-3 sm:min-h-[76px] sm:gap-x-4 sm:px-6 sm:py-3.5 min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
         <Link to="/dashboard" onClick={guardNavigation} aria-disabled={isSigningOut}
-          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="flex min-w-0 shrink-0 items-center justify-self-center self-stretch rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
+          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="flex min-h-11 shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
           <BrandLogo size="sm" variant="light" className="!w-28 sm:!w-36 min-[900px]:!w-32 xl:!w-44" />
         </Link>
+        <MobileNavigation pathname={location.pathname} {...navigation} />
         <div className="hidden min-w-0 items-center min-[900px]:flex">
           <ManagementNavigation {...navigation} tone="dark" />
         </div>
-        <div className="ml-auto flex min-w-0 shrink-0 items-center justify-self-end gap-1 sm:gap-2">
+        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
           <NavLink
             to="/settings"
             onClick={guardNavigation}
