@@ -13,6 +13,30 @@ from app.services.validator.sympy_evaluator import EvaluationResult, EvaluationS
 
 
 class TestValidateQuestionSuccessSymPy:
+    def test_scalar_context_multiple_correct_is_order_independent(self):
+        from app.services.validator.sympy_evaluator import validator_process_context
+
+        for options in [["2", "3", "4", "7"], ["7", "4", "3", "2"]]:
+            with validator_process_context():
+                report = validate_question(
+                    question_text="Tìm nghiệm của phương trình $x^2-5x+6=0$",
+                    options=options, correct_answer="2",
+                )
+            assert not report.passed
+            assert any("Multiple options satisfy the equation" in error for error in report.errors)
+
+    def test_complete_solution_set_rejects_missing_root(self):
+        """A root is insufficient when the stem asks for the solution set."""
+        for answer, expected in [(r"$\{2\}$", False), (r"$\{2,3\}$", True)]:
+            report = validate_question(
+                question_text="Tìm tập nghiệm của phương trình $x^2-5x+6=0$",
+                options=[answer, r"$\{1,6\}$", r"$\{-2,-3\}$", r"$\{-1,-6\}$"],
+                correct_answer="A",
+            )
+            assert report.passed is expected
+            check = next(c for c in report.checks if c.check_name == "sympy_evaluator")
+            assert check.status == ("verified" if expected else "failed")
+
     def test_algebraic_equation_verified_by_sympy(self):
         # x^2 - 5x + 6 = 0 has roots x = 2 and x = 3
         report: ValidationReport = validate_question(
@@ -430,7 +454,7 @@ class TestAggregatorReviewRegressionFixes:
         # the multiple solutions failure MUST NOT be overwritten or erased into passed!
         call_count = 0
 
-        def mock_verify(question_text: str, correct_answer: str, timeout: float):
+        def mock_verify(question_text: str, correct_answer: str, timeout: float, options=None):
             nonlocal call_count
             call_count += 1
             if correct_answer == "1":

@@ -189,6 +189,7 @@ def validate_question(
                 question_text=question_text or "",
                 correct_answer=resolved_answer or "",
                 timeout=timeout,
+                options=options,
             )
             raw_status_val = (
                 sympy_res.status.value
@@ -261,6 +262,7 @@ def validate_question(
                             question_text=question_text or "",
                             correct_answer=str(opt).strip(),
                             timeout=timeout,
+                            options=options,
                         )
                         if dist_res.passed and dist_res.status == EvaluationStatus.VERIFIED:
                             opt_label = chr(ord("A") + i) if i < 26 else str(i + 1)

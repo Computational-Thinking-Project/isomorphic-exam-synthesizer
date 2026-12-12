@@ -148,6 +148,41 @@ async def execute(case, *, plan=None, inputs=None, callback=None, deadline=None)
 
 
 @pytest.mark.asyncio
+async def test_solution_set_candidate_reaches_persistence_callback(ai_case):
+    """Real validator and adapter, with offline transport and fixture persistence."""
+    case = ai_case
+    candidate = {
+        "question_text": "Tìm tập nghiệm của phương trình $x^2-5x+6=0$?",
+        "options": [r"$\{1,6\}$", r"$\{-2,-3\}$", r"$\{-1,-6\}$", r"$\{2,3\}$"],
+        "correct_key": "D",
+        "solution": {
+            "correct_key": "D", "final_answer": r"$\{2,3\}$",
+            "steps": [{"explanation": "Phân tích thành nhân tử.", "latex": "(x-2)(x-3)=0"}],
+        },
+    }
+    case.responses[:] = [candidate]
+    case.service.validator.timeout = 10
+    target = case.plan.targets[0]
+    try:
+        result = await case.adapter.run(
+            case.plan, case.inputs, cast(GenerationJobStore, case.store),
+            deadline=time.monotonic() + 45, on_result=case.store.save,
+            selected=frozenset({target}), reserve_versions=AsyncMock(return_value=1),
+        )
+        assert result.results[0].candidate is not None
+        assert result.results[0].attempts == 1
+        assert case.sdk_send.await_count == 1
+        assert target in case.store.rows
+        report = case.store.rows[target].validation
+        assert report is not None and not report.failures
+        assert not any(c.check_name == "validation_aggregate" for c in report.checks)
+        assert next(c for c in report.checks if c.check_name == "no_duplicates").passed
+        assert next(c for c in report.checks if c.check_name == "answer_verified").passed
+    finally:
+        await case.service.validator.aclose()
+
+
+@pytest.mark.asyncio
 async def test_selected_slot_keeps_frozen_version_and_reserves_only_its_transport(ai_case):
     case = ai_case
     target = case.plan.targets[1]
