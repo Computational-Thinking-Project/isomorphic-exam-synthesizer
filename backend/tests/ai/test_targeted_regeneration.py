@@ -24,7 +24,7 @@ from app.services.generation.targeted_service import (
 )
 from app.services.observability.regeneration import operation_scope
 from app.services.validator.base import CheckResult
-from app.services.validator.pipeline import ValidationTimeoutError, validate_solution
+from app.services.validator.pipeline import CandidateValidator, ValidationTimeoutError, validate_solution
 
 
 @pytest.fixture
@@ -148,6 +148,45 @@ async def test_aggregate_trace_excludes_warnings_and_payload(handoff, caplog):
     assert caplog.text.count("blockers=no_duplicates:inconclusive inconclusive_pairs=2 reasons=malformed") == 4
     assert "PRIVATE_MARKER" not in caplog.text
     assert "answer_verified" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_worker_aggregate_retries_and_recovery(handoff, caplog):
+    h = handoff
+    validator = CandidateValidator(timeout=20)
+    adapter = TargetedRegenerator(GenerationService(h.gateway, validator))
+
+    def candidate(options):
+        item = copy.deepcopy(h.data["candidates"][1])
+        item.update(question_text="Tìm tập nghiệm của bất phương trình $x-1>0$.",
+                    options=options, correct_key="A")
+        item["solution"].update(correct_key="A", final_answer=options[0])
+        return item
+
+    try:
+        relations = candidate(["$x>1$", "$x<1$", "$x>2$", "$x<2$"])
+        h.responses[:] = [relations] * 4
+        with operation_scope(h.args["operation_id"]), pytest.raises(TargetedGenerationError) as exc:
+            await adapter(**h.args)
+        assert exc.value.code == "VALIDATION_FAILED"
+        assert exc.value.api_calls_count == len(h.grants) == 4
+        assert caplog.text.count("blockers=no_duplicates:inconclusive inconclusive_pairs=6 reasons=relation") == 4
+        assert caplog.text.count("checks=validation_aggregate:failed") == 4
+        assert "$x>1$" not in caplog.text
+        retry = h.gateway.generate_content.await_args_list[1].kwargs["contents"]
+        feedback = json.loads(retry.split("\nINPUT_JSON:\n", 1)[1])["feedback"]
+        assert any(f["check"] == "validation_aggregate" and "uniqueness" in f["message"] for f in feedback)
+
+        h.args["operation_id"] = uuid4()
+        h.grants.clear()
+        h.responses[:] = [candidate(["$x=1$", "$y=1$", "2", "3"]), h.data["candidates"][1]]
+        with operation_scope(h.args["operation_id"]):
+            result = await adapter(**h.args)
+        assert result["api_calls_count"] == len(h.grants) == 2
+        assert "inconclusive_pairs=1 reasons=equation" in caplog.text
+        assert result["validation_report"]["requires_teacher_review"]
+    finally:
+        assert await validator.aclose()
 
 
 @pytest.mark.asyncio
