@@ -67,7 +67,7 @@ test('S00 renders 5 sculptural vector sections without raster images, U+00B7, ex
   assert.equal(container.textContent.includes(String.fromCharCode(183)), false);
   assert.equal(container.textContent.toLowerCase().includes('mirroring'), false);
   assert.equal(container.textContent.toLowerCase().includes('đồng cấu'), false);
-  assert.equal(container.textContent.toLowerCase().includes('đẳng cấu'), true);
+  assert.equal(container.querySelector('.s00-story-flow').textContent.toLowerCase().includes('đẳng cấu'), false);
   assert.equal(container.querySelector('#s00-mirror-demo'), null);
 
   for (const id of ['#s00-pain-points', '#s00-process', '#s00-features', '#s00-faq', '#s00-final-cta']) {
@@ -98,8 +98,8 @@ test('S00ProcessShowcase, S00FeatureBento, and global AppFooter render cleanly w
   assert.deepEqual(stationTitles, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bộ đề']);
 
   const features = container.querySelector('#s00-features');
-  assert.equal(features.querySelectorAll('[data-feature-item]').length, 4);
-  assert.equal(features.querySelectorAll('.s00-trust-item').length, 3);
+  assert.equal(features.querySelectorAll('[data-feature-item]').length, 3);
+  assert.equal(features.querySelectorAll('.s00-trust-item').length, 0);
   assert.equal(features.querySelector('.s00-feat-editorial--center'), null);
 
   const footers = container.querySelectorAll('footer');
