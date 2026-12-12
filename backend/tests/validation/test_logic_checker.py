@@ -14,6 +14,16 @@ from app.services.validator.logic_checker import (
 
 
 class TestExpressionEquivalence:
+    def test_small_rational_options_skip_symbolic_parser(self, monkeypatch):
+        def unexpected(*args):
+            raise AssertionError("Unexpected parser startup")
+
+        monkeypatch.setattr("app.services.validator.logic_checker._try_parse_to_sympy", unexpected)
+        assert are_expressions_equivalent(r"$\dfrac{-1}{2}$", "-0.5")
+        assert are_expressions_equivalent("1/2", r"\frac{2}{4}")
+        assert not are_expressions_equivalent("1/3", "0.3333333333333333")
+        assert not check_duplicate_options(["1/2", "0.5", "2", "4"]).passed
+
     def test_normalize_latex_string(self):
         assert normalize_latex_string(r"$\dfrac{1}{2}$") == r"\frac{1}{2}"
         assert normalize_latex_string(r"$$\frac{a}{b}$$") == r"\frac{a}{b}"

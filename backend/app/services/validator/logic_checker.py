@@ -17,9 +17,11 @@ import builtins
 import logging
 import re
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from typing import Any, List, Optional, Sequence, Set, Tuple
 
 from app.services.validator.base import CheckResult
+from app.services.validator.rational import literal_fraction
 
 logger = logging.getLogger(__name__)
 
@@ -830,7 +832,17 @@ def are_expressions_equivalent(
     except (InvalidOperation, ValueError, TypeError):
         pass
 
-    # 5. SymPy symbolic equivalence (e.g., 1/2 vs 0.5, 2x+2 vs 2(x+1))
+    # Avoid starting the LaTeX parser for exact rational distractors.
+    def rational(text: str) -> Fraction | None:
+        if re.fullmatch(r"-?[0-9]{1,18}(?:\.[0-9]{1,18})?", text):
+            return Fraction(text)
+        return literal_fraction(text)
+
+    left, right = rational(norm_a), rational(norm_b)
+    if left is not None and right is not None:
+        return left == right
+
+    # 5. SymPy symbolic equivalence
     if _sympy_cache is not None:
         if expr_a not in _sympy_cache:
             _sympy_cache[expr_a] = _try_parse_to_sympy(expr_a)

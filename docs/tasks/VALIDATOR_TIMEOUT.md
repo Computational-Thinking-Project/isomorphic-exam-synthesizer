@@ -57,4 +57,32 @@ Giảm số câu hợp lệ bị mất vì hết thời gian kiểm tra. Giữ k
 
 Chưa đổi model, prompt, mã lỗi API, frontend hay cơ chế replay. Tách việc hiển thị thông báo 504 và tránh replay sau rollback đã xác nhận thành đầu việc riêng. Nếu 9.032 ms ngoài lượt sinh lặp lại, đo riêng các bước chuẩn bị, đặt chỗ và hoàn tác trước khi quy cho DB.
 
-Hiện đã đối chiếu trace và code, chưa triển khai hoặc benchmark. Bàn giao sau mỗi bước gồm commit, cấu hình chạy, bảng đo, kết quả đúng/sai, giới hạn bằng chứng và quyết định tiếp theo.
+### Đọc trace trên nhánh fix/validator-timeout
+
+Commit `61cb5b6f` đo thời gian. Sau khi chạy backend bản mới, dùng `docker compose logs --since 15m backend | Select-String 'regenerate request='` tại thư mục repo. Gom theo request, đối chiếu từ `candidate_ready` đến `attempt` cùng lượt.
+
+- `candidate_ready` đo từ đầu lượt tới khi chuẩn hóa xong. `validation_start` ghi thời gian chờ semaphore và ngân sách còn lại. `precheck` đo bước kiểm sơ bộ.
+- `worker` ghi thời gian lấy slot, trạng thái mới hoặc dùng lại, thời gian từ dispatch đến khi worker vào hàm, các tầng đã chạy và thời gian dọn worker. Mốc được lưu vào vùng nhớ cố định của từng slot. Mỗi lượt xóa mốc cũ trước khi gửi và đọc trước khi nhả slot.
+- Khi `timed_out=1`, xem `last_stage`. Giá trị `slot_wait` là hết hạn trước khi được cấp slot, `dispatch` là chưa ghi nhận đã vào hàm. Các mốc `logic`, `answer`, `alternative_N`, `rules` là bước cuối quan sát được. N đếm lượt kiểm phương án khác. Thời lượng bước đang dang dở chỉ đo tới khi cha ngừng chờ. `late_result` cho biết kết quả đến sau hạn.
+- `validation_end` đo tổng thời gian kiểm tra, đã bao gồm thời gian chờ. Không cộng dồn với thời gian lượt sinh. Lỗi do hết hạn toàn job, hủy hoặc trượt sơ bộ có thể không có dòng worker.
+
+### Phép đo offline
+
+Commit `f9692503` thêm `python -m scripts.benchmark_validator` chạy từ backend. Sáu fixture tiếng Việt gồm phương trình tuyến tính, phân số, phương án tương đương, nhiều đáp án đúng, đáp án sai và phương trình có mẫu. Mỗi cấu hình 30 lượt, pool tối đa 3 slot. Nhóm mới tạo lại pool sau mỗi đợt, nên khi gửi 4 yêu cầu thì lượt thứ tư có thể dùng lại slot. Nhóm dùng lại chạy khởi động trước bằng câu tuyến tính. Đo từ lúc yêu cầu lấy slot đến khi worker trả kết quả, không gồm semaphore của API, AI, DB hay frontend.
+
+Tối ưu thử nghiệm dùng số hữu tỉ chính xác cho phân số đơn giản có tử và mẫu nguyên tối đa 18 chữ số, mẫu dương. Dạng khác giữ parser cũ. Các tầng validation và giới hạn thời gian giữ nguyên.
+
+Docker cô lập mạng, môi trường báo 8 CPU và khoảng 2,8 GiB RAM. Bản trước dùng code validator ở `61cb5b6f` và cùng sáu mẫu tiếng Việt với script đã lưu. Thời lượng dưới đây tính theo ms, mỗi cặp là trước → sau.
+
+| Pool | Đồng thời | p50 | p95 | Logic trung bình |
+|---|---:|---:|---:|---:|
+| Dùng lại | 1 | 22 → 7,5 | 163 → 297 | 42 → 0 |
+| Dùng lại | 3 | 17 → 12,5 | 601 → 699 | 62 → 0 |
+| Dùng lại | 4 | 16,5 → 10 | 728 → 588 | 69 → 0 |
+| Mới | 1 | 1813,5 → 1646,5 | 2985 → 3229 | 421 → 2 |
+| Mới | 3 | 2135 → 2643 | 4873 → 4179 | 532 → 3 |
+| Mới | 4 | 3752,5 → 2421 | 5384 → 3007 | 758 → 3 |
+
+Cả hai đợt đều 0/180 timeout và giữ kết quả mong đợi của sáu mẫu. Số 0 ở bước logic là kết quả làm tròn. Giữ tối ưu vì giảm thời gian kiểm logic trên cả sáu cấu hình. P95 tổng tăng ở ba cấu hình. Mỗi cấu hình chỉ đo một đợt và có lúc chạy đồng thời với test khác, nên chưa thể quy thay đổi thời gian tổng cho tối ưu này. Không suy ra lỗi 504 thực tế đã hết.
+
+Pytest cuối gồm validation, generation pipeline, targeted regeneration, review flow và reject API. 708 đạt, bỏ qua một ca Gemini thật, một cảnh báo Starlette TestClient. Ruff đạt trên các file Python thay đổi. Mypy theo CI đạt 148 file. Chưa thay container dev. Cần lấy dòng worker của lần lỗi thực tế tiếp theo để quyết định bước sửa tiếp.
