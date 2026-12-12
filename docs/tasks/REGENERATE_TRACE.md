@@ -1,6 +1,6 @@
 # Kế hoạch truy vết lỗi sinh lại câu ở màn duyệt đề
 
-Người dùng yêu cầu ngày 12/12/2026. Backend Developer soạn theo M2, workflow v0.1 proposed. Mốc đối chiếu `36d7c567` trên `chore/openai-api-key-config`. Nhánh triển khai đề xuất `fix/trace-review-regeneration` từ dev sau khi đối chiếu khác biệt. Chưa tạo nhánh, PR, chốt reviewer hay hạn giao.
+Người dùng yêu cầu ngày 12/12/2026. Backend Developer soạn theo M2, workflow v0.1 proposed. Đối chiếu `36d7c567` trên `chore/openai-api-key-config`. Triển khai riêng tại `fix/trace-review-regeneration` từ dev `56611306`. Chưa tạo PR, chốt reviewer hay hạn giao.
 
 ## Mình cần làm gì?
 
@@ -30,4 +30,24 @@ Chỉ ghi trường được phép với mã trạng thái chuẩn. Không ghi k
 
 ## Bàn giao
 
-Hiện mới có kế hoạch và đối chiếu mã nguồn. Chưa thay đổi runtime, chạy test, gọi AI thật hay xác nhận nguyên nhân của 409. Bằng chứng cần bổ sung là log đã lọc của ca mô phỏng và lần lỗi thực tế có đủ mã liên kết.
+Đã triển khai truy vết request và kết quả tại `4fdd1d73`, từng lượt sinh tại `873e307d`. Lượt cuối kiểm thử replay, tách hai request đồng thời và bỏ UUID gốc trong hai log lỗi cấp phép, hoàn tác ở repository.
+
+### Đọc log sau khi backend chạy bản mới
+
+Trong PowerShell tại thư mục repo, lọc các dòng truy vết riêng bằng lệnh sau.
+
+```powershell
+docker compose logs --since 15m --timestamps backend | Select-String 'regenerate request='
+```
+
+Chọn dòng `event=response` có status cần tra. Gom các dòng có cùng `request` để xem một lần gọi HTTP. Dùng `operation` để tìm lần gửi lại cùng khóa. Giá trị `-` nghĩa là chưa gắn mã thao tác, không dùng để nối request. Trình tự cần xem gồm các bước sau.
+
+1. Xem `reserved` hay `replay`. Nếu replay, đọc `receipt` và mã trả về trước khi kết luận có gọi AI.
+2. Đọc `attempt` theo số thứ tự. `checks` chỉ liệt kê kiểm tra chặn kết quả, `duplicate` báo trùng, `decision` cho biết thử lại, sửa lời giải, dừng hay chấp nhận. Đối chiếu với `budget` để biết số lượt cấp phép và `complete_failed` để nhận biết lần thử lưu.
+3. Kiểm tra `settle` trước khi kết luận đã hoàn tác. `uncertain` nghĩa là chưa xác nhận được. Đọc `response` để đối chiếu mã HTTP và lỗi nghiệp vụ. Thời gian tính bằng mili giây.
+
+### Bằng chứng ngày 12/12/2026
+
+- Docker cô lập mạng với mã backend gắn chỉ đọc. Cấu hình mặc định của Uvicorn cho logger generation có mức hiệu lực WARNING. Thử logger mới với cấu hình này ghi đủ ba sự kiện mẫu start, attempt, failure mỗi sự kiện một lần.
+- Pytest nhóm targeted regeneration, review flow, reject API, receipts và review API đạt 180 ca, bỏ qua một ca Gemini thật. Có cảnh báo Starlette về TestClient. Bộ generation pipeline riêng đạt 102 ca. Ruff đạt trên 9 file Python đã sửa. Mypy đạt 146 file theo CI với `--ignore-missing-imports`. Khi bỏ cờ này, image thiếu khai báo kiểu của jsonschema ở hai file blueprint.
+- Test HTTP dùng ASGI với AI và repository mô phỏng. Đã tái hiện 502 rồi 409 cùng thao tác, hai request khác nhau, một lần gọi bộ sinh. Đã kiểm tra 409 khác nguyên nhân và hai thao tác đồng thời. Chưa triển khai lên backend đang chạy, chưa kiểm Network trình duyệt hay DB thật. Cần trace thực tế trước khi kết luận về bốn lỗi cũ.

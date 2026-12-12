@@ -784,12 +784,15 @@ def test_invalid_output_is_settled_without_fabricated_report(state):
     ]
 
 
-def test_uncertain_failure_does_not_claim_rollback(state):
+def test_uncertain_failure_does_not_claim_rollback(state, caplog):
     state.snapshot["format"] = "database_rows"
     state.fail_transport = True
+    key = str(uuid4())
     with pytest.raises(ReviewDomainException) as error:
-        immediate(state.service().reject_question(state.sid, state.qid, "owner", str(uuid4())))
+        immediate(state.service().reject_question(state.sid, state.qid, "owner", key))
     assert error.value.error_code == "ERR_SETTLEMENT_UNCERTAIN"
+    assert "event=settle outcome=uncertain" in caplog.text
+    assert "rolled_back" not in caplog.text and key not in caplog.text
     assert next(iter(state.operations.values()))["operation_status"] == "active"
 
 
