@@ -78,6 +78,14 @@ function renderStage3Page(
   { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn,
     updateGenerationFocusFn, arrivalState } = {},
 ) {
+  // Review endpoints include the request session in their response contract.
+  const withSession = fn => fn && (async (sid, ...args) => {
+    const result = await fn(sid, ...args);
+    return result && { session_id: sid, ...result };
+  });
+  acceptQuestionFn = withSession(acceptQuestionFn);
+  revertQuestionFn = withSession(revertQuestionFn);
+  regenerateQuestionFn = withSession(regenerateQuestionFn);
   const container = document.createElement('div');
   const root = createRoot(container);
   let navigateFn = null;
@@ -5356,3 +5364,50 @@ test('reload restores uncertain operation only for authenticated account and rep
     else delete globalThis.sessionStorage;
   }
 });
+
+for (const failure of ['malformed JSON', 'invalid schema', 'read exception', 'write exception']) {
+  test(`F176-02 persistence failure ${failure} survives successful snapshot and blocks mutations/finalize`, async () => {
+    const originalAuth = useAuthStore.getState();
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    const userId = 'persistence-account';
+    const data = comparisonSession(`persistence-${failure}`);
+    const storageKey = `review:operations:v1:${userId}:${data.id}`;
+    const raw = failure === 'malformed JSON' ? '{broken' : failure === 'invalid schema' ? '[{}]' : null;
+    const values = new Map(raw ? [[storageKey, raw]] : []);
+    let broken = true, posts = 0, writes = 0, removed = 0;
+    const storage = {
+      getItem(key) { if (broken && failure === 'read exception') throw new Error('read denied'); return values.get(key); },
+      setItem(key, value) { writes++; if (broken && failure === 'write exception') throw new Error('write denied'); values.set(key, value); },
+      removeItem(key) { removed++; values.delete(key); },
+      get length() { return values.size; }, key: index => [...values.keys()][index],
+    };
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: storage });
+    useAuthStore.setState({ user: { id: userId } });
+    const h = renderStage3Page(data.id, {
+      loadSession: async () => structuredClone(data),
+      acceptQuestionFn: async (sid, id) => { posts++; data.exam_versions[0].questions[0].status = 'approved'; return { session_id: sid, question_id: id, status: 'approved', is_current: true }; },
+    });
+    try {
+      await h.render();
+      if (failure === 'write exception') await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+      const retry = () => [...h.container.querySelectorAll('button')].find(button => button.textContent === 'Thử lại bộ nhớ phục hồi');
+      assert.ok(retry(), 'Storage failure must remain visible after successful GET');
+      await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+      assert.equal(posts, 0);
+      assert.notEqual(h.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+      const priorWrites = writes, priorRemoves = removed;
+      await act(async () => retry().click());
+      assert.ok(retry(), 'Unsuccessful reread cannot clear persistence failure');
+      if (raw) { assert.equal(values.get(storageKey), raw); assert.equal(writes, priorWrites); assert.equal(removed, priorRemoves); }
+      // Once storage is repaired, explicitly reread before allowing further actions.
+      broken = false; values.set(storageKey, '[]');
+      await act(async () => retry().click());
+      assert.equal(retry(), undefined);
+      if (failure !== 'write exception') await act(async () => h.container.querySelector('[data-review-inline-approve]').click());
+      assert.equal(posts, 1);
+    } finally {
+      await h.unmount(); useAuthStore.setState(originalAuth);
+      if (originalStorage) Object.defineProperty(globalThis, 'sessionStorage', originalStorage); else delete globalThis.sessionStorage;
+    }
+  });
+}
