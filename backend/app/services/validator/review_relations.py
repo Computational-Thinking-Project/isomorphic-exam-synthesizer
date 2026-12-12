@@ -4,7 +4,13 @@ from fractions import Fraction
 
 from app.models.generation import ValidationReport
 
-from .logic_checker import Interval, _BOUND_OPERATOR, _real_bound, _real_intervals, normalize_latex_string
+from .logic_checker import (
+    _BOUND_OPERATOR,
+    Interval,
+    _real_bound,
+    _real_intervals,
+    normalize_latex_string,
+)
 
 INTERVAL_WARNING = (
     "Các phương án dùng cả khoảng và bất phương trình. "
@@ -89,9 +95,8 @@ def reviewable_intervals(options: list[str], report: ValidationReport) -> bool:
         if not bounds:
             return False
         variables.add(bounds[0][0])
-        lo, hi = -float("inf"), float("inf")
-        lower: float | Fraction = lo
-        upper: float | Fraction = hi
+        lower: float | Fraction = -float("inf")
+        upper: float | Fraction = float("inf")
         lc = rc = False
         for _, op, value in bounds:
             if op.startswith(">"):

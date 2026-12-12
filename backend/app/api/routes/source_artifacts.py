@@ -48,7 +48,7 @@ class SourceArtifactStatus(BaseModel):
 def blueprint_service(request: Request) -> BlueprintService | None:
     runtime = getattr(request.app.state, "ai_services", None)
     from app.services.ai.runtime import ai_available
-    if not ai_available(runtime):
+    if runtime is None or not ai_available(runtime):
         return None
     try:
         return runtime.blueprints

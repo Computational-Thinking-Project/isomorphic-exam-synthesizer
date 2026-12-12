@@ -4,6 +4,8 @@ import logging
 import time
 from typing import Any
 
+from app.services.observability.regeneration import event
+
 from .gateway import GatewayError, JsonGateway, JsonRequest, RequestContext
 
 logger = logging.getLogger(__name__)
@@ -27,6 +29,8 @@ class ProviderRouter:
         async def send():
             name = self.names[int(context.route.fallback)]
             gateway = self.providers[name]
+            if context.priority == "review":
+                event("provider", provider=name, model=gateway.model, fallback=int(context.route.fallback))
             logger.info("ai_route provider=%s model=%s priority=%s", name, gateway.model, context.priority)
             return await gateway.generate_content(contents=contents, config=config, context=context)
 
@@ -37,6 +41,8 @@ class ProviderRouter:
                     or time.monotonic() >= context.deadline):
                 raise
             logger.warning("ai_fallback provider=%s reason=%s", self.names[1], exc.code)
+            if context.priority == "review":
+                event("provider_fallback", provider=self.names[1], code=exc.code)
             context.route.fallback = True
         return await send()
 

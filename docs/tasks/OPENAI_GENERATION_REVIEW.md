@@ -1,15 +1,24 @@
 # M2 — OpenAI cho sinh đề và cải thiện kiểm định
 
-Ngày 13/12/2026 · Backend Developer · author · workflow v0.1 proposed. Kế hoạch, chưa triển khai. Chưa có mã task hay reviewer.
+Ngày 13/12/2026 · Backend Developer · author · workflow v0.1 proposed. Triển khai local trên `feat/openai-generation-review`. Chưa có mã task hay reviewer.
 
-## Điểm xuất phát
+## Kết quả kiểm tra local
+
+- Docker không có mạng, gateway giả và worker thật. Nhóm tests/validation, tests/ai, test_review_flow, test_ext01_reject_api và test_ingest đạt 1123 passed, 1 live skipped, 7 cảnh báo Starlette. Test bộ tổng hợp log chạy riêng đạt 1 passed. Stage3Review.test.js và ESLint hai file đã sửa đều qua.
+- Dùng httpx đã có trong requirements.lock, không thêm SDK. PDF và CLI riêng vẫn dùng Gemini. Bộ đếm runtime mang tên Gemini chỉ quan sát Gemini. OpenAI ghi sự kiện riêng. Callback cấp phép và cột quota DB hiện tại dùng chung, không cần migration.
+- Sau khi chạy `.\scripts\dev.ps1 up`, kiểm tra `event=provider provider=openai model=gpt-6-luna` khi regenerate. Nếu có `event=provider_fallback`, kiểm tra lý do và provider tiếp theo. Lỗi xác thực, billing và refusal không tự chuyển provider. Nếu đổi cấu hình provider giữa chừng, fingerprint có thể không khớp với các slot đã lưu. Đánh giá trên session mới với fixture giả.
+- Cảnh báo bổ sung cho dạng khoảng trộn bất phương trình chỉ bật bằng `AI_REVIEW_INTERVAL_WARNINGS=true`. Mặc định giữ chính sách cũ. Không tự chấp nhận mọi lỗi unparsed.
+- Để so sánh từng cấu hình, chạy riêng từng lượt đo và chỉ lấy log của khoảng thời gian đó. Ví dụ từ gốc repo trong PowerShell, dùng `docker compose logs --since 10m --no-color backend | docker compose exec -T backend python scripts/summarize_regeneration.py`. Công cụ chỉ đếm request có reserved, budget và response. Chỉ số một permit không tính soft fallback, không chứng minh độ chính xác toán học. Không gửi log ra ngoài.
+- Chưa chạy API có phí. Chưa có kết quả so sánh chất lượng toán, tài khoản được cấp quyền model, chi phí hoặc p50/p95 live.
+
+## Điểm xuất phát trước triển khai
 
 - HEAD local `fix/validator-unparsed-options@979cf92a` từ `chore/openai-api-key-config@983bd7df`. Đề xuất tách `feat/openai-generation-review` từ HEAD để giữ ba commit truy vết gần nhất. Khi tích hợp về chore, kiểm tra ancestry để không áp dụng hai lần. Chưa push, merge hay sửa cấu hình local.
 - Compose backend dùng env_file. Settings chỉ khai báo OPENAI_API_KEY trong bốn biến mới. AIRuntime tạo GeminiGateway dùng chung cho blueprint và generation. Cả hai service đang truyền kiểu Google SDK. Các route review và source_artifacts còn kiểm key Gemini. CLI blueprint riêng nằm ngoài phạm vi web đợt này.
 - Generation đã gửi previous, feedback và lý do giáo viên. Chi tiết lỗi tổng hợp chưa chuyển thành hướng sửa cụ thể. Xem [truy vết](VALIDATOR_UNPARSED.md) và [fallback hiện tại](VALIDATOR_SOFT_FALLBACK.md).
 - Mẫu logarit có ba khoảng và một hiệu tập hợp tái hiện AD, BD, CD. Không biết nội dung bốn candidate thực tế đã rollback. Lỗi 409 khi đối soát cùng operation khác lỗi 502 do validation. Không thay operation key tự động hoặc sửa UI đối soát trong đợt này.
 
-## Các commit dự kiến
+## Phạm vi 10 commit
 
 Mỗi commit kèm test phạm vi tương ứng. Đường dẫn app tính từ backend.
 
@@ -30,7 +39,7 @@ Mỗi commit kèm test phạm vi tương ứng. Đường dẫn app tính từ b
 
 - Một key OpenAI độc lập với danh sách key Gemini. Việc đổi key phục vụ năng lực và giới hạn gọi. Độ đa dạng đề vẫn dựa vào ràng buộc biến thể, lịch sử và kiểm trùng. Không tự đổi model nếu model cấu hình không khả dụng.
 - Dùng [Responses API](https://developers.openai.com/api/docs/quickstart) và [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) cho [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna). Kiểm strict schema riêng cho blueprint, candidate, batch và repair, gồm required, nullable, additionalProperties và schema lồng nhau. Nếu cần DTO trung gian, chuyển về contract cũ và validate lại. Không hạ chuẩn âm thầm khi schema bị từ chối.
-- OpenAI trước. Nếu lỗi tạm thời như rate limit provider, 5xx, mạng hoặc timeout còn đủ thời gian, cho phép chuyển một chiều sang Gemini tối đa một lần trong thao tác. Phân biệt 429 do rate limit với hết billing. Lỗi xác thực, quyền model, billing, thiếu key chính, sai request/schema cấu hình hay refusal phải báo rõ loại lỗi, không tự chuyển để che lỗi. Thiếu fallback giữ primary và báo trạng thái suy giảm. Không gọi AI khi startup.
+- Khi chọn OpenAI nhưng thiếu key, dùng Gemini nếu có key và ghi cảnh báo. Nếu lỗi tạm thời như rate limit provider, 5xx, mạng hoặc timeout còn đủ thời gian, cho phép chuyển một chiều sang Gemini tối đa một lần trong thao tác. Phân biệt 429 do rate limit với hết billing. Lỗi xác thực, quyền model, billing, sai request/schema cấu hình hay refusal phải báo rõ loại lỗi, không tự chuyển để che lỗi. Thiếu fallback giữ primary và báo trạng thái suy giảm. Không gọi AI khi startup.
 - Nếu đã nhận candidate sai, retry trên provider đang dùng kèm feedback. Không đổi provider chỉ vì validator reject. Dừng khi hết deadline, quota nội bộ, permit chưa xác nhận, hủy hoặc replay. Dùng chung deadline, không khởi động lại đồng hồ. Giữ 4 lượt logic mỗi regenerate và 30 permit mỗi session. Giới hạn riêng cho blueprint và batch giữ theo contract hiện có.
 - Đề xuất mỗi lần gửi sang provider khác sau một lần dispatch phải xin permit mới qua RequestContext, tính vào giới hạn hiện hữu và không nhân thêm vòng retry. Không cấp hai lần cho cùng dispatch. Giữ ngoại lệ failover 503 giữa key Gemini theo logic đang có. Tách số permit với số HTTP dispatch trong telemetry. Kiểm cả trường hợp chỉ còn một permit. Không đổi nghĩa cột DB cũ bằng migration trong đợt này.
 - Không gắn kết quả Gemini vào cache OpenAI. Fingerprint gồm provider, model, prompt version, schema, input và policy liên quan. Nếu chưa thể lưu danh tính thực tế thì bỏ cache cho kết quả fallback. Kiểm giới hạn blueprint đang phụ thuộc credential_count. Log nhãn tác vụ, provider, model, nguyên nhân chuyển, thời gian, token nếu có và mã lỗi giới hạn. Không log key, đề, lời giải, prompt, raw response hoặc exception chứa payload.

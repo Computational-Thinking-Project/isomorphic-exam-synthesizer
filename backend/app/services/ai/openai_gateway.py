@@ -9,6 +9,7 @@ import httpx
 
 from app.core.config import Settings
 from app.services.blueprint.ai_client import Reply
+from app.services.observability.regeneration import event
 
 from .gateway import GatewayError, JsonRequest, RequestContext
 
@@ -136,6 +137,9 @@ class OpenAIGateway:
             outcome = exc.code
             raise
         finally:
+            if priority == "review":
+                event("dispatch", provider="openai", model=self.model, outcome=outcome,
+                      elapsed_ms=round((time.monotonic() - start) * 1000), tokens=tokens or 0)
             logger.info("ai_dispatch provider=openai model=%s priority=%s outcome=%s elapsed_ms=%d tokens=%s",
                         self.model, priority, outcome, round((time.monotonic() - start) * 1000), tokens)
 

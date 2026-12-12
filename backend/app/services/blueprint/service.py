@@ -9,7 +9,13 @@ from dataclasses import replace
 from typing import Any
 
 from app.models.schemas import SourceQuestion
-from app.services.ai.gateway import GatewayError, JsonGateway, JsonRequest, RequestContext, RouteState
+from app.services.ai.gateway import (
+    GatewayError,
+    JsonGateway,
+    JsonRequest,
+    RequestContext,
+    RouteState,
+)
 from app.services.ai.router import ProviderRouter, cache_models
 
 from .adapters import prepare_sources, validate_math_blueprint
@@ -74,6 +80,8 @@ class BlueprintService:
     def __init__(self, gateway: JsonGateway):
         self.gateway = gateway
         self.config = Config(model=gateway.model)
+        if isinstance(gateway, ProviderRouter):
+            self.config.provider = gateway.names[0]
         self.schema = load_json(self.config.schema_path)
         self.contracts = Contracts(self.schema)
         self.api_schema, self.schema_manifest = build_api_schema(self.schema)

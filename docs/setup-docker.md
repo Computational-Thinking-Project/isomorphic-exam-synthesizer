@@ -287,9 +287,8 @@ login, persistence or Gemini generation.
   SUPABASE_SERVICE_ROLE_KEY.
 - Public browser configuration: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY,
   aligned with TV1's auth PR.
-- Optional backend setting: add `OPENAI_API_KEY=` to the root `.env` and fill
-  in the value locally. Run Compose up again to apply it. This setting does
-  not enable OpenAI requests or change Gemini generation.
+- OpenAI is opt-in. Adding a key alone keeps Gemini as the default. See the provider settings above.
+  Run Compose up again after changing the root `.env`.
 - Never place OpenAI, Gemini or service-role keys in VITE_* variables or commit real env files.
 - Browser requests use relative /api/... URLs. Vite proxies to backend:8000 inside
   Docker; API_PROXY_TARGET affects only the Vite server. Host Vite defaults to

@@ -21,7 +21,13 @@ from app.models.generation import (
     render_solution,
 )
 from app.models.schemas import SourceQuestion
-from app.services.ai.gateway import GatewayError, JsonGateway, JsonRequest, RequestContext, ThinkingConfig
+from app.services.ai.gateway import (
+    GatewayError,
+    JsonGateway,
+    JsonRequest,
+    RequestContext,
+    ThinkingConfig,
+)
 from app.services.ai.router import cache_models
 from app.services.ai.structured_output import parse_model_output
 from app.services.blueprint.adapters import (

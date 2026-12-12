@@ -40,7 +40,7 @@ def get_ai_generator(request: Request) -> Optional[Callable[..., Any]]:
     """
     ai_services = getattr(request.app.state, "ai_services", None)
     from app.services.ai.runtime import ai_available
-    if not ai_available(ai_services):
+    if ai_services is None or not ai_available(ai_services):
         return None
     try:
         from app.services.generation.targeted_service import TargetedRegenerator
