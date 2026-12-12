@@ -169,16 +169,19 @@
 .library-route .library-state h2 { font-size: 20px; line-height: 1.3; font-weight: 700; color: #1d1813; }
 .library-state p { font-size: 15px; line-height: 1.6; max-width: 380px; overflow-wrap: anywhere; }
 .library-secondary { border: 1px solid #1d181326; border-radius: 999px; background: #fbf7ee; color: #304c9d; padding: 10px 18px; font-weight: 600 !important; font-size: 14px !important; }
-.library-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding-top: 14px; border-top: 1px solid #1d181314; flex-shrink: 0; font-size: 13px; color: #6f685b; }
-.library-pagination-nav { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; border: 1px solid #1d18131a; border-radius: 999px; background: #fbf7ee; color: #48443b; padding: 6px 13px; font-size: 13px; font-weight: 600; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
+.library-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 8px; padding-top: 14px; border-top: 1px solid #1d181314; flex-shrink: 0; font-size: 13px; color: #6f685b; }
+.library-pagination-nav { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 34px; border: 1px solid #1d18131a; border-radius: 999px; background: #fbf7ee; color: #48443b; padding: 6px 11px; font-size: 13px; font-weight: 600; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
 .library-pagination-nav:hover:not(:disabled) { background: #efe8d9; border-color: #1d181330; color: #1d1813; }
-.library-pagination-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
-.library-pagination-page { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; padding: 0 9px; border: 1px solid #1d18131a; border-radius: 999px; background: #fbf7ee; color: #48443b; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease; }
+.library-pagination-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+.library-pagination-page { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid #1d18131a; border-radius: 999px; background: #fbf7ee; color: #48443b; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease; }
 .library-pagination-page:hover:not(.is-active) { background: #efe8d9; border-color: #1d181330; color: #1d1813; }
 .library-pagination-page.is-active { background: #304c9d; border-color: #304c9d; color: #fbf7ee; box-shadow: 0 2px 8px rgba(48, 76, 157, 0.28); }
-.library-pagination-ellipsis { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 34px; font-size: 13px; color: #6f685b; user-select: none; }
+.library-pagination-ellipsis { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 32px; font-size: 13px; color: #6f685b; user-select: none; }
 .library-pagination-status { flex-basis: 100%; text-align: center; font-size: 12.5px; color: #6f685b; font-variant-numeric: tabular-nums; }
 .library-pagination-status span { display: inline-block; margin-left: 8px; padding-left: 8px; border-left: 1px solid #1d18131f; font-size: 12px; }
+@media (max-width: 1023px) {
+  .library-pagination-pages { flex-basis: 100%; order: -1; }
+}
 .library-notice { margin: 0 0 10px !important; flex-shrink: 0; border: 1px solid #1d18131a; border-radius: 12px; background: #efe8d9; padding: 12px 14px; color: #48443b; font-size: 13px; overflow-wrap: anywhere; }
 .library-notice button { background: transparent; border: 0; color: #304c9d; text-decoration: underline; font-weight: 600; padding: 2px; }
 .library-error { background: #f8e5e0; color: #8f2e22; }
