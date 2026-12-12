@@ -87,6 +87,8 @@ class GeminiClient:
 
 def reply_from_response(response):
     """Interpret SDK output identically in the CLI and shared backend gateway."""
+    if isinstance(response, Reply):
+        return response
     candidates = response.candidates or []
     if not candidates:
         raise ProviderError("AI_BLOCKED", "Gemini không trả nội dung để trích xuất blueprint.")

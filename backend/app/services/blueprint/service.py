@@ -7,10 +7,8 @@ from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from typing import Any
 
-from google.genai import types
-
 from app.models.schemas import SourceQuestion
-from app.services.ai.gateway import GatewayError, GeminiGateway, RequestContext
+from app.services.ai.gateway import GatewayError, JsonGateway, JsonRequest, RequestContext
 
 from .adapters import prepare_sources, validate_math_blueprint
 from .ai_client import ProviderError, reply_from_response
@@ -30,7 +28,7 @@ def source_fingerprint(items: list[dict[str, Any]]) -> str:
 class _GatewayClient:
     def __init__(
         self,
-        gateway: GeminiGateway,
+        gateway: JsonGateway,
         context: RequestContext,
         max_tokens: int,
         *,
@@ -54,7 +52,7 @@ class _GatewayClient:
         try:
             response = await self.gateway.generate_content(
                 contents=prompt,
-                config=types.GenerateContentConfig(
+                config=JsonRequest(
                     system_instruction=system,
                     response_mime_type="application/json",
                     response_json_schema=api_schema,
@@ -70,7 +68,7 @@ class _GatewayClient:
 class BlueprintService:
     """Reuse one app-scoped gateway across jobs. The caller owns its lifecycle."""
 
-    def __init__(self, gateway: GeminiGateway):
+    def __init__(self, gateway: JsonGateway):
         self.gateway = gateway
         self.config = Config(model=gateway.model)
         self.schema = load_json(self.config.schema_path)

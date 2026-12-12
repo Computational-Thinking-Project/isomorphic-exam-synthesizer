@@ -10,8 +10,6 @@ from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from typing import Any, Literal
 
-from google.genai import types
-
 from app.models.generation import (
     BatchResult,
     CandidatePayload,
@@ -23,7 +21,7 @@ from app.models.generation import (
     render_solution,
 )
 from app.models.schemas import SourceQuestion
-from app.services.ai.gateway import GatewayError, GeminiGateway, RequestContext
+from app.services.ai.gateway import GatewayError, JsonGateway, JsonRequest, RequestContext, ThinkingConfig
 from app.services.ai.structured_output import parse_model_output
 from app.services.blueprint.adapters import (
     normalized_text,
@@ -102,7 +100,7 @@ def candidate_identity(candidate: CandidatePayload) -> str:
 class GenerationService:
     MAX_ATTEMPTS = 4  # Initial call + at most three further calls, including repair.
 
-    def __init__(self, gateway: GeminiGateway, validator: CandidateValidator | None = None):
+    def __init__(self, gateway: JsonGateway, validator: CandidateValidator | None = None):
         self.gateway = gateway
         self.validator = validator or CandidateValidator()
         self.schema = load_json(Config().schema_path)
@@ -145,7 +143,7 @@ class GenerationService:
         system_instruction: str,
         response_json_schema: dict[str, Any],
         max_output_tokens: int,
-    ) -> types.GenerateContentConfig:
+    ) -> JsonRequest:
         kwargs: dict[str, Any] = {
             "system_instruction": system_instruction,
             "response_mime_type": "application/json",
@@ -154,8 +152,8 @@ class GenerationService:
         }
         thinking_budget = getattr(self.gateway, "thinking_budget", None)
         if thinking_budget is not None:
-            kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=thinking_budget)
-        return types.GenerateContentConfig(**kwargs)
+            kwargs["thinking_config"] = ThinkingConfig(thinking_budget=thinking_budget)
+        return JsonRequest(**kwargs)
 
     async def _request_candidate(
         self, prompt: str, context: RequestContext, repair: CandidatePayload | None,

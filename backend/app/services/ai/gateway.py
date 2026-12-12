@@ -27,7 +27,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 import httpx
@@ -100,6 +100,43 @@ class RequestContext:
     deadline: float
     reserve_request: Callable[[], Awaitable[None]]
     priority: Literal["standard", "initial", "review"] = "standard"
+
+
+@dataclass(frozen=True)
+class ThinkingConfig:
+    thinking_budget: int
+
+
+@dataclass(frozen=True)
+class JsonRequest:
+    system_instruction: str
+    response_json_schema: dict[str, Any]
+    max_output_tokens: int
+    thinking_config: ThinkingConfig | None = None
+    response_mime_type: str = "application/json"
+    response_schema: None = None
+
+
+class JsonGateway(Protocol):
+    @property
+    def model(self) -> str: ...
+
+    @property
+    def credential_count(self) -> int: ...
+
+    async def generate_content(self, *, contents: str, config: JsonRequest, context: RequestContext) -> Any: ...
+    async def aclose(self) -> None: ...
+
+
+def gemini_config(request: JsonRequest) -> types.GenerateContentConfig:
+    return types.GenerateContentConfig(
+        system_instruction=request.system_instruction,
+        response_json_schema=request.response_json_schema,
+        response_mime_type=request.response_mime_type,
+        max_output_tokens=request.max_output_tokens,
+        thinking_config=(types.ThinkingConfig(thinking_budget=request.thinking_config.thinking_budget)
+                         if request.thinking_config else None),
+    )
 
 
 _WINDOW_SECONDS = 60.0
@@ -400,8 +437,10 @@ class GeminiGateway:
         )
 
     async def generate_content(
-        self, *, contents: types.ContentListUnion, config: types.GenerateContentConfig, context: RequestContext
+        self, *, contents: types.ContentListUnion, config: types.GenerateContentConfig | JsonRequest, context: RequestContext
     ) -> types.GenerateContentResponse:
+        if isinstance(config, JsonRequest):
+            config = gemini_config(config)
         # Reserve the caller's logical budget at most once per call; 503 failover
         # across keys is bounded without consuming additional caller permits.
         reserved = False
