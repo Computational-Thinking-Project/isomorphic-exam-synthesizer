@@ -273,3 +273,16 @@
     animation: none;
   }
 }
+
+/* Narrow screens: the sticky header and Stage 1 tab switcher sit at the top, so
+   toasts move to the bottom edge instead of covering them. */
+@media (max-width: 767px) {
+  .atelier-toast-stack,
+  .entry-mode-source .atelier-toast-stack {
+    top: auto;
+    bottom: 16px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+}
