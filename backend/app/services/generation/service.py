@@ -77,11 +77,13 @@ def _trace_aggregate(report: ValidationReport, attempt: int) -> None:
     blockers = [check for check in report.checks if check._blocks_aggregate]
     reasons = [reason for check in blockers for reason in check._pair_reasons]
     categories = {"equation", "malformed", "relation", "unparsed", "symbolic"}
+    unparsed = {pair for check in blockers for pair in check._unparsed_pairs}
     event(
         "aggregate_rejected", attempt=attempt,
         blockers=_failed_checks(blockers) if blockers else "unknown",
         inconclusive_pairs=len(reasons),
         reasons=",".join(sorted(categories.intersection(reasons))) or "unknown",
+        unparsed_pairs=",".join(sorted(unparsed & {"AB", "AC", "AD", "BC", "BD", "CD"})) or "-",
     )
 
 

@@ -145,14 +145,15 @@ class CandidateValidator:
                     ("question_text", candidate.question_text),
                     *[(f"option_{key}", value) for key, value in zip("ABCD", candidate.options, strict=True)],
                 ]
-                format_failures = [
-                    check for field, value in fields
+                format_failures = {
+                    field: check for field, value in fields
                     if not (check := check_generated_math_delimiters(value, field)).passed
-                ]
+                }
                 event("precheck", elapsed_ms=round((time.monotonic() - acquired) * 1000),
-                      format_failures=len(format_failures))
+                      format_failures=len(format_failures),
+                      issues=",".join(f"{k}:{v._format_issue}" for k, v in format_failures.items()) or "-")
                 if format_failures:
-                    return ValidationReport(checks=[*format_failures, *solution_checks])
+                    return ValidationReport(checks=[*format_failures.values(), *solution_checks])
                 cancel_signal = threading.Event()
                 worker_args = (
                     candidate.question_text,

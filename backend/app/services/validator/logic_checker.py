@@ -1072,6 +1072,7 @@ def check_duplicate_options(
     duplicates_found: List[Tuple[int, int]] = []
     inconclusive_found: List[Tuple[int, int]] = []
     pair_reasons: list[str] = []
+    unparsed_pairs: list[str] = []
     sympy_cache: dict[str, Optional[Any]] = {}
     # Distinct real half-lines may coincide over integers or restricted domains.
     bounds = [_real_bound(str(opt)) for opt in options] if real_domain else []
@@ -1093,6 +1094,8 @@ def check_duplicate_options(
                 )
             elif eq is None:
                 inconclusive_found.append((i, j))
+                if j < 4 and pair_reasons[-1:] == ["unparsed"]:
+                    unparsed_pairs.append("ABCD"[i] + "ABCD"[j])
                 errors.append(
                     f"Option {i + 1} ('{opt_i}') and Option {j + 1} ('{opt_j}') could not be verified for uniqueness (inconclusive expression)."
                 )
@@ -1119,6 +1122,7 @@ def check_duplicate_options(
             confidence="rule_only",
         )
         check._pair_reasons = pair_reasons
+        check._unparsed_pairs = unparsed_pairs
         return check
 
     return CheckResult(

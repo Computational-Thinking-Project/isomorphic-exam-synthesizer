@@ -16,6 +16,8 @@ class CheckResult(BaseModel):
     # Pickled with the worker result, excluded from JSON, schemas and feedback.
     _blocks_aggregate: bool = PrivateAttr(default=False)
     _pair_reasons: list[str] = PrivateAttr(default_factory=list)
+    _unparsed_pairs: list[str] = PrivateAttr(default_factory=list)
+    _format_issue: str = PrivateAttr(default="unknown")
 
     check_name: str = Field(..., description="Name/identifier of the check performed")
     passed: bool = Field(..., description="Whether the check passed")
