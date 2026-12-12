@@ -23,3 +23,15 @@ Run frontend review tests, lint/build; backend validator, generation and review 
 
 ## Status
 Implementation pending. Product checks not yet run. No independent approval claimed.
+
+## Implementation evidence (2026-12-12)
+- Draft PR: https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/176
+- Backend: finite set parser, complete solution comparison, one-root semantics and bounded failure diagnostics implemented.
+- Verified: Logic Checker 38 passed; solution-set regressions 16 passed; generation pipeline 102 passed; exact comma-set real-validator integration 1 passed; review API/service/snapshot/receipt suites 135 passed; Ruff and mypy passed.
+- Integration regression uses real CandidateValidator and fixture persistence callback; actual SQL AI_RESULT persistence not verified.
+- Real PostgreSQL review integration: 4 skipped (environment unavailable).
+- General SymPy subprocess suite encountered a Windows timeout after 47 passing tests; not claimed PASS. Deterministic worker-context solution tests passed separately.
+- Frontend checks and final handoff are recorded below when complete. Independent GitHub approval remains pending.
+- Frontend final: Stage3 129 passed; operation store 2 passed; lint and production build passed (OpenCV externalization/chunk-size warnings).
+- Native workers handled separate backend/frontend packages; primary inspected diffs and reran targeted backend tests, lint/typecheck and frontend lint/build. Worker model/usage not reported by runtime; no external delegation.
+- Browser manual checks and live DB/production evidence remain unverified. Keep Draft pending review and full subprocess-suite/environment follow-up.
