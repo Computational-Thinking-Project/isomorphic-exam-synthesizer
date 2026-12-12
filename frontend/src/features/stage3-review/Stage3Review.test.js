@@ -75,7 +75,7 @@ test('changing review session cancels an arrival waiting for the old snapshot', 
 
 function renderStage3Page(
   sessionId,
-  { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn,
+  { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn, unapproveQuestionFn,
     updateGenerationFocusFn, arrivalState } = {},
 ) {
   // Accept/Revert return ReviewActionResponse (with session_id); Reject returns RegeneratedQuestionResponse (without session_id).
@@ -85,6 +85,7 @@ function renderStage3Page(
   });
   acceptQuestionFn = withSession(acceptQuestionFn);
   revertQuestionFn = withSession(revertQuestionFn);
+  unapproveQuestionFn = withSession(unapproveQuestionFn);
   const container = document.createElement('div');
   const root = createRoot(container);
   let navigateFn = null;
@@ -127,6 +128,7 @@ function renderStage3Page(
                   loadSessionDetail,
                   retryGen,
                   acceptQuestionFn,
+                  unapproveQuestionFn,
                   regenerateQuestionFn,
                   revertQuestionFn,
                   updateGenerationFocusFn,
@@ -3643,8 +3645,9 @@ test('A01-07 refresh reads the current accepted, regenerated or reverted slot', 
       const panel = harness.container.querySelector('[data-review-variant]');
       assert.ok(panel.textContent.includes(candidate.content));
       assert.equal(panel.querySelector('[data-answer-key]').getAttribute('data-answer-key'), candidate.correct_key);
-      assert.equal(panel.querySelector('[data-review-inline-approve]').getAttribute('disabled') !== null,
-        candidate.status === 'approved');
+      const inlineApprove = panel.querySelector('[data-review-inline-approve]');
+      assert.equal(inlineApprove.getAttribute('disabled'), null, 'Đã duyệt vẫn bấm được để bỏ duyệt');
+      assert.equal(inlineApprove.getAttribute('aria-pressed'), String(candidate.status === 'approved'));
       if (candidate.is_reverted) assert.match(panel.textContent, /Chưa có lời giải/);
     } finally { await harness.unmount(); }
   }
@@ -5450,9 +5453,9 @@ for (const failure of ['malformed JSON', 'invalid schema', 'read exception', 'wr
       assert.equal(revertBtn().getAttribute('disabled'), null);
       if (failure === 'write exception') {
         assert.equal(posts, 1, 'Retained operation must replay once without duplicate mutation');
-        assert.notEqual(approveBtn().getAttribute('disabled'), null);
-        await act(async () => approveBtn().click());
-        assert.equal(posts, 1);
+        // The replayed accept settled: the button now reads as approved instead of offering accept again.
+        assert.equal(approveBtn().getAttribute('aria-pressed'), 'true');
+        assert.match(approveBtn().textContent, /Đã duyệt/);
       } else {
         assert.equal(approveBtn().getAttribute('disabled'), null);
         await act(async () => approveBtn().click());
@@ -5661,4 +5664,65 @@ test('S06 top bar groups header stepper and question navigation inside stage3-to
   } finally {
     await harness.unmount();
   }
+});
+
+
+function unapproveSession(calls) {
+  let approved = true;
+  return {
+    loadSession: async () => ({ id: 'unapprove-me', status: approved ? 'reviewed' : 'generated', progress: { ready: approved }, config: { n_versions: 1 },
+      source_questions: [{ question_no: 1 }], exam_versions: [{ version_index: 1,
+        questions: [{ id: 'cand-u', status: approved ? 'approved' : 'pending_review', question_no: 1, content: 'Nội dung',
+          options: { A: '1' }, correct_key: 'A', solution_md: 'Lời giải' }],
+      }],
+    }),
+    unapproveQuestionFn: async (sid, qid, key) => {
+      calls.push({ sid, qid, key });
+      approved = false;
+      return { question_id: 'cand-u', status: 'pending_review', is_current: true, is_reverted: false };
+    },
+  };
+}
+
+test('Bấm lại "Đã duyệt" trên thẻ câu thì bỏ duyệt và câu quay về chờ duyệt', async () => {
+  const calls = [];
+  const harness = renderStage3Page('unapprove-me', unapproveSession(calls));
+  try {
+    await harness.render();
+    const button = harness.container.querySelector('[data-review-inline-approve]');
+    assert.match(button.textContent, /Đã duyệt/);
+    assert.equal(button.getAttribute('disabled'), null, 'Nút Đã duyệt vẫn bấm được');
+    assert.equal(button.getAttribute('aria-pressed'), 'true');
+    assert.equal(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null);
+
+    await act(async () => { button.click(); });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].sid, 'unapprove-me');
+    assert.equal(calls[0].qid, 'cand-u');
+    assert.match(calls[0].key, /^[0-9a-f-]{36}$/i);
+    const after = harness.container.querySelector('[data-review-inline-approve]');
+    assert.match(after.textContent, /Duyệt biến thể/);
+    assert.equal(after.getAttribute('aria-pressed'), 'false');
+    assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-label'), 'Câu 1: Chờ duyệt');
+    assert.notEqual(harness.container.querySelector('[data-review-finalize]').getAttribute('disabled'), null,
+      'Còn câu chưa duyệt thì chưa sang bước 4');
+  } finally { await harness.unmount(); }
+});
+
+test('Bấm lại "Đã duyệt" trong hộp kiểm tra cũng bỏ duyệt', async () => {
+  const calls = [];
+  const harness = renderStage3Page('unapprove-me', unapproveSession(calls));
+  try {
+    await harness.render();
+    const dialog = await openReviewActions(harness);
+    const button = dialog.querySelector('[data-review-approve="true"]');
+    assert.match(button.textContent, /Đã duyệt/);
+    assert.equal(button.getAttribute('disabled'), null);
+
+    await act(async () => { button.click(); });
+
+    assert.equal(calls.length, 1);
+    assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-label'), 'Câu 1: Chờ duyệt');
+  } finally { await harness.unmount(); }
 });

@@ -27,6 +27,32 @@ export async function acceptQuestion(sessionId, questionId, idempotencyKey = nul
 }
 
 /**
+ * Bỏ duyệt một câu hỏi biến thể, đưa về trạng thái chờ duyệt.
+ * POST /api/sessions/{session_id}/questions/{version_question_id}/unapprove
+ *
+ * @param {string} sessionId
+ * @param {string} questionId
+ * @param {string|null} idempotencyKey
+ * @returns {Promise<object>}
+ */
+export async function unapproveQuestion(sessionId, questionId, idempotencyKey = null, config = {}) {
+  if (!sessionId || !questionId) {
+    throw new Error('Cần cung cấp sessionId và questionId hợp lệ.');
+  }
+
+  const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey, ...config.headers } : { ...config.headers };
+  const response = await api.post(
+    `/sessions/${sessionId}/questions/${questionId}/unapprove`,
+    null,
+    {
+      ...config,
+      headers,
+    }
+  );
+  return response.data;
+}
+
+/**
  * Từ chối câu hỏi biến thể và kích hoạt AI sinh lại câu mới (Reject & Targeted Regeneration)
  * POST /api/sessions/{session_id}/questions/{version_question_id}/reject
  *

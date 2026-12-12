@@ -1,7 +1,8 @@
 const VALID_REVERT_STATUSES = ['approved', 'pending_review'];
+const REVIEW_ACTIONS = ['accept', 'reject', 'revert', 'unapprove'];
 
 export function validateReviewResponse(action, sessionId, id, response) {
-  if (!response || !['accept', 'reject', 'revert'].includes(action)) return false;
+  if (!response || !REVIEW_ACTIONS.includes(action)) return false;
   if (typeof response.question_id !== 'string' || !response.question_id.trim()) return false;
   if (action === 'reject') {
     if (response.session_id !== undefined && response.session_id !== null && response.session_id !== sessionId) return false;
@@ -10,6 +11,7 @@ export function validateReviewResponse(action, sessionId, id, response) {
   if (typeof response.session_id !== 'string' || !response.session_id || response.session_id !== sessionId) return false;
   if (response.is_current !== true) return false;
   if (action === 'accept') return response.question_id === id && response.status === 'approved';
+  if (action === 'unapprove') return response.question_id === id && response.status === 'pending_review';
   return response.is_reverted === true && VALID_REVERT_STATUSES.includes(response.status);
 }
 export function reviewOperationStore(userId, sessionId, storage = globalThis.sessionStorage) {
@@ -21,7 +23,7 @@ export function reviewOperationStore(userId, sessionId, storage = globalThis.ses
       for (const entry of records) {
         if (!Array.isArray(entry) || entry.length !== 2) throw new Error('Invalid review entry');
         const [id, record] = entry;
-        if (typeof id !== 'string' || !['accept', 'reject', 'revert'].includes(record?.action)
+        if (typeof id !== 'string' || !REVIEW_ACTIONS.includes(record?.action)
           || typeof record.attempt?.key !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(record.attempt.key)
           || !Array.isArray(record.attempt.reasons) || record.attempt.reasons.some(reason => typeof reason !== 'string')
           || record.attempt.reasons.length > 20 || record.attempt.reasons.some(reason => reason.length > 100)

@@ -265,3 +265,13 @@
 .stage3-skeleton-tab { flex: 1 0 92px; }
 .stage3-skeleton-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .stage3-skeleton-arrival-stage { pointer-events: none; }
+
+/* "Đã duyệt" is a toggle: hovering it previews the way back to unapproved. */
+.stage3-mutation-actions .stage3-primary-button.is-approved:not(:disabled):hover,
+.stage3-inspection-actions .stage3-dialog-primary.is-approved:not(:disabled):hover {
+  background: #fbf7ee; color: #255c3b; border-color: #255c3b; cursor: pointer;
+}
+.stage3-mutation-actions .stage3-primary-button.is-approved:not(:disabled):focus-visible,
+.stage3-inspection-actions .stage3-dialog-primary.is-approved:not(:disabled):focus-visible {
+  outline: 2px solid #255c3b; outline-offset: 2px;
+}

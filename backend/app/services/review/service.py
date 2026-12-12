@@ -475,6 +475,11 @@ class ReviewService:
     ) -> ReviewActionResponse:
         return await self._action("accept", session_id, question_id, idempotency_key)
 
+    async def unapprove_question(
+        self, session_id: str, question_id: str, user_id: str, idempotency_key: str | None = None
+    ) -> ReviewActionResponse:
+        return await self._action("unapprove", session_id, question_id, idempotency_key)
+
     async def revert_question(
         self, session_id: str, question_id: str, user_id: str, idempotency_key: str | None = None
     ) -> ReviewActionResponse:
