@@ -524,6 +524,55 @@ def _infinity_kind(expr: str) -> Optional[str]:
     return None
 
 
+Endpoint = Fraction | float  # floats are used only for infinities
+Interval = tuple[Endpoint, Endpoint, bool, bool]
+_DIFFERENCE = re.compile(r"(?:\\mathbb\{R\}|ℝ)\s*(?:\\setminus|\\backslash|∖)\s*\\\{(.+?)\\\}")
+
+
+def _real_intervals(text: str) -> tuple[Interval, ...] | None:
+    """Canonical nonempty intervals, including R minus one exact rational."""
+    if len(text) > 1024:
+        return None
+    inf = float("inf")
+    if text in {r"\mathbb{R}", "ℝ"}:
+        return ((-inf, inf, False, False),)
+    difference = _DIFFERENCE.fullmatch(text)
+    if difference:
+        point = _scalar_rational(difference[1].strip())
+        if point is None:
+            return None
+        return ((-inf, point, False, False), (point, inf, False, False))
+    if not text.startswith(("(", "[")) or ";" not in text:
+        return None
+    # Split first because mixed brackets such as (a;b] are not nested pairs.
+    segments = re.split(r"\\cup(?![A-Za-z])|∪", text)
+    if len(segments) > 16:
+        return None
+    intervals: list[Interval] = []
+    for segment in segments:
+        parts = _parse_interval_union(segment.strip())
+        if not parts or len(parts) != 1:
+            return None
+        left, a, b, right = parts[0]
+        lo = -inf if _infinity_kind(a) == "-inf" else _scalar_rational(a)
+        hi = inf if _infinity_kind(b) == "+inf" else _scalar_rational(b)
+        if lo is None or hi is None or lo >= hi:
+            return None
+        if (lo == -inf and left != "(") or (hi == inf and right != ")"):
+            return None
+        intervals.append((lo, hi, left == "[", right == "]"))
+    merged: list[Interval] = []
+    for start, end, lc, rc in sorted(intervals, key=lambda iv: (iv[0], not iv[2])):
+        if merged:
+            x, y, closed_x, closed_y = merged[-1]
+            if start < y or (start == y and (lc or closed_y)):
+                if end > y or (end == y and rc):
+                    merged[-1] = (x, end, closed_x, rc)
+                continue
+        merged.append((start, end, lc, rc))
+    return tuple(merged)
+
+
 def _compare_endpoints(
     ep_a: str,
     ep_b: str,
@@ -799,6 +848,14 @@ def are_expressions_equivalent(
     # 1. Exact or normalized string identity
     if norm_a == norm_b:
         return True
+
+    intervals_a, intervals_b = _real_intervals(norm_a), _real_intervals(norm_b)
+    if intervals_a is not None and intervals_b is not None:
+        return intervals_a == intervals_b
+    if any(token in text for token in (r"\setminus", r"\backslash", "∖") for text in (norm_a, norm_b)):
+        if _reasons is not None:
+            _reasons.append("unparsed")
+        return None
 
     # 2. Natural language text options (e.g. Vietnamese sentences)
     if is_natural_language_text(norm_a) or is_natural_language_text(norm_b):
