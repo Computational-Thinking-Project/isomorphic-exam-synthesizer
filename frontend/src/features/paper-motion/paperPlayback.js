@@ -109,15 +109,3 @@ export function createPaperPlayback({ framesReady, drawFrame, onState, startedAt
   };
 }
 
-// The URL module is lazy in the product bundle. Cancel also settles an import/decode
-// that has not finished, so a departed route cannot keep waiting for the pack.
-export function createPaperFramePack() {
-  let disposed = false, pack, cancel;
-  const cancelled = new Promise((resolve) => { cancel = resolve; });
-  const ready = Promise.race([import('./paperAssets.js').then(({ paperFrames }) => {
-    if (disposed) return null;
-    pack = loadPaperFrames(paperFrames);
-    return pack.ready;
-  }).catch(() => null), cancelled]);
-  return { ready, dispose() { disposed = true; pack?.dispose(); cancel(null); } };
-}
