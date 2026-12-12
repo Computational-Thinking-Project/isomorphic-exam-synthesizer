@@ -76,7 +76,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
   let state = {
     detail: initialDetail, text: '', mode: startMode, file: null, upload: null,
     phase: 'idle', error: pdfIntent ? PDF_UNCERTAIN : '', message: '', cause: null,
-    pdfPending: Boolean(pdfIntent),
+    pdfPending: Boolean(pdfIntent), sourceFromPdf: false,
     uncertain: Boolean(pdfIntent), requiresReload: false, unavailable: false,
     confirmationError: storageBlocked ? CONFIRM_STORAGE : recoveryRevision ? CONFIRM_RECOVERY : intent ? CONFIRM_UNCERTAIN : '',
     confirmationPending: Boolean(intent), retryConfirmation: false,
@@ -435,7 +435,8 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         clearPdfIntent();
         pendingReplacedIngestion = pdfOutcome.outcome === 'committed' && Boolean(pendingSubmittedInput);
         if (pdfOutcome.outcome === 'closed_without_write') pendingSubmittedInput = null;
-        publish({ pdfPending: false, uncertain: false, requiresReload: true });
+        publish({ pdfPending: false, uncertain: false, requiresReload: true,
+          ...(pdfOutcome.outcome === 'committed' ? { sourceFromPdf: true } : {}) });
       } catch (cause) {
         if (operation.current()) publish({ phase: 'idle', error: PDF_UNCERTAIN, cause });
         return;
@@ -834,10 +835,10 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         expectedPdfRevision = result.source_revision;
         if (pdfMode) {
           clearPdfIntent();
-          publish({ pdfPending: false });
+          publish({ pdfPending: false, sourceFromPdf: true });
         } else {
           clearWrite();
-          publish({ sourceWritePending: false, sourceWriteStorageError: false });
+          publish({ sourceWritePending: false, sourceWriteStorageError: false, sourceFromPdf: false });
         }
         pendingSubmittedInput = submittedInput;
         pendingReplacedIngestion = true;
