@@ -14,7 +14,6 @@ export default function Stage3ReviewSkeleton({ arrivalPending = false }) {
       <SkeletonRegion label="Đang tải chi tiết đề thi và các câu hỏi biến thể…">
         <div className="stage3-shell">
           <div className="stage3-session-header">
-            <SkeletonBlock width={178} height={46} radius={999} />
             <div className="stage3-skeleton-stepper">
               {STEPPER_WIDTHS.map((stepWidth, idx) => (
                 <SkeletonBlock key={idx} width={stepWidth} height={28} radius={999} />
