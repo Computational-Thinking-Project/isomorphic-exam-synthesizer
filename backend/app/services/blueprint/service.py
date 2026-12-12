@@ -5,10 +5,12 @@ import hashlib
 import time
 from collections.abc import Awaitable, Callable
 from copy import deepcopy
+from dataclasses import replace
 from typing import Any
 
 from app.models.schemas import SourceQuestion
-from app.services.ai.gateway import GatewayError, JsonGateway, JsonRequest, RequestContext
+from app.services.ai.gateway import GatewayError, JsonGateway, JsonRequest, RequestContext, RouteState
+from app.services.ai.router import ProviderRouter, cache_models
 
 from .adapters import prepare_sources, validate_math_blueprint
 from .ai_client import ProviderError, reply_from_response
@@ -48,6 +50,7 @@ class _GatewayClient:
                     clamped_deadline,
                     context.reserve_request,
                     priority=context.priority,
+                    route=context.route,
                 )
         try:
             response = await self.gateway.generate_content(
@@ -80,9 +83,9 @@ class BlueprintService:
     def request_budget_per_item(self) -> int:
         return self.config.max_requests_per_item + self.gateway.credential_count
 
-    def input_fingerprint(self, item: dict[str, Any]) -> str:
+    def input_fingerprint(self, item: dict[str, Any], *, fallback: bool = False) -> str:
         return hashlib.sha256(canonical({
-            "item": item, "model": self.gateway.model,
+            "item": item, "model": cache_models(self.gateway)[int(fallback)],
             "schema": self.schema, "prompts": self.prompts.hash,
         }).encode("utf-8")).hexdigest()
 
@@ -103,7 +106,9 @@ class BlueprintService:
         for index, source in enumerate(sources):
             cached = ready.get(source.id)
             if cached:
-                if cached.get("input_fingerprint") != self.input_fingerprint(items[index]) or cached.get("error") or not cached.get("blueprint"):
+                compatible = {self.input_fingerprint(items[index], fallback=bool(i))
+                              for i in range(len(cache_models(self.gateway)))}
+                if cached.get("input_fingerprint") not in compatible or cached.get("error") or not cached.get("blueprint"):
                     raise ToolError("BLUEPRINT_CACHE_MISMATCH", "Blueprint lưu khác input/model/schema/prompt.")
                 validate_math_blueprint(cached["blueprint"], items[index], self.contracts, self.schema)
                 cached["index"] = index
@@ -116,12 +121,13 @@ class BlueprintService:
 
             async def one(index):
                 source_id = sources[index].id
+                local = replace(context, route=RouteState())
                 try:
                     async with asyncio.timeout_at(context.deadline):
                         async with semaphore:
                             item = items[index]
                             extracted, stats = await self.extract_confirmed(
-                                [item], confirmed_source_hash=source_fingerprint([item]), context=context
+                                [item], confirmed_source_hash=source_fingerprint([item]), context=local
                             )
                             result, stat = extracted[0], stats[0]
                 except TimeoutError:
@@ -133,9 +139,14 @@ class BlueprintService:
                     except ToolError as exc:
                         result["blueprint"], result["error"] = None, exc.as_dict()
                 result.update(index=index, source_question_id=source_id,
-                              input_fingerprint=self.input_fingerprint(items[index]))
+                              input_fingerprint=self.input_fingerprint(items[index], fallback=local.route.fallback))
+                model = self.gateway.model
+                if isinstance(self.gateway, ProviderRouter):
+                    provider = self.gateway.names[int(local.route.fallback)]
+                    model = self.gateway.providers[provider].model
+                    stat["provider"] = provider
                 stat.update(index=index, source_question_id=source_id, cached=False,
-                            model=self.gateway.model, schema_version="0.4.0",
+                            model=model, schema_version="0.4.0",
                             prompt_version=PROMPT_VERSION, prompt_hash=self.prompts.hash)
                 if on_result:
                     await on_result(deepcopy(result), deepcopy(stat))

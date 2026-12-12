@@ -47,8 +47,8 @@ class SourceArtifactStatus(BaseModel):
 
 def blueprint_service(request: Request) -> BlueprintService | None:
     runtime = getattr(request.app.state, "ai_services", None)
-    keys = getattr(getattr(runtime, "settings", None), "get_gemini_api_keys", None)
-    if runtime is None or not callable(keys) or not keys():
+    from app.services.ai.runtime import ai_available
+    if not ai_available(runtime):
         return None
     try:
         return runtime.blueprints

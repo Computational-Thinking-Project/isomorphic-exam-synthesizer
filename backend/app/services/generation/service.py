@@ -22,6 +22,7 @@ from app.models.generation import (
 )
 from app.models.schemas import SourceQuestion
 from app.services.ai.gateway import GatewayError, JsonGateway, JsonRequest, RequestContext, ThinkingConfig
+from app.services.ai.router import cache_models
 from app.services.ai.structured_output import parse_model_output
 from app.services.blueprint.adapters import (
     normalized_text,
@@ -102,6 +103,7 @@ class GenerationService:
 
     def __init__(self, gateway: JsonGateway, validator: CandidateValidator | None = None):
         self.gateway = gateway
+        self.interval_warnings = False
         self.validator = validator or CandidateValidator()
         self.schema = load_json(Config().schema_path)
         self.contracts = Contracts(self.schema)
@@ -129,11 +131,12 @@ class GenerationService:
     def _request_fingerprint(
         self, item: dict[str, Any], blueprint: dict[str, Any], seed: int, variation_modes: list[str],
         *, mapping_version: str = "1.2", prompt_version: str | None = None,
+        fallback: bool = False,
     ) -> str:
         return fingerprint({
             "source": item, "blueprint": blueprint, "seed": seed,
             "variation_modes": sorted(set(variation_modes)),
-            "model": self.gateway.model,
+            "model": cache_models(self.gateway)[int(fallback)],
             "prompt_version": prompt_version or (BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION),
         })
 
@@ -346,6 +349,10 @@ class GenerationService:
                             seed=seed, solution_md=render_solution(candidate.solution),
                             has_warning=result.validation.has_warning,
                         )
+                        if context.route.fallback:
+                            result.request_fingerprint = self._request_fingerprint(
+                                item, blueprint, seed, variation_modes, mapping_version=mapping_version, fallback=True,
+                            )
                         record_attempt("VALID", "accept")
                         return result
                     if any(check.check_name == "answer_verified" for check in failures):
@@ -514,6 +521,11 @@ class GenerationService:
             if saved:
                 expected = self._request_fingerprint(items[index], blueprints[source.id], seed, per_source_modes[source.id], mapping_version=mapping_version)
                 compatible = {expected}
+                if len(cache_models(self.gateway)) == 2:
+                    compatible.add(self._request_fingerprint(
+                        items[index], blueprints[source.id], seed, per_source_modes[source.id],
+                        mapping_version=mapping_version, fallback=True,
+                    ))
                 current_prompt = BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION
                 previous_prompt = {"2.0.2": "2.0.1", "2.1.1": "2.1.0"}.get(current_prompt)
                 if previous_prompt:
@@ -550,7 +562,7 @@ class GenerationService:
             async def reserve() -> None:
                 await reserve_versions(versions)
 
-            return RequestContext(context.deadline, reserve, priority="initial")
+            return RequestContext(context.deadline, reserve, priority="initial", route=context.route)
 
         for index, source in enumerate(sources):
             pending = [

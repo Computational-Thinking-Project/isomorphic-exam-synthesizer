@@ -94,12 +94,18 @@ class RequestBudget:
             self.used += 1
 
 
+@dataclass
+class RouteState:
+    fallback: bool = False
+
+
 @dataclass(frozen=True)
 class RequestContext:
     # Absolute monotonic time, shared across retries and all job stages.
     deadline: float
     reserve_request: Callable[[], Awaitable[None]]
     priority: Literal["standard", "initial", "review"] = "standard"
+    route: RouteState = field(default_factory=RouteState, compare=False)
 
 
 @dataclass(frozen=True)
