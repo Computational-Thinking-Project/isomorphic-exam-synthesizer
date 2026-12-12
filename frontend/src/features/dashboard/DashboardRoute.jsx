@@ -155,7 +155,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     && pageInfo?.status === status
     && pageInfo?.pageSize === displayPageSize;
 
-  const cacheGeneration = `${refreshKey}:${accountKey}:${bankEnabled}`;
+  const cacheGeneration = `${refreshKey}:${accountKey}:${bankEnabled}:${query}:${status}`;
   if (cacheGenerationRef.current !== cacheGeneration) {
     blockCacheRef.current.clear();
     cacheGenerationRef.current = cacheGeneration;
