@@ -836,13 +836,8 @@ def are_expressions_equivalent(
     except (InvalidOperation, ValueError, TypeError):
         pass
 
-    # Avoid starting the LaTeX parser for exact rational distractors.
-    def rational(text: str) -> Fraction | None:
-        if re.fullmatch(r"-?[0-9]{1,18}(?:\.[0-9]{1,18})?", text):
-            return Fraction(text)
-        return literal_fraction(text)
-
-    left, right = rational(norm_a), rational(norm_b)
+    # Only compare complete scalar literals here. Keep structured math intact.
+    left, right = _scalar_rational(norm_a), _scalar_rational(norm_b)
     if left is not None and right is not None:
         return left == right
 
@@ -899,6 +894,21 @@ def are_expressions_equivalent(
         else:
             _reasons.append("symbolic")
     return None
+
+
+def _scalar_rational(text: str) -> Fraction | None:
+    """Accept bounded numbers with TeX spacing, a decimal mark or a leading minus."""
+    text = text.removeprefix(r"\,").strip()
+    if text.startswith("−"):
+        text = "-" + text[1:].lstrip()
+    # A plain comma can separate elements. Only accept the grouped decimal mark.
+    if re.fullmatch(r"-?[0-9]{1,18}(?:(?:\.|\{,\})[0-9]{1,18})?", text):
+        return Fraction(text.replace("{,}", "."))
+    text = re.sub(r"^(-?)\\[dt]?frac\s*(?=\{)", r"\1\\frac", text)
+    if text.startswith(r"-\frac{"):
+        value = literal_fraction(text[1:])
+        return -value if value is not None else None
+    return literal_fraction(text)
 
 
 def _resolve_option_letter(letter: str, options: Sequence[str]) -> Optional[Tuple[int, str]]:
