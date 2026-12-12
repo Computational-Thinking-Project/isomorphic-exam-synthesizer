@@ -95,7 +95,7 @@ test('S00ProcessShowcase, S00FeatureBento, and global AppFooter render cleanly w
   const stationTitles = Array.from(container.querySelector('#s00-process').querySelectorAll('h3')).map(
     (heading) => heading.textContent.trim(),
   );
-  assert.deepEqual(stationTitles, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bản PDF']);
+  assert.deepEqual(stationTitles, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bộ đề']);
 
   const features = container.querySelector('#s00-features');
   assert.equal(features.querySelectorAll('[data-feature-item]').length, 4);
