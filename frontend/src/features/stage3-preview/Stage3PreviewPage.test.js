@@ -2306,3 +2306,58 @@ test('Đề đã phê duyệt: bước Kiểm duyệt không bấm được', as
     await harness.unmount();
   }
 });
+
+test('Bước Kiểm duyệt chỉ bấm được sau khi trang tự trộn đề xong', async () => {
+  const originalGet = api.get;
+  const originalPost = api.post;
+  let previewGetCalls = 0;
+  let releaseShuffle;
+  const shuffleDone = new Promise((resolve) => { releaseShuffle = resolve; });
+
+  api.get = async (url) => {
+    if (url.includes('/finalize/preview')) {
+      previewGetCalls += 1;
+      if (previewGetCalls === 1) {
+        const error = new Error('Cần thực hiện xáo trộn đề trước khi xem bản chiếu');
+        error.response = { status: 409, data: { error_code: 'ERR_SHUFFLE_REQUIRED' } };
+        throw error;
+      }
+      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'sess-race', is_finalized: true, status: 'reviewed' } };
+    }
+    return {
+      data: {
+        id: 'sess-race',
+        status: 'reviewed',
+        generation_config: { ordering_preferences: { shuffle_questions: true, shuffle_options: false } },
+      },
+    };
+  };
+  api.post = async (url) => {
+    if (url.endsWith('/finalize/shuffle')) {
+      await shuffleDone;
+      return { data: { session_id: 'sess-race', is_finalized: true } };
+    }
+    throw new Error(`unexpected POST ${url}`);
+  };
+
+  const harness = renderPreviewPage('sess-race');
+  try {
+    await harness.render();
+    assert.equal(
+      harness.container.querySelector('[data-testid="exam-flow-step-3"]'),
+      null,
+      'Đang trộn đề thì chưa cho quay lại kiểm duyệt',
+    );
+
+    await act(async () => {
+      releaseShuffle();
+      await shuffleDone;
+    });
+    await act(async () => {});
+    assert.ok(harness.container.querySelector('[data-testid="exam-flow-step-3"]'));
+  } finally {
+    api.get = originalGet;
+    api.post = originalPost;
+    await harness.unmount();
+  }
+});
