@@ -14,6 +14,7 @@ import { reuseDestination } from './reuseDestination.js';
 import MathRenderer from '../../components/MathRenderer.jsx';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
 import { reuseModeIntent } from './reuseModeIntent.js';
+import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
 
 const primaryFields = [
   ['q', 'Tìm tên, môn, khối hoặc ngày', 'search'],
@@ -195,7 +196,7 @@ function BankList({ client, resolveBankPath }) {
   });
   const applied = useMemo(() => JSON.parse(filterKey), [filterKey]);
   const page = Math.max(1, Math.min(1000000, Number.parseInt(params.get('page'), 10) || 1));
-  const filters = useMemo(() => ({ ...applied, page, page_size: 20 }), [applied, page]);
+  const filters = useMemo(() => ({ ...applied, page, page_size: LIST_PAGE_SIZE }), [applied, page]);
 
   function setFilters(next) {
     const search = new URLSearchParams();
@@ -753,11 +754,11 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
             return;
           }
           setDurationError('');
-          setFilters({ ...form, duration_minutes: check.value, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
+          setFilters({ ...form, duration_minutes: check.value, tags: cleanTags(form.tags ?? []), page: 1, page_size: LIST_PAGE_SIZE });
           return;
         }
         setDurationError('');
-        setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
+        setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: LIST_PAGE_SIZE });
       }}
     >
       {/* Tier 1 Focal Centerpiece: Prominent Oversized Pill Search Bar */}

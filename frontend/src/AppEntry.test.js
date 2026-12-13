@@ -517,6 +517,7 @@ test('F04: Grading filter query restores after sign-in and OAuth callback while 
       q: 'GiuaKy',
       status: 'exported',
       page: 2,
+      page_size: 3,
       session_id: undefined,
     });
   });

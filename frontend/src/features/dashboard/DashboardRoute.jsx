@@ -174,6 +174,21 @@ function DashboardContent({ accountKey, bankEnabled }) {
     const cache = blockCacheRef.current;
     const startIndex = (page - 1) * displayPageSize;
     const estimatedServerPageSize = serverPageSizeRef.current || DEFAULT_SERVER_PAGE_SIZE;
+    // A page can span two server blocks; either block may show that the list
+    // shrank. Move once to the new last page, and stop if it shrinks again.
+    const recoverPastEnd = (total) => {
+      const lastPage = Math.max(1, Math.ceil(total / displayPageSize));
+      if (page <= lastPage) return false;
+      if (recoveryPage.current === page) {
+        recoveryPage.current = null;
+        cache.clear();
+        throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
+      }
+      recoveryPage.current = lastPage;
+      cache.clear();
+      setPage(lastPage, { replace: true });
+      return true;
+    };
 
     try {
       if (status === 'completed') {
@@ -233,32 +248,24 @@ function DashboardContent({ accountKey, bankEnabled }) {
           }
         }
 
-        const lastPage = Math.max(1, Math.ceil(primaryBlock.total / displayPageSize));
-        if (page > lastPage) {
-          if (recoveryPage.current === page) {
-            recoveryPage.current = null;
-            cache.clear();
-            throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
-          }
-          recoveryPage.current = lastPage;
-          cache.clear();
-          setPage(lastPage, { replace: true });
-          return [];
-        }
-        recoveryPage.current = null;
+        if (recoverPastEnd(primaryBlock.total)) return [];
 
         const blockStartGlobal = (primaryBlock.page - 1) * primaryBlock.pageSize;
         const localStart = Math.max(0, startIndex - blockStartGlobal);
         let items = primaryBlock.items.slice(localStart, localStart + displayPageSize);
+        let total = primaryBlock.total;
         if (items.length < displayPageSize && primaryBlock.page * primaryBlock.pageSize < primaryBlock.total) {
           const nextBlock = await readGradingBlock(primaryBlock.page + 1);
+          total = nextBlock.total;
+          if (recoverPastEnd(total)) return [];
           items = items.concat(nextBlock.items.slice(0, displayPageSize - items.length));
         }
+        recoveryPage.current = null;
 
         setPageInfo({
           query,
           status,
-          total: primaryBlock.total,
+          total,
           page,
           pageSize: displayPageSize,
         });
@@ -331,38 +338,31 @@ function DashboardContent({ accountKey, bankEnabled }) {
         }
       }
 
-      const lastPage = Math.max(1, Math.ceil(primaryBlock.total / displayPageSize));
-      if (page > lastPage) {
-        if (recoveryPage.current === page) {
-          recoveryPage.current = null;
-          cache.clear();
-          throw new Error('Danh sách tiếp tục thay đổi. Vui lòng thử lại.');
-        }
-        recoveryPage.current = lastPage;
-        cache.clear();
-        setPage(lastPage, { replace: true });
-        return [];
-      }
-      recoveryPage.current = null;
+      if (recoverPastEnd(primaryBlock.total)) return [];
 
       const blockStartGlobal = primaryBlock.page === 1
         ? 0
         : (primaryBlock.page - 1) * primaryBlock.pageSize + knownCompletedOffset;
       const localStart = Math.max(0, startIndex - blockStartGlobal);
       let pagedItems = primaryBlock.items.slice(localStart, localStart + displayPageSize);
+      let total = primaryBlock.total;
 
       if (
         pagedItems.length < displayPageSize
         && primaryBlock.page * primaryBlock.pageSize < primaryBlock.draftsTotal
       ) {
         const nextBlock = await readDraftsBlock(primaryBlock.page + 1);
+        // Completed items only ride on block 1, so add them back to block 2's draft count.
+        total = nextBlock.draftsTotal + (primaryBlock.total - primaryBlock.draftsTotal);
+        if (recoverPastEnd(total)) return [];
         pagedItems = pagedItems.concat(nextBlock.items.slice(0, displayPageSize - pagedItems.length));
       }
+      recoveryPage.current = null;
 
       setPageInfo({
         query,
         status,
-        total: primaryBlock.total,
+        total,
         page,
         pageSize: displayPageSize,
       });
