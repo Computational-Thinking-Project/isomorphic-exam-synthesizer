@@ -1129,7 +1129,28 @@
   }
 }
 
-/* Narrow screens: quick-select choices wrap to two per row. */
+/* Narrow screens: the selected-count tile takes its own row, and the
+   quick-select choices fill the next row two per line instead of being
+   squeezed beside the tile. */
 @media (max-width: 639px) {
-  .s04-quick-select { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .s04-number-tile {
+    flex: 1 1 100%;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-start;
+    column-gap: 12px;
+  }
+  .s04-number-tile > span { flex-basis: 100%; }
+  .s04-quick-select {
+    flex: 1 1 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Confirm dialog: stack the two actions so neither is pushed past the edge. */
+  .s04-modal-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .s04-modal-actions > button { width: 100%; justify-content: center; }
 }
