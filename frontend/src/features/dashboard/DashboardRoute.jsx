@@ -15,9 +15,9 @@ import { canDeleteSession } from './DashboardSessionCard.jsx';
 import { cloneSessionForDashboard } from './cloneSessionForDashboard.js';
 import { isSourceRoutePath } from '../entry/sourceArrivalIntent.js';
 import '../../styles/library.css';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
-import { buildPaginationTokens, useDashboardPageSize } from './dashboardPagination.js';
+import { useDashboardPageSize } from './dashboardPagination.js';
+import ListPagination from '../../components/ListPagination.jsx';
 
 const DEFAULT_SERVER_PAGE_SIZE = 20;
 
@@ -552,49 +552,16 @@ function DashboardContent({ accountKey, bankEnabled }) {
     }
   }
 
-  const paginationTokens = buildPaginationTokens(page, totalPages);
-  const pagination = isPageReady && totalPages > 1 ? <nav aria-label="Phân trang phiên đề" className="library-pagination">
-    <button
-      type="button"
-      className="library-pagination-nav"
-      disabled={page <= 1}
-      onClick={() => goToPage(page - 1)}
-    >
-      <ChevronLeft size={16} aria-hidden="true" /><span>Trước</span>
-    </button>
-    <div className="library-pagination-pages" role="group" aria-label="Chọn trang">
-      {paginationTokens.map((token) => (
-        token.type === 'ellipsis' ? (
-          <span key={token.key} aria-hidden="true" className="library-pagination-ellipsis">…</span>
-        ) : (
-          <button
-            key={token.page}
-            type="button"
-            aria-label={`Trang ${token.page}`}
-            aria-current={token.page === page ? 'page' : undefined}
-            className={`library-pagination-page${token.page === page ? ' is-active' : ''}`}
-            onClick={() => {
-              if (token.page !== page) goToPage(token.page);
-            }}
-          >
-            {token.page}
-          </button>
-        )
-      ))}
-    </div>
-    <button
-      type="button"
-      className="library-pagination-nav"
-      disabled={page >= totalPages}
-      onClick={() => goToPage(page + 1)}
-    >
-      <span>Sau</span><ChevronRight size={16} aria-hidden="true" />
-    </button>
-    <p role="status" className="library-pagination-status">
-      {`Trang ${page} / ${totalPages}`}
-      <span>{`Tổng ${pageInfo.total} phiên`}</span>
-    </p>
-  </nav> : null;
+  const pagination = isPageReady ? (
+    <ListPagination
+      page={page}
+      totalPages={totalPages}
+      total={pageInfo.total}
+      unit="phiên"
+      label="Phân trang phiên đề"
+      onPageChange={goToPage}
+    />
+  ) : null;
 
   return <div className="library-route paper-ui">
     <DashboardPage key={`page-${refreshKey}`} loadSessions={loadSessions}
