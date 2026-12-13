@@ -40,3 +40,14 @@
     linear-gradient(var(--s00-shadow-deep), transparent 32px),
     radial-gradient(ellipse at 68% 0, var(--s00-shadow-deep), transparent 74%);
 }
+
+/* Extend the first seam into the hero without shifting the paper or scroll cue. */
+#s00-pain-points > .s00-depth::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: clamp(100px, 15vh, 140px);
+  background:
+    linear-gradient(to top, var(--s00-shadow-soft), transparent 86%),
+    radial-gradient(ellipse at 80% 100%, var(--s00-shadow-ambient), transparent 72%);
+}
