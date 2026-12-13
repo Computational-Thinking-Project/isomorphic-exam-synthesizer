@@ -170,7 +170,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
     }
   });
 
-  it('F02: HTTP 500 hiển thị nút "Kiểm tra danh sách phiên" và disable nút tạo', async () => {
+  it('F02: HTTP 500 hiển thị nút "Kiểm tra danh sách bộ đề" và disable nút tạo', async () => {
     api.defaults.adapter = async (config) => {
       if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
@@ -194,7 +194,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
     assert.equal(postCalls.length, 1, 'Đã gửi 1 POST request');
     assert.ok(elements.alert, 'Phải có alert hiển thị lỗi');
     assert.ok(elements.checkButton, 'Phải có nút kiểm tra danh sách phiên');
-    assert.match(elements.checkButton.textContent, /Kiểm tra danh sách phiên/);
+    assert.match(elements.checkButton.textContent, /Kiểm tra danh sách bộ đề/);
     assert.equal(elements.isSubmitDisabled, true, 'Nút submit phải bị vô hiệu hóa khi createUncertain');
 
     // Thử click submit thêm lần nữa -> không có POST thứ hai
@@ -651,6 +651,8 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
     const modal = await mountModal();
     try {
+      const print = modal.container.querySelector('.create-disclosure');
+      assert.equal(print.getAttribute('aria-expanded'), 'false');
       await modal.changeTitle('Đề thử validation');
       const yearInput = modal.container.querySelectorAll('input').find((el) => el.getAttribute('placeholder') === '2026-2027');
       await act(async () => {
@@ -660,6 +662,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
       await modal.submitForm();
       assert.equal(postCalls.length, 0, 'Không được gửi POST /sessions khi validation lỗi');
+      assert.equal(print.getAttribute('aria-expanded'), 'true');
       assert.match(modal.container.textContent, /Nhập hai năm liên tiếp/);
     } finally {
       await modal.unmount();

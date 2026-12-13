@@ -226,11 +226,36 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
         click(submit);
       });
       assert.equal(writes, 1);
+      assert.equal(dialog(), null);
+      assert.equal(dashboard.container.querySelector('button[aria-label="Xóa Đề quản lý"]'), null);
+      assert.match(dashboard.container.textContent, /Đang xóa bộ đề/);
       await act(async () => complete());
       assert.equal(dialog(), null);
       assert.match(dashboard.container.textContent, /Đã xóa đề nháp/);
       // 20 drafts remain, so page 7 (items 19-20) is still valid and reloads from block 1 only.
       assert.deepEqual(listCalls.map(({ page }) => page), [1, 2, 1]);
+    } finally { await dashboard.unmount(); }
+  });
+
+  it('restores the original draft and count after a denied optimistic delete', async () => {
+    let rejectDelete;
+    const dashboard = await mountDashboard(3, null, false, async () => {
+      await new Promise((resolve) => { rejectDelete = resolve; });
+      throw Object.assign(new Error('forbidden'), { response: { status: 403 } });
+    });
+    try {
+      const titles = () => dashboard.container.querySelectorAll('.library-title').map(node => node.textContent);
+      const before = titles();
+      assert.equal(before.length, 3);
+      await act(async () => dashboard.container.querySelectorAll('.library-options')[1].querySelector('button').click());
+      await act(async () => dashboard.container.querySelectorAll('.library-delete')[1].click());
+      await act(async () => document.body.querySelector('[role="alertdialog"]').querySelectorAll('button').at(-1).click());
+      assert.deepEqual(titles(), [before[0], before[2]]);
+      assert.match(dashboard.container.textContent, /\(2\)/);
+      await act(async () => rejectDelete());
+      assert.deepEqual(titles(), before);
+      assert.match(dashboard.container.textContent, /\(3\)/);
+      assert.match(document.body.querySelector('[role="alertdialog"]').textContent, /không có quyền/);
     } finally { await dashboard.unmount(); }
   });
 
@@ -268,7 +293,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       assert.ok(!dashboard.container.textContent.includes('Bước hiện tại'));
       assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm bộ đề');
       assert.equal(dashboard.container.querySelector('.library-completed'), null);
-      assert.equal(dashboard.container.querySelector('.library-section-title')?.textContent, 'Danh sách bộ đề');
+      assert.equal(dashboard.container.querySelector('.library-section-title')?.textContent, `Danh sách bộ đề (${total})`);
       await dashboard.unmount();
     }
   });
@@ -528,7 +553,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       const titles = dashboard.container.querySelectorAll('.library-title').map((el) => el.textContent);
       assert.deepEqual(titles, ['Bộ đã duyệt', 'Đề đang soạn']);
       assert.equal(dashboard.container.querySelector('.library-completed'), null);
-      assert.match(dashboard.container.textContent, /2 bộ đề/);
+      assert.match(dashboard.container.textContent, /\(2\)/);
       await act(async () => {
         dashboard.container.querySelectorAll('.library-title')[0].click();
       });
@@ -762,7 +787,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
       assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 8/);
       assert.doesNotMatch(dashboard.getPaginationElements().pageInfoText, /Tổng/);
-      assert.match(dashboard.container.textContent, /22 bộ đề/);
+      assert.match(dashboard.container.textContent, /\(22\)/);
 
       await dashboard.clickPage(8);
       assert.equal(dashboard.container.querySelectorAll('.library-title').length, 1);
