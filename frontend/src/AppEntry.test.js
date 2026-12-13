@@ -461,10 +461,14 @@ test('entry and Login share the same paper, brand, font link and Auth owner', as
   assert.equal(container.querySelector('link[rel="stylesheet"]'), font);
   assert.equal(shell.getAttribute('data-entry-motion'), 'true');
   assert.equal(container.querySelectorAll('h1').length, 1);
+  assert.equal(container.querySelector('#login-intro-heading')?.textContent, 'Từ một đề gốc,tạo nhiều mã đề Toán.');
+  assert.equal(container.querySelector('#login-intro-heading')?.querySelector('em'), null);
+  assert.match(container.textContent, /Lưu đề gốc, tạo câu tương tự, duyệt từng câu và xuất bộ đề PDF trong Thư viện đề\./);
+  assert.match(container.textContent, /Dùng tài khoản Google để mở Thư viện đề và lưu đề gốc, câu đang duyệt\./);
   assert.equal(sessionCalls, 1);
   assert.equal(activeSubscriptions, 1);
   assert.equal(oauthCalls, 0);
-  assert.equal(container.querySelector('a[href="/help"]').textContent, 'Trung tâm trợ giúp');
+  assert.equal(container.querySelector('a[href="/help"]').textContent, 'Xem hướng dẫn sử dụng');
   assert.ok(!container.textContent.includes('Mở thư viện đề để xem thử'));
   assert.ok(!container.textContent.includes(String.fromCharCode(183)));
   await click(container.querySelector('.login-back'));
