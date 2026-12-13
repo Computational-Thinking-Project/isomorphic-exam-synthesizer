@@ -5,6 +5,7 @@ import { bankPath, gradingPath } from '../../sessionPaths.js';
 import { listWorkspace, workspaceListError } from '../../services/workspaceLists.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
+import ListPagination from '../../components/ListPagination.jsx';
 
 const statuses = {
   all: 'Tất cả',
@@ -275,29 +276,15 @@ function GradingIndex({ bankEnabled }) {
           </ul>
         )}
 
-        {current.last > 1 && (
-          <nav
-            className="flex flex-wrap items-center justify-between gap-3 rounded-full border border-[#8c5828]/25 bg-[#fbf7ee] px-4 py-2.5 shadow-sm"
-            aria-label="Phân trang chấm bài"
-          >
-            <button
-              className="ws-pill-btn !min-h-[40px]"
-              disabled={page === 1}
-              onClick={() => update('page', page - 1)}
-            >
-              Trang trước
-            </button>
-            <span className="font-mono text-xs font-semibold tabular-nums text-[#5b5145]">
-              Trang {page} / {current.last}
-            </span>
-            <button
-              className="ws-pill-btn !min-h-[40px]"
-              disabled={page === current.last}
-              onClick={() => update('page', page + 1)}
-            >
-              Trang sau
-            </button>
-          </nav>
+        {current.data && (
+          <ListPagination
+            page={page}
+            totalPages={current.last}
+            total={totalCount}
+            unit="bộ"
+            label="Phân trang chấm bài"
+            onPageChange={(next) => update('page', next)}
+          />
         )}
       </div>
     </main>
