@@ -5,7 +5,6 @@ import Stage3PreviewPage from './Stage3PreviewPage.jsx';
 import { createFinalizeController } from './finalizeController.js';
 import { finalizeReceiptClient } from '../../services/finalizeReceiptService.js';
 import { useAuthStore } from '../auth/authStore.js';
-import { ChevronLeft } from 'lucide-react';
 import { bankPath, exportPath } from '../../sessionPaths.js';
 import './stage3Preview.css';
 import { sessionDestination } from '../dashboard/sessionDestination.js';
@@ -88,12 +87,6 @@ function RoundFinalization({ sessionId, client, loadRound, bankEnabled, exportEn
   const destination = state.phase === 'resume' ? sessionDestination(state.session) : null;
   return <main className="paper-ui stage3-preview-workspace">
     <div className="s07-shell">
-      <header className="s07-header">
-        <Link to="/dashboard" className="s07-library-pill">
-          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-          <span>Tổng quan</span>
-        </Link>
-      </header>
       <section className="s07-receipt-shell space-y-6"
         aria-busy={['loading', 'approving'].includes(state.phase)}>
         {state.phase === 'saved' ? <>
