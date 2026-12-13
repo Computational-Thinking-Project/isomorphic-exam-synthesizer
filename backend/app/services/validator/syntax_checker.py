@@ -66,7 +66,9 @@ def normalize_solution_latex(value: str | None) -> str | None:
 def check_generated_math_delimiters(text: str, field_name: str = "text") -> CheckResult:
     """Validate generated math regions, skipping Markdown code content."""
     error = None
+    issue = "unknown"
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", text):
+        issue = "control_character"
         error = "Invalid control character; JSON-escape LaTeX backslashes."
     closing = None
     code = None
@@ -79,6 +81,7 @@ def check_generated_math_delimiters(text: str, field_name: str = "text") -> Chec
                 code = None
             continue
         if closing is not None and _AMBIGUOUS_MATH_CONTROL.match(token + text[match.end():match.end() + 1]):
+            issue = "ambiguous_escape"
             error = "Ambiguous control escape in math; JSON-escape LaTeX backslashes."
             break
         if closing is None and token.startswith(("`", "~")):
@@ -98,17 +101,22 @@ def check_generated_math_delimiters(text: str, field_name: str = "text") -> Chec
             elif closing is None and token in _MATH_CLOSERS:
                 closing = _MATH_CLOSERS[token]
             else:
+                issue = "invalid_or_nested"
                 error = f"Invalid or nested math delimiter {token}."
                 break
         elif closing is None and (token in _MATH_COMMANDS or re.fullmatch(_BARE_MATH, token)):
+            issue = "bare_math"
             error = f"Wrap the math expression {token} in math delimiters."
             break
     if closing is not None and error is None:
+        issue = "unclosed"
         error = f"Unclosed math delimiter (expected {closing})."
     if error:
         detail = f"{field_name}: {error}"
-        return CheckResult(check_name="generated_math_delimiters", passed=False, status="failed",
-                           detail=detail, errors=[detail])
+        check = CheckResult(check_name="generated_math_delimiters", passed=False, status="failed",
+                            detail=detail, errors=[detail])
+        check._format_issue = issue
+        return check
     return CheckResult(check_name="generated_math_delimiters", passed=True)
 
 

@@ -17,9 +17,11 @@ import builtins
 import logging
 import re
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from typing import Any, List, Optional, Sequence, Set, Tuple
 
 from app.services.validator.base import CheckResult
+from app.services.validator.rational import literal_fraction
 
 logger = logging.getLogger(__name__)
 
@@ -522,6 +524,55 @@ def _infinity_kind(expr: str) -> Optional[str]:
     return None
 
 
+Endpoint = Fraction | float  # floats are used only for infinities
+Interval = tuple[Endpoint, Endpoint, bool, bool]
+_DIFFERENCE = re.compile(r"(?:\\mathbb\{R\}|ℝ)\s*(?:\\setminus|\\backslash|∖)\s*\\\{(.+?)\\\}")
+
+
+def _real_intervals(text: str) -> tuple[Interval, ...] | None:
+    """Canonical nonempty intervals, including R minus one exact rational."""
+    if len(text) > 1024:
+        return None
+    inf = float("inf")
+    if text in {r"\mathbb{R}", "ℝ"}:
+        return ((-inf, inf, False, False),)
+    difference = _DIFFERENCE.fullmatch(text)
+    if difference:
+        point = _scalar_rational(difference[1].strip())
+        if point is None:
+            return None
+        return ((-inf, point, False, False), (point, inf, False, False))
+    if not text.startswith(("(", "[")) or ";" not in text:
+        return None
+    # Split first because mixed brackets such as (a;b] are not nested pairs.
+    segments = re.split(r"\\cup(?![A-Za-z])|∪", text)
+    if len(segments) > 16:
+        return None
+    intervals: list[Interval] = []
+    for segment in segments:
+        parts = _parse_interval_union(segment.strip())
+        if not parts or len(parts) != 1:
+            return None
+        left, a, b, right = parts[0]
+        lo = -inf if _infinity_kind(a) == "-inf" else _scalar_rational(a)
+        hi = inf if _infinity_kind(b) == "+inf" else _scalar_rational(b)
+        if lo is None or hi is None or lo >= hi:
+            return None
+        if (lo == -inf and left != "(") or (hi == inf and right != ")"):
+            return None
+        intervals.append((lo, hi, left == "[", right == "]"))
+    merged: list[Interval] = []
+    for start, end, lc, rc in sorted(intervals, key=lambda iv: (iv[0], not iv[2])):
+        if merged:
+            x, y, closed_x, closed_y = merged[-1]
+            if start < y or (start == y and (lc or closed_y)):
+                if end > y or (end == y and rc):
+                    merged[-1] = (x, end, closed_x, rc)
+                continue
+        merged.append((start, end, lc, rc))
+    return tuple(merged)
+
+
 def _compare_endpoints(
     ep_a: str,
     ep_b: str,
@@ -782,6 +833,7 @@ def are_expressions_equivalent(
     expr_b: str,
     *,
     _sympy_cache: Optional[dict[str, Optional[Any]]] = None,
+    _reasons: Optional[list[str]] = None,
 ) -> Optional[bool]:
     """
     Check if two option expressions are mathematically or textually equivalent.
@@ -797,6 +849,14 @@ def are_expressions_equivalent(
     if norm_a == norm_b:
         return True
 
+    intervals_a, intervals_b = _real_intervals(norm_a), _real_intervals(norm_b)
+    if intervals_a is not None and intervals_b is not None:
+        return intervals_a == intervals_b
+    if any(token in text for token in (r"\setminus", r"\backslash", "∖") for text in (norm_a, norm_b)):
+        if _reasons is not None:
+            _reasons.append("unparsed")
+        return None
+
     # 2. Natural language text options (e.g. Vietnamese sentences)
     if is_natural_language_text(norm_a) or is_natural_language_text(norm_b):
         return norm_a == norm_b
@@ -806,7 +866,10 @@ def are_expressions_equivalent(
     has_eq_b = norm_b.count("=") == 1
 
     if has_eq_a and has_eq_b:
-        return _compare_equations(norm_a, norm_b, _sympy_cache=_sympy_cache)
+        result = _compare_equations(norm_a, norm_b, _sympy_cache=_sympy_cache)
+        if result is None and _reasons is not None:
+            _reasons.append("equation")
+        return result
     elif has_eq_a ^ has_eq_b:
         eq_side, other_side = (norm_a, norm_b) if has_eq_a else (norm_b, norm_a)
         lhs, rhs = eq_side.split("=", 1)
@@ -814,7 +877,7 @@ def are_expressions_equivalent(
         rhs_clean = rhs.strip()
         # Only unpack if LHS is a single standalone variable name (e.g. x = 2 matching 2)
         if re.fullmatch(r"^[a-zA-Z]$", lhs_clean):
-            return are_expressions_equivalent(rhs_clean, other_side, _sympy_cache=_sympy_cache)
+            return are_expressions_equivalent(rhs_clean, other_side, _sympy_cache=_sympy_cache, _reasons=_reasons)
         else:
             # Complex equation like x+1=2 cannot match a scalar like 2
             return False
@@ -830,7 +893,12 @@ def are_expressions_equivalent(
     except (InvalidOperation, ValueError, TypeError):
         pass
 
-    # 5. SymPy symbolic equivalence (e.g., 1/2 vs 0.5, 2x+2 vs 2(x+1))
+    # Only compare complete scalar literals here. Keep structured math intact.
+    left, right = _scalar_rational(norm_a), _scalar_rational(norm_b)
+    if left is not None and right is not None:
+        return left == right
+
+    # 5. SymPy symbolic equivalence
     if _sympy_cache is not None:
         if expr_a not in _sympy_cache:
             _sympy_cache[expr_a] = _try_parse_to_sympy(expr_a)
@@ -866,6 +934,8 @@ def are_expressions_equivalent(
     if _has_malformed_math_syntax(expr_a, norm_a, allow_interval_brackets=allow_iv_a) or _has_malformed_math_syntax(
         expr_b, norm_b, allow_interval_brackets=allow_iv_b
     ):
+        if _reasons is not None:
+            _reasons.append("malformed")
         return None
 
     structured_eq = _compare_structured_math(norm_a, norm_b, _sympy_cache)
@@ -873,7 +943,29 @@ def are_expressions_equivalent(
         return structured_eq
 
     # Inconclusive when mathematical expression cannot be verified
+    if _reasons is not None:
+        if re.search(r"[<>≤≥]|\\(?:le|ge|lt|gt)", norm_a + " " + norm_b):
+            _reasons.append("relation")
+        elif sym_a is None or sym_b is None:
+            _reasons.append("unparsed")
+        else:
+            _reasons.append("symbolic")
     return None
+
+
+def _scalar_rational(text: str) -> Fraction | None:
+    """Accept bounded numbers with TeX spacing, a decimal mark or a leading minus."""
+    text = text.removeprefix(r"\,").strip()
+    if text.startswith("−"):
+        text = "-" + text[1:].lstrip()
+    # A plain comma can separate elements. Only accept the grouped decimal mark.
+    if re.fullmatch(r"-?[0-9]{1,18}(?:(?:\.|\{,\})[0-9]{1,18})?", text):
+        return Fraction(text.replace("{,}", "."))
+    text = re.sub(r"^(-?)\\[dt]?frac\s*(?=\{)", r"\1\\frac", text)
+    if text.startswith(r"-\frac{"):
+        value = literal_fraction(text[1:])
+        return -value if value is not None else None
+    return literal_fraction(text)
 
 
 def _resolve_option_letter(letter: str, options: Sequence[str]) -> Optional[Tuple[int, str]]:
@@ -994,7 +1086,39 @@ def check_designated_answer(
     )
 
 
-def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
+_BOUND_OPERATOR = re.compile(r"<=|>=|[<>≤≥]|\\(?:leq?|geq?)(?![a-zA-Z])")
+
+
+def _real_bound(option: str) -> tuple[str, str, Fraction] | None:
+    """Canonical real half-line with a single variable and an exact finite endpoint."""
+    text = normalize_latex_string(option)
+    match = _BOUND_OPERATOR.search(text)
+    if not match:
+        return None
+    left, right = text[:match.start()].strip(), text[match.end():].strip()
+    op = match.group()
+    if op in ("≤", r"\le", r"\leq"):
+        op = "<="
+    elif op in ("≥", r"\ge", r"\geq"):
+        op = ">="
+    if re.fullmatch("[a-zA-Z]", right):
+        left, right = right, left
+        op = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}[op]
+    if not re.fullmatch("[a-zA-Z]", left):
+        return None
+    if re.fullmatch(r"-?[0-9]{1,18}(?:\.[0-9]{1,18})?", right):
+        value = Fraction(right)
+    else:
+        fraction = literal_fraction(right)
+        if fraction is None:
+            return None
+        value = fraction
+    return left, op, value
+
+
+def check_duplicate_options(
+    options: Optional[Sequence[str]], *, real_domain: bool = False,
+) -> CheckResult:
     """
     Validate that all 4 options are mutually unique and distinct.
     Detects both textual duplicates and mathematical symbolic equivalents
@@ -1014,14 +1138,22 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
     errors: List[str] = []
     duplicates_found: List[Tuple[int, int]] = []
     inconclusive_found: List[Tuple[int, int]] = []
+    pair_reasons: list[str] = []
+    unparsed_pairs: list[str] = []
     sympy_cache: dict[str, Optional[Any]] = {}
+    # Distinct real half-lines may coincide over integers or restricted domains.
+    bounds = [_real_bound(str(opt)) for opt in options] if real_domain else []
 
     for i in range(len(options)):
         for j in range(i + 1, len(options)):
             opt_i = str(options[i])
             opt_j = str(options[j])
 
-            eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache)
+            a, b = (bounds[i], bounds[j]) if bounds else (None, None)
+            if a is not None and b is not None and a[0] == b[0]:
+                eq: Optional[bool] = a == b
+            else:
+                eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache, _reasons=pair_reasons)
             if eq is True:
                 duplicates_found.append((i, j))
                 errors.append(
@@ -1029,6 +1161,8 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
                 )
             elif eq is None:
                 inconclusive_found.append((i, j))
+                if j < 4 and pair_reasons[-1:] == ["unparsed"]:
+                    unparsed_pairs.append("ABCD"[i] + "ABCD"[j])
                 errors.append(
                     f"Option {i + 1} ('{opt_i}') and Option {j + 1} ('{opt_j}') could not be verified for uniqueness (inconclusive expression)."
                 )
@@ -1046,7 +1180,7 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
 
     if inconclusive_found:
         detail_msg = "; ".join(errors)
-        return CheckResult(
+        check = CheckResult(
             check_name="no_duplicates",
             passed=False,
             detail=f"Inconclusive option uniqueness: {detail_msg}",
@@ -1054,6 +1188,9 @@ def check_duplicate_options(options: Optional[Sequence[str]]) -> CheckResult:
             status="inconclusive",
             confidence="rule_only",
         )
+        check._pair_reasons = pair_reasons
+        check._unparsed_pairs = unparsed_pairs
+        return check
 
     return CheckResult(
         check_name="no_duplicates",

@@ -1,5 +1,14 @@
 # Team Docker setup (TV6)
 
+### Optional local AI provider
+
+Existing Gemini-only environments work unchanged. For local web blueprint and generation tests set
+`AI_PRIMARY_PROVIDER=openai`, `OPENAI_MODEL=gpt-6-luna`, `OPENAI_API_KEY` and optionally
+`AI_FALLBACK_PROVIDER=gemini` in the ignored root .env. Leave fallback empty to disable runtime
+failover. A missing OpenAI key with Gemini keys present selects Gemini at startup of AI services.
+Invalid credentials and billing errors do not trigger failover. PDF extraction and the standalone
+blueprint CLI still require Gemini. Never put secrets in frontend variables or logs.
+
 ## Proposed per-member local environment
 
 **Policy status: proposed in [PR #56](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/56); team adoption has not been confirmed.**
@@ -278,7 +287,9 @@ login, persistence or Gemini generation.
   SUPABASE_SERVICE_ROLE_KEY.
 - Public browser configuration: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY,
   aligned with TV1's auth PR.
-- Never place Gemini/service-role keys in VITE_* variables or commit real env files.
+- OpenAI is opt-in. Adding a key alone keeps Gemini as the default. See the provider settings above.
+  Run Compose up again after changing the root `.env`.
+- Never place OpenAI, Gemini or service-role keys in VITE_* variables or commit real env files.
 - Browser requests use relative /api/... URLs. Vite proxies to backend:8000 inside
   Docker; API_PROXY_TARGET affects only the Vite server. Host Vite defaults to
   localhost:8000. Nginx proxies the same prefix.

@@ -20,12 +20,14 @@ class SolutionStep(BaseModel):
 class StepByStepSolution(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    correct_key: AnswerKey
+    # Field order is generation order: Gemini writes JSON keys in schema order, so the
+    # steps come first and the key is chosen only after the answer has been worked out.
+    steps: list[SolutionStep] = Field(min_length=1, max_length=20)
     final_answer: str = Field(
         min_length=1, max_length=4000,
         description="Copy the selected option text exactly; do not return only its A/B/C/D label.",
     )
-    steps: list[SolutionStep] = Field(min_length=1, max_length=20)
+    correct_key: AnswerKey
 
 
 class CandidatePayload(BaseModel):
@@ -38,8 +40,8 @@ class CandidatePayload(BaseModel):
         min_length=4, max_length=4,
         description="Four nonempty option strings in A, B, C, D order, without label prefixes. Natural language and LaTeX are allowed.",
     )
-    correct_key: AnswerKey = Field(description="A maps to options[0], B to options[1], C to options[2], D to options[3].")
     solution: StepByStepSolution
+    correct_key: AnswerKey = Field(description="A maps to options[0], B to options[1], C to options[2], D to options[3].")
 
 
 class VersionCandidate(BaseModel):

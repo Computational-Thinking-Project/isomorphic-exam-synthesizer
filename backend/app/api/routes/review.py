@@ -39,8 +39,8 @@ def get_ai_generator(request: Request) -> Optional[Callable[..., Any]]:
     Tests can override this dependency with an explicit mock fixture.
     """
     ai_services = getattr(request.app.state, "ai_services", None)
-    configured_keys = getattr(getattr(ai_services, "settings", None), "get_gemini_api_keys", None)
-    if ai_services is None or not callable(configured_keys) or not configured_keys():
+    from app.services.ai.runtime import ai_available
+    if ai_services is None or not ai_available(ai_services):
         return None
     try:
         from app.services.generation.targeted_service import TargetedRegenerator

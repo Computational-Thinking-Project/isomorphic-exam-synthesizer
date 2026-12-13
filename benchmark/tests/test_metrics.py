@@ -57,11 +57,11 @@ def run(tmp_path):
         {"item": "S2", "choice": None},
     ]
     paths = {}
-    for name, data in {"seeds": seeds, "gen": generation, "solver": solver, "judge": []}.items():
+    for name, data in {"seeds": seeds, "gen": generation, "solver": solver}.items():
         paths[name] = tmp_path / f"{name}.json"
         paths[name].write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     out = tmp_path / "out"
-    metrics.main(paths["seeds"], paths["gen"], paths["solver"], paths["judge"], out)
+    metrics.main(paths["seeds"], paths["gen"], paths["solver"], out)
     return json.loads((out / "metrics.json").read_text(encoding="utf-8")), out
 
 
@@ -75,10 +75,10 @@ def test_choice_accepts_exactly_one_letter(value, expected):
 
 def test_null_or_invalid_solver_answer_counts_as_unanswered(run):
     result, out = run
-    assert result["A_solver_exact_match_%"] == pytest.approx(33.3)
-    assert result["A_solver_coverage_%"] == pytest.approx(33.3)
+    assert result["solver_exact_match_%"] == pytest.approx(33.3)
+    assert result["solver_coverage_%"] == pytest.approx(33.3)
     assert result["control_seed_solved"] == 1
-    assert result["control_seed_solver_exact_match_%"] == 50.0
+    assert result["control_seed_exact_match_%"] == 50.0
     rows = (out / "items.csv").read_text(encoding="utf-8").splitlines()
     assert rows[2].split(",")[3:5] == ["", "0"]
     assert rows[3].split(",")[3:5] == ["", "0"]
@@ -86,7 +86,24 @@ def test_null_or_invalid_solver_answer_counts_as_unanswered(run):
 
 def test_latency_reports_all_seeds_and_successful_seeds_separately(run):
     result, _ = run
-    assert result["D_latency_per_seed_all_n"] == 2
-    assert result["D_latency_per_seed_all_p95_s"] == 67.0
-    assert result["D_latency_per_seed_success_n"] == 1
-    assert result["D_latency_per_seed_success_p95_s"] == 10.0
+    assert result["latency_per_seed_all_n"] == 2
+    assert result["latency_per_seed_all_p95_s"] == 67.0
+    assert result["latency_per_seed_success_n"] == 1
+    assert result["latency_per_seed_success_p95_s"] == 10.0
+
+
+def test_generation_and_topic_rates(run):
+    result, _ = run
+    assert result["variants_requested"] == 6
+    assert result["generation_success_rate_%"] == 50.0
+    assert result["first_attempt_rate_%"] == 100.0
+    assert result["structural_validity_%"] == 100.0
+    assert result["numbers_changed_%"] == 100.0
+    assert result["copy_of_seed_%"] == 0.0
+    assert result["by_topic"]["số"]["generation_success_rate_%"] == 50.0
+
+
+def test_unclear_metrics_are_not_reported(run):
+    result, _ = run
+    for name in result:
+        assert "judge" not in name and "bleu" not in name.lower() and "distinct" not in name

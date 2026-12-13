@@ -27,6 +27,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from app.services.validator.base import CheckResult
 from app.services.validator.process_runner import run_with_timeout
+from app.services.validator.rational import literal_fraction
 
 logger = logging.getLogger(__name__)
 
@@ -315,6 +316,12 @@ def parse_to_sympy(expr_str: str) -> Tuple[Optional[Any], Optional[str]]:
     # Reject dangling operators or unclosed expressions (e.g. "2 +", "x -", "2 *")
     if re.search(r"[+\-*/^=,\\]\s*$", cleaned):
         return None, f"Expression '{cleaned}' has trailing or dangling operators."
+
+    fraction = literal_fraction(cleaned)
+    if fraction is not None:
+        from sympy import Rational
+
+        return Rational(fraction.numerator, fraction.denominator), None
 
     integer_sum = _parse_integer_sum(cleaned)
     if integer_sum is not None:

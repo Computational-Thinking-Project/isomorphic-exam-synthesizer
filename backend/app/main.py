@@ -41,6 +41,7 @@ from app.services.generation.recovery import GenerationRecoveryScanner, StaleJob
 from app.services.generation.tickets import StreamTicketStore
 from app.services.observability.ai_instrumentation import make_gemini_attempt_observer
 from app.services.observability.collector import RuntimeMetricsCollector
+from app.services.observability.regeneration import RegenerationTraceMiddleware, record_error
 from app.services.observability.runtime_registry import RuntimeRegistry
 
 logger = logging.getLogger(__name__)
@@ -181,12 +182,14 @@ app = FastAPI(
 
 register_rate_limiter(app)
 register_cors(app)
+app.add_middleware(RegenerationTraceMiddleware)
 
 
 @app.exception_handler(ReviewDomainException)
 async def review_domain_exception_handler(
     request: Request, exc: ReviewDomainException
 ) -> JSONResponse:
+    record_error(exc.error_code)
     return JSONResponse(
         status_code=exc.status_code,
         content={"error_code": exc.error_code, "detail": exc.detail},

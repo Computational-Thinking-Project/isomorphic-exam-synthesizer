@@ -18,6 +18,7 @@ from app.services.blueprint.adapters import normalized_text
 from app.services.blueprint.common import ToolError
 from app.services.generation.attempts import AcquireAttempt, DurableAttemptBudget
 from app.services.generation.service import GenerationService, fingerprint
+from app.services.observability.regeneration import event
 
 TEACHER_FEEDBACK = {
     ReviewReasonCode.INCORRECT_ANSWER: "Kiểm tra lại đáp án đúng.",
@@ -107,7 +108,9 @@ class TargetedRegenerator:
             if result.candidate is None or result.validation is None:
                 raise TargetedGenerationError(result.error_code or "GENERATION_INVALID", budget.used)
             report = result.validation
-            math_verified = any(
+            math_verified = not any(
+                check.check_name == "no_duplicates" and not check.passed for check in report.checks
+            ) and any(
                 check.check_name == "answer_verified" and check.passed
                 and check.status == "verified" and check.confidence == "sympy_verified"
                 for check in report.checks
@@ -131,6 +134,9 @@ class TargetedRegenerator:
             raise
         except Exception:
             raise TargetedGenerationError("GENERATION_INTERNAL", budget.used if budget else 0) from None
+        finally:
+            if budget is not None:
+                event("budget", permits=budget.used)
 
 
 async def mock_regenerate_question_variant(

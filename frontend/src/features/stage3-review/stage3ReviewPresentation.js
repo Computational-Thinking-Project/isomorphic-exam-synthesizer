@@ -34,6 +34,21 @@ function hasOnlyIgnorableCheckFailures(variant) {
   return sawIgnorableFailure;
 }
 
+export function optionReviewWarning(variant) {
+  const checks = variant?.validation_report?.checks;
+  const uncertain = Array.isArray(checks) && checks.some(check =>
+    check?.check_name === 'no_duplicates' && check.passed === false && check.status === 'inconclusive'
+  );
+  if (uncertain && variant.validation_report.warnings?.some?.(warning =>
+    typeof warning === 'string' && warning.startsWith('Các phương án dùng cả khoảng và bất phương trình.')
+  )) {
+    return 'Các phương án dùng cả khoảng và bất phương trình. Hãy kiểm tra miền xét và các đầu mút trước khi duyệt.';
+  }
+  return uncertain
+    ? 'Chưa xác minh được các phương án có trùng nhau trên miền đã cho hay không. Vui lòng kiểm tra từng phương án trước khi duyệt.'
+    : null;
+}
+
 export function getVariantWarningFlags(variant) {
   const isFallback = Boolean(
     variant?.is_fallback || variant?.source_fallback || variant?.warning_flag === 'fallback' ||
@@ -47,7 +62,7 @@ export function getVariantWarningFlags(variant) {
   const hasExplicitWarningSignal = Boolean(
     variant?.warning_flag || variant?.status === 'warning' ||
     variant?.status === 'needs_review' || variant?.warning_message ||
-    variant?.validation_report?.is_valid === false ||
+    variant?.validation_report?.is_valid === false || optionReviewWarning(variant) ||
     hasReportWarning
   );
   const suppressAggregateWarning = !isFallback && hasOnlyIgnorableCheckFailures(variant);

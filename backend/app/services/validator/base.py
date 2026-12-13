@@ -4,7 +4,7 @@ Base models and definitions for the validation engine.
 
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 
 class CheckResult(BaseModel):
@@ -12,6 +12,13 @@ class CheckResult(BaseModel):
     Standardized result for an individual validation check.
     Supports boolean evaluation (`bool(result) == result.passed`).
     """
+
+    # Pickled with the worker result, excluded from JSON, schemas and feedback.
+    _blocks_aggregate: bool = PrivateAttr(default=False)
+    _pair_reasons: list[str] = PrivateAttr(default_factory=list)
+    _unparsed_pairs: list[str] = PrivateAttr(default_factory=list)
+    _format_issue: str = PrivateAttr(default="unknown")
+    _format_field: str = PrivateAttr(default="unknown")
 
     check_name: str = Field(..., description="Name/identifier of the check performed")
     passed: bool = Field(..., description="Whether the check passed")
