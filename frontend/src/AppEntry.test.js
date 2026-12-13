@@ -70,7 +70,7 @@ async function mount(t, path = '/', strict = false, flags) {
   return container;
 }
 
-test('Global footer is available on landing and help only, including signed-in help', async (t) => {
+test('Global footer is shared by landing, integrated login and help, including signed-in help', async (t) => {
   const footer = 'nav[aria-label="Điều hướng chân trang"]';
   assert.ok((await mount(t, '/')).querySelector(footer));
   assert.ok((await mount(t, '/help?topic=review')).querySelector(footer));
@@ -825,4 +825,61 @@ test('all authenticated stage, export, and grading routes render ApplicationShel
       `Expected primary navigation in header on ${path}`,
     );
   }
+});
+
+test('Final CTA keeps the FAQ mounted and Escape restores the original reading position', async (t) => {
+  const container = await mount(t);
+  const faq = container.querySelector('#s00-faq');
+  const second = faq.querySelectorAll('.s00-faq-trigger')[1];
+  await click(second);
+  const { scrollTo, scrollY } = window;
+  t.after(() => Object.assign(window, { scrollTo, scrollY }));
+  window.scrollY = 2100;
+  window.scrollTo = (_, y) => { window.scrollY = y; };
+  await click(container.querySelector('.s00-final-cta-btn'));
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.equal(window.scrollY, 0);
+  assert.equal(container.querySelectorAll('[data-entry-cta]').length, 1);
+  assert.equal(container.querySelector('#s00-faq') === faq, true);
+  assert.equal(second.getAttribute('aria-expanded'), 'true');
+  await act(async () => window.dispatchEvent({ type: 'keydown', key: 'Escape' }));
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(window.scrollY, 2100);
+  assert.equal(container.querySelector('#s00-faq') === faq, true);
+  assert.equal(oauthCalls, 0);
+});
+
+test('direct login closes locally and preserves a manual scroll', async (t) => {
+  const container = await mount(t, '/login');
+  const { scrollTo, scrollY } = window;
+  t.after(() => Object.assign(window, { scrollTo, scrollY }));
+  window.scrollY = 700;
+  window.scrollTo = (_, y) => { window.scrollY = y; };
+  window.dispatchEvent({ type: 'scroll' });
+  await click(container.querySelector('.login-back'));
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(window.scrollY, 700);
+  assert.equal(oauthCalls, 0);
+});
+
+test('manual wheel input interrupts a long login return before the route changes', async (t) => {
+  const container = await mount(t);
+  const { scrollY, requestAnimationFrame } = window;
+  const oldCancel = globalThis.cancelAnimationFrame;
+  const oldRequest = globalThis.requestAnimationFrame;
+  t.after(() => {
+    Object.assign(window, { scrollY, requestAnimationFrame });
+    globalThis.cancelAnimationFrame = oldCancel;
+    globalThis.requestAnimationFrame = oldRequest;
+  });
+  window.scrollY = 2500;
+  let queued;
+  window.requestAnimationFrame = globalThis.requestAnimationFrame = (callback) => { queued = callback; return 47; };
+  globalThis.cancelAnimationFrame = (id) => { if (id === 47) queued = undefined; };
+  await click(container.querySelector('.entry-header-action'));
+  assert.equal(typeof queued, 'function');
+  window.dispatchEvent({ type: 'wheel' });
+  assert.equal(queued, undefined);
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(window.scrollY, 2500);
 });

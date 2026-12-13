@@ -53,8 +53,10 @@ export default function useLoginScroll(root, mode, reduced) {
         cancel.current?.();
         const restore = saved?.key === location.key && !saved.moved;
         if (restore) window.scrollTo?.(0, saved.y);
-        const target = restore ? saved.trigger : root.current?.querySelector('#entry-title');
-        if (target?.isConnected) target.focus?.({ preventScroll: true });
+        // The hero action is remounted when the Google panel closes.
+        const target = restore && saved.trigger?.isConnected
+          ? saved.trigger : root.current?.querySelector(restore ? '[data-entry-cta]' : '#entry-title');
+        target?.focus?.({ preventScroll: true });
       }
       if (!active) origin.current = null;
       return;
@@ -100,13 +102,16 @@ export default function useLoginScroll(root, mode, reduced) {
     const duration = Math.min(620, 220 + start * 0.16);
     const began = performance.now();
     let frame;
+    const interruptKey = (event) => {
+      if (['Escape', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Tab'].includes(event.key)) stop();
+    };
     const stop = () => {
       cancelAnimationFrame(frame);
       cancel.current = null;
       window.removeEventListener('wheel', stop);
       window.removeEventListener('touchstart', stop);
       window.removeEventListener('pointerdown', stop);
-      window.removeEventListener('keydown', stop);
+      window.removeEventListener('keydown', interruptKey);
     };
     const tick = (now) => {
       const progress = Math.min(1, Math.max(0, (now - began) / duration));
@@ -121,7 +126,7 @@ export default function useLoginScroll(root, mode, reduced) {
     window.addEventListener('wheel', stop, { passive: true });
     window.addEventListener('touchstart', stop, { passive: true });
     window.addEventListener('pointerdown', stop);
-    window.addEventListener('keydown', stop);
+    window.addEventListener('keydown', interruptKey);
     frame = requestAnimationFrame(tick);
   }, [login, navigate, reduced, location.key, root]);
 

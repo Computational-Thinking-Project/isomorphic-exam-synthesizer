@@ -409,7 +409,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
               ref={logoRef}
               to={authenticated ? '/dashboard' : '/'}
               replace={mode === 'hero' && !authenticated}
-              onClick={mode === 'login' ? closeLogin : undefined}
+              onClick={mode === 'login' && !authenticated ? closeLogin : undefined}
               className="entry-brand"
               aria-label={authenticated ? 'Tổng quan Exam Mirror' : 'Trang giới thiệu Exam Mirror'}
             >

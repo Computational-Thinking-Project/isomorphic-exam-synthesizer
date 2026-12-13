@@ -22,7 +22,7 @@ export default function usePaperSwap(root, mode, reduced, restoring) {
         gsap.from('.entry-copy', { y: 18, opacity: 0, duration: timing.reveal, ease: 'power3.out' });
         gsap.from('.epa-sheet--original, .epa-back, .epa-clip, .epa-lens-glass, .epa-sheet--mirror',
           { opacity: 0, duration: 0.48, stagger: 0.035 });
-        gsap.from('.epa-stage', { y: -18, duration: 0.65, ease: 'power3.out', clearProps: 'transform' });
+        gsap.from('.epa-stage', { translateY: -18, duration: 0.65, ease: 'power3.out', clearProps: 'transform' });
       }, host);
     } else if (from === (opening ? 'hero' : 'login')) {
       const title = host.querySelector('.entry-headline');

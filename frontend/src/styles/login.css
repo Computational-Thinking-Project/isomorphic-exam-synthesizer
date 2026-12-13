@@ -12,7 +12,7 @@
   max-width: 580px;
 }
 
-.entry-mode-hero .entry-story--login .entry-headline {
+.entry-mode-hero[data-login-open] .entry-story--login .entry-headline {
   font-size: clamp(30px, 2.62vw, 38px);
 }
 
