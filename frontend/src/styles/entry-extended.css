@@ -283,7 +283,7 @@
 
 .s00-example-paper--new strong {
   color: var(--entry-cobalt);
-  background: linear-gradient(transparent 65%, #d0defb 65%);
+  background: linear-gradient(transparent 65%, #d0defb 65%) left / 100% 100% no-repeat;
   border-bottom: 2px solid currentColor;
 }
 
