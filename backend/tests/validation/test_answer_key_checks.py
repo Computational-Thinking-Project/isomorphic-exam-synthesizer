@@ -174,6 +174,32 @@ def test_solver_does_not_guess_other_families(question, options):
     assert judge_answer(question, options, "A") is None
 
 
+@pytest.mark.parametrize(
+    ("question", "options", "key"),
+    [
+        # Correct questions whose wording asks something a family does not recompute.
+        (r"Đồ thị hàm số $y=\frac{x+1}{x-2}$ có bao nhiêu tiệm cận đứng?", ["0", "1", "2", "3"], "B"),
+        (r"Nghiệm lớn nhất của phương trình $x^2-5x+6=0$ là", ["2", "3", "1", "6"], "B"),
+        (r"Nghiệm dương của phương trình $x^2-4=0$ là", ["-2", "2", "4", "0"], "B"),
+        (r"Cho số phức $z=1+i$. Môđun của số phức $w=2z+1$ bằng", [r"$\sqrt{13}$", r"$\sqrt{2}$", "5", "3"], "A"),
+        (r"Hàm số nào sau đây không đồng biến trên $\mathbb{R}$?",
+         [r"$y=x^3+x$", r"$y=x$", r"$y=x^2$", r"$y=2x+1$"], "C"),
+        (r"Cho cấp số cộng $(u_n)$ có $u_1=2$, $u_2=5$ và công sai $d$. Giá trị $u_4$ bằng", ["11", "3", "14", "8"], "A"),
+        (r"Nghiệm nhỏ nhất của phương trình $2^{x^2}=2^{4}$ là", ["-2", "2", "4", "0"], "A"),
+    ],
+)
+def test_solver_ignores_qualified_questions(question, options, key):
+    assert judge_answer(question, options, key) is None
+
+
+def test_solver_reads_ocr_spacing():
+    question = r"Đạo hàm của hàm số $y=\log _{2}(x-1)$ là\\"
+    options = [r"$y^{\prime}=\frac{x-1}{\ln 2}$.", r"$y^{\prime}=\frac{1}{\ln 2}$.",
+               r"$y^{\prime}=\frac{1}{(x-1) \ln 2}$.", r"$y^{\prime}=\frac{1}{x-1}$."]
+    result = judge_answer(question, options, "C")
+    assert result is not None and result.passed
+
+
 def test_worker_reports_recomputed_answer():
     report = _validate_four_tiers(EXP, EXP_OPTIONS, "B", None, 5.0)
     recomputed = [check for check in report.checks if check.check_name == "answer_recomputed"]
