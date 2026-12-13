@@ -19,7 +19,6 @@ import { useAuthStore } from '../auth/authStore.js';
 import { createConfirmationIntentStore } from './confirmationIntent.js';
 import { createPdfIngestIntentStore } from './pdfIngestIntent.js';
 import { createSourceIngestionController } from './sourceIngestion.js';
-import BlueprintStatusCard from './BlueprintStatusCard.jsx';
 import SourceQuestionPreview from './SourceQuestionPreview.jsx';
 import SourceQuestionEditor from './SourceQuestionEditor.jsx';
 import SourceEditorLeaveGuard from './SourceEditorLeaveGuard.jsx';
@@ -28,6 +27,7 @@ import { updateSourceQuestion, reconcileSourceWrite } from '../../services/sourc
 import Stage1FlowStepper from './Stage1FlowStepper.jsx';
 import S03UploadDesk from './S03UploadDesk.jsx';
 import S03ReviewSidebar from './S03ReviewSidebar.jsx';
+import S03PreparationSidebar from './S03PreparationSidebar.jsx';
 import S03QuestionNavigator from './S03QuestionNavigator.jsx';
 import { useQuestionScrollSpy } from './useQuestionScrollSpy.js';
 import { summarizeSourceSignals } from './sourceQuestionSignals.js';
@@ -43,10 +43,6 @@ const buttonClass =
 const primaryButtonClass =
   'source-cta-cobalt inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-5 py-2.5 text-sm font-semibold text-white ' +
   'disabled:cursor-not-allowed disabled:opacity-50';
-
-const retryButtonClass =
-  'inline-flex items-center justify-center gap-1.5 rounded-full border border-[#b43c2e]/35 bg-[#b43c2e] px-4 py-2 text-sm font-semibold text-white ' +
-  'hover:bg-[#993024] disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
 
 export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSourceStateChange, headerSlot = null, viewSourceOnly = false }) {
   const inputId = useId();
@@ -392,28 +388,15 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               )}
             />
           ) : (
-            <div data-source-controls className="flex flex-col gap-[clamp(10px,1.5vh,16px)]">
-              {headerSlot}
-              {readOnly && shouldShowReload && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    className={retryButtonClass}
-                    disabled={busy}
-                    onClick={() => void controller.reload()}
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      {state.pdfPending
-                        ? 'Đối soát lượt nạp PDF'
-                        : state.confirmationPending
-                          ? 'Đọc lại trạng thái phiên'
-                          : 'Thử lại'}
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
+            <S03PreparationSidebar
+              headerSlot={headerSlot}
+              state={state}
+              questionCount={questionCount}
+              busy={busy}
+              shouldShowReload={readOnly && shouldShowReload}
+              viewSourceOnly={viewSourceOnly}
+              controller={controller}
+            />
           )}
 
           {!statusText && !state.upload && (
@@ -452,24 +435,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
                     </button>
                   </div>
                 </div>
-              )}
-
-              {state.detail.status === 'blueprinted' && (
-                <BlueprintStatusCard
-                  status={state.canonicalStatus}
-                  failureCode={state.canonicalFailureCode}
-                  ready={state.canonicalReady}
-                  retryAccepted={state.retryAccepted}
-                  retryOutcomeUnresolved={state.retryUnresolved}
-                  retrySending={state.phase === 'retrying_canonical'}
-                  retryOutcomeUnknown={state.retryOutcomeUnknown}
-                  progress={state.canonicalProgress}
-                  questionCount={questionCount}
-                  busy={busy}
-                  onRetry={() => void controller.retryCanonical()}
-                  showContinue={viewSourceOnly && !state.unavailable}
-                  onProceed={event => controller.proceedToStage2(event)}
-                />
               )}
 
               {state.unavailable ? (
