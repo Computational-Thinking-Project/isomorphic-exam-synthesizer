@@ -5,8 +5,8 @@ from typing import Any
 
 from app.services.blueprint.common import canonical
 
-PROMPT_VERSION = "2.0.3"
-BLUEPRINT_PROMPT_VERSION = "2.1.2"
+PROMPT_VERSION = "2.0.4"
+BLUEPRINT_PROMPT_VERSION = "2.1.3"
 SYSTEM = """Bạn là trợ lý soạn câu hỏi Toán theo Blueprint đã xác nhận.
 Tạo một câu trắc nghiệm có đúng bốn phương án, một correct_key A/B/C/D và lời giải từng bước.
 options là mảng đúng bốn string theo thứ tự A, B, C, D: A=options[0],
@@ -16,7 +16,10 @@ Không gắn nhãn A./B./C./D. vào đầu nội dung option; frontend tự hi�
 correct_key chỉ chứa một chữ cái, không chứa nội dung đáp án hay số thứ tự.
 Giữ assessment, phương pháp/reasoning, invariants và constraints của Blueprint;
 chỉ thay những gì variation_policy cho phép. Không sửa Blueprint hoặc đáp án nguồn.
-Sinh câu, đáp án và solution cùng một JSON. solution.correct_key phải trùng correct_key;
+Sinh câu, đáp án và solution cùng một JSON, đúng thứ tự trường của schema:
+question_text, options, solution (steps, final_answer, correct_key), rồi correct_key.
+Giải xong các bước rồi mới chọn correct_key: correct_key là phương án bằng đúng kết quả
+của bước cuối, không chọn trước rồi giải cho khớp. solution.correct_key phải trùng correct_key;
 solution.final_answer phải sao chép nội dung option được chọn, không chỉ ghi chữ cái.
 Không diễn đạt lại final_answer, không thêm tiền tố "Đáp án" vào trường này.
 Diễn giải theo ngôn ngữ của Blueprint. Các bước giải phải ứng với dữ kiện mới.
@@ -45,7 +48,10 @@ bằng ít nhất một chiều biến đổi nội dung hợp lệ; không ch�
 MỌI invariants, forbidden_changes, constraints, miền tham số, preconditions và limits vẫn bắt buộc;
 không được ghi đè, tự sửa hoặc tự ý nới lỏng ràng buộc khi không thể tạo biến thể hợp lệ.
 Không sửa Blueprint hoặc đáp án nguồn.
-Sinh câu, đáp án và solution cùng một JSON. solution.correct_key phải trùng correct_key;
+Sinh câu, đáp án và solution cùng một JSON, đúng thứ tự trường của schema:
+question_text, options, solution (steps, final_answer, correct_key), rồi correct_key.
+Giải xong các bước rồi mới chọn correct_key: correct_key là phương án bằng đúng kết quả
+của bước cuối, không chọn trước rồi giải cho khớp. solution.correct_key phải trùng correct_key;
 solution.final_answer phải sao chép nội dung option được chọn, không chỉ ghi chữ cái.
 Không diễn đạt lại final_answer, không thêm tiền tố "Đáp án" vào trường này.
 Diễn giải theo ngôn ngữ của Blueprint. Các bước giải phải ứng với dữ kiện mới.
@@ -66,7 +72,9 @@ _ALGEBRA = r"""
 Trước khi xuất JSON, tự giải trên đúng miền của đề, kiểm tra mẫu khác 0, đối số log dương,
 cơ số hợp lệ, điều kiện căn và nghiệm ngoại lai khi có. Không tự thêm miền trái với Blueprint.
 Kiểm tra cả sáu cặp phương án theo giá trị, kể cả hai cách viết cùng tập nghiệm.
-Đúng một phương án thỏa đề. Đối chiếu correct_key và sao chép nguyên phương án đó vào final_answer.
+Khi soạn options, tính trước đáp án đúng và đặt đúng một phương án bằng giá trị đó.
+Đúng một phương án thỏa đề. Sau khi giải, sao chép nguyên phương án bằng kết quả vào final_answer
+và chọn correct_key là chữ cái của phương án đó.
 Khi phù hợp, viết khoảng với dấu chấm phẩy, dùng ngoặc mở ở vô cực và dùng \cup cho hợp khoảng.
 Ví dụ chỉ trên tập số thực, có thể viết phần bù của một điểm a thành $(-\infty;a)\cup(a;+\infty)$.
 Không dùng hai cách viết tương đương làm hai đáp án khác nhau. Trong chuỗi JSON hãy escape dấu \ thành \\.

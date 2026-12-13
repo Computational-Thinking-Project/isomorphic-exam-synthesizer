@@ -538,7 +538,7 @@ class GenerationService:
                         mapping_version=mapping_version, fallback=True,
                     ))
                 current_prompt = BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION
-                older = {"2.0.3": ("2.0.2", "2.0.1"), "2.1.2": ("2.1.1", "2.1.0")}
+                older = {"2.0.4": ("2.0.3", "2.0.2", "2.0.1"), "2.1.3": ("2.1.2", "2.1.1", "2.1.0")}
                 for previous_prompt in older.get(current_prompt, ()):
                     # Allow already validated slots from the same mapping and provider.
                     compatible.add(self._request_fingerprint(
