@@ -372,13 +372,13 @@ function DashboardContent({ accountKey, bankEnabled }) {
       if (signal?.aborted) throw cause;
 
       const messages = {
-        403: 'Bạn không có quyền tải danh sách lượt tạo đề.',
+        403: 'Bạn không có quyền tải danh sách bộ đề.',
         429: 'Bạn thao tác quá nhanh. Hãy chờ một chút rồi thử lại.',
       };
 
       throw new Error(
         messages[cause?.response?.status]
-        ?? 'Không tải được danh sách lượt tạo đề. Vui lòng thử lại.',
+        ?? 'Không tải được danh sách bộ đề. Vui lòng thử lại.',
         { cause },
       );
     }
@@ -512,16 +512,16 @@ function DashboardContent({ accountKey, bankEnabled }) {
           const code = data?.error_code ?? data?.detail?.code;
           if (status === 404) {
             refresh();
-            finish('Lượt tạo đề không còn khả dụng.');
+            finish('Bộ đề không còn khả dụng.');
             return;
           }
           const message = {
-            400: 'Lượt tạo đề cần xóa không hợp lệ.',
+            400: 'Bộ đề cần xóa không hợp lệ.',
             401: 'Phiên đăng nhập cần được xác thực lại. Hãy tải lại danh sách.',
-            403: 'Bạn không có quyền xóa lượt tạo đề này.',
-            409: Object.hasOwn(deleteConflicts, code) ? deleteConflicts[code] : 'Lượt tạo đề đang có thao tác khác, chưa thể xóa.',
-            422: 'Lượt tạo đề cần xóa không hợp lệ.',
-            423: 'Lượt tạo đề đã được khóa, không thể xóa.',
+            403: 'Bạn không có quyền xóa bộ đề này.',
+            409: Object.hasOwn(deleteConflicts, code) ? deleteConflicts[code] : 'Bộ đề đang có thao tác khác, chưa thể xóa.',
+            422: 'Bộ đề cần xóa không hợp lệ.',
+            423: 'Bộ đề đã được khóa, không thể xóa.',
             429: 'Bạn thao tác quá nhanh. Hãy chờ một chút rồi thử lại.',
           }[status];
           if (message) {
@@ -535,11 +535,11 @@ function DashboardContent({ accountKey, bankEnabled }) {
       let message = 'Chưa xác nhận được kết quả xóa. Bạn có thể kiểm tra lại.';
       try {
         await getSessionDetail(selected.id, { signal });
-        message = 'Lượt tạo đề vẫn đọc được. Kết quả yêu cầu xóa chưa được xác nhận.';
+        message = 'Bộ đề vẫn đọc được. Kết quả yêu cầu xóa chưa được xác nhận.';
       } catch (cause) {
         if (canApply() && cause.response?.status === 404) {
           refresh();
-          finish('Lượt tạo đề không còn khả dụng.');
+          finish('Bộ đề không còn khả dụng.');
           return;
         }
       }
@@ -557,8 +557,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
       page={page}
       totalPages={totalPages}
       total={pageInfo.total}
-      unit="phiên"
-      label="Phân trang phiên đề"
+      label="Phân trang bộ đề"
       onPageChange={goToPage}
     />
   ) : null;

@@ -116,7 +116,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     });
 
     function getPaginationElements() {
-      const nav = container.querySelector('nav[aria-label="Phân trang phiên đề"]');
+      const nav = container.querySelector('nav[aria-label="Phân trang bộ đề"]');
       const buttons = nav ? nav.querySelectorAll('button') : [];
       const prevButton = buttons.find((b) => b.textContent.includes('Trước')) || null;
       const nextButton = buttons.find((b) => b.textContent.includes('Sau')) || null;
@@ -162,7 +162,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     }
 
     async function clickPage(pageNumber) {
-      const nav = container.querySelector('nav[aria-label="Phân trang phiên đề"]');
+      const nav = container.querySelector('nav[aria-label="Phân trang bộ đề"]');
       const button = nav ? nav.querySelector(`button[aria-label="Trang ${pageNumber}"]`) : null;
       assert.ok(button, `Nút Trang ${pageNumber} phải tồn tại`);
       await act(async () => {
@@ -249,7 +249,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       await act(async () => click(dashboard.container.querySelector('button[aria-label="Xóa Đề nháp"]')));
       await act(async () => click(document.body.querySelector('[role="alertdialog"]').querySelectorAll('button').at(-1)));
       assert.deepEqual(calls, ['delete', 'get']);
-      assert.match(dashboard.container.textContent, /Lượt tạo đề không còn khả dụng/);
+      assert.match(dashboard.container.textContent, /Bộ đề không còn khả dụng/);
       assert.equal(listCalls.length, 2);
     } finally { await dashboard.unmount(); }
   });
@@ -761,7 +761,8 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     try {
       assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
       assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 8/);
-      assert.match(dashboard.getPaginationElements().pageInfoText, /Tổng 22 phiên/);
+      assert.doesNotMatch(dashboard.getPaginationElements().pageInfoText, /Tổng/);
+      assert.match(dashboard.container.textContent, /22 bộ đề/);
 
       await dashboard.clickPage(8);
       assert.equal(dashboard.container.querySelectorAll('.library-title').length, 1);

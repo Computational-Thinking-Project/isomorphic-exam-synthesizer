@@ -118,7 +118,9 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
           <div className="library-paper-anchor" aria-hidden="true" />
         </div>
         <div ref={listRef} className="library-list" data-library-list>
-          <h2 className="library-section-title">Danh sách bộ đề</h2>
+          <h2 className="library-section-title">Danh sách bộ đề <span className="library-count" role="status">
+            {status === 'success' && `(${total ?? items.length} bộ đề)`}
+          </span></h2>
           <div className="library-toolbar">
             <label className="library-search">
               <Search size={17} aria-hidden="true" />
@@ -169,11 +171,8 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
               </div>
             </div>
           </div>
-          <p className="library-count" role="status">{status === 'loading' ? 'Đang tải danh sách đề…'
-            : status === 'error' ? 'Chưa tải được danh sách'
-              : `${total ?? items.length} bộ đề`}</p>
           {children}
-          <div className="library-results" aria-label="Danh sách lượt tạo đề" aria-busy={status === 'loading'}>
+          <div className="library-results" aria-label="Danh sách bộ đề" aria-busy={status === 'loading'}>
             {status === 'loading' && <DashboardListSkeleton />}
             {status === 'error' && <div className="library-state" role="alert">
               <AlertCircle size={28} aria-hidden="true" /><h2>Không tải được danh sách đề</h2><p>{error}</p>
