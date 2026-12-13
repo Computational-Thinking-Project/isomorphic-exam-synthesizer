@@ -329,6 +329,11 @@
   cursor: default;
 }
 
+.s03-blueprint-stage.is-compact {
+  height: 104px;
+  border-radius: 11px;
+}
+
 @media (max-width: 639px) {
   .s03-blueprint-stage {
     height: 148px;

@@ -424,3 +424,80 @@ test('S03BlueprintCanvas renders cleanly without throwing when getContext return
   assert.ok(stage);
   assert.ok(canvas);
 });
+
+test('event-driven Blueprint canvas settles idle rAF after ~900ms and wakes only on progress events or compact updates', async (t) => {
+  const counters = { clears: 0, fills: 0, strokes: 0, arcs: 0, clips: 0, transforms: [] };
+  const originalGetContext = DOMElement.prototype.getContext;
+  const originalRaf = window.requestAnimationFrame;
+  const originalCancelRaf = window.cancelAnimationFrame;
+
+  const activeRafs = new Map();
+  let nextRafId = 1;
+  DOMElement.prototype.getContext = function getContext(kind) {
+    return kind === '2d' ? createMock2dContext(counters) : null;
+  };
+  window.requestAnimationFrame = (cb) => {
+    const id = nextRafId++;
+    activeRafs.set(id, cb);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    activeRafs.delete(id);
+  };
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    DOMElement.prototype.getContext = originalGetContext;
+    window.requestAnimationFrame = originalRaf;
+    window.cancelAnimationFrame = originalCancelRaf;
+  });
+
+  await act(async () => root.render(
+    React.createElement(S03BlueprintCanvas, {
+      compact: true,
+      status: 'running',
+      ready: false,
+      progress: { completed: 2, total: 10 },
+      questionCount: 10,
+      progressPercent: 20,
+    }),
+  ));
+
+  const stage = container.querySelector('[data-testid="s03-blueprint-canvas-stage"]');
+  assert.equal(stage.getAttribute('data-blueprint-density'), 'compact');
+  assert.equal(activeRafs.size, 1);
+
+  const runFramesUntilSettled = async (startMs = 0) => {
+    let tMs = startMs;
+    await act(async () => {
+      for (let i = 0; i < 60; i += 1) {
+        const next = activeRafs.entries().next().value;
+        if (!next) break;
+        const [id, cb] = next;
+        activeRafs.delete(id);
+        tMs += 35;
+        cb(tMs);
+      }
+    });
+  };
+
+  await runFramesUntilSettled(100);
+  assert.equal(activeRafs.size, 0, 'Running canvas must stop rAF after ~900ms burst instead of spinning 120s');
+
+  // New backend progress event wakes rAF cleanly, then settles again
+  await act(async () => root.render(
+    React.createElement(S03BlueprintCanvas, {
+      compact: true,
+      status: 'running',
+      ready: false,
+      progress: { completed: 5, total: 10 },
+      questionCount: 10,
+      progressPercent: 50,
+    }),
+  ));
+  assert.equal(activeRafs.size, 1, 'Progress event re-wakes canvas for a bounded transition');
+  await runFramesUntilSettled(3000);
+  assert.equal(activeRafs.size, 0, 'Settled again after progress update completes');
+});
