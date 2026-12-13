@@ -164,17 +164,19 @@
 .library-title:hover { color: #304c9d; }
 .library-metadata { margin-top: 8px; display: flex; align-items: center; flex-wrap: wrap; column-gap: 18px; row-gap: 5px; font-size: 13px; color: #6f685b; }
 .library-status { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; color: #48443b; }
-.library-status > span { width: 7px; height: 7px; border-radius: 50%; background: #aa6627; flex-shrink: 0; }
-.library-folio[data-status='approved'] .library-status > span { background: #2f5d46; }
-.library-folio[data-status='exported'] .library-status > span { background: #304c9d; }
-.library-folio[data-status='failed'] .library-status > span { background: #b43c2e; }
+.library-steps { display: inline-flex; gap: 3px; color: #946137; }
+.library-steps i { width: 11px; height: 5px; border-radius: 2px; background: #ded6c7; }
+.library-steps i[data-filled="true"] { background: currentColor; }
+.library-folio:is([data-status="approved"], [data-status="exported"]) .library-steps { color: #357052; }
+.library-folio:is([data-status="failed"], [data-status="partial_generated"]) .library-steps { color: #b43c2e; }
 .library-row-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; font-size: 14px; }
 .library-open, .library-copy { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; background: transparent; color: #48443b; padding: 8px 4px; white-space: nowrap; }
 .library-copy { width: 34px; height: 34px; border-radius: 10px; color: #6f685b; }
 .library-copy:hover { background: #efe8d9; color: #1d1813; }
 .library-delete:not(:disabled):hover { color: var(--color-danger, #a12c24); }
 .library-copy:disabled { opacity: .5; cursor: not-allowed; }
-.library-open:hover { color: #304c9d; }
+.library-route .library-open { min-width: 110px; min-height: 40px; color: #304c9d; font-weight: 600; border-radius: 12px; }
+.library-open:hover { background: #304c9d0d; }
 .library-state { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 40px 24px; border: 1px solid #1d181312; border-radius: 18px; background: #fbf7ee; text-align: center; color: #48443b; }
 .library-state svg { color: #aa6627; }
 .library-route .library-state h2 { font-size: 20px; line-height: 1.3; font-weight: 700; color: #1d1813; }

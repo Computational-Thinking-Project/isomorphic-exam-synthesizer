@@ -2,16 +2,16 @@ import { ArrowRight, Copy, Loader2, Trash2 } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import DraftNameEditor from './DraftNameEditor.jsx';
 
-const labels = {
-  draft: 'Bước 1/4 · Nhập đề gốc',
-  configured: 'Bước 2/4 · Cấu hình và sinh đề',
-  generating: 'Bước 2/4 · Cấu hình và sinh đề · Đang sinh đề',
-  failed: 'Bước 2/4 · Cấu hình và sinh đề · Sinh đề chưa thành công',
-  partial_generated: 'Bước 3/4 · Kiểm duyệt · Sinh đề chưa đầy đủ',
-  generated: 'Bước 3/4 · Kiểm duyệt',
-  reviewed: 'Bước 4/4 · Rà soát và phê duyệt',
-  approved: 'Đã hoàn thành',
-  exported: 'Đã xuất bản',
+const stages = {
+  draft: [1, 'Nhập đề gốc'],
+  configured: [2, 'Cấu hình đề'],
+  generating: [2, 'Đang sinh đề'],
+  failed: [2, 'Sinh đề thất bại'],
+  partial_generated: [3, 'Cần bổ sung câu hỏi'],
+  generated: [3, 'Kiểm duyệt'],
+  reviewed: [4, 'Chờ phê duyệt'],
+  approved: [4, 'Đã hoàn thành'],
+  exported: [4, 'Đã xuất bản'],
 };
 
 function formatUpdatedAt(value) {
@@ -33,8 +33,8 @@ export default function DashboardSessionCard({ session, onOpen, onClone, onDelet
   const isCompleted = Boolean(session.isCompleted) || ['approved', 'exported'].includes(session.status);
   const isOpening = openingSessionId === session.id;
   const rename = useSyncExternalStore(renameController?.subscribe ?? noopSubscribe, renameController?.getSnapshot ?? getIdleRename);
-  const label = session.status === 'blueprinted' ? labels[session.source_ready ? 'configured' : 'draft']
-    : Object.hasOwn(labels, session.status) ? labels[session.status] : 'Chưa xác định';
+  const stage = session.status === 'blueprinted' ? (session.source_ready ? 'configured' : 'draft') : session.status;
+  const [step, label] = Object.hasOwn(stages, stage) ? stages[stage] : [0, 'Chưa xác định'];
   const date = session.updated_at;
   const titleButton = <h2><button type="button" className="library-title" title={name || 'Đề chưa đặt tên'}
     disabled={!onOpen || deleting || openingSessionId !== null} onClick={(event) => onOpen(session, event)}>{name || 'Đề chưa đặt tên'}</button></h2>;
@@ -48,8 +48,12 @@ export default function DashboardSessionCard({ session, onOpen, onClone, onDelet
         </fieldset>
       ) : titleButton}
       <div className="library-metadata">
-        <span className="library-status"><span aria-hidden="true" />{label}</span>
-        <time dateTime={date}>{formatUpdatedAt(date)}</time>
+        <span className="library-status">{step > 0 && (
+          <span className="library-steps" role="img" aria-label={`Bước ${step}/4`}>
+            {[1, 2, 3, 4].map((n) => <i key={n} data-filled={n <= step} />)}
+          </span>
+        )}{label}</span>
+        <time dateTime={date} title="Cập nhật lần cuối">{formatUpdatedAt(date)}</time>
       </div>
     </div>
     <div className="library-row-actions">
