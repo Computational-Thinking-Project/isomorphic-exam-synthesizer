@@ -21,7 +21,7 @@ export default function S00FaqAndCta({ authenticated = false }) {
     <>
       <section
         id="s00-faq"
-        className="s00-band s00-band--linen s00-seam-a"
+        className="s00-band s00-band--linen"
         aria-labelledby="s00-faq-heading"
       >
         <div className="s00-seam-marks" aria-hidden="true">
@@ -84,6 +84,8 @@ export default function S00FaqAndCta({ authenticated = false }) {
         aria-labelledby="s00-final-heading"
       >
         <div className="s00-container">
+          <div className="s00-finished-paper" aria-hidden="true">Mã đề 101</div>
+          <div className="s00-finished-paper s00-finished-paper--right" aria-hidden="true">Mã đề 102</div>
           <div className="s00-archway">
             <h2 id="s00-final-heading" className="s00-heading s00-heading--light s00-final-heading">
               Bắt đầu với đề của bạn.

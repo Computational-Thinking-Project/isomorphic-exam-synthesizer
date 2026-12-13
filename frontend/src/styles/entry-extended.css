@@ -99,6 +99,36 @@
 
 .s00-band--bookend {
   padding: 68px 0 72px;
+  overflow: clip;
+}
+
+.s00-finished-paper {
+  position: absolute;
+  top: 28%;
+  left: 4%;
+  width: 16%;
+  height: 100%;
+  padding: 24px;
+  color: var(--entry-cobalt);
+  font: 700 18px Georgia, serif;
+  border-radius: 4px;
+  pointer-events: none;
+  transform: rotate(-15deg);
+  background:
+    linear-gradient(var(--desk-light) 68px, transparent 68px),
+    repeating-linear-gradient(transparent 0 23px, #604a3333 23px 25px) center / 80% 100% no-repeat,
+    linear-gradient(130deg, var(--desk-light), #e9dbc0);
+  box-shadow: -7px 7px #dfcfaf, -13px 13px #b78240, 8px 20px 34px #170c0680;
+}
+
+.s00-finished-paper--right {
+  left: auto;
+  right: 4%;
+  transform: rotate(15deg);
+}
+
+@media (max-width: 1100px) {
+  .s00-finished-paper { display: none; }
 }
 
 /* Section Seams */
@@ -886,7 +916,8 @@
 }
 
 .s00-faq-row.is-open {
-  background: rgba(251, 247, 238, 0.56);
+  background: var(--desk-light);
+  box-shadow: inset 3px 0 var(--entry-cobalt);
 }
 
 .s00-faq-item-heading {
