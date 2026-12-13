@@ -257,21 +257,11 @@ test('explicit pointer OAuth keeps its intent through profile_pending and replac
   readSession = async () => ({ data: { session }, error: null });
   await act(async () => listener('SIGNED_IN', session));
   assert.equal(container.querySelector('output').textContent, '/login');
+  assert.match(container.textContent, /Đang hoàn tất đăng nhập/);
+  assert.equal(container.querySelector('[data-entry-cta]'), null);
   assert.equal(peekLibraryLogin()?.input, 'pointer', 'pending profile must not clear a valid OAuth presentation ticket');
   assert.equal(requests.some((request) => request.url === '/sessions'), false);
   await act(async () => pendingProfile.resolve(profile));
-  assert.equal(container.querySelector('output').textContent, '/');
-  const entryHeader = container.querySelector('.entry-header');
-  assert.match(entryHeader.textContent, /Giáo viên/);
-  assert.match(entryHeader.textContent, /Đăng xuất/);
-  assert.equal(entryHeader.querySelector('a[href="/login"]'), null);
-  const heroCta = container.querySelector('[data-entry-cta]');
-  assert.ok(heroCta);
-  assert.equal(heroCta.textContent, 'Vào Thư viện đề');
-  assert.equal(heroCta.getAttribute('href'), '/dashboard');
-  container.querySelector('.entry-paper').getBoundingClientRect = () => ({ left: 260, top: 120, width: 800, height: 450 });
-  container.querySelector('.entry-brand').getBoundingClientRect = () => ({ left: 32, top: 8, width: 176, height: 38 });
-  await act(async () => heroCta.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {} }));
   assert.equal(container.querySelector('output').textContent, '/dashboard');
   assert.ok(container.querySelector('header').querySelector('nav[aria-label="Điều hướng chính"]'));
   assert.equal(host, container.querySelector('main'));
@@ -425,7 +415,7 @@ test('Login profile failure can retry without bypassing verification', async (t)
   assert.match(container.textContent, /Chưa thể tải hồ sơ/);
   readProfile = async () => profile;
   await click(container.querySelectorAll('button').find((button) => button.textContent.includes('Thử lại tải hồ sơ')));
-  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
   assert.equal(activeSubscriptions, 1);
 });
 
@@ -555,14 +545,14 @@ test('F04: Grading filter query restores after sign-in and OAuth callback while 
     assert.equal(sessionGuest.querySelector('output').textContent, '/session/session-42/grading');
   });
 
-  await t.test('disabled grading flag falls back to / instead of restoring /grading', async (sub) => {
+  await t.test('disabled grading flag falls back to /dashboard instead of restoring /grading', async (sub) => {
     useAuthStore.getState().setSession(null);
     readSession = async () => ({ data: { session: null }, error: null });
     const disabledGuest = await mount(sub, filteredTarget, false, { gradingEnabled: false });
     assert.equal(disabledGuest.querySelector('output').textContent, '/login');
     readSession = async () => ({ data: { session }, error: null });
     await act(async () => listener('SIGNED_IN', session));
-    assert.equal(disabledGuest.querySelector('output').textContent, '/');
+    assert.equal(disabledGuest.querySelector('output').textContent, '/dashboard');
   });
 });
 

@@ -18,16 +18,22 @@ export default function useLoginController({ profileState, bankEnabled, gradingE
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
   const requested = workspaceLoginTarget(location.state?.from, { bankEnabled, gradingEnabled });
+  const returnToLanding = location.state?.returnToLanding === true;
 
   useLayoutEffect(() => {
     if (status !== 'authenticated' || !user) { redirected.current = false; return; }
     if (redirected.current) return;
     redirected.current = true;
     const destination = requested ?? workspaceLoginTarget(readWorkspaceLoginTarget(), { bankEnabled, gradingEnabled });
+    const target = destination ?? (returnToLanding ? '/' : '/dashboard');
     saveWorkspaceLoginTarget(null);
-    entry?.cancelOAuth?.();
-    navigate(destination ?? '/', { replace: true });
-  }, [status, user, navigate, entry, requested, bankEnabled, gradingEnabled]);
+    if (target === '/dashboard' && entry?.prepareLibraryArrival) {
+      entry.prepareLibraryArrival();
+    } else {
+      entry?.cancelOAuth?.();
+    }
+    navigate(target, { replace: true });
+  }, [status, user, navigate, entry, requested, returnToLanding, bankEnabled, gradingEnabled]);
 
   const sessionNotice =
     status === 'checking'

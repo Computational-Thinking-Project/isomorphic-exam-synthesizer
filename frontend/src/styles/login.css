@@ -77,7 +77,9 @@
 .login-profile-error { flex-direction: column; }
 .login-profile-error > div { display: flex; gap: 8px; }
 .login-back:focus-visible { outline: 2px solid #e6ad5c; outline-offset: 2px; }
-.login-card a:focus-visible, .login-card button:focus-visible, #login-title:focus-visible { outline: 2px solid #304c9d; outline-offset: 4px; }
+.login-card a:focus-visible, .login-card button:focus-visible { outline: 2px solid #304c9d; outline-offset: 4px; }
+#login-title:focus { outline: none; }
+.login-pending-status { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; line-height: 1.5; color: #48443b; }
 @media (prefers-reduced-motion: reduce) {
   .exam-entry .animate-spin { animation: none; }
   .login-card-sheet,
