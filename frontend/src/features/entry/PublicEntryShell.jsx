@@ -34,6 +34,8 @@ import '../../styles/library.css';
 import '../../styles/source.css';
 import '../../styles/config.css';
 import useLoginScroll from './motion/useLoginScroll.js';
+import { useLandingMotion } from './motion/useLandingMotion.js';
+import { heroMotion } from './motion/heroMotion.js';
 import usePaperSwap from './motion/usePaperSwap.js';
 import S00ExtendedSections from './landing/S00ExtendedSections.jsx';
 
@@ -87,7 +89,8 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const sourceRectRef = useRef(null);
   const lastSourceReadyRef = useRef(false);
   const reduced = useEntryReducedMotion();
-  usePaperSwap(rootRef, mode, reduced);
+  useLandingMotion(rootRef, mode === 'hero' && !restoring && !reduced, heroMotion);
+  usePaperSwap(rootRef, mode, reduced, restoring);
   const { openLogin, closeLogin, showClose } = useLoginScroll(rootRef, mode, reduced);
   const [bridgeFinished, setBridgeFinished] = useState(null);
   const [arrivalFinished, setArrivalFinished] = useState(null);

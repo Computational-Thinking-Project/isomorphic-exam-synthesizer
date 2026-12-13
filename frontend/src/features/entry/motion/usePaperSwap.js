@@ -4,17 +4,27 @@ import { timing } from './useLandingMotion.js';
 
 // The sheet uses a reversible CSS transition. Keep the title and panel on
 // separate transforms so they never overwrite the scanner or scroll depth.
-export default function usePaperSwap(root, mode, reduced) {
+export default function usePaperSwap(root, mode, reduced, restoring) {
   const previous = useRef(mode);
+  const initial = useRef(mode === 'hero');
   useLayoutEffect(() => {
     const host = root.current;
     const from = previous.current;
     previous.current = mode;
     const opening = mode === 'login';
+    const arrive = initial.current && mode === 'hero';
+    if (!arrive || host?.querySelector('.entry-actions')) initial.current = false;
     if (!host || reduced || !window.getComputedStyle || !['hero', 'login'].includes(mode)) return;
     const enable = requestAnimationFrame(() => host.setAttribute('data-swap-ready', ''));
     let context;
-    if (from === (opening ? 'hero' : 'login')) {
+    if (arrive && host.querySelector('.entry-actions') && !window.scrollY) {
+      context = gsap.context(() => {
+        gsap.from('.entry-copy', { y: 18, opacity: 0, duration: timing.reveal, ease: 'power3.out' });
+        gsap.from('.epa-sheet--original, .epa-back, .epa-clip, .epa-lens-glass, .epa-sheet--mirror',
+          { opacity: 0, duration: 0.48, stagger: 0.035 });
+        gsap.from('.epa-stage', { y: -18, duration: 0.65, ease: 'power3.out', clearProps: 'transform' });
+      }, host);
+    } else if (from === (opening ? 'hero' : 'login')) {
       const title = host.querySelector('.entry-headline');
       const panel = host.querySelector(opening ? '.login-card-stack' : '.entry-actions');
       context = gsap.context(() => {
@@ -35,5 +45,5 @@ export default function usePaperSwap(root, mode, reduced) {
       cancelAnimationFrame(enable);
       context?.revert();
     };
-  }, [root, mode, reduced]);
+  }, [root, mode, reduced, restoring]);
 }
