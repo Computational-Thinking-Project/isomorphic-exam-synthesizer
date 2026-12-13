@@ -4,8 +4,8 @@ import { computeRouteTransition } from './routeTransitionOrder.js';
 import './routeTransition.css';
 
 const CROSS_SHELL_WINDOW_MS = 1200;
-const EXIT_DURATION_MS = 280;
-const ENTER_DURATION_MS = 440;
+const EXIT_DURATION_MS = 420;
+const ENTER_DURATION_MS = 580;
 
 let lastRouteSnapshot = null;
 

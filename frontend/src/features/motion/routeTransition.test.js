@@ -146,7 +146,7 @@ test('RouteTransitionStage renders exiting + entering directional slots and clea
 
     // Wait for exit + enter cleanup
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 480));
+      await new Promise((resolve) => setTimeout(resolve, 620));
     });
     assert.equal(stage.querySelector('.route-transition-slot-exiting'), null);
     assert.equal(stage.getAttribute('data-route-transitioning'), null);
