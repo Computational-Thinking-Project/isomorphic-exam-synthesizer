@@ -581,7 +581,7 @@ test('BUG-09: progress alone cannot navigate; persisted Blueprint readiness auto
   try {
     await app.render();
     await act(async () => button(app.container, confirmLabel).click());
-    assert.match(app.container.textContent, /Đang chờ chuẩn bị cấu trúc đề/);
+    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
     assert.equal(button(app.container, 'Tiếp tục cấu hình'), undefined);
     assert.equal(app.stage2Entries(), 0, 'Even complete measured progress is not canonical readiness');
     artifact = { session_id: confirmSessionId, ready: true, canonical_status: 'ready', supported_modes: [] };
@@ -643,7 +643,7 @@ test('204: F5 còn nháp, chỉ thao tác retry mới POST với đúng key cũ'
   await refreshed.render();
   assert.equal(keys.length, 1);
   await act(async () => button(refreshed.container, 'Thử xác nhận lại').click());
-  assert.match(refreshed.container.textContent, /Đang chờ chuẩn bị cấu trúc đề/);
+  assert.match(refreshed.container.textContent, /Đang chờ phân tích đề/);
   assert.deepEqual(keys, [keys[0], keys[0]]);
   await refreshed.unmount();
 });
@@ -675,7 +675,7 @@ test('Issue 44: F5 với session blueprinted chưa ready ở lại Stage 1 read-
   const app = mount(confirmSessionId);
   await app.render();
   assert.doesNotMatch(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
-  assert.match(app.container.textContent, /Đang chuẩn bị cấu trúc đề/);
+  assert.match(app.container.textContent, /Đang phân tích đề/);
   assert.equal(app.container.querySelector('textarea'), null);
   assert.equal(app.container.querySelector('input[type="file"]'), null);
   assert.equal(button(app.container, 'Nạp nguồn'), undefined);
@@ -699,12 +699,16 @@ test('Issue 44: canonical failed hiển thị nút thử lại, bấm thử lạ
     return response(config, confirmDetail('blueprinted', false));
   };
   const app = mount(confirmSessionId);
-  await app.render();
-  assert.match(app.container.textContent, /Chưa chuẩn bị được cấu trúc đề/);
-  await act(async () => button(app.container, 'Thử lại').click());
-  assert.match(app.container.textContent, /Đang chuẩn bị cấu trúc đề/);
-  assert(methods.some((m) => m.includes('POST') && m.includes('/source-artifacts/retry')));
-  await app.unmount();
+  try {
+    await app.render();
+    assert.match(app.container.textContent, /Chưa phân tích được đề/);
+    await act(async () => button(app.container, 'Thử lại').click());
+    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
+    assert.match(app.container.textContent, /Đã tiếp nhận yêu cầu tạo lại/);
+    assert(methods.some((m) => m.includes('POST') && m.includes('/source-artifacts/retry')));
+  } finally {
+    await app.unmount();
+  }
 });
 
 test('F02: reload after another tab confirmed navigates without POST', async () => {
@@ -992,7 +996,7 @@ test('F91-R06: Stage 1 keeps polling stale failed status before restoring Retry'
   const app = mount(confirmSessionId);
   try {
     await app.render();
-    assert.match(app.container.textContent, /Chưa chuẩn bị được cấu trúc đề/);
+    assert.match(app.container.textContent, /Chưa phân tích được đề/);
     assert.equal(artifactReads, 1);
     await act(async () => button(app.container, 'Thử lại').click());
     assert.equal(artifactReads, 2);
@@ -1012,7 +1016,7 @@ test('F91-R06: Stage 1 keeps polling stale failed status before restoring Retry'
     await act(async () => t.mock.timers.tick(2000));
     assert.equal(artifactReads, 18);
     assert.equal(retryCalls, 1);
-    assert.doesNotMatch(app.container.textContent, /Chưa chuẩn bị được cấu trúc đề|Đang kiểm tra cấu trúc đề…|Đã xác nhận đề nguồn/);
+    assert.doesNotMatch(app.container.textContent, /Chưa phân tích được đề|Đang kiểm tra tiến độ phân tích|Đã xác nhận đề nguồn/);
     assert.match(app.container.textContent, /Chưa xác định được kết quả tạo lại/);
   } finally {
     await app.unmount();
@@ -1104,10 +1108,10 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
   assert(missingHtml.includes('Lời giải chi tiết:'));
 
   for (const [status, expectedHeading, expectRetry] of [
-    ['pending', /Đang chờ chuẩn bị cấu trúc đề/, true, true],
-    ['running', /Đang chuẩn bị cấu trúc đề/, false, true],
-    ['failed', /Chưa chuẩn bị được cấu trúc đề/, true, true],
-    ['ready', /Cấu trúc đề đã sẵn sàng/, false, false],
+    ['pending', /Đang chờ phân tích đề/, true, true],
+    ['running', /Đang phân tích đề/, false, true],
+    ['failed', /Chưa phân tích được đề/, true, true],
+    ['ready', /Đã phân tích 4 câu/, false, false],
   ]) {
     api.defaults.adapter = async (config) => {
       if (config.url.endsWith('/source-artifacts')) {
@@ -1144,8 +1148,8 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
     assert.equal(blueprintCanvas.getAttribute('data-blueprint-state'), status);
     if (status === 'running') {
       assert.doesNotMatch(card.textContent, /Hệ thống đang phân tích cấu trúc đề từ các câu nguồn/);
-      assert.match(card.textContent, /2\/4 câu đã chuẩn bị/);
-      assert.match(card.textContent, /50%/);
+      assert.match(card.textContent, /02 \/ 04 câu/);
+      assert.match(card.textContent, /Bạn có thể chuẩn bị mã đề trong lúc chờ\./);
     } else if (status === 'ready') {
       assert.doesNotMatch(card.textContent, /Hoàn tất.*100%/);
       assert.equal(card.querySelector('progress').getAttribute('value'), '100');
@@ -1153,9 +1157,10 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
       assert.equal(announcement.getAttribute('class'), 'sr-only');
       assert.match(announcement.textContent, /Chuẩn bị cấu trúc đề hoàn tất/);
     } else if (status === 'pending') {
-      assert.match(card.textContent, /Yêu cầu phân tích cấu trúc đề đang ở hàng đợi/);
+      assert.match(card.textContent, /02 \/ 04 câu/);
+      assert.match(card.textContent, /Bạn có thể chuẩn bị mã đề trong lúc chờ\./);
     } else {
-      assert.match(card.textContent, /Quá trình chuẩn bị bị gián đoạn/);
+      assert.match(card.textContent, /Quá trình phân tích bị gián đoạn/);
     }
     assert(!app.container.textContent.includes('NUMERIC_CONSTANT'), 'Must never expose technical variation modes');
     assert(!app.container.textContent.includes('PRIVATE_BLUEPRINT'));
@@ -1232,7 +1237,7 @@ test('Issue #55 UI: recovery marker -> submit B with failed/stale GET -> manual 
     await act(async () => button(app.container, confirmLabel).click());
     assert.equal(ingestCalls, 1, 'Must confirm revB without a duplicate ingest POST');
     assert.equal(confirmCalls, 1);
-    assert.match(app.container.textContent, /Đang chờ chuẩn bị cấu trúc đề/);
+    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
   } finally {
     await app.unmount();
   }
@@ -1301,11 +1306,12 @@ test('Issue #87: canonical status pending (expired lease) displays retry button 
   const app = mount(confirmSessionId);
   try {
     await app.render();
-    assert.match(app.container.textContent, /Đang chờ chuẩn bị cấu trúc đề/);
+    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
     const retryBtn = button(app.container, 'Thử lại');
     assert.ok(retryBtn, 'Phải có nút Thử lại khi trạng thái là pending sau khi hết hạn lease');
     await act(async () => retryBtn.click());
-    assert.match(app.container.textContent, /Đang chuẩn bị cấu trúc đề/);
+    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
+    assert.match(app.container.textContent, /Đã tiếp nhận yêu cầu tạo lại/);
     assert(methods.some((m) => m.includes('POST') && m.includes('/source-artifacts/retry')));
   } finally {
     await app.unmount();
@@ -1785,7 +1791,7 @@ test('FIX-03: automatic Blueprint polls preserve the confirmation toast without 
     assert.doesNotMatch(app.container.textContent, /Đang kiểm tra cấu trúc đề…/);
     await act(async () => { resolvePoll(); await new Promise(resolve => globalThis.setImmediate(resolve)); });
     assert.equal(app.container.querySelector('.atelier-toast--success'), toast);
-    assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, /Đang chuẩn bị/);
+    assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, /Đang phân tích đề/);
   } finally { await app.unmount(); }
 });
 

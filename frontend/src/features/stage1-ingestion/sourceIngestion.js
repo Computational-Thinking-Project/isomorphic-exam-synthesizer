@@ -183,7 +183,15 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     intent = null;
   }
 
-  function markBlueprinted(detail, canonicalStatus = null, canonicalReady = false, canonicalError = '', notify = Boolean(intent), failureCode = null) {
+  function markBlueprinted(
+    detail,
+    canonicalStatus = null,
+    canonicalReady = false,
+    canonicalError = '',
+    notify = Boolean(intent),
+    failureCode = null,
+    canonicalProgress = undefined,
+  ) {
     try { clearIntent(); } catch { /* a later verified GET may clear the entry */ }
     storageBlocked = false;
     recoveryRevision = null;
@@ -204,6 +212,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       canonicalFailureCode: failureCode,
       canonicalReady,
       canonicalError,
+      ...(canonicalProgress !== undefined ? { canonicalProgress } : {}),
       retryAccepted: false,
       retryOutcomeUnknown: false,
       retryUnresolved: false,
@@ -215,13 +224,15 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
   async function recoverBlueprintedDetail(detail, operation) {
     if (!operation.current()) return;
     if (detail.blueprint_summary?.is_ready === true) {
-      markBlueprinted(detail, 'ready', true, '');
+      const total = detail.blueprint_summary?.total_questions ?? detail.source_questions?.length ?? 0;
+      markBlueprinted(detail, 'ready', true, '', Boolean(intent), null, total > 0 ? { completed: total, total } : undefined);
       return;
     }
     let cStatus = null;
     let cReady = false;
     let cError = '';
     let failureCode = null;
+    let cProgress;
     let updatedDetail = detail;
     if (readArtifacts) {
       try {
@@ -232,6 +243,9 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
           cStatus = artifact.canonical_status;
           failureCode = canonicalFailureCode(artifact);
           cReady = artifact.ready === true && artifact.canonical_status === 'ready';
+          if (Number.isInteger(artifact.completed_count) && Number.isInteger(artifact.total_questions)) {
+            cProgress = { completed: artifact.completed_count, total: artifact.total_questions };
+          }
           if (cReady) {
             updatedDetail = {
               ...detail,
@@ -254,7 +268,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         cError = 'Không xác định được trạng thái Blueprint. Vui lòng kiểm tra lại.';
       }
     }
-    markBlueprinted(updatedDetail, cStatus, cReady, cError, Boolean(intent), failureCode);
+    markBlueprinted(updatedDetail, cStatus, cReady, cError, Boolean(intent), failureCode, cProgress);
   }
 
   function finishConfirmation(detail) {
@@ -575,11 +589,16 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       const expired = unresolved && retryStartedAt !== null && now() - retryStartedAt >= RETRY_OBSERVATION_MS;
       const nextPendingCycles = unresolved && !expired ? (state.retryPendingCycles ?? 0) + 1 : 0;
 
+      const hasMeasuredCounts = Number.isInteger(artifact.completed_count)
+        && Number.isInteger(artifact.total_questions);
+
       publish({
         phase: 'idle',
         canonicalStatus: artifact.canonical_status,
         canonicalFailureCode: canonicalFailureCode(artifact),
-        canonicalProgress: { completed: artifact.completed_count, total: artifact.total_questions },
+        ...(hasMeasuredCounts
+          ? { canonicalProgress: { completed: artifact.completed_count, total: artifact.total_questions } }
+          : {}),
         canonicalReady: isReady,
         canonicalError: expired || (state.retryUnresolved && !observed) ? RETRY_UNRESOLVED : '',
         retryUnresolved: Boolean((expired || state.retryUnresolved) && !observed),
@@ -663,7 +682,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       retryOutcomeUnknown: awaitingProducer && outcomeUnknown,
       retryPendingCycles: 0,
       ...(awaitingProducer && !outcomeUnknown ? { message: 'Đã tiếp nhận yêu cầu tạo lại Blueprint.' } : {}),
-      ...(artifact ? {
+      ...(artifact && Number.isInteger(artifact.completed_count) && Number.isInteger(artifact.total_questions) ? {
         canonicalProgress: { completed: artifact.completed_count, total: artifact.total_questions },
       } : {}),
       ...(isReady ? {
@@ -943,6 +962,15 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         if (!operation.current()) return;
         const initialStatus = confirmResult?.canonical_status ?? 'pending';
         const isReady = initialStatus === 'ready';
+        const totalQuestions = Number.isInteger(confirmResult?.total_questions)
+          ? confirmResult.total_questions
+          : state.detail.source_questions?.length ?? 0;
+        const completedCount = Number.isInteger(confirmResult?.total_blueprints)
+          ? confirmResult.total_blueprints
+          : 0;
+        const initialProgress = totalQuestions > 0
+          ? { completed: isReady ? totalQuestions : Math.min(totalQuestions, completedCount), total: totalQuestions }
+          : null;
         const nextDetail = {
           ...state.detail,
           status: 'blueprinted',
@@ -953,7 +981,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
             },
           } : {}),
         };
-        markBlueprinted(nextDetail, initialStatus, isReady, '', true);
+        markBlueprinted(nextDetail, initialStatus, isReady, '', true, null, initialProgress);
       } catch (cause) {
         if (!operation.current()) return;
         const status = cause?.response?.status;
