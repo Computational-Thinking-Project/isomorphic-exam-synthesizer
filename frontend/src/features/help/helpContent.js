@@ -4,16 +4,16 @@ export const stages = [
     description: 'Nhập nội dung đề Toán theo định dạng được hỗ trợ. Kiểm tra câu hỏi, phương án và đáp án, rồi xác nhận đề nguồn.',
   },
   {
-    title: 'Bước 2 · Cấu hình và sinh đề',
-    description: 'Chọn 1–4 mã đề rồi bắt đầu sinh. Theo dõi tiến trình và kiểm tra câu còn thiếu.',
+    title: 'Bước 2 · Cấu hình và tạo mã đề',
+    description: 'Chọn 1–4 mã đề rồi bắt đầu tạo mã đề. Theo dõi tiến trình và kiểm tra câu còn thiếu.',
   },
   {
     title: 'Bước 3 · Kiểm duyệt',
-    description: 'Kiểm tra câu hỏi, đáp án, lời giải và cảnh báo. Sửa hoặc sinh lại câu khi cần rồi duyệt từng câu.',
+    description: 'Kiểm tra câu hỏi, đáp án, lời giải và cảnh báo. Sửa hoặc tạo lại câu khi cần rồi duyệt từng câu.',
   },
   {
     title: 'Bước 4 · Rà soát và phê duyệt',
-    description: 'Kiểm tra toàn bộ các mã đề, thứ tự in và đáp án. Phê duyệt để khóa bộ đề, sau đó mở bộ đề đã lưu hoặc xuất tài liệu.',
+    description: 'Kiểm tra toàn bộ các mã đề, thứ tự in và đáp án. Phê duyệt để khóa bộ đề, sau đó mở bộ đề đã lưu hoặc xuất bộ đề.',
   },
 ];
 
@@ -31,20 +31,20 @@ export const questions = [
     answer: 'Bạn có thể chọn từ 1 đến 4 mã đề cho một lần sinh.',
   },
   {
-    title: 'Có thể thay đổi số mã đề đã chọn trước khi sinh không?',
-    answer: 'Có, khi Bước 2 vẫn cho chỉnh sửa. Chọn số mã đề mong muốn trước khi bấm Bắt đầu sinh đề.',
+    title: 'Có thể thay đổi số mã đề đã chọn trước khi tạo mã không?',
+    answer: 'Có, khi Bước 2 vẫn cho chỉnh sửa. Chọn số mã đề mong muốn trước khi bấm bắt đầu tạo mã đề.',
   },
   {
-    title: 'Vì sao không thể bắt đầu sinh đề?',
-    answer: 'Kiểm tra đề nguồn đã được xác nhận và cấu trúc đề đã sẵn sàng. Nếu đủ điều kiện mà vẫn bị chặn, hãy đọc thông báo của phiên để biết cấu hình hoặc trạng thái nào cần xử lý.',
+    title: 'Vì sao chưa thể bắt đầu tạo mã đề?',
+    answer: 'Kiểm tra đề nguồn đã được xác nhận và cấu trúc đề đã sẵn sàng. Nếu đủ điều kiện mà vẫn bị chặn, hãy đọc thông báo trên màn hình để xử lý.',
   },
   {
     title: 'Có thể tiếp tục phiên đang làm sau khi tải lại trang không?',
     answer: 'Có. Mở từ Tổng quan để tiếp tục ở bước đã lưu.',
   },
   {
-    title: 'Nếu một số câu sinh thất bại thì xử lý thế nào?',
-    answer: 'Kiểm tra câu nào còn thiếu và dùng thao tác thử lại cho phần chưa hoàn tất khi giao diện cung cấp. Hoàn tất đủ câu và duyệt các kết quả trước khi chuyển sang xem trước bản cuối.',
+    title: 'Nếu một số câu tạo thất bại thì xử lý thế nào?',
+    answer: 'Kiểm tra câu còn thiếu và dùng nút thử lại khi giao diện cung cấp. Hoàn tất đủ câu và duyệt hết trước khi rà soát bộ đề.',
   },
   {
     title: 'Có thể xáo trộn thứ tự câu hỏi không?',
@@ -52,11 +52,11 @@ export const questions = [
   },
   {
     title: 'Vì sao cần kiểm tra và duyệt đề trước khi xuất?',
-    answer: 'Kiểm tra giúp phát hiện sai sót trong câu hỏi, đáp án và lời giải. Sau khi duyệt từng câu và kiểm tra bản cuối, phê duyệt bộ đề để khóa nội dung và mở bước xuất đề.',
+    answer: 'Kiểm tra giúp phát hiện sai sót trong câu hỏi, đáp án và lời giải. Sau khi duyệt từng câu và rà soát bản cuối, phê duyệt để khóa nội dung và mở bước xuất bộ đề.',
   },
   {
     title: 'File ZIP sau khi xuất chứa những gì?',
-    answer: 'Gói tải xuống chứa tài liệu theo tùy chọn xuất và cấu hình đang bật. Kiểm tra đề, đáp án, lời giải hoặc phiếu trả lời trước khi in và chia sẻ.',
+    answer: 'Gói tải xuống chứa các tệp PDF theo tùy chọn xuất bạn đã chọn. Hãy kiểm tra đề, đáp án, lời giải hoặc phiếu trả lời trước khi in.',
   },
   {
     title: 'Tái sử dụng bộ đề như thế nào?',
@@ -82,12 +82,12 @@ export const troubleshooting = [
     description: 'Chờ hệ thống chuẩn bị cấu trúc đề sau khi xác nhận. Kiểm tra lại trạng thái khi cần và dùng thao tác thử lại nếu giao diện cung cấp.',
   },
   {
-    title: 'Sinh đề thất bại hoặc còn thiếu câu',
-    description: 'Mở lại phiên để xác định phần đã hoàn tất. Dùng thao tác thử lại khi trạng thái phiên cho phép, sau đó kiểm tra các kết quả trước khi duyệt.',
+    title: 'Tạo mã đề thất bại hoặc còn thiếu câu',
+    description: 'Mở lại phiên để xem phần đã hoàn tất. Dùng nút thử lại khi trạng thái cho phép, sau đó kiểm tra các câu đã tạo trước khi duyệt.',
   },
   {
-    title: 'Mất kết nối khi sinh đề',
-    description: 'Kết nối lại hoặc mở lại phiên để tải tiến trình hiện tại. Nếu chưa biết lượt sinh trước đã được nhận hay chưa, kiểm tra trạng thái phiên trước khi bấm thử lại.',
+    title: 'Mất kết nối khi đang tạo mã đề',
+    description: 'Kết nối lại hoặc mở lại phiên để tải tiến trình hiện tại. Nếu chưa rõ lượt trước đã gửi hay chưa, kiểm tra trạng thái trước khi bấm thử lại.',
   },
   {
     title: 'Không thể duyệt hoặc phê duyệt',

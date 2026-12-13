@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
-import { AlertTriangle, ChevronDown, ShieldAlert } from 'lucide-react';
+import { ChevronDown, ShieldAlert } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import { limitations, questions, stages, troubleshooting } from './helpContent.js';
 
@@ -164,25 +164,17 @@ export default function HelpPage({ insideShell = false }) {
       {/* Bespoke Editorial Field Manual Hero (replaces legacy raster illustration) */}
       <div className="ws-band-linen py-9 sm:py-12">
         <div className={`${frameClass} grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_248px] lg:gap-12`}>
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="ws-eyebrow">Sổ tay vận hành</span>
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#5b5145]/80">
-                04 chương · 12 giải đáp · 07 chẩn đoán
-              </span>
-            </div>
-
+          <div className="space-y-3">
             <h1
               ref={headingRef}
               tabIndex={-1}
               className="text-4xl font-extrabold leading-[1.08] tracking-tight text-[#1d1813] focus:outline-none sm:text-[48px]"
             >
-              Trung tâm trợ giúp
+              Trợ giúp
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[#5b5145] sm:text-lg">
-              Tạo bộ đề Toán qua bốn bước, sau đó xuất tài liệu hoặc chấm phiếu trắc nghiệm —{' '}
-              <span className="ws-serif-italic text-[#9a5b13]">chỉ dẫn chuẩn xác cho từng công đoạn giảng dạy</span>.
+              Hướng dẫn tạo bộ đề Toán qua 4 bước, xuất PDF và chấm phiếu trắc nghiệm.
             </p>
           </div>
 
@@ -197,8 +189,7 @@ export default function HelpPage({ insideShell = false }) {
             aria-labelledby="help-toc"
             className="ws-paper-sheet overflow-hidden border-t-[4px] border-t-[#9a5b13] p-5 lg:sticky lg:top-24"
           >
-            <span className="ws-eyebrow">Chỉ mục tài liệu</span>
-            <h2 id="help-toc" className="mt-1 pb-3 text-xl font-extrabold text-[#1d1813]">
+            <h2 id="help-toc" className="pb-3 text-xl font-extrabold text-[#1d1813]">
               Mục lục
             </h2>
             <ul className="divide-y divide-[#8c5828]/20 border-t border-[#8c5828]/20">
@@ -222,16 +213,10 @@ export default function HelpPage({ insideShell = false }) {
           <div className="min-w-0 space-y-14">
             {/* 01: Open Editorial Magazine Sequence with Oversized Cropped Numerals (NO card spam) */}
             <section aria-labelledby="bat-dau">
-              <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
-                <div>
-                  <span className="ws-eyebrow">Chương 01</span>
-                  <h2 id="bat-dau" tabIndex={-1} className="mt-1 scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-[32px]">
-                    Bắt đầu nhanh
-                  </h2>
-                </div>
-                <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#9a5b13]" aria-hidden="true">
-                  Bốn nhịp vận hành
-                </span>
+              <div className="mb-6">
+                <h2 id="bat-dau" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-[32px]">
+                  Bắt đầu nhanh
+                </h2>
               </div>
 
               <ol className="relative border-l border-[#8c5828]/30 pl-5 sm:pl-8">
@@ -266,10 +251,6 @@ export default function HelpPage({ insideShell = false }) {
 
                       {/* Step Editorial Copy */}
                       <div className="min-w-0 space-y-2 pb-1">
-                        <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.16em] text-[#9a5b13]">
-                          <span className="font-mono">Giai đoạn 0{index + 1} / 04</span>
-                          <span className="h-px flex-1 bg-[#8c5828]/20" aria-hidden="true" />
-                        </div>
                         <h3 className="text-xl font-extrabold leading-snug text-[#1d1813] sm:text-2xl">
                           {title}
                         </h3>
@@ -285,13 +266,10 @@ export default function HelpPage({ insideShell = false }) {
 
             {/* 02: Open Hairline Editorial Ledger FAQ */}
             <section aria-labelledby="faq" className="ws-seam-top pt-9">
-              <div className="mb-4 flex items-baseline justify-between gap-3">
+              <div className="mb-4">
                 <h2 id="faq" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-[28px]">
                   Câu hỏi thường gặp
                 </h2>
-                <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#9a5b13]" aria-hidden="true">
-                  02 · Hỏi &amp; Đáp
-                </span>
               </div>
 
               <div className="divide-y divide-[#8c5828]/20 border-y border-[#8c5828]/25">
@@ -313,13 +291,10 @@ export default function HelpPage({ insideShell = false }) {
 
             {/* 03: 2-Column Modular Diagnostic Matrix */}
             <section aria-labelledby="xu-ly-loi" className="ws-seam-top pt-9">
-              <div className="mb-5 flex items-baseline justify-between gap-3">
+              <div className="mb-5">
                 <h2 id="xu-ly-loi" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-[28px]">
                   Xử lý lỗi
                 </h2>
-                <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#9a5b13]" aria-hidden="true">
-                  03 · Chẩn đoán nhanh
-                </span>
               </div>
 
               <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -330,12 +305,6 @@ export default function HelpPage({ insideShell = false }) {
                       index === troubleshooting.length - 1 ? 'md:col-span-2' : ''
                     }`}
                   >
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#a32b32]/25 bg-[#fff1f2] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#a32b32]">
-                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                        E0{index + 1}
-                      </span>
-                    </div>
                     <h3 className="text-base font-extrabold text-[#1d1813]">{title}</h3>
                     <p className="mt-1.5 text-sm leading-relaxed text-[#5b5145]">{description}</p>
                   </li>
@@ -355,12 +324,9 @@ export default function HelpPage({ insideShell = false }) {
                   <span className="ws-medallion ws-medallion--walnut h-10 w-10">
                     <ShieldAlert className="h-5 w-5 text-[#e6ad5c]" aria-hidden="true" />
                   </span>
-                  <div>
-                    <span className="ws-eyebrow ws-eyebrow--light">Phạm vi hệ thống</span>
-                    <h2 id="gioi-han-ai" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#e6ad5c] sm:text-[28px]">
-                      Giới hạn AI
-                    </h2>
-                  </div>
+                  <h2 id="gioi-han-ai" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#e6ad5c] sm:text-[28px]">
+                    Giới hạn AI
+                  </h2>
                 </div>
 
                 <ul className="mt-5 list-disc space-y-2.5 pl-6 text-base leading-relaxed text-[#fbf7ee]/90 marker:text-[#e6ad5c]">

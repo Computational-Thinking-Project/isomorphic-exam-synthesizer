@@ -80,7 +80,7 @@ async function clickLink(container, href) {
 
 test('public Help renders the guidance and anchors during the shared auth bootstrap', async (t) => {
   const container = await mount(t, '/help');
-  assert.equal(container.querySelector('h1').textContent, 'Trung tâm trợ giúp');
+  assert.equal(container.querySelector('h1').textContent, 'Trợ giúp');
   const stages = container.querySelector('section[aria-labelledby="bat-dau"]');
   assert.deepEqual(stages.querySelectorAll('h3').map((node) => node.textContent.slice(0, 6)), ['Bước 1', 'Bước 2', 'Bước 3', 'Bước 4']);
   assert.equal(container.querySelectorAll('details').length, 12);
@@ -102,7 +102,7 @@ test('authenticated Help uses workspace navigation without exposing profile data
       useAuthStore.setState({ status, session, user: status === 'authenticated' ? profile : null });
       const container = await mount(caseContext, '/help');
       assert.equal(container.querySelector('output').textContent, '/help');
-      assert.equal(container.querySelector('h1').textContent, 'Trung tâm trợ giúp');
+      assert.equal(container.querySelector('h1').textContent, 'Trợ giúp');
       assert.ok(!container.textContent.includes(profile.email));
       assert.ok(authCalls.includes('getSession'));
       assert.ok(container.querySelector('nav[aria-label="Điều hướng chính"]'));
