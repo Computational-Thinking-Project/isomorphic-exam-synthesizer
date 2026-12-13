@@ -66,7 +66,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
     confirmationStore: createConfirmationIntentStore(useAuthStore.getState().session?.user.id, detail.id),
     initialMode: 'file',
   }));
-  const currentUserId = useAuthStore((auth) => auth.session?.user?.id ?? null);
+  const currentUserId = useAuthStore((auth) => auth.session?.user?.id ?? auth.user?.id ?? null);
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   const editTrigger = useRef(null);
   const editingOriginal = useRef(null);

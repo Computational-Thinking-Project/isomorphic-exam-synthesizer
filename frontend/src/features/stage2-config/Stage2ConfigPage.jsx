@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useOutletContext, useParams } from 'react-rou
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, SYSTEM_DEFAULT_NUM_VERSIONS } from '../settings/defaultVersionsPreference.js';
+import { clearPreliminaryVersions, readPreliminaryVersions } from '../stage1-ingestion/preliminaryConfigStore.js';
 import { reuseModeIntent } from '../bank/reuseModeIntent.js';
 import {
   AlertCircle,
@@ -801,7 +802,10 @@ export default function Stage2ConfigPage({
         return;
       }
       setActiveConfig(payload);
-      try { reuseModeIntent(userId, targetSessionId, intentStorage).clear(); }
+      try {
+        reuseModeIntent(userId, targetSessionId, intentStorage).clear();
+        clearPreliminaryVersions(userId, targetSessionId);
+      }
       catch { /* A confirmed server config takes precedence even if local cleanup fails. */ }
       setSession((prev) => prev ? { ...prev, savedNumVersions: payload.n_versions } : prev);
 
@@ -1193,10 +1197,14 @@ export default function Stage2ConfigPage({
       </main>
     );
   }
+  const isCurrentSessionLoaded = Boolean(session) && (!session.id || session.id === sessionId);
   const initialConfig = activeConfig || session?.config || (reuseMode ? { generation_mode: reuseMode } : null);
   const savedNumVersions = session?.savedNumVersions === undefined
     ? initialConfig?.n_versions ?? initialConfig?.num_versions
     : session.savedNumVersions;
+  const preliminaryNumVersions = isCurrentSessionLoaded && savedNumVersions == null
+    ? readPreliminaryVersions(userId, sessionId, session?.source_revision ?? null)
+    : null;
 
   const handoffVeil = (handoffPhase === 'fadeout' || handoffPhase === 'fadein')
     ? <div className={`s04-handoff-veil is-${handoffPhase}`} aria-hidden="true" />
@@ -1206,10 +1214,12 @@ export default function Stage2ConfigPage({
     return (
       <>
         <Stage2ConfigCard
-          key={sessionId}
+          key={isCurrentSessionLoaded ? sessionId : `${sessionId}:pending`}
           session={session}
           initialConfig={initialConfig}
-          initialNumVersions={savedNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS}
+          initialNumVersions={
+            savedNumVersions ?? preliminaryNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS
+          }
           onSubmit={handleConfigSubmit}
           isSubmitting={isSubmittingConfig}
           handoffStamping={handoffPhase !== 'idle'}

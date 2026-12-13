@@ -2986,3 +2986,82 @@ test('F166-02 Xem đề gốc carries explicit source-review navigation state', 
     assert.equal(app.getState()?.viewSourceOnly, true);
   } finally { await app.unmount(); }
 });
+
+test('S04 bảo toàn số mã đề chọn trước từ S03C, ưu tiên cấu hình đã lưu, vô hiệu hóa khi đổi source_revision và xóa sau khi lưu', async (t) => {
+  const { writePreliminaryVersions, readPreliminaryVersions } = await import('../stage1-ingestion/preliminaryConfigStore.js');
+  const originalAuth = useAuthStore.getState();
+  useAuthStore.setState({
+    status: 'signed_in',
+    user: { id: 'teacher-prelim' },
+    session: { user: { id: 'teacher-prelim' } },
+  });
+  const sessStorage = new Map();
+  const prevSess = window.sessionStorage;
+  window.sessionStorage = {
+    get length() { return sessStorage.size; },
+    key(i) { return Array.from(sessStorage.keys())[i] ?? null; },
+    getItem(k) { return sessStorage.get(k) ?? null; },
+    setItem(k, v) { sessStorage.set(String(k), String(v)); },
+    removeItem(k) { sessStorage.delete(k); },
+    clear() { sessStorage.clear(); },
+  };
+  const localValues = new Map();
+  const prevLocal = window.localStorage;
+  window.localStorage = {
+    getItem: (key) => localValues.get(key) ?? null,
+    setItem: (key, value) => localValues.set(key, value),
+  };
+
+  writeDefaultNumVersions('teacher-prelim', 4);
+  writePreliminaryVersions('teacher-prelim', 'sess-prelim', 3, 'rev-1');
+  writePreliminaryVersions('teacher-prelim', 'sess-saved', 1, 'rev-saved');
+  writePreliminaryVersions('teacher-prelim', 'sess-stale', 1, 'rev-old');
+
+  const saveConfig = t.mock.fn(async () => ({}));
+  const harness = renderPage('sess-prelim', {
+    saveConfig,
+    startGen: async () => { throw new Error('stop before gen'); },
+    loadSession: async (id) => ({
+      id,
+      status: id === 'sess-saved' ? 'configured' : 'blueprinted',
+      source_revision: id === 'sess-saved' ? 'rev-saved' : id === 'sess-stale' ? 'rev-new' : 'rev-1',
+      config: id === 'sess-saved' ? { n_versions: 2 } : null,
+      savedNumVersions: id === 'sess-saved' ? 2 : null,
+      blueprint_summary: { is_ready: true, total_questions: 5, supported_modes: [] },
+    }),
+  });
+  t.after(async () => {
+    await harness.unmount();
+    useAuthStore.setState(originalAuth);
+    window.sessionStorage = prevSess;
+    window.localStorage = prevLocal;
+  });
+
+  const activeValue = () =>
+    Array.from(harness.container.querySelectorAll('input'))
+      .find((input) => (input.type || input.getAttribute?.('type')) === 'radio'
+        && (input.name || input.getAttribute?.('name')) === 's04-versions'
+        && Boolean(input.checked))
+      ?.value;
+
+  await harness.render();
+  assert.equal(activeValue(), '3', 'Unconfigured session inherits preliminary S03C selection over Settings default');
+
+  await harness.navigate('sess-saved');
+  assert.equal(activeValue(), '2', 'Saved session config overrides preliminary S03C selection');
+
+  await harness.navigate('sess-stale');
+  assert.equal(activeValue(), '4', 'Mismatched source_revision invalidates preliminary selection and falls back');
+
+  await harness.navigate('sess-prelim');
+  const form = harness.container.querySelector('form');
+  await act(async () => form.dispatchEvent({
+    type: 'submit', bubbles: true, cancelable: true, preventDefault() {},
+  }));
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
+  if (confirmBtn) {
+    await act(async () => confirmBtn.click());
+  }
+  assert.equal(saveConfig.mock.calls[0].arguments[1].n_versions, 3);
+  assert.equal(readPreliminaryVersions('teacher-prelim', 'sess-prelim', 'rev-1'), null);
+});

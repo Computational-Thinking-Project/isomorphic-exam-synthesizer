@@ -33,8 +33,8 @@ export function clearAllPreliminaryConfigs() {
 
 // Invalidate all preliminary selections whenever the active account logs out or switches.
 useAuthStore.subscribe((next, prev) => {
-  const nextUser = next?.session?.user?.id ?? null;
-  const prevUser = prev?.session?.user?.id ?? null;
+  const nextUser = next?.session?.user?.id ?? next?.user?.id ?? null;
+  const prevUser = prev?.session?.user?.id ?? prev?.user?.id ?? null;
   if (
     next?.status === 'signed_out'
     || next?.signOutStatus === 'signing_out'
