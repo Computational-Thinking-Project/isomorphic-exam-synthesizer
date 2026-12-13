@@ -797,4 +797,73 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     }
   });
 
+  it('surfaces preparing, failed, and ready Blueprint progress states on DashboardSessionCard without U+00B7', async () => {
+    const { default: DashboardSessionCard } = await import('./DashboardSessionCard.jsx');
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const baseSession = {
+      ...createSampleSession('prep-1', 'Đề giữa kỳ I'),
+      status: 'blueprinted',
+      source_ready: false,
+      question_count: 20,
+    };
+    try {
+      await act(async () => {
+        root.render(
+          React.createElement(DashboardSessionCard, {
+            session: baseSession,
+            blueprintProgress: {
+              ready: false,
+              canonical_status: 'running',
+              completed_count: 12,
+              total_questions: 20,
+            },
+            onOpen: () => {},
+          }),
+        );
+      });
+      assert.match(container.textContent, /Đang phân tích đề/);
+      assert.match(container.textContent, /12\/20 câu/);
+      assert.match(container.textContent, /Xem tiến độ/);
+      assert.equal(container.textContent.includes('\u00B7'), false);
+
+      await act(async () => {
+        root.render(
+          React.createElement(DashboardSessionCard, {
+            session: baseSession,
+            blueprintProgress: {
+              ready: false,
+              canonical_status: 'failed',
+              completed_count: 5,
+              total_questions: 20,
+            },
+            onOpen: () => {},
+          }),
+        );
+      });
+      assert.match(container.textContent, /Chưa phân tích được đề/);
+      assert.match(container.textContent, /Xem tiến độ/);
+
+      await act(async () => {
+        root.render(
+          React.createElement(DashboardSessionCard, {
+            session: baseSession,
+            blueprintProgress: {
+              ready: true,
+              canonical_status: 'ready',
+              completed_count: 20,
+              total_questions: 20,
+            },
+            onOpen: () => {},
+          }),
+        );
+      });
+      assert.match(container.textContent, /Đã phân tích 20 câu/);
+      assert.match(container.textContent, /Tiếp tục cấu hình/);
+      assert.equal(container.querySelector('.library-prep-meter'), null);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
 });
