@@ -1958,3 +1958,39 @@ test('S03A Upload Desk: chọn/kéo thả tệp, nhập trực tiếp, lỗi inl
     await emptyApp.unmount();
   }
 });
+
+test('S03B Review Desk: Đổi nguồn thu gọn, lọc câu cần sửa, điều hướng câu và giữ vị trí cuộn khi sửa', async () => {
+  const q1 = { ...question('q1'), id: questionId('rev-1'), question_no: 1, correct_key: 'B' };
+  const q2 = { ...question('q2'), id: questionId('rev-2'), question_no: 2, correct_key: null, has_missing_answer: true };
+  api.defaults.adapter = async (config) => response(config, detail('10000000-0000-4000-8000-00000000000a', [q1, q2]));
+  const app = mount();
+  try {
+    await app.render();
+    const sidebar = app.container.querySelector('[data-source-controls]');
+    assert.ok(sidebar);
+    assert.match(sidebar.textContent, /2 câu đã đọc/);
+    assert.match(sidebar.textContent, /1 câu cần kiểm tra/);
+    assert.equal(sidebar.querySelector('textarea'), null);
+
+    // Filter to questions needing attention
+    const filterBtn = button(app.container, 'Chỉ xem câu cần sửa1');
+    assert.ok(filterBtn);
+    await act(async () => filterBtn.click());
+    assert.equal(app.container.querySelectorAll('[data-question-id]').length, 1);
+    assert.ok(app.container.querySelector(`[data-question-id="${q2.id}"]`));
+
+    // Reset filter by clicking navigator tile for Q1
+    await act(async () => app.container.querySelector(`[data-nav-question-id="${q1.id}"]`).click());
+    assert.equal(app.container.querySelectorAll('[data-question-id]').length, 2);
+
+    // Preserve reader scrollTop across editor open/cancel
+    const scrollBox = app.container.querySelector('[data-s03-reader-body]');
+    scrollBox.scrollTop = 240;
+    await act(async () => app.container.querySelector('button[aria-label="Chỉnh sửa câu 1"]').click());
+    assert.equal(scrollBox.scrollTop, 240);
+    await act(async () => button(app.container, 'Hủy').click());
+    assert.equal(scrollBox.scrollTop, 240);
+  } finally {
+    await app.unmount();
+  }
+});

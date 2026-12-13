@@ -6,6 +6,7 @@ import {
   ArrowRight,
   CheckCircle2,
   KeyRound,
+  Loader2,
   RefreshCw,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -73,10 +74,19 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const editTrigger = useRef(null);
   const editingOriginal = useRef(null);
   const previousEditor = useRef(null);
+  const readerScrollRef = useRef(null);
+  const preservedScrollTopRef = useRef(null);
   useLayoutEffect(() => {
+    const readerScroll = readerScrollRef.current;
+    if (readerScroll && preservedScrollTopRef.current !== null) {
+      readerScroll.scrollTop = preservedScrollTopRef.current;
+      if (!state.editingQuestionId) {
+        preservedScrollTopRef.current = null;
+      }
+    }
     if (previousEditor.current && !state.editingQuestionId) editTrigger.current?.focus();
     previousEditor.current = state.editingQuestionId;
-  }, [state.editingQuestionId]);
+  }, [state.editingQuestionId, state.detail.source_questions]);
   const markEditorDirty = useCallback(dirty => controller.setEditorDirty(dirty), [controller]);
   const closeEditor = () => {
     if (state.editorDirty && !window.confirm('Bỏ các chỉnh sửa câu hỏi chưa lưu?')) return;
@@ -99,7 +109,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const fileInput = useRef(null);
   const uploadPaperRef = useRef(null);
   const readerCardRef = useRef(null);
-  const readerScrollRef = useRef(null);
   const sidebarRef = useRef(null);
   const pendingFocus = useRef(null);
   const incomplete = useMemo(() => readIncompleteError(state.cause), [state.cause]);
@@ -488,6 +497,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
                   editable={!readOnly} disabled={!controller.canEdit()}
                   editingQuestionId={!readOnly ? state.editingQuestionId : null}
                   onEdit={(questionId, event) => {
+                    preservedScrollTopRef.current = readerScrollRef.current?.scrollTop ?? null;
                     editTrigger.current = event.currentTarget;
                     editingOriginal.current = state.detail.source_questions.find(q => q.id === questionId);
                     controller.openEditor(questionId);
@@ -532,12 +542,13 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
                 {!readOnly && questionCount > 0 && (
                   <button
                     type="button"
+                    aria-busy={state.phase === 'confirming' ? 'true' : undefined}
                     className={
                       state.retryConfirmation
-                        ? 's03-btn-tactile inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#a66b32]/35 bg-[#efe8d9] px-5 py-2 text-sm font-semibold text-[#8c5828] hover:bg-[#e5dccb] disabled:cursor-not-allowed disabled:opacity-50'
+                        ? 's03-btn-tactile s03-confirm-cta inline-flex min-h-[42px] min-w-[204px] items-center justify-center gap-1.5 rounded-full border border-[#a66b32]/35 bg-[#efe8d9] px-5 py-2 text-sm font-semibold text-[#8c5828] hover:bg-[#e5dccb] disabled:cursor-not-allowed disabled:opacity-50'
                         : ingestIsPrimary
-                          ? `${buttonClass} s03-btn-tactile min-h-[42px]`
-                          : `${primaryButtonClass} s03-btn-tactile min-h-[42px]`
+                          ? `${buttonClass} s03-btn-tactile s03-confirm-cta min-h-[42px] min-w-[244px]`
+                          : `${primaryButtonClass} s03-btn-tactile s03-confirm-cta min-h-[42px] min-w-[244px]`
                     }
                     disabled={dialogOpen || !canConfirmReady}
                     aria-describedby={`${inputId}-confirm-help`}
@@ -545,14 +556,20 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
                   >
                     {state.retryConfirmation ? (
                       <>
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        {state.phase === 'confirming'
+                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
                         <span>Thử xác nhận lại</span>
                       </>
                     ) : (
                       <>
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        {state.phase === 'confirming'
+                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
                         <span>Xác nhận đề gốc và tiếp tục</span>
-                        <ArrowRight className="source-cta-arrow h-3.5 w-3.5" aria-hidden="true" />
+                        {state.phase !== 'confirming' && (
+                          <ArrowRight className="source-cta-arrow h-3.5 w-3.5" aria-hidden="true" />
+                        )}
                       </>
                     )}
                   </button>
