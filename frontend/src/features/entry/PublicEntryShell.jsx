@@ -34,6 +34,7 @@ import '../../styles/entry-extended.css';
 import '../../styles/library.css';
 import '../../styles/source.css';
 import '../../styles/config.css';
+import usePaperSwap from './motion/usePaperSwap.js';
 import S00ExtendedSections from './landing/S00ExtendedSections.jsx';
 
 
@@ -86,6 +87,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const sourceRectRef = useRef(null);
   const lastSourceReadyRef = useRef(false);
   const reduced = useEntryReducedMotion();
+  usePaperSwap(rootRef, mode, reduced);
   const [bridgeFinished, setBridgeFinished] = useState(null);
   const [arrivalFinished, setArrivalFinished] = useState(null);
   const [revealFinished, setRevealFinished] = useState(null);
@@ -374,7 +376,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
 
   const showEntryPaper = !restoring && mode !== 'library' && mode !== 'source' && mode !== 'source-new' && mode !== 'config';
   const showBrandLogo = mode === 'hero' || mode === 'login';
-  const entryMoving = moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival';
+  const entryMoving = !showBrandLogo && moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival';
   const routeKey = location.key;
   const routeState = location.state;
   const libraryRouteEnterDir = useMemo(() => {

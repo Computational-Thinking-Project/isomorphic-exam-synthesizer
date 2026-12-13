@@ -21,10 +21,9 @@ export function mountEntryPaper({ host, image, mode, transition, now = () => per
     const stage = host.querySelector?.('.entry-stage');
     const stageRect = stage?.getBoundingClientRect?.();
     const hostRect = host.getBoundingClientRect?.();
-    const sheetEl = image.querySelector?.('.epa-sheet--original');
-    const sheetRect = sheetEl?.getBoundingClientRect?.();
+    const sheetRect = entryLayoutRect(image.querySelector?.('.epa-sheet--original'), host);
     const row3Tag = image.querySelector?.('.epa-sheet--original .epa-row:nth-child(3) .epa-row-tag');
-    const row3Rect = row3Tag?.getBoundingClientRect?.();
+    const row3Rect = entryLayoutRect(row3Tag, host);
     const headlineTop = host.querySelector?.('.entry-headline-top');
     const headlineRect = headlineTop?.getBoundingClientRect?.();
 
@@ -32,8 +31,9 @@ export function mountEntryPaper({ host, image, mode, transition, now = () => per
     const stack = image.querySelector?.('.epa-stage');
     const title = host.querySelector?.('#login-intro-heading');
     if (stack?.offsetWidth && title && stageRect) {
-      const titleBox = title.getBoundingClientRect();
-      const top = titleBox.bottom - hostRect.top + 44;
+      const titleBox = entryLayoutRect(title, host);
+      if (!titleBox) return;
+      const top = titleBox.top + titleBox.height + 44;
       const available = stageRect.bottom - hostRect.top - top - 52;
       const scale = Math.max(0, Math.min(0.75, available / stack.offsetHeight,
         stageRect.width * 0.39 / stack.offsetWidth));
@@ -44,14 +44,14 @@ export function mountEntryPaper({ host, image, mode, transition, now = () => per
       return;
     }
     const sheetTop = sheetRect && stageRect && sheetRect.height > 0
-      ? Math.max(0, sheetRect.top - stageRect.top)
+      ? Math.max(0, sheetRect.top - stageTop)
       : Math.max(0, rect.top + rect.height * 0.055 - stageTop);
     const sheetHeight = sheetRect && sheetRect.height > 0 ? sheetRect.height : rect.height * 0.89;
     const row3Bottom = row3Rect && stageRect && row3Rect.height > 0
-      ? Math.max(0, row3Rect.bottom - stageRect.top)
+      ? Math.max(0, row3Rect.top + row3Rect.height - stageTop)
       : sheetTop + sheetHeight * 0.775;
     const sheetLeft = sheetRect && hostRect && sheetRect.width > 0
-      ? Math.max(0, sheetRect.left - hostRect.left)
+      ? Math.max(0, sheetRect.left)
       : rect.left + rect.width * 0.33;
 
     host.style.setProperty('--hero-sheet-top', `${sheetTop.toFixed(2)}px`);

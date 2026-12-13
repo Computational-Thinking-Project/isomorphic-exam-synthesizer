@@ -16,11 +16,21 @@
   font-size: clamp(32px, 3vw, 44px);
 }
 
-.entry-story--login .entry-ink-accent { display: inline; }
+.entry-mode-hero .entry-story--login .entry-ink-accent { display: inline; }
 .entry-mode-hero .entry-story--login p { display: none; }
 
+.entry-mode-hero .epa-stage { transform-origin: top left; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .entry-mode-hero[data-swap-ready] .epa-stage {
+    transition: transform 480ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .entry-mode-hero[data-swap-ready][data-login-open] .epa-stage {
+    transition-duration: 720ms;
+  }
+}
+
 .entry-mode-hero[data-login-open] .epa-stage {
-  transform-origin: top left;
   transform: translate(var(--swap-x), var(--swap-y)) scale(var(--swap-scale));
 }
 
