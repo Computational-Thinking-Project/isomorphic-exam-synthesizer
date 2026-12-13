@@ -102,6 +102,9 @@
 .stage3-panel-heading h2 span + span { padding-left: 12px; border-left: 1px solid #af8e6840; }
 .stage3-panel-body { position: relative; z-index: 2; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; padding: 24px 28px; overscroll-behavior: contain; scrollbar-width: thin; }
 .stage3-reading-content { min-width: 0; animation: stage3-content-enter 140ms cubic-bezier(.22,1,.36,1); }
+.stage3-reading-content[data-slide-dir="forward"] { animation: stage3-slide-in-right 280ms cubic-bezier(.22,1,.36,1) both; }
+.stage3-reading-content[data-slide-dir="backward"] { animation: stage3-slide-in-left 280ms cubic-bezier(.22,1,.36,1) both; }
+.stage3-variant-panel .stage3-reading-content[data-slide-kind="question"][data-slide-dir] { animation-delay: 30ms; }
 .stage3-mirror-pose { transform-origin: 50% 50%; min-width: 0; min-height: 0; }
 .stage3-mirror-content { position: relative; z-index: 2; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
 .stage3-mirror-shell { padding: 4px; height: 100%; border-radius: 24px; background: linear-gradient(138deg,#fffef8,#b8b2a8 25%,#eeece6 48%,#a8a195 77%,#ded9cf); box-shadow: 0 12px 26px -8px #33292029, inset 0 1px 0 #ffffffe6; }
@@ -215,6 +218,8 @@
 @keyframes stage3-approve-pop { 0% { transform: scale(.96); } 55% { transform: scale(1.02); } 100% { transform: scale(1); } }
 @keyframes stage3-dialog-enter { from { opacity: 0; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes stage3-content-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes stage3-slide-in-right { from { opacity: 0; transform: translate3d(28px,0,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+@keyframes stage3-slide-in-left { from { opacity: 0; transform: translate3d(-28px,0,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
 @media (max-height: 780px) {
   .stage3-shell { padding-block: 10px 12px; gap: 8px; }
   .stage3-shell > .stage3-comparison { margin-top: 0; }
@@ -250,6 +255,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .stage3-reading-content,
+  .stage3-reading-content[data-slide-dir],
   .stage3-mutation-actions .stage3-primary-button.is-approved,
   .stage3-inspection[open] { animation: none; }
   .stage3-question-track,

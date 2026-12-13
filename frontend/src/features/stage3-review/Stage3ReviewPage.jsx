@@ -268,6 +268,42 @@ const getRetryAfterMs = (err) => {
   return 0;
 };
 
+const EMPTY_SLIDE_STATE = { qDir: null, vDir: null, vKind: null };
+
+export const APPROVE_AUTO_ADVANCE_MS = 380;
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+}
+
+function deriveSlideState(meta, { ready, sessionId, questionNo, versionIndex, contentKey, sourceNumbers }) {
+  if (!ready || !meta || meta.sessionId !== sessionId || meta.questionNo === null || questionNo === null) {
+    return EMPTY_SLIDE_STATE;
+  }
+
+  if (meta.questionNo !== questionNo) {
+    const prevIdx = sourceNumbers.indexOf(meta.questionNo);
+    const nextIdx = sourceNumbers.indexOf(questionNo);
+    const forward = (prevIdx >= 0 && nextIdx >= 0) ? nextIdx > prevIdx : questionNo > meta.questionNo;
+    const dir = forward ? 'forward' : 'backward';
+    return { qDir: dir, vDir: dir, vKind: 'question' };
+  }
+
+  if (meta.versionIndex !== versionIndex) {
+    return {
+      qDir: meta.qDir,
+      vDir: versionIndex > meta.versionIndex ? 'forward' : 'backward',
+      vKind: 'version',
+    };
+  }
+
+  if (meta.contentKey !== contentKey) {
+    return { qDir: meta.qDir, vDir: null, vKind: null };
+  }
+
+  return { qDir: meta.qDir, vDir: meta.vDir, vKind: meta.vKind };
+}
+
 export default function Stage3ReviewPage({
   loadSession = fetchReviewSnapshot,
   recoverSession = recoverReviewSession,
@@ -279,6 +315,7 @@ export default function Stage3ReviewPage({
   revertQuestionFn = revertQuestion,
   unapproveQuestionFn = unapproveQuestion,
   confirmShuffleOnlyFn = undefined,
+  autoAdvanceDelayMs = APPROVE_AUTO_ADVANCE_MS,
 }) {
   const params = useParams();
   const sessionId = params.sessionId || params.id;
@@ -341,6 +378,13 @@ export default function Stage3ReviewPage({
     isMountedRef.current ? `${reviewVisitRef.current.sessionId}:${reviewVisitRef.current.id}` : null
   ), []);
   const navigationTimerRef = useRef(null);
+  const autoAdvanceTimerRef = useRef(null);
+  const cancelAutoAdvance = useCallback(() => {
+    if (autoAdvanceTimerRef.current) {
+      clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+  }, []);
   const navigationEpoch = useRef(0);
   const pendingRef = useRef(new Map());
   // Network requests can finish before their outcomes are authoritatively read.
@@ -737,6 +781,7 @@ export default function Stage3ReviewPage({
       clearTimeout(navigationTimerRef.current);
       navigationTimerRef.current = null;
     }
+    cancelAutoAdvance();
     clearReconcileTimer();
     reconcileSupersededRef.current = 0;
     reconcileInFlightRef.current = false;
@@ -795,6 +840,7 @@ export default function Stage3ReviewPage({
         clearTimeout(navigationTimerRef.current);
         navigationTimerRef.current = null;
       }
+      cancelAutoAdvance();
       clearReconcileTimer();
       reconcileSupersededRef.current = 0;
       reconcileInFlightRef.current = false;
@@ -802,7 +848,7 @@ export default function Stage3ReviewPage({
       reconcilePendingManualRef.current = false;
       reconcileFlightTokenRef.current += 1;
     };
-  }, [clearReconcileTimer, loadData, sessionId, accountKey]);
+  }, [cancelAutoAdvance, clearReconcileTimer, loadData, sessionId, accountKey]);
 
   const retryPersistenceRecovery = async () => {
     const userId = useAuthStore.getState().user?.id;
@@ -835,6 +881,7 @@ export default function Stage3ReviewPage({
   };
 
   const handleOpenSolutionModal = (_variant, qNo, versionIndex, initialConfirmation = null) => {
+    cancelAutoAdvance();
     setSelectedQuestionNo(qNo);
     setInspection({ qNo, versionIndex, initialConfirmation });
   };
@@ -872,6 +919,9 @@ export default function Stage3ReviewPage({
       return;
     }
     setUnresolvedCount(unresolvedRef.current.size);
+    if (action !== 'accept') {
+      cancelAutoAdvance();
+    }
     if (action === 'unapprove') {
       setOptimisticApprovedIds(prev => (prev.has(id) ? new Set([...prev].filter(candidate => candidate !== id)) : prev));
     }
@@ -882,8 +932,8 @@ export default function Stage3ReviewPage({
         next.add(id);
         return next;
       });
-      // Navigate before sending Accept; missing slots are real destinations.
-      ++navigationEpoch.current;
+      // Navigate after brief optimistic feedback; missing slots are real destinations.
+      const scheduledEpoch = ++navigationEpoch.current;
       setInspection(null);
       const approved = new Set([...approvedVariantIds, ...optimisticApprovedIds, id]);
       for (const [pendingId, pendingAction] of pendingRef.current) {
@@ -891,12 +941,25 @@ export default function Stage3ReviewPage({
       }
       const next = findNextUnreviewed(session, versionIndex, qNo, approved, { pendingActions: pendingRef.current });
       if (next) {
-        setActiveVersionTab(next.version);
-        setSelectedQuestionNo(next.number);
-        setApprovalFocus(next.number === qNo ? { version: next.version } : next.number);
-        if (session.status === 'generating' && session.generation_focus && next.number !== qNo) {
-          const position = sourceNumbers.indexOf(next.number) + 1;
-          if (position > 0) changeFocus(session.generation_focus, position);
+        const performAdvance = () => {
+          if (!current() || navigationEpoch.current !== scheduledEpoch) return;
+          setActiveVersionTab(next.version);
+          setSelectedQuestionNo(next.number);
+          setApprovalFocus(next.number === qNo ? { version: next.version } : next.number);
+          if (session.status === 'generating' && session.generation_focus && next.number !== qNo) {
+            const position = sourceNumbers.indexOf(next.number) + 1;
+            if (position > 0) changeFocus(session.generation_focus, position);
+          }
+        };
+        const delayMs = prefersReducedMotion() ? 0 : Math.max(0, Number(autoAdvanceDelayMs) || 0);
+        cancelAutoAdvance();
+        if (delayMs <= 0) {
+          performAdvance();
+        } else {
+          autoAdvanceTimerRef.current = setTimeout(() => {
+            autoAdvanceTimerRef.current = null;
+            performAdvance();
+          }, delayMs);
         }
       }
     }
@@ -931,6 +994,7 @@ export default function Stage3ReviewPage({
         (httpStatus >= 500 && !knownPreReservationFailure);
       record.status = uncertain ? 'unknown' : 'failed';
       if (!uncertain && action === 'accept') {
+        cancelAutoAdvance();
         setOptimisticApprovedIds(previous => new Set([...previous].filter(candidate => candidate !== id)));
         setActionMessage({ type: 'error', candidateId: id, nonce: (record.failureNonce = ++toastNonceRef.current), text: `Chưa lưu được thao tác duyệt câu ${qNo} (${versionLabel(session, versionIndex)}). Đã hoàn tác biến thể này. ${extractErrorString(failure, '')}` });
       }
@@ -1240,6 +1304,7 @@ export default function Stage3ReviewPage({
   }, [changeFocus, focusSyncRequired, lazySnapshotId, loadData, session?.status, viewedSourcePosition]);
 
   const selectVersion = (version) => {
+    cancelAutoAdvance();
     ++navigationEpoch.current;
     const question = currentQuestionNo ?? selectedQuestionNo;
     setSelectedQuestionNo(question);
@@ -1256,6 +1321,7 @@ export default function Stage3ReviewPage({
     event.currentTarget.parentNode?.querySelector(`[data-review-version="${next}"]`)?.focus();
   };
   const goToNextUnreviewed = () => {
+    cancelAutoAdvance();
     ++navigationEpoch.current;
     if (reviewSyncRequired || persistenceError) {
       setActionMessage({ type: 'error', text: 'Cần đọc lại trạng thái review trước khi tiếp tục.' });
@@ -1282,6 +1348,7 @@ export default function Stage3ReviewPage({
   };
 
   const handleSelectNavigatorQuestion = (qNo) => {
+    cancelAutoAdvance();
     ++navigationEpoch.current;
     setSelectedQuestionNo(qNo);
     setInspection(null);
@@ -1358,6 +1425,44 @@ export default function Stage3ReviewPage({
   }, [currentArrival, isLoading, error, lockedDetail, currentQuestionNo, arrival.phase]);
 
 
+
+  const currentContentKey = currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id || 'missing';
+  const slideMetaRef = useRef({ sessionId: null, questionNo: null, versionIndex: null, contentKey: null, ...EMPTY_SLIDE_STATE });
+  const canComputeSlide = !isLoading
+    && Boolean(session)
+    && session.id === sessionId
+    && arrival.phase === 'complete'
+    && !prefersReducedMotion();
+  const slideState = deriveSlideState(slideMetaRef.current, {
+    ready: canComputeSlide,
+    sessionId,
+    questionNo: currentQuestionNo,
+    versionIndex: activeVersionTab,
+    contentKey: currentContentKey,
+    sourceNumbers,
+  });
+
+  useLayoutEffect(() => {
+    if (!canComputeSlide || currentQuestionNo === null) {
+      slideMetaRef.current = {
+        sessionId: null,
+        questionNo: null,
+        versionIndex: null,
+        contentKey: null,
+        ...EMPTY_SLIDE_STATE,
+      };
+      return;
+    }
+    slideMetaRef.current = {
+      sessionId,
+      questionNo: currentQuestionNo,
+      versionIndex: activeVersionTab,
+      contentKey: currentContentKey,
+      qDir: slideState.qDir,
+      vDir: slideState.vDir,
+      vKind: slideState.vKind,
+    };
+  }, [canComputeSlide, sessionId, currentQuestionNo, activeVersionTab, currentContentKey, slideState.qDir, slideState.vDir, slideState.vKind]);
 
   if (isLoading) {
     return <Stage3ReviewSkeleton arrivalPending={Boolean(currentArrival)} />;
@@ -1605,7 +1710,10 @@ export default function Stage3ReviewPage({
 
       <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab}
         paperReadable={arrival.paperReadable} mirrorReadable={arrival.mirrorReadable}
-        contentKey={currentVariant?.candidate_id || currentVariant?.id || currentVariant?.question_id || 'missing'}
+        contentKey={currentContentKey}
+        questionSlideDir={slideState.qDir}
+        versionSlideDir={slideState.vDir}
+        versionSlideKind={slideState.vKind}
         actions={mirrorActions} tabs={<>
 {Array.from({ length: numVersions }, (_, i) => i + 1).map((vIdx) => {
             const isTabActive = activeVersionTab === vIdx;

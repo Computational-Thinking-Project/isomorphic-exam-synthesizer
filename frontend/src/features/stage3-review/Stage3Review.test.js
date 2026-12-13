@@ -76,7 +76,7 @@ test('changing review session cancels an arrival waiting for the old snapshot', 
 function renderStage3Page(
   sessionId,
   { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn, unapproveQuestionFn,
-    updateGenerationFocusFn, arrivalState } = {},
+    updateGenerationFocusFn, arrivalState, autoAdvanceDelayMs = 0 } = {},
 ) {
   // Accept/Revert return ReviewActionResponse (with session_id); Reject returns RegeneratedQuestionResponse (without session_id).
   const withSession = fn => fn && (async (sid, ...args) => {
@@ -132,6 +132,7 @@ function renderStage3Page(
                   regenerateQuestionFn,
                   revertQuestionFn,
                   updateGenerationFocusFn,
+                  autoAdvanceDelayMs,
                 }),
               }),
               React.createElement(Route, {
