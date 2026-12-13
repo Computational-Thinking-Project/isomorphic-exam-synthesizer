@@ -5,7 +5,7 @@ import { useAuthStore } from '../auth/authStore.js';
 import EntryStory from './EntryStory.jsx';
 import { ENTRY_CTA_COPY } from './entryCtaCopy.js';
 
-export default function S00Hero({ restoring = false }) {
+export default function S00Hero({ restoring = false, children }) {
   const entry = useOutletContext();
   const authenticated = useAuthStore((state) => state.status === 'authenticated' && Boolean(state.user));
   const target = authenticated ? '/dashboard' : '/login';
@@ -21,14 +21,19 @@ export default function S00Hero({ restoring = false }) {
       </AtelierToast>
     </AtelierToastStack>
   ) : (
-    <div className="entry-copy">
-      <EntryStory />
-      <div className="entry-actions">
-        <Link to={target} className="entry-cta" data-entry-cta="" onClick={handleCtaClick}>
-          <span>{authenticated ? ENTRY_CTA_COPY.landingToLibrary : ENTRY_CTA_COPY.landingToLogin}</span>
-          <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
-        </Link>
+    <>
+      <div className="entry-copy">
+        <EntryStory mode={children ? 'login' : 'hero'} />
+        {!children && (
+          <div className="entry-actions">
+            <Link to={target} className="entry-cta" data-entry-cta="" onClick={handleCtaClick}>
+              <span>{authenticated ? ENTRY_CTA_COPY.landingToLibrary : ENTRY_CTA_COPY.landingToLogin}</span>
+              <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
+            </Link>
+          </div>
+        )}
       </div>
-    </div>
+      {children}
+    </>
   );
 }

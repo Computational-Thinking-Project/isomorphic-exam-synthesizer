@@ -306,7 +306,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     const root = rootRef.current;
     const image = paperRef.current;
     if (!root || !image || restoring || mode === 'library' || mode === 'source' || mode === 'source-new' || mode === 'config') return;
-    return mountEntryPaper({ host: root, image, mode, transition });
+    return mountEntryPaper({ host: root, image, mode: 'hero', transition: null });
   }, [mode, restoring, transition]);
 
   useLayoutEffect(() => {
@@ -385,7 +385,8 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   return (
     <main
       ref={rootRef}
-      className={`exam-entry entry-mode-${mode}${mode === 'config' && !configSurfaceActive ? ' entry-mode-config-flow' : ''}`}
+      className={`exam-entry entry-mode-${showBrandLogo ? 'hero' : mode}${mode === 'config' && !configSurfaceActive ? ' entry-mode-config-flow' : ''}`}
+      data-login-open={mode === 'login' ? 'true' : undefined}
       data-entry-motion={entryMoving ? 'true' : undefined}
       data-library-reveal={libraryRevealing ? 'true' : undefined}
       data-source-reveal={sourceRevealing ? 'true' : undefined}
@@ -485,7 +486,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           ref={paperRef}
           className="entry-paper"
           mode={mode}
-          reducedMotion={reduced}
+          reducedMotion={reduced || mode === 'login'}
         />
       )}
       {mode === 'library' && status === 'authenticated' && (

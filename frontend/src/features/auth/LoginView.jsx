@@ -1,7 +1,6 @@
 import { Link, useOutletContext } from 'react-router-dom';
 import { Loader2, LogOut, RefreshCw } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
-import EntryStory from '../entry/EntryStory.jsx';
 import { ENTRY_CTA_COPY } from '../entry/entryCtaCopy.js';
 import GoogleMark from './GoogleMark.jsx';
 import '../../styles/login.css';
@@ -16,37 +15,29 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
       : 'info';
 
   return (
-    <div className="entry-login-view">
-      <div className="entry-login-layout">
-        <div className="login-story-column">
-          <EntryStory mode="login" />
-          <div data-login-paper-anchor="" className="login-paper-anchor" aria-hidden="true" />
-        </div>
-        <div className="login-card-column">
-          <div className="login-card-stack">
-            <div className="login-card-sheet login-card-sheet--back" aria-hidden="true" />
-            <div className="login-card-sheet login-card-sheet--front" aria-hidden="true" />
-            <section className="login-card" aria-labelledby="login-title">
-              <div className="login-card-intro">
-                <h2 id="login-title" tabIndex={-1}>Đăng nhập</h2>
-                <p>Dùng tài khoản Google để mở Thư viện đề và lưu đề gốc, câu đang duyệt.</p>
-              </div>
-              <button type="button" data-entry-cta="" className="entry-cta login-google"
-                disabled={isButtonDisabled} onClick={onGoogle}
-                onFocus={() => entry?.finishCtaBridge?.()} onPointerDown={() => entry?.finishCtaBridge?.()}>
-                <span className="login-google-mark">{isSubmitting
-                  ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <GoogleMark />}</span>
-                <span>{isSubmitting ? 'Đang chuyển đến Google…' : ENTRY_CTA_COPY.loginWithGoogle}</span>
-              </button>
-              <div className="login-card-help"><span>Cần xem trước cách dùng?</span><Link to="/help">Xem hướng dẫn sử dụng</Link></div>
-              {(status === 'profile_pending' || status === 'reauth_required') && (
-                <button type="button" className="login-secondary" onClick={onSignOut} disabled={isSigningOut || isSubmitting}>
-                  <LogOut size={15} aria-hidden="true" />{isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất tài khoản hiện tại'}
-                </button>
-              )}
-            </section>
+    <>
+      <div className="login-card-stack">
+        <div className="login-card-sheet login-card-sheet--back" aria-hidden="true" />
+        <div className="login-card-sheet login-card-sheet--front" aria-hidden="true" />
+        <section className="login-card" aria-labelledby="login-title">
+          <div className="login-card-intro">
+            <h2 id="login-title" tabIndex={-1}>Đăng nhập</h2>
+            <p>Dùng tài khoản Google để mở Thư viện đề và lưu đề gốc, câu đang duyệt.</p>
           </div>
-        </div>
+          <button type="button" data-entry-cta="" className="entry-cta login-google"
+            disabled={isButtonDisabled} onClick={onGoogle}
+            onFocus={() => entry?.finishCtaBridge?.()} onPointerDown={() => entry?.finishCtaBridge?.()}>
+            <span className="login-google-mark">{isSubmitting
+              ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <GoogleMark />}</span>
+            <span>{isSubmitting ? 'Đang chuyển đến Google…' : ENTRY_CTA_COPY.loginWithGoogle}</span>
+          </button>
+          <div className="login-card-help"><span>Cần xem trước cách dùng?</span><Link to="/help">Xem hướng dẫn sử dụng</Link></div>
+          {(status === 'profile_pending' || status === 'reauth_required') && (
+            <button type="button" className="login-secondary" onClick={onSignOut} disabled={isSigningOut || isSubmitting}>
+              <LogOut size={15} aria-hidden="true" />{isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất tài khoản hiện tại'}
+            </button>
+          )}
+        </section>
       </div>
       <AtelierToastStack>
         {(sessionNotice || notice) && (
@@ -83,6 +74,6 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
           </AtelierToast>
         )}
       </AtelierToastStack>
-    </div>
+    </>
   );
 }

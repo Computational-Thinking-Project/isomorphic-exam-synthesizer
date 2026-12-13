@@ -29,6 +29,20 @@ export function mountEntryPaper({ host, image, mode, transition, now = () => per
     const headlineRect = headlineTop?.getBoundingClientRect?.();
 
     const stageTop = stage?.offsetTop || 0;
+    const stack = image.querySelector?.('.epa-stage');
+    const title = host.querySelector?.('#login-intro-heading');
+    if (stack?.offsetWidth && title && stageRect) {
+      const titleBox = title.getBoundingClientRect();
+      const top = titleBox.bottom - hostRect.top + 44;
+      const available = stageRect.bottom - hostRect.top - top - 52;
+      const scale = Math.max(0, Math.min(0.75, available / stack.offsetHeight,
+        stageRect.width * 0.39 / stack.offsetWidth));
+      const left = stageRect.left - hostRect.left + stageRect.width * 0.27 - stack.offsetWidth * scale / 2;
+      stack.style.setProperty('--swap-x', `${left - rect.left - stack.offsetLeft}px`);
+      stack.style.setProperty('--swap-y', `${top - rect.top - stack.offsetTop}px`);
+      stack.style.setProperty('--swap-scale', String(scale));
+      return;
+    }
     const sheetTop = sheetRect && stageRect && sheetRect.height > 0
       ? Math.max(0, sheetRect.top - stageRect.top)
       : Math.max(0, rect.top + rect.height * 0.055 - stageTop);

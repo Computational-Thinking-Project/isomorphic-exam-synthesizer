@@ -207,7 +207,7 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
         <Routes>
           <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
             <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
-            <Route path="/login" element={<LoginPage profileState={profileState} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
+            <Route path="/login" element={<LandingRoute><LoginPage profileState={profileState} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} /></LandingRoute>} />
             <Route element={<ProtectedRoute profileState={profileState} />}>
               <Route element={<ApplicationShell bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />}>
                 <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} />} />
