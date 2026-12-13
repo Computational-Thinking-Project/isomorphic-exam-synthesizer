@@ -1,4 +1,4 @@
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Loader2, LogOut, RefreshCw } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { ENTRY_CTA_COPY } from '../entry/entryCtaCopy.js';
@@ -7,7 +7,6 @@ import '../../styles/login.css';
 
 export default function LoginView({ status, profileState, sessionNotice, notice, noticeIsError, isSubmitting,
   isSigningOut, signOutError, isButtonDisabled, onGoogle, onSignOut }) {
-  const entry = useOutletContext();
   const noticeTone = noticeIsError
     ? 'error'
     : isSubmitting || isSigningOut || status === 'checking' || profileState?.isLoading
@@ -25,8 +24,7 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
             <p>Dùng tài khoản Google để mở Thư viện đề và lưu đề gốc, câu đang duyệt.</p>
           </div>
           <button type="button" data-entry-cta="" className="entry-cta login-google"
-            disabled={isButtonDisabled} onClick={onGoogle}
-            onFocus={() => entry?.finishCtaBridge?.()} onPointerDown={() => entry?.finishCtaBridge?.()}>
+            disabled={isButtonDisabled} onClick={onGoogle}>
             <span className="login-google-mark">{isSubmitting
               ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <GoogleMark />}</span>
             <span>{isSubmitting ? 'Đang chuyển đến Google…' : ENTRY_CTA_COPY.loginWithGoogle}</span>

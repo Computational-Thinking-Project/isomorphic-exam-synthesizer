@@ -45,8 +45,7 @@
     radial-gradient(ellipse 29vw 37vh at 81% 65%, rgba(251, 247, 238, .72), transparent 70%);
 }
 
-.exam-entry.entry-mode-hero,
-.exam-entry.entry-mode-login {
+.exam-entry.entry-mode-hero {
   flex-direction: column;
 }
 
@@ -725,27 +724,12 @@
 .entry-brand:focus-visible, .entry-cta:focus-visible { outline: 2px solid var(--entry-cobalt); outline-offset: 5px; }
 .entry-restoring { position: relative; z-index: 10; font-size: 16px; }
 
-.entry-mode-login .entry-stage { padding: 0; align-items: stretch; min-width: 0; }
-
-.exam-entry[data-entry-motion='true'] .entry-copy { animation: entry-copy-reveal 480ms cubic-bezier(.22,1,.36,1) var(--entry-delay, 0ms) both; }
-.exam-entry[data-entry-motion='true'] .login-story-column > .entry-story { animation: entry-copy-reveal 480ms cubic-bezier(.22,1,.36,1) var(--entry-delay, 0ms) both; }
-.exam-entry[data-entry-motion='true'] .login-card-stack { animation: entry-card-reveal 520ms cubic-bezier(.22,1,.36,1) var(--entry-delay, 0ms) both; }
 .entry-exit-story { position: absolute; z-index: 10; pointer-events: none; animation: entry-copy-exit 320ms cubic-bezier(.22,1,.36,1) both; }
 .entry-cta-bridge { position: absolute; z-index: 40; pointer-events: none; transform-origin: top left; justify-content: center; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-size: 15px; }
 .entry-cta-bridge-stack { display: inline-grid; align-items: center; justify-items: center; }
 .entry-cta-bridge-label { grid-area: 1 / 1; }
 @keyframes entry-copy-exit { to { opacity: 0; transform: translateX(-26px); } }
-@keyframes entry-card-reveal { from { opacity: 0; transform: translateY(22px) scale(.975); } to { opacity: 1; transform: none; } }
-
-@keyframes entry-copy-reveal {
-  from { opacity: 0; transform: translateX(26px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .exam-entry[data-entry-motion='true'] .entry-copy,
-  .exam-entry[data-entry-motion='true'] .login-story-column > .entry-story,
-  .exam-entry[data-entry-motion='true'] .login-card-stack { animation: none; }
   .entry-exit-story, .entry-cta-bridge { display: none; }
   .exam-entry .entry-cta, .exam-entry .entry-cta svg { transition: none; transform: none; }
 }
@@ -755,8 +739,7 @@
 @media (max-width: 899px) {
   .entry-route-frame { min-height: 0; }
   .exam-entry { min-height: 0; }
-  .exam-entry.entry-mode-hero .entry-paper,
-  .exam-entry.entry-mode-login .entry-paper { display: none !important; }
+  .exam-entry.entry-mode-hero .entry-paper { display: none !important; }
   .exam-entry.entry-mode-hero .entry-ambient { height: 100%; }
   .exam-entry.entry-mode-hero .entry-stage {
     height: auto;

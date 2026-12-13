@@ -7,7 +7,6 @@ import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
 import UserAvatar from '../auth/UserAvatar.jsx';
 import { entryLayoutRect } from './entryPaperGeometry.js';
 import { mountEntryPaper, visibleEntryRect } from './entryPaperPlacement.js';
-import { committedEntryIntent, makeEntryIntent } from './entryNavigation.js';
 import { ENTRY_EASE, ENTRY_LOGO_MS } from './entryPaperTiming.js';
 import EntryCtaBridge from './EntryCtaBridge.jsx';
 import EntryExitStory from './EntryExitStory.jsx';
@@ -115,7 +114,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       return status === 'authenticated'
         && committedConfigIntent(pending.current, previousKey.current, location, navigationType, accountKey, reduced);
     }
-    return committedEntryIntent(pending.current, previousKey.current, location, navigationType, reduced);
+    return null;
   }, [location, navigationType, reduced, accountKey, status]);
 
   const delay = useMemo(() => (transition ? `${-Math.max(0, performance.now() - transition.startedAt)}ms` : '0ms'), [transition]);
@@ -264,21 +263,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     };
   }, [cancelOAuth]);
 
-  const prepareNavigation = useCallback((event, to) => {
-    const host = rootRef.current;
-    const intent = makeEntryIntent({
-      event,
-      from: pathname,
-      to,
-      fromKey: location.key,
-      now: () => performance.now(),
-      paper: visibleEntryRect(paperRef.current, host),
-      logo: visibleEntryRect(logoRef.current, host),
-      story: visibleEntryRect(host?.querySelector('[data-entry-story]'), host),
-      cta: visibleEntryRect(host?.querySelector('[data-entry-cta]'), host),
-    });
-    if (intent) pending.current = intent;
-  }, [pathname, location.key]);
   const finishCtaBridge = useCallback(() => setBridgeFinished(transition?.key), [transition]);
 
   useLayoutEffect(() => {
@@ -310,7 +294,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     const root = rootRef.current;
     const image = paperRef.current;
     if (!root || !image || restoring || mode === 'library' || mode === 'source' || mode === 'source-new' || mode === 'config') return;
-    return mountEntryPaper({ host: root, image, mode: 'hero', transition: null });
+    return mountEntryPaper({ host: root, image });
   }, [mode, restoring, transition]);
 
   useLayoutEffect(() => {
@@ -390,6 +374,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     <main
       ref={rootRef}
       className={`exam-entry entry-mode-${showBrandLogo ? 'hero' : mode}${mode === 'config' && !configSurfaceActive ? ' entry-mode-config-flow' : ''}`}
+      data-reduced-motion={reduced ? 'true' : undefined}
       data-login-open={mode === 'login' ? 'true' : undefined}
       data-entry-motion={entryMoving ? 'true' : undefined}
       data-library-reveal={libraryRevealing ? 'true' : undefined}
@@ -421,7 +406,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
               ref={logoRef}
               to={authenticated ? '/dashboard' : '/'}
               replace={mode === 'hero' && !authenticated}
-              onClick={(event) => prepareNavigation(event, authenticated ? '/dashboard' : '/')}
+              onClick={mode === 'login' ? closeLogin : undefined}
               className="entry-brand"
               aria-label={authenticated ? 'Tổng quan Exam Mirror' : 'Trang giới thiệu Exam Mirror'}
             >

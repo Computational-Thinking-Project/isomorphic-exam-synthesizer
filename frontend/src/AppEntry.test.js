@@ -321,7 +321,7 @@ test('entry waits for restored profile before reaching the library, without flas
   assert.equal(container.querySelector('h1'), null);
   await act(async () => bootstrap.resolve({ data: { session }, error: null }));
   assert.equal(container.querySelector('output').textContent, '/login');
-  assert.equal(container.querySelector('.entry-copy'), null);
+  assert.equal(container.querySelector('.entry-actions'), null);
   assert.equal(useAuthStore.getState().status, 'profile_pending');
   await act(async () => profileRead.resolve(profile));
   assert.equal(container.querySelector('output').textContent, '/');
@@ -364,7 +364,7 @@ test('direct Login/callback and unknown URLs do not replay entry', async (t) => 
     await t.test(path, async (context) => {
       const container = await mount(context, path);
       assert.equal(container.querySelector('output').textContent, expected);
-      assert.equal(container.querySelector('.entry-copy'), null);
+      assert.equal(container.querySelector('.entry-actions'), null);
       assert.match(container.textContent, /Đăng nhập bằng Google/);
     });
   }
@@ -459,7 +459,7 @@ test('entry and Login share the same paper, brand, font link and Auth owner', as
   assert.equal(container.querySelector('.entry-brand'), brand);
   assert.equal(container.querySelector('main'), shell);
   assert.equal(container.querySelector('link[rel="stylesheet"]'), font);
-  assert.equal(shell.getAttribute('data-entry-motion'), 'true');
+  assert.equal(shell.getAttribute('data-login-open'), 'true');
   assert.equal(container.querySelectorAll('h1').length, 1);
   assert.equal(container.querySelector('#login-intro-heading')?.textContent, 'Từ một đề gốc,tạo nhiều mã đề Toán.');
   assert.equal(container.querySelector('#login-intro-heading')?.querySelector('em'), null);
@@ -468,7 +468,7 @@ test('entry and Login share the same paper, brand, font link and Auth owner', as
   assert.equal(sessionCalls, 1);
   assert.equal(activeSubscriptions, 1);
   assert.equal(oauthCalls, 0);
-  assert.equal(container.querySelector('a[href="/help"]').textContent, 'Xem hướng dẫn sử dụng');
+  assert.equal(container.querySelector('.login-card-help').querySelector('a').textContent, 'Xem hướng dẫn sử dụng');
   assert.ok(!container.textContent.includes('Mở thư viện đề để xem thử'));
   assert.ok(!container.textContent.includes(String.fromCharCode(183)));
   await click(container.querySelector('.login-back'));
@@ -487,9 +487,9 @@ test('changing reduced motion during arrival cancels presentation without restar
   t.after(() => { window.matchMedia = originalMatchMedia; });
   const container = await mount(t);
   await act(async () => container.querySelector('a[href="/login"]').dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {} }));
-  assert.equal(container.querySelector('main').getAttribute('data-entry-motion'), 'true');
+  assert.equal(container.querySelector('main').getAttribute('data-login-open'), 'true');
   await act(async () => { reduced = true; for (const listener of listeners) listener(); });
-  assert.equal(container.querySelector('main').getAttribute('data-entry-motion'), null);
+  assert.equal(container.querySelector('main').getAttribute('data-reduced-motion'), 'true');
   assert.equal(container.querySelector('output').textContent, '/login');
   assert.equal(sessionCalls, 1);
   assert.equal(oauthCalls, 0);
@@ -601,7 +601,7 @@ test('F04: workspaceLoginTarget preserves valid grading routes and rejects disab
   );
 });
 
-test('F144-07 & F144-09: Landing uses concise intro copy, a single four-step workflow, no duplicate bottom Help link, and preserves CTA bridge', async (t) => {
+test('F144-07 & F144-09: Landing uses concise intro copy, a single four-step workflow, no duplicate bottom Help link, and swaps without a duplicate CTA bridge', async (t) => {
   const originalRect = HTMLElement.prototype.getBoundingClientRect;
   HTMLElement.prototype.getBoundingClientRect = () => ({ left: 100, top: 200, width: 180, height: 48, right: 280, bottom: 248 });
   t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
@@ -622,17 +622,15 @@ test('F144-07 & F144-09: Landing uses concise intro copy, a single four-step wor
     type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
   }));
   assert.equal(container.querySelector('output').textContent, '/login');
-  const toLoginBridge = container.querySelector('[data-entry-bridge]');
-  assert.ok(toLoginBridge);
-  assert.equal(toLoginBridge.textContent, 'Đăng nhập bằng Google');
+  assert.equal(container.querySelector('[data-entry-bridge]'), null);
+  assert.ok(container.querySelector('.login-google'));
 
   await act(async () => container.querySelector('.login-back').dispatchEvent({
     type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
   }));
   assert.equal(container.querySelector('output').textContent, '/');
-  const toLandingBridge = container.querySelector('[data-entry-bridge]');
-  assert.ok(toLandingBridge);
-  assert.equal(toLandingBridge.textContent, 'Bắt đầu tạo đề');
+  assert.equal(container.querySelector('[data-entry-bridge]'), null);
+  assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Bắt đầu tạo đề');
   assert.equal(container.textContent.includes('mirroring'), false);
 });
 

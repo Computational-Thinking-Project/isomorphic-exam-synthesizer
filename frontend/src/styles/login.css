@@ -13,10 +13,10 @@
 }
 
 .entry-mode-hero .entry-story--login .entry-headline {
-  font-size: clamp(32px, 3vw, 44px);
+  font-size: clamp(30px, 2.62vw, 38px);
 }
 
-.entry-mode-hero .entry-story--login .entry-ink-accent { display: inline; }
+.entry-mode-hero .entry-story--login .entry-ink-accent { display: inline; white-space: nowrap; }
 .entry-mode-hero .entry-story--login p { display: none; }
 
 .entry-mode-hero .epa-stage { transform-origin: top left; }

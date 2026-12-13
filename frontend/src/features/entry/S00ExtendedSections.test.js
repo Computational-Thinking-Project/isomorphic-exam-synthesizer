@@ -80,9 +80,9 @@ test('S00 renders 5 sculptural vector sections without raster images, U+00B7, ex
   for (const paper of papers) assert.equal(paper.getAttribute('aria-hidden'), 'true');
 
   const loginContainer = await mountEntry(t, '/login');
-  assert.equal(loginContainer.querySelector('.s00-finished-paper'), null);
+  assert.equal(loginContainer.querySelectorAll('.s00-finished-paper').length, 2);
   assert.equal(loginContainer.textContent.toLowerCase().includes('đồng cấu'), false);
-  assert.equal(loginContainer.textContent.toLowerCase().includes('đẳng cấu'), false);
+  assert.equal(loginContainer.querySelector('main').textContent.toLowerCase().includes('đẳng cấu'), false);
   assert.equal(loginContainer.textContent.toLowerCase().includes('mirroring'), false);
 });
 
