@@ -194,6 +194,9 @@ test('BUG-09 automatic S03 readiness opens S04 without a pointer or video handof
   };
 
   const container = await mountRoute(t, `/session/${handoffId}/stage1`);
+  const continueBtn = [...container.querySelectorAll('button')].find((btn) => btn.textContent.includes('Tiếp tục cấu hình'));
+  assert.ok(continueBtn, 'S03C readiness exposes Tiếp tục cấu hình without unexpected auto-redirect');
+  await act(async () => continueBtn.click());
   assert.equal(container.querySelector('output').textContent, `/session/${handoffId}/stage2`);
   assert.ok(container.querySelector('main').getAttribute('class').includes('entry-mode-config'));
   assert.ok(container.querySelector('.s04-tray'));
@@ -373,8 +376,12 @@ for (const { name, id, routeId } of configConfirmationCases) {
         ready = true;
         await act(async () => { await new Promise(resolve => setTimeout(resolve, 2100)); });
       }
+      assert.equal(container.querySelector('output').textContent, `/session/${routeId}/stage1`);
+      const continueBtn = [...container.querySelectorAll('button')].find(btn => btn.textContent.includes('Tiếp tục cấu hình'));
+      assert.ok(continueBtn, 'Ready S03C reveals Tiếp tục cấu hình without unprompted auto-redirect');
+      await act(async () => continueBtn.click());
       assert.equal(container.querySelector('output').textContent, `/session/${id}/stage2`);
-      assert.ok(container.querySelector('main') === main, 'same shell survives automatic transition');
+      assert.ok(container.querySelector('main') === main, 'same shell survives manual S03C->S04 transition');
       assert.ok(container.querySelector('.s04-tray'));
       assert.equal(container.querySelector('.s04-tray').getAttribute('data-config-reveal'), 'false');
     });
