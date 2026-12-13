@@ -1499,7 +1499,10 @@ test('S03 hides routine confirmation footer but preserves accessible help and ac
       emptyApp.container.textContent,
       /Xác nhận bản đề đang hiển thị\. Nếu đã sửa nội dung nhập, hãy nạp lại trước khi xác nhận\./,
     );
-    assert.equal(emptyApp.container.querySelector('.source-reader').querySelector('footer'), null);
+    assert.ok(emptyApp.container.querySelector('[data-testid="s03-upload-desk"]'));
+    assert.equal(emptyApp.container.querySelector('.source-reader'), null);
+    assert.equal(emptyApp.container.textContent.includes('0 câu nguồn'), false);
+    assert.equal(emptyApp.container.querySelector('footer'), null);
   } finally {
     await emptyApp.unmount();
   }

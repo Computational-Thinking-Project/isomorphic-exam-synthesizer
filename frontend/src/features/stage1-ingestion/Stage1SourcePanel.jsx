@@ -29,7 +29,8 @@ import SourceEditorLeaveGuard from './SourceEditorLeaveGuard.jsx';
 import { createSourceWriteIntentStore } from './sourceWriteIntent.js';
 import { updateSourceQuestion, reconcileSourceWrite } from '../../services/sourceQuestions.js';
 import Stage1FlowStepper from './Stage1FlowStepper.jsx';
-import { resolveS03StepperStep, resolveS03WorkspaceMode } from './s03WorkspaceState.js';
+import S03UploadDesk from './S03UploadDesk.jsx';
+import { resolveS03StepperStep, resolveS03WorkspaceMode, S03_WORKSPACE_MODES } from './s03WorkspaceState.js';
 import { readIncompleteError } from './stage1Errors.js';
 import IncompleteContentDialog from './IncompleteContentDialog.jsx';
 
@@ -95,6 +96,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
     return () => onSourceStateChange?.(null);
   }, [onSourceStateChange, state.detail.id, state.detail.source_revision, state.detail.status]);
   const [dismissedCause, setDismissedCause] = useState(null);
+  const [replacingSource, setReplacingSource] = useState(false);
   const [mobileTab, setMobileTab] = useState('input');
   const [isDragging, setIsDragging] = useState(false);
   const textInput = useRef(null);
@@ -155,8 +157,10 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const workspaceMode = resolveS03WorkspaceMode({
     status: state.detail.status,
     questionCount,
+    replacingSource: replacingSource && state.detail.status === 'draft',
   });
   const stepperStep = resolveS03StepperStep(workspaceMode);
+  const isUploadDesk = workspaceMode === S03_WORKSPACE_MODES.UPLOAD;
   const charCount = [...state.text].length;
   const nearCharLimit = charCount > Math.floor(MAX_INGEST_TEXT_LENGTH * 0.9);
   const overCharLimit = charCount > MAX_INGEST_TEXT_LENGTH;
@@ -202,6 +206,17 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const showPanelFooter = (!readOnly && hasConfirmWarning && Boolean(confirmHelpText))
     || controller.canRecoverStorage();
 
+  const handleFormSubmit = (event) => {
+    event.preventDefault();
+    if (!controller.canSubmit()) return;
+    if (state.hasManualEdits && !window.confirm('Nạp lại nguồn sẽ thay thế các chỉnh sửa câu hỏi đã lưu. Tiếp tục?')) return;
+    setDismissedCause(null);
+    setReplacingSource(false);
+    void controller.submit();
+  };
+
+  const inlineIngestError = isUploadDesk && state.error && state.cause?.code === 'ERR_INGEST_INPUT';
+
   return (
     <section
       aria-label="Nhập nguồn đề"
@@ -211,7 +226,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
       <div className="s03-topbar flex shrink-0 flex-wrap items-center justify-between gap-3">
         <Link
           to="/dashboard"
-          className="inline-flex w-fit items-center gap-2 text-[14px] font-medium text-[#48443b] hover:text-[#251d16] transition-colors"
+          className="s03-back-link"
         >
           <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
           <span>Tổng quan</span>
@@ -220,7 +235,29 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
       </div>
 
       <SourceEditorLeaveGuard blocked={state.editorDirty || state.sourceWritePending} />
-      {!readOnly && (
+
+      {isUploadDesk ? (
+        <S03UploadDesk
+          inputId={inputId}
+          headerSlot={headerSlot}
+          state={state}
+          controller={controller}
+          inputDisabled={inputDisabled}
+          busy={busy}
+          shouldShowReload={shouldShowReload}
+          isDragging={isDragging}
+          setIsDragging={setIsDragging}
+          fileInputRef={fileInput}
+          textInputRef={textInput}
+          onBackToReview={questionCount > 0 && replacingSource ? () => {
+            setReplacingSource(false);
+            setIsDragging(false);
+          } : null}
+          onSubmitForm={handleFormSubmit}
+        />
+      ) : (
+        <>
+          {!readOnly && (
         <div className="flex md:hidden rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee] p-1 shrink-0" role="group" aria-label="Vùng làm việc">
           <button
             type="button"
@@ -665,6 +702,8 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
           </div>
         </div>
       </div>
+        </>
+      )}
 
       <AtelierToastStack>
         {(statusText || state.upload) && (
@@ -680,7 +719,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
             )}
           </AtelierToast>
         )}
-        {state.error && (
+        {state.error && !inlineIngestError && (
           <AtelierToast
             id={`${inputId}-error`}
             tone="error"
