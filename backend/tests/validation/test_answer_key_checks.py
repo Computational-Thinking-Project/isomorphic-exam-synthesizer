@@ -4,8 +4,9 @@ import pytest
 
 from app.models.generation import CandidatePayload
 from app.services.validator.answer_consistency import as_rational, check_answer_consistency
-from app.services.validator.answer_recompute import check_answer_recomputed
+from app.services.validator.answer_solver import judge_answer
 from app.services.validator.pipeline import validate_solution
+from app.services.validator.worker import _validate_four_tiers
 
 
 def candidate(question: str, options: list[str], key: str, *steps: str, final: str | None = None) -> CandidatePayload:
@@ -88,18 +89,28 @@ def test_consistency_skips_non_numeric_options():
     assert check_answer_consistency(candidate(r"Tập nghiệm của $2^{2x}<8$ là", options, "A", "x = 1")) is None
 
 
+LOG = (r"Cho $a, b$ là các số thực dương thỏa mãn $a \neq 1$ và $\log_{a} b = 4$. "
+       r"Giá trị của $\log_{a^3}(ab^3)$ là")
+INTERSECTION = (r"Biết đường thẳng $y = x + 1$ cắt đồ thị hàm số $y = \frac{2x + 4}{x - 1}$ tại hai điểm phân biệt "
+                r"có hoành độ là $x_1, x_2$. Giá trị của tổng $x_1 + x_2$ bằng")
+
+
 @pytest.mark.parametrize(
     ("question", "options", "key", "expected"),
     [
-        (EXP, EXP_OPTIONS, "B", "option A"),                                         # S11-v2
+        # Wrong keys from benchmark runs 2026-12-12 and 2026-12-13.
+        (EXP, EXP_OPTIONS, "B", "option A"),
         (r"Nghiệm của phương trình $3^{3x-2} = 3^{x+4}$ là",
-         [r"$x = 1$", r"$x = 2$", r"$x = 3$", r"$x = 4$"], "B", "option C"),       # S11-v3
-        (INTEGRAL, ["9", "10", "8", "11"], "A", "none of the four"),               # S01-v2
-        (MAXIMUM, ["1", "6", "-6", "-19"], "B", "none of the four"),               # S13-v2
+         [r"$x = 1$", r"$x = 2$", r"$x = 3$", r"$x = 4$"], "B", "option C"),
+        (INTEGRAL, ["9", "10", "8", "11"], "A", "no option matches"),
+        (MAXIMUM, ["1", "6", "-6", "-19"], "B", "no option matches"),
+        (LOG, [r"$\frac{13}{3}$", r"$\frac{4}{3}$", r"$\frac{10}{3}$", r"$\frac{11}{3}$"], "B", "option A"),
+        (INTERSECTION, ["2", "4", "3", "-2"], "B", "option A"),
+        (VIETA, ["2", "3", "4", "6"], "D", "option C"),
     ],
 )
-def test_recompute_catches_benchmark_wrong_keys(question, options, key, expected):
-    result = check_answer_recomputed(candidate(question, options, key, "x = 0"))
+def test_solver_catches_benchmark_wrong_keys(question, options, key, expected):
+    result = judge_answer(question, options, key)
     assert result is not None and not result.passed and expected in result.detail
 
 
@@ -108,22 +119,66 @@ def test_recompute_catches_benchmark_wrong_keys(question, options, key, expected
     [
         (EXP, EXP_OPTIONS, "A"),
         (INTEGRAL, ["6", "10", "8", "11"], "A"),
-        (r"Nếu $\int_{1}^{3}f\left(x\right)dx=6$ thì $\int_{1}^{3}\left[\frac{1}{2}f\left(x\right)+3\right]dx$ bằng",
-         ["9", "6", "12", "3"], "A"),
+        (r"Nếu $\int_{0}^{1} f(x) \mathrm{d} x=2$ và $\int_{1}^{3} f(x) \mathrm{d} x=5$ thì $\int_{0}^{3} f(x) \mathrm{d} x$ bằng",
+         ["10", "7", "3", "-3"], "B"),
+        (r"Nếu $\int_{-1}^{5}f\left(x\right)dx=-3$ thì $\int_{5}^{-1}f\left(x\right)dx$ bằng",
+         ["5", "3", "-3", "-5"], "B"),
+        (r"Tích phân $\int_{0}^{2} (2x+1) dx$ bằng", ["6", "4", "5", "2"], "A"),
         (MAXIMUM, ["8", "6", "-6", "-19"], "A"),
         (r"Giá trị nhỏ nhất của hàm số $f(x)=x^3-3x^2-9x+10$ trên đoạn $\left[-2; 2\right]$ bằng",
          ["-12", "8", "15", "-2"], "A"),
+        (r"Đạo hàm của hàm số $y=x^{-3}$ là:", [r"$y'=-3x^{-4}$", r"$y'=-x^{-4}$", r"$y'=3x^{-2}$", r"$y'=x^{-2}$"], "A"),
+        (r"Đạo hàm của hàm số $y=\log_{2}(x-1)$ là",
+         [r"$y'=\frac{x-1}{\ln 2}$", r"$y'=\frac{1}{\ln 2}$", r"$y'=\frac{1}{(x-1)\ln 2}$", r"$y'=\frac{1}{x-1}$"], "C"),
+        (r"Tiệm cận đứng của đồ thị hàm số $y=\frac{3x-1}{x-2}$ có phương trình là",
+         [r"$x=2$", r"$x=-2$", r"$x=3$", r"$x=\frac{1}{2}$"], "A"),
+        (r"Tiệm cận ngang của đồ thị hàm số $y=\frac{2x-1}{2x+4}$ là đường thẳng",
+         [r"$y=-1$", r"$y=-2$", r"$y=1$", r"$y=2$"], "C"),
+        (r"Môđun của số phức $z=3+4i$ bằng", ["7", "25", "5", r"$\sqrt{7}$"], "C"),
+        (r"Cho cấp số nhân $(u_n)$ với $u_1=1$ và $u_2=2$. Công bội của cấp số nhân đã cho là",
+         ["2", r"$\frac{1}{2}$", "-2", "3"], "A"),
+        (r"Gọi $z_1$ và $z_2$ là hai nghiệm phức của phương trình $z^2+z+6=0$. Khi đó $z_1+z_2+z_1z_2$ bằng",
+         ["7", "5", "-7", "6"], "B"),
+        (LOG, [r"$\frac{13}{3}$", r"$\frac{4}{3}$", r"$\frac{10}{3}$", r"$\frac{11}{3}$"], "A"),
+        (r"Hàm số nào sau đây đồng biến trên $\mathbb{R}$?", [r"$y=x^3+x$", r"$y=-x$", r"$y=x^2$", r"$y=\frac{1}{x}$"], "A"),
     ],
 )
-def test_recompute_accepts_correct_keys(question, options, key):
-    result = check_answer_recomputed(candidate(question, options, key, "x = 0"))
-    assert result is not None and result.passed
+def test_solver_accepts_correct_keys(question, options, key):
+    result = judge_answer(question, options, key)
+    assert result is not None and result.passed, result and result.detail
 
 
-def test_recompute_ignores_other_stems():
-    question = r"Đạo hàm của hàm số $y=x^{-3}$ là:"
-    options = [r"$-3x^{-4}$", r"$-x^{-4}$", r"$3x^{-2}$", r"$x^{-2}$"]
-    assert check_answer_recomputed(candidate(question, options, "A", "y' = -3x^{-4}")) is None
+def test_solver_rejects_two_increasing_functions():
+    # S15-v3 of run 2026-12-13: (x - 1)^3 + 1 is also increasing on R.
+    options = [r"$y=-x^3+x$", r"$y=x^3-3x^2+3x$", r"$y=x^2+1$", r"$y=x^3+5x$"]
+    result = judge_answer(r"Hàm số nào sau đây đồng biến trên $\mathbb{R}$?", options, "D")
+    assert result is not None and not result.passed and "both correct" in result.detail
+
+
+def test_solver_rejects_two_correct_options():
+    result = judge_answer(EXP, [r"$x = 1$", r"$x = \frac{2}{2}$", r"$x = \frac{1}{2}$", r"$x = 2$"], "A")
+    assert result is not None and not result.passed and "both correct" in result.detail
+
+
+@pytest.mark.parametrize(
+    ("question", "options"),
+    [
+        (r"Tập nghiệm của bất phương trình $2^{2x}<8$ là",
+         [r"$(-\infty;\frac{3}{2})$", r"$(\frac{3}{2};+\infty)$", r"$(-\infty;2)$", r"$(0;\frac{3}{2})$"]),
+        (r"Cho $\int f(x)dx=-\cos x+C$. Khẳng định nào dưới đây đúng?",
+         [r"$f(x)=-\sin x$", r"$f(x)=-\cos x$", r"$f(x)=\sin x$", r"$f(x)=\cos x$"]),
+        (r"Có bao nhiêu số nguyên $x$ thoả mãn $(7^x-49)(\log_3^2 x-7\log_3 x+6)<0$?", ["14", "13", "12", "11"]),
+    ],
+)
+def test_solver_does_not_guess_other_families(question, options):
+    assert judge_answer(question, options, "A") is None
+
+
+def test_worker_reports_recomputed_answer():
+    report = _validate_four_tiers(EXP, EXP_OPTIONS, "B", None, 5.0)
+    recomputed = [check for check in report.checks if check.check_name == "answer_recomputed"]
+    assert len(recomputed) == 1 and not recomputed[0].passed
+    assert report.passed is False
 
 
 def test_validate_solution_reports_key_mismatch():
@@ -132,5 +187,4 @@ def test_validate_solution_reports_key_mismatch():
         for check in validate_solution(candidate(EXP, EXP_OPTIONS, "B", r"3x = 3 \implies x = 1"))
     }
     assert names["answer_consistency"] is False
-    assert names["answer_recomputed"] is False
     assert names["solution_consistency"] is True  # the model's own key and final_answer still agree

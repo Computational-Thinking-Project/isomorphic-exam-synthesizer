@@ -10,7 +10,6 @@ from app.services.blueprint.adapters import normalized_text
 from app.services.observability.regeneration import event
 
 from .answer_consistency import check_answer_consistency
-from .answer_recompute import check_answer_recomputed
 from .base import CheckResult
 from .base import ValidationReport as AggregateReport
 from .process_runner import IsolatedWorkerPool, ProcessResult, run_with_timeout
@@ -44,12 +43,10 @@ def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
             latex = CheckResult(check_name="solution_latex", passed=False, status="failed",
                                 detail=detail, errors=[detail])
             break
-    # Key checks: the model writes correct_key and final_answer itself, so also
-    # compare the key with what the solution derives and with a recomputation.
-    key_checks = [
-        check for check in (check_answer_consistency(candidate), check_answer_recomputed(candidate))
-        if check is not None
-    ]
+    # The model writes correct_key and final_answer itself, so also compare the
+    # key with what the solution derives. The worker recomputes the answer itself
+    # (answer_solver.judge_answer, check `answer_recomputed`).
+    key_checks = [check for check in (check_answer_consistency(candidate),) if check is not None]
     return [
         *key_checks,
         CheckResult(
