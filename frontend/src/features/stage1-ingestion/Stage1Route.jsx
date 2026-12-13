@@ -52,13 +52,11 @@ export default function Stage1Route() {
 function SessionEntry({ sessionId, accountKey }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { key: routeKey } = location;
   const viewSourceOnly = location.state?.viewSourceOnly === true;
-  const { prepareConfigArrival, setConfigPreloadReady } = useOutletContext() || {};
+  const { prepareConfigArrival } = useOutletContext() || {};
   const isNew = sessionId === 'new';
   const headingRef = useRef(null);
   const screenRef = useRef(null);
-  const preloadOwner = useRef({});
   const latestMetadata = useRef(null);
 
   const isCurrent = useCallback(() => {
@@ -68,12 +66,6 @@ function SessionEntry({ sessionId, accountKey }) {
       `${auth.user?.id ?? ''}:${auth.sessionVersion}` === accountKey
     );
   }, [accountKey]);
-
-  const onConfigPreloadChange = useCallback(snapshot => {
-    if (!snapshot) { setConfigPreloadReady?.(preloadOwner.current, null); return; }
-    if (!isCurrent() || !sameSessionId(snapshot.sessionId, sessionId)) return;
-    setConfigPreloadReady?.(preloadOwner.current, { ...snapshot, accountKey, routeKey });
-  }, [setConfigPreloadReady, isCurrent, sessionId, accountKey, routeKey]);
 
   const openConfirmed = useCallback(
     (detail, triggerEvent) => {
@@ -406,7 +398,6 @@ function SessionEntry({ sessionId, accountKey }) {
               viewSourceOnly={viewSourceOnly}
               isCurrent={isCurrent}
               onConfirmed={openConfirmed}
-              onConfigPreloadChange={onConfigPreloadChange}
               onSourceStateChange={onSourceStateChange}
               headerSlot={sessionHeader}
             />

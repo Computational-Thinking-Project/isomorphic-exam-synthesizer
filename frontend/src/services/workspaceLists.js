@@ -1,8 +1,8 @@
 import { api } from './api.js';
 
-export async function listWorkspace(view, { sort, query, status, page = 1, sessionId, signal } = {}) {
+export async function listWorkspace(view, { sort, query, status, page = 1, pageSize, sessionId, signal } = {}) {
   const { data } = await api.get('/sessions/workspace-list', {
-    params: { view, sort, q: query || undefined, status: status === 'all' ? undefined : status, page, session_id: sessionId },
+    params: { view, sort, q: query || undefined, status: status === 'all' ? undefined : status, page, page_size: pageSize, session_id: sessionId },
     signal,
   });
   if (!Array.isArray(data?.items) || !Number.isInteger(data.total) || data.page !== page) {

@@ -209,7 +209,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       await new Promise((resolve) => { complete = resolve; });
       total = 20;
       return { config, status: 204 };
-    }, { initialEntry: '/dashboard?page=4' });
+    }, { initialEntry: '/dashboard?page=6' });
     try {
       await dashboard.clickNext();
       const remove = dashboard.container.querySelector('button[aria-label="Xóa Đề quản lý"]');
@@ -229,7 +229,8 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       await act(async () => complete());
       assert.equal(dialog(), null);
       assert.match(dashboard.container.textContent, /Đã xóa đề nháp/);
-      assert.deepEqual(listCalls.map(({ page }) => page), [1, 2, 2, 1]);
+      // 20 drafts remain, so page 7 (items 19-20) is still valid and reloads from block 1 only.
+      assert.deepEqual(listCalls.map(({ page }) => page), [1, 2, 1]);
     } finally { await dashboard.unmount(); }
   });
 
@@ -254,7 +255,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
   });
 
   it('Ẩn phân trang cho danh sách rỗng và một trang; chỉ có một CTA tạo bộ đề', async () => {
-    for (const total of [0, 1, 5]) {
+    for (const total of [0, 1, 3]) {
       const dashboard = await mountDashboard(total);
       assert.equal(Boolean(dashboard.getPaginationElements().nav), false);
       const createButtons = dashboard.container.querySelectorAll('button').filter(
@@ -292,8 +293,8 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
         items: page === 1 ? Array.from({ length: 20 }, (_, i) => ({ ...createSampleSession(`a-${i}`, 'In'), display_name: `Nháp ${i + 1}` })) : [],
         total, page, page_size: 20,
       } };
-    }, true, undefined, { initialEntry: '/dashboard?page=4' });
-    await dashboard.clickNext();
+    }, true, undefined, { initialEntry: '/dashboard?page=6' });
+    await dashboard.clickNext(); // Trang 7 spans API pages 1 and 2
     await act(async () => { await new Promise((done) => setTimeout(done, 60)); });
     assert.deepEqual(listCalls.map((call) => call.page), [1, 2, 1]);
     await dashboard.unmount();
@@ -310,18 +311,12 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       if (page === 4) shrinking = true;
       const total = !shrinking ? 61 : page === 4 ? 41 : 21;
       return { status: 200, headers: {}, config, data: { items: shrinking ? [] : makeBlock(page), total, page, page_size: 20 } };
-    }, true, undefined, { initialEntry: '/dashboard?page=4' });
-    await dashboard.clickNext(); // Trang 5 -> apiPage 2
-    await dashboard.clickPage(6);
-    await dashboard.clickPage(7);
-    await dashboard.clickPage(8);
-    await dashboard.clickPage(9); // Trang 9 -> apiPage 3
-    await dashboard.clickPage(10);
-    await dashboard.clickPage(11);
-    await dashboard.clickPage(12);
-    await dashboard.clickNext(); // Trang 13 -> apiPage 4 (shrinking -> 41 -> 21)
+    }, true, undefined, { initialEntry: '/dashboard?page=6' });
+    // Trang 7 -> apiPage 2, Trang 14 -> apiPage 3, Trang 21 -> apiPage 4 (shrinking -> 41 -> 21)
+    for (let target = 7; target <= 21; target += 1) await dashboard.clickNext();
     await act(async () => { await new Promise((done) => setTimeout(done, 60)); });
-    assert.deepEqual(listCalls.map((call) => call.page), [1, 2, 3, 4, 3]);
+    // Page 21 sees 41 items -> recover to page 14, whose block 2 already shows 21 -> stop with an alert.
+    assert.deepEqual(listCalls.map((call) => call.page), [1, 2, 3, 4, 2]);
     assert.ok(dashboard.container.querySelector('[role="alert"]'));
     await dashboard.unmount();
   });
@@ -332,22 +327,22 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       return { status: 200, headers: {}, config, data: { items: page === 1
         ? Array.from({ length: 20 }, (_, i) => ({ ...createSampleSession(`a-${i}`, 'In'), display_name: `Nháp ${i + 1}` })) : [],
       total: page === 1 && listCalls.length === 1 ? 21 : 0, page, page_size: 20 } };
-    }, true, undefined, { initialEntry: '/dashboard?page=4' });
-    await dashboard.clickNext();
+    }, true, undefined, { initialEntry: '/dashboard?page=6' });
+    await dashboard.clickNext(); // Trang 7 spans API pages 1 and 2
     assert.deepEqual(listCalls.map((call) => call.page), [1, 2, 1]);
     assert.equal(Boolean(dashboard.getPaginationElements().nav), false);
     await dashboard.unmount();
   });
 
   it('F01: Có 2 trang — Trang 1 bấm Sau chuyển sang Trang 2; Trang 2 bấm Trước quay về Trang 1', async () => {
-    const dashboard = await mountDashboard(8); // 8 items -> 2 trang (5 + 3)
+    const dashboard = await mountDashboard(5); // 5 items -> 2 trang (3 + 2)
 
     // Lúc đầu ở Trang 1
     let pagination = dashboard.getPaginationElements();
     assert.equal(pagination.isPrevDisabled, true, 'Trang 1: nút Trước phải disabled');
     assert.equal(pagination.isNextDisabled, false, 'Trang 1: nút Sau phải enabled');
     assert.match(pagination.pageInfoText, /Trang 1 \/ 2/);
-    assert.equal(dashboard.container.querySelectorAll('.library-title').length, 5);
+    assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
     assert.equal(listCalls.length, 1, 'Trang 1 chỉ cần 1 API call');
 
     // Bấm "Sau" -> Chuyển sang Trang 2 (cùng block API page=1 nên dùng cache)
@@ -358,7 +353,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     assert.equal(pagination.isPrevDisabled, false, 'Trang 2: nút Trước phải enabled');
     assert.equal(pagination.isNextDisabled, true, 'Trang 2: nút Sau phải disabled vì là trang cuối');
     assert.match(pagination.pageInfoText, /Trang 2 \/ 2/);
-    assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
+    assert.equal(dashboard.container.querySelectorAll('.library-title').length, 2);
     assert.equal(listCalls.length, 1, 'Chuyển trang trong block 20 item không fetch thừa API');
 
     // Bấm "Trước" -> Quay về Trang 1
@@ -369,13 +364,13 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     assert.equal(pagination.isPrevDisabled, true, 'Quay về Trang 1: nút Trước phải disabled');
     assert.equal(pagination.isNextDisabled, false, 'Quay về Trang 1: nút Sau phải enabled');
     assert.match(pagination.pageInfoText, /Trang 1 \/ 2/);
-    assert.equal(dashboard.container.querySelectorAll('.library-title').length, 5);
+    assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
 
     await dashboard.unmount();
   });
 
   it('Ở trang cuối cùng (2/2), bấm Sau không chuyển trang vượt quá giới hạn', async () => {
-    const dashboard = await mountDashboard(8);
+    const dashboard = await mountDashboard(5);
 
     // Chuyển sang trang 2
     await dashboard.clickNext();
@@ -433,13 +428,14 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
   });
 
   it('Tổng quan requests only drafts in updated order and honors a page bookmark', async () => {
-    const dashboard = await mountDashboard(25, undefined, true, undefined, { initialEntry: '/dashboard?page=5' });
+    const dashboard = await mountDashboard(25, undefined, true, undefined, { initialEntry: '/dashboard?page=7' });
     try {
       assert.equal(listCalls.at(-1).config.params.view, 'drafts');
       assert.equal(listCalls.at(-1).config.params.sort, 'updated');
       assert.equal(listCalls.at(-1).page, 2);
-      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 5);
-      assert.equal(dashboard.container.querySelectorAll('.library-title')[0].textContent, 'Đề thi số 21');
+      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
+      assert.equal(dashboard.container.querySelectorAll('.library-title')[0].textContent, 'Đề thi số 19');
+      assert.equal(dashboard.container.querySelectorAll('.library-title')[2].textContent, 'Đề thi số 21');
       assert.doesNotMatch(dashboard.container.textContent, /Mới chỉnh sửa|Mới tạo/);
     } finally {
       await dashboard.unmount();
@@ -622,7 +618,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
   });
 
   it('F144-28: Back/Forward cancels pending search debounce even when q is unchanged', async () => {
-    const dashboard = await mountDashboard(25, undefined, true, undefined, { initialEntry: '/dashboard?page=4&q=toan' });
+    const dashboard = await mountDashboard(25, undefined, true, undefined, { initialEntry: '/dashboard?page=6&q=toan' });
     try {
       await dashboard.clickNext();
       assert.equal(listCalls.at(-1).page, 2);
@@ -646,14 +642,10 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     }
   });
 
-  it('resolveDashboardPageSize and buildPaginationTokens handle responsive breakpoints and ellipsis', () => {
-    assert.equal(resolveDashboardPageSize(1440), 5);
-    assert.equal(resolveDashboardPageSize(1024), 5);
-    assert.equal(resolveDashboardPageSize(1023), 4);
-    assert.equal(resolveDashboardPageSize(900), 4);
-    assert.equal(resolveDashboardPageSize(768), 4);
-    assert.equal(resolveDashboardPageSize(767), 5);
-    assert.equal(resolveDashboardPageSize(390), 5);
+  it('resolveDashboardPageSize is 3 at every width and buildPaginationTokens handles ellipsis', () => {
+    for (const width of [1440, 1024, 1023, 900, 768, 767, 390]) {
+      assert.equal(resolveDashboardPageSize(width), 3, `${width}px shows 3 cards`);
+    }
 
     assert.deepEqual(
       buildPaginationTokens(2, 5),
@@ -673,7 +665,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     );
   });
 
-  it('maps UI pages 1..4 to cached API page 1 and fetches API page 2 only on page 5, scrolling smoothly to list', async () => {
+  it('maps UI pages 1..6 to cached API page 1 and fetches API page 2 only on page 7, scrolling smoothly to list', async () => {
     const dashboard = await mountDashboard(25);
     try {
       const listEl = dashboard.container.querySelector('[data-library-list]');
@@ -682,83 +674,59 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       listEl.scrollIntoView = (opts) => scrollCalls.push(opts);
 
       assert.equal(listCalls.length, 1);
-      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 5);
+      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
       assert.equal(dashboard.container.querySelector('button[aria-current="page"]')?.textContent, '1');
       assert.equal(scrollCalls.length, 0, 'Không scroll khi mới mount trang đầu');
 
-      await dashboard.clickPage(3);
+      await dashboard.clickNext();
+      await dashboard.clickNext();
       assert.equal(listCalls.length, 1, 'Trang 3 dùng chung block API 1 không fetch lại');
       assert.equal(dashboard.container.querySelector('button[aria-current="page"]')?.textContent, '3');
-      assert.equal(dashboard.container.querySelectorAll('.library-title')[0].textContent, 'Đề thi số 11');
-      assert.equal(scrollCalls.length, 1);
+      assert.equal(dashboard.container.querySelectorAll('.library-title')[0].textContent, 'Đề thi số 7');
+      assert.equal(scrollCalls.length, 2);
       assert.deepEqual(scrollCalls[0], { behavior: 'smooth', block: 'start' });
 
-      await dashboard.clickPage(5);
-      assert.equal(listCalls.length, 2, 'Trang 5 mới gọi API page 2');
+      for (let target = 4; target <= 6; target += 1) await dashboard.clickNext();
+      assert.equal(listCalls.length, 1, 'Trang 4..6 vẫn nằm trong block API 1');
+      await dashboard.clickNext();
+      assert.equal(listCalls.length, 2, 'Trang 7 mới gọi API page 2');
       assert.equal(listCalls.at(-1).page, 2);
-      assert.equal(dashboard.container.querySelector('button[aria-current="page"]')?.textContent, '5');
-      assert.equal(dashboard.container.querySelectorAll('.library-title')[0].textContent, 'Đề thi số 21');
-      assert.equal(scrollCalls.length, 2);
+      assert.equal(dashboard.container.querySelector('button[aria-current="page"]')?.textContent, '7');
+      assert.equal(dashboard.container.querySelectorAll('.library-title')[0].textContent, 'Đề thi số 19');
+      assert.equal(scrollCalls.length, 6);
     } finally {
       await dashboard.unmount();
     }
   });
 
-  it('respects prefers-reduced-motion for scroll behavior and clamps active page on Tablet->Desktop resize', async () => {
+  it('respects prefers-reduced-motion for scroll behavior', async () => {
     const originalMatchMedia = window.matchMedia;
-    const originalInnerWidth = window.innerWidth;
-    let isTablet = true;
-    const listeners = new Set();
-
-    window.matchMedia = (query) => {
-      if (query.includes('768px')) {
-        return {
-          get matches() { return isTablet; },
-          media: query,
-          addEventListener: (_event, fn) => listeners.add(fn),
-          removeEventListener: (_event, fn) => listeners.delete(fn),
-        };
-      }
-      if (query.includes('prefers-reduced-motion')) {
-        return { matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} };
-      }
-      return { matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} };
-    };
-    window.innerWidth = 900;
-
+    window.matchMedia = (query) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
     try {
-      const dashboard = await mountDashboard(5); // 5 items: Tablet = 2 trang (4 + 1), Desktop = 1 trang (5)
+      const dashboard = await mountDashboard(5); // 5 items -> 2 trang (3 + 2)
       try {
         const listEl = dashboard.container.querySelector('[data-library-list]');
         const scrollCalls = [];
         listEl.scrollIntoView = (opts) => scrollCalls.push(opts);
-
-        assert.equal(dashboard.container.querySelectorAll('.library-title').length, 4);
+        assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
         assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 2/);
-
         await dashboard.clickPage(2);
-        assert.equal(dashboard.container.querySelectorAll('.library-title').length, 1);
+        assert.equal(dashboard.container.querySelectorAll('.library-title').length, 2);
         assert.deepEqual(scrollCalls, [{ behavior: 'auto', block: 'start' }]);
-
-        // Resize từ Tablet sang Desktop -> 5 items chỉ còn 1 trang -> clamp về trang 1
-        isTablet = false;
-        window.innerWidth = 1440;
-        await act(async () => {
-          listeners.forEach((fn) => fn({ matches: false }));
-          await new Promise((r) => setTimeout(r, 60));
-        });
-        assert.equal(dashboard.container.querySelectorAll('.library-title').length, 5);
-        assert.equal(Boolean(dashboard.getPaginationElements().nav), false);
       } finally {
         await dashboard.unmount();
       }
     } finally {
       window.matchMedia = originalMatchMedia;
-      window.innerWidth = originalInnerWidth;
     }
   });
 
-  it('paginates across merged drafts + completed items cleanly at 5 items per page', async () => {
+  it('paginates across merged drafts + completed items cleanly at 3 items per page', async () => {
     const dashboard = await mountDashboard(20, (config) => ({
       status: 200,
       headers: {},
@@ -791,13 +759,13 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     });
 
     try {
-      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 5);
-      assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 5/);
+      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
+      assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 8/);
       assert.match(dashboard.getPaginationElements().pageInfoText, /Tổng 22 phiên/);
 
-      await dashboard.clickPage(5);
-      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 2);
-      assert.equal(listCalls.length, 1, 'Trang 5 trên tổng 22 (20 draft + 2 completed) lấy từ block 1 không gọi thừa API');
+      await dashboard.clickPage(8);
+      assert.equal(dashboard.container.querySelectorAll('.library-title').length, 1);
+      assert.equal(listCalls.length, 1, 'Trang 8 trên tổng 22 (20 draft + 2 completed) lấy từ block 1 không gọi thừa API');
     } finally {
       await dashboard.unmount();
     }

@@ -1,7 +1,7 @@
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Calendar, Check, ChevronDown, Download, Layers, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag } from 'lucide-react';
+import { ArrowRight, BookOpen, Calendar, Check, ChevronDown, Download, Layers, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag } from 'lucide-react';
 import {
   ACADEMIC_YEAR_PRESETS,
   ALL_GRADE_OPTIONS,
@@ -14,6 +14,7 @@ import { reuseDestination } from './reuseDestination.js';
 import MathRenderer from '../../components/MathRenderer.jsx';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
 import { reuseModeIntent } from './reuseModeIntent.js';
+import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
 
 const primaryFields = [
   ['q', 'Tìm tên, môn, khối hoặc ngày', 'search'],
@@ -195,7 +196,7 @@ function BankList({ client, resolveBankPath }) {
   });
   const applied = useMemo(() => JSON.parse(filterKey), [filterKey]);
   const page = Math.max(1, Math.min(1000000, Number.parseInt(params.get('page'), 10) || 1));
-  const filters = useMemo(() => ({ ...applied, page, page_size: 20 }), [applied, page]);
+  const filters = useMemo(() => ({ ...applied, page, page_size: LIST_PAGE_SIZE }), [applied, page]);
 
   function setFilters(next) {
     const search = new URLSearchParams();
@@ -753,11 +754,11 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
             return;
           }
           setDurationError('');
-          setFilters({ ...form, duration_minutes: check.value, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
+          setFilters({ ...form, duration_minutes: check.value, tags: cleanTags(form.tags ?? []), page: 1, page_size: LIST_PAGE_SIZE });
           return;
         }
         setDurationError('');
-        setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: 20 });
+        setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: LIST_PAGE_SIZE });
       }}
     >
       {/* Tier 1 Focal Centerpiece: Prominent Oversized Pill Search Bar */}
@@ -919,14 +920,7 @@ function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradin
       {/* Deep Walnut Archival Dossier Banner */}
       <div className="ws-band-walnut py-6 sm:py-8">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-          <Link
-            className="inline-flex items-center gap-2 rounded-full border border-[#e6ad5c]/40 bg-white/5 px-3.5 py-1.5 text-sm font-semibold text-[#fbf7ee] transition-colors hover:bg-[#fbf7ee] hover:text-[#1d1813]"
-            to={{ pathname: resolveBankPath(), search: state?.bankSearch }}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Về Ngân hàng đề
-          </Link>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#fbf7ee]">
+          <h1 className="text-3xl font-extrabold tracking-tight text-[#fbf7ee]">
             Chi tiết bộ đề
           </h1>
         </div>

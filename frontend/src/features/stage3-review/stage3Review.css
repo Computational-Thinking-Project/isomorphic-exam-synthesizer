@@ -237,7 +237,10 @@
 @media (max-width: 800px) {
   .stage3-comparison { grid-template-columns: minmax(0,1fr); }
   .stage3-shell > .stage3-comparison { height: auto; max-height: none; flex: 0 0 auto; }
-  .stage3-paper-card,.stage3-mirror-pose { height: 460px; transform: none; }
+  /* Stacked panels grow with their content so the page scrolls once,
+     instead of two fixed 460px boxes each scrolling inside the page. */
+  .stage3-paper-card,.stage3-mirror-pose { height: auto; transform: none; }
+  .stage3-comparison .stage3-panel-body { flex: 0 0 auto; overflow: visible; }
   .stage3-flow-stepper { flex-wrap: wrap; }
   .stage3-inspection-columns { grid-template-columns: minmax(0,1fr); }
   .stage3-inspection-body,.stage3-inspection-header,.stage3-inspection-actions { padding: 16px; }

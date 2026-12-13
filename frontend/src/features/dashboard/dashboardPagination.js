@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
+import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
 
-export const DASHBOARD_PAGE_SIZE_DESKTOP = 5;
-export const DASHBOARD_PAGE_SIZE_TABLET = 4;
-export const DASHBOARD_PAGE_SIZE_MOBILE = 5;
+export const DASHBOARD_PAGE_SIZE_DESKTOP = LIST_PAGE_SIZE;
+export const DASHBOARD_PAGE_SIZE_TABLET = LIST_PAGE_SIZE;
+export const DASHBOARD_PAGE_SIZE_MOBILE = LIST_PAGE_SIZE;
 
 const TABLET_MEDIA_QUERY = '(min-width: 768px) and (max-width: 1023.98px)';
 
 /**
  * Determine fixed S02 card count per page from viewport width:
- * - Tablet (768px..1023px): 4 cards
- * - Desktop (>= 1024px) and Mobile (< 768px): 5 cards
+ * every width shows LIST_PAGE_SIZE cards (3).
  */
 export function resolveDashboardPageSize(width) {
   if (typeof width === 'number' && Number.isFinite(width) && width >= 768 && width < 1024) {

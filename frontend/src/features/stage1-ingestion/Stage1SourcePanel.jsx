@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
+import { isPdfSource } from './pdfSourceMarker.js';
 import { ingestFile, ingestText, isPdfIngestFile, MAX_INGEST_TEXT_LENGTH, reconcilePdfIngest, validateIngestFile, validateIngestText } from '../../services/ingestion.js';
 import { getSessionDetail } from '../../services/sessions.js';
 import { confirmSource, getSourceArtifactStatus, isSourceUuid, retrySourceArtifacts } from '../../services/sourceConfirmation.js';
@@ -47,7 +48,7 @@ function fileExtensionBadge(filename) {
   return dot >= 0 ? filename.slice(dot + 1).toUpperCase() || 'FILE' : 'FILE';
 }
 
-export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onConfigPreloadChange, onSourceStateChange, headerSlot = null, viewSourceOnly = false }) {
+export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSourceStateChange, headerSlot = null, viewSourceOnly = false }) {
   const inputId = useId();
   const [controller] = useState(() => createSourceIngestionController({
     initialDetail: detail,
@@ -90,11 +91,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
       status: state.detail.status });
     return () => onSourceStateChange?.(null);
   }, [onSourceStateChange, state.detail.id, state.detail.source_revision, state.detail.status]);
-  useEffect(() => {
-    onConfigPreloadChange?.({ sessionId: state.detail.id, sourceRevision: state.detail.source_revision,
-      confirmed: state.detail.status === 'blueprinted' });
-  }, [onConfigPreloadChange, state.detail.id, state.detail.source_revision, state.detail.status]);
-  useEffect(() => () => onConfigPreloadChange?.(null), [onConfigPreloadChange]);
   const [dismissedCause, setDismissedCause] = useState(null);
   const [mobileTab, setMobileTab] = useState('input');
   const [isDragging, setIsDragging] = useState(false);
@@ -600,7 +596,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
                 <SourceQuestionPreview questions={state.editingQuestionId && editingOriginal.current
                   && !state.detail.source_questions.some(q => q.id === state.editingQuestionId)
                   ? [...state.detail.source_questions, editingOriginal.current] : state.detail.source_questions} embedded
-                  fromPdf={state.sourceFromPdf}
+                  fromPdf={state.sourceFromPdf || isPdfSource(state.detail.id, state.detail.source_revision)}
                   editable={!readOnly} disabled={!controller.canEdit()}
                   editingQuestionId={!readOnly ? state.editingQuestionId : null}
                   onEdit={(questionId, event) => {

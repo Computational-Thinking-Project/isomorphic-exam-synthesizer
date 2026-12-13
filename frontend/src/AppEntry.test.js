@@ -267,7 +267,7 @@ test('explicit pointer OAuth keeps its intent through profile_pending and replac
   assert.equal(entryHeader.querySelector('a[href="/login"]'), null);
   const heroCta = container.querySelector('[data-entry-cta]');
   assert.ok(heroCta);
-  assert.equal(heroCta.textContent, 'Bắt đầu');
+  assert.equal(heroCta.textContent, 'Vào Thư viện đề');
   assert.equal(heroCta.getAttribute('href'), '/dashboard');
   container.querySelector('.entry-paper').getBoundingClientRect = () => ({ left: 260, top: 120, width: 800, height: 450 });
   container.querySelector('.entry-brand').getBoundingClientRect = () => ({ left: 32, top: 8, width: 176, height: 38 });
@@ -296,10 +296,10 @@ test('an OAuth SDK error clears its presentation ticket and stays on Login', asy
 test('guest entry has real Login navigation without starting OAuth or creating a session', async (t) => {
   const container = await mount(t);
   assert.equal(container.querySelector('output').textContent, '/');
-  assert.match(container.querySelector('h1').textContent, /Thêm nhiều mã đềtừ một đề gốc/);
+  assert.match(container.querySelector('h1').textContent, /Từ một đề gốc,tạo nhiều mã đề Toán/);
   assert.equal(container.querySelectorAll('h1').length, 1);
   assert.equal(container.querySelector('.entry-header').querySelector('a[href="/login"]').textContent, 'Đăng nhập');
-  assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Bắt đầu');
+  assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Bắt đầu tạo đề');
   assert.deepEqual(requests, []);
   assert.equal(oauthCalls, 0);
   assert.equal(sessionCalls, 1);
@@ -517,6 +517,7 @@ test('F04: Grading filter query restores after sign-in and OAuth callback while 
       q: 'GiuaKy',
       status: 'exported',
       page: 2,
+      page_size: 3,
       session_id: undefined,
     });
   });
@@ -602,12 +603,12 @@ test('F144-07 & F144-09: Landing uses concise intro copy, arrow workflow steps, 
   t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
 
   const container = await mount(t, '/');
-  assert.match(container.textContent, /Tạo nhiều mã đề Toán tương đương từ một đề gốc với sự hỗ trợ của AI, giúp giáo viên tiết kiệm thời gian biên soạn mà vẫn đảm bảo nội dung và độ chính xác của đề thi\./);
+  assert.match(container.textContent, /AI hỗ trợ tạo câu tương tự. Bạn đối chiếu, duyệt từng câu và xuất bộ đề PDF\./);
   assert.equal(container.textContent.includes('Phiên bản hiện tại'), false);
   const workflowList = container.querySelector('ol[aria-label="Quy trình hoạt động"]');
   assert.ok(workflowList);
   const stepTexts = Array.from(workflowList.querySelectorAll('li')).map((item) => item.textContent.replace(/^\d+/, '').trim());
-  assert.deepEqual(stepTexts, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bản PDF']);
+  assert.deepEqual(stepTexts, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bộ đề']);
   assert.equal(container.querySelector('.entry-actions').querySelector('a[href="/help"]'), null);
   assert.ok(container.querySelector('.entry-header').querySelector('a[href="/help"]'));
   assert.equal(container.textContent.includes('mirroring'), false);
@@ -626,7 +627,7 @@ test('F144-07 & F144-09: Landing uses concise intro copy, arrow workflow steps, 
   assert.equal(container.querySelector('output').textContent, '/');
   const toLandingBridge = container.querySelector('[data-entry-bridge]');
   assert.ok(toLandingBridge);
-  assert.equal(toLandingBridge.textContent, 'Bắt đầu');
+  assert.equal(toLandingBridge.textContent, 'Bắt đầu tạo đề');
   assert.equal(container.textContent.includes('mirroring'), false);
 });
 
@@ -667,14 +668,14 @@ test('authenticated S00 "Bắt đầu" triggers 420ms CTA bridge to S02 "+ Tạo
   assert.ok(heroBrand);
   assert.equal(heroBrand.getAttribute('href'), '/dashboard');
   assert.equal(heroBrand.getAttribute('aria-label'), 'Tổng quan Exam Mirror');
-  assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Bắt đầu');
+  assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Vào Thư viện đề');
   await act(async () => container.querySelector('[data-entry-cta]').dispatchEvent({
     type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
   }));
   assert.equal(container.querySelector('output').textContent, '/dashboard');
   const bridge = container.querySelector('[data-entry-bridge]');
   assert.ok(bridge, 'expected EntryCtaBridge to mount on hero-to-library transition');
-  assert.match(bridge.textContent, /Bắt đầu/);
+  assert.match(bridge.textContent, /Vào Thư viện đề/);
   assert.match(bridge.textContent, /Tạo bộ đề mới/);
   const createTarget = container.querySelector('[data-entry-cta]');
   assert.ok(createTarget);

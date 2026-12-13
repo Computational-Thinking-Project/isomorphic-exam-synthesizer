@@ -26,13 +26,16 @@ function memory() {
   return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value), removeItem: (key) => map.delete(key) };
 }
 function Location() { return React.createElement('output', { id: 'location' }, useLocation().pathname); }
+// The detail page has no back link; tests return to the list the way the top menu does.
+let navigateTo = null;
+function Navigator() { navigateTo = useNavigate(); return null; }
 async function mount(client, storage = memory(), gradingEnabled = false) {
   const container = document.createElement('div');
   const root = createRoot(container);
   await act(async () => root.render(React.createElement(StrictMode, null,
     React.createElement(MemoryRouter, { initialEntries: [`/bank?bank_item_id=${bank}`] },
       bankRoutes(React.createElement(BankPage, { client, storage, gradingEnabled, accountScope: 'teacher-a', makeKey: () => 'durable-key' })),
-      React.createElement(Location)))));
+      React.createElement(Location), React.createElement(Navigator)))));
   return { container, root, storage, close: () => act(async () => root.unmount()) };
 }
 function bankRoutes(element) {
@@ -42,7 +45,7 @@ function bankRoutes(element) {
     React.createElement(Route, { path: '/session/:sessionId/export', element: React.createElement('div', null, 'Export Route') }),
     React.createElement(Route, { path: '*', element: null }));
 }
-const back = (container) => container.querySelectorAll('a').find((node) => node.textContent === 'Về Ngân hàng đề');
+const goToBankList = () => act(async () => { navigateTo('/bank'); });
 const button = (container, label) => container.querySelectorAll('button').find((node) => node.textContent === label);
 const click = (node) => act(async () => node.dispatchEvent({ type: 'click', bubbles: true, button: 0 }));
 const defaults = () => ({ list: async () => ({ page: 1, page_size: 20, total: 0, items: [] }), detail: async () => detail });
@@ -116,7 +119,7 @@ test('Bank displays saved metadata read-only and keeps comma-containing search t
     assert.match(view.container.textContent, /Tags: Đề, HSG, Khác/);
     assert.equal(view.container.querySelector('form'), null);
     assert.equal(button(view.container, 'Lưu tên/tag'), undefined);
-    await click(back(view.container));
+    await goToBankList();
     assert.equal(button(view.container, 'Thêm tags lọc'), undefined);
     assert.equal(view.container.querySelector('[aria-label="Tags lọc 1"]'), null);
   } finally { await view.close(); }
@@ -196,7 +199,7 @@ test('cancelled detail read cannot replace a newly selected bank', async () => {
   detail: async (id) => id === bank ? pending : { ...detail, bank_item_id: other, display_name: 'Bộ khác' } };
   const view = await mount(client);
   try {
-    await click(back(view.container));
+    await goToBankList();
     await click(button(view.container, 'Bộ khác'));
     await act(async () => resolveOld(detail));
     assert.doesNotMatch(view.container.textContent, /Bộ đã lưu/);
@@ -210,7 +213,7 @@ test('switching banks displays only the selected locked record name and tags', a
     : { ...detail, bank_item_id: other, display_name: 'Tên bộ thứ hai', tags: ['Chỉ bộ hai'] } };
   const view = await mount(client);
   try {
-    await click(back(view.container));
+    await goToBankList();
     await click(button(view.container, 'Tên bộ thứ hai'));
     assert.match(view.container.textContent, /Tên bộ thứ hai/);
     assert.match(view.container.textContent, /Tags: Chỉ bộ hai/);
@@ -541,14 +544,14 @@ test('trailing arrow button navigates to each exact bank detail item just like c
   await act(async () => root.render(React.createElement(StrictMode, null,
     React.createElement(MemoryRouter, { initialEntries: ['/bank'] },
       bankRoutes(React.createElement(BankPage, { client })),
-      React.createElement(Location)))));
+      React.createElement(Location), React.createElement(Navigator)))));
 
   try {
     await click(container.querySelector(`[data-testid="bank-item-arrow-${other}"]`));
     assert.equal(container.querySelector('#location').textContent, `/bank/${other}`);
     assert.match(container.textContent, /Bộ đề thứ hai/);
 
-    await click(back(container));
+    await goToBankList();
     await click(container.querySelector(`[data-testid="bank-item-arrow-${bank}"]`));
     assert.equal(container.querySelector('#location').textContent, `/bank/${bank}`);
     assert.match(container.textContent, /Bộ đề thứ nhất/);

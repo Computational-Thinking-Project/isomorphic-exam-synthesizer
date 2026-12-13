@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2, Clock, FileCheck2, RefreshCw, ScanLine, Searc
 import { bankPath, gradingPath } from '../../sessionPaths.js';
 import { listWorkspace, workspaceListError } from '../../services/workspaceLists.js';
 import { useAuthStore } from '../auth/authStore.js';
+import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
 
 const statuses = {
   all: 'Tất cả',
@@ -76,7 +77,7 @@ function GradingIndex({ bankEnabled }) {
 
   useEffect(() => {
     const request = new AbortController();
-    listWorkspace('grading', { query, status, page, signal: request.signal }).then((data) => {
+    listWorkspace('grading', { query, status, page, pageSize: LIST_PAGE_SIZE, signal: request.signal }).then((data) => {
       if (request.signal.aborted) return;
       const last = Math.max(1, Math.ceil(data.total / data.page_size));
       if (page > last) {
