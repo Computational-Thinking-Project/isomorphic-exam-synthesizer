@@ -74,7 +74,7 @@ test('Global footer is available on landing and help only, including signed-in h
   const footer = 'nav[aria-label="Điều hướng chân trang"]';
   assert.ok((await mount(t, '/')).querySelector(footer));
   assert.ok((await mount(t, '/help?topic=review')).querySelector(footer));
-  assert.equal((await mount(t, '/login')).querySelector(footer), null);
+  assert.ok((await mount(t, '/login')).querySelector(footer));
   readSession = async () => ({ data: { session }, error: null });
   assert.ok((await mount(t, '/help/')).querySelector(footer));
   const dashboard = await mount(t, '/dashboard');

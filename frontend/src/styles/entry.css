@@ -81,6 +81,15 @@
   }
 }
 
+.exam-entry.entry-mode-login {
+  overflow: clip visible;
+}
+
+.entry-mode-login .entry-stage {
+  flex: none;
+  height: max(calc(100dvh - 77px), 543px);
+}
+
 .entry-header {
   position: sticky;
   top: 0;

@@ -67,7 +67,7 @@ export function AppRoutes({
 
 function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
   const { pathname: path, search } = useLocation();
-  const isHero = path === '/';
+  const isHero = path === '/' || path === '/login';
   const isHelp = useMatch('/help');
   const isLibrary = path === '/dashboard';
   const isEntry = ['/', '/login'].includes(path)

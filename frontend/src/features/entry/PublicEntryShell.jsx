@@ -278,7 +278,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const finishCtaBridge = useCallback(() => setBridgeFinished(transition?.key), [transition]);
 
   useLayoutEffect(() => {
-    if (mode !== 'hero' && window.scrollY > 0) {
+    if (mode !== 'hero' && mode !== 'login' && window.scrollY > 0) {
       window.scrollTo?.(0, 0);
     }
     if (mode !== 'config') setConfigSurfaceActive(true);
@@ -531,7 +531,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           </a>
         )}
       </div>
-      {mode === 'hero' && !restoring && (
+      {showBrandLogo && !restoring && (
         <S00ExtendedSections authenticated={authenticated} reducedMotion={reduced} />
       )}
       {entryMoving && <EntryExitStory key={`story-${transition.key}`} transition={transition} />}
