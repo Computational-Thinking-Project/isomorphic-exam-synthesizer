@@ -46,7 +46,19 @@ function showProcess(root) {
   timeline.from('.s00-bp-arrow, .s00-bp-label', { opacity: 0 }, 1.24);
 }
 
+function showReview(root) {
+  const sheet = root.querySelector('.s00-review-sample');
+  const timeline = revealOnce(sheet);
+  timeline.from(sheet, { y: 26, rotation: -1.5, opacity: 0.35 }, 0)
+    .from('.s00-review-sample-columns > div', { opacity: 0, x: -12, stagger: 0.16 }, 0.1)
+    .from('.s00-review-sample-columns > div + div .s00-example-equation',
+      { color: '#342418', duration: 0.32 }, 0.42)
+    .from('.s00-review-solution', { opacity: 0, y: 8 }, 0.5);
+  drawPath(timeline, sheet.querySelector('.s00-review-sample-actions svg path'), 0.8, 0.26);
+}
+
 export function storyMotion(root) {
   comparePapers(root);
   showProcess(root);
+  showReview(root);
 }
