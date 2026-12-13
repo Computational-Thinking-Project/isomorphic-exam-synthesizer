@@ -1883,3 +1883,42 @@ test('PDF: danh sách câu trích từ PDF có dòng nhắc đối chiếu, ngu�
   const plain = renderToStaticMarkup(React.createElement(SourceQuestionPreview, { questions: [question()] }));
   assert(!plain.includes('pdf-source-reminder'));
 });
+
+test('S03A Upload Desk: chọn/kéo thả tệp, nhập trực tiếp, lỗi inline và tải đề mẫu trên đề trống', async () => {
+  const emptyApp = mount();
+  api.defaults.adapter = async (config) => response(config, detail('10000000-0000-4000-8000-00000000000a', []));
+  try {
+    await emptyApp.render();
+    const desk = emptyApp.container.querySelector('[data-testid="s03-upload-desk"]');
+    assert.ok(desk);
+    assert.match(desk.textContent, /Thêm đề gốc của bạn/);
+    assert.match(desk.textContent, /Kéo thả tệp vào khu vực này/);
+    assert.ok(button(emptyApp.container, 'Chọn tệp'));
+    assert.ok(button(emptyApp.container, 'Nhập trực tiếp'));
+    assert.ok(emptyApp.container.querySelector('[data-testid="source-template-downloads"]'));
+    assert.match(emptyApp.container.querySelector('[data-testid="source-template-downloads"]').textContent, /Tải đề mẫu/);
+    assert.equal(emptyApp.container.textContent.includes('\u00B7'), false);
+
+    // Invalid file drop shows inline alert inside Upload Desk
+    await act(async () => dropFiles(emptyApp.container, [new File(['x'], 'sai.txt')]));
+    assert.ok(desk.querySelector('[role="alert"]'));
+
+    // Valid file shows paper-slip preview with Đổi tệp, Bỏ chọn tệp and Nạp nguồn
+    const validFile = new File(['Câu 1'], 'de-dai-so-rat-dai-ten-file-kiem-tra-layout-khong-vo-khung.docx');
+    await act(async () => dropFiles(emptyApp.container, [validFile]));
+    assert.equal(desk.querySelector('[role="alert"]'), null);
+    assert.ok(desk.textContent.includes(validFile.name));
+    assert.ok(button(emptyApp.container, 'Đổi tệp'));
+    assert.ok(button(emptyApp.container, 'Bỏ chọn tệp'));
+    assert.ok(button(emptyApp.container, 'Nạp nguồn'));
+
+    // Switch to direct text mode cleanly
+    await act(async () => button(emptyApp.container, 'Nhập trực tiếp').click());
+    assert.ok(desk.querySelector('textarea'));
+    assert.match(desk.textContent, /100\.000 ký tự/);
+    await act(async () => button(emptyApp.container, 'Tải tệp').click());
+    assert.equal(desk.querySelector('textarea'), null);
+  } finally {
+    await emptyApp.unmount();
+  }
+});

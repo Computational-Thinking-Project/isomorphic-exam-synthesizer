@@ -11,6 +11,13 @@ function fileExtensionBadge(filename) {
   return dot >= 0 ? filename.slice(dot + 1).toUpperCase() || 'FILE' : 'FILE';
 }
 
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MiB`;
+}
+
 function UploadPaperIllustration({ isDragging }) {
   return (
     <div
@@ -158,9 +165,16 @@ export default function S03UploadDesk({
                       className="absolute left-4 -top-2.5 h-[28px] w-[15px] pointer-events-none"
                     />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-                      <span className="text-[11px] font-bold tracking-[1.1px] text-[#a66b32]">
-                        {fileExtensionBadge(state.file.name)}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold tracking-[1.1px] text-[#a66b32]">
+                          {fileExtensionBadge(state.file.name)}
+                        </span>
+                        {Number.isFinite(state.file.size) && state.file.size > 0 && (
+                          <span className="s03-tabular text-[11px] font-medium text-[#74695c]">
+                            {formatFileSize(state.file.size)}
+                          </span>
+                        )}
+                      </div>
                       <span
                         title={state.file.name}
                         className="truncate text-[14px] font-semibold text-[#251d16]"
