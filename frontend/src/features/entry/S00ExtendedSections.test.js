@@ -67,7 +67,7 @@ test('S00 renders 5 sculptural vector sections without raster images, U+00B7, ex
   assert.equal(container.textContent.includes(String.fromCharCode(183)), false);
   assert.equal(container.textContent.toLowerCase().includes('mirroring'), false);
   assert.equal(container.textContent.toLowerCase().includes('đồng cấu'), false);
-  assert.equal(container.textContent.toLowerCase().includes('đẳng cấu'), true);
+  assert.equal(container.querySelector('.s00-story-flow').textContent.toLowerCase().includes('đẳng cấu'), false);
   assert.equal(container.querySelector('#s00-mirror-demo'), null);
 
   for (const id of ['#s00-pain-points', '#s00-process', '#s00-features', '#s00-faq', '#s00-final-cta']) {
@@ -79,21 +79,14 @@ test('S00 renders 5 sculptural vector sections without raster images, U+00B7, ex
   assert.equal(loginContainer.textContent.toLowerCase().includes('đẳng cấu'), true);
 });
 
-test('Pain Points interactive spine switches active collage artifact cleanly', async (t) => {
+test('S00 comparison exposes both equations and the review caveat without decorative controls', async (t) => {
   const container = await mountEntry(t);
-  const painSection = container.querySelector('#s00-pain-points');
-  const triggers = painSection.querySelectorAll('.s00-pain-trigger');
-  assert.equal(triggers.length, 3);
-  assert.equal(triggers[0].getAttribute('aria-pressed'), 'true');
-
-  await click(triggers[1]);
-  assert.equal(triggers[0].getAttribute('aria-pressed'), 'false');
-  assert.equal(triggers[1].getAttribute('aria-pressed'), 'true');
-  assert.ok(painSection.querySelector('.s00-artifact--loupe').getAttribute('class').includes('is-active'));
-
-  await click(triggers[2]);
-  assert.equal(triggers[2].getAttribute('aria-pressed'), 'true');
-  assert.ok(painSection.querySelector('.s00-artifact--cylinders').getAttribute('class').includes('is-active'));
+  const section = container.querySelector('#s00-pain-points');
+  assert.equal(section.querySelectorAll('article').length, 2);
+  assert.equal(section.querySelectorAll('button').length, 0);
+  assert.match(section.textContent, /Nghiệm 2 và 3/);
+  assert.match(section.textContent, /Nghiệm 3 và 4/);
+  assert.match(section.textContent, /kiểm tra câu hỏi, đáp án và lời giải/);
 });
 
 test('S00ProcessShowcase, S00FeatureBento, and global AppFooter render cleanly without duplicate footer', async (t) => {
@@ -102,11 +95,11 @@ test('S00ProcessShowcase, S00FeatureBento, and global AppFooter render cleanly w
   const stationTitles = Array.from(container.querySelector('#s00-process').querySelectorAll('h3')).map(
     (heading) => heading.textContent.trim(),
   );
-  assert.deepEqual(stationTitles, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bản PDF']);
+  assert.deepEqual(stationTitles, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bộ đề']);
 
   const features = container.querySelector('#s00-features');
-  assert.equal(features.querySelectorAll('[data-feature-item]').length, 4);
-  assert.equal(features.querySelectorAll('.s00-trust-item').length, 3);
+  assert.equal(features.querySelectorAll('[data-feature-item]').length, 3);
+  assert.equal(features.querySelectorAll('.s00-trust-item').length, 0);
   assert.equal(features.querySelector('.s00-feat-editorial--center'), null);
 
   const footers = container.querySelectorAll('footer');
@@ -121,7 +114,7 @@ test('S00ProcessShowcase, S00FeatureBento, and global AppFooter render cleanly w
 test('S00 FAQ accordion toggles cleanly and Final CTA targets login or dashboard', async (t) => {
   const guest = await mountEntry(t);
   const faqButtons = guest.querySelector('#s00-faq').querySelectorAll('.s00-faq-trigger');
-  assert.equal(faqButtons.length, 5);
+  assert.equal(faqButtons.length, 4);
   assert.equal(faqButtons[0].getAttribute('aria-expanded'), 'true');
   assert.equal(faqButtons[1].getAttribute('aria-expanded'), 'false');
 

@@ -73,45 +73,6 @@
   flex: 1 0 auto;
 }
 
-/* Shared S03 -> S04 native video canvas & S04 PNG fallback layer */
-.config-motion-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  user-select: none;
-  overflow: hidden;
-}
-
-.config-motion-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-}
-
-[data-config-artwork='canvas'] .config-motion-canvas {
-  opacity: 1;
-}
-
-[data-config-artwork='canvas'] .source-paper-layer,
-[data-config-artwork='canvas'] .s04-background {
-  visibility: hidden !important;
-}
-
-[data-config-artwork='preparing'] .s04-background {
-  visibility: hidden;
-}
-
-.entry-mode-config .config-motion-layer {
-  display: none;
-}
-
-.entry-mode-config[data-config-artwork='canvas'] .s04-background,
-.entry-mode-config[data-config-artwork='preparing'] .s04-background {
-  visibility: visible !important;
-}
-
 .s04-background {
   position: absolute;
   inset: 0;

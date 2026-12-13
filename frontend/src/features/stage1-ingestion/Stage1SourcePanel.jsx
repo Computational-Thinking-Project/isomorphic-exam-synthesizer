@@ -47,7 +47,7 @@ function fileExtensionBadge(filename) {
   return dot >= 0 ? filename.slice(dot + 1).toUpperCase() || 'FILE' : 'FILE';
 }
 
-export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onConfigPreloadChange, onSourceStateChange, headerSlot = null, viewSourceOnly = false }) {
+export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSourceStateChange, headerSlot = null, viewSourceOnly = false }) {
   const inputId = useId();
   const [controller] = useState(() => createSourceIngestionController({
     initialDetail: detail,
@@ -90,11 +90,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onCo
       status: state.detail.status });
     return () => onSourceStateChange?.(null);
   }, [onSourceStateChange, state.detail.id, state.detail.source_revision, state.detail.status]);
-  useEffect(() => {
-    onConfigPreloadChange?.({ sessionId: state.detail.id, sourceRevision: state.detail.source_revision,
-      confirmed: state.detail.status === 'blueprinted' });
-  }, [onConfigPreloadChange, state.detail.id, state.detail.source_revision, state.detail.status]);
-  useEffect(() => () => onConfigPreloadChange?.(null), [onConfigPreloadChange]);
   const [dismissedCause, setDismissedCause] = useState(null);
   const [mobileTab, setMobileTab] = useState('input');
   const [isDragging, setIsDragging] = useState(false);

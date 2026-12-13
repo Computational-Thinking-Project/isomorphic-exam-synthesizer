@@ -9,7 +9,7 @@ const WORKFLOW_STEPS = [
   'Nhập đề gốc',
   'Tạo mã đề',
   'Kiểm duyệt',
-  'Xuất bản PDF',
+  'Xuất bộ đề',
 ];
 
 export default function S00Hero({ restoring = false }) {
@@ -46,7 +46,7 @@ export default function S00Hero({ restoring = false }) {
         </ol>
         <div className="entry-actions">
           <Link to={target} className="entry-cta" data-entry-cta="" onClick={handleCtaClick}>
-            <span>{ENTRY_CTA_COPY.landingToLogin}</span>
+            <span>{authenticated ? ENTRY_CTA_COPY.landingToLibrary : ENTRY_CTA_COPY.landingToLogin}</span>
             <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
           </Link>
         </div>

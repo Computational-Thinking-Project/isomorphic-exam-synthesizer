@@ -16,7 +16,6 @@ import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.j
 import EntryPaperArtwork from './artwork/EntryPaperArtwork.jsx';
 import LibraryPaperLayer from '../paper-motion/LibraryPaperLayer.jsx';
 import SourcePaperLayer from '../paper-motion/SourcePaperLayer.jsx';
-import ConfigMotionLayer from '../paper-motion/ConfigMotionLayer.jsx';
 import S04Background from '../paper-motion/S04Background.jsx';
 import {
   beginLibraryLogin,
@@ -85,7 +84,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const lastLibraryReadyRef = useRef(false);
   const sourceRectRef = useRef(null);
   const lastSourceReadyRef = useRef(false);
-  const configMotionRef = useRef(null);
   const reduced = useEntryReducedMotion();
   const [bridgeFinished, setBridgeFinished] = useState(null);
   const [arrivalFinished, setArrivalFinished] = useState(null);
@@ -93,18 +91,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const [sourceArrivalFinished, setSourceArrivalFinished] = useState(null);
   const [sourceRevealFinished, setSourceRevealFinished] = useState(null);
   const [configSurfaceActive, setConfigSurfaceActive] = useState(true);
-  const [configPreload, setConfigPreload] = useState(null);
-  const configScope = useRef(null);
-  configScope.current = { accountKey, routeKey: location.key, mode };
-  const setConfigPreloadReady = useCallback((owner, snapshot) => {
-    const scope = configScope.current;
-    if (snapshot && (scope.mode !== 'source' || snapshot.accountKey !== scope.accountKey
-      || snapshot.routeKey !== scope.routeKey)) return;
-    setConfigPreload(previous => snapshot ? { ...snapshot, owner }
-      : previous?.owner === owner ? null : previous);
-  }, []);
-  const configPreloadReady = Boolean(configPreload?.confirmed && configPreload.accountKey === accountKey
-    && configPreload.sessionId?.toLowerCase() === pathname.split('/')[2]?.toLowerCase());
   const mountVersion = useRef({ generation: 0 });
 
   const transition = useMemo(() => {
@@ -139,7 +125,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const finishSource = useCallback(() => setSourceArrivalFinished(transition?.key), [transition]);
   const onLibraryRect = useCallback((rect) => { libraryRectRef.current = rect; }, []);
   const onSourceRect = useCallback((rect) => { sourceRectRef.current = rect; }, []);
-  const settleConfigMotion = useCallback(() => { configMotionRef.current?.settle(); }, []);
 
   useEffect(() => {
     if (mode !== 'library' || !moving || transition.kind === 'source-arrival') return;
@@ -218,7 +203,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       return;
     }
     const sourceRect = sourceRectRef.current
-      ? configMotionRef.current?.readSourceMetrics(sourceRectRef.current)
+      ? { x: sourceRectRef.current.left ?? sourceRectRef.current.x, y: sourceRectRef.current.top ?? sourceRectRef.current.y, width: sourceRectRef.current.width, height: sourceRectRef.current.height }
       : null;
     const isPointer = Boolean(event && event.detail !== 0);
     const instant = Boolean(
@@ -227,7 +212,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       !isPointer ||
       !sourceRect,
     );
-    if (!instant) configMotionRef.current?.captureSource(sourceRectRef.current);
     pending.current = makeConfigArrivalIntent({
       fromKey: location.key,
       accountKey,
@@ -297,7 +281,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       window.scrollTo?.(0, 0);
     }
     if (mode !== 'config') setConfigSurfaceActive(true);
-    if (mode !== 'source' && mode !== 'config') setConfigPreload(null);
   }, [mode]);
 
   useLayoutEffect(() => {
@@ -370,9 +353,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     sourceArrival: sourceRevealing ? transition : null,
     prepareConfigArrival,
     configArrival: configMoving ? transition : null,
-    settleConfigMotion,
     setConfigSurfaceActive,
-    setConfigPreloadReady,
   }), [
     prepareNavigation,
     finishCtaBridge,
@@ -388,8 +369,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     sourceRevealing,
     prepareConfigArrival,
     configMoving,
-    settleConfigMotion,
-    setConfigPreloadReady,
   ]);
 
   const showEntryPaper = !restoring && mode !== 'library' && mode !== 'source' && mode !== 'source-new' && mode !== 'config';
@@ -522,24 +501,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       )}
       {mode === 'config' && status === 'authenticated' && configSurfaceActive && (
         <S04Background />
-      )}
-      {(mode === 'source' || (mode === 'config' && configSurfaceActive)) && status === 'authenticated' && (
-        <ConfigMotionLayer
-          key={accountKey}
-          ref={configMotionRef}
-          hostRef={rootRef}
-          mode={mode}
-          routeKey={location.key}
-          sourceComplete={mode === 'source' && !sourceMoving && configPreloadReady}
-          allowPreload={mode === 'source' && !sourceMoving && configPreloadReady && !reduced}
-          sourceScope={configPreloadReady ? `${accountKey}:${configPreload.sessionId}:${configPreload.sourceRevision}` : null}
-          requested={Boolean(configMoving)}
-          instant={Boolean(reduced || transition?.instant)}
-          reason={reduced ? 'reduced' : transition?.reason ?? 'direct'}
-          startedAt={transition?.startedAt ?? 0}
-          startRect={transition?.sourceRect ?? null}
-          active={mode !== 'config' || configSurfaceActive}
-        />
       )}
       <div className="entry-stage">
         <Outlet context={outletContext} />

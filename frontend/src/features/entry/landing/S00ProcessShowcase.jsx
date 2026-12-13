@@ -6,11 +6,11 @@ const PROCESS_STATIONS = [
     step: '01',
     tier: 'high',
     title: 'Nhập đề gốc',
-    description: 'Tải lên tệp PDF, ảnh chụp hoặc nhập trực tiếp đề Toán để hệ thống tách câu hỏi và công thức chuẩn xác.',
+    description: 'Tải tệp hoặc nhập nội dung, kiểm tra bản đọc rồi xác nhận.',
     Sculpture: () => (
       <div className="s00-sculp s00-sculp--dogear" aria-hidden="true">
         <span className="s00-sculp-dogear-fold" />
-        <span className="s00-sculp-tag s00-sculp-tag--ochre">Đề gốc PDF</span>
+        <span className="s00-sculp-tag s00-sculp-tag--ochre">Đề gốc</span>
         <div className="s00-sculp-eq">x² − 5x + 6 = 0</div>
         <div className="s00-sculp-lines">
           <span />
@@ -23,7 +23,7 @@ const PROCESS_STATIONS = [
     step: '02',
     tier: 'low',
     title: 'Tạo mã đề',
-    description: 'Sinh đồng loạt nhiều mã đề đẳng cấu 101, 102, 103 với hệ số mới mà vẫn bảo toàn độ khó.',
+    description: 'Chọn số mã đề và cách tạo câu.',
     Sculpture: () => (
       <div className="s00-sculp s00-sculp--prism" aria-hidden="true">
         <span className="s00-prism-disc" />
@@ -44,7 +44,7 @@ const PROCESS_STATIONS = [
     step: '03',
     tier: 'high',
     title: 'Kiểm duyệt',
-    description: 'Giáo viên rà soát từng biến thể, bấm duyệt câu đạt chuẩn hoặc yêu cầu tạo lại riêng câu chưa ưng ý.',
+    description: 'Đối chiếu câu gốc, câu mới và lời giải; duyệt hoặc tạo lại từng câu.',
     Sculpture: () => (
       <div className="s00-sculp s00-sculp--ring" aria-hidden="true">
         <svg viewBox="0 0 172 172" className="s00-ring-svg">
@@ -81,8 +81,8 @@ const PROCESS_STATIONS = [
   {
     step: '04',
     tier: 'low',
-    title: 'Xuất bản PDF',
-    description: 'Xuất trọn bộ đề thi, bảng đáp án chi tiết theo từng mã đề cùng phiếu tô tròn OMR khổ A4.',
+    title: 'Xuất bộ đề',
+    description: 'Tải đề, đáp án và lời giải; thêm phiếu trả lời khi cần.',
     Sculpture: () => (
       <div className="s00-sculp s00-sculp--folio" aria-hidden="true">
         <div className="s00-folio-folder">
@@ -123,19 +123,12 @@ export default function S00ProcessShowcase({ inView = false }) {
       <div className="s00-container">
         <div className="s00-process-top">
           <header className="s00-section-header s00-section-header--left s00-section-header--dark">
-            <p className="s00-eyebrow s00-eyebrow--gold">Quy trình 4 bước khép kín</p>
             <h2 id="s00-process-heading" className="s00-heading s00-heading--light">
-              Từ một đề gốc đến trọn bộ mã đề <em>đã kiểm duyệt</em>
+              Từ đề gốc đến bộ đề<br />sẵn sàng sử dụng.
             </h2>
-            <p className="s00-lead s00-lead--light">
-              Mọi biến thể đều đi qua bước kiểm soát trực tiếp của giáo viên trước khi đóng gói in ấn và chấm OMR.
-            </p>
           </header>
 
-          <div className="s00-blueprint-caption" aria-hidden="true">
-            <span className="s00-blueprint-badge">Nhánh lặp kiểm duyệt</span>
-            <span>Tạo lại riêng từng câu mà không mất đề đã duyệt</span>
-          </div>
+
         </div>
 
         <div className="s00-trajectory-stage">
@@ -168,7 +161,7 @@ export default function S00ProcessShowcase({ inView = false }) {
             />
             <polygon points="452,197 464,191 455,183" className="s00-bp-arrow" />
             <text x="600" y="34" textAnchor="middle" className="s00-bp-label">
-              Đổi lại câu chưa ưng ý
+              Tạo lại từng câu
             </text>
 
             {/* Staggered node rings */}

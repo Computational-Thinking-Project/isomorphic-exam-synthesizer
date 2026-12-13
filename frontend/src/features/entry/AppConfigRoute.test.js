@@ -12,11 +12,9 @@ register('../../test-loader.mjs', import.meta.url);
 register('../../services/test-support/auth-loader.js', import.meta.url);
 
 const { createRoot } = await import('react-dom/client');
-const { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } = await import('react-router-dom');
+const { MemoryRouter, Outlet, Route, Routes, useLocation } = await import('react-router-dom');
 const { AppRoutes } = await import('../../App.jsx');
 const { default: Stage2ConfigPage } = await import('../stage2-config/Stage2ConfigPage.jsx');
-const { default: ConfigMotionLayer } = await import('../paper-motion/ConfigMotionLayer.jsx');
-const { default: PublicEntryShell } = await import('./PublicEntryShell.jsx');
 const { api } = await import('../../services/api.js');
 
 const originalAdapter = api.defaults.adapter;
@@ -310,7 +308,6 @@ test('Stage2ConfigPage generating status switches PublicEntryShell to entry-mode
 });
 
 test('BUG-09 automatic readiness does not wait for decoded media or paint invalid canvas coordinates', async t => {
-  installConfigMedia(t);
   const id = '10000000-0000-4000-8000-000000000077';
   sessionPayloads[id] = readySourcePayload(id);
   const container = await mountRoute(t, `/session/${id}/stage1`);
@@ -327,71 +324,6 @@ function readySourcePayload(id) {
       options: { A: '1', B: '2', C: '3', D: '4' }, correct_key: 'B' }],
     blueprint_summary: { is_ready: true, total_questions: 1, supported_modes: [] } };
 }
-
-function installConfigMedia(t) {
-  const saved = { Image: globalThis.Image, bitmap: globalThis.createImageBitmap,
-    context: window.HTMLElement.prototype.getContext, raf: globalThis.requestAnimationFrame,
-    cancel: globalThis.cancelAnimationFrame };
-  globalThis.createImageBitmap = undefined;
-  globalThis.Image = class { width = 1440; height = 810; decode() { return Promise.resolve(); } };
-  window.HTMLElement.prototype.getContext = () => ({ fillRect() {}, drawImage() {} });
-  const rafs = new Map(); let id = 0;
-  globalThis.requestAnimationFrame = callback => { rafs.set(++id, callback); return id; };
-  globalThis.cancelAnimationFrame = key => rafs.delete(key);
-  t.after(() => {
-    globalThis.Image = saved.Image; globalThis.createImageBitmap = saved.bitmap;
-    window.HTMLElement.prototype.getContext = saved.context;
-    globalThis.requestAnimationFrame = saved.raf; globalThis.cancelAnimationFrame = saved.cancel;
-  });
-  return () => { const batch = [...rafs.values()]; rafs.clear(); batch.forEach(callback => callback()); };
-}
-
-async function mountConfigLayer(t, extra = {}) {
-  const host = document.createElement('main');
-  host.clientWidth = 1440; host.clientHeight = 915;
-  const detach = attachS04TestRoot(host);
-  const root = createRoot(host);
-  const ref = { current: host }, apiRef = { current: null };
-  let props = { hostRef: ref, ref: apiRef, mode: 'source', routeKey: 'source-key',
-    sourceComplete: true, allowPreload: true, instant: false, ...extra };
-  const render = async patch => {
-    props = { ...props, ...patch };
-    await act(async () => { root.render(createElement(ConfigMotionLayer, props)); await new Promise(resolve => setTimeout(resolve, 10)); });
-  };
-  t.after(() => act(() => { root.unmount(); detach(); }));
-  await render({});
-  return { host, render, apiRef };
-}
-
-test('S03 config warmup is allowed after a previous instant arrival while current reduced-motion is off', async t => {
-  installConfigMedia(t);
-  const { host } = await mountConfigLayer(t, { instant: true, allowPreload: true });
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-  assert.ok(host.querySelector('video').src, 'previous instant must not prevent the next pointer video preload');
-  assert.equal(host.querySelector('[data-config-motion]').getAttribute('data-config-cache'), '2');
-});
-
-test('S04 waits on the first poster and joins media becoming ready after navigation instead of showing endpoint', async t => {
-  const tick = installConfigMedia(t);
-  const { host, render } = await mountConfigLayer(t);
-  const video = host.querySelector('video');
-  video.readyState = 1; video.videoWidth = 1440; video.videoHeight = 810;
-  video.currentTime = 0; video.play = async () => {}; video.pause = () => {};
-  const startedAt = performance.now();
-  await render({ mode: 'config', routeKey: 'config-key', requested: true, allowPreload: false,
-    startedAt, startRect: { x: 0, y: 137, width: 1440, height: 810, viewportWidth: 1440, viewportHeight: 915 } });
-  const layer = host.querySelector('[data-config-motion]');
-  assert.equal(layer.getAttribute('data-config-phase'), 'waiting-media');
-  assert.equal(layer.getAttribute('data-config-slot'), '0', 'waiting must not display endpoint then rewind');
-  await act(async () => {
-    video.readyState = 2;
-    video.dispatchEvent({ type: 'loadeddata' });
-    tick();
-  });
-  assert.equal(layer.getAttribute('data-config-phase'), 'playing');
-  assert.ok(video.currentTime >= 0);
-  assert.equal(layer.getAttribute('data-config-cache'), '2');
-});
 
 test('BUG-09 StrictMode automatic readiness enters S04 without requiring a pointer action', async t => {
   const id = '10000000-0000-4000-8000-000000000078';
@@ -449,59 +381,7 @@ for (const { name, id, routeId } of configConfirmationCases) {
   }
 }
 
-test('cold config posters use a captured source band while real route media joins before decode', async t => {
-  const tick = installConfigMedia(t), pending = [];
-  globalThis.Image = class { width = 1440; height = 810; decode() { return new Promise(resolve => pending.push(resolve)); } };
-  const { host, render, apiRef } = await mountConfigLayer(t, { allowPreload: false });
-  const source = document.createElement('img'); source.setAttribute('data-source-paper-still', '');
-  source.complete = true; source.naturalWidth = 1440; source.naturalHeight = 350; source.style.opacity = '1';
-  host.appendChild(source);
-  assert.equal(apiRef.current.captureSource({ left: 0, top: 565, width: 1440, height: 350 }), true);
-  await render({ mode: 'config', requested: true, routeKey: 'cold-config', startedAt: performance.now(),
-    startRect: { x: 0, y: 137, width: 1440, height: 810, viewportWidth: 1440, viewportHeight: 915 } });
-  const layer = host.querySelector('[data-config-motion]'), video = host.querySelector('video');
-  assert.equal(layer.getAttribute('data-config-phase'), 'waiting-assets');
-  assert.equal(layer.getAttribute('data-config-bridge'), 'true');
-  assert.notEqual(layer.getAttribute('data-config-slot'), '224');
-  video.readyState = 2; video.videoWidth = 1440; video.videoHeight = 810;
-  video.seeking = false; video.currentTime = 0; video.play = async () => {}; video.pause = () => {};
-  await act(async () => { video.dispatchEvent({ type: 'canplay' }); tick(); });
-  assert.equal(layer.getAttribute('data-config-phase'), 'playing');
-  assert.equal(layer.getAttribute('data-config-bridge'), 'false');
-  const firstPaint = Number(layer.getAttribute('data-config-first-video-paint-elapsed'));
-  assert.ok(firstPaint >= 0 && firstPaint < 1250);
-  await act(async () => { pending.forEach(resolve => resolve()); await Promise.resolve(); });
-  assert.equal(layer.getAttribute('data-config-phase'), 'playing', 'late posters cannot replace a playing video with endpoint');
-});
-
-test('old route signals and cleanup cannot revoke a newer source preload owner', async t => {
-  installConfigMedia(t);
-  let publish, navigate, routeKey;
-  function SignalSource() {
-    publish = useOutletContext().setConfigPreloadReady; navigate = useNavigate(); routeKey = useLocation().key;
-    return null;
-  }
-  const container = document.createElement('div');
-  const detach = attachS04TestRoot(container), root = createRoot(container);
-  t.after(() => act(() => { root.unmount(); detach(); }));
-  await act(async () => { root.render(createElement(MemoryRouter, { initialEntries: ['/session/one/stage1'],
-    future: { v7_startTransition: true, v7_relativeSplatPath: true } },
-    createElement(Routes, null, createElement(Route, { element: createElement(PublicEntryShell) },
-      createElement(Route, { path: '/session/:id/stage1', element: createElement(SignalSource) }))))); });
-  const oldOwner = {}, nextOwner = {}, accountKey = `${profile.id}:${useAuthStore.getState().sessionVersion}`;
-  const snapshot = { sessionId: 'one', sourceRevision: 'revision-one', accountKey, routeKey, confirmed: true };
-  await act(async () => { publish(oldOwner, snapshot); });
-  assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'true');
-  await act(async () => { navigate('/session/two/stage1'); });
-  await act(async () => { publish(nextOwner, { ...snapshot, sessionId: 'two', routeKey, sourceRevision: 'revision-two' }); });
-  await act(async () => { publish(oldOwner, null); publish(oldOwner, snapshot); });
-  assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'true');
-  await act(async () => { publish(nextOwner, { ...snapshot, sessionId: 'two', routeKey, confirmed: false }); });
-  assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'false');
-});
-
 test('S03 UUID identity rejects invalid or different session signals and null cleanup cannot unlock metadata', async t => {
-  installConfigMedia(t);
   const id = configUuid, routeId = id.toUpperCase();
   sessionPayloads[id] = { id, user_id: profile.id, status: 'draft', title: 'UUID guard source',
     subject: 'Toán', grade: 10, source_revision: '20000000-0000-4000-8000-000000000066',
@@ -523,21 +403,19 @@ test('S03 UUID identity rejects invalid or different session signals and null cl
   for (const sessionId of ['abcdefab-abcd-4abc-8abc-abcdefabcdee', undefined, null, 42, '']) {
     await act(async () => {
       signals.onSourceStateChange({ ...snapshot, sessionId });
-      signals.onConfigPreloadChange({ ...snapshot, sessionId });
     });
     assert.ok(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), 'wrong identity cannot lock a different source');
-    assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'false');
+    assert.equal(container.querySelector('[data-config-motion]'), null);
   }
   await act(async () => signals.onConfirmed({ ...sessionPayloads[id], id: 'abcdefab-abcd-4abc-8abc-abcdefabcdee',
     status: 'blueprinted', blueprint_summary: { is_ready: true } }));
   assert.equal(container.querySelector('output').textContent, `/session/${routeId}/stage1`);
   await act(async () => {
     signals.onSourceStateChange(snapshot);
-    signals.onConfigPreloadChange(snapshot);
   });
   assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
-  assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'true');
-  await act(async () => { signals.onSourceStateChange(null); signals.onConfigPreloadChange(null); });
+  assert.equal(container.querySelector('[data-config-motion]'), null);
+  await act(async () => signals.onSourceStateChange(null));
   assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null, 'null status cleanup does not unlock confirmed metadata');
-  assert.equal(container.querySelector('[data-config-motion]').getAttribute('data-config-preload'), 'false');
+  assert.equal(container.querySelector('[data-config-motion]'), null);
 });

@@ -239,3 +239,73 @@ rotation cùng nhịp, giữ layout hiện hành. Tab/chọn câu/mã settle nga
 reload/Back/reduced motion không buộc chờ scene. Không đổi gate generated/server.
 [Plan và scope commit](../docs/tasks/UI_WALKTHROUGH_V2_S05_S06_MOTION_PLAN.md),
 [packet kiểm/giới hạn](../docs/tasks/evidence/ui-v2-s05-s06-motion/README.md).
+
+## Frontend cleanup — 13/12/2026
+
+Raster assets for entry, library and the retired 33-frame S01–S02 animation
+have been removed following vector migration. Legacy canvas playback and
+the unused 93-pose schedule have also been retired. Current DOM artwork,
+placement profiles remain in use. The hidden S03–S04 video layer and its posters
+have subsequently been removed; S04 retains the existing CSS background.
+
+The obsolete public PNG logo and library artwork were removed. The current
+application logo is the shared SVG component. External consumers of the old
+public image URLs must use their own retained copy or the current branding asset.
+
+Development previews remain available. The library browser fixture rejects
+create/clone mutations, and the Stage2 preview links to the Dashboard preview.
+These previews therefore still cover behavior beyond the read-only fixture.
+Keep the statistics, math and SSE previews until replacement coverage is confirmed.
+
+Cleanup reduces the tracked source tree. Existing Git history still contains
+the deleted assets. Local dependencies and generated build output are separate.
+
+S03–S04 cleanup removes hidden media work without adding replacement artwork.
+Source confirmation, server readiness and the existing config tray reveal remain.
+Use the config browser fixture to check pointer/keyboard, direct/Back, reduced
+motion, confirm dialog and the source readiness gate. Native verification of this
+cleanup is pending.
+
+
+## S00 editorial polish — 13/12/2026
+
+The landing page now introduces the product with a short headline and an
+account-aware action. Both the hero and process section retain four steps:
+Nhập đề gốc, Tạo mã đề, Kiểm duyệt, Xuất bộ đề.
+Login keeps its existing introductory copy.
+
+The old pain-point collage is replaced by a readable source/example comparison.
+The feature section focuses on teacher review, with supporting notes on formulas
+and export. Decorative controls in the example are non-interactive and labeled
+as an illustration. FAQ copy describes Algebra without diagrams, the supported
+input formats, teacher review and per-question regeneration. Absolute claims about
+difficulty, accuracy, attractive roots and free usage were removed from S00.
+
+Implementation mapping:
+- b9ac2929 — hero wording, account-aware CTA and its transition label.
+- 30e6326f — source/example comparison and removal of the old collage styles.
+- 16c796fd — four-step process wording.
+- 53495574 — review example and compact supporting benefits.
+- c77c7aa8 — FAQ and closing action.
+
+Sources and limits:
+- Charles Liu, short 018, https://www.youtube.com/shorts/sLgd5KNw-Jw —
+  local English transcript read; applies removal of redundant eyebrows/taglines.
+- Charles Liu, short 015, https://www.youtube.com/shorts/Y6NbxiFkP1A —
+  local English transcript read; used as a prompt to remove vague promotional copy.
+- Existing workspace notes REV-014 and RESOURCE-REVIEW informed the use of spacing,
+  selective color and readable examples. No new continuous video viewing.
+- https://www.nngroup.com/articles/applying-writing-guidelines-web-pages/ —
+  concise, scannable and objective copy.
+- https://design-system.service.gov.uk/styles/headings/ — descriptive heading hierarchy.
+- https://linear.app/ — text structure inspected, not a visual reference acceptance.
+
+Verification: targeted AppEntry and landing tests passed. Full serial frontend suite
+passed 1236/1236; lint and production build passed (2073 modules). Build retains
+OpenCV externalization and large-chunk warnings. Native visual verification is pending because the
+Chrome preview connection timed out and the browser later became unavailable.
+Before visual acceptance, inspect 1366x650, 1440x915 and 1920x1080, true 200% zoom,
+Vietnamese line breaks, CTA/artwork clearance, paired equations, formula reading
+order, FAQ keyboard/focus and reduced motion. Check both guest and authenticated
+CTA labels and the transition to the library. The local fixture is not live Auth/API
+acceptance. No word-count reduction percentage has been measured.
