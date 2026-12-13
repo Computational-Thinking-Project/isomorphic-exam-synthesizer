@@ -5,13 +5,6 @@ import { useAuthStore } from '../auth/authStore.js';
 import EntryStory from './EntryStory.jsx';
 import { ENTRY_CTA_COPY } from './entryCtaCopy.js';
 
-const WORKFLOW_STEPS = [
-  'Nhập đề gốc',
-  'Tạo mã đề',
-  'Kiểm duyệt',
-  'Xuất bộ đề',
-];
-
 export default function S00Hero({ restoring = false }) {
   const entry = useOutletContext();
   const authenticated = useAuthStore((state) => state.status === 'authenticated' && Boolean(state.user));
@@ -30,26 +23,11 @@ export default function S00Hero({ restoring = false }) {
   ) : (
     <div className="entry-copy">
       <EntryStory />
-      <div className="entry-bottom-group">
-        <ol className="entry-workflow-steps" aria-label="Quy trình hoạt động">
-          {WORKFLOW_STEPS.map((label, index) => (
-            <li key={label} className="entry-workflow-item">
-              <span className="entry-workflow-step">
-                <span className="entry-workflow-index" aria-hidden="true">{index + 1}</span>
-                <span>{label}</span>
-              </span>
-              {index < WORKFLOW_STEPS.length - 1 && (
-                <ArrowRight className="entry-workflow-arrow" size={12} strokeWidth={2} aria-hidden="true" />
-              )}
-            </li>
-          ))}
-        </ol>
-        <div className="entry-actions">
-          <Link to={target} className="entry-cta" data-entry-cta="" onClick={handleCtaClick}>
-            <span>{authenticated ? ENTRY_CTA_COPY.landingToLibrary : ENTRY_CTA_COPY.landingToLogin}</span>
-            <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
-          </Link>
-        </div>
+      <div className="entry-actions">
+        <Link to={target} className="entry-cta" data-entry-cta="" onClick={handleCtaClick}>
+          <span>{authenticated ? ENTRY_CTA_COPY.landingToLibrary : ENTRY_CTA_COPY.landingToLogin}</span>
+          <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
+        </Link>
       </div>
     </div>
   );
