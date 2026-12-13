@@ -110,7 +110,7 @@
   height: 100%;
   padding: 24px;
   color: var(--entry-cobalt);
-  font: 700 18px Georgia, serif;
+  font: 700 18px/1.3 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
   border-radius: 4px;
   pointer-events: none;
   transform: rotate(-15deg);
