@@ -24,7 +24,7 @@ const secondaryButtonClass =
 
 function getDefaultTitle(session) {
   if (!session) return '';
-  return buildDefaultCloneTitle(session.title);
+  return buildDefaultCloneTitle(session.display_name?.trim() || session.title);
 }
 
 /**
@@ -307,7 +307,7 @@ export default function CloneSessionModal({
         const message =
           cause instanceof Error && cause.message
             ? cause.message
-            : 'Không thể nhân bản phiên lúc này. Vui lòng thử lại.';
+            : 'Không thể nhân bản bộ đề lúc này. Vui lòng thử lại.';
         setErrorMessage(message);
       }
     }
@@ -336,14 +336,11 @@ export default function CloneSessionModal({
         >
           <header className="mb-4">
             <h2 id="clone-modal-title" className="text-xl font-bold text-[#1d1813]">
-              Nhân bản lượt tạo đề
+              Nhân bản bộ đề
             </h2>
             <p className="mt-1 text-sm text-[#5b5145]">
-              Tạo một bản sao độc lập từ phiên{' '}
-              <span className="font-semibold text-[#1d1813]">
-                “{session.title || 'Chưa đặt tên'}”
-              </span>
-              .
+              Tạo bản nháp riêng từ <strong>“{session.display_name?.trim() || session.title || 'Chưa đặt tên'}”</strong>.
+              Bộ đề gốc được giữ nguyên.
             </p>
           </header>
 
@@ -376,7 +373,7 @@ export default function CloneSessionModal({
                 htmlFor="clone-session-title"
                 className="block text-sm font-semibold text-[#1d1813] mb-1.5"
               >
-                Tiêu đề phiên mới <span className="text-[#a32b32]">*</span>
+                Tên bộ đề mới <span className="text-[#a32b32]">*</span>
               </label>
               <input
                 ref={inputRef}
@@ -392,7 +389,7 @@ export default function CloneSessionModal({
                     setIsOutcomeUncertain(false);
                   }
                 }}
-                placeholder="Nhập tiêu đề cho phiên nhân bản..."
+                placeholder="Nhập tên bộ đề mới…"
                 aria-invalid={titleValidationError ? true : undefined}
                 className="w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 transition-all disabled:opacity-50"
               />
