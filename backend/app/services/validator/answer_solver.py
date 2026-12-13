@@ -327,16 +327,13 @@ def _asymptote(stem: str, low: str) -> Judge | None:
 
 
 def _modulus(stem: str, low: str) -> Judge | None:
-    if not re.search(r"mô-?đun\s*của\s*số\s*phức", low):
+    match = re.search(r"mô-?đun\s*của\s*số\s*phức\s*\$\s*z\s*=\s*([^$]+)\$", stem, re.IGNORECASE)
+    if match is None or len(_segments(stem)) != 1:
         return None
-    for segment in _segments(stem):
-        match = re.fullmatch(r"\s*z\s*=\s*(.+)", segment)
-        if match:
-            value = _parse(match.group(1), complex_unit=True)
-            if value is None or value.free_symbols:
-                return None
-            return _number_judge(_sp().Abs(value))
-    return None
+    value = _parse(match.group(1), complex_unit=True)
+    if value is None or value.free_symbols:
+        return None
+    return _number_judge(_sp().Abs(value))
 
 
 def _log_value(stem: str, low: str) -> Judge | None:
@@ -372,7 +369,9 @@ def _sequence(stem: str, low: str) -> Judge | None:
     if "u_" not in stem:
         return None
     sp = _sp()
-    if "cấp số" in low and common:
+    if "cấp số" in low and common and re.search(r"(?:là|bằng)\s*\??\s*$", low.strip()) and not any(
+        re.fullmatch(r"\s*u_\{?\d+\}?\s*", seg) for seg in _segments(stem)
+    ):
         values = {}
         for segment in _segments(stem):
             for index, raw in re.findall(r"u_\{?([12])\}?\s*=\s*(-?\d+(?:/\d+)?)", segment):
@@ -490,11 +489,37 @@ FAMILIES: tuple[Callable[[str, str], "Judge | None"], ...] = (
 )
 
 
+# Wordings that change what is asked (a count, one root among several, a negation, a
+# point value): every family would answer a different question, so none may decide.
+_QUALIFIED = re.compile(
+    r"bao\s*nhiêu|số\s*(?:nghiệm|đường|điểm|giá\s*trị)|không|lớn\s*nhất|nhỏ\s*nhất"
+    r"|nghiệm\s*(?:dương|âm|nguyên|thực)|thuộc|khoảng|gần|tại\s*điểm|tại\s*\$"
+    r"|khẳng\s*định|phát\s*biểu|mệnh\s*đề"
+)
+_EXTREMUM_OK = re.compile(r"giá\s*trị\s*(lớn|nhỏ)\s*nhất\s*của\s*hàm\s*số")
+
+
+def _qualified(low: str) -> bool:
+    """True when the stem qualifies the question beyond what a family recomputes."""
+    return _QUALIFIED.search(_EXTREMUM_OK.sub("", low)) is not None
+
+
+def _tidy(text: str) -> str:
+    """Normalise OCR-style LaTeX spacing: "\\log _{2}", "x^{2 x}", "d x" and trailing "\\\\"."""
+    text = re.sub(r"\s*([_^])\s*", r"\1", text)
+    text = re.sub(r"\bd\s+x\b", "dx", text)
+    text = re.sub(r"(\d)\s+x\b", r"\1x", text)
+    return re.sub(r"\\\\\s*$", "", text.strip()).strip()
+
+
 def judge_answer(question_text: str, options: Sequence[str], correct_key: str) -> CheckResult | None:
     """Return a check for the designated key, or None when no family can decide."""
     if correct_key not in ("A", "B", "C", "D") or len(options) != 4 or len(question_text) > 1500:
         return None
+    question_text, options = _tidy(question_text), [_tidy(str(option)) for option in options]
     low = re.sub(r"\s+", " ", question_text).lower()
+    if _qualified(low):
+        return None
     for family in FAMILIES:
         try:
             judge = family(question_text, low)
