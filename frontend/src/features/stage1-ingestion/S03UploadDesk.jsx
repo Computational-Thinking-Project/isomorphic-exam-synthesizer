@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, FileText, Loader2, RefreshCw, Upload, X } from 'lucide-react';
 import { isPdfIngestFile, MAX_INGEST_TEXT_LENGTH } from '../../services/ingestion.js';
 import { sourcePaperclip } from '../paper-motion/sourcePaperAssets.js';
@@ -58,10 +59,24 @@ export default function S03UploadDesk({
   fileInputRef,
   textInputRef,
   uploadPaperRef = null,
-  dropState = 'idle',
   onBackToReview = null,
   onSubmitForm,
 }) {
+  const [dropState, setDropState] = useState('idle');
+  const dropTimerRef = useRef(null);
+  useEffect(() => () => {
+    if (dropTimerRef.current) clearTimeout(dropTimerRef.current);
+  }, []);
+
+  const triggerDropSettle = () => {
+    if (dropTimerRef.current) clearTimeout(dropTimerRef.current);
+    setDropState('dropped');
+    dropTimerRef.current = setTimeout(() => {
+      dropTimerRef.current = null;
+      setDropState('idle');
+    }, 300);
+  };
+
   const charCount = [...state.text].length;
   const nearCharLimit = charCount > Math.floor(MAX_INGEST_TEXT_LENGTH * 0.9);
   const overCharLimit = charCount > MAX_INGEST_TEXT_LENGTH;
@@ -120,6 +135,7 @@ export default function S03UploadDesk({
             setIsDragging(false);
             if (!inputDisabled) {
               if (state.mode !== 'file') controller.setMode('file');
+              triggerDropSettle();
               controller.selectFiles(Array.from(event.dataTransfer.files));
             }
           }}

@@ -31,6 +31,7 @@ import { updateSourceQuestion, reconcileSourceWrite } from '../../services/sourc
 import Stage1FlowStepper from './Stage1FlowStepper.jsx';
 import S03UploadDesk from './S03UploadDesk.jsx';
 import { resolveS03StepperStep, resolveS03WorkspaceMode, S03_WORKSPACE_MODES } from './s03WorkspaceState.js';
+import { useS03PaperMotion } from './useS03PaperMotion.js';
 import { readIncompleteError } from './stage1Errors.js';
 import IncompleteContentDialog from './IncompleteContentDialog.jsx';
 
@@ -101,6 +102,9 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const [isDragging, setIsDragging] = useState(false);
   const textInput = useRef(null);
   const fileInput = useRef(null);
+  const uploadPaperRef = useRef(null);
+  const readerCardRef = useRef(null);
+  const sidebarRef = useRef(null);
   const pendingFocus = useRef(null);
   const incomplete = useMemo(() => readIncompleteError(state.cause), [state.cause]);
   const dialogOpen = incomplete !== null && dismissedCause !== state.cause && controller.canSubmit();
@@ -161,6 +165,12 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   });
   const stepperStep = resolveS03StepperStep(workspaceMode);
   const isUploadDesk = workspaceMode === S03_WORKSPACE_MODES.UPLOAD;
+  const { captureUploadRect } = useS03PaperMotion({
+    workspaceMode,
+    uploadPaperRef,
+    readerCardRef,
+    sidebarRef,
+  });
   const charCount = [...state.text].length;
   const nearCharLimit = charCount > Math.floor(MAX_INGEST_TEXT_LENGTH * 0.9);
   const overCharLimit = charCount > MAX_INGEST_TEXT_LENGTH;
@@ -210,6 +220,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
     event.preventDefault();
     if (!controller.canSubmit()) return;
     if (state.hasManualEdits && !window.confirm('Nạp lại nguồn sẽ thay thế các chỉnh sửa câu hỏi đã lưu. Tiếp tục?')) return;
+    captureUploadRect();
     setDismissedCause(null);
     setReplacingSource(false);
     void controller.submit();
@@ -249,6 +260,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
           setIsDragging={setIsDragging}
           fileInputRef={fileInput}
           textInputRef={textInput}
+          uploadPaperRef={uploadPaperRef}
           onBackToReview={questionCount > 0 && replacingSource ? () => {
             setReplacingSource(false);
             setIsDragging(false);
@@ -285,6 +297,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
       <div className="grid h-full min-h-0 flex-1 grid-cols-1 md:grid-cols-12 gap-[clamp(20px,3vw,42px)]">
         {/* Left 4 columns: Paper Atelier source ingestion controls */}
         <div
+          ref={sidebarRef}
           className={`source-controls-column md:col-span-4 z-10 min-h-0 ${
             readOnly || mobileTab === 'input' ? 'flex flex-col' : 'hidden md:flex md:flex-col'
           }`}
@@ -572,7 +585,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
             readOnly || mobileTab === 'preview' ? 'flex flex-col' : 'hidden md:flex md:flex-col'
           }`}
         >
-          <div className="source-reader flex flex-col overflow-hidden">
+          <div ref={readerCardRef} className="source-reader flex flex-col overflow-hidden">
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-[clamp(20px,2.4vw,34px)] py-3.5 border-b border-[#1d1813]/[0.07]">
               <div className="flex flex-wrap items-center gap-3 min-w-0">
                 <h2 className="m-0 text-[18px] font-bold tracking-[-0.01em] text-[#1d1813]">
@@ -613,7 +626,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               )}
             </header>
 
-            <div className="source-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(20px,2.4vw,34px)] py-5 flex flex-col gap-4">
+            <div data-s03-reader-body className="source-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(20px,2.4vw,34px)] py-5 flex flex-col gap-4">
               {state.isInputDirty && (
                 <div role="status" className="shrink-0 flex items-start gap-2.5 rounded-xl border border-[#aa6627]/30 bg-[#efe8d9] p-3 text-xs text-[#8c5828] font-medium">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
