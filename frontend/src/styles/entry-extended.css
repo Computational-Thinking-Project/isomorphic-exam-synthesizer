@@ -370,26 +370,6 @@
   opacity: 1;
 }
 
-.s00-band--walnut.is-in-view .s00-bp-flow {
-  animation: s00-blueprint-dash 2.2s linear infinite;
-}
-
-.s00-band--walnut.is-in-view .s00-bp-loop {
-  animation: s00-blueprint-dash-reverse 2.8s linear infinite;
-}
-
-@keyframes s00-blueprint-dash {
-  to {
-    stroke-dashoffset: -30;
-  }
-}
-
-@keyframes s00-blueprint-dash-reverse {
-  to {
-    stroke-dashoffset: 20;
-  }
-}
-
 .s00-bp-arrow {
   fill: #e6ad5c;
 }
@@ -1134,11 +1114,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .s00-band--walnut.is-in-view .s00-bp-flow,
-  .s00-band--walnut.is-in-view .s00-bp-loop {
-    animation: none;
-  }
-
   .s00-scroll-cue-label,
   .s00-artifact,
   .s00-stagger-node,

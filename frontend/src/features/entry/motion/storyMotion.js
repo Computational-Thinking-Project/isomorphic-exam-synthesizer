@@ -22,6 +22,31 @@ function comparePapers(root) {
     .from(variant.lastElementChild, { opacity: 0, y: 6, duration: 0.2 }, 0.8);
 }
 
+function revealOnce(trigger) {
+  return gsap.timeline({
+    defaults: { ease: 'power3.out', duration: timing.reveal },
+    scrollTrigger: { trigger, start: 'top 87%', once: true, fastScrollEnd: true },
+  });
+}
+
+function drawPath(timeline, path, at, duration) {
+  const length = path.getTotalLength();
+  timeline.fromTo(path, { strokeDasharray: length, strokeDashoffset: length },
+    { strokeDashoffset: 0, duration, ease: 'none', clearProps: 'strokeDasharray,strokeDashoffset' }, at);
+}
+
+function showProcess(root) {
+  const stage = root.querySelector('.s00-trajectory-stage');
+  const timeline = revealOnce(stage);
+  drawPath(timeline, stage.querySelector('.s00-bp-flow'), 0.12, 0.93);
+  timeline.from('.s00-stagger-sculpture', { opacity: 0, y: 20, scale: 0.9, stagger: 0.31 }, 0)
+    .from('.s00-prism-plate', { rotation: 0, x: 0, y: 0, stagger: 0.06 }, 0.36);
+  drawPath(timeline, stage.querySelector('.s00-ring-svg path'), 0.66, 0.36);
+  drawPath(timeline, stage.querySelector('.s00-bp-loop'), 1.12, 0.4);
+  timeline.from('.s00-bp-arrow, .s00-bp-label', { opacity: 0 }, 1.24);
+}
+
 export function storyMotion(root) {
   comparePapers(root);
+  showProcess(root);
 }

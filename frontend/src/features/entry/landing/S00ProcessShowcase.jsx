@@ -111,13 +111,13 @@ const PROCESS_STATIONS = [
   },
 ];
 
-export default function S00ProcessShowcase({ inView = false }) {
+export default function S00ProcessShowcase() {
   const [hoveredStep, setHoveredStep] = useState(null);
 
   return (
     <section
       id="s00-process"
-      className={`s00-band s00-band--walnut s00-seam-c${inView ? ' is-in-view' : ''}`}
+      className="s00-band s00-band--walnut s00-seam-c"
       aria-labelledby="s00-process-heading"
     >
       <div className="s00-container">
