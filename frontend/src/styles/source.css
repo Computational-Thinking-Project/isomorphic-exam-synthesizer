@@ -101,6 +101,12 @@
   pointer-events: none;
 }
 
+@media (min-width: 768px) {
+  .entry-mode-source .atelier-toast-stack {
+    top: 132px;
+  }
+}
+
 .s03-topbar {
   padding-bottom: 4px;
 }
