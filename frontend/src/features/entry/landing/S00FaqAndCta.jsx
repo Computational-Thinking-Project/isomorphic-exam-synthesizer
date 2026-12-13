@@ -66,6 +66,7 @@ export default function S00FaqAndCta({ authenticated = false, onLogin }) {
                     id={panelId}
                     role="region"
                     aria-labelledby={buttonId}
+                    aria-hidden={!isOpen}
                     hidden={!isOpen}
                     className="s00-faq-panel"
                   >

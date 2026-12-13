@@ -57,8 +57,21 @@ function showReview(root) {
   drawPath(timeline, sheet.querySelector('.s00-review-sample-actions svg path'), 0.8, 0.26);
 }
 
-export function storyMotion(root) {
+export function storyMotion(root, ScrollTrigger) {
   comparePapers(root);
   showProcess(root);
   showReview(root);
+  const faq = root.querySelector('.s00-faq-ledger');
+  revealOnce(faq).from('.s00-faq-row', { y: 10, opacity: 0.5, stagger: 0.06 });
+  if (!globalThis.ResizeObserver) return;
+  let timer;
+  const observer = new ResizeObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => ScrollTrigger.refresh(), 90);
+  });
+  observer.observe(faq);
+  return () => {
+    clearTimeout(timer);
+    observer.disconnect();
+  };
 }

@@ -950,6 +950,8 @@
 }
 
 .s00-faq-panel {
+  display: grid;
+  grid-template-rows: 1fr;
   padding: 0 42px 20px 62px;
   color: #48443b;
   font-size: 14.5px;
@@ -957,6 +959,7 @@
 }
 
 .s00-faq-panel p {
+  overflow: hidden;
   margin: 0;
 }
 
@@ -1129,3 +1132,31 @@
 #s00-final-cta .s00-archway { padding:16px 0; border:0; border-radius:0; box-shadow:none; background:none; }
 #s00-final-cta .s00-final-heading { max-width:none; font-size:clamp(30px,3.6vw,48px); }
 #s00-final-cta .s00-final-actions { margin-top:28px; }
+
+.s00-faq-panel[hidden] {
+  display: none;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  padding-bottom: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .s00-faq-icon {
+    transition: transform 220ms ease, background-color 220ms ease;
+  }
+
+  .s00-faq-row.is-open .s00-faq-icon { transform: rotate(180deg); }
+
+  .s00-faq-panel {
+    transition: grid-template-rows 240ms ease, opacity 200ms ease,
+      padding-bottom 240ms ease, display 240ms allow-discrete;
+  }
+
+  @starting-style {
+    .s00-faq-panel:not([hidden]) {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      padding-bottom: 0;
+    }
+  }
+}
