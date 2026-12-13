@@ -768,10 +768,38 @@
 
 
 /* Review is the primary product example; supporting benefits stay compact. */
-.s00-review-layout { display:grid; grid-template-columns:0.8fr 1.4fr; gap:clamp(32px,5vw,80px); align-items:center; }
-.s00-review-copy h2 { margin:0 0 24px; font-size:clamp(30px,3.4vw,48px); line-height:1.2; letter-spacing:-0.035em; }
+.s00-review-layout {
+  display: grid;
+  grid-template-columns: 1.55fr 0.85fr;
+  gap: clamp(32px, 5vw, 80px);
+  align-items: center;
+}
+
+.s00-review-copy {
+  grid-area: 1 / 2;
+}
+
+@media (max-width: 1100px) {
+  .s00-review-layout { grid-template-columns: 1fr; }
+  .s00-review-copy { grid-area: auto; }
+}
+.s00-review-copy h2 { font-weight: 750; margin:0 0 24px; font-size:clamp(30px,3.4vw,48px); line-height:1.2; letter-spacing:-0.035em; }
 .s00-review-copy p { max-width:34ch; line-height:1.8; color:#514a40; }
-.s00-review-sample { margin:0; padding:28px; border:1px solid #d7cbb7; border-radius:16px; background:#fbf7ee; box-shadow:0 16px 36px #3d291a0b; }
+.s00-review-sample {
+  margin: 0;
+  padding: 32px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 5px 5px 24px 5px;
+  background: linear-gradient(130deg, var(--desk-light), #fbf7ee);
+  box-shadow: 0 4px #e8dbc3, 0 5px #c9b99f, 0 9px #fffaf0, var(--paper-lift);
+}
+
+.s00-review-sample-head span:last-child,
+.s00-review-sample-columns > div + div h3,
+.s00-review-sample-columns > div + div .s00-example-equation {
+  color: var(--entry-cobalt);
+  font-weight: 700;
+}
 .s00-review-sample-head { display:flex; justify-content:space-between; padding-bottom:20px; border-bottom:1px solid #ded4c4; font-size:13px; color:#514a40; }
 .s00-review-sample-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; padding-block:24px; }
 .s00-review-sample-columns > div + div { border-left:1px solid #ded4c4; padding-left:24px; }
@@ -781,7 +809,16 @@
 .s00-review-solution { color:#514a40; margin-top:24px; }
 .s00-review-sample-actions { display:flex; gap:20px; padding-top:16px; border-top:1px solid #ded4c4; }
 .s00-review-sample-actions span { display:inline-flex; gap:8px; align-items:center; color:#2f5d46; font-size:14px; font-weight:600; }
-.s00-review-sample-actions span + span { color:#514a40; }
+.s00-review-sample-actions span {
+  padding: 6px 12px;
+  background: #e2eddf;
+  border-radius: 8px;
+}
+
+.s00-review-sample-actions span + span {
+  color: #514a40;
+  background: #f1eadd;
+}
 .s00-review-sample figcaption { margin-top:18px; font-size:12px; color:#514a40; line-height:1.7; }
 .s00-review-benefits { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:48px; margin-top:56px; padding-top:28px; border-top:1px solid #d7cbb7; }
 .s00-review-benefits article { display:flex; gap:18px; }
