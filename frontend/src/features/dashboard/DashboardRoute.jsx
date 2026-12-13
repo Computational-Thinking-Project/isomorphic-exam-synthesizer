@@ -17,6 +17,7 @@ import { isSourceRoutePath } from '../entry/sourceArrivalIntent.js';
 import '../../styles/library.css';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { useDashboardPageSize } from './dashboardPagination.js';
+import { useBlueprintBackgroundMonitor } from './useBlueprintBackgroundMonitor.js';
 import ListPagination from '../../components/ListPagination.jsx';
 
 const DEFAULT_SERVER_PAGE_SIZE = 20;
@@ -65,6 +66,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
   const signingOutRef = useRef(isSigningOut);
   signingOutRef.current = isSigningOut;
   const [notice, setNotice] = useState('');
+  const [blueprintReadyNotice, setBlueprintReadyNotice] = useState('');
+  const [visibleSessions, setVisibleSessions] = useState([]);
   const user = useAuthStore((state) => state.user);
   const [pageInfo, setPageInfo] = useState(null);
   const [params, setParams] = useSearchParams();
@@ -92,6 +95,15 @@ function DashboardContent({ accountKey, bankEnabled }) {
   const [reconcile, setReconcile] = useState(null);
   const deleting = deletion?.phase === 'submitting';
   const [refreshKey, setRefreshKey] = useState(0);
+  const blueprintProgressById = useBlueprintBackgroundMonitor({
+    sessions: visibleSessions,
+    accountKey,
+    enabled: !isSigningOut && !deleting,
+    onSessionReady: (readySession) => {
+      const title = readySession.display_name ?? readySession.title ?? 'Bộ đề';
+      setBlueprintReadyNotice(`«${title}» đã phân tích xong đề gốc và sẵn sàng cấu hình.`);
+    },
+  });
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createModalKey, setCreateModalKey] = useState(0);
   const [createWarning, setCreateWarning] = useState('');
@@ -567,6 +579,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
     <DashboardPage key={`page-${refreshKey}`} loadSessions={loadSessions}
       allowRename={bankEnabled} query={query} statusFilter={status} renameStore={renameStore}
       listRef={listRef} pageTransitionKey={page} onResultsReady={handleResultsReady}
+      blueprintProgressById={blueprintProgressById}
+      onVisibleSessionsChange={setVisibleSessions}
       onStatusChange={(value) => {
         handleCancelOpen();
         setParams((previous) => {
@@ -604,6 +618,11 @@ function DashboardContent({ accountKey, bankEnabled }) {
       {notice && (
         <AtelierToast tone="success" resetKey={notice} onDismiss={() => setNotice('')}>
           <p>{notice}</p>
+        </AtelierToast>
+      )}
+      {blueprintReadyNotice && (
+        <AtelierToast tone="success" resetKey={blueprintReadyNotice} onDismiss={() => setBlueprintReadyNotice('')}>
+          <p>{blueprintReadyNotice}</p>
         </AtelierToast>
       )}
       {createWarning && (

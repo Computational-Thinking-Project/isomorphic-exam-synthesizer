@@ -1,6 +1,6 @@
 import useFolioMotion from './useFolioMotion.js';
 import useDisclosure from './useDisclosure.js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Filter, FolderOpen, Plus, Search } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import DashboardSessionCard from './DashboardSessionCard.jsx';
@@ -39,7 +39,8 @@ const STAGE_FILTER_OPTIONS = [
 export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, reconcile = null, openingSessionId = null,
   isCreating = false, total = null, pagination, children, arrival,
   allowRename = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore,
-  listRef = null, pageTransitionKey = 1, onResultsReady = null }) {
+  listRef = null, pageTransitionKey = 1, onResultsReady = null,
+  blueprintProgressById = null, onVisibleSessionsChange = null }) {
   const location = useLocation();
   const [requestKey, setRequestKey] = useState(0);
   const filter = useDisclosure();
@@ -102,7 +103,13 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
   }, [status, pageTransitionKey, items, onResultsReady]);
 
   const removedId = deletingSessionId ?? (settled !== reconcile ? reconcile?.id : null);
-  const visible = removedId ? items.filter(item => item.id !== removedId) : items;
+  const visible = useMemo(
+    () => (removedId ? items.filter((item) => item.id !== removedId) : items),
+    [items, removedId],
+  );
+  useEffect(() => {
+    onVisibleSessionsChange?.(status === 'success' ? visible : []);
+  }, [onVisibleSessionsChange, status, visible]);
   useFolioMotion(listRef, items, removedId, pageTransitionKey);
   const count = (total ?? items.length) - (items.length - visible.length);
   const search = query.trim();
@@ -191,6 +198,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             {status === 'success' && items.length > 0 && <ul key={pageTransitionKey} className="library-folios" aria-label="Danh sách bộ đề" data-page-key={pageTransitionKey}
               style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>
               {visible.map((session) => <li key={session.id} data-folio={session.id}><DashboardSessionCard session={session}
+                blueprintProgress={blueprintProgressById?.[session.id] ?? null}
                 onOpen={onOpen ? (selected, event) => {
                   cancelPendingSearch();
                   setSearchInput(query);
