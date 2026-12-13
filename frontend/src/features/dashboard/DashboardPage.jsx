@@ -1,3 +1,4 @@
+import useDisclosure from './useDisclosure.js';
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Filter, FolderOpen, Plus, Search } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
@@ -40,7 +41,8 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
   listRef = null, pageTransitionKey = 1, onResultsReady = null }) {
   const location = useLocation();
   const [requestKey, setRequestKey] = useState(0);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const filter = useDisclosure();
+  const filterOpen = filter.open;
   const [searchInput, setSearchInput] = useState(query);
   const debounceTimer = useRef(null);
   const onQueryChangeRef = useRef(onQueryChange);
@@ -68,15 +70,6 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
     }, 300);
     return cancelPendingSearch;
   }, [searchInput, query]);
-
-  useEffect(() => {
-    if (!filterOpen) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setFilterOpen(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [filterOpen]);
 
   useEffect(() => {
     let active = true;
@@ -135,15 +128,17 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
               aria-expanded={filterOpen}
               aria-controls="library-stage-tags"
               title="Lọc theo trạng thái"
-              onClick={() => setFilterOpen((open) => !open)}
+              ref={filter.trigger}
+              onClick={filter.toggle}
             >
+              {statusFilter && STAGE_FILTER_OPTIONS.find(option => option.value === statusFilter)?.label}
               <span className="library-filter-toggle-icon" aria-hidden="true">
                 <Filter size={18} strokeWidth={1.75} />
               </span>
               {statusFilter && <span className="library-filter-dot" data-filter-dot="" aria-hidden="true" />}
             </button>
-          </div>
           <div
+            ref={filter.panel}
             id="library-stage-tags"
             className={`library-filter-drawer${filterOpen ? ' is-open' : ''}`}
             data-filter-drawer=""
@@ -151,7 +146,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
           >
             <div className="library-filter-drawer-inner">
               <div className="library-stage-tags" role="group" aria-label="Lọc theo trạng thái">
-                {STAGE_FILTER_OPTIONS.map((option, index) => {
+                {STAGE_FILTER_OPTIONS.map((option) => {
                   const active = statusFilter === option.value;
                   return (
                     <button
@@ -161,8 +156,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
                       data-stage-tag={option.value}
                       aria-pressed={active}
                       tabIndex={filterOpen ? 0 : -1}
-                      style={{ '--tag-index': index }}
-                      onClick={() => onStatusChange?.(option.value)}
+                      onClick={() => { filter.close(); onStatusChange?.(option.value); }}
                     >
                       <span className="library-stage-tag-label">{option.label}</span>
                     </button>
@@ -170,6 +164,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
                 })}
               </div>
             </div>
+          </div>
           </div>
           {children}
           <div className="library-results" aria-label="Danh sách bộ đề" aria-busy={status === 'loading'}>
