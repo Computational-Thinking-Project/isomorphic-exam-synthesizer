@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   FileText,
@@ -10,6 +11,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { isPdfSource } from './pdfSourceMarker.js';
 import { ingestFile, ingestText, isPdfIngestFile, MAX_INGEST_TEXT_LENGTH, reconcilePdfIngest, validateIngestFile, validateIngestText } from '../../services/ingestion.js';
@@ -27,6 +29,7 @@ import SourceEditorLeaveGuard from './SourceEditorLeaveGuard.jsx';
 import { createSourceWriteIntentStore } from './sourceWriteIntent.js';
 import { updateSourceQuestion, reconcileSourceWrite } from '../../services/sourceQuestions.js';
 import Stage1FlowStepper from './Stage1FlowStepper.jsx';
+import { resolveS03StepperStep, resolveS03WorkspaceMode } from './s03WorkspaceState.js';
 import { readIncompleteError } from './stage1Errors.js';
 import IncompleteContentDialog from './IncompleteContentDialog.jsx';
 
@@ -149,6 +152,11 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   };
 
   const questionCount = state.detail.source_questions?.length ?? 0;
+  const workspaceMode = resolveS03WorkspaceMode({
+    status: state.detail.status,
+    questionCount,
+  });
+  const stepperStep = resolveS03StepperStep(workspaceMode);
   const charCount = [...state.text].length;
   const nearCharLimit = charCount > Math.floor(MAX_INGEST_TEXT_LENGTH * 0.9);
   const overCharLimit = charCount > MAX_INGEST_TEXT_LENGTH;
@@ -195,7 +203,22 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
     || controller.canRecoverStorage();
 
   return (
-    <section aria-label="Nhập nguồn đề" className="flex h-full min-h-0 flex-1 flex-col gap-3">
+    <section
+      aria-label="Nhập nguồn đề"
+      data-s03-mode={workspaceMode}
+      className="flex h-full min-h-0 flex-1 flex-col gap-3"
+    >
+      <div className="s03-topbar flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/dashboard"
+          className="inline-flex w-fit items-center gap-2 text-[14px] font-medium text-[#48443b] hover:text-[#251d16] transition-colors"
+        >
+          <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
+          <span>Tổng quan</span>
+        </Link>
+        <Stage1FlowStepper currentStep={stepperStep} />
+      </div>
+
       <SourceEditorLeaveGuard blocked={state.editorDirty || state.sourceWritePending} />
       {!readOnly && (
         <div className="flex md:hidden rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee] p-1 shrink-0" role="group" aria-label="Vùng làm việc">
@@ -512,7 +535,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
             readOnly || mobileTab === 'preview' ? 'flex flex-col' : 'hidden md:flex md:flex-col'
           }`}
         >
-          <Stage1FlowStepper />
           <div className="source-reader flex flex-col overflow-hidden">
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-[clamp(20px,2.4vw,34px)] py-3.5 border-b border-[#1d1813]/[0.07]">
               <div className="flex flex-wrap items-center gap-3 min-w-0">
