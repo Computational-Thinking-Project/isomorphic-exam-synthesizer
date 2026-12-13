@@ -51,6 +51,12 @@
 }
 
 .exam-entry.entry-mode-hero {
+  --desk-light: #fffdf7;
+  --desk-shade: #e7d5b6;
+  --paper-edge: rgb(93 57 21 / 16%);
+  --paper-lift: 1px 3px 5px rgb(81 53 31 / 11%),
+    6px 14px 24px -6px rgb(81 53 31 / 16%),
+    18px 38px 68px -18px rgb(81 53 31 / 22%);
   overflow-x: clip;
   overflow-y: visible;
 }
@@ -58,6 +64,10 @@
 .exam-entry.entry-mode-hero .entry-ambient {
   height: max(100dvh, 620px);
   bottom: auto;
+  background:
+    linear-gradient(116deg, transparent 54%, #fff9e880 58% 65%, transparent 69% 71%, #fff9e866 75% 83%, transparent 87%),
+    radial-gradient(ellipse at 18% 36%, var(--desk-light), transparent 60%),
+    linear-gradient(145deg, #f4ead5, #f8f2e6 41%, var(--desk-shade) 85%, #efe5d2);
 }
 
 .exam-entry.entry-mode-hero .entry-stage {
