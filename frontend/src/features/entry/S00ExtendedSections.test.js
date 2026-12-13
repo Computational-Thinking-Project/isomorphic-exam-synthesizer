@@ -71,7 +71,12 @@ test('S00 renders 5 sculptural vector sections without raster images, U+00B7, ex
   assert.equal(container.querySelector('#s00-mirror-demo'), null);
 
   for (const id of ['#s00-pain-points', '#s00-process', '#s00-features', '#s00-faq', '#s00-final-cta']) {
-    assert.ok(container.querySelector(id), `Expected extended section ${id}`);
+    const section = container.querySelector(id);
+    assert.ok(section, `Expected extended section ${id}`);
+    const edges = section.querySelectorAll('.s00-depth');
+    assert.equal(edges.length, 1);
+    assert.equal(edges[0].getAttribute('aria-hidden'), 'true');
+    assert.equal(edges[0].textContent, '');
   }
 
   assert.equal(container.querySelector('h1').querySelector('.entry-ink-accent').textContent, 'mã đề Toán.');
@@ -80,6 +85,7 @@ test('S00 renders 5 sculptural vector sections without raster images, U+00B7, ex
   for (const paper of papers) assert.equal(paper.getAttribute('aria-hidden'), 'true');
 
   const loginContainer = await mountEntry(t, '/login');
+  assert.equal(loginContainer.querySelectorAll('.s00-depth').length, 5);
   assert.equal(loginContainer.querySelectorAll('.s00-finished-paper').length, 2);
   assert.equal(loginContainer.textContent.toLowerCase().includes('đồng cấu'), false);
   assert.equal(loginContainer.querySelector('main').textContent.toLowerCase().includes('đẳng cấu'), false);

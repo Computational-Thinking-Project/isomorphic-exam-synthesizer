@@ -18,7 +18,7 @@
   background:
     linear-gradient(var(--s00-shadow-contact), transparent 3px),
     linear-gradient(var(--s00-shadow-soft), transparent 24px),
-    radial-gradient(ellipse at 68% 0, var(--s00-shadow-ambient), transparent 72%);
+    radial-gradient(ellipse 90% 100% at 68% 0, var(--s00-shadow-ambient), transparent 100%);
 }
 
 .s00-seam-c,
@@ -38,7 +38,7 @@
   background:
     linear-gradient(var(--s00-shadow-deep), transparent 5px),
     linear-gradient(var(--s00-shadow-deep), transparent 32px),
-    radial-gradient(ellipse at 68% 0, var(--s00-shadow-deep), transparent 74%);
+    radial-gradient(ellipse 90% 100% at 68% 0, var(--s00-shadow-deep), transparent 100%);
 }
 
 /* Extend the first seam into the hero without shifting the paper or scroll cue. */
@@ -49,7 +49,7 @@
   height: clamp(100px, 15vh, 140px);
   background:
     linear-gradient(to top, var(--s00-shadow-soft), transparent 86%),
-    radial-gradient(ellipse at 80% 100%, var(--s00-shadow-ambient), transparent 72%);
+    radial-gradient(ellipse 90% 100% at 80% 100%, var(--s00-shadow-ambient), transparent 100%);
 }
 
 /* Rake light across the process path, leaving the CTA centre clear. */
