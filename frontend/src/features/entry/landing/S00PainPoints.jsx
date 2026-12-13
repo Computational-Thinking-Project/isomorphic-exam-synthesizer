@@ -1,6 +1,7 @@
 export default function S00PainPoints() {
   return (
     <section id="s00-pain-points" className="s00-band s00-band--linen" aria-labelledby="s00-pain-heading">
+      <span className="s00-depth" aria-hidden="true" />
       <div className="s00-container s00-example-layout">
         <div className="s00-example-intro">
           <h2 id="s00-pain-heading">Cùng dạng bài,<br />thay số liệu.</h2>

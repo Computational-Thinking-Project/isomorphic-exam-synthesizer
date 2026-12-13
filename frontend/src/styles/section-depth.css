@@ -8,3 +8,35 @@
   --s00-paper-depth: clamp(48px, 7vh, 64px);
   --s00-desk-depth: clamp(76px, 11vh, 104px);
 }
+
+.s00-depth {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--s00-paper-depth);
+  pointer-events: none;
+  opacity: 0.55;
+  background:
+    linear-gradient(var(--s00-shadow-contact), transparent 3px),
+    linear-gradient(var(--s00-shadow-soft), transparent 24px),
+    radial-gradient(ellipse at 68% 0, var(--s00-shadow-ambient), transparent 72%);
+}
+
+.s00-seam-c,
+.s00-seam-c-out {
+  border-top: 1px solid var(--s00-edge-light);
+}
+
+/* The review sheet casts its shadow upwards onto the desk. */
+.s00-seam-c-out > .s00-depth {
+  transform-origin: top;
+  transform: scaleY(-1);
+}
+
+.s00-seam-c > .s00-depth,
+.s00-seam-c-out > .s00-depth {
+  height: var(--s00-desk-depth);
+  background:
+    linear-gradient(var(--s00-shadow-deep), transparent 5px),
+    linear-gradient(var(--s00-shadow-deep), transparent 32px),
+    radial-gradient(ellipse at 68% 0, var(--s00-shadow-deep), transparent 74%);
+}

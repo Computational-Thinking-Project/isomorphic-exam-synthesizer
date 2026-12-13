@@ -24,6 +24,7 @@ export default function S00FaqAndCta({ authenticated = false, onLogin }) {
         className="s00-band s00-band--linen"
         aria-labelledby="s00-faq-heading"
       >
+        <span className="s00-depth" aria-hidden="true" />
         <div className="s00-seam-marks" aria-hidden="true">
           <span>+</span>
           <span>+</span>
@@ -84,6 +85,7 @@ export default function S00FaqAndCta({ authenticated = false, onLogin }) {
         className="s00-band s00-band--walnut s00-band--bookend s00-seam-c"
         aria-labelledby="s00-final-heading"
       >
+        <span className="s00-depth" aria-hidden="true" />
         <div className="s00-container">
           <div className="s00-finished-paper" aria-hidden="true">Mã đề 101</div>
           <div className="s00-finished-paper s00-finished-paper--right" aria-hidden="true">Mã đề 102</div>

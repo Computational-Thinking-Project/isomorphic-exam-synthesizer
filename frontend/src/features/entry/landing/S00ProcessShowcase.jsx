@@ -120,6 +120,7 @@ export default function S00ProcessShowcase() {
       className="s00-band s00-band--walnut s00-seam-c"
       aria-labelledby="s00-process-heading"
     >
+      <span className="s00-depth" aria-hidden="true" />
       <div className="s00-container">
         <div className="s00-process-top">
           <header className="s00-section-header s00-section-header--left s00-section-header--dark">
