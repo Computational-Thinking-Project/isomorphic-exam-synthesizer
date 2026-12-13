@@ -58,27 +58,6 @@
   gap: 10px;
 }
 
-.s07-library-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 42px;
-  padding: 9px 18px;
-  border-radius: 999px;
-  background: var(--s07-brown);
-  color: #fff;
-  font-size: 13.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  box-shadow: 0 4px 14px #1d181326;
-  transition: background-color 160ms ease-out;
-}
-
-.s07-library-pill:hover {
-  background: #77491f;
-}
-
 .s07-back-pill {
   display: inline-flex;
   align-items: center;
@@ -892,7 +871,6 @@
   .s07-modal-panel {
     animation: none;
   }
-  .s07-library-pill,
   .s07-back-pill,
   .s07-inline-edit-btn,
   .s07-gate-primary-btn,
