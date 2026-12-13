@@ -43,7 +43,7 @@
   animation: route-slide-in-from-left 500ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
 }
 
-/* Giữ nguyên height/pointer-events pass-through cho S03, S04 và flex stretching cho S06. */
+/* Giữ nguyên height cho S03, S04 và flex stretching cho S06. */
 .entry-mode-source .route-transition-stage,
 .entry-mode-source-new .route-transition-stage,
 .entry-mode-config .route-transition-stage,
@@ -57,11 +57,6 @@
 .entry-mode-config.entry-mode-config-flow .route-transition-stage,
 .entry-mode-config.entry-mode-config-flow .route-transition-slot-active {
   height: auto;
-}
-
-.entry-mode-source .route-transition-stage,
-.entry-mode-source .route-transition-slot-active {
-  pointer-events: none;
 }
 
 .application-shell:has(.stage3-review-workspace) {
