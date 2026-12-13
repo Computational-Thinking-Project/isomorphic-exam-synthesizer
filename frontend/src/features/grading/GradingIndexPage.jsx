@@ -9,7 +9,7 @@ import ListPagination from '../../components/ListPagination.jsx';
 
 const statuses = {
   all: 'Tất cả',
-  exported: 'Đã xuất tài liệu',
+  exported: 'Đã xuất bộ đề',
   approved: 'Đã phê duyệt, chưa xuất',
 };
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
@@ -49,11 +49,10 @@ function OmrReticleGraphic({ count, loading }) {
         )}
       </svg>
       <div className="min-w-0">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9a5b13]">Khay phiếu sẵn sàng</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9a5b13]">Sẵn sàng chấm</p>
         <p className="mt-0.5 font-mono text-2xl font-extrabold tabular-nums text-[#1d1813]">
           {loading ? '—' : `${count} lượt`}
         </p>
-        <p className="mt-0.5 text-xs text-[#1d1813]/75">Hỗ trợ quét PDF &amp; đối chiếu mã đề</p>
       </div>
     </div>
   );
@@ -106,14 +105,11 @@ function GradingIndex({ bankEnabled }) {
       <div className="ws-band-linen pb-14 pt-8 sm:pb-16 sm:pt-10">
         <div className="mx-auto flex max-w-[1160px] flex-col gap-6 px-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-xl">
-            <span className="ws-eyebrow">Trạm quét OMR A4</span>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#1d1813] sm:text-[42px] sm:leading-[1.1]">
+            <h1 className="text-3xl font-extrabold tracking-tight text-[#1d1813] sm:text-[42px] sm:leading-[1.1]">
               Chấm bài
             </h1>
             <p className="mt-2.5 text-base leading-relaxed text-[#5b5145]">
-              Chọn lượt đề đã phê duyệt hoặc đã xuất để tải tệp phiếu trắc nghiệm,{' '}
-              <span className="ws-serif-italic text-[#9a5b13]">rà soát lỗi nhận dạng ô tô</span>{' '}
-              và xuất bảng điểm CSV.
+              Chọn bộ đề đã phê duyệt để tải PDF phiếu đã scan, rà soát bài làm và xuất điểm CSV.
             </p>
           </div>
 

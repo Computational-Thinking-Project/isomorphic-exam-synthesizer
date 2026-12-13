@@ -361,7 +361,6 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
               {backToBank ? 'Về chi tiết bộ đề' : 'Danh sách chấm bài'}
             </Link>
           </div>
-          <span className="ws-eyebrow">Chấm phiếu OMR</span>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-3xl">
             Chấm phiếu trắc nghiệm
           </h1>
