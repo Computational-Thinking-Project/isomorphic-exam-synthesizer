@@ -77,8 +77,9 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
     let active = true;
     const controller = new AbortController();
     // Revalidate a confirmed delete in place. A new filter or page still loads independently.
-    const background = Boolean(reconcile && lastLoader.current === loadSessions && !requestKey);
-    lastLoader.current = loadSessions;
+    const background = Boolean(reconcile && lastLoader.current?.loader === loadSessions
+      && lastLoader.current.requestKey === requestKey);
+    lastLoader.current = { loader: loadSessions, requestKey };
     if (!background) setState({ status: 'loading', items: [], error: '' });
     async function load() {
       try {
@@ -119,9 +120,10 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
           </div>
           <div className="library-paper-anchor" aria-hidden="true" />
         </div>
-        <div ref={listRef} className="library-list" data-library-list>
+        <div ref={listRef} className="library-list" data-library-list data-reconciling={removedId ? true : undefined}>
           <h2 className="library-section-title">Danh sách bộ đề <span className="library-count" role="status">
-            {status === 'success' && `(${Math.max(0, count)} bộ đề)`}
+            {status === 'success' && `(${Math.max(0, count)})`}
+            {deletingSessionId && <span className="library-deleting">Đang xóa bộ đề…</span>}
           </span></h2>
           <div className="library-toolbar">
             <label className="library-search">
@@ -146,34 +148,34 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
               </span>
               {statusFilter && <span className="library-filter-dot" data-filter-dot="" aria-hidden="true" />}
             </button>
-          <div
-            ref={filter.panel}
-            id="library-stage-tags"
-            className={`library-filter-drawer${filterOpen ? ' is-open' : ''}`}
-            data-filter-drawer=""
-            aria-hidden={!filterOpen} inert={filterOpen ? undefined : ''}
-          >
-            <div className="library-filter-drawer-inner">
-              <div className="library-stage-tags" role="group" aria-label="Lọc theo trạng thái">
-                {STAGE_FILTER_OPTIONS.map((option) => {
-                  const active = statusFilter === option.value;
-                  return (
-                    <button
-                      key={option.value || 'all'}
-                      type="button"
-                      className={`library-stage-tag${active ? ' is-active' : ''}`}
-                      data-stage-tag={option.value}
-                      aria-pressed={active}
-                      tabIndex={filterOpen ? 0 : -1}
-                      onClick={() => { filter.close(); onStatusChange?.(option.value); }}
-                    >
-                      <span className="library-stage-tag-label">{option.label}</span>
-                    </button>
-                  );
-                })}
+            <div
+              ref={filter.panel}
+              id="library-stage-tags"
+              className={`library-filter-drawer${filterOpen ? ' is-open' : ''}`}
+              data-filter-drawer=""
+              aria-hidden={!filterOpen} inert={filterOpen ? undefined : ''}
+            >
+              <div className="library-filter-drawer-inner">
+                <div className="library-stage-tags" role="group" aria-label="Lọc theo trạng thái">
+                  {STAGE_FILTER_OPTIONS.map((option) => {
+                    const active = statusFilter === option.value;
+                    return (
+                      <button
+                        key={option.value || 'all'}
+                        type="button"
+                        className={`library-stage-tag${active ? ' is-active' : ''}`}
+                        data-stage-tag={option.value}
+                        aria-pressed={active}
+                        tabIndex={filterOpen ? 0 : -1}
+                        onClick={() => { filter.close(); onStatusChange?.(option.value); }}
+                      >
+                        <span className="library-stage-tag-label">{option.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-          </div>
           </div>
           {children}
           <div className="library-results" aria-label="Danh sách bộ đề" aria-busy={status === 'loading' || Boolean(removedId)}>
@@ -194,7 +196,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
                   setSearchInput(query);
                   return onOpen(selected, event);
                 } : undefined}
-                onClone={onClone} onDelete={onDelete} deleting={Boolean(deletingSessionId)}
+                onClone={onClone} onDelete={onDelete} deleting={Boolean(removedId)}
                 openingSessionId={openingSessionId} onRefresh={onRefresh}
                 renameController={allowRename ? renameStore?.entry(session.id) : undefined} /></li>)}
             </ul>}

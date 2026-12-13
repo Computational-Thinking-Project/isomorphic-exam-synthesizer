@@ -474,9 +474,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
 
   function handleCloseDelete() {
     if (isSignOutPending() || deleteRequest.current) return;
-    if (['uncertain', 'failed'].includes(deletion?.phase)) {
-      setPageInfo(null);
-      setRefreshKey((value) => value + 1);
+    if (deletion?.phase === 'uncertain' || deletion?.refreshRequired) {
+      setReconcile(previous => ({ version: (previous?.version ?? 0) + 1 }));
     }
     setDeletion(null);
   }
@@ -528,7 +527,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
           }[status];
           if (message) {
             if ([401, 409, 423].includes(status)) blockCacheRef.current.clear();
-            setDeletion({ session: selected, phase: 'failed', error: message });
+            setDeletion({ session: selected, phase: 'failed', error: message, refreshRequired: [401, 409, 423].includes(status) });
             return;
           }
         }
@@ -602,7 +601,6 @@ function DashboardContent({ accountKey, bankEnabled }) {
         handleCancelOpen(); setNotice(''); setCloningSession(selected);
       }} />
     <AtelierToastStack>
-      {deleting && <AtelierToast tone="warning" role="status"><p>Đang xóa bộ đề…</p></AtelierToast>}
       {notice && (
         <AtelierToast tone="success" resetKey={notice} onDismiss={() => setNotice('')}>
           <p>{notice}</p>

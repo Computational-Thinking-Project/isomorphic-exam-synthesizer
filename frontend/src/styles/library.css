@@ -12,7 +12,7 @@
   content: "";
   position: absolute;
   inset: 3% -8% -16% -4%;
-  background: radial-gradient(ellipse at 58% 68%, #56301c33, transparent 65%);
+  background: radial-gradient(ellipse 47% 32% at 52% 68%, #56301c33, transparent);
 }
 .library-paper-anchor { width: 100%; aspect-ratio: 16 / 9; min-height: 220px; max-height: 36vh; }
 .library-route { position: relative; width: 100%; min-height: 0; color: #1d1813; font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif; }
@@ -224,7 +224,7 @@
   bottom: -5%;
   height: 14%;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(44, 27, 14, 0.42) 0%, rgba(122, 77, 42, 0.14) 55%, transparent 78%);
+  background: radial-gradient(ellipse 50% 50% at center, rgba(44, 27, 14, 0.42), transparent);
 }
 .lbs-cabinet {
   position: relative;
@@ -592,4 +592,12 @@ body:has(.management-menu[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .library-route button:not(:disabled):active { transform: none; }
   .library-open:hover:not(:disabled) svg:not(.animate-spin) { translate: none; }
+}
+
+.library-list[data-reconciling] .library-title:disabled { opacity: 1; }
+.library-list[data-reconciling] .library-title:disabled:hover { color: #1d1813; }
+.library-deleting { margin-left: 14px; color: #805027; }
+
+@media (min-width: 1024px) and (max-height: 740px) {
+  .library-layout { padding-block: 18px; }
 }

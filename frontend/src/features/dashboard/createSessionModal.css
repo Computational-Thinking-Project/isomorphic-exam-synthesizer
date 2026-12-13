@@ -549,6 +549,7 @@
 .create-collapse[aria-hidden="true"] { grid-template-rows: 0fr; visibility: hidden; }
 .create-collapse-content { min-height: 0; overflow: hidden; }
 .create-collapse[aria-hidden="false"] .create-collapse-content { overflow: clip; overflow-clip-margin: 3px; }
+.create-collapse[aria-hidden="false"] .create-collapse-content:focus-within { overflow: visible; }
 .create-modal-body .create-modal-group:has(.create-disclosure) { gap: 0; padding-top: 10px; }
 
 .create-collapse-content .create-modal-checkbox-row { margin-top: 16px; }

@@ -590,16 +590,15 @@ export default function CreateSessionModal({
 
                 <SharedMetadataFields id={fieldId} draft={draft} onChange={updateDraftField}
                   fieldKeys={EXTRA_METADATA_KEYS} disabled={formDisabled} errors={fieldErrors} />
-              <label className="create-modal-checkbox-row">
-                <input
-                  type="checkbox"
-                  disabled={formDisabled}
-                  checked={saveAsDefault}
-                  onChange={(event) => setSaveAsDefault(event.target.checked)}
-                />
-                <span>Dùng khối lớp và thông tin in này làm mặc định</span>
-              </label>
-
+                <label className="create-modal-checkbox-row">
+                  <input
+                    type="checkbox"
+                    disabled={formDisabled}
+                    checked={saveAsDefault}
+                    onChange={(event) => setSaveAsDefault(event.target.checked)}
+                  />
+                  <span>Dùng khối lớp và thông tin in này làm mặc định</span>
+                </label>
               </OptionalGroup>
 
               <OptionalGroup id={`${fieldId}-classification`} title="Thẻ phân loại"
