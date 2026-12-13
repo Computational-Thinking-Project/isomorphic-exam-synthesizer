@@ -74,7 +74,13 @@ test('S00 renders 5 sculptural vector sections without raster images, U+00B7, ex
     assert.ok(container.querySelector(id), `Expected extended section ${id}`);
   }
 
+  assert.equal(container.querySelector('h1').querySelector('.entry-ink-accent').textContent, 'mã đề Toán.');
+  const papers = container.querySelectorAll('.s00-finished-paper');
+  assert.equal(papers.length, 2);
+  for (const paper of papers) assert.equal(paper.getAttribute('aria-hidden'), 'true');
+
   const loginContainer = await mountEntry(t, '/login');
+  assert.equal(loginContainer.querySelector('.s00-finished-paper'), null);
   assert.equal(loginContainer.textContent.toLowerCase().includes('đồng cấu'), false);
   assert.equal(loginContainer.textContent.toLowerCase().includes('đẳng cấu'), false);
   assert.equal(loginContainer.textContent.toLowerCase().includes('mirroring'), false);
@@ -85,6 +91,8 @@ test('S00 comparison exposes both equations and the review caveat without decora
   const section = container.querySelector('#s00-pain-points');
   assert.equal(section.querySelectorAll('article').length, 2);
   assert.equal(section.querySelectorAll('button').length, 0);
+  const changes = section.querySelector('.s00-example-paper--new').querySelectorAll('strong');
+  assert.deepEqual(Array.from(changes, (node) => node.textContent), ['7', '12']);
   assert.match(section.textContent, /Nghiệm 2 và 3/);
   assert.match(section.textContent, /Nghiệm 3 và 4/);
   assert.match(section.textContent, /kiểm tra câu hỏi, đáp án và lời giải/);

@@ -592,7 +592,7 @@
 }
 
 .entry-mode-hero .epa-stage {
-  top: -8%;
+  top: clamp(-8%, calc(45vw - 78vh), 1%);
   left: 34%;
   width: 51%;
   height: 80%;
@@ -641,6 +641,9 @@
 
 .entry-mode-hero .epa-sheet--mirror {
   background: linear-gradient(125deg, #e0e9fc, #f7faff 55%, #d6e1f6);
+}
+
+.entry-mode-hero .epa-sheet--mirror .epa-row-eq {
   color: #233f89;
 }
 

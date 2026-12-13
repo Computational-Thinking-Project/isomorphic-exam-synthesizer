@@ -601,7 +601,7 @@ test('F04: workspaceLoginTarget preserves valid grading routes and rejects disab
   );
 });
 
-test('F144-07 & F144-09: Landing uses concise intro copy, arrow workflow steps, no duplicate bottom Help link, and preserves CTA bridge', async (t) => {
+test('F144-07 & F144-09: Landing uses concise intro copy, a single four-step workflow, no duplicate bottom Help link, and preserves CTA bridge', async (t) => {
   const originalRect = HTMLElement.prototype.getBoundingClientRect;
   HTMLElement.prototype.getBoundingClientRect = () => ({ left: 100, top: 200, width: 180, height: 48, right: 280, bottom: 248 });
   t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
@@ -609,9 +609,10 @@ test('F144-07 & F144-09: Landing uses concise intro copy, arrow workflow steps, 
   const container = await mount(t, '/');
   assert.match(container.textContent, /AI hỗ trợ tạo câu tương tự. Bạn đối chiếu, duyệt từng câu và xuất bộ đề PDF\./);
   assert.equal(container.textContent.includes('Phiên bản hiện tại'), false);
-  const workflowList = container.querySelector('ol[aria-label="Quy trình hoạt động"]');
+  assert.equal(container.querySelector('.entry-copy').querySelector('ol'), null);
+  const workflowList = container.querySelector('#s00-process').querySelector('ol');
   assert.ok(workflowList);
-  const stepTexts = Array.from(workflowList.querySelectorAll('li')).map((item) => item.textContent.replace(/^\d+/, '').trim());
+  const stepTexts = Array.from(workflowList.querySelectorAll('li'), (item) => item.querySelector('h3').textContent);
   assert.deepEqual(stepTexts, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bộ đề']);
   assert.equal(container.querySelector('.entry-actions').querySelector('a[href="/help"]'), null);
   assert.ok(container.querySelector('.entry-header').querySelector('a[href="/help"]'));
