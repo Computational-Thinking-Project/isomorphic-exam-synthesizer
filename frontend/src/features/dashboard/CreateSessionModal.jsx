@@ -11,6 +11,7 @@ import { createSessionEntryController } from '../stage1-ingestion/sessionEntry.j
 import { isSignOutPending, useAuthStore } from '../auth/authStore.js';
 import { countExamTitleChars, MAX_EXAM_TITLE_LENGTH, validateExamTitle } from '../../utils/examTitle.js';
 import './createSessionModal.css';
+import './dashboardDialog.css';
 
 const BASE_METADATA_KEYS = ['grade', 'subject'];
 const EXTRA_METADATA_KEYS = ['school', 'exam_type', 'semester', 'academic_year', 'exam_date', 'duration_minutes'];
@@ -450,13 +451,13 @@ export default function CreateSessionModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-modal-title"
-      className="paper-ui create-modal-backdrop"
+      className="paper-ui dashboard-dialog create-modal-backdrop"
       onClick={handleBackdropClick}
     >
       <div
         ref={modalBoxRef}
         tabIndex={-1}
-        className="create-modal-outer"
+        className="create-modal-outer dashboard-panel"
       >
         <div className="create-modal-inner">
           <header className="create-modal-header">

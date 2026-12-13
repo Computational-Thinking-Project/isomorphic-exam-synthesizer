@@ -1,3 +1,4 @@
+import './dashboardDialog.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isSignOutPending, registerBeforeSignOut } from '../auth/authStore.js';
@@ -325,13 +326,13 @@ export default function CloneSessionModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="clone-modal-title"
-      className="paper-ui fixed inset-0 z-[100] flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]"
+      className="paper-ui dashboard-dialog"
       onClick={handleBackdropClick}
     >
-      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
+      <div className="dashboard-panel">
         <div
           ref={modalBoxRef}
-          className="max-h-[calc(100dvh-2.75rem)] w-full overflow-y-auto rounded-[18px] border border-[#3d291a]/10 bg-[#fbf7ee] p-6 sm:p-7 text-[#1d1813]"
+          className="dashboard-content space-y-4"
         >
           <header className="mb-4">
             <h2 id="clone-modal-title" className="text-xl font-bold text-[#1d1813]">
