@@ -12,8 +12,9 @@ export default function DeleteSessionModal({ session, phase, error, isSigningOut
   if (!session) return null;
 
   const name = session.display_name?.trim() || session.title?.trim() || 'Đề chưa đặt tên';
-  return createPortal(
-    <div className="paper-ui fixed inset-0 z-50 flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]">
+  const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
+  const modalNode = (
+    <div className="paper-ui fixed inset-0 z-[100] flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]">
       <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
         <div ref={dialogRef} role="alertdialog" aria-modal="true" aria-labelledby="delete-draft-title"
           aria-describedby="delete-draft-description" tabIndex={-1}
@@ -33,6 +34,7 @@ export default function DeleteSessionModal({ session, phase, error, isSigningOut
           </div>
         </div>
       </div>
-    </div>, document.body,
+    </div>
   );
+  return portalTarget ? createPortal(modalNode, portalTarget) : modalNode;
 }

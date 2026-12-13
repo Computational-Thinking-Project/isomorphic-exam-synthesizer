@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useBlocker, useLocation, useParams } from 'react-router-dom';
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
 import { GRADING_INDEX_ROUTE, bankPath } from '../../sessionPaths.js';
@@ -477,22 +478,26 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
         )}
       </div>
 
-      {blocker.state === 'blocked' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]">
-          <div className="w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
-            <div ref={prompt} role="alertdialog" aria-modal="true" aria-labelledby="grading-leave-title"
-              aria-describedby="grading-leave-description" tabIndex={-1}
-              className="w-full space-y-4 rounded-[18px] border border-[#3d291a]/10 bg-[#fbf7ee] p-6 text-[#1d1813]">
-              <h2 id="grading-leave-title" className="text-lg font-bold text-[#1d1813]">Rời đợt chấm?</h2>
-              <p id="grading-leave-description" className="text-sm text-[#5b5145]">{discardMessage}</p>
-              <div className="flex flex-wrap justify-end gap-2 border-t border-[rgba(140,88,40,0.22)] pt-4">
-                <button type="button" className={buttonClass} onClick={blocker.reset}>Ở lại</button>
-                <button type="button" className="rounded-full border border-[#a32b32]/30 bg-[#a32b32] px-4 py-2 text-sm font-semibold text-[#fbf7ee] hover:bg-[#872228] transition-colors" onClick={blocker.proceed}>Rời đợt chấm</button>
+      {blocker.state === 'blocked' && (() => {
+        const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
+        const leaveDialog = (
+          <div className="paper-ui fixed inset-0 z-[100] flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]">
+            <div className="w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
+              <div ref={prompt} role="alertdialog" aria-modal="true" aria-labelledby="grading-leave-title"
+                aria-describedby="grading-leave-description" tabIndex={-1}
+                className="w-full space-y-4 rounded-[18px] border border-[#3d291a]/10 bg-[#fbf7ee] p-6 text-[#1d1813]">
+                <h2 id="grading-leave-title" className="text-lg font-bold text-[#1d1813]">Rời đợt chấm?</h2>
+                <p id="grading-leave-description" className="text-sm text-[#5b5145]">{discardMessage}</p>
+                <div className="flex flex-wrap justify-end gap-2 border-t border-[rgba(140,88,40,0.22)] pt-4">
+                  <button type="button" className={buttonClass} onClick={blocker.reset}>Ở lại</button>
+                  <button type="button" className="rounded-full border border-[#a32b32]/30 bg-[#a32b32] px-4 py-2 text-sm font-semibold text-[#fbf7ee] hover:bg-[#872228] transition-colors" onClick={blocker.proceed}>Rời đợt chấm</button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+        return portalTarget ? createPortal(leaveDialog, portalTarget) : leaveDialog;
+      })()}
     </main>
   );
 }

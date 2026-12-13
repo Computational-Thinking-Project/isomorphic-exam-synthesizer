@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isSignOutPending, registerBeforeSignOut } from '../auth/authStore.js';
 import { mockCloneSession } from '../../services/mocks/cloneMock.js';
 import {
@@ -317,12 +318,14 @@ export default function CloneSessionModal({
     }
   }
 
-  return (
+  const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
+
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="clone-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]"
+      className="paper-ui fixed inset-0 z-[100] flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]"
       onClick={handleBackdropClick}
     >
       <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
@@ -432,4 +435,6 @@ export default function CloneSessionModal({
       </div>
     </div>
   );
+
+  return portalTarget ? createPortal(modalNode, portalTarget) : modalNode;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, Loader2, RotateCcw, X } from 'lucide-react';
 import { createSession, patchSessionMetadata } from '../../services/sessions.js';
 import { examSettingsClient } from '../../services/examSettingsService.js';
@@ -442,13 +443,14 @@ export default function CreateSessionModal({
   }
 
   const formDisabled = creating || state.createUncertain;
+  const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
 
-  return (
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-modal-title"
-      className="create-modal-backdrop"
+      className="paper-ui create-modal-backdrop"
       onClick={handleBackdropClick}
     >
       <div
@@ -670,4 +672,6 @@ export default function CreateSessionModal({
       </div>
     </div>
   );
+
+  return portalTarget ? createPortal(modalNode, portalTarget) : modalNode;
 }

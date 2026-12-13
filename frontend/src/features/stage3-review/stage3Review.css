@@ -162,7 +162,7 @@
 .stage3-review-workspace .math-renderer a[href] { color: var(--highlight); text-decoration: underline; overflow-wrap: anywhere; }
 .stage3-review-state { display: flex; align-items: center; justify-content: center; padding: 32px; }
 .stage3-review-state > * { width: 100%; max-width: 720px; }
-.stage3-toast-region { position: fixed; top: 20px; right: 20px; z-index: 30; width: min(360px,calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.stage3-toast-region { position: fixed; top: 88px; right: 20px; z-index: 90; width: min(360px,calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .stage3-toast { display: flex; align-items: start; gap: 10px; padding: 12px 12px 12px 14px; border: 1px solid var(--support-line); border-radius: 10px; background: var(--surface); color: var(--support-text); box-shadow: 0 8px 24px rgba(29, 24, 19, 0.14); pointer-events: auto; font-size: 13px; line-height: 1.45; }
 .stage3-toast p { flex: 1; min-width: 0; overflow-wrap: anywhere; max-height: 24dvh; overflow: auto; }
 .stage3-toast button { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; border: 0; background: transparent; color: currentColor; font-size: 16px; line-height: 1; opacity: .7; }
