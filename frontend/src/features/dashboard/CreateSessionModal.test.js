@@ -155,8 +155,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
       const grade = modal.container.querySelector('select');
       assert.equal(grade.options.length, 12);
       assert.equal(grade.options.find((option) => option.value === '12').selected, true);
-      assert.equal(modal.container.querySelector('[name="subject"]').value, 'Toán');
-      assert.notEqual(modal.container.querySelector('[name="subject"]').getAttribute('disabled'), null);
+      assert.equal(modal.container.querySelector('[name="subject"]'), null);
       assert.deepEqual(grade.options.map(option => option.textContent), Array.from({ length: 12 }, (_, i) => `Khối ${i + 1}`));
       await modal.changeTitle('Toán lớp 1');
       await act(async () => {
@@ -413,7 +412,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
       assert.equal(gradeSelect.options.find((o) => o.value === '11')?.selected, true);
       assert.equal(semesterSelect.options.find((o) => o.value === '1')?.selected, true);
-      assert.equal(modal.container.querySelector('[name="subject"]').value, 'Toán');
+      assert.equal(modal.container.querySelector('[name="subject"]'), null);
       assert.ok(inputs.some((el) => el.value === 'Trường Nguyễn Du'));
       assert.equal(modal.container.querySelector('[name="exam_type"]').options.find(o => o.value === 'Giữa kỳ')?.selected, true);
       assert.ok(inputs.some((el) => el.value === '2026-2027'));

@@ -529,3 +529,24 @@
     transition: none;
   }
 }
+
+.create-modal-body > .create-modal-group { flex-shrink: 0; }
+.create-modal-body > div.create-modal-group > .create-modal-grid-2 { grid-template-columns: 1fr; }
+.create-disclosure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  border: none;
+  background: transparent;
+  font: 600 15px 'Plus Jakarta Sans', sans-serif;
+  color: #33271d;
+}
+.create-disclosure span { margin-left: auto; font-size: 13px; font-weight: 400; color: #6f6458; }
+.create-disclosure[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.create-collapse { display: grid; grid-template-rows: 1fr; }
+.create-collapse[aria-hidden="true"] { grid-template-rows: 0fr; visibility: hidden; }
+.create-collapse-content { min-height: 0; overflow: hidden; }
+.create-collapse[aria-hidden="false"] .create-collapse-content { overflow: visible; }
+.create-modal-body .create-modal-group:has(.create-disclosure) { gap: 0; padding-top: 10px; }
