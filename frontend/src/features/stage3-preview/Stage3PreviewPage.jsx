@@ -1,13 +1,12 @@
 import { sessionDataRevision } from '../../services/sessionHandoff.js';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import ExamFlowStepper from '../../components/ExamFlowStepper.jsx';
 import {
   ArrowLeft,
   Check,
   CheckCircle2,
-  ChevronLeft,
   FileText,
   Loader2,
   Lock,
@@ -440,10 +439,6 @@ export default function Stage3PreviewPage({
       <div className="s07-shell">
         <header className="s07-header">
           <div className="s07-header-nav">
-            <Link to="/dashboard" className="s07-library-pill">
-              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-              <span>Tổng quan</span>
-            </Link>
             {isLocked && exportEnabled && (
               <button
                 type="button"
