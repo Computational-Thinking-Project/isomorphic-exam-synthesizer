@@ -10,7 +10,11 @@ ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
 
 const { MemoryRouter, Route, Routes, useNavigate } = await import('react-router-dom');
-const { default: RouteTransitionStage, resetRouteTransitionSnapshot } = await import('./RouteTransitionStage.jsx');
+const {
+  default: RouteTransitionStage,
+  peekRouteEnterDirection,
+  resetRouteTransitionSnapshot,
+} = await import('./RouteTransitionStage.jsx');
 
 const h = React.createElement;
 
@@ -166,6 +170,57 @@ test('RouteTransitionStage renders exiting + entering directional slots and clea
     assert.equal(stage.getAttribute('data-route-transitioning'), null);
     assert.equal(stage.querySelector('.route-transition-slot-exiting'), null);
   } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+    resetRouteTransitionSnapshot();
+  }
+});
+
+test('peekRouteEnterDirection infers backward entry to /dashboard after leaving /bank or /statistics', async () => {
+  const container = document.createElement('div');
+  document.appendChild(container);
+  setReducedMotion(false);
+  resetRouteTransitionSnapshot();
+
+  assert.equal(peekRouteEnterDirection('/dashboard'), null);
+
+  const root = createRoot(container);
+  let navigateFn;
+
+  try {
+    await act(async () => {
+      root.render(
+        h(
+          MemoryRouter,
+          { initialEntries: ['/bank'] },
+          h(
+            Routes,
+            null,
+            h(
+              Route,
+              { element: h(ShellWrapper, { onReady: (fn) => { navigateFn = fn; } }) },
+              h(Route, { path: '/bank', element: h('div', null, 'Bank') }),
+              h(Route, { path: '/statistics', element: h('div', null, 'Stats') }),
+            ),
+          ),
+        ),
+      );
+    });
+
+    assert.equal(peekRouteEnterDirection('/dashboard'), 'backward');
+    assert.equal(peekRouteEnterDirection('/bank'), null);
+
+    await act(async () => {
+      navigateFn('/statistics');
+    });
+    assert.equal(peekRouteEnterDirection('/dashboard'), 'backward');
+
+    setReducedMotion(true);
+    assert.equal(peekRouteEnterDirection('/dashboard'), null);
+  } finally {
+    setReducedMotion(false);
     await act(async () => {
       root.unmount();
     });

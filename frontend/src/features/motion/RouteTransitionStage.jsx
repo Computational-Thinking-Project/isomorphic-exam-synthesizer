@@ -7,6 +7,8 @@ const CROSS_SHELL_WINDOW_MS = 1200;
 const EXIT_DURATION_MS = 420;
 const ENTER_DURATION_MS = 580;
 
+export const ROUTE_ENTER_DURATION_MS = ENTER_DURATION_MS;
+
 let lastRouteSnapshot = null;
 
 function nowMs() {
@@ -21,6 +23,17 @@ function prefersReducedMotion() {
 
 export function resetRouteTransitionSnapshot() {
   lastRouteSnapshot = null;
+}
+
+export function peekRouteEnterDirection(pathname, state = null) {
+  if (prefersReducedMotion()) return null;
+  if (!lastRouteSnapshot || (nowMs() - lastRouteSnapshot.time) >= CROSS_SHELL_WINDOW_MS) {
+    return null;
+  }
+  if (lastRouteSnapshot.pathname === pathname) return null;
+  const decision = computeRouteTransition(lastRouteSnapshot.pathname, pathname, state);
+  if (!decision.enabled) return null;
+  return decision.dir < 0 ? 'backward' : 'forward';
 }
 
 export default function RouteTransitionStage({ context }) {

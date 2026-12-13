@@ -15,6 +15,7 @@ import BrandLogoSvg from '../../components/vector/BrandLogoSvg.jsx';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import EntryPaperArtwork from './artwork/EntryPaperArtwork.jsx';
 import LibraryPaperLayer from '../paper-motion/LibraryPaperLayer.jsx';
+import { peekRouteEnterDirection } from '../motion/RouteTransitionStage.jsx';
 import SourcePaperLayer from '../paper-motion/SourcePaperLayer.jsx';
 import S04Background from '../paper-motion/S04Background.jsx';
 import {
@@ -374,6 +375,12 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const showEntryPaper = !restoring && mode !== 'library' && mode !== 'source' && mode !== 'source-new' && mode !== 'config';
   const showBrandLogo = mode === 'hero' || mode === 'login';
   const entryMoving = moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival';
+  const routeKey = location.key;
+  const routeState = location.state;
+  const libraryRouteEnterDir = useMemo(() => {
+    if (mode !== 'library' || entryMoving || (!pathname && !routeKey)) return null;
+    return peekRouteEnterDirection(pathname, routeState);
+  }, [mode, entryMoving, pathname, routeKey, routeState]);
 
   return (
     <main
@@ -486,6 +493,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           key={`${location.key}:${accountKey}`}
           hostRef={rootRef}
           transition={entryMoving ? transition : null}
+          routeEnterDir={libraryRouteEnterDir}
           onComplete={finishLibrary}
           onRect={onLibraryRect}
         />
