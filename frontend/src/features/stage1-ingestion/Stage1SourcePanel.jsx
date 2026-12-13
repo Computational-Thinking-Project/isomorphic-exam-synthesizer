@@ -29,6 +29,7 @@ import S03UploadDesk from './S03UploadDesk.jsx';
 import S03ReviewSidebar from './S03ReviewSidebar.jsx';
 import S03QuestionNavigator from './S03QuestionNavigator.jsx';
 import { useQuestionScrollSpy } from './useQuestionScrollSpy.js';
+import { summarizeSourceSignals } from './sourceQuestionSignals.js';
 import { resolveS03StepperStep, resolveS03WorkspaceMode, S03_WORKSPACE_MODES } from './s03WorkspaceState.js';
 import { useS03PaperMotion } from './useS03PaperMotion.js';
 import { readIncompleteError } from './stage1Errors.js';
@@ -91,6 +92,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   }, [onSourceStateChange, state.detail.id, state.detail.source_revision, state.detail.status]);
   const [dismissedCause, setDismissedCause] = useState(null);
   const [replacingSource, setReplacingSource] = useState(false);
+  const [filterWarningsOnly, setFilterWarningsOnly] = useState(false);
   const [mobileTab, setMobileTab] = useState('input');
   const [isDragging, setIsDragging] = useState(false);
   const textInput = useRef(null);
@@ -160,9 +162,21 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const stepperStep = resolveS03StepperStep(workspaceMode);
   const isUploadDesk = workspaceMode === S03_WORKSPACE_MODES.UPLOAD;
   const isReviewDesk = workspaceMode === S03_WORKSPACE_MODES.REVIEW;
-  const questionIds = useMemo(
-    () => (state.detail.source_questions ?? []).map((q) => q.id),
+  const sourceQuestions = useMemo(
+    () => (Array.isArray(state.detail.source_questions) ? state.detail.source_questions : []),
     [state.detail.source_questions],
+  );
+  const signalsSummary = useMemo(
+    () => summarizeSourceSignals(sourceQuestions, state.editedQuestionIds),
+    [sourceQuestions, state.editedQuestionIds],
+  );
+  const displayedQuestions = useMemo(() => {
+    if (!isReviewDesk || !filterWarningsOnly) return sourceQuestions;
+    return sourceQuestions.filter((q) => signalsSummary.signalsById[q.id]?.needsAttention);
+  }, [filterWarningsOnly, isReviewDesk, signalsSummary.signalsById, sourceQuestions]);
+  const questionIds = useMemo(
+    () => displayedQuestions.map((q) => q.id),
+    [displayedQuestions],
   );
   const [activeQuestionId, selectActiveQuestion] = useQuestionScrollSpy({
     scrollRootRef: readerScrollRef,
@@ -320,6 +334,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               inputId={inputId}
               headerSlot={headerSlot}
               questionCount={questionCount}
+              warningCount={signalsSummary.warningCount}
               sourceLabel={sourceLabel}
               replacingSource={replacingSource}
               onToggleReplaceSource={(next) => {
@@ -336,11 +351,34 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               fileInputRef={fileInput}
               textInputRef={textInput}
               onSubmitForm={handleFormSubmit}
+              filterSlot={(signalsSummary.warningCount > 0 || filterWarningsOnly) ? (
+                <button
+                  type="button"
+                  aria-pressed={filterWarningsOnly}
+                  onClick={() => setFilterWarningsOnly((prev) => !prev)}
+                  className={`s03-btn-tactile flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    filterWarningsOnly
+                      ? 'border-[#a66b32] bg-[#fbf3e4] text-[#7c4d1e]'
+                      : 'border-[#251d16]/12 bg-[#fffcf5] text-[#48443b] hover:bg-[#efe8d9]'
+                  }`}
+                >
+                  <span>Chỉ xem câu cần sửa</span>
+                  <span className="s03-tabular rounded-full bg-[#efe8d9] px-2 py-0.5 text-[11px] text-[#251d16]">
+                    {signalsSummary.warningCount}
+                  </span>
+                </button>
+              ) : null}
               navigatorSlot={(
                 <S03QuestionNavigator
-                  questions={state.detail.source_questions ?? []}
+                  questions={sourceQuestions}
                   activeQuestionId={activeQuestionId}
-                  onSelectQuestion={handleSelectNavigatorQuestion}
+                  signalsById={signalsSummary.signalsById}
+                  onSelectQuestion={(id) => {
+                    if (filterWarningsOnly && !signalsSummary.signalsById[id]?.needsAttention) {
+                      setFilterWarningsOnly(false);
+                    }
+                    handleSelectNavigatorQuestion(id);
+                  }}
                 />
               )}
             />
@@ -430,10 +468,22 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
                   <AlertCircle className="h-4 w-4 shrink-0 text-[#b43c2e]" aria-hidden="true" />
                   <p className="m-0">Chưa thể hiển thị nguồn. Hãy kiểm tra lại quyền truy cập phiên.</p>
                 </div>
+              ) : isReviewDesk && filterWarningsOnly && displayedQuestions.length === 0 ? (
+                <div className="rounded-xl border border-[#32654f]/25 bg-[#ebf3ee]/70 p-5 text-sm text-[#32654f] flex flex-wrap items-center justify-between gap-3">
+                  <p className="m-0 font-semibold">Không còn câu nào cần kiểm tra.</p>
+                  <button
+                    type="button"
+                    onClick={() => setFilterWarningsOnly(false)}
+                    className="s03-btn-tactile rounded-full border border-[#32654f]/30 bg-[#fffcf5] px-4 py-1.5 text-xs font-semibold text-[#32654f] hover:bg-[#ebf3ee]"
+                  >
+                    Hiện tất cả câu
+                  </button>
+                </div>
               ) : (
                 <SourceQuestionPreview questions={state.editingQuestionId && editingOriginal.current
-                  && !state.detail.source_questions.some(q => q.id === state.editingQuestionId)
-                  ? [...state.detail.source_questions, editingOriginal.current] : state.detail.source_questions} embedded
+                  && !displayedQuestions.some(q => q.id === state.editingQuestionId)
+                  ? [...displayedQuestions, editingOriginal.current] : displayedQuestions} embedded
+                  signalsById={signalsSummary.signalsById}
                   fromPdf={state.sourceFromPdf || isPdfSource(state.detail.id, state.detail.source_revision)}
                   editable={!readOnly} disabled={!controller.canEdit()}
                   editingQuestionId={!readOnly ? state.editingQuestionId : null}

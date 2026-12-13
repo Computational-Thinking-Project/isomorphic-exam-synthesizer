@@ -11,6 +11,7 @@ const VALID_OPTION_KEYS = SOURCE_OPTION_KEYS;
 export default function SourceQuestionPreview({
   questions, embedded = false, editable = false, disabled = false,
   onEdit, editingQuestionId = null, renderEditor, fromPdf = false,
+  signalsById = null,
 }) {
   const invalidKeyCount = questions.filter((q) => !VALID_OPTION_KEYS.includes(q.correct_key)).length;
 
@@ -49,6 +50,9 @@ export default function SourceQuestionPreview({
     <ol className="space-y-5">
       {questions.map((question, idx) => {
         const hasValidKey = VALID_OPTION_KEYS.includes(question.correct_key);
+        const signal = signalsById?.[question.id] ?? null;
+        const hasWarningSignal = Boolean(signal?.hasSecurityWarning || question.has_security_warning);
+        const isEditedSignal = Boolean(signal?.isEdited);
         const options = sourceQuestionOptions(question.options);
         const editing = editingQuestionId === question.id && renderEditor;
         return (
@@ -75,12 +79,25 @@ export default function SourceQuestionPreview({
                   >Chỉnh sửa</button>
                 )}
               </div>
-              {!hasValidKey && (
-                <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
-                  <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                  Chưa xác định đáp án
-                </span>
-              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {!hasValidKey && (
+                  <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#af493a]/30 bg-[#faeae7] px-2 py-0.5 text-[11px] font-semibold text-[#af493a]">
+                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    Chưa xác định đáp án
+                  </span>
+                )}
+                {hasWarningSignal && (
+                  <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#a66b32]/30 bg-[#fbf3e4] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
+                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    Cần kiểm tra lại
+                  </span>
+                )}
+                {isEditedSignal && (
+                  <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#32654f]/25 bg-[#ebf3ee] px-2 py-0.5 text-[11px] font-semibold text-[#32654f]">
+                    Đã chỉnh sửa
+                  </span>
+                )}
+              </div>
             </div>
 
             {editing ? renderEditor(question) : <>

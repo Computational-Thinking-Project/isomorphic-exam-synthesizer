@@ -92,7 +92,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     isInputDirty: false,
     editingQuestionId: null, editorBaseRevision: null, editorDirty: false,
     editorConflict: false, editorError: '', sourceWritePending: Boolean(sourceIntent),
-    sourceWriteStorageError: sourceStorageBlocked, hasManualEdits: false,
+    sourceWriteStorageError: sourceStorageBlocked, hasManualEdits: false, editedQuestionIds: [],
   };
   const listeners = new Set();
   let revision = 0;
@@ -356,6 +356,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       const replaced = state.editingQuestionId && !detail.source_questions.some(q => q.id === state.editingQuestionId);
       publish({ detail, phase: 'idle', uncertain: false, requiresReload: false, unavailable: false,
         sourceWritePending: false, sourceWriteStorageError: false,
+        editedQuestionIds: [],
         sourceLocked: recovered.outcome === 'source_locked',
         editorConflict: Boolean(state.editingQuestionId),
         editorError: state.editingQuestionId ? replaced
@@ -396,7 +397,11 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         source_questions: state.detail.source_questions.map(q => q.id === questionId ? result.question : q),
         blueprint_summary: null }, phase: 'idle', sourceWritePending: false, sourceWriteStorageError: false,
         editingQuestionId: null, editorBaseRevision: null, editorDirty: false, editorConflict: false,
-        hasManualEdits: true, message: 'Đã lưu thay đổi câu hỏi.', error: '' });
+        hasManualEdits: true,
+        editedQuestionIds: state.editedQuestionIds.includes(questionId)
+          ? state.editedQuestionIds
+          : [...state.editedQuestionIds, questionId],
+        message: 'Đã lưu thay đổi câu hỏi.', error: '' });
     } catch (cause) {
       if (!operation.current()) return;
       const status = cause?.response?.status;
@@ -438,7 +443,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         if (pdfOutcome.outcome === 'closed_without_write') pendingSubmittedInput = null;
         if (pdfOutcome.outcome === 'committed') markPdfSource(id, pdfOutcome.source_revision);
         publish({ pdfPending: false, uncertain: false, requiresReload: true,
-          ...(pdfOutcome.outcome === 'committed' ? { sourceFromPdf: true } : {}) });
+          ...(pdfOutcome.outcome === 'committed' ? { sourceFromPdf: true, editedQuestionIds: [] } : {}) });
       } catch (cause) {
         if (operation.current()) publish({ phase: 'idle', error: PDF_UNCERTAIN, cause });
         return;
@@ -838,11 +843,11 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         if (pdfMode) {
           clearPdfIntent();
           markPdfSource(id, result.source_revision);
-          publish({ pdfPending: false, sourceFromPdf: true });
+          publish({ pdfPending: false, sourceFromPdf: true, editedQuestionIds: [] });
         } else {
           clearPdfSource(id);
           clearWrite();
-          publish({ sourceWritePending: false, sourceWriteStorageError: false, sourceFromPdf: false });
+          publish({ sourceWritePending: false, sourceWriteStorageError: false, sourceFromPdf: false, editedQuestionIds: [] });
         }
         pendingSubmittedInput = submittedInput;
         pendingReplacedIngestion = true;
