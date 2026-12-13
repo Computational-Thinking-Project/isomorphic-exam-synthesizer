@@ -61,6 +61,15 @@ export function storyMotion(root, ScrollTrigger) {
   comparePapers(root);
   showProcess(root);
   showReview(root);
+  const closing = root.querySelector('#s00-final-cta');
+  revealOnce(closing)
+    .from('.s00-finished-paper', {
+      x: (index) => index ? 50 : -50, y: 90,
+      rotation: (index) => index ? 26 : -26,
+      stagger: timing.stagger, duration: 0.68,
+    }, 0)
+    .from('.s00-final-heading', { opacity: 0.3, y: 14 }, 0.14)
+    .from('.s00-final-actions', { y: 8, duration: 0.32 }, 0.36);
   const faq = root.querySelector('.s00-faq-ledger');
   revealOnce(faq).from('.s00-faq-row', { y: 10, opacity: 0.5, stagger: 0.06 });
   if (!globalThis.ResizeObserver) return;
