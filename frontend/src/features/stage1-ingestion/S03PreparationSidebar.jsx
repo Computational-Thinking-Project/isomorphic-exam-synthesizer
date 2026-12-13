@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, Loader2, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import S03BlueprintCanvas from './S03BlueprintCanvas.jsx';
+import { configSummary, normalizeVersions } from '../stage2-config/s04ConfigModel.js';
+import { readPreliminaryVersions, writePreliminaryVersions } from './preliminaryConfigStore.js';
 
 const LONG_WAIT_THRESHOLD_MS = 30_000;
+const VERSION_CHOICES = [1, 2, 3, 4];
 
 function padTwo(value) {
   return String(Math.max(0, Number(value) || 0)).padStart(2, '0');
@@ -24,12 +27,30 @@ function StatusGlyph({ status }) {
 export default function S03PreparationSidebar({
   headerSlot = null,
   state,
+  userId = null,
+  sourceRevision = null,
   questionCount = 0,
   busy = false,
   shouldShowReload = false,
   viewSourceOnly = false,
   controller,
 }) {
+  const sessionId = state.detail?.id ?? null;
+  const savedVersions = state.detail?.config?.n_versions ?? state.detail?.config?.num_versions ?? null;
+  const resolvedDefaultVersions = readPreliminaryVersions(userId, sessionId, sourceRevision)
+    ?? (savedVersions != null ? normalizeVersions(savedVersions) : 2);
+  const [selectedVersions, setSelectedVersions] = useState(resolvedDefaultVersions);
+
+  useEffect(() => {
+    const next = readPreliminaryVersions(userId, sessionId, sourceRevision)
+      ?? (savedVersions != null ? normalizeVersions(savedVersions) : 2);
+    setSelectedVersions(next);
+  }, [userId, sessionId, sourceRevision, savedVersions]);
+
+  const handleSelectVersions = (count) => {
+    const normalized = writePreliminaryVersions(userId, sessionId, count, sourceRevision);
+    setSelectedVersions(normalized);
+  };
   const retryInProgress = Boolean(state.retryAccepted || state.retryOutcomeUnknown || state.phase === 'retrying_canonical');
   const retryUnresolved = Boolean(state.retryUnresolved);
   const displayStatus = retryInProgress || retryUnresolved ? 'pending' : state.canonicalStatus;
@@ -106,6 +127,10 @@ export default function S03PreparationSidebar({
   const canRetryBlueprint = (retryUnresolved || state.canonicalStatus === 'failed' || (state.canonicalStatus === 'pending' && !ready))
     && !retryInProgress;
   const canShowContinue = viewSourceOnly && ready && !retryInProgress && !retryUnresolved && !state.unavailable;
+  const summary = configSummary(selectedVersions, totalCount);
+  const versionSummaryText = totalCount > 0
+    ? `${summary.n} mã đề, mỗi mã ${summary.questions} câu`
+    : `${summary.n} mã đề`;
 
   return (
     <div data-source-controls className="s03-preparation-sidebar flex flex-col gap-3.5 min-h-0">
@@ -183,6 +208,38 @@ export default function S03PreparationSidebar({
             questionCount={questionCount}
             progressPercent={progressPercent}
           />
+
+          <div className="s03-prep-config-block border-t border-[#251d16]/[0.08] pt-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-bold text-[#251d16]">
+                Số mã đề cần tạo
+              </span>
+              <span className="s03-tabular text-[11.5px] font-medium text-[#74695c]" data-testid="prelim-summary">
+                {versionSummaryText}
+              </span>
+            </div>
+            <div
+              role="group"
+              aria-label="Số mã đề cần tạo"
+              className="s03-version-grid"
+            >
+              {VERSION_CHOICES.map((count) => {
+                const active = selectedVersions === count;
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={state.unavailable}
+                    onClick={() => handleSelectVersions(count)}
+                    className={`s03-version-btn s03-btn-tactile s03-tabular${active ? ' is-active' : ''}`}
+                  >
+                    {count}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {state.canonicalError && !state.unavailable && (
             <p

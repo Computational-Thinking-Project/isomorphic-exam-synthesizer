@@ -2000,3 +2000,40 @@ test('S03B Review Desk: Đổi nguồn thu gọn, lọc câu cần sửa, điề
     await app.unmount();
   }
 });
+
+test('S03C Preparation Desk: cho phép chọn trước 1-4 mã đề, cập nhật tổng quan khối lượng và không gọi API sinh đề', async () => {
+  const writes = [];
+  api.defaults.adapter = async (config) => {
+    if (config.method !== 'get') writes.push(`${config.method} ${config.url}`);
+    if (config.url.endsWith('/source-artifacts')) {
+      return response(config, {
+        session_id: confirmSessionId,
+        ready: false,
+        canonical_status: 'running',
+        supported_modes: null,
+        total_questions: 4,
+        completed_count: 1,
+      });
+    }
+    return response(config, {
+      ...confirmDetail('blueprinted', false),
+      source_revision: 'rev-s03c-1',
+    });
+  };
+  const app = mount(confirmSessionId);
+  try {
+    await app.render();
+    assert.match(app.container.querySelector('[data-testid="prelim-summary"]').textContent, /2 mã đề, mỗi mã 4 câu/);
+    const btn3 = button(app.container, '3');
+    assert.ok(btn3);
+    await act(async () => btn3.click());
+    assert.equal(btn3.getAttribute('aria-pressed'), 'true');
+    assert.match(app.container.querySelector('[data-testid="prelim-summary"]').textContent, /3 mã đề, mỗi mã 4 câu/);
+    assert.equal(writes.length, 0, 'Preliminary selection must not write to backend');
+
+    const { readPreliminaryVersions } = await import('./preliminaryConfigStore.js');
+    assert.equal(readPreliminaryVersions('account-a', confirmSessionId, 'rev-s03c-1'), 3);
+  } finally {
+    await app.unmount();
+  }
+});
