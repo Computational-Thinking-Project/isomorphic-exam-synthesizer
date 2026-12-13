@@ -29,7 +29,7 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
             <section className="login-card" aria-labelledby="login-title">
               <div className="login-card-intro">
                 <h2 id="login-title" tabIndex={-1}>Đăng nhập</h2>
-                <p>Dùng tài khoản Google để quản lý thư viện đề gốc và lưu tiến độ sinh mã đề.</p>
+                <p>Dùng tài khoản Google để mở Thư viện đề và lưu đề gốc, câu đang duyệt.</p>
               </div>
               <button type="button" data-entry-cta="" className="entry-cta login-google"
                 disabled={isButtonDisabled} onClick={onGoogle}
@@ -38,7 +38,7 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
                   ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <GoogleMark />}</span>
                 <span>{isSubmitting ? 'Đang chuyển đến Google…' : ENTRY_CTA_COPY.loginWithGoogle}</span>
               </button>
-              <div className="login-card-help"><span>Chưa muốn đăng nhập?</span><Link to="/help">Trung tâm trợ giúp</Link></div>
+              <div className="login-card-help"><span>Cần xem trước cách dùng?</span><Link to="/help">Xem hướng dẫn sử dụng</Link></div>
               {(status === 'profile_pending' || status === 'reauth_required') && (
                 <button type="button" className="login-secondary" onClick={onSignOut} disabled={isSigningOut || isSubmitting}>
                   <LogOut size={15} aria-hidden="true" />{isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất tài khoản hiện tại'}
