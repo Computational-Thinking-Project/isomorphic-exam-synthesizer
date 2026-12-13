@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
+import { Link, NavLink, useLocation, useOutletContext } from 'react-router-dom';
 import { LogOut, Menu, X } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
+import RouteTransitionStage from '../motion/RouteTransitionStage.jsx';
 import { BANK_ROUTE, GRADING_INDEX_ROUTE } from '../../sessionPaths.js';
 import { getSupabase } from '../../services/supabase.js';
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
@@ -342,7 +343,7 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
       )}
     </AtelierToastStack>
     <div inert={isSigningOut ? "" : undefined} aria-busy={isSigningOut} className="application-shell-body">
-      <Outlet context={outletContext} />
+      <RouteTransitionStage context={outletContext} />
     </div>
   </div>;
 }
