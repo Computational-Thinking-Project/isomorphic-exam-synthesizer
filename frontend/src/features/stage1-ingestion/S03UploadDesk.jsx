@@ -140,23 +140,25 @@ export default function S03UploadDesk({
             }
           }}
         >
-          <input
-            ref={fileInputRef}
-            id={`${inputId}-file`}
-            type="file"
-            accept=".docx,.tex,.md,.pdf"
-            disabled={inputDisabled}
-            className="sr-only"
-            aria-label="Chọn tệp đề nguồn"
-            aria-describedby={`${inputId}-file-help${hasInlineError ? ` ${inputId}-inline-error` : ''}`}
-            aria-invalid={hasInlineError}
-            onChange={(event) => {
-              const files = Array.from(event.target.files ?? []);
-              // Reset the native selection so choosing the same file after fixing triggers onChange.
-              event.target.value = '';
-              if (files.length) controller.selectFiles(files);
-            }}
-          />
+          <div hidden={state.mode !== 'file'}>
+            <input
+              ref={fileInputRef}
+              id={`${inputId}-file`}
+              type="file"
+              accept=".docx,.tex,.md,.pdf"
+              disabled={inputDisabled}
+              className="sr-only"
+              aria-label="Chọn tệp đề nguồn"
+              aria-describedby={`${inputId}-file-help${hasInlineError ? ` ${inputId}-inline-error` : ''}`}
+              aria-invalid={hasInlineError}
+              onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                // Reset the native selection so choosing the same file after fixing triggers onChange.
+                event.target.value = '';
+                if (files.length) controller.selectFiles(files);
+              }}
+            />
+          </div>
 
           {state.mode === 'file' ? (
             <div className="s03-dropzone-body">
