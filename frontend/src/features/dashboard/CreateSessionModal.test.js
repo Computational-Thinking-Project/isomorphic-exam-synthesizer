@@ -424,7 +424,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
     }
   });
 
-  it('Nút "Áp dụng cấu hình mặc định" nạp lại cấu hình settings và giữ nguyên tên bộ đề', async () => {
+  it('Nút "Khôi phục mặc định" nạp lại cấu hình settings và giữ nguyên tên bộ đề', async () => {
     let settingsLoadCount = 0;
     api.defaults.adapter = async (config) => {
       if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
@@ -472,7 +472,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
       });
 
       const applyBtn = modal.container.querySelectorAll('button').find((el) =>
-        el.textContent.includes('Áp dụng cấu hình mặc định'),
+        el.textContent.includes('Khôi phục mặc định'),
       );
       assert.ok(applyBtn);
       await act(async () => {

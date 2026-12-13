@@ -550,3 +550,7 @@
 .create-collapse-content { min-height: 0; overflow: hidden; }
 .create-collapse[aria-hidden="false"] .create-collapse-content { overflow: visible; }
 .create-modal-body .create-modal-group:has(.create-disclosure) { gap: 0; padding-top: 10px; }
+
+.create-collapse-content .create-modal-checkbox-row { margin-top: 16px; }
+.create-collapse-content .create-modal-group-header { justify-content: flex-end; margin-bottom: 8px; }
+.create-modal-body { overscroll-behavior: contain; scrollbar-gutter: stable; }

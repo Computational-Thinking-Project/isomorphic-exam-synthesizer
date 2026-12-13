@@ -493,7 +493,7 @@ export default function CreateSessionModal({
                 Tạo bộ đề mới
               </h2>
               <p className="create-modal-subtitle">
-                Môn Toán. Bạn có thể bổ sung thông tin đề thi trước khi xuất PDF.
+                Bạn có thể bổ sung thông tin in trên đề trước khi xuất PDF.
               </p>
             </div>
 
@@ -519,7 +519,7 @@ export default function CreateSessionModal({
                       onClick={onCheckSessions}
                       className="create-modal-alert-action"
                     >
-                      Kiểm tra danh sách phiên
+                      Kiểm tra danh sách bộ đề
                     </button>
                   )}
                 </div>
@@ -564,6 +564,7 @@ export default function CreateSessionModal({
               </div>
 
               <OptionalGroup id={`${fieldId}-print`} title="Thông tin in trên đề"
+                summary={saveAsDefault ? 'Sẽ lưu mặc định' : EXTRA_METADATA_KEYS.some(key => draft[key]) ? 'Đã có thông tin' : undefined}
                 open={printOpen} toggle={() => setPrintOpen(value => !value)}>
                 <div className="create-modal-group-header">
                   <button
@@ -577,7 +578,7 @@ export default function CreateSessionModal({
                     ) : (
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    Áp dụng cấu hình mặc định
+                    Khôi phục mặc định
                   </button>
                 </div>
 
@@ -589,11 +590,21 @@ export default function CreateSessionModal({
 
                 <SharedMetadataFields id={fieldId} draft={draft} onChange={updateDraftField}
                   fieldKeys={EXTRA_METADATA_KEYS} disabled={formDisabled} errors={fieldErrors} />
+              <label className="create-modal-checkbox-row">
+                <input
+                  type="checkbox"
+                  disabled={formDisabled}
+                  checked={saveAsDefault}
+                  onChange={(event) => setSaveAsDefault(event.target.checked)}
+                />
+                <span>Dùng khối lớp và thông tin in này làm mặc định</span>
+              </label>
+
               </OptionalGroup>
 
               <OptionalGroup id={`${fieldId}-classification`} title="Thẻ phân loại"
                 open={tagsOpen} toggle={() => setTagsOpen(value => !value)}
-                summary={tags.length ? `${tags.length} thẻ` : undefined}>
+                summary={tagInput.trim() ? 'Có thẻ đang nhập' : tags.length ? `${tags.length} thẻ` : undefined}>
                 <div className="create-modal-field">
                   <label className="sr-only" htmlFor={`${fieldId}-tags`}>Thẻ phân loại</label>
                   <div className="create-modal-tags-row">
@@ -649,16 +660,6 @@ export default function CreateSessionModal({
             </div>
 
             <footer className="create-modal-footer">
-              <label className="create-modal-checkbox-row">
-                <input
-                  type="checkbox"
-                  disabled={formDisabled}
-                  checked={saveAsDefault}
-                  onChange={(event) => setSaveAsDefault(event.target.checked)}
-                />
-                <span>Lưu cấu hình này làm mặc định cho các bộ đề sau</span>
-              </label>
-
               <div className="create-modal-actions">
                 <button
                   type="button"
