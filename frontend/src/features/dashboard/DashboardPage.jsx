@@ -35,7 +35,7 @@ const STAGE_FILTER_OPTIONS = [
   { value: 'completed', label: 'Đã hoàn thành' },
 ];
 
-export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, openingSessionId = null,
+export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone, onDelete, deletingSessionId, reconcile = null, openingSessionId = null,
   isCreating = false, total = null, pagination, children, arrival,
   allowRename = false, query = '', statusFilter = '', onStatusChange, onQueryChange, onRefresh, renameStore,
   listRef = null, pageTransitionKey = 1, onResultsReady = null }) {
@@ -47,7 +47,8 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
   const debounceTimer = useRef(null);
   const onQueryChangeRef = useRef(onQueryChange);
   onQueryChangeRef.current = onQueryChange;
-  const [{ status, items, error }, setState] = useState({ status: 'loading', items: [], error: '' });
+  const lastLoader = useRef(null);
+  const [{ status, items, error, settled }, setState] = useState({ status: 'loading', items: [], error: '' });
 
   function cancelPendingSearch() {
     if (debounceTimer.current) {
@@ -74,12 +75,15 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    setState({ status: 'loading', items: [], error: '' });
+    // Revalidate a confirmed delete in place. A new filter or page still loads independently.
+    const background = Boolean(reconcile && lastLoader.current === loadSessions && !requestKey);
+    lastLoader.current = loadSessions;
+    if (!background) setState({ status: 'loading', items: [], error: '' });
     async function load() {
       try {
-        const sessions = await loadSessions({ signal: controller.signal });
+        const sessions = await loadSessions({ signal: controller.signal, background });
         if (!Array.isArray(sessions)) throw new Error('Dữ liệu danh sách chưa hợp lệ.');
-        if (active) setState({ status: 'success', items: sessions, error: '' });
+        if (active) setState({ status: 'success', items: sessions, error: '', settled: reconcile });
       } catch (cause) {
         if (active) setState({ status: 'error', items: [], error: cause instanceof Error && cause.message
           ? cause.message : 'Không tải được danh sách đề. Vui lòng thử lại.' });
@@ -87,7 +91,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
     }
     void load();
     return () => { active = false; controller.abort(); };
-  }, [loadSessions, requestKey]);
+  }, [loadSessions, requestKey, reconcile]);
 
   useEffect(() => {
     if (status === 'success') {
@@ -95,6 +99,9 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
     }
   }, [status, pageTransitionKey, items, onResultsReady]);
 
+  const removedId = deletingSessionId ?? (settled !== reconcile ? reconcile?.id : null);
+  const visible = removedId ? items.filter(item => item.id !== removedId) : items;
+  const count = (total ?? items.length) - (items.length - visible.length);
   const search = query.trim();
   const emptyTitle = search || statusFilter ? 'Không có kết quả phù hợp' : 'Chưa có bộ đề nào';
 
@@ -112,7 +119,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
         </div>
         <div ref={listRef} className="library-list" data-library-list>
           <h2 className="library-section-title">Danh sách bộ đề <span className="library-count" role="status">
-            {status === 'success' && `(${total ?? items.length} bộ đề)`}
+            {status === 'success' && `(${Math.max(0, count)} bộ đề)`}
           </span></h2>
           <div className="library-toolbar">
             <label className="library-search">
@@ -142,7 +149,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             id="library-stage-tags"
             className={`library-filter-drawer${filterOpen ? ' is-open' : ''}`}
             data-filter-drawer=""
-            aria-hidden={!filterOpen}
+            aria-hidden={!filterOpen} inert={filterOpen ? undefined : ''}
           >
             <div className="library-filter-drawer-inner">
               <div className="library-stage-tags" role="group" aria-label="Lọc theo trạng thái">
@@ -167,7 +174,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
           </div>
           </div>
           {children}
-          <div className="library-results" aria-label="Danh sách bộ đề" aria-busy={status === 'loading'}>
+          <div className="library-results" aria-label="Danh sách bộ đề" aria-busy={status === 'loading' || Boolean(removedId)}>
             {status === 'loading' && <DashboardListSkeleton />}
             {status === 'error' && <div className="library-state" role="alert">
               <AlertCircle size={28} aria-hidden="true" /><h2>Không tải được danh sách đề</h2><p>{error}</p>
@@ -179,13 +186,13 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
             </div>}
             {status === 'success' && items.length > 0 && <ul key={pageTransitionKey} className="library-folios" aria-label="Danh sách bộ đề" data-page-key={pageTransitionKey}
               style={{ '--arrival-delay': arrival ? `${-Math.max(0, performance.now() - arrival.startedAt)}ms` : '0ms' }}>
-              {items.map((session) => <li key={session.id}><DashboardSessionCard session={session}
+              {visible.map((session) => <li key={session.id} data-folio={session.id}><DashboardSessionCard session={session}
                 onOpen={onOpen ? (selected, event) => {
                   cancelPendingSearch();
                   setSearchInput(query);
                   return onOpen(selected, event);
                 } : undefined}
-                onClone={onClone} onDelete={onDelete} deleting={deletingSessionId === session.id}
+                onClone={onClone} onDelete={onDelete} deleting={Boolean(deletingSessionId)}
                 openingSessionId={openingSessionId} onRefresh={onRefresh}
                 renameController={allowRename ? renameStore?.entry(session.id) : undefined} /></li>)}
             </ul>}

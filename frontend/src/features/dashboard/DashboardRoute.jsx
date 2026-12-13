@@ -89,6 +89,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
   const [cloningSession, setCloningSession] = useState(null);
   const [deletion, setDeletion] = useState(null);
   const deleteRequest = useRef(null);
+  const [reconcile, setReconcile] = useState(null);
+  const deleting = deletion?.phase === 'submitting';
   const [refreshKey, setRefreshKey] = useState(0);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createModalKey, setCreateModalKey] = useState(0);
@@ -155,7 +157,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     && pageInfo?.status === status
     && pageInfo?.pageSize === displayPageSize;
 
-  const cacheGeneration = `${refreshKey}:${accountKey}:${bankEnabled}:${query}:${status}`;
+  const cacheGeneration = `${reconcile?.version ?? 0}:${refreshKey}:${accountKey}:${bankEnabled}:${query}:${status}`;
   if (cacheGenerationRef.current !== cacheGeneration) {
     blockCacheRef.current.clear();
     cacheGenerationRef.current = cacheGeneration;
@@ -169,8 +171,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
     }
   }, [displayPageSize, page, pageInfo, query, setPage, status]);
 
-  const loadSessions = useCallback(async ({ signal } = {}) => {
-    setPageInfo(null);
+  const loadSessions = useCallback(async ({ signal, background = false } = {}) => {
+    if (!background) setPageInfo(null);
     const cache = blockCacheRef.current;
     const startIndex = (page - 1) * displayPageSize;
     const estimatedServerPageSize = serverPageSizeRef.current || DEFAULT_SERVER_PAGE_SIZE;
@@ -472,7 +474,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
 
   function handleCloseDelete() {
     if (isSignOutPending() || deleteRequest.current) return;
-    if (deletion?.phase === 'uncertain') {
+    if (['uncertain', 'failed'].includes(deletion?.phase)) {
       setPageInfo(null);
       setRefreshKey((value) => value + 1);
     }
@@ -489,14 +491,15 @@ function DashboardContent({ accountKey, bankEnabled }) {
     const { signal } = controller;
     const canApply = () => !signal.aborted && isCurrent();
     const refresh = () => {
-      setRefreshKey((value) => value + 1);
+      setReconcile(previous => ({ version: (previous?.version ?? 0) + 1, id: selected.id }));
     };
     const finish = (notice) => {
       setDeletion(null);
       setNotice(notice);
-      document.getElementById('library-heading')?.focus();
+
     };
     setDeletion({ session: selected, phase: 'submitting', error: '' });
+    document.getElementById('library-heading')?.focus({ preventScroll: true });
     try {
       if (!readOnly) {
         try {
@@ -525,7 +528,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
             429: 'Bạn thao tác quá nhanh. Hãy chờ một chút rồi thử lại.',
           }[status];
           if (message) {
-            if ([401, 409, 423].includes(status)) refresh();
+            if ([401, 409, 423].includes(status)) blockCacheRef.current.clear();
             setDeletion({ session: selected, phase: 'failed', error: message });
             return;
           }
@@ -544,7 +547,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
         }
       }
       if (canApply()) {
-        refresh();
+        blockCacheRef.current.clear();
         setDeletion({ session: selected, phase: 'uncertain', error: message });
       }
     } finally {
@@ -590,15 +593,17 @@ function DashboardContent({ accountKey, bankEnabled }) {
       total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
       openingSessionId={opening.phase === 'loading' ? opening.sessionId : null}
       isCreating={createModalOpen || isSigningOut}
-      onCreate={isSigningOut ? undefined : handleCreate}
-      onOpen={isSigningOut ? undefined : handleOpen}
+      onCreate={isSigningOut || deleting ? undefined : handleCreate}
+      onOpen={isSigningOut || deleting ? undefined : handleOpen}
       onDelete={handleSelectDelete}
-      deletingSessionId={deletion?.session.id}
+      deletingSessionId={deleting ? deletion.session.id : null}
+      reconcile={reconcile}
       onClone={(selected) => {
         if (isSignOutPending() || signingOutRef.current || isSigningOut || !isPageReady || deleteRequest.current || deletion?.session.id === selected.id) return;
         handleCancelOpen(); setNotice(''); setCloningSession(selected);
       }} />
     <AtelierToastStack>
+      {deleting && <AtelierToast tone="warning" role="status"><p>Đang xóa bộ đề…</p></AtelierToast>}
       {notice && (
         <AtelierToast tone="success" resetKey={notice} onDismiss={() => setNotice('')}>
           <p>{notice}</p>
@@ -661,7 +666,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     <CloneSessionModal isOpen={Boolean(cloningSession)} session={cloningSession}
       onClose={() => setCloningSession(null)} onSuccess={handleCloneSuccess}
       isSigningOut={isSigningOut} onCheckLibrary={handleCheckSessions} cloneFn={cloneSessionForDashboard} />
-    <DeleteSessionModal session={deletion?.session} phase={deletion?.phase} error={deletion?.error} isSigningOut={isSigningOut}
+    <DeleteSessionModal session={deleting ? null : deletion?.session} phase={deletion?.phase} error={deletion?.error} isSigningOut={isSigningOut}
       onClose={handleCloseDelete} onConfirm={() => void handleDelete()}
       onCheck={() => void handleDelete({ readOnly: true })} />
   </div>;

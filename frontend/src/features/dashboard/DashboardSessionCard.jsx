@@ -69,7 +69,7 @@ export default function DashboardSessionCard({ session, onOpen, onClone, onDelet
             aria-expanded={menu.open} disabled={deleting} onClick={menu.toggle}>
             <Ellipsis size={20} aria-hidden="true" />
           </button>
-          <div ref={menu.panel} className="library-options-panel" aria-hidden={!menu.open}>
+          <div ref={menu.panel} className="library-options-panel" aria-hidden={!menu.open} inert={menu.open ? undefined : ''}>
             {renameController && <button type="button" aria-label={`Đổi tên quản lý ${name}`}
               onClick={() => { menu.close(); setEditing(true); }}><Pencil size={16} />Đổi tên</button>}
             {onClone && <button type="button" aria-label={`Nhân bản ${name}`}
