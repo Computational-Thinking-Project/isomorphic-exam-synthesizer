@@ -880,6 +880,71 @@
   80% { transform: translateX(-2px); }
 }
 
+/* Review Desk Navigator (S03B) */
+.s03-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  max-height: clamp(140px, 28vh, 240px);
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.s03-nav-tile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(37, 29, 22, 0.12);
+  background: #fffcf5;
+  color: #48443b;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.s03-nav-tile:hover {
+  border-color: rgba(48, 76, 157, 0.4);
+  background: #f5f7fd;
+  color: var(--primary-ink);
+}
+
+.s03-nav-tile.is-active {
+  border-color: var(--cobalt);
+  background: var(--cobalt);
+  color: #fffcf5;
+  box-shadow: 0 2px 6px rgb(48 76 157 / 24%);
+}
+
+.s03-nav-tile.is-warning:not(.is-active) {
+  border-color: rgba(166, 107, 50, 0.45);
+  background: #fbf3e4;
+  color: #7c4d1e;
+}
+
+.s03-nav-tile.is-missing:not(.is-active) {
+  border-color: rgba(175, 73, 58, 0.45);
+  background: #faeae7;
+  color: var(--terracotta);
+}
+
+.s03-nav-tile.is-edited:not(.is-active) {
+  border-color: rgba(50, 101, 79, 0.4);
+  background: #ebf3ee;
+  color: var(--sage);
+}
+
+.s03-nav-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .source-route *,
   .source-paper-layer,

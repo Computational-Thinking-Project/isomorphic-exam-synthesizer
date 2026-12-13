@@ -54,6 +54,8 @@ export default function SourceQuestionPreview({
         return (
           <li
             key={question.id}
+            id={`source-question-${question.id}`}
+            data-question-id={question.id}
             className={`min-w-0 space-y-3 ${idx < questions.length - 1 ? 'border-b border-[#1d1813]/[0.07] pb-5' : ''}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">

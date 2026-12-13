@@ -27,6 +27,8 @@ import { updateSourceQuestion, reconcileSourceWrite } from '../../services/sourc
 import Stage1FlowStepper from './Stage1FlowStepper.jsx';
 import S03UploadDesk from './S03UploadDesk.jsx';
 import S03ReviewSidebar from './S03ReviewSidebar.jsx';
+import S03QuestionNavigator from './S03QuestionNavigator.jsx';
+import { useQuestionScrollSpy } from './useQuestionScrollSpy.js';
 import { resolveS03StepperStep, resolveS03WorkspaceMode, S03_WORKSPACE_MODES } from './s03WorkspaceState.js';
 import { useS03PaperMotion } from './useS03PaperMotion.js';
 import { readIncompleteError } from './stage1Errors.js';
@@ -95,6 +97,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const fileInput = useRef(null);
   const uploadPaperRef = useRef(null);
   const readerCardRef = useRef(null);
+  const readerScrollRef = useRef(null);
   const sidebarRef = useRef(null);
   const pendingFocus = useRef(null);
   const incomplete = useMemo(() => readIncompleteError(state.cause), [state.cause]);
@@ -157,6 +160,25 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const stepperStep = resolveS03StepperStep(workspaceMode);
   const isUploadDesk = workspaceMode === S03_WORKSPACE_MODES.UPLOAD;
   const isReviewDesk = workspaceMode === S03_WORKSPACE_MODES.REVIEW;
+  const questionIds = useMemo(
+    () => (state.detail.source_questions ?? []).map((q) => q.id),
+    [state.detail.source_questions],
+  );
+  const [activeQuestionId, selectActiveQuestion] = useQuestionScrollSpy({
+    scrollRootRef: readerScrollRef,
+    questionIds,
+    enabled: isReviewDesk,
+  });
+  const handleSelectNavigatorQuestion = useCallback((id) => {
+    selectActiveQuestion(id);
+    const root = readerScrollRef.current;
+    const target = root?.querySelector(`[data-question-id="${id}"]`);
+    if (target && typeof target.scrollIntoView === 'function') {
+      const reduced = typeof window !== 'undefined'
+        && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+      target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    }
+  }, [selectActiveQuestion]);
   const { captureUploadRect } = useS03PaperMotion({
     workspaceMode,
     uploadPaperRef,
@@ -314,6 +336,13 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               fileInputRef={fileInput}
               textInputRef={textInput}
               onSubmitForm={handleFormSubmit}
+              navigatorSlot={(
+                <S03QuestionNavigator
+                  questions={state.detail.source_questions ?? []}
+                  activeQuestionId={activeQuestionId}
+                  onSelectQuestion={handleSelectNavigatorQuestion}
+                />
+              )}
             />
           ) : (
             <div data-source-controls className="flex flex-col gap-[clamp(10px,1.5vh,16px)]">
@@ -363,7 +392,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               </div>
             </header>
 
-            <div data-s03-reader-body className="source-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(20px,2.4vw,34px)] py-5 flex flex-col gap-4">
+            <div ref={readerScrollRef} data-s03-reader-body className="source-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(20px,2.4vw,34px)] py-5 flex flex-col gap-4">
               {state.isInputDirty && (
                 <div role="status" className="shrink-0 flex items-start gap-2.5 rounded-xl border border-[#aa6627]/30 bg-[#efe8d9] p-3 text-xs text-[#8c5828] font-medium">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
