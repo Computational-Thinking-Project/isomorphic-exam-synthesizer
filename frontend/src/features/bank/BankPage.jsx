@@ -15,6 +15,7 @@ import MathRenderer from '../../components/MathRenderer.jsx';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
 import { reuseModeIntent } from './reuseModeIntent.js';
 import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
+import ListPagination from '../../components/ListPagination.jsx';
 
 const primaryFields = [
   ['q', 'Tìm tên, môn, khối hoặc ngày', 'search'],
@@ -425,29 +426,14 @@ function BankList({ client, resolveBankPath }) {
               </div>
             )}
 
-            {/* Centered Sculpted Pill Pagination Bar */}
-            <nav
-              aria-label="Phân trang Ngân hàng đề"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-full border border-[#8c5828]/25 bg-[#fbf7ee] px-4 py-2.5 shadow-sm"
-            >
-              <button
-                className="ws-pill-btn !min-h-[40px]"
-                disabled={filters.page <= 1}
-                onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
-              >
-                Trang trước
-              </button>
-              <span className="font-mono text-xs font-semibold tabular-nums text-[#5b5145]">
-                Trang {list.page} / {totalPages} · {list.total} bộ
-              </span>
-              <button
-                className="ws-pill-btn !min-h-[40px]"
-                disabled={filters.page * list.page_size >= list.total}
-                onClick={() => setFilters({ ...filters, page: filters.page + 1 })}
-              >
-                Trang sau
-              </button>
-            </nav>
+            <ListPagination
+              page={list.page}
+              totalPages={totalPages}
+              total={list.total}
+              unit="bộ"
+              label="Phân trang Ngân hàng đề"
+              onPageChange={(next) => setFilters({ ...filters, page: next })}
+            />
           </section>
         )}
       </div>

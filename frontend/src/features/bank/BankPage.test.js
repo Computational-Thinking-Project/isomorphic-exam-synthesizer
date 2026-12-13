@@ -409,7 +409,7 @@ test('Bank history restores applied filters while pagination keeps the draft', a
       const props = Object.keys(search()).find((key) => key.startsWith('__reactProps$'));
       search()[props].onChange({ target: search() });
     });
-    await click(button(container, 'Trang sau'));
+    await click(button(container, 'Sau'));
     assert.equal(search().value, 'draft');
     assert.equal(filtersSeen.at(-1).page, 2);
     assert.equal(filtersSeen.at(-1).q, 'current');

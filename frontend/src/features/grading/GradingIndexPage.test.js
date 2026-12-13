@@ -73,7 +73,7 @@ test('lists exported and approved rounds together with pagination, retry and acc
   assert.match(container.textContent, /Đã xuất A.*Lượt chưa xuất 1/);
   assert.doesNotMatch(container.textContent, /Lượt sai owner|Đề nháp/);
   assert.ok(container.querySelector('a[href="/session/L%C6%B0%E1%BB%A3t%20ch%C6%B0a%20xu%E1%BA%A5t%201/grading"]'));
-  await click('Trang sau');
+  await click('Sau');
   assert.match(container.textContent, /Lượt chưa xuất 2/);
   await filter('exported');
   assert.match(container.textContent, /Không tải được danh sách/);
