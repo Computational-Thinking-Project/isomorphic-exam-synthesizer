@@ -70,3 +70,18 @@
 #s00-final-cta {
   box-shadow: inset 0 -14px 25px -18px var(--s00-shadow-deep);
 }
+
+/* Only the hero cue recedes during Paper Swap. Keep the seam below it. */
+[data-login-open] #s00-pain-points > .s00-depth::before {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .s00-story-flow:not([data-reduced-motion]) #s00-pain-points > .s00-depth::before {
+    transition: opacity 240ms ease-out;
+  }
+}
+
+.s00-story-flow[data-reduced-motion] .s00-depth {
+  opacity: 0.4;
+}
