@@ -2034,3 +2034,82 @@ test('S03C Preparation Desk: cho phép chọn trước 1-4 mã đề, cập nh�
     await app.unmount();
   }
 });
+
+test('Edge cases S03B/S03C: đề 40 câu, tên đề/tệp/công thức dài, tạm dừng poll khi ẩn tab và giữ tiến độ khi mất mạng', async (t) => {
+  // 1. 40-question Review Desk + long title + long LaTeX math
+  const longTitle = 'Đề kiểm tra tổng hợp Đại số Giải tích học kỳ II năm học 2026-2027 lớp 12A1 nâng cao rất dài';
+  const fortyQuestions = Array.from({ length: 40 }, (_, i) => ({
+    ...question(`q-${i + 1}`),
+    id: questionId(`q-${i + 1}`),
+    question_no: i + 1,
+    stem_md: i === 0
+      ? 'Tìm giới hạn $L = \\lim_{x \\to 0} \\frac{\\sqrt{1+x+x^2+x^3+x^4}-\\sqrt{1-x+x^2-x^3+x^4}}{x^5+x^3+x}$'
+      : `Câu số ${i + 1}: giải phương trình $x + ${i} = 0$.`,
+  }));
+  api.defaults.adapter = async (config) => response(config, {
+    ...detail('10000000-0000-4000-8000-00000000000a', fortyQuestions),
+    title: longTitle,
+  });
+  const reviewApp = mount();
+  try {
+    await reviewApp.render();
+    assert.match(reviewApp.container.textContent, /40 câu đã đọc/);
+    assert.equal(reviewApp.container.querySelectorAll('[data-nav-question-id]').length, 40);
+    const tile40 = reviewApp.container.querySelector(`[data-nav-question-id="${fortyQuestions[39].id}"]`);
+    assert.equal(tile40.textContent.trim(), '40');
+    await act(async () => tile40.click());
+    assert.equal(tile40.getAttribute('aria-current'), 'true');
+  } finally {
+    await reviewApp.unmount();
+  }
+
+  // 2. S03C visibility pause/resume + preserving measured progress on transient poll network error
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let artifactCalls = 0;
+  let pollMode = 'progress';
+  api.defaults.adapter = async (config) => {
+    if (config.url.endsWith('/source-artifacts')) {
+      artifactCalls += 1;
+      if (pollMode === 'offline') throw new Error('Network offline');
+      return response(config, {
+        session_id: confirmSessionId,
+        ready: false,
+        canonical_status: 'running',
+        supported_modes: null,
+        total_questions: 20,
+        completed_count: 6,
+      });
+    }
+    return response(config, confirmDetail('blueprinted', false));
+  };
+
+  document.hidden = false;
+  const prepApp = mount(confirmSessionId);
+  t.after(() => { document.hidden = false; });
+  try {
+    await prepApp.render();
+    assert.equal(artifactCalls, 1);
+    assert.match(prepApp.container.textContent, /06 \/ 20 câu/);
+
+    // Transient poll network failure preserves 06 / 20 câu instead of resetting to 0
+    pollMode = 'offline';
+    await act(async () => t.mock.timers.tick(2000));
+    assert.equal(artifactCalls, 2);
+    assert.match(prepApp.container.textContent, /06 \/ 20 câu/);
+
+    // Hiding tab pauses interval polling
+    document.hidden = true;
+    await act(async () => document.dispatchEvent({ type: 'visibilitychange' }));
+    await act(async () => t.mock.timers.tick(6000));
+    assert.equal(artifactCalls, 2, 'Polling paused while document.hidden is true');
+
+    // Showing tab resumes immediately without error
+    pollMode = 'progress';
+    document.hidden = false;
+    await act(async () => document.dispatchEvent({ type: 'visibilitychange' }));
+    assert.equal(artifactCalls, 3);
+    assert.match(prepApp.container.textContent, /06 \/ 20 câu/);
+  } finally {
+    await prepApp.unmount();
+  }
+});
