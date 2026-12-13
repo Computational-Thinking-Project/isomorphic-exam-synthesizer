@@ -150,6 +150,7 @@ test('RouteTransitionStage renders exiting + entering directional slots and clea
     });
     assert.equal(stage.querySelector('.route-transition-slot-exiting'), null);
     assert.equal(stage.getAttribute('data-route-transitioning'), null);
+    assert.equal(stage.querySelector('.route-transition-slot-active').getAttribute('data-transition-dir'), null);
 
     // Search-only change on same pathname should not trigger transition
     await act(async () => {

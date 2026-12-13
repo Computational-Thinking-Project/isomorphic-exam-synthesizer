@@ -17,9 +17,13 @@
 }
 
 .route-transition-slot-active {
+  min-width: 0;
+}
+
+/* Chỉ tạo stacking context và layer GPU trong lúc đang chuyển màn; ở trạng thái nghỉ không bẫy position: fixed hay đè z-index của header/artwork. */
+.route-transition-slot-active[data-transition-dir] {
   position: relative;
   z-index: 1;
-  min-width: 0;
   will-change: transform, opacity;
 }
 
