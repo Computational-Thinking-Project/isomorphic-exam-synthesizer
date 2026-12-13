@@ -1,0 +1,10 @@
+/* Paper above the walnut desk. Keep all light values local to the landing. */
+.s00-story-flow {
+  --s00-shadow-contact: rgb(55 32 17 / 16%);
+  --s00-shadow-soft: rgb(82 49 24 / 9%);
+  --s00-shadow-ambient: rgb(100 63 32 / 5%);
+  --s00-shadow-deep: rgb(24 12 6 / 25%);
+  --s00-edge-light: rgb(255 251 235 / 65%);
+  --s00-paper-depth: clamp(48px, 7vh, 64px);
+  --s00-desk-depth: clamp(76px, 11vh, 104px);
+}

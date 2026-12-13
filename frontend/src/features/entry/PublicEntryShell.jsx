@@ -30,6 +30,7 @@ import { committedSourceIntent, isSourceNewPath, isSourceRoutePath, makeSourceAr
 import { committedConfigIntent, isConfigRoutePath, makeConfigArrivalIntent } from './configArrivalIntent.js';
 import '../../styles/entry.css';
 import '../../styles/entry-extended.css';
+import '../../styles/section-depth.css';
 import '../../styles/library.css';
 import '../../styles/source.css';
 import '../../styles/config.css';
