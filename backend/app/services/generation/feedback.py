@@ -20,6 +20,12 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
                        message="Kiểm tra escape JSON, bọc công thức bằng cặp $ cân bằng, không lồng delimiter.")
         elif check.check_name == "no_duplicates":
             row["message"] = "Thay phương án nhiễu trùng giá trị rồi kiểm tra lại cả sáu cặp và đáp án đúng."
+        elif check.check_name in {"answer_consistency", "answer_recomputed"}:
+            row["message"] = (
+                "Đáp án được gán không khớp giá trị đúng: " + (check.detail or "")[:300]
+                + " Giải lại từ đầu, chọn correct_key là phương án bằng đúng kết quả, "
+                "và bảo đảm kết quả đúng có trong bốn phương án."
+            )
         elif check.check_name == "answer_verified":
             row["message"] = "Giải lại theo miền đã cho, loại nghiệm ngoại lai rồi đối chiếu đáp án và lời giải."
         result.append(row)

@@ -65,7 +65,7 @@ ResultCallback = Callable[[QuestionResult], Awaitable[None]]
 AcceptCandidate = Callable[[CandidatePayload], Awaitable[bool]]
 
 _CHECKS = {
-    "answer_verified", "distractor_reasonableness", "four_options", "generated_math_delimiters",
+    "answer_consistency", "answer_recomputed", "answer_verified", "distractor_reasonableness", "four_options", "generated_math_delimiters",
     "latex_syntax", "logic_valid", "mathematical_invariants", "no_duplicates", "one_correct",
     "parameter_bounds", "rule_fallback", "solution_consistency", "solution_latex",
     "sympy_evaluator", "syntax_valid", "validation_aggregate",
