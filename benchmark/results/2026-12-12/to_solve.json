@@ -1,0 +1,792 @@
+[
+ {
+  "item": "S21-v2",
+  "question": "Tập nghiệm của bất phương trình $2^{3x} < 32$ là",
+  "options": {
+   "A": "$\\left(-\\infty; \\frac{5}{3}\\right)$",
+   "B": "$\\left(\\frac{5}{3}; +\\infty\\right)$",
+   "C": "$\\left(-\\infty; 5\\right)$",
+   "D": "$\\left(0; \\frac{5}{3}\\right)$"
+  }
+ },
+ {
+  "item": "S01-v1",
+  "question": "Nếu $\\int_{1}^{3}f\\left(x\\right)dx=6$ thì $\\int_{1}^{3}\\left[\\frac{1}{2}f\\left(x\\right)+3\\right]dx$ bằng",
+  "options": {
+   "A": "6",
+   "B": "9",
+   "C": "12",
+   "D": "15"
+  }
+ },
+ {
+  "item": "S22-v2",
+  "question": "Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$\\int x^{\\frac{2}{3}}dx = \\frac{3}{5}x^{\\frac{5}{3}} + C$",
+   "B": "$\\int x^{\\frac{2}{3}}dx = \\frac{5}{3}x^{\\frac{5}{3}} + C$",
+   "C": "$\\int x^{\\frac{2}{3}}dx = x^{\\frac{5}{3}} + C$",
+   "D": "$\\int x^{\\frac{2}{3}}dx = \\frac{2}{5}x^{\\frac{5}{3}} + C$"
+  }
+ },
+ {
+  "item": "S16-v3",
+  "question": "Cho cấp số nhân $(u_n)$ với $u_1 = 4$ và $u_2 = 12$. Công bội của cấp số nhân đã cho là",
+  "options": {
+   "A": "$q = \\frac{1}{3}$",
+   "B": "$q = 8$",
+   "C": "$q = 3$",
+   "D": "$q = -3$"
+  }
+ },
+ {
+  "item": "S27-v2",
+  "question": "Biết đường thẳng $y = x + 1$ cắt đồ thị hàm số $y = \\frac{3x - 1}{x - 2}$ tại hai điểm phân biệt có hoành độ là $x_{1}, x_{2}$. Tổng $x_{1} + x_{2}$ bằng",
+  "options": {
+   "A": "2",
+   "B": "3",
+   "C": "4",
+   "D": "6"
+  }
+ },
+ {
+  "item": "S03",
+  "question": "Cho $\\int f\\left(x\\right)dx=-\\cos x+C$. Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$f\\left(x\\right)=-\\sin x$",
+   "B": "$f\\left(x\\right)=-\\cos x$",
+   "C": "$f\\left(x\\right)=\\sin x$",
+   "D": "$f\\left(x\\right)=\\cos x$"
+  }
+ },
+ {
+  "item": "S15-v3",
+  "question": "Hàm số nào dưới đây đồng biến trên khoảng $\\mathbb{R}$?",
+  "options": {
+   "A": "$y = -x^3 - x$",
+   "B": "$y = x^4 + x^2$",
+   "C": "$y = \\frac{2x + 1}{x - 2}$",
+   "D": "$y = x^3 + 5x$"
+  }
+ },
+ {
+  "item": "S24-v2",
+  "question": "Phương trình đường tiệm cận đứng của đồ thị hàm số $y=\\frac{x-4}{2x+1}$ là",
+  "options": {
+   "A": "$x=-\\frac{1}{2}$",
+   "B": "$x=\\frac{1}{2}$",
+   "C": "$x=-2$",
+   "D": "$x=4$"
+  }
+ },
+ {
+  "item": "S11-v2",
+  "question": "Nghiệm của phương trình $5^{4x-2} = 5^{x+1}$ là",
+  "options": {
+   "A": "$x = 1$",
+   "B": "$x = \\frac{1}{3}$",
+   "C": "$x = \\frac{1}{2}$",
+   "D": "$x = 2$"
+  }
+ },
+ {
+  "item": "S24-v1",
+  "question": "Tiệm cận đứng của đồ thị hàm số $y=\\frac{2x+3}{x-1}$ có phương trình là",
+  "options": {
+   "A": "$x=1$",
+   "B": "$x=-1$",
+   "C": "$x=2$",
+   "D": "$x=-\\frac{3}{2}$"
+  }
+ },
+ {
+  "item": "S14-v1",
+  "question": "Gọi $z_1$ và $z_2$ là hai nghiệm phức của phương trình $z^2-5z+7=0$. Khi đó $z_1+z_2+z_1z_2$ bằng",
+  "options": {
+   "A": "2",
+   "B": "12",
+   "C": "-2",
+   "D": "-12"
+  }
+ },
+ {
+  "item": "S01",
+  "question": "Nếu $\\int_{0}^{2}f\\left(x\\right)dx=4$ thì $\\int_{0}^{2}\\left[\\frac{1}{2}f\\left(x\\right)+2\\right]dx$ bằng",
+  "options": {
+   "A": "6",
+   "B": "8",
+   "C": "4",
+   "D": "2"
+  }
+ },
+ {
+  "item": "S17-v1",
+  "question": "Nếu $\\int_{0}^{2} f(x) \\mathrm{d} x = 3$ và $\\int_{2}^{5} f(x) \\mathrm{d} x = 4$ thì $\\int_{0}^{5} f(x) \\mathrm{d} x$ bằng",
+  "options": {
+   "A": "12",
+   "B": "7",
+   "C": "-1",
+   "D": "1"
+  }
+ },
+ {
+  "item": "S16-v2",
+  "question": "Cho cấp số nhân $(u_n)$ với $u_1 = 2$ và $u_2 = 6$. Công bội của cấp số nhân đã cho là",
+  "options": {
+   "A": "$q = 3$",
+   "B": "$q = \\frac{1}{3}$",
+   "C": "$q = -3$",
+   "D": "$q = 4$"
+  }
+ },
+ {
+  "item": "S14",
+  "question": "Gọi $z_1$ và $z_2$ là hai nghiệm phức của phương trình $z^2+z+6=0$. Khi đó $z_1+z_2+z_1z_2$ bằng",
+  "options": {
+   "A": "7",
+   "B": "5",
+   "C": "-7",
+   "D": "-5"
+  }
+ },
+ {
+  "item": "S21-v1",
+  "question": "Tập nghiệm của bất phương trình $3^{3x} < 27$ là",
+  "options": {
+   "A": "$\\left(-\\infty; 1\\right)$",
+   "B": "$\\left(1; +\\infty\\right)$",
+   "C": "$\\left(-\\infty; 3\\right)$",
+   "D": "$\\left(0; 1\\right)$"
+  }
+ },
+ {
+  "item": "S12-v3",
+  "question": "Đạo hàm của hàm số $y=x^{-5}$ là:",
+  "options": {
+   "A": "$y^\\prime=-5x^{-4}$",
+   "B": "$y^\\prime=5x^{-6}$",
+   "C": "$y^\\prime=-x^{-6}$",
+   "D": "$y^\\prime=-5x^{-6}$"
+  }
+ },
+ {
+  "item": "S23-v2",
+  "question": "Đạo hàm của hàm số $y=\\log_{5}(3x+2)$ là",
+  "options": {
+   "A": "$y'=\\frac{3}{3x+2}$",
+   "B": "$y'=\\frac{1}{(3x+2)\\ln 5}$",
+   "C": "$y'=\\frac{3}{(3x+2)\\ln 5}$",
+   "D": "$y'=\\frac{3}{\\ln 5}$"
+  }
+ },
+ {
+  "item": "S04-v2",
+  "question": "Cho hàm số $f\\left(x\\right)=1-\\frac{1}{\\cos^2 4x}$. Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$\\int f\\left(x\\right)dx=x+\\frac{1}{4}\\tan 4x+C$",
+   "B": "$\\int f\\left(x\\right)dx=x-\\frac{1}{4}\\tan 4x+C$",
+   "C": "$\\int f\\left(x\\right)dx=x-\\tan 4x+C$",
+   "D": "$\\int f\\left(x\\right)dx=x+\\tan 4x+C$"
+  }
+ },
+ {
+  "item": "S09-v2",
+  "question": "Cho số phức $z = 5 - 12i$. Môđun của số phức $z$ là",
+  "options": {
+   "A": "169",
+   "B": "13",
+   "C": "$\\sqrt{17}$",
+   "D": "7"
+  }
+ },
+ {
+  "item": "S16-v1",
+  "question": "Cho cấp số nhân $(u_n)$ với $u_1 = 3$ và $u_2 = 6$. Công bội của cấp số nhân đã cho là",
+  "options": {
+   "A": "$q = \\frac{1}{2}$",
+   "B": "$q = 2$",
+   "C": "$q = -2$",
+   "D": "$q = 3$"
+  }
+ },
+ {
+  "item": "S13-v1",
+  "question": "Giá trị lớn nhất của hàm số $f\\left(x\\right)=x^3-3x^2-9x+7$ trên đoạn $\\left[-2; 2\\right]$ bằng",
+  "options": {
+   "A": "7",
+   "B": "12",
+   "C": "15",
+   "D": "-15"
+  }
+ },
+ {
+  "item": "S04",
+  "question": "Cho hàm số $f\\left(x\\right)=1-\\frac{1}{\\cos^2 2x}$. Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$\\int f\\left(x\\right)dx=x+\\tan 2x+C$",
+   "B": "$\\int f\\left(x\\right)dx=x+\\frac{1}{2}\\cot 2x+C$",
+   "C": "$\\int f\\left(x\\right)dx=x-\\frac{1}{2}\\tan 2x+C$",
+   "D": "$\\int f\\left(x\\right)dx=x+\\frac{1}{2}\\tan 2x+C$"
+  }
+ },
+ {
+  "item": "S17-v2",
+  "question": "Nếu $\\int_{-1}^{2} f(x) \\mathrm{d} x = 4$ và $\\int_{2}^{4} f(x) \\mathrm{d} x = 6$ thì $\\int_{-1}^{4} f(x) \\mathrm{d} x$ bằng",
+  "options": {
+   "A": "24",
+   "B": "10",
+   "C": "-2",
+   "D": "2"
+  }
+ },
+ {
+  "item": "S22-v3",
+  "question": "Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$\\int x^{\\frac{3}{2}}dx = \\frac{2}{5}x^{\\frac{5}{2}} + C$",
+   "B": "$\\int x^{\\frac{3}{2}}dx = \\frac{3}{5}x^{\\frac{5}{2}} + C$",
+   "C": "$\\int x^{\\frac{3}{2}}dx = \\frac{5}{2}x^{\\frac{5}{2}} + C$",
+   "D": "$\\int x^{\\frac{3}{2}}dx = x^{\\frac{5}{2}} + C$"
+  }
+ },
+ {
+  "item": "S01-v2",
+  "question": "Nếu $\\int_{0}^{4}f\\left(x\\right)dx=5$ thì $\\int_{0}^{4}\\left[2f\\left(x\\right)-1\\right]dx$ bằng",
+  "options": {
+   "A": "9",
+   "B": "10",
+   "C": "8",
+   "D": "11"
+  }
+ },
+ {
+  "item": "S27",
+  "question": "Biết đường thẳng $y=x-1$ cắt đồ thị hàm số $y=\\frac{-x+5}{x-2}$ tại hai điểm phân biệt có hoành độ là $x_{1},x_{2}$. Giá trị $x_{1}+x_{2}$ bằng",
+  "options": {
+   "A": "-1",
+   "B": "3",
+   "C": "2",
+   "D": "1"
+  }
+ },
+ {
+  "item": "S23-v1",
+  "question": "Đạo hàm của hàm số $y=\\log_{3}(2x-1)$ là",
+  "options": {
+   "A": "$y'=\\frac{2}{(2x-1)\\ln 3}$",
+   "B": "$y'=\\frac{1}{(2x-1)\\ln 3}$",
+   "C": "$y'=\\frac{2}{\\ln 3}$",
+   "D": "$y'=\\frac{2}{2x-1}$"
+  }
+ },
+ {
+  "item": "S13-v2",
+  "question": "Tìm giá trị lớn nhất của hàm số $f(x) = 2x^3 - 3x^2 - 12x + 1$ trên đoạn $\\left[-1; 3\\right]$.",
+  "options": {
+   "A": "1",
+   "B": "6",
+   "C": "-6",
+   "D": "-19"
+  }
+ },
+ {
+  "item": "S11-v3",
+  "question": "Nghiệm của phương trình $3^{3x-2} = 3^{x+4}$ là",
+  "options": {
+   "A": "$x = 1$",
+   "B": "$x = 2$",
+   "C": "$x = 3$",
+   "D": "$x = 4$"
+  }
+ },
+ {
+  "item": "S20",
+  "question": "Tập xác định của hàm số $y=\\log_{3}\\left(x-4\\right)$ là",
+  "options": {
+   "A": "$\\left(5;+\\infty\\right)$",
+   "B": "$\\left(-\\infty;+\\infty\\right)$",
+   "C": "$\\left(4;+\\infty\\right)$",
+   "D": "$\\left(-\\infty;-4\\right)$"
+  }
+ },
+ {
+  "item": "S13-v3",
+  "question": "Giá trị lớn nhất của hàm số $f\\left(x\\right)=x^3-3x^2-9x+5$ trên đoạn $\\left[-2; 2\\right]$ bằng",
+  "options": {
+   "A": "-17",
+   "B": "5",
+   "C": "10",
+   "D": "-1"
+  }
+ },
+ {
+  "item": "S21",
+  "question": "Tập nghiệm của bất phương trình $2^{2x}<8$ là",
+  "options": {
+   "A": "$\\left(-\\infty;\\frac{3}{2}\\right)$",
+   "B": "$\\left(\\frac{3}{2};+\\infty\\right)$",
+   "C": "$\\left(-\\infty;2\\right)$",
+   "D": "$\\left(0;\\frac{3}{2}\\right)$"
+  }
+ },
+ {
+  "item": "S24",
+  "question": "Tiệm cận đứng của đồ thị hàm số $y=\\frac{3x-1}{x-2}$ có phương trình là",
+  "options": {
+   "A": "$x=2$",
+   "B": "$x=-2$",
+   "C": "$x=3$",
+   "D": "$x=\\frac{1}{2}$"
+  }
+ },
+ {
+  "item": "S13",
+  "question": "Giá trị lớn nhất của hàm số $f\\left(x\\right)=x^3-3x^2-9x+10$ trên đoạn $\\left[-2;2\\right]$ bằng",
+  "options": {
+   "A": "$-12$",
+   "B": "10",
+   "C": "15",
+   "D": "$-1$"
+  }
+ },
+ {
+  "item": "S26",
+  "question": "Với $a,b$ là các số thực dương tùy ý thỏa mãn $a\\neq 1$ và $\\log_{a}b=2$, giá trị của $\\log_{a^{2}}\\left(ab^{2}\\right)$ bằng",
+  "options": {
+   "A": "2",
+   "B": "$\\frac{3}{2}$",
+   "C": "$\\frac{1}{2}$",
+   "D": "$\\frac{5}{2}$"
+  }
+ },
+ {
+  "item": "S24-v3",
+  "question": "Đồ thị hàm số $y=\\frac{4x-5}{x+3}$ có tiệm cận đứng là đường thẳng",
+  "options": {
+   "A": "$x=-3$",
+   "B": "$x=3$",
+   "C": "$x=4$",
+   "D": "$x=\\frac{5}{4}$"
+  }
+ },
+ {
+  "item": "S12",
+  "question": "Đạo hàm của hàm số $y=x^{-3}$ là:",
+  "options": {
+   "A": "$y^\\prime=-x^{-4}$",
+   "B": "$y^\\prime=-\\frac{1}{2}x^{-2}$",
+   "C": "$y^\\prime=-\\frac{1}{3}x^{-3}$",
+   "D": "$y^\\prime=-3x^{-4}$"
+  }
+ },
+ {
+  "item": "S17-v3",
+  "question": "Nếu $\\int_{1}^{3} f(x) \\mathrm{d} x = -2$ và $\\int_{3}^{5} f(x) \\mathrm{d} x = 7$ thì $\\int_{1}^{5} f(x) \\mathrm{d} x$ bằng",
+  "options": {
+   "A": "-14",
+   "B": "5",
+   "C": "-9",
+   "D": "9"
+  }
+ },
+ {
+  "item": "S23",
+  "question": "Đạo hàm của hàm số $y=\\log_{2}(x-1)$ là",
+  "options": {
+   "A": "$y'=\\frac{x-1}{\\ln 2}$",
+   "B": "$y'=\\frac{1}{\\ln 2}$",
+   "C": "$y'=\\frac{1}{(x-1)\\ln 2}$",
+   "D": "$y'=\\frac{1}{x-1}$"
+  }
+ },
+ {
+  "item": "S15-v1",
+  "question": "Hàm số nào sau đây đồng biến trên $\\mathbb{R}$?",
+  "options": {
+   "A": "$y = x^4 + 2x^2$",
+   "B": "$y = x^3 - 3x$",
+   "C": "$y = \\frac{2x - 1}{x + 1}$",
+   "D": "$y = x^3 + 2x$"
+  }
+ },
+ {
+  "item": "S12-v1",
+  "question": "Đạo hàm của hàm số $y=x^{-4}$ là:",
+  "options": {
+   "A": "$y^\\prime=-4x^{-5}$",
+   "B": "$y^\\prime=-x^{-3}$",
+   "C": "$y^\\prime=-4x^{-3}$",
+   "D": "$y^\\prime=4x^{-5}$"
+  }
+ },
+ {
+  "item": "S09",
+  "question": "Môđun của số phức $z=3+4i$ bằng",
+  "options": {
+   "A": "25",
+   "B": "$\\sqrt{7}$",
+   "C": "5",
+   "D": "7"
+  }
+ },
+ {
+  "item": "S02",
+  "question": "Nếu $\\int_{-1}^{5}f\\left(x\\right)dx=-3$ thì $\\int_{5}^{-1}f\\left(x\\right)dx$ bằng",
+  "options": {
+   "A": "5",
+   "B": "6",
+   "C": "4",
+   "D": "3"
+  }
+ },
+ {
+  "item": "S01-v3",
+  "question": "Nếu $\\int_{1}^{5}f\\left(x\\right)dx=8$ thì $\\int_{1}^{5}\\left[\\frac{1}{4}f\\left(x\\right)+2\\right]dx$ bằng",
+  "options": {
+   "A": "8",
+   "B": "10",
+   "C": "12",
+   "D": "14"
+  }
+ },
+ {
+  "item": "S26-v2",
+  "question": "Với $a,b$ là các số thực dương tùy ý thỏa mãn $a\\neq 1$ và $\\log_{a}b=4$, giá trị của $\\log_{a^{2}}\\left(ab\\right)$ bằng",
+  "options": {
+   "A": "$\\frac{3}{2}$",
+   "B": "$\\frac{5}{2}$",
+   "C": "2",
+   "D": "$\\frac{1}{2}$"
+  }
+ },
+ {
+  "item": "S25",
+  "question": "Cho hàm số $f(x)$ liên tục trên $\\mathbb{R}$. Biết $F(x)$ là một nguyên hàm của $f(x)$ trên $\\mathbb{R}$ và $F(2)=6$, $F(4)=12$. Tích phân $\\int_{2}^{4}f(x)dx$ bằng",
+  "options": {
+   "A": "2",
+   "B": "6",
+   "C": "18",
+   "D": "-6"
+  }
+ },
+ {
+  "item": "S14-v2",
+  "question": "Gọi $z_1$ và $z_2$ là hai nghiệm phức của phương trình $z^2-3z+5=0$. Khi đó $z_1+z_2+z_1z_2$ bằng",
+  "options": {
+   "A": "8",
+   "B": "2",
+   "C": "-8",
+   "D": "-2"
+  }
+ },
+ {
+  "item": "S25-v2",
+  "question": "Cho hàm số $f(x)$ liên tục trên $\\mathbb{R}$. Giả sử $F(x)$ là một nguyên hàm của $f(x)$ thỏa mãn $F(0)=2$ và $F(3)=11$. Tích phân $\\int_{0}^{3}f(x)dx$ bằng",
+  "options": {
+   "A": "13",
+   "B": "9",
+   "C": "-9",
+   "D": "6"
+  }
+ },
+ {
+  "item": "S27-v1",
+  "question": "Biết đường thẳng $y = x + 2$ cắt đồ thị hàm số $y = \\frac{2x + 3}{x - 1}$ tại hai điểm phân biệt có hoành độ là $x_{1}, x_{2}$. Giá trị của $x_{1} + x_{2}$ bằng",
+  "options": {
+   "A": "1",
+   "B": "2",
+   "C": "3",
+   "D": "4"
+  }
+ },
+ {
+  "item": "S27-v3",
+  "question": "Cho đường thẳng $y = x$ cắt đồ thị hàm số $y = \\frac{2x - 3}{x - 2}$ tại hai điểm phân biệt có hoành độ $x_{1}$ và $x_{2}$. Giá trị của $x_{1} + x_{2}$ là",
+  "options": {
+   "A": "1",
+   "B": "2",
+   "C": "3",
+   "D": "4"
+  }
+ },
+ {
+  "item": "S20-v3",
+  "question": "Tập xác định của hàm số $y=\\log_{5}\\left(x-7\\right)$ là",
+  "options": {
+   "A": "$\\left(-\\infty;7\\right)$",
+   "B": "$\\left(-7;+\\infty\\right)$",
+   "C": "$\\left(7;+\\infty\\right)$",
+   "D": "$\\left(-\\infty;+\\infty\\right)$"
+  }
+ },
+ {
+  "item": "S16",
+  "question": "Cho cấp số nhân $(u_n)$ với $u_1=1$ và $u_2=2$. Công bội của cấp số nhân đã cho là",
+  "options": {
+   "A": "$q=\\frac{1}{2}$",
+   "B": "$q=2$",
+   "C": "$q=-2$",
+   "D": "$q=-\\frac{1}{2}$"
+  }
+ },
+ {
+  "item": "S21-v3",
+  "question": "Tập nghiệm của bất phương trình $5^{2x} < 125$ là",
+  "options": {
+   "A": "$\\left(-\\infty; \\frac{3}{2}\\right)$",
+   "B": "$\\left(\\frac{3}{2}; +\\infty\\right)$",
+   "C": "$\\left(-\\infty; 3\\right)$",
+   "D": "$\\left(0; \\frac{3}{2}\\right)$"
+  }
+ },
+ {
+  "item": "S09-v3",
+  "question": "Tìm môđun của số phức $z = 5 - 12i$.",
+  "options": {
+   "A": "13",
+   "B": "169",
+   "C": "7",
+   "D": "$\\sqrt{17}$"
+  }
+ },
+ {
+  "item": "S17",
+  "question": "Nếu $\\int_{0}^{1} f(x) \\mathrm{d} x=2$ và $\\int_{1}^{3} f(x) \\mathrm{d} x=5$ thì $\\int_{0}^{3} f(x) \\mathrm{d} x$ bằng",
+  "options": {
+   "A": "10",
+   "B": "3",
+   "C": "7",
+   "D": "-3"
+  }
+ },
+ {
+  "item": "S20-v2",
+  "question": "Tập xác định của hàm số $y=\\ln\\left(x+2\\right)$ là",
+  "options": {
+   "A": "$\\left(-2;+\\infty\\right)$",
+   "B": "$\\left(-\\infty;-2\\right)$",
+   "C": "$\\left(2;+\\infty\\right)$",
+   "D": "$\\left(-\\infty;+\\infty\\right)$"
+  }
+ },
+ {
+  "item": "S25-v3",
+  "question": "Cho hàm số $f(x)$ liên tục trên $\\mathbb{R}$. Biết $F(x)$ là một nguyên hàm của $f(x)$ trên $\\mathbb{R}$ và có $F(-1)=4$, $F(4)=14$. Giá trị của tích phân $\\int_{-1}^{4}f(x)dx$ là",
+  "options": {
+   "A": "18",
+   "B": "-10",
+   "C": "10",
+   "D": "56"
+  }
+ },
+ {
+  "item": "S02-v1",
+  "question": "Nếu $\\int_{2}^{6}f\\left(x\\right)dx=-5$ thì $\\int_{6}^{2}f\\left(x\\right)dx$ bằng",
+  "options": {
+   "A": "-5",
+   "B": "5",
+   "C": "6",
+   "D": "-6"
+  }
+ },
+ {
+  "item": "S22",
+  "question": "Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$\\int x^{\\frac{1}{3}}dx=x^{\\frac{4}{3}}+C$",
+   "B": "$\\int x^{\\frac{1}{3}}dx=\\frac{3}{4}x^{\\frac{4}{3}}+C$",
+   "C": "$\\int x^{\\frac{1}{3}}dx=x^{\\frac{2}{3}}+C$",
+   "D": "$\\int x^{\\frac{1}{3}}dx=\\frac{3}{2}x^{\\frac{2}{3}}+C$"
+  }
+ },
+ {
+  "item": "S20-v1",
+  "question": "Tập xác định của hàm số $y=\\log_{2}\\left(x-5\\right)$ là",
+  "options": {
+   "A": "$\\left(-\\infty;5\\right)$",
+   "B": "$\\left(5;+\\infty\\right)$",
+   "C": "$\\left(-\\infty;+\\infty\\right)$",
+   "D": "$\\left(-5;+\\infty\\right)$"
+  }
+ },
+ {
+  "item": "S02-v3",
+  "question": "Nếu $\\int_{0}^{3}f\\left(x\\right)dx=-4$ thì $\\int_{3}^{0}f\\left(x\\right)dx$ bằng",
+  "options": {
+   "A": "-4",
+   "B": "4",
+   "C": "3",
+   "D": "-3"
+  }
+ },
+ {
+  "item": "S11-v1",
+  "question": "Nghiệm của phương trình $2^{3x-1} = 2^{x+3}$ là",
+  "options": {
+   "A": "$x = 2$",
+   "B": "$x = 1$",
+   "C": "$x = \\frac{1}{2}$",
+   "D": "$x = -2$"
+  }
+ },
+ {
+  "item": "S03-v3",
+  "question": "Cho $\\int f\\left(x\\right)dx=e^x+C$. Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$f\\left(x\\right)=e^x$",
+   "B": "$f\\left(x\\right)=-e^x$",
+   "C": "$f\\left(x\\right)=xe^x$",
+   "D": "$f\\left(x\\right)=\\frac{e^x}{x}$"
+  }
+ },
+ {
+  "item": "S26-v1",
+  "question": "Với $a,b$ là các số thực dương tùy ý thỏa mãn $a\\neq 1$ và $\\log_{a}b=3$, giá trị của $\\log_{a^{2}}\\left(ab^{3}\\right)$ bằng",
+  "options": {
+   "A": "$\\frac{5}{2}$",
+   "B": "2",
+   "C": "4",
+   "D": "$\\frac{7}{2}$"
+  }
+ },
+ {
+  "item": "S26-v3",
+  "question": "Với $a,b$ là các số thực dương tùy ý thỏa mãn $a\\neq 1$ và $\\log_{a}b=1$, giá trị của $\\log_{a^{2}}\\left(ab^{4}\\right)$ bằng",
+  "options": {
+   "A": "$\\frac{5}{2}$",
+   "B": "$\\frac{3}{2}$",
+   "C": "3",
+   "D": "2"
+  }
+ },
+ {
+  "item": "S04-v3",
+  "question": "Cho hàm số $f\\left(x\\right)=1-\\frac{1}{\\cos^2 5x}$. Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$\\int f\\left(x\\right)dx=x+\\frac{1}{5}\\tan 5x+C$",
+   "B": "$\\int f\\left(x\\right)dx=x-\\tan 5x+C$",
+   "C": "$\\int f\\left(x\\right)dx=x-\\frac{1}{5}\\tan 5x+C$",
+   "D": "$\\int f\\left(x\\right)dx=x+\\tan 5x+C$"
+  }
+ },
+ {
+  "item": "S02-v2",
+  "question": "Nếu $\\int_{1}^{4}f\\left(x\\right)dx=7$ thì $\\int_{4}^{1}f\\left(x\\right)dx$ bằng",
+  "options": {
+   "A": "4",
+   "B": "1",
+   "C": "-7",
+   "D": "7"
+  }
+ },
+ {
+  "item": "S15-v2",
+  "question": "Trong các hàm số sau, hàm số nào đồng biến trên $\\mathbb{R}$?",
+  "options": {
+   "A": "$y = x^4 - 2x^2$",
+   "B": "$y = x^3 - x$",
+   "C": "$y = \\frac{x + 1}{x - 1}$",
+   "D": "$y = x^3 + 3x$"
+  }
+ },
+ {
+  "item": "S11",
+  "question": "Nghiệm của phương trình $3^{2x+1}=3^{2-x}$ là",
+  "options": {
+   "A": "$x=\\frac{1}{3}$",
+   "B": "$0$",
+   "C": "$x=-1$",
+   "D": "$x=1$"
+  }
+ },
+ {
+  "item": "S03-v2",
+  "question": "Cho $\\int f\\left(x\\right)dx=\\ln x+C$. Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$f\\left(x\\right)=-\\frac{1}{x}$",
+   "B": "$f\\left(x\\right)=x \\ln x$",
+   "C": "$f\\left(x\\right)=\\frac{1}{x}$",
+   "D": "$f\\left(x\\right)=-\\frac{1}{x^2}$"
+  }
+ },
+ {
+  "item": "S23-v3",
+  "question": "Đạo hàm của hàm số $y=\\log_{4}(x+3)$ là",
+  "options": {
+   "A": "$y'=\\frac{1}{x+3}$",
+   "B": "$y'=\\frac{x+3}{\\ln 4}$",
+   "C": "$y'=\\frac{1}{\\ln 4}$",
+   "D": "$y'=\\frac{1}{(x+3)\\ln 4}$"
+  }
+ },
+ {
+  "item": "S09-v1",
+  "question": "Môđun của số phức $z = 6 - 8i$ bằng",
+  "options": {
+   "A": "100",
+   "B": "10",
+   "C": "$2\\sqrt{7}$",
+   "D": "2"
+  }
+ },
+ {
+  "item": "S15",
+  "question": "Hàm số nào sau đây đồng biến trên $\\mathbb{R}$?",
+  "options": {
+   "A": "$y=x^4-x^2$",
+   "B": "$y=x^3-x$",
+   "C": "$y=\\frac{x-1}{x+2}$",
+   "D": "$y=x^3+x$"
+  }
+ },
+ {
+  "item": "S04-v1",
+  "question": "Cho hàm số $f\\left(x\\right)=1-\\frac{1}{\\cos^2 3x}$. Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$\\int f\\left(x\\right)dx=x-\\tan 3x+C$",
+   "B": "$\\int f\\left(x\\right)dx=x-\\frac{1}{3}\\tan 3x+C$",
+   "C": "$\\int f\\left(x\\right)dx=x+\\frac{1}{3}\\tan 3x+C$",
+   "D": "$\\int f\\left(x\\right)dx=x+\\tan 3x+C$"
+  }
+ },
+ {
+  "item": "S03-v1",
+  "question": "Cho $\\int f\\left(x\\right)dx=\\sin x+C$. Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$f\\left(x\\right)=-\\cos x$",
+   "B": "$f\\left(x\\right)=\\cos x$",
+   "C": "$f\\left(x\\right)=\\sin x$",
+   "D": "$f\\left(x\\right)=-\\sin x$"
+  }
+ },
+ {
+  "item": "S25-v1",
+  "question": "Cho hàm số $f(x)$ liên tục trên $\\mathbb{R}$. Biết $F(x)$ là một nguyên hàm của $f(x)$ trên $\\mathbb{R}$ và rõ ràng có $F(1)=3$, $F(5)=15$. Giá trị của tích phân $\\int_{1}^{5}f(x)dx$ là",
+  "options": {
+   "A": "12",
+   "B": "18",
+   "C": "-12",
+   "D": "5"
+  }
+ },
+ {
+  "item": "S12-v2",
+  "question": "Đạo hàm của hàm số $y=x^{-2}$ là:",
+  "options": {
+   "A": "$y^\\prime=-2x^{-1}$",
+   "B": "$y^\\prime=-2x^{-3}$",
+   "C": "$y^\\prime=2x^{-3}$",
+   "D": "$y^\\prime=-x^{-3}$"
+  }
+ },
+ {
+  "item": "S22-v1",
+  "question": "Khẳng định nào dưới đây đúng?",
+  "options": {
+   "A": "$\\int x^{\\frac{1}{2}}dx = \\frac{1}{2}x^{\\frac{3}{2}} + C$",
+   "B": "$\\int x^{\\frac{1}{2}}dx = \\frac{3}{2}x^{\\frac{3}{2}} + C$",
+   "C": "$\\int x^{\\frac{1}{2}}dx = \\frac{2}{3}x^{\\frac{3}{2}} + C$",
+   "D": "$\\int x^{\\frac{1}{2}}dx = x^{\\frac{3}{2}} + C$"
+  }
+ }
+]

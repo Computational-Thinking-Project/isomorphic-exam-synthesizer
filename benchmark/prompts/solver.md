@@ -1,6 +1,6 @@
 # Prompt: blind solver
 
-Used with Claude Haiku in the 2026-12-04 run. Replace `RUN_DIR` with the run folder.
+Used with Claude Haiku (2026-12-04 and 2026-12-12 runs). Replace `RUN_DIR` with the run folder.
 
 ---
 
