@@ -496,10 +496,9 @@ function DashboardContent({ accountKey, bankEnabled }) {
     const finish = (notice) => {
       setDeletion(null);
       setNotice(notice);
-
     };
     setDeletion({ session: selected, phase: 'submitting', error: '' });
-    document.getElementById('library-heading')?.focus({ preventScroll: true });
+    document.getElementById?.('library-heading')?.focus({ preventScroll: true });
     try {
       if (!readOnly) {
         try {

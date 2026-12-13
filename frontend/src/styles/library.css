@@ -177,7 +177,7 @@
 .library-copy:hover { background: #efe8d9; color: #1d1813; }
 .library-delete:not(:disabled):hover { color: var(--color-danger, #a12c24); }
 .library-copy:disabled { opacity: .5; cursor: not-allowed; }
-.library-route .library-open { min-width: 110px; min-height: 40px; color: #304c9d; font-weight: 600; border-radius: 12px; }
+.library-route .library-open { min-width: 124px; min-height: 40px; color: #304c9d; font-weight: 600; border-radius: 12px; }
 .library-open:hover { background: #304c9d0d; }
 .library-state { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 40px 24px; border: 1px solid #1d181312; border-radius: 18px; background: #fbf7ee; text-align: center; color: #48443b; }
 .library-state svg { color: #aa6627; }
@@ -580,3 +580,16 @@
 }
 
 body:has(.management-menu[open]) { overflow: hidden; }
+
+.library-folio { transition: box-shadow 200ms ease, background-color 180ms ease; }
+.library-folio:hover { box-shadow: 0 3px 6px #472d1810, 0 14px 30px -12px #76532e40; }
+.library-route :is(.library-open, .library-copy, .library-create, .library-pagination-nav) {
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease, transform 180ms ease;
+}
+.library-route button:not(:disabled):active { transform: scale(.975); }
+.library-open svg:not(.animate-spin) { transition: translate 180ms ease; }
+.library-open:hover:not(:disabled) svg:not(.animate-spin) { translate: 3px 0; }
+@media (prefers-reduced-motion: reduce) {
+  .library-route button:not(:disabled):active { transform: none; }
+  .library-open:hover:not(:disabled) svg:not(.animate-spin) { translate: none; }
+}

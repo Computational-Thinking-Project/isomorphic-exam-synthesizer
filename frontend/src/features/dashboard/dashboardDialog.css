@@ -35,3 +35,15 @@
   font-weight: 600;
 }
 .dashboard-panel button:focus-visible { outline: 2px solid #304c9d; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-dialog { animation: dashboard-shade 160ms ease-out; }
+  .dashboard-panel { animation: dashboard-arrive 260ms cubic-bezier(.22,1,.36,1); }
+  .dashboard-panel button { transition: background-color 150ms ease, opacity 150ms ease, scale 160ms ease; }
+  .dashboard-panel button:active:not(:disabled) { scale: .975; }
+  .create-disclosure svg { transition: transform 220ms ease; }
+  .create-collapse { transition: grid-template-rows 250ms ease, visibility 250ms, opacity 180ms ease; }
+  .create-collapse[aria-hidden="true"] { opacity: 0; }
+}
+@keyframes dashboard-shade { from { opacity: 0; } }
+@keyframes dashboard-arrive { from { transform: translateY(12px) scale(.98); } }

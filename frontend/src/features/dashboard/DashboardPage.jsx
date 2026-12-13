@@ -1,3 +1,4 @@
+import useFolioMotion from './useFolioMotion.js';
 import useDisclosure from './useDisclosure.js';
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Filter, FolderOpen, Plus, Search } from 'lucide-react';
@@ -101,6 +102,7 @@ export default function DashboardPage({ loadSessions, onCreate, onOpen, onClone,
 
   const removedId = deletingSessionId ?? (settled !== reconcile ? reconcile?.id : null);
   const visible = removedId ? items.filter(item => item.id !== removedId) : items;
+  useFolioMotion(listRef, items, removedId, pageTransitionKey);
   const count = (total ?? items.length) - (items.length - visible.length);
   const search = query.trim();
   const emptyTitle = search || statusFilter ? 'Không có kết quả phù hợp' : 'Chưa có bộ đề nào';

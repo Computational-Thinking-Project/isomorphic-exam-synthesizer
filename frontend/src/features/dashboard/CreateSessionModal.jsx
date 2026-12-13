@@ -283,7 +283,7 @@ export default function CreateSessionModal({
 
   useEffect(() => {
     const key = ['title', 'grade', ...EXTRA_METADATA_KEYS, 'tags'].find(name => fieldErrors[name]);
-    if (key) document.getElementById(`${fieldId}-${key}`)?.focus();
+    if (key) document.getElementById?.(`${fieldId}-${key}`)?.focus();
   }, [fieldErrors, fieldId]);
 
   // Escape key & focus trap while modal is open.
