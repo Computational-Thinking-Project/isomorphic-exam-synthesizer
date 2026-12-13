@@ -1,5 +1,6 @@
 import { isSourceUuid } from '../../services/sourceConfirmation.js';
 import { isPdfIngestFile } from '../../services/ingestion.js';
+import { clearPdfSource, markPdfSource } from './pdfSourceMarker.js';
 import { readPdfFailure } from './stage1Errors.js';
 
 const UNCERTAIN_MESSAGE = 'Chưa xác nhận được kết quả nạp nguồn. Đọc lại nguồn đã lưu để kiểm tra; không gửi lại khi thao tác trước chưa rõ kết quả.';
@@ -435,6 +436,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         clearPdfIntent();
         pendingReplacedIngestion = pdfOutcome.outcome === 'committed' && Boolean(pendingSubmittedInput);
         if (pdfOutcome.outcome === 'closed_without_write') pendingSubmittedInput = null;
+        if (pdfOutcome.outcome === 'committed') markPdfSource(id, pdfOutcome.source_revision);
         publish({ pdfPending: false, uncertain: false, requiresReload: true,
           ...(pdfOutcome.outcome === 'committed' ? { sourceFromPdf: true } : {}) });
       } catch (cause) {
@@ -835,8 +837,10 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         expectedPdfRevision = result.source_revision;
         if (pdfMode) {
           clearPdfIntent();
+          markPdfSource(id, result.source_revision);
           publish({ pdfPending: false, sourceFromPdf: true });
         } else {
+          clearPdfSource(id);
           clearWrite();
           publish({ sourceWritePending: false, sourceWriteStorageError: false, sourceFromPdf: false });
         }
