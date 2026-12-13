@@ -1,4 +1,5 @@
 import gsap from 'gsap';
+import { sectionDepthMotion } from './sectionDepthMotion.js';
 import { timing } from './useLandingMotion.js';
 
 function comparePapers(root) {
@@ -58,6 +59,7 @@ function showReview(root) {
 }
 
 export function storyMotion(root, ScrollTrigger) {
+  sectionDepthMotion(root);
   comparePapers(root);
   showProcess(root);
   showReview(root);
