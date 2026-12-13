@@ -1030,8 +1030,79 @@
   cursor: not-allowed;
 }
 
+.source-route [data-s03-title],
+.source-route h1 {
+  overflow-wrap: anywhere;
+}
+
+/* Desktop compact density breakpoints (1280x720, 1366x768) */
+@media (max-width: 1320px) {
+  .source-stage {
+    padding: 14px clamp(16px, 2.2vw, 32px);
+  }
+
+  .s03-adaptive-split {
+    grid-template-columns: minmax(276px, 31fr) minmax(0, 69fr);
+    gap: 20px;
+  }
+}
+
+@media (max-height: 780px) {
+  .source-stage {
+    padding-block: 10px 14px;
+  }
+
+  .s03-topbar {
+    padding-bottom: 2px;
+  }
+
+  .s03-upload-desk {
+    padding-block: 4px 10px;
+  }
+
+  .s03-upload-shell {
+    gap: 12px;
+  }
+
+  .s03-upload-paper {
+    padding: 18px 26px;
+  }
+
+  .s03-dropzone-body {
+    gap: 11px;
+  }
+
+  .s03-upload-illustration {
+    transform: scale(0.9);
+  }
+
+  .s03-nav-grid {
+    max-height: clamp(120px, 24vh, 210px);
+  }
+
+  .s03-preparation-sidebar,
+  .s03-preparation-sidebar [data-s03-paper-swap] {
+    gap: 10px;
+  }
+
+  .s03-preparation-sidebar .s03-sidebar-card {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .s03-blueprint-stage.is-compact {
+    height: 82px;
+  }
+
+  .s03-version-btn {
+    min-height: 32px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .source-route *,
+  .source-route *::before,
+  .source-route *::after,
   .source-paper-layer,
   .source-paper-layer *,
   .sit-folder,
@@ -1040,6 +1111,16 @@
     transition-duration: 0s !important;
   }
 
+  .s03-progress-track.is-indeterminate::after {
+    animation: none !important;
+  }
+
+  .s03-progress-fill,
+  .s03-upload-paper:hover,
+  .s03-upload-paper.is-dragging,
+  .s03-upload-illustration.is-dragging .s03-illus-sheet,
+  .s03-btn-tactile:active:not(:disabled),
+  .s03-back-link:active,
   .source-paper-layer:not([data-source-transitioning='true']) .sit-folder-slot[data-hovered='true'] .sit-folder,
   .source-paper-layer:not([data-source-transitioning='true']) .sit-folder-slot .sit-folder,
   .source-paper-layer:not([data-source-transitioning='true']) .sit-folder-slot .sit-sheet,
@@ -1049,6 +1130,7 @@
     filter: none;
   }
 
+  .s03-progress-fill,
   .source-route .source-cta-cobalt,
   .source-route .source-cta-cobalt .source-cta-arrow {
     transition: none;
