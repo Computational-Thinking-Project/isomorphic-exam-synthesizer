@@ -586,6 +586,11 @@ test('BUG-09: progress alone cannot navigate; persisted Blueprint readiness auto
     assert.equal(app.stage2Entries(), 0, 'Even complete measured progress is not canonical readiness');
     artifact = { session_id: confirmSessionId, ready: true, canonical_status: 'ready', supported_modes: [] };
     await act(async () => new Promise(resolve => setTimeout(resolve, 2100)));
+    assert.match(app.container.textContent, /Đã phân tích 1 câu/);
+    assert.equal(app.stage2Entries(), 0, 'Ready stays in S03C until user clicks Tiếp tục cấu hình');
+    const continueBtn = button(app.container, 'Tiếp tục cấu hình');
+    assert.ok(continueBtn);
+    await act(async () => continueBtn.click());
     assert.equal(app.container.textContent, `Stage 2 · ${confirmSessionId}`);
     assert.equal(app.stage2Entries(), 1);
     const completedReads = reads;
@@ -1129,17 +1134,11 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
     };
     const app = mount(confirmSessionId);
     await app.render();
-    if (status === 'ready') {
-      assert.equal(app.container.textContent, `Stage 2 · ${confirmSessionId}`);
-      assert.equal(app.stage2Entries(), 1);
-      await app.unmount();
-      continue;
-    }
     assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
     assertPreparationStep(app.container, 2);
     assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, expectedHeading);
     assert.equal(Boolean(button(app.container, 'Thử lại')), expectRetry, `Retry button state for ${status}`);
-    assert.equal(button(app.container, 'Tiếp tục cấu hình'), undefined);
+    assert.equal(Boolean(button(app.container, 'Tiếp tục cấu hình')), status === 'ready');
     assert.doesNotMatch(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
     const card = app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]');
     const blueprintCanvas = card.querySelector('[data-testid="s03-blueprint-canvas-stage"]');
@@ -1282,8 +1281,11 @@ test('Issue #93: React StrictMode effect replay does not deadlock blueprinted st
         ),
       ),
     );
+    assert.match(container.textContent, /Đã phân tích 2 câu/);
+    const continueBtn = button(container, 'Tiếp tục cấu hình');
+    assert.ok(continueBtn);
+    await act(async () => continueBtn.click());
     assert.equal(container.textContent, 'StrictMode Stage 2');
-    assert.equal(button(container, 'Tiếp tục cấu hình'), undefined);
   } finally {
     await act(async () => root.unmount());
   }
@@ -1446,12 +1448,8 @@ for (const { name, routeId, apiId } of confirmationIdCases) {
         const staleSubmit = titleForm[Object.keys(titleForm).find(key => key.startsWith('__reactProps$'))].onSubmit;
         await act(async () => staleSubmit({ preventDefault() {} }));
         await act(async () => button(app.container, confirmLabel).click());
-        if (canonicalStatus === 'ready') {
-          assert.equal(app.container.textContent, `Stage 2 · ${apiId}`);
-        } else {
-          assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
-          assertPreparationStep(app.container, 2);
-        }
+        assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
+        assertPreparationStep(app.container, 2);
         assert.doesNotMatch(app.container.textContent, /Bản nháp/);
         assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
         assert.equal(app.container.querySelector('input[aria-label="Tên bộ đề"]'), null, 'confirmation closes an open title editor');
@@ -1461,12 +1459,9 @@ for (const { name, routeId, apiId } of confirmationIdCases) {
         await act(async () => staleChange({ target: { value: 'Stale title two' } }));
         await act(async () => staleSubmit({ preventDefault() {} }));
         assert.equal(patches.length, 1, 'Only the draft PATCH started before confirmation is permitted');
-        if (canonicalStatus === 'ready') {
-          assert.equal(app.container.textContent, `Stage 2 · ${apiId}`);
-        } else {
-          assert.equal(app.container.querySelector('h1').textContent, 'Late confirmed title', 'Late metadata can update the same session without undoing confirmation');
-          assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
-        }
+        assert.equal(app.container.querySelector('h1').textContent, 'Late confirmed title', 'Late metadata can update the same session without undoing confirmation');
+        assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
+        assert.equal(Boolean(button(app.container, 'Tiếp tục cấu hình')), canonicalStatus === 'ready');
         assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
       } finally {
         resolvePatch();
@@ -1614,13 +1609,15 @@ test('S03 ẩn 4 nhãn phụ đã bỏ ở trạng thái sẵn sàng và khi đ�
       supported_modes: [],
     };
     await act(async () => new Promise((resolve) => setTimeout(resolve, 2100)));
-    assert.equal(readyApp.container.textContent, `Stage 2 · ${confirmSessionId}`);
-    assert.equal(button(readyApp.container, 'Tiếp tục cấu hình'), undefined);
+    assert.match(readyApp.container.textContent, /Đã phân tích 1 câu/);
+    assert.ok(button(readyApp.container, 'Tiếp tục cấu hình'));
     assert.doesNotMatch(readyApp.container.textContent, /Cấu trúc đề đã hoàn tất/);
     assert.doesNotMatch(readyApp.container.textContent, /Đề gốc chưa kèm lời giải/);
     assert.doesNotMatch(readyApp.container.textContent, /Chế độ chỉ đọc theo trạng thái phiên hiện tại/);
     const badgeLabels = [...readyApp.container.querySelectorAll('span')].map((el) => el.textContent.trim());
     assert.equal(badgeLabels.includes('Đề gốc'), false);
+    await act(async () => button(readyApp.container, 'Tiếp tục cấu hình').click());
+    assert.equal(readyApp.container.textContent, `Stage 2 · ${confirmSessionId}`);
   } finally {
     await readyApp.unmount();
   }

@@ -32,7 +32,6 @@ export default function S03PreparationSidebar({
   questionCount = 0,
   busy = false,
   shouldShowReload = false,
-  viewSourceOnly = false,
   controller,
 }) {
   const sessionId = state.detail?.id ?? null;
@@ -126,7 +125,7 @@ export default function S03PreparationSidebar({
 
   const canRetryBlueprint = (retryUnresolved || state.canonicalStatus === 'failed' || (state.canonicalStatus === 'pending' && !ready))
     && !retryInProgress;
-  const canShowContinue = viewSourceOnly && ready && !retryInProgress && !retryUnresolved && !state.unavailable;
+  const canShowContinue = ready && !retryInProgress && !retryUnresolved && !state.unavailable;
   const summary = configSummary(selectedVersions, totalCount);
   const versionSummaryText = totalCount > 0
     ? `${summary.n} mã đề, mỗi mã ${summary.questions} câu`

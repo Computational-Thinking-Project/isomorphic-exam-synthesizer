@@ -125,23 +125,39 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
     && (!state.canonicalStatus || ['pending', 'running'].includes(state.canonicalStatus) || retryInProgress || state.retryUnresolved)
     && !state.unavailable;
   useEffect(() => {
-    if (!preparing) return;
-    // Controller guards prevent overlapping requests and stale account/session updates.
-    const timer = setInterval(() => void controller.checkCanonicalStatus(), 2000);
-    return () => clearInterval(timer);
+    if (!preparing) return undefined;
+    let timer = null;
+    const stopPolling = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+    const startPolling = () => {
+      if (timer === null && (typeof document === 'undefined' || !document.hidden)) {
+        // Controller guards prevent overlapping requests and stale account/session updates.
+        timer = setInterval(() => void controller.checkCanonicalStatus(), 2000);
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stopPolling();
+      } else {
+        void controller.checkCanonicalStatus();
+        startPolling();
+      }
+    };
+    startPolling();
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    return () => {
+      stopPolling();
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
   }, [controller, preparing]);
-
-  const proceededBlueprint = useRef(null);
-  useEffect(() => {
-    if (viewSourceOnly || state.detail.status !== 'blueprinted' || !state.canonicalReady || state.phase !== 'idle'
-        || state.retryAccepted || state.retryOutcomeUnknown || state.retryUnresolved || state.unavailable) return;
-    const key = `${state.detail.id}:${state.detail.source_revision}`;
-    if (proceededBlueprint.current === key) return;
-    proceededBlueprint.current = key;
-    controller.proceedToStage2();
-  }, [controller, viewSourceOnly, state.canonicalReady, state.detail.id, state.detail.source_revision,
-    state.detail.status, state.phase, state.retryAccepted, state.retryOutcomeUnknown,
-    state.retryUnresolved, state.unavailable]);
 
   const busy = state.phase !== 'idle';
   const readOnly = state.detail.status !== 'draft';
