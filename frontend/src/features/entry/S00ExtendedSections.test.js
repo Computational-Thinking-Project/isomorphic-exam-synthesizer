@@ -76,7 +76,8 @@ test('S00 renders 5 sculptural vector sections without raster images, U+00B7, ex
 
   const loginContainer = await mountEntry(t, '/login');
   assert.equal(loginContainer.textContent.toLowerCase().includes('đồng cấu'), false);
-  assert.equal(loginContainer.textContent.toLowerCase().includes('đẳng cấu'), true);
+  assert.equal(loginContainer.textContent.toLowerCase().includes('đẳng cấu'), false);
+  assert.equal(loginContainer.textContent.toLowerCase().includes('mirroring'), false);
 });
 
 test('S00 comparison exposes both equations and the review caveat without decorative controls', async (t) => {
