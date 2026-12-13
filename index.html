@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Mirror backend workflow</title>
+<meta name="claude:search" content="An animated, node-based diagram of the Exam Mirror backend, styled like an automation workflow editor on a dark dotted canvas. Data packets travel from upload through sign-in, AI generation, validation, teacher review, approval and export, with a failed validation looping back to regenerate. Viewers can play, pause, step through, change speed, switch between English and Vietnamese, and click any node to read what it does.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Poppins:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#18181b;--stage:#1c1c20;--node:#2c2c32;--nb:#4a4a53;--ink:#ececf1;--sub:#a3a3ad;--edge:#8b8b95;--acc:#FFBD59;--run:#60A5FA;--ok:#34D399;--bad:#F97316;--yel:#FFF17C}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1600px;margin:0 auto;padding:28px 20px 12px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
+.tag{display:inline-block;background:var(--yel);color:#2B1A12;border-radius:999px;padding:5px 16px;font-size:14px;font-weight:500;margin-bottom:10px}
+h1{margin:0;font:800 clamp(26px,3.6vw,44px)/1.08 Archivo,sans-serif;letter-spacing:-.02em}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--sub)}
+.legend span{display:flex;align-items:center;gap:8px}
+.legend i{display:inline-block;width:30px;border-top:2px solid var(--edge)}
+.legend i.d{border-top-style:dashed}.legend i.r{border-top:2px dashed var(--acc)}
+</style>
+<header>
+<div><span class="tag" data-t="tag">Backend workflow</span><h1 data-t="h1">From an uploaded exam to verified, printable codes</h1></div>
+<div class="legend"><span><i></i><b data-t="lg1" style="font-weight:400">data flow</b></span><span><i class="d"></i><b data-t="lg2" style="font-weight:400">AI model call</b></span><span><i class="r"></i><b data-t="lg3" style="font-weight:400">retry on failure</b></span></div>
+</header>
+
+<style>
+.stage{max-width:1600px;margin:0 auto;padding:0 12px}
+.canvas{background-color:var(--stage);background-image:radial-gradient(#34343b 1.3px,transparent 1.3px);background-size:22px 22px;border:1px solid #2a2a30;border-radius:18px;overflow:hidden}
+#wf{display:block;width:100%;height:auto}
+.node{cursor:pointer}
+.node .box{fill:var(--node);stroke:var(--nb);stroke-width:1.5;transition:stroke .25s}
+.node .ring{fill:none;stroke:var(--run);stroke-width:3;stroke-dasharray:14 9;opacity:0}
+.node.run .ring{opacity:1;animation:march .8s linear infinite}
+.node.run .box{stroke:var(--run)}
+.node.done .box{stroke:var(--ok)}
+.node.fail .box{stroke:var(--bad);stroke-width:2.5}
+.node.acc .box{stroke:var(--acc);stroke-width:2}
+.node.acc.done .box{stroke:var(--ok)}
+.node .badge{opacity:0;transition:opacity .2s}
+.node.done .ok,.node.fail .bad{opacity:1}
+.node:hover .box{stroke:#7a7a85}
+.node.sel .box{stroke:var(--yel);stroke-width:2.5}
+.name{fill:var(--ink);font-size:18px;font-weight:600}
+.sub{fill:var(--sub);font-size:14px}
+.edge{fill:none;stroke:var(--edge);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.edge.lit{stroke:#c9c9d1}
+.dash{stroke-dasharray:6 6}
+.retry{stroke:var(--acc);stroke-dasharray:7 6}
+.pk{filter:url(#glow)}
+@keyframes march{to{stroke-dashoffset:-23}}
+</style>
+<div class="stage"><div class="canvas"><svg id="wf" viewBox="0 0 1920 840" role="img" aria-label="Animated Exam Mirror backend workflow"><defs>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b8b95"></path></marker>
+<marker id="ara" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#FFBD59"></path></marker>
+<filter id="glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="4" result="b"></feGaussianBlur><feMerge><feMergeNode in="b"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge></filter>
+</defs><g id="edges"></g><g id="nodes"></g><g id="pk"></g></svg></div></div>
+
+<style>
+.panel{max-width:1600px;margin:14px auto 0;padding:0 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
+@media(max-width:860px){.panel{grid-template-columns:minmax(0,1fr)}}
+.cap{background:#222227;border:1px solid #2f2f36;border-radius:16px;padding:18px 22px;min-height:132px}
+.cap .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:6px}
+.cap h2{margin:0;font:700 22px/1.2 Archivo,sans-serif}
+.cap p{margin:0;color:#d4d4da;max-width:72ch}
+.st{font-size:13px;color:var(--sub)}
+.chip{font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;background:#33333a;color:var(--sub)}
+.chip.run{background:rgba(96,165,250,.16);color:var(--run)}
+.chip.done{background:rgba(52,211,153,.16);color:var(--ok)}
+.chip.fail{background:rgba(249,115,22,.16);color:var(--bad)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid #3a3a42;background:#26262c;font-size:15px;font-weight:500}
+.btn:hover{background:#303037}
+.btn.main{background:var(--yel);color:#2B1A12;border-color:var(--yel);min-width:110px}
+.seg{display:flex;border:1px solid #3a3a42;border-radius:12px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:#26262c;font-size:14px}
+.seg button[aria-pressed=true]{background:#3d3d46;color:var(--yel)}
+.note{max-width:1600px;margin:10px auto 32px;padding:0 14px;font-size:13px;color:var(--sub)}
+kbd{font:12px Poppins,sans-serif;border:1px solid #3a3a42;border-radius:6px;padding:1px 6px}
+</style>
+<div class="panel">
+<div class="cap" aria-live="polite"><div class="row"><span class="st" id="stp">Step 0 / 19</span><span class="chip" id="chip">ready</span></div><h2 id="ct">Press Play</h2><p id="cd">Watch one exam travel through the backend, from upload to download.</p></div>
+<div class="ctl">
+<button class="btn main" id="play">Play</button>
+<button class="btn" id="next" data-t="next">Next step</button>
+<button class="btn" id="restart" data-t="restart">Restart</button>
+<div class="seg" role="group" aria-label="Speed"><button data-sp="0.5" aria-pressed="false">0.5×</button><button data-sp="1" aria-pressed="true">1×</button><button data-sp="2" aria-pressed="false">2×</button></div>
+<div class="seg" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="vi" aria-pressed="false">VI</button></div>
+</div>
+</div>
+<p class="note" data-t="note">Animated walkthrough of the real backend steps (dev @ 12f822a). The run is simulated, not live data. Click any node to read what it does. Keys: <kbd>Space</kbd> play or pause, <kbd>→</kbd> next step, <kbd>R</kbd> restart.</p>
+
+<script>
+{
+const R1=130,R2=420,R3=710,GX=485,GY=554;
+const IC={
+upload:'<path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+shield:'<path d="M12 3l7 3v6c0 4.2-3 7.6-7 9-4-1.4-7-4.8-7-9V6z"/><path d="M9.5 12.5l2 2 3.5-4"/>',
+braces:'<path d="M8 4c-2 0-2.5 1-2.5 2.5v3c0 1.2-.7 2-1.8 2.5 1.1.5 1.8 1.3 1.8 2.5v3C5.5 19 6 20 8 20"/><path d="M16 4c2 0 2.5 1 2.5 2.5v3c0 1.2.7 2 1.8 2.5-1.1.5-1.8 1.3-1.8 2.5v3c0 1.5-.5 2.5-2.5 2.5"/>',
+check:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+sliders:'<path d="M5 6h9M18 6h1M5 12h3M12 12h7M5 18h11M20 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+bolt:'<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+validate:'<path d="M12 3l7 3v6c0 4.2-3 7.6-7 9-4-1.4-7-4.8-7-9V6z"/><path d="M9 12h6M12 9v6"/>',
+db:'<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6"/><path d="M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>',
+signal:'<path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8 15.5a6 6 0 0 1 8 0"/><circle cx="12" cy="18.5" r="1"/>',
+eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+shuffle:'<path d="M4 7h3.5c2 0 3.2 1 4.5 3l2 3c1.3 2 2.5 3 4.5 3H20"/><path d="M4 17h3.5c1.4 0 2.4-.5 3.3-1.5"/><path d="M14.2 8.5c.9-1 1.9-1.5 3.3-1.5H20"/><path d="M17.5 4.5L20 7l-2.5 2.5"/><path d="M17.5 13.5L20 16l-2.5 2.5"/>',
+lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2"/>',
+file:'<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15.5h6"/>',
+cloud:'<path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.7 1.4A3.3 3.3 0 0 0 7 18.5z"/>',
+download:'<path d="M12 4v11"/><path d="M7 10.5l5 5 5-5"/><path d="M4 19.5h16"/>',
+spark:'<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/>'
+};
+// id, x, y, icon, color, kind(sq|wide|trig|model), EN [title, sub, desc], VI [title, sub, desc]
+const N=[
+['A',170,R1,'upload','#4ADE80','trig',['Teacher uploads exam','DOCX · TeX · Markdown · PDF','The teacher uploads a DOCX, TeX, Markdown or PDF file of up to 10 MiB.'],['Giáo viên tải đề','DOCX · TeX · Markdown · PDF','Giáo viên tải lên file DOCX, TeX, Markdown hoặc PDF, tối đa 10 MiB.']],
+['B',440,R1,'shield','#60A5FA','sq',['Check sign-in','Supabase Auth · ownership','FastAPI verifies the Google sign-in token from Supabase and checks that this teacher owns the session.'],['Kiểm tra đăng nhập','Supabase Auth · quyền sở hữu','FastAPI xác minh token đăng nhập Google từ Supabase và kiểm tra giáo viên có sở hữu phiên này không.']],
+['C',710,R1,'braces','#FDBA74','sq',['Parse source','PDF pages read by Gemini','Text formats are parsed directly and PDF pages are transcribed by Gemini. Each file is checked for type, size and zip bombs first.'],['Đọc đề gốc','Trang PDF do Gemini đọc','Định dạng văn bản được đọc trực tiếp, trang PDF do Gemini chép lại. File được kiểm loại, dung lượng và zip bomb trước.']],
+['D',980,R1,'check','#4ADE80','sq',['Teacher confirms','source is locked','The teacher compares the extracted questions with the original and confirms. From here the source is locked.'],['Giáo viên xác nhận','đề gốc bị khóa','Giáo viên so câu hỏi trích ra với đề gốc rồi xác nhận. Từ đây đề gốc bị khóa.']],
+['E',1250,R1,'sliders','#A78BFA','sq',['Configure codes','mode · 1–4 exam codes','The teacher picks similar generation or shuffle-only, 1 to 4 exam codes, and the shuffle options.'],['Cấu hình mã đề','chế độ · 1–4 mã đề','Giáo viên chọn sinh đề tương tự hoặc chỉ xáo trộn, từ 1 đến 4 mã đề và các tùy chọn trộn.']],
+['F',1520,R1,'bolt','#34D399','sq',['Start background job','rate limit 10/min','A background job starts so the browser never freezes. Each teacher can start at most 10 per minute.'],['Chạy job nền','giới hạn 10 lần/phút','Một job chạy nền bắt đầu nên trình duyệt không bị treo. Mỗi giáo viên bắt đầu tối đa 10 lần mỗi phút.']],
+['G',300,R2,'link','#ececf1','wide',['Build Blueprint','family · parameters · invariants','Gemini describes the question: its family, which numbers may change, their ranges, and what must stay, such as the solution method.'],['Dựng Blueprint','dạng bài · tham số · bất biến','Gemini mô tả câu hỏi: dạng bài, số nào được đổi, miền giá trị, và điều phải giữ như phương pháp giải.']],
+['H',670,R2,'link','#ececf1','wide',['Generate variants','solve first, then pick the key','Gemini writes a new question with new data. It must write the solution steps and final answer before it picks the key.'],['Sinh biến thể','giải trước, chọn đáp án sau','Gemini viết câu mới với số liệu mới, bắt buộc viết các bước giải và đáp số trước rồi mới chọn đáp án.']],
+['I',940,R2,'validate','#FBBF24','sq',['Validate','structure · key · SymPy','A separate worker checks 4 options, no duplicates and valid LaTeX, matches the key to the final answer, and recomputes the answer with SymPy when it can.'],['Kiểm định','cấu trúc · đáp án · SymPy','Một worker riêng kiểm 4 phương án, không trùng, LaTeX hợp lệ, đối chiếu đáp án với đáp số, và tính lại bằng SymPy khi được.']],
+['J',1180,R2,'db','#34D399','sq',['Save variant','PostgreSQL, per question','The passing variant is saved to PostgreSQL right away, so progress survives a server restart.'],['Lưu biến thể','PostgreSQL, từng câu','Biến thể đạt được lưu ngay vào PostgreSQL, nên tiến độ không mất khi server khởi động lại.']],
+['K',1440,R2,'signal','#60A5FA','sq',['Live progress','SSE stream to browser','The browser receives live progress over Server-Sent Events and can open saved questions early.'],['Báo tiến độ','SSE về trình duyệt','Trình duyệt nhận tiến độ trực tiếp qua Server-Sent Events và có thể mở sớm những câu đã lưu.']],
+['L',200,R3,'eye','#E5E7EB','sq',['Teacher review','approve · regenerate','Source and variant side by side, with key and solution. The teacher approves, regenerates or restores each question.'],['Giáo viên duyệt','duyệt · sinh lại','Câu gốc và biến thể đặt cạnh nhau, kèm đáp án và lời giải. Giáo viên duyệt, sinh lại hoặc khôi phục từng câu.']],
+['M',470,R3,'shuffle','#FDBA74','sq',['Seeded shuffle','Fisher–Yates, SHA-256 seed','Questions and options are shuffled with Fisher–Yates, seeded by a SHA-256 hash of the session and code, and the key letters are remapped.'],['Trộn có hạt giống','Fisher–Yates, hạt SHA-256','Câu và phương án được trộn bằng Fisher–Yates với hạt giống là mã băm SHA-256 của phiên và mã đề, chữ cái đáp án được ánh xạ lại.']],
+['N',740,R3,'lock','#FFBD59','acc',['Approve and lock','revision check, then snapshot','The backend checks the Preview revision under a lock, then freezes questions, order, keys, solutions and codes into one snapshot.'],['Phê duyệt và khóa','kiểm revision, rồi snapshot','Backend kiểm revision của Preview dưới khóa, rồi đóng băng câu, thứ tự, đáp án, lời giải và mã đề vào một snapshot.']],
+['O',1010,R3,'file','#E5E7EB','sq',['Build export','Typst PDF · TeX · Markdown','Typst compiles the exam PDF, answer key and solutions from the snapshot, plus TeX and Markdown sources.'],['Dựng file xuất','PDF Typst · TeX · Markdown','Typst biên dịch PDF đề, đáp án và lời giải từ snapshot, kèm bản TeX và Markdown.']],
+['P',1280,R3,'cloud','#60A5FA','sq',['Private Storage','ZIP + SHA-256 manifest','The ZIP and its SHA-256 manifest go into a private storage bucket.'],['Kho riêng tư','ZIP + manifest SHA-256','File ZIP và manifest SHA-256 được cất vào bucket riêng tư.']],
+['Q',1550,R3,'download','#4ADE80','sq',['Teacher downloads','signed link, 1 hour','The teacher downloads through a signed link that expires after one hour.'],['Giáo viên tải về','link ký sẵn, 1 giờ','Giáo viên tải về qua link ký sẵn, hết hạn sau một giờ.']],
+['Z',GX,GY,'spark','#8AB4F8','model',['Gemini 3.5 Flash Lite','OpenAI as optional fallback','All AI calls go through the team’s gateway: up to 5 keys, per-key quotas, cooldown on errors, and OpenAI as an optional fallback.'],['Gemini 3.5 Flash Lite','OpenAI làm dự phòng','Mọi lời gọi AI đi qua gateway của nhóm: tối đa 5 key, hạn mức từng key, tạm nghỉ key khi lỗi, và OpenAI làm dự phòng tùy chọn.']]
+];
+const FAIL=[['Validate: rejected','key ≠ solution','This variant’s key did not match its own final answer, so it is rejected and generated again. The teacher never sees it.'],['Kiểm định: bị loại','đáp án ≠ lời giải','Đáp án của biến thể này không khớp đáp số trong lời giải của chính nó, nên bị loại và sinh lại. Giáo viên không bao giờ thấy câu này.']];
+const END=[['Run complete','','Every file the teacher downloads comes from one approved snapshot, so the key cannot drift between files.'],['Hoàn tất','','Mọi file giáo viên tải về đều lấy từ một snapshot đã duyệt, nên đáp án không thể lệch giữa các file.']];
+const UI={
+en:{tag:'Backend workflow',h1:'From an uploaded exam to verified, printable codes',lg1:'data flow',lg2:'AI model call',lg3:'retry on failure',next:'Next step',restart:'Restart',play:'Play',pause:'Pause',replay:'Replay',step:'Step',ready:'ready',run:'running',done:'passed',fail:'rejected',retry:'fail → retry',model:'Model',start:['Press Play','Watch one exam travel through the backend, from upload to download.'],note:'Animated walkthrough of the real backend steps (dev @ 12f822a). The run is simulated, not live data. Click any node to read what it does. Keys: <kbd>Space</kbd> play or pause, <kbd>→</kbd> next step, <kbd>R</kbd> restart.'},
+vi:{tag:'Luồng backend',h1:'Từ đề tải lên đến các mã đề đã kiểm chứng, sẵn sàng in',lg1:'luồng dữ liệu',lg2:'gọi mô hình AI',lg3:'sinh lại khi lỗi',next:'Bước tiếp',restart:'Chạy lại',play:'Chạy',pause:'Tạm dừng',replay:'Xem lại',step:'Bước',ready:'sẵn sàng',run:'đang chạy',done:'đạt',fail:'bị loại',retry:'lỗi → sinh lại',model:'Model',start:['Bấm Chạy','Xem một đề đi qua backend, từ lúc tải lên đến lúc tải về.'],note:'Mô phỏng có hoạt ảnh theo đúng các bước backend thật (dev @ 12f822a). Lượt chạy là mô phỏng, không phải dữ liệu thật. Bấm vào node bất kỳ để xem nó làm gì. Phím: <kbd>Space</kbd> chạy hoặc dừng, <kbd>→</kbd> bước tiếp, <kbd>R</kbd> chạy lại.'}
+};
+const byId={};N.forEach(n=>byId[n[0]]=n);
+const ns='http://www.w3.org/2000/svg';
+const svg=document.getElementById('wf'),gE=document.getElementById('edges'),gN=document.getElementById('nodes'),gP=document.getElementById('pk');
+const el=(t,a,p)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+// edges
+const E={};
+const half=id=>byId[id][5]==='wide'?150:48;
+const addEdge=(id,d,cls,mk)=>{E[id]=el('path',{d,class:'edge '+(cls||''),'marker-end':mk===false?'':'url(#'+(mk||'ar')+')'},gE)};
+const row=(a,b)=>{const A=byId[a],B=byId[b];addEdge(a+'-'+b,`M${A[1]+half(a)} ${A[2]}H${B[1]-half(b)-2}`)};
+[['A','B'],['B','C'],['C','D'],['D','E'],['E','F'],['G','H'],['H','I'],['I','J'],['J','K'],['L','M'],['M','N'],['N','O'],['O','P'],['P','Q']].forEach(p=>row(p[0],p[1]));
+addEdge('F-G',`M1568 ${R1}H1786q20 0 20 20V${R1+120}q0 20-20 20H110q-20 0-20 20V${R2-20}q0 20 20 20H148`);
+addEdge('K-L',`M1488 ${R2}H1786q20 0 20 20V${R2+180}q0 20-20 20H110q-20 0-20 20V${R3-20}q0 20 20 20H150`);
+addEdge('I-H',`M940 ${R2-48}C940 ${R2-110} 670 ${R2-110} 670 ${R2-46}`,'retry','ara');
+addEdge('G-Z',`M300 ${R2+42}C300 ${GY-10} ${GX-60} ${GY-10} ${GX-28} ${GY-6}`,'dash',false);
+addEdge('H-Z',`M670 ${R2+42}C670 ${GY-10} ${GX+60} ${GY-10} ${GX+28} ${GY-6}`,'dash',false);
+const lbl=el('text',{x:805,y:R2-118,'text-anchor':'middle',fill:'#FFBD59','font-size':15,'font-weight':600},gE);
+[[218,R1],[488,R1],[758,R1],[1028,R1],[1298,R1],[1568,R1],[450,R2],[820,R2],[988,R2],[1228,R2],[1488,R2],[248,R3],[518,R3],[788,R3],[1058,R3],[1328,R3],[300,R2+42],[670,R2+42]].forEach(p=>el('circle',{cx:p[0],cy:p[1],r:5.5,fill:'#8b8b95'},gE));
+// nodes
+const G={};
+N.forEach(n=>{
+ const [id,x,y,ic,col,kind]=n;const g=el('g',{class:'node'+(kind==='acc'?' acc':''),transform:`translate(${x} ${y})`,tabindex:0,role:'button'},gN);G[id]=g;
+ if(kind==='model'){el('circle',{class:'box',r:30},g);el('circle',{class:'ring',r:38},g);}
+ else if(kind==='wide'){el('rect',{class:'box',x:-150,y:-42,width:300,height:84,rx:16},g);el('rect',{class:'ring',x:-158,y:-50,width:316,height:100,rx:22},g);}
+ else{ if(kind==='trig')el('path',{class:'box',d:'M0 -48H32a16 16 0 0 1 16 16V32a16 16 0 0 1-16 16H0a48 48 0 0 1 0-96z'},g);else el('rect',{class:'box',x:-48,y:-48,width:96,height:96,rx:16},g);
+  el('rect',{class:'ring',x:-56,y:-56,width:112,height:112,rx:22},g);}
+ const isz=kind==='model'?30:40,ix=kind==='wide'?-132:-isz/2;
+ const s=el('svg',{x:ix,y:-isz/2,width:isz,height:isz,viewBox:'0 0 24 24',fill:'none',stroke:col,'stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round'},g);s.innerHTML=IC[ic];
+ if(kind==='wide'){g._t=el('text',{class:'name',x:-82,y:-4},g);g._s=el('text',{class:'sub',x:-82,y:20,'font-size':13},g);g._m=el('text',{class:'sub',x:12,y:60,'font-size':12},g);}
+ else if(kind==='model'){g._t=el('text',{class:'name',x:-44,y:8,'text-anchor':'end','font-size':16},g);g._s=el('text',{class:'sub',x:-44,y:28,'text-anchor':'end','font-size':13},g);}
+ else{g._t=el('text',{class:'name',x:0,y:80,'text-anchor':'middle'},g);g._s=el('text',{class:'sub',x:0,y:102,'text-anchor':'middle'},g);}
+ const bx=kind==='wide'?150:kind==='model'?24:44,by=kind==='wide'?-42:kind==='model'?-24:-44;
+ const ok=el('g',{class:'badge ok',transform:`translate(${bx} ${by})`},g);el('circle',{r:13,fill:'#34D399'},ok);el('path',{d:'M-5 0l3.5 3.5L5.5-4',fill:'none',stroke:'#0f2a1f','stroke-width':2.6,'stroke-linecap':'round','stroke-linejoin':'round'},ok);
+ const bad=el('g',{class:'badge bad',transform:`translate(${bx} ${by})`},g);el('circle',{r:13,fill:'#F97316'},bad);el('path',{d:'M0-6V1.5M0 5.5v.5',fill:'none',stroke:'#2a1405','stroke-width':2.8,'stroke-linecap':'round'},bad);
+ if(kind==='acc'){const t=el('g',{transform:'translate(-68 -80)'},g);el('rect',{x:0,y:0,width:92,height:26,rx:13,fill:'#FFBD59'},t);el('text',{x:46,y:18,'text-anchor':'middle','font-size':13,'font-weight':600,fill:'#2B1A12'},t).textContent='snapshot';}
+ g.addEventListener('click',()=>inspect(id));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();inspect(id)}});
+});
+// state
+let lang='en',speed=1,paused=true,stepMode=false,tok=0,step=0,started=false,finished=false,cur=null;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const L=()=>UI[lang];
+const setNode=(id,s)=>{const g=G[id];g.classList.remove('run','done','fail');if(s)g.classList.add(s)};
+function caption(kind,data,state){cur={kind,data,state};const t=kind==='node'?byId[data][lang==='en'?6:7]:kind==='fail'?FAIL[lang==='en'?0:1]:kind==='end'?END[lang==='en'?0:1]:L().start;$('ct').textContent=t[0];$('cd').textContent=kind==='node'||kind==='fail'||kind==='end'?t[2]:t[1];const c=$('chip');c.className='chip'+(state?' '+state:'');c.textContent=state?L()[state]:L().ready;$('stp').textContent=`${L().step} ${step} / ${TOTAL}`}
+function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>{const v=L()[e.dataset.t];if(e.dataset.t==='note')e.innerHTML=v;else e.textContent=v});N.forEach(n=>{const g=G[n[0]],t=n[lang==='en'?6:7];g._t.textContent=t[0];g._s.textContent=t[1];if(g._m)g._m.textContent=L().model});lbl.textContent=L().retry;document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));if(cur)caption(cur.kind,cur.data,cur.state);else caption('start');setBtn()}
+function setBtn(){$('play').textContent=finished?L().replay:paused?L().play:L().pause}
+function tween(ms,fn){const my=tok;return new Promise((res,rej)=>{if(RM||ms<=0){fn&&fn(1);return res()}let t=0,last=null;const f=ts=>{if(my!==tok)return rej(0);if(last!==null&&!paused)t+=(ts-last)*speed;last=ts;const p=Math.min(1,t/ms);fn&&fn(p);p>=1?res():requestAnimationFrame(f)};requestAnimationFrame(f)})}
+async function move(id,color,rev){const p=E[id],len=p.getTotalLength();const c=el('circle',{r:8,fill:color||'#60A5FA',class:'pk'},gP);p.classList.add('lit');try{await tween(Math.max(320,len/0.6),k=>{const q=p.getPointAtLength(len*(rev?1-k:k));c.setAttribute('cx',q.x);c.setAttribute('cy',q.y)})}finally{c.remove();p.classList.remove('lit')}}
+async function runNode(id,o){step++;setNode(id,'run');caption(o.fail?'fail':'node',id,'run');await tween(750);if(o.model){setNode('Z','run');await move(o.model,'#8AB4F8');await tween(350);await move(o.model,'#8AB4F8',true);setNode('Z','done')}
+ if(o.fail){setNode(id,'fail');caption('fail',id,'fail')}else{setNode(id,'done');caption('node',id,'done')}
+ await tween(450);if(stepMode){paused=true;stepMode=false;setBtn()}}
+const SEQ=[{n:'A'},{e:'A-B'},{n:'B'},{e:'B-C'},{n:'C'},{e:'C-D'},{n:'D'},{e:'D-E'},{n:'E'},{e:'E-F'},{n:'F'},{e:'F-G'},{n:'G',model:'G-Z'},{e:'G-H'},{n:'H',model:'H-Z'},{e:'H-I'},{n:'I',fail:1},{e:'I-H',c:'#FFBD59',retry:1},{n:'H',model:'H-Z'},{e:'H-I'},{n:'I'},{e:'I-J'},{n:'J'},{e:'J-K'},{n:'K'},{e:'K-L'},{n:'L'},{e:'L-M'},{n:'M'},{e:'M-N'},{n:'N'},{e:'N-O'},{n:'O'},{e:'O-P'},{n:'P'},{e:'P-Q'},{n:'Q'}];
+const TOTAL=SEQ.filter(s=>s.n).length;
+async function run(){const my=++tok;started=true;finished=false;step=0;N.forEach(n=>setNode(n[0],null));gP.innerHTML='';
+ try{for(const s of SEQ){if(s.n)await runNode(s.n,s);else{if(s.retry){setNode('H','run');setNode('I',null)}await move(s.e,s.c)}}
+  if(my!==tok)return;finished=true;paused=true;caption('end',null,'done');setBtn()}catch(e){}}
+function restart(play){tok++;started=false;finished=false;step=0;gP.innerHTML='';N.forEach(n=>setNode(n[0],null));Object.values(G).forEach(g=>g.classList.remove('sel'));cur=null;caption('start');paused=!play;setBtn();if(play)run()}
+function inspect(id){paused=true;setBtn();Object.values(G).forEach(g=>g.classList.remove('sel'));G[id].classList.add('sel');const st=G[id].classList.contains('done')?'done':G[id].classList.contains('fail')?'fail':G[id].classList.contains('run')?'run':null;caption('node',id,st)}
+$('play').onclick=()=>{Object.values(G).forEach(g=>g.classList.remove('sel'));if(finished){restart(true);return}paused=!paused;setBtn();if(!started&&!paused)run()};
+$('next').onclick=()=>{Object.values(G).forEach(g=>g.classList.remove('sel'));if(finished)restart(false);stepMode=true;paused=false;setBtn();if(!started)run()};
+$('restart').onclick=()=>restart(true);
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem('em-lang',lang)}catch(e){}applyLang()});
+document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;if(e.key===' '&&!(e.target.closest&&e.target.closest('button,.node'))){e.preventDefault();$('play').click()}else if(e.key==='ArrowRight')$('next').click();else if(e.key==='r'||e.key==='R')$('restart').click()});
+try{const s=localStorage.getItem('em-lang');if(s==='vi'||s==='en')lang=s}catch(e){}
+applyLang();
+if(!RM)setTimeout(()=>{if(!started){paused=false;setBtn();run()}},700);
+}
+</script>
+</body>
+</html>
