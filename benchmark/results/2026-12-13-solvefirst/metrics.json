@@ -1,0 +1,59 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "seeds": 20,
+  "versions_per_seed": 3,
+  "variants_requested": 60,
+  "variants_generated": 59,
+  "generation_success_rate_%": 98.3,
+  "first_attempt_rate_%": 94.9,
+  "structural_validity_%": 100.0,
+  "solver_exact_match_%": 100.0,
+  "solver_exact_match_count": [
+    59,
+    59
+  ],
+  "solver_exact_match_CI95": [
+    93.9,
+    100.0
+  ],
+  "solver_coverage_%": 100.0,
+  "control_seed_exact_match_%": 100.0,
+  "control_seed_solved": 20,
+  "app_answer_verified_%": 1.7,
+  "copy_of_seed_%": 0.0,
+  "numbers_changed_%": 98.3,
+  "latency_per_seed_all_n": 20,
+  "latency_per_seed_all_p50_s": 13.59,
+  "latency_per_seed_all_p95_s": 18.5,
+  "latency_per_seed_success_n": 20,
+  "latency_per_seed_success_p50_s": 13.59,
+  "latency_per_seed_success_p95_s": 18.5,
+  "gemini_requests_total": 46,
+  "by_topic": {
+    "day_so_cap_so": {
+      "seeds": 1,
+      "generation_success_rate_%": 100.0,
+      "solver_exact_match_%": 100.0
+    },
+    "ham_so_dao_ham_cuc_tri": {
+      "seeds": 6,
+      "generation_success_rate_%": 94.4,
+      "solver_exact_match_%": 100.0
+    },
+    "mu_logarit": {
+      "seeds": 4,
+      "generation_success_rate_%": 100.0,
+      "solver_exact_match_%": 100.0
+    },
+    "nguyen_ham_tich_phan": {
+      "seeds": 7,
+      "generation_success_rate_%": 100.0,
+      "solver_exact_match_%": 100.0
+    },
+    "so_phuc": {
+      "seeds": 2,
+      "generation_success_rate_%": 100.0,
+      "solver_exact_match_%": 100.0
+    }
+  }
+}
