@@ -795,3 +795,9 @@
   box-shadow: 0 2px 6px rgb(61 41 26 / 10%);
 }
 .entry-mode-hero .entry-story p { max-width: 42ch; color: #514a40; }
+
+.entry-mode-hero .entry-header-action {
+  min-width: 108px;
+  justify-content: center;
+  gap: 6px;
+}

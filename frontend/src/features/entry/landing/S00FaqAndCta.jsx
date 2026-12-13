@@ -13,7 +13,7 @@ const FAQ_ITEMS = [
     answer: 'Có. Bạn có thể yêu cầu tạo lại riêng câu ở mã đề đang chọn, rồi kiểm tra và duyệt kết quả mới.' },
 ];
 
-export default function S00FaqAndCta({ authenticated = false }) {
+export default function S00FaqAndCta({ authenticated = false, onLogin }) {
   const [openIndex, setOpenIndex] = useState(0);
   const target = authenticated ? '/dashboard' : '/login';
 
@@ -91,7 +91,7 @@ export default function S00FaqAndCta({ authenticated = false }) {
               Bắt đầu với đề của bạn.
             </h2>
             <div className="s00-final-actions">
-              <Link to={target} className="s00-final-cta-btn">
+              <Link to={target} onClick={authenticated ? undefined : onLogin} className="s00-final-cta-btn">
                 <span>{authenticated ? 'Vào Thư viện đề' : 'Bắt đầu tạo đề'}</span>
                 <ArrowRight size={18} strokeWidth={2} aria-hidden="true" />
               </Link>

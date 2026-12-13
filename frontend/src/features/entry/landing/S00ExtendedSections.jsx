@@ -4,7 +4,7 @@ import S00ProcessShowcase from './S00ProcessShowcase.jsx';
 import S00FeatureBento from './S00FeatureBento.jsx';
 import S00FaqAndCta from './S00FaqAndCta.jsx';
 
-export default function S00ExtendedSections({ authenticated = false, reducedMotion = false }) {
+export default function S00ExtendedSections({ onLogin, authenticated = false, reducedMotion = false }) {
   const flowRef = useRef(null);
   const [processInView, setProcessInView] = useState(true);
 
@@ -38,7 +38,7 @@ export default function S00ExtendedSections({ authenticated = false, reducedMoti
       <S00PainPoints />
       <S00ProcessShowcase inView={!reducedMotion && processInView} />
       <S00FeatureBento />
-      <S00FaqAndCta authenticated={authenticated} />
+      <S00FaqAndCta onLogin={onLogin} authenticated={authenticated} />
     </div>
   );
 }

@@ -11,7 +11,7 @@ export default function S00Hero({ restoring = false, children }) {
   const target = authenticated ? '/dashboard' : '/login';
   const handleCtaClick = (event) => {
     if (authenticated) entry?.prepareHeroLibraryArrival?.(event);
-    else entry?.prepareNavigation?.(event, '/login');
+    else entry?.openLogin?.(event);
   };
 
   return restoring ? (

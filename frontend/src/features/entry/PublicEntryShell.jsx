@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
-import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { X, ChevronDown } from 'lucide-react';
 import { getSupabase } from '../../services/supabase.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
@@ -34,6 +34,7 @@ import '../../styles/entry-extended.css';
 import '../../styles/library.css';
 import '../../styles/source.css';
 import '../../styles/config.css';
+import useLoginScroll from './motion/useLoginScroll.js';
 import usePaperSwap from './motion/usePaperSwap.js';
 import S00ExtendedSections from './landing/S00ExtendedSections.jsx';
 
@@ -88,6 +89,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const lastSourceReadyRef = useRef(false);
   const reduced = useEntryReducedMotion();
   usePaperSwap(rootRef, mode, reduced);
+  const { openLogin, showClose } = useLoginScroll(rootRef, mode, reduced);
   const [bridgeFinished, setBridgeFinished] = useState(null);
   const [arrivalFinished, setArrivalFinished] = useState(null);
   const [revealFinished, setRevealFinished] = useState(null);
@@ -343,7 +345,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   }, [location.key, transition, moving, mode, status]);
 
   const outletContext = useMemo(() => ({
-    prepareNavigation,
+    openLogin,
     finishCtaBridge,
     beginOAuth,
     cancelOAuth,
@@ -358,7 +360,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     configArrival: configMoving ? transition : null,
     setConfigSurfaceActive,
   }), [
-    prepareNavigation,
+    openLogin,
     finishCtaBridge,
     beginOAuth,
     cancelOAuth,
@@ -425,15 +427,15 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
             >
               <BrandLogoSvg className="entry-brand-svg" variant="light" aria-hidden="true" />
             </Link>
-            {mode === 'hero' && !restoring && !authenticated && (
+            {!restoring && !authenticated && (
               <nav className="entry-header-nav" aria-label="Điều hướng giới thiệu">
                 <Link to="/help" className="entry-header-link">Trợ giúp</Link>
                 <Link
-                  to="/login"
-                  className="entry-header-action"
-                  onClick={(event) => prepareNavigation(event, '/login')}
+                  to={showClose ? '/' : '/login'}
+                  className={`entry-header-action${showClose ? ' login-back' : ''}`}
+                  onClick={showClose ? undefined : openLogin}
                 >
-                  Đăng nhập
+                  {showClose ? <><X size={16} aria-hidden="true" />Đóng</> : 'Đăng nhập'}
                 </Link>
               </nav>
             )}
@@ -462,16 +464,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
                   {isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
                 </button>
               </div>
-            )}
-            {mode === 'login' && (
-              <Link
-                to="/"
-                className="login-back entry-header-back"
-                onClick={(event) => prepareNavigation(event, '/')}
-              >
-                <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
-                Quay lại trang giới thiệu
-              </Link>
             )}
           </div>
         </header>
@@ -535,7 +527,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
         )}
       </div>
       {showBrandLogo && !restoring && (
-        <S00ExtendedSections authenticated={authenticated} reducedMotion={reduced} />
+        <S00ExtendedSections onLogin={openLogin} authenticated={authenticated} reducedMotion={reduced} />
       )}
       {entryMoving && <EntryExitStory key={`story-${transition.key}`} transition={transition} />}
       {entryMoving && transition.cta && bridgeFinished !== transition.key && (
