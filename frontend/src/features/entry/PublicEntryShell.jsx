@@ -89,7 +89,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const lastSourceReadyRef = useRef(false);
   const reduced = useEntryReducedMotion();
   usePaperSwap(rootRef, mode, reduced);
-  const { openLogin, showClose } = useLoginScroll(rootRef, mode, reduced);
+  const { openLogin, closeLogin, showClose } = useLoginScroll(rootRef, mode, reduced);
   const [bridgeFinished, setBridgeFinished] = useState(null);
   const [arrivalFinished, setArrivalFinished] = useState(null);
   const [revealFinished, setRevealFinished] = useState(null);
@@ -433,7 +433,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
                 <Link
                   to={showClose ? '/' : '/login'}
                   className={`entry-header-action${showClose ? ' login-back' : ''}`}
-                  onClick={showClose ? undefined : openLogin}
+                  onClick={showClose ? closeLogin : openLogin}
                 >
                   {showClose ? <><X size={16} aria-hidden="true" />Đóng</> : 'Đăng nhập'}
                 </Link>
