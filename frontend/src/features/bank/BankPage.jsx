@@ -254,13 +254,11 @@ function BankList({ client, resolveBankPath }) {
         <div className="mx-auto max-w-[1160px] space-y-6 px-4 sm:px-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
-              <span className="ws-eyebrow">Kho lưu trữ đẳng cấu</span>
-              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#1d1813] sm:text-[42px] sm:leading-[1.1]">
+              <h1 className="text-3xl font-extrabold tracking-tight text-[#1d1813] sm:text-[42px] sm:leading-[1.1]">
                 Ngân hàng đề
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-[#5b5145] sm:text-base">
-                Tìm kiếm nhanh theo tên đề, môn học, trường hoặc thẻ lưu trữ để{' '}
-                <span className="ws-serif-italic text-[#9a5b13]">mở lại mã đề &amp; tái sinh lượt mới</span>.
+                Tìm, xem lại các bộ đề đã phê duyệt và tạo lượt mới khi cần.
               </p>
             </div>
 
@@ -270,7 +268,7 @@ function BankList({ client, resolveBankPath }) {
                 {list ? list.total : '—'}
               </span>
               <div className="text-xs leading-tight text-[#5b5145]">
-                <p className="font-bold uppercase tracking-wider text-[#3d291a]">Bộ đề đã duyệt</p>
+                <p className="font-bold uppercase tracking-wider text-[#3d291a]">Bộ đề đã lưu</p>
                 <p className="font-mono tabular-nums">
                   {list ? `Trang ${list.page}/${totalPages}` : 'Đang tải…'}
                 </p>
@@ -319,8 +317,7 @@ function BankList({ client, resolveBankPath }) {
 
         {list && (
           <section aria-label="Các bộ đề" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#8c5828]/20 pb-2.5 text-xs font-semibold text-[#5b5145]">
-              <span className="uppercase tracking-wider text-[#3d291a]">Danh mục kết quả</span>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-b border-[#8c5828]/20 pb-2.5 text-xs font-semibold text-[#5b5145]">
               <span className="font-mono tabular-nums">
                 Hiển thị {list.items.length} / {list.total} bộ đề
               </span>
@@ -391,17 +388,11 @@ function BankList({ client, resolveBankPath }) {
                         </button>
                       </h2>
 
-                      <p className="text-xs text-[#5b5145]">
-                        {new Date(item.created_at).toLocaleDateString('vi-VN')} · {item.version_count} mã đề
-                        {item.metadata?.grade && ` · Khối ${item.metadata.grade}`}
-                        {item.tags.length > 0 && ` · ${item.tags.join(', ')}`}
-                      </p>
-
                       {item.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5" aria-hidden="true">
+                        <div className="flex flex-wrap gap-1.5">
                           {item.tags.map((tag) => (
                             <span key={tag} className="inline-flex items-center gap-1 rounded-full border border-[#8c5828]/20 bg-[#f7f3e8] px-2.5 py-0.5 text-[11px] font-semibold text-[#3d291a]">
-                              <Tag className="h-2.5 w-2.5 text-[#9a5b13]" />
+                              <Tag className="h-2.5 w-2.5 text-[#9a5b13]" aria-hidden="true" />
                               {tag}
                             </span>
                           ))}
@@ -1133,7 +1124,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                             returnPath: resolveBankPath(detail.bank_item_id),
                           }}
                         >
-                          Xuất tài liệu
+                          Xuất bộ đề
                         </Link>
                       )}
                       {gradingEnabled && (
@@ -1205,10 +1196,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
         {/* Sticky Arch-Top Reuse Console (no <form> tag per BankPage test contract) */}
         <aside className="ws-arch-top space-y-4 p-5 lg:sticky lg:top-24">
           <div className="flex items-center justify-between border-b border-[#8c5828]/20 pb-3">
-            <div>
-              <span className="ws-eyebrow">Nhân bản đẳng cấu</span>
-              <h3 className="mt-1 text-lg font-extrabold text-[#1d1813]">Tái sử dụng bộ đề</h3>
-            </div>
+            <h3 className="text-lg font-extrabold text-[#1d1813]">Tái sử dụng bộ đề</h3>
             <Sparkles className="h-4 w-4 text-[#9a5b13]" aria-hidden="true" />
           </div>
 
@@ -1293,10 +1281,10 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           {reuseAttempt.current && (
             <div className="space-y-2.5 rounded-2xl border border-[#9a5b13]/30 bg-[#fef7dd] p-3.5 text-xs leading-relaxed text-[#5e4a12]">
               <p>
-                Giữ nguyên yêu cầu khi kiểm tra lại để tránh tạo lượt trùng. Nguồn:{' '}
-                {reuseAttempt.current.body.source_type === 'original' ? 'đề gốc' : reuseAttempt.current.body.source_version_id};
-                {' '}chế độ: {reuseAttempt.current.body.generation_mode === 'ai_generation' ? 'sinh bằng AI' : 'chỉ hoán vị'}.
-                Yêu cầu được giữ khi tải lại trong tab này. Nếu mở tab khác, hãy kiểm tra Tổng quan trước khi tạo lượt mới.
+                Giữ nguyên yêu cầu khi kiểm tra lại để tránh tạo trùng. Nguồn:{' '}
+                {reuseAttempt.current.body.source_type === 'original' ? 'đề gốc' : reuseAttempt.current.body.source_version_id};{' '}
+                chế độ: {reuseAttempt.current.body.generation_mode === 'ai_generation' ? 'tạo đề tương đương' : 'chỉ xáo trộn đề'}.
+                Hãy kiểm tra Tổng quan trước khi tạo từ tab khác.
               </p>
               <button className="ws-pill-btn w-full" disabled={signingOut || busy} onClick={reload}>
                 Đọc lại bộ đề để xác minh

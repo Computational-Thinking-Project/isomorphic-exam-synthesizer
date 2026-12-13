@@ -56,7 +56,7 @@ test('receipt deep link loads detail outside filters and exports the exact round
     assert.match(view.container.textContent, /Bộ đã lưu/);
     assert.equal(document.activeElement?.textContent, 'Bộ đã lưu');
     assert.match(view.container.textContent, /A\. Một/);
-    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Xuất tài liệu');
+    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Xuất bộ đề');
     assert.equal(link.getAttribute('href'), `/session/${session}/export`);
     assert.equal(view.container.querySelectorAll('a').some((node) => node.textContent === 'Chấm bài'), false);
   } finally { await view.close(); }
@@ -69,7 +69,7 @@ test('each round owns its codes and Export and Grading destinations', async () =
   ] }) };
   const view = await mount(client, memory(), true);
   try {
-    const exportLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xuất tài liệu');
+    const exportLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xuất bộ đề');
     assert.deepEqual(exportLinks.map((node) => node.getAttribute('href')), [
       `/session/${session}/export`, `/session/${nextSession}/export`,
     ]);
@@ -288,7 +288,7 @@ test('Bank route drops displayed content on account switch', async () => {
     assert.match(container.textContent, /Bộ đã lưu/);
     await act(async () => useAuthStore.getState().setUser({ id: 'b' }));
     assert.doesNotMatch(container.textContent, /Bộ đã lưu/);
-    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Xuất tài liệu'), false);
+    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Xuất bộ đề'), false);
     assert.match(container.textContent, /Không hoàn tất được yêu cầu/);
   } finally { await act(async () => root.unmount()); useAuthStore.getState().setUser(null); }
 });
