@@ -725,6 +725,7 @@
 .entry-cta svg { flex-shrink: 0; transition: transform 200ms ease; }
 .entry-cta:hover svg { transform: translateX(4px); }
 .entry-brand:focus-visible, .entry-cta:focus-visible { outline: 2px solid var(--entry-cobalt); outline-offset: 5px; }
+#entry-title:focus, #login-intro-heading:focus, .entry-headline:focus { outline: none; }
 .entry-restoring { position: relative; z-index: 10; font-size: 16px; }
 
 .entry-exit-story { position: absolute; z-index: 10; pointer-events: none; animation: entry-copy-exit 320ms cubic-bezier(.22,1,.36,1) both; }
