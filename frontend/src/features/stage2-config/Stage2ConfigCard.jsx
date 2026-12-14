@@ -150,6 +150,7 @@ export default function Stage2ConfigCard({
             <S04FolioDeskPreview
               numVersions={summary.n}
               generationMode={generationMode}
+              shuffleQuestions={effectiveShuffleQuestions}
               totalQuestions={summary.questions}
               handoffStamping={handoffStamping}
               onStampComplete={onStampComplete}

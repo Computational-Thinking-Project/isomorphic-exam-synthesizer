@@ -634,7 +634,7 @@ test('C1: nút Xem đề gốc (.s04-header-back) gọi callback khi cho phép v
   await missingHandler.unmount();
 });
 
-test('S04FolioDeskPreview hiển thị cùng .s04-tray, không chứa chữ và cập nhật theo số mã + chế độ', async () => {
+test('S04FolioDeskPreview hiển thị cùng .s04-tray, hiện đúng mã và cập nhật theo số mã + chế độ', async () => {
   const activeSheetCount = (root) => Array.from(root.querySelectorAll('.s04-folio-sheet'))
     .filter((el) => (el.attributes?.class || '').split(/\s+/).includes('is-active'))
     .length;
@@ -649,7 +649,8 @@ test('S04FolioDeskPreview hiển thị cùng .s04-tray, không chứa chữ và 
   const tray = harness.container.querySelector('.s04-tray');
   assert.ok(desk, 'Phải render .s04-desk-preview bên cạnh .s04-tray');
   assert.ok(tray, 'Phải render .s04-tray');
-  assert.equal(desk.textContent.trim(), '', 'Element S04 phải hoàn toàn không chứa chữ');
+  assert.match(desk.textContent, /Mã 101.*Mã 102/);
+  assert.doesNotMatch(desk.textContent, /Mã 103/);
   assert.equal(desk.querySelector('.s04-handoff-stamp'), null, 'Không hiển thị con dấu khi ở trạng thái nghỉ');
   assert.equal(desk.getAttribute('data-folio-versions'), '2');
   assert.equal(desk.getAttribute('data-folio-mode'), 'ai_generation');
@@ -668,7 +669,7 @@ test('S04FolioDeskPreview hiển thị cùng .s04-tray, không chứa chữ và 
     chooseMode(harness, 'shuffle_only');
   });
   assert.equal(desk.getAttribute('data-folio-mode'), 'shuffle_only');
-  assert.equal(desk.textContent.trim(), '');
+  assert.match(desk.textContent, /Mã 104/);
 
   const radio1 = Array.from(harness.container.querySelectorAll('input[name="s04-versions"]'))
     .find((input) => input.value === '1');
@@ -685,7 +686,7 @@ test('S04FolioDeskPreview hiển thị cùng .s04-tray, không chứa chữ và 
   });
   assert.ok(desk.querySelector('.s04-handoff-stamp'), 'Phải mount con dấu khi handoffStamping=true');
   assert.equal(desk.querySelectorAll('.s04-sheet-approved-seal').length, 4);
-  assert.equal(desk.textContent.trim(), '');
+  assert.doesNotMatch(desk.textContent, /Mã 102/);
 
   await harness.unmount();
 });
