@@ -126,14 +126,14 @@ test('Stage2ConfigCard hỗ trợ Home/End, cập nhật workload và không hi�
   assert.equal(radios.length, 4, 'Phải có đúng 4 radio cards 1..4');
   assert.equal(getCheckedRadio(harness.container)?.value, '2', 'Mặc định ban đầu là 2 mã đề');
 
-  const tile = harness.container.querySelector('.s04-number-tile');
-  assert.ok(tile, 'Phải có numeral tile');
+  const tile = harness.container.querySelector('.s04-range');
+  assert.ok(tile, 'Hiện dải mã đã chọn');
   assert.ok(tile.textContent.includes('02'));
   assert.ok(tile.textContent.includes('Mã 101 – 102'));
 
   const workload = harness.container.querySelector('.s04-workload');
-  assert.ok(workload, 'Phải có thẻ workload espresso');
-  assert.ok(workload.textContent.includes('5 câu gốc × 2 mã đề ='));
+  assert.ok(workload, 'Phải có tổng số câu');
+  assert.ok(workload.textContent.includes('2 mã đề, mỗi mã 5 câu'));
   assert.ok(workload.textContent.includes('10 biến thể'));
   assert.equal(/giây|ETA/i.test(workload.textContent), false, 'Không hiển thị ETA giây giả');
 
@@ -475,12 +475,12 @@ for (const generationMode of ['ai_generation', 'shuffle_only']) {
       try {
         await harness.render();
         assert.equal(harness.container.querySelector('.s04-back'), null);
-        assert.equal(harness.container.querySelector('.s04-footer').style.justifyContent, 'flex-end');
+        assert.equal(harness.container.querySelectorAll('.s04-footer button').length, 1);
         const workload = harness.container.querySelector('.s04-workload').textContent;
         if (generationMode === 'shuffle_only') {
-          assert.match(workload, /Khối lượng tạo bản sao/);
+          assert.match(workload, /câu trong các bản sao/);
           assert.doesNotMatch(workload, /biến thể|sinh tự động/);
-          assert.match(harness.container.querySelector('#generation-mode-hint').textContent, /tự động xáo trộn thứ tự câu hỏi/);
+          assert.match(harness.container.querySelector('#generation-mode-hint').textContent, /chỉ đổi thứ tự câu hỏi/);
         } else assert.match(workload, /biến thể/);
         await act(async () => harness.container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true }));
         const modal = document.body.querySelector('.flow-modal');

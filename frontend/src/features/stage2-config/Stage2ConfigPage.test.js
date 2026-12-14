@@ -455,7 +455,7 @@ test('Stage2ConfigPage tải thành công và hiển thị form Stage2ConfigCard
   assert.ok(text.includes('Đề thi chuẩn hóa'));
   assert.equal(text.includes('câu đã xác nhận'), false);
   assert.ok(text.includes('2 câu gốc'));
-  assert.ok(text.includes('Tạo 2 mã đề'));
+  assert.ok(text.includes('Xem lại và tạo'));
 
   await harness.unmount();
 });
@@ -576,7 +576,7 @@ test('Stage2ConfigPage cô lập trạng thái: chuyển từ phiên A đang gen
   await harness.navigate('session-B');
   text = harness.container.textContent;
   assert.ok(text.includes('Đề B mới duyệt'), 'Phải hiển thị tiêu đề đề B');
-  assert.ok(text.includes('Tạo 2 mã đề'), 'Phải hiển thị nút Tạo 2 mã đề của form, không kẹt lại màn tiến độ A');
+  assert.ok(text.includes('Xem lại và tạo'), 'Phải hiển thị nút Xem lại và tạo của form, không kẹt lại màn tiến độ A');
 
   await harness.unmount();
 });
@@ -693,7 +693,7 @@ test('Stage2ConfigPage cô lập submit: chuyển A đang lưu sang B thì form 
   const submitBtnB = harness.container.querySelector('button[type="submit"]');
   assert.ok(submitBtnB, 'Phải có nút submit trên form B');
   assert.equal(submitBtnB.getAttribute('disabled') === null, true, 'Nút submit của B không được bị khoá');
-  assert.ok(submitBtnB.textContent.includes('Tạo 2 mã đề'));
+  assert.ok(submitBtnB.textContent.includes('Xem lại và tạo'));
 
   // Phản hồi saveConfig của A trả về muộn
   await act(async () => {

@@ -1,6 +1,6 @@
 import { blueprintReady } from './usePreparation.js';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Shuffle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Shuffle, CopyPlus, Check } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import ExamFlowStepper from '../../components/ExamFlowStepper.jsx';
 import S04ConfirmDialog from './S04ConfirmDialog.jsx';
@@ -204,7 +204,7 @@ export default function Stage2ConfigCard({
                     disabled={locked}
                     onChange={() => { setGenerationMode('ai_generation'); remember({ generation_mode: 'ai_generation' }); }}
                   />
-                  <span>Sinh đề tương tự</span>
+                  <CopyPlus size={19} aria-hidden="true" /><span>Sinh đề tương tự</span>
                 </label>
                 <label className="s04-mode-option">
                   <input
@@ -216,24 +216,20 @@ export default function Stage2ConfigCard({
                     disabled={locked}
                     onChange={() => { setGenerationMode('shuffle_only'); remember({ generation_mode: 'shuffle_only' }); }}
                   />
-                  <span>Chỉ xáo trộn</span>
+                  <Shuffle size={19} aria-hidden="true" /><span>Chỉ xáo trộn</span>
                 </label>
               </div>
               <p id="generation-mode-hint" className="s04-mode-hint">
                 {isShuffleOnly
-                  ? 'Mỗi mã đề giữ nguyên câu hỏi gốc và tự động xáo trộn thứ tự câu hỏi. Không dùng AI.'
-                  : 'AI tạo câu hỏi tương tự cho từng mã đề; bạn duyệt từng câu ở bước sau.'}
+                  ? 'Giữ nguyên nội dung, chỉ đổi thứ tự câu hỏi.'
+                  : 'AI tạo câu hỏi cùng dạng để bạn duyệt ở bước sau.'}
               </p>
             </fieldset>
 
             <fieldset className="s04-selector" disabled={locked}>
-              <legend>Số mã đề cần tạo (1 – 4 mã)</legend>
+              <legend>Số mã đề</legend>
               <div className="s04-selector-row">
-                <div className="s04-number-tile" aria-live="polite" aria-atomic="true">
-                  <span>Đã chọn</span>
-                  <strong>{String(summary.n).padStart(2, '0')}</strong>
-                  <small>{summary.range}</small>
-                </div>
+                <span className="s04-range" aria-live="polite">{summary.range}</span>
                 <div
                   className="s04-quick-select"
                   onKeyDown={(event) => {
@@ -257,44 +253,29 @@ export default function Stage2ConfigCard({
                         onChange={() => selectVersion(n)}
                         onClick={() => selectVersion(n)}
                       />
-                      <span className="s04-choice-body">
-                        <span className="s04-choice-top">
-                          <strong>{n}</strong>
-                          <span className="s04-radio-mark" aria-hidden="true" />
-                        </span>
-                        <span className="s04-choice-meta">
-                          <span>mã đề</span>
-                          <small>{configSummary(n, summary.questions).range}</small>
-                        </span>
-                      </span>
+                      <span className="s04-choice-body">{n}</span>
                     </label>
                   ))}
                 </div>
               </div>
             </fieldset>
 
-            {!isShuffleOnly && <fieldset className="s04-ordering-fieldset" disabled={locked}>
-              <legend>Thứ tự câu hỏi</legend>
-              <label className="s04-ordering-option" htmlFor="s04-shuffle-questions">
-                <input
-                  type="checkbox"
-                  id="s04-shuffle-questions"
-                  data-testid="s04-shuffle-questions"
-                  checked={shuffleQuestions}
-                  disabled={locked}
-                  onChange={(event) => { setShuffleQuestions(event.target.checked); remember({ shuffle_questions: event.target.checked }); }}
-                />
-                <span className="s04-ordering-copy">
-                  <span className="s04-ordering-title">
-                    <span>Xáo trộn thứ tự câu hỏi giữa các mã đề</span>
-                    <Shuffle size={14} strokeWidth={2} aria-hidden="true" />
-                  </span>
-                  <small>
-                    Đổi vị trí câu hỏi giữa các mã đề và tự động áp dụng khi chuyển sang Rà bộ đề.
-                  </small>
-                </span>
-              </label>
-            </fieldset>}
+            <div className="s04-ordering">
+              {isShuffleOnly ? (
+                <p>Tự động xáo trộn thứ tự câu hỏi <Check size={20} aria-hidden="true" /></p>
+              ) : (
+                <label>
+                  Xáo trộn thứ tự câu hỏi giữa các mã đề
+                  <input type="checkbox" role="switch" data-testid="s04-shuffle-questions"
+                    checked={shuffleQuestions} disabled={locked}
+                    onChange={(event) => {
+                      setShuffleQuestions(event.target.checked);
+                      remember({ shuffle_questions: event.target.checked });
+                    }}
+                  />
+                </label>
+              )}
+            </div>
 
             {hadShuffleOptions && (
               <div className="s04-notice is-readonly" role="status">
@@ -304,27 +285,18 @@ export default function Stage2ConfigCard({
               </div>
             )}
 
-            <div className="s04-workload">
-              <div className="s04-workload-label">
-                <span>{isShuffleOnly ? 'Khối lượng tạo bản sao' : 'Khối lượng sinh tự động'}</span>
-                <small>{isShuffleOnly ? 'Giữ nguyên câu hỏi gốc, không dùng AI' : 'Tổng số câu biến thể dự kiến'}</small>
+            <div className="s04-footer">
+              <div className="s04-workload" aria-live="polite">
+                <strong>{summary.total} {isShuffleOnly ? 'câu trong các bản sao' : 'biến thể dự kiến'}</strong>
+                <span>{summary.n} mã đề, mỗi mã {summary.questions} câu</span>
               </div>
-              <p>
-                <span>
-                  {summary.questions} câu gốc × {summary.n} mã đề =
-                </span>
-                <strong>{summary.total} {isShuffleOnly ? 'câu trong các bản sao' : 'biến thể'}</strong>
-              </p>
-            </div>
-
-            <div className="s04-footer" style={{ justifyContent: 'flex-end' }}>
               <button
                 ref={triggerRef}
                 type="submit"
                 className="atelier-btn-cobalt s04-primary"
                 disabled={!isBlueprintReady || locked}
               >
-                <span>{isSubmitting ? 'Đang khởi tạo...' : `Tạo ${summary.n} mã đề`}</span>
+                <span>{isSubmitting ? 'Đang khởi tạo...' : 'Xem lại và tạo'}</span>
                 <span className="s04-arrow">
                   <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
                 </span>
