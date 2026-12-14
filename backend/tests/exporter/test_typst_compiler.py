@@ -96,12 +96,24 @@ class TestSanitizeCompilerError:
 
 class TestLatexMathToTypstConverter:
     def test_fractions_conversion(self):
-        assert latex_math_to_typst(r"\frac{1}{2}") == "((1)/(2))"
-        assert latex_math_to_typst(r"\dfrac{x + 1}{x - 1}") == "((x + 1)/(x - 1))"
+        assert latex_math_to_typst(r"\frac{1}{2}") == "frac(1, 2)"
+        assert latex_math_to_typst(r"\dfrac{x + 1}{x - 1}") == "display(frac(x + 1, x - 1))"
+        assert latex_math_to_typst(r"\tfrac{1}{2}") == "inline(frac(1, 2))"
+        assert latex_math_to_typst(r"x \neq \frac{2}{5}") == "x != frac(2, 5)"
 
     def test_nested_fractions_conversion(self):
         res = latex_math_to_typst(r"\frac{\frac{1}{2}}{3}")
-        assert "((((1)/(2)))/(3))" in res
+        assert res == "frac(frac(1, 2), 3)"
+
+    def test_fraction_precedence_and_complex_expressions(self):
+        assert latex_math_to_typst(r"(\frac{a}{b})^2") == "(frac(a, b))^2"
+        assert latex_math_to_typst(r"\frac{a}{b}^2") == "frac(a, b)^2"
+        assert latex_math_to_typst(r"-\frac{1}{2}") == "-frac(1, 2)"
+        assert latex_math_to_typst(r"\frac{a+b}{c+d}") == "frac(a+b, c+d)"
+        assert latex_math_to_typst(r"2\frac{1}{3}") == "2 frac(1, 3)"
+        assert latex_math_to_typst(r"x\frac{1}{2}") == "x frac(1, 2)"
+        assert latex_math_to_typst(r"\sqrt{\frac{a}{b}}") == "sqrt(frac(a, b))"
+        assert latex_math_to_typst(r"\frac{1,5}{2}") == 'frac(1","5, 2)'
 
     def test_square_roots_conversion(self):
         assert latex_math_to_typst(r"\sqrt{16}") == "sqrt(16)"
@@ -133,7 +145,8 @@ class TestLatexMathToTypstConverter:
         converted = latex_math_to_typst(latex)
         assert r"\left" not in converted
         assert r"\right" not in converted
-        assert "((a)/(b))" in converted
+        assert "frac(a, b)" in converted
+        assert "((a)/(b))" not in converted
 
 
 class TestConvertMarkdownToTypst:
@@ -146,7 +159,7 @@ class TestConvertMarkdownToTypst:
     def test_display_math_converted_to_block_math(self):
         md = "Giải phương trình:\n$$\\frac{x^2 - 1}{x + 1} = 0$$\nTìm tập nghiệm."
         typst = convert_markdown_to_typst(md)
-        assert " $ ((x^2 - 1)/(x + 1)) = 0 $ " in typst
+        assert " $ frac(x^2 - 1, x + 1) = 0 $ " in typst
 
     def test_parentheses_and_bracket_math_delimiters(self):
         md = r"Ta có \(x \le 2\) và \[x \ge 0\]."
@@ -703,7 +716,7 @@ class TestGoldenAndExtendedMathConverter:
         assert latex_math_to_typst(r"\iint_{D} f(x, y)\,dx\,dy") == "integral.double_(D) f(x, y) d x d y"
         assert latex_math_to_typst(r"\sum_{k=1}^{n} k^2") == "sum_(k=1)^(n) k^2"
         assert latex_math_to_typst(r"\prod_{i=1}^{n} a_i") == "product_(i=1)^(n) a_i"
-        assert latex_math_to_typst(r"\lim_{x \to 0} \frac{\sin x}{x} = 1") == "lim_(x -> 0) ((sin x)/(x)) = 1"
+        assert latex_math_to_typst(r"\lim_{x \to 0} \frac{\sin x}{x} = 1") == "lim_(x -> 0) frac(sin x, x) = 1"
         assert latex_math_to_typst(r"\sin^2 x + \cos^2 x = 1") == "sin^2 x + cos^2 x = 1"
 
     def test_accents_environments_text_escaping_and_unknown_fallback(self):
@@ -785,8 +798,8 @@ class TestGoldenAndExtendedMathConverter:
         assert latex_math_to_typst(r"\mathrm{kg \cdot m/s^2}") == 'upright("kg" dot m/s^2)'
         assert latex_math_to_typst(r"\mathrm{x+y}") == "upright(x+y)"
         assert latex_math_to_typst(r"\mathrm{kg/mol}") == 'upright("kg"/"mol")'
-        assert latex_math_to_typst(r"\mathrm{\frac{kg}{mol}}") == 'upright((("kg")/("mol")))'
-        assert latex_math_to_typst(r"\frac{\mathrm{kg}}{\mathrm{mol}}") == '((upright("kg"))/(upright("mol")))'
+        assert latex_math_to_typst(r"\mathrm{\frac{kg}{mol}}") == 'upright(frac("kg", "mol"))'
+        assert latex_math_to_typst(r"\frac{\mathrm{kg}}{\mathrm{mol}}") == 'frac(upright("kg"), upright("mol"))'
 
     @pytest.mark.parametrize(
         ("latex_input", "expected_typst"),
@@ -806,7 +819,7 @@ class TestGoldenAndExtendedMathConverter:
             (r"\mathrm{sin}", 'upright("sin")'),
             (r"\mathrm{cm}", 'upright("cm")'),
             (r"\mathrm{kg/mol}", 'upright("kg"/"mol")'),
-            (r"\mathrm{\frac{in}{mol}}", 'upright((("in")/("mol")))'),
+            (r"\mathrm{\frac{in}{mol}}", 'upright(frac("in", "mol"))'),
             (r"\mathrm{\sqrt{pi}}", 'upright(sqrt("pi"))'),
             (r"\mathrm{kg \cdot m/s^2}", 'upright("kg" dot m/s^2)'),
             # Case C: Font and accent wrappers preserve token provenance
