@@ -888,6 +888,33 @@ test('navigating from Help footer to Landing resets window scroll to the top', a
   assert.equal(window.scrollY, 0);
 });
 
+test('navigating from signed-in Help footer to Statistics resets window scroll to the top', async (t) => {
+  readSession = async () => ({ data: { session }, error: null });
+  const prevAdapter = api.defaults.adapter;
+  api.defaults.adapter = async (config) => {
+    if (config.url === '/users/me/statistics') {
+      return {
+        config,
+        status: 200,
+        headers: {},
+        data: { total_sessions: 0, in_progress_sessions: 0, approved_not_exported_sessions: 0, exported_sessions: 0, by_status: {} },
+      };
+    }
+    return prevAdapter(config);
+  };
+  const container = await mount(t, '/help');
+  const { scrollTo, scrollY } = window;
+  t.after(() => Object.assign(window, { scrollTo, scrollY }));
+  window.scrollY = 1600;
+  window.scrollTo = (_, y) => { window.scrollY = y; };
+  const statsLink = Array.from(container.querySelector('footer')?.querySelectorAll('a') ?? [])
+    .find((node) => node.getAttribute('href') === '/statistics');
+  assert.ok(statsLink);
+  await click(statsLink);
+  assert.equal(container.querySelector('output').textContent, '/statistics');
+  assert.equal(window.scrollY, 0);
+});
+
 test('login header stays Đăng nhập with active state while login card X closes back to Hero', async (t) => {
   const container = await mount(t);
   const headerAction = () => container.querySelector('.entry-header-action');

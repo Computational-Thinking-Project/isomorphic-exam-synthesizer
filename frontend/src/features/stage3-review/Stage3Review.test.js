@@ -5955,3 +5955,21 @@ test('S06 chuyển câu/mã đề thủ công gắn đúng hướng slide forwar
     window.matchMedia = prevMatchMedia;
   }
 });
+
+test('Stage 3 missing slot offers jump-to-first-ready button and navigates to the ready question', async () => {
+  const snapshot = comparisonSession('s06-missing-jump');
+  snapshot.status = 'partial_generated';
+  snapshot.exam_versions[0].questions = snapshot.exam_versions[0].questions.filter((q) => q.question_no !== 1);
+  const harness = renderStage3Page(snapshot.id, { loadSession: async () => structuredClone(snapshot) });
+  try {
+    await harness.render();
+    const jumpBtn = harness.container.querySelector('[data-testid="stage3-jump-first-ready"]');
+    assert.ok(jumpBtn);
+    assert.ok(jumpBtn.textContent.includes('Câu 2'));
+    await act(async () => jumpBtn.click());
+    assert.equal(harness.container.querySelector('[data-testid="stage3-jump-first-ready"]'), null);
+    assert.equal(harness.container.querySelector('[data-review-nav-q="2"]')?.getAttribute('aria-current'), 'true');
+  } finally {
+    await harness.unmount();
+  }
+});

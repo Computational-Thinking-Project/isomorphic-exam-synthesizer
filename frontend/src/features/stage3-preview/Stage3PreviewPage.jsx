@@ -574,7 +574,7 @@ export default function Stage3PreviewPage({
                     <span className="font-semibold text-strong">
                       {previewData?.n_versions || previewData?.versions?.length || 0} mã đề
                     </span>
-                    <span>·</span>
+                    <span>—</span>
                     <span>{previewData?.total_questions || previewData?.versions?.[0]?.questions?.length || 0} câu/mã</span>
                   </div>
                   {(shuffleQuestions || shuffleOptions) && (

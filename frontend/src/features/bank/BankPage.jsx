@@ -1019,8 +1019,9 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       </option>
     );
   });
-  const hasMissingMetadata = Object.values(detail.metadata ?? {})
-    .some((value) => value == null || String(value).trim() === '');
+  const metadataEntries = Object.entries(detail.metadata ?? {});
+  const populatedMetadata = metadataEntries.filter(([, value]) => value != null && String(value).trim() !== '');
+  const hasMissingMetadata = populatedMetadata.length < metadataEntries.length;
 
   return (
     <div className="space-y-6">
@@ -1083,18 +1084,43 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           </p>
         )}
 
-        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-          {Object.entries(detail.metadata).map(([key, value]) => (
-            <div key={key} className="break-words border-t border-[var(--color-border-subtle)] pt-2.5">
-              <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-caramel)]">{metadataLabels[key] ?? key}</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-[var(--color-heading)]">{value ?? 'Chưa có thông tin'}</dd>
-            </div>
-          ))}
-        </dl>
-        {hasMissingMetadata && (
-          <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
-            Một số thông tin bộ đề chưa được điền. Bạn có thể thiết lập giá trị mặc định trong Cài đặt tài khoản hoặc bổ sung khi tạo và phê duyệt lượt mới.
+        {populatedMetadata.length === 0 ? (
+          <p
+            data-testid="bank-empty-metadata"
+            className="mt-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] px-4 py-3 text-xs leading-relaxed text-[var(--color-text-secondary)]"
+          >
+            Một số thông tin bộ đề chưa được điền (môn, khối, kỳ thi, trường…). Bạn có thể{' '}
+            <Link
+              to="/settings"
+              className="font-semibold text-[var(--color-link)] underline underline-offset-2 hover:text-[var(--color-link-hover)]"
+            >
+              thiết lập mặc định trong Cài đặt tài khoản
+            </Link>{' '}
+            hoặc bổ sung khi tạo và phê duyệt lượt mới.
           </p>
+        ) : (
+          <>
+            <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+              {populatedMetadata.map(([key, value]) => (
+                <div key={key} className="break-words border-t border-[var(--color-border-subtle)] pt-2.5">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-caramel)]">{metadataLabels[key] ?? key}</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[var(--color-heading)]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {hasMissingMetadata && (
+              <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
+                Một số thông tin khác chưa được điền. Bạn có thể{' '}
+                <Link
+                  to="/settings"
+                  className="font-semibold text-[var(--color-link)] underline underline-offset-2 hover:text-[var(--color-link-hover)]"
+                >
+                  thiết lập mặc định trong Cài đặt tài khoản
+                </Link>{' '}
+                hoặc bổ sung khi tạo và phê duyệt lượt mới.
+              </p>
+            )}
+          </>
         )}
       </div>
 

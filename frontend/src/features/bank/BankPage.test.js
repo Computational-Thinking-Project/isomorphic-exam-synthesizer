@@ -647,6 +647,10 @@ test('Bank detail omits whitespace-pre-wrap on solution articles and explains em
     for (const article of articles) {
       assert.equal((article.getAttribute('class') ?? '').includes('whitespace-pre-wrap'), false);
     }
+    assert.ok(view.container.querySelector('[data-testid="bank-empty-metadata"]'));
+    assert.equal(view.container.textContent.includes('Chưa có thông tin'), false);
+    const settingsLink = view.container.querySelector('[data-testid="bank-empty-metadata"]')?.querySelector('a[href="/settings"]');
+    assert.ok(settingsLink);
     assert.match(view.container.textContent, /Một số thông tin bộ đề chưa được điền/);
   } finally {
     await view.close();

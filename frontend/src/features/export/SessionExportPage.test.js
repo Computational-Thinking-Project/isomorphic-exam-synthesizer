@@ -160,7 +160,7 @@ test('SessionExportPage: giao diện mặc định Preview-First chọn mã 101 
     await Promise.resolve();
   });
 
-  assert.match(viewDefault.container.textContent, /Xem trước bản PDF đại diện · Mã đề 101/);
+  assert.match(viewDefault.container.textContent, /Xem trước bản PDF đại diện — Mã đề 101/);
   assert.equal(viewDefault.container.querySelector('select'), null, 'Không có dropdown chọn mã đề ở màn mặc định');
   assert.ok(!viewDefault.container.textContent.includes('Chưa ghi'));
   assert.ok(!viewDefault.container.textContent.includes('null'));
@@ -184,7 +184,7 @@ test('SessionExportPage: giao diện mặc định Preview-First chọn mã 101 
     await Promise.resolve();
   });
 
-  assert.match(viewFallback.container.textContent, /Xem trước bản PDF đại diện · Mã đề 205/);
+  assert.match(viewFallback.container.textContent, /Xem trước bản PDF đại diện — Mã đề 205/);
   assert.match(viewFallback.container.textContent, /MÃ ĐỀ THI: 205/);
   await viewFallback.unmount();
 });

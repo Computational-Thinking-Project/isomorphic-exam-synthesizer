@@ -436,7 +436,7 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                   <li className="flex items-baseline justify-between gap-2">
                     <span className="text-xs text-[#fbf7ee]/70">Ngữ cảnh lớp</span>
                     <span className="truncate font-semibold text-[#fbf7ee]">
-                      {k12SummaryParts.length > 0 ? k12SummaryParts.join(' · ') : 'Chưa thiết lập'}
+                      {k12SummaryParts.length > 0 ? k12SummaryParts.join(' — ') : 'Chưa thiết lập'}
                     </span>
                   </li>
                   {eduSummary.school && (
@@ -450,7 +450,7 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                   <li className="flex items-baseline justify-between gap-2 border-t border-[#e6ad5c]/15 pt-1.5">
                     <span className="text-xs text-[#fbf7ee]/70">Xuất &amp; Sinh đề</span>
                     <span className="font-semibold text-[#e6ad5c]">
-                      {activeFormatObj.label} · {savedLocalPrefs.numVersions} mã đề
+                      {activeFormatObj.label} — {savedLocalPrefs.numVersions} mã đề
                     </span>
                   </li>
                 </ul>
@@ -597,10 +597,10 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                   <div className="xl:sticky xl:top-24 xl:self-start">
                     <span aria-hidden="true" className="ws-chapter-numeral">02</span>
                     <p className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
-                      Phần 2 · Tùy chọn mặc định
+                      Phần 2 — Tùy chọn mặc định
                     </p>
                     <h2 id="settings-generation-heading" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#1d1813]">
-                      Cấu hình Export &amp; Sinh đề
+                      Cấu hình Xuất đề &amp; Sinh đề
                     </h2>
                     <div className="mt-3">
                       <span className="ws-scope-pill ws-scope-pill--local">Lưu trên trình duyệt này</span>

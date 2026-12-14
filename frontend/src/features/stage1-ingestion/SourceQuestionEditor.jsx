@@ -3,6 +3,15 @@ import { SOURCE_OPTION_KEYS, sourceQuestionOptions } from './sourceQuestionOptio
 
 const normalize = (text) => text.replace(/\r\n?/g, '\n').replace(/\uFEFF/g, '').normalize('NFC');
 const buttonClass = 'rounded-[8px] border border-[#aa6627]/25 bg-[#efe8d9] px-3 py-2 text-sm font-semibold text-[#8c5828] focus:outline focus:outline-2 focus:outline-[#aa6627] disabled:opacity-50';
+const QUICK_MATH_SNIPPETS = [
+  { label: 'Phân số', snippet: '$\\frac{a}{b}$' },
+  { label: 'Căn bậc 2', snippet: '$\\sqrt{x}$' },
+  { label: 'Số mũ', snippet: '$x^{2}$' },
+  { label: '≤', snippet: '$\\le$' },
+  { label: '≥', snippet: '$\\ge$' },
+  { label: '≠', snippet: '$\\neq$' },
+  { label: '±', snippet: '$\\pm$' },
+];
 const draftFrom = (question) => ({
   raw_content: typeof question.raw_content === 'string' ? question.raw_content : '',
   options: sourceQuestionOptions(question.options),
@@ -37,6 +46,8 @@ export default function SourceQuestionEditor({
   const [localErrors, setLocalErrors] = useState({});
   const id = useId();
   const firstField = useRef(null);
+  const fieldRefs = useRef({});
+  const activeTargetRef = useRef({ field: 'raw_content', key: null });
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const locked = saving || disabled;
   useEffect(() => { firstField.current?.focus(); }, []);
@@ -51,6 +62,24 @@ export default function SourceQuestionEditor({
   const fieldError = (field, key) => key
     ? localErrors.options?.[key] || errors.options?.[key]
     : localErrors[field] || errors[field];
+  const insertSnippet = (snippet) => {
+    if (locked) return;
+    const { field, key } = activeTargetRef.current;
+    const refKey = key || field;
+    const node = fieldRefs.current[refKey];
+    const currentVal = key ? (draft.options[key] ?? '') : (draft[field] ?? '');
+    const start = typeof node?.selectionStart === 'number' ? node.selectionStart : currentVal.length;
+    const end = typeof node?.selectionEnd === 'number' ? node.selectionEnd : start;
+    const nextVal = `${currentVal.slice(0, start)}${snippet}${currentVal.slice(end)}`;
+    change(field, nextVal, key);
+    if (node) {
+      node.focus?.();
+      if (typeof node.setSelectionRange === 'function') {
+        const caret = start + snippet.length;
+        setTimeout(() => node.setSelectionRange?.(caret, caret), 0);
+      }
+    }
+  };
   const renderTextarea = (field, label, key) => {
     const fieldId = `${id}-${key || field}`;
     const error = fieldError(field, key);
@@ -58,11 +87,15 @@ export default function SourceQuestionEditor({
       <div key={key || field} className="min-w-0 space-y-1">
         <label htmlFor={fieldId} className="block text-sm font-semibold text-[#48443b]">{label}</label>
         <textarea
-          ref={field === 'raw_content' ? firstField : undefined}
+          ref={(node) => {
+            fieldRefs.current[key || field] = node;
+            if (field === 'raw_content') firstField.current = node;
+          }}
           id={fieldId} name={key ? `options.${key}` : field}
           rows={key ? 2 : 5} value={key ? draft.options[key] : draft[field]}
           disabled={locked} aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${fieldId}-error` : undefined}
+          onFocus={() => { activeTargetRef.current = { field, key: key || null }; }}
           onChange={(event) => change(field, event.target.value, key)}
           className="w-full rounded-[8px] border border-[#1d1813]/20 bg-[#fbf7ee] px-3 py-2 text-sm text-[#1d1813] focus:outline focus:outline-2 focus:outline-[#aa6627] disabled:opacity-60"
         />
@@ -87,6 +120,20 @@ export default function SourceQuestionEditor({
       )}
       {conflict && <p role="alert" className="text-sm text-red-700">{typeof conflict === 'string' ? conflict : 'Nguồn đã thay đổi. Bản chỉnh sửa được giữ lại; tải lại nguồn trước khi lưu.'}</p>}
       {errors.form && <p role="alert" className="text-sm text-red-700">{errors.form}</p>}
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chèn nhanh ký hiệu toán">
+        <span className="mr-1 text-xs font-semibold text-[#6f685b]">Chèn công thức:</span>
+        {QUICK_MATH_SNIPPETS.map(({ label, snippet }) => (
+          <button
+            key={label}
+            type="button"
+            disabled={locked}
+            onClick={() => insertSnippet(snippet)}
+            className="inline-flex min-h-8 items-center rounded-md border border-[#8c5828]/25 bg-[#fbf7ee] px-2.5 py-1 text-xs font-semibold text-[#3d291a] transition-colors hover:bg-[#efe8d9] disabled:opacity-50"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {renderTextarea('raw_content', 'Nội dung câu hỏi')}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {SOURCE_OPTION_KEYS.map((key) => renderTextarea('options', `Phương án ${key}`, key))}

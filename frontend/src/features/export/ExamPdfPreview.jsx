@@ -146,7 +146,7 @@ function buildMetadataLines(detail, visibleFields) {
     periodParts.push(`Năm học ${academicYear.replace('-', ' - ')}`);
   }
   if (periodParts.length > 0) {
-    left.push({ text: periodParts.join(' · '), bold: false });
+    left.push({ text: periodParts.join(' — '), bold: false });
   }
 
   const title = nonEmptyText(detail?.title);
@@ -164,7 +164,7 @@ function buildMetadataLines(detail, visibleFields) {
     subjectParts.push(`Khối ${grade}`);
   }
   if (subjectParts.length > 0) {
-    right.push({ text: subjectParts.join(' · '), bold: false });
+    right.push({ text: subjectParts.join(' — '), bold: false });
   }
 
   const examDate = formatExamDate(detail?.exam_date);
@@ -314,7 +314,7 @@ export function OmrSheetPreview({ detail }) {
         <div className="min-w-0 flex-1 text-center space-y-0.5">
           <div className="text-sm font-bold tracking-wide">PHIẾU TRẢ LỜI TRẮC NGHIỆM</div>
           <div className="text-[11px] text-[#4b5563] break-words [overflow-wrap:anywhere]">
-            {title} · Số câu: {questionCount}
+            {title} — Số câu: {questionCount}
           </div>
         </div>
         <div className="flex flex-col items-center gap-1 shrink-0">
@@ -355,7 +355,7 @@ export function OmrSheetPreview({ detail }) {
       <div className="mt-4 flex items-end justify-between">
         <div className="w-4 h-4 bg-[#111827] shrink-0" title="Mốc định vị góc dưới trái" />
         <span className="text-[10px] text-[#6b7280]">
-          Mẫu phiếu OMR chuẩn A4 · Dùng chung cho mọi mã đề
+          Mẫu phiếu OMR chuẩn A4 — Dùng chung cho mọi mã đề
         </span>
         <div className="w-4 h-4 bg-[#111827] shrink-0" title="Mốc định vị góc dưới phải" />
       </div>
@@ -385,7 +385,7 @@ export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
   const codeLine = (
     <div className="text-[13px] font-bold tracking-tight mt-0.5">
       MÃ ĐỀ THI: {repCode}{' '}
-      <span className="font-normal text-[12px]">· Số câu: {questionCount}</span>
+      <span className="font-normal text-[12px]">— Số câu: {questionCount}</span>
     </div>
   );
 

@@ -16,6 +16,7 @@ test('Library poster fits below controls and before the list; landing registers 
     assert.ok(Math.abs(landing.top + 507 * oldScale - (paper.top + 294 * scale)) < .001);
   }
   assert.equal(fitLibraryPaper({ width: 100, height: 100, columnLeft: 0, columnWidth: 50, listLeft: 60, safeTop: 99 }), null);
+  assert.equal(fitLibraryPaper({ width: 1366, height: 420, columnLeft: 72, columnWidth: 512, listLeft: 632, safeTop: 310 }), null);
   assert.equal(fitLibraryPaper({ width: NaN }), null);
   assert.deepEqual(PAPER_FOLD_MOTION.map((p) => [p.at, p.progress]), [[0,0],[150,.05],[650,.7],[950,.97],[1100,1]]);
 });

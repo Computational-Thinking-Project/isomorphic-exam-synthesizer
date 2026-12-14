@@ -30,7 +30,7 @@ export const OVERVIEW_RING_SPECS = [
     key: 'approved_not_exported_sessions',
     label: 'Đã duyệt, chưa xuất',
     shortLabel: 'Sẵn sàng xuất',
-    subtitle: 'Sẵn sàng đóng gói xuất',
+    subtitle: 'Sẵn sàng xuất bộ đề',
     radius: 65,
     color: '#6fc28f',
     trackColor: 'rgba(111, 194, 143, 0.18)',

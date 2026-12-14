@@ -105,7 +105,7 @@ function buildCustomSummary(
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
 ) {
   if (!configuredExportEnabled) {
-    return 'Bố cục mặc định · Tùy chỉnh bản in & lọc tài liệu hiện đang tạm khóa';
+    return 'Bố cục mặc định — Tùy chỉnh bản in & lọc tài liệu hiện đang tạm khóa';
   }
   const headerCount = HEADER_VISIBLE_FIELDS.filter((f) => config.visible_fields.includes(f)).length;
   const headerLabel = headerCount === HEADER_VISIBLE_FIELDS.length
@@ -122,7 +122,7 @@ function buildCustomSummary(
       : 'Không in khung thí sinh';
 
   const sheetLabel = purpose === 'standard' && config.answer_sheet === 'written_boxes'
-    ? ' · Có bảng ô điền A/B/C/D'
+    ? ' — Có bảng ô điền A/B/C/D'
     : '';
 
   const docs = Array.isArray(selectedDocuments) ? selectedDocuments : DEFAULT_DOCUMENTS;
@@ -131,7 +131,7 @@ function buildCustomSummary(
   if (docs.includes('solutions')) docParts.push('Lời giải');
   if (purpose === 'omr') docParts.push('Phiếu OMR');
 
-  return `${headerLabel} · ${studentLabel}${sheetLabel} · Tài liệu: ${docParts.join(' + ')}`;
+  return `${headerLabel} — ${studentLabel}${sheetLabel} — Tài liệu: ${docParts.join(' + ')}`;
 }
 
 function describeBuiltPackage(effectiveConfig, identityKind) {
@@ -156,9 +156,9 @@ function describeBuiltPackage(effectiveConfig, identityKind) {
     if (docs.includes('solutions')) docLabels.push('Lời giải');
     if (effectiveConfig.answer_sheet === 'omr_bubbles') docLabels.push('Phiếu OMR');
     const docsText = identityKind === 'configured' && formats.includes('PDF') && docLabels.length > 0
-      ? ` · Tài liệu PDF: ${docLabels.join(' + ')}`
+      ? ` — Tài liệu PDF: ${docLabels.join(' + ')}`
       : '';
-    return `Cấu hình gói đã đóng: ${formats} · Đầu đề (${headerCount}/${HEADER_VISIBLE_FIELDS.length} mục) · Khung thí sinh (${studentCount}) · ${sheetText}${docsText}.`;
+    return `Cấu hình gói đã đóng: ${formats} — Đầu đề (${headerCount}/${HEADER_VISIBLE_FIELDS.length} mục) — Khung thí sinh (${studentCount}) — ${sheetText}${docsText}.`;
   }
   if (identityKind === 'legacy_default') {
     return 'Cấu hình gói đã đóng: Gói chuẩn mặc định.';
@@ -701,7 +701,7 @@ function SessionExportView({
                           />
                           <span className="font-medium">
                             {questionCount && tierCount
-                              ? `Thêm bảng ô vuông A/B/C/D (lưới 10 cột · ${tierCount} tầng theo đề ${questionCount} câu) ở đầu đề`
+                              ? `Thêm bảng ô vuông A/B/C/D (lưới 10 cột — ${tierCount} tầng theo đề ${questionCount} câu) ở đầu đề`
                               : 'Thêm bảng ô vuông A/B/C/D (lưới 10 cột theo số câu của đề) ở đầu đề'}
                           </span>
                         </label>
@@ -767,9 +767,9 @@ function SessionExportView({
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-xs font-bold text-[#1d1813]">
                             {isOmrMode && omrPreviewTab === 'sheet'
-                              ? 'Xem trước Phiếu tô OMR độc lập · omr_sheet.pdf'
+                              ? 'Xem trước Phiếu tô OMR độc lập — omr_sheet.pdf'
                               : repCode
-                                ? `Xem trước bản PDF đại diện · Mã đề ${repCode}`
+                                ? `Xem trước bản PDF đại diện — Mã đề ${repCode}`
                                 : 'Xem trước bản PDF đại diện'}
                           </h3>
                           {isDraftDirty && (
@@ -990,7 +990,7 @@ function SessionExportView({
                       </ul>
                       {hasBuiltPackage && isDefaultAllFormatsPackage && (
                         <p className="text-[11px] text-[#5b5145]">
-                          Gói đã tạo hiện tại là gói mặc định: {formatFileEntries.join(' · ')}.
+                          Gói đã tạo hiện tại là gói mặc định: {formatFileEntries.join(', ')}.
                         </p>
                       )}
                       {hasBuiltPackage && !isDefaultAllFormatsPackage && state.effectiveConfig && (

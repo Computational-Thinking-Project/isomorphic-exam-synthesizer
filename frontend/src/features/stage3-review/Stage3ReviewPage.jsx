@@ -1757,6 +1757,10 @@ export default function Stage3ReviewPage({
               return <p key={qNo} role="status">Đang tải nội dung biến thể để đối chiếu…</p>;
             }
 
+            const firstReadyQNo = sourceNumbers.find(
+              (n) => n !== qNo && Boolean(findVariantInSession(session, activeVersionTab, n)),
+            );
+
             return (
               <div
                 key={qNo}
@@ -1781,29 +1785,42 @@ export default function Stage3ReviewPage({
                     </div>
                   </div>
 
-                  {generationFocus ? generationState(activeVersionTab, qNo) === 'failed' && (
-                    <button
-                      type="button"
-                      data-testid="stage3-retry-generation"
-                      className="quiet-button"
-                      onClick={() => changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1, true)}
-                    >
-                      Thử lại câu này
-                    </button>
-                  ) : <button
-                    type="button"
-                    onClick={handleRetryAllMissing}
-                    disabled={isRetryingAll || !canRetryPartial}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-accent-border bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-strong hover:bg-accent disabled:opacity-50 transition-colors"
-                  >
-                    {isRetryingAll ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-3.5 w-3.5" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {firstReadyQNo != null && (
+                      <button
+                        type="button"
+                        data-testid="stage3-jump-first-ready"
+                        onClick={() => handleSelectNavigatorQuestion(firstReadyQNo)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#304c9d]/30 bg-[#eef2fb] px-3.5 py-1.5 text-xs font-semibold text-[#304c9d] hover:bg-[#e1e8f8] transition-colors"
+                      >
+                        Tới câu đã sẵn sàng (Câu {firstReadyQNo})
+                      </button>
                     )}
-                    <span>Sinh bổ sung các câu còn thiếu</span>
 
-                  </button>}
+                    {generationFocus ? generationState(activeVersionTab, qNo) === 'failed' && (
+                      <button
+                        type="button"
+                        data-testid="stage3-retry-generation"
+                        className="quiet-button"
+                        onClick={() => changeFocus(generationFocus, sourceNumbers.indexOf(qNo) + 1, true)}
+                      >
+                        Thử lại câu này
+                      </button>
+                    ) : <button
+                      type="button"
+                      onClick={handleRetryAllMissing}
+                      disabled={isRetryingAll || !canRetryPartial}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-accent-border bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-strong hover:bg-accent disabled:opacity-50 transition-colors"
+                    >
+                      {isRetryingAll ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      )}
+                      <span>Sinh bổ sung các câu còn thiếu</span>
+
+                    </button>}
+                  </div>
                 </div>
               </div>
             );

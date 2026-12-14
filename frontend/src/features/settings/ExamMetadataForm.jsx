@@ -581,7 +581,7 @@ export default function ExamMetadataForm({
         <div className="xl:sticky xl:top-24 xl:self-start">
           <span aria-hidden="true" className="ws-chapter-numeral">01</span>
           <p className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
-            Phần 1 · Thông tin trường học
+            Phần 1 — Thông tin trường học
           </p>
           <h2 id="settings-metadata-heading" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#1d1813]">
             Mặc định cho đề mới

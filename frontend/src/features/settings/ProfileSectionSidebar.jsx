@@ -39,7 +39,7 @@ export default function ProfileSectionSidebar({
               <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#9a5b13]">
                 Mục lục
               </span>
-              <span aria-hidden="true" className="text-[#8c5828]/45">·</span>
+              <span aria-hidden="true" className="text-[#8c5828]/45">—</span>
               <span className="truncate">{activeSection?.label}</span>
             </span>
             <ChevronDown

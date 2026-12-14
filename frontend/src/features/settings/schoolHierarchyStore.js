@@ -153,7 +153,7 @@ export function formatLevelsSummary(levels) {
   const labels = normalized.map((id) => LEVEL_MAP[id].label).join(', ');
   const grades = getAllowedGradesForLevels(normalized);
   if (grades.length === 0) return labels;
-  return `${labels} · Khối ${grades[0]}–${grades[grades.length - 1]}`;
+  return `${labels} — Khối ${grades[0]}–${grades[grades.length - 1]}`;
 }
 
 function cloneSchool(school) {
