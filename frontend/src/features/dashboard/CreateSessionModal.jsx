@@ -553,7 +553,7 @@ export default function CreateSessionModal({
                     {fieldErrors.title ? (
                       <p role="alert" className="create-modal-field-error">{fieldErrors.title}</p>
                     ) : <span />}
-                    <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(title) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
+                    <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(title) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[var(--atelier-danger)]' : 'text-[var(--atelier-ink-muted)]'}`}>
                       {countExamTitleChars(title)}/{MAX_EXAM_TITLE_LENGTH}
                     </span>
                   </div>
