@@ -628,14 +628,14 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                     <div>
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--atelier-ochre)]">
-                          Định dạng Export mặc định
+                          Định dạng xuất mặc định
                         </h3>
                         <span className="text-xs font-medium text-[var(--atelier-ink-muted)]">
-                          Có thể đổi tự do khi Export
+                          Có thể đổi tự do khi xuất đề
                         </span>
                       </div>
                       <p className="mt-1.5 text-sm text-[var(--atelier-ink-muted)]">
-                        Chọn định dạng khởi tạo khi mở màn Xuất tài liệu. Các lần xuất cụ thể vẫn có thể đổi sang định dạng khác mà không bị khóa.
+                        Đặt sẵn định dạng ban đầu khi tải tệp lẻ ở bước Xuất bộ đề (PDF, LaTeX hoặc Markdown). Tùy chọn này được lưu riêng trên trình duyệt hiện tại, khác với Phần 1 lưu theo tài khoản.
                       </p>
 
                       <div
