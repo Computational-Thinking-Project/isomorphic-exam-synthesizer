@@ -38,16 +38,16 @@ function EditorialMirrorCompass() {
       <svg viewBox="0 0 220 220" className="mx-auto h-[212px] w-[212px]">
         <defs>
           <linearGradient id="help-compass-axis" x1="42" y1="178" x2="178" y2="42" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#9a5b13" stopOpacity="0.3" />
-            <stop offset="50%" stopColor="#9a5b13" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#304c9d" stopOpacity="0.6" />
+            <stop offset="0%" stopColor="var(--atelier-ochre)" stopOpacity="0.3" />
+            <stop offset="50%" stopColor="var(--atelier-ochre)" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="var(--atelier-action-primary)" stopOpacity="0.6" />
           </linearGradient>
         </defs>
 
         {/* Outer calibration ring & ruler ticks */}
-        <circle cx="110" cy="110" r="88" stroke="#9a5b13" strokeOpacity="0.28" strokeWidth="1" fill="none" />
-        <circle cx="110" cy="110" r="64" stroke="#3d291a" strokeOpacity="0.2" strokeWidth="1" strokeDasharray="3 4" fill="#fbf7ee" />
-        <circle cx="110" cy="110" r="36" stroke="#9a5b13" strokeOpacity="0.32" strokeWidth="1" fill="#efe8d9" fillOpacity="0.55" />
+        <circle cx="110" cy="110" r="88" stroke="var(--atelier-ochre)" strokeOpacity="0.28" strokeWidth="1" fill="none" />
+        <circle cx="110" cy="110" r="64" stroke="var(--atelier-structural)" strokeOpacity="0.2" strokeWidth="1" strokeDasharray="3 4" fill="var(--atelier-paper)" />
+        <circle cx="110" cy="110" r="36" stroke="var(--atelier-ochre)" strokeOpacity="0.32" strokeWidth="1" fill="var(--atelier-canvas-band)" fillOpacity="0.55" />
 
         {ticks.map((tick, idx) => (
           <line
@@ -56,7 +56,7 @@ function EditorialMirrorCompass() {
             y1={tick.y1}
             x2={tick.x2}
             y2={tick.y2}
-            stroke="#9a5b13"
+            stroke="var(--atelier-ochre)"
             strokeOpacity={tick.major ? '0.62' : '0.26'}
             strokeWidth={tick.major ? '1.3' : '0.8'}
           />
@@ -64,7 +64,7 @@ function EditorialMirrorCompass() {
 
         {/* Diagonal Isomorphic Mirror Axis */}
         <line x1="46" y1="174" x2="174" y2="46" stroke="url(#help-compass-axis)" strokeWidth="1.6" />
-        <line x1="68" y1="68" x2="152" y2="152" stroke="#3d291a" strokeOpacity="0.22" strokeWidth="1" strokeDasharray="2 3" />
+        <line x1="68" y1="68" x2="152" y2="152" stroke="var(--atelier-structural)" strokeOpacity="0.22" strokeWidth="1" strokeDasharray="2 3" />
 
         {/* Reflected twin geometric sheets across the mirror axis */}
         <rect
@@ -73,8 +73,8 @@ function EditorialMirrorCompass() {
           width="24"
           height="32"
           rx="4"
-          fill="#fbf7ee"
-          stroke="#3d291a"
+          fill="var(--atelier-paper)"
+          stroke="var(--atelier-structural)"
           strokeWidth="1.4"
           transform="rotate(-12 85 104)"
         />
@@ -84,23 +84,23 @@ function EditorialMirrorCompass() {
           width="24"
           height="32"
           rx="4"
-          fill="#3d291a"
+          fill="var(--atelier-structural)"
           fillOpacity="0.92"
-          stroke="#e6ad5c"
+          stroke="var(--atelier-gold-on-dark)"
           strokeWidth="1.2"
           transform="rotate(12 135 116)"
         />
-        <circle cx="110" cy="110" r="6.5" fill="#9a5b13" stroke="#fbf7ee" strokeWidth="2" />
+        <circle cx="110" cy="110" r="6.5" fill="var(--atelier-ochre)" stroke="var(--atelier-paper)" strokeWidth="2" />
 
         {/* 4 Orbital Chapter Nodes */}
         {nodes.map(({ num, cx, cy }) => (
           <g key={num}>
-            <circle cx={cx} cy={cy} r="13" fill="#fbf7ee" stroke="#9a5b13" strokeOpacity="0.55" strokeWidth="1.2" />
+            <circle cx={cx} cy={cy} r="13" fill="var(--atelier-paper)" stroke="var(--atelier-ochre)" strokeOpacity="0.55" strokeWidth="1.2" />
             <text
               x={cx}
               y={cy + 3.5}
               textAnchor="middle"
-              fill="#3d291a"
+              fill="var(--atelier-structural)"
               fontSize="9.5"
               fontWeight="700"
               fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
@@ -137,23 +137,23 @@ export default function HelpPage({ insideShell = false }) {
   }, [hash, navigationType]);
 
   return (
-    <div className={`paper-ui ws-canvas overflow-x-clip${insideShell ? ' min-h-full' : ' min-h-screen'}`}>
+    <div className={`paper-ui atelier-canvas atelier-canvas--sunlit overflow-x-clip${insideShell ? ' min-h-full' : ' min-h-screen'}`}>
       <a
         href="#help-main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:rounded-lg focus:bg-[#fbf7ee] focus:p-3 focus:font-semibold focus:text-[#304c9d]"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:rounded-[12px] focus:bg-[var(--atelier-paper)] focus:p-3 focus:font-semibold focus:text-[var(--atelier-action-primary)]"
       >
         Chuyển đến nội dung chính
       </a>
 
       {!insideShell && (
-        <header className="sticky top-0 z-40 border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
+        <header className="sticky top-0 z-40 border-b border-[var(--atelier-seam-strong)] bg-[var(--atelier-structural)] text-[var(--atelier-paper)] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
           <div className="flex min-h-[72px] w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:min-h-[76px] sm:px-6 sm:py-3.5 lg:px-10">
-            <Link to="/" aria-label="Về Trang chủ" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
+            <Link to="/" aria-label="Về Trang chủ" className="rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-gold-on-dark)]">
               <BrandLogo size="sm" variant="light" className="!w-28 sm:!w-44" />
             </Link>
             <Link
               to="/login"
-              className="inline-flex items-center rounded-lg border border-[#e6ad5c]/60 bg-white/10 px-4 py-2 text-sm font-semibold text-[#fbf7ee] hover:bg-[#fbf7ee] hover:text-[#1d1813]"
+              className="inline-flex items-center rounded-[12px] border border-[rgba(230,173,92,0.6)] bg-[rgba(255,255,255,0.1)] px-4 py-2 text-sm font-semibold text-[var(--atelier-paper)] hover:bg-[var(--atelier-paper)] hover:text-[var(--atelier-ink-strong)]"
             >
               Đăng nhập
             </Link>
@@ -162,18 +162,18 @@ export default function HelpPage({ insideShell = false }) {
       )}
 
       {/* Bespoke Editorial Field Manual Hero (replaces legacy raster illustration) */}
-      <div className="ws-band-linen py-9 sm:py-12">
+      <div className="atelier-band atelier-band--linen border-t-0 py-9 sm:py-12">
         <div className={`${frameClass} grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_248px] lg:gap-12`}>
           <div className="space-y-3">
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="text-4xl font-extrabold leading-[1.08] tracking-tight text-[#1d1813] focus:outline-none sm:text-[48px]"
+              className="text-4xl font-extrabold leading-[1.08] tracking-tight text-[var(--atelier-ink-strong)] focus:outline-none sm:text-[48px]"
             >
               Trợ giúp
             </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-[#5b5145] sm:text-lg">
+            <p className="max-w-xl text-base leading-relaxed text-[var(--atelier-ink-muted)] sm:text-lg">
               Hướng dẫn tạo bộ đề Toán qua 4 bước, xuất PDF và chấm phiếu trắc nghiệm.
             </p>
           </div>
@@ -187,19 +187,19 @@ export default function HelpPage({ insideShell = false }) {
           {/* Left Sticky Bookplate Index (strictly 4 anchor links matching #bat-dau, #faq, #xu-ly-loi, #gioi-han-ai) */}
           <nav
             aria-labelledby="help-toc"
-            className="ws-paper-sheet overflow-hidden border-t-[4px] border-t-[#9a5b13] p-5 lg:sticky lg:top-24"
+            className="atelier-sheet overflow-hidden rounded-[18px] border-t-[4px] border-t-[var(--atelier-ochre)] p-5 lg:sticky lg:top-24"
           >
-            <h2 id="help-toc" className="pb-3 text-xl font-extrabold text-[#1d1813]">
+            <h2 id="help-toc" className="pb-3 text-xl font-extrabold text-[var(--atelier-ink-strong)]">
               Mục lục
             </h2>
-            <ul className="divide-y divide-[#8c5828]/20 border-t border-[#8c5828]/20">
+            <ul className="divide-y divide-[var(--atelier-seam)] border-t border-[var(--atelier-seam)]">
               {sections.map(({ id, num, label }) => (
                 <li key={id}>
                   <a
                     href={`#${id}`}
-                    className="group flex items-center gap-3 px-1 py-2.5 text-sm font-semibold text-[#304c9d] transition-colors hover:text-[#1d1813]"
+                    className="group flex items-center gap-3 rounded-[12px] px-1 py-2.5 text-sm font-semibold text-[var(--atelier-ink-emphasis)] transition-colors hover:text-[var(--atelier-ink-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-action-primary)]"
                   >
-                    <span aria-hidden="true" className="font-mono text-xs font-bold text-[#9a5b13]">
+                    <span aria-hidden="true" className="font-mono text-xs font-bold text-[var(--atelier-ochre)]">
                       {num}
                     </span>
                     <span className="underline-offset-4 group-hover:underline">{label}</span>
@@ -214,25 +214,25 @@ export default function HelpPage({ insideShell = false }) {
             {/* 01: Open Editorial Magazine Sequence with Oversized Cropped Numerals (NO card spam) */}
             <section aria-labelledby="bat-dau">
               <div className="mb-6">
-                <h2 id="bat-dau" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-[32px]">
+                <h2 id="bat-dau" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[var(--atelier-ink-strong)] sm:text-[32px]">
                   Bắt đầu nhanh
                 </h2>
               </div>
 
               <div
                 aria-label="Tóm tắt quy trình 4 bước"
-                className="mb-8 flex flex-wrap items-center gap-2 rounded-2xl border border-[#8c5828]/25 bg-[#fbf7ee] p-3.5 text-xs font-semibold text-[#3d291a] shadow-sm"
+                className="atelier-sheet mb-8 flex flex-wrap items-center gap-2 rounded-[18px] p-3.5 text-xs font-semibold text-[var(--atelier-structural)]"
               >
-                <span className="rounded-full bg-[#efe8d9] px-3 py-1">01 Nhập đề gốc</span>
-                <span aria-hidden="true" className="text-[#9a5b13]">→</span>
-                <span className="rounded-full bg-[#efe8d9] px-3 py-1">02 Cấu hình &amp; tạo mã</span>
-                <span aria-hidden="true" className="text-[#9a5b13]">→</span>
-                <span className="rounded-full bg-[#efe8d9] px-3 py-1">03 Kiểm duyệt</span>
-                <span aria-hidden="true" className="text-[#9a5b13]">→</span>
-                <span className="rounded-full bg-[#3d291a] px-3 py-1 text-[#fbf7ee]">04 Rà soát &amp; xuất PDF</span>
+                <span className="rounded-full bg-[var(--atelier-canvas-band)] px-3 py-1">01 Nhập đề gốc</span>
+                <span aria-hidden="true" className="text-[var(--atelier-ochre)]">→</span>
+                <span className="rounded-full bg-[var(--atelier-canvas-band)] px-3 py-1">02 Cấu hình &amp; tạo mã</span>
+                <span aria-hidden="true" className="text-[var(--atelier-ochre)]">→</span>
+                <span className="rounded-full bg-[var(--atelier-canvas-band)] px-3 py-1">03 Kiểm duyệt</span>
+                <span aria-hidden="true" className="text-[var(--atelier-ochre)]">→</span>
+                <span className="rounded-full bg-[var(--atelier-structural)] px-3 py-1 text-[var(--atelier-paper)]">04 Rà soát &amp; xuất PDF</span>
               </div>
 
-              <ol className="relative border-l border-[#8c5828]/30 pl-5 sm:pl-8">
+              <ol className="relative border-l border-[var(--atelier-seam-medium)] pl-5 sm:pl-8">
                 {stages.map(({ title, description }, index) => {
                   const isSteppedIn = index % 2 === 1;
                   return (
@@ -245,18 +245,18 @@ export default function HelpPage({ insideShell = false }) {
                       {/* Connector node along the left editorial spine */}
                       <span
                         aria-hidden="true"
-                        className="absolute -left-[25px] top-9 h-2.5 w-2.5 rounded-full border-2 border-[#f7f3e8] bg-[#9a5b13] sm:-left-[37px]"
+                        className="absolute -left-[25px] top-9 h-2.5 w-2.5 rounded-full border-2 border-[var(--atelier-canvas)] bg-[var(--atelier-ochre)] sm:-left-[37px]"
                       />
                       {isSteppedIn && (
                         <span
                           aria-hidden="true"
-                          className="hidden md:block absolute -left-8 top-[40px] h-px w-16 bg-[#8c5828]/30"
+                          className="hidden md:block absolute -left-8 top-[40px] h-px w-16 bg-[var(--atelier-seam-medium)]"
                         />
                       )}
 
                       {/* Oversized Cropped Magazine Display Numeral + Translucent Geometric Ring */}
                       <div className="relative flex items-end" aria-hidden="true">
-                        <span className="absolute -top-2 left-3 h-16 w-16 rounded-full border border-[#9a5b13]/25 bg-[#efe8d9]/75" />
+                        <span className="absolute -top-2 left-3 h-16 w-16 rounded-full border border-[rgba(154,91,19,0.25)] bg-[rgba(239,232,217,0.75)]" />
                         <div className="ws-numeral-crop relative z-10">
                           <span className="ws-editorial-numeral">{index + 1}</span>
                         </div>
@@ -264,10 +264,10 @@ export default function HelpPage({ insideShell = false }) {
 
                       {/* Step Editorial Copy */}
                       <div className="min-w-0 space-y-2 pb-1">
-                        <h3 className="text-xl font-extrabold leading-snug text-[#1d1813] sm:text-2xl">
+                        <h3 className="text-xl font-extrabold leading-snug text-[var(--atelier-ink-strong)] sm:text-2xl">
                           {title}
                         </h3>
-                        <p className="max-w-[54ch] text-base leading-relaxed text-[#5b5145]">
+                        <p className="max-w-[54ch] text-base leading-relaxed text-[var(--atelier-ink-muted)]">
                           {description}
                         </p>
                       </div>
@@ -278,23 +278,23 @@ export default function HelpPage({ insideShell = false }) {
             </section>
 
             {/* 02: Open Hairline Editorial Ledger FAQ */}
-            <section aria-labelledby="faq" className="ws-seam-top pt-9">
+            <section aria-labelledby="faq" className="border-t border-[var(--atelier-seam)] pt-9">
               <div className="mb-4">
-                <h2 id="faq" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-[28px]">
+                <h2 id="faq" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[var(--atelier-ink-strong)] sm:text-[28px]">
                   Câu hỏi thường gặp
                 </h2>
               </div>
 
-              <div className="divide-y divide-[#8c5828]/20 border-y border-[#8c5828]/25">
+              <div className="divide-y divide-[var(--atelier-seam)] border-y border-[var(--atelier-seam)]">
                 {questions.map(({ title, answer }) => (
-                  <details key={title} className="group transition-colors open:bg-[#fbf7ee]">
-                    <summary className="flex min-h-[54px] list-none items-center justify-between gap-4 px-2 py-3.5 text-base font-bold text-[#1d1813] transition-colors hover:text-[#304c9d] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#304c9d] sm:px-3 [&::-webkit-details-marker]:hidden">
+                  <details key={title} className="group transition-colors open:bg-[var(--atelier-paper)]">
+                    <summary className="flex min-h-[54px] list-none items-center justify-between gap-4 px-2 py-3.5 text-base font-bold text-[var(--atelier-ink-strong)] transition-colors hover:text-[var(--atelier-ink-emphasis)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--atelier-action-primary)] sm:px-3 [&::-webkit-details-marker]:hidden">
                       <span>{title}</span>
                       <span className="ws-medallion h-8 w-8 shrink-0">
-                        <ChevronDown className="h-4 w-4 text-[#9a5b13] transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
+                        <ChevronDown className="h-4 w-4 text-[var(--atelier-ochre)] transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
                       </span>
                     </summary>
-                    <p className="mb-4 ml-3 border-l-2 border-[#9a5b13] pl-4 pr-3 text-sm leading-relaxed text-[#5b5145]">
+                    <p className="mb-4 ml-3 border-l-2 border-[var(--atelier-ochre)] pl-4 pr-3 text-sm leading-relaxed text-[var(--atelier-ink-muted)]">
                       {answer}
                     </p>
                   </details>
@@ -303,9 +303,9 @@ export default function HelpPage({ insideShell = false }) {
             </section>
 
             {/* 03: 2-Column Modular Diagnostic Matrix */}
-            <section aria-labelledby="xu-ly-loi" className="ws-seam-top pt-9">
+            <section aria-labelledby="xu-ly-loi" className="border-t border-[var(--atelier-seam)] pt-9">
               <div className="mb-5">
-                <h2 id="xu-ly-loi" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-[28px]">
+                <h2 id="xu-ly-loi" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[var(--atelier-ink-strong)] sm:text-[28px]">
                   Xử lý lỗi
                 </h2>
               </div>
@@ -314,12 +314,12 @@ export default function HelpPage({ insideShell = false }) {
                 {troubleshooting.map(({ title, description }, index) => (
                   <li
                     key={title}
-                    className={`relative rounded-2xl border border-[#8c5828]/25 bg-[#fbf7ee] p-5 shadow-[0_4px_12px_rgba(42,28,18,0.04)] ${
+                    className={`atelier-sheet relative rounded-[18px] p-5 ${
                       index === troubleshooting.length - 1 ? 'md:col-span-2' : ''
                     }`}
                   >
-                    <h3 className="text-base font-extrabold text-[#1d1813]">{title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#5b5145]">{description}</p>
+                    <h3 className="text-base font-extrabold text-[var(--atelier-ink-strong)]">{title}</h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-[var(--atelier-ink-muted)]">{description}</p>
                   </li>
                 ))}
               </ul>
@@ -328,21 +328,21 @@ export default function HelpPage({ insideShell = false }) {
             {/* 04: Deep Walnut Sculpted Dome Bookend for AI Limitations */}
             <section aria-labelledby="gioi-han-ai" className="ws-dome-panel overflow-hidden p-6 sm:p-9">
               <svg viewBox="0 0 180 180" className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 opacity-15" aria-hidden="true">
-                <circle cx="90" cy="90" r="82" stroke="#e6ad5c" strokeWidth="1" fill="none" />
-                <circle cx="90" cy="90" r="56" stroke="#e6ad5c" strokeWidth="1" strokeDasharray="4 4" fill="none" />
+                <circle cx="90" cy="90" r="82" stroke="var(--atelier-gold-on-dark)" strokeWidth="1" fill="none" />
+                <circle cx="90" cy="90" r="56" stroke="var(--atelier-gold-on-dark)" strokeWidth="1" strokeDasharray="4 4" fill="none" />
               </svg>
 
               <div className="relative z-10">
                 <div className="flex items-center gap-3">
                   <span className="ws-medallion ws-medallion--walnut h-10 w-10">
-                    <ShieldAlert className="h-5 w-5 text-[#e6ad5c]" aria-hidden="true" />
+                    <ShieldAlert className="h-5 w-5 text-[var(--atelier-gold-on-dark)]" aria-hidden="true" />
                   </span>
-                  <h2 id="gioi-han-ai" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[#e6ad5c] sm:text-[28px]">
+                  <h2 id="gioi-han-ai" tabIndex={-1} className="scroll-mt-6 text-2xl font-extrabold tracking-tight text-[var(--atelier-gold-on-dark)] sm:text-[28px]">
                     Giới hạn AI
                   </h2>
                 </div>
 
-                <ul className="mt-5 list-disc space-y-2.5 pl-6 text-base leading-relaxed text-[#fbf7ee]/90 marker:text-[#e6ad5c]">
+                <ul className="mt-5 list-disc space-y-2.5 pl-6 text-base leading-relaxed text-[var(--atelier-paper)] opacity-90 marker:text-[var(--atelier-gold-on-dark)]">
                   {limitations.map((limit) => (
                     <li key={limit}>{limit}</li>
                   ))}

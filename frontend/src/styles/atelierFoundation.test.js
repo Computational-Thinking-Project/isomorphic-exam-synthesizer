@@ -146,3 +146,57 @@ test('main.jsx imports atelier-tokens.css and atelier-primitives.css before inde
 
   assert.ok(tokenIdx >= 0 && primIdx > tokenIdx && indexIdx > primIdx && wsIdx > indexIdx);
 });
+
+test('Wave 2 migrated screens and styles contain zero raw hexes, zero bg-white, and zero retired ws-pill-btn--primary', () => {
+  const wave2Files = [
+    'styles/bank.css',
+    'styles/grading.css',
+    'features/bank/BankPage.jsx',
+    'features/grading/GradingIndexPage.jsx',
+    'features/grading/GradingPage.jsx',
+    'features/export/SessionExportPage.jsx',
+    'features/export/ExportFiles.jsx',
+    'features/settings/SettingsPage.jsx',
+    'features/settings/ExamMetadataForm.jsx',
+    'features/settings/ProfileSectionSidebar.jsx',
+    'features/settings/CreatableCombobox.jsx',
+    'features/statistics/StatisticsPage.jsx',
+    'features/statistics/StatisticsVisuals.jsx',
+    'features/help/HelpPage.jsx',
+  ];
+
+  for (const relPath of wave2Files) {
+    const raw = fs.readFileSync(path.join(SRC_DIR, relPath), 'utf8');
+    const content = relPath.endsWith('.css') ? stripCssComments(raw) : raw;
+    assert.equal(
+      /#[0-9a-fA-F]{3,8}\b/.test(content),
+      false,
+      `${relPath} must not contain raw hex literals after Wave 2 migration`,
+    );
+    assert.equal(
+      /\bbg-white\b/.test(content),
+      false,
+      `${relPath} must not contain bg-white after Wave 2 migration`,
+    );
+  }
+
+  const retiredPrimaryCheckFiles = [
+    'features/bank/BankPage.jsx',
+    'features/grading/GradingIndexPage.jsx',
+    'features/grading/GradingPage.jsx',
+    'features/settings/SettingsPage.jsx',
+    'features/settings/ExamMetadataForm.jsx',
+    'features/statistics/StatisticsPage.jsx',
+    'features/help/HelpPage.jsx',
+    'features/export/SessionExportPage.jsx',
+  ];
+
+  for (const relPath of retiredPrimaryCheckFiles) {
+    const content = fs.readFileSync(path.join(SRC_DIR, relPath), 'utf8');
+    assert.equal(
+      content.includes('ws-pill-btn--primary'),
+      false,
+      `${relPath} must use .atelier-btn--primary instead of retired .ws-pill-btn--primary`,
+    );
+  }
+});
