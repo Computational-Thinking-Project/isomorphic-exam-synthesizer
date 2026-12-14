@@ -92,3 +92,29 @@ test('lists exported and approved rounds together with pagination, retry and acc
   assert.match(container.textContent, /Không có lượt đề phù hợp/);
   assert.deepEqual(calls.at(-1), ['exported', 1]);
 });
+
+test('GradingIndex uses warm grading-route scope and non-cobalt row actions', async (t) => {
+  signIn('teacher-warm');
+  const oldAdapter = api.defaults.adapter;
+  const oldGetSession = auth.getSession;
+  auth.getSession = async () => ({ data: { session: useAuthStore.getState().session }, error: null });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  t.after(async () => {
+    await act(() => root.unmount());
+    api.defaults.adapter = oldAdapter;
+    auth.getSession = oldGetSession;
+    useAuthStore.getState().setSession(null);
+  });
+  api.defaults.adapter = async (config) => ({
+    config,
+    status: 200,
+    data: { items: [row('session-warm', 'exported')], total: 1, page: 1, page_size: 20 },
+  });
+  await act(async () => root.render(React.createElement(MemoryRouter, null, React.createElement(GradingIndexPage))));
+  assert.ok(container.querySelector('.grading-route'));
+  const rowLink = container.querySelector('a[href="/session/session-warm/grading"]');
+  assert.ok(rowLink);
+  assert.ok((rowLink.getAttribute('class') ?? '').includes('grading-row-action'));
+  assert.equal((rowLink.getAttribute('class') ?? '').includes('cobalt'), false);
+});

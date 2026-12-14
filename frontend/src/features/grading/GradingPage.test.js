@@ -491,3 +491,68 @@ test('F144-25: retry rejects stale batch when revision changed and successful si
   assert.equal(harness.button('Đợt mới'), undefined);
   assert.equal(reads, 1);
 });
+
+test('GradingPage supports drag-and-drop PDF upload and rejects non-PDF drops inline', async (t) => {
+  let reads = 0;
+  let posts = 0;
+  const batch = parseGradingBatch(fixture);
+  batch.pages[0].exam_code = '101';
+  batch.pages[1].exam_code = '101';
+
+  const harness = await withGradingHarness(t, {
+    initialPath: '/session/session-1/grading',
+    readPdfBatch: async () => {
+      reads += 1;
+      return batch;
+    },
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        return {
+          status: 200, headers: {}, config,
+          data: { items: [{ session_id: 'session-1', display_name: 'Đề A', round_number: 1, created_at: '2026-12-01T00:00:00Z' }], total: 1, page: 1, page_size: 20 },
+        };
+      }
+      if (config.method === 'get') {
+        return {
+          status: 200, headers: {}, config,
+          data: { title: 'Đề A', revision: 'rev-a', versions: [{ code: '101', question_count: 4 }] },
+        };
+      }
+      posts += 1;
+      return {
+        status: 200, headers: {}, config,
+        data: { revision: 'rev-a', can_export: true, pages: [{ page: 1, correct_count: 3, issues: [] }, { page: 2, correct_count: 1, issues: [] }] },
+      };
+    },
+  });
+
+  assert.ok(harness.container.querySelector('.grading-route'));
+  const dropzone = harness.container.querySelector('[data-testid="grading-pdf-dropzone"]');
+  assert.ok(dropzone);
+
+  await act(async () => {
+    dropzone.dispatchEvent({
+      type: 'drop',
+      bubbles: true,
+      cancelable: true,
+      preventDefault() {},
+      dataTransfer: { files: [{ name: 'notes.txt', type: 'text/plain', size: 128 }] },
+    });
+  });
+  assert.equal(reads, 0);
+  assert.equal(posts, 0);
+  assert.match(harness.container.querySelector('[role="alert"]')?.textContent ?? '', /Chỉ hỗ trợ tệp PDF/);
+
+  await act(async () => {
+    dropzone.dispatchEvent({
+      type: 'drop',
+      bubbles: true,
+      cancelable: true,
+      preventDefault() {},
+      dataTransfer: { files: [{ name: 'scan.pdf', type: 'application/pdf', size: 2048 }] },
+    });
+  });
+  assert.equal(reads, 1);
+  assert.equal(posts, 1);
+  assert.match(harness.container.textContent, /Tổng số phiếu: 2 · Chấm thành công: 2 · Phiếu lỗi: 0/);
+});

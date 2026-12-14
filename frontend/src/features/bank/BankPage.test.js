@@ -591,3 +591,34 @@ test('Bank detail Export button navigates directly for valid exams and warns cle
     await emptyView.close();
   }
 });
+
+test('Bank UI polish preserves warm scope, Vietnamese export label, and highlights correct answer option', async () => {
+  const listViewClient = {
+    ...defaults(),
+    list: async () => ({
+      page: 1,
+      page_size: 20,
+      total: 1,
+      items: [{ ...detail, version_count: 2 }],
+    }),
+  };
+  const detailView = await mount(listViewClient);
+  try {
+    assert.ok(detailView.container.querySelector('.bank-route'));
+    const exportBtn = detailView.container.querySelector('[data-testid="bank-detail-export-btn"]');
+    assert.match(exportBtn.textContent, /Xuất tài liệu/);
+    assert.ok((exportBtn.getAttribute('class') ?? '').includes('bank-btn-espresso'));
+    const correctOption = detailView.container.querySelector('.bank-option-correct');
+    assert.ok(correctOption);
+    assert.match(correctOption.textContent, /A\.\s*Một.*Đáp án/);
+
+    await goToBankList();
+    assert.ok(detailView.container.querySelector('.bank-route'));
+    const titleButton = button(detailView.container, 'Bộ đã lưu');
+    assert.equal((titleButton.getAttribute('class') ?? '').includes('304c9d'), false);
+    const applyButton = button(detailView.container, 'Áp dụng bộ lọc');
+    assert.ok((applyButton.getAttribute('class') ?? '').includes('bank-btn-primary'));
+  } finally {
+    await detailView.close();
+  }
+});
