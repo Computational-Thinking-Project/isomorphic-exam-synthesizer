@@ -576,35 +576,31 @@ export default function ExamMetadataForm({
   );
 
   return (
-    <section aria-labelledby="settings-metadata-heading" className="ws-crop-marks pt-4">
+    <section aria-labelledby="settings-metadata-heading" className="atelier-crop-marks pt-4">
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-9">
         <div className="xl:sticky xl:top-24 xl:self-start">
           <span aria-hidden="true" className="ws-chapter-numeral">01</span>
-          <p className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+          <p className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-[var(--atelier-ochre)]">
             Phần 1 — Thông tin trường học
           </p>
-          <h2 id="settings-metadata-heading" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#1d1813]">
+          <h2 id="settings-metadata-heading" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[var(--atelier-ink-strong)]">
             Mặc định cho đề mới
           </h2>
           <div className="mt-3">
-            <span className="ws-scope-pill ws-scope-pill--account">Đồng bộ tài khoản</span>
+            <span className="atelier-chip atelier-chip--primary">Đồng bộ tài khoản</span>
           </div>
-          <p id="settings-metadata-hint" className="mt-3 text-sm leading-relaxed text-[#5b5145]">
+          <p id="settings-metadata-hint" className="mt-3 text-sm leading-relaxed text-[var(--atelier-ink-muted)]">
             Thông tin lưu trên tài khoản, dùng khi nhập đề mới. Không thay đổi các lượt đã có; dùng lại đề sẽ giữ thông tin nguồn. Có thể để trống từng trường.
           </p>
 
           {state.phase === 'ready' && (
             <div className="mt-5">
               <span
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
-                  dirty
-                    ? 'border-[#c8832b]/45 bg-[#fff6e7] text-[#9a5b13]'
-                    : 'border-[#b7d8c1] bg-[#eaf5ed] text-[#255c3b]'
-                }`}
+                className={`atelier-chip ${dirty ? 'atelier-chip--warning' : 'atelier-chip--success'} !px-3 !py-1`}
               >
                 <span
                   aria-hidden="true"
-                  className={`h-2 w-2 rounded-full ${dirty ? 'bg-[#c8832b]' : 'bg-[#255c3b]'}`}
+                  className={`h-2 w-2 rounded-full ${dirty ? 'bg-[var(--atelier-amber)]' : 'bg-[var(--atelier-success)]'}`}
                 />
                 {dirty ? 'Có thay đổi chưa lưu' : 'Đã đồng bộ trên tài khoản'}
               </span>
@@ -612,13 +608,13 @@ export default function ExamMetadataForm({
           )}
 
           {state.phase === 'loading' && (
-            <p role="status" className="mt-4 text-sm font-medium text-[#5b5145]">
+            <p role="status" className="mt-4 text-sm font-medium text-[var(--atelier-ink-muted)]">
               Đang tải thông tin đề mặc định…
             </p>
           )}
         </div>
 
-        <div className="ws-paper-sheet p-5 sm:p-8">
+        <div className="atelier-sheet p-5 sm:p-8">
           <form
             id="settings-exam-metadata"
             onSubmit={handleSubmit}
@@ -630,11 +626,11 @@ export default function ExamMetadataForm({
               {/* Cluster 1: Trường học -> Khối lớp -> Lớp học */}
               <div id="profile-school" data-profile-section="true" className="scroll-mt-28">
                 <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--atelier-ochre)]">
                     Thông tin trường học &amp; Lớp
                   </p>
                   {activeSchool?.levels?.length > 0 && !pendingNewSchool && (
-                    <span className="text-xs font-medium text-[#5b5145]">
+                    <span className="text-xs font-medium text-[var(--atelier-ink-muted)]">
                       {formatLevelsSummary(activeSchool.levels)}
                     </span>
                   )}
@@ -660,12 +656,12 @@ export default function ExamMetadataForm({
                       onCreateOption={handleRequestCreateSchool}
                     />
                     {state.errors.school && (
-                      <p id="metadata-school-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-school-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {state.errors.school}
                       </p>
                     )}
                     {hierarchyErrors.school && (
-                      <p id="metadata-school-hierarchy-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-school-hierarchy-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {hierarchyErrors.school}
                       </p>
                     )}
@@ -673,12 +669,12 @@ export default function ExamMetadataForm({
                     {pendingNewSchool && (
                       <div
                         data-testid="new-school-level-picker"
-                        className="mt-3 rounded-xl border border-[#c8832b]/40 bg-[#fbf2e1] p-4"
+                        className="atelier-inset atelier-inset--warning mt-3 p-4"
                       >
-                        <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#9a5b13]">
+                        <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--atelier-ochre)]">
                           Xác định cấp học cho &ldquo;{pendingNewSchool.name}&rdquo;
                         </p>
-                        <p className="mt-1 text-xs text-[#5b5145]">
+                        <p className="mt-1 text-xs text-[var(--atelier-ink-muted)]">
                           Chọn một hoặc nhiều cấp học được trường hỗ trợ để giới hạn danh sách Khối lớp hợp lệ.
                         </p>
                         <div className="mt-3 flex flex-wrap gap-2">
@@ -692,8 +688,8 @@ export default function ExamMetadataForm({
                                 onClick={() => togglePendingLevel(lvl.id)}
                                 className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                                   active
-                                    ? 'border-[#3d291a] bg-[#3d291a] text-[#fbf7ee]'
-                                    : 'border-[#8c5828]/30 bg-[#fbf7ee] text-[#3d291a] hover:bg-[#efe8d9]'
+                                    ? 'border-[var(--atelier-structural)] bg-[var(--atelier-structural)] text-[var(--atelier-paper)]'
+                                    : 'border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] text-[var(--atelier-structural)] hover:bg-[var(--atelier-canvas-band)]'
                                 }`}
                               >
                                 {lvl.label} ({lvl.rangeLabel})
@@ -705,7 +701,7 @@ export default function ExamMetadataForm({
                           <button
                             type="button"
                             onClick={cancelCreateSchool}
-                            className="rounded-full border border-[#8c5828]/30 bg-[#fbf7ee] px-3 py-1.5 text-xs font-semibold text-[#5b5145] hover:bg-[#efe8d9]"
+                            className="atelier-btn atelier-btn--secondary !min-h-[34px] !px-3 !text-xs"
                           >
                             Hủy
                           </button>
@@ -713,7 +709,7 @@ export default function ExamMetadataForm({
                             type="button"
                             disabled={pendingNewSchool.levels.length === 0}
                             onClick={confirmCreateSchool}
-                            className="rounded-full border border-[#3d291a] bg-[#3d291a] px-3.5 py-1.5 text-xs font-semibold text-[#fbf7ee] disabled:cursor-not-allowed disabled:opacity-45"
+                            className="atelier-btn atelier-btn--structural !min-h-[34px] !px-3.5 !text-xs"
                           >
                             Xác nhận tạo trường
                           </button>
@@ -726,7 +722,7 @@ export default function ExamMetadataForm({
                     <p
                       role="status"
                       data-testid="hierarchy-reconcile-notice"
-                      className="sm:col-span-2 rounded-xl border border-[#c8832b]/35 bg-[#fff6e7] px-3.5 py-2 text-xs font-medium text-[#9a5b13]"
+                      className="atelier-inset atelier-inset--warning sm:col-span-2 px-3.5 py-2 text-xs font-medium"
                     >
                       {reconcileNotice}
                     </p>
@@ -758,12 +754,12 @@ export default function ExamMetadataForm({
                       inputAttributes={{ min: gradeMeta.min, max: gradeMeta.max, step: 1 }}
                     />
                     {state.errors.grade && (
-                      <p id="metadata-grade-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-grade-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {state.errors.grade}
                       </p>
                     )}
                     {hierarchyErrors.grade && (
-                      <p id="metadata-grade-hierarchy-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-grade-hierarchy-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {hierarchyErrors.grade}
                       </p>
                     )}
@@ -793,7 +789,7 @@ export default function ExamMetadataForm({
                       onCreateOption={handleCreateLocalClass}
                     />
                     {classError && (
-                      <p id="profile-local-class-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="profile-local-class-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {classError}
                       </p>
                     )}
@@ -802,12 +798,12 @@ export default function ExamMetadataForm({
               </div>
 
               {/* Cluster 2: Cấu trúc đề */}
-              <div id="profile-exam-structure" data-profile-section="true" className="scroll-mt-28 border-t border-[#8c5828]/15 pt-6">
+              <div id="profile-exam-structure" data-profile-section="true" className="scroll-mt-28 border-t border-[var(--atelier-seam)] pt-6">
                 <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--atelier-ochre)]">
                     Cấu trúc đề
                   </p>
-                  <span className="text-xs text-[#5b5145]">
+                  <span className="text-xs text-[var(--atelier-ink-muted)]">
                     Học kỳ, năm học và loại bài kiểm tra mặc định
                   </span>
                 </div>
@@ -833,7 +829,7 @@ export default function ExamMetadataForm({
                       inputAttributes={{ min: semesterMeta.min, max: semesterMeta.max, step: 1 }}
                     />
                     {state.errors.semester && (
-                      <p id="metadata-semester-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-semester-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {state.errors.semester}
                       </p>
                     )}
@@ -858,28 +854,28 @@ export default function ExamMetadataForm({
                       onCreateOption={(value) => handleCreateMetadataOption('academic_year', value)}
                     />
                     {state.errors.academic_year && (
-                      <p id="metadata-academic_year-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-academic_year-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {state.errors.academic_year}
                       </p>
                     )}
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label htmlFor="metadata-exam_type" className="block text-sm font-semibold">{examTypeMeta.label}</label>
+                    <label htmlFor="metadata-exam_type" className="block text-sm font-semibold text-[var(--atelier-ink-strong)]">{examTypeMeta.label}</label>
                     <select id="metadata-exam_type" name="exam_type" value={state.draft.exam_type}
                       onChange={event => handleExamTypeChange(event.target.value)} disabled={busy}
                       aria-invalid={Boolean(examTypeError)} aria-describedby={getFieldDescribedBy('exam_type')}
-                      className="ws-input">
+                      className="atelier-input mt-2">
                       <option value="">Chưa chọn</option>
                       {examTypeOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
                     {state.errors.exam_type && (
-                      <p id="metadata-exam_type-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-exam_type-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {state.errors.exam_type}
                       </p>
                     )}
                     {scheduleErrors.exam_type && (
-                      <p id="metadata-exam_type-schedule-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-exam_type-schedule-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {scheduleErrors.exam_type}
                       </p>
                     )}
@@ -888,12 +884,12 @@ export default function ExamMetadataForm({
               </div>
 
               {/* Cluster 3: Lịch kiểm tra */}
-              <div id="profile-exam-schedule" data-profile-section="true" className="scroll-mt-28 border-t border-[#8c5828]/15 pt-6">
+              <div id="profile-exam-schedule" data-profile-section="true" className="scroll-mt-28 border-t border-[var(--atelier-seam)] pt-6">
                 <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--atelier-ochre)]">
                     Lịch kiểm tra
                   </p>
-                  <span className="text-xs text-[#5b5145]">
+                  <span className="text-xs text-[var(--atelier-ink-muted)]">
                     Ngày thi dự kiến và thời lượng làm bài mặc định
                   </span>
                 </div>
@@ -902,7 +898,7 @@ export default function ExamMetadataForm({
                   <p
                     role="status"
                     data-testid="schedule-reconcile-notice"
-                    className="mb-4 rounded-xl border border-[#c8832b]/35 bg-[#fff6e7] px-3.5 py-2 text-xs font-medium text-[#9a5b13]"
+                    className="atelier-inset atelier-inset--warning mb-4 px-3.5 py-2 text-xs font-medium"
                   >
                     {scheduleNotice}
                   </p>
@@ -910,7 +906,7 @@ export default function ExamMetadataForm({
 
                 <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
                   <div className="min-w-0">
-                    <label htmlFor="metadata-exam_date" className="block text-sm font-semibold text-[#1d1813]">
+                    <label htmlFor="metadata-exam_date" className="block text-sm font-semibold text-[var(--atelier-ink-strong)]">
                       {examDateMeta.label}
                     </label>
                     <input
@@ -921,29 +917,29 @@ export default function ExamMetadataForm({
                       onChange={(event) => handleExamDateChange(event.target.value)}
                       aria-invalid={Boolean(examDateError)}
                       aria-describedby={getFieldDescribedBy('exam_date')}
-                      className={`ws-input mt-2 block min-w-0 disabled:bg-[#efe8d9]/70 disabled:text-[#5b5145] ${
-                        examDateError ? '!border-[#a32b32] !bg-[#fff8f8]' : ''
+                      className={`atelier-input mt-2 block min-w-0 ${
+                        examDateError ? '!border-[var(--atelier-danger)] !bg-[var(--atelier-danger-bg)]' : ''
                       }`}
                     />
-                    <p id="metadata-exam_date-hint" className="mt-1.5 text-xs leading-relaxed text-[#5b5145]">
+                    <p id="metadata-exam_date-hint" className="mt-1.5 text-xs leading-relaxed text-[var(--atelier-ink-muted)]">
                       {state.draft.exam_date
                         ? `Ngày đã chọn: ${state.draft.exam_date.split('-').reverse().join('/')} (ngày/tháng/năm).`
                         : 'Chưa chọn ngày.'}
                     </p>
                     {state.errors.exam_date && (
-                      <p id="metadata-exam_date-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-exam_date-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {state.errors.exam_date}
                       </p>
                     )}
                     {scheduleErrors.exam_date && (
-                      <p id="metadata-exam_date-schedule-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-exam_date-schedule-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {scheduleErrors.exam_date}
                       </p>
                     )}
                   </div>
 
                   <div className="min-w-0">
-                    <label htmlFor="metadata-duration_minutes" className="block text-sm font-semibold text-[#1d1813]">
+                    <label htmlFor="metadata-duration_minutes" className="block text-sm font-semibold text-[var(--atelier-ink-strong)]">
                       {durationMeta.label}
                     </label>
                     <input
@@ -957,17 +953,17 @@ export default function ExamMetadataForm({
                       onChange={(event) => controller.edit('duration_minutes', event.target.value)}
                       aria-invalid={Boolean(state.errors.duration_minutes)}
                       aria-describedby={getFieldDescribedBy('duration_minutes')}
-                      className={`ws-input mt-2 block min-w-0 disabled:bg-[#efe8d9]/70 disabled:text-[#5b5145] ${
-                        state.errors.duration_minutes ? '!border-[#a32b32] !bg-[#fff8f8]' : ''
+                      className={`atelier-input mt-2 block min-w-0 ${
+                        state.errors.duration_minutes ? '!border-[var(--atelier-danger)] !bg-[var(--atelier-danger-bg)]' : ''
                       }`}
                     />
                     {state.errors.duration_minutes && (
-                      <p id="metadata-duration_minutes-error" className="mt-1.5 text-xs font-semibold text-[#a32b32]">
+                      <p id="metadata-duration_minutes-error" className="mt-1.5 text-xs font-semibold text-[var(--atelier-danger)]">
                         {state.errors.duration_minutes}
                       </p>
                     )}
                     {legacyDuration && (
-                      <div id="metadata-duration-legacy" className="mt-2 rounded-lg border border-[#a32b32]/25 bg-[#fff1f2] p-2.5 text-xs leading-relaxed text-[#a32b32]">
+                      <div id="metadata-duration-legacy" className="atelier-inset atelier-inset--danger mt-2 p-2.5 text-xs leading-relaxed">
                         <p>Thời lượng cũ vượt giới hạn an toàn. Ô trống không có nghĩa là đã xóa; giá trị trên server được giữ khi bạn chỉ sửa trường khác. Nhập lại từ 1 đến 9007199254740991 phút hoặc chọn xóa.</p>
                         <button type="button" className="mt-1 font-semibold underline" onClick={() => controller.edit('duration_minutes', '')}>
                           Xóa thời lượng cũ khi lưu
@@ -982,7 +978,7 @@ export default function ExamMetadataForm({
             {submitAlert && (
               <p
                 role="alert"
-                className="mt-6 rounded-xl border border-[#a32b32]/25 bg-[#fff1f2] px-4 py-3 text-sm font-medium text-[#a32b32]"
+                className="atelier-inset atelier-inset--danger mt-6 px-4 py-3 text-sm font-medium"
               >
                 {submitAlert}
               </p>
@@ -991,22 +987,20 @@ export default function ExamMetadataForm({
             {state.message && (
               <p
                 role={state.failed ? 'alert' : 'status'}
-                className={`mt-6 rounded-xl border px-4 py-3 text-sm font-medium ${
-                  state.failed
-                    ? 'border-[#a32b32]/25 bg-[#fff1f2] text-[#a32b32]'
-                    : 'border-[#b7d8c1] bg-[#eaf5ed] text-[#255c3b]'
+                className={`atelier-inset mt-6 px-4 py-3 text-sm font-medium ${
+                  state.failed ? 'atelier-inset--danger' : 'atelier-inset--success'
                 }`}
               >
                 {state.message}
               </p>
             )}
 
-            <div className="mt-7 flex flex-wrap items-center justify-end gap-3 border-t border-[#8c5828]/20 pt-5">
+            <div className="mt-7 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--atelier-seam)] pt-5">
               {['error', 'uncertain'].includes(state.phase) && (
                 <button
                   type="button"
                   onClick={() => void controller.load()}
-                  className="ws-pill-btn"
+                  className="atelier-btn atelier-btn--secondary"
                 >
                   {state.phase === 'uncertain' ? 'Đọc lại dữ liệu server' : 'Thử tải lại'}
                 </button>
@@ -1014,7 +1008,7 @@ export default function ExamMetadataForm({
               <button
                 type="submit"
                 disabled={busy || (!dirty && !hasBlockingErrors && !pendingNewSchool)}
-                className="ws-pill-btn ws-pill-btn--primary"
+                className="atelier-btn atelier-btn--primary"
               >
                 {state.phase === 'saving' ? 'Đang lưu…' : 'Lưu thông tin đề mặc định'}
               </button>

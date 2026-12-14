@@ -329,20 +329,20 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
   }
 
   return (
-    <div className="ws-canvas min-h-full">
+    <div className="atelier-canvas atelier-canvas--sunlit min-h-full">
       <main className="w-full">
         {/* Section A — Profile Overview (Deep Walnut Asymmetric Studio Spread) */}
         <section
           id="profile-overview"
           data-profile-section="true"
           aria-label="Tổng quan hồ sơ cá nhân"
-          className="ws-band-walnut scroll-mt-28"
+          className="atelier-band atelier-band--walnut scroll-mt-28"
         >
           <div className="mx-auto max-w-[1480px] px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-10 lg:px-8 xl:px-10">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="ws-eyebrow ws-eyebrow--light">Hồ sơ cá nhân</h1>
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#e6ad5c]/30 bg-white/5 px-3 py-1 text-xs font-semibold text-[#fbf7ee]/90">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#e6ad5c]" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-[rgba(230,173,92,0.3)] bg-[rgba(255,253,248,0.06)] px-3 py-1 text-xs font-semibold text-[var(--atelier-paper)]">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--atelier-gold-on-dark)]" />
                 Tài khoản Google
               </span>
             </div>
@@ -367,14 +367,14 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                             if (nameError) setNameError('');
                           }}
                           onKeyDown={handleNameKeyDown}
-                          className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#e6ad5c]/60 bg-[#2a1c12] px-3.5 py-2 text-base font-bold text-[#fbf7ee] placeholder-[#fbf7ee]/45 focus:border-[#e6ad5c] focus:outline-none focus:ring-2 focus:ring-[#e6ad5c]/30"
+                          className="min-h-[42px] min-w-0 flex-1 rounded-[12px] border border-[rgba(230,173,92,0.6)] bg-[var(--atelier-walnut-band-deep)] px-3.5 py-2 text-base font-bold text-[var(--atelier-paper)] placeholder:text-[rgba(251,247,238,0.45)] focus:border-[var(--atelier-gold-on-dark)] focus:outline-none focus:ring-2 focus:ring-[rgba(230,173,92,0.3)]"
                         />
                         <button
                           type="button"
                           aria-label="Lưu tên"
                           data-testid="overview-name-save"
                           onClick={commitNameEdit}
-                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6ad5c] text-[#1d1813] transition-colors hover:bg-[#f0be74]"
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--atelier-gold-on-dark)] text-[var(--atelier-ink-strong)] transition-colors hover:brightness-105"
                         >
                           <Check className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -383,13 +383,13 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                           aria-label="Hủy chỉnh sửa tên"
                           data-testid="overview-name-cancel"
                           onClick={cancelNameEdit}
-                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e6ad5c]/35 bg-white/5 text-[#fbf7ee] transition-colors hover:bg-white/15"
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[rgba(230,173,92,0.35)] bg-[rgba(255,253,248,0.06)] text-[var(--atelier-paper)] transition-colors hover:bg-[rgba(255,253,248,0.16)]"
                         >
                           <X className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
                       {nameError && (
-                        <p role="alert" className="text-xs font-semibold text-[#fecdd3]">
+                        <p role="alert" className="text-xs font-semibold text-[var(--atelier-danger-bg)]">
                           {nameError}
                         </p>
                       )}
@@ -398,7 +398,7 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                     <div className="flex flex-wrap items-center gap-2.5">
                       <p
                         data-testid="overview-display-name"
-                        className="break-words text-[clamp(1.85rem,3.6vw,2.7rem)] font-extrabold leading-[1.1] tracking-tight text-[#fbf7ee]"
+                        className="break-words text-[clamp(1.85rem,3.6vw,2.7rem)] font-extrabold leading-[1.1] tracking-tight text-[var(--atelier-paper)]"
                       >
                         {displayName}
                       </p>
@@ -407,7 +407,7 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                         aria-label="Chỉnh sửa tên hiển thị"
                         data-testid="overview-name-edit-btn"
                         onClick={() => startEditName('overview')}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e6ad5c]/35 bg-white/5 text-[#e6ad5c] transition-colors hover:bg-white/15 hover:text-[#fbf7ee]"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[rgba(230,173,92,0.35)] bg-[rgba(255,253,248,0.06)] text-[var(--atelier-gold-on-dark)] transition-colors hover:bg-[rgba(255,253,248,0.16)] hover:text-[var(--atelier-paper)]"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -415,41 +415,41 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                   )}
 
                   {email && email !== displayName && (
-                    <p className="mt-2 break-all text-sm font-medium text-[#fbf7ee]/75">
+                    <p className="mt-2 break-all text-sm font-medium text-[rgba(251,247,238,0.75)]">
                       {email}
                     </p>
                   )}
 
                   {nameNotice && editingTarget === null && (
-                    <p role="status" className="mt-2 text-xs font-semibold text-[#b7d8c1]">
+                    <p role="status" className="mt-2 text-xs font-semibold text-[var(--atelier-success-border)]">
                       {nameNotice}
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#e6ad5c]/25 bg-[#2a1c12]/65 p-4 text-[#fbf7ee]">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#e6ad5c]/90">
+              <div className="rounded-[18px] border border-[rgba(230,173,92,0.25)] bg-[rgba(42,28,18,0.65)] p-4 text-[var(--atelier-paper)]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--atelier-gold-on-dark)]">
                   Đang áp dụng mặc định
                 </p>
                 <ul className="mt-2.5 space-y-1.5 text-sm">
                   <li className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-[#fbf7ee]/70">Ngữ cảnh lớp</span>
-                    <span className="truncate font-semibold text-[#fbf7ee]">
+                    <span className="text-xs text-[rgba(251,247,238,0.7)]">Ngữ cảnh lớp</span>
+                    <span className="truncate font-semibold text-[var(--atelier-paper)]">
                       {k12SummaryParts.length > 0 ? k12SummaryParts.join(' — ') : 'Chưa thiết lập'}
                     </span>
                   </li>
                   {eduSummary.school && (
                     <li className="flex items-baseline justify-between gap-2">
-                      <span className="text-xs text-[#fbf7ee]/70">Trường</span>
-                      <span className="truncate font-semibold text-[#fbf7ee]">
+                      <span className="text-xs text-[rgba(251,247,238,0.7)]">Trường</span>
+                      <span className="truncate font-semibold text-[var(--atelier-paper)]">
                         {eduSummary.school}
                       </span>
                     </li>
                   )}
-                  <li className="flex items-baseline justify-between gap-2 border-t border-[#e6ad5c]/15 pt-1.5">
-                    <span className="text-xs text-[#fbf7ee]/70">Xuất &amp; Sinh đề</span>
-                    <span className="font-semibold text-[#e6ad5c]">
+                  <li className="flex items-baseline justify-between gap-2 border-t border-[rgba(230,173,92,0.15)] pt-1.5">
+                    <span className="text-xs text-[rgba(251,247,238,0.7)]">Xuất &amp; Sinh đề</span>
+                    <span className="font-semibold text-[var(--atelier-gold-on-dark)]">
                       {activeFormatObj.label} — {savedLocalPrefs.numVersions} mã đề
                     </span>
                   </li>
@@ -480,22 +480,22 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                 aria-labelledby="settings-account-heading"
                 className="scroll-mt-28 lg:-mt-8"
               >
-                <div className="ws-dossier-bar p-5 sm:px-7 sm:py-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#8c5828]/15 pb-3.5">
-                    <h2 id="settings-account-heading" className="text-sm font-extrabold uppercase tracking-[0.12em] text-[#3d291a]">
+                <div className="atelier-sheet atelier-sheet--raised p-5 sm:px-7 sm:py-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atelier-seam)] pb-3.5">
+                    <h2 id="settings-account-heading" className="text-sm font-extrabold uppercase tracking-[0.12em] text-[var(--atelier-structural)]">
                       Thông tin tài khoản
                     </h2>
-                    <span className="text-xs font-medium text-[#5b5145]">
+                    <span className="text-xs font-medium text-[var(--atelier-ink-muted)]">
                       Hồ sơ cá nhân
                     </span>
                   </div>
 
                   <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-0">
                     <div className="sm:pr-6">
-                      <dt className="text-xs font-bold uppercase tracking-[0.12em] text-[#9a5b13]">
+                      <dt className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--atelier-ochre)]">
                         Họ và tên
                       </dt>
-                      <dd className="mt-1 break-words text-sm font-semibold text-[#1d1813] sm:text-base">
+                      <dd className="mt-1 break-words text-sm font-semibold text-[var(--atelier-ink-strong)] sm:text-base">
                         {editingTarget === 'account' ? (
                           <div className="space-y-1.5">
                             <div className="flex items-center gap-1.5">
@@ -510,14 +510,14 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                                   if (nameError) setNameError('');
                                 }}
                                 onKeyDown={handleNameKeyDown}
-                                className="ws-input !min-h-[38px] !py-1.5 text-sm font-semibold"
+                                className="atelier-input !min-h-[38px] !py-1.5 text-sm font-semibold"
                               />
                               <button
                                 type="button"
                                 aria-label="Lưu họ và tên"
                                 data-testid="account-name-save"
                                 onClick={commitNameEdit}
-                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#3d291a] text-[#fbf7ee] transition-colors hover:bg-[#2a1c12]"
+                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--atelier-structural)] text-[var(--atelier-paper)] transition-colors hover:bg-[var(--atelier-structural-hover)]"
                               >
                                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
@@ -526,13 +526,13 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                                 aria-label="Hủy chỉnh sửa họ và tên"
                                 data-testid="account-name-cancel"
                                 onClick={cancelNameEdit}
-                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#8c5828]/30 bg-[#f7f3e8] text-[#5b5145] transition-colors hover:bg-[#efe8d9]"
+                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-muted)] transition-colors hover:bg-[var(--atelier-canvas-band)]"
                               >
                                 <X className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                             </div>
                             {nameError && (
-                              <p role="alert" className="text-xs font-semibold text-[#a32b32]">
+                              <p role="alert" className="text-xs font-semibold text-[var(--atelier-danger)]">
                                 {nameError}
                               </p>
                             )}
@@ -547,7 +547,7 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                               aria-label="Chỉnh sửa họ và tên"
                               data-testid="account-name-edit-btn"
                               onClick={() => startEditName('account')}
-                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#9a5b13] transition-colors hover:bg-[#efe8d9] hover:text-[#3d291a]"
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--atelier-ochre)] transition-colors hover:bg-[var(--atelier-canvas-band)] hover:text-[var(--atelier-structural)]"
                             >
                               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -556,20 +556,20 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                       </dd>
                     </div>
 
-                    <div className="sm:border-l sm:border-[#8c5828]/15 sm:px-6">
-                      <dt className="text-xs font-bold uppercase tracking-[0.12em] text-[#9a5b13]">
+                    <div className="sm:border-l sm:border-[var(--atelier-seam)] sm:px-6">
+                      <dt className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--atelier-ochre)]">
                         Email
                       </dt>
-                      <dd className="mt-1 break-words text-sm font-semibold text-[#1d1813] sm:text-base">
+                      <dd className="mt-1 break-words text-sm font-semibold text-[var(--atelier-ink-strong)] sm:text-base">
                         {email || MISSING}
                       </dd>
                     </div>
 
-                    <div className="sm:border-l sm:border-[#8c5828]/15 sm:pl-6">
-                      <dt className="text-xs font-bold uppercase tracking-[0.12em] text-[#9a5b13]">
+                    <div className="sm:border-l sm:border-[var(--atelier-seam)] sm:pl-6">
+                      <dt className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--atelier-ochre)]">
                         Ngày tham gia
                       </dt>
-                      <dd className="mt-1 break-words text-sm font-semibold text-[#1d1813] sm:text-base">
+                      <dd className="mt-1 break-words text-sm font-semibold text-[var(--atelier-ink-strong)] sm:text-base">
                         {formatJoinDate(profile.created_at)}
                       </dd>
                     </div>
@@ -591,36 +591,32 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                 id="profile-defaults"
                 data-profile-section="true"
                 aria-labelledby="settings-generation-heading"
-                className="ws-arch-band-linen scroll-mt-28 rounded-[28px] border border-[#8c5828]/25 px-5 py-9 sm:px-8 sm:py-11"
+                className="atelier-band atelier-band--linen scroll-mt-28 rounded-[24px] border border-[var(--atelier-seam)] px-5 py-9 sm:px-8 sm:py-11"
               >
                 <div className="grid grid-cols-1 gap-8 xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-9">
                   <div className="xl:sticky xl:top-24 xl:self-start">
                     <span aria-hidden="true" className="ws-chapter-numeral">02</span>
-                    <p className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                    <p className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-[var(--atelier-ochre)]">
                       Phần 2 — Tùy chọn mặc định
                     </p>
-                    <h2 id="settings-generation-heading" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#1d1813]">
+                    <h2 id="settings-generation-heading" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[var(--atelier-ink-strong)]">
                       Cấu hình Xuất đề &amp; Sinh đề
                     </h2>
                     <div className="mt-3">
-                      <span className="ws-scope-pill ws-scope-pill--local">Lưu trên trình duyệt này</span>
+                      <span className="atelier-chip atelier-chip--primary">Lưu trên trình duyệt này</span>
                     </div>
-                    <p id="settings-versions-hint" className="mt-3 text-sm leading-relaxed text-[#5b5145]">
+                    <p id="settings-versions-hint" className="mt-3 text-sm leading-relaxed text-[var(--atelier-ink-muted)]">
                       Nếu chưa lưu, phiên mới dùng 2 mã đề. Bạn vẫn có thể đổi ở bước Cấu hình và sinh đề.
                     </p>
 
                     <div className="mt-5">
                       <span
                         data-testid="local-prefs-sync-status"
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
-                          hasLocalChanges
-                            ? 'border-[#c8832b]/45 bg-[#fff6e7] text-[#9a5b13]'
-                            : 'border-[#b7d8c1] bg-[#eaf5ed] text-[#255c3b]'
-                        }`}
+                        className={`atelier-chip ${hasLocalChanges ? 'atelier-chip--warning' : 'atelier-chip--success'} !px-3 !py-1`}
                       >
                         <span
                           aria-hidden="true"
-                          className={`h-2 w-2 rounded-full ${hasLocalChanges ? 'bg-[#c8832b]' : 'bg-[#255c3b]'}`}
+                          className={`h-2 w-2 rounded-full ${hasLocalChanges ? 'bg-[var(--atelier-amber)]' : 'bg-[var(--atelier-success)]'}`}
                         />
                         {hasLocalChanges ? 'Có thay đổi chưa lưu' : 'Đã lưu trên trình duyệt này'}
                       </span>
@@ -631,14 +627,14 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                     {/* Module 2A: Default Output Format */}
                     <div>
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                        <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--atelier-ochre)]">
                           Định dạng Export mặc định
                         </h3>
-                        <span className="text-xs font-medium text-[#5b5145]">
+                        <span className="text-xs font-medium text-[var(--atelier-ink-muted)]">
                           Có thể đổi tự do khi Export
                         </span>
                       </div>
-                      <p className="mt-1.5 text-sm text-[#5b5145]">
+                      <p className="mt-1.5 text-sm text-[var(--atelier-ink-muted)]">
                         Chọn định dạng khởi tạo khi mở màn Xuất tài liệu. Các lần xuất cụ thể vẫn có thể đổi sang định dạng khác mà không bị khóa.
                       </p>
 
@@ -661,16 +657,16 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                               className={`ws-format-card ${isSelected ? 'ws-format-card--active' : ''}`}
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#8c5828]/20 bg-[#f7f3e8] text-[#3d291a]">
+                                <span className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-[var(--atelier-seam)] bg-[var(--atelier-canvas)] text-[var(--atelier-structural)]">
                                   <Icon className="h-4 w-4" aria-hidden="true" />
                                 </span>
                                 {isSavedChoice ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-[#b7d8c1] bg-[#eaf5ed] px-2 py-0.5 text-[11px] font-bold text-[#255c3b]">
+                                  <span className="atelier-chip atelier-chip--success !px-2 !py-0.5 !text-[11px]">
                                     <Check className="h-3 w-3" aria-hidden="true" />
                                     Đang dùng
                                   </span>
                                 ) : (
-                                  <span className="rounded-full border border-[#8c5828]/20 bg-[#f7f3e8] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5b5145]">
+                                  <span className="atelier-chip atelier-chip--neutral !px-2 !py-0.5 font-mono !text-[11px]">
                                     {fmt.ext}
                                   </span>
                                 )}
@@ -678,14 +674,14 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
 
                               <div>
                                 <div className="flex items-baseline gap-2">
-                                  <span className="text-base font-extrabold text-[#1d1813]">
+                                  <span className="text-base font-extrabold text-[var(--atelier-ink-strong)]">
                                     {fmt.label}
                                   </span>
-                                  <span className="text-xs font-medium text-[#9a5b13]">
+                                  <span className="text-xs font-medium text-[var(--atelier-ochre)]">
                                     {fmt.badge}
                                   </span>
                                 </div>
-                                <p className="mt-1 text-xs leading-relaxed text-[#5b5145]">
+                                <p className="mt-1 text-xs leading-relaxed text-[var(--atelier-ink-muted)]">
                                   {fmt.summary}
                                 </p>
                               </div>
@@ -696,8 +692,8 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                     </div>
 
                     {/* Module 2B: Số mã đề mặc định */}
-                    <fieldset aria-describedby="settings-versions-hint" className="border-t border-[#8c5828]/20 pt-8">
-                      <legend className="text-xs font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+                    <fieldset aria-describedby="settings-versions-hint" className="border-t border-[var(--atelier-seam)] pt-8">
+                      <legend className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--atelier-ochre)]">
                         Số mã đề mặc định
                       </legend>
                       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
@@ -716,14 +712,14 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                                   value={count}
                                   checked={isSelected}
                                   onChange={() => updateLocalPref('numVersions', count)}
-                                  className="h-4 min-h-0 w-4 shrink-0 accent-[#9a5b13] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#304c9d]"
+                                  className="h-4 min-h-0 w-4 shrink-0 accent-[var(--atelier-ochre)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--atelier-action-primary)]"
                                 />
                                 {isSavedChoice ? (
-                                  <span className="rounded-full border border-[#b7d8c1] bg-[#eaf5ed] px-2 py-0.5 text-[11px] font-bold text-[#255c3b]">
+                                  <span className="atelier-chip atelier-chip--success !px-2 !py-0.5 !text-[11px]">
                                     Đang lưu
                                   </span>
                                 ) : (
-                                  <span className="font-mono text-xs font-semibold text-[#5b5145]/75">
+                                  <span className="font-mono text-xs font-semibold text-[var(--atelier-ink-muted)]">
                                     0{count}
                                   </span>
                                 )}
@@ -739,11 +735,11 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                                 ))}
                               </div>
 
-                              <div className="flex items-baseline justify-between gap-1.5 border-t border-[#8c5828]/15 pt-2.5">
-                                <span className="ws-serif-italic text-2xl tabular-nums leading-none text-[#3d291a]">
+                              <div className="flex items-baseline justify-between gap-1.5 border-t border-[var(--atelier-seam)] pt-2.5">
+                                <span className="ws-serif-italic text-2xl tabular-nums leading-none text-[var(--atelier-structural)]">
                                   0{count}
                                 </span>
-                                <span className="text-sm font-bold text-[#1d1813]">
+                                <span className="text-sm font-bold text-[var(--atelier-ink-strong)]">
                                   {count} mã đề
                                 </span>
                               </div>
@@ -754,21 +750,21 @@ function SettingsContent({ profile, authUser, metadataClient, sessionVersion }) 
                     </fieldset>
 
                     {/* Một nút Lưu duy nhất ở cuối Phần 2 cho toàn bộ tùy chọn */}
-                    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3 border-t border-[#8c5828]/20 pt-5">
+                    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3 border-t border-[var(--atelier-seam)] pt-5">
                       {localFeedback === 'saved' && (
-                        <p role="status" className="me-auto rounded-full border border-[#b7d8c1] bg-[#eaf5ed] px-3.5 py-1.5 text-sm font-semibold text-[#255c3b]">
+                        <p role="status" className="atelier-inset atelier-inset--success me-auto !rounded-full px-3.5 py-1.5 text-sm font-semibold">
                           Đã lưu cài đặt trên trình duyệt này.
                         </p>
                       )}
                       {localFeedback === 'error' && (
-                        <p role="alert" className="me-auto rounded-full border border-[#a32b32]/25 bg-[#fff1f2] px-3.5 py-1.5 text-sm font-semibold text-[#a32b32]">
+                        <p role="alert" className="atelier-inset atelier-inset--danger me-auto !rounded-full px-3.5 py-1.5 text-sm font-semibold">
                           Chưa lưu được. Hãy kiểm tra quyền lưu dữ liệu của trình duyệt rồi thử lại.
                         </p>
                       )}
                       <button
                         type="submit"
                         disabled={!hasLocalChanges}
-                        className="ws-pill-btn ws-pill-btn--primary"
+                        className="atelier-btn atelier-btn--primary"
                       >
                         Lưu tùy chọn mặc định trên trình duyệt này
                       </button>
