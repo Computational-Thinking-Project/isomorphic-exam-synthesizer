@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
-import { X, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { getSupabase } from '../../services/supabase.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
@@ -85,6 +85,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const logoRef = useRef(null);
   const pending = useRef(null);
   const previousKey = useRef(location.key);
+  const previousModeRef = useRef(null);
   const libraryRectRef = useRef(null);
   const lastLibraryReadyRef = useRef(false);
   const sourceRectRef = useRef(null);
@@ -92,7 +93,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const reduced = useEntryReducedMotion();
   useLandingMotion(rootRef, mode === 'hero' && !restoring && !reduced, heroMotion);
   usePaperSwap(rootRef, mode, reduced, restoring);
-  const { openLogin, closeLogin, showClose } = useLoginScroll(rootRef, mode, reduced);
+  const { openLogin, closeLogin } = useLoginScroll(rootRef, mode, reduced);
   const [bridgeFinished, setBridgeFinished] = useState(null);
   const [arrivalFinished, setArrivalFinished] = useState(null);
   const [revealFinished, setRevealFinished] = useState(null);
@@ -270,11 +271,17 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const finishCtaBridge = useCallback(() => setBridgeFinished(transition?.key), [transition]);
 
   useLayoutEffect(() => {
-    if (mode !== 'hero' && mode !== 'login' && window.scrollY > 0) {
+    const prevMode = previousModeRef.current;
+    previousModeRef.current = mode;
+    const enteringHeroExternally = mode === 'hero'
+      && (prevMode === null || (prevMode !== 'hero' && prevMode !== 'login'))
+      && navigationType !== 'POP'
+      && !location.hash;
+    if (((mode !== 'hero' && mode !== 'login') || enteringHeroExternally) && window.scrollY > 0) {
       window.scrollTo?.(0, 0);
     }
     if (mode !== 'config') setConfigSurfaceActive(true);
-  }, [mode]);
+  }, [mode, navigationType, location.hash]);
 
   useLayoutEffect(() => {
     if (mode === 'source') {
@@ -334,6 +341,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
 
   const outletContext = useMemo(() => ({
     openLogin,
+    closeLogin,
     finishCtaBridge,
     beginOAuth,
     cancelOAuth,
@@ -349,6 +357,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     setConfigSurfaceActive,
   }), [
     openLogin,
+    closeLogin,
     finishCtaBridge,
     beginOAuth,
     cancelOAuth,
@@ -420,11 +429,12 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
               <nav className="entry-header-nav" aria-label="Điều hướng giới thiệu">
                 <Link to="/help" className="entry-header-link">Trợ giúp</Link>
                 <Link
-                  to={showClose ? '/' : '/login'}
-                  className={`entry-header-action${showClose ? ' login-back' : ''}`}
-                  onClick={showClose ? closeLogin : openLogin}
+                  to="/login"
+                  className={`entry-header-action${mode === 'login' ? ' is-active' : ''}`}
+                  aria-current={mode === 'login' ? 'page' : undefined}
+                  onClick={openLogin}
                 >
-                  {showClose ? <><X size={16} aria-hidden="true" />Đóng</> : 'Đăng nhập'}
+                  Đăng nhập
                 </Link>
               </nav>
             )}

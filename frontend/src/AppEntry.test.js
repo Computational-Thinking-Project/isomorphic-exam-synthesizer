@@ -873,3 +873,38 @@ test('manual wheel input interrupts a long login return before the route changes
   assert.equal(container.querySelector('output').textContent, '/');
   assert.equal(window.scrollY, 2500);
 });
+
+test('navigating from Help footer to Landing resets window scroll to the top', async (t) => {
+  const container = await mount(t, '/help');
+  const { scrollTo, scrollY } = window;
+  t.after(() => Object.assign(window, { scrollTo, scrollY }));
+  window.scrollY = 1800;
+  window.scrollTo = (_, y) => { window.scrollY = y; };
+  const footerLink = Array.from(container.querySelector('footer')?.querySelectorAll('a') ?? [])
+    .find((node) => node.getAttribute('href') === '/' && node.textContent.includes('Trang giới thiệu'));
+  assert.ok(footerLink);
+  await click(footerLink);
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(window.scrollY, 0);
+});
+
+test('login header stays Đăng nhập with active state while login card X closes back to Hero', async (t) => {
+  const container = await mount(t);
+  const headerAction = () => container.querySelector('.entry-header-action');
+  assert.equal(headerAction().textContent, 'Đăng nhập');
+  assert.equal((headerAction().getAttribute('class') || '').includes('is-active'), false);
+
+  await click(headerAction());
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.equal(headerAction().textContent, 'Đăng nhập');
+  assert.ok((headerAction().getAttribute('class') || '').includes('is-active'));
+  assert.equal(headerAction().getAttribute('aria-current'), 'page');
+
+  const closeBtn = container.querySelector('.login-card')?.querySelector('.login-close');
+  assert.ok(closeBtn);
+  assert.equal(closeBtn.getAttribute('aria-label'), 'Đóng đăng nhập');
+  await click(closeBtn);
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal((headerAction().getAttribute('class') || '').includes('is-active'), false);
+  assert.equal(headerAction().getAttribute('aria-current'), null);
+});
