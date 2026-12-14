@@ -68,6 +68,13 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   }));
   const currentUserId = useAuthStore((auth) => auth.session?.user?.id ?? auth.user?.id ?? null);
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
+  // A confirmed source may enter configuration before analysis is complete.
+  const handedOff = useRef(false);
+  useEffect(() => {
+    if (detail.status !== 'draft' || state.detail.status !== 'blueprinted' || handedOff.current) return;
+    handedOff.current = true;
+    onConfirmed(state.detail);
+  }, [detail.status, state.detail, onConfirmed]);
   const editTrigger = useRef(null);
   const editingOriginal = useRef(null);
   const previousEditor = useRef(null);

@@ -278,7 +278,7 @@ test('Stage2ConfigPage hiển thị cảnh báo khi phiên đang ở trạng th�
   await harness.unmount();
 });
 
-test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hiệu hoá, hiển thị quay về Stage 1 và không gọi save config hay start generation', async () => {
+test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: cho phép chỉnh nháp, hiển thị quay về Stage 1 và không gọi save config hay start generation', async () => {
   let saveCalls = 0;
   let startCalls = 0;
   const mockLoadSession = async () => ({
@@ -302,21 +302,17 @@ test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hi
   });
   await harness.render();
 
-  const text = harness.container.textContent;
-  assert.ok(text.includes('Cấu trúc đề chưa sẵn sàng'));
-  assert.ok(text.includes('Đề nguồn chưa hoàn tất phân tích cấu trúc đề'));
-  assert.ok(text.includes('Quay về Nhập đề gốc'));
-
+  assert.ok(harness.container.querySelector('.s04-tray'));
   const submitBtn = harness.container.querySelector('button[type="submit"]');
   assert.ok(submitBtn);
   assert.equal(submitBtn.getAttribute('disabled') !== null, true);
 
   const fieldset = harness.container.querySelector('fieldset');
   assert.ok(fieldset);
-  assert.equal(fieldset.getAttribute('disabled') !== null, true);
+  assert.equal(fieldset.getAttribute('disabled'), null);
 
   const buttons = Array.from(harness.container.querySelectorAll('button'));
-  const returnBtn = buttons.find((b) => b.textContent.includes('Quay về Nhập đề gốc'));
+  const returnBtn = buttons.find((b) => b.textContent.includes('Xem đề gốc'));
   assert.ok(returnBtn, 'Phải tìm thấy nút Quay về Giai đoạn 1');
   let fieldsetParent = returnBtn.parentElement;
   while (fieldsetParent && fieldsetParent.tagName !== 'FIELDSET') {

@@ -38,11 +38,11 @@ test('sessionPaths encode sessionId đúng một lần cho tất cả route Stag
 
 test('resolver nối đủ 10 trạng thái phiên tới đúng màn và chỉ chặn trạng thái chưa hỗ trợ', () => {
   assert.deepEqual(sessionDestination({ id: 'a/b', status: 'draft' }), { path: '/session/a%2Fb/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted' }), { path: '/session/saved/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: false } }), { path: '/session/saved/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: null } }), { path: '/session/saved/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: 'true' } }), { path: '/session/saved/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: 1 } }), { path: '/session/saved/stage1', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted' }), { path: '/session/saved/stage2', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: false } }), { path: '/session/saved/stage2', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: null } }), { path: '/session/saved/stage2', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: 'true' } }), { path: '/session/saved/stage2', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: 1 } }), { path: '/session/saved/stage2', notice: '' });
   assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: true } }), { path: '/session/saved/stage2', notice: '' });
   for (const status of ['configured', 'generating', 'failed']) {
     assert.deepEqual(sessionDestination({ id: 'saved', status }), { path: '/session/saved/stage2', notice: '' });
@@ -140,7 +140,7 @@ test('lỗi chỉ hiện thông báo an toàn; không tự retry, thử lại ch
     assert.deepEqual(destinations, []);
     await opener.open('saved');
     assert.equal(attempts, 2);
-    assert.deepEqual(destinations, ['/session/saved/stage1']);
+    assert.deepEqual(destinations, ['/session/saved/stage2']);
   }
 });
 
