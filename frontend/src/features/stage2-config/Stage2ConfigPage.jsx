@@ -1,3 +1,4 @@
+import { blueprintReady, usePreparation } from './usePreparation.js';
 import { takeSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
@@ -99,6 +100,7 @@ export default function Stage2ConfigPage({
   const [configError, setConfigError] = useState(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const preparation = usePreparation(session, sessionId, accountKey, setSession, !isLoadingSession && !isGenerating);
   const [handoffPhase, setHandoffPhase] = useState('idle');
   const [activeConfig, setActiveConfig] = useState(null);
   const [reuseMode, setReuseMode] = useState(null);
@@ -774,12 +776,7 @@ export default function Stage2ConfigPage({
   async function handleConfigSubmit(payload) {
     if (isSubmittingConfig || handoffPhase !== 'idle' || isPostStage2Locked) return;
 
-    const isBlueprintReady = Boolean(
-      session?.status !== 'draft' &&
-      session?.blueprint_summary?.is_ready === true &&
-      Array.isArray(session?.blueprint_summary?.supported_modes),
-    );
-    if (!isBlueprintReady) {
+    if (!blueprintReady(session)) {
       setConfigError('Đề nguồn chưa hoàn tất phân tích ma trận đề. Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc.');
       return;
     }
@@ -1217,6 +1214,7 @@ export default function Stage2ConfigPage({
         <Stage2ConfigCard
           key={isCurrentSessionLoaded ? sessionId : `${sessionId}:pending`}
           session={session}
+          preparation={preparation}
           initialConfig={initialConfig}
           initialNumVersions={
             savedNumVersions ?? draft?.n_versions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS

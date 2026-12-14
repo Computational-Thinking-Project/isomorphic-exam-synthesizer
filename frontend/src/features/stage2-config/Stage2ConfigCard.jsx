@@ -1,3 +1,4 @@
+import { blueprintReady } from './usePreparation.js';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Shuffle } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
@@ -14,6 +15,7 @@ import './s04FolioDesk.css';
  */
 export default function Stage2ConfigCard({
   session,
+  preparation = null,
   initialConfig = null,
   initialNumVersions = undefined,
   onSubmit,
@@ -26,11 +28,7 @@ export default function Stage2ConfigCard({
   configArrival = false,
   onOpenConfirmModal = null,
 }) {
-  const isBlueprintReady = Boolean(
-    session?.status !== 'draft' &&
-      session?.blueprint_summary?.is_ready === true &&
-      Array.isArray(session?.blueprint_summary?.supported_modes)
-  );
+  const isBlueprintReady = blueprintReady(session);
   const totalQuestions =
     session?.source_questions?.length || session?.blueprint_summary?.total_questions || 0;
   const fileName =
@@ -71,7 +69,8 @@ export default function Stage2ConfigCard({
     }
   }, []);
 
-  const locked = isSubmitting || handoffStamping;
+  const locked = isSubmitting || handoffStamping || preparation?.unavailable
+    || (!isBlueprintReady && session?.status !== 'blueprinted');
   const remember = useCallback((change) => {
     onDraftChange?.({
       n_versions: numVersions, generation_mode: generationMode,
@@ -81,12 +80,12 @@ export default function Stage2ConfigCard({
 
   const selectVersion = useCallback(
     (nextVersions) => {
-      if (!isBlueprintReady || locked) return;
+      if (locked) return;
       setSubmitError(null);
       setNumVersions(normalizeVersions(nextVersions));
       remember({ n_versions: nextVersions });
     },
-    [isBlueprintReady, locked, remember]
+    [locked, remember]
   );
 
   const handleCloseConfirm = useCallback(() => {
@@ -103,7 +102,7 @@ export default function Stage2ConfigCard({
   const handleConfirmGeneration = useCallback(
     async (confirmedVersions) => {
       setConfirmOpen(false);
-      if (typeof onSubmit !== 'function') return;
+      if (!isBlueprintReady || locked || typeof onSubmit !== 'function') return;
       try {
         await onSubmit({
           n_versions: normalizeVersions(confirmedVersions ?? summary.n),
@@ -122,7 +121,7 @@ export default function Stage2ConfigCard({
         );
       }
     },
-    [onSubmit, summary.n, initialConfig, generationMode, effectiveShuffleQuestions]
+    [isBlueprintReady, locked, onSubmit, summary.n, initialConfig, generationMode, effectiveShuffleQuestions]
   );
 
   return (
@@ -180,30 +179,18 @@ export default function Stage2ConfigCard({
             <div className="s04-divider" />
 
             {!isBlueprintReady && (
-              <div className="s04-notice is-error" role="alert">
-                <div>
-                  <p className="m-0 font-semibold">
-                    Đề nguồn chưa hoàn tất phân tích cấu trúc đề.
-                  </p>
-                  <p className="mt-1 mb-0">
-                    Cấu trúc đề chưa sẵn sàng. Vui lòng quay lại bước Nhập đề gốc để xác nhận đề trước khi tạo mã.
-                  </p>
-                  {onReturnToStage1 && (
-                    <button
-                      type="button"
-                      className="s04-inline-link-btn"
-                      onClick={onReturnToStage1}
-                    >
-                      Quay về Nhập đề gốc
-                    </button>
-                  )}
-                </div>
+              <div role="status">
+                {preparation?.canonicalError || (preparation?.canonicalStatus === 'failed'
+                  ? 'Chưa hoàn tất phân tích đề' : 'Đang phân tích đề')}
+                {preparation?.canonicalStatus === 'failed' && (
+                  <button type="button" onClick={preparation.retry}>Thử lại</button>
+                )}
               </div>
             )}
 
             <fieldset
               className="s04-mode-fieldset"
-              disabled={!isBlueprintReady || locked}
+              disabled={locked}
               aria-describedby="generation-mode-hint"
             >
               <legend>Cách tạo mã đề</legend>
@@ -215,7 +202,7 @@ export default function Stage2ConfigCard({
                     value="ai_generation"
                     data-generation-mode="ai_generation"
                     checked={!isShuffleOnly}
-                    disabled={!isBlueprintReady || locked}
+                    disabled={locked}
                     onChange={() => { setGenerationMode('ai_generation'); remember({ generation_mode: 'ai_generation' }); }}
                   />
                   <span>Sinh đề tương tự</span>
@@ -227,7 +214,7 @@ export default function Stage2ConfigCard({
                     value="shuffle_only"
                     data-generation-mode="shuffle_only"
                     checked={isShuffleOnly}
-                    disabled={!isBlueprintReady || locked}
+                    disabled={locked}
                     onChange={() => { setGenerationMode('shuffle_only'); remember({ generation_mode: 'shuffle_only' }); }}
                   />
                   <span>Chỉ xáo trộn</span>
@@ -240,7 +227,7 @@ export default function Stage2ConfigCard({
               </p>
             </fieldset>
 
-            <fieldset className="s04-selector" disabled={!isBlueprintReady || locked}>
+            <fieldset className="s04-selector" disabled={locked}>
               <legend>Số mã đề cần tạo (1 – 4 mã)</legend>
               <div className="s04-selector-row">
                 <div className="s04-number-tile" aria-live="polite" aria-atomic="true">
@@ -266,7 +253,7 @@ export default function Stage2ConfigCard({
                         name="s04-versions"
                         value={n}
                         checked={summary.n === n}
-                        disabled={!isBlueprintReady || locked}
+                        disabled={locked}
                         aria-label={`${n} mã đề, ${configSummary(n, summary.questions).range}`}
                         onChange={() => selectVersion(n)}
                         onClick={() => selectVersion(n)}
@@ -287,7 +274,7 @@ export default function Stage2ConfigCard({
               </div>
             </fieldset>
 
-            {!isShuffleOnly && <fieldset className="s04-ordering-fieldset" disabled={!isBlueprintReady || locked}>
+            {!isShuffleOnly && <fieldset className="s04-ordering-fieldset" disabled={locked}>
               <legend>Thứ tự câu hỏi</legend>
               <label className="s04-ordering-option" htmlFor="s04-shuffle-questions">
                 <input
@@ -295,7 +282,7 @@ export default function Stage2ConfigCard({
                   id="s04-shuffle-questions"
                   data-testid="s04-shuffle-questions"
                   checked={shuffleQuestions}
-                  disabled={!isBlueprintReady || locked}
+                  disabled={locked}
                   onChange={(event) => { setShuffleQuestions(event.target.checked); remember({ shuffle_questions: event.target.checked }); }}
                 />
                 <span className="s04-ordering-copy">

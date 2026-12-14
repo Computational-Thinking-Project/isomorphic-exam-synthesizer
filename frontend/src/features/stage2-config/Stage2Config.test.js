@@ -281,7 +281,7 @@ test('s04ConfigModel chuẩn hóa khoảng [1, 4] và Stage2ConfigCard hỗ tr�
   await harness.unmount();
 });
 
-test('Stage2ConfigCard khóa fieldset + submit và giữ Quay về Nhập đề gốc mở khi Blueprint chưa sẵn sàng', async () => {
+test('Stage2ConfigCard cho phép chỉnh nháp nhưng khóa submit khi Blueprint chưa sẵn sàng', async () => {
   let returned = false;
   const sessionUnready = {
     ...sampleSession,
@@ -300,20 +300,20 @@ test('Stage2ConfigCard khóa fieldset + submit và giữ Quay về Nhập đề 
   await harness.render();
 
   const text = harness.container.textContent;
-  assert.ok(text.includes('Đề nguồn chưa hoàn tất phân tích cấu trúc đề'));
+  assert.ok(text.includes('Đang phân tích đề'));
 
   const fieldset = harness.container.querySelector('fieldset');
-  assert.ok(fieldset && fieldset.getAttribute('disabled') !== null, 'Fieldset phải bị disabled');
+  assert.ok(fieldset && fieldset.getAttribute('disabled') === null);
   const shuffleQuestionsCheckbox = harness.container.querySelector('[data-testid="s04-shuffle-questions"]');
-  assert.ok(shuffleQuestionsCheckbox && shuffleQuestionsCheckbox.getAttribute('disabled') !== null, 'Checkbox xáo trộn câu hỏi phải bị disabled');
+  assert.ok(shuffleQuestionsCheckbox && shuffleQuestionsCheckbox.getAttribute('disabled') === null);
 
   const submitBtn = harness.container.querySelector('button[type="submit"]');
   assert.equal(submitBtn.getAttribute('disabled') !== null, true);
 
   const returnBtn = Array.from(harness.container.querySelectorAll('button')).find((b) =>
-    b.textContent.includes('Quay về Nhập đề gốc')
+    b.textContent.includes('Xem đề gốc')
   );
-  assert.ok(returnBtn, 'Phải có nút Quay về Nhập đề gốc');
+  assert.ok(returnBtn, 'Phải có nút Xem đề gốc');
   assert.equal(returnBtn.getAttribute('disabled'), null);
   await act(async () => {
     returnBtn.click();
