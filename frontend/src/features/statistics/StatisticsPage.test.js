@@ -319,8 +319,8 @@ test('quick filters keep light text on the selected dark chip including the inci
   for (const chip of chips) {
     await act(async () => chip.dispatchEvent({ type: 'click', bubbles: true }));
     assert.deepEqual(chips.filter((item) => item.getAttribute('aria-pressed') === 'true'), [chip]);
-    assert.ok(chip.getAttribute('class').split(/\s+/).includes('text-[#fbf7ee]'));
-    assert.ok(chip.getAttribute('class').includes('hover:text-[#fbf7ee]'));
+    assert.ok(chip.getAttribute('class').split(/\s+/).includes('text-[var(--atelier-paper)]'));
+    assert.ok(chip.getAttribute('class').includes('hover:text-[var(--atelier-paper)]'));
   }
 });
 
