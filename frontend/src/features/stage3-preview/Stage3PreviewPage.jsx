@@ -515,7 +515,7 @@ export default function Stage3PreviewPage({
                 data-testid="btn-check-status"
                 onClick={() => loadData(shuffleRecovery)}
                 disabled={loading}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#304c9d] hover:bg-[#243a7a] text-[#fbf7ee] text-sm font-semibold transition-colors disabled:opacity-50"
+                className="atelier-btn atelier-btn--primary px-6 py-2.5 text-sm"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                 <span>Kiểm tra trạng thái</span>
@@ -551,7 +551,7 @@ export default function Stage3PreviewPage({
                 data-testid="btn-shuffle"
                 onClick={handleRetryFinalizeShuffle}
                 disabled={shuffling || isLocked}
-                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#304c9d] hover:bg-[#243a7a] text-[#fbf7ee] text-sm font-semibold transition-colors disabled:opacity-50"
+                className="atelier-btn atelier-btn--primary px-6 py-2.5 text-sm"
               >
                 {shuffling ? (
                   <>
@@ -624,7 +624,7 @@ export default function Stage3PreviewPage({
                       </div>
                       <div
                         data-testid="banner-locked"
-                        className="s07-locked-banner-inner p-3.5 rounded-xl bg-[#eaf5ed] border border-[#2f6b4f]/30 text-[#1f4d32]"
+                        className="s07-locked-banner-inner p-3.5 rounded-xl bg-[var(--atelier-success-soft-bg)] border border-[var(--atelier-success-border)] text-[var(--atelier-success-soft-ink)]"
                       >
                         <S07ApprovalSeal />
                         <div className="space-y-1 min-w-0">
@@ -866,7 +866,7 @@ export default function Stage3PreviewPage({
                       if (exportEnabled) navigate(exportPath(targetSessionId));
                     }
                   }}
-                  className="self-start rounded-full border border-[#a32b32]/30 bg-[#fbf7ee] px-3 py-1 text-xs font-semibold text-[#a32b32] hover:bg-[#fff1f2] transition-colors disabled:opacity-50"
+                  className="self-start rounded-full border border-[var(--atelier-danger-border)] bg-[var(--atelier-paper)] px-3 py-1 text-xs font-semibold text-[var(--atelier-danger)] hover:bg-[var(--atelier-danger-bg)] transition-colors disabled:opacity-50"
                 >
                   Kiểm tra trạng thái
                 </button>
