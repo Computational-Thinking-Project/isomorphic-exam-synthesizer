@@ -1063,22 +1063,22 @@ export default function Stage2ConfigPage({
   // Giao diện khi tải phiên thất bại
   if (sessionError) {
     return (
-      <div className="paper-ui ws-canvas min-h-screen text-[#1d1813] p-6 flex items-center justify-center">
+      <div className="paper-ui atelier-canvas atelier-canvas--sunlit flex min-h-screen items-center justify-center p-6 text-[var(--atelier-ink-strong)]">
         <div className="mx-auto w-full max-w-xl">
           <div
             role="alert"
-            className="ws-paper-sheet border-[#a32b32]/25 bg-[#fff1f2] p-7 text-center"
+            className="atelier-sheet border-[var(--atelier-danger-border)] bg-[var(--atelier-danger-bg)] p-7 text-center"
           >
-            <AlertCircle className="mx-auto h-10 w-10 text-[#a32b32]" />
-            <h2 className="mt-3 text-lg font-bold text-[#1d1813]">
+            <AlertCircle className="mx-auto h-10 w-10 text-[var(--atelier-danger)]" />
+            <h2 className="mt-3 text-lg font-bold text-[var(--atelier-ink-strong)]">
               Không thể tải lượt tạo đề
             </h2>
-            <p className="mt-1 text-sm text-[#a32b32]">{sessionError}</p>
+            <p className="mt-1 text-sm text-[var(--atelier-danger)]">{sessionError}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="ws-pill-btn text-xs"
+                className="atelier-btn atelier-btn--secondary !min-h-[38px] !px-4 !text-xs"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Thử lại
@@ -1086,7 +1086,7 @@ export default function Stage2ConfigPage({
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="ws-pill-btn text-xs"
+                className="atelier-btn atelier-btn--secondary !min-h-[38px] !px-4 !text-xs"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Về Tổng quan
@@ -1101,28 +1101,28 @@ export default function Stage2ConfigPage({
   // Kiểm tra trạng thái phiên: nếu chưa xong Stage 1 (draft)
   if (session?.status === 'draft') {
     return (
-      <div className="paper-ui ws-canvas min-h-screen text-[#1d1813] p-6 flex items-center justify-center">
+      <div className="paper-ui atelier-canvas atelier-canvas--sunlit flex min-h-screen items-center justify-center p-6 text-[var(--atelier-ink-strong)]">
         <div className="mx-auto w-full max-w-2xl">
-          <div className="ws-paper-sheet border-[#9a5b13]/25 bg-[#fdf5e6] p-8 text-center">
-            <FileQuestion className="mx-auto h-12 w-12 text-[#9a5b13]" />
-            <h2 className="mt-4 text-xl font-bold text-[#1d1813]">
+          <div className="atelier-sheet border-[var(--atelier-warning-border)] bg-[var(--atelier-warning-bg)] p-8 text-center">
+            <FileQuestion className="mx-auto h-12 w-12 text-[var(--atelier-ochre)]" />
+            <h2 className="mt-4 text-xl font-bold text-[var(--atelier-ink-strong)]">
               Đề nguồn chưa được xác nhận (Giai đoạn 1)
             </h2>
-            <p className="mt-2 text-sm text-[#5b5145]">
+            <p className="mt-2 text-sm text-[var(--atelier-ink-muted)]">
               Xác nhận nội dung đề nguồn và chờ phân tích cấu trúc đề trước khi tạo mã đề.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => navigate(stage1Path(sessionId))}
-                className="ws-pill-btn ws-pill-btn--primary text-xs"
+                className="atelier-btn atelier-btn--primary !min-h-[38px] !px-4 !text-xs"
               >
                 Đến Giai đoạn 1 (Xác nhận đề gốc)
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="ws-pill-btn text-xs"
+                className="atelier-btn atelier-btn--secondary !min-h-[38px] !px-4 !text-xs"
               >
                 Về Tổng quan
               </button>
@@ -1136,11 +1136,11 @@ export default function Stage2ConfigPage({
   // Chuyển thẳng sang Rà soát và phê duyệt khi luồng Chỉ xáo trộn vừa hoàn tất
   if (shouldAutoRedirectShuffleOnly) {
     return (
-      <div className="paper-ui ws-canvas min-h-screen p-6 flex items-center justify-center">
+      <div className="paper-ui atelier-canvas atelier-canvas--sunlit flex min-h-screen items-center justify-center p-6">
         <div className="mx-auto w-full max-w-2xl">
           <div
             role="status"
-            className="ws-paper-sheet p-8 text-center text-sm font-medium text-[#5b5145]"
+            className="atelier-sheet p-8 text-center text-sm font-medium text-[var(--atelier-ink-muted)]"
           >
             Đang chuyển sang Rà soát và phê duyệt...
           </div>
@@ -1152,19 +1152,19 @@ export default function Stage2ConfigPage({
   // Khóa deep-link Stage 2 khi phiên đã sang Rà soát cuối hoặc đã phê duyệt/xuất bản
   if (isPostStage2Locked && !isGenerating && !isNewRunActive) {
     return (
-      <div className="paper-ui ws-canvas min-h-screen p-6 flex items-center justify-center">
+      <div className="paper-ui atelier-canvas atelier-canvas--sunlit flex min-h-screen items-center justify-center p-6">
         <div className="mx-auto w-full max-w-2xl">
           <div
             role="status"
-            className="ws-paper-sheet border-[#2f6b4f]/30 bg-[#eaf5ed] p-8 text-center"
+            className="atelier-sheet border-[var(--atelier-success-border)] bg-[var(--atelier-success-bg)] p-8 text-center"
           >
-            <Lock className="mx-auto h-12 w-12 text-[#255c3b]" />
-            <h2 className="mt-4 text-xl font-bold text-[#1d1813]">
+            <Lock className="mx-auto h-12 w-12 text-[var(--atelier-success)]" />
+            <h2 className="mt-4 text-xl font-bold text-[var(--atelier-ink-strong)]">
               {isFinalExportLocked
                 ? 'Đề thi đã được phê duyệt và khóa cấu hình'
                 : 'Phiên đã hoàn tất duyệt từng câu'}
             </h2>
-            <p className="mt-2 text-sm text-[#5b5145]">
+            <p className="mt-2 text-sm text-[var(--atelier-ink-muted)]">
               {isFinalExportLocked
                 ? 'Lượt tạo đề đã chốt ở bước phê duyệt cuối cùng. Không thể thay đổi cấu hình hay khởi chạy lại quá trình sinh đề.'
                 : 'Toàn bộ biến thể của lượt tạo đề này đã được duyệt. Hãy chuyển sang màn hình Rà soát cuối để xáo trộn và phê duyệt đề.'}
@@ -1174,7 +1174,7 @@ export default function Stage2ConfigPage({
                 type="button"
                 data-testid="stage2-btn-goto-locked-target"
                 onClick={() => navigate(isFinalExportLocked ? exportPath(sessionId) : stage3PreviewPath(sessionId))}
-                className="inline-flex items-center gap-2 rounded-full bg-[#255c3b] px-5 py-2.5 text-xs font-semibold text-[#fbf7ee] hover:bg-[#1d472e] transition-colors shadow-[0_6px_16px_rgba(37,92,59,0.2)]"
+                className="atelier-btn atelier-btn--primary !min-h-[40px] !px-5 !text-xs"
               >
                 <span>{isFinalExportLocked ? 'Tới màn hình Xuất bản' : 'Tới màn hình Rà soát cuối'}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1182,7 +1182,7 @@ export default function Stage2ConfigPage({
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="ws-pill-btn text-xs"
+                className="atelier-btn atelier-btn--secondary !min-h-[40px] !px-4 !text-xs"
               >
                 Về Tổng quan
               </button>
@@ -1195,9 +1195,9 @@ export default function Stage2ConfigPage({
 
   if (reuseModeError && !activeConfig && !session?.config && !isGenerating) {
     return (
-      <main className="paper-ui ws-canvas min-h-screen p-8 text-[#1d1813] flex items-center justify-center">
-        <div className="ws-paper-sheet mx-auto max-w-xl p-6 space-y-4">
-          <div role="alert" className="rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-4 text-sm text-[#9a5b13]">
+      <main className="paper-ui atelier-canvas atelier-canvas--sunlit flex min-h-screen items-center justify-center p-8 text-[var(--atelier-ink-strong)]">
+        <div className="atelier-sheet mx-auto max-w-xl space-y-4 p-6">
+          <div role="alert" className="atelier-inset atelier-inset--warning rounded-[12px] p-4 text-sm">
             Đã tải được lượt tạo đề nhưng không đọc được chế độ tái sử dụng đề lưu trong tab này. Chọn lại chế độ để tiếp tục; chưa lưu cấu hình hoặc gọi AI.
           </div>
           <div className="flex flex-wrap gap-3">
@@ -1205,7 +1205,7 @@ export default function Stage2ConfigPage({
               ['shuffle_only', 'Chỉ xáo trộn, không dùng AI'],
               ['ai_generation', 'Sinh đề tương tự bằng AI'],
             ].map(([mode, label]) => (
-              <button key={mode} type="button" className="ws-pill-btn text-xs"
+              <button key={mode} type="button" className="atelier-btn atelier-btn--secondary !min-h-[38px] !px-4 !text-xs"
                 onClick={() => { setReuseMode(mode); setReuseModeError(false); }}>{label}</button>
             ))}
           </div>
