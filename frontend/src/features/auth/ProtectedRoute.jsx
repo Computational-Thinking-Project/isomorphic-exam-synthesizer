@@ -37,7 +37,7 @@ export default function ProtectedRoute({ profileState }) {
                 </button>
               </div>
             ) : <p role="status" className="text-sm font-medium text-[#5b5145]">Đang xác minh hồ sơ tài khoản…</p>}
-            <Link to="/login" replace className="mt-4 inline-block text-sm font-semibold text-[#304c9d] hover:underline">
+            <Link to="/login" replace className="mt-4 inline-block text-sm font-semibold text-[#8c5828] hover:text-[#6e441e] hover:underline">
               Quay về đăng nhập
             </Link>
           </section>
