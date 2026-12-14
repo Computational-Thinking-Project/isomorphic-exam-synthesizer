@@ -145,7 +145,7 @@ export default function S03ReviewSidebar({
                 state.mode === 'file'
                   ? `relative flex flex-col gap-2 rounded-[12px] border border-dashed p-3 transition-colors ${
                       isDragging
-                        ? 'border-[#304c9d] bg-[#f1f4fb]'
+                        ? 'border-[#8c5828] bg-[#f7efe0]'
                         : 'border-[#a66b32]/45 bg-[#fffcf5]'
                     }`
                   : 'hidden'
@@ -259,7 +259,7 @@ export default function S03ReviewSidebar({
                   aria-describedby={`${inputId}-help${hasInlineError ? ` ${inputId}-error` : ''}`}
                   aria-invalid={state.cause?.code === 'ERR_INGEST_INPUT'}
                   placeholder="Dán hoặc nhập đề thi mới tại đây…"
-                  className="source-scrollbar min-h-[110px] max-h-[22vh] w-full resize-none rounded-[10px] border border-[#251d16]/15 bg-[#fffcf5] p-2.5 text-xs leading-relaxed text-[#251d16] outline-none focus:border-[#304c9d]"
+                  className="source-scrollbar min-h-[110px] max-h-[22vh] w-full resize-none rounded-[10px] border border-[#251d16]/15 bg-[#fffcf5] p-2.5 text-xs leading-relaxed text-[#251d16] outline-none focus:border-[#8c5828]"
                 />
               </div>
             )}
@@ -271,7 +271,7 @@ export default function S03ReviewSidebar({
                 disabled={!controller.canSubmit()}
                 className={
                   state.isInputDirty
-                    ? 'source-cta-cobalt s03-btn-tactile inline-flex items-center gap-1.5 rounded-full bg-highlight px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50'
+                    ? 'source-cta-cobalt s03-btn-tactile inline-flex items-center gap-1.5 rounded-full bg-highlight px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-100'
                     : 'source-pill-btn s03-btn-tactile inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold disabled:opacity-50'
                 }
               >

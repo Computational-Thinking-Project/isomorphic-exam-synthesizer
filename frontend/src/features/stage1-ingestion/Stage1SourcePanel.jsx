@@ -41,7 +41,7 @@ const buttonClass =
 
 const primaryButtonClass =
   'source-cta-cobalt inline-flex items-center justify-center gap-1.5 rounded-full bg-highlight px-5 py-2.5 text-sm font-semibold text-white ' +
-  'disabled:cursor-not-allowed disabled:opacity-50';
+  'disabled:cursor-not-allowed disabled:opacity-100';
 
 export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSourceStateChange, headerSlot = null, viewSourceOnly = false }) {
   const inputId = useId();
@@ -288,7 +288,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               <button
                 type="button"
                 className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
-                  mobileTab === 'input' ? 'bg-highlight text-white' : 'text-[#6f685b] hover:text-[#1d1813]'
+                  mobileTab === 'input' ? 'bg-[#3d291a] text-[#fbf7ee]' : 'text-[#6f685b] hover:text-[#1d1813]'
                 }`}
                 aria-pressed={mobileTab === 'input'}
                 onClick={() => setMobileTab('input')}
@@ -298,7 +298,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               <button
                 type="button"
                 className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
-                  mobileTab === 'preview' ? 'bg-highlight text-white' : 'text-[#6f685b] hover:text-[#1d1813]'
+                  mobileTab === 'preview' ? 'bg-[#3d291a] text-[#fbf7ee]' : 'text-[#6f685b] hover:text-[#1d1813]'
                 }`}
                 aria-pressed={mobileTab === 'preview'}
                 onClick={() => setMobileTab('preview')}
@@ -540,7 +540,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
             {state.upload && (
               <progress
                 aria-label="Tiến độ tải tệp lên"
-                className="w-full h-1.5 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#efe8d9] [&::-webkit-progress-value]:bg-[#304c9d] [&::-moz-progress-bar]:bg-[#304c9d]"
+                className="w-full h-1.5 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#efe8d9] [&::-webkit-progress-value]:bg-[#a66b32] [&::-moz-progress-bar]:bg-[#a66b32]"
                 max="100"
                 value={uploadPercent}
               />

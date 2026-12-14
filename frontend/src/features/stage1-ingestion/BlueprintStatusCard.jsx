@@ -15,9 +15,9 @@ const STATUS_META = {
     badge: 'Đang xử lý',
     heading: 'Đang chuẩn bị cấu trúc đề',
     guidance: null,
-    cardClass: 'border-[#304c9d]/20 bg-[#f7f3e8]',
-    iconBoxClass: 'bg-[#fbf7ee] border border-[#304c9d]/20 text-[#304c9d]',
-    badgeClass: 'border-[#304c9d]/20 bg-[#fbf7ee] text-[#304c9d]',
+    cardClass: 'border-[#a66b32]/25 bg-[#f7f3e8]',
+    iconBoxClass: 'bg-[#fbf7ee] border border-[#a66b32]/25 text-[#8c5828]',
+    badgeClass: 'border-[#a66b32]/25 bg-[#fbf7ee] text-[#8c5828]',
   },
   ready: {
     badge: 'Sẵn sàng',
@@ -123,7 +123,7 @@ export default function BlueprintStatusCard({
               </p>
             )}
             {retryInProgress && (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#304c9d]">
+              <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#8c5828]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 <span>
                   {retrySending

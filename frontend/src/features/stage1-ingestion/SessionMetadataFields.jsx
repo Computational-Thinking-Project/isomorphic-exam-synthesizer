@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { ALL_GRADE_OPTIONS } from '../settings/k12ProfileCatalog.js';
 import { countExamTitleChars, MAX_EXAM_TITLE_LENGTH } from '../../utils/examTitle.js';
 
-const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-sm text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 disabled:opacity-50';
+const inputClass = 'mt-2 min-h-11 w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-sm text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#8c5828] focus:outline-none focus:ring-2 focus:ring-[#8c5828]/20 disabled:opacity-50';
 
 // Both creation entry points keep the same fields and API metadata.
 export default function SessionMetadataFields({ metadata, onChange, disabled = false, titleRef, titleError = '' }) {

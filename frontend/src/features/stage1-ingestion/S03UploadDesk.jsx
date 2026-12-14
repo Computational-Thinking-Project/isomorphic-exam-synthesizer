@@ -240,7 +240,7 @@ export default function S03UploadDesk({
                       type="submit"
                       form={`${inputId}-form`}
                       disabled={!controller.canSubmit()}
-                      className="source-cta-cobalt s03-btn-tactile inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      className="source-cta-cobalt s03-btn-tactile inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-100"
                     >
                       {state.phase === 'submitting' ? (
                         <>
@@ -354,7 +354,7 @@ export default function S03UploadDesk({
                   aria-describedby={`${inputId}-help${hasInlineError ? ` ${inputId}-inline-error` : ''}`}
                   aria-invalid={hasInlineError}
                   placeholder="Dán hoặc nhập đề thi (1–20 câu, kèm phương án A–D và đáp án đúng) tại đây…"
-                  className="source-scrollbar min-h-[180px] max-h-[34vh] w-full resize-none rounded-[14px] border border-[#251d16]/15 bg-[#fffcf5] p-4 text-[14px] leading-[1.6] text-[#251d16] outline-none focus:border-[#304c9d]"
+                  className="source-scrollbar min-h-[180px] max-h-[34vh] w-full resize-none rounded-[14px] border border-[#251d16]/15 bg-[#fffcf5] p-4 text-[14px] leading-[1.6] text-[#251d16] outline-none focus:border-[#8c5828]"
                 />
               </div>
 

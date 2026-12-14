@@ -27,7 +27,7 @@ import '../../styles/source.css';
 const buttonClass =
   'source-cta-cobalt inline-flex items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2.5 text-sm font-semibold text-white ' +
   'focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+  'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-100';
 
 function sameSessionId(actual, expected) {
   return typeof actual === 'string' && actual.length > 0
@@ -240,13 +240,13 @@ function SessionEntry({ sessionId, accountKey }) {
                 setMetaError('');
               }
             }}
-            className="min-w-0 flex-1 rounded-[10px] border border-[#aa6627]/45 bg-[#fbf7ee] px-2.5 py-1 text-[clamp(22px,1.8vw,26px)] font-bold leading-[1.15] tracking-[-0.02em] text-[#1d1813] outline-none focus:border-[#304c9d]"
+            className="min-w-0 flex-1 rounded-[10px] border border-[#aa6627]/45 bg-[#fbf7ee] px-2.5 py-1 text-[clamp(22px,1.8vw,26px)] font-bold leading-[1.15] tracking-[-0.02em] text-[#1d1813] outline-none focus:border-[#8c5828]"
           />
           <button
             type="submit"
             disabled={savingMeta}
             aria-label="Lưu tên bộ đề"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#304c9d] text-[#fbf7ee] hover:bg-[#263f86] disabled:opacity-50"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#3d291a] text-[#fbf7ee] hover:bg-[#2a1c12] disabled:opacity-50"
           >
             <Check className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -327,7 +327,7 @@ function SessionEntry({ sessionId, accountKey }) {
           <div className="w-full max-w-xl">
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#304c9d] hover:text-[#263f86] transition-colors mb-4"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8c5828] hover:text-[#6e441e] transition-colors mb-4"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               <span>Quay về Tổng quan</span>
@@ -492,7 +492,7 @@ function Stage1NonDraftStatus({ detail }) {
           : 'Phiên không còn ở trạng thái nháp. Bạn có thể quay về Tổng quan hoặc chuyển tới bước tiếp theo của phiên.'}
       </p>
       {destination.path && (
-        <Link to={destination.path} className="inline-flex w-fit items-center gap-1.5 font-semibold text-[#304c9d] underline">
+        <Link to={destination.path} className="inline-flex w-fit items-center gap-1.5 font-semibold text-[#8c5828] hover:text-[#6e441e] underline">
           {linkLabel}
         </Link>
       )}
