@@ -200,3 +200,55 @@ test('Wave 2 migrated screens and styles contain zero raw hexes, zero bg-white, 
     );
   }
 });
+
+test('Wave 3 Core Flow screens and styles contain zero raw hexes, zero bg-white, and zero retired ws-pill-btn--primary', () => {
+  const wave3Files = [
+    'styles/library.css',
+    'styles/source.css',
+    'styles/config.css',
+    'features/dashboard/ApplicationShell.jsx',
+    'features/dashboard/CloneSessionModal.jsx',
+    'features/dashboard/CreateSessionModal.jsx',
+    'features/dashboard/DeleteSessionModal.jsx',
+    'features/stage1-ingestion/BlueprintStatusCard.jsx',
+    'features/stage1-ingestion/IncompleteContentDialog.jsx',
+    'features/stage1-ingestion/S03ReviewSidebar.jsx',
+    'features/stage1-ingestion/S03UploadDesk.jsx',
+    'features/stage1-ingestion/SessionMetadataFields.jsx',
+    'features/stage1-ingestion/SourceQuestionEditor.jsx',
+    'features/stage1-ingestion/SourceQuestionPreview.jsx',
+    'features/stage1-ingestion/SourceTemplateDownloads.jsx',
+    'features/stage1-ingestion/Stage1Route.jsx',
+    'features/stage1-ingestion/Stage1SourcePanel.jsx',
+    'features/stage2-config/s04FolioDesk.css',
+    'features/stage2-config/s05.css',
+    'features/stage2-config/Stage2ConfigPage.jsx',
+    'features/stage3-review/ShuffleOnlyConfirmRetry.jsx',
+    'features/stage3-review/stage3Review.css',
+    'features/stage3-review/Stage3ReviewPage.jsx',
+    'features/stage3-preview/stage3Preview.css',
+    'features/stage3-preview/Stage3PreviewPage.jsx',
+    'features/stage3-preview/Stage3PreviewMetadataCard.jsx',
+    'features/stage3-preview/S07ApprovalSeal.jsx',
+  ];
+
+  for (const relPath of wave3Files) {
+    const raw = fs.readFileSync(path.join(SRC_DIR, relPath), 'utf8');
+    const content = stripCssComments(raw);
+    assert.equal(
+      /#[0-9a-fA-F]{3,8}\b/.test(content),
+      false,
+      `${relPath} must not contain raw hex literals after Wave 3 migration`,
+    );
+    assert.equal(
+      /\bbg-white\b/.test(content),
+      false,
+      `${relPath} must not contain bg-white after Wave 3 migration`,
+    );
+    assert.equal(
+      content.includes('ws-pill-btn--primary'),
+      false,
+      `${relPath} must use .atelier-btn--primary instead of retired .ws-pill-btn--primary`,
+    );
+  }
+});
