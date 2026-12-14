@@ -376,7 +376,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
   return (
     <main className="paper-ui grading-route min-h-screen pb-12 text-[var(--color-text-primary)]">
       <div className="mx-auto max-w-[1160px] space-y-6 px-5 pt-7 sm:px-8 sm:pt-9">
-        <header className="space-y-4">
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               className="grading-back-link"
@@ -414,7 +414,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
               </div>
             )}
           </div>
-        </header>
+        </div>
 
         {error && (
           <p role="alert" className="rounded-2xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] p-4 text-sm font-medium text-[var(--color-status-error)]">

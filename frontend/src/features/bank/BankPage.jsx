@@ -251,7 +251,7 @@ function BankList({ client, resolveBankPath }) {
   return (
     <main className="paper-ui bank-route min-h-full pb-12 [overflow-wrap:anywhere]">
       <div className="mx-auto max-w-[1160px] space-y-6 px-5 pt-7 sm:px-8 sm:pt-9">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
             <h1 className="text-[30px] font-extrabold leading-[1.12] tracking-[-0.025em] text-[var(--color-heading)] sm:text-[38px]">
               Ngân hàng đề
@@ -272,7 +272,7 @@ function BankList({ client, resolveBankPath }) {
               </p>
             </div>
           </div>
-        </header>
+        </div>
 
         <div className="relative z-20">
           <BankFiltersForm

@@ -102,7 +102,7 @@ function GradingIndex({ bankEnabled }) {
 
   return (
     <main className="mx-auto max-w-[1160px] space-y-6 px-5 pt-7 sm:px-8 sm:pt-9">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-xl">
           <h1 className="text-[30px] font-extrabold leading-[1.12] tracking-[-0.025em] text-[var(--color-heading)] sm:text-[38px]">
             Chấm bài
@@ -113,7 +113,7 @@ function GradingIndex({ bankEnabled }) {
         </div>
 
         <OmrReticleGraphic count={totalCount} loading={isLoading} />
-      </header>
+      </div>
 
       <div className="grading-paper-raised p-4 sm:px-6 sm:py-5">
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-end">
