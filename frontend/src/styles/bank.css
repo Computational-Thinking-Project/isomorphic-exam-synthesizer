@@ -366,6 +366,12 @@
 
 .bank-timeline-card {
   position: relative;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.bank-timeline-card:hover {
+  transform: translateX(2px);
+  border-color: var(--color-border-medium);
 }
 
 .bank-timeline-card::before {
@@ -400,6 +406,27 @@
   background: var(--color-status-success-bg);
 }
 
+.bank-ledger-row {
+  animation: bank-enter-y 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bank-ledger-row:nth-child(2) { animation-delay: 30ms; }
+.bank-ledger-row:nth-child(3) { animation-delay: 60ms; }
+.bank-ledger-row:nth-child(4) { animation-delay: 90ms; }
+.bank-ledger-row:nth-child(5) { animation-delay: 120ms; }
+.bank-ledger-row:nth-child(6) { animation-delay: 150ms; }
+
+@keyframes bank-enter-y {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bank-btn-primary,
   .bank-btn-espresso,
@@ -407,8 +434,10 @@
   .bank-btn-ghost,
   .bank-input,
   .bank-ledger-row,
+  .bank-timeline-card,
   .bank-row-arrow,
   .bank-row-arrow svg {
+    animation: none !important;
     transition: none !important;
   }
 
@@ -418,6 +447,7 @@
   .bank-btn-espresso:active,
   .bank-btn-secondary:active,
   .bank-ledger-row:hover,
+  .bank-timeline-card:hover,
   .bank-row-arrow:hover svg {
     transform: none !important;
   }
