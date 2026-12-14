@@ -906,29 +906,24 @@ function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradin
   }, [bankId, client, refresh]);
 
   return (
-    <main className="paper-ui bank-route ws-canvas min-h-full pb-12 [overflow-wrap:anywhere]">
-      {/* Deep Walnut Archival Dossier Banner */}
-      <div className="ws-band-walnut py-6 sm:py-8">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#fbf7ee]">
-            Chi tiết bộ đề
-          </h1>
+    <main className="paper-ui bank-route min-h-full pb-12 [overflow-wrap:anywhere]">
+      <div className="mx-auto max-w-[1200px] space-y-5 px-5 pt-7 sm:px-8 sm:pt-9">
+        <div>
+          <h1 className="bank-eyebrow">Chi tiết bộ đề</h1>
         </div>
-      </div>
 
-      <div className="mx-auto mt-6 max-w-[1200px] space-y-5 px-4 sm:px-8">
         {read.error && (
-          <p role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#a32b32]/30 bg-[#fff1f2] p-4 text-sm font-medium text-[#a32b32]">
+          <p role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] p-4 text-sm font-medium text-[var(--color-status-error)]">
             <span>{read.error}</span>
-            <button className="ws-pill-btn !border-[#a32b32]/40 !text-[#a32b32]" onClick={reload}>
+            <button className="bank-btn-secondary !min-h-[38px] !border-[rgba(175,73,58,0.35)] !px-4 !text-[var(--color-status-error)]" onClick={reload}>
               Tải lại chi tiết
             </button>
           </p>
         )}
 
         {!read.detail && !read.error && (
-          <div className="ws-paper-sheet p-8 text-center">
-            <p role="status" className="text-base font-semibold text-[#1d1813]">
+          <div className="bank-paper-sheet flex min-h-[220px] items-center justify-center p-8 text-center">
+            <p role="status" className="text-base font-semibold text-[var(--color-heading)]">
               Đang tải bộ đề…
             </p>
           </div>
@@ -1027,20 +1022,23 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
 
   return (
     <div className="space-y-6">
-      {/* Top Dossier Summary Card */}
-      <div className="ws-paper-sheet p-5 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#8c5828]/20 pb-4">
+      <div className="bank-paper-raised p-6 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-border-subtle)] pb-4">
           <div className="min-w-0 flex-1">
-            <h2 ref={heading} tabIndex={-1} className="break-words [overflow-wrap:anywhere] text-2xl font-extrabold text-[#1d1813] focus:outline-none">
+            <h2
+              ref={heading}
+              tabIndex={-1}
+              className="break-words [overflow-wrap:anywhere] text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-[var(--color-heading)] focus:outline-none sm:text-[30px]"
+            >
               {detail.display_name}
             </h2>
-            <p className="mt-1 text-xs font-mono text-[#5b5145]">
+            <p className="mt-1.5 font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
               {new Date(detail.created_at).toLocaleString('vi-VN')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             {detail.tags.length > 0 && (
-              <p className="rounded-full border border-[#8c5828]/25 bg-[#efe8d9] px-3.5 py-1 text-xs font-semibold text-[#3d291a]">
+              <p className="rounded-full border border-[var(--color-border-medium)] bg-[var(--color-surface-muted)] px-3.5 py-1 text-xs font-semibold text-[var(--color-espresso)]">
                 Tags: {detail.tags.join(', ')}
               </p>
             )}
@@ -1064,10 +1062,10 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                     },
                   });
                 }}
-                className="ws-pill-btn ws-pill-btn--primary !min-h-[42px] !px-4 text-sm"
+                className="bank-btn-espresso !min-h-[42px] !px-5 text-sm"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Export</span>
+                <span>Xuất tài liệu</span>
               </button>
             )}
           </div>
@@ -1077,59 +1075,60 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           <p
             role="alert"
             data-testid="bank-detail-export-error"
-            className="mt-3 rounded-xl border border-[#a32b32]/30 bg-[#fff1f2] px-3.5 py-2.5 text-xs font-semibold text-[#a32b32]"
+            className="mt-3 rounded-xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-status-error)]"
           >
             {exportNotice}
           </p>
         )}
 
-        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
           {Object.entries(detail.metadata).map(([key, value]) => (
-            <div key={key} className="break-words rounded-xl border border-[#8c5828]/15 bg-[#f7f3e8]/80 px-3 py-2">
-              <dt className="text-[11px] font-bold uppercase tracking-wider text-[#9a5b13]">{metadataLabels[key] ?? key}</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-[#1d1813]">{value ?? 'Chưa có thông tin'}</dd>
+            <div key={key} className="break-words border-t border-[var(--color-border-subtle)] pt-2.5">
+              <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-caramel)]">{metadataLabels[key] ?? key}</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-[var(--color-heading)]">{value ?? 'Chưa có thông tin'}</dd>
             </div>
           ))}
         </dl>
       </div>
 
-      {/* 2-Column Body: Timeline Folios + A4 Question Sheet | Sticky Reuse Console */}
-      <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_330px]">
+      {/* 2-Column Body: Timeline Folios + Reader | Sticky Reuse Console */}
+      <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_336px]">
         <div className="min-w-0 space-y-6">
           <div className="space-y-3">
-            <h3 className="text-xl font-extrabold text-[#1d1813]">Các lượt đã lưu</h3>
-            <div className="relative space-y-3 pl-4 before:absolute before:bottom-3 before:left-1.5 before:top-3 before:w-[2px] before:bg-[#8c5828]/25">
+            <h3 className="text-xl font-extrabold text-[var(--color-heading)]">Các lượt đã lưu</h3>
+            <div className="bank-timeline space-y-3">
               {rounds.map(({ session_id: sessionId, round_number: number, created_at: created, versions }) => {
                 const firstVersion = detail.versions.find((version) => version.session_id === sessionId);
                 return (
                   <section
                     key={sessionId}
-                    className="ws-paper-sheet relative space-y-2 p-4 pl-5 before:absolute before:-left-[15px] before:top-5 before:h-3 before:w-3 before:rounded-full before:border-2 before:border-[#fbf7ee] before:bg-[#9a5b13]"
+                    className="bank-paper-sheet bank-timeline-card space-y-2.5 p-4 sm:p-5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="font-bold text-[#1d1813]">Lượt tạo đề {number}</h4>
-                      <time dateTime={created} className="font-mono text-xs text-[#5b5145]">
+                      <h4 className="font-bold text-[var(--color-heading)]">Lượt tạo đề {number}</h4>
+                      <time dateTime={created} className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
                         {new Date(created).toLocaleString('vi-VN')}
                       </time>
                     </div>
-                    <p className="text-sm text-[#5b5145]">
-                      {versions.length} mã đề · {versions.map(({ code, question_count: count }) => `${code} (${count} câu)`).join(', ')}
+                    <p className="text-sm text-[var(--color-text-secondary)]">
+                      <span className="font-semibold text-[var(--color-espresso)]">{versions.length} mã đề</span>
+                      {versions.length > 0 && ` — ${versions.map(({ code, question_count: count }) => `${code} (${count} câu)`).join(', ')}`}
                     </p>
-                    <div className="flex flex-wrap gap-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       {firstVersion ? (
                         <a
-                          className="ws-pill-btn !min-h-[38px] !px-3.5 !py-1 text-xs font-bold text-[#304c9d]"
+                          className="bank-btn-ghost !min-h-[38px] !px-3 text-xs font-bold underline underline-offset-4"
                           href="#noi-dung-bo-de"
                           onClick={() => setViewSource(firstVersion.version_id)}
                         >
                           Xem lại
                         </a>
                       ) : (
-                        <span className="text-xs italic text-[#5b5145]">Chưa có mã đề để xem</span>
+                        <span className="text-xs italic text-[var(--color-text-secondary)]">Chưa có mã đề để xem</span>
                       )}
                       {exportEnabled && (
                         <Link
-                          className="ws-pill-btn ws-pill-btn--primary !min-h-[38px] !px-3.5 !py-1 text-xs"
+                          className="bank-btn-secondary !min-h-[38px] !px-4 text-xs"
                           to={resolveExportPath(sessionId)}
                           state={{
                             bankItemId: detail.bank_item_id,
@@ -1142,7 +1141,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                       )}
                       {gradingEnabled && (
                         <Link
-                          className="ws-pill-btn ws-pill-btn--cobalt !min-h-[38px] !px-3.5 !py-1 text-xs"
+                          className="bank-btn-espresso !min-h-[38px] !px-4 text-xs"
                           to={gradingPath(sessionId)}
                           state={{ bankItemId: detail.bank_item_id, bankSearch }}
                         >
@@ -1158,12 +1157,12 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
 
           <div className="space-y-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <h3 id="noi-dung-bo-de" className="text-xl font-extrabold text-[#1d1813]">
+              <h3 id="noi-dung-bo-de" className="text-xl font-extrabold text-[var(--color-heading)]">
                 Nội dung bộ đề
               </h3>
-              <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[#5b5145] sm:w-64">
+              <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)] sm:w-64">
                 <span>Mã đề cần xem</span>
-                <select className="ws-input" value={viewSource} onChange={(e) => setViewSource(e.target.value)}>
+                <select className="bank-input" value={viewSource} onChange={(e) => setViewSource(e.target.value)}>
                   <option value="original">Đề gốc</option>
                   {versionOptions}
                 </select>
@@ -1171,32 +1170,45 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
             </div>
 
             <div
-              className="ws-paper-sheet divide-y divide-[#8c5828]/20 p-5 sm:p-7 [&_.katex-display]:overflow-x-auto"
+              className="bank-paper-sheet divide-y divide-[var(--color-border-subtle)] p-6 sm:p-7 [&_.katex-display]:overflow-x-auto"
               aria-label="Nội dung nguồn"
             >
               {viewed?.questions.map((q) => (
-                <article key={q.question_no} className="whitespace-pre-wrap break-words py-5 first:pt-0 last:pb-0">
-                  <div className="mb-2 flex items-center gap-2.5">
-                    <span className="inline-flex h-7 items-center rounded-full bg-[#3d291a] px-3 font-mono text-xs font-bold text-[#e6ad5c]">
+                <article key={q.question_no} className="whitespace-pre-wrap break-words py-6 first:pt-0 last:pb-0">
+                  <div className="mb-2.5 flex items-center gap-2.5">
+                    <span className="inline-flex h-7 items-center rounded-full bg-[var(--color-espresso)] px-3 font-mono text-xs font-bold tabular-nums text-[var(--color-honey-gold)]">
                       Câu {q.question_no}
                     </span>
                     <h4 className="sr-only font-bold">Câu {q.question_no}</h4>
                   </div>
-                  <div className="text-base leading-relaxed text-[#1d1813]">
+                  <div className="text-base leading-relaxed text-[var(--color-heading)]">
                     <MathRenderer content={q.content} />
                   </div>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {optionEntries(q.options).map(([key, value]) => (
-                      <div key={key} className="rounded-xl border border-[#8c5828]/15 bg-[#f7f3e8]/70 px-3 py-2 text-sm text-[#1d1813]">
-                        <span className="font-bold text-[#3d291a]">{key}. </span>
-                        <MathRenderer inline content={value} />
-                      </div>
-                    ))}
+                  <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
+                    {optionEntries(q.options).map(([key, value]) => {
+                      const isCorrect = Boolean(
+                        q.correct_key
+                        && String(q.correct_key).trim().toUpperCase() === String(key).trim().toUpperCase(),
+                      );
+                      return (
+                        <div key={key} className={`bank-option ${isCorrect ? 'bank-option-correct' : ''}`}>
+                          <span className="shrink-0 font-bold text-[var(--color-espresso)]">{key}. </span>
+                          <div className="min-w-0 flex-1">
+                            <MathRenderer inline content={value} />
+                          </div>
+                          {isCorrect && (
+                            <span className="ml-auto shrink-0 rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-bold text-[var(--color-status-success)]">
+                              Đáp án
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="mt-3 space-y-1.5 rounded-xl border border-[#255c3b]/20 bg-[#eaf5ed]/65 px-3.5 py-2.5 text-sm">
-                    <p className="font-bold text-[#255c3b]">Đáp án: {q.correct_key ?? 'Chưa có'}</p>
-                    <div className="text-[#1d1813]">
-                      <span className="font-semibold text-[#5b5145]">Lời giải: </span>
+                  <div className="mt-3.5 space-y-1.5 rounded-xl border border-[rgba(50,101,79,0.22)] bg-[var(--color-paper)] px-4 py-3 text-sm">
+                    <p className="font-bold text-[var(--color-status-success)]">Đáp án: {q.correct_key ?? 'Chưa có'}</p>
+                    <div className="text-[var(--color-text-primary)]">
+                      <span className="font-semibold text-[var(--color-text-secondary)]">Lời giải: </span>
                       <MathRenderer content={q.solution_md ?? 'Chưa có lời giải'} />
                     </div>
                   </div>
@@ -1206,17 +1218,17 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           </div>
         </div>
 
-        {/* Sticky Arch-Top Reuse Console (no <form> tag per BankPage test contract) */}
-        <aside className="ws-arch-top space-y-4 p-5 lg:sticky lg:top-24">
-          <div className="flex items-center justify-between border-b border-[#8c5828]/20 pb-3">
-            <h3 className="text-lg font-extrabold text-[#1d1813]">Tái sử dụng bộ đề</h3>
-            <Sparkles className="h-4 w-4 text-[#9a5b13]" aria-hidden="true" />
+        {/* Sticky Reuse Console (no <form> tag per BankPage test contract) */}
+        <aside className="bank-paper-raised space-y-4 p-5 sm:p-6 lg:sticky lg:top-24">
+          <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] pb-3">
+            <h3 className="text-lg font-extrabold text-[var(--color-heading)]">Tái sử dụng bộ đề</h3>
+            <Sparkles className="h-4 w-4 text-[var(--color-caramel)]" aria-hidden="true" />
           </div>
 
-          <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[#5b5145]">
+          <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">
             <span>Nguồn tái sử dụng</span>
             <select
-              className="ws-input"
+              className="bank-input"
               disabled={busy || !!reuseAttempt.current}
               value={source}
               onChange={(e) => setSource(e.target.value)}
@@ -1227,10 +1239,10 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
             </select>
           </label>
 
-          <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[#5b5145]">
+          <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">
             <span>Chế độ lượt mới</span>
             <select
-              className="ws-input"
+              className="bank-input"
               value={mode}
               disabled={busy || !!reuseAttempt.current}
               onChange={(e) => setMode(e.target.value)}
@@ -1241,13 +1253,13 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           </label>
 
           {savedAttempt.error && (
-            <p role="alert" className="rounded-xl border border-[#a32b32]/30 bg-[#fff1f2] p-3 text-xs font-medium text-[#a32b32]">
+            <p role="alert" className="rounded-xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] p-3 text-xs font-medium text-[var(--color-status-error)]">
               Không đọc được yêu cầu tái sử dụng đề đã lưu. Hãy kiểm tra Tổng quan trước khi tiếp tục; chưa gửi yêu cầu mới.
             </p>
           )}
 
           <button
-            className="ws-pill-btn ws-pill-btn--primary w-full text-center"
+            className="bank-btn-primary w-full text-center"
             disabled={signingOut || busy || reuseNeedsRead || (!chosen && !reuseAttempt.current) || savedAttempt.error}
             onClick={() => {
               if (reuseNeedsRead) return;
@@ -1292,21 +1304,21 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           </button>
 
           {reuseAttempt.current && (
-            <div className="space-y-2.5 rounded-2xl border border-[#9a5b13]/30 bg-[#fef7dd] p-3.5 text-xs leading-relaxed text-[#5e4a12]">
+            <div className="space-y-2.5 rounded-2xl border border-[rgba(166,107,50,0.34)] bg-[var(--color-status-warning-bg)] p-3.5 text-xs leading-relaxed text-[var(--color-espresso)]">
               <p>
                 Giữ nguyên yêu cầu khi kiểm tra lại để tránh tạo trùng. Nguồn:{' '}
                 {reuseAttempt.current.body.source_type === 'original' ? 'đề gốc' : reuseAttempt.current.body.source_version_id};{' '}
                 chế độ: {reuseAttempt.current.body.generation_mode === 'ai_generation' ? 'tạo đề tương đương' : 'chỉ xáo trộn đề'}.
                 Hãy kiểm tra Tổng quan trước khi tạo từ tab khác.
               </p>
-              <button className="ws-pill-btn w-full" disabled={signingOut || busy} onClick={reload}>
+              <button className="bank-btn-secondary w-full" disabled={signingOut || busy} onClick={reload}>
                 Đọc lại bộ đề để xác minh
               </button>
             </div>
           )}
 
           {error && (
-            <p role="alert" className="rounded-xl border border-[#a32b32]/30 bg-[#fff1f2] p-3 text-xs font-medium text-[#a32b32]">
+            <p role="alert" className="rounded-xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] p-3 text-xs font-medium text-[var(--color-status-error)]">
               {error}
             </p>
           )}
