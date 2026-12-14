@@ -1,6 +1,7 @@
 import { sessionDataRevision } from '../../services/sessionHandoff.js';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import ExamFlowStepper from '../../components/ExamFlowStepper.jsx';
 import {
@@ -715,7 +716,8 @@ export default function Stage3PreviewPage({
         </main>
       </div>
 
-      {isReopenModalOpen && (
+      {isReopenModalOpen && (() => {
+        const reopenModal = (
         <div
           ref={reopenDialogRef}
           tabIndex={-1}
@@ -792,10 +794,15 @@ export default function Stage3PreviewPage({
             </div>
           </div>
         </div>
-      )}
+        );
+        return typeof document !== 'undefined' && document.body
+          ? createPortal(reopenModal, document.body)
+          : reopenModal;
+      })()}
 
       {/* Confirmation Modal for Final Approval (Paper Atelier) */}
-      {isApproveModalOpen && (
+      {isApproveModalOpen && (() => {
+        const approveModal = (
         <div
           ref={approveDialogRef}
           tabIndex={-1}
@@ -905,7 +912,11 @@ export default function Stage3PreviewPage({
             </div>
           </div>
         </div>
-      )}
+        );
+        return typeof document !== 'undefined' && document.body
+          ? createPortal(approveModal, document.body)
+          : approveModal;
+      })()}
     </div>
   );
 }

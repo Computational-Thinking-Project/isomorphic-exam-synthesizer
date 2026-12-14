@@ -694,9 +694,30 @@
 
 /* Paper Atelier Approve Modal (synchronized with S06 dialog) */
 .s07-modal-backdrop {
+  --canvas: var(--atelier-canvas);
+  --surface: var(--atelier-paper);
+  --rail: var(--atelier-canvas-band);
+  --ink: var(--atelier-ink);
+  --strong: var(--atelier-ink-strong);
+  --muted: var(--atelier-ink-muted);
+  --line: var(--atelier-seam-medium);
+  --control-border: var(--atelier-seam-strong);
+  --highlight: var(--atelier-action-primary);
+  --accent: var(--atelier-action-primary);
+  --accent-soft: var(--atelier-warning-bg);
+  --accent-ink: var(--atelier-ink-emphasis);
+  --accent-border: var(--atelier-warning-border);
+  --approved-bg: var(--atelier-success-bg);
+  --approved-ink: var(--atelier-success-soft-ink);
+  --approved-border: var(--atelier-success-border);
+  --danger: var(--atelier-danger);
+  --danger-soft: var(--atelier-danger-bg);
+  --danger-border: var(--atelier-danger-border);
+  color: var(--ink);
+  font-family: var(--atelier-font-sans);
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--atelier-z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
