@@ -39,9 +39,7 @@
 .dashboard-panel button:focus-visible { outline: 2px solid #304c9d; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  @import '../../styles/warm-editorial-tokens.css';
-
-.dashboard-dialog { animation: dashboard-shade 160ms ease-out; }
+  .dashboard-dialog { animation: dashboard-shade 160ms ease-out; }
   .dashboard-panel { animation: dashboard-arrive 260ms cubic-bezier(.22,1,.36,1); }
   .dashboard-panel button { transition: background-color 150ms ease, opacity 150ms ease, scale 160ms ease; }
   .dashboard-panel button:active:not(:disabled) { scale: .975; }

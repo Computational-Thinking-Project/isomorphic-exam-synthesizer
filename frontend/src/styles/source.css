@@ -932,7 +932,8 @@
   color: var(--color-heading);
 }
 
-.s03-nav-tile.is-active {
+.s03-nav-tile.is-active,
+.s03-nav-tile.is-active:hover {
   border-color: var(--color-selection);
   background: var(--color-selection);
   color: var(--color-paper);

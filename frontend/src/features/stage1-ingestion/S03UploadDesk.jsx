@@ -273,7 +273,7 @@ export default function S03UploadDesk({
                     type="button"
                     disabled={inputDisabled}
                     onClick={openFilePicker}
-                    className="source-cta-cobalt s03-btn-tactile inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    className="source-cta-cobalt s03-btn-tactile inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-100"
                   >
                     <Upload className="h-4 w-4" aria-hidden="true" />
                     <span>Chọn tệp</span>
@@ -375,7 +375,7 @@ export default function S03UploadDesk({
                   type="submit"
                   form={`${inputId}-form`}
                   disabled={submitDisabled}
-                  className="source-cta-cobalt s03-btn-tactile inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="source-cta-cobalt s03-btn-tactile inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-100"
                 >
                   <Upload className="h-4 w-4" aria-hidden="true" />
                   <span>Nạp nguồn</span>
