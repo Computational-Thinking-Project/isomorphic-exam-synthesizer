@@ -67,7 +67,7 @@ export function AppRoutes({
 
 function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
   const { pathname: path, search } = useLocation();
-  const isHero = path === '/';
+  const isHero = path === '/' || path === '/login';
   const isHelp = useMatch('/help');
   const isLibrary = path === '/dashboard';
   const isEntry = ['/', '/login'].includes(path)
@@ -207,7 +207,7 @@ function SessionRoutes({ bankEnabled, gradingEnabled, exportEnabled }) {
         <Routes>
           <Route element={<PublicEntryShell bootstrapFailed={authMessage?.kind === 'error'} />}>
             <Route path="/" element={<LandingRoute bootstrapFailed={authMessage?.kind === 'error'} />} />
-            <Route path="/login" element={<LoginPage profileState={profileState} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />} />
+            <Route path="/login" element={<LandingRoute><LoginPage profileState={profileState} bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} /></LandingRoute>} />
             <Route element={<ProtectedRoute profileState={profileState} />}>
               <Route element={<ApplicationShell bankEnabled={bankEnabled} gradingEnabled={gradingEnabled} />}>
                 <Route path="/dashboard" element={<DashboardRoute bankEnabled={bankEnabled} />} />

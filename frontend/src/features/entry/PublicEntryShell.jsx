@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
-import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { X, ChevronDown } from 'lucide-react';
 import { getSupabase } from '../../services/supabase.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { googleAvatarUrl } from '../auth/googleAvatarUrl.js';
 import UserAvatar from '../auth/UserAvatar.jsx';
 import { entryLayoutRect } from './entryPaperGeometry.js';
 import { mountEntryPaper, visibleEntryRect } from './entryPaperPlacement.js';
-import { committedEntryIntent, makeEntryIntent } from './entryNavigation.js';
 import { ENTRY_EASE, ENTRY_LOGO_MS } from './entryPaperTiming.js';
 import EntryCtaBridge from './EntryCtaBridge.jsx';
 import EntryExitStory from './EntryExitStory.jsx';
@@ -15,6 +14,7 @@ import BrandLogoSvg from '../../components/vector/BrandLogoSvg.jsx';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import EntryPaperArtwork from './artwork/EntryPaperArtwork.jsx';
 import LibraryPaperLayer from '../paper-motion/LibraryPaperLayer.jsx';
+import { peekRouteEnterDirection } from '../motion/RouteTransitionStage.jsx';
 import SourcePaperLayer from '../paper-motion/SourcePaperLayer.jsx';
 import S04Background from '../paper-motion/S04Background.jsx';
 import {
@@ -30,9 +30,14 @@ import { committedSourceIntent, isSourceNewPath, isSourceRoutePath, makeSourceAr
 import { committedConfigIntent, isConfigRoutePath, makeConfigArrivalIntent } from './configArrivalIntent.js';
 import '../../styles/entry.css';
 import '../../styles/entry-extended.css';
+import '../../styles/section-depth.css';
 import '../../styles/library.css';
 import '../../styles/source.css';
 import '../../styles/config.css';
+import useLoginScroll from './motion/useLoginScroll.js';
+import { useLandingMotion } from './motion/useLandingMotion.js';
+import { heroMotion } from './motion/heroMotion.js';
+import usePaperSwap from './motion/usePaperSwap.js';
 import S00ExtendedSections from './landing/S00ExtendedSections.jsx';
 
 
@@ -85,6 +90,9 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   const sourceRectRef = useRef(null);
   const lastSourceReadyRef = useRef(false);
   const reduced = useEntryReducedMotion();
+  useLandingMotion(rootRef, mode === 'hero' && !restoring && !reduced, heroMotion);
+  usePaperSwap(rootRef, mode, reduced, restoring);
+  const { openLogin, closeLogin, showClose } = useLoginScroll(rootRef, mode, reduced);
   const [bridgeFinished, setBridgeFinished] = useState(null);
   const [arrivalFinished, setArrivalFinished] = useState(null);
   const [revealFinished, setRevealFinished] = useState(null);
@@ -110,7 +118,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
       return status === 'authenticated'
         && committedConfigIntent(pending.current, previousKey.current, location, navigationType, accountKey, reduced);
     }
-    return committedEntryIntent(pending.current, previousKey.current, location, navigationType, reduced);
+    return null;
   }, [location, navigationType, reduced, accountKey, status]);
 
   const delay = useMemo(() => (transition ? `${-Math.max(0, performance.now() - transition.startedAt)}ms` : '0ms'), [transition]);
@@ -259,25 +267,10 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     };
   }, [cancelOAuth]);
 
-  const prepareNavigation = useCallback((event, to) => {
-    const host = rootRef.current;
-    const intent = makeEntryIntent({
-      event,
-      from: pathname,
-      to,
-      fromKey: location.key,
-      now: () => performance.now(),
-      paper: visibleEntryRect(paperRef.current, host),
-      logo: visibleEntryRect(logoRef.current, host),
-      story: visibleEntryRect(host?.querySelector('[data-entry-story]'), host),
-      cta: visibleEntryRect(host?.querySelector('[data-entry-cta]'), host),
-    });
-    if (intent) pending.current = intent;
-  }, [pathname, location.key]);
   const finishCtaBridge = useCallback(() => setBridgeFinished(transition?.key), [transition]);
 
   useLayoutEffect(() => {
-    if (mode !== 'hero' && window.scrollY > 0) {
+    if (mode !== 'hero' && mode !== 'login' && window.scrollY > 0) {
       window.scrollTo?.(0, 0);
     }
     if (mode !== 'config') setConfigSurfaceActive(true);
@@ -305,7 +298,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     const root = rootRef.current;
     const image = paperRef.current;
     if (!root || !image || restoring || mode === 'library' || mode === 'source' || mode === 'source-new' || mode === 'config') return;
-    return mountEntryPaper({ host: root, image, mode, transition });
+    return mountEntryPaper({ host: root, image });
   }, [mode, restoring, transition]);
 
   useLayoutEffect(() => {
@@ -340,7 +333,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
   }, [location.key, transition, moving, mode, status]);
 
   const outletContext = useMemo(() => ({
-    prepareNavigation,
+    openLogin,
     finishCtaBridge,
     beginOAuth,
     cancelOAuth,
@@ -355,7 +348,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
     configArrival: configMoving ? transition : null,
     setConfigSurfaceActive,
   }), [
-    prepareNavigation,
+    openLogin,
     finishCtaBridge,
     beginOAuth,
     cancelOAuth,
@@ -373,12 +366,20 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
 
   const showEntryPaper = !restoring && mode !== 'library' && mode !== 'source' && mode !== 'source-new' && mode !== 'config';
   const showBrandLogo = mode === 'hero' || mode === 'login';
-  const entryMoving = moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival';
+  const entryMoving = !showBrandLogo && moving && transition.kind !== 'source-arrival' && transition.kind !== 'config-arrival';
+  const routeKey = location.key;
+  const routeState = location.state;
+  const libraryRouteEnterDir = useMemo(() => {
+    if (mode !== 'library' || entryMoving || (!pathname && !routeKey)) return null;
+    return peekRouteEnterDirection(pathname, routeState);
+  }, [mode, entryMoving, pathname, routeKey, routeState]);
 
   return (
     <main
       ref={rootRef}
-      className={`exam-entry entry-mode-${mode}${mode === 'config' && !configSurfaceActive ? ' entry-mode-config-flow' : ''}`}
+      className={`exam-entry entry-mode-${showBrandLogo ? 'hero' : mode}${mode === 'config' && !configSurfaceActive ? ' entry-mode-config-flow' : ''}`}
+      data-reduced-motion={reduced ? 'true' : undefined}
+      data-login-open={mode === 'login' ? 'true' : undefined}
       data-entry-motion={entryMoving ? 'true' : undefined}
       data-library-reveal={libraryRevealing ? 'true' : undefined}
       data-source-reveal={sourceRevealing ? 'true' : undefined}
@@ -409,21 +410,21 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
               ref={logoRef}
               to={authenticated ? '/dashboard' : '/'}
               replace={mode === 'hero' && !authenticated}
-              onClick={(event) => prepareNavigation(event, authenticated ? '/dashboard' : '/')}
+              onClick={mode === 'login' && !authenticated ? closeLogin : undefined}
               className="entry-brand"
               aria-label={authenticated ? 'Tổng quan Exam Mirror' : 'Trang giới thiệu Exam Mirror'}
             >
               <BrandLogoSvg className="entry-brand-svg" variant="light" aria-hidden="true" />
             </Link>
-            {mode === 'hero' && !restoring && !authenticated && (
+            {!restoring && !authenticated && (
               <nav className="entry-header-nav" aria-label="Điều hướng giới thiệu">
                 <Link to="/help" className="entry-header-link">Trợ giúp</Link>
                 <Link
-                  to="/login"
-                  className="entry-header-action"
-                  onClick={(event) => prepareNavigation(event, '/login')}
+                  to={showClose ? '/' : '/login'}
+                  className={`entry-header-action${showClose ? ' login-back' : ''}`}
+                  onClick={showClose ? closeLogin : openLogin}
                 >
-                  Đăng nhập
+                  {showClose ? <><X size={16} aria-hidden="true" />Đóng</> : 'Đăng nhập'}
                 </Link>
               </nav>
             )}
@@ -453,16 +454,6 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
                 </button>
               </div>
             )}
-            {mode === 'login' && (
-              <Link
-                to="/"
-                className="login-back entry-header-back"
-                onClick={(event) => prepareNavigation(event, '/')}
-              >
-                <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
-                Quay lại trang giới thiệu
-              </Link>
-            )}
           </div>
         </header>
       )}
@@ -478,7 +469,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           ref={paperRef}
           className="entry-paper"
           mode={mode}
-          reducedMotion={reduced}
+          reducedMotion={reduced || mode === 'login'}
         />
       )}
       {mode === 'library' && status === 'authenticated' && (
@@ -486,6 +477,7 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           key={`${location.key}:${accountKey}`}
           hostRef={rootRef}
           transition={entryMoving ? transition : null}
+          routeEnterDir={libraryRouteEnterDir}
           onComplete={finishLibrary}
           onRect={onLibraryRect}
         />
@@ -523,8 +515,8 @@ export default function PublicEntryShell({ bootstrapFailed = false }) {
           </a>
         )}
       </div>
-      {mode === 'hero' && !restoring && (
-        <S00ExtendedSections authenticated={authenticated} reducedMotion={reduced} />
+      {showBrandLogo && !restoring && (
+        <S00ExtendedSections onLogin={openLogin} authenticated={authenticated} reducedMotion={reduced} />
       )}
       {entryMoving && <EntryExitStory key={`story-${transition.key}`} transition={transition} />}
       {entryMoving && transition.cta && bridgeFinished !== transition.key && (

@@ -1,52 +1,60 @@
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Loader2, LogOut, RefreshCw } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
-import EntryStory from '../entry/EntryStory.jsx';
 import { ENTRY_CTA_COPY } from '../entry/entryCtaCopy.js';
 import GoogleMark from './GoogleMark.jsx';
 import '../../styles/login.css';
 
 export default function LoginView({ status, profileState, sessionNotice, notice, noticeIsError, isSubmitting,
   isSigningOut, signOutError, isButtonDisabled, onGoogle, onSignOut }) {
-  const entry = useOutletContext();
   const noticeTone = noticeIsError
     ? 'error'
     : isSubmitting || isSigningOut || status === 'checking' || profileState?.isLoading
       ? 'loading'
       : 'info';
 
+  const isCompletingLogin = (status === 'checking' || status === 'profile_pending') && !profileState?.error;
+
   return (
-    <div className="entry-login-view">
-      <div className="entry-login-layout">
-        <div className="login-story-column">
-          <EntryStory mode="login" />
-          <div data-login-paper-anchor="" className="login-paper-anchor" aria-hidden="true" />
-        </div>
-        <div className="login-card-column">
-          <div className="login-card-stack">
-            <div className="login-card-sheet login-card-sheet--back" aria-hidden="true" />
-            <div className="login-card-sheet login-card-sheet--front" aria-hidden="true" />
-            <section className="login-card" aria-labelledby="login-title">
-              <div className="login-card-intro">
-                <h2 id="login-title" tabIndex={-1}>Đăng nhập</h2>
-                <p>Dùng tài khoản Google để quản lý thư viện đề gốc và lưu tiến độ sinh mã đề.</p>
-              </div>
+    <>
+      <div className="login-card-stack">
+        <div className="login-card-sheet login-card-sheet--back" aria-hidden="true" />
+        <div className="login-card-sheet login-card-sheet--front" aria-hidden="true" />
+        <section className="login-card" aria-labelledby="login-title">
+          <div className="login-card-intro">
+            <h2 id="login-title" tabIndex={-1}>
+              {isCompletingLogin ? 'Đang hoàn tất đăng nhập' : 'Đăng nhập'}
+            </h2>
+            {!isCompletingLogin && (
+              <p>Dùng tài khoản Google để mở Thư viện đề và lưu đề gốc, câu đang duyệt.</p>
+            )}
+          </div>
+          {isCompletingLogin ? (
+            <p role="status" className="login-pending-status">
+              <Loader2 size={16} className="animate-spin shrink-0" aria-hidden="true" />
+              <span>
+                {status === 'checking'
+                  ? 'Đang kiểm tra phiên đăng nhập…'
+                  : 'Đang tải hồ sơ và chuyển vào Thư viện đề…'}
+              </span>
+            </p>
+          ) : (
+            <>
               <button type="button" data-entry-cta="" className="entry-cta login-google"
-                disabled={isButtonDisabled} onClick={onGoogle}
-                onFocus={() => entry?.finishCtaBridge?.()} onPointerDown={() => entry?.finishCtaBridge?.()}>
+                disabled={isButtonDisabled} onClick={onGoogle}>
                 <span className="login-google-mark">{isSubmitting
                   ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <GoogleMark />}</span>
                 <span>{isSubmitting ? 'Đang chuyển đến Google…' : ENTRY_CTA_COPY.loginWithGoogle}</span>
               </button>
-              <div className="login-card-help"><span>Chưa muốn đăng nhập?</span><Link to="/help">Trung tâm trợ giúp</Link></div>
-              {(status === 'profile_pending' || status === 'reauth_required') && (
-                <button type="button" className="login-secondary" onClick={onSignOut} disabled={isSigningOut || isSubmitting}>
-                  <LogOut size={15} aria-hidden="true" />{isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất tài khoản hiện tại'}
-                </button>
-              )}
-            </section>
-          </div>
-        </div>
+              <div className="login-card-help"><span>Cần xem trước cách dùng?</span><Link to="/help">Xem hướng dẫn sử dụng</Link></div>
+            </>
+          )}
+          {(status === 'profile_pending' || status === 'reauth_required') && (
+            <button type="button" className="login-secondary" onClick={onSignOut} disabled={isSigningOut || isSubmitting}>
+              <LogOut size={15} aria-hidden="true" />{isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất tài khoản hiện tại'}
+            </button>
+          )}
+        </section>
       </div>
       <AtelierToastStack>
         {(sessionNotice || notice) && (
@@ -83,6 +91,6 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
           </AtelierToast>
         )}
       </AtelierToastStack>
-    </div>
+    </>
   );
 }

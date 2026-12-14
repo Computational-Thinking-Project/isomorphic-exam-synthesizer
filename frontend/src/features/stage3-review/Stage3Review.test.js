@@ -75,9 +75,13 @@ test('changing review session cancels an arrival waiting for the old snapshot', 
 
 function renderStage3Page(
   sessionId,
-  { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn, unapproveQuestionFn,
-    updateGenerationFocusFn, arrivalState } = {},
+  options = {},
 ) {
+  let { loadSession, recoverSession, loadSessionDetail, retryGen, acceptQuestionFn, regenerateQuestionFn, revertQuestionFn, unapproveQuestionFn,
+    updateGenerationFocusFn, arrivalState } = options;
+  const autoAdvanceDelayMs = Object.prototype.hasOwnProperty.call(options, 'autoAdvanceDelayMs')
+    ? options.autoAdvanceDelayMs
+    : 0;
   // Accept/Revert return ReviewActionResponse (with session_id); Reject returns RegeneratedQuestionResponse (without session_id).
   const withSession = fn => fn && (async (sid, ...args) => {
     const result = await fn(sid, ...args);
@@ -132,6 +136,7 @@ function renderStage3Page(
                   regenerateQuestionFn,
                   revertQuestionFn,
                   updateGenerationFocusFn,
+                  autoAdvanceDelayMs,
                 }),
               }),
               React.createElement(Route, {
@@ -5749,4 +5754,204 @@ test('Bấm lại "Đã duyệt" trong hộp kiểm tra cũng bỏ duyệt', asy
     assert.equal(calls.length, 1);
     assert.equal(harness.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-label'), 'Câu 1: Chờ duyệt');
   } finally { await harness.unmount(); }
+});
+
+test('S06 Approve giữ trạng thái Đã duyệt 380ms cho optimistic UI rồi mới slide sang câu/mã đề tiếp theo', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const prevMatchMedia = window.matchMedia;
+  window.matchMedia = () => ({ matches: false });
+  const data = comparisonSession('s06-approve-380ms');
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async (sid, id) => ({ session_id: sid, question_id: id, status: 'approved', is_current: true }),
+    autoAdvanceDelayMs: undefined,
+  });
+  try {
+    await h.render();
+    const paperContent = () => h.container.querySelector('[data-review-source]')?.querySelector('.stage3-reading-content');
+    const mirrorContent = () => h.container.querySelector('[data-review-variant]')?.querySelector('.stage3-reading-content');
+
+    assert.equal(paperContent().getAttribute('data-slide-dir'), null);
+    assert.equal(mirrorContent().getAttribute('data-slide-dir'), null);
+
+    // Approve (q=1, v=1): optimistic feedback ngay lập tức ở 0ms, chưa nhảy trang
+    await act(async () => {
+      h.container.querySelector('[data-review-inline-approve]').click();
+    });
+    const inlineBtn = h.container.querySelector('[data-review-inline-approve]');
+    assert.equal(inlineBtn.getAttribute('data-optimistic-approved'), 'true');
+    assert.match(inlineBtn.textContent, /Đã duyệt/);
+    assert.equal(h.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.equal(h.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+    assert.match(h.container.textContent, /Đã duyệt 1\/4 câu/);
+
+    // Trước 380ms vẫn giữ tại (q=1, v=1)
+    await act(async () => {
+      t.mock.timers.tick(379);
+    });
+    assert.equal(h.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+
+    // Đúng 380ms: chuyển sang Mã đề #102 của Câu 1 (chỉ thẻ biến thể trượt ngang, đề gốc đứng yên)
+    await act(async () => {
+      t.mock.timers.tick(1);
+    });
+    assert.equal(h.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.equal(h.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+    assert.equal(paperContent().getAttribute('data-slide-dir'), null);
+    assert.equal(mirrorContent().getAttribute('data-slide-dir'), 'forward');
+    assert.equal(mirrorContent().getAttribute('data-slide-kind'), 'version');
+
+    // Approve (q=1, v=2) -> sau 380ms nhảy sang Câu 2 (cả 2 thẻ trượt forward)
+    await act(async () => {
+      h.container.querySelector('[data-review-inline-approve]').click();
+    });
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('data-optimistic-approved'), 'true');
+    await act(async () => {
+      t.mock.timers.tick(380);
+    });
+    assert.equal(h.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    assert.equal(h.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+    assert.equal(paperContent().getAttribute('data-slide-dir'), 'forward');
+    assert.equal(mirrorContent().getAttribute('data-slide-dir'), 'forward');
+    assert.equal(mirrorContent().getAttribute('data-slide-kind'), 'question');
+  } finally {
+    await h.unmount();
+    window.matchMedia = prevMatchMedia;
+    t.mock.timers.reset();
+  }
+});
+
+test('S06 tự hủy hẹn giờ chuyển câu nếu người dùng chọn thủ công trong lúc chờ 380ms', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const prevMatchMedia = window.matchMedia;
+  window.matchMedia = () => ({ matches: false });
+  const data = comparisonSession('s06-cancel-auto-advance');
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async (sid, id) => ({ session_id: sid, question_id: id, status: 'approved', is_current: true }),
+    autoAdvanceDelayMs: undefined,
+  });
+  try {
+    await h.render();
+    await act(async () => {
+      h.container.querySelector('[data-review-inline-approve]').click();
+    });
+    await act(async () => {
+      t.mock.timers.tick(200);
+      h.container.querySelector('[data-review-nav-q="2"]').click();
+    });
+    assert.equal(h.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    assert.equal(h.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+
+    await act(async () => {
+      t.mock.timers.tick(300);
+    });
+    assert.equal(h.container.querySelector('[data-review-nav-q="2"]').getAttribute('aria-current'), 'true');
+    assert.equal(h.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+  } finally {
+    await h.unmount();
+    window.matchMedia = prevMatchMedia;
+    t.mock.timers.reset();
+  }
+});
+
+test('S06 hủy auto-advance và hoàn tác tại chỗ nếu Accept lỗi xác định trước 380ms', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const prevMatchMedia = window.matchMedia;
+  window.matchMedia = () => ({ matches: false });
+  const data = comparisonSession('s06-cancel-on-error');
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async () => {
+      const err = new Error('Không hợp lệ');
+      err.response = { status: 400, data: { detail: 'Không thể duyệt câu này.' } };
+      throw err;
+    },
+    autoAdvanceDelayMs: undefined,
+  });
+  try {
+    await h.render();
+    await act(async () => {
+      h.container.querySelector('[data-review-inline-approve]').click();
+    });
+    await act(async () => {
+      t.mock.timers.tick(500);
+    });
+    assert.equal(h.container.querySelector('[data-review-nav-q="1"]').getAttribute('aria-current'), 'true');
+    assert.equal(h.container.querySelector('[data-review-version="1"]').getAttribute('aria-selected'), 'true');
+    assert.equal(h.container.querySelector('[data-review-inline-approve]').getAttribute('data-optimistic-approved'), null);
+    assert.match(h.container.textContent, /Chưa lưu được thao tác duyệt câu 1/);
+  } finally {
+    await h.unmount();
+    window.matchMedia = prevMatchMedia;
+    t.mock.timers.reset();
+  }
+});
+
+test('S06 reduced-motion chuyển câu ngay tức thì (0ms) và tắt hướng slide khi đổi câu/mã đề', async () => {
+  const prevMatchMedia = window.matchMedia;
+  window.matchMedia = () => ({ matches: true });
+  const data = comparisonSession('s06-reduced-motion');
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+    acceptQuestionFn: async (sid, id) => ({ session_id: sid, question_id: id, status: 'approved', is_current: true }),
+    autoAdvanceDelayMs: undefined,
+  });
+  try {
+    await h.render();
+    await act(async () => {
+      h.container.querySelector('[data-review-inline-approve]').click();
+    });
+    assert.equal(h.container.querySelector('[data-review-version="2"]').getAttribute('aria-selected'), 'true');
+    const paperContent = h.container.querySelector('[data-review-source]')?.querySelector('.stage3-reading-content');
+    const mirrorContent = h.container.querySelector('[data-review-variant]')?.querySelector('.stage3-reading-content');
+    assert.equal(paperContent.getAttribute('data-slide-dir'), null);
+    assert.equal(mirrorContent.getAttribute('data-slide-dir'), null);
+  } finally {
+    await h.unmount();
+    window.matchMedia = prevMatchMedia;
+  }
+});
+
+test('S06 chuyển câu/mã đề thủ công gắn đúng hướng slide forward và backward', async () => {
+  const prevMatchMedia = window.matchMedia;
+  window.matchMedia = () => ({ matches: false });
+  const data = comparisonSession('s06-manual-slide-dir');
+  const h = renderStage3Page(data.id, {
+    loadSession: async () => structuredClone(data),
+  });
+  try {
+    await h.render();
+    const paperContent = () => h.container.querySelector('[data-review-source]')?.querySelector('.stage3-reading-content');
+    const mirrorContent = () => h.container.querySelector('[data-review-variant]')?.querySelector('.stage3-reading-content');
+
+    await act(async () => {
+      h.container.querySelector('[data-review-nav-q="2"]').click();
+    });
+    assert.equal(paperContent().getAttribute('data-slide-dir'), 'forward');
+    assert.equal(mirrorContent().getAttribute('data-slide-dir'), 'forward');
+    assert.equal(mirrorContent().getAttribute('data-slide-kind'), 'question');
+
+    await act(async () => {
+      h.container.querySelector('[data-review-nav-q="1"]').click();
+    });
+    assert.equal(paperContent().getAttribute('data-slide-dir'), 'backward');
+    assert.equal(mirrorContent().getAttribute('data-slide-dir'), 'backward');
+    assert.equal(mirrorContent().getAttribute('data-slide-kind'), 'question');
+
+    await act(async () => {
+      h.container.querySelector('[data-review-version="2"]').click();
+    });
+    assert.equal(mirrorContent().getAttribute('data-slide-dir'), 'forward');
+    assert.equal(mirrorContent().getAttribute('data-slide-kind'), 'version');
+
+    await act(async () => {
+      h.container.querySelector('[data-review-version="1"]').click();
+    });
+    assert.equal(mirrorContent().getAttribute('data-slide-dir'), 'backward');
+    assert.equal(mirrorContent().getAttribute('data-slide-kind'), 'version');
+  } finally {
+    await h.unmount();
+    window.matchMedia = prevMatchMedia;
+  }
 });

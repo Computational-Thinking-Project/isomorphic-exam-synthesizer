@@ -12,7 +12,37 @@ export const SOURCE_TEMPLATES = [
  * Downloadable source templates. DOCX/TeX/MD are read by fixed rules, so the
  * teacher must follow one of these templates; the usage guide lives inside each file.
  */
-export default function SourceTemplateDownloads({ compact = false }) {
+export default function SourceTemplateDownloads({ compact = false, inline = false }) {
+  if (inline) {
+    return (
+      <section
+        aria-labelledby="source-template-title"
+        data-testid="source-template-downloads"
+        className="flex flex-wrap items-center justify-center gap-2.5 text-center"
+      >
+        <span id="source-template-title" className="text-[13px] font-semibold text-[#74695c]">
+          Tải đề mẫu
+        </span>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {SOURCE_TEMPLATES.map((template) => (
+            <a
+              key={template.ext}
+              href={template.href}
+              download
+              data-testid={`source-template-${template.ext.slice(1)}`}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#a66b32]/30 bg-[#fffcf5] px-3.5 py-1.5 text-xs font-semibold text-[#8c5828] hover:bg-[#efe8d9] focus:outline focus:outline-2 focus:outline-[#304c9d]"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {template.label} ({template.ext})
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-labelledby="source-template-title"

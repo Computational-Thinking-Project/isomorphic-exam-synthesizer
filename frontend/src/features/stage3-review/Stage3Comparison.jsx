@@ -34,15 +34,38 @@ export function ReviewQuestionContent({ question }) {
   );
 }
 
-export default function Stage3Comparison({ source, questionNo, versionIndex, tabs, actions, children, contentKey, paperReadable = true, mirrorReadable = true }) {
+export default function Stage3Comparison({
+  source,
+  questionNo,
+  versionIndex,
+  tabs,
+  actions,
+  children,
+  contentKey,
+  paperReadable = true,
+  mirrorReadable = true,
+  questionSlideDir = null,
+  versionSlideDir = null,
+  versionSlideKind = null,
+}) {
   return (
     <div className="stage3-comparison" data-review-scene>
-      <Stage3PaperCard source={source} questionNo={questionNo} readable={paperReadable}>
+      <Stage3PaperCard source={source} questionNo={questionNo} readable={paperReadable} slideDir={questionSlideDir}>
         <ReviewQuestionContent question={source} />
         <details className="stage3-source-solution"><summary>Lời giải đề gốc</summary><ReviewSolution question={source} /></details>
       </Stage3PaperCard>
-      <Stage3VariantMirrorCard questionNo={questionNo} versionIndex={versionIndex} tabs={tabs}
-        actions={actions} contentKey={contentKey} readable={mirrorReadable}>{children}</Stage3VariantMirrorCard>
+      <Stage3VariantMirrorCard
+        questionNo={questionNo}
+        versionIndex={versionIndex}
+        tabs={tabs}
+        actions={actions}
+        contentKey={contentKey}
+        readable={mirrorReadable}
+        slideDir={versionSlideDir}
+        slideKind={versionSlideKind}
+      >
+        {children}
+      </Stage3VariantMirrorCard>
     </div>
   );
 }

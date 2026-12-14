@@ -3,11 +3,13 @@ import { Check, Pencil, X } from 'lucide-react';
 import { createDraftRenameStore } from './draftRenameStore.js';
 import { countExamTitleChars, MAX_EXAM_TITLE_LENGTH, validateExamTitle } from '../../utils/examTitle.js';
 
-export default function DraftNameEditor({ session, onRefresh, controller, children }) {
+export default function DraftNameEditor({ session, onRefresh, controller, children, editing: externalEditing, onEditingChange }) {
   const [ownStore] = useState(() => controller ? null : createDraftRenameStore({ onSaved: onRefresh }));
   const item = controller ?? ownStore.entry(session.id);
   const { phase, submittedName, error: saveError, nameVersion = 0 } = useSyncExternalStore(item.subscribe, item.getSnapshot, item.getSnapshot);
-  const [editing, setEditing] = useState(false);
+  const [localEditing, setLocalEditing] = useState(false);
+  const editing = externalEditing ?? localEditing;
+  const setEditing = onEditingChange ?? setLocalEditing;
   const [nameDraft, setNameDraft] = useState({ value: session.display_name, baseline: session.display_name, nameVersion });
   const name = nameDraft.baseline === session.display_name && nameDraft.nameVersion === nameVersion
     ? nameDraft.value : session.display_name;
@@ -33,6 +35,7 @@ export default function DraftNameEditor({ session, onRefresh, controller, childr
   }
 
   if (!editing && phase === 'idle') {
+    if (onEditingChange) return children;
     const trigger = (
       <button
         type="button"

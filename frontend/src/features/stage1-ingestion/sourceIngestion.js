@@ -1,3 +1,4 @@
+import { canonicalFailureCode, createPreparationMonitor, isUnavailable } from '../blueprint/blueprintPreparation.js';
 import { isSourceUuid } from '../../services/sourceConfirmation.js';
 import { isPdfIngestFile } from '../../services/ingestion.js';
 import { clearPdfSource, markPdfSource } from './pdfSourceMarker.js';
@@ -11,19 +12,6 @@ const CONFIRM_UNCERTAIN = 'Chưa rõ kết quả xác nhận. Đọc lại trạ
 const CONFIRM_CHANGED = 'Đề nguồn đã thay đổi. Hãy xem và xác nhận lại bản đang hiển thị.';
 const CONFIRM_STORAGE = 'Chưa thể lưu thông tin xác nhận trong tab này. Hãy kiểm tra lại rồi thử lại.';
 const CONFIRM_RECOVERY = 'Không khôi phục được mã xác nhận cũ. Hãy nạp lại nguồn; chỉ xác nhận sau khi bản mới đã được lưu.';
-// This bounds UI observation only; it does not cancel or time out production.
-const RETRY_OBSERVATION_MS = 30_000;
-const RETRY_UNRESOLVED = 'Chưa xác định được kết quả tạo lại. Bạn có thể thử lại an toàn; tiến độ vẫn tự cập nhật.';
-const isUnavailable = (status) => [401, 403, 404].includes(status);
-
-function canonicalFailureCode(artifact) {
-  const failed = Array.isArray(artifact?.production)
-    ? artifact.production.filter((item) => item?.status === 'failed') : [];
-  return artifact?.canonical_status === 'failed' && failed.length > 0
-    && failed.every((item) => item.error_code === 'API_SERVICE_UNAVAILABLE')
-    ? 'API_SERVICE_UNAVAILABLE' : null;
-}
-
 function errorMessage(cause) {
   if (cause?.code === 'ERR_INGEST_INPUT') return cause.message;
   switch (cause?.response?.status) {
@@ -92,14 +80,11 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     isInputDirty: false,
     editingQuestionId: null, editorBaseRevision: null, editorDirty: false,
     editorConflict: false, editorError: '', sourceWritePending: Boolean(sourceIntent),
-    sourceWriteStorageError: sourceStorageBlocked, hasManualEdits: false,
+    sourceWriteStorageError: sourceStorageBlocked, hasManualEdits: false, editedQuestionIds: [],
   };
   const listeners = new Set();
   let revision = 0;
   let request;
-  let retryStartedAt = null;
-  let retryTargets = null;
-  let retryObservedRunning = false;
   let hasIngested = (initialDetail?.source_questions?.length ?? 0) > 0;
   let lastIngested = {
     mode: state.mode,
@@ -183,14 +168,20 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     intent = null;
   }
 
-  function markBlueprinted(detail, canonicalStatus = null, canonicalReady = false, canonicalError = '', notify = Boolean(intent), failureCode = null) {
+  function markBlueprinted(
+    detail,
+    canonicalStatus = null,
+    canonicalReady = false,
+    canonicalError = '',
+    notify = Boolean(intent),
+    failureCode = null,
+    canonicalProgress = undefined,
+  ) {
     try { clearIntent(); } catch { /* a later verified GET may clear the entry */ }
     storageBlocked = false;
     recoveryRevision = null;
     confirmationConflict = false;
-    retryStartedAt = null;
-    retryTargets = null;
-    retryObservedRunning = false;
+    resetPreparation();
     publish({
       detail: { ...detail, status: 'blueprinted' },
       phase: 'idle',
@@ -204,6 +195,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       canonicalFailureCode: failureCode,
       canonicalReady,
       canonicalError,
+      ...(canonicalProgress !== undefined ? { canonicalProgress } : {}),
       retryAccepted: false,
       retryOutcomeUnknown: false,
       retryUnresolved: false,
@@ -215,13 +207,15 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
   async function recoverBlueprintedDetail(detail, operation) {
     if (!operation.current()) return;
     if (detail.blueprint_summary?.is_ready === true) {
-      markBlueprinted(detail, 'ready', true, '');
+      const total = detail.blueprint_summary?.total_questions ?? detail.source_questions?.length ?? 0;
+      markBlueprinted(detail, 'ready', true, '', Boolean(intent), null, total > 0 ? { completed: total, total } : undefined);
       return;
     }
     let cStatus = null;
     let cReady = false;
     let cError = '';
     let failureCode = null;
+    let cProgress;
     let updatedDetail = detail;
     if (readArtifacts) {
       try {
@@ -232,6 +226,9 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
           cStatus = artifact.canonical_status;
           failureCode = canonicalFailureCode(artifact);
           cReady = artifact.ready === true && artifact.canonical_status === 'ready';
+          if (Number.isInteger(artifact.completed_count) && Number.isInteger(artifact.total_questions)) {
+            cProgress = { completed: artifact.completed_count, total: artifact.total_questions };
+          }
           if (cReady) {
             updatedDetail = {
               ...detail,
@@ -254,7 +251,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         cError = 'Không xác định được trạng thái Blueprint. Vui lòng kiểm tra lại.';
       }
     }
-    markBlueprinted(updatedDetail, cStatus, cReady, cError, Boolean(intent), failureCode);
+    markBlueprinted(updatedDetail, cStatus, cReady, cError, Boolean(intent), failureCode, cProgress);
   }
 
   function finishConfirmation(detail) {
@@ -356,6 +353,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
       const replaced = state.editingQuestionId && !detail.source_questions.some(q => q.id === state.editingQuestionId);
       publish({ detail, phase: 'idle', uncertain: false, requiresReload: false, unavailable: false,
         sourceWritePending: false, sourceWriteStorageError: false,
+        editedQuestionIds: [],
         sourceLocked: recovered.outcome === 'source_locked',
         editorConflict: Boolean(state.editingQuestionId),
         editorError: state.editingQuestionId ? replaced
@@ -396,7 +394,11 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         source_questions: state.detail.source_questions.map(q => q.id === questionId ? result.question : q),
         blueprint_summary: null }, phase: 'idle', sourceWritePending: false, sourceWriteStorageError: false,
         editingQuestionId: null, editorBaseRevision: null, editorDirty: false, editorConflict: false,
-        hasManualEdits: true, message: 'Đã lưu thay đổi câu hỏi.', error: '' });
+        hasManualEdits: true,
+        editedQuestionIds: state.editedQuestionIds.includes(questionId)
+          ? state.editedQuestionIds
+          : [...state.editedQuestionIds, questionId],
+        message: 'Đã lưu thay đổi câu hỏi.', error: '' });
     } catch (cause) {
       if (!operation.current()) return;
       const status = cause?.response?.status;
@@ -438,7 +440,7 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         if (pdfOutcome.outcome === 'closed_without_write') pendingSubmittedInput = null;
         if (pdfOutcome.outcome === 'committed') markPdfSource(id, pdfOutcome.source_revision);
         publish({ pdfPending: false, uncertain: false, requiresReload: true,
-          ...(pdfOutcome.outcome === 'committed' ? { sourceFromPdf: true } : {}) });
+          ...(pdfOutcome.outcome === 'committed' ? { sourceFromPdf: true, editedQuestionIds: [] } : {}) });
       } catch (cause) {
         if (operation.current()) publish({ phase: 'idle', error: PDF_UNCERTAIN, cause });
         return;
@@ -547,133 +549,9 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
     }
   }
 
-  function observedRetry(artifact) {
-    if (artifact?.ready === true && artifact.canonical_status === 'ready') return true;
-    if (retryTargets?.length) {
-      return retryTargets.every(id => artifact.production?.some(item => item.source_question_id === id
-        && ['running', 'ready'].includes(item.status)));
-    }
-    return artifact?.canonical_status === 'running' && retryObservedRunning;
-  }
-
-  async function checkCanonicalStatus() {
-    if (busy() || !isCurrent() || !readArtifacts) return;
-    const operation = begin();
-    publish({ phase: 'checking_status', canonicalError: '' });
-    try {
-      const artifact = await readArtifacts(id, { signal: operation.signal });
-      if (!operation.current()) return;
-      const isReady = artifact.ready === true && artifact.canonical_status === 'ready';
-      const waiting = state.retryAccepted || state.retryOutcomeUnknown;
-      const observed = observedRetry(artifact);
-      const unresolved = waiting && !observed;
-      const expired = unresolved && retryStartedAt !== null && now() - retryStartedAt >= RETRY_OBSERVATION_MS;
-      const nextPendingCycles = unresolved && !expired ? (state.retryPendingCycles ?? 0) + 1 : 0;
-
-      publish({
-        phase: 'idle',
-        canonicalStatus: artifact.canonical_status,
-        canonicalFailureCode: canonicalFailureCode(artifact),
-        canonicalProgress: { completed: artifact.completed_count, total: artifact.total_questions },
-        canonicalReady: isReady,
-        canonicalError: expired || (state.retryUnresolved && !observed) ? RETRY_UNRESOLVED : '',
-        retryUnresolved: Boolean((expired || state.retryUnresolved) && !observed),
-        retryAccepted: nextPendingCycles > 0 && state.retryAccepted,
-        retryOutcomeUnknown: nextPendingCycles > 0 && state.retryOutcomeUnknown,
-        retryPendingCycles: nextPendingCycles,
-        ...(isReady ? {
-          detail: {
-            ...state.detail,
-            blueprint_summary: {
-              ...(state.detail.blueprint_summary || {}),
-              is_ready: true,
-              supported_modes: artifact.supported_modes,
-              total_questions: artifact.total_questions,
-            },
-          },
-        } : {}),
-      });
-    } catch (cause) {
-      if (!operation.current()) return;
-      publish({
-        phase: 'idle',
-        canonicalReady: false,
-        unavailable: isUnavailable(cause?.response?.status),
-        canonicalError: 'Chưa cập nhật được tiến độ. Hệ thống sẽ tự kết nối lại.',
-        ...((state.retryAccepted || state.retryOutcomeUnknown) && retryStartedAt !== null && now() - retryStartedAt >= RETRY_OBSERVATION_MS
-          ? { retryAccepted: false, retryOutcomeUnknown: false, retryUnresolved: true } : {}),
-      });
-    }
-  }
-
-  async function retryCanonical() {
-    if (busy() || !isCurrent() || !retryArtifacts || state.retryAccepted || state.retryOutcomeUnknown) return;
-    const operation = begin();
-    retryStartedAt = now();
-    publish({ phase: 'retrying_canonical', canonicalError: '', retryUnresolved: false, message: '' });
-    let outcomeUnknown = false;
-    let retryResponse;
-    try {
-      retryResponse = await retryArtifacts(id, { signal: operation.signal });
-    } catch (cause) {
-      if (!operation.current()) return;
-      if (cause?.response?.status) {
-        publish({
-          phase: 'idle',
-          canonicalError: 'Không thể thử lại tạo Blueprint. Vui lòng kiểm tra lại.',
-        });
-        return;
-      }
-      outcomeUnknown = true;
-    }
-    if (!operation.current()) return;
-    retryTargets = Array.isArray(retryResponse?.production)
-      ? retryResponse.production.filter(item => ['pending', 'failed'].includes(item.status)).map(item => item.source_question_id)
-      : null;
-    retryObservedRunning = Array.isArray(retryResponse?.production) && retryTargets.length === 0;
-    let artifact = retryResponse;
-    let canonicalError = '';
-    if (readArtifacts && retryResponse?.canonical_status !== 'ready' && retryResponse?.canonical_status !== 'running') {
-      try {
-        artifact = await readArtifacts(id, { signal: operation.signal });
-      } catch {
-        canonicalError = outcomeUnknown
-          ? 'Chưa đọc được trạng thái chuẩn bị đề. Hệ thống sẽ tự kết nối lại.'
-          : 'Đã tiếp nhận yêu cầu tạo lại nhưng chưa đọc được trạng thái. Vui lòng kiểm tra lại.';
-      }
-    }
-    if (!operation.current()) return;
-    const isReady = artifact?.canonical_status === 'ready' && artifact.ready === true;
-    // Without a per-source snapshot, a later transition from non-running to running
-    // is the best available evidence; the POST aggregate alone may include old work.
-    if (!retryTargets && retryResponse?.canonical_status !== 'running') retryObservedRunning = true;
-    const awaitingProducer = !observedRetry(artifact);
-    publish({
-      phase: 'idle',
-      canonicalStatus: artifact?.canonical_status ?? state.canonicalStatus,
-      canonicalFailureCode: artifact ? canonicalFailureCode(artifact) : state.canonicalFailureCode,
-      canonicalReady: isReady,
-      canonicalError,
-      retryAccepted: awaitingProducer && !outcomeUnknown,
-      retryOutcomeUnknown: awaitingProducer && outcomeUnknown,
-      retryPendingCycles: 0,
-      ...(awaitingProducer && !outcomeUnknown ? { message: 'Đã tiếp nhận yêu cầu tạo lại Blueprint.' } : {}),
-      ...(artifact ? {
-        canonicalProgress: { completed: artifact.completed_count, total: artifact.total_questions },
-      } : {}),
-      ...(isReady ? {
-        detail: {
-          ...state.detail,
-          blueprint_summary: {
-            ...(state.detail.blueprint_summary || {}),
-            is_ready: true,
-            supported_modes: artifact.supported_modes,
-            total_questions: artifact.total_questions,
-          },
-        },
-      } : {}),
-    });
-  }
+  const { checkCanonicalStatus, retryCanonical, reset: resetPreparation } = createPreparationMonitor({
+    id, begin, busy, isCurrent, getState: () => state, publish, readArtifacts, retryArtifacts, now,
+  });
 
   function proceedToStage2(triggerEvent) {
     if (busy() || !state.canonicalReady || !isCurrent()) return;
@@ -838,11 +716,11 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         if (pdfMode) {
           clearPdfIntent();
           markPdfSource(id, result.source_revision);
-          publish({ pdfPending: false, sourceFromPdf: true });
+          publish({ pdfPending: false, sourceFromPdf: true, editedQuestionIds: [] });
         } else {
           clearPdfSource(id);
           clearWrite();
-          publish({ sourceWritePending: false, sourceWriteStorageError: false, sourceFromPdf: false });
+          publish({ sourceWritePending: false, sourceWriteStorageError: false, sourceFromPdf: false, editedQuestionIds: [] });
         }
         pendingSubmittedInput = submittedInput;
         pendingReplacedIngestion = true;
@@ -938,17 +816,26 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         if (!operation.current()) return;
         const initialStatus = confirmResult?.canonical_status ?? 'pending';
         const isReady = initialStatus === 'ready';
+        const totalQuestions = Number.isInteger(confirmResult?.total_questions)
+          ? confirmResult.total_questions
+          : state.detail.source_questions?.length ?? 0;
+        const completedCount = Number.isInteger(confirmResult?.total_blueprints)
+          ? confirmResult.total_blueprints
+          : 0;
+        const initialProgress = totalQuestions > 0
+          ? { completed: isReady ? totalQuestions : Math.min(totalQuestions, completedCount), total: totalQuestions }
+          : null;
         const nextDetail = {
           ...state.detail,
           status: 'blueprinted',
-          ...(isReady ? {
-            blueprint_summary: {
-              ...(state.detail.blueprint_summary || {}),
-              is_ready: true,
-            },
-          } : {}),
+          blueprint_summary: {
+            ...state.detail.blueprint_summary,
+            total_questions: totalQuestions,
+            is_ready: isReady,
+            supported_modes: isReady ? confirmResult?.supported_modes ?? null : null,
+          },
         };
-        markBlueprinted(nextDetail, initialStatus, isReady, '', true);
+        markBlueprinted(nextDetail, initialStatus, isReady, '', true, null, initialProgress);
       } catch (cause) {
         if (!operation.current()) return;
         const status = cause?.response?.status;

@@ -56,7 +56,7 @@ test('receipt deep link loads detail outside filters and exports the exact round
     assert.match(view.container.textContent, /Bộ đã lưu/);
     assert.equal(document.activeElement?.textContent, 'Bộ đã lưu');
     assert.match(view.container.textContent, /A\. Một/);
-    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Xuất tài liệu');
+    const link = view.container.querySelectorAll('a').find((node) => node.textContent === 'Xuất bộ đề');
     assert.equal(link.getAttribute('href'), `/session/${session}/export`);
     assert.equal(view.container.querySelectorAll('a').some((node) => node.textContent === 'Chấm bài'), false);
   } finally { await view.close(); }
@@ -69,7 +69,7 @@ test('each round owns its codes and Export and Grading destinations', async () =
   ] }) };
   const view = await mount(client, memory(), true);
   try {
-    const exportLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xuất tài liệu');
+    const exportLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xuất bộ đề');
     assert.deepEqual(exportLinks.map((node) => node.getAttribute('href')), [
       `/session/${session}/export`, `/session/${nextSession}/export`,
     ]);
@@ -288,7 +288,7 @@ test('Bank route drops displayed content on account switch', async () => {
     assert.match(container.textContent, /Bộ đã lưu/);
     await act(async () => useAuthStore.getState().setUser({ id: 'b' }));
     assert.doesNotMatch(container.textContent, /Bộ đã lưu/);
-    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Xuất tài liệu'), false);
+    assert.equal(container.querySelectorAll('a').some((node) => node.textContent === 'Xuất bộ đề'), false);
     assert.match(container.textContent, /Không hoàn tất được yêu cầu/);
   } finally { await act(async () => root.unmount()); useAuthStore.getState().setUser(null); }
 });
@@ -589,5 +589,36 @@ test('Bank detail Export button navigates directly for valid exams and warns cle
     assert.match(emptyView.container.textContent, /chưa có mã đề hoặc câu hỏi hợp lệ/);
   } finally {
     await emptyView.close();
+  }
+});
+
+test('Bank UI polish preserves warm scope, Vietnamese export label, and highlights correct answer option', async () => {
+  const listViewClient = {
+    ...defaults(),
+    list: async () => ({
+      page: 1,
+      page_size: 20,
+      total: 1,
+      items: [{ ...detail, version_count: 2 }],
+    }),
+  };
+  const detailView = await mount(listViewClient);
+  try {
+    assert.ok(detailView.container.querySelector('.bank-route'));
+    const exportBtn = detailView.container.querySelector('[data-testid="bank-detail-export-btn"]');
+    assert.match(exportBtn.textContent, /Xuất tài liệu/);
+    assert.ok((exportBtn.getAttribute('class') ?? '').includes('bank-btn-espresso'));
+    const correctOption = detailView.container.querySelector('.bank-option-correct');
+    assert.ok(correctOption);
+    assert.match(correctOption.textContent, /A\.\s*Một.*Đáp án/);
+
+    await goToBankList();
+    assert.ok(detailView.container.querySelector('.bank-route'));
+    const titleButton = button(detailView.container, 'Bộ đã lưu');
+    assert.equal((titleButton.getAttribute('class') ?? '').includes('304c9d'), false);
+    const applyButton = button(detailView.container, 'Áp dụng bộ lọc');
+    assert.ok((applyButton.getAttribute('class') ?? '').includes('bank-btn-primary'));
+  } finally {
+    await detailView.close();
   }
 });

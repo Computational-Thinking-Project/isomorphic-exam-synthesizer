@@ -1,4 +1,6 @@
+import './dashboardDialog.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isSignOutPending, registerBeforeSignOut } from '../auth/authStore.js';
 import { mockCloneSession } from '../../services/mocks/cloneMock.js';
 import {
@@ -10,19 +12,20 @@ import {
 
 const primaryButtonClass =
   'rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] ' +
-  'hover:bg-[#243a7a] focus-visible:outline-none focus-visible:ring-2 ' +
+  'hover:bg-[#263f86] focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-[#304c9d] focus-visible:ring-offset-2 ' +
-  'disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(48,76,157,0.2)] transition-all';
+  'disabled:cursor-not-allowed disabled:border disabled:border-[#3d291a]/15 disabled:bg-[#e5dccb] disabled:text-[#5d4f43] disabled:shadow-none disabled:opacity-100 ' +
+  'flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(48,76,157,0.2)] transition-all';
 
 const secondaryButtonClass =
-  'rounded-full border border-[#3d291a]/20 bg-[#fbf7ee] px-4 py-2.5 text-sm font-semibold text-[#1d1813] ' +
-  'hover:bg-[#efe8d9] focus-visible:outline-none focus-visible:ring-2 ' +
+  'rounded-full border border-[#3d291a]/15 bg-[#efe8d9] px-4 py-2.5 text-sm font-semibold text-[#251d16] ' +
+  'hover:bg-[#e5dccb] focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-[#304c9d] focus-visible:ring-offset-2 ' +
   'disabled:cursor-not-allowed disabled:opacity-50 transition-all';
 
 function getDefaultTitle(session) {
   if (!session) return '';
-  return buildDefaultCloneTitle(session.title);
+  return buildDefaultCloneTitle(session.display_name?.trim() || session.title);
 }
 
 /**
@@ -305,7 +308,7 @@ export default function CloneSessionModal({
         const message =
           cause instanceof Error && cause.message
             ? cause.message
-            : 'Không thể nhân bản phiên lúc này. Vui lòng thử lại.';
+            : 'Không thể nhân bản bộ đề lúc này. Vui lòng thử lại.';
         setErrorMessage(message);
       }
     }
@@ -317,29 +320,28 @@ export default function CloneSessionModal({
     }
   }
 
-  return (
+  const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
+
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="clone-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]"
+      className="paper-ui dashboard-dialog"
       onClick={handleBackdropClick}
     >
-      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
+      <div className="dashboard-panel">
         <div
           ref={modalBoxRef}
-          className="max-h-[calc(100dvh-2.75rem)] w-full overflow-y-auto rounded-[18px] border border-[#3d291a]/10 bg-[#fbf7ee] p-6 sm:p-7 text-[#1d1813]"
+          className="dashboard-content space-y-4"
         >
           <header className="mb-4">
             <h2 id="clone-modal-title" className="text-xl font-bold text-[#1d1813]">
-              Nhân bản lượt tạo đề
+              Nhân bản bộ đề
             </h2>
             <p className="mt-1 text-sm text-[#5b5145]">
-              Tạo một bản sao độc lập từ phiên{' '}
-              <span className="font-semibold text-[#1d1813]">
-                “{session.title || 'Chưa đặt tên'}”
-              </span>
-              .
+              Tạo bản nháp riêng từ <strong>“{session.display_name?.trim() || session.title || 'Chưa đặt tên'}”</strong>.
+              Bộ đề gốc được giữ nguyên.
             </p>
           </header>
 
@@ -372,7 +374,7 @@ export default function CloneSessionModal({
                 htmlFor="clone-session-title"
                 className="block text-sm font-semibold text-[#1d1813] mb-1.5"
               >
-                Tiêu đề phiên mới <span className="text-[#a32b32]">*</span>
+                Tên bộ đề mới <span className="text-[#a32b32]">*</span>
               </label>
               <input
                 ref={inputRef}
@@ -388,9 +390,9 @@ export default function CloneSessionModal({
                     setIsOutcomeUncertain(false);
                   }
                 }}
-                placeholder="Nhập tiêu đề cho phiên nhân bản..."
+                placeholder="Nhập tên bộ đề mới…"
                 aria-invalid={titleValidationError ? true : undefined}
-                className="w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 transition-all disabled:opacity-50"
+                className="w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#8c5828] focus:outline-none focus:ring-2 focus:ring-[#8c5828]/20 transition-all disabled:opacity-50"
               />
               <div className="mt-1 flex items-start justify-between gap-2">
                 {titleValidationError ? (
@@ -432,4 +434,6 @@ export default function CloneSessionModal({
       </div>
     </div>
   );
+
+  return portalTarget ? createPortal(modalNode, portalTarget) : modalNode;
 }

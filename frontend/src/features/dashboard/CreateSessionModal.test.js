@@ -155,8 +155,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
       const grade = modal.container.querySelector('select');
       assert.equal(grade.options.length, 12);
       assert.equal(grade.options.find((option) => option.value === '12').selected, true);
-      assert.equal(modal.container.querySelector('[name="subject"]').value, 'Toán');
-      assert.notEqual(modal.container.querySelector('[name="subject"]').getAttribute('disabled'), null);
+      assert.equal(modal.container.querySelector('[name="subject"]'), null);
       assert.deepEqual(grade.options.map(option => option.textContent), Array.from({ length: 12 }, (_, i) => `Khối ${i + 1}`));
       await modal.changeTitle('Toán lớp 1');
       await act(async () => {
@@ -171,7 +170,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
     }
   });
 
-  it('F02: HTTP 500 hiển thị nút "Kiểm tra danh sách phiên" và disable nút tạo', async () => {
+  it('F02: HTTP 500 hiển thị nút "Kiểm tra danh sách bộ đề" và disable nút tạo', async () => {
     api.defaults.adapter = async (config) => {
       if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
       if (config.url === '/users/me/settings' && config.method === 'get') {
@@ -195,7 +194,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
     assert.equal(postCalls.length, 1, 'Đã gửi 1 POST request');
     assert.ok(elements.alert, 'Phải có alert hiển thị lỗi');
     assert.ok(elements.checkButton, 'Phải có nút kiểm tra danh sách phiên');
-    assert.match(elements.checkButton.textContent, /Kiểm tra danh sách phiên/);
+    assert.match(elements.checkButton.textContent, /Kiểm tra danh sách bộ đề/);
     assert.equal(elements.isSubmitDisabled, true, 'Nút submit phải bị vô hiệu hóa khi createUncertain');
 
     // Thử click submit thêm lần nữa -> không có POST thứ hai
@@ -413,7 +412,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
       assert.equal(gradeSelect.options.find((o) => o.value === '11')?.selected, true);
       assert.equal(semesterSelect.options.find((o) => o.value === '1')?.selected, true);
-      assert.equal(modal.container.querySelector('[name="subject"]').value, 'Toán');
+      assert.equal(modal.container.querySelector('[name="subject"]'), null);
       assert.ok(inputs.some((el) => el.value === 'Trường Nguyễn Du'));
       assert.equal(modal.container.querySelector('[name="exam_type"]').options.find(o => o.value === 'Giữa kỳ')?.selected, true);
       assert.ok(inputs.some((el) => el.value === '2026-2027'));
@@ -425,7 +424,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
     }
   });
 
-  it('Nút "Áp dụng cấu hình mặc định" nạp lại cấu hình settings và giữ nguyên tên bộ đề', async () => {
+  it('Nút "Khôi phục mặc định" nạp lại cấu hình settings và giữ nguyên tên bộ đề', async () => {
     let settingsLoadCount = 0;
     api.defaults.adapter = async (config) => {
       if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
@@ -473,7 +472,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
       });
 
       const applyBtn = modal.container.querySelectorAll('button').find((el) =>
-        el.textContent.includes('Áp dụng cấu hình mặc định'),
+        el.textContent.includes('Khôi phục mặc định'),
       );
       assert.ok(applyBtn);
       await act(async () => {
@@ -652,6 +651,8 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
     const modal = await mountModal();
     try {
+      const print = modal.container.querySelector('.create-disclosure');
+      assert.equal(print.getAttribute('aria-expanded'), 'false');
       await modal.changeTitle('Đề thử validation');
       const yearInput = modal.container.querySelectorAll('input').find((el) => el.getAttribute('placeholder') === '2026-2027');
       await act(async () => {
@@ -661,6 +662,7 @@ describe('CreateSessionModal (F02 & F03)', () => {
 
       await modal.submitForm();
       assert.equal(postCalls.length, 0, 'Không được gửi POST /sessions khi validation lỗi');
+      assert.equal(print.getAttribute('aria-expanded'), 'true');
       assert.match(modal.container.textContent, /Nhập hai năm liên tiếp/);
     } finally {
       await modal.unmount();

@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Eye,
   EyeOff,
-  Layers,
   RotateCcw,
 } from 'lucide-react';
 import {
@@ -215,11 +214,6 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
     <dl className="mt-7 grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.15fr)]">
       {/* Focal Typography Anchor (total_sessions) */}
       <div className="space-y-4">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#8c5828]/25 bg-[#efe8d9] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#3d291a]">
-          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Tổng quan tài khoản</span>
-        </div>
-
         <div>
           <dt className="text-xs font-bold uppercase tracking-[0.14em] text-[#5b5145]">
             Tổng số lượt tạo đề
@@ -236,15 +230,9 @@ export const StatisticsOverviewSection = memo(function StatisticsOverviewSection
 
         <p className="max-w-md text-sm leading-relaxed text-[#5b5145]">
           {total === 0 ? (
-            'Tài khoản chưa ghi nhận lượt tạo đề nào. Khởi tạo phiên mới để bắt đầu theo dõi.'
+            'Chưa có lượt tạo đề nào. Tạo bộ đề mới từ Tổng quan để bắt đầu.'
           ) : (
-            <>
-              Trong đó{' '}
-              <span className="ws-serif-italic text-[#9a5b13]">
-                {exportedPct}% đã xuất gói hoàn chỉnh
-              </span>{' '}
-              và {approvedPct}% đang sẵn sàng đóng gói xuất.
-            </>
+            `${exportedPct}% đã xuất bộ đề, ${approvedPct}% đã duyệt chờ xuất.`
           )}
         </p>
 
@@ -383,12 +371,11 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="ws-eyebrow">01 · Cấu trúc giai đoạn nghiệp vụ</span>
-          <h2 id="phase-architecture-heading" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#1d1813]">
-            Khối lượng theo từng chặng xử lý
+          <h2 id="phase-architecture-heading" className="text-2xl font-extrabold tracking-tight text-[#1d1813]">
+            Theo từng bước
           </h2>
           <p className="mt-1 text-sm text-[#5b5145]">
-            Gom {total > 0 ? `${number.format(total)} lượt` : 'các lượt'} theo {phases.length} nhóm trạng thái. Nhấn vào từng chặng để lọc nhanh bảng chi tiết bên dưới.
+            Nhấn vào một nhóm để lọc bảng chi tiết bên dưới.
           </p>
         </div>
 
@@ -638,12 +625,11 @@ export const StatusDonutSection = memo(function StatusDonutSection({ counts, tot
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="ws-eyebrow">02 · Cơ cấu trạng thái hoạt động</span>
-          <h2 id="status-donut-heading" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#1d1813]">
-            Tỷ trọng các trạng thái đang có lượt
+          <h2 id="status-donut-heading" className="text-2xl font-extrabold tracking-tight text-[#1d1813]">
+            Tỷ trọng theo trạng thái
           </h2>
           <p className="mt-1 text-sm text-[#5b5145]">
-            Rê chuột hoặc chạm từng lát cắt để xem chi tiết; nhấn vào chú thích để ẩn hoặc hiện nhóm trạng thái trên biểu đồ.
+            Chọn chú thích để ẩn hoặc hiện trạng thái trên biểu đồ.
           </p>
         </div>
 

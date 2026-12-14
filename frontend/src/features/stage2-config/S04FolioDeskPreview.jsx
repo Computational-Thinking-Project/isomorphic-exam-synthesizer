@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import './s04FolioDesk.css';
 
-const CONDUIT_HEIGHT = 74;
-const DEFAULT_CONDUIT_WIDTH = 360;
+const DEFAULT_DECK_WIDTH = 360;
 
 const SOURCE_ROWS = [
   { id: 'a', tone: 'a', width: '92%' },
@@ -61,16 +60,14 @@ function computeSheetPose(index, activeCount, hoveredIndex) {
     };
   }
 
-  const centerOffset = index - (activeCount - 1) / 2;
-  const xStep = activeCount === 1 ? 0 : activeCount === 2 ? 78 : activeCount === 3 ? 68 : 56;
-  const rotateStep = activeCount === 1 ? 0 : activeCount === 2 ? 2.2 : activeCount === 3 ? 2 : 1.8;
-  const isHovered = hoveredIndex === index;
-
+  const grid = activeCount === 4;
+  const offset = index - (activeCount - 1) / 2;
+  const hovered = hoveredIndex === index;
   return {
-    x: centerOffset * xStep,
-    y: isHovered ? -10 : 0,
-    rotate: isHovered ? 0 : centerOffset * rotateStep,
-    scale: isHovered ? 1.03 : 1,
+    x: grid ? (index % 2 ? 60 : -60) : offset * (activeCount === 2 ? 115 : 94),
+    y: (grid ? (index < 2 ? -5 : 114) : Math.abs(offset) * 9) - (hovered ? 8 : 0),
+    rotate: grid || hovered ? 0 : offset * 6,
+    scale: (grid ? 0.53 : activeCount === 3 ? 0.88 : 1) * (hovered ? 1.025 : 1),
     opacity: 1,
   };
 }
@@ -94,16 +91,17 @@ export default function S04FolioDeskPreview({
   numVersions = 2,
   generationMode = 'ai_generation',
   totalQuestions = 0,
+  shuffleQuestions = false,
   handoffStamping = false,
   onStampComplete = null,
 }) {
   const safeCount = Math.min(4, Math.max(1, Number(numVersions) || 1));
-  const pipCount = Math.min(5, Math.max(1, totalQuestions || 3));
+  const lines = Math.min(3, totalQuestions || 3);
   const isShuffleOnly = generationMode === 'shuffle_only';
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const [stampedCount, setStampedCount] = useState(0);
-  const [conduitWidth, setConduitWidth] = useState(DEFAULT_CONDUIT_WIDTH);
-  const conduitRef = useRef(null);
+  const [deckWidth, setDeckWidth] = useState(DEFAULT_DECK_WIDTH);
+  const deckRef = useRef(null);
   const sheetRefs = useRef([]);
   const stampRef = useRef(null);
   const onStampCompleteRef = useRef(onStampComplete);
@@ -111,12 +109,12 @@ export default function S04FolioDeskPreview({
   const initialMountRef = useRef(true);
 
   useLayoutEffect(() => {
-    const el = conduitRef.current;
+    const el = deckRef.current;
     if (!canUseGsapDom(el)) return undefined;
 
     const measure = () => {
       const nextWidth = Math.round(el.getBoundingClientRect().width || el.clientWidth || 0);
-      if (nextWidth > 0) setConduitWidth(nextWidth);
+      if (nextWidth > 0) setDeckWidth(nextWidth);
     };
     measure();
 
@@ -185,7 +183,7 @@ export default function S04FolioDeskPreview({
     if (!canUseGsapDom(stamp)) return undefined;
 
     let cancelled = false;
-    const center = conduitWidth / 2;
+    const center = deckWidth / 2;
     const tl = gsap.timeline({
       onComplete: () => {
         if (!cancelled) onStampCompleteRef.current?.();
@@ -195,8 +193,8 @@ export default function S04FolioDeskPreview({
     for (let index = 0; index < safeCount; index += 1) {
       const sheet = sheetRefs.current[index];
       const pose = computeSheetPose(index, safeCount, null);
-      const tx = center + pose.x + 46;
-      const ty = 22;
+      const tx = center + pose.x + 65 * pose.scale;
+      const ty = pose.y + 24 * pose.scale;
 
       tl.set(stamp, {
         x: tx + 44,
@@ -217,7 +215,7 @@ export default function S04FolioDeskPreview({
         .to(
           sheet,
           {
-            y: 3,
+            y: pose.y + 3,
             duration: 0.07,
             ease: 'power2.in',
           },
@@ -227,7 +225,7 @@ export default function S04FolioDeskPreview({
           if (!cancelled) setStampedCount(index + 1);
         })
         .to(sheet, {
-          y: 0,
+          y: pose.y,
           duration: 0.14,
           ease: 'power2.out',
         })
@@ -251,15 +249,7 @@ export default function S04FolioDeskPreview({
       cancelled = true;
       tl.kill();
     };
-  }, [handoffStamping, safeCount, conduitWidth]);
-
-  const cx = conduitWidth / 2;
-  const activeBranches = Array.from({ length: safeCount }, (_, index) => {
-    const pose = computeSheetPose(index, safeCount, null);
-    const tx = cx + pose.x;
-    const d = `M ${cx} 0 C ${cx} ${CONDUIT_HEIGHT * 0.52}, ${tx} ${CONDUIT_HEIGHT * 0.48}, ${tx} ${CONDUIT_HEIGHT}`;
-    return { index, tx, d };
-  });
+  }, [handoffStamping, safeCount, deckWidth]);
 
   return (
     <aside
@@ -269,50 +259,14 @@ export default function S04FolioDeskPreview({
       data-folio-mode={generationMode}
       data-handoff-stamping={handoffStamping ? 'true' : 'false'}
     >
-      <div className="s04-desk-source">
-        <div className="s04-desk-clip" />
-        <div className="s04-desk-source-head">
-          <span className="s04-source-seal" />
-          <div className="s04-source-pips">
-            {Array.from({ length: pipCount }, (_, idx) => (
-              <span key={idx} className="s04-source-pip" />
-            ))}
-          </div>
-        </div>
-        <div className="s04-desk-rows">
-          {SOURCE_ROWS.map((row) => (
-            <div key={row.id} className="s04-desk-row">
-              <span className={`s04-row-dot is-tone-${row.tone}`} />
-              <span className={`s04-row-bar is-tone-${row.tone}`} style={{ width: row.width }} />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div ref={conduitRef} className="s04-desk-conduit">
-        <svg
-          viewBox={`0 0 ${conduitWidth} ${CONDUIT_HEIGHT}`}
-          preserveAspectRatio="none"
-          className="s04-conduit-svg"
-        >
-          <circle cx={cx} cy={2} r="3" className="s04-conduit-node is-active" />
-          {activeBranches.map(({ index, tx, d }) => (
-            <g key={index}>
-              <path d={d} fill="none" className="s04-conduit-path is-active" />
-              <circle cx={tx} cy={CONDUIT_HEIGHT - 2} r="3.5" className="s04-conduit-node is-active" />
-            </g>
-          ))}
-        </svg>
-      </div>
-
       <div className="s04-folio-tray" onPointerLeave={() => setHoveredIndex(null)}>
-        <div className="s04-folio-deck">
+        <div ref={deckRef} className="s04-folio-deck">
           {FOLIO_SHEETS.map((sheet, index) => {
             const active = index < safeCount;
             const stamped = index < stampedCount;
-            const rows = isShuffleOnly
-              ? sheet.shuffleOrder.map((srcIdx) => SOURCE_ROWS[srcIdx])
-              : sheet.aiRows;
+            const order = isShuffleOnly || shuffleQuestions
+              ? sheet.shuffleOrder.filter(i => i < lines) : [0, 1, 2];
+            const rows = isShuffleOnly ? SOURCE_ROWS : sheet.aiRows;
 
             return (
               <div
@@ -333,17 +287,14 @@ export default function S04FolioDeskPreview({
                   </svg>
                 </span>
                 <div className="s04-folio-sheet-head">
-                  <div className="s04-folio-tally">
-                    {Array.from({ length: index + 1 }, (_, dotIdx) => (
-                      <span key={dotIdx} className="s04-tally-dot" />
-                    ))}
-                  </div>
+                  <strong>{active ? `Mã ${101 + index}` : ''}</strong>
                   <span className="s04-folio-mode-dot" />
                 </div>
                 <div className="s04-folio-rows">
-                  {rows.map((row, lineIdx) => (
-                    <div key={`${sheet.id}-${lineIdx}`} className="s04-desk-row">
-                      <span className={`s04-row-dot is-tone-${row.tone}`} />
+                  {rows.slice(0, lines).map((row, lineIdx) => (
+                    <div key={`${sheet.id}-${lineIdx}`} className="s04-desk-row"
+                      style={{ transform: `translateY(${(order.indexOf(lineIdx) - lineIdx) * 100}%)` }}>
+                      <span className={`s04-row-dot is-tone-${row.tone}`}>{lineIdx + 1}</span>
                       <span className={`s04-row-bar is-tone-${row.tone}`} style={{ width: row.width }} />
                     </div>
                   ))}
@@ -362,7 +313,6 @@ export default function S04FolioDeskPreview({
           )}
         </div>
 
-        <div className="s04-folio-front" />
       </div>
     </aside>
   );

@@ -125,6 +125,15 @@ Reviewer kiểm cả bản sửa và đường chạy liên quan; test pass/CI x
 
 **Đề xuất cho pilot, chưa là luật bắt buộc:** sau hai lần author báo sửa cùng finding mà vẫn không đạt, chuyển người phụ trách quyết định/hỗ trợ. Không vì hết lượt mà ép approve; vẫn nhận finding mới có căn cứ. Phạm vi/quyền xử lý bất đồng được xác nhận trước pilot.
 
+### 6.1. Kiểm tra tầng hiển thị Frontend (Layer & Stacking Context)
+
+Mọi PR chạm bố cục, animation/transition, sticky header, dropdown, toast hoặc modal/dialog phải kiểm tra thang tầng (`z-index`) và ngữ cảnh xếp tầng (`stacking context`):
+
+- **Thang `z-index` chuẩn:** Nền/Artwork (`0–10`) < Nội dung & Dropdown cục bộ (`10–30`) < Sticky Header (`40`) < Toast (`90`, `top >= 88px` dưới header) < Modal/Dialog (`100`) < Native `<dialog>` top layer.
+- **Không khóa stacking context vĩnh viễn trên wrapper bố cục:** Không đặt `z-index`, `will-change: transform`, `transform`, `filter`, `contain: paint/layout` hoặc `isolation: isolate` cố định lên container bọc `<Outlet />` hay khung trang ở trạng thái nghỉ (chỉ bật tạm khi animation đang chạy rồi gỡ sạch sau khi kết thúc).
+- **Portal cho lớp phủ toàn màn hình:** Mọi modal/dialog tùy chỉnh dùng `position: fixed; inset: 0` bắt buộc render qua `createPortal(..., document.body)` (hoặc native `<dialog>.showModal()`), không render inline bên trong cây DOM chứa artwork nền, sticky header hoặc wrapper chuyển màn.
+- **Ca kiểm bắt buộc khi review UI:** Khi mở ít nhất 1 modal/dialog (ví dụ Tạo bộ đề mới, Xóa, Xác nhận), 1 toast thông báo và 1 dropdown trên trang đã cuộn, không được để artwork nền, nút khác hoặc sticky header đè lên modal hay che toast; phát hiện đè layer tính là **blocker (P0)**.
+
 ## 7. Đồng bộ, dùng agent và thử quy trình
 
 Sau khi PR docs được chấp nhận, mỗi owner nhận đúng bản tài liệu theo trạng thái Git của mình, giữ thay đổi đang có; không kéo/checkout đè công việc chưa lưu. Nhánh task cũ phải có docs hoặc nguồn đọc chung đúng phiên bản.

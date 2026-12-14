@@ -1,9 +1,11 @@
+import { blueprintReady, matchesSession, usePreparation } from './usePreparation.js';
 import { takeSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, SYSTEM_DEFAULT_NUM_VERSIONS } from '../settings/defaultVersionsPreference.js';
+import { clearPreliminaryVersions, readConfigDraft, writeConfigDraft } from '../stage1-ingestion/preliminaryConfigStore.js';
 import { reuseModeIntent } from '../bank/reuseModeIntent.js';
 import {
   AlertCircle,
@@ -98,6 +100,7 @@ export default function Stage2ConfigPage({
   const [configError, setConfigError] = useState(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const preparation = usePreparation(session, sessionId, accountKey, setSession, !isLoadingSession && !isGenerating);
   const [handoffPhase, setHandoffPhase] = useState('idle');
   const [activeConfig, setActiveConfig] = useState(null);
   const [reuseMode, setReuseMode] = useState(null);
@@ -773,13 +776,8 @@ export default function Stage2ConfigPage({
   async function handleConfigSubmit(payload) {
     if (isSubmittingConfig || handoffPhase !== 'idle' || isPostStage2Locked) return;
 
-    const isBlueprintReady = Boolean(
-      session?.status !== 'draft' &&
-      session?.blueprint_summary?.is_ready === true &&
-      Array.isArray(session?.blueprint_summary?.supported_modes),
-    );
-    if (!isBlueprintReady) {
-      setConfigError('Đề nguồn chưa hoàn tất phân tích ma trận đề. Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc.');
+    if (!blueprintReady(session)) {
+      setConfigError('Vui lòng đợi phân tích đề hoàn tất trước khi tạo mã đề.');
       return;
     }
 
@@ -801,7 +799,10 @@ export default function Stage2ConfigPage({
         return;
       }
       setActiveConfig(payload);
-      try { reuseModeIntent(userId, targetSessionId, intentStorage).clear(); }
+      try {
+        reuseModeIntent(userId, targetSessionId, intentStorage).clear();
+        clearPreliminaryVersions(userId, session?.id ?? targetSessionId);
+      }
       catch { /* A confirmed server config takes precedence even if local cleanup fails. */ }
       setSession((prev) => prev ? { ...prev, savedNumVersions: payload.n_versions } : prev);
 
@@ -827,6 +828,25 @@ export default function Stage2ConfigPage({
         activeSessionIdRef.current !== targetSessionId
       ) {
         return;
+      }
+      // A lost start response can hide an accepted job. Read before allowing another submit.
+      if (configSaved && (!err?.response || err.response.status >= 500)) {
+        const latest = await Promise.resolve().then(() => loadSession(targetSessionId)).catch(() => null);
+        if (!isMountedRef.current || submitOperationRef.current !== thisOpId
+          || activeSessionIdRef.current !== targetSessionId) return;
+        if (!matchesSession(latest, targetSessionId)) {
+          setSessionError('Đã lưu cấu hình nhưng chưa xác định được trạng thái tạo đề. Hãy tải lại để kiểm tra.');
+          return;
+        }
+        if (latest.status === 'generating') {
+          setSession(latest);
+          commitGenerationTransition(latest);
+          return;
+        }
+        if (!['blueprinted', 'configured', 'analyzed'].includes(latest.status)) {
+          navigate(location.pathname, { replace: true });
+          return;
+        }
       }
       const resData = err?.response?.data;
       const errorCode = resData?.code || resData?.detail?.code || err?.code;
@@ -1193,11 +1213,17 @@ export default function Stage2ConfigPage({
       </main>
     );
   }
-  const initialConfig = activeConfig || session?.config || (reuseMode ? { generation_mode: reuseMode } : null);
+  const isCurrentSessionLoaded = matchesSession(session, sessionId);
+  const savedConfig = activeConfig || session?.config;
+  const draftSessionId = session?.id ?? sessionId;
+  const draft = isCurrentSessionLoaded && !savedConfig
+    ? readConfigDraft(userId, draftSessionId, session.source_revision)
+    : null;
+  const initialConfig = savedConfig || (draft?.generation_mode ? draft : null)
+    || (reuseMode ? { generation_mode: reuseMode } : null);
   const savedNumVersions = session?.savedNumVersions === undefined
     ? initialConfig?.n_versions ?? initialConfig?.num_versions
     : session.savedNumVersions;
-
   const handoffVeil = (handoffPhase === 'fadeout' || handoffPhase === 'fadein')
     ? <div className={`s04-handoff-veil is-${handoffPhase}`} aria-hidden="true" />
     : null;
@@ -1206,10 +1232,16 @@ export default function Stage2ConfigPage({
     return (
       <>
         <Stage2ConfigCard
-          key={sessionId}
+          key={isCurrentSessionLoaded ? JSON.stringify([accountKey, sessionId, session.source_revision]) : `${sessionId}:pending`}
           session={session}
+          preparation={preparation}
           initialConfig={initialConfig}
-          initialNumVersions={savedNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS}
+          initialNumVersions={
+            savedNumVersions ?? draft?.n_versions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS
+          }
+          onDraftChange={isCurrentSessionLoaded && !savedConfig
+            ? (next) => writeConfigDraft(userId, draftSessionId, next, session.source_revision)
+            : undefined}
           onSubmit={handleConfigSubmit}
           isSubmitting={isSubmittingConfig}
           handoffStamping={handoffPhase !== 'idle'}

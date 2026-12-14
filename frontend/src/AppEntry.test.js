@@ -70,11 +70,11 @@ async function mount(t, path = '/', strict = false, flags) {
   return container;
 }
 
-test('Global footer is available on landing and help only, including signed-in help', async (t) => {
+test('Global footer is shared by landing, integrated login and help, including signed-in help', async (t) => {
   const footer = 'nav[aria-label="Điều hướng chân trang"]';
   assert.ok((await mount(t, '/')).querySelector(footer));
   assert.ok((await mount(t, '/help?topic=review')).querySelector(footer));
-  assert.equal((await mount(t, '/login')).querySelector(footer), null);
+  assert.ok((await mount(t, '/login')).querySelector(footer));
   readSession = async () => ({ data: { session }, error: null });
   assert.ok((await mount(t, '/help/')).querySelector(footer));
   const dashboard = await mount(t, '/dashboard');
@@ -257,21 +257,11 @@ test('explicit pointer OAuth keeps its intent through profile_pending and replac
   readSession = async () => ({ data: { session }, error: null });
   await act(async () => listener('SIGNED_IN', session));
   assert.equal(container.querySelector('output').textContent, '/login');
+  assert.match(container.textContent, /Đang hoàn tất đăng nhập/);
+  assert.equal(container.querySelector('[data-entry-cta]'), null);
   assert.equal(peekLibraryLogin()?.input, 'pointer', 'pending profile must not clear a valid OAuth presentation ticket');
   assert.equal(requests.some((request) => request.url === '/sessions'), false);
   await act(async () => pendingProfile.resolve(profile));
-  assert.equal(container.querySelector('output').textContent, '/');
-  const entryHeader = container.querySelector('.entry-header');
-  assert.match(entryHeader.textContent, /Giáo viên/);
-  assert.match(entryHeader.textContent, /Đăng xuất/);
-  assert.equal(entryHeader.querySelector('a[href="/login"]'), null);
-  const heroCta = container.querySelector('[data-entry-cta]');
-  assert.ok(heroCta);
-  assert.equal(heroCta.textContent, 'Vào Thư viện đề');
-  assert.equal(heroCta.getAttribute('href'), '/dashboard');
-  container.querySelector('.entry-paper').getBoundingClientRect = () => ({ left: 260, top: 120, width: 800, height: 450 });
-  container.querySelector('.entry-brand').getBoundingClientRect = () => ({ left: 32, top: 8, width: 176, height: 38 });
-  await act(async () => heroCta.dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {} }));
   assert.equal(container.querySelector('output').textContent, '/dashboard');
   assert.ok(container.querySelector('header').querySelector('nav[aria-label="Điều hướng chính"]'));
   assert.equal(host, container.querySelector('main'));
@@ -321,7 +311,7 @@ test('entry waits for restored profile before reaching the library, without flas
   assert.equal(container.querySelector('h1'), null);
   await act(async () => bootstrap.resolve({ data: { session }, error: null }));
   assert.equal(container.querySelector('output').textContent, '/login');
-  assert.equal(container.querySelector('.entry-copy'), null);
+  assert.equal(container.querySelector('.entry-actions'), null);
   assert.equal(useAuthStore.getState().status, 'profile_pending');
   await act(async () => profileRead.resolve(profile));
   assert.equal(container.querySelector('output').textContent, '/');
@@ -364,7 +354,7 @@ test('direct Login/callback and unknown URLs do not replay entry', async (t) => 
     await t.test(path, async (context) => {
       const container = await mount(context, path);
       assert.equal(container.querySelector('output').textContent, expected);
-      assert.equal(container.querySelector('.entry-copy'), null);
+      assert.equal(container.querySelector('.entry-actions'), null);
       assert.match(container.textContent, /Đăng nhập bằng Google/);
     });
   }
@@ -425,7 +415,7 @@ test('Login profile failure can retry without bypassing verification', async (t)
   assert.match(container.textContent, /Chưa thể tải hồ sơ/);
   readProfile = async () => profile;
   await click(container.querySelectorAll('button').find((button) => button.textContent.includes('Thử lại tải hồ sơ')));
-  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(container.querySelector('output').textContent, '/dashboard');
   assert.equal(activeSubscriptions, 1);
 });
 
@@ -459,12 +449,16 @@ test('entry and Login share the same paper, brand, font link and Auth owner', as
   assert.equal(container.querySelector('.entry-brand'), brand);
   assert.equal(container.querySelector('main'), shell);
   assert.equal(container.querySelector('link[rel="stylesheet"]'), font);
-  assert.equal(shell.getAttribute('data-entry-motion'), 'true');
+  assert.equal(shell.getAttribute('data-login-open'), 'true');
   assert.equal(container.querySelectorAll('h1').length, 1);
+  assert.equal(container.querySelector('#login-intro-heading')?.textContent, 'Từ một đề gốc,tạo nhiều mã đề Toán.');
+  assert.equal(container.querySelector('#login-intro-heading')?.querySelector('em'), null);
+  assert.match(container.textContent, /Lưu đề gốc, tạo câu tương tự, duyệt từng câu và xuất bộ đề PDF trong Thư viện đề\./);
+  assert.match(container.textContent, /Dùng tài khoản Google để mở Thư viện đề và lưu đề gốc, câu đang duyệt\./);
   assert.equal(sessionCalls, 1);
   assert.equal(activeSubscriptions, 1);
   assert.equal(oauthCalls, 0);
-  assert.equal(container.querySelector('a[href="/help"]').textContent, 'Trung tâm trợ giúp');
+  assert.equal(container.querySelector('.login-card-help').querySelector('a').textContent, 'Xem hướng dẫn sử dụng');
   assert.ok(!container.textContent.includes('Mở thư viện đề để xem thử'));
   assert.ok(!container.textContent.includes(String.fromCharCode(183)));
   await click(container.querySelector('.login-back'));
@@ -483,9 +477,9 @@ test('changing reduced motion during arrival cancels presentation without restar
   t.after(() => { window.matchMedia = originalMatchMedia; });
   const container = await mount(t);
   await act(async () => container.querySelector('a[href="/login"]').dispatchEvent({ type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {} }));
-  assert.equal(container.querySelector('main').getAttribute('data-entry-motion'), 'true');
+  assert.equal(container.querySelector('main').getAttribute('data-login-open'), 'true');
   await act(async () => { reduced = true; for (const listener of listeners) listener(); });
-  assert.equal(container.querySelector('main').getAttribute('data-entry-motion'), null);
+  assert.equal(container.querySelector('main').getAttribute('data-reduced-motion'), 'true');
   assert.equal(container.querySelector('output').textContent, '/login');
   assert.equal(sessionCalls, 1);
   assert.equal(oauthCalls, 0);
@@ -551,14 +545,14 @@ test('F04: Grading filter query restores after sign-in and OAuth callback while 
     assert.equal(sessionGuest.querySelector('output').textContent, '/session/session-42/grading');
   });
 
-  await t.test('disabled grading flag falls back to / instead of restoring /grading', async (sub) => {
+  await t.test('disabled grading flag falls back to /dashboard instead of restoring /grading', async (sub) => {
     useAuthStore.getState().setSession(null);
     readSession = async () => ({ data: { session: null }, error: null });
     const disabledGuest = await mount(sub, filteredTarget, false, { gradingEnabled: false });
     assert.equal(disabledGuest.querySelector('output').textContent, '/login');
     readSession = async () => ({ data: { session }, error: null });
     await act(async () => listener('SIGNED_IN', session));
-    assert.equal(disabledGuest.querySelector('output').textContent, '/');
+    assert.equal(disabledGuest.querySelector('output').textContent, '/dashboard');
   });
 });
 
@@ -597,7 +591,7 @@ test('F04: workspaceLoginTarget preserves valid grading routes and rejects disab
   );
 });
 
-test('F144-07 & F144-09: Landing uses concise intro copy, arrow workflow steps, no duplicate bottom Help link, and preserves CTA bridge', async (t) => {
+test('F144-07 & F144-09: Landing uses concise intro copy, a single four-step workflow, no duplicate bottom Help link, and swaps without a duplicate CTA bridge', async (t) => {
   const originalRect = HTMLElement.prototype.getBoundingClientRect;
   HTMLElement.prototype.getBoundingClientRect = () => ({ left: 100, top: 200, width: 180, height: 48, right: 280, bottom: 248 });
   t.after(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; });
@@ -605,9 +599,10 @@ test('F144-07 & F144-09: Landing uses concise intro copy, arrow workflow steps, 
   const container = await mount(t, '/');
   assert.match(container.textContent, /AI hỗ trợ tạo câu tương tự. Bạn đối chiếu, duyệt từng câu và xuất bộ đề PDF\./);
   assert.equal(container.textContent.includes('Phiên bản hiện tại'), false);
-  const workflowList = container.querySelector('ol[aria-label="Quy trình hoạt động"]');
+  assert.equal(container.querySelector('.entry-copy').querySelector('ol'), null);
+  const workflowList = container.querySelector('#s00-process').querySelector('ol');
   assert.ok(workflowList);
-  const stepTexts = Array.from(workflowList.querySelectorAll('li')).map((item) => item.textContent.replace(/^\d+/, '').trim());
+  const stepTexts = Array.from(workflowList.querySelectorAll('li'), (item) => item.querySelector('h3').textContent);
   assert.deepEqual(stepTexts, ['Nhập đề gốc', 'Tạo mã đề', 'Kiểm duyệt', 'Xuất bộ đề']);
   assert.equal(container.querySelector('.entry-actions').querySelector('a[href="/help"]'), null);
   assert.ok(container.querySelector('.entry-header').querySelector('a[href="/help"]'));
@@ -617,17 +612,15 @@ test('F144-07 & F144-09: Landing uses concise intro copy, arrow workflow steps, 
     type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
   }));
   assert.equal(container.querySelector('output').textContent, '/login');
-  const toLoginBridge = container.querySelector('[data-entry-bridge]');
-  assert.ok(toLoginBridge);
-  assert.equal(toLoginBridge.textContent, 'Đăng nhập bằng Google');
+  assert.equal(container.querySelector('[data-entry-bridge]'), null);
+  assert.ok(container.querySelector('.login-google'));
 
   await act(async () => container.querySelector('.login-back').dispatchEvent({
     type: 'click', bubbles: true, button: 0, detail: 1, preventDefault() {},
   }));
   assert.equal(container.querySelector('output').textContent, '/');
-  const toLandingBridge = container.querySelector('[data-entry-bridge]');
-  assert.ok(toLandingBridge);
-  assert.equal(toLandingBridge.textContent, 'Bắt đầu tạo đề');
+  assert.equal(container.querySelector('[data-entry-bridge]'), null);
+  assert.equal(container.querySelector('[data-entry-cta]').textContent, 'Bắt đầu tạo đề');
   assert.equal(container.textContent.includes('mirroring'), false);
 });
 
@@ -822,4 +815,61 @@ test('all authenticated stage, export, and grading routes render ApplicationShel
       `Expected primary navigation in header on ${path}`,
     );
   }
+});
+
+test('Final CTA keeps the FAQ mounted and Escape restores the original reading position', async (t) => {
+  const container = await mount(t);
+  const faq = container.querySelector('#s00-faq');
+  const second = faq.querySelectorAll('.s00-faq-trigger')[1];
+  await click(second);
+  const { scrollTo, scrollY } = window;
+  t.after(() => Object.assign(window, { scrollTo, scrollY }));
+  window.scrollY = 2100;
+  window.scrollTo = (_, y) => { window.scrollY = y; };
+  await click(container.querySelector('.s00-final-cta-btn'));
+  assert.equal(container.querySelector('output').textContent, '/login');
+  assert.equal(window.scrollY, 0);
+  assert.equal(container.querySelectorAll('[data-entry-cta]').length, 1);
+  assert.equal(container.querySelector('#s00-faq') === faq, true);
+  assert.equal(second.getAttribute('aria-expanded'), 'true');
+  await act(async () => window.dispatchEvent({ type: 'keydown', key: 'Escape' }));
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(window.scrollY, 2100);
+  assert.equal(container.querySelector('#s00-faq') === faq, true);
+  assert.equal(oauthCalls, 0);
+});
+
+test('direct login closes locally and preserves a manual scroll', async (t) => {
+  const container = await mount(t, '/login');
+  const { scrollTo, scrollY } = window;
+  t.after(() => Object.assign(window, { scrollTo, scrollY }));
+  window.scrollY = 700;
+  window.scrollTo = (_, y) => { window.scrollY = y; };
+  window.dispatchEvent({ type: 'scroll' });
+  await click(container.querySelector('.login-back'));
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(window.scrollY, 700);
+  assert.equal(oauthCalls, 0);
+});
+
+test('manual wheel input interrupts a long login return before the route changes', async (t) => {
+  const container = await mount(t);
+  const { scrollY, requestAnimationFrame } = window;
+  const oldCancel = globalThis.cancelAnimationFrame;
+  const oldRequest = globalThis.requestAnimationFrame;
+  t.after(() => {
+    Object.assign(window, { scrollY, requestAnimationFrame });
+    globalThis.cancelAnimationFrame = oldCancel;
+    globalThis.requestAnimationFrame = oldRequest;
+  });
+  window.scrollY = 2500;
+  let queued;
+  window.requestAnimationFrame = globalThis.requestAnimationFrame = (callback) => { queued = callback; return 47; };
+  globalThis.cancelAnimationFrame = (id) => { if (id === 47) queued = undefined; };
+  await click(container.querySelector('.entry-header-action'));
+  assert.equal(typeof queued, 'function');
+  window.dispatchEvent({ type: 'wheel' });
+  assert.equal(queued, undefined);
+  assert.equal(container.querySelector('output').textContent, '/');
+  assert.equal(window.scrollY, 2500);
 });

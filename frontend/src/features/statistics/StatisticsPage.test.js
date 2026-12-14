@@ -303,7 +303,7 @@ test('preserves WCAG semantic landmarks, headings, and accessible descriptions',
   assert.ok(section, 'Must have <section aria-labelledby="status-chart-title">');
   const h2 = container.querySelector('#status-chart-title');
   assert.ok(h2);
-  assert.equal(h2.textContent, 'Phân bố trạng thái lượt tạo đề');
+  assert.equal(h2.textContent, 'Chi tiết trạng thái');
 
   // Description lists
   const dls = container.querySelectorAll('dl');

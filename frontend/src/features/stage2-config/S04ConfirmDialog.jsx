@@ -62,27 +62,17 @@ export default function S04ConfirmDialog({
         className="s04-modal-outer flow-modal"
       >
         <div className="s04-modal-inner">
-          <span className="s04-confirm-label">Xác nhận trước khi tạo mã đề</span>
-          <h2 id="s04-confirm-title">Bắt đầu tạo {summary.n} mã đề Đại số?</h2>
-          <ul id="s04-confirm-summary" className="s04-confirm-summary">
-            <li>
-              Tài liệu nguồn: <strong>{fileName}</strong> ({summary.questions} câu)
-            </li>
-            <li>
-              Mã đề sẽ tạo: {summary.codes.map((code) => `Mã đề ${code}`).join(', ')}{' '}
-              {isShuffleOnly
-                ? '(chỉ xáo trộn, không dùng AI)'
-                : `(tổng ${summary.total} câu biến thể)`}
-            </li>
-            <li>
-              {isShuffleOnly
-                ? 'Tiếp theo, hệ thống tạo bản sao theo số mã đã chọn để kiểm tra trước khi xuất.'
-                : 'Tiếp theo, theo dõi tiến trình và duyệt các câu biến thể.'}
-            </li>
-            <li>
-              Thứ tự câu hỏi: {shuffleQuestions ? 'Xáo trộn giữa các mã đề' : 'Giữ nguyên thứ tự đề gốc'}.
-            </li>
-          </ul>
+          <h2 id="s04-confirm-title">Tạo {summary.n} mã đề?</h2>
+          <div id="s04-confirm-summary" className="s04-confirm-summary">
+            <strong>{fileName}</strong>
+            <dl>
+              <div><dt>Mã đề</dt><dd>{summary.codes.join(', ')}</dd></div>
+              <div><dt>Số câu mỗi mã</dt><dd>{summary.questions}</dd></div>
+              <div><dt>Tổng số câu</dt><dd>{summary.total}</dd></div>
+            </dl>
+            <p>{isShuffleOnly ? 'Giữ nguyên nội dung đề gốc' : 'AI tạo câu hỏi tương tự'}</p>
+            <p>{shuffleQuestions ? 'Xáo trộn giữa các mã đề' : 'Giữ nguyên thứ tự đề gốc'}</p>
+          </div>
           <div className="s04-modal-actions">
             <button
               ref={cancelRef}
@@ -91,7 +81,7 @@ export default function S04ConfirmDialog({
               disabled={isBusy}
               onClick={handleCancel}
             >
-              Điều chỉnh lại
+              Quay lại
             </button>
             <button
               type="button"
@@ -99,7 +89,7 @@ export default function S04ConfirmDialog({
               disabled={isBusy}
               onClick={handleConfirm}
             >
-              <span>{isBusy ? 'Đang khởi tạo...' : isShuffleOnly ? 'Tạo bản sao' : 'Bắt đầu sinh đề'}</span>
+              <span>{isBusy ? 'Đang khởi tạo...' : isShuffleOnly ? 'Tạo bản sao' : `Tạo ${summary.n} mã đề`}</span>
               <span className="s04-arrow">
                 <ArrowRight size={16} strokeWidth={2} />
               </span>

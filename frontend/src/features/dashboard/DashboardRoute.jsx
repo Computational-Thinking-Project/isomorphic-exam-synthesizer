@@ -17,6 +17,7 @@ import { isSourceRoutePath } from '../entry/sourceArrivalIntent.js';
 import '../../styles/library.css';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { useDashboardPageSize } from './dashboardPagination.js';
+import { useBlueprintBackgroundMonitor } from './useBlueprintBackgroundMonitor.js';
 import ListPagination from '../../components/ListPagination.jsx';
 
 const DEFAULT_SERVER_PAGE_SIZE = 20;
@@ -65,6 +66,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
   const signingOutRef = useRef(isSigningOut);
   signingOutRef.current = isSigningOut;
   const [notice, setNotice] = useState('');
+  const [blueprintReadyNotice, setBlueprintReadyNotice] = useState('');
+  const [visibleSessions, setVisibleSessions] = useState([]);
   const user = useAuthStore((state) => state.user);
   const [pageInfo, setPageInfo] = useState(null);
   const [params, setParams] = useSearchParams();
@@ -89,7 +92,18 @@ function DashboardContent({ accountKey, bankEnabled }) {
   const [cloningSession, setCloningSession] = useState(null);
   const [deletion, setDeletion] = useState(null);
   const deleteRequest = useRef(null);
+  const [reconcile, setReconcile] = useState(null);
+  const deleting = deletion?.phase === 'submitting';
   const [refreshKey, setRefreshKey] = useState(0);
+  const blueprintProgressById = useBlueprintBackgroundMonitor({
+    sessions: visibleSessions,
+    accountKey,
+    enabled: !isSigningOut && !deleting,
+    onSessionReady: (readySession) => {
+      const title = readySession.display_name ?? readySession.title ?? 'Bộ đề';
+      setBlueprintReadyNotice(`«${title}» đã phân tích xong đề gốc và sẵn sàng cấu hình.`);
+    },
+  });
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createModalKey, setCreateModalKey] = useState(0);
   const [createWarning, setCreateWarning] = useState('');
@@ -155,7 +169,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     && pageInfo?.status === status
     && pageInfo?.pageSize === displayPageSize;
 
-  const cacheGeneration = `${refreshKey}:${accountKey}:${bankEnabled}:${query}:${status}`;
+  const cacheGeneration = `${reconcile?.version ?? 0}:${refreshKey}:${accountKey}:${bankEnabled}:${query}:${status}`;
   if (cacheGenerationRef.current !== cacheGeneration) {
     blockCacheRef.current.clear();
     cacheGenerationRef.current = cacheGeneration;
@@ -169,8 +183,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
     }
   }, [displayPageSize, page, pageInfo, query, setPage, status]);
 
-  const loadSessions = useCallback(async ({ signal } = {}) => {
-    setPageInfo(null);
+  const loadSessions = useCallback(async ({ signal, background = false } = {}) => {
+    if (!background) setPageInfo(null);
     const cache = blockCacheRef.current;
     const startIndex = (page - 1) * displayPageSize;
     const estimatedServerPageSize = serverPageSizeRef.current || DEFAULT_SERVER_PAGE_SIZE;
@@ -372,13 +386,13 @@ function DashboardContent({ accountKey, bankEnabled }) {
       if (signal?.aborted) throw cause;
 
       const messages = {
-        403: 'Bạn không có quyền tải danh sách lượt tạo đề.',
+        403: 'Bạn không có quyền tải danh sách bộ đề.',
         429: 'Bạn thao tác quá nhanh. Hãy chờ một chút rồi thử lại.',
       };
 
       throw new Error(
         messages[cause?.response?.status]
-        ?? 'Không tải được danh sách lượt tạo đề. Vui lòng thử lại.',
+        ?? 'Không tải được danh sách bộ đề. Vui lòng thử lại.',
         { cause },
       );
     }
@@ -421,7 +435,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     }
     const snapshotEvent = event ? { detail: event.detail } : null;
     openEventRef.current = snapshotEvent;
-    if (['draft', 'blueprinted'].includes(selected.status)) {
+    if (selected.status === 'draft') {
       entryRef.current?.beginSourceWarmup?.(snapshotEvent);
     } else {
       entryRef.current?.cancelSourceWarmup?.();
@@ -472,9 +486,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
 
   function handleCloseDelete() {
     if (isSignOutPending() || deleteRequest.current) return;
-    if (deletion?.phase === 'uncertain') {
-      setPageInfo(null);
-      setRefreshKey((value) => value + 1);
+    if (deletion?.phase === 'uncertain' || deletion?.refreshRequired) {
+      setReconcile(previous => ({ version: (previous?.version ?? 0) + 1 }));
     }
     setDeletion(null);
   }
@@ -489,14 +502,14 @@ function DashboardContent({ accountKey, bankEnabled }) {
     const { signal } = controller;
     const canApply = () => !signal.aborted && isCurrent();
     const refresh = () => {
-      setRefreshKey((value) => value + 1);
+      setReconcile(previous => ({ version: (previous?.version ?? 0) + 1, id: selected.id }));
     };
     const finish = (notice) => {
       setDeletion(null);
       setNotice(notice);
-      document.getElementById('library-heading')?.focus();
     };
     setDeletion({ session: selected, phase: 'submitting', error: '' });
+    document.getElementById?.('library-heading')?.focus({ preventScroll: true });
     try {
       if (!readOnly) {
         try {
@@ -512,21 +525,21 @@ function DashboardContent({ accountKey, bankEnabled }) {
           const code = data?.error_code ?? data?.detail?.code;
           if (status === 404) {
             refresh();
-            finish('Lượt tạo đề không còn khả dụng.');
+            finish('Bộ đề không còn khả dụng.');
             return;
           }
           const message = {
-            400: 'Lượt tạo đề cần xóa không hợp lệ.',
+            400: 'Bộ đề cần xóa không hợp lệ.',
             401: 'Phiên đăng nhập cần được xác thực lại. Hãy tải lại danh sách.',
-            403: 'Bạn không có quyền xóa lượt tạo đề này.',
-            409: Object.hasOwn(deleteConflicts, code) ? deleteConflicts[code] : 'Lượt tạo đề đang có thao tác khác, chưa thể xóa.',
-            422: 'Lượt tạo đề cần xóa không hợp lệ.',
-            423: 'Lượt tạo đề đã được khóa, không thể xóa.',
+            403: 'Bạn không có quyền xóa bộ đề này.',
+            409: Object.hasOwn(deleteConflicts, code) ? deleteConflicts[code] : 'Bộ đề đang có thao tác khác, chưa thể xóa.',
+            422: 'Bộ đề cần xóa không hợp lệ.',
+            423: 'Bộ đề đã được khóa, không thể xóa.',
             429: 'Bạn thao tác quá nhanh. Hãy chờ một chút rồi thử lại.',
           }[status];
           if (message) {
-            if ([401, 409, 423].includes(status)) refresh();
-            setDeletion({ session: selected, phase: 'failed', error: message });
+            if ([401, 409, 423].includes(status)) blockCacheRef.current.clear();
+            setDeletion({ session: selected, phase: 'failed', error: message, refreshRequired: [401, 409, 423].includes(status) });
             return;
           }
         }
@@ -535,16 +548,16 @@ function DashboardContent({ accountKey, bankEnabled }) {
       let message = 'Chưa xác nhận được kết quả xóa. Bạn có thể kiểm tra lại.';
       try {
         await getSessionDetail(selected.id, { signal });
-        message = 'Lượt tạo đề vẫn đọc được. Kết quả yêu cầu xóa chưa được xác nhận.';
+        message = 'Bộ đề vẫn đọc được. Kết quả yêu cầu xóa chưa được xác nhận.';
       } catch (cause) {
         if (canApply() && cause.response?.status === 404) {
           refresh();
-          finish('Lượt tạo đề không còn khả dụng.');
+          finish('Bộ đề không còn khả dụng.');
           return;
         }
       }
       if (canApply()) {
-        refresh();
+        blockCacheRef.current.clear();
         setDeletion({ session: selected, phase: 'uncertain', error: message });
       }
     } finally {
@@ -557,8 +570,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
       page={page}
       totalPages={totalPages}
       total={pageInfo.total}
-      unit="phiên"
-      label="Phân trang phiên đề"
+      label="Phân trang bộ đề"
       onPageChange={goToPage}
     />
   ) : null;
@@ -567,6 +579,8 @@ function DashboardContent({ accountKey, bankEnabled }) {
     <DashboardPage key={`page-${refreshKey}`} loadSessions={loadSessions}
       allowRename={bankEnabled} query={query} statusFilter={status} renameStore={renameStore}
       listRef={listRef} pageTransitionKey={page} onResultsReady={handleResultsReady}
+      blueprintProgressById={blueprintProgressById}
+      onVisibleSessionsChange={setVisibleSessions}
       onStatusChange={(value) => {
         handleCancelOpen();
         setParams((previous) => {
@@ -591,10 +605,11 @@ function DashboardContent({ accountKey, bankEnabled }) {
       total={isPageReady ? pageInfo.total : null} pagination={pagination} arrival={entry?.libraryArrival}
       openingSessionId={opening.phase === 'loading' ? opening.sessionId : null}
       isCreating={createModalOpen || isSigningOut}
-      onCreate={isSigningOut ? undefined : handleCreate}
-      onOpen={isSigningOut ? undefined : handleOpen}
+      onCreate={isSigningOut || deleting ? undefined : handleCreate}
+      onOpen={isSigningOut || deleting ? undefined : handleOpen}
       onDelete={handleSelectDelete}
-      deletingSessionId={deletion?.session.id}
+      deletingSessionId={deleting ? deletion.session.id : null}
+      reconcile={reconcile}
       onClone={(selected) => {
         if (isSignOutPending() || signingOutRef.current || isSigningOut || !isPageReady || deleteRequest.current || deletion?.session.id === selected.id) return;
         handleCancelOpen(); setNotice(''); setCloningSession(selected);
@@ -603,6 +618,11 @@ function DashboardContent({ accountKey, bankEnabled }) {
       {notice && (
         <AtelierToast tone="success" resetKey={notice} onDismiss={() => setNotice('')}>
           <p>{notice}</p>
+        </AtelierToast>
+      )}
+      {blueprintReadyNotice && (
+        <AtelierToast tone="success" resetKey={blueprintReadyNotice} onDismiss={() => setBlueprintReadyNotice('')}>
+          <p>{blueprintReadyNotice}</p>
         </AtelierToast>
       )}
       {createWarning && (
@@ -662,7 +682,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     <CloneSessionModal isOpen={Boolean(cloningSession)} session={cloningSession}
       onClose={() => setCloningSession(null)} onSuccess={handleCloneSuccess}
       isSigningOut={isSigningOut} onCheckLibrary={handleCheckSessions} cloneFn={cloneSessionForDashboard} />
-    <DeleteSessionModal session={deletion?.session} phase={deletion?.phase} error={deletion?.error} isSigningOut={isSigningOut}
+    <DeleteSessionModal session={deleting ? null : deletion?.session} phase={deletion?.phase} error={deletion?.error} isSigningOut={isSigningOut}
       onClose={handleCloseDelete} onConfirm={() => void handleDelete()}
       onCheck={() => void handleDelete({ readOnly: true })} />
   </div>;

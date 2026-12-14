@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { ROUTE_ENTER_DURATION_MS } from '../motion/RouteTransitionStage.jsx';
 import { mountLibraryPlacement } from './libraryPaperLayout.js';
 
 gsap.registerPlugin(useGSAP);
@@ -104,7 +105,7 @@ function BinderSpine({ binder, extraClass = '' }) {
  * Zero math equations on binders; S01 -> S02 (1100ms) turns the incoming exam dossier
  * edge-on to reveal its spine width and shelves it neatly into slot 103.
  */
-export default function LibraryPaperLayer({ hostRef, transition, onComplete, onRect }) {
+export default function LibraryPaperLayer({ hostRef, transition, routeEnterDir = null, onComplete, onRect }) {
   const shellRef = useRef(null);
   const shelfRef = useRef(null);
   const shelfRectRef = useRef(null);
@@ -117,10 +118,25 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
     && typeof window.getComputedStyle === 'function';
   const requested = Boolean(transition && !transition.instant && !reducedMotion);
   const [transitioning, setTransitioning] = useState(requested);
+  const [activeRouteEnterDir, setActiveRouteEnterDir] = useState(
+    () => (!requested && routeEnterDir && !reducedMotion ? routeEnterDir : null),
+  );
 
   useEffect(() => {
     setTransitioning(requested);
   }, [requested]);
+
+  useEffect(() => {
+    if (requested || !routeEnterDir || reducedMotion) {
+      setActiveRouteEnterDir(null);
+      return undefined;
+    }
+    setActiveRouteEnterDir(routeEnterDir);
+    const timer = setTimeout(() => {
+      setActiveRouteEnterDir(null);
+    }, ROUTE_ENTER_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [requested, routeEnterDir, reducedMotion]);
 
   const handleRect = useCallback(
     (rect) => {
@@ -306,6 +322,7 @@ export default function LibraryPaperLayer({ hostRef, transition, onComplete, onR
       aria-hidden="true"
       data-library-artwork="dom"
       data-shelf-transitioning={transitioning ? 'true' : undefined}
+      data-route-enter-dir={activeRouteEnterDir || undefined}
       style={{ visibility: 'hidden' }}
     >
       <div ref={shelfRef} className="lbs-stage">

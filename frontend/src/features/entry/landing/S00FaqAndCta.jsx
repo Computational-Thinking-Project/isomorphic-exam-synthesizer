@@ -13,7 +13,7 @@ const FAQ_ITEMS = [
     answer: 'Có. Bạn có thể yêu cầu tạo lại riêng câu ở mã đề đang chọn, rồi kiểm tra và duyệt kết quả mới.' },
 ];
 
-export default function S00FaqAndCta({ authenticated = false }) {
+export default function S00FaqAndCta({ authenticated = false, onLogin }) {
   const [openIndex, setOpenIndex] = useState(0);
   const target = authenticated ? '/dashboard' : '/login';
 
@@ -21,9 +21,10 @@ export default function S00FaqAndCta({ authenticated = false }) {
     <>
       <section
         id="s00-faq"
-        className="s00-band s00-band--linen s00-seam-a"
+        className="s00-band s00-band--linen"
         aria-labelledby="s00-faq-heading"
       >
+        <span className="s00-depth" aria-hidden="true" />
         <div className="s00-seam-marks" aria-hidden="true">
           <span>+</span>
           <span>+</span>
@@ -66,6 +67,7 @@ export default function S00FaqAndCta({ authenticated = false }) {
                     id={panelId}
                     role="region"
                     aria-labelledby={buttonId}
+                    aria-hidden={!isOpen}
                     hidden={!isOpen}
                     className="s00-faq-panel"
                   >
@@ -83,13 +85,16 @@ export default function S00FaqAndCta({ authenticated = false }) {
         className="s00-band s00-band--walnut s00-band--bookend s00-seam-c"
         aria-labelledby="s00-final-heading"
       >
+        <span className="s00-depth" aria-hidden="true" />
         <div className="s00-container">
+          <div className="s00-finished-paper" aria-hidden="true">Mã đề 101</div>
+          <div className="s00-finished-paper s00-finished-paper--right" aria-hidden="true">Mã đề 102</div>
           <div className="s00-archway">
             <h2 id="s00-final-heading" className="s00-heading s00-heading--light s00-final-heading">
               Bắt đầu với đề của bạn.
             </h2>
             <div className="s00-final-actions">
-              <Link to={target} className="s00-final-cta-btn">
+              <Link to={target} onClick={authenticated ? undefined : onLogin} className="s00-final-cta-btn">
                 <span>{authenticated ? 'Vào Thư viện đề' : 'Bắt đầu tạo đề'}</span>
                 <ArrowRight size={18} strokeWidth={2} aria-hidden="true" />
               </Link>

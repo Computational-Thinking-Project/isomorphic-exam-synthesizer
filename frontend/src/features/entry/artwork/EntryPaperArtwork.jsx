@@ -100,7 +100,7 @@ function PaperClipSvg({ layer }) {
 /**
  * Mirror Lens artwork for S00 / S01 rendered in native DOM + CSS `clip-path` + GSAP.
  * Upright `0deg` foreground sheets guarantee razor-sharp ClearType typography at 100%-400% zoom,
- * while outer `shellRef` preserves `mountEntryPaper` (`780ms` FLIP) and `visibleEntryRect` (`S01 -> S02`).
+ * while outer `shellRef` preserves `mountEntryPaper` and `visibleEntryRect` (`S01 -> S02`).
  */
 const EntryPaperArtwork = forwardRef(function EntryPaperArtwork(
   { mode = 'hero', reducedMotion = false, className = 'entry-paper' },

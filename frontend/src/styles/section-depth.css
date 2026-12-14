@@ -1,0 +1,87 @@
+/* Paper above the walnut desk. Keep all light values local to the landing. */
+.s00-story-flow {
+  --s00-shadow-contact: rgb(55 32 17 / 16%);
+  --s00-shadow-soft: rgb(82 49 24 / 9%);
+  --s00-shadow-ambient: rgb(100 63 32 / 5%);
+  --s00-shadow-deep: rgb(24 12 6 / 25%);
+  --s00-edge-light: rgb(255 251 235 / 65%);
+  --s00-paper-depth: clamp(48px, 7vh, 64px);
+  --s00-desk-depth: clamp(76px, 11vh, 104px);
+}
+
+.s00-depth {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--s00-paper-depth);
+  pointer-events: none;
+  opacity: 0.55;
+  background:
+    linear-gradient(var(--s00-shadow-contact), transparent 3px),
+    linear-gradient(var(--s00-shadow-soft), transparent 24px),
+    radial-gradient(ellipse 90% 100% at 68% 0, var(--s00-shadow-ambient), transparent 100%);
+}
+
+.s00-seam-c,
+.s00-seam-c-out {
+  border-top: 1px solid var(--s00-edge-light);
+}
+
+/* The review sheet casts its shadow upwards onto the desk. */
+.s00-seam-c-out > .s00-depth {
+  transform-origin: top;
+  transform: scaleY(-1);
+}
+
+.s00-seam-c > .s00-depth,
+.s00-seam-c-out > .s00-depth {
+  height: var(--s00-desk-depth);
+  background:
+    linear-gradient(var(--s00-shadow-deep), transparent 5px),
+    linear-gradient(var(--s00-shadow-deep), transparent 32px),
+    radial-gradient(ellipse 90% 100% at 68% 0, var(--s00-shadow-deep), transparent 100%);
+}
+
+/* Extend the first seam into the hero without shifting the paper or scroll cue. */
+#s00-pain-points > .s00-depth::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: clamp(100px, 15vh, 140px);
+  background:
+    linear-gradient(to top, var(--s00-shadow-soft), transparent 86%),
+    radial-gradient(ellipse 90% 100% at 80% 100%, var(--s00-shadow-ambient), transparent 100%);
+}
+
+/* Rake light across the process path, leaving the CTA centre clear. */
+#s00-process > .s00-depth::after,
+#s00-final-cta > .s00-depth::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 55% 100% at 100% 0, var(--s00-shadow-deep), transparent);
+}
+
+#s00-final-cta > .s00-depth {
+  background:
+    linear-gradient(var(--s00-shadow-deep), transparent 30%),
+    radial-gradient(ellipse 42% 100% at 0 0, var(--s00-shadow-deep), transparent);
+}
+
+#s00-final-cta {
+  box-shadow: inset 0 -14px 25px -18px var(--s00-shadow-deep);
+}
+
+/* Only the hero cue recedes during Paper Swap. Keep the seam below it. */
+[data-login-open] #s00-pain-points > .s00-depth::before {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .s00-story-flow:not([data-reduced-motion]) #s00-pain-points > .s00-depth::before {
+    transition: opacity 240ms ease-out;
+  }
+}
+
+.s00-story-flow[data-reduced-motion] .s00-depth {
+  opacity: 0.4;
+}

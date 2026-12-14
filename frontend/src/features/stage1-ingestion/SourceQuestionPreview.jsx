@@ -11,6 +11,7 @@ const VALID_OPTION_KEYS = SOURCE_OPTION_KEYS;
 export default function SourceQuestionPreview({
   questions, embedded = false, editable = false, disabled = false,
   onEdit, editingQuestionId = null, renderEditor, fromPdf = false,
+  signalsById = null,
 }) {
   const invalidKeyCount = questions.filter((q) => !VALID_OPTION_KEYS.includes(q.correct_key)).length;
 
@@ -46,43 +47,60 @@ export default function SourceQuestionPreview({
         Nội dung này do AI trích từ PDF. Hãy đối chiếu từng câu, công thức và đáp án với đề gốc trước khi xác nhận.
       </p>
     )}
-    <ol className="space-y-5">
+    <ol className="space-y-6">
       {questions.map((question, idx) => {
         const hasValidKey = VALID_OPTION_KEYS.includes(question.correct_key);
+        const signal = signalsById?.[question.id] ?? null;
+        const hasWarningSignal = Boolean(signal?.hasSecurityWarning || question.has_security_warning);
+        const isEditedSignal = Boolean(signal?.isEdited);
         const options = sourceQuestionOptions(question.options);
         const editing = editingQuestionId === question.id && renderEditor;
         return (
           <li
             key={question.id}
-            className={`min-w-0 space-y-3 ${idx < questions.length - 1 ? 'border-b border-[#1d1813]/[0.07] pb-5' : ''}`}
+            id={`source-question-${question.id}`}
+            data-question-id={question.id}
+            className={`s03-question-item min-w-0 space-y-3.5 ${idx < questions.length - 1 ? 'border-b border-[#251d16]/[0.08] pb-6' : ''}`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="rounded-[8px] border border-[#aa6627]/25 bg-[#efe8d9] px-2.5 py-0.5 text-xs font-bold text-[#8c5828]">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="s03-tabular rounded-[8px] bg-[#efe8d9] px-2.5 py-1 text-xs font-bold text-[#8c5828]">
                   {Number.isInteger(question.question_no)
                     ? `Câu ${question.question_no}`
                     : 'Câu nguồn'}
                 </span>
-                {editable && (
-                  <button
-                    type="button"
-                    aria-label={`Chỉnh sửa câu ${question.question_no ?? idx + 1}`}
-                    disabled={disabled || editingQuestionId !== null}
-                    onClick={(event) => onEdit?.(question.id, event)}
-                    className="rounded-md border border-[#aa6627]/25 px-2 py-0.5 text-xs font-semibold text-[#8c5828] focus:outline focus:outline-2 focus:outline-[#aa6627] disabled:opacity-50"
-                  >Chỉnh sửa</button>
+                {!hasValidKey && (
+                  <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#af493a]/25 bg-[#faeae7] px-2 py-0.5 text-[11px] font-semibold text-[#af493a]">
+                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    Chưa xác định đáp án
+                  </span>
+                )}
+                {hasWarningSignal && (
+                  <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#a66b32]/25 bg-[#fbf3e4] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
+                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    Cần kiểm tra lại
+                  </span>
+                )}
+                {isEditedSignal && (
+                  <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#32654f]/20 bg-[#ebf3ee] px-2 py-0.5 text-[11px] font-semibold text-[#32654f]">
+                    Đã chỉnh sửa
+                  </span>
                 )}
               </div>
-              {!hasValidKey && (
-                <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
-                  <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                  Chưa xác định đáp án
-                </span>
+
+              {editable && (
+                <button
+                  type="button"
+                  aria-label={`Chỉnh sửa câu ${question.question_no ?? idx + 1}`}
+                  disabled={disabled || editingQuestionId !== null}
+                  onClick={(event) => onEdit?.(question.id, event)}
+                  className="s03-btn-tactile inline-flex min-h-9 items-center rounded-full border border-[#a66b32]/25 bg-[#fffcf5] px-3.5 py-1.5 text-xs font-semibold text-[#8c5828] hover:bg-[#efe8d9] focus:outline focus:outline-2 focus:outline-[#304c9d] disabled:opacity-50"
+                >Chỉnh sửa</button>
               )}
             </div>
 
             {editing ? renderEditor(question) : <>
-            <div className="min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-[15.5px] leading-[1.6] text-[#1d1813]">
+            <div className="min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-[15.5px] leading-[1.65] text-[#251d16]">
               <MathRenderer
                 content={
                   typeof question.raw_content === 'string'
@@ -101,23 +119,23 @@ export default function SourceQuestionPreview({
                   <li
                     key={key}
                     aria-label={isKey ? `Phương án ${key} đúng` : undefined}
-                    className={`flex items-start justify-between gap-2 rounded-[12px] border px-3 py-2 transition-colors ${
+                    className={`s03-answer-option flex items-start justify-between gap-2 rounded-[10px] px-3.5 py-2.5 transition-colors ${
                       isKey
-                        ? 'border-[#2a5e4b]/25 bg-approved-bg text-approved-ink font-semibold'
-                        : 'border-[#1d1813]/[0.08] bg-[#f7f3e8]/65 text-[#48443b]'
+                        ? 's03-answer-option--correct border border-[#32654f]/22 border-l-[3px] border-l-[#32654f] bg-approved-bg text-approved-ink font-semibold'
+                        : 'border border-transparent bg-[#f3eee3]/45 text-[#48443b]'
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2">
                       <span
                         className={`pt-0.5 text-xs font-bold ${
-                          isKey ? 'text-approved-ink' : 'text-[#6f685b]'
+                          isKey ? 'text-[#25523f]' : 'text-[#74695c]'
                         }`}
                       >
                         {key}.
                       </span>
                       <div
                         className={`min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-[14.5px] ${
-                          isKey ? 'keyed-content text-[#1d1813]' : ''
+                          isKey ? 'keyed-content text-[#251d16]' : ''
                         }`}
                       >
                         <MathRenderer
@@ -131,7 +149,7 @@ export default function SourceQuestionPreview({
                       </div>
                     </div>
                     {isKey && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[8px] border border-[#2a5e4b]/25 bg-[#fbf7ee] px-2 py-0.5 text-[11px] font-semibold text-approved-ink">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[7px] bg-[#fffcf5]/90 px-2 py-0.5 text-[11px] font-semibold text-[#32654f]">
                         <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                         Đúng
                       </span>
@@ -185,10 +203,13 @@ export default function SourceQuestionPreview({
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1813]/[0.07] px-5 py-3.5">
         <div className="flex items-center gap-2 min-w-0">
-          <FileText className="h-4 w-4 shrink-0 text-[#aa6627]" aria-hidden="true" />
-          <h3 className="text-sm font-bold text-[#1d1813]">
-            Bản đọc đề nguồn · {questions.length} câu nguồn
+          <FileText className="h-4 w-4 shrink-0 text-[#a66b32]" aria-hidden="true" />
+          <h3 className="text-sm font-bold text-[#251d16]">
+            Bản đọc đề nguồn
           </h3>
+          <span className="s03-tabular rounded-full bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#74695c]">
+            {`${questions.length} câu`}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           {invalidKeyCount > 0 && (

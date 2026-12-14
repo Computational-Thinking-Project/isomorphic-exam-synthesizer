@@ -116,7 +116,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     });
 
     function getPaginationElements() {
-      const nav = container.querySelector('nav[aria-label="Phân trang phiên đề"]');
+      const nav = container.querySelector('nav[aria-label="Phân trang bộ đề"]');
       const buttons = nav ? nav.querySelectorAll('button') : [];
       const prevButton = buttons.find((b) => b.textContent.includes('Trước')) || null;
       const nextButton = buttons.find((b) => b.textContent.includes('Sau')) || null;
@@ -162,7 +162,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     }
 
     async function clickPage(pageNumber) {
-      const nav = container.querySelector('nav[aria-label="Phân trang phiên đề"]');
+      const nav = container.querySelector('nav[aria-label="Phân trang bộ đề"]');
       const button = nav ? nav.querySelector(`button[aria-label="Trang ${pageNumber}"]`) : null;
       assert.ok(button, `Nút Trang ${pageNumber} phải tồn tại`);
       await act(async () => {
@@ -226,11 +226,36 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
         click(submit);
       });
       assert.equal(writes, 1);
+      assert.equal(dialog(), null);
+      assert.equal(dashboard.container.querySelector('button[aria-label="Xóa Đề quản lý"]'), null);
+      assert.match(dashboard.container.textContent, /Đang xóa bộ đề/);
       await act(async () => complete());
       assert.equal(dialog(), null);
       assert.match(dashboard.container.textContent, /Đã xóa đề nháp/);
       // 20 drafts remain, so page 7 (items 19-20) is still valid and reloads from block 1 only.
       assert.deepEqual(listCalls.map(({ page }) => page), [1, 2, 1]);
+    } finally { await dashboard.unmount(); }
+  });
+
+  it('restores the original draft and count after a denied optimistic delete', async () => {
+    let rejectDelete;
+    const dashboard = await mountDashboard(3, null, false, async () => {
+      await new Promise((resolve) => { rejectDelete = resolve; });
+      throw Object.assign(new Error('forbidden'), { response: { status: 403 } });
+    });
+    try {
+      const titles = () => dashboard.container.querySelectorAll('.library-title').map(node => node.textContent);
+      const before = titles();
+      assert.equal(before.length, 3);
+      await act(async () => dashboard.container.querySelectorAll('.library-options')[1].querySelector('button').click());
+      await act(async () => dashboard.container.querySelectorAll('.library-delete')[1].click());
+      await act(async () => document.body.querySelector('[role="alertdialog"]').querySelectorAll('button').at(-1).click());
+      assert.deepEqual(titles(), [before[0], before[2]]);
+      assert.match(dashboard.container.textContent, /\(2\)/);
+      await act(async () => rejectDelete());
+      assert.deepEqual(titles(), before);
+      assert.match(dashboard.container.textContent, /\(3\)/);
+      assert.match(document.body.querySelector('[role="alertdialog"]').textContent, /không có quyền/);
     } finally { await dashboard.unmount(); }
   });
 
@@ -249,7 +274,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       await act(async () => click(dashboard.container.querySelector('button[aria-label="Xóa Đề nháp"]')));
       await act(async () => click(document.body.querySelector('[role="alertdialog"]').querySelectorAll('button').at(-1)));
       assert.deepEqual(calls, ['delete', 'get']);
-      assert.match(dashboard.container.textContent, /Lượt tạo đề không còn khả dụng/);
+      assert.match(dashboard.container.textContent, /Bộ đề không còn khả dụng/);
       assert.equal(listCalls.length, 2);
     } finally { await dashboard.unmount(); }
   });
@@ -268,7 +293,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       assert.ok(!dashboard.container.textContent.includes('Bước hiện tại'));
       assert.equal(dashboard.container.querySelector('input').getAttribute('aria-label'), 'Tìm bộ đề');
       assert.equal(dashboard.container.querySelector('.library-completed'), null);
-      assert.equal(dashboard.container.querySelector('.library-section-title')?.textContent, 'Danh sách bộ đề');
+      assert.equal(dashboard.container.querySelector('.library-section-title')?.textContent, `Danh sách bộ đề (${total})`);
       await dashboard.unmount();
     }
   });
@@ -528,7 +553,7 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
       const titles = dashboard.container.querySelectorAll('.library-title').map((el) => el.textContent);
       assert.deepEqual(titles, ['Bộ đã duyệt', 'Đề đang soạn']);
       assert.equal(dashboard.container.querySelector('.library-completed'), null);
-      assert.match(dashboard.container.textContent, /2 bộ đề/);
+      assert.match(dashboard.container.textContent, /\(2\)/);
       await act(async () => {
         dashboard.container.querySelectorAll('.library-title')[0].click();
       });
@@ -761,13 +786,83 @@ describe('DashboardRoute Pagination (F01 Regression Tests)', () => {
     try {
       assert.equal(dashboard.container.querySelectorAll('.library-title').length, 3);
       assert.match(dashboard.getPaginationElements().pageInfoText, /Trang 1 \/ 8/);
-      assert.match(dashboard.getPaginationElements().pageInfoText, /Tổng 22 phiên/);
+      assert.doesNotMatch(dashboard.getPaginationElements().pageInfoText, /Tổng/);
+      assert.match(dashboard.container.textContent, /\(22\)/);
 
       await dashboard.clickPage(8);
       assert.equal(dashboard.container.querySelectorAll('.library-title').length, 1);
       assert.equal(listCalls.length, 1, 'Trang 8 trên tổng 22 (20 draft + 2 completed) lấy từ block 1 không gọi thừa API');
     } finally {
       await dashboard.unmount();
+    }
+  });
+
+  it('surfaces preparing, failed, and ready Blueprint progress states on DashboardSessionCard without U+00B7', async () => {
+    const { default: DashboardSessionCard } = await import('./DashboardSessionCard.jsx');
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const baseSession = {
+      ...createSampleSession('prep-1', 'Đề giữa kỳ I'),
+      status: 'blueprinted',
+      source_ready: false,
+      question_count: 20,
+    };
+    try {
+      await act(async () => {
+        root.render(
+          React.createElement(DashboardSessionCard, {
+            session: baseSession,
+            blueprintProgress: {
+              ready: false,
+              canonical_status: 'running',
+              completed_count: 12,
+              total_questions: 20,
+            },
+            onOpen: () => {},
+          }),
+        );
+      });
+      assert.match(container.textContent, /Đang phân tích đề/);
+      assert.match(container.textContent, /12\/20 câu/);
+      assert.match(container.textContent, /Xem tiến độ/);
+      assert.equal(container.textContent.includes('\u00B7'), false);
+
+      await act(async () => {
+        root.render(
+          React.createElement(DashboardSessionCard, {
+            session: baseSession,
+            blueprintProgress: {
+              ready: false,
+              canonical_status: 'failed',
+              completed_count: 5,
+              total_questions: 20,
+            },
+            onOpen: () => {},
+          }),
+        );
+      });
+      assert.match(container.textContent, /Chưa phân tích được đề/);
+      assert.match(container.textContent, /Xem tiến độ/);
+
+      await act(async () => {
+        root.render(
+          React.createElement(DashboardSessionCard, {
+            session: baseSession,
+            blueprintProgress: {
+              ready: true,
+              canonical_status: 'ready',
+              completed_count: 20,
+              total_questions: 20,
+            },
+            onOpen: () => {},
+          }),
+        );
+      });
+      assert.match(container.textContent, /Đã phân tích 20 câu/);
+      assert.match(container.textContent, /Tiếp tục cấu hình/);
+      assert.equal(container.querySelector('.library-prep-meter'), null);
+    } finally {
+      await act(async () => root.unmount());
     }
   });
 

@@ -396,20 +396,22 @@ function SessionExportView({
       <header className="ws-band-linen px-4 py-7 sm:px-6 lg:px-10">
         <div className="mx-auto max-w-4xl space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                to={origin?.returnPath || (origin?.bankItemId ? bankPath(origin.bankItemId) : '/dashboard')}
-                state={origin?.bankItemId ? { bankSearch: origin.bankSearch } : undefined}
-                className="ws-pill-btn text-xs"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{origin?.bankItemId ? 'Về chi tiết bộ đề' : 'Tổng quan'}</span>
-              </Link>
-            </div>
+            {origin?.bankItemId && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to={origin?.returnPath || bankPath(origin.bankItemId)}
+                  state={{ bankSearch: origin.bankSearch }}
+                  className="ws-pill-btn text-xs"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Về chi tiết bộ đề</span>
+                </Link>
+              </div>
+            )}
             <Link
               to={previewLink}
               data-testid="export-link-preview"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-3.5 py-1.5 text-xs font-semibold text-[#304c9d] hover:bg-[#304c9d] hover:text-[#fbf7ee] transition-colors"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-3.5 py-1.5 text-xs font-semibold text-[#304c9d] hover:bg-[#304c9d] hover:text-[#fbf7ee] transition-colors"
             >
               <FileText className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Xem bản đã duyệt</span>
