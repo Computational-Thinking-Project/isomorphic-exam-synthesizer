@@ -1,8 +1,11 @@
-/* Warm Editorial semantic color tokens scoped strictly to S00-S04 and their portaled modals.
+/* Warm Editorial semantic color tokens scoped to S00-S04, Bank, Grading, and their portaled modals.
  * Global :root and S05-S08 surfaces remain untouched. */
 .exam-entry,
 .dashboard-dialog,
-.s04-modal-backdrop {
+.s04-modal-backdrop,
+.bank-route,
+.grading-route,
+.grading-dialog-backdrop {
   /* Core surfaces */
   --color-canvas: #f7f3e8;
   --color-paper: #fbf7ee;

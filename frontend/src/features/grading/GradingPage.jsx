@@ -7,6 +7,7 @@ import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { api } from '../../services/api.js';
 import { listWorkspace } from '../../services/workspaceLists.js';
 import { gradingCsv, gradingResultsByPage, maxBatchBytes, supportsPdfGrading } from './gradingBatch.js';
+import '../../styles/grading.css';
 
 const buttonClass = 'ws-pill-btn text-xs sm:text-sm';
 const primaryButtonClass = 'ws-pill-btn ws-pill-btn--cobalt text-xs sm:text-sm';
@@ -348,7 +349,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
   const results = new Map(result?.pages.map((page) => [page.page, page]));
   const gradedCount = result?.pages.filter(({ correct_count }) => Number.isInteger(correct_count)).length ?? 0;
   return (
-    <main className="paper-ui ws-canvas min-h-screen text-[#1d1813]">
+    <main className="paper-ui grading-route ws-canvas min-h-screen text-[#1d1813]">
       <div className="ws-band-linen px-4 py-7 sm:px-6 lg:px-10">
         <div className="mx-auto max-w-4xl space-y-3">
           <div>
@@ -481,7 +482,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
       {blocker.state === 'blocked' && (() => {
         const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
         const leaveDialog = (
-          <div className="paper-ui fixed inset-0 z-[100] flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]">
+          <div className="paper-ui grading-dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]">
             <div className="w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
               <div ref={prompt} role="alertdialog" aria-modal="true" aria-labelledby="grading-leave-title"
                 aria-describedby="grading-leave-description" tabIndex={-1}

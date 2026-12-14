@@ -6,6 +6,7 @@ import { listWorkspace, workspaceListError } from '../../services/workspaceLists
 import { useAuthStore } from '../auth/authStore.js';
 import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
 import ListPagination from '../../components/ListPagination.jsx';
+import '../../styles/grading.css';
 
 const statuses = {
   all: 'Tất cả',
@@ -17,7 +18,7 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeSt
 export default function GradingIndexPage({ bankEnabled }) {
   const accountVersion = useAuthStore((state) => state.sessionVersion);
   return (
-    <div className="paper-ui ws-canvas min-h-full pb-12">
+    <div className="paper-ui grading-route ws-canvas min-h-full pb-12">
       <GradingIndex key={accountVersion} bankEnabled={bankEnabled} />
     </div>
   );

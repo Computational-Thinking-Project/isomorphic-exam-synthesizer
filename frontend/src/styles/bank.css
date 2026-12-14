@@ -1,0 +1,222 @@
+@import './warm-editorial-tokens.css';
+
+/* Sunlit Paper Atelier — Exam Bank (/bank & /bank/:bankItemId) */
+.bank-route {
+  position: relative;
+  min-height: 100%;
+  color: var(--color-text-primary);
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse 68% 54% at 12% 6%, #fffdf8 0%, rgba(255, 250, 238, 0.74) 44%, transparent 74%),
+    radial-gradient(ellipse 46% 42% at 88% 88%, rgba(166, 107, 50, 0.08) 0%, transparent 70%),
+    linear-gradient(135deg, #ebe1cf 0%, var(--color-canvas) 54%, #eee6d7 100%);
+}
+
+.bank-route button,
+.bank-route input,
+.bank-route select,
+.bank-route a {
+  font-family: inherit;
+}
+
+.bank-route :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.bank-route .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-paper-sheet {
+  border-radius: 20px;
+  border: 1px solid var(--color-border-subtle);
+  background: linear-gradient(168deg, var(--color-paper-raised) 0%, var(--color-paper) 100%);
+  box-shadow:
+    0 1px 2px rgba(64, 43, 22, 0.07),
+    0 6px 16px rgba(64, 43, 22, 0.05),
+    0 20px 44px rgba(64, 43, 22, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.bank-paper-raised {
+  border-radius: 22px;
+  border: 1px solid rgba(140, 88, 40, 0.18);
+  background: linear-gradient(170deg, #fffefb 0%, var(--color-paper) 100%);
+  box-shadow:
+    0 2px 4px rgba(64, 43, 22, 0.08),
+    0 12px 28px rgba(64, 43, 22, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.bank-input {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-medium);
+  background: var(--color-paper);
+  padding: 8px 12px;
+  font-size: 14px;
+  color: var(--color-text-primary);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.bank-input:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background: var(--color-paper-raised);
+}
+
+.bank-input:focus {
+  outline: none;
+  border-color: var(--color-focus-ring);
+  box-shadow: 0 0 0 3px rgba(48, 76, 157, 0.14);
+}
+
+.bank-input:disabled {
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  cursor: not-allowed;
+}
+
+.bank-btn-primary,
+.bank-btn-espresso,
+.bank-btn-secondary,
+.bank-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease,
+    box-shadow 220ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bank-btn-primary {
+  border: 1px solid transparent;
+  background: var(--color-action-primary);
+  color: var(--color-paper);
+  box-shadow: 0 3px 8px rgba(29, 24, 19, 0.14), 0 10px 20px rgba(48, 76, 157, 0.25);
+}
+
+.bank-btn-primary:hover:not(:disabled) {
+  background: var(--color-action-primary-hover);
+  transform: translateY(-1px);
+}
+
+.bank-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.bank-btn-primary:disabled {
+  background: var(--color-action-disabled);
+  color: var(--color-action-disabled-ink);
+  border-color: var(--color-action-disabled-border);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.bank-btn-espresso {
+  border: 1px solid var(--color-espresso);
+  background: var(--color-espresso);
+  color: var(--color-paper);
+  box-shadow: 0 4px 12px rgba(42, 28, 18, 0.14);
+}
+
+.bank-btn-espresso:hover:not(:disabled) {
+  background: var(--color-espresso-deep);
+  border-color: var(--color-espresso-deep);
+  transform: translateY(-1px);
+}
+
+.bank-btn-espresso:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.bank-btn-espresso:disabled {
+  background: var(--color-action-disabled);
+  color: var(--color-action-disabled-ink);
+  border-color: var(--color-action-disabled-border);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.bank-btn-secondary {
+  border: 1px solid var(--color-border-medium);
+  background: var(--color-paper);
+  color: var(--color-espresso);
+}
+
+.bank-btn-secondary:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
+}
+
+.bank-btn-secondary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.bank-btn-secondary:disabled {
+  background: var(--color-action-disabled);
+  color: var(--color-action-disabled-ink);
+  border-color: var(--color-action-disabled-border);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.bank-btn-ghost {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-link);
+}
+
+.bank-btn-ghost:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-link-hover);
+}
+
+.bank-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-muted);
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bank-btn-primary,
+  .bank-btn-espresso,
+  .bank-btn-secondary,
+  .bank-btn-ghost,
+  .bank-input {
+    transition: none !important;
+  }
+
+  .bank-btn-primary:hover,
+  .bank-btn-primary:active,
+  .bank-btn-espresso:hover,
+  .bank-btn-espresso:active,
+  .bank-btn-secondary:active {
+    transform: none !important;
+  }
+}

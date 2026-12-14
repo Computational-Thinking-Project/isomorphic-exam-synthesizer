@@ -16,6 +16,7 @@ import { reuseAttemptStore } from './reuseAttemptStore.js';
 import { reuseModeIntent } from './reuseModeIntent.js';
 import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
 import ListPagination from '../../components/ListPagination.jsx';
+import '../../styles/bank.css';
 
 const primaryFields = [
   ['q', 'Tìm tên, môn, khối hoặc ngày', 'search'],
@@ -248,7 +249,7 @@ function BankList({ client, resolveBankPath }) {
   );
 
   return (
-    <main className="paper-ui ws-canvas min-h-full pb-12 [overflow-wrap:anywhere]">
+    <main className="paper-ui bank-route ws-canvas min-h-full pb-12 [overflow-wrap:anywhere]">
       {/* Tier 1 & 2: Warm Linen Search Command Stage */}
       <div className="ws-band-linen relative z-20 pb-8 pt-7 sm:pb-10 sm:pt-9">
         <div className="mx-auto max-w-[1160px] space-y-6 px-4 sm:px-8">
@@ -893,7 +894,7 @@ function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradin
   }, [bankId, client, refresh]);
 
   return (
-    <main className="paper-ui ws-canvas min-h-full pb-12 [overflow-wrap:anywhere]">
+    <main className="paper-ui bank-route ws-canvas min-h-full pb-12 [overflow-wrap:anywhere]">
       {/* Deep Walnut Archival Dossier Banner */}
       <div className="ws-band-walnut py-6 sm:py-8">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
