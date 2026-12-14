@@ -323,7 +323,7 @@ test('Stage2ConfigCard cho phép chỉnh nháp nhưng khóa submit khi Blueprint
   await harness.unmount();
 });
 
-test('F108-06: Mở modal gọi onOpenConfirmModal, bấm Điều chỉnh lại hoặc Escape/backdrop đóng modal mà không submit', async () => {
+test('F108-06: Mở modal gọi onOpenConfirmModal, bấm Quay lại hoặc Escape/backdrop đóng modal mà không submit', async () => {
   let submitted = false;
   let settleCalls = 0;
   const harness = renderCard({
@@ -348,14 +348,14 @@ test('F108-06: Mở modal gọi onOpenConfirmModal, bấm Điều chỉnh lại 
   assert.equal(submitted, false, 'Chưa được gọi onSubmit khi chưa xác nhận trong modal');
 
   const cancelBtn = Array.from(modal.querySelectorAll('button')).find((b) =>
-    b.textContent.includes('Điều chỉnh lại')
+    b.textContent.includes('Quay lại')
   );
-  assert.ok(cancelBtn, 'Phải có nút Điều chỉnh lại');
+  assert.ok(cancelBtn, 'Phải có nút Quay lại');
   await act(async () => {
     cancelBtn.click();
   });
 
-  assert.equal(document.body.querySelector('.flow-modal'), null, 'Modal phải đóng sau khi bấm Điều chỉnh lại');
+  assert.equal(document.body.querySelector('.flow-modal'), null, 'Modal phải đóng sau khi bấm Quay lại');
   assert.equal(submitted, false, 'onSubmit tuyệt đối không được gọi');
 
   // Mở lại rồi nhấn Escape
