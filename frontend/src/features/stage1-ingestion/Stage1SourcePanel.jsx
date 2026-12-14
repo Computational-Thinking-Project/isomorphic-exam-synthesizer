@@ -14,7 +14,7 @@ import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.j
 import { isPdfSource } from './pdfSourceMarker.js';
 import { ingestFile, ingestText, isPdfIngestFile, reconcilePdfIngest, validateIngestFile, validateIngestText } from '../../services/ingestion.js';
 import { getSessionDetail } from '../../services/sessions.js';
-import { confirmSource, getSourceArtifactStatus, isSourceUuid, retrySourceArtifacts } from '../../services/sourceConfirmation.js';
+import { confirmSource, getSourceArtifactStatus, isSourceUuid } from '../../services/sourceConfirmation.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { createConfirmationIntentStore } from './confirmationIntent.js';
 import { createPdfIngestIntentStore } from './pdfIngestIntent.js';
@@ -27,7 +27,6 @@ import { updateSourceQuestion, reconcileSourceWrite } from '../../services/sourc
 import Stage1FlowStepper from './Stage1FlowStepper.jsx';
 import S03UploadDesk from './S03UploadDesk.jsx';
 import S03ReviewSidebar from './S03ReviewSidebar.jsx';
-import S03PreparationSidebar from './S03PreparationSidebar.jsx';
 import S03QuestionNavigator from './S03QuestionNavigator.jsx';
 import { useQuestionScrollSpy } from './useQuestionScrollSpy.js';
 import { summarizeSourceSignals } from './sourceQuestionSignals.js';
@@ -60,13 +59,11 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
     validateFile: validateIngestFile,
     isCurrent,
     confirmSource,
-    readArtifacts: getSourceArtifactStatus,
-    retryArtifacts: retrySourceArtifacts,
+    readArtifacts: detail.status === 'draft' ? getSourceArtifactStatus : undefined,
     onConfirmed,
     confirmationStore: createConfirmationIntentStore(useAuthStore.getState().session?.user.id, detail.id),
     initialMode: 'file',
   }));
-  const currentUserId = useAuthStore((auth) => auth.session?.user?.id ?? auth.user?.id ?? null);
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   // A confirmed source may enter configuration before analysis is complete.
   const handedOff = useRef(false);
@@ -127,45 +124,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
     pendingFocus.current = null;
     if (controller.canSubmit()) target?.focus();
   }, [controller, state.mode, dismissedCause]);
-  const retryInProgress = state.retryAccepted || state.retryOutcomeUnknown;
-  const preparing = state.detail.status === 'blueprinted' && !state.canonicalReady
-    && (!state.canonicalStatus || ['pending', 'running'].includes(state.canonicalStatus) || retryInProgress || state.retryUnresolved)
-    && !state.unavailable;
-  useEffect(() => {
-    if (!preparing) return undefined;
-    let timer = null;
-    const stopPolling = () => {
-      if (timer !== null) {
-        clearInterval(timer);
-        timer = null;
-      }
-    };
-    const startPolling = () => {
-      if (timer === null && (typeof document === 'undefined' || !document.hidden)) {
-        // Controller guards prevent overlapping requests and stale account/session updates.
-        timer = setInterval(() => void controller.checkCanonicalStatus(), 2000);
-      }
-    };
-    const handleVisibilityChange = () => {
-      if (typeof document !== 'undefined' && document.hidden) {
-        stopPolling();
-      } else {
-        void controller.checkCanonicalStatus();
-        startPolling();
-      }
-    };
-    startPolling();
-    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-    }
-    return () => {
-      stopPolling();
-      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-      }
-    };
-  }, [controller, preparing]);
-
   const busy = state.phase !== 'idle';
   const readOnly = state.detail.status !== 'draft';
   const inputDisabled = busy || readOnly || state.unavailable || Boolean(state.editingQuestionId)
@@ -210,7 +168,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const [activeQuestionId, selectActiveQuestion] = useQuestionScrollSpy({
     scrollRootRef: readerScrollRef,
     questionIds,
-    enabled: isReviewDesk,
+    enabled: isReviewDesk || viewSourceOnly,
   });
   const handleSelectNavigatorQuestion = useCallback((id) => {
     selectActiveQuestion(id);
@@ -351,7 +309,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
           )}
 
           <div className="s03-adaptive-split">
-        {/* Left ~30%: Adaptive sidebar (Review Sidebar in S03B; Preparation Sidebar in S03C) */}
+        {/* Editable review or read-only source reference */}
         <div
           ref={sidebarRef}
           className={`s03-sidebar-column source-controls-column z-10 min-h-0 ${
@@ -412,17 +370,19 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               )}
             />
           ) : (
-            <S03PreparationSidebar
-              headerSlot={headerSlot}
-              state={state}
-              userId={currentUserId}
-              sourceRevision={state.detail.source_revision ?? null}
-              questionCount={questionCount}
-              busy={busy}
-              shouldShowReload={readOnly && shouldShowReload}
-              viewSourceOnly={viewSourceOnly}
-              controller={controller}
-            />
+            <div data-source-controls className="flex flex-col gap-5">
+              {headerSlot}
+              {viewSourceOnly && (
+                <>
+                  <button type="button" className="source-cta-cobalt s03-btn-tactile inline-flex items-center justify-center gap-2 rounded-full bg-highlight px-5 py-3 font-semibold text-white"
+                    onClick={event => onConfirmed(state.detail, event)}>
+                    <span>Quay lại cấu hình</span><ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                  <S03QuestionNavigator questions={sourceQuestions} activeQuestionId={activeQuestionId}
+                    signalsById={signalsSummary.signalsById} onSelectQuestion={handleSelectNavigatorQuestion} />
+                </>
+              )}
+            </div>
           )}
 
           {!statusText && !state.upload && (
@@ -601,25 +561,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
         {state.confirmationError && (
           <AtelierToast tone="error" role="alert">
             <p>{state.confirmationError}</p>
-          </AtelierToast>
-        )}
-        {state.canonicalError && (
-          <AtelierToast
-            tone="error"
-            role="alert"
-            actions={state.unavailable && !busy ? (
-              <button
-                type="button"
-                className="atelier-toast-action"
-                disabled={busy}
-                onClick={() => void controller.checkCanonicalStatus()}
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Kiểm tra trạng thái</span>
-              </button>
-            ) : null}
-          >
-            <p>{state.canonicalError}</p>
           </AtelierToast>
         )}
       </AtelierToastStack>

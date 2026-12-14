@@ -194,9 +194,6 @@ test('BUG-09 automatic S03 readiness opens S04 without a pointer or video handof
   };
 
   const container = await mountRoute(t, `/session/${handoffId}/stage1`);
-  const continueBtn = [...container.querySelectorAll('button')].find((btn) => btn.textContent.includes('Tiếp tục cấu hình'));
-  assert.ok(continueBtn, 'S03C readiness exposes Tiếp tục cấu hình without unexpected auto-redirect');
-  await act(async () => continueBtn.click());
   assert.equal(container.querySelector('output').textContent, `/session/${handoffId}/stage2`);
   assert.ok(container.querySelector('main').getAttribute('class').includes('entry-mode-config'));
   assert.ok(container.querySelector('.s04-tray'));

@@ -568,35 +568,18 @@ function confirmedResponse(config) {
     status: 'blueprinted', canonical_status: 'pending', total_blueprints: 0 });
 }
 
-test('BUG-09: progress alone cannot navigate; persisted Blueprint readiness automatically enters Stage 2 once', async () => {
-  let artifact = { session_id: confirmSessionId, ready: false, canonical_status: 'pending', supported_modes: null,
-    total_questions: 2, completed_count: 2 };
-  let reads = 0;
-  api.defaults.adapter = async (config) => {
+test('confirmed draft enters configuration once, without a second action or an editor poll', async () => {
+  api.defaults.adapter = async config => {
     calls.push(config.method);
-    if (config.url.endsWith('/source-artifacts')) { reads++; return response(config, artifact); }
+    assert.ok(!config.url.endsWith('/source-artifacts'));
     return config.method === 'get' ? response(config, confirmDetail()) : confirmedResponse(config);
   };
   const app = mount(confirmSessionId);
   try {
     await app.render();
     await act(async () => button(app.container, confirmLabel).click());
-    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
-    assert.equal(button(app.container, 'Tiếp tục cấu hình'), undefined);
-    assert.equal(app.stage2Entries(), 0, 'Even complete measured progress is not canonical readiness');
-    artifact = { session_id: confirmSessionId, ready: true, canonical_status: 'ready', supported_modes: [] };
-    await act(async () => new Promise(resolve => setTimeout(resolve, 2100)));
-    assert.match(app.container.textContent, /Đã phân tích 1 câu/);
-    assert.equal(app.stage2Entries(), 0, 'Ready stays in S03C until user clicks Tiếp tục cấu hình');
-    const continueBtn = button(app.container, 'Tiếp tục cấu hình');
-    assert.ok(continueBtn);
-    await act(async () => continueBtn.click());
-    assert.equal(app.container.textContent, `Stage 2 · ${confirmSessionId}`);
     assert.equal(app.stage2Entries(), 1);
-    const completedReads = reads;
-    await act(async () => new Promise(resolve => setTimeout(resolve, 2100)));
-    assert.equal(reads, completedReads, 'Unmounted Blueprint polling stops after navigation');
-    assert.equal(app.stage2Entries(), 1);
+    assert.equal(calls.filter(method => method === 'post').length, 1);
     await app.back();
     assert.equal(app.container.textContent, 'Dashboard fixture');
   } finally { await app.unmount(); }
@@ -648,7 +631,7 @@ test('204: F5 còn nháp, chỉ thao tác retry mới POST với đúng key cũ'
   await refreshed.render();
   assert.equal(keys.length, 1);
   await act(async () => button(refreshed.container, 'Thử xác nhận lại').click());
-  assert.match(refreshed.container.textContent, /Đang chờ phân tích đề/);
+  assert.equal(refreshed.stage2Entries(), 1);
   assert.deepEqual(keys, [keys[0], keys[0]]);
   await refreshed.unmount();
 });
@@ -670,50 +653,16 @@ test('204: GET khi mở lại chỉ chuyển Stage 2 cho các trạng thái Dash
   }
 });
 
-test('Issue 44: F5 với session blueprinted chưa ready ở lại Stage 1 read-only', async () => {
-  api.defaults.adapter = async (config) => {
-    if (config.url.endsWith('/source-artifacts')) {
-      return response(config, { session_id: confirmSessionId, ready: false, canonical_status: 'running', supported_modes: null });
-    }
-    return response(config, confirmDetail('blueprinted', false));
-  };
-  const app = mount(confirmSessionId);
-  await app.render();
-  assert.doesNotMatch(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
-  assert.match(app.container.textContent, /Đang phân tích đề/);
-  assert.equal(app.container.querySelector('textarea'), null);
-  assert.equal(app.container.querySelector('input[type="file"]'), null);
-  assert.equal(button(app.container, 'Nạp nguồn'), undefined);
-  assert.equal(button(app.container, confirmLabel), undefined);
-  assert.equal(button(app.container, 'Tiếp tục cấu hình'), undefined);
-  await app.unmount();
-});
-
-test('Issue 44: canonical failed hiển thị nút thử lại, bấm thử lại gọi POST retry rồi GET', async () => {
-  let status = 'failed';
-  const methods = [];
-  api.defaults.adapter = async (config) => {
-    methods.push(`${config.method.toUpperCase()} ${config.url}`);
-    if (config.url.endsWith('/source-artifacts/retry')) {
-      status = 'running';
-      return response(config, { session_id: confirmSessionId, ready: false, canonical_status: 'running', supported_modes: null }, 202);
-    }
-    if (config.url.endsWith('/source-artifacts')) {
-      return response(config, { session_id: confirmSessionId, ready: false, canonical_status: status, supported_modes: null });
-    }
+test('unready confirmed session resumes S04 after refresh without resubmitting', async () => {
+  api.defaults.adapter = async config => {
+    assert.equal(config.method, 'get');
     return response(config, confirmDetail('blueprinted', false));
   };
   const app = mount(confirmSessionId);
   try {
     await app.render();
-    assert.match(app.container.textContent, /Chưa phân tích được đề/);
-    await act(async () => button(app.container, 'Thử lại').click());
-    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
-    assert.match(app.container.textContent, /Đã tiếp nhận yêu cầu tạo lại/);
-    assert(methods.some((m) => m.includes('POST') && m.includes('/source-artifacts/retry')));
-  } finally {
-    await app.unmount();
-  }
+    assert.equal(app.stage2Entries(), 1);
+  } finally { await app.unmount(); }
 });
 
 test('F02: reload after another tab confirmed navigates without POST', async () => {
@@ -977,57 +926,6 @@ test('203b: đổi route bỏ incomplete trả muộn; logout khi dialog đang m
   await app.unmount();
 });
 
-test('F91-R06: Stage 1 keeps polling stale failed status before restoring Retry', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
-  const artifact = { session_id: confirmSessionId, ready: false, canonical_status: 'failed', supported_modes: null };
-  let retryCalls = 0;
-  let artifactReads = 0;
-  api.defaults.adapter = async (config) => {
-    if (config.url.endsWith('/source-artifacts/retry')) {
-      retryCalls++;
-      return {
-        status: 202,
-        data: { session_id: confirmSessionId, canonical_status: 'failed', ready: false, supported_modes: null },
-        headers: {},
-        config,
-      };
-    }
-    if (config.url.endsWith('/source-artifacts')) {
-      artifactReads++;
-      return response(config, artifact);
-    }
-    return config.method === 'get' ? response(config, confirmDetail('blueprinted')) : confirmedResponse(config);
-  };
-  const app = mount(confirmSessionId);
-  try {
-    await app.render();
-    assert.match(app.container.textContent, /Chưa phân tích được đề/);
-    assert.equal(artifactReads, 1);
-    await act(async () => button(app.container, 'Thử lại').click());
-    assert.equal(artifactReads, 2);
-    assert.match(app.container.textContent, /Đã tiếp nhận yêu cầu tạo lại/);
-    assert.equal(button(app.container, 'Thử lại'), undefined);
-    assert.equal(button(app.container, 'Kiểm tra trạng thái'), undefined);
-
-    for (let cycle = 1; cycle <= 14; cycle++) {
-      await act(async () => t.mock.timers.tick(2000));
-      assert.equal(artifactReads, 2 + cycle);
-      assert.ok(!button(app.container, 'Thử lại'), `Hide Retry on poll ${cycle}`);
-    }
-
-    await act(async () => t.mock.timers.tick(2000));
-    assert.equal(artifactReads, 17);
-    assert.equal(button(app.container, 'Thử lại').getAttribute('disabled'), null);
-    await act(async () => t.mock.timers.tick(2000));
-    assert.equal(artifactReads, 18);
-    assert.equal(retryCalls, 1);
-    assert.doesNotMatch(app.container.textContent, /Chưa phân tích được đề|Đang kiểm tra tiến độ phân tích|Đã xác nhận đề nguồn/);
-    assert.match(app.container.textContent, /Chưa xác định được kết quả tạo lại/);
-  } finally {
-    await app.unmount();
-  }
-});
-
 test('W4-MVP-10: Deep-link Stage 1 khi phiên ở trạng thái reviewed/approved/exported khóa sửa và hiện link tới bước hiện tại', async () => {
   for (const [status, expectedHref, expectedText] of [
     ['reviewed', `/session/${confirmSessionId}/stage3/preview`, /Đi tới bước hiện tại/],
@@ -1096,7 +994,7 @@ test('Stage 1 compact header preserves metadata, accessible input guidance, coun
   await newApp.unmount();
 });
 
-test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long formula container, and BlueprintStatusCard 4 states', async () => {
+test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long formula container,', async () => {
   const emptyHtml = renderToStaticMarkup(React.createElement(SourceQuestionPreview, { questions: [] }));
   assert(emptyHtml.includes('Phiên chưa có câu nguồn đã lưu'));
   assert(!emptyHtml.includes('<button'));
@@ -1112,59 +1010,6 @@ test('Issue #93: SourceQuestionPreview empty checklist, missing key badge, long 
   assert(missingHtml.includes('overflow-x-auto'));
   assert(missingHtml.includes('Lời giải chi tiết:'));
 
-  for (const [status, expectedHeading, expectRetry] of [
-    ['pending', /Đang chờ phân tích đề/, true, true],
-    ['running', /Đang phân tích đề/, false, true],
-    ['failed', /Chưa phân tích được đề/, true, true],
-    ['ready', /Đã phân tích 4 câu/, false, false],
-  ]) {
-    api.defaults.adapter = async (config) => {
-      if (config.url.endsWith('/source-artifacts')) {
-        return response(config, {
-          session_id: confirmSessionId,
-          ready: status === 'ready',
-          canonical_status: status,
-          supported_modes: status === 'ready' ? ['NUMERIC_CONSTANT'] : null,
-          total_questions: 4,
-          completed_count: status === 'ready' ? 4 : 2,
-        });
-      }
-      // Initial detail stays unready so Stage1Route keeps Stage1SourcePanel mounted while artifact poll resolves ready.
-      return response(config, confirmDetail('blueprinted', false));
-    };
-    const app = mount(confirmSessionId);
-    await app.render();
-    assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
-    assertPreparationStep(app.container, 2);
-    assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, expectedHeading);
-    assert.equal(Boolean(button(app.container, 'Thử lại')), expectRetry, `Retry button state for ${status}`);
-    assert.equal(Boolean(button(app.container, 'Tiếp tục cấu hình')), status === 'ready');
-    assert.doesNotMatch(app.container.textContent, /Phiên không còn ở trạng thái nháp/);
-    const card = app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]');
-    const blueprintCanvas = card.querySelector('[data-testid="s03-blueprint-canvas-stage"]');
-    assert.ok(blueprintCanvas, `S03 3D Blueprint canvas renders for ${status}`);
-    assert.ok(blueprintCanvas.querySelector('canvas'), 'S03 Blueprint stage contains canvas element');
-    assert.equal(blueprintCanvas.getAttribute('data-blueprint-state'), status);
-    if (status === 'running') {
-      assert.doesNotMatch(card.textContent, /Hệ thống đang phân tích cấu trúc đề từ các câu nguồn/);
-      assert.match(card.textContent, /02 \/ 04 câu/);
-      assert.match(card.textContent, /Bạn có thể chuẩn bị mã đề trong lúc chờ\./);
-    } else if (status === 'ready') {
-      assert.doesNotMatch(card.textContent, /Hoàn tất.*100%/);
-      assert.equal(card.querySelector('progress').getAttribute('value'), '100');
-      const announcement = card.querySelector('[role="status"]');
-      assert.equal(announcement.getAttribute('class'), 'sr-only');
-      assert.match(announcement.textContent, /Chuẩn bị cấu trúc đề hoàn tất/);
-    } else if (status === 'pending') {
-      assert.match(card.textContent, /02 \/ 04 câu/);
-      assert.match(card.textContent, /Bạn có thể chuẩn bị mã đề trong lúc chờ\./);
-    } else {
-      assert.match(card.textContent, /Quá trình phân tích bị gián đoạn/);
-    }
-    assert(!app.container.textContent.includes('NUMERIC_CONSTANT'), 'Must never expose technical variation modes');
-    assert(!app.container.textContent.includes('PRIVATE_BLUEPRINT'));
-    await app.unmount();
-  }
 });
 
 test('Issue #55 UI: recovery marker -> submit B with failed/stale GET -> manual reload unlocks confirm without duplicate ingest', async () => {
@@ -1236,107 +1081,7 @@ test('Issue #55 UI: recovery marker -> submit B with failed/stale GET -> manual 
     await act(async () => button(app.container, confirmLabel).click());
     assert.equal(ingestCalls, 1, 'Must confirm revB without a duplicate ingest POST');
     assert.equal(confirmCalls, 1);
-    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
-  } finally {
-    await app.unmount();
-  }
-});
-
-test('Issue #93: React StrictMode effect replay does not deadlock blueprinted status polling', async () => {
-  api.defaults.adapter = async (config) => {
-    if (config.url.endsWith('/source-artifacts')) {
-      return response(config, {
-        session_id: confirmSessionId,
-        ready: true,
-        canonical_status: 'ready',
-        supported_modes: ['NUMERIC_CONSTANT'],
-        total_questions: 2,
-        completed_count: 2,
-      });
-    }
-    return response(config, confirmDetail('blueprinted', false));
-  };
-  const container = document.createElement('div');
-  const root = createRoot(container);
-  try {
-    await act(async () =>
-      root.render(
-        React.createElement(
-          React.StrictMode,
-          null,
-          React.createElement(
-            MemoryRouter,
-            { initialEntries: [`/session/${confirmSessionId}/stage1`] },
-            React.createElement(
-              Routes,
-              null,
-              React.createElement(Route, {
-                path: '/session/:sessionId/stage1',
-                element: React.createElement(Stage1Route),
-              }),
-              React.createElement(Route, { path: '/session/:sessionId/stage2',
-                element: React.createElement('h1', null, 'StrictMode Stage 2') }),
-            ),
-          ),
-        ),
-      ),
-    );
-    assert.match(container.textContent, /Đã phân tích 2 câu/);
-    const continueBtn = button(container, 'Tiếp tục cấu hình');
-    assert.ok(continueBtn);
-    await act(async () => continueBtn.click());
-    assert.equal(container.textContent, 'StrictMode Stage 2');
-  } finally {
-    await act(async () => root.unmount());
-  }
-});
-
-test('Issue #87: canonical status pending (expired lease) displays retry button and clicking it calls retry', async () => {
-  const methods = [];
-  let status = 'pending';
-  api.defaults.adapter = async (config) => {
-    methods.push(`${config.method.toUpperCase()} ${config.url}`);
-    if (config.url.endsWith('/source-artifacts/retry')) {
-      status = 'running';
-      return response(config, { session_id: confirmSessionId, ready: false, canonical_status: 'running', supported_modes: null });
-    }
-    if (config.url.endsWith('/source-artifacts')) {
-      return response(config, { session_id: confirmSessionId, ready: false, canonical_status: status, supported_modes: null });
-    }
-    return response(config, confirmDetail('blueprinted', false));
-  };
-  const app = mount(confirmSessionId);
-  try {
-    await app.render();
-    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
-    const retryBtn = button(app.container, 'Thử lại');
-    assert.ok(retryBtn, 'Phải có nút Thử lại khi trạng thái là pending sau khi hết hạn lease');
-    await act(async () => retryBtn.click());
-    assert.match(app.container.textContent, /Đang chờ phân tích đề/);
-    assert.match(app.container.textContent, /Đã tiếp nhận yêu cầu tạo lại/);
-    assert(methods.some((m) => m.includes('POST') && m.includes('/source-artifacts/retry')));
-  } finally {
-    await app.unmount();
-  }
-});
-
-test('Issue #93 + PR #91: BlueprintStatusCard renders retryOutcomeUnknown status and hides Retry after timed-out retry', async () => {
-  api.defaults.adapter = async (config) => {
-    if (config.url.endsWith('/source-artifacts/retry')) {
-      throw new Error('Retry network timeout');
-    }
-    if (config.url.endsWith('/source-artifacts')) {
-      return response(config, { session_id: confirmSessionId, ready: false, canonical_status: 'failed', supported_modes: null });
-    }
-    return response(config, confirmDetail('blueprinted', false));
-  };
-  const app = mount(confirmSessionId);
-  try {
-    await app.render();
-    await act(async () => button(app.container, 'Thử lại').click());
-    assert.match(app.container.textContent, /Đang kiểm tra kết quả yêu cầu tạo lại\. Tiến độ sẽ tự cập nhật\./);
-    assert(!app.container.textContent.includes('Hãy bấm Thử lại để yêu cầu xử lý lại'));
-    assert.equal(button(app.container, 'Thử lại'), undefined);
+    assert.equal(app.stage2Entries(), 1);
   } finally {
     await app.unmount();
   }
@@ -1448,8 +1193,7 @@ for (const { name, routeId, apiId } of confirmationIdCases) {
         const staleSubmit = titleForm[Object.keys(titleForm).find(key => key.startsWith('__reactProps$'))].onSubmit;
         await act(async () => staleSubmit({ preventDefault() {} }));
         await act(async () => button(app.container, confirmLabel).click());
-        assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
-        assertPreparationStep(app.container, 2);
+        assert.equal(app.stage2Entries(), 1);
         assert.doesNotMatch(app.container.textContent, /Bản nháp/);
         assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
         assert.equal(app.container.querySelector('input[aria-label="Tên bộ đề"]'), null, 'confirmation closes an open title editor');
@@ -1459,9 +1203,7 @@ for (const { name, routeId, apiId } of confirmationIdCases) {
         await act(async () => staleChange({ target: { value: 'Stale title two' } }));
         await act(async () => staleSubmit({ preventDefault() {} }));
         assert.equal(patches.length, 1, 'Only the draft PATCH started before confirmation is permitted');
-        assert.equal(app.container.querySelector('h1').textContent, 'Late confirmed title', 'Late metadata can update the same session without undoing confirmation');
-        assert.ok(app.container.querySelector('section[aria-label="Trạng thái chuẩn bị cấu trúc đề"]'));
-        assert.equal(Boolean(button(app.container, 'Tiếp tục cấu hình')), canonicalStatus === 'ready');
+        assert.equal(app.stage2Entries(), 1, 'Late PATCH must not reopen the source');
         assert.equal(app.container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null);
       } finally {
         resolvePatch();
@@ -1580,43 +1322,25 @@ test('S03 hides routine confirmation footer but preserves accessible help and ac
 });
 
 test('S03 ẩn 4 nhãn phụ đã bỏ ở trạng thái sẵn sàng và khi đề nguồn chưa kèm lời giải', async () => {
-  const readyApp = mount(confirmSessionId);
+  const readyApp = mount(confirmSessionId, { viewSourceOnly: true });
   const sourceWithoutSolution = {
     ...question('qa', confirmSessionId),
     solution_md: '',
   };
-  let artifact = {
-    session_id: confirmSessionId,
-    ready: false,
-    canonical_status: 'pending',
-    supported_modes: null,
-  };
   api.defaults.adapter = async (config) => {
-    if (config.url.endsWith('/source-artifacts')) return response(config, artifact);
-    if (config.method === 'post') return confirmedResponse(config);
     return response(config, {
-      ...confirmDetail(),
+      ...confirmDetail('blueprinted', true),
       source_questions: [sourceWithoutSolution],
     });
   };
   try {
     await readyApp.render();
-    await act(async () => button(readyApp.container, confirmLabel).click());
-    artifact = {
-      session_id: confirmSessionId,
-      ready: true,
-      canonical_status: 'ready',
-      supported_modes: [],
-    };
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 2100)));
-    assert.match(readyApp.container.textContent, /Đã phân tích 1 câu/);
-    assert.ok(button(readyApp.container, 'Tiếp tục cấu hình'));
     assert.doesNotMatch(readyApp.container.textContent, /Cấu trúc đề đã hoàn tất/);
     assert.doesNotMatch(readyApp.container.textContent, /Đề gốc chưa kèm lời giải/);
     assert.doesNotMatch(readyApp.container.textContent, /Chế độ chỉ đọc theo trạng thái phiên hiện tại/);
     const badgeLabels = [...readyApp.container.querySelectorAll('span')].map((el) => el.textContent.trim());
     assert.equal(badgeLabels.includes('Đề gốc'), false);
-    await act(async () => button(readyApp.container, 'Tiếp tục cấu hình').click());
+    await act(async () => button(readyApp.container, 'Quay lại cấu hình').click());
     assert.equal(readyApp.container.textContent, `Stage 2 · ${confirmSessionId}`);
   } finally {
     await readyApp.unmount();
@@ -1763,36 +1487,6 @@ test('S03: ẩn nút Thử lại/Đối soát/Đọc lại trạng thái khi đa
 });
 
 
-test('FIX-03: automatic Blueprint polls preserve the confirmation toast without loading notifications', async t => {
-  t.mock.timers.enable({ apis: ['setInterval'] });
-  let resolvePoll;
-  let polling = false;
-  api.defaults.adapter = async config => {
-    if (config.url.endsWith('/source-artifacts')) {
-      if (polling) return new Promise(resolve => { resolvePoll = () => resolve(response(config,
-        { session_id: confirmSessionId, canonical_status: 'running', ready: false, supported_modes: null, total_questions: 1, completed_count: 0 })); });
-      return response(config, { session_id: confirmSessionId, canonical_status: 'pending', ready: false });
-    }
-    return config.method === 'get' ? response(config, confirmDetail()) : confirmedResponse(config);
-  };
-  const app = mount(confirmSessionId);
-  try {
-    await app.render();
-    await act(async () => button(app.container, confirmLabel).click());
-    const toast = app.container.querySelector('.atelier-toast--success');
-    assert.match(toast.textContent, /Đã xác nhận đề nguồn/);
-    polling = true;
-    await act(async () => t.mock.timers.tick(2000));
-    assert.equal(app.container.querySelector('.atelier-toast--success'), toast);
-    assert.equal(app.container.querySelector('.atelier-toast--loading'), null);
-    assert.doesNotMatch(app.container.textContent, /Đang kiểm tra cấu trúc đề…/);
-    await act(async () => { resolvePoll(); await new Promise(resolve => globalThis.setImmediate(resolve)); });
-    assert.equal(app.container.querySelector('.atelier-toast--success'), toast);
-    assert.match(app.container.querySelector('[data-testid="canonical-status-text"]').textContent, /Đang phân tích đề/);
-  } finally { await app.unmount(); }
-});
-
-
 test('503-exhausted card preserves its exact safe message and retry without a Continue step', async () => {
   const { default: BlueprintStatusCard } = await import('./BlueprintStatusCard.jsx');
   const message = 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau';
@@ -1838,7 +1532,7 @@ for (const detailReady of [true, false]) {
       await app.render();
       assert.equal(app.stage2Entries(), 0, 'Neither readiness auto-navigation path may override explicit source review');
       assert.match(app.container.textContent, /Nguồn qa/);
-      const continueButton = button(app.container, 'Tiếp tục cấu hình');
+      const continueButton = button(app.container, 'Quay lại cấu hình');
       assert.ok(continueButton, 'Ready canonical Blueprint exposes an explicit way back to configuration');
       assert.equal(continueButton.getAttribute('disabled'), null);
       await act(async () => continueButton.click());
@@ -1849,7 +1543,7 @@ for (const detailReady of [true, false]) {
 }
 
 for (const canonicalStatus of ['pending', 'failed']) {
-  test(`F166-02 explicit source review cannot Continue while Blueprint is ${canonicalStatus}`, async () => {
+  test(`F166-02 explicit source review permits return while Blueprint is ${canonicalStatus}`, async () => {
     api.defaults.adapter = async config => config.url.endsWith('/source-artifacts')
       ? response(config, { session_id: confirmSessionId, ready: false, canonical_status: canonicalStatus })
       : response(config, confirmDetail('blueprinted', false));
@@ -1858,7 +1552,8 @@ for (const canonicalStatus of ['pending', 'failed']) {
       await app.render();
       assert.equal(app.stage2Entries(), 0);
       assert.match(app.container.textContent, /Nguồn qa/);
-      assert.equal(button(app.container, 'Tiếp tục cấu hình'), undefined);
+      assert.ok(button(app.container, 'Quay lại cấu hình'));
+      assert.equal(app.container.querySelector('.s03-version-btn'), null);
     } finally { await app.unmount(); }
   });
 }
@@ -1998,44 +1693,7 @@ test('S03B Review Desk: Đổi nguồn thu gọn, lọc câu cần sửa, điề
   }
 });
 
-test('S03C Preparation Desk: cho phép chọn trước 1-4 mã đề, cập nhật tổng quan khối lượng và không gọi API sinh đề', async () => {
-  const writes = [];
-  api.defaults.adapter = async (config) => {
-    if (config.method !== 'get') writes.push(`${config.method} ${config.url}`);
-    if (config.url.endsWith('/source-artifacts')) {
-      return response(config, {
-        session_id: confirmSessionId,
-        ready: false,
-        canonical_status: 'running',
-        supported_modes: null,
-        total_questions: 4,
-        completed_count: 1,
-      });
-    }
-    return response(config, {
-      ...confirmDetail('blueprinted', false),
-      source_revision: 'rev-s03c-1',
-    });
-  };
-  const app = mount(confirmSessionId);
-  try {
-    await app.render();
-    assert.match(app.container.querySelector('[data-testid="prelim-summary"]').textContent, /2 mã đề, mỗi mã 4 câu/);
-    const btn3 = button(app.container, '3');
-    assert.ok(btn3);
-    await act(async () => btn3.click());
-    assert.equal(btn3.getAttribute('aria-pressed'), 'true');
-    assert.match(app.container.querySelector('[data-testid="prelim-summary"]').textContent, /3 mã đề, mỗi mã 4 câu/);
-    assert.equal(writes.length, 0, 'Preliminary selection must not write to backend');
-
-    const { readPreliminaryVersions } = await import('./preliminaryConfigStore.js');
-    assert.equal(readPreliminaryVersions('account-a', confirmSessionId, 'rev-s03c-1'), 3);
-  } finally {
-    await app.unmount();
-  }
-});
-
-test('Edge cases S03B/S03C: đề 40 câu, tên đề/tệp/công thức dài, tạm dừng poll khi ẩn tab và giữ tiến độ khi mất mạng', async (t) => {
+test('S03B: đề 40 câu, tên đề và công thức dài', async () => {
   // 1. 40-question Review Desk + long title + long LaTeX math
   const longTitle = 'Đề kiểm tra tổng hợp Đại số Giải tích học kỳ II năm học 2026-2027 lớp 12A1 nâng cao rất dài';
   const fortyQuestions = Array.from({ length: 40 }, (_, i) => ({
@@ -2061,55 +1719,5 @@ test('Edge cases S03B/S03C: đề 40 câu, tên đề/tệp/công thức dài, t
     assert.equal(tile40.getAttribute('aria-current'), 'true');
   } finally {
     await reviewApp.unmount();
-  }
-
-  // 2. S03C visibility pause/resume + preserving measured progress on transient poll network error
-  t.mock.timers.enable({ apis: ['setInterval'] });
-  let artifactCalls = 0;
-  let pollMode = 'progress';
-  api.defaults.adapter = async (config) => {
-    if (config.url.endsWith('/source-artifacts')) {
-      artifactCalls += 1;
-      if (pollMode === 'offline') throw new Error('Network offline');
-      return response(config, {
-        session_id: confirmSessionId,
-        ready: false,
-        canonical_status: 'running',
-        supported_modes: null,
-        total_questions: 20,
-        completed_count: 6,
-      });
-    }
-    return response(config, confirmDetail('blueprinted', false));
-  };
-
-  document.hidden = false;
-  const prepApp = mount(confirmSessionId);
-  t.after(() => { document.hidden = false; });
-  try {
-    await prepApp.render();
-    assert.equal(artifactCalls, 1);
-    assert.match(prepApp.container.textContent, /06 \/ 20 câu/);
-
-    // Transient poll network failure preserves 06 / 20 câu instead of resetting to 0
-    pollMode = 'offline';
-    await act(async () => t.mock.timers.tick(2000));
-    assert.equal(artifactCalls, 2);
-    assert.match(prepApp.container.textContent, /06 \/ 20 câu/);
-
-    // Hiding tab pauses interval polling
-    document.hidden = true;
-    await act(async () => document.dispatchEvent({ type: 'visibilitychange' }));
-    await act(async () => t.mock.timers.tick(6000));
-    assert.equal(artifactCalls, 2, 'Polling paused while document.hidden is true');
-
-    // Showing tab resumes immediately without error
-    pollMode = 'progress';
-    document.hidden = false;
-    await act(async () => document.dispatchEvent({ type: 'visibilitychange' }));
-    assert.equal(artifactCalls, 3);
-    assert.match(prepApp.container.textContent, /06 \/ 20 câu/);
-  } finally {
-    await prepApp.unmount();
   }
 });

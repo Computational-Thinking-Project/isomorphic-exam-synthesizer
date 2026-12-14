@@ -140,7 +140,7 @@ test('lỗi chỉ hiện thông báo an toàn; không tự retry, thử lại ch
     assert.deepEqual(destinations, []);
     await opener.open('saved');
     assert.equal(attempts, 2);
-    assert.deepEqual(destinations, ['/session/saved/stage2']);
+    assert.deepEqual(destinations, ['/session/saved/stage1']);
   }
 });
 
