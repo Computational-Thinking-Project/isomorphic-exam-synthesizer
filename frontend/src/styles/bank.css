@@ -1,17 +1,11 @@
 @import './warm-editorial-tokens.css';
 
-/* Sunlit Paper Atelier — Exam Bank (/bank & /bank/:bankItemId) */
+/* Sunlit Paper Atelier — Exam Bank (/bank & /bank/:bankItemId)
+ * Base surfaces, rows, insets, inputs, search console, chips, and buttons
+ * are inherited directly from atelier-primitives.css. */
+
 .bank-route {
-  position: relative;
   min-height: 100%;
-  color: var(--color-text-primary);
-  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
-  background:
-    radial-gradient(ellipse 68% 54% at 12% 6%, #fffdf8 0%, rgba(255, 250, 238, 0.74) 44%, transparent 74%),
-    radial-gradient(ellipse 46% 42% at 88% 88%, rgba(166, 107, 50, 0.08) 0%, transparent 70%),
-    linear-gradient(135deg, #ebe1cf 0%, var(--color-canvas) 54%, #eee6d7 100%);
 }
 
 .bank-route button,
@@ -22,7 +16,7 @@
 }
 
 .bank-route :is(button, a, input, select, summary):focus-visible {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--atelier-action-primary);
   outline-offset: 2px;
 }
 
@@ -30,263 +24,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bank-paper-sheet {
-  border-radius: 20px;
-  border: 1px solid var(--color-border-subtle);
-  background: linear-gradient(168deg, var(--color-paper-raised) 0%, var(--color-paper) 100%);
-  box-shadow:
-    0 1px 2px rgba(64, 43, 22, 0.07),
-    0 6px 16px rgba(64, 43, 22, 0.05),
-    0 20px 44px rgba(64, 43, 22, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
-}
-
-.bank-paper-raised {
-  border-radius: 22px;
-  border: 1px solid rgba(140, 88, 40, 0.18);
-  background: linear-gradient(170deg, #fffefb 0%, var(--color-paper) 100%);
-  box-shadow:
-    0 2px 4px rgba(64, 43, 22, 0.08),
-    0 12px 28px rgba(64, 43, 22, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
-
-.bank-input {
-  width: 100%;
-  min-height: 44px;
-  border-radius: 12px;
-  border: 1px solid var(--color-border-medium);
-  background: var(--color-paper);
-  padding: 8px 12px;
-  font-size: 14px;
-  color: var(--color-text-primary);
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
-}
-
-.bank-input:hover:not(:disabled) {
-  border-color: var(--color-border-strong);
-  background: var(--color-paper-raised);
-}
-
-.bank-input:focus {
-  outline: none;
-  border-color: var(--color-focus-ring);
-  box-shadow: 0 0 0 3px rgba(48, 76, 157, 0.14);
-}
-
-.bank-input:disabled {
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  cursor: not-allowed;
-}
-
-.bank-btn-primary,
-.bank-btn-espresso,
-.bank-btn-secondary,
-.bank-btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  border-radius: 999px;
-  padding: 0 20px;
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    background-color 300ms ease,
-    border-color 300ms ease,
-    color 300ms ease,
-    box-shadow 220ms ease,
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.bank-btn-primary {
-  border: 1px solid transparent;
-  background: var(--color-action-primary);
-  color: var(--color-paper);
-  box-shadow: 0 3px 8px rgba(29, 24, 19, 0.14), 0 10px 20px rgba(48, 76, 157, 0.25);
-}
-
-.bank-btn-primary:hover:not(:disabled) {
-  background: var(--color-action-primary-hover);
-  transform: translateY(-1px);
-}
-
-.bank-btn-primary:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-.bank-btn-primary:disabled {
-  background: var(--color-action-disabled);
-  color: var(--color-action-disabled-ink);
-  border-color: var(--color-action-disabled-border);
-  box-shadow: none;
-  opacity: 1;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.bank-btn-espresso {
-  border: 1px solid var(--color-espresso);
-  background: var(--color-espresso);
-  color: var(--color-paper);
-  box-shadow: 0 4px 12px rgba(42, 28, 18, 0.14);
-}
-
-.bank-btn-espresso:hover:not(:disabled) {
-  background: var(--color-espresso-deep);
-  border-color: var(--color-espresso-deep);
-  transform: translateY(-1px);
-}
-
-.bank-btn-espresso:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-.bank-btn-espresso:disabled {
-  background: var(--color-action-disabled);
-  color: var(--color-action-disabled-ink);
-  border-color: var(--color-action-disabled-border);
-  box-shadow: none;
-  opacity: 1;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.bank-btn-secondary {
-  border: 1px solid var(--color-border-medium);
-  background: var(--color-paper);
-  color: var(--color-espresso);
-}
-
-.bank-btn-secondary:hover:not(:disabled) {
-  background: var(--color-surface-muted);
-  border-color: var(--color-border-strong);
-}
-
-.bank-btn-secondary:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-.bank-btn-secondary:disabled {
-  background: var(--color-action-disabled);
-  color: var(--color-action-disabled-ink);
-  border-color: var(--color-action-disabled-border);
-  opacity: 1;
-  cursor: not-allowed;
-}
-
-.bank-btn-ghost {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--color-link);
-}
-
-.bank-btn-ghost:hover:not(:disabled) {
-  background: var(--color-surface-muted);
-  color: var(--color-link-hover);
-}
-
-.bank-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 999px;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-muted);
-  padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.bank-tag-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border-radius: 999px;
-  border: 1px solid rgba(140, 88, 40, 0.2);
-  background: var(--color-canvas);
-  padding: 2px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-espresso);
-}
-
-.bank-search-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  padding-bottom: 10px;
-}
-
-.bank-search-input {
-  width: 100%;
-  min-width: 0;
-  min-height: 38px;
-  border: 0;
-  background: transparent;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--color-text-primary);
-}
-
-.bank-search-input::placeholder {
-  color: var(--color-text-secondary);
-  opacity: 0.78;
-}
-
-.bank-search-input:focus {
-  outline: none;
-}
-
-.bank-advanced-box {
-  border-radius: 14px;
-  border: 1px solid rgba(140, 88, 40, 0.16);
-  background: rgba(247, 243, 232, 0.72);
-  padding: 10px 14px;
-}
-
-.bank-ledger-row {
-  position: relative;
-  border-radius: 18px;
-  border: 1px solid var(--color-border-subtle);
-  background: linear-gradient(168deg, var(--color-paper-raised) 0%, var(--color-paper) 100%);
-  padding: 18px 22px;
-  box-shadow:
-    0 1px 2px rgba(64, 43, 22, 0.06),
-    0 6px 16px rgba(64, 43, 22, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.bank-ledger-row::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 16px;
-  bottom: 16px;
-  width: 3px;
-  border-radius: 0 999px 999px 0;
-  background: var(--color-caramel);
-  opacity: 0.52;
-  transition: opacity 180ms ease;
-}
-
-.bank-ledger-row:hover {
-  transform: translateY(-1px);
-  border-color: var(--color-border-medium);
-  box-shadow:
-    0 2px 6px rgba(64, 43, 22, 0.07),
-    0 12px 24px rgba(64, 43, 22, 0.08);
-}
-
-.bank-ledger-row:hover::before {
-  opacity: 1;
+/* Filter band sitting cleanly on canvas (Pattern 1: Control-on-Band) */
+.bank-filter-band {
+  border-radius: var(--atelier-radius-stage);
+  border: 1px solid var(--atelier-seam);
+  background: var(--atelier-canvas-band);
+  padding: 1rem 1.25rem;
 }
 
 .bank-count-tile {
@@ -296,9 +39,9 @@
   justify-content: center;
   min-width: 66px;
   padding: 8px 10px;
-  border-radius: 14px;
-  border: 1px solid var(--color-border-subtle);
-  background: rgba(239, 232, 217, 0.65);
+  border-radius: var(--atelier-radius-control);
+  border: 1px solid var(--atelier-seam);
+  background: var(--atelier-canvas-band);
 }
 
 .bank-row-arrow {
@@ -307,10 +50,10 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 999px;
-  border: 1px solid var(--color-border-medium);
-  background: var(--color-paper);
-  color: var(--color-walnut);
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam-medium);
+  background: var(--atelier-paper);
+  color: var(--atelier-ink-emphasis);
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
@@ -319,9 +62,9 @@
 }
 
 .bank-row-arrow:hover {
-  background: var(--color-surface-muted);
-  border-color: var(--color-border-strong);
-  color: var(--color-espresso);
+  background: var(--atelier-canvas-band);
+  border-color: var(--atelier-seam-strong);
+  color: var(--atelier-structural);
 }
 
 .bank-row-arrow:hover svg {
@@ -336,14 +79,14 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--color-caramel);
+  color: var(--atelier-selection-accent);
 }
 
 .bank-eyebrow::before {
   content: '';
   width: 18px;
   height: 1.5px;
-  border-radius: 999px;
+  border-radius: var(--atelier-radius-pill);
   background: currentColor;
   flex-shrink: 0;
 }
@@ -360,8 +103,8 @@
   top: 14px;
   bottom: 14px;
   width: 2px;
-  border-radius: 999px;
-  background: rgba(140, 88, 40, 0.24);
+  border-radius: var(--atelier-radius-pill);
+  background: var(--atelier-seam);
 }
 
 .bank-timeline-card {
@@ -371,7 +114,7 @@
 
 .bank-timeline-card:hover {
   transform: translateX(2px);
-  border-color: var(--color-border-medium);
+  border-color: var(--atelier-seam-medium);
 }
 
 .bank-timeline-card::before {
@@ -381,40 +124,40 @@
   top: 22px;
   width: 10px;
   height: 10px;
-  border-radius: 999px;
-  border: 2px solid var(--color-paper);
-  background: var(--color-caramel);
-  box-shadow: 0 0 0 1px rgba(140, 88, 40, 0.32);
+  border-radius: var(--atelier-radius-pill);
+  border: 2px solid var(--atelier-paper);
+  background: var(--atelier-selection-accent);
+  box-shadow: 0 0 0 1px var(--atelier-seam-medium);
 }
 
 .bank-option {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  border-radius: 12px;
-  border: 1px solid rgba(140, 88, 40, 0.16);
-  background: rgba(247, 243, 232, 0.56);
+  border-radius: var(--atelier-radius-control);
+  border: 1px solid var(--atelier-seam-subtle);
+  background: var(--atelier-canvas);
   padding: 9px 12px;
   font-size: 14px;
-  color: var(--color-text-primary);
+  color: var(--atelier-ink);
 }
 
 .bank-option-correct {
-  border-color: rgba(50, 101, 79, 0.42);
+  border-color: var(--atelier-success-border);
   border-left-width: 3px;
-  border-left-color: var(--color-status-success);
-  background: var(--color-status-success-bg);
+  border-left-color: var(--atelier-success);
+  background: var(--atelier-success-bg);
 }
 
-.bank-ledger-row {
+.bank-row-stagger {
   animation: bank-enter-y 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.bank-ledger-row:nth-child(2) { animation-delay: 30ms; }
-.bank-ledger-row:nth-child(3) { animation-delay: 60ms; }
-.bank-ledger-row:nth-child(4) { animation-delay: 90ms; }
-.bank-ledger-row:nth-child(5) { animation-delay: 120ms; }
-.bank-ledger-row:nth-child(6) { animation-delay: 150ms; }
+.bank-row-stagger:nth-child(2) { animation-delay: 30ms; }
+.bank-row-stagger:nth-child(3) { animation-delay: 60ms; }
+.bank-row-stagger:nth-child(4) { animation-delay: 90ms; }
+.bank-row-stagger:nth-child(5) { animation-delay: 120ms; }
+.bank-row-stagger:nth-child(6) { animation-delay: 150ms; }
 
 @keyframes bank-enter-y {
   from {
@@ -428,12 +171,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bank-btn-primary,
-  .bank-btn-espresso,
-  .bank-btn-secondary,
-  .bank-btn-ghost,
-  .bank-input,
-  .bank-ledger-row,
+  .bank-row-stagger,
   .bank-timeline-card,
   .bank-row-arrow,
   .bank-row-arrow svg {
@@ -441,12 +179,6 @@
     transition: none !important;
   }
 
-  .bank-btn-primary:hover,
-  .bank-btn-primary:active,
-  .bank-btn-espresso:hover,
-  .bank-btn-espresso:active,
-  .bank-btn-secondary:active,
-  .bank-ledger-row:hover,
   .bank-timeline-card:hover,
   .bank-row-arrow:hover svg {
     transform: none !important;

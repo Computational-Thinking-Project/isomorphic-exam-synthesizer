@@ -291,11 +291,11 @@ function BankList({ client, resolveBankPath }) {
           {listError && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] p-4 text-sm font-medium text-[var(--color-status-error)]"
+              className="atelier-inset atelier-inset--danger flex flex-wrap items-center justify-between gap-3 rounded-[18px] p-4 text-sm font-medium"
             >
               <span>{listError}</span>
               <button
-                className="bank-btn-secondary !min-h-[38px] !border-[rgba(175,73,58,0.35)] !px-4 !text-[var(--color-status-error)]"
+                className="atelier-btn atelier-btn--danger-soft !min-h-[38px] !px-4"
                 onClick={() => setRefresh((v) => v + 1)}
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -305,11 +305,11 @@ function BankList({ client, resolveBankPath }) {
           )}
 
           {!list && !listError && (
-            <div className="bank-paper-sheet flex min-h-[240px] flex-col items-center justify-center p-8 text-center">
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--color-border-medium)] bg-[var(--color-surface-muted)]">
-                <Layers className="h-5 w-5 text-[var(--color-caramel)]" aria-hidden="true" />
+            <div className="atelier-sheet flex min-h-[240px] flex-col items-center justify-center p-8 text-center">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-canvas-band)]">
+                <Layers className="h-5 w-5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
               </div>
-              <p role="status" className="mt-3 text-base font-bold text-[var(--color-heading)]">
+              <p role="status" className="mt-3 text-base font-bold text-[var(--atelier-ink-strong)]">
                 Đang tải Ngân hàng đề…
               </p>
             </div>
@@ -317,24 +317,24 @@ function BankList({ client, resolveBankPath }) {
 
           {list && (
             <section aria-label="Các bộ đề" className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] pb-2.5 text-xs font-semibold text-[var(--color-text-secondary)]">
-                <span className="uppercase tracking-wider text-[var(--color-caramel)]">Danh mục bộ đề</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atelier-seam)] pb-2.5 text-xs font-semibold text-[var(--atelier-ink-muted)]">
+                <span className="uppercase tracking-wider text-[var(--atelier-selection-accent)]">Danh mục bộ đề</span>
                 <span className="font-mono tabular-nums">
                   Hiển thị {list.items.length} / {list.total} bộ đề
                 </span>
               </div>
 
               {list.items.length === 0 ? (
-                <div className="bank-paper-sheet flex flex-col items-center justify-center p-10 text-center">
-                  <div className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-[var(--color-border-medium)] bg-[var(--color-surface-muted)]">
-                    <BookOpen className="h-6 w-6 text-[var(--color-caramel)]" aria-hidden="true" />
+                <div className="atelier-sheet flex flex-col items-center justify-center p-10 text-center">
+                  <div className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-canvas-band)]">
+                    <BookOpen className="h-6 w-6 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
                   </div>
-                  <p role="status" className="mt-4 text-base font-semibold text-[var(--color-heading)]">
+                  <p role="status" className="mt-4 text-base font-semibold text-[var(--atelier-ink-strong)]">
                     {params.size ? 'Không có bộ đề phù hợp.' : 'Chưa có bộ đề đã phê duyệt.'}
                     {!params.size && (
                       <>
                         {' '}
-                        <Link to="/dashboard" className="font-bold text-[var(--color-link)] underline underline-offset-4 hover:text-[var(--color-link-hover)]">
+                        <Link to="/dashboard" className="font-bold text-[var(--atelier-ink-emphasis)] underline underline-offset-4 hover:text-[var(--atelier-ink-emphasis-hover)]">
                           Về Tổng quan
                         </Link>
                       </>
@@ -346,14 +346,14 @@ function BankList({ client, resolveBankPath }) {
                   {list.items.map((item) => (
                     <article
                       key={item.bank_item_id}
-                      className="bank-ledger-row grid grid-cols-1 items-center gap-4 md:grid-cols-[76px_minmax(0,1fr)_auto]"
+                      className="atelier-row bank-row-stagger grid grid-cols-1 items-center gap-4 px-5 py-4 md:grid-cols-[76px_minmax(0,1fr)_auto]"
                     >
                       <div className="hidden md:flex md:justify-center" aria-hidden="true">
                         <div className="bank-count-tile">
-                          <span className="font-mono text-base font-extrabold leading-none tabular-nums text-[var(--color-espresso)]">
+                          <span className="font-mono text-base font-extrabold leading-none tabular-nums text-[var(--atelier-structural)]">
                             {item.version_count}
                           </span>
-                          <span className="mt-1 text-[10px] font-bold uppercase tracking-wider text-[var(--color-caramel)]">
+                          <span className="mt-1 text-[10px] font-bold uppercase tracking-wider text-[var(--atelier-selection-accent)]">
                             mã đề
                           </span>
                         </div>
@@ -361,28 +361,28 @@ function BankList({ client, resolveBankPath }) {
 
                       <div className="min-w-0 space-y-2 pl-2 md:pl-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex h-6 items-center rounded-full bg-[var(--color-espresso)] px-2.5 font-mono text-[11px] font-bold tabular-nums text-[var(--color-honey-gold)] md:hidden">
+                          <span className="inline-flex h-6 items-center rounded-full bg-[var(--atelier-walnut-band)] px-2.5 font-mono text-[11px] font-bold tabular-nums text-[var(--atelier-gold-on-dark)] md:hidden">
                             {item.version_count} mã đề
                           </span>
-                          <time className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-[var(--color-text-secondary)]">
-                            <Calendar className="h-3.5 w-3.5 text-[var(--color-caramel)]" aria-hidden="true" />
+                          <time className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-[var(--atelier-ink-muted)]">
+                            <Calendar className="h-3.5 w-3.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
                             {new Date(item.created_at).toLocaleDateString('vi-VN')}
                           </time>
                           {item.metadata?.grade && (
-                            <span className="bank-chip">Khối {item.metadata.grade}</span>
+                            <span className="atelier-chip atelier-chip--neutral">Khối {item.metadata.grade}</span>
                           )}
                           {item.metadata?.school && (
-                            <span className="bank-chip">{item.metadata.school}</span>
+                            <span className="atelier-chip atelier-chip--neutral">{item.metadata.school}</span>
                           )}
                           {item.metadata?.exam_type && (
-                            <span className="bank-chip">{item.metadata.exam_type}</span>
+                            <span className="atelier-chip atelier-chip--neutral">{item.metadata.exam_type}</span>
                           )}
                         </div>
 
-                        <h2 className="min-w-0 max-w-full text-lg font-bold leading-snug text-[var(--color-heading)] sm:text-[19px]">
+                        <h2 className="min-w-0 max-w-full text-lg font-bold leading-snug text-[var(--atelier-ink-strong)] sm:text-[19px]">
                           <button
                             type="button"
-                            className="max-w-full break-words [overflow-wrap:anywhere] text-left font-bold text-[var(--color-heading)] underline-offset-4 transition-colors hover:text-[var(--color-walnut)] hover:underline"
+                            className="max-w-full break-words [overflow-wrap:anywhere] text-left font-bold text-[var(--atelier-ink-strong)] underline-offset-4 transition-colors hover:text-[var(--atelier-ink-emphasis)] hover:underline"
                             onClick={() => openItemDetail(item.bank_item_id)}
                           >
                             {item.display_name}
@@ -392,8 +392,8 @@ function BankList({ client, resolveBankPath }) {
                         {item.tags.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
                             {item.tags.map((tag) => (
-                              <span key={tag} className="bank-tag-pill">
-                                <Tag className="h-2.5 w-2.5 text-[var(--color-caramel)]" aria-hidden="true" />
+                              <span key={tag} className="atelier-chip atelier-chip--primary !py-0.5 !text-[11px]">
+                                <Tag className="h-2.5 w-2.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
                                 {tag}
                               </span>
                             ))}
@@ -515,7 +515,7 @@ function BankFilterDropdown({
   }
 
   return (
-    <div ref={containerRef} className={`relative space-y-1 ${open ? 'z-40' : 'z-auto'}`}>
+    <div ref={containerRef} className={`relative space-y-1 ${open ? 'z-30' : 'z-auto'}`}>
       <label htmlFor={id} className={`block ${labelClassName}`}>
         {label}
       </label>
@@ -528,15 +528,15 @@ function BankFilterDropdown({
         aria-controls={`${id}-listbox`}
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleTriggerKeyDown}
-        className="bank-input relative flex w-full items-center justify-between gap-2 !pr-10 text-left font-medium"
+        className="atelier-input relative flex w-full items-center justify-between gap-2 !pr-10 text-left font-medium"
       >
-        <span className={`min-w-0 truncate ${currentValue ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-secondary)]'}`}>
+        <span className={`min-w-0 truncate ${currentValue ? 'text-[var(--atelier-ink)]' : 'text-[var(--atelier-ink-muted)]'}`}>
           {displayLabel}
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-secondary)] transition-transform duration-150 ${
-            open ? 'rotate-180 text-[var(--color-espresso)]' : ''
+          className={`pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--atelier-ink-muted)] transition-transform duration-150 ${
+            open ? 'rotate-180 text-[var(--atelier-structural)]' : ''
           }`}
         />
       </button>
@@ -547,7 +547,7 @@ function BankFilterDropdown({
           id={`${id}-listbox`}
           role="listbox"
           aria-label={label}
-          className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-[var(--color-border-medium)] bg-[var(--color-paper)] p-1 shadow-[0_14px_32px_rgba(42,28,18,0.16)]"
+          className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper-raised)] p-1 shadow-[var(--atelier-shadow-overlay)]"
         >
           {allOptions.map((option, index) => {
             const selected = option.value === currentValue;
@@ -555,7 +555,7 @@ function BankFilterDropdown({
               <li
                 key={option.value || '__all__'}
                 role="presentation"
-                className={option.dividerBefore ? 'mt-1 border-t border-[var(--color-border-subtle)] pt-1' : undefined}
+                className={option.dividerBefore ? 'mt-1 border-t border-[var(--atelier-seam-subtle)] pt-1' : undefined}
               >
                 <button
                   type="button"
@@ -567,14 +567,14 @@ function BankFilterDropdown({
                     triggerRef.current?.focus();
                   }}
                   onKeyDown={(event) => handleOptionKeyDown(event, index)}
-                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left text-sm transition-colors ${
+                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-[12px] border px-3 py-1.5 text-left text-sm transition-colors ${
                     selected
-                      ? 'border-[var(--color-selection-border)] bg-[var(--color-selection-soft)] font-semibold text-[var(--color-espresso)]'
-                      : 'border-transparent font-normal text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)]'
+                      ? 'border-[var(--atelier-ink-emphasis)] bg-[var(--atelier-selection-soft)] font-semibold text-[var(--atelier-structural)]'
+                      : 'border-transparent font-normal text-[var(--atelier-ink)] hover:bg-[var(--atelier-canvas-band)]'
                   }`}
                 >
                   <span className="min-w-0 truncate">{option.label}</span>
-                  {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--color-walnut)]" aria-hidden="true" />}
+                  {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--atelier-ink-emphasis)]" aria-hidden="true" />}
                 </button>
               </li>
             );
@@ -644,7 +644,7 @@ function BankDurationFilter({
               value={customDraft}
               placeholder="Nhập số phút (vd: 20, 35, 75)"
               onChange={(event) => onCustomDraftChange(event.target.value)}
-              className={`bank-input !pr-14 ${error ? '!border-[var(--color-status-error)] !bg-[var(--color-status-error-bg)]' : ''}`}
+              className={`atelier-input !pr-14 ${error ? '!border-[var(--atelier-danger)] !bg-[var(--atelier-danger-bg)]' : ''}`}
             />
             <span
               aria-hidden="true"
@@ -733,7 +733,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
 
   return (
     <form
-      className="bank-paper-raised space-y-3.5 p-4 sm:p-5"
+      className="bank-filter-band space-y-3.5"
       onSubmit={(event) => {
         event.preventDefault();
         if (durationMode === 'custom') {
@@ -750,12 +750,12 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
         setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: LIST_PAGE_SIZE });
       }}
     >
-      <div className="bank-search-row">
-        <Search className="h-5 w-5 shrink-0 text-[var(--color-caramel)]" aria-hidden="true" />
+      <div className="atelier-search-console">
+        <Search className="h-5 w-5 shrink-0 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
         <label className="min-w-0 flex-1">
           <span className="sr-only">Tìm tên, môn, khối hoặc ngày</span>
           <input
-            className="bank-search-input"
+            className="atelier-search-input"
             type="search"
             value={form.q ?? ''}
             placeholder="Tìm theo tên bộ đề, môn học, trường, khối hoặc ngày…"
@@ -768,7 +768,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
         <BankFilterDropdown
           id="bank-filter-generation_mode"
           label="Chế độ sinh"
-          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]"
+          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]"
           value={form.generation_mode ?? ''}
           options={GENERATION_MODE_OPTIONS}
           onChange={(generation_mode) => setForm({ ...form, generation_mode })}
@@ -777,7 +777,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
         <BankFilterDropdown
           id="bank-filter-school"
           label="Trường"
-          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]"
+          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]"
           value={form.school ?? ''}
           options={schoolOptions}
           onChange={(school) => setForm({ ...form, school })}
@@ -786,7 +786,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
         <BankFilterDropdown
           id="bank-filter-exam_type"
           label="Loại bài thi"
-          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]"
+          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]"
           value={form.exam_type ?? ''}
           options={examTypeOptions}
           onChange={(exam_type) => setForm({ ...form, exam_type })}
@@ -795,7 +795,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
         <BankFilterDropdown
           id="bank-filter-grade"
           label="Khối"
-          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]"
+          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]"
           value={form.grade ?? ''}
           options={ALL_GRADE_OPTIONS}
           onChange={(grade) => setForm({ ...form, grade })}
@@ -805,13 +805,13 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
       <details
         open={advancedOpen}
         onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
-        className="bank-advanced-box"
+        className="atelier-inset atelier-inset--neutral bg-[var(--atelier-paper)]"
       >
-        <summary className="flex cursor-pointer items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--color-espresso)]">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--color-caramel)]" aria-hidden="true" />
+        <summary className="flex cursor-pointer items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--atelier-structural)]">
+          <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
           <span>Bộ lọc nâng cao &amp; mốc thời gian</span>
           {advancedFilterCount > 0 && (
-            <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--color-selection-soft)] px-1.5 font-mono text-[11px] font-bold tabular-nums text-[var(--color-walnut)]">
+            <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--atelier-selection-soft)] px-1.5 font-mono text-[11px] font-bold tabular-nums text-[var(--atelier-ink-emphasis)]">
               {advancedFilterCount}
             </span>
           )}
@@ -820,7 +820,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
           <BankFilterDropdown
             id="bank-filter-semester"
             label="Học kỳ"
-            labelClassName="text-xs font-semibold text-[var(--color-text-secondary)]"
+            labelClassName="text-xs font-semibold text-[var(--atelier-ink-muted)]"
             value={form.semester ?? ''}
             options={SEMESTER_OPTIONS}
             onChange={(semester) => setForm({ ...form, semester })}
@@ -829,7 +829,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
           <BankFilterDropdown
             id="bank-filter-academic_year"
             label="Năm học (YYYY-YYYY)"
-            labelClassName="text-xs font-semibold text-[var(--color-text-secondary)]"
+            labelClassName="text-xs font-semibold text-[var(--atelier-ink-muted)]"
             value={form.academic_year ?? ''}
             options={academicYearOptions}
             onChange={(academic_year) => setForm({ ...form, academic_year })}
@@ -838,7 +838,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
           <BankDurationFilter
             id="bank-filter-duration_minutes"
             label="Thời lượng (phút)"
-            labelClassName="text-xs font-semibold text-[var(--color-text-secondary)]"
+            labelClassName="text-xs font-semibold text-[var(--atelier-ink-muted)]"
             mode={durationMode}
             value={form.duration_minutes ?? ''}
             customDraft={customDurationDraft}
@@ -849,10 +849,10 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
           />
 
           {dateFields.map(([key, label, type]) => (
-            <label key={key} className="block space-y-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+            <label key={key} className="block space-y-1 text-xs font-semibold text-[var(--atelier-ink-muted)]">
               <span>{label}</span>
               <input
-                className="bank-input"
+                className="atelier-input"
                 type={type}
                 value={form[key] ?? ''}
                 onChange={(event) => setForm({ ...form, [key]: event.target.value })}
@@ -862,10 +862,10 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
         </div>
       </details>
 
-      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--color-border-subtle)] pt-3.5">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--atelier-seam)] pt-3.5">
         <button
           type="button"
-          className="bank-btn-secondary w-full sm:w-auto"
+          className="atelier-btn atelier-btn--secondary w-full sm:w-auto"
           onClick={() => {
             setForm({});
             setDurationMode('preset');
@@ -876,7 +876,7 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
         >
           Xóa bộ lọc
         </button>
-        <button type="submit" className="bank-btn-primary w-full !px-6 sm:w-auto">
+        <button type="submit" className="atelier-btn atelier-btn--primary w-full !px-6 sm:w-auto">
           Áp dụng bộ lọc
         </button>
       </div>
@@ -913,17 +913,17 @@ function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradin
         </div>
 
         {read.error && (
-          <p role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] p-4 text-sm font-medium text-[var(--color-status-error)]">
+          <p role="alert" className="atelier-inset atelier-inset--danger flex flex-wrap items-center justify-between gap-3 rounded-[18px] p-4 text-sm font-medium">
             <span>{read.error}</span>
-            <button className="bank-btn-secondary !min-h-[38px] !border-[rgba(175,73,58,0.35)] !px-4 !text-[var(--color-status-error)]" onClick={reload}>
+            <button className="atelier-btn atelier-btn--danger-soft !min-h-[38px] !px-4" onClick={reload}>
               Tải lại chi tiết
             </button>
           </p>
         )}
 
         {!read.detail && !read.error && (
-          <div className="bank-paper-sheet flex min-h-[220px] items-center justify-center p-8 text-center">
-            <p role="status" className="text-base font-semibold text-[var(--color-heading)]">
+          <div className="atelier-sheet flex min-h-[220px] items-center justify-center p-8 text-center">
+            <p role="status" className="text-base font-semibold text-[var(--atelier-ink-strong)]">
               Đang tải bộ đề…
             </p>
           </div>
@@ -1025,23 +1025,23 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
 
   return (
     <div className="space-y-6">
-      <div className="bank-paper-raised p-6 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-border-subtle)] pb-4">
+      <div className="atelier-sheet atelier-sheet--raised p-6 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--atelier-seam)] pb-4">
           <div className="min-w-0 flex-1">
             <h2
               ref={heading}
               tabIndex={-1}
-              className="break-words [overflow-wrap:anywhere] text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-[var(--color-heading)] focus:outline-none sm:text-[30px]"
+              className="break-words [overflow-wrap:anywhere] text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-[var(--atelier-ink-strong)] focus:outline-none sm:text-[30px]"
             >
               {detail.display_name}
             </h2>
-            <p className="mt-1.5 font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
+            <p className="mt-1.5 font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
               {new Date(detail.created_at).toLocaleString('vi-VN')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             {detail.tags.length > 0 && (
-              <p className="rounded-full border border-[var(--color-border-medium)] bg-[var(--color-surface-muted)] px-3.5 py-1 text-xs font-semibold text-[var(--color-espresso)]">
+              <p className="atelier-chip atelier-chip--neutral !px-3.5 !py-1 !text-[var(--atelier-structural)]">
                 Thẻ: {detail.tags.join(', ')}
               </p>
             )}
@@ -1065,7 +1065,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                     },
                   });
                 }}
-                className="bank-btn-espresso !min-h-[42px] !px-5 text-sm"
+                className="atelier-btn atelier-btn--structural !min-h-[42px] !px-5 text-sm"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 <span>Xuất tài liệu</span>
@@ -1078,7 +1078,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           <p
             role="alert"
             data-testid="bank-detail-export-error"
-            className="mt-3 rounded-xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-status-error)]"
+            className="atelier-inset atelier-inset--danger mt-3 px-3.5 py-2.5 text-xs font-semibold"
           >
             {exportNotice}
           </p>
@@ -1087,12 +1087,12 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
         {populatedMetadata.length === 0 ? (
           <p
             data-testid="bank-empty-metadata"
-            className="mt-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] px-4 py-3 text-xs leading-relaxed text-[var(--color-text-secondary)]"
+            className="atelier-inset atelier-inset--neutral mt-4 px-4 py-3 text-xs leading-relaxed text-[var(--atelier-ink-muted)]"
           >
             Một số thông tin bộ đề chưa được điền (môn, khối, kỳ thi, trường…). Bạn có thể{' '}
             <Link
               to="/settings"
-              className="font-semibold text-[var(--color-link)] underline underline-offset-2 hover:text-[var(--color-link-hover)]"
+              className="font-semibold text-[var(--atelier-ink-emphasis)] underline underline-offset-2 hover:text-[var(--atelier-ink-emphasis-hover)]"
             >
               thiết lập mặc định trong Cài đặt tài khoản
             </Link>{' '}
@@ -1102,18 +1102,18 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           <>
             <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
               {populatedMetadata.map(([key, value]) => (
-                <div key={key} className="break-words border-t border-[var(--color-border-subtle)] pt-2.5">
-                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-caramel)]">{metadataLabels[key] ?? key}</dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-[var(--color-heading)]">{value}</dd>
+                <div key={key} className="break-words border-t border-[var(--atelier-seam)] pt-2.5">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--atelier-selection-accent)]">{metadataLabels[key] ?? key}</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[var(--atelier-ink-strong)]">{value}</dd>
                 </div>
               ))}
             </dl>
             {hasMissingMetadata && (
-              <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
+              <p className="mt-3 text-xs text-[var(--atelier-ink-muted)]">
                 Một số thông tin khác chưa được điền. Bạn có thể{' '}
                 <Link
                   to="/settings"
-                  className="font-semibold text-[var(--color-link)] underline underline-offset-2 hover:text-[var(--color-link-hover)]"
+                  className="font-semibold text-[var(--atelier-ink-emphasis)] underline underline-offset-2 hover:text-[var(--atelier-ink-emphasis-hover)]"
                 >
                   thiết lập mặc định trong Cài đặt tài khoản
                 </Link>{' '}
@@ -1128,40 +1128,40 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_336px]">
         <div className="min-w-0 space-y-6">
           <div className="space-y-3">
-            <h3 className="text-xl font-extrabold text-[var(--color-heading)]">Các lượt đã lưu</h3>
+            <h3 className="text-xl font-extrabold text-[var(--atelier-ink-strong)]">Các lượt đã lưu</h3>
             <div className="bank-timeline space-y-3">
               {rounds.map(({ session_id: sessionId, round_number: number, created_at: created, versions }) => {
                 const firstVersion = detail.versions.find((version) => version.session_id === sessionId);
                 return (
                   <section
                     key={sessionId}
-                    className="bank-paper-sheet bank-timeline-card space-y-2.5 p-4 sm:p-5"
+                    className="atelier-sheet bank-timeline-card space-y-2.5 p-4 sm:p-5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="font-bold text-[var(--color-heading)]">Lượt tạo đề {number}</h4>
-                      <time dateTime={created} className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
+                      <h4 className="font-bold text-[var(--atelier-ink-strong)]">Lượt tạo đề {number}</h4>
+                      <time dateTime={created} className="font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
                         {new Date(created).toLocaleString('vi-VN')}
                       </time>
                     </div>
-                    <p className="text-sm text-[var(--color-text-secondary)]">
-                      <span className="font-semibold text-[var(--color-espresso)]">{versions.length} mã đề</span>
+                    <p className="text-sm text-[var(--atelier-ink-muted)]">
+                      <span className="font-semibold text-[var(--atelier-structural)]">{versions.length} mã đề</span>
                       {versions.length > 0 && ` — ${versions.map(({ code, question_count: count }) => `${code} (${count} câu)`).join(', ')}`}
                     </p>
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       {firstVersion ? (
                         <a
-                          className="bank-btn-ghost !min-h-[38px] !px-3 text-xs font-bold underline underline-offset-4"
+                          className="atelier-btn atelier-btn--ghost !min-h-[38px] !px-3 text-xs font-bold underline underline-offset-4"
                           href="#noi-dung-bo-de"
                           onClick={() => setViewSource(firstVersion.version_id)}
                         >
                           Xem lại
                         </a>
                       ) : (
-                        <span className="text-xs italic text-[var(--color-text-secondary)]">Chưa có mã đề để xem</span>
+                        <span className="text-xs text-[var(--atelier-ink-muted)]">Chưa có mã đề để xem</span>
                       )}
                       {exportEnabled && (
                         <Link
-                          className="bank-btn-secondary !min-h-[38px] !px-4 text-xs"
+                          className="atelier-btn atelier-btn--secondary !min-h-[38px] !px-4 text-xs"
                           to={resolveExportPath(sessionId)}
                           state={{
                             bankItemId: detail.bank_item_id,
@@ -1174,7 +1174,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                       )}
                       {gradingEnabled && (
                         <Link
-                          className="bank-btn-espresso !min-h-[38px] !px-4 text-xs"
+                          className="atelier-btn atelier-btn--structural !min-h-[38px] !px-4 text-xs"
                           to={gradingPath(sessionId)}
                           state={{ bankItemId: detail.bank_item_id, bankSearch }}
                         >
@@ -1190,12 +1190,12 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
 
           <div className="space-y-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <h3 id="noi-dung-bo-de" className="text-xl font-extrabold text-[var(--color-heading)]">
+              <h3 id="noi-dung-bo-de" className="text-xl font-extrabold text-[var(--atelier-ink-strong)]">
                 Nội dung bộ đề
               </h3>
-              <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)] sm:w-64">
+              <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)] sm:w-64">
                 <span>Mã đề cần xem</span>
-                <select className="bank-input" value={viewSource} onChange={(e) => setViewSource(e.target.value)}>
+                <select className="atelier-input" value={viewSource} onChange={(e) => setViewSource(e.target.value)}>
                   <option value="original">Đề gốc</option>
                   {versionOptions}
                 </select>
@@ -1203,18 +1203,18 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
             </div>
 
             <div
-              className="bank-paper-sheet divide-y divide-[var(--color-border-subtle)] p-6 sm:p-7 [&_.katex-display]:overflow-x-auto"
+              className="atelier-sheet divide-y divide-[var(--atelier-seam)] p-6 sm:p-7 [&_.katex-display]:overflow-x-auto"
               aria-label="Nội dung nguồn"
             >
               {viewed?.questions.map((q) => (
                 <article key={q.question_no} className="break-words py-6 first:pt-0 last:pb-0">
                   <div className="mb-2.5 flex items-center gap-2.5">
-                    <span className="inline-flex h-7 items-center rounded-full bg-[var(--color-espresso)] px-3 font-mono text-xs font-bold tabular-nums text-[var(--color-honey-gold)]">
+                    <span className="inline-flex h-7 items-center rounded-full bg-[var(--atelier-walnut-band)] px-3 font-mono text-xs font-bold tabular-nums text-[var(--atelier-gold-on-dark)]">
                       Câu {q.question_no}
                     </span>
                     <h4 className="sr-only font-bold">Câu {q.question_no}</h4>
                   </div>
-                  <div className="text-base leading-relaxed text-[var(--color-heading)]">
+                  <div className="text-base leading-relaxed text-[var(--atelier-ink-strong)]">
                     <MathRenderer content={q.content} />
                   </div>
                   <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
@@ -1225,12 +1225,12 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                       );
                       return (
                         <div key={key} className={`bank-option ${isCorrect ? 'bank-option-correct' : ''}`}>
-                          <span className="shrink-0 font-bold text-[var(--color-espresso)]">{key}. </span>
+                          <span className="shrink-0 font-bold text-[var(--atelier-structural)]">{key}. </span>
                           <div className="min-w-0 flex-1">
                             <MathRenderer inline content={value} />
                           </div>
                           {isCorrect && (
-                            <span className="ml-auto shrink-0 rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-bold text-[var(--color-status-success)]">
+                            <span className="ml-auto shrink-0 rounded-full border border-[var(--atelier-success-border)] bg-[var(--atelier-paper-raised)] px-2 py-0.5 text-[11px] font-bold text-[var(--atelier-success)]">
                               Đáp án
                             </span>
                           )}
@@ -1238,10 +1238,10 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                       );
                     })}
                   </div>
-                  <div className="mt-3.5 space-y-1.5 rounded-xl border border-[rgba(50,101,79,0.22)] bg-[var(--color-paper)] px-4 py-3 text-sm">
-                    <p className="font-bold text-[var(--color-status-success)]">Đáp án: {q.correct_key ?? 'Chưa có'}</p>
-                    <div className="text-[var(--color-text-primary)]">
-                      <span className="mb-1 block font-semibold text-[var(--color-text-secondary)]">Lời giải:</span>
+                  <div className="atelier-inset atelier-inset--success mt-3.5 space-y-1.5 px-4 py-3 text-sm">
+                    <p className="font-bold text-[var(--atelier-success)]">Đáp án: {q.correct_key ?? 'Chưa có'}</p>
+                    <div className="text-[var(--atelier-ink)]">
+                      <span className="mb-1 block font-semibold text-[var(--atelier-ink-muted)]">Lời giải:</span>
                       <MathRenderer content={q.solution_md ?? 'Chưa có lời giải'} />
                     </div>
                   </div>
@@ -1252,16 +1252,16 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
         </div>
 
         {/* Sticky Reuse Console (no <form> tag per BankPage test contract) */}
-        <aside className="bank-paper-raised space-y-4 p-5 sm:p-6 lg:sticky lg:top-24">
-          <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] pb-3">
-            <h3 className="text-lg font-extrabold text-[var(--color-heading)]">Tái sử dụng bộ đề</h3>
-            <Sparkles className="h-4 w-4 text-[var(--color-caramel)]" aria-hidden="true" />
+        <aside className="atelier-sheet atelier-sheet--raised space-y-4 p-5 sm:p-6 lg:sticky lg:top-24">
+          <div className="flex items-center justify-between border-b border-[var(--atelier-seam)] pb-3">
+            <h3 className="text-lg font-extrabold text-[var(--atelier-ink-strong)]">Tái sử dụng bộ đề</h3>
+            <Sparkles className="h-4 w-4 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
           </div>
 
-          <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">
+          <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]">
             <span>Nguồn tái sử dụng</span>
             <select
-              className="bank-input"
+              className="atelier-input"
               disabled={busy || !!reuseAttempt.current}
               value={source}
               onChange={(e) => setSource(e.target.value)}
@@ -1272,10 +1272,10 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
             </select>
           </label>
 
-          <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">
+          <label className="block space-y-1 text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]">
             <span>Chế độ lượt mới</span>
             <select
-              className="bank-input"
+              className="atelier-input"
               value={mode}
               disabled={busy || !!reuseAttempt.current}
               onChange={(e) => setMode(e.target.value)}
@@ -1286,13 +1286,13 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           </label>
 
           {savedAttempt.error && (
-            <p role="alert" className="rounded-xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] p-3 text-xs font-medium text-[var(--color-status-error)]">
+            <p role="alert" className="atelier-inset atelier-inset--danger p-3 text-xs font-medium">
               Không đọc được yêu cầu tái sử dụng đề đã lưu. Hãy kiểm tra Tổng quan trước khi tiếp tục; chưa gửi yêu cầu mới.
             </p>
           )}
 
           <button
-            className="bank-btn-primary w-full text-center"
+            className="atelier-btn atelier-btn--primary w-full text-center"
             disabled={signingOut || busy || reuseNeedsRead || (!chosen && !reuseAttempt.current) || savedAttempt.error}
             onClick={() => {
               if (reuseNeedsRead) return;
@@ -1337,21 +1337,21 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           </button>
 
           {reuseAttempt.current && (
-            <div className="space-y-2.5 rounded-2xl border border-[rgba(166,107,50,0.34)] bg-[var(--color-status-warning-bg)] p-3.5 text-xs leading-relaxed text-[var(--color-espresso)]">
+            <div className="atelier-inset atelier-inset--warning space-y-2.5 p-3.5 text-xs leading-relaxed text-[var(--atelier-structural)]">
               <p>
                 Giữ nguyên yêu cầu khi kiểm tra lại để tránh tạo trùng. Nguồn:{' '}
                 {reuseAttempt.current.body.source_type === 'original' ? 'đề gốc' : reuseAttempt.current.body.source_version_id};{' '}
                 chế độ: {reuseAttempt.current.body.generation_mode === 'ai_generation' ? 'tạo đề tương đương' : 'chỉ xáo trộn đề'}.
                 Hãy kiểm tra Tổng quan trước khi tạo từ tab khác.
               </p>
-              <button className="bank-btn-secondary w-full" disabled={signingOut || busy} onClick={reload}>
+              <button className="atelier-btn atelier-btn--secondary w-full" disabled={signingOut || busy} onClick={reload}>
                 Đọc lại bộ đề để xác minh
               </button>
             </div>
           )}
 
           {error && (
-            <p role="alert" className="rounded-xl border border-[rgba(175,73,58,0.3)] bg-[var(--color-status-error-bg)] p-3 text-xs font-medium text-[var(--color-status-error)]">
+            <p role="alert" className="atelier-inset atelier-inset--danger p-3 text-xs font-medium">
               {error}
             </p>
           )}

@@ -607,7 +607,7 @@ test('Bank UI polish preserves warm scope, Vietnamese export label, and highligh
     assert.ok(detailView.container.querySelector('.bank-route'));
     const exportBtn = detailView.container.querySelector('[data-testid="bank-detail-export-btn"]');
     assert.match(exportBtn.textContent, /Xuất tài liệu/);
-    assert.ok((exportBtn.getAttribute('class') ?? '').includes('bank-btn-espresso'));
+    assert.ok((exportBtn.getAttribute('class') ?? '').includes('atelier-btn--structural'));
     const correctOption = detailView.container.querySelector('.bank-option-correct');
     assert.ok(correctOption);
     assert.match(correctOption.textContent, /A\.\s*Một.*Đáp án/);
@@ -617,7 +617,7 @@ test('Bank UI polish preserves warm scope, Vietnamese export label, and highligh
     const titleButton = button(detailView.container, 'Bộ đã lưu');
     assert.equal((titleButton.getAttribute('class') ?? '').includes('304c9d'), false);
     const applyButton = button(detailView.container, 'Áp dụng bộ lọc');
-    assert.ok((applyButton.getAttribute('class') ?? '').includes('bank-btn-primary'));
+    assert.ok((applyButton.getAttribute('class') ?? '').includes('atelier-btn--primary'));
   } finally {
     await detailView.close();
   }
