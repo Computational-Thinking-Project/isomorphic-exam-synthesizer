@@ -586,36 +586,71 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
                       </li>
                     ))}
                   </ol>
-                ) : (
-                  <section aria-label="Kết quả chấm" className="space-y-4">
-                    <p role="status" className="text-sm font-semibold tabular-nums text-[var(--color-heading)]">
-                      Tổng số phiếu: {batch.pages.length} · Chấm thành công: {gradedCount} · Phiếu lỗi: {batch.pages.length - gradedCount}
-                    </p>
-                    {csv && gradedCount < batch.pages.length && (
-                      <p className="text-sm text-[var(--color-text-secondary)]">
-                        CSV không bao gồm {batch.pages.length - gradedCount} phiếu lỗi.
+                ) : (() => {
+                  const failedCount = batch.pages.length - gradedCount;
+                  return (
+                    <section aria-label="Kết quả chấm" className="space-y-4">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="grading-kpi-card">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">Tổng số phiếu</p>
+                          <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--color-heading)]">
+                            {batch.pages.length}
+                          </p>
+                        </div>
+                        <div className="grading-kpi-card grading-kpi-card--success">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-status-success)]">Chấm thành công</p>
+                          <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--color-status-success)]">
+                            {gradedCount}
+                          </p>
+                        </div>
+                        <div className={`grading-kpi-card ${failedCount > 0 ? 'grading-kpi-card--error' : ''}`}>
+                          <p className={`text-[11px] font-bold uppercase tracking-wider ${failedCount > 0 ? 'text-[var(--color-status-error)]' : 'text-[var(--color-text-secondary)]'}`}>
+                            Phiếu lỗi
+                          </p>
+                          <p className={`mt-1 font-mono text-2xl font-extrabold tabular-nums ${failedCount > 0 ? 'text-[var(--color-status-error)]' : 'text-[var(--color-heading)]'}`}>
+                            {failedCount}
+                          </p>
+                        </div>
+                      </div>
+
+                      <p role="status" className="text-sm font-semibold tabular-nums text-[var(--color-heading)]">
+                        Tổng số phiếu: {batch.pages.length} · Chấm thành công: {gradedCount} · Phiếu lỗi: {failedCount}
                       </p>
-                    )}
-                    {batch.pages.filter(({ page }) => results.get(page)?.correct_count === null).map(({ page }) => (
-                      <details key={page} className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)]/70 p-4">
-                        <summary className="cursor-pointer font-semibold text-[var(--color-heading)]">Trang {page}</summary>
-                        {batch.readIssues?.[page] ? (
-                          <p className="mt-2 text-sm text-[var(--color-status-error)]">{batch.readIssues[page]}</p>
-                        ) : (
-                          <ul className="mt-2 list-disc pl-5 text-sm text-[var(--color-status-error)]">
-                            {results.get(page).issues.map(({ code, question_no }, index) => (
-                              <li key={index}>{issueLabels[code] ?? 'Không chấm được phiếu.'}{question_no != null && ' ' + question_no + '.'}</li>
-                            ))}
-                          </ul>
-                        )}
-                        {source && <button className={`${buttonClass} mt-3`} onClick={() => showPreview(page)}>Xem trang scan</button>}
-                        {preview?.page === page && (
-                          <img className="mt-3 rounded-lg border border-[var(--color-border-medium)]" src={preview.url} alt={'Ảnh scan trang ' + page} />
-                        )}
-                      </details>
-                    ))}
-                  </section>
-                )}
+                      {csv && gradedCount < batch.pages.length && (
+                        <p className="text-sm text-[var(--color-text-secondary)]">
+                          CSV không bao gồm {failedCount} phiếu lỗi.
+                        </p>
+                      )}
+                      {batch.pages.filter(({ page }) => results.get(page)?.correct_count === null).map(({ page }) => (
+                        <details key={page} className="grading-error-sheet">
+                          <summary className="cursor-pointer font-bold text-[var(--color-heading)]">Trang {page}</summary>
+                          {batch.readIssues?.[page] ? (
+                            <p className="mt-2 text-sm font-medium text-[var(--color-status-error)]">{batch.readIssues[page]}</p>
+                          ) : (
+                            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-medium text-[var(--color-status-error)]">
+                              {results.get(page).issues.map(({ code, question_no }, index) => (
+                                <li key={index}>{issueLabels[code] ?? 'Không chấm được phiếu.'}{question_no != null && ' ' + question_no + '.'}</li>
+                              ))}
+                            </ul>
+                          )}
+                          {source && (
+                            <button
+                              className="grading-btn-secondary mt-3 !min-h-[38px] !px-4 !text-xs !text-[var(--color-walnut)]"
+                              onClick={() => showPreview(page)}
+                            >
+                              Xem trang scan
+                            </button>
+                          )}
+                          {preview?.page === page && (
+                            <div className="grading-preview-frame mt-3">
+                              <img className="w-full rounded-lg" src={preview.url} alt={'Ảnh scan trang ' + page} />
+                            </div>
+                          )}
+                        </details>
+                      ))}
+                    </section>
+                  );
+                })()}
               </section>
             </div>
           </div>
@@ -626,15 +661,15 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
         const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
         const leaveDialog = (
           <div className="paper-ui grading-dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]">
-            <div className="w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
+            <div className="w-full max-w-lg rounded-[24px] border border-[var(--color-border-medium)] bg-[var(--color-surface-muted)] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
               <div ref={prompt} role="alertdialog" aria-modal="true" aria-labelledby="grading-leave-title"
                 aria-describedby="grading-leave-description" tabIndex={-1}
-                className="w-full space-y-4 rounded-[18px] border border-[#3d291a]/10 bg-[#fbf7ee] p-6 text-[#1d1813]">
-                <h2 id="grading-leave-title" className="text-lg font-bold text-[#1d1813]">Rời đợt chấm?</h2>
-                <p id="grading-leave-description" className="text-sm text-[#5b5145]">{discardMessage}</p>
-                <div className="flex flex-wrap justify-end gap-2 border-t border-[rgba(140,88,40,0.22)] pt-4">
+                className="w-full space-y-4 rounded-[18px] border border-[var(--color-border-subtle)] bg-[var(--color-paper)] p-6 text-[var(--color-text-primary)]">
+                <h2 id="grading-leave-title" className="text-lg font-bold text-[var(--color-heading)]">Rời đợt chấm?</h2>
+                <p id="grading-leave-description" className="text-sm text-[var(--color-text-secondary)]">{discardMessage}</p>
+                <div className="flex flex-wrap justify-end gap-2.5 border-t border-[var(--color-border-subtle)] pt-4">
                   <button type="button" className={buttonClass} onClick={blocker.reset}>Ở lại</button>
-                  <button type="button" className="rounded-full border border-[#a32b32]/30 bg-[#a32b32] px-4 py-2 text-sm font-semibold text-[#fbf7ee] hover:bg-[#872228] transition-colors" onClick={blocker.proceed}>Rời đợt chấm</button>
+                  <button type="button" className="grading-btn-danger" onClick={blocker.proceed}>Rời đợt chấm</button>
                 </div>
               </div>
             </div>

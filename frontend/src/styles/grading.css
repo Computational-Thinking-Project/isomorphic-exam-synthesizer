@@ -313,6 +313,38 @@
   flex-shrink: 0;
 }
 
+.grading-kpi-card {
+  border-radius: 14px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-canvas);
+  padding: 12px 14px;
+}
+
+.grading-kpi-card--success {
+  border-color: rgba(50, 101, 79, 0.28);
+  background: var(--color-status-success-bg);
+}
+
+.grading-kpi-card--error {
+  border-color: rgba(175, 73, 58, 0.28);
+  background: var(--color-status-error-bg);
+}
+
+.grading-error-sheet {
+  border-radius: 14px;
+  border: 1px solid rgba(175, 73, 58, 0.26);
+  border-left: 3px solid var(--color-status-error);
+  background: rgba(248, 229, 224, 0.35);
+  padding: 12px 14px;
+}
+
+.grading-preview-frame {
+  border-radius: 12px;
+  border: 1px solid var(--color-border-medium);
+  background: var(--color-surface-muted);
+  padding: 8px;
+}
+
 .grading-dialog-backdrop {
   font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
 }
