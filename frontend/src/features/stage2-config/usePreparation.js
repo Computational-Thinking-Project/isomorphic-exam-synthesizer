@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { createPreparationMonitor } from '../blueprint/blueprintPreparation.js';
 import { getSourceArtifactStatus, retrySourceArtifacts } from '../../services/sourceConfirmation.js';
 
+export function matchesSession(session, sessionId) {
+  return Boolean(session && sessionId && (!session.id || String(session.id).toLowerCase() === String(sessionId).toLowerCase()));
+}
+
 export function blueprintReady(session) {
   return session?.status !== 'draft' && session?.blueprint_summary?.is_ready === true
     && Array.isArray(session.blueprint_summary.supported_modes);
@@ -10,7 +14,7 @@ export function blueprintReady(session) {
 // Monitor the confirmed source only. Generation has its own SSE lifecycle.
 export function usePreparation(session, sessionId, account, setSession, enabled) {
   const [snapshot, setSnapshot] = useState(null);
-  const pending = enabled && session?.id === sessionId && session.status === 'blueprinted'
+  const pending = enabled && matchesSession(session, sessionId) && session.status === 'blueprinted'
     && !blueprintReady(session);
   useEffect(() => {
     if (!pending) return undefined;

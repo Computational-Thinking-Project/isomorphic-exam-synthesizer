@@ -435,7 +435,7 @@ function DashboardContent({ accountKey, bankEnabled }) {
     }
     const snapshotEvent = event ? { detail: event.detail } : null;
     openEventRef.current = snapshotEvent;
-    if (['draft', 'blueprinted'].includes(selected.status)) {
+    if (selected.status === 'draft') {
       entryRef.current?.beginSourceWarmup?.(snapshotEvent);
     } else {
       entryRef.current?.cancelSourceWarmup?.();

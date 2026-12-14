@@ -32,8 +32,13 @@ export default function S04PreparationStatus({ ready, state, onBack, locked }) {
         className="s04-meter">
         <span style={{ transform: `scaleX(${ratio ?? 0})` }} />
       </div>
+      <p id="s04-wait-hint">
+        {ready ? 'Bạn có thể xem lại cấu hình và tạo đề.'
+          : failed || state?.unavailable ? 'Cần phân tích xong đề gốc trước khi tạo mã.'
+          : 'Bạn có thể chỉnh cấu hình trong lúc chờ.'}
+      </p>
       <div className="s04-progress-actions">
-        {onBack && <button type="button" disabled={locked} onClick={onBack}>
+        {onBack && <button type="button" disabled={locked} onClick={onBack} title="Về Tổng quan">
           <ArrowLeft size={16} aria-hidden="true" />{ready ? 'Tổng quan' : 'Làm việc khác'}
         </button>}
         {canRetry && <button type="button" disabled={state.phase !== 'idle'} onClick={state.retry}>

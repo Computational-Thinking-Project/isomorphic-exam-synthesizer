@@ -828,12 +828,12 @@ export function createSourceIngestionController({ initialDetail, ingestText, ing
         const nextDetail = {
           ...state.detail,
           status: 'blueprinted',
-          ...(isReady ? {
-            blueprint_summary: {
-              ...(state.detail.blueprint_summary || {}),
-              is_ready: true,
-            },
-          } : {}),
+          blueprint_summary: {
+            ...state.detail.blueprint_summary,
+            total_questions: totalQuestions,
+            is_ready: isReady,
+            supported_modes: isReady ? confirmResult?.supported_modes ?? null : null,
+          },
         };
         markBlueprinted(nextDetail, initialStatus, isReady, '', true, null, initialProgress);
       } catch (cause) {

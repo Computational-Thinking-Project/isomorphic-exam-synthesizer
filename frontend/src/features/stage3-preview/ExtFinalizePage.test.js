@@ -40,7 +40,7 @@ test('loading a receipt offers exact Bank and Export destinations without approv
 
 for (const [status, ready, step] of [
   ['draft', false, 'stage1'], ['configured', false, 'stage2'], ['failed', false, 'stage2'],
-  ['blueprinted', false, 'stage1'], ['blueprinted', true, 'stage2'],
+  ['blueprinted', false, 'stage2'], ['blueprinted', true, 'stage2'],
   ['generating', false, 'stage2'], ['partial_generated', false, 'stage3'], ['generated', false, 'stage3'],
   ['unrecognized', false, null],
 ]) {

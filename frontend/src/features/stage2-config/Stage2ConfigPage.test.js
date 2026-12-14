@@ -2983,7 +2983,7 @@ test('F166-02 Xem đề gốc carries explicit source-review navigation state', 
   } finally { await app.unmount(); }
 });
 
-test('S04 bảo toàn số mã đề chọn trước từ S03C, ưu tiên cấu hình đã lưu, vô hiệu hóa khi đổi source_revision và xóa sau khi lưu', async (t) => {
+test('S04 tương thích với lựa chọn cũ từ S03C, ưu tiên cấu hình đã lưu, vô hiệu hóa khi đổi source_revision và xóa sau khi lưu', async (t) => {
   const { writePreliminaryVersions, readPreliminaryVersions } = await import('../stage1-ingestion/preliminaryConfigStore.js');
   const originalAuth = useAuthStore.getState();
   useAuthStore.setState({
@@ -3060,4 +3060,31 @@ test('S04 bảo toàn số mã đề chọn trước từ S03C, ưu tiên cấu 
   }
   assert.equal(saveConfig.mock.calls[0].arguments[1].n_versions, 3);
   assert.equal(readPreliminaryVersions('teacher-prelim', 'sess-prelim', 'rev-1'), null);
+});
+
+test('lost start response reconciles the running job before another generation can be submitted', async () => {
+  let reads = 0;
+  let starts = 0;
+  const harness = renderPage('lost-start', {
+    loadSession: async id => ({
+      id, title: 'Đề kiểm tra', status: ++reads === 1 ? 'blueprinted' : 'generating',
+      blueprint_summary: { is_ready: true, total_questions: 5, supported_modes: [] },
+      config: { n_versions: 2, generation_mode: 'ai_generation' },
+    }),
+    saveConfig: async () => {},
+    startGen: async () => { starts++; throw new Error('offline'); },
+    useSSEHook: () => ({ progress: null, questionStatuses: {}, warnings: [], connectionState: 'idle',
+      isDone: false, error: null, reconnectCount: 0 }),
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('form').dispatchEvent({
+      type: 'submit', bubbles: true, cancelable: true,
+    }));
+    await act(async () => document.body.querySelector('.flow-modal').querySelector('.button-primary').click());
+    assert.equal(starts, 1);
+    assert.equal(reads, 2);
+    assert.equal(harness.container.querySelector('.s04-tray'), null);
+    assert.doesNotMatch(harness.container.textContent, /Không thể bắt đầu sinh đề/);
+  } finally { await harness.unmount(); }
 });

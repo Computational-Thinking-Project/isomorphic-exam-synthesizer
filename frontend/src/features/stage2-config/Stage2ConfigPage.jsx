@@ -1,4 +1,4 @@
-import { blueprintReady, usePreparation } from './usePreparation.js';
+import { blueprintReady, matchesSession, usePreparation } from './usePreparation.js';
 import { takeSessionHandoff } from '../../services/sessionHandoff.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
@@ -801,7 +801,7 @@ export default function Stage2ConfigPage({
       setActiveConfig(payload);
       try {
         reuseModeIntent(userId, targetSessionId, intentStorage).clear();
-        clearPreliminaryVersions(userId, targetSessionId);
+        clearPreliminaryVersions(userId, session?.id ?? targetSessionId);
       }
       catch { /* A confirmed server config takes precedence even if local cleanup fails. */ }
       setSession((prev) => prev ? { ...prev, savedNumVersions: payload.n_versions } : prev);
@@ -828,6 +828,25 @@ export default function Stage2ConfigPage({
         activeSessionIdRef.current !== targetSessionId
       ) {
         return;
+      }
+      // A lost start response can hide an accepted job. Read before allowing another submit.
+      if (configSaved && (!err?.response || err.response.status >= 500)) {
+        const latest = await Promise.resolve().then(() => loadSession(targetSessionId)).catch(() => null);
+        if (!isMountedRef.current || submitOperationRef.current !== thisOpId
+          || activeSessionIdRef.current !== targetSessionId) return;
+        if (!matchesSession(latest, targetSessionId)) {
+          setSessionError('Đã lưu cấu hình nhưng chưa xác định được trạng thái tạo đề. Hãy tải lại để kiểm tra.');
+          return;
+        }
+        if (latest.status === 'generating') {
+          setSession(latest);
+          commitGenerationTransition(latest);
+          return;
+        }
+        if (!['blueprinted', 'configured', 'analyzed'].includes(latest.status)) {
+          navigate(location.pathname, { replace: true });
+          return;
+        }
       }
       const resData = err?.response?.data;
       const errorCode = resData?.code || resData?.detail?.code || err?.code;
@@ -1194,10 +1213,11 @@ export default function Stage2ConfigPage({
       </main>
     );
   }
-  const isCurrentSessionLoaded = Boolean(session) && (!session.id || session.id === sessionId);
+  const isCurrentSessionLoaded = matchesSession(session, sessionId);
   const savedConfig = activeConfig || session?.config;
+  const draftSessionId = session?.id ?? sessionId;
   const draft = isCurrentSessionLoaded && !savedConfig
-    ? readConfigDraft(userId, sessionId, session.source_revision)
+    ? readConfigDraft(userId, draftSessionId, session.source_revision)
     : null;
   const initialConfig = savedConfig || (draft?.generation_mode ? draft : null)
     || (reuseMode ? { generation_mode: reuseMode } : null);
@@ -1212,7 +1232,7 @@ export default function Stage2ConfigPage({
     return (
       <>
         <Stage2ConfigCard
-          key={isCurrentSessionLoaded ? sessionId : `${sessionId}:pending`}
+          key={isCurrentSessionLoaded ? JSON.stringify([accountKey, sessionId, session.source_revision]) : `${sessionId}:pending`}
           session={session}
           preparation={preparation}
           initialConfig={initialConfig}
@@ -1220,7 +1240,7 @@ export default function Stage2ConfigPage({
             savedNumVersions ?? draft?.n_versions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS
           }
           onDraftChange={isCurrentSessionLoaded && !savedConfig
-            ? (next) => writeConfigDraft(userId, sessionId, next, session.source_revision)
+            ? (next) => writeConfigDraft(userId, draftSessionId, next, session.source_revision)
             : undefined}
           onSubmit={handleConfigSubmit}
           isSubmitting={isSubmittingConfig}

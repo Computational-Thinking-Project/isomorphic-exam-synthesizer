@@ -59,7 +59,7 @@ export default function DashboardSessionCard({
   const hasMeasuredPrep = isPreparing && Number.isInteger(completedQuestions) && Number.isInteger(totalQuestions) && totalQuestions > 0;
   const prepRatio = hasMeasuredPrep ? Math.min(0.96, completedQuestions / totalQuestions) : 0;
 
-  const stage = isBlueprinted ? (prepReady ? 'configured' : 'draft') : session.status;
+  const stage = isBlueprinted ? 'configured' : session.status;
   const [step, defaultLabel] = Object.hasOwn(stages, stage) ? stages[stage] : [0, 'Chưa xác định'];
   const label = prepReady
     ? (totalQuestions > 0 ? `Đã phân tích ${totalQuestions} câu` : 'Đã phân tích đề')

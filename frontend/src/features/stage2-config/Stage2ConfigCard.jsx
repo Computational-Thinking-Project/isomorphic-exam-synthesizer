@@ -147,7 +147,7 @@ export default function Stage2ConfigCard({
           <div className="s04-desk">
             <header className="s04-source-pill">
               <h2 className="s04-source-name" title={fileName} tabIndex={0}>{fileName}</h2>
-              <p>{session?.grade ? `Toán ${session.grade}  ` : ''}{summary.questions} câu gốc</p>
+              <p>{session?.grade && <span>Toán {session.grade}</span>}<span>{summary.questions} câu gốc</span></p>
             </header>
             <S04FolioDeskPreview
               numVersions={summary.n}
@@ -285,6 +285,7 @@ export default function Stage2ConfigCard({
                 <span>{summary.n} mã đề, mỗi mã {summary.questions} câu</span>
               </div>
               <button
+                aria-describedby={!isBlueprintReady ? 's04-wait-hint' : undefined}
                 title={!isBlueprintReady ? 'Có thể tạo mã khi phân tích đề hoàn tất' : undefined}
                 ref={triggerRef}
                 type="submit"

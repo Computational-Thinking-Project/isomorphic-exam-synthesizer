@@ -475,7 +475,7 @@ for (const generationMode of ['ai_generation', 'shuffle_only']) {
       try {
         await harness.render();
         assert.equal(harness.container.querySelector('.s04-back'), null);
-        assert.equal(harness.container.querySelectorAll('.s04-footer button').length, 1);
+        assert.equal(harness.container.querySelector('.s04-footer').querySelectorAll('button').length, 1);
         const workload = harness.container.querySelector('.s04-workload').textContent;
         if (generationMode === 'shuffle_only') {
           assert.match(workload, /câu trong các bản sao/);
@@ -529,7 +529,7 @@ test('BUG-10: Chỉ xáo trộn forces question shuffle in payload and hides ord
   assert.equal(modeRadio(harness, 'shuffle_only').checked, true);
   assert.equal(harness.container.querySelector('[data-identical-versions-warning]'), null);
   assert.equal(harness.container.querySelector('[data-testid="s04-shuffle-questions"]'), null);
-  assert.match(harness.container.textContent, /Không dùng AI/);
+  assert.match(harness.container.textContent, /Giữ nguyên nội dung/);
   await submitCard(harness, 3);
   assert.equal(submittedPayload.generation_mode, 'shuffle_only');
   assert.equal(submittedPayload.ordering_preferences.shuffle_questions, true);
