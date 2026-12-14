@@ -1176,3 +1176,58 @@ test('SessionExportPage chỉ giữ nút Về chi tiết bộ đề khi đi từ
     await view.unmount();
   }
 });
+
+test('SessionExportPage rút gọn mã SHA-256 packaging_key ở thẻ sẵn sàng và ẩn mã raw trong cảnh báo lỗi', async () => {
+  const fullHash = 'b77eeff0d1c848056d108c112233445566778899aabbccddeeff001122334455';
+  const view = await mountExportPage({
+    configuredExportEnabled: true,
+    loadSession: async () => ({
+      id: 's_hash',
+      title: 'Đề Đại số 10',
+      question_count: 10,
+      public_version_codes: ['101'],
+      status: 'exported',
+    }),
+    getStatus: async () => ({
+      status: 'ready',
+      filename: 'exam_hash.zip',
+      packaging_key: fullHash,
+      identity_kind: 'configured',
+      effective_config: DEFAULT_EXPORT_CONFIG,
+    }),
+    triggerExport: async () => {
+      throw { response: { status: 422, data: { error_code: 'ERR_EXPORT_BUILD_FAILED' } } };
+    },
+  });
+
+  try {
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const readyCard = view.container.querySelector('[data-testid="ready-package-card"]');
+    assert.ok(readyCard);
+    assert.equal(readyCard.textContent.includes(fullHash), false);
+    assert.ok(readyCard.textContent.includes('b77eeff0…'));
+    assert.equal(readyCard.querySelector('code')?.getAttribute('title'), fullHash);
+
+    await act(async () => {
+      view.container.querySelector('[data-testid="toggle-custom-panel"]').click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      view.container.querySelector('[data-testid="toggle-written-boxes"]').click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      view.container.querySelector('[data-testid="rebuild-draft-export-btn"]').click();
+      await Promise.resolve();
+    });
+
+    const alertText = view.container.querySelector('[role="alert"]')?.textContent || '';
+    assert.equal(alertText.includes(fullHash), false);
+    assert.match(alertText, /kiểm tra lại gói đã tạo trước đó/);
+  } finally {
+    await view.unmount();
+  }
+});

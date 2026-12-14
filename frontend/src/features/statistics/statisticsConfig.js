@@ -28,7 +28,7 @@ export const STATISTICS_STATUSES = [
   ['generated', 'Đã sinh đề'],
   ['reviewed', 'Đã duyệt các câu, chờ chốt'],
   ['approved', 'Đã duyệt, chưa xuất'],
-  ['exported', 'Đã tạo gói xuất'],
+  ['exported', 'Đã xuất bộ đề'],
   ['failed', 'Sinh đề gặp lỗi'],
   ['unknown', 'Chưa xác định'],
 ];

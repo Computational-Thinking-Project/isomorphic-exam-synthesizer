@@ -58,6 +58,11 @@ const buttonClass =
 const primaryButtonClass =
   'inline-flex items-center gap-2 rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] hover:bg-[#243a7a] disabled:cursor-not-allowed disabled:opacity-50 transition-colors shadow-[0_6px_18px_rgba(48,76,157,0.2)]';
 
+function formatShortPackageKey(key) {
+  if (!key) return '';
+  return key.length > 16 ? `${key.slice(0, 8)}…` : key;
+}
+
 const HEADER_FIELD_OPTIONS = [
   { id: 'title', label: 'Tiêu đề đề' },
   { id: 'school', label: 'Trường' },
@@ -1173,7 +1178,10 @@ function SessionExportView({
                       )}
                       {state.packagingKey && (
                         <p className="text-[11px] text-[#5b5145]">
-                          Mã gói: <code className="font-mono text-[#1d1813]">{state.packagingKey}</code>
+                          Mã gói:{' '}
+                          <code className="font-mono text-[#1d1813]" title={state.packagingKey}>
+                            {formatShortPackageKey(state.packagingKey)}
+                          </code>
                         </p>
                       )}
                     </div>
@@ -1264,7 +1272,7 @@ function SessionExportView({
                       <p>{state.error}</p>
                       {hasFailedAlternativeAttempt && (
                         <p className="text-[11px] text-[#a32b32]/90">
-                          Bấm <strong>Thử đóng gói lại</strong> sẽ gửi lại đúng cấu hình yêu cầu vừa thất bại; hoặc bạn có thể kiểm tra lại gói đã tạo trước đó (<code>{state.packagingKey}</code>).
+                          Bấm <strong>Thử đóng gói lại</strong> sẽ gửi lại đúng cấu hình yêu cầu vừa thất bại; hoặc bạn có thể kiểm tra lại gói đã tạo trước đó.
                         </p>
                       )}
                     </div>
@@ -1312,7 +1320,7 @@ function SessionExportView({
                       <p>{state.error}</p>
                       {hasUncertainAlternativeAttempt && (
                         <p className="text-[11px] text-[#a32b32]/90">
-                          Yêu cầu đóng gói mới chưa rõ kết quả; nút đối soát bên dưới sẽ kiểm tra đúng yêu cầu vừa gửi thay vì đọc nhầm gói cũ (<code>{state.packagingKey}</code>).
+                          Yêu cầu đóng gói mới chưa rõ kết quả; nút đối soát bên dưới sẽ kiểm tra đúng yêu cầu vừa gửi thay vì đọc nhầm gói đã tạo trước đó.
                         </p>
                       )}
                     </div>

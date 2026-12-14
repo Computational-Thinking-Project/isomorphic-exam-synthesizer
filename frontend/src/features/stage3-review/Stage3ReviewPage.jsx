@@ -1572,6 +1572,14 @@ export default function Stage3ReviewPage({
       {currentVariant && currentVariant.result_kind !== 'ORIGINAL_CLONE' && <button type="button" data-review-card-regenerate
         disabled={currentBusy || isRetryingAll || Boolean(persistenceError) || activeRecovery || [...pendingActions.values()].includes('reject') || !currentCandidateId}
         onClick={() => handleOpenSolutionModal(currentVariant, currentQuestionNo, activeVersionTab, 'regenerate')}>Tạo lại</button>}
+      {currentVariant && currentVariant.result_kind === 'ORIGINAL_CLONE' && (
+        <span
+          data-review-clone-note
+          className="text-xs font-medium text-[#6f685b]"
+        >
+          Đang dùng bản dự phòng từ đề gốc
+        </span>
+      )}
       <button type="button" data-review-inline-approve
         data-optimistic-approved={currentOptimisticApproved ? 'true' : undefined}
         className={`stage3-primary-button inline-flex items-center justify-center gap-1.5${currentApproved ? ' is-approved' : ''}`}

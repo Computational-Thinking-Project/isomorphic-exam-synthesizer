@@ -67,6 +67,7 @@ const StatusLedgerSection = memo(function StatusLedgerSection({
     return base;
   }, [counts.failed, counts.unknown, visibleStatuses.length]);
 
+  const activeFilterLabel = filterChips.find((chip) => chip.id === selectedPhase)?.label;
   const hoveredEntry = filteredStatuses.find(([key]) => key === hoveredKey) ?? null;
 
   return (
@@ -156,6 +157,7 @@ const StatusLedgerSection = memo(function StatusLedgerSection({
                   })}
                 </div>
                 <span className="font-mono text-xs text-[#5b5145]">
+                  {selectedPhase !== 'all' && activeFilterLabel ? `Đang lọc: ${activeFilterLabel} — ` : ''}
                   Hiển thị {filteredStatuses.length} / {visibleStatuses.length} mục
                 </span>
               </div>

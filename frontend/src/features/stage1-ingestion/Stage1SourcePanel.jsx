@@ -408,7 +408,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               </div>
             </header>
 
-            <div ref={readerScrollRef} data-s03-reader-body className="source-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(20px,2.4vw,34px)] py-5 flex flex-col gap-4">
+            <div ref={readerScrollRef} data-s03-reader-body className="source-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(20px,2.4vw,34px)] pt-5 pb-12 flex flex-col gap-4">
               {state.isInputDirty && (
                 <div role="status" className="shrink-0 flex items-start gap-2.5 rounded-xl border border-[#aa6627]/30 bg-[#efe8d9] p-3 text-xs text-[#8c5828] font-medium">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

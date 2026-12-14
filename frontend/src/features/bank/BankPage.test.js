@@ -116,7 +116,7 @@ test('Bank displays saved metadata read-only and keeps comma-containing search t
     patch: async () => assert.fail('Locked bank item must not be edited') };
   const view = await mount(client);
   try {
-    assert.match(view.container.textContent, /Tags: Đề, HSG, Khác/);
+    assert.match(view.container.textContent, /Thẻ: Đề, HSG, Khác/);
     assert.equal(view.container.querySelector('form'), null);
     assert.equal(button(view.container, 'Lưu tên/tag'), undefined);
     await goToBankList();
@@ -216,7 +216,7 @@ test('switching banks displays only the selected locked record name and tags', a
     await goToBankList();
     await click(button(view.container, 'Tên bộ thứ hai'));
     assert.match(view.container.textContent, /Tên bộ thứ hai/);
-    assert.match(view.container.textContent, /Tags: Chỉ bộ hai/);
+    assert.match(view.container.textContent, /Thẻ: Chỉ bộ hai/);
     assert.doesNotMatch(view.container.textContent, /A,B/);
   } finally { await view.close(); }
 });
@@ -620,5 +620,35 @@ test('Bank UI polish preserves warm scope, Vietnamese export label, and highligh
     assert.ok((applyButton.getAttribute('class') ?? '').includes('bank-btn-primary'));
   } finally {
     await detailView.close();
+  }
+});
+
+test('Bank detail omits whitespace-pre-wrap on solution articles and explains empty metadata', async () => {
+  const missingMetaClient = {
+    ...defaults(),
+    detail: async () => ({
+      ...detail,
+      metadata: {
+        subject: null,
+        grade: null,
+        exam_type: null,
+        duration_minutes: null,
+        academic_year: null,
+        school: null,
+        department: null,
+        notes: null,
+      },
+    }),
+  };
+  const view = await mount(missingMetaClient);
+  try {
+    const articles = view.container.querySelectorAll('article');
+    assert.ok(articles.length > 0);
+    for (const article of articles) {
+      assert.equal((article.getAttribute('class') ?? '').includes('whitespace-pre-wrap'), false);
+    }
+    assert.match(view.container.textContent, /Một số thông tin bộ đề chưa được điền/);
+  } finally {
+    await view.close();
   }
 });
