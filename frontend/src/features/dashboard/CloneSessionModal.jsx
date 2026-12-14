@@ -12,13 +12,14 @@ import {
 
 const primaryButtonClass =
   'rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] ' +
-  'hover:bg-[#243a7a] focus-visible:outline-none focus-visible:ring-2 ' +
+  'hover:bg-[#263f86] focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-[#304c9d] focus-visible:ring-offset-2 ' +
-  'disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(48,76,157,0.2)] transition-all';
+  'disabled:cursor-not-allowed disabled:border disabled:border-[#3d291a]/15 disabled:bg-[#e5dccb] disabled:text-[#5d4f43] disabled:shadow-none disabled:opacity-100 ' +
+  'flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(48,76,157,0.2)] transition-all';
 
 const secondaryButtonClass =
-  'rounded-full border border-[#3d291a]/20 bg-[#fbf7ee] px-4 py-2.5 text-sm font-semibold text-[#1d1813] ' +
-  'hover:bg-[#efe8d9] focus-visible:outline-none focus-visible:ring-2 ' +
+  'rounded-full border border-[#3d291a]/15 bg-[#efe8d9] px-4 py-2.5 text-sm font-semibold text-[#251d16] ' +
+  'hover:bg-[#e5dccb] focus-visible:outline-none focus-visible:ring-2 ' +
   'focus-visible:ring-[#304c9d] focus-visible:ring-offset-2 ' +
   'disabled:cursor-not-allowed disabled:opacity-50 transition-all';
 
@@ -391,7 +392,7 @@ export default function CloneSessionModal({
                 }}
                 placeholder="Nhập tên bộ đề mới…"
                 aria-invalid={titleValidationError ? true : undefined}
-                className="w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 transition-all disabled:opacity-50"
+                className="w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#8c5828] focus:outline-none focus:ring-2 focus:ring-[#8c5828]/20 transition-all disabled:opacity-50"
               />
               <div className="mt-1 flex items-start justify-between gap-2">
                 {titleValidationError ? (
