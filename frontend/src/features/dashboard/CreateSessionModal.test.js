@@ -804,4 +804,108 @@ describe('CreateSessionModal (F02 & F03)', () => {
       await modal.unmount();
     }
   });
+
+  it('Tài khoản chưa có mặc định hiển thị callout dẫn tới Cài đặt tài khoản, summary Chưa có mặc định và làm nổi bật checkbox khi nhập lần đầu', async () => {
+    api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
+      if (config.url === '/users/me/settings' && config.method === 'get') {
+        return {
+          status: 200,
+          headers: {},
+          config,
+          data: {
+            school: null,
+            subject: null,
+            exam_type: null,
+            grade: null,
+            semester: null,
+            academic_year: null,
+            exam_date: null,
+            duration_minutes: null,
+          },
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    let closeCount = 0;
+    const modal = await mountModal({ onClose: () => { closeCount += 1; } });
+    try {
+      const printDisclosure = modal.container.querySelector('.create-disclosure');
+      assert.equal(printDisclosure.getAttribute('aria-expanded'), 'false');
+      assert.match(printDisclosure.textContent, /Chưa có mặc định/);
+
+      const callout = modal.container.querySelector('[data-testid="create-modal-defaults-callout"]');
+      assert.ok(callout, 'Phải hiển thị callout khi tài khoản chưa có thông tin in mặc định');
+      assert.match(callout.textContent, /Chưa có thông tin in mặc định/);
+
+      const settingsLink = callout.querySelector('a[href="/settings"]');
+      assert.ok(settingsLink, 'Callout phải có liên kết tới /settings');
+      assert.match(settingsLink.textContent, /Cài đặt tài khoản/);
+
+      await act(async () => {
+        printDisclosure.dispatchEvent({ type: 'click', bubbles: true });
+      });
+      assert.equal(printDisclosure.getAttribute('aria-expanded'), 'true');
+
+      const saveRowBefore = modal.container.querySelector('.create-modal-checkbox-row');
+      const saveCheckbox = saveRowBefore.querySelector('input[type="checkbox"]');
+      assert.equal(saveCheckbox.checked, false);
+      assert.equal(saveRowBefore.getAttribute('data-highlighted'), null);
+
+      const schoolInput = modal.container.querySelectorAll('input').find((el) =>
+        (el.getAttribute('placeholder') || '').includes('Lê Quý Đôn'),
+      );
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(DOMElement.prototype, 'value').set.call(schoolInput, 'THPT Nguyễn Du');
+        schoolInput.dispatchEvent({ type: 'input', bubbles: true });
+      });
+
+      const saveRowAfter = modal.container.querySelector('.create-modal-checkbox-row');
+      assert.equal(saveRowAfter.getAttribute('data-highlighted'), 'true');
+      assert.equal(saveCheckbox.checked, false);
+      assert.match(saveRowAfter.textContent, /Chọn để lưu cho các lần tạo đề sau/);
+
+      await act(async () => {
+        settingsLink.dispatchEvent({ type: 'click', bubbles: true, preventDefault() {} });
+      });
+      assert.equal(closeCount, 1);
+    } finally {
+      await modal.unmount();
+    }
+  });
+
+  it('Tài khoản đã có mặc định giữ nguyên thông báo đã điền sẵn và không hiện callout chưa có mặc định', async () => {
+    api.defaults.adapter = async (config) => {
+      if (config.url === '/exam-bank') return { status: 200, data: { page: 1, page_size: 100, total: 0, items: [] }, headers: {}, config };
+      if (config.url === '/users/me/settings' && config.method === 'get') {
+        return {
+          status: 200,
+          headers: {},
+          config,
+          data: {
+            school: 'THPT Lê Hồng Phong',
+            subject: 'Toán',
+            exam_type: 'Giữa kỳ',
+            grade: 12,
+            semester: 1,
+            academic_year: '2026-2027',
+            exam_date: null,
+            duration_minutes: 90,
+          },
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    const modal = await mountModal();
+    try {
+      assert.equal(modal.container.querySelector('[data-testid="create-modal-defaults-callout"]'), null);
+      const printDisclosure = modal.container.querySelector('.create-disclosure');
+      assert.match(printDisclosure.textContent, /Đã có thông tin/);
+      assert.match(modal.container.textContent, /Đã điền sẵn thông tin từ Cài đặt tài khoản\./);
+    } finally {
+      await modal.unmount();
+    }
+  });
 });
