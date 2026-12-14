@@ -29,13 +29,13 @@
 }
 
 .s00-scroll-cue:is(:hover, :focus-visible) .s00-scroll-cue-label {
-  color: #304c9d;
-  border-color: rgba(48, 76, 157, 0.4);
-  background-color: rgba(251, 247, 238, 0.7);
+  color: var(--color-link);
+  border-color: var(--color-border-strong);
+  background-color: rgba(251, 247, 238, 0.85);
 }
 
 .s00-scroll-cue:focus-visible {
-  outline: 2px solid #304c9d;
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 3px;
 }
 
@@ -109,7 +109,7 @@
   width: 16%;
   height: 100%;
   padding: 24px;
-  color: var(--entry-cobalt);
+  color: var(--color-text-emphasis);
   font: 700 18px/1.3 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
   border-radius: 4px;
   pointer-events: none;
@@ -236,8 +236,8 @@
 
 /* A readable comparison replaces the decorative pain-point collage. */
 .s00-example-layout { display:grid; grid-template-columns: 0.8fr 1.4fr; gap:clamp(32px,5vw,80px); align-items:center; }
-.s00-example-intro h2 { font-weight: 750; margin:0 0 20px; font-size:clamp(30px,3.4vw,48px); line-height:1.2; letter-spacing:-0.035em; }
-.s00-example-intro p { max-width:30ch; color:#514a40; line-height:1.75; }
+.s00-example-intro h2 { font-weight: 750; margin:0 0 20px; font-size:clamp(30px,3.4vw,48px); line-height:1.2; letter-spacing:-0.035em; color: var(--color-heading); }
+.s00-example-intro p { max-width:30ch; color: var(--color-text-secondary); line-height:1.75; }
 .s00-example-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -256,7 +256,7 @@
 
 .s00-example-paper--new {
   transform: translate(-3%, 16px) rotate(2deg);
-  border-top: 4px solid var(--entry-cobalt);
+  border-top: 4px solid var(--color-caramel);
 }
 
 .s00-example-paper h3 {
@@ -266,18 +266,18 @@
   color: #674628;
 }
 
-.s00-example-paper p:last-child { margin: 24px 0 0; color: #514a40; font-size: 15px; }
-.s00-example-equation { margin: 0; white-space: nowrap; font: clamp(20px, 2.1vw, 31px) Georgia, serif; }
-.s00-example-equation strong { color: #895018; }
-.s00-example-paper--new h3 { color: var(--entry-cobalt); }
+.s00-example-paper p:last-child { margin: 24px 0 0; color: var(--color-text-secondary); font-size: 15px; }
+.s00-example-equation { margin: 0; white-space: nowrap; font: clamp(20px, 2.1vw, 31px) Georgia, serif; color: var(--color-espresso); }
+.s00-example-equation strong { color: var(--color-text-emphasis); }
+.s00-example-paper--new h3 { color: var(--color-text-emphasis); }
 
 .s00-example-paper--new strong {
-  color: var(--entry-cobalt);
-  background: linear-gradient(transparent 65%, #d0defb 65%) left / 100% 100% no-repeat;
-  border-bottom: 2px solid currentColor;
+  color: var(--color-text-emphasis);
+  background: linear-gradient(transparent 68%, rgba(230, 173, 92, 0.42) 68%) left / 100% 100% no-repeat;
+  border-bottom: 2px solid var(--color-honey-gold);
 }
 
-.s00-example-note { margin:20px 0 0; max-width:70ch; font-size:13px; line-height:1.7; color:#514a40; }
+.s00-example-note { margin:20px 0 0; max-width:70ch; font-size:13px; line-height:1.7; color: var(--color-text-secondary); }
 @media(max-width:1100px) { .s00-example-layout { grid-template-columns:1fr; } .s00-example-intro p { max-width:50ch; } }
 @media(max-width:600px) { .s00-example-pair { grid-template-columns:1fr; } }
 /* ============================================================================
@@ -521,8 +521,8 @@
 }
 
 .s00-sculp-tag--cobalt {
-  background: rgba(48, 76, 157, 0.14);
-  color: #304c9d;
+  background: rgba(166, 107, 50, 0.15);
+  color: var(--color-text-emphasis);
 }
 
 .s00-sculp-eq {
@@ -532,7 +532,7 @@
 }
 
 .s00-sculp-eq--cobalt {
-  color: #304c9d;
+  color: var(--color-espresso);
 }
 
 .s00-sculp-lines {
@@ -665,8 +665,8 @@
 }
 
 .s00-ring-chip--cobalt {
-  background: rgba(48, 76, 157, 0.13);
-  color: #304c9d;
+  background: rgba(166, 107, 50, 0.14);
+  color: var(--color-text-emphasis);
 }
 
 /* Sculpture 04: Tabbed Archival Folder + Circular OMR Loupe */
@@ -783,8 +783,8 @@
   .s00-review-layout { grid-template-columns: 1fr; }
   .s00-review-copy { grid-area: auto; }
 }
-.s00-review-copy h2 { font-weight: 750; margin:0 0 24px; font-size:clamp(30px,3.4vw,48px); line-height:1.2; letter-spacing:-0.035em; }
-.s00-review-copy p { max-width:34ch; line-height:1.8; color:#514a40; }
+.s00-review-copy h2 { font-weight: 750; margin:0 0 24px; font-size:clamp(30px,3.4vw,48px); line-height:1.2; letter-spacing:-0.035em; color: var(--color-heading); }
+.s00-review-copy p { max-width:34ch; line-height:1.8; color: var(--color-text-secondary); }
 .s00-review-sample {
   margin: 0;
   padding: 32px;
@@ -795,9 +795,12 @@
 }
 
 .s00-review-sample-head span:last-child,
-.s00-review-sample-columns > div + div h3,
+.s00-review-sample-columns > div + div h3 {
+  color: var(--color-text-emphasis);
+  font-weight: 700;
+}
 .s00-review-sample-columns > div + div .s00-example-equation {
-  color: var(--entry-cobalt);
+  color: var(--color-espresso);
   font-weight: 700;
 }
 .s00-review-sample-head { display:flex; justify-content:space-between; padding-bottom:20px; border-bottom:1px solid #ded4c4; font-size:13px; color:#514a40; }
@@ -806,7 +809,7 @@
 .s00-review-sample h3 { margin:0 0 16px; font-size:14px; }
 .s00-review-sample p { font-size:14px; line-height:1.7; }
 .s00-review-sample .s00-example-equation { font-size:clamp(17px,1.5vw,23px); }
-.s00-review-solution { color:#514a40; margin-top:24px; }
+.s00-review-solution { color: var(--color-text-secondary); margin-top:24px; }
 .s00-review-sample-actions { display:flex; gap:20px; padding-top:16px; border-top:1px solid #ded4c4; }
 .s00-review-sample-actions span { display:inline-flex; gap:8px; align-items:center; color:#2f5d46; font-size:14px; font-weight:600; }
 .s00-review-sample-actions span {
@@ -824,7 +827,7 @@
 .s00-review-benefits article { display:flex; gap:18px; }
 .s00-review-benefits svg { flex-shrink:0; color:#895018; }
 .s00-review-benefits h3 { margin:0 0 10px; font-size:18px; }
-.s00-review-benefits p { margin:0; max-width:42ch; color:#514a40; line-height:1.75; }
+.s00-review-benefits p { margin:0; max-width:42ch; color: var(--color-text-secondary); line-height:1.75; }
 @media(max-width:1100px) { .s00-review-layout { grid-template-columns:1fr; } .s00-review-copy p { max-width:60ch; } }
 @media(max-width:600px) { .s00-review-sample-columns,.s00-review-benefits { grid-template-columns:1fr; } .s00-review-sample-columns > div + div { border-left:0; border-top:1px solid #ded4c4; padding:24px 0 0; } }
 /* ============================================================================
@@ -866,14 +869,21 @@
   gap: 6px;
   align-self: flex-start;
   margin-top: 6px;
-  color: #304c9d;
+  color: var(--color-link);
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
 }
 
 .s00-faq-help-link:hover {
+  color: var(--color-link-hover);
   text-decoration: underline;
+}
+
+.s00-faq-help-link:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .s00-faq-ledger {
@@ -886,8 +896,8 @@
 }
 
 .s00-faq-row.is-open {
-  background: var(--desk-light);
-  box-shadow: inset 3px 0 var(--entry-cobalt);
+  background: var(--color-paper-raised);
+  box-shadow: inset 3px 0 var(--color-selection-border);
 }
 
 .s00-faq-item-heading {
@@ -911,15 +921,18 @@
 }
 
 .s00-faq-num {
-  color: #9a5b13;
+  color: var(--color-text-emphasis);
   font-size: 13px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-.s00-faq-row.is-open .s00-faq-num,
+.s00-faq-row.is-open .s00-faq-num {
+  color: var(--color-text-emphasis);
+}
+
 .s00-faq-row.is-open .s00-faq-qtext {
-  color: #304c9d;
+  color: var(--color-espresso);
 }
 
 .s00-faq-icon {
@@ -929,21 +942,21 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 1px solid rgba(154, 91, 19, 0.34);
-  color: #9a5b13;
+  border: 1px solid rgba(140, 88, 40, 0.36);
+  color: var(--color-text-emphasis);
 }
 
 .s00-faq-row.is-open .s00-faq-icon {
-  border-color: #304c9d;
-  background: #304c9d;
-  color: #fbf7ee;
+  border-color: var(--color-selection);
+  background: var(--color-selection);
+  color: var(--color-paper);
 }
 
 .s00-faq-panel {
   display: grid;
   grid-template-rows: 1fr;
   padding: 0 42px 20px 62px;
-  color: #48443b;
+  color: var(--color-text-secondary);
   font-size: 14.5px;
   line-height: 1.62;
 }

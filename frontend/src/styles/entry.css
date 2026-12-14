@@ -409,8 +409,8 @@
 }
 
 .epa-sheet--mirror .epa-dot--1 {
-  background: #304c9d;
-  border-color: rgba(34, 56, 118, 0.35);
+  background: var(--color-walnut);
+  border-color: rgba(61, 41, 26, 0.35);
 }
 
 .epa-sheet--mirror .epa-dot--2 {
@@ -471,7 +471,7 @@
 }
 
 .epa-sheet--mirror .epa-row-tag {
-  color: #304c9d;
+  color: var(--color-text-emphasis);
 }
 
 .epa-row-meta {
@@ -500,7 +500,7 @@
   height: 2.5px;
   margin-top: clamp(3px, 0.8cqw, 5px);
   border-radius: 2px;
-  background: #304c9d;
+  background: var(--color-caramel);
 }
 
 .epa-lens-glass {
@@ -621,7 +621,7 @@
 .entry-mode-hero .epa-sheet--original {
   background:
     linear-gradient(90deg, transparent 8%, #b85d3729 8% calc(8% + 1px), transparent 0),
-    repeating-linear-gradient(transparent 0 29px, #6f829415 29px 30px),
+    repeating-linear-gradient(transparent 0 29px, rgba(140, 88, 40, 0.11) 29px 30px),
     linear-gradient(130deg, var(--desk-light) 25%, #f7efdc);
   box-shadow: inset 0 2px white, 0 2px #dcc9ab, var(--paper-lift);
 }
@@ -642,16 +642,16 @@
 }
 
 .entry-mode-hero .epa-sheet--mirror {
-  background: linear-gradient(125deg, #e0e9fc, #f7faff 55%, #d6e1f6);
+  background: linear-gradient(125deg, #f3e9d6, #fffcf5 55%, #eadcc3);
 }
 
 .entry-mode-hero .epa-sheet--mirror .epa-row-eq {
-  color: #233f89;
+  color: var(--color-espresso);
 }
 
 .entry-mode-hero .epa-lens-glass {
-  border-color: #fff;
-  box-shadow: inset 5px 0 var(--entry-cobalt), 0 0 0 1px #304c9d44, var(--paper-lift);
+  border-color: rgba(255, 253, 248, 0.92);
+  box-shadow: inset 5px 0 var(--color-caramel), 0 0 0 1px rgba(140, 88, 40, 0.28), var(--paper-lift);
 }
 
 .entry-mode-hero .entry-stage {
@@ -672,7 +672,7 @@
 }
 
 .entry-mode-hero .entry-story .entry-headline {
-  color: #342418;
+  color: var(--color-heading);
   font-size: clamp(36px, min(4.35vw, 7.6vh), 66px);
   line-height: 1.14;
 }
@@ -773,14 +773,14 @@
 .entry-mode-hero .entry-headline-top { display: block; }
 .entry-mode-hero .entry-ink-accent {
   display: block;
-  color: var(--entry-cobalt);
+  color: var(--color-text-emphasis);
 }
 
 .entry-mode-hero .entry-header {
   background: linear-gradient(105deg, #503621, #372419);
   box-shadow: 0 2px 6px rgb(61 41 26 / 10%);
 }
-.entry-mode-hero .entry-story p { max-width: 42ch; color: #514a40; }
+.entry-mode-hero .entry-story p { max-width: 42ch; color: var(--color-text-secondary); }
 
 .entry-mode-hero .entry-header-action {
   min-width: 108px;

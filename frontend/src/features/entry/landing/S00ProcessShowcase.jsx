@@ -59,7 +59,7 @@ const PROCESS_STATIONS = [
           <path
             d="M 21 124 A 76 76 0 0 1 68 12"
             fill="none"
-            stroke="#6280d6"
+            stroke="#e6ad5c"
             strokeWidth="6"
             strokeLinecap="round"
             strokeDasharray="6 6"
