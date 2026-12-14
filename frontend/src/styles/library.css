@@ -400,7 +400,8 @@
   align-items: flex-end;
   perspective: 420px;
   transform-style: preserve-3d;
-  pointer-events: auto;
+  pointer-events: none;
+  user-select: none;
   cursor: default;
   z-index: 1;
 }

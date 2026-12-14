@@ -90,6 +90,15 @@ export default function useLoginController({ profileState, bankEnabled, gradingE
     await useAuthStore.getState().signOut(() => getSupabase().auth.signOut({ scope: 'local' }));
   }
 
+  function handleCloseLogin(event) {
+    if (entry?.closeLogin) {
+      entry.closeLogin(event);
+      return;
+    }
+    event?.preventDefault();
+    navigate('/', { replace: true });
+  }
+
   const isButtonDisabled =
     isSubmitting ||
     isSigningOut ||
@@ -100,6 +109,6 @@ export default function useLoginController({ profileState, bankEnabled, gradingE
   return {
     status, profileState, sessionNotice, notice, noticeIsError, isSubmitting,
     isSigningOut, signOutError, isButtonDisabled,
-    onGoogle: handleGoogleSignIn, onSignOut: handleSignOut,
+    onGoogle: handleGoogleSignIn, onSignOut: handleSignOut, onClose: handleCloseLogin,
   };
 }

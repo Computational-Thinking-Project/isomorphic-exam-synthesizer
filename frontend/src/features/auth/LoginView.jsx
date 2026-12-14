@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
-import { Loader2, LogOut, RefreshCw } from 'lucide-react';
+import { Loader2, LogOut, RefreshCw, X } from 'lucide-react';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import { ENTRY_CTA_COPY } from '../entry/entryCtaCopy.js';
 import GoogleMark from './GoogleMark.jsx';
 import '../../styles/login.css';
 
 export default function LoginView({ status, profileState, sessionNotice, notice, noticeIsError, isSubmitting,
-  isSigningOut, signOutError, isButtonDisabled, onGoogle, onSignOut }) {
+  isSigningOut, signOutError, isButtonDisabled, onGoogle, onSignOut, onClose }) {
   const noticeTone = noticeIsError
     ? 'error'
     : isSubmitting || isSigningOut || status === 'checking' || profileState?.isLoading
@@ -21,6 +21,15 @@ export default function LoginView({ status, profileState, sessionNotice, notice,
         <div className="login-card-sheet login-card-sheet--back" aria-hidden="true" />
         <div className="login-card-sheet login-card-sheet--front" aria-hidden="true" />
         <section className="login-card" aria-labelledby="login-title">
+          <Link
+            to="/"
+            className="login-close login-back"
+            onClick={onClose}
+            aria-label="Đóng đăng nhập"
+            title="Đóng"
+          >
+            <X size={18} aria-hidden="true" />
+          </Link>
           <div className="login-card-intro">
             <h2 id="login-title" tabIndex={-1}>
               {isCompletingLogin ? 'Đang hoàn tất đăng nhập' : 'Đăng nhập'}

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import BrandLogo from './BrandLogo.jsx';
 import { BANK_ROUTE, GRADING_INDEX_ROUTE } from '../sessionPaths.js';
 
@@ -10,6 +10,7 @@ export default function AppFooter({
   gradingEnabled = false,
   isSigningOut = false,
 }) {
+  const { pathname } = useLocation();
   const navLinks = authenticated
     ? [
         ['/dashboard', 'Tổng quan'],
@@ -25,8 +26,14 @@ export default function AppFooter({
         ['/help', 'Trợ giúp'],
       ];
 
-  const guardClick = (event) => {
-    if (isSigningOut) event.preventDefault();
+  const handleLinkClick = (targetPath) => (event) => {
+    if (isSigningOut) {
+      event.preventDefault();
+      return;
+    }
+    if (pathname === targetPath && window.scrollY > 0) {
+      window.scrollTo?.(0, 0);
+    }
   };
 
   return (
@@ -39,7 +46,7 @@ export default function AppFooter({
           <div className="flex flex-col items-center text-center md:col-span-4">
             <Link
               to="/"
-              onClick={guardClick}
+              onClick={handleLinkClick('/')}
               aria-disabled={isSigningOut}
               tabIndex={isSigningOut ? -1 : undefined}
               aria-label="Trang giới thiệu Exam Mirror"
@@ -64,7 +71,7 @@ export default function AppFooter({
                 <Link
                   key={path}
                   to={path}
-                  onClick={guardClick}
+                  onClick={handleLinkClick(path)}
                   aria-disabled={isSigningOut}
                   tabIndex={isSigningOut ? -1 : undefined}
                   className="inline-flex min-h-11 items-center rounded text-sm font-medium text-[#5C4938] transition-[color,transform] duration-150 ease-out hover:translate-x-0.5 hover:text-[#9A5B13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9A5B13] motion-reduce:transform-none"

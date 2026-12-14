@@ -574,7 +574,7 @@ export default function Stage3PreviewPage({
                     <span className="font-semibold text-strong">
                       {previewData?.n_versions || previewData?.versions?.length || 0} mã đề
                     </span>
-                    <span>·</span>
+                    <span>—</span>
                     <span>{previewData?.total_questions || previewData?.versions?.[0]?.questions?.length || 0} câu/mã</span>
                   </div>
                   {(shuffleQuestions || shuffleOptions) && (
@@ -837,7 +837,8 @@ export default function Stage3PreviewPage({
                 <p>
                   Sau khi phê duyệt, toàn bộ câu hỏi, phương án xáo trộn, đáp án và lời giải của tất cả {previewData?.n_versions || 0} mã đề sẽ được khóa để xuất đề. {afterApprove
                     ? 'Kết quả lưu và mã đề chính thức sẽ được hiển thị sau khi xác nhận.'
-                    : 'Bạn sẽ được chuyển sang màn hình xuất đề.'}
+                    : 'Bạn sẽ được chuyển sang màn hình xuất đề.'}{' '}
+                  Nếu cần chỉnh sửa về sau, bạn vẫn có thể mở bộ đề trong Ngân hàng đề để tái sử dụng và tạo lượt mới.
                 </p>
               </div>
             </div>

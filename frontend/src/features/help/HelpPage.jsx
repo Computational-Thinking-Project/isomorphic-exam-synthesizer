@@ -219,6 +219,19 @@ export default function HelpPage({ insideShell = false }) {
                 </h2>
               </div>
 
+              <div
+                aria-label="Tóm tắt quy trình 4 bước"
+                className="mb-8 flex flex-wrap items-center gap-2 rounded-2xl border border-[#8c5828]/25 bg-[#fbf7ee] p-3.5 text-xs font-semibold text-[#3d291a] shadow-sm"
+              >
+                <span className="rounded-full bg-[#efe8d9] px-3 py-1">01 Nhập đề gốc</span>
+                <span aria-hidden="true" className="text-[#9a5b13]">→</span>
+                <span className="rounded-full bg-[#efe8d9] px-3 py-1">02 Cấu hình &amp; tạo mã</span>
+                <span aria-hidden="true" className="text-[#9a5b13]">→</span>
+                <span className="rounded-full bg-[#efe8d9] px-3 py-1">03 Kiểm duyệt</span>
+                <span aria-hidden="true" className="text-[#9a5b13]">→</span>
+                <span className="rounded-full bg-[#3d291a] px-3 py-1 text-[#fbf7ee]">04 Rà soát &amp; xuất PDF</span>
+              </div>
+
               <ol className="relative border-l border-[#8c5828]/30 pl-5 sm:pl-8">
                 {stages.map(({ title, description }, index) => {
                   const isSteppedIn = index % 2 === 1;

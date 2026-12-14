@@ -58,6 +58,11 @@ const buttonClass =
 const primaryButtonClass =
   'inline-flex items-center gap-2 rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] hover:bg-[#243a7a] disabled:cursor-not-allowed disabled:opacity-50 transition-colors shadow-[0_6px_18px_rgba(48,76,157,0.2)]';
 
+function formatShortPackageKey(key) {
+  if (!key) return '';
+  return key.length > 16 ? `${key.slice(0, 8)}…` : key;
+}
+
 const HEADER_FIELD_OPTIONS = [
   { id: 'title', label: 'Tiêu đề đề' },
   { id: 'school', label: 'Trường' },
@@ -100,7 +105,7 @@ function buildCustomSummary(
   configuredExportEnabled = G5_CONFIGURED_EXPORT_ENABLED,
 ) {
   if (!configuredExportEnabled) {
-    return 'Bố cục mặc định · Tùy chỉnh bản in & lọc tài liệu hiện đang tạm khóa';
+    return 'Bố cục mặc định — Tùy chỉnh bản in & lọc tài liệu hiện đang tạm khóa';
   }
   const headerCount = HEADER_VISIBLE_FIELDS.filter((f) => config.visible_fields.includes(f)).length;
   const headerLabel = headerCount === HEADER_VISIBLE_FIELDS.length
@@ -117,7 +122,7 @@ function buildCustomSummary(
       : 'Không in khung thí sinh';
 
   const sheetLabel = purpose === 'standard' && config.answer_sheet === 'written_boxes'
-    ? ' · Có bảng ô điền A/B/C/D'
+    ? ' — Có bảng ô điền A/B/C/D'
     : '';
 
   const docs = Array.isArray(selectedDocuments) ? selectedDocuments : DEFAULT_DOCUMENTS;
@@ -126,7 +131,7 @@ function buildCustomSummary(
   if (docs.includes('solutions')) docParts.push('Lời giải');
   if (purpose === 'omr') docParts.push('Phiếu OMR');
 
-  return `${headerLabel} · ${studentLabel}${sheetLabel} · Tài liệu: ${docParts.join(' + ')}`;
+  return `${headerLabel} — ${studentLabel}${sheetLabel} — Tài liệu: ${docParts.join(' + ')}`;
 }
 
 function describeBuiltPackage(effectiveConfig, identityKind) {
@@ -151,9 +156,9 @@ function describeBuiltPackage(effectiveConfig, identityKind) {
     if (docs.includes('solutions')) docLabels.push('Lời giải');
     if (effectiveConfig.answer_sheet === 'omr_bubbles') docLabels.push('Phiếu OMR');
     const docsText = identityKind === 'configured' && formats.includes('PDF') && docLabels.length > 0
-      ? ` · Tài liệu PDF: ${docLabels.join(' + ')}`
+      ? ` — Tài liệu PDF: ${docLabels.join(' + ')}`
       : '';
-    return `Cấu hình gói đã đóng: ${formats} · Đầu đề (${headerCount}/${HEADER_VISIBLE_FIELDS.length} mục) · Khung thí sinh (${studentCount}) · ${sheetText}${docsText}.`;
+    return `Cấu hình gói đã đóng: ${formats} — Đầu đề (${headerCount}/${HEADER_VISIBLE_FIELDS.length} mục) — Khung thí sinh (${studentCount}) — ${sheetText}${docsText}.`;
   }
   if (identityKind === 'legacy_default') {
     return 'Cấu hình gói đã đóng: Gói chuẩn mặc định.';
@@ -696,7 +701,7 @@ function SessionExportView({
                           />
                           <span className="font-medium">
                             {questionCount && tierCount
-                              ? `Thêm bảng ô vuông A/B/C/D (lưới 10 cột · ${tierCount} tầng theo đề ${questionCount} câu) ở đầu đề`
+                              ? `Thêm bảng ô vuông A/B/C/D (lưới 10 cột — ${tierCount} tầng theo đề ${questionCount} câu) ở đầu đề`
                               : 'Thêm bảng ô vuông A/B/C/D (lưới 10 cột theo số câu của đề) ở đầu đề'}
                           </span>
                         </label>
@@ -762,9 +767,9 @@ function SessionExportView({
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-xs font-bold text-[#1d1813]">
                             {isOmrMode && omrPreviewTab === 'sheet'
-                              ? 'Xem trước Phiếu tô OMR độc lập · omr_sheet.pdf'
+                              ? 'Xem trước Phiếu tô OMR độc lập — omr_sheet.pdf'
                               : repCode
-                                ? `Xem trước bản PDF đại diện · Mã đề ${repCode}`
+                                ? `Xem trước bản PDF đại diện — Mã đề ${repCode}`
                                 : 'Xem trước bản PDF đại diện'}
                           </h3>
                           {isDraftDirty && (
@@ -985,7 +990,7 @@ function SessionExportView({
                       </ul>
                       {hasBuiltPackage && isDefaultAllFormatsPackage && (
                         <p className="text-[11px] text-[#5b5145]">
-                          Gói đã tạo hiện tại là gói mặc định: {formatFileEntries.join(' · ')}.
+                          Gói đã tạo hiện tại là gói mặc định: {formatFileEntries.join(', ')}.
                         </p>
                       )}
                       {hasBuiltPackage && !isDefaultAllFormatsPackage && state.effectiveConfig && (
@@ -1173,7 +1178,10 @@ function SessionExportView({
                       )}
                       {state.packagingKey && (
                         <p className="text-[11px] text-[#5b5145]">
-                          Mã gói: <code className="font-mono text-[#1d1813]">{state.packagingKey}</code>
+                          Mã gói:{' '}
+                          <code className="font-mono text-[#1d1813]" title={state.packagingKey}>
+                            {formatShortPackageKey(state.packagingKey)}
+                          </code>
                         </p>
                       )}
                     </div>
@@ -1264,7 +1272,7 @@ function SessionExportView({
                       <p>{state.error}</p>
                       {hasFailedAlternativeAttempt && (
                         <p className="text-[11px] text-[#a32b32]/90">
-                          Bấm <strong>Thử đóng gói lại</strong> sẽ gửi lại đúng cấu hình yêu cầu vừa thất bại; hoặc bạn có thể kiểm tra lại gói đã tạo trước đó (<code>{state.packagingKey}</code>).
+                          Bấm <strong>Thử đóng gói lại</strong> sẽ gửi lại đúng cấu hình yêu cầu vừa thất bại; hoặc bạn có thể kiểm tra lại gói đã tạo trước đó.
                         </p>
                       )}
                     </div>
@@ -1312,7 +1320,7 @@ function SessionExportView({
                       <p>{state.error}</p>
                       {hasUncertainAlternativeAttempt && (
                         <p className="text-[11px] text-[#a32b32]/90">
-                          Yêu cầu đóng gói mới chưa rõ kết quả; nút đối soát bên dưới sẽ kiểm tra đúng yêu cầu vừa gửi thay vì đọc nhầm gói cũ (<code>{state.packagingKey}</code>).
+                          Yêu cầu đóng gói mới chưa rõ kết quả; nút đối soát bên dưới sẽ kiểm tra đúng yêu cầu vừa gửi thay vì đọc nhầm gói đã tạo trước đó.
                         </p>
                       )}
                     </div>

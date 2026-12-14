@@ -55,6 +55,29 @@
   box-shadow: var(--paper-lift), inset 0 1px 0 #ffffffe6;
 }
 .login-card-intro { display: flex; flex-direction: column; gap: 10px; }
+.login-card-intro h2 { padding-right: 40px; }
+.login-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-subtle);
+  background: rgba(251, 247, 238, 0.88);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+.login-close:hover {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-medium);
+  color: var(--color-heading);
+}
+.login-close:active { transform: scale(0.96); }
 .login-card h2 { margin: 0; font-size: clamp(30px, 2.5vw, 36px); line-height: 1.18; font-weight: 700; letter-spacing: -.018em; color: var(--color-heading); }
 .login-card-intro p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-text-secondary); }
 .login-google { justify-content: center; width: 100%; min-height: 52px; border: 0; padding: 12px 24px; font: inherit; font-size: 15px; font-weight: 600; transition: transform 200ms cubic-bezier(.2, .8, .2, 1), background-color 200ms ease, color 200ms ease; }
@@ -85,12 +108,15 @@
 .login-feedback--error { background: #f8e5e0; border-color: #b43c2e40; color: #8f2e22; }
 .login-profile-error { flex-direction: column; }
 .login-profile-error > div { display: flex; gap: 8px; }
-.login-back:focus-visible { outline: 2px solid #e6ad5c; outline-offset: 2px; }
+.login-back:focus-visible,
+.login-close:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .login-card a:focus-visible, .login-card button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 4px; }
+.login-close:focus-visible { outline-offset: 2px; }
 #login-title:focus { outline: none; }
 .login-pending-status { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-text-secondary); }
 @media (prefers-reduced-motion: reduce) {
   .exam-entry .animate-spin { animation: none; }
+  .login-close { transition: none; transform: none; }
   .login-card-sheet,
   .login-card-stack:hover .login-card-sheet--back,
   .login-card-stack:hover .login-card-sheet--front { transition: none; }

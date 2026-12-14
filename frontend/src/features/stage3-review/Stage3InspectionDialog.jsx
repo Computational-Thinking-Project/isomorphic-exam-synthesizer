@@ -132,7 +132,7 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
             <legend className="stage3-reason-legend">
               Lý do tạo lại{' '}
               <span className="stage3-reason-hint">
-                (tùy chọn{activeReasons.length > 0 ? ` · đã chọn ${activeReasons.length}` : ''})
+                (tùy chọn{activeReasons.length > 0 ? ` — đã chọn ${activeReasons.length}` : ''})
               </span>
             </legend>
             <div className="stage3-reason-grid">

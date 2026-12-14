@@ -30,7 +30,7 @@ export const OVERVIEW_RING_SPECS = [
     key: 'approved_not_exported_sessions',
     label: 'Đã duyệt, chưa xuất',
     shortLabel: 'Sẵn sàng xuất',
-    subtitle: 'Sẵn sàng đóng gói xuất',
+    subtitle: 'Sẵn sàng xuất bộ đề',
     radius: 65,
     color: '#6fc28f',
     trackColor: 'rgba(111, 194, 143, 0.18)',
@@ -39,8 +39,8 @@ export const OVERVIEW_RING_SPECS = [
   {
     key: 'exported_sessions',
     label: 'Đã xuất',
-    shortLabel: 'Đã xuất gói',
-    subtitle: 'Đã hoàn tất gói đề',
+    shortLabel: 'Đã xuất bộ đề',
+    subtitle: 'Đã hoàn tất xuất bộ đề',
     radius: 42,
     color: '#8fb0ff',
     trackColor: 'rgba(143, 176, 255, 0.2)',
@@ -88,7 +88,7 @@ function ConcentricOverviewVisual({
               <span className="font-mono font-bold tabular-nums text-[#e6ad5c]">
                 {number.format(centerCount)} ({centerPct}%)
               </span>
-              {isPinned && <span className="text-[10px] text-[#fbf7ee]/70">· Đã ghim</span>}
+              {isPinned && <span className="text-[10px] text-[#fbf7ee]/70">— Đã ghim</span>}
             </>
           ) : (
             <span aria-hidden="true">&nbsp;</span>
@@ -428,7 +428,7 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
                   style={{ width: `${widthPct}%`, backgroundColor: phaseContrastColor(phase) }}
                 >
                   <span className="truncate">
-                    {phase.pct >= 12 ? `${phase.shortLabel} · ${phase.pct}%` : `${phase.pct}%`}
+                    {phase.pct >= 12 ? `${phase.shortLabel}: ${phase.pct}%` : `${phase.pct}%`}
                   </span>
                 </button>
               );
@@ -480,12 +480,19 @@ export const PhaseArchitectureSection = memo(function PhaseArchitectureSection({
             >
               <div className="flex w-full items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-                    style={{ backgroundColor: phase.softBg, color: phaseContrastColor(phase) }}
-                  >
-                    {phase.shortLabel}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                      style={{ backgroundColor: phase.softBg, color: phaseContrastColor(phase) }}
+                    >
+                      {phase.shortLabel}
+                    </span>
+                    {isSelected && (
+                      <span className="inline-flex items-center rounded-full bg-[#3d291a] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#fbf7ee]">
+                        Đang lọc
+                      </span>
+                    )}
+                  </div>
                   <h3 className="mt-2.5 text-base font-extrabold text-[#1d1813]">
                     {phase.label}
                   </h3>

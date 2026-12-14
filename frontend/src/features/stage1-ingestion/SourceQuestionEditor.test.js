@@ -149,3 +149,15 @@ test('edit action delivers target and focus origin without changing persisted ro
   assert.equal(edits.length, 1);
   await act(async () => root.unmount());
 });
+
+test('quick math buttons insert LaTeX snippet into active field and mark draft dirty', async () => {
+  const dirty = [];
+  const app = mount({ onDirtyChange: (value) => dirty.push(value) });
+  await app.render();
+  const fracBtn = button(app.container, 'Phân số');
+  assert.ok(fracBtn);
+  await act(async () => fracBtn.click());
+  assert.equal(app.container.querySelector('textarea').value, 'Giải $x+1=2$.$\\frac{a}{b}$');
+  assert.deepEqual(dirty, [false, true]);
+  await app.unmount();
+});

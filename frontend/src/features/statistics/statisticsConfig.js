@@ -28,7 +28,7 @@ export const STATISTICS_STATUSES = [
   ['generated', 'Đã sinh đề'],
   ['reviewed', 'Đã duyệt các câu, chờ chốt'],
   ['approved', 'Đã duyệt, chưa xuất'],
-  ['exported', 'Đã tạo gói xuất'],
+  ['exported', 'Đã xuất bộ đề'],
   ['failed', 'Sinh đề gặp lỗi'],
   ['unknown', 'Chưa xác định'],
 ];
@@ -94,6 +94,7 @@ export const STATUS_THEME = {
     phase: 'setup',
     icon: FileEdit,
     shortLabel: 'Chuẩn bị gốc',
+    hint: 'Đề mới tạo, đang nhập hoặc chờ xác nhận đề gốc.',
     pulse: false,
   },
   blueprinted: {
@@ -105,6 +106,7 @@ export const STATUS_THEME = {
     phase: 'setup',
     icon: FileCheck2,
     shortLabel: 'Xác nhận gốc',
+    hint: 'Đã xác nhận đề gốc, chờ chọn số mã đề.',
     pulse: false,
   },
   configured: {
@@ -116,6 +118,7 @@ export const STATUS_THEME = {
     phase: 'setup',
     icon: SlidersHorizontal,
     shortLabel: 'Đã cấu hình',
+    hint: 'Đã chọn cấu hình sinh đề, chưa bắt đầu tạo mã.',
     pulse: false,
   },
   generating: {
@@ -127,6 +130,7 @@ export const STATUS_THEME = {
     phase: 'production',
     icon: Sparkles,
     shortLabel: 'Đang sinh đề',
+    hint: 'Hệ thống đang tạo câu hỏi cho các mã đề.',
     pulse: true,
   },
   partial_generated: {
@@ -138,6 +142,7 @@ export const STATUS_THEME = {
     phase: 'production',
     icon: PieChart,
     shortLabel: 'Sinh một phần',
+    hint: 'Đã tạo được một số câu, còn câu thiếu cần sinh bù.',
     pulse: false,
   },
   generated: {
@@ -149,6 +154,7 @@ export const STATUS_THEME = {
     phase: 'production',
     icon: Wand2,
     shortLabel: 'Đã sinh đề',
+    hint: 'Đã có đủ các mã đề, sẵn sàng kiểm duyệt từng câu.',
     pulse: false,
   },
   reviewed: {
@@ -160,6 +166,7 @@ export const STATUS_THEME = {
     phase: 'production',
     icon: ListChecks,
     shortLabel: 'Chờ chốt',
+    hint: 'Đã duyệt xong từng câu, chờ rà soát & phê duyệt cuối.',
     pulse: false,
   },
   approved: {
@@ -171,6 +178,7 @@ export const STATUS_THEME = {
     phase: 'delivery',
     icon: CheckCircle2,
     shortLabel: 'Đã duyệt',
+    hint: 'Đã khóa nội dung và lưu Ngân hàng đề, sẵn sàng xuất PDF.',
     pulse: false,
   },
   exported: {
@@ -182,6 +190,7 @@ export const STATUS_THEME = {
     phase: 'delivery',
     icon: PackageCheck,
     shortLabel: 'Đã xuất',
+    hint: 'Đã hoàn tất xuất bộ đề.',
     pulse: false,
   },
   failed: {
@@ -193,6 +202,7 @@ export const STATUS_THEME = {
     phase: 'exceptions',
     icon: AlertTriangle,
     shortLabel: 'Gặp lỗi',
+    hint: 'Quá trình sinh đề gặp sự cố cần kiểm tra lại.',
     pulse: false,
   },
   unknown: {
@@ -204,6 +214,7 @@ export const STATUS_THEME = {
     phase: 'exceptions',
     icon: HelpCircle,
     shortLabel: 'Chưa rõ',
+    hint: 'Trạng thái chưa xác định từ hệ thống.',
     pulse: false,
   },
 };

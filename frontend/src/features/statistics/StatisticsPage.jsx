@@ -67,6 +67,7 @@ const StatusLedgerSection = memo(function StatusLedgerSection({
     return base;
   }, [counts.failed, counts.unknown, visibleStatuses.length]);
 
+  const activeFilterLabel = filterChips.find((chip) => chip.id === selectedPhase)?.label;
   const hoveredEntry = filteredStatuses.find(([key]) => key === hoveredKey) ?? null;
 
   return (
@@ -156,6 +157,7 @@ const StatusLedgerSection = memo(function StatusLedgerSection({
                   })}
                 </div>
                 <span className="font-mono text-xs text-[#5b5145]">
+                  {selectedPhase !== 'all' && activeFilterLabel ? `Đang lọc: ${activeFilterLabel} — ` : ''}
                   Hiển thị {filteredStatuses.length} / {visibleStatuses.length} mục
                 </span>
               </div>
@@ -207,7 +209,10 @@ const StatusLedgerSection = memo(function StatusLedgerSection({
                             style={{ backgroundColor: isZero ? 'rgba(120, 113, 108, 0.28)' : meta.hex }}
                             aria-hidden="true"
                           />
-                          <dt className={`break-words text-sm font-semibold ${isZero ? 'text-[#5b5145]/75' : 'text-[#1d1813]'}`}>
+                          <dt
+                            title={meta.hint}
+                            className={`break-words text-sm font-semibold ${isZero ? 'text-[#5b5145]/75' : 'text-[#1d1813]'}`}
+                          >
                             {label}
                           </dt>
                         </div>
@@ -232,6 +237,11 @@ const StatusLedgerSection = memo(function StatusLedgerSection({
                             </span>
                           </span>
                         </dd>
+                        {meta.hint && (
+                          <p className="col-span-full text-[11px] leading-snug text-[#5b5145]/80 sm:pl-11">
+                            {meta.hint}
+                          </p>
+                        )}
                       </div>
                     );
                   })}

@@ -1019,6 +1019,9 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
       </option>
     );
   });
+  const metadataEntries = Object.entries(detail.metadata ?? {});
+  const populatedMetadata = metadataEntries.filter(([, value]) => value != null && String(value).trim() !== '');
+  const hasMissingMetadata = populatedMetadata.length < metadataEntries.length;
 
   return (
     <div className="space-y-6">
@@ -1039,7 +1042,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           <div className="flex flex-wrap items-center gap-2.5">
             {detail.tags.length > 0 && (
               <p className="rounded-full border border-[var(--color-border-medium)] bg-[var(--color-surface-muted)] px-3.5 py-1 text-xs font-semibold text-[var(--color-espresso)]">
-                Tags: {detail.tags.join(', ')}
+                Thẻ: {detail.tags.join(', ')}
               </p>
             )}
             {exportEnabled && (
@@ -1081,14 +1084,44 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           </p>
         )}
 
-        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-          {Object.entries(detail.metadata).map(([key, value]) => (
-            <div key={key} className="break-words border-t border-[var(--color-border-subtle)] pt-2.5">
-              <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-caramel)]">{metadataLabels[key] ?? key}</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-[var(--color-heading)]">{value ?? 'Chưa có thông tin'}</dd>
-            </div>
-          ))}
-        </dl>
+        {populatedMetadata.length === 0 ? (
+          <p
+            data-testid="bank-empty-metadata"
+            className="mt-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] px-4 py-3 text-xs leading-relaxed text-[var(--color-text-secondary)]"
+          >
+            Một số thông tin bộ đề chưa được điền (môn, khối, kỳ thi, trường…). Bạn có thể{' '}
+            <Link
+              to="/settings"
+              className="font-semibold text-[var(--color-link)] underline underline-offset-2 hover:text-[var(--color-link-hover)]"
+            >
+              thiết lập mặc định trong Cài đặt tài khoản
+            </Link>{' '}
+            hoặc bổ sung khi tạo và phê duyệt lượt mới.
+          </p>
+        ) : (
+          <>
+            <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+              {populatedMetadata.map(([key, value]) => (
+                <div key={key} className="break-words border-t border-[var(--color-border-subtle)] pt-2.5">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-caramel)]">{metadataLabels[key] ?? key}</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[var(--color-heading)]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {hasMissingMetadata && (
+              <p className="mt-3 text-xs text-[var(--color-text-secondary)]">
+                Một số thông tin khác chưa được điền. Bạn có thể{' '}
+                <Link
+                  to="/settings"
+                  className="font-semibold text-[var(--color-link)] underline underline-offset-2 hover:text-[var(--color-link-hover)]"
+                >
+                  thiết lập mặc định trong Cài đặt tài khoản
+                </Link>{' '}
+                hoặc bổ sung khi tạo và phê duyệt lượt mới.
+              </p>
+            )}
+          </>
+        )}
       </div>
 
       {/* 2-Column Body: Timeline Folios + Reader | Sticky Reuse Console */}
@@ -1174,7 +1207,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
               aria-label="Nội dung nguồn"
             >
               {viewed?.questions.map((q) => (
-                <article key={q.question_no} className="whitespace-pre-wrap break-words py-6 first:pt-0 last:pb-0">
+                <article key={q.question_no} className="break-words py-6 first:pt-0 last:pb-0">
                   <div className="mb-2.5 flex items-center gap-2.5">
                     <span className="inline-flex h-7 items-center rounded-full bg-[var(--color-espresso)] px-3 font-mono text-xs font-bold tabular-nums text-[var(--color-honey-gold)]">
                       Câu {q.question_no}
@@ -1208,7 +1241,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                   <div className="mt-3.5 space-y-1.5 rounded-xl border border-[rgba(50,101,79,0.22)] bg-[var(--color-paper)] px-4 py-3 text-sm">
                     <p className="font-bold text-[var(--color-status-success)]">Đáp án: {q.correct_key ?? 'Chưa có'}</p>
                     <div className="text-[var(--color-text-primary)]">
-                      <span className="font-semibold text-[var(--color-text-secondary)]">Lời giải: </span>
+                      <span className="mb-1 block font-semibold text-[var(--color-text-secondary)]">Lời giải:</span>
                       <MathRenderer content={q.solution_md ?? 'Chưa có lời giải'} />
                     </div>
                   </div>

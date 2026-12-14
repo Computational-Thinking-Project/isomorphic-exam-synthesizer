@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useOutletContext } from 'react-router-dom';
-import { LogOut, Menu, X } from 'lucide-react';
+import { Link, NavLink, useLocation, useNavigationType, useOutletContext } from 'react-router-dom';
+import { ArrowUp, LogOut, Menu, X } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import { AtelierToast, AtelierToastStack } from '../../components/AtelierToast.jsx';
 import RouteTransitionStage from '../motion/RouteTransitionStage.jsx';
@@ -281,7 +281,23 @@ function MobileNavigation({ pathname, ...props }) {
 
 export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const entryContext = useOutletContext();
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP' && !location.hash && typeof window !== 'undefined' && window.scrollY > 0) {
+      window.scrollTo?.(0, 0);
+    }
+  }, [location.pathname, location.hash, navigationType]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
+    const syncBackToTop = () => setShowBackToTop((window.scrollY || 0) > 480);
+    syncBackToTop();
+    window.addEventListener('scroll', syncBackToTop, { passive: true });
+    return () => window.removeEventListener('scroll', syncBackToTop);
+  }, [location.pathname]);
   const user = useAuthStore((state) => state.user);
   const session = useAuthStore((state) => state.session);
   const signOut = useAuthStore((state) => state.signOutStatus);
@@ -345,5 +361,17 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
     <div inert={isSigningOut ? "" : undefined} aria-busy={isSigningOut} className="application-shell-body">
       <RouteTransitionStage context={outletContext} />
     </div>
+    {showBackToTop && (
+      <button
+        type="button"
+        data-testid="back-to-top-btn"
+        aria-label="Lên đầu trang"
+        onClick={() => window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })}
+        className="fixed bottom-5 right-5 z-30 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#8c5828]/35 bg-[#fbf7ee]/95 px-3.5 py-2 text-xs font-semibold text-[#3d291a] shadow-[0_8px_22px_rgba(42,28,18,0.14)] backdrop-blur-sm transition-colors hover:bg-[#efe8d9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#304c9d]"
+      >
+        <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>Lên đầu trang</span>
+      </button>
+    )}
   </div>;
 }

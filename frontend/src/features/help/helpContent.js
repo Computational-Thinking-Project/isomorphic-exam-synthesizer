@@ -1,18 +1,18 @@
 export const stages = [
   {
-    title: 'Bước 1 · Nhập đề gốc',
+    title: 'Bước 1: Nhập đề gốc',
     description: 'Nhập nội dung đề Toán theo định dạng được hỗ trợ. Kiểm tra câu hỏi, phương án và đáp án, rồi xác nhận đề nguồn.',
   },
   {
-    title: 'Bước 2 · Cấu hình và tạo mã đề',
+    title: 'Bước 2: Cấu hình và tạo mã đề',
     description: 'Chọn 1–4 mã đề rồi bắt đầu tạo mã đề. Theo dõi tiến trình và kiểm tra câu còn thiếu.',
   },
   {
-    title: 'Bước 3 · Kiểm duyệt',
+    title: 'Bước 3: Kiểm duyệt',
     description: 'Kiểm tra câu hỏi, đáp án, lời giải và cảnh báo. Sửa hoặc tạo lại câu khi cần rồi duyệt từng câu.',
   },
   {
-    title: 'Bước 4 · Rà soát và phê duyệt',
+    title: 'Bước 4: Rà soát và phê duyệt',
     description: 'Kiểm tra toàn bộ các mã đề, thứ tự in và đáp án. Phê duyệt để khóa bộ đề, sau đó mở bộ đề đã lưu hoặc xuất bộ đề.',
   },
 ];

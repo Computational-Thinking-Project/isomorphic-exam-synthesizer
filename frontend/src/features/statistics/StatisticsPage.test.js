@@ -94,7 +94,7 @@ test('renders the private overview, chart values, fallback, and return link', as
   assert.match(container.textContent, /2 lượt sinh đề gặp lỗi và 1 lượt chưa xác định trạng thái/);
   const chart = container.querySelector('section');
   assert.equal(chart.querySelectorAll('dt').length, 11);
-  assert.match(chart.textContent, /Đã tạo gói xuất1/);
+  assert.match(chart.textContent, /Đã xuất bộ đề1/);
   assert.match(chart.textContent, /Chưa xác định1/);
   assert.match(chart.textContent, /Đang chuẩn bị đề gốc0/);
 });
@@ -233,7 +233,7 @@ test('accurately displays 4 KPIs and full status distribution for 6-session fixt
   assert.ok(chart);
   assert.match(chart.textContent, /Đã sinh đề1/);
   assert.match(chart.textContent, /Đã duyệt, chưa xuất1/);
-  assert.match(chart.textContent, /Đã tạo gói xuất1/);
+  assert.match(chart.textContent, /Đã xuất bộ đề1/);
   assert.match(chart.textContent, /Sinh đề gặp lỗi2/);
   assert.match(chart.textContent, /Chưa xác định1/);
 
@@ -334,7 +334,7 @@ test('chart centers keep exported figures clear while pinning a single status', 
   const rings = charts.find((chart) => chart.getAttribute('aria-label').startsWith('Biểu đồ vòng tròn'));
   const donut = charts.find((chart) => chart.getAttribute('aria-label').startsWith('Biểu đồ tròn phân bố'));
   const center = rings.parentNode.querySelector('div');
-  assert.match(center.querySelector('.sr-only').textContent, /Đã xuất gói/);
+  assert.match(center.querySelector('.sr-only').textContent, /Đã xuất bộ đề/);
   assert.match(center.textContent, /100%$/);
   assert.equal(donut.parentNode.querySelector('div').textContent, '100%Đã xuất1 / 1');
   await act(async () => donut.querySelector('.ws-donut-slice').dispatchEvent({ type: 'click', bubbles: true }));
@@ -396,4 +396,21 @@ test('handles incident alert when only failed status sessions exist', async () =
   await mount();
   assert.match(container.textContent, /1 lượt sinh đề gặp lỗi/);
   assert.doesNotMatch(container.textContent, /chưa xác định trạng thái/);
+});
+
+test('clicking a phase card displays Đang lọc and filters the status ledger', async () => {
+  api.defaults.adapter = async (config) => response(config, mixed);
+  await mount();
+
+  const phaseBtn = Array.from(container.querySelectorAll('button'))
+    .find((btn) => btn.textContent.includes('Phê duyệt & Xuất bộ đề'));
+  assert.ok(phaseBtn);
+  await act(async () => phaseBtn.dispatchEvent({ type: 'click', bubbles: true }));
+
+  assert.ok(phaseBtn.textContent.includes('Đang lọc'));
+  const chart = container.querySelector('section[aria-labelledby="status-chart-title"]');
+  assert.equal(chart.querySelectorAll('dt').length, 2);
+  assert.match(chart.textContent, /Đang lọc: Hoàn tất — Hiển thị 2 \/ 11 mục/);
+  assert.match(chart.textContent, /Đã duyệt, chưa xuất1/);
+  assert.match(chart.textContent, /Đã xuất bộ đề1/);
 });
