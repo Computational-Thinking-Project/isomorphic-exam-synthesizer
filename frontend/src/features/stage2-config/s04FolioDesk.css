@@ -305,13 +305,28 @@
 }
 
 .s04-preparation {
-  --meter-color: #304c9d;
-  padding: 4px 0 0;
+  --meter-color: var(--color-progress);
+  --status-ink: var(--color-text-emphasis);
+  padding: 12px 16px 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(140, 88, 40, 0.14);
+  background: rgba(251, 247, 238, 0.78);
   font-size: 15px;
-  color: var(--meter-color);
+  color: var(--status-ink);
+  transition: background-color 260ms ease, border-color 260ms ease, color 260ms ease;
 }
-.s04-preparation[data-state="ready"] { --meter-color: #32654f; }
-.s04-preparation[data-state="failed"] { --meter-color: #9f402a; }
+.s04-preparation[data-state="ready"] {
+  --meter-color: var(--color-status-success);
+  --status-ink: var(--color-status-success);
+  border-color: rgba(50, 101, 79, 0.22);
+  background: rgba(235, 243, 238, 0.58);
+}
+.s04-preparation[data-state="failed"] {
+  --meter-color: var(--color-status-error);
+  --status-ink: #9f402a;
+  border-color: rgba(175, 73, 58, 0.24);
+  background: rgba(248, 229, 224, 0.68);
+}
 .s04-status-line, .s04-progress-actions, .s04-progress-actions button {
   display: flex;
   align-items: center;
@@ -340,18 +355,23 @@
 }
 .s04-progress-actions { justify-content: space-between; min-height: 42px; }
 .s04-progress-actions button { font-size: 14px; font-weight: 650; min-height: 42px; }
-.s04-progress-actions button:first-child { color: #5e5144; }
+.s04-progress-actions button:first-child { color: var(--color-text-secondary); }
+.s04-progress-actions button:first-child:hover { color: var(--color-espresso); }
+.s04-progress-actions button:not(:first-child) { color: var(--color-link); }
 .s04-progress-actions button:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: no-preference) {
   .s04-meter span { transition: transform 480ms var(--ease-paper), background 200ms; }
   .s04-desk { animation: s04TrayReveal 400ms var(--ease-paper) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s04-preparation { transition: none; }
 }
 
 .s04-source-pill p { display: flex; gap: 16px; }
 .s04-preparation p {
   font-size: 14px;
   line-height: 1.5;
-  color: #655746;
+  color: var(--color-text-secondary);
   margin-top: 10px;
 }
 .s04-desk-preview[data-folio-versions="4"] .s04-folio-sheet-head { font-size: 22px; }

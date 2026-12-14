@@ -596,10 +596,16 @@
 }
 
 .atelier-btn-cobalt {
-  background: var(--accent-cobalt);
-  color: var(--bg-paper);
-  box-shadow: 0 3px 8px rgba(29, 24, 19, 0.14), 0 10px 22px rgba(48, 76, 157, 0.28);
-  transition: transform 200ms var(--ease-press), background-color 200ms ease, box-shadow 200ms ease;
+  background: var(--color-action-primary);
+  color: var(--color-paper);
+  border: 1px solid transparent;
+  box-shadow: 0 3px 8px rgba(37, 29, 22, 0.14), 0 10px 22px rgba(48, 76, 157, 0.26);
+  transition:
+    transform 200ms var(--ease-press),
+    background-color 300ms ease,
+    color 300ms ease,
+    border-color 300ms ease,
+    box-shadow 300ms ease;
 }
 
 .atelier-btn-cobalt:hover:not(:disabled) {
@@ -779,10 +785,19 @@
   background: #e5dccb;
 }
 
-.s04-primary:disabled {
+.s04-primary:disabled,
+.atelier-btn-cobalt:disabled {
+  background: var(--color-action-disabled);
+  color: var(--color-action-disabled-ink);
+  border: 1px solid var(--color-action-disabled-border);
+  box-shadow: none;
+  opacity: 1;
   cursor: not-allowed;
-  opacity: 0.5;
   transform: none;
+}
+
+.s04-primary:disabled .s04-arrow {
+  background: rgba(61, 41, 26, 0.08);
 }
 
 .s04-cancel:disabled {
