@@ -156,3 +156,14 @@ test('rời trang rồi mở mới không để lỗi request cũ ghi đè', asy
   assert.equal(opener.getSnapshot().error, '');
   assert.deepEqual(destinations, ['/session/next/stage1']);
 });
+
+test('confirmation boundary keeps drafts in the editor and resumes generation on its own route', () => {
+  const id = 'resume';
+  for (const status of ['draft', 'configured', 'generating', 'partial_generated', 'generated']) {
+    const expected = status === 'draft' ? stage1Path(id)
+      : ['configured', 'generating'].includes(status) ? stage2Path(id) : stage3Path(id);
+    for (const is_ready of [false, true]) {
+      assert.equal(sessionDestination({ id, status, blueprint_summary: { is_ready } }).path, expected);
+    }
+  }
+});
