@@ -1,3 +1,5 @@
+@import './warm-editorial-tokens.css';
+
 /* Paper Atelier entry only. Other product routes retain their current tokens. */
 .entry-route-frame {
   display: flex;
@@ -19,11 +21,11 @@
 }
 
 .exam-entry {
-  --entry-ink: #1d1813;
-  --entry-paper: #fbf7ee;
-  --entry-cobalt: #304c9d;
-  --entry-cobalt-hover: #263f86;
-  --entry-ochre: #9a5b13;
+  --entry-ink: var(--color-text-primary, #1d1813);
+  --entry-paper: var(--color-paper, #fbf7ee);
+  --entry-cobalt: var(--color-action-primary, #304c9d);
+  --entry-cobalt-hover: var(--color-action-primary-hover, #263f86);
+  --entry-ochre: var(--color-text-emphasis, #8c5828);
   position: relative;
   display: flex;
   flex: 1;

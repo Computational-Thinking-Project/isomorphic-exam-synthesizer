@@ -1,20 +1,22 @@
+@import './warm-editorial-tokens.css';
+
 /* Paper Atelier S04 Configuration surface & S03 -> S04 video layer */
 .exam-entry.entry-mode-config,
 .s04-modal-backdrop {
-  --bg-sand: #e5dccb;
-  --bg-paper-mid: #efe8d9;
-  --bg-canvas: #f7f3e8;
-  --bg-paper: #fbf7ee;
+  --bg-sand: var(--color-surface-sand, #e5dccb);
+  --bg-paper-mid: var(--color-surface-muted, #efe8d9);
+  --bg-canvas: var(--color-canvas, #f7f3e8);
+  --bg-paper: var(--color-paper, #fbf7ee);
   --surface-espresso: #221d18;
-  --text-primary: #1d1813;
+  --text-primary: var(--color-text-primary, #251d16);
   --text-secondary: #48443b;
-  --text-muted: #6f685b;
+  --text-muted: var(--color-text-secondary, #6f6052);
   --border-soft: rgba(29, 24, 19, 0.07);
   --border-alpha: rgba(29, 24, 19, 0.1);
   --fold-deep: #af8e68;
-  --accent-cobalt: #304c9d;
-  --accent-cobalt-hover: #263f86;
-  --accent-ochre: #aa6627;
+  --accent-cobalt: var(--color-action-primary, #304c9d);
+  --accent-cobalt-hover: var(--color-action-primary-hover, #263f86);
+  --accent-ochre: var(--color-caramel, #a66b32);
   --accent-amber-gold: #f2b872;
   --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-press: cubic-bezier(0.2, 0.8, 0.2, 1);
