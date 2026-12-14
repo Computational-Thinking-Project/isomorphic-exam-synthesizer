@@ -690,3 +690,45 @@ test('S04FolioDeskPreview hiển thị cùng .s04-tray, hiện đúng mã và c�
 
   await harness.unmount();
 });
+
+test('S04 phân tách chọn chế độ bằng dấu kiểm và chỉ mở CTA chính khi Blueprint sẵn sàng', async () => {
+  const waitingSession = {
+    ...sampleSession,
+    blueprint_summary: { is_ready: false, total_questions: 5 },
+  };
+  const harness = renderCard({
+    session: waitingSession,
+    preparation: {
+      canonicalStatus: 'running',
+      canonicalProgress: { completed: 2, total: 5 },
+    },
+  });
+  await harness.render();
+
+  const modeOptions = Array.from(harness.container.querySelectorAll('.s04-mode-option'));
+  assert.equal(modeOptions.length, 2);
+  for (const option of modeOptions) {
+    const checkBadge = option.querySelector('.s04-mode-check');
+    assert.ok(checkBadge, 'Mỗi lựa chọn chế độ phải có .s04-mode-check hỗ trợ nhận biết không chỉ bằng màu');
+    assert.equal(checkBadge.getAttribute('aria-hidden'), 'true');
+  }
+
+  const prep = harness.container.querySelector('.s04-preparation');
+  const submitBtn = harness.container.querySelector('.s04-primary');
+  assert.equal(prep.getAttribute('data-state'), 'waiting');
+  assert.notEqual(submitBtn.getAttribute('disabled'), null);
+  assert.equal(submitBtn.getAttribute('aria-describedby'), 's04-wait-hint');
+
+  await harness.render({
+    session: sampleSession,
+    preparation: {
+      canonicalStatus: 'ready',
+      canonicalProgress: { completed: 5, total: 5 },
+    },
+  });
+
+  assert.equal(prep.getAttribute('data-state'), 'ready');
+  assert.equal(submitBtn.getAttribute('disabled'), null);
+
+  await harness.unmount();
+});
