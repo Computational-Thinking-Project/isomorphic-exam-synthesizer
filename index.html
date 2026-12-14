@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Poppins:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#18181b;--stage:#1c1c20;--node:#2c2c32;--nb:#4a4a53;--ink:#ececf1;--sub:#a3a3ad;--edge:#8b8b95;--acc:#FFBD59;--run:#60A5FA;--ok:#34D399;--bad:#F97316;--yel:#FFF17C}
+:root{color-scheme:dark;--bg:#18181b;--stage:#1c1c20;--dot:#34343b;--line:#2a2a30;--node:#2c2c32;--nb:#4a4a53;--ink:#ececf1;--sub:#a3a3ad;--body:#d4d4da;--edge:#8b8b95;--edge-lit:#c9c9d1;--acc:#FFBD59;--retry:#FFBD59;--run:#60A5FA;--model:#8AB4F8;--ok:#34D399;--bad:#F97316;--yel:#FFF17C;--panel:#222227;--panel-b:#2f2f36;--btn:#26262c;--btn-h:#303037;--btn-b:#3a3a42;--pressed:#3d3d46;--pressed-ink:#FFF17C;--chip:#33333a}
+html.light{color-scheme:light;--bg:#f4f4f5;--stage:#fbfbfa;--dot:#d9d9de;--line:#e4e4e7;--node:#ffffff;--nb:#d4d4d8;--ink:#18181b;--sub:#52525b;--body:#3f3f46;--edge:#8a8a94;--edge-lit:#27272a;--acc:#F59E0B;--retry:#D97706;--run:#2563EB;--model:#2563EB;--ok:#059669;--bad:#EA580C;--panel:#ffffff;--panel-b:#e4e4e7;--btn:#ffffff;--btn-h:#f4f4f5;--btn-b:#d4d4d8;--pressed:#27272a;--pressed-ink:#FFF17C;--chip:#e4e4e7}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -24,7 +25,7 @@ h1{margin:0;font:800 clamp(26px,3.6vw,44px)/1.08 Archivo,sans-serif;letter-spaci
 .legend{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--sub)}
 .legend span{display:flex;align-items:center;gap:8px}
 .legend i{display:inline-block;width:30px;border-top:2px solid var(--edge)}
-.legend i.d{border-top-style:dashed}.legend i.r{border-top:2px dashed var(--acc)}
+.legend i.d{border-top-style:dashed}.legend i.r{border-top:2px dashed var(--retry)}
 </style>
 <header>
 <div><span class="tag" data-t="tag">Backend workflow</span><h1 data-t="h1">From an uploaded exam to verified, printable codes</h1></div>
@@ -33,7 +34,10 @@ h1{margin:0;font:800 clamp(26px,3.6vw,44px)/1.08 Archivo,sans-serif;letter-spaci
 
 <style>
 .stage{max-width:1600px;margin:0 auto;padding:0 12px}
-.canvas{background-color:var(--stage);background-image:radial-gradient(#34343b 1.3px,transparent 1.3px);background-size:22px 22px;border:1px solid #2a2a30;border-radius:18px;overflow:hidden}
+.canvas{background-color:var(--stage);background-image:radial-gradient(var(--dot) 1.3px,transparent 1.3px);background-size:22px 22px;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.node svg.ic{stroke:var(--ic)}html.light .node svg.ic{stroke:var(--icl)}
+.port{fill:var(--edge)}.rl{fill:var(--retry)}
+body,.canvas,.cap,.btn,.seg button,.node .box{transition:background-color .25s,color .25s,stroke .25s}
 #wf{display:block;width:100%;height:auto}
 .node{cursor:pointer}
 .node .box{fill:var(--node);stroke:var(--nb);stroke-width:1.5;transition:stroke .25s}
@@ -51,39 +55,40 @@ h1{margin:0;font:800 clamp(26px,3.6vw,44px)/1.08 Archivo,sans-serif;letter-spaci
 .name{fill:var(--ink);font-size:18px;font-weight:600}
 .sub{fill:var(--sub);font-size:14px}
 .edge{fill:none;stroke:var(--edge);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.edge.lit{stroke:#c9c9d1}
+.edge.lit{stroke:var(--edge-lit)}
 .dash{stroke-dasharray:6 6}
-.retry{stroke:var(--acc);stroke-dasharray:7 6}
+.retry{stroke:var(--retry);stroke-dasharray:7 6}
 .pk{filter:url(#glow)}
 @keyframes march{to{stroke-dashoffset:-23}}
 </style>
 <div class="stage"><div class="canvas"><svg id="wf" viewBox="0 0 1920 840" role="img" aria-label="Animated Exam Mirror backend workflow"><defs>
-<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b8b95"></path></marker>
-<marker id="ara" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#FFBD59"></path></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--edge)"></path></marker>
+<marker id="ara" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--retry)"></path></marker>
 <filter id="glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="4" result="b"></feGaussianBlur><feMerge><feMergeNode in="b"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge></filter>
 </defs><g id="edges"></g><g id="nodes"></g><g id="pk"></g></svg></div></div>
 
 <style>
 .panel{max-width:1600px;margin:14px auto 0;padding:0 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
 @media(max-width:860px){.panel{grid-template-columns:minmax(0,1fr)}}
-.cap{background:#222227;border:1px solid #2f2f36;border-radius:16px;padding:18px 22px;min-height:132px}
+.cap{background:var(--panel);border:1px solid var(--panel-b);border-radius:16px;padding:18px 22px;min-height:132px}
 .cap .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:6px}
 .cap h2{margin:0;font:700 22px/1.2 Archivo,sans-serif}
-.cap p{margin:0;color:#d4d4da;max-width:72ch}
+.cap p{margin:0;color:var(--body);max-width:72ch}
 .st{font-size:13px;color:var(--sub)}
-.chip{font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;background:#33333a;color:var(--sub)}
+.chip{font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--chip);color:var(--sub)}
 .chip.run{background:rgba(96,165,250,.16);color:var(--run)}
 .chip.done{background:rgba(52,211,153,.16);color:var(--ok)}
 .chip.fail{background:rgba(249,115,22,.16);color:var(--bad)}
 .ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid #3a3a42;background:#26262c;font-size:15px;font-weight:500}
-.btn:hover{background:#303037}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--btn-b);background:var(--btn);font-size:15px;font-weight:500}
+.btn:hover{background:var(--btn-h)}
 .btn.main{background:var(--yel);color:#2B1A12;border-color:var(--yel);min-width:110px}
-.seg{display:flex;border:1px solid #3a3a42;border-radius:12px;overflow:hidden}
-.seg button{min-height:44px;padding:0 14px;border:0;background:#26262c;font-size:14px}
-.seg button[aria-pressed=true]{background:#3d3d46;color:var(--yel)}
+html.light .btn.main{border-color:#E8D84A}
+.seg{display:flex;border:1px solid var(--btn-b);border-radius:12px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:var(--btn);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--pressed);color:var(--pressed-ink)}
 .note{max-width:1600px;margin:10px auto 32px;padding:0 14px;font-size:13px;color:var(--sub)}
-kbd{font:12px Poppins,sans-serif;border:1px solid #3a3a42;border-radius:6px;padding:1px 6px}
+kbd{font:12px Poppins,sans-serif;border:1px solid var(--btn-b);border-radius:6px;padding:1px 6px}
 </style>
 <div class="panel">
 <div class="cap" aria-live="polite"><div class="row"><span class="st" id="stp">Step 0 / 19</span><span class="chip" id="chip">ready</span></div><h2 id="ct">Press Play</h2><p id="cd">Watch one exam travel through the backend, from upload to download.</p></div>
@@ -93,6 +98,7 @@ kbd{font:12px Poppins,sans-serif;border:1px solid #3a3a42;border-radius:6px;padd
 <button class="btn" id="restart" data-t="restart">Restart</button>
 <div class="seg" role="group" aria-label="Speed"><button data-sp="0.5" aria-pressed="false">0.5×</button><button data-sp="1" aria-pressed="true">1×</button><button data-sp="2" aria-pressed="false">2×</button></div>
 <div class="seg" role="group" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="vi" aria-pressed="false">VI</button></div>
+<div class="seg" role="group" aria-label="Theme"><button data-th="dark" data-t="thDark" aria-pressed="true">Dark</button><button data-th="light" data-t="thLight" aria-pressed="false">Light</button></div>
 </div>
 </div>
 <p class="note" data-t="note">Animated walkthrough of the real backend steps (dev @ 12f822a). The run is simulated, not live data. Click any node to read what it does. Keys: <kbd>Space</kbd> play or pause, <kbd>→</kbd> next step, <kbd>R</kbd> restart.</p>
@@ -143,9 +149,10 @@ const N=[
 const FAIL=[['Validate: rejected','key ≠ solution','This variant’s key did not match its own final answer, so it is rejected and generated again. The teacher never sees it.'],['Kiểm định: bị loại','đáp án ≠ lời giải','Đáp án của biến thể này không khớp đáp số trong lời giải của chính nó, nên bị loại và sinh lại. Giáo viên không bao giờ thấy câu này.']];
 const END=[['Run complete','','Every file the teacher downloads comes from one approved snapshot, so the key cannot drift between files.'],['Hoàn tất','','Mọi file giáo viên tải về đều lấy từ một snapshot đã duyệt, nên đáp án không thể lệch giữa các file.']];
 const UI={
-en:{tag:'Backend workflow',h1:'From an uploaded exam to verified, printable codes',lg1:'data flow',lg2:'AI model call',lg3:'retry on failure',next:'Next step',restart:'Restart',play:'Play',pause:'Pause',replay:'Replay',step:'Step',ready:'ready',run:'running',done:'passed',fail:'rejected',retry:'fail → retry',model:'Model',start:['Press Play','Watch one exam travel through the backend, from upload to download.'],note:'Animated walkthrough of the real backend steps (dev @ 12f822a). The run is simulated, not live data. Click any node to read what it does. Keys: <kbd>Space</kbd> play or pause, <kbd>→</kbd> next step, <kbd>R</kbd> restart.'},
-vi:{tag:'Luồng backend',h1:'Từ đề tải lên đến các mã đề đã kiểm chứng, sẵn sàng in',lg1:'luồng dữ liệu',lg2:'gọi mô hình AI',lg3:'sinh lại khi lỗi',next:'Bước tiếp',restart:'Chạy lại',play:'Chạy',pause:'Tạm dừng',replay:'Xem lại',step:'Bước',ready:'sẵn sàng',run:'đang chạy',done:'đạt',fail:'bị loại',retry:'lỗi → sinh lại',model:'Model',start:['Bấm Chạy','Xem một đề đi qua backend, từ lúc tải lên đến lúc tải về.'],note:'Mô phỏng có hoạt ảnh theo đúng các bước backend thật (dev @ 12f822a). Lượt chạy là mô phỏng, không phải dữ liệu thật. Bấm vào node bất kỳ để xem nó làm gì. Phím: <kbd>Space</kbd> chạy hoặc dừng, <kbd>→</kbd> bước tiếp, <kbd>R</kbd> chạy lại.'}
+en:{tag:'Backend workflow',h1:'From an uploaded exam to verified, printable codes',lg1:'data flow',lg2:'AI model call',lg3:'retry on failure',next:'Next step',restart:'Restart',thDark:'Dark',thLight:'Light',play:'Play',pause:'Pause',replay:'Replay',step:'Step',ready:'ready',run:'running',done:'passed',fail:'rejected',retry:'fail → retry',model:'Model',start:['Press Play','Watch one exam travel through the backend, from upload to download.'],note:'Animated walkthrough of the real backend steps (dev @ 12f822a). The run is simulated, not live data. Click any node to read what it does. Keys: <kbd>Space</kbd> play or pause, <kbd>→</kbd> next step, <kbd>R</kbd> restart.'},
+vi:{tag:'Luồng backend',h1:'Từ đề tải lên đến các mã đề đã kiểm chứng, sẵn sàng in',lg1:'luồng dữ liệu',lg2:'gọi mô hình AI',lg3:'sinh lại khi lỗi',next:'Bước tiếp',restart:'Chạy lại',thDark:'Tối',thLight:'Sáng',play:'Chạy',pause:'Tạm dừng',replay:'Xem lại',step:'Bước',ready:'sẵn sàng',run:'đang chạy',done:'đạt',fail:'bị loại',retry:'lỗi → sinh lại',model:'Model',start:['Bấm Chạy','Xem một đề đi qua backend, từ lúc tải lên đến lúc tải về.'],note:'Mô phỏng có hoạt ảnh theo đúng các bước backend thật (dev @ 12f822a). Lượt chạy là mô phỏng, không phải dữ liệu thật. Bấm vào node bất kỳ để xem nó làm gì. Phím: <kbd>Space</kbd> chạy hoặc dừng, <kbd>→</kbd> bước tiếp, <kbd>R</kbd> chạy lại.'}
 };
+const LT={'#4ADE80':'#15803D','#60A5FA':'#1D4ED8','#FDBA74':'#C2410C','#A78BFA':'#6D28D9','#34D399':'#047857','#ececf1':'#27272A','#FBBF24':'#B45309','#E5E7EB':'#3F3F46','#FFBD59':'#B45309','#8AB4F8':'#1D4ED8'};
 const byId={};N.forEach(n=>byId[n[0]]=n);
 const ns='http://www.w3.org/2000/svg';
 const svg=document.getElementById('wf'),gE=document.getElementById('edges'),gN=document.getElementById('nodes'),gP=document.getElementById('pk');
@@ -161,8 +168,8 @@ addEdge('K-L',`M1488 ${R2}H1786q20 0 20 20V${R2+180}q0 20-20 20H110q-20 0-20 20V
 addEdge('I-H',`M940 ${R2-48}C940 ${R2-110} 670 ${R2-110} 670 ${R2-46}`,'retry','ara');
 addEdge('G-Z',`M300 ${R2+42}C300 ${GY-10} ${GX-60} ${GY-10} ${GX-28} ${GY-6}`,'dash',false);
 addEdge('H-Z',`M670 ${R2+42}C670 ${GY-10} ${GX+60} ${GY-10} ${GX+28} ${GY-6}`,'dash',false);
-const lbl=el('text',{x:805,y:R2-118,'text-anchor':'middle',fill:'#FFBD59','font-size':15,'font-weight':600},gE);
-[[218,R1],[488,R1],[758,R1],[1028,R1],[1298,R1],[1568,R1],[450,R2],[820,R2],[988,R2],[1228,R2],[1488,R2],[248,R3],[518,R3],[788,R3],[1058,R3],[1328,R3],[300,R2+42],[670,R2+42]].forEach(p=>el('circle',{cx:p[0],cy:p[1],r:5.5,fill:'#8b8b95'},gE));
+const lbl=el('text',{x:805,y:R2-118,'text-anchor':'middle',class:'rl','font-size':15,'font-weight':600},gE);
+[[218,R1],[488,R1],[758,R1],[1028,R1],[1298,R1],[1568,R1],[450,R2],[820,R2],[988,R2],[1228,R2],[1488,R2],[248,R3],[518,R3],[788,R3],[1058,R3],[1328,R3],[300,R2+42],[670,R2+42]].forEach(p=>el('circle',{cx:p[0],cy:p[1],r:5.5,class:'port'},gE));
 // nodes
 const G={};
 N.forEach(n=>{
@@ -172,7 +179,7 @@ N.forEach(n=>{
  else{ if(kind==='trig')el('path',{class:'box',d:'M0 -48H32a16 16 0 0 1 16 16V32a16 16 0 0 1-16 16H0a48 48 0 0 1 0-96z'},g);else el('rect',{class:'box',x:-48,y:-48,width:96,height:96,rx:16},g);
   el('rect',{class:'ring',x:-56,y:-56,width:112,height:112,rx:22},g);}
  const isz=kind==='model'?30:40,ix=kind==='wide'?-132:-isz/2;
- const s=el('svg',{x:ix,y:-isz/2,width:isz,height:isz,viewBox:'0 0 24 24',fill:'none',stroke:col,'stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round'},g);s.innerHTML=IC[ic];
+ const s=el('svg',{class:'ic',x:ix,y:-isz/2,width:isz,height:isz,viewBox:'0 0 24 24',fill:'none',stroke:col,'stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round'},g);s.innerHTML=IC[ic];s.style.setProperty('--ic',col);s.style.setProperty('--icl',LT[col]||col);
  if(kind==='wide'){g._t=el('text',{class:'name',x:-82,y:-4},g);g._s=el('text',{class:'sub',x:-82,y:20,'font-size':13},g);g._m=el('text',{class:'sub',x:12,y:60,'font-size':12},g);}
  else if(kind==='model'){g._t=el('text',{class:'name',x:-44,y:8,'text-anchor':'end','font-size':16},g);g._s=el('text',{class:'sub',x:-44,y:28,'text-anchor':'end','font-size':13},g);}
  else{g._t=el('text',{class:'name',x:0,y:80,'text-anchor':'middle'},g);g._s=el('text',{class:'sub',x:0,y:102,'text-anchor':'middle'},g);}
@@ -192,11 +199,11 @@ function caption(kind,data,state){cur={kind,data,state};const t=kind==='node'?by
 function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>{const v=L()[e.dataset.t];if(e.dataset.t==='note')e.innerHTML=v;else e.textContent=v});N.forEach(n=>{const g=G[n[0]],t=n[lang==='en'?6:7];g._t.textContent=t[0];g._s.textContent=t[1];if(g._m)g._m.textContent=L().model});lbl.textContent=L().retry;document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));if(cur)caption(cur.kind,cur.data,cur.state);else caption('start');setBtn()}
 function setBtn(){$('play').textContent=finished?L().replay:paused?L().play:L().pause}
 function tween(ms,fn){const my=tok;return new Promise((res,rej)=>{if(RM||ms<=0){fn&&fn(1);return res()}let t=0,last=null;const f=ts=>{if(my!==tok)return rej(0);if(last!==null&&!paused)t+=(ts-last)*speed;last=ts;const p=Math.min(1,t/ms);fn&&fn(p);p>=1?res():requestAnimationFrame(f)};requestAnimationFrame(f)})}
-async function move(id,color,rev){const p=E[id],len=p.getTotalLength();const c=el('circle',{r:8,fill:color||'#60A5FA',class:'pk'},gP);p.classList.add('lit');try{await tween(Math.max(320,len/0.6),k=>{const q=p.getPointAtLength(len*(rev?1-k:k));c.setAttribute('cx',q.x);c.setAttribute('cy',q.y)})}finally{c.remove();p.classList.remove('lit')}}
-async function runNode(id,o){step++;setNode(id,'run');caption(o.fail?'fail':'node',id,'run');await tween(750);if(o.model){setNode('Z','run');await move(o.model,'#8AB4F8');await tween(350);await move(o.model,'#8AB4F8',true);setNode('Z','done')}
+async function move(id,color,rev){const p=E[id],len=p.getTotalLength();const c=el('circle',{r:8,class:'pk'},gP);c.style.fill=color||'var(--run)';p.classList.add('lit');try{await tween(Math.max(320,len/0.6),k=>{const q=p.getPointAtLength(len*(rev?1-k:k));c.setAttribute('cx',q.x);c.setAttribute('cy',q.y)})}finally{c.remove();p.classList.remove('lit')}}
+async function runNode(id,o){step++;setNode(id,'run');caption(o.fail?'fail':'node',id,'run');await tween(750);if(o.model){setNode('Z','run');await move(o.model,'var(--model)');await tween(350);await move(o.model,'var(--model)',true);setNode('Z','done')}
  if(o.fail){setNode(id,'fail');caption('fail',id,'fail')}else{setNode(id,'done');caption('node',id,'done')}
  await tween(450);if(stepMode){paused=true;stepMode=false;setBtn()}}
-const SEQ=[{n:'A'},{e:'A-B'},{n:'B'},{e:'B-C'},{n:'C'},{e:'C-D'},{n:'D'},{e:'D-E'},{n:'E'},{e:'E-F'},{n:'F'},{e:'F-G'},{n:'G',model:'G-Z'},{e:'G-H'},{n:'H',model:'H-Z'},{e:'H-I'},{n:'I',fail:1},{e:'I-H',c:'#FFBD59',retry:1},{n:'H',model:'H-Z'},{e:'H-I'},{n:'I'},{e:'I-J'},{n:'J'},{e:'J-K'},{n:'K'},{e:'K-L'},{n:'L'},{e:'L-M'},{n:'M'},{e:'M-N'},{n:'N'},{e:'N-O'},{n:'O'},{e:'O-P'},{n:'P'},{e:'P-Q'},{n:'Q'}];
+const SEQ=[{n:'A'},{e:'A-B'},{n:'B'},{e:'B-C'},{n:'C'},{e:'C-D'},{n:'D'},{e:'D-E'},{n:'E'},{e:'E-F'},{n:'F'},{e:'F-G'},{n:'G',model:'G-Z'},{e:'G-H'},{n:'H',model:'H-Z'},{e:'H-I'},{n:'I',fail:1},{e:'I-H',c:'var(--retry)',retry:1},{n:'H',model:'H-Z'},{e:'H-I'},{n:'I'},{e:'I-J'},{n:'J'},{e:'J-K'},{n:'K'},{e:'K-L'},{n:'L'},{e:'L-M'},{n:'M'},{e:'M-N'},{n:'N'},{e:'N-O'},{n:'O'},{e:'O-P'},{n:'P'},{e:'P-Q'},{n:'Q'}];
 const TOTAL=SEQ.filter(s=>s.n).length;
 async function run(){const my=++tok;started=true;finished=false;step=0;N.forEach(n=>setNode(n[0],null));gP.innerHTML='';
  try{for(const s of SEQ){if(s.n)await runNode(s.n,s);else{if(s.retry){setNode('H','run');setNode('I',null)}await move(s.e,s.c)}}
@@ -209,6 +216,11 @@ $('restart').onclick=()=>restart(true);
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem('em-lang',lang)}catch(e){}applyLang()});
 document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;if(e.key===' '&&!(e.target.closest&&e.target.closest('button,.node'))){e.preventDefault();$('play').click()}else if(e.key==='ArrowRight')$('next').click();else if(e.key==='r'||e.key==='R')$('restart').click()});
+let theme='dark';
+function applyTheme(){document.documentElement.classList.toggle('light',theme==='light');document.querySelectorAll('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===theme))}
+document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{theme=b.dataset.th;try{localStorage.setItem('em-theme',theme)}catch(e){}applyTheme()});
+try{const t=localStorage.getItem('em-theme');if(t==='light'||t==='dark')theme=t}catch(e){}
+applyTheme();
 try{const s=localStorage.getItem('em-lang');if(s==='vi'||s==='en')lang=s}catch(e){}
 applyLang();
 if(!RM)setTimeout(()=>{if(!started){paused=false;setBtn();run()}},700);
