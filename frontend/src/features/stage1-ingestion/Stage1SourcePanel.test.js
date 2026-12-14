@@ -358,7 +358,7 @@ test('đọc lại cập nhật preview nháp khi có lỗi nạp; lần đọc 
   await act(async () => submit(app.container));
   const retryButton = button(app.container, 'Thử lại');
   assert.ok(retryButton, 'Hiện nút Thử lại khi đọc bản mới thất bại');
-  assert.match(retryButton.getAttribute('class') || '', /bg-\[#b43c2e\]/);
+  assert.match(retryButton.getAttribute('class') || '', /atelier-btn--danger/);
   assert.ok(retryButton.querySelector('svg'), 'Nút Thử lại có biểu tượng xoay vòng');
 
   api.defaults.adapter = async (config) => {
@@ -1094,11 +1094,11 @@ test('Issue #93: CTA emphasis switches cleanly from Xác nhận to Nạp nguồn
     await app.render();
     assert((button(app.container, confirmLabel).getAttribute('class') || '').includes('bg-highlight'));
     await act(async () => openReplace(app.container));
-    assert(!(button(app.container, 'Nạp nguồn').getAttribute('class') || '').includes('bg-highlight'));
+    assert(!(button(app.container, 'Nạp nguồn').getAttribute('class') || '').includes('atelier-btn--primary'));
 
     await act(async () => button(app.container, 'Nhập trực tiếp').click());
     await act(async () => input(app.container, 'Sửa lại nội dung mới'));
-    assert((button(app.container, 'Nạp nguồn').getAttribute('class') || '').includes('bg-highlight'));
+    assert((button(app.container, 'Nạp nguồn').getAttribute('class') || '').includes('atelier-btn--primary'));
     assert(!(button(app.container, confirmLabel).getAttribute('class') || '').includes('bg-highlight'));
   } finally {
     await app.unmount();
@@ -1376,7 +1376,7 @@ test('S03: chỉ hiện nút Thử lại màu đỏ kèm icon xoay vòng khi n�
     await act(async () => submit(app.container));
     const retryBtn = button(app.container, 'Thử lại');
     assert.ok(retryBtn, 'Nạp thất bại phải hiện nút Thử lại');
-    assert.match(retryBtn.getAttribute('class') || '', /bg-\[#b43c2e\]/);
+    assert.match(retryBtn.getAttribute('class') || '', /atelier-btn--danger/);
     assert.ok(retryBtn.querySelector('svg'), 'Nút Thử lại phải kèm biểu tượng RefreshCw');
 
     await act(async () => retryBtn.click());

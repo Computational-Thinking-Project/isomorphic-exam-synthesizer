@@ -1,10 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { AlertCircle } from 'lucide-react';
 
-const buttonClass =
-  'rounded-full border border-[#1d1813]/15 bg-[#fbf7ee] px-4 py-2 text-xs font-semibold text-[#1d1813] ' +
-  'hover:bg-[#efe8d9] focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-[#304c9d] focus-visible:ring-offset-2 transition-all';
+const buttonClass = 'atelier-btn atelier-btn--secondary !min-h-[36px] !px-4 !text-xs';
 
 export default function IncompleteContentDialog({
   open,
@@ -76,7 +73,7 @@ export default function IncompleteContentDialog({
       aria-modal="true"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-help`}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none items-center justify-center border-0 bg-transparent p-4 text-[#1d1813] open:flex backdrop:bg-[#1d1813]/35 backdrop:backdrop-blur-[2px]"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none items-center justify-center border-0 bg-transparent p-4 text-[var(--atelier-ink-strong)] open:flex backdrop:bg-[rgba(29,24,19,0.35)] backdrop:backdrop-blur-[2px]"
       onCancel={(event) => {
         event.preventDefault();
         close();
@@ -86,23 +83,23 @@ export default function IncompleteContentDialog({
         if (event.target === event.currentTarget) close();
       }}
     >
-      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col rounded-[24px] border border-[#1d1813]/10 bg-[#efe8d9] p-2 shadow-[0_20px_48px_rgba(51,41,32,0.2)]">
-        <div className="flex min-h-0 flex-1 flex-col rounded-[18px] bg-[#fbf7ee] overflow-hidden">
-          <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#1d1813]/[0.08] p-5">
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col rounded-[24px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas-band)] p-2 shadow-[var(--atelier-shadow-overlay)]">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px] bg-[var(--atelier-paper)]">
+          <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--atelier-seam-subtle)] p-5">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f8e5e0] text-[#b43c2e]">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--atelier-danger-bg)] text-[var(--atelier-danger)]">
                 <AlertCircle className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 id={`${id}-title`} className="text-lg font-bold text-[#1d1813]">
+                  <h2 id={`${id}-title`} className="text-lg font-bold text-[var(--atelier-ink-strong)]">
                     Đề nguồn chưa đầy đủ
                   </h2>
-                  <span className="rounded-md border border-[#b43c2e]/25 bg-[#f8e5e0] px-2 py-0.5 text-[11px] font-semibold text-[#b43c2e]">
+                  <span className="rounded-[12px] border border-[var(--atelier-danger-border)] bg-[var(--atelier-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atelier-danger)]">
                     {errors.length} mục cần sửa
                   </span>
                 </div>
-                <p id={`${id}-help`} className="mt-1 text-xs leading-relaxed text-[#6f685b]">
+                <p id={`${id}-help`} className="mt-1 text-xs leading-relaxed text-[var(--atelier-ink-muted)]">
                   Sửa tệp hoặc văn bản nguồn theo các lỗi dưới đây, sau đó bấm Nạp nguồn để gửi lại.
                 </p>
               </div>
@@ -126,27 +123,27 @@ export default function IncompleteContentDialog({
             {errors.map((error, index) => (
               <li
                 key={index}
-                className="space-y-1.5 break-words rounded-xl border border-[#b43c2e]/20 bg-[#f8e5e0]/45 p-4"
+                className="space-y-1.5 break-words rounded-[12px] border border-[var(--atelier-danger-border)] bg-[var(--atelier-danger-bg)] p-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold text-[#b43c2e]">
+                  <h3 className="text-xs font-bold text-[var(--atelier-danger)]">
                     {error.location} — {error.title}
                   </h3>
-                  <span className="rounded bg-[#fbf7ee] px-1.5 py-0.5 text-[11px] font-semibold text-[#b43c2e] border border-[#b43c2e]/25">
+                  <span className="rounded-[12px] border border-[var(--atelier-danger-border)] bg-[var(--atelier-paper)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--atelier-danger)]">
                     #{index + 1}
                   </span>
                 </div>
                 {error.detail && (
-                  <p className="whitespace-pre-wrap text-xs text-[#1d1813]">
+                  <p className="whitespace-pre-wrap text-xs text-[var(--atelier-ink-strong)]">
                     {error.detail}
                   </p>
                 )}
-                <p className="text-xs text-[#6f685b]">{error.guidance}</p>
+                <p className="text-xs text-[var(--atelier-ink-muted)]">{error.guidance}</p>
               </li>
             ))}
           </ol>
 
-          <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[#1d1813]/[0.08] bg-[#f7f3e8]/65 p-4">
+          <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] p-4">
             <button
               type="button"
               className={buttonClass}

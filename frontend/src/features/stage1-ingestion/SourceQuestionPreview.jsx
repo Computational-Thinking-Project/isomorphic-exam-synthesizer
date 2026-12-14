@@ -17,16 +17,16 @@ export default function SourceQuestionPreview({
 
   const content = questions.length === 0 ? (
     <div className="flex h-full min-h-[16rem] flex-col items-center justify-center px-4 py-8 text-center">
-      <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#efe8d9] text-[#aa6627]">
+      <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[var(--atelier-canvas-band)] text-[var(--atelier-selection-accent)]">
         <FileText className="h-5 w-5" aria-hidden="true" />
       </div>
-      <p className="mt-3.5 text-base font-semibold text-[#1d1813]">
+      <p className="mt-3.5 text-base font-semibold text-[var(--atelier-ink-strong)]">
         Phiên chưa có câu nguồn đã lưu.
       </p>
-      <p className="mt-1 max-w-sm text-sm leading-relaxed text-[#6f685b]">
+      <p className="mt-1 max-w-sm text-sm leading-relaxed text-[var(--atelier-ink-muted)]">
         Chọn tệp hoặc nhập trực tiếp ở khung bên cạnh để nạp đề.
       </p>
-      <ol className="mt-5 w-full max-w-md space-y-2 border-t border-[#1d1813]/[0.08] pt-4 text-left text-xs leading-relaxed text-[#48443b]">
+      <ol className="mt-5 w-full max-w-md space-y-2 border-t border-[var(--atelier-seam-subtle)] pt-4 text-left text-xs leading-relaxed text-[var(--atelier-ink)]">
         <li>1. Chọn tệp DOCX, TeX, MD (soạn theo đề mẫu bên dưới), PDF hoặc dán đề kèm 4 phương án A–D và đáp án.</li>
         <li>2. Bấm <strong>Nạp nguồn</strong> để kiểm tra hiển thị công thức và đáp án.</li>
         <li>3. Bấm <strong>Xác nhận đề gốc và tiếp tục</strong> khi bản đọc đã chính xác.</li>
@@ -41,7 +41,7 @@ export default function SourceQuestionPreview({
       <p
         role="note"
         data-testid="pdf-source-reminder"
-        className="mb-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
+        className="mb-4 flex items-start gap-2 rounded-[12px] border border-[var(--atelier-warning-border)] bg-[var(--atelier-warning-bg)] px-3 py-2 text-xs leading-relaxed text-[var(--atelier-ink-emphasis)]"
       >
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         Nội dung này do AI trích từ PDF. Hãy đối chiếu từng câu, công thức và đáp án với đề gốc trước khi xác nhận.
@@ -60,29 +60,29 @@ export default function SourceQuestionPreview({
             key={question.id}
             id={`source-question-${question.id}`}
             data-question-id={question.id}
-            className={`s03-question-item min-w-0 space-y-3.5 ${idx < questions.length - 1 ? 'border-b border-[#251d16]/[0.08] pb-6' : ''}`}
+            className={`s03-question-item min-w-0 space-y-3.5 ${idx < questions.length - 1 ? 'border-b border-[var(--atelier-seam-subtle)] pb-6' : ''}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="s03-tabular rounded-[8px] bg-[#efe8d9] px-2.5 py-1 text-xs font-bold text-[#8c5828]">
+                <span className="s03-tabular rounded-[12px] bg-[var(--atelier-canvas-band)] px-2.5 py-1 text-xs font-bold text-[var(--atelier-ink-emphasis)]">
                   {Number.isInteger(question.question_no)
                     ? `Câu ${question.question_no}`
                     : 'Câu nguồn'}
                 </span>
                 {!hasValidKey && (
-                  <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#af493a]/25 bg-[#faeae7] px-2 py-0.5 text-[11px] font-semibold text-[#af493a]">
+                  <span className="inline-flex items-center gap-1 rounded-[12px] border border-[var(--atelier-danger-border)] bg-[var(--atelier-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atelier-danger)]">
                     <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                     Chưa xác định đáp án
                   </span>
                 )}
                 {hasWarningSignal && (
-                  <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#a66b32]/25 bg-[#fbf3e4] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
+                  <span className="inline-flex items-center gap-1 rounded-[12px] border border-[var(--atelier-warning-border)] bg-[var(--atelier-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atelier-ink-emphasis)]">
                     <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                     Cần kiểm tra lại
                   </span>
                 )}
                 {isEditedSignal && (
-                  <span className="inline-flex items-center gap-1 rounded-[8px] border border-[#32654f]/20 bg-[#ebf3ee] px-2 py-0.5 text-[11px] font-semibold text-[#32654f]">
+                  <span className="inline-flex items-center gap-1 rounded-[12px] border border-[var(--atelier-success-border)] bg-[var(--atelier-success-soft-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atelier-success-soft-ink)]">
                     Đã chỉnh sửa
                   </span>
                 )}
@@ -94,13 +94,13 @@ export default function SourceQuestionPreview({
                   aria-label={`Chỉnh sửa câu ${question.question_no ?? idx + 1}`}
                   disabled={disabled || editingQuestionId !== null}
                   onClick={(event) => onEdit?.(question.id, event)}
-                  className="s03-btn-tactile inline-flex min-h-9 items-center rounded-full border border-[#a66b32]/25 bg-[#fffcf5] px-3.5 py-1.5 text-xs font-semibold text-[#8c5828] hover:bg-[#efe8d9] focus:outline focus:outline-2 focus:outline-[#304c9d] disabled:opacity-50"
+                  className="s03-btn-tactile inline-flex min-h-9 items-center rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink-emphasis)] hover:bg-[var(--atelier-canvas-band)] focus:outline focus:outline-2 focus:outline-[var(--atelier-action-primary)] disabled:opacity-50"
                 >Chỉnh sửa</button>
               )}
             </div>
 
             {editing ? renderEditor(question) : <>
-            <div className="min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-[15.5px] leading-[1.65] text-[#251d16]">
+            <div className="min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-[15.5px] leading-[1.65] text-[var(--atelier-ink)]">
               <MathRenderer
                 content={
                   typeof question.raw_content === 'string'
@@ -119,23 +119,23 @@ export default function SourceQuestionPreview({
                   <li
                     key={key}
                     aria-label={isKey ? `Phương án ${key} đúng` : undefined}
-                    className={`s03-answer-option flex items-start justify-between gap-2 rounded-[10px] px-3.5 py-2.5 transition-colors ${
+                    className={`s03-answer-option flex items-start justify-between gap-2 rounded-[12px] px-3.5 py-2.5 transition-colors ${
                       isKey
-                        ? 's03-answer-option--correct border border-[#32654f]/22 border-l-[3px] border-l-[#32654f] bg-approved-bg text-approved-ink font-semibold'
-                        : 'border border-transparent bg-[#f3eee3]/45 text-[#48443b]'
+                        ? 's03-answer-option--correct border border-[var(--atelier-success-border)] border-l-[3px] border-l-[var(--atelier-success-soft-ink)] bg-approved-bg text-approved-ink font-semibold'
+                        : 'border border-transparent bg-[rgba(243,238,227,0.55)] text-[var(--atelier-ink)]'
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2">
                       <span
                         className={`pt-0.5 text-xs font-bold ${
-                          isKey ? 'text-[#25523f]' : 'text-[#74695c]'
+                          isKey ? 'text-[var(--atelier-success)]' : 'text-[var(--atelier-ink-secondary)]'
                         }`}
                       >
                         {key}.
                       </span>
                       <div
                         className={`min-w-0 overflow-x-auto overflow-y-hidden py-0.5 text-[14.5px] ${
-                          isKey ? 'keyed-content text-[#251d16]' : ''
+                          isKey ? 'keyed-content text-[var(--atelier-ink)]' : ''
                         }`}
                       >
                         <MathRenderer
@@ -149,7 +149,7 @@ export default function SourceQuestionPreview({
                       </div>
                     </div>
                     {isKey && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[7px] bg-[#fffcf5]/90 px-2 py-0.5 text-[11px] font-semibold text-[#32654f]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[12px] bg-[var(--atelier-paper)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atelier-success-soft-ink)]">
                         <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                         Đúng
                       </span>
@@ -160,14 +160,14 @@ export default function SourceQuestionPreview({
             </ol>
 
             {!hasValidKey && (
-              <p className="pt-1 text-xs text-[#6f685b]">Đáp án: Chưa xác định</p>
+              <p className="pt-1 text-xs text-[var(--atelier-ink-muted)]">Đáp án: Chưa xác định</p>
             )}
 
             {question.solution_md && (
               <div className="mt-2 flex items-start gap-3 pt-1">
-                <span className="w-[2px] min-h-[22px] self-stretch rounded-[2px] bg-[#e5dccb] shrink-0" aria-hidden="true" />
-                <div className="min-w-0 flex-1 overflow-x-auto text-[13.5px] leading-[1.55] text-[#6f685b]">
-                  <span className="mb-1 block font-semibold text-[#48443b]">Lời giải chi tiết:</span>
+                <span className="w-[2px] min-h-[22px] self-stretch rounded-[2px] bg-[var(--atelier-surface-sand)] shrink-0" aria-hidden="true" />
+                <div className="min-w-0 flex-1 overflow-x-auto text-[13.5px] leading-[1.55] text-[var(--atelier-ink-muted)]">
+                  <span className="mb-1 block font-semibold text-[var(--atelier-ink)]">Lời giải chi tiết:</span>
                   <MathRenderer content={question.solution_md} />
                 </div>
               </div>
@@ -185,7 +185,7 @@ export default function SourceQuestionPreview({
       <section aria-label="Nguồn đề đã lưu" className="flex min-h-0 flex-1 flex-col">
         {invalidKeyCount > 0 && (
           <div className="mb-3 flex items-center justify-end">
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
+            <span className="inline-flex items-center gap-1 rounded-[12px] border border-[var(--atelier-warning-border)] bg-[var(--atelier-canvas-band)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atelier-ink-emphasis)]">
               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
               {invalidKeyCount} câu thiếu đáp án
             </span>
@@ -201,24 +201,24 @@ export default function SourceQuestionPreview({
       aria-label="Nguồn đề đã lưu"
       className="source-reader flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1813]/[0.07] px-5 py-3.5">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atelier-seam-subtle)] px-5 py-3.5">
         <div className="flex items-center gap-2 min-w-0">
-          <FileText className="h-4 w-4 shrink-0 text-[#a66b32]" aria-hidden="true" />
-          <h3 className="text-sm font-bold text-[#251d16]">
+          <FileText className="h-4 w-4 shrink-0 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
+          <h3 className="text-sm font-bold text-[var(--atelier-ink)]">
             Bản đọc đề nguồn
           </h3>
-          <span className="s03-tabular rounded-full bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#74695c]">
+          <span className="s03-tabular rounded-full bg-[var(--atelier-canvas-band)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atelier-ink-secondary)]">
             {`${questions.length} câu`}
           </span>
         </div>
         <div className="flex items-center gap-2">
           {invalidKeyCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#aa6627]/30 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-semibold text-[#8c5828]">
+            <span className="inline-flex items-center gap-1 rounded-[12px] border border-[var(--atelier-warning-border)] bg-[var(--atelier-canvas-band)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atelier-ink-emphasis)]">
               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
               {invalidKeyCount} câu thiếu đáp án
             </span>
           )}
-          <span className="rounded-md border border-[#1d1813]/10 bg-[#efe8d9] px-2 py-0.5 text-[11px] font-medium text-[#6f685b]">
+          <span className="rounded-[12px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas-band)] px-2 py-0.5 text-[11px] font-medium text-[var(--atelier-ink-muted)]">
             Chỉ đọc
           </span>
         </div>

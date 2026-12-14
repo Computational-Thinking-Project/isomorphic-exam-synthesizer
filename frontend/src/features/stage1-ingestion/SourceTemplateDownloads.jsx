@@ -20,7 +20,7 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
         data-testid="source-template-downloads"
         className="flex flex-wrap items-center justify-center gap-2.5 text-center"
       >
-        <span id="source-template-title" className="text-[13px] font-semibold text-[#74695c]">
+        <span id="source-template-title" className="text-[13px] font-semibold text-[var(--atelier-ink-secondary)]">
           Tải đề mẫu
         </span>
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -30,7 +30,7 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
               href={template.href}
               download
               data-testid={`source-template-${template.ext.slice(1)}`}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#a66b32]/30 bg-[#fffcf5] px-3.5 py-1.5 text-xs font-semibold text-[#8c5828] hover:bg-[#efe8d9] focus:outline focus:outline-2 focus:outline-[#304c9d]"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink-emphasis)] hover:bg-[var(--atelier-canvas-band)] focus:outline focus:outline-2 focus:outline-[var(--atelier-action-primary)]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
@@ -50,13 +50,13 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
       className={compact ? 'space-y-2' : 'w-full max-w-md space-y-3 text-left'}
     >
       {!compact && (
-        <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[1.2px] text-[#aa6627]" aria-hidden="true">
-          <span className="h-px flex-1 bg-[#aa6627]/40" />
+        <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[1.2px] text-[var(--atelier-selection-accent)]" aria-hidden="true">
+          <span className="h-px flex-1 bg-[var(--atelier-seam-medium)]" />
           Hoặc
-          <span className="h-px flex-1 bg-[#aa6627]/40" />
+          <span className="h-px flex-1 bg-[var(--atelier-seam-medium)]" />
         </div>
       )}
-      <p id="source-template-title" className="m-0 text-sm font-semibold text-[#1d1813]">
+      <p id="source-template-title" className="m-0 text-sm font-semibold text-[var(--atelier-ink-strong)]">
         Soạn đề theo đề mẫu
       </p>
       <div className="flex flex-wrap gap-2">
@@ -66,7 +66,7 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
             href={template.href}
             download
             data-testid={`source-template-${template.ext.slice(1)}`}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#aa6627]/35 bg-[#fbf7ee] px-3.5 py-1.5 text-xs font-semibold text-[#8c5828] hover:bg-[#efe8d9] focus:outline focus:outline-2 focus:outline-[#aa6627]"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--atelier-seam-strong)] bg-[var(--atelier-paper)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink-emphasis)] hover:bg-[var(--atelier-canvas-band)] focus:outline focus:outline-2 focus:outline-[var(--atelier-action-primary)]"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Mẫu {template.label} ({template.ext})
