@@ -162,7 +162,7 @@ test('PublicEntryShell enters entry-mode-config on /session/:id/stage2 direct UR
   const tray = container.querySelector('.s04-tray');
   assert.ok(tray, 'Phải render S04 tray');
   assert.equal(tray.getAttribute('data-config-reveal'), 'false', 'Truy cập trực tiếp không replay motion S03->S04');
-  assert.equal(container.querySelector('#config-heading')?.textContent.trim(), 'Cấu hình và sinh đề');
+  assert.equal(container.querySelector('#config-heading')?.textContent.trim(), 'Cấu hình mã đề');
   assert.equal(container.textContent.includes('\u00b7'), false);
 });
 

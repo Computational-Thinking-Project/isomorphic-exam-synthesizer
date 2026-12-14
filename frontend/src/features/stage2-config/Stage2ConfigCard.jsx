@@ -142,13 +142,30 @@ export default function Stage2ConfigCard({
         </div>
 
         <div className="s04-workspace-grid">
-          <S04FolioDeskPreview
-            numVersions={summary.n}
-            generationMode={generationMode}
-            totalQuestions={summary.questions}
-            handoffStamping={handoffStamping}
-            onStampComplete={onStampComplete}
-          />
+          <div className="s04-desk">
+            <header className="s04-source-pill">
+              <h2 className="s04-source-name" title={fileName} tabIndex={0}>{fileName}</h2>
+              <p>{session?.grade ? `Toán ${session.grade}  ` : ''}{summary.questions} câu gốc</p>
+            </header>
+            <S04FolioDeskPreview
+              numVersions={summary.n}
+              generationMode={generationMode}
+              totalQuestions={summary.questions}
+              handoffStamping={handoffStamping}
+              onStampComplete={onStampComplete}
+            />
+  
+            {!isBlueprintReady && (
+              <div role="status">
+                {preparation?.canonicalError || (preparation?.canonicalStatus === 'failed'
+                  ? 'Chưa hoàn tất phân tích đề' : 'Đang phân tích đề')}
+                {preparation?.canonicalStatus === 'failed' && (
+                  <button type="button" onClick={preparation.retry}>Thử lại</button>
+                )}
+              </div>
+            )}
+
+          </div>
 
           <div
             className="s04-tray"
@@ -165,28 +182,10 @@ export default function Stage2ConfigCard({
             <div className="s04-sheet-header">
               <div className="s04-title-row">
                 <h1 id="config-heading" ref={headingRef} tabIndex={-1}>
-                  Cấu hình và sinh đề
+                  Cấu hình mã đề
                 </h1>
-                <div className="s04-source-pill">
-                  <span className="s04-source-dot" aria-hidden="true" />
-                  <span className="s04-source-name" title={fileName}>
-                    {fileName}
-                  </span>
-                </div>
               </div>
             </div>
-
-            <div className="s04-divider" />
-
-            {!isBlueprintReady && (
-              <div role="status">
-                {preparation?.canonicalError || (preparation?.canonicalStatus === 'failed'
-                  ? 'Chưa hoàn tất phân tích đề' : 'Đang phân tích đề')}
-                {preparation?.canonicalStatus === 'failed' && (
-                  <button type="button" onClick={preparation.retry}>Thử lại</button>
-                )}
-              </div>
-            )}
 
             <fieldset
               className="s04-mode-fieldset"
