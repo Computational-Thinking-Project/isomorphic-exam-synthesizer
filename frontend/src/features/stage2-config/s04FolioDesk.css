@@ -299,3 +299,46 @@
     display: none;
   }
 }
+
+.s04-preparation {
+  --meter-color: #304c9d;
+  padding: 4px 0 0;
+  font-size: 15px;
+  color: var(--meter-color);
+}
+.s04-preparation[data-state="ready"] { --meter-color: #32654f; }
+.s04-preparation[data-state="failed"] { --meter-color: #9f402a; }
+.s04-status-line, .s04-progress-actions, .s04-progress-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.s04-status-line { min-height: 26px; }
+.s04-status-line span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.s04-meter {
+  background: #6544201a;
+  height: 7px;
+  margin: 12px 0 6px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.s04-meter span {
+  display: block;
+  height: 100%;
+  background: var(--meter-color);
+  transform-origin: left;
+  border-radius: inherit;
+}
+.s04-progress-actions { justify-content: space-between; min-height: 42px; }
+.s04-progress-actions button { font-size: 14px; font-weight: 650; min-height: 42px; }
+.s04-progress-actions button:first-child { color: #5e5144; }
+.s04-progress-actions button:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+  .s04-meter span { transition: transform 480ms var(--ease-paper), background 200ms; }
+  .s04-desk { animation: s04TrayReveal 400ms var(--ease-paper) both; }
+}

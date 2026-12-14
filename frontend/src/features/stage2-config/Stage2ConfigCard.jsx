@@ -1,3 +1,4 @@
+import S04PreparationStatus from './S04PreparationStatus.jsx';
 import { blueprintReady } from './usePreparation.js';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Shuffle, CopyPlus, Check } from 'lucide-react';
@@ -16,6 +17,7 @@ import './s04FolioDesk.css';
 export default function Stage2ConfigCard({
   session,
   preparation = null,
+  onBack = null,
   initialConfig = null,
   initialNumVersions = undefined,
   onSubmit,
@@ -155,17 +157,8 @@ export default function Stage2ConfigCard({
               handoffStamping={handoffStamping}
               onStampComplete={onStampComplete}
             />
-  
-            {!isBlueprintReady && (
-              <div role="status">
-                {preparation?.canonicalError || (preparation?.canonicalStatus === 'failed'
-                  ? 'Chưa hoàn tất phân tích đề' : 'Đang phân tích đề')}
-                {preparation?.canonicalStatus === 'failed' && (
-                  <button type="button" onClick={preparation.retry}>Thử lại</button>
-                )}
-              </div>
-            )}
-
+            <S04PreparationStatus ready={isBlueprintReady} state={preparation} onBack={onBack}
+              locked={isSubmitting || handoffStamping} />
           </div>
 
           <div
@@ -292,6 +285,7 @@ export default function Stage2ConfigCard({
                 <span>{summary.n} mã đề, mỗi mã {summary.questions} câu</span>
               </div>
               <button
+                title={!isBlueprintReady ? 'Có thể tạo mã khi phân tích đề hoàn tất' : undefined}
                 ref={triggerRef}
                 type="submit"
                 className="atelier-btn-cobalt s04-primary"

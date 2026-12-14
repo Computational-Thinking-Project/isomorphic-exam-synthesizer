@@ -777,7 +777,7 @@ export default function Stage2ConfigPage({
     if (isSubmittingConfig || handoffPhase !== 'idle' || isPostStage2Locked) return;
 
     if (!blueprintReady(session)) {
-      setConfigError('Đề nguồn chưa hoàn tất phân tích ma trận đề. Vui lòng quay lại Giai đoạn 1 để xác nhận đề gốc.');
+      setConfigError('Vui lòng đợi phân tích đề hoàn tất trước khi tạo mã đề.');
       return;
     }
 

@@ -31,7 +31,9 @@ export function usePreparation(session, sessionId, account, setSession, enabled)
         return { signal: controller.signal, current: () => live && request === controller };
       },
       publish(patch) {
-        state = { ...state, ...patch };
+        // Keep connection feedback visible while the next read is in flight.
+        if (patch.phase === 'checking_status') state = { ...state, phase: patch.phase };
+        else state = { ...state, ...patch };
         if (state.canonicalReady) {
           setSession(current => current === session ? state.detail : current);
           return;
