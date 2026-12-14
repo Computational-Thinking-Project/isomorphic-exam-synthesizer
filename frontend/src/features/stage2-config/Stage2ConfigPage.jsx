@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useOutletContext, useParams } from 'react-rou
 import { exportPath, stage1Path, stage3Path, stage3PreviewPath } from '../../sessionPaths.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { readDefaultNumVersions, SYSTEM_DEFAULT_NUM_VERSIONS } from '../settings/defaultVersionsPreference.js';
-import { clearPreliminaryVersions, readPreliminaryVersions } from '../stage1-ingestion/preliminaryConfigStore.js';
+import { clearPreliminaryVersions, readConfigDraft, writeConfigDraft } from '../stage1-ingestion/preliminaryConfigStore.js';
 import { reuseModeIntent } from '../bank/reuseModeIntent.js';
 import {
   AlertCircle,
@@ -1198,14 +1198,15 @@ export default function Stage2ConfigPage({
     );
   }
   const isCurrentSessionLoaded = Boolean(session) && (!session.id || session.id === sessionId);
-  const initialConfig = activeConfig || session?.config || (reuseMode ? { generation_mode: reuseMode } : null);
+  const savedConfig = activeConfig || session?.config;
+  const draft = isCurrentSessionLoaded && !savedConfig
+    ? readConfigDraft(userId, sessionId, session.source_revision)
+    : null;
+  const initialConfig = savedConfig || (draft?.generation_mode ? draft : null)
+    || (reuseMode ? { generation_mode: reuseMode } : null);
   const savedNumVersions = session?.savedNumVersions === undefined
     ? initialConfig?.n_versions ?? initialConfig?.num_versions
     : session.savedNumVersions;
-  const preliminaryNumVersions = isCurrentSessionLoaded && savedNumVersions == null
-    ? readPreliminaryVersions(userId, sessionId, session?.source_revision ?? null)
-    : null;
-
   const handoffVeil = (handoffPhase === 'fadeout' || handoffPhase === 'fadein')
     ? <div className={`s04-handoff-veil is-${handoffPhase}`} aria-hidden="true" />
     : null;
@@ -1218,8 +1219,11 @@ export default function Stage2ConfigPage({
           session={session}
           initialConfig={initialConfig}
           initialNumVersions={
-            savedNumVersions ?? preliminaryNumVersions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS
+            savedNumVersions ?? draft?.n_versions ?? readDefaultNumVersions(userId) ?? SYSTEM_DEFAULT_NUM_VERSIONS
           }
+          onDraftChange={isCurrentSessionLoaded && !savedConfig
+            ? (next) => writeConfigDraft(userId, sessionId, next, session.source_revision)
+            : undefined}
           onSubmit={handleConfigSubmit}
           isSubmitting={isSubmittingConfig}
           handoffStamping={handoffPhase !== 'idle'}

@@ -17,6 +17,7 @@ export default function Stage2ConfigCard({
   initialConfig = null,
   initialNumVersions = undefined,
   onSubmit,
+  onDraftChange,
   isSubmitting = false,
   handoffStamping = false,
   onStampComplete = null,
@@ -71,13 +72,21 @@ export default function Stage2ConfigCard({
   }, []);
 
   const locked = isSubmitting || handoffStamping;
+  const remember = useCallback((change) => {
+    onDraftChange?.({
+      n_versions: numVersions, generation_mode: generationMode,
+      shuffle_questions: shuffleQuestions, ...change,
+    });
+  }, [onDraftChange, numVersions, generationMode, shuffleQuestions]);
+
   const selectVersion = useCallback(
     (nextVersions) => {
       if (!isBlueprintReady || locked) return;
       setSubmitError(null);
       setNumVersions(normalizeVersions(nextVersions));
+      remember({ n_versions: nextVersions });
     },
-    [isBlueprintReady, locked]
+    [isBlueprintReady, locked, remember]
   );
 
   const handleCloseConfirm = useCallback(() => {
@@ -207,7 +216,7 @@ export default function Stage2ConfigCard({
                     data-generation-mode="ai_generation"
                     checked={!isShuffleOnly}
                     disabled={!isBlueprintReady || locked}
-                    onChange={() => setGenerationMode('ai_generation')}
+                    onChange={() => { setGenerationMode('ai_generation'); remember({ generation_mode: 'ai_generation' }); }}
                   />
                   <span>Sinh đề tương tự</span>
                 </label>
@@ -219,7 +228,7 @@ export default function Stage2ConfigCard({
                     data-generation-mode="shuffle_only"
                     checked={isShuffleOnly}
                     disabled={!isBlueprintReady || locked}
-                    onChange={() => setGenerationMode('shuffle_only')}
+                    onChange={() => { setGenerationMode('shuffle_only'); remember({ generation_mode: 'shuffle_only' }); }}
                   />
                   <span>Chỉ xáo trộn</span>
                 </label>
@@ -287,7 +296,7 @@ export default function Stage2ConfigCard({
                   data-testid="s04-shuffle-questions"
                   checked={shuffleQuestions}
                   disabled={!isBlueprintReady || locked}
-                  onChange={(event) => setShuffleQuestions(event.target.checked)}
+                  onChange={(event) => { setShuffleQuestions(event.target.checked); remember({ shuffle_questions: event.target.checked }); }}
                 />
                 <span className="s04-ordering-copy">
                   <span className="s04-ordering-title">

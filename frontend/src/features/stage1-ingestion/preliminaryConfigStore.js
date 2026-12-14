@@ -38,7 +38,6 @@ useAuthStore.subscribe((next, prev) => {
   if (
     next?.status === 'signed_out'
     || next?.signOutStatus === 'signing_out'
-    || next?.sessionVersion !== prev?.sessionVersion
     || (prevUser && nextUser && prevUser !== nextUser)
     || (prevUser && !nextUser)
   ) {
@@ -50,7 +49,11 @@ useAuthStore.subscribe((next, prev) => {
  * Reads a preliminary S03C version count scoped by user, session, and source revision.
  * Automatically clears the entry when `sourceRevision` no longer matches.
  */
-export function readPreliminaryVersions(userId, sessionId, expectedSourceRevision = null) {
+export function readPreliminaryVersions(...args) {
+  return readConfigDraft(...args)?.n_versions ?? null;
+}
+
+export function readConfigDraft(userId, sessionId, expectedSourceRevision = null) {
   if (!userId || !sessionId) return null;
   const store = storage();
   if (!store) return null;
@@ -74,7 +77,13 @@ export function readPreliminaryVersions(userId, sessionId, expectedSourceRevisio
       store.removeItem(storageKey);
       return null;
     }
-    return normalizeVersions(numeric);
+    // Older entries only contain the count. Never import arbitrary API fields.
+    const result = { n_versions: normalizeVersions(numeric) };
+    if (['ai_generation', 'shuffle_only'].includes(parsed.generation_mode)) {
+      result.generation_mode = parsed.generation_mode;
+      result.ordering_preferences = { shuffle_questions: parsed.shuffle_questions === true };
+    }
+    return result;
   } catch {
     try { store.removeItem(storageKey); } catch { /* ignore */ }
     return null;
@@ -85,13 +94,19 @@ export function readPreliminaryVersions(userId, sessionId, expectedSourceRevisio
  * Persists preliminary S03C version count scoped to user, session, and source revision.
  */
 export function writePreliminaryVersions(userId, sessionId, versions, sourceRevision = null) {
-  const normalized = normalizeVersions(versions);
+  return writeConfigDraft(userId, sessionId, { n_versions: versions }, sourceRevision);
+}
+
+export function writeConfigDraft(userId, sessionId, draft, sourceRevision) {
+  const normalized = normalizeVersions(draft.n_versions);
   if (!userId || !sessionId) return normalized;
   const store = storage();
   if (!store) return normalized;
   try {
     store.setItem(key(userId, sessionId), JSON.stringify({
       n_versions: normalized,
+      generation_mode: draft.generation_mode,
+      shuffle_questions: draft.shuffle_questions,
       sourceRevision: sourceRevision ?? null,
     }));
   } catch {

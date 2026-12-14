@@ -91,3 +91,12 @@ test('clears all preliminary selections on logout or account switch', async () =
     null,
   );
 });
+
+test('configuration drafts preserve ordering and mode but never carry across source revisions', async () => {
+  const { writeConfigDraft, readConfigDraft } = await import('./preliminaryConfigStore.js');
+  writeConfigDraft('u', 's', { n_versions: 4, generation_mode: 'shuffle_only', shuffle_questions: true }, 'r1');
+  assert.deepEqual(readConfigDraft('u', 's', 'r1'), {
+    n_versions: 4, generation_mode: 'shuffle_only', ordering_preferences: { shuffle_questions: true },
+  });
+  assert.equal(readConfigDraft('u', 's', 'r2'), null);
+});
