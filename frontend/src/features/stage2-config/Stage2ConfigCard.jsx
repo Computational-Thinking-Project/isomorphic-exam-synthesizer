@@ -199,6 +199,7 @@ export default function Stage2ConfigCard({
                     onChange={() => { setGenerationMode('ai_generation'); remember({ generation_mode: 'ai_generation' }); }}
                   />
                   <CopyPlus size={19} aria-hidden="true" /><span>Sinh đề tương tự</span>
+                  <span className="s04-mode-check" aria-hidden="true"><Check size={13} strokeWidth={2.5} /></span>
                 </label>
                 <label className="s04-mode-option">
                   <input
@@ -211,6 +212,7 @@ export default function Stage2ConfigCard({
                     onChange={() => { setGenerationMode('shuffle_only'); remember({ generation_mode: 'shuffle_only' }); }}
                   />
                   <Shuffle size={19} aria-hidden="true" /><span>Chỉ xáo trộn</span>
+                  <span className="s04-mode-check" aria-hidden="true"><Check size={13} strokeWidth={2.5} /></span>
                 </label>
               </div>
               <p id="generation-mode-hint" className="s04-mode-hint">
