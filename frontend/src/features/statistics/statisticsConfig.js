@@ -40,10 +40,10 @@ export const PIPELINE_PHASES = [
     shortLabel: 'Chuẩn bị',
     description: 'Nhập đề gốc và cấu hình tạo mã đề',
     keys: ['draft', 'blueprinted', 'configured'],
-    accent: '#8c5828',
-    softBg: '#f5ede0',
-    border: 'rgba(140, 88, 40, 0.30)',
-    gaugeBg: 'linear-gradient(180deg, #b1753d 0%, #8c5828 100%)',
+    accent: 'var(--stat-phase-setup)',
+    softBg: 'var(--stat-phase-setup-bg)',
+    border: 'var(--stat-phase-setup-border)',
+    gaugeBg: 'var(--stat-phase-setup-gauge)',
   },
   {
     id: 'production',
@@ -51,10 +51,10 @@ export const PIPELINE_PHASES = [
     shortLabel: 'Tạo mã & Duyệt',
     description: 'Đang tạo mã đề và duyệt từng câu',
     keys: ['generating', 'partial_generated', 'generated', 'reviewed'],
-    accent: '#c8832b',
-    softBg: '#fef7dd',
-    border: 'rgba(200, 131, 43, 0.38)',
-    gaugeBg: 'linear-gradient(180deg, #e6ad5c 0%, #c8832b 100%)',
+    accent: 'var(--stat-phase-production)',
+    softBg: 'var(--stat-phase-production-bg)',
+    border: 'var(--stat-phase-production-border)',
+    gaugeBg: 'var(--stat-phase-production-gauge)',
   },
   {
     id: 'delivery',
@@ -62,10 +62,10 @@ export const PIPELINE_PHASES = [
     shortLabel: 'Hoàn tất',
     description: 'Đã phê duyệt và sẵn sàng hoặc đã xuất PDF',
     keys: ['approved', 'exported'],
-    accent: '#304c9d',
-    softBg: '#edf1f7',
-    border: 'rgba(48, 76, 157, 0.30)',
-    gaugeBg: 'linear-gradient(180deg, #4b69bd 0%, #304c9d 100%)',
+    accent: 'var(--stat-phase-delivery)',
+    softBg: 'var(--stat-phase-delivery-bg)',
+    border: 'var(--stat-phase-delivery-border)',
+    gaugeBg: 'var(--stat-phase-delivery-gauge)',
   },
   {
     id: 'exceptions',
@@ -73,10 +73,10 @@ export const PIPELINE_PHASES = [
     shortLabel: 'Cần kiểm tra',
     description: 'Lượt gặp lỗi hoặc chưa rõ trạng thái',
     keys: ['failed', 'unknown'],
-    accent: '#a32b32',
-    softBg: '#fff1f2',
-    border: 'rgba(163, 43, 50, 0.30)',
-    gaugeBg: 'linear-gradient(180deg, #c24148 0%, #a32b32 100%)',
+    accent: 'var(--stat-phase-exceptions)',
+    softBg: 'var(--stat-phase-exceptions-bg)',
+    border: 'var(--stat-phase-exceptions-border)',
+    gaugeBg: 'var(--stat-phase-exceptions-gauge)',
   },
 ];
 
@@ -86,11 +86,11 @@ export const PIPELINE_PHASES = [
  */
 export const STATUS_THEME = {
   draft: {
-    hex: '#665c52',
-    bgHex: '#f3efe7',
-    borderHex: '#d7cec0',
-    textHex: '#3f3730',
-    barBg: 'linear-gradient(90deg, #7e7368 0%, #665c52 100%)',
+    hex: 'var(--stat-tone-draft)',
+    bgHex: 'var(--stat-tone-draft-bg)',
+    borderHex: 'var(--stat-tone-draft-border)',
+    textHex: 'var(--stat-tone-draft-ink)',
+    barBg: 'var(--stat-tone-draft-bar)',
     phase: 'setup',
     icon: FileEdit,
     shortLabel: 'Chuẩn bị gốc',
@@ -98,11 +98,11 @@ export const STATUS_THEME = {
     pulse: false,
   },
   blueprinted: {
-    hex: '#304c70',
-    bgHex: '#edf1f7',
-    borderHex: '#c5d2e3',
-    textHex: '#233a57',
-    barBg: 'linear-gradient(90deg, #43648e 0%, #304c70 100%)',
+    hex: 'var(--stat-tone-blueprinted)',
+    bgHex: 'var(--stat-tone-blueprinted-bg)',
+    borderHex: 'var(--stat-tone-blueprinted-border)',
+    textHex: 'var(--stat-tone-blueprinted-ink)',
+    barBg: 'var(--stat-tone-blueprinted-bar)',
     phase: 'setup',
     icon: FileCheck2,
     shortLabel: 'Xác nhận gốc',
@@ -110,11 +110,11 @@ export const STATUS_THEME = {
     pulse: false,
   },
   configured: {
-    hex: '#8c5828',
-    bgHex: '#f7eee3',
-    borderHex: '#dfc7ab',
-    textHex: '#633b18',
-    barBg: 'linear-gradient(90deg, #ab713b 0%, #8c5828 100%)',
+    hex: 'var(--stat-tone-configured)',
+    bgHex: 'var(--stat-tone-configured-bg)',
+    borderHex: 'var(--stat-tone-configured-border)',
+    textHex: 'var(--stat-tone-configured-ink)',
+    barBg: 'var(--stat-tone-configured-bar)',
     phase: 'setup',
     icon: SlidersHorizontal,
     shortLabel: 'Đã cấu hình',
@@ -122,11 +122,11 @@ export const STATUS_THEME = {
     pulse: false,
   },
   generating: {
-    hex: '#c8832b',
-    bgHex: '#fef7dd',
-    borderHex: '#ebd08b',
-    textHex: '#7d4b0f',
-    barBg: 'linear-gradient(90deg, #e6ad5c 0%, #c8832b 100%)',
+    hex: 'var(--stat-tone-generating)',
+    bgHex: 'var(--stat-tone-generating-bg)',
+    borderHex: 'var(--stat-tone-generating-border)',
+    textHex: 'var(--stat-tone-generating-ink)',
+    barBg: 'var(--stat-tone-generating-bar)',
     phase: 'production',
     icon: Sparkles,
     shortLabel: 'Đang sinh đề',
@@ -134,11 +134,11 @@ export const STATUS_THEME = {
     pulse: true,
   },
   partial_generated: {
-    hex: '#b8562b',
-    bgHex: '#fdf0e8',
-    borderHex: '#e8bfa8',
-    textHex: '#803616',
-    barBg: 'linear-gradient(90deg, #d46d40 0%, #b8562b 100%)',
+    hex: 'var(--stat-tone-partial_generated)',
+    bgHex: 'var(--stat-tone-partial_generated-bg)',
+    borderHex: 'var(--stat-tone-partial_generated-border)',
+    textHex: 'var(--stat-tone-partial_generated-ink)',
+    barBg: 'var(--stat-tone-partial_generated-bar)',
     phase: 'production',
     icon: PieChart,
     shortLabel: 'Sinh một phần',
@@ -146,11 +146,11 @@ export const STATUS_THEME = {
     pulse: false,
   },
   generated: {
-    hex: '#6d4575',
-    bgHex: '#f5eef7',
-    borderHex: '#d6bedb',
-    textHex: '#4d2d54',
-    barBg: 'linear-gradient(90deg, #875b90 0%, #6d4575 100%)',
+    hex: 'var(--stat-tone-generated)',
+    bgHex: 'var(--stat-tone-generated-bg)',
+    borderHex: 'var(--stat-tone-generated-border)',
+    textHex: 'var(--stat-tone-generated-ink)',
+    barBg: 'var(--stat-tone-generated-bar)',
     phase: 'production',
     icon: Wand2,
     shortLabel: 'Đã sinh đề',
@@ -158,11 +158,11 @@ export const STATUS_THEME = {
     pulse: false,
   },
   reviewed: {
-    hex: '#1f6b64',
-    bgHex: '#e8f5f3',
-    borderHex: '#acd6d0',
-    textHex: '#144b46',
-    barBg: 'linear-gradient(90deg, #2b877f 0%, #1f6b64 100%)',
+    hex: 'var(--stat-tone-reviewed)',
+    bgHex: 'var(--stat-tone-reviewed-bg)',
+    borderHex: 'var(--stat-tone-reviewed-border)',
+    textHex: 'var(--stat-tone-reviewed-ink)',
+    barBg: 'var(--stat-tone-reviewed-bar)',
     phase: 'production',
     icon: ListChecks,
     shortLabel: 'Chờ chốt',
@@ -170,11 +170,11 @@ export const STATUS_THEME = {
     pulse: false,
   },
   approved: {
-    hex: '#255c3b',
-    bgHex: '#eaf5ed',
-    borderHex: '#b7d8c1',
-    textHex: '#1c472d',
-    barBg: 'linear-gradient(90deg, #337950 0%, #255c3b 100%)',
+    hex: 'var(--stat-tone-approved)',
+    bgHex: 'var(--stat-tone-approved-bg)',
+    borderHex: 'var(--stat-tone-approved-border)',
+    textHex: 'var(--stat-tone-approved-ink)',
+    barBg: 'var(--stat-tone-approved-bar)',
     phase: 'delivery',
     icon: CheckCircle2,
     shortLabel: 'Đã duyệt',
@@ -182,11 +182,11 @@ export const STATUS_THEME = {
     pulse: false,
   },
   exported: {
-    hex: '#304c9d',
-    bgHex: '#eaf0fb',
-    borderHex: '#b9caf0',
-    textHex: '#1f3573',
-    barBg: 'linear-gradient(90deg, #4967bd 0%, #304c9d 100%)',
+    hex: 'var(--stat-tone-exported)',
+    bgHex: 'var(--stat-tone-exported-bg)',
+    borderHex: 'var(--stat-tone-exported-border)',
+    textHex: 'var(--stat-tone-exported-ink)',
+    barBg: 'var(--stat-tone-exported-bar)',
     phase: 'delivery',
     icon: PackageCheck,
     shortLabel: 'Đã xuất',
@@ -194,11 +194,11 @@ export const STATUS_THEME = {
     pulse: false,
   },
   failed: {
-    hex: '#a32b32',
-    bgHex: '#fff1f2',
-    borderHex: '#f4bec3',
-    textHex: '#7f1d23',
-    barBg: 'linear-gradient(90deg, #c24148 0%, #a32b32 100%)',
+    hex: 'var(--stat-tone-failed)',
+    bgHex: 'var(--stat-tone-failed-bg)',
+    borderHex: 'var(--stat-tone-failed-border)',
+    textHex: 'var(--stat-tone-failed-ink)',
+    barBg: 'var(--stat-tone-failed-bar)',
     phase: 'exceptions',
     icon: AlertTriangle,
     shortLabel: 'Gặp lỗi',
@@ -206,11 +206,11 @@ export const STATUS_THEME = {
     pulse: false,
   },
   unknown: {
-    hex: '#78716c',
-    bgHex: '#f4f2ee',
-    borderHex: '#d6d1ca',
-    textHex: '#4a4541',
-    barBg: 'linear-gradient(90deg, #918a84 0%, #78716c 100%)',
+    hex: 'var(--stat-tone-unknown)',
+    bgHex: 'var(--stat-tone-unknown-bg)',
+    borderHex: 'var(--stat-tone-unknown-border)',
+    textHex: 'var(--stat-tone-unknown-ink)',
+    barBg: 'var(--stat-tone-unknown-bar)',
     phase: 'exceptions',
     icon: HelpCircle,
     shortLabel: 'Chưa rõ',
@@ -325,4 +325,71 @@ export function describeDonutArc(cx, cy, outerR, innerR, startAngle, endAngle) {
     `A ${innerR} ${innerR} 0 ${largeArc} 0 ${innerStart.x.toFixed(2)} ${innerStart.y.toFixed(2)}`,
     'Z',
   ].join(' ');
+}
+
+/**
+ * Derive teacher-facing productivity metrics and primary workflow bottleneck strictly
+ * from real backend counts without fabricating estimates or missing fields.
+ */
+export function buildProductivityInsights(data = {}) {
+  const safeData = data ?? {};
+  const byStatus = safeData.by_status ?? {};
+
+  const total = safeData.total_sessions || 0;
+  const exported = safeData.exported_sessions || 0;
+  const completionRate = total > 0 ? Math.round((exported / total) * 100) : 0;
+
+  const readyToExport = byStatus.approved ?? safeData.approved_not_exported_sessions ?? 0;
+  const waitingReview = (byStatus.generated ?? 0) + (byStatus.reviewed ?? 0);
+  const actionableTotal = readyToExport + waitingReview;
+
+  const preparingTotal =
+    (byStatus.draft ?? 0) +
+    (byStatus.blueprinted ?? 0) +
+    (byStatus.configured ?? 0) +
+    (byStatus.generating ?? 0) +
+    (byStatus.partial_generated ?? 0);
+
+  const exceptionTotal = (byStatus.failed ?? 0) + (byStatus.unknown ?? 0);
+  const allCompleted = total > 0 && exported === total;
+
+  const candidates = [
+    { id: 'ready_export', label: 'Đã duyệt, chờ xuất PDF', count: readyToExport, filterPhase: 'delivery' },
+    { id: 'waiting_review', label: 'Chờ kiểm duyệt và chốt', count: waitingReview, filterPhase: 'production' },
+    { id: 'preparing', label: 'Chuẩn bị và sinh đề', count: preparingTotal, filterPhase: 'setup' },
+    { id: 'exceptions', label: 'Gặp lỗi cần kiểm tra', count: exceptionTotal, filterPhase: 'exceptions' },
+  ];
+
+  let bottleneck = null;
+  if (!allCompleted && total > 0) {
+    for (const candidate of candidates) {
+      if (candidate.count > 0 && (!bottleneck || candidate.count > bottleneck.count)) {
+        bottleneck = candidate;
+      }
+    }
+  }
+
+  const projectedCompletionRate = bottleneck && total > 0
+    ? Math.min(100, Math.round(((exported + bottleneck.count) / total) * 100))
+    : completionRate;
+
+  const pct = (count) => (total > 0 ? Math.round((count / total) * 100) : 0);
+
+  return {
+    total,
+    exported,
+    completionRate,
+    exportedPct: pct(exported),
+    readyToExport,
+    waitingReview,
+    actionableTotal,
+    actionablePct: pct(actionableTotal),
+    preparingTotal,
+    preparingPct: pct(preparingTotal),
+    exceptionTotal,
+    exceptionPct: pct(exceptionTotal),
+    allCompleted,
+    bottleneck,
+    projectedCompletionRate,
+  };
 }

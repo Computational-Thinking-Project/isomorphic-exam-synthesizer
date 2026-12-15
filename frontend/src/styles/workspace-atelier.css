@@ -163,24 +163,7 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
-.ws-cylinder-vertical-track {
-  position: relative;
-  width: 0.75rem;
-  height: 5.25rem;
-  border-radius: 999px;
-  overflow: hidden;
-  display: flex;
-  align-items: flex-end;
-  background: linear-gradient(90deg, rgba(140, 88, 40, 0.18) 0%, rgba(239, 232, 217, 0.95) 58%, rgba(251, 247, 238, 0.9) 100%);
-  box-shadow: inset 1px 0 2px rgba(42, 28, 18, 0.14);
-}
-
-.ws-cylinder-vertical-fill {
-  width: 100%;
-  border-radius: 999px;
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.45);
-  transition: height 500ms ease-out;
-}
+/* Retired vertical cylinder & local phase module selectors (now unified in 2-tier statistics layout). */
 
 /* Retired list row and filter capsule selectors: use .atelier-row and AtelierBand (.atelier-band--linen) in atelier-primitives.css. */
 
@@ -267,7 +250,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ws-cylinder-vertical-fill,
   .ws-pill-btn,
   .ws-stack-tile,
   .ws-paper-sheet-mini,
@@ -277,8 +259,7 @@
   .ws-profile-main,
   .ws-sidebar-toggle,
   .ws-stat-ring-arc,
-  .ws-donut-slice,
-  .ws-phase-module {
+  .ws-donut-slice {
     transition: none !important;
   }
 
@@ -735,25 +716,4 @@
 
 .ws-donut-slice {
   transition: opacity 120ms ease;
-}
-
-.ws-phase-module {
-  border-width: 1px;
-  border-style: solid;
-  background: var(--ws-paper);
-  box-shadow: 0 3px 10px rgba(42, 28, 18, 0.04);
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
-}
-
-.ws-phase-module:hover {
-  box-shadow: 0 10px 24px rgba(42, 28, 18, 0.07);
-}
-
-.ws-phase-module--active {
-  background: linear-gradient(180deg, #fffdf8 0%, #fbf2e1 100%);
-  box-shadow:
-    0 0 0 2px rgba(61, 41, 26, 0.28),
-    0 14px 28px rgba(42, 28, 18, 0.12);
 }

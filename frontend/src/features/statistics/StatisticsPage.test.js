@@ -93,9 +93,17 @@ test('renders the private overview, chart values, fallback, and return link', as
   assert.equal(dashboardLink.getAttribute('href'), '/dashboard');
   assert.match(container.textContent, /2 lượt sinh đề gặp lỗi và 1 lượt chưa xác định trạng thái/);
   const chart = container.querySelector('section');
-  assert.equal(chart.querySelectorAll('dt').length, 11);
+  // Default active_only filter hides 0-count rows, showing only the 5 populated statuses in mixed.
+  assert.equal(chart.querySelectorAll('dt').length, 5);
   assert.match(chart.textContent, /Đã xuất bộ đề1/);
   assert.match(chart.textContent, /Chưa xác định1/);
+
+  // Switching to Tất cả reveals all 11 status rows including 0-count items.
+  const allChip = Array.from(container.querySelector('[aria-label="Lọc bảng trạng thái"]').querySelectorAll('button'))
+    .find((btn) => btn.textContent.startsWith('Tất cả'));
+  assert.ok(allChip);
+  await act(async () => allChip.dispatchEvent({ type: 'click', bubbles: true }));
+  assert.equal(chart.querySelectorAll('dt').length, 11);
   assert.match(chart.textContent, /Đang chuẩn bị đề gốc0/);
 });
 
@@ -114,7 +122,10 @@ test('reports loading, retries a failure, and shows real zeros for an empty acco
   const retry = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'Thử lại');
   await act(async () => retry.dispatchEvent({ type: 'click', bubbles: true }));
   assert.match(container.textContent, /Bạn chưa có lượt tạo đề nào/);
-  assert.deepEqual(Array.from(container.querySelectorAll('dd'), (item) => item.textContent), Array(4).fill('0lượt tạo đề'));
+  assert.deepEqual(
+    Array.from(container.querySelectorAll('dd'), (item) => item.textContent),
+    ['0%', '0bộ đề', '0bộ đề', '0bộ đề'],
+  );
 });
 
 test('aborts stale account data and renders the new account', async () => {
@@ -155,6 +166,11 @@ test('dynamically renders 10 status rows when unknown === 0, and omits incident 
     by_status: { ...normalStatisticsFixture.by_status, failed: 0, unknown: 0 },
   });
   await mount();
+
+  const allChip = Array.from(container.querySelector('[aria-label="Lọc bảng trạng thái"]').querySelectorAll('button'))
+    .find((btn) => btn.textContent.startsWith('Tất cả'));
+  assert.ok(allChip);
+  await act(async () => allChip.dispatchEvent({ type: 'click', bubbles: true }));
 
   const chart = container.querySelector('section');
   assert.equal(chart.querySelectorAll('dt').length, 10);
@@ -217,12 +233,14 @@ test('accurately displays 4 KPIs and full status distribution for 6-session fixt
   api.defaults.adapter = async (config) => response(config, regressionFixture);
   await mount();
 
-  // 4 KPI checks
+  // Hero completion rate + 3 action-oriented productivity cards
   const ddValues = Array.from(container.querySelectorAll('dd'), (item) => item.textContent);
-  assert.equal(ddValues[0], '6lượt tạo đề'); // total
-  assert.equal(ddValues[1], '1lượt tạo đề'); // in-progress
-  assert.equal(ddValues[2], '1lượt tạo đề'); // approved not exported
-  assert.equal(ddValues[3], '1lượt tạo đề'); // exported
+  assert.equal(ddValues[0], '17%'); // 1 / 6 exported
+  assert.equal(ddValues[1], '1bộ đề'); // exported
+  assert.equal(ddValues[2], '2bộ đề'); // actionable: 1 approved + 1 generated
+  assert.equal(ddValues[3], '0bộ đề'); // preparing
+  assert.match(container.textContent, /3 cần kiểm tra/);
+  assert.match(container.textContent, /1 đề đã duyệt chờ xuất, 1 đề chờ kiểm duyệt/);
 
   // Sum of all status buckets equals total_sessions (6)
   const totalInBuckets = Object.values(regressionFixture.by_status).reduce((acc, v) => acc + v, 0);
@@ -271,7 +289,8 @@ test('handles large volume numbers with Vietnamese locale formatting and 4% bar 
 
   // Vietnamese number format uses dot as thousands separator: 1.250
   assert.match(container.textContent, /1\.250/);
-  assert.match(container.textContent, /750/);
+  assert.match(container.textContent, /550bộ đề/);
+  assert.match(container.textContent, /450bộ đề/);
 
   // Status rows check: dd elements exist and contain numbers
   const dds = container.querySelectorAll('dd');
@@ -330,15 +349,14 @@ test('chart centers keep exported figures clear while pinning a single status', 
   });
   await mount();
 
+  assert.equal(container.querySelector('[data-testid="hero-completion-rate"]').textContent, '100%');
+  assert.match(container.textContent, /Toàn bộ 1 bộ đề trong tài khoản đã hoàn tất xuất bản/);
+
   const charts = Array.from(container.querySelectorAll('[role="img"]'));
-  const rings = charts.find((chart) => chart.getAttribute('aria-label').startsWith('Biểu đồ vòng tròn'));
   const donut = charts.find((chart) => chart.getAttribute('aria-label').startsWith('Biểu đồ tròn phân bố'));
-  const center = rings.parentNode.querySelector('div');
-  assert.match(center.querySelector('.sr-only').textContent, /Đã xuất bộ đề/);
-  assert.match(center.textContent, /100%$/);
   assert.equal(donut.parentNode.querySelector('div').textContent, '100%Đã xuất1 / 1');
   await act(async () => donut.querySelector('.ws-donut-slice').dispatchEvent({ type: 'click', bubbles: true }));
-  assert.match(container.querySelector('[aria-labelledby="status-donut-heading"]').querySelector('[role="status"]').textContent, /1 lượt/);
+  assert.match(container.querySelector('section[aria-labelledby="status-chart-title"]').querySelector('[role="status"]').textContent, /1 lượt/);
   assert.doesNotMatch(donut.parentNode.textContent, /Chiếm nhiều nhất|Đang chọn/);
 });
 
@@ -398,19 +416,59 @@ test('handles incident alert when only failed status sessions exist', async () =
   assert.doesNotMatch(container.textContent, /chưa xác định trạng thái/);
 });
 
-test('clicking a phase card displays Đang lọc and filters the status ledger', async () => {
+test('clicking a phase filter chip updates both the status ledger and paired donut chart', async () => {
   api.defaults.adapter = async (config) => response(config, mixed);
   await mount();
 
-  const phaseBtn = Array.from(container.querySelectorAll('button'))
-    .find((btn) => btn.textContent.includes('Phê duyệt & Xuất bộ đề'));
-  assert.ok(phaseBtn);
-  await act(async () => phaseBtn.dispatchEvent({ type: 'click', bubbles: true }));
+  const group = container.querySelector('[aria-label="Lọc bảng trạng thái"]');
+  const phaseChip = Array.from(group.querySelectorAll('button'))
+    .find((btn) => btn.textContent.trim() === 'Hoàn tất');
+  assert.ok(phaseChip);
+  await act(async () => phaseChip.dispatchEvent({ type: 'click', bubbles: true }));
 
-  assert.ok(phaseBtn.textContent.includes('Đang lọc'));
+  assert.equal(phaseChip.getAttribute('aria-pressed'), 'true');
   const chart = container.querySelector('section[aria-labelledby="status-chart-title"]');
   assert.equal(chart.querySelectorAll('dt').length, 2);
   assert.match(chart.textContent, /Đang lọc: Hoàn tất — Hiển thị 2 \/ 11 mục/);
   assert.match(chart.textContent, /Đã duyệt, chưa xuất1/);
   assert.match(chart.textContent, /Đã xuất bộ đề1/);
+  const donutSvg = Array.from(chart.querySelectorAll('[role="img"]'))
+    .find((el) => (el.getAttribute('aria-label') || '').startsWith('Biểu đồ tròn phân bố'));
+  assert.ok(donutSvg);
+  assert.match(donutSvg.getAttribute('aria-label'), /phân bố 2 trạng thái/);
+});
+
+test('clicking a donut slice pins and highlights the matching ledger row bidirectionally', async () => {
+  api.defaults.adapter = async (config) => response(config, mixed);
+  await mount();
+
+  const chart = container.querySelector('section[aria-labelledby="status-chart-title"]');
+  const exportedSlice = chart.querySelector('[data-slice-key="exported"]');
+  assert.ok(exportedSlice);
+
+  await act(async () => exportedSlice.dispatchEvent({ type: 'click', bubbles: true }));
+
+  assert.equal(exportedSlice.getAttribute('aria-pressed'), 'true');
+  const exportedRow = chart.querySelector('[data-status-key="exported"]');
+  assert.equal(exportedRow.getAttribute('data-pinned'), 'true');
+  assert.equal(exportedRow.getAttribute('data-active'), 'true');
+  assert.match(chart.querySelector('[role="status"]').textContent, /Đã xuất bộ đề: 1 lượt/);
+});
+
+test('bottleneck insight banner highlights the top unexported group and filters the ledger on click', async () => {
+  api.defaults.adapter = async (config) => response(config, normalStatisticsFixture);
+  await mount();
+
+  const insight = container.querySelector('[aria-label="Nhận định năng suất"]');
+  assert.ok(insight);
+  // normalStatisticsFixture has 23 sessions: preparing=11 (largest unexported group), exported=2 -> projected 13/23 = 57%
+  assert.match(insight.textContent, /Điểm nghẽn lớn nhất: 11 bộ đề đang ở nhóm Chuẩn bị và sinh đề/);
+  assert.match(insight.textContent, /57%/);
+
+  const shortcutBtn = Array.from(insight.querySelectorAll('button')).find((b) => b.textContent.includes('Xem nhóm này'));
+  assert.ok(shortcutBtn);
+  await act(async () => shortcutBtn.dispatchEvent({ type: 'click', bubbles: true }));
+
+  const chart = container.querySelector('section[aria-labelledby="status-chart-title"]');
+  assert.match(chart.textContent, /Đang lọc: Chuẩn bị — Hiển thị 3 \/ 10 mục/);
 });
