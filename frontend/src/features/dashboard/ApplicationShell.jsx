@@ -229,19 +229,32 @@ function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNav
         <span className="absolute bottom-[3px] left-1/2 h-[2px] w-[52%] -translate-x-1/2 rounded-full bg-[var(--atelier-gold-on-dark)] shadow-[0_0_8px_rgba(230,173,92,0.55)]" />
       </span>
     )}
-    {links.map(([path, label]) => (
-      <NavLink key={path} to={path} end={path !== BANK_ROUTE} aria-disabled={isSigningOut} tabIndex={isSigningOut ? -1 : undefined}
-        onClick={(event) => {
+    {links.map(([path, label]) => {
+      const isSessionGradingRoute = /^\/session\/[^/]+\/grading\/?$/.test(pathname);
+      const labelNode = (
+        <span className={tone === 'dark' ? 'inline-block transition-transform duration-150 ease-out group-hover:-translate-y-px motion-reduce:transform-none' : undefined}>{label}</span>
+      );
+      const commonProps = {
+        'aria-disabled': isSigningOut,
+        tabIndex: isSigningOut ? -1 : undefined,
+        onClick: (event) => {
           guardNavigation(event);
           if (!event.defaultPrevented) {
             captureSnapshot();
             onNavigate?.();
           }
-        }}
-        className={linkClasses}>
-        <span className={tone === 'dark' ? 'inline-block transition-transform duration-150 ease-out group-hover:-translate-y-px motion-reduce:transform-none' : undefined}>{label}</span>
-      </NavLink>
-    ))}
+        },
+        className: linkClasses,
+      };
+      if (path === GRADING_INDEX_ROUTE && isSessionGradingRoute) {
+        return <Link key={path} to={path} aria-current="page" {...commonProps}>{labelNode}</Link>;
+      }
+      return (
+        <NavLink key={path} to={path} end={path !== BANK_ROUTE} {...commonProps}>
+          {labelNode}
+        </NavLink>
+      );
+    })}
   </nav>;
 }
 
