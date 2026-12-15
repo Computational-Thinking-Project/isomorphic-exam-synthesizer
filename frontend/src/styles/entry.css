@@ -6,7 +6,7 @@
   flex-direction: column;
   height: 100dvh;
   min-height: 620px;
-  background: #f7f3e8;
+  background: var(--atelier-canvas);
 }
 
 .entry-route-frame-hero {
@@ -17,24 +17,24 @@
 .entry-route-frame > [role='alert'],
 .entry-route-frame > [role='status'] {
   flex-shrink: 0;
-  background: #fbf7ee;
+  background: var(--atelier-paper);
 }
 
 .exam-entry {
-  --entry-ink: var(--color-text-primary, #1d1813);
-  --entry-paper: var(--color-paper, #fbf7ee);
-  --entry-cobalt: var(--color-action-primary, #304c9d);
-  --entry-cobalt-hover: var(--color-action-primary-hover, #263f86);
-  --entry-ochre: var(--color-text-emphasis, #8c5828);
+  --entry-ink: var(--color-text-primary, var(--atelier-ink-strong));
+  --entry-paper: var(--color-paper, var(--atelier-paper));
+  --entry-cobalt: var(--color-action-primary, var(--atelier-action-primary));
+  --entry-cobalt-hover: var(--color-action-primary-hover, var(--atelier-action-primary-hover));
+  --entry-ochre: var(--color-text-emphasis, var(--atelier-ink-emphasis));
   position: relative;
   display: flex;
   flex: 1;
   min-height: 480px;
   overflow: hidden;
   isolation: isolate;
-  background: #f7f3e8;
+  background: var(--atelier-canvas);
   color: var(--entry-ink);
-  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--atelier-font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -89,10 +89,10 @@
   z-index: 40;
   width: 100%;
   flex-shrink: 0;
-  background: #3d291a;
-  border-bottom: 1px solid #5a3d28;
+  background: var(--atelier-structural);
+  border-bottom: 1px solid var(--atelier-walnut-edge);
   box-shadow: 0 2px 10px rgba(29, 24, 19, 0.16);
-  color: #fbf7ee;
+  color: var(--atelier-paper);
 }
 
 .entry-header-inner {
@@ -141,14 +141,14 @@
   gap: 8px;
   padding: 4px 10px;
   border-radius: 8px;
-  color: #efe8d9;
+  color: var(--atelier-canvas-band);
   text-decoration: none;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
 .entry-header-profile:hover {
   background: rgba(251, 247, 238, 0.1);
-  color: #fbf7ee;
+  color: var(--atelier-paper);
 }
 
 .entry-header-user {
@@ -176,7 +176,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #e6ad5c;
+  color: var(--atelier-gold-on-dark);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
@@ -221,28 +221,28 @@
 
 .entry-header-link,
 .entry-header-back {
-  color: #efe8d9;
+  color: var(--atelier-canvas-band);
 }
 
 .entry-header-link:hover,
 .entry-header-back:hover {
   background: rgba(251, 247, 238, 0.1);
-  color: #fbf7ee;
+  color: var(--atelier-paper);
 }
 
 .entry-header-action {
   padding-inline: 16px;
   border: 1px solid rgba(230, 173, 92, 0.62);
   background: rgba(251, 247, 238, 0.08);
-  color: #fbf7ee;
+  color: var(--atelier-paper);
   transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 140ms ease;
 }
 
 .entry-header-action:hover,
 .entry-header-action.is-active {
-  background: #fbf7ee;
-  color: #251d16;
-  border-color: #e6ad5c;
+  background: var(--atelier-paper);
+  color: var(--atelier-ink);
+  border-color: var(--atelier-gold-on-dark);
 }
 
 .entry-header-action.is-active {
@@ -269,7 +269,7 @@
 .entry-header-profile:focus-visible,
 .entry-header-signout:focus-visible,
 .entry-header .entry-brand:focus-visible {
-  outline: 2px solid #e6ad5c;
+  outline: 2px solid var(--atelier-gold-on-dark);
   outline-offset: 2px;
 }
 
@@ -356,13 +356,13 @@
 }
 
 .epa-back--far {
-  background: #e5dccb;
+  background: var(--atelier-surface-sand);
   transform: translate(12px, 10px) rotate(3deg);
   box-shadow: 0 14px 28px -6px rgba(175, 142, 104, 0.24);
 }
 
 .epa-back--near {
-  background: #efe8d9;
+  background: var(--atelier-canvas-band);
   transform: translate(-10px, 3px) rotate(-2.4deg);
   box-shadow: 0 18px 34px -6px rgba(175, 142, 104, 0.28);
 }
@@ -485,7 +485,7 @@
 }
 
 .epa-row-tag {
-  color: #8c5828;
+  color: var(--atelier-ink-emphasis);
   font-size: clamp(10.5px, 2.2cqw, 13px);
   font-weight: 700;
 }
@@ -495,18 +495,18 @@
 }
 
 .epa-row-meta {
-  color: #6f685b;
+  color: var(--atelier-ink-secondary);
   font-size: clamp(10px, 2cqw, 12px);
   font-weight: 500;
 }
 
 .epa-sheet--mirror .epa-row-meta {
-  color: #2f5d46;
+  color: var(--atelier-success-soft-ink);
 }
 
 .epa-row-eq {
   position: relative;
-  color: #1d1813;
+  color: var(--atelier-ink-strong);
   font-size: clamp(14px, 3.8cqw, 22px);
   font-weight: 700;
   line-height: 1.25;
