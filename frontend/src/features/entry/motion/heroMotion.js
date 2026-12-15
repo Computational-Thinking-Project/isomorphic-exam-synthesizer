@@ -41,39 +41,52 @@ export function heroMotion(host) {
     .to('.s00-scroll-cue', { opacity: 0, duration: 0.12 }, 0);
 
   const epaStage = paper.querySelector('.epa-stage');
-  const finePointer = typeof window !== 'undefined'
-    && window.matchMedia?.('(pointer: fine)')?.matches;
-  if (!epaStage || !finePointer) return undefined;
+  if (!epaStage) return undefined;
 
   const parallax = { x: 0, y: 0 };
   const applyParallax = () => {
     epaStage.style.setProperty('--epa-px', parallax.x.toFixed(3));
     epaStage.style.setProperty('--epa-py', parallax.y.toFixed(3));
   };
-  const setX = gsap.quickTo(parallax, 'x', { duration: 0.45, ease: 'power3.out', onUpdate: applyParallax });
-  const setY = gsap.quickTo(parallax, 'y', { duration: 0.45, ease: 'power3.out', onUpdate: applyParallax });
 
+  const tweenParallax = (tx, ty) => {
+    gsap.to(parallax, {
+      x: tx,
+      y: ty,
+      duration: 0.45,
+      ease: 'power3.out',
+      overwrite: true,
+      onUpdate: applyParallax,
+    });
+  };
+
+  const fineQuery = typeof window !== 'undefined' ? window.matchMedia?.('(pointer: fine)') : null;
   const handlePointerMove = (event) => {
-    if (host.hasAttribute('data-login-open')) return;
+    if (event.pointerType === 'touch' || (fineQuery && !fineQuery.matches)) return;
+    if (host.hasAttribute('data-login-open')) {
+      tweenParallax(0, 0);
+      return;
+    }
     const rect = stage.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    if (event.clientY > rect.bottom + 80) {
+      tweenParallax(0, 0);
+      return;
+    }
     const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
     const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
-    setX(Math.max(-1, Math.min(1, nx)));
-    setY(Math.max(-1, Math.min(1, ny)));
+    tweenParallax(Math.max(-1, Math.min(1, nx)), Math.max(-1, Math.min(1, ny)));
   };
 
-  const resetParallax = () => {
-    setX(0);
-    setY(0);
-  };
+  const resetParallax = () => tweenParallax(0, 0);
 
-  stage.addEventListener('pointermove', handlePointerMove, { passive: true });
-  stage.addEventListener('pointerleave', resetParallax);
+  host.addEventListener('pointermove', handlePointerMove, { passive: true });
+  host.addEventListener('pointerleave', resetParallax);
 
   return () => {
-    stage.removeEventListener('pointermove', handlePointerMove);
-    stage.removeEventListener('pointerleave', resetParallax);
+    host.removeEventListener('pointermove', handlePointerMove);
+    host.removeEventListener('pointerleave', resetParallax);
+    gsap.killTweensOf(parallax);
     epaStage.style.removeProperty('--epa-px');
     epaStage.style.removeProperty('--epa-py');
   };
