@@ -7,6 +7,61 @@ export const FOCAL_LENGTH = 980;
 export const HORIZON_Y = 204;
 export const FLOOR_Y = 328;
 
+export function resolveShelfViewport(cssWidth = LOGICAL_WIDTH, cssHeight = LOGICAL_HEIGHT) {
+  const safeCssWidth = Number.isFinite(cssWidth) && cssWidth > 0 ? cssWidth : LOGICAL_WIDTH;
+  const safeCssHeight = Number.isFinite(cssHeight) && cssHeight > 0 ? cssHeight : LOGICAL_HEIGHT;
+
+  let logicalWidth = LOGICAL_WIDTH;
+  let maxVisibleBooks = 9;
+  if (safeCssWidth < 640) {
+    logicalWidth = 540;
+    maxVisibleBooks = 3;
+  } else if (safeCssWidth < 1024) {
+    logicalWidth = 860;
+    maxVisibleBooks = 5;
+  }
+
+  const logicalHeight = LOGICAL_HEIGHT;
+  const fitScale = Math.min(safeCssWidth / logicalWidth, safeCssHeight / logicalHeight);
+  const offsetX = safeCssWidth / 2 - (LOGICAL_WIDTH / 2) * fitScale;
+  const offsetY = (safeCssHeight - logicalHeight * fitScale) / 2;
+
+  return {
+    logicalWidth,
+    logicalHeight,
+    maxVisibleBooks,
+    fitScale,
+    offsetX,
+    offsetY,
+  };
+}
+
+export function resolveVisibleBookWindow(totalCount, focusIndex = 0, maxVisibleBooks = totalCount) {
+  if (!Number.isFinite(totalCount) || totalCount <= 0) {
+    return { start: 0, end: -1 };
+  }
+  if (!Number.isFinite(maxVisibleBooks) || maxVisibleBooks >= totalCount || maxVisibleBooks <= 0) {
+    return { start: 0, end: totalCount - 1 };
+  }
+
+  const count = Math.floor(maxVisibleBooks);
+  const safeFocus = clamp(Math.round(focusIndex ?? 0), 0, totalCount - 1);
+  const half = Math.floor(count / 2);
+  let start = safeFocus - half;
+  let end = start + count - 1;
+
+  if (start < 0) {
+    start = 0;
+    end = count - 1;
+  }
+  if (end > totalCount - 1) {
+    end = totalCount - 1;
+    start = Math.max(0, totalCount - count);
+  }
+
+  return { start, end };
+}
+
 const COVER_WIDTH = 168;
 const HERO_GAP = 124;
 const WING_GAP = 5;
@@ -172,7 +227,11 @@ function buildWingOffsets(specs, focusFloat) {
 /**
  * Projects all exam bank items into 3D faceted books sorted back-to-front for Canvas 2D.
  */
-export function buildBookshelf3dScene(items = [], state = createInitialShelf3dState(0, items.length)) {
+export function buildBookshelf3dScene(
+  items = [],
+  state = createInitialShelf3dState(0, items.length),
+  options = {},
+) {
   if (!Array.isArray(items) || items.length === 0) {
     return { books: [], heroIndex: -1 };
   }
@@ -325,11 +384,19 @@ export function buildBookshelf3dScene(items = [], state = createInitialShelf3dSt
     };
   });
 
+  const maxVisibleBooks = Number.isFinite(options?.maxVisibleBooks)
+    ? options.maxVisibleBooks
+    : items.length;
+  const visibleWindow = resolveVisibleBookWindow(items.length, heroIndex, maxVisibleBooks);
+  const visibleBooks = books.filter(
+    (book) => book.index >= visibleWindow.start && book.index <= visibleWindow.end,
+  );
+
   // Painter's order: draw farthest (back/outermost) first, Hero center last
-  books.sort((a, b) => b.sortDepth - a.sortDepth);
+  visibleBooks.sort((a, b) => b.sortDepth - a.sortDepth);
 
   return {
-    books,
+    books: visibleBooks,
     heroIndex,
   };
 }
