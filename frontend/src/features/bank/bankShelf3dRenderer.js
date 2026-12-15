@@ -1,4 +1,4 @@
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './bankShelf3dGeometry.js';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolveShelfViewport } from './bankShelf3dGeometry.js';
 
 const FONT_STACK = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif";
 
@@ -316,9 +316,7 @@ export function renderBookshelf3d(ctx, scene, cssWidth, cssHeight, dpr = 1) {
     ctx.clearRect(0, 0, cssWidth * dpr, cssHeight * dpr);
   }
 
-  const fitScale = Math.min(cssWidth / LOGICAL_WIDTH, cssHeight / LOGICAL_HEIGHT);
-  const offsetX = (cssWidth - LOGICAL_WIDTH * fitScale) / 2;
-  const offsetY = (cssHeight - LOGICAL_HEIGHT * fitScale) / 2;
+  const { fitScale, offsetX, offsetY } = resolveShelfViewport(cssWidth, cssHeight);
   const baseTransform = {
     a: dpr * fitScale,
     b: 0,

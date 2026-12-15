@@ -6,6 +6,7 @@ import {
   buildBookshelf3dScene,
   createInitialShelf3dState,
   hitTestBookshelfScene,
+  resolveShelfViewport,
   stepShelf3dState,
 } from './bankShelf3dGeometry.js';
 import { renderBookshelf3d } from './bankShelf3dRenderer.js';
@@ -28,11 +29,7 @@ function toLogicalPoint(canvas, clientX, clientY) {
   if (!canvas || typeof clientX !== 'number' || typeof clientY !== 'number') return null;
   const rect = canvas.getBoundingClientRect?.();
   if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-  const cssWidth = rect.width;
-  const cssHeight = rect.height;
-  const fitScale = Math.min(cssWidth / LOGICAL_WIDTH, cssHeight / LOGICAL_HEIGHT);
-  const offsetX = (cssWidth - LOGICAL_WIDTH * fitScale) / 2;
-  const offsetY = (cssHeight - LOGICAL_HEIGHT * fitScale) / 2;
+  const { fitScale, offsetX, offsetY } = resolveShelfViewport(rect.width, rect.height);
   return {
     x: (clientX - rect.left - offsetX) / fitScale,
     y: (clientY - rect.top - offsetY) / fitScale,
@@ -51,10 +48,8 @@ export function measureHeroCoverRect(canvas, scene) {
   const cover = hero?.faces?.find((face) => face.kind === 'frontCover');
   if (!cover || !Array.isArray(cover.pts2) || cover.pts2.length === 0) return null;
 
-  const fitScale = Math.min(rect.width / LOGICAL_WIDTH, rect.height / LOGICAL_HEIGHT);
+  const { fitScale, offsetX, offsetY } = resolveShelfViewport(rect.width, rect.height);
   if (!(fitScale > 0)) return null;
-  const offsetX = (rect.width - LOGICAL_WIDTH * fitScale) / 2;
-  const offsetY = (rect.height - LOGICAL_HEIGHT * fitScale) / 2;
 
   let minX = Infinity;
   let maxX = -Infinity;
@@ -114,6 +109,8 @@ export default function BankBookshelf3dCanvas({
   const mountedRef = useRef(true);
   const didMountUpdateRef = useRef(false);
   const wheelCooldownRef = useRef(0);
+  const swipeStartRef = useRef(null);
+  const suppressNextClickRef = useRef(false);
 
   const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
   const reducedMotionRef = useRef(reducedMotion);
@@ -137,7 +134,10 @@ export default function BankBookshelf3dCanvas({
     if (!ctx) return;
     const { width, height } = cssSizeRef.current;
     const dpr = syncCanvasBuffer(width, height);
-    const scene = buildBookshelf3dScene(itemsRef.current, stateRef.current);
+    const viewport = resolveShelfViewport(width, height);
+    const scene = buildBookshelf3dScene(itemsRef.current, stateRef.current, {
+      maxVisibleBooks: viewport.maxVisibleBooks,
+    });
     sceneRef.current = scene;
     renderBookshelf3d(ctx, scene, width, height, dpr);
   }, [syncCanvasBuffer]);
@@ -305,7 +305,9 @@ export default function BankBookshelf3dCanvas({
 
     const hit = hitTestBookshelfScene(sceneRef.current, logical.x, logical.y);
     const nextHovered = hit && !hit.isHero ? hit.index : -1;
-    const normX = Math.max(-1, Math.min(1, (logical.x - LOGICAL_WIDTH / 2) / (LOGICAL_WIDTH / 2)));
+    const { width, height } = cssSizeRef.current;
+    const viewport = resolveShelfViewport(width, height);
+    const normX = Math.max(-1, Math.min(1, (logical.x - LOGICAL_WIDTH / 2) / (viewport.logicalWidth / 2)));
     const normY = Math.max(-1, Math.min(1, (logical.y - LOGICAL_HEIGHT / 2) / (LOGICAL_HEIGHT / 2)));
 
     if (
@@ -329,7 +331,43 @@ export default function BankBookshelf3dCanvas({
     }
   }
 
+  function handlePointerDown(event) {
+    if (items.length <= 1) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    swipeStartRef.current = {
+      pointerId: event.pointerId ?? 0,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+  }
+
+  function handlePointerUp(event) {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || items.length <= 1) return;
+    if ((event.pointerId ?? 0) !== start.pointerId) return;
+    const dx = event.clientX - start.clientX;
+    const dy = event.clientY - start.clientY;
+    if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      suppressNextClickRef.current = true;
+      const step = dx < 0 ? 1 : -1;
+      const nextIdx = (targetIndex + step + items.length) % items.length;
+      const nextItem = items[nextIdx];
+      if (nextItem) {
+        onSelectId?.(nextItem.bank_item_id);
+      }
+    }
+  }
+
+  function handlePointerCancel() {
+    swipeStartRef.current = null;
+  }
+
   function handleClick(event) {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
     const canvas = canvasRef.current;
     const logical = toLogicalPoint(canvas, event.clientX, event.clientY);
     if (!logical) return;
@@ -380,6 +418,9 @@ export default function BankBookshelf3dCanvas({
         aria-hidden="true"
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
         onClick={handleClick}
         onWheel={handleWheel}
         className="bank-shelf-3d-canvas"
