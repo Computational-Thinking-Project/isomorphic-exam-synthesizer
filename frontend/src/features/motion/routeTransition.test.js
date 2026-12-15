@@ -79,6 +79,10 @@ test('computeRouteTransition computes workflow progress and nav directions with 
     computeRouteTransition('/session/s1/stage2', '/session/s1/stage3', { s05ReviewArrival: { token: 1 } }).enabled,
     false,
   );
+  assert.deepEqual(
+    computeRouteTransition('/bank', '/bank/item-1', { bankDossierOpen: { bankItemId: 'item-1' } }),
+    { enabled: false, dir: 1, reason: 'bank-dossier-open' },
+  );
   assert.equal(computeRouteTransition('/dashboard', '/session/s1/stage1').enabled, false);
   assert.equal(computeRouteTransition('/session/s1/stage1', '/session/s1/stage2').enabled, false);
   assert.equal(computeRouteTransition('/session/s1/stage3', '/session/s1/stage3').enabled, false);
