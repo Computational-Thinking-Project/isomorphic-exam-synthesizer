@@ -26,7 +26,7 @@ export default function GradingIndexPage({ bankEnabled }) {
 
 function OmrReticleGraphic({ count, loading }) {
   return (
-    <div className="inline-flex items-center gap-3.5 self-start rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] px-4 py-2.5 shadow-[var(--atelier-shadow-warm-sm)] sm:self-auto">
+    <div className="atelier-mirror-medallion inline-flex items-center gap-3.5 self-start px-4 py-2.5 sm:self-auto">
       <svg viewBox="0 0 64 64" className="h-11 w-11 shrink-0" aria-hidden="true">
         <circle cx="32" cy="32" r="29" stroke="var(--atelier-ink-emphasis)" strokeOpacity="0.28" strokeWidth="1.2" strokeDasharray="3 3" fill="none" />
         <circle cx="32" cy="32" r="22" stroke="var(--atelier-selection-accent)" strokeOpacity="0.6" strokeWidth="1.4" fill="var(--atelier-canvas-band)" />
@@ -50,7 +50,7 @@ function OmrReticleGraphic({ count, loading }) {
         )}
       </svg>
       <div className="min-w-0 pr-1">
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--atelier-selection-accent)]">Sẵn sàng chấm</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--atelier-ink-emphasis)]">Sẵn sàng chấm</p>
         <p className="mt-0.5 font-mono text-xl font-extrabold tabular-nums leading-tight text-[var(--atelier-ink-strong)]">
           {loading ? '—' : `${count} lượt`}
         </p>
@@ -115,41 +115,55 @@ function GradingIndex({ bankEnabled }) {
         <OmrReticleGraphic count={totalCount} loading={isLoading} />
       </div>
 
-      <div className="grading-filter-band">
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-end">
-          <label className="block space-y-1.5 text-xs font-bold uppercase tracking-wider text-[var(--atelier-ink-muted)]">
-            <span className="inline-flex items-center gap-1.5">
-              <Search className="h-3.5 w-3.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
-              Tìm theo tên bộ đề
-            </span>
-            <input
-              className="atelier-input"
-              type="search"
-              value={query}
-              maxLength={255}
-              placeholder="Nhập tên bộ đề cần chấm…"
-              onChange={(event) => update('q', event.target.value)}
-            />
-          </label>
-
-          <label className="block space-y-1.5 text-xs font-bold uppercase tracking-wider text-[var(--atelier-ink-muted)]">
-            <span>Trạng thái</span>
-            <select
-              className="atelier-input"
-              value={status}
-              onChange={(event) => update('status', event.target.value)}
-            >
-              {Object.entries(statuses).map(([value, label]) => (
-                <option value={value} key={value}>{label}</option>
-              ))}
-            </select>
-          </label>
-
-          <div className="flex h-[44px] items-center gap-2 rounded-full border border-[var(--atelier-seam)] bg-[var(--atelier-paper)] px-4 text-xs font-semibold text-[var(--atelier-structural)]">
-            <ScanLine className="h-4 w-4 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
+      <div className="atelier-mirror-console grading-filter-band space-y-3.5">
+        <div className="atelier-mirror-eyebrow">
+          <span className="atelier-mirror-eyebrow-title">
+            <svg viewBox="0 0 16 16" className="atelier-mirror-axis-mark" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="4.75" height="11" rx="1" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.65" />
+              <line x1="8" y1="1" x2="8" y2="15" stroke="currentColor" strokeWidth="1.4" strokeDasharray="2 1.5" />
+              <rect x="9.75" y="2.5" width="4.75" height="11" rx="1" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.2" />
+            </svg>
+            <span>Bộ lọc phiếu chấm</span>
+          </span>
+          <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[rgba(255,253,248,0.82)] px-3 py-1 text-xs font-semibold text-[var(--atelier-ink-emphasis)]">
+            <ScanLine className="h-3.5 w-3.5 text-[var(--atelier-ink-emphasis)]" aria-hidden="true" />
             <span className="font-mono tabular-nums">
               {current.data ? `${current.data.items.length} / ${totalCount} hiển thị` : 'Đang đồng bộ…'}
             </span>
+          </div>
+        </div>
+
+        <div className="atelier-mirror-compartment grading-filter-compartment grid grid-cols-1 gap-3.5 md:grid-cols-[minmax(0,1fr)_260px] md:items-end">
+          <div className="grading-filter-cell">
+            <label className="block space-y-1.5 text-xs font-bold uppercase tracking-wider text-[var(--atelier-ink-emphasis)]">
+              <span className="inline-flex items-center gap-1.5">
+                <Search className="h-3.5 w-3.5 text-[var(--atelier-ink-emphasis)]" aria-hidden="true" />
+                Tìm theo tên bộ đề
+              </span>
+              <input
+                className="atelier-input"
+                type="search"
+                value={query}
+                maxLength={255}
+                placeholder="Nhập tên bộ đề cần chấm…"
+                onChange={(event) => update('q', event.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="grading-filter-cell">
+            <label className="block space-y-1.5 text-xs font-bold uppercase tracking-wider text-[var(--atelier-ink-emphasis)]">
+              <span>Trạng thái</span>
+              <select
+                className="atelier-input"
+                value={status}
+                onChange={(event) => update('status', event.target.value)}
+              >
+                {Object.entries(statuses).map(([value, label]) => (
+                  <option value={value} key={value}>{label}</option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
       </div>

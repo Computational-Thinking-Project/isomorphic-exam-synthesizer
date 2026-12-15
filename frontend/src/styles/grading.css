@@ -13,6 +13,7 @@
 .grading-route select,
 .grading-route a {
   font-family: inherit;
+  cursor: default;
 }
 
 .grading-route :is(button, a, input:not(.sr-only), select, summary):focus-visible,
@@ -25,12 +26,32 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Filter band sitting directly on canvas (Pattern 1: Control-on-Band) */
+/* Filter band inherits .atelier-mirror-console surface, bezel, and paper-stack edge */
 .grading-filter-band {
-  border-radius: var(--atelier-radius-stage);
-  border: 1px solid var(--atelier-seam);
-  background: var(--atelier-canvas-band);
-  padding: 1rem 1.25rem;
+  width: 100%;
+}
+
+.grading-filter-compartment {
+  position: relative;
+}
+
+.grading-filter-cell {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .grading-filter-compartment {
+    gap: 0 !important;
+  }
+
+  .grading-filter-cell:not(:last-child) {
+    padding-right: 1rem;
+  }
+
+  .grading-filter-cell + .grading-filter-cell {
+    border-left: 1px solid rgba(140, 88, 40, 0.22);
+    padding-left: 1rem;
+  }
 }
 
 .grading-row-action {
@@ -117,7 +138,7 @@
 }
 
 .grading-file-trigger {
-  cursor: pointer;
+  cursor: default;
 }
 
 .grading-file-trigger:has(input:focus-visible) {

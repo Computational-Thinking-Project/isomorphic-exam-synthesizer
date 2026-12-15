@@ -95,6 +95,104 @@
     var(--atelier-shadow-warm-lg);
 }
 
+/* 1b. Paper & Mirror Archival Console Primitives (Option C) */
+/* Never set overflow: hidden/clip here so portaled/absolute filter listboxes can extend downward freely. */
+@keyframes atelier-mirror-sheen-sweep {
+  0%, 18% {
+    background-position: 118% 0, 0 0;
+  }
+  56%, 100% {
+    background-position: -18% 0, 0 0;
+  }
+}
+
+.atelier-mirror-console {
+  position: relative;
+  border-radius: var(--atelier-radius-stage);
+  border: 1.5px solid rgba(140, 88, 40, 0.44);
+  padding: 1.125rem 1.25rem 1.25rem;
+  background-image:
+    linear-gradient(
+      116deg,
+      transparent 38%,
+      rgba(255, 253, 248, 0.16) 44%,
+      rgba(255, 255, 255, 0.68) 49.5%,
+      rgba(255, 253, 248, 0.2) 55%,
+      transparent 61%
+    ),
+    linear-gradient(155deg, var(--atelier-paper-raised) 0%, var(--atelier-paper) 54%, var(--atelier-canvas-band) 100%);
+  background-size: 260% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 118% 0, 0 0;
+  animation: atelier-mirror-sheen-sweep 7.5s ease-in-out infinite;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 4px rgba(251, 247, 238, 0.65),
+    inset 0 0 0 5px rgba(140, 88, 40, 0.16),
+    0 4px 0 -2px var(--atelier-paper),
+    0 5px 0 -2px rgba(140, 88, 40, 0.24),
+    0 14px 32px -12px rgba(61, 41, 26, 0.14);
+}
+
+.atelier-mirror-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px dashed rgba(140, 88, 40, 0.28);
+}
+
+.atelier-mirror-eyebrow-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--atelier-ink-emphasis);
+}
+
+.atelier-mirror-axis-mark {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--atelier-ink-emphasis);
+}
+
+.atelier-mirror-compartment {
+  border-radius: var(--atelier-radius-sheet);
+  border: 1px solid rgba(140, 88, 40, 0.22);
+  background: rgba(255, 253, 248, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  padding: 0.875rem 1rem;
+}
+
+.atelier-mirror-medallion {
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid rgba(140, 88, 40, 0.42);
+  background-image:
+    linear-gradient(
+      116deg,
+      transparent 38%,
+      rgba(255, 253, 248, 0.16) 44%,
+      rgba(255, 255, 255, 0.68) 49.5%,
+      rgba(255, 253, 248, 0.2) 55%,
+      transparent 61%
+    ),
+    linear-gradient(116deg, rgba(255, 253, 248, 0.95) 0%, var(--atelier-paper) 56%, var(--atelier-canvas-band) 100%);
+  background-size: 260% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 118% 0, 0 0;
+  animation: atelier-mirror-sheen-sweep 7.5s ease-in-out -1.6s infinite;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    var(--atelier-shadow-warm-sm);
+}
+
 .atelier-sheet--accent-left {
   border-left-width: 3px;
   border-left-color: var(--atelier-sheet-accent, var(--atelier-selection-accent));
@@ -535,5 +633,11 @@ button.atelier-row:focus-visible {
 
   .atelier-btn-spinner {
     animation: none !important;
+  }
+
+  .atelier-mirror-console,
+  .atelier-mirror-medallion {
+    animation: none !important;
+    background-position: 50% 0, 0 0;
   }
 }
