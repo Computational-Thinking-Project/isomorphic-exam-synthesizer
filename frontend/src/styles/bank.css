@@ -462,10 +462,142 @@
   border-style: dashed;
 }
 
-/* Detail Header Spine Accent & Reader Folio Bar */
+/* Detail Route Desk Surface & Dossier Folio Shell */
+.bank-route--detail {
+  background-image: radial-gradient(
+    ellipse 85% 65% at 14% 8%,
+    var(--atelier-paper-raised) 0%,
+    var(--atelier-canvas) 62%,
+    var(--atelier-canvas-band) 100%
+  );
+}
+
+.bank-dossier-folio {
+  position: relative;
+  border: 1px solid var(--atelier-seam-strong);
+  border-left: 10px solid var(--bank-tone-accent, var(--atelier-selection-accent));
+  border-radius: 6px 14px 14px 6px;
+  background: var(--atelier-paper-raised);
+  box-shadow:
+    inset 12px 0 18px -14px rgba(42, 28, 18, 0.24),
+    4px 4px 0 -1px var(--atelier-paper),
+    5px 4px 0 -1px var(--atelier-seam-medium),
+    8px 8px 0 -2px var(--atelier-canvas-band),
+    9px 8px 0 -2px var(--atelier-seam-subtle),
+    var(--atelier-shadow-warm-lg);
+}
+
+@media (max-width: 639px) {
+  .bank-dossier-folio {
+    box-shadow:
+      inset 10px 0 14px -12px rgba(42, 28, 18, 0.22),
+      var(--atelier-shadow-warm-md);
+  }
+}
+
+.bank-dossier-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  border-bottom: 1px solid var(--atelier-seam);
+  background: linear-gradient(180deg, var(--atelier-paper) 0%, var(--atelier-paper-raised) 100%);
+  border-top-right-radius: 13px;
+  padding: 0.85rem 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .bank-dossier-topbar {
+    padding: 0.9rem 1.75rem;
+  }
+}
+
+.bank-dossier-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.35rem 0.9rem 0.35rem 0.75rem;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam-medium);
+  background: var(--atelier-canvas);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--atelier-structural);
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, color 160ms ease;
+}
+
+.bank-dossier-back-btn:hover {
+  background: var(--atelier-selection-soft);
+  border-color: var(--atelier-ink-emphasis);
+  color: var(--atelier-ink-strong);
+  transform: translateX(-2px);
+}
+
+.bank-dossier-back-btn:active {
+  transform: translateX(-1px) scale(0.98);
+}
+
+.bank-dossier-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.bank-dossier-section {
+  padding: 1.5rem 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .bank-dossier-section {
+    padding: 1.75rem 2rem;
+  }
+}
+
+.bank-dossier-body {
+  padding: 1.5rem 1.25rem 2rem;
+}
+
+@media (min-width: 640px) {
+  .bank-dossier-body {
+    padding: 1.75rem 2rem 2.25rem;
+  }
+}
+
 .bank-detail-header {
-  border-left-width: 3px;
-  border-left-color: var(--bank-tone-accent, var(--atelier-selection-accent));
+  background: transparent;
+}
+
+.bank-dossier-round {
+  border-radius: var(--atelier-radius-control);
+  border: 1px solid var(--atelier-seam-subtle);
+  background: var(--atelier-canvas);
+}
+
+.bank-dossier-reader {
+  padding-top: 0.25rem;
+}
+
+.bank-reuse-clip-card {
+  position: relative;
+  border-radius: var(--atelier-radius-sheet);
+  border: 1px solid var(--atelier-seam-medium);
+  border-top: 3px solid var(--bank-tone-accent, var(--atelier-selection-accent));
+  background: var(--atelier-canvas-band);
+  box-shadow: var(--atelier-shadow-paper);
+}
+
+.bank-dossier-loading-shell {
+  min-height: 360px;
+}
+
+.bank-dossier-skeleton-line {
+  display: block;
+  height: 12px;
+  border-radius: var(--atelier-radius-pill);
+  background: var(--atelier-canvas-band);
+  border: 1px solid var(--atelier-seam-subtle);
 }
 
 .bank-reader-folio-head {
@@ -645,20 +777,272 @@
   }
 }
 
+/* 3D Book-Open Portal Transition (Shelf -> Detail) */
+.bank-open-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--atelier-z-modal);
+  pointer-events: none;
+  perspective: 1400px;
+  --bank-tone-accent: var(--atelier-selection-accent);
+}
+
+.bank-open-overlay::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: var(--atelier-canvas);
+  pointer-events: none;
+  animation: bank-open-backdrop var(--open-total-ms, 600ms) cubic-bezier(0.22, 1, 0.36, 1) var(--open-delay, 0ms) both;
+}
+
+.bank-open-book {
+  position: fixed;
+  left: var(--open-x, 50%);
+  top: var(--open-y, 35%);
+  width: var(--open-w, 168px);
+  height: var(--open-h, 224px);
+  transform-style: preserve-3d;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  animation: bank-open-book-lift var(--open-total-ms, 600ms) cubic-bezier(0.22, 1, 0.36, 1) var(--open-delay, 0ms) both;
+}
+
+.bank-open-page,
+.bank-open-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px 12px 12px 6px;
+}
+
+.bank-open-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.95rem 1rem 1rem 1.15rem;
+  border: 1px solid var(--atelier-seam-strong);
+  border-left: 10px solid var(--bank-tone-accent, var(--atelier-selection-accent));
+  background: var(--atelier-paper-raised);
+  box-shadow:
+    inset 10px 0 14px -12px rgba(42, 28, 18, 0.22),
+    var(--atelier-shadow-warm-lg);
+}
+
+.bank-open-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--atelier-seam);
+  padding-bottom: 0.4rem;
+}
+
+.bank-open-page-kicker {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--atelier-success);
+}
+
+.bank-open-page-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--atelier-ink-muted);
+}
+
+.bank-open-page-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--atelier-ink-strong);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bank-open-page-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.bank-open-page-line {
+  display: block;
+  height: 4px;
+  border-radius: var(--atelier-radius-pill);
+  background: var(--atelier-seam-medium);
+}
+
+.bank-open-cover {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--atelier-seam-strong);
+  background: linear-gradient(155deg, var(--atelier-paper-raised) 0%, var(--atelier-paper) 62%, var(--atelier-canvas-band) 100%);
+  box-shadow: var(--atelier-shadow-warm-md);
+  transform-origin: left center;
+  backface-visibility: visible;
+  will-change: transform, opacity;
+  animation: bank-open-cover-swing var(--open-total-ms, 600ms) cubic-bezier(0.22, 1, 0.36, 1) var(--open-delay, 0ms) both;
+}
+
+.bank-open-cover-spine {
+  width: 8px;
+  flex-shrink: 0;
+  background: var(--bank-tone-accent, var(--atelier-selection-accent));
+}
+
+.bank-open-cover-body {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.9rem 0.85rem;
+}
+
+.bank-open-cover-kicker {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--atelier-ink-emphasis);
+}
+
+.bank-open-cover-title {
+  margin-top: 0.4rem;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--atelier-ink-strong);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bank-open-cover-meta {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--atelier-seam);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--atelier-ink-muted);
+}
+
+.bank-detail-enter {
+  animation: bank-detail-unfold 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bank-detail-enter .bank-dossier-section {
+  animation: bank-detail-part-reveal 260ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+.bank-detail-enter .bank-dossier-main {
+  animation: bank-detail-part-reveal 280ms cubic-bezier(0.22, 1, 0.36, 1) 85ms both;
+}
+
+.bank-detail-enter .bank-reuse-clip-card {
+  animation: bank-detail-part-reveal 280ms cubic-bezier(0.22, 1, 0.36, 1) 130ms both;
+}
+
+@keyframes bank-open-backdrop {
+  0% {
+    opacity: 0;
+  }
+  42% {
+    opacity: 0.42;
+  }
+  65% {
+    opacity: 0.28;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes bank-open-book-lift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  56% {
+    transform: translate3d(var(--open-dx, 0px), var(--open-dy, 0px), 0) scale(var(--open-scale, 1.5));
+    opacity: 1;
+  }
+  82% {
+    transform: translate3d(var(--open-dx, 0px), calc(var(--open-dy, 0px) - 6px), 0) scale(calc(var(--open-scale, 1.5) * 1.06));
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(var(--open-dx, 0px), calc(var(--open-dy, 0px) - 8px), 0) scale(calc(var(--open-scale, 1.5) * 1.1));
+    opacity: 0;
+  }
+}
+
+@keyframes bank-open-cover-swing {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 1;
+  }
+  56% {
+    transform: rotateY(-124deg);
+    opacity: 0.94;
+  }
+  100% {
+    transform: rotateY(-150deg);
+    opacity: 0;
+  }
+}
+
+@keyframes bank-detail-unfold {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bank-detail-part-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bank-row-stagger,
   .bank-timeline-card,
+  .bank-dossier-back-btn,
   .bank-row-arrow,
   .bank-row-arrow svg,
   .bank-spotlight,
   .bank-mini-sheet,
   .bank-shelf-nav-btn,
-  .bank-view-toggle-btn {
+  .bank-view-toggle-btn,
+  .bank-open-overlay::before,
+  .bank-open-book,
+  .bank-open-cover,
+  .bank-detail-enter,
+  .bank-detail-enter .bank-dossier-section,
+  .bank-detail-enter .bank-dossier-main,
+  .bank-detail-enter .bank-reuse-clip-card {
     animation: none !important;
     transition: none !important;
   }
 
   .bank-timeline-card:hover,
+  .bank-dossier-back-btn:hover,
+  .bank-dossier-back-btn:active,
   .bank-row-arrow:hover svg,
   .bank-view-toggle-btn:active,
   .bank-shelf-nav-btn:active,

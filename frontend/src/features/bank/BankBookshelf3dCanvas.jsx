@@ -40,6 +40,46 @@ function toLogicalPoint(canvas, clientX, clientY) {
 }
 
 /**
+ * Projects the current Hero frontCover polygon from logical scene coordinates to viewport rect.
+ */
+export function measureHeroCoverRect(canvas, scene) {
+  if (!canvas || !scene || !Array.isArray(scene.books)) return null;
+  const rect = canvas.getBoundingClientRect?.();
+  if (!rect || !(rect.width > 0) || !(rect.height > 0)) return null;
+
+  const hero = scene.books.find((book) => book.isHero);
+  const cover = hero?.faces?.find((face) => face.kind === 'frontCover');
+  if (!cover || !Array.isArray(cover.pts2) || cover.pts2.length === 0) return null;
+
+  const fitScale = Math.min(rect.width / LOGICAL_WIDTH, rect.height / LOGICAL_HEIGHT);
+  if (!(fitScale > 0)) return null;
+  const offsetX = (rect.width - LOGICAL_WIDTH * fitScale) / 2;
+  const offsetY = (rect.height - LOGICAL_HEIGHT * fitScale) / 2;
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const pt of cover.pts2) {
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+  }
+
+  const width = (maxX - minX) * fitScale;
+  const height = (maxY - minY) * fitScale;
+  if (!(width > 0) || !(height > 0)) return null;
+
+  return {
+    left: rect.left + offsetX + minX * fitScale,
+    top: rect.top + offsetY + minY * fitScale,
+    width,
+    height,
+  };
+}
+
+/**
  * Interactive 1-point eye-level 3D bookshelf canvas host.
  * Event-driven rAF stops automatically when spring transitions settle.
  */
@@ -48,10 +88,15 @@ export default function BankBookshelf3dCanvas({
   activeId = null,
   onSelectId,
   onOpenItem,
+  heroRectRef,
 }) {
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
   const targetIndex = getTargetIndex(items, activeId);
+
+  if (heroRectRef) {
+    heroRectRef.current = () => measureHeroCoverRect(canvasRef.current, sceneRef.current);
+  }
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -292,7 +337,7 @@ export default function BankBookshelf3dCanvas({
     if (!hit) return;
 
     if (hit.isHero) {
-      onOpenItem?.(hit.bankItemId);
+      onOpenItem?.(hit.bankItemId, measureHeroCoverRect(canvasRef.current, sceneRef.current));
     } else {
       hoveredIndexRef.current = -1;
       onSelectId?.(hit.bankItemId);

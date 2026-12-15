@@ -1,7 +1,7 @@
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, BookOpen, Calendar, Check, ChevronDown, Download, Layers, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Calendar, Check, ChevronDown, Download, Layers, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag } from 'lucide-react';
 import {
   ACADEMIC_YEAR_PRESETS,
   ALL_GRADE_OPTIONS,
@@ -16,6 +16,7 @@ import { reuseAttemptStore } from './reuseAttemptStore.js';
 import { reuseModeIntent } from './reuseModeIntent.js';
 import S07ApprovalSeal from '../stage3-preview/S07ApprovalSeal.jsx';
 import BankBookshelf, { BankBookshelfEmpty, BankBookshelfSkeleton } from './BankBookshelf.jsx';
+import BankDossierOpenOverlay from './BankDossierOpenOverlay.jsx';
 import BankMiniPaperFan from './BankMiniPaperFan.jsx';
 import BankReuseDiagram from './BankReuseDiagram.jsx';
 import {
@@ -25,6 +26,31 @@ import {
 } from './bankShelfModel.js';
 import ListPagination from '../../components/ListPagination.jsx';
 import '../../styles/bank.css';
+
+export const BANK_DOSSIER_NAVIGATE_MS = 340;
+export const BANK_DOSSIER_TOTAL_MS = 600;
+
+const consumedDossierTokens = new Set();
+
+function nowMs() {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+}
+
+function markDossierTokenConsumed(token) {
+  if (!token) return;
+  consumedDossierTokens.add(token);
+  if (consumedDossierTokens.size > 24) {
+    const oldest = consumedDossierTokens.values().next().value;
+    if (oldest) consumedDossierTokens.delete(oldest);
+  }
+}
 
 const primaryFields = [
   ['q', 'Tìm tên, môn, khối hoặc ngày', 'search'],
@@ -180,23 +206,113 @@ export default function BankPage({
   const { bankItemId } = useParams();
   const signingOut = useAuthStore((state) => state.signOutStatus === 'pending');
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const [openingDossier, setOpeningDossier] = useState(null);
+  const openingTimerRef = useRef(0);
+  const finishTimerRef = useRef(0);
 
+  const cancelOpeningDossier = useCallback(() => {
+    if (openingTimerRef.current) {
+      clearTimeout(openingTimerRef.current);
+      openingTimerRef.current = 0;
+    }
+    if (finishTimerRef.current) {
+      clearTimeout(finishTimerRef.current);
+      finishTimerRef.current = 0;
+    }
+    setOpeningDossier(null);
+  }, []);
+
+  useEffect(() => {
+    if (signingOut) cancelOpeningDossier();
+  }, [signingOut, cancelOpeningDossier]);
+
+  useEffect(() => () => {
+    if (openingTimerRef.current) clearTimeout(openingTimerRef.current);
+    if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
+  }, []);
+
+  const handleOpenFromShelf = useCallback(({ item, originRect, targetPath, bankSearch }) => {
+    const canAnimate = !prefersReducedMotion()
+      && Boolean(item)
+      && Boolean(originRect && originRect.width > 0 && originRect.height > 0)
+      && typeof document !== 'undefined'
+      && Boolean(document.body);
+
+    if (!canAnimate) {
+      navigate(targetPath, { state: { bankSearch } });
+      return;
+    }
+
+    if (openingDossier || openingTimerRef.current) return;
+
+    const appearance = resolveBinderAppearance(item);
+    const startedAt = nowMs();
+    const token = `${item.bank_item_id}:${startedAt}`;
+    const dossierPayload = {
+      token,
+      bankItemId: item.bank_item_id,
+      displayName: item.display_name,
+      versionCount: item.version_count,
+      tone: appearance.tone,
+      originRect,
+      startedAt,
+      totalMs: BANK_DOSSIER_TOTAL_MS,
+    };
+
+    setOpeningDossier(dossierPayload);
+    openingTimerRef.current = setTimeout(() => {
+      openingTimerRef.current = 0;
+      navigate(targetPath, {
+        state: {
+          bankSearch,
+          bankDossierOpen: dossierPayload,
+        },
+      });
+    }, BANK_DOSSIER_NAVIGATE_MS);
+
+    finishTimerRef.current = setTimeout(() => {
+      finishTimerRef.current = 0;
+      setOpeningDossier(null);
+    }, BANK_DOSSIER_TOTAL_MS);
+  }, [navigate, openingDossier]);
+
+  let content;
   if (bankItemId) {
-    return (
+    content = (
       <BankDetailPage
         key={bankItemId}
         {...{ bankId: bankItemId, client, makeKey, accountScope, storage, gradingEnabled, exportEnabled, resolveBankPath, resolveExportPath }}
+        hasParentOverlay={Boolean(openingDossier)}
+      />
+    );
+  } else if (signingOut && params.has('bank_item_id')) {
+    content = null;
+  } else if (params.has('bank_item_id')) {
+    content = <Navigate to={resolveBankPath(params.get('bank_item_id'))} replace />;
+  } else {
+    content = (
+      <BankList
+        client={client}
+        resolveBankPath={resolveBankPath}
+        onOpenFromShelf={handleOpenFromShelf}
       />
     );
   }
-  if (signingOut && params.has('bank_item_id')) return null;
-  if (params.has('bank_item_id')) {
-    return <Navigate to={resolveBankPath(params.get('bank_item_id'))} replace />;
-  }
-  return <BankList client={client} resolveBankPath={resolveBankPath} />;
+
+  return (
+    <>
+      {content}
+      <BankDossierOpenOverlay
+        key={openingDossier?.token ?? 'idle'}
+        dossier={openingDossier}
+        onDone={cancelOpeningDossier}
+      />
+    </>
+  );
 }
 
-function BankList({ client, resolveBankPath }) {
+function BankList({ client, resolveBankPath, onOpenFromShelf }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const filterKey = JSON.stringify({
@@ -252,10 +368,23 @@ function BankList({ client, resolveBankPath }) {
   }, [client, filters, refresh, setParams]);
 
   const totalPages = list ? Math.max(1, Math.ceil(list.total / list.page_size)) : 1;
-  const openItemDetail = (bankItemId) => navigate(
+  const openListItemDetail = (bankItemId) => navigate(
     resolveBankPath(bankItemId),
     { state: { bankSearch: params.toString() } },
   );
+  const openShelfItemDetail = (bankItemId, originRect) => {
+    const targetItem = list?.items?.find((entry) => entry.bank_item_id === bankItemId) ?? null;
+    if (!onOpenFromShelf) {
+      openListItemDetail(bankItemId);
+      return;
+    }
+    onOpenFromShelf({
+      item: targetItem,
+      originRect,
+      targetPath: resolveBankPath(bankItemId),
+      bankSearch: params.toString(),
+    });
+  };
 
   return (
     <main className="paper-ui bank-route min-h-full pb-20 [overflow-wrap:anywhere]">
@@ -384,7 +513,7 @@ function BankList({ client, resolveBankPath }) {
                 } : undefined}
               />
             ) : viewMode === 'shelf' ? (
-              <BankBookshelf items={list.items} onOpenItem={openItemDetail} />
+              <BankBookshelf items={list.items} onOpenItem={openShelfItemDetail} />
             ) : (
               <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
                 <div className="space-y-3" data-testid="bank-list-view">
@@ -428,7 +557,7 @@ function BankList({ client, resolveBankPath }) {
                             <button
                               type="button"
                               className="max-w-full break-words [overflow-wrap:anywhere] text-left font-bold text-[var(--atelier-ink-strong)] underline-offset-4 transition-colors hover:text-[var(--atelier-ink-emphasis)] hover:underline"
-                              onClick={() => openItemDetail(item.bank_item_id)}
+                              onClick={() => openListItemDetail(item.bank_item_id)}
                             >
                               {item.display_name}
                             </button>
@@ -452,7 +581,7 @@ function BankList({ client, resolveBankPath }) {
                             aria-label={`Xem chi tiết ${item.display_name}`}
                             title="Xem chi tiết bộ đề"
                             data-testid={`bank-item-arrow-${item.bank_item_id}`}
-                            onClick={() => openItemDetail(item.bank_item_id)}
+                            onClick={() => openListItemDetail(item.bank_item_id)}
                             className="bank-row-arrow"
                           >
                             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -969,11 +1098,47 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
   );
 }
 
-function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradingEnabled, exportEnabled, resolveBankPath, resolveExportPath }) {
+function BankDetailPage({
+  bankId,
+  client,
+  makeKey,
+  accountScope,
+  storage,
+  gradingEnabled,
+  exportEnabled,
+  resolveBankPath,
+  resolveExportPath,
+  hasParentOverlay = false,
+}) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [read, setRead] = useState({});
   const [refresh, setRefresh] = useState(0);
+  const signingOut = useAuthStore((authState) => authState.signOutStatus === 'pending');
+
+  const arrivalPayload = state?.bankDossierOpen ?? null;
+  const arrivedFromBookOpen = Boolean(arrivalPayload && arrivalPayload.bankItemId === bankId);
+  const arrivalToken = arrivedFromBookOpen ? arrivalPayload.token : null;
+  const [continuingDossier, setContinuingDossier] = useState(() => {
+    if (!arrivedFromBookOpen || hasParentOverlay || prefersReducedMotion()) return null;
+    if (arrivalPayload.token && consumedDossierTokens.has(arrivalPayload.token)) return null;
+    const elapsed = typeof arrivalPayload.startedAt === 'number'
+      ? nowMs() - arrivalPayload.startedAt
+      : 0;
+    const total = arrivalPayload.totalMs ?? BANK_DOSSIER_TOTAL_MS;
+    if (elapsed >= total) return null;
+    return arrivalPayload;
+  });
+
+  useEffect(() => {
+    if (arrivalToken) {
+      markDossierTokenConsumed(arrivalToken);
+    }
+  }, [arrivalToken]);
+
+  useEffect(() => {
+    if (signingOut || hasParentOverlay) setContinuingDossier(null);
+  }, [hasParentOverlay, signingOut]);
 
   function reload() {
     setRead({});
@@ -990,37 +1155,123 @@ function BankDetailPage({ bankId, client, makeKey, accountScope, storage, gradin
     return () => request.abort();
   }, [bankId, client, refresh]);
 
+  const shellTone = read.detail
+    ? resolveBinderAppearance({
+      ...read.detail,
+      version_count: read.detail.versions?.length ?? 0,
+    }).tone
+    : (arrivalPayload?.tone || '');
+  const backSearch = typeof state?.bankSearch === 'string' && state.bankSearch.trim()
+    ? state.bankSearch.trim().replace(/^\?/, '')
+    : '';
+  const backToShelfPath = backSearch ? `/bank?${backSearch}` : '/bank';
+
   return (
-    <main className="paper-ui bank-route min-h-full pb-12 [overflow-wrap:anywhere]">
-      <div className="mx-auto max-w-[1200px] space-y-5 px-5 pt-7 sm:px-8 sm:pt-9">
-        <div>
-          <h1 className="bank-eyebrow">Chi tiết bộ đề</h1>
-        </div>
-
-        {read.error && (
-          <p role="alert" className="atelier-inset atelier-inset--danger flex flex-wrap items-center justify-between gap-3 rounded-[18px] p-4 text-sm font-medium">
-            <span>{read.error}</span>
-            <button className="atelier-btn atelier-btn--danger-soft !min-h-[38px] !px-4" onClick={reload}>
-              Tải lại chi tiết
-            </button>
-          </p>
-        )}
-
-        {!read.detail && !read.error && (
-          <div className="atelier-sheet flex min-h-[220px] items-center justify-center p-8 text-center">
-            <p role="status" className="text-base font-semibold text-[var(--atelier-ink-strong)]">
-              Đang tải bộ đề…
-            </p>
+    <main className="paper-ui bank-route bank-route--detail min-h-full pb-12 [overflow-wrap:anywhere]">
+      {!hasParentOverlay && (
+        <BankDossierOpenOverlay
+          key={continuingDossier?.token ?? 'arrived'}
+          dossier={continuingDossier}
+          onDone={() => setContinuingDossier(null)}
+        />
+      )}
+      <div className="mx-auto max-w-[1200px] px-5 pt-6 sm:px-8 sm:pt-8">
+        <div
+          data-binder-tone={shellTone || undefined}
+          data-dossier-arrival={arrivedFromBookOpen ? 'book-open' : undefined}
+          className={`bank-dossier-folio${arrivedFromBookOpen ? ' bank-detail-enter' : ''}`}
+        >
+          <div className="bank-dossier-topbar">
+            <Link
+              to={backToShelfPath}
+              data-testid="bank-detail-back-btn"
+              className="bank-dossier-back-btn"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Kệ hồ sơ</span>
+            </Link>
+            <h1 className="bank-eyebrow">Chi tiết bộ đề</h1>
           </div>
-        )}
 
-        {read.detail && (
-          <BankDetail
-            detail={read.detail}
-            {...{ client, makeKey, navigate, accountScope, storage, gradingEnabled, exportEnabled, reload, resolveBankPath, resolveExportPath }}
-            bankSearch={state?.bankSearch}
-          />
-        )}
+          {read.error && (
+            <div className="bank-dossier-section">
+              <p role="alert" className="atelier-inset atelier-inset--danger flex flex-wrap items-center justify-between gap-3 rounded-[18px] p-4 text-sm font-medium">
+                <span>{read.error}</span>
+                <button className="atelier-btn atelier-btn--danger-soft !min-h-[38px] !px-4" onClick={reload}>
+                  Tải lại chi tiết
+                </button>
+              </p>
+            </div>
+          )}
+
+          {!read.detail && !read.error && (
+            <div data-testid="bank-dossier-loading-shell" className="bank-dossier-loading-shell bank-dossier-section">
+              {arrivalPayload?.displayName ? (
+                <>
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--atelier-seam)] pb-4">
+                    <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                      <S07ApprovalSeal className="bank-approval-seal mt-0.5" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--atelier-success)]">
+                          Đã phê duyệt lưu kho
+                        </p>
+                        <h2 className="mt-0.5 break-words [overflow-wrap:anywhere] text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-[var(--atelier-ink-strong)] sm:text-[30px]">
+                          {arrivalPayload.displayName}
+                        </h2>
+                        <p className="mt-1.5 font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
+                          {arrivalPayload.versionCount ?? 0} mã đề
+                        </p>
+                      </div>
+                    </div>
+                    <p role="status" className="atelier-chip atelier-chip--neutral font-semibold text-[var(--atelier-ink-strong)]">
+                      Đang tải bộ đề…
+                    </p>
+                  </div>
+                  <div className="mt-6 grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_336px]">
+                    <div className="space-y-4">
+                      <span className="bank-dossier-skeleton-line" style={{ width: '42%' }} />
+                      <span className="bank-dossier-skeleton-line" style={{ width: '88%' }} />
+                      <span className="bank-dossier-skeleton-line" style={{ width: '76%' }} />
+                      <span className="bank-dossier-skeleton-line" style={{ width: '92%' }} />
+                      <span className="bank-dossier-skeleton-line" style={{ width: '64%' }} />
+                    </div>
+                    <div className="bank-reuse-clip-card space-y-3 p-5" aria-hidden="true">
+                      <span className="bank-dossier-skeleton-line" style={{ width: '58%' }} />
+                      <span className="bank-dossier-skeleton-line" style={{ width: '100%', height: '38px' }} />
+                      <span className="bank-dossier-skeleton-line" style={{ width: '100%', height: '38px' }} />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--atelier-seam)] pb-4">
+                    <div className="min-w-0 flex-1 space-y-2.5">
+                      <span className="bank-dossier-skeleton-line" style={{ width: '140px', height: '10px' }} />
+                      <span className="bank-dossier-skeleton-line" style={{ width: '62%', height: '24px' }} />
+                    </div>
+                    <p role="status" className="atelier-chip atelier-chip--neutral font-semibold text-[var(--atelier-ink-strong)]">
+                      Đang tải bộ đề…
+                    </p>
+                  </div>
+                  <div className="mt-6 space-y-3.5">
+                    <span className="bank-dossier-skeleton-line" style={{ width: '48%' }} />
+                    <span className="bank-dossier-skeleton-line" style={{ width: '90%' }} />
+                    <span className="bank-dossier-skeleton-line" style={{ width: '74%' }} />
+                    <span className="bank-dossier-skeleton-line" style={{ width: '82%' }} />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {read.detail && (
+            <BankDetail
+              detail={read.detail}
+              {...{ client, makeKey, navigate, accountScope, storage, gradingEnabled, exportEnabled, reload, resolveBankPath, resolveExportPath }}
+              bankSearch={state?.bankSearch}
+            />
+          )}
+        </div>
       </div>
     </main>
   );
@@ -1119,10 +1370,10 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
   const hasMissingMetadata = populatedMetadata.length < metadataEntries.length;
 
   return (
-    <div className="space-y-6">
+    <div className="bank-dossier-content">
       <div
         data-binder-tone={appearance.tone}
-        className="atelier-sheet atelier-sheet--raised atelier-sheet--accent-left bank-detail-header p-6 sm:p-7"
+        className="bank-detail-header bank-dossier-section border-b border-[var(--atelier-seam)]"
       >
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--atelier-seam)] pb-4">
           <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -1228,9 +1479,9 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
         )}
       </div>
 
-      {/* 2-Column Body: Timeline Folios + Reader | Sticky Reuse Console */}
-      <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_336px]">
-        <div className="min-w-0 space-y-6">
+      {/* 2-Column Body: Timeline Folios + Unified Reader | Sticky Reuse Clip Card */}
+      <div className="bank-dossier-body grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_336px]">
+        <div className="bank-dossier-main min-w-0 space-y-7">
           <div className="space-y-3">
             <h3 className="text-xl font-extrabold text-[var(--atelier-ink-strong)]">Các lượt đã lưu</h3>
             <div className="bank-timeline space-y-3">
@@ -1239,7 +1490,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                 return (
                   <section
                     key={sessionId}
-                    className="atelier-sheet bank-timeline-card space-y-2.5 p-4 sm:p-5"
+                    className="bank-timeline-card bank-dossier-round space-y-2.5 p-4 sm:p-5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -1310,7 +1561,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
             </div>
 
             <div
-              className="atelier-sheet p-6 sm:p-7 [&_.katex-display]:overflow-x-auto"
+              className="bank-dossier-reader [&_.katex-display]:overflow-x-auto"
               aria-label="Nội dung nguồn"
             >
               <div className="bank-reader-folio-head">
@@ -1368,8 +1619,8 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
           </div>
         </div>
 
-        {/* Sticky Reuse Console (no <form> tag per BankPage test contract) */}
-        <aside className="atelier-sheet atelier-sheet--raised space-y-4 p-5 sm:p-6 lg:sticky lg:top-24">
+        {/* Sticky Reuse Clip Card (no <form> tag per BankPage test contract) */}
+        <aside className="bank-reuse-clip-card space-y-4 p-5 sm:p-6 lg:sticky lg:top-24">
           <div className="flex items-center justify-between border-b border-[var(--atelier-seam)] pb-3">
             <h3 className="text-lg font-extrabold text-[var(--atelier-ink-strong)]">Tái sử dụng bộ đề</h3>
             <Sparkles className="h-4 w-4 text-[var(--atelier-selection-accent)]" aria-hidden="true" />

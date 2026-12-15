@@ -11,7 +11,13 @@ import { reuseModeIntent } from './reuseModeIntent.js';
 import { useAuthStore } from '../auth/authStore.js';
 ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
-const { default: BankPage, BANK_DURATION_PRESETS, validateCustomDuration } = await import('./BankPage.jsx');
+const {
+  default: BankPage,
+  BANK_DOSSIER_NAVIGATE_MS,
+  BANK_DOSSIER_TOTAL_MS,
+  BANK_DURATION_PRESETS,
+  validateCustomDuration,
+} = await import('./BankPage.jsx');
 const { default: BankRoute } = await import('./BankRoute.jsx');
 const bank = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
@@ -719,7 +725,10 @@ test('Bank shelf view switches cleanly to list view, requests page_size 9, and s
     await click(container.querySelector('[data-testid="bank-spotlight-open-btn"]'));
     assert.equal(container.querySelector('#location').textContent, `/bank/${other}`);
 
-    // Detail preserves binder tone, seal, mini paper fans, and unified Vietnamese reuse diagram
+    // Detail preserves binder tone, folio shell tone, seal, mini paper fans, and unified Vietnamese reuse diagram
+    const folioShell = container.querySelector('.bank-dossier-folio');
+    assert.ok(folioShell);
+    assert.equal(folioShell.getAttribute('data-binder-tone'), shelfTone);
     const detailHeader = container.querySelector('.bank-detail-header');
     assert.equal(detailHeader.getAttribute('data-binder-tone'), shelfTone);
     assert.ok(container.querySelector('[data-testid="s07-approval-seal"]'));
@@ -737,5 +746,218 @@ test('Bank shelf view switches cleanly to list view, requests page_size 9, and s
     assert.match(diagram().textContent, /Xáo trộn thứ tự câu và đáp án từ nguồn đã chọn/);
   } finally {
     await act(async () => root.unmount());
+  }
+});
+
+test('Shelf open plays 3D book-open portal transition, guards double-clicks, and bypasses for reduced motion or list mode', async () => {
+  const prevBody = document.body;
+  const prevMatchMedia = window.matchMedia;
+  const hostBody = document.createElement('body');
+  document.body = hostBody;
+  let reducedMotion = false;
+  window.matchMedia = () => ({
+    matches: reducedMotion,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+
+  const client = {
+    ...defaults(),
+    list: async () => ({
+      page: 1,
+      page_size: 9,
+      total: 2,
+      items: [
+        { ...detail, bank_item_id: bank, display_name: 'Hồ sơ 3D mở sách', version_count: 2 },
+        { ...detail, bank_item_id: other, display_name: 'Hồ sơ thứ hai', version_count: 1 },
+      ],
+    }),
+    detail: async (id) => ({
+      ...detail,
+      bank_item_id: id,
+      display_name: id === bank ? 'Hồ sơ 3D mở sách' : 'Hồ sơ thứ hai',
+    }),
+  };
+
+  const container = document.createElement('div');
+  hostBody.appendChild(container);
+  const root = createRoot(container);
+
+  const attachCanvasRect = () => {
+    const canvas = container.querySelector('[data-testid="bank-shelf-3d-canvas"]');
+    if (canvas) {
+      canvas.getBoundingClientRect = () => ({
+        left: 40,
+        top: 120,
+        width: 1280,
+        height: 360,
+        right: 1320,
+        bottom: 480,
+      });
+    }
+  };
+
+  try {
+    await act(async () => root.render(React.createElement(StrictMode, null,
+      React.createElement(MemoryRouter, { initialEntries: ['/bank'] },
+        bankRoutes(React.createElement(BankPage, { client })),
+        React.createElement(Location), React.createElement(Navigator)))));
+
+    attachCanvasRect();
+    const openBtn = () => container.querySelector('[data-testid="bank-spotlight-open-btn"]');
+
+    // 1. Trigger shelf open -> shows portal overlay & prevents double navigation
+    await act(async () => {
+      openBtn().dispatchEvent({ type: 'click', bubbles: true, button: 0 });
+    });
+
+    const overlay = hostBody.querySelector('[data-testid="bank-dossier-open-overlay"]');
+    assert.ok(overlay, 'Overlay mở sách phải được portal vào document.body');
+    assert.equal(overlay.getAttribute('data-bank-id'), bank);
+    assert.equal(container.querySelector('#location').textContent, '/bank');
+
+    // Double-click during choreography stays ignored
+    await act(async () => {
+      openBtn().dispatchEvent({ type: 'click', bubbles: true, button: 0 });
+    });
+    assert.equal(hostBody.querySelectorAll('[data-testid="bank-dossier-open-overlay"]').length, 1);
+
+    // Wait past BANK_DOSSIER_NAVIGATE_MS -> route transitions with book-open arrival flag
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, BANK_DOSSIER_NAVIGATE_MS + 40));
+    });
+    assert.equal(container.querySelector('#location').textContent, `/bank/${bank}`);
+    assert.ok(container.querySelector('[data-dossier-arrival="book-open"]'));
+
+    // Wait past BANK_DOSSIER_TOTAL_MS -> portal overlay cleans up cleanly
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, BANK_DOSSIER_TOTAL_MS - BANK_DOSSIER_NAVIGATE_MS + 60));
+    });
+    assert.equal(hostBody.querySelector('[data-testid="bank-dossier-open-overlay"]'), null);
+
+    // 2. Reduced motion bypasses overlay and navigates immediately
+    await goToBankList();
+    attachCanvasRect();
+    reducedMotion = true;
+    await act(async () => {
+      openBtn().dispatchEvent({ type: 'click', bubbles: true, button: 0 });
+    });
+    assert.equal(hostBody.querySelector('[data-testid="bank-dossier-open-overlay"]'), null);
+    assert.equal(container.querySelector('#location').textContent, `/bank/${bank}`);
+    assert.equal(container.querySelector('[data-dossier-arrival="book-open"]'), null);
+
+    // 3. List mode bypasses overlay even when reduced motion is off
+    reducedMotion = false;
+    await goToBankList();
+    await click(container.querySelector('[data-testid="bank-view-list"]'));
+    await click(container.querySelector(`[data-testid="bank-item-arrow-${other}"]`));
+    assert.equal(hostBody.querySelector('[data-testid="bank-dossier-open-overlay"]'), null);
+    assert.equal(container.querySelector('#location').textContent, `/bank/${other}`);
+    assert.equal(container.querySelector('[data-dossier-arrival="book-open"]'), null);
+  } finally {
+    await act(async () => root.unmount());
+    document.body = prevBody;
+    window.matchMedia = prevMatchMedia;
+  }
+});
+
+test('Detail Dossier Folio renders Instant Dossier Shell while loading and back button preserves shelf search state', async () => {
+  const prevBody = document.body;
+  const prevMatchMedia = window.matchMedia;
+  const hostBody = document.createElement('body');
+  document.body = hostBody;
+  window.matchMedia = () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+
+  function FullLocation() {
+    const loc = useLocation();
+    return React.createElement('output', { id: 'full-location' }, `${loc.pathname}${loc.search}`);
+  }
+
+  let resolvePendingDetail = null;
+  const client = {
+    ...defaults(),
+    list: async () => ({
+      page: 1,
+      page_size: 9,
+      total: 1,
+      items: [{ ...detail, bank_item_id: bank, display_name: 'Hồ sơ chờ Instant Shell', version_count: 3 }],
+    }),
+    detail: () => new Promise((resolve) => {
+      resolvePendingDetail = resolve;
+    }),
+  };
+
+  const container = document.createElement('div');
+  hostBody.appendChild(container);
+  const root = createRoot(container);
+
+  const attachCanvasRect = () => {
+    const canvas = container.querySelector('[data-testid="bank-shelf-3d-canvas"]');
+    if (canvas) {
+      canvas.getBoundingClientRect = () => ({
+        left: 40,
+        top: 120,
+        width: 1280,
+        height: 360,
+        right: 1320,
+        bottom: 480,
+      });
+    }
+  };
+
+  try {
+    await act(async () => root.render(React.createElement(StrictMode, null,
+      React.createElement(MemoryRouter, { initialEntries: ['/bank?q=toan'] },
+        bankRoutes(React.createElement(BankPage, { client })),
+        React.createElement(FullLocation),
+        React.createElement(Navigator)))));
+
+    attachCanvasRect();
+    const expectedTone = container.querySelector('[data-testid="bank-shelf-3d-stage"]')?.getAttribute('data-binder-tone');
+    assert.ok(expectedTone);
+    await act(async () => {
+      container.querySelector('[data-testid="bank-spotlight-open-btn"]').dispatchEvent({ type: 'click', bubbles: true, button: 0 });
+    });
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, BANK_DOSSIER_NAVIGATE_MS + 40));
+    });
+
+    assert.equal(container.querySelector('#full-location').textContent, `/bank/${bank}`);
+
+    // While client.detail is pending, Instant Dossier Shell already renders title, count, and matching spine tone
+    const loadingShell = container.querySelector('[data-testid="bank-dossier-loading-shell"]');
+    assert.ok(loadingShell, 'Instant Dossier Shell phải hiển thị trong lúc tải chi tiết');
+    assert.match(loadingShell.textContent, /Hồ sơ chờ Instant Shell/);
+    assert.match(loadingShell.textContent, /3 mã đề/);
+    assert.match(loadingShell.textContent, /Đang tải bộ đề/);
+    assert.equal(container.querySelector('.bank-dossier-folio')?.getAttribute('data-binder-tone'), expectedTone);
+
+    // Resolve detail -> replaces loading shell with actual content and preserves back link search params
+    await act(async () => {
+      resolvePendingDetail({ ...detail, bank_item_id: bank, display_name: 'Hồ sơ chờ Instant Shell' });
+    });
+    assert.equal(container.querySelector('[data-testid="bank-dossier-loading-shell"]'), null);
+    const backBtn = container.querySelector('[data-testid="bank-detail-back-btn"]');
+    assert.ok(backBtn);
+    assert.equal(backBtn.getAttribute('href'), '/bank?q=toan');
+
+    await click(backBtn);
+    assert.equal(container.querySelector('#full-location').textContent, '/bank?q=toan');
+
+    // Direct entry without bankSearch falls back cleanly to /bank
+    await act(async () => {
+      navigateTo(`/bank/${bank}`);
+    });
+    const directBackBtn = container.querySelector('[data-testid="bank-detail-back-btn"]');
+    assert.equal(directBackBtn.getAttribute('href'), '/bank');
+  } finally {
+    await act(async () => root.unmount());
+    document.body = prevBody;
+    window.matchMedia = prevMatchMedia;
   }
 });

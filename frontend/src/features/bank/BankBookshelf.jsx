@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Calendar, ChevronLeft, ChevronRight, Tag } from 'lucide-react';
 import { SkeletonBlock, SkeletonRegion, SkeletonText } from '../../components/AtelierSkeleton.jsx';
@@ -230,9 +230,16 @@ function BankDossierSpotlight({
  * Full-bleed eye-level 1-point perspective 3D Canvas Bookshelf paired with Dossier Spotlight & Index Strip.
  */
 export default function BankBookshelf({ items = [], onOpenItem }) {
+  const heroRectRef = useRef(null);
   const [selectedId, setSelectedId] = useState(
     () => items[resolveInitialActiveIndex(items)]?.bank_item_id ?? null,
   );
+
+  function openActiveItem(bankItemId, explicitRect = null) {
+    if (!bankItemId) return;
+    const originRect = explicitRect ?? heroRectRef.current?.() ?? null;
+    onOpenItem?.(bankItemId, originRect);
+  }
 
   const defaultIndex = resolveInitialActiveIndex(items);
   const foundIndex = items.findIndex((entry) => entry.bank_item_id === selectedId);
@@ -269,7 +276,7 @@ export default function BankBookshelf({ items = [], onOpenItem }) {
       setSelectedId(items[items.length - 1].bank_item_id);
     } else if (event.key === 'Enter' && event.target === event.currentTarget && activeId) {
       event.preventDefault();
-      onOpenItem(activeId);
+      openActiveItem(activeId);
     }
   }
 
@@ -286,7 +293,8 @@ export default function BankBookshelf({ items = [], onOpenItem }) {
           items={items}
           activeId={activeId}
           onSelectId={setSelectedId}
-          onOpenItem={onOpenItem}
+          onOpenItem={openActiveItem}
+          heroRectRef={heroRectRef}
         />
       </div>
 
@@ -299,7 +307,7 @@ export default function BankBookshelf({ items = [], onOpenItem }) {
             totalCount={items.length}
             onPrev={() => stepBy(-1)}
             onNext={() => stepBy(1)}
-            onOpenItem={onOpenItem}
+            onOpenItem={(id) => openActiveItem(id)}
           />
         )}
       </div>
