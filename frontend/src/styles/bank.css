@@ -6,6 +6,7 @@
 
 .bank-route {
   min-height: 100%;
+  --bank-tone-accent: var(--atelier-selection-accent);
 }
 
 .bank-route button,
@@ -13,6 +14,7 @@
 .bank-route select,
 .bank-route a {
   font-family: inherit;
+  cursor: default;
 }
 
 .bank-route :is(button, a, input, select, summary):focus-visible {
@@ -24,24 +26,130 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Filter band sitting cleanly on canvas (Pattern 1: Control-on-Band) */
-.bank-filter-band {
-  border-radius: var(--atelier-radius-stage);
-  border: 1px solid var(--atelier-seam);
-  background: var(--atelier-canvas-band);
-  padding: 1rem 1.25rem;
+/* Shared binder tone accent mapping for spotlight, fan, and detail header */
+[data-binder-tone='terracotta'] { --bank-tone-accent: rgb(184, 90, 56); }
+[data-binder-tone='sage'] { --bank-tone-accent: rgb(53, 102, 81); }
+[data-binder-tone='linen'] { --bank-tone-accent: rgb(166, 107, 50); }
+[data-binder-tone='bronze'] { --bank-tone-accent: rgb(155, 96, 45); }
+[data-binder-tone='burgundy'] { --bank-tone-accent: rgb(143, 57, 44); }
+[data-binder-tone='umber'] { --bank-tone-accent: rgb(99, 86, 67); }
+[data-binder-tone='amber'] { --bank-tone-accent: rgb(194, 131, 46); }
+[data-binder-tone='espresso'] { --bank-tone-accent: rgb(79, 59, 48); }
+
+/* Header Archival Medallion & View Switcher */
+.bank-header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
 }
 
-.bank-count-tile {
-  display: flex;
-  flex-direction: column;
+.bank-index-medallion {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.4rem 1rem 0.4rem 0.55rem;
+}
+
+.bank-index-medallion-count {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 66px;
-  padding: 8px 10px;
-  border-radius: var(--atelier-radius-control);
-  border: 1px solid var(--atelier-seam);
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--atelier-radius-pill);
+  border: 1.5px solid rgba(140, 88, 40, 0.45);
   background: var(--atelier-canvas-band);
+  box-shadow: inset 0 0 0 2px var(--atelier-paper);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--atelier-ink-emphasis);
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam-strong);
+  background: var(--atelier-canvas-band);
+  box-shadow: var(--atelier-shadow-sm);
+}
+
+.bank-view-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--atelier-ink-muted);
+  cursor: default;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.bank-view-toggle-btn:hover:not(.is-active):not(:disabled) {
+  background: var(--atelier-paper);
+  color: var(--atelier-ink-strong);
+}
+
+.bank-view-toggle-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.bank-view-toggle-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.bank-view-toggle-btn.is-active {
+  background: var(--atelier-structural);
+  border-color: var(--atelier-structural);
+  color: var(--atelier-paper);
+  box-shadow: var(--atelier-shadow-warm-sm);
+}
+
+/* Filter band inherits .atelier-mirror-console surface, bezel, and paper-stack edge */
+.bank-filter-band {
+  width: 100%;
+}
+
+.bank-filter-compartment {
+  position: relative;
+}
+
+.bank-filter-cell {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .bank-filter-compartment {
+    gap: 0 !important;
+  }
+
+  .bank-filter-cell:not(:last-child) {
+    padding-right: 0.875rem;
+  }
+
+  .bank-filter-cell + .bank-filter-cell {
+    border-left: 1px solid rgba(140, 88, 40, 0.22);
+    padding-left: 0.875rem;
+  }
+}
+
+.bank-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding-top: 0.25rem;
 }
 
 .bank-row-arrow {
@@ -54,21 +162,388 @@
   border: 1px solid var(--atelier-seam-medium);
   background: var(--atelier-paper);
   color: var(--atelier-ink-emphasis);
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  cursor: default;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease;
 }
 
 .bank-row-arrow svg {
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.bank-row-arrow:hover {
+.bank-row-arrow:hover:not(:disabled) {
   background: var(--atelier-canvas-band);
   border-color: var(--atelier-seam-strong);
   color: var(--atelier-structural);
 }
 
-.bank-row-arrow:hover svg {
+.bank-row-arrow:hover:not(:disabled) svg {
   transform: translateX(3px);
+}
+
+.bank-row-arrow:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.bank-row-arrow:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Eye-Level 1-Point Perspective 3D Canvas Bookshelf & Dossier Spotlight */
+.bank-shelf-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.bank-shelf-band {
+  width: 100%;
+  position: relative;
+  outline: none;
+  cursor: default;
+}
+
+.bank-shelf-band:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--atelier-action-primary);
+}
+
+.bank-shelf-3d-stage {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  cursor: default;
+  user-select: none;
+  overflow: hidden;
+  background: transparent;
+}
+
+.bank-shelf-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+
+@media (max-width: 767px) {
+  .bank-shelf-3d-stage {
+    height: 300px;
+  }
+}
+
+.bank-shelf-skeleton-studio {
+  width: 100%;
+  height: 360px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px 24px 36px;
+}
+
+.bank-shelf-skeleton-wings {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.bank-shelf-skeleton-hero {
+  flex-shrink: 0;
+  box-shadow: var(--atelier-shadow-warm-md);
+}
+
+@media (max-width: 767px) {
+  .bank-shelf-skeleton-studio {
+    height: 300px;
+    gap: 10px;
+  }
+
+  .bank-shelf-skeleton-wings {
+    display: none;
+  }
+}
+
+/* Seamless Studio Empty State Card centered on Paper Ground */
+.bank-shelf-empty-studio {
+  width: 100%;
+  min-height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.25rem;
+}
+
+.bank-shelf-empty-card {
+  position: relative;
+  width: min(100%, 440px);
+  margin: auto;
+  padding: 1.25rem 1.5rem;
+  text-align: center;
+}
+
+.bank-shelf-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam-medium);
+  background: var(--atelier-canvas-band);
+  cursor: default;
+}
+
+.bank-shelf-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--atelier-radius-pill);
+  color: var(--atelier-ink-strong);
+  background: var(--atelier-paper-raised);
+  border: 1px solid var(--atelier-seam);
+  cursor: default;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+.bank-shelf-nav-btn:hover:not(:disabled) {
+  border-color: var(--atelier-seam-strong);
+  background: var(--atelier-paper);
+  color: var(--atelier-ink-emphasis);
+}
+
+.bank-shelf-nav-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.bank-shelf-nav-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.bank-shelf-nav-count {
+  min-width: 36px;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--atelier-ink-muted);
+}
+
+/* Horizontal Dossier Spotlight Bar directly below shelf */
+.bank-spotlight {
+  border-left-width: 3px;
+  border-left-color: var(--bank-tone-accent, var(--atelier-selection-accent));
+  min-height: 126px;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.1rem 1.35rem;
+  transition: border-left-color 180ms ease;
+}
+
+.bank-spotlight-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.bank-spotlight-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.bank-spotlight-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+@media (min-width: 1024px) {
+  .bank-spotlight {
+    display: grid;
+    grid-template-columns: 204px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .bank-spotlight-lead {
+    border-right: 1px solid var(--atelier-seam);
+    padding-right: 1.25rem;
+  }
+}
+
+/* Approval Seal in Bank (self-contained so /bank does not rely on stage3Preview.css) */
+.bank-approval-seal {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  color: var(--atelier-success);
+  pointer-events: none;
+}
+
+/* Mini Paper Fan Element (Spotlight & Detail Timeline) */
+.bank-mini-fan {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 38px;
+  flex-shrink: 0;
+  pointer-events: none;
+  user-select: none;
+  cursor: default;
+}
+
+.bank-mini-fan--compact {
+  width: 44px;
+  height: 30px;
+}
+
+.bank-mini-sheet {
+  position: absolute;
+  width: 22px;
+  height: 29px;
+  border-radius: 4px;
+  border: 1px solid var(--atelier-seam-strong);
+  background: linear-gradient(180deg, var(--atelier-paper-raised) 0%, var(--atelier-canvas-band) 100%);
+  box-shadow: var(--atelier-shadow-sm);
+  transform: translateX(var(--fan-x, 0px)) rotate(var(--fan-rot, 0deg));
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bank-mini-fan--compact .bank-mini-sheet {
+  width: 17px;
+  height: 23px;
+}
+
+.bank-mini-sheet:last-child {
+  border-color: var(--bank-tone-accent, var(--atelier-selection-accent));
+  background: linear-gradient(180deg, var(--atelier-paper-raised) 0%, var(--atelier-paper) 100%);
+}
+
+.bank-mini-sheet::before,
+.bank-mini-sheet::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 1.5px;
+  border-radius: var(--atelier-radius-pill);
+  background: var(--atelier-seam-strong);
+}
+
+.bank-mini-sheet::before {
+  top: 7px;
+}
+
+.bank-mini-sheet::after {
+  top: 12px;
+  right: 7px;
+}
+
+.bank-mini-fan--compact .bank-mini-sheet::before {
+  top: 5px;
+}
+
+.bank-mini-fan--compact .bank-mini-sheet::after {
+  top: 9px;
+  right: 6px;
+}
+
+.bank-mini-sheet--empty {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+/* Detail Header Spine Accent & Reader Folio Bar */
+.bank-detail-header {
+  border-left-width: 3px;
+  border-left-color: var(--bank-tone-accent, var(--atelier-selection-accent));
+}
+
+.bank-reader-folio-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  border-bottom: 1px solid var(--atelier-seam);
+  padding-bottom: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Micro Reuse Diagram */
+.bank-reuse-diagram {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bank-reuse-diagram-nodes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.bank-reuse-node {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: 0.25rem 0.35rem;
+  text-align: center;
+}
+
+.bank-reuse-node--target {
+  flex: 1.45 1 0%;
+}
+
+.bank-reuse-node-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--atelier-ink-emphasis);
+}
+
+.bank-reuse-node-label {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--atelier-ink-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bank-reuse-connector {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam-strong);
+  background: var(--atelier-paper);
+  color: var(--atelier-ink-emphasis);
+}
+
+.bank-reuse-diagram-caption {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--atelier-ink-muted);
 }
 
 .bank-eyebrow {
@@ -174,13 +649,21 @@
   .bank-row-stagger,
   .bank-timeline-card,
   .bank-row-arrow,
-  .bank-row-arrow svg {
+  .bank-row-arrow svg,
+  .bank-spotlight,
+  .bank-mini-sheet,
+  .bank-shelf-nav-btn,
+  .bank-view-toggle-btn {
     animation: none !important;
     transition: none !important;
   }
 
   .bank-timeline-card:hover,
-  .bank-row-arrow:hover svg {
+  .bank-row-arrow:hover svg,
+  .bank-view-toggle-btn:active,
+  .bank-shelf-nav-btn:active,
+  .bank-row-arrow:active {
     transform: none !important;
+    filter: none !important;
   }
 }

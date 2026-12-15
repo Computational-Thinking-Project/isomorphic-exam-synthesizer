@@ -14,7 +14,15 @@ import { reuseDestination } from './reuseDestination.js';
 import MathRenderer from '../../components/MathRenderer.jsx';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
 import { reuseModeIntent } from './reuseModeIntent.js';
-import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
+import S07ApprovalSeal from '../stage3-preview/S07ApprovalSeal.jsx';
+import BankBookshelf, { BankBookshelfEmpty, BankBookshelfSkeleton } from './BankBookshelf.jsx';
+import BankMiniPaperFan from './BankMiniPaperFan.jsx';
+import BankReuseDiagram from './BankReuseDiagram.jsx';
+import {
+  BANK_SHELF_PAGE_SIZE,
+  resolveBinderAppearance,
+  summarizeActiveFilters,
+} from './bankShelfModel.js';
 import ListPagination from '../../components/ListPagination.jsx';
 import '../../styles/bank.css';
 
@@ -40,8 +48,8 @@ const dateFields = [
 const allFields = [...primaryFields, ...quickAcademicFields, ...extraAcademicFields, ...dateFields];
 
 const GENERATION_MODE_OPTIONS = [
-  { value: 'ai_generation', label: 'Sinh bằng AI' },
-  { value: 'shuffle_only', label: 'Chỉ hoán vị' },
+  { value: 'ai_generation', label: 'Tạo đề tương đương' },
+  { value: 'shuffle_only', label: 'Chỉ xáo trộn' },
 ];
 const SEMESTER_OPTIONS = [
   { value: '1', label: 'Học kỳ 1' },
@@ -198,7 +206,7 @@ function BankList({ client, resolveBankPath }) {
   });
   const applied = useMemo(() => JSON.parse(filterKey), [filterKey]);
   const page = Math.max(1, Math.min(1000000, Number.parseInt(params.get('page'), 10) || 1));
-  const filters = useMemo(() => ({ ...applied, page, page_size: LIST_PAGE_SIZE }), [applied, page]);
+  const filters = useMemo(() => ({ ...applied, page, page_size: BANK_SHELF_PAGE_SIZE }), [applied, page]);
 
   function setFilters(next) {
     const search = new URLSearchParams();
@@ -214,6 +222,7 @@ function BankList({ client, resolveBankPath }) {
   const [listError, setListError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [knownOptions, setKnownOptions] = useState(EMPTY_KNOWN_OPTIONS);
+  const [viewMode, setViewMode] = useState('shelf');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -249,27 +258,61 @@ function BankList({ client, resolveBankPath }) {
   );
 
   return (
-    <main className="paper-ui bank-route min-h-full pb-12 [overflow-wrap:anywhere]">
+    <main className="paper-ui bank-route min-h-full pb-20 [overflow-wrap:anywhere]">
       <div className="mx-auto max-w-[1160px] space-y-6 px-5 pt-7 sm:px-8 sm:pt-9">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <h1 className="text-[30px] font-extrabold leading-[1.12] tracking-[-0.025em] text-[var(--color-heading)] sm:text-[38px]">
+            <h1 className="text-[30px] font-extrabold leading-[1.12] tracking-[-0.025em] text-[var(--atelier-ink-strong)] sm:text-[38px]">
               Ngân hàng đề
             </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-text-secondary)] sm:text-[15px]">
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--atelier-ink-muted)] sm:text-[15px]">
               Tìm, xem lại các bộ đề đã phê duyệt và tạo lượt mới khi cần.
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-3 self-start rounded-full border border-[var(--color-border-medium)] bg-[var(--color-paper)] px-4 py-2 shadow-[var(--color-shadow-warm-sm)] sm:self-auto">
-            <span className="inline-flex h-8 min-w-[32px] items-center justify-center rounded-full bg-[var(--color-surface-muted)] px-2 font-mono text-sm font-extrabold tabular-nums text-[var(--color-espresso)]">
-              {list ? list.total : '—'}
-            </span>
-            <div className="text-xs leading-tight text-[var(--color-text-secondary)]">
-              <p className="font-bold uppercase tracking-wider text-[var(--color-espresso)]">Bộ đề đã lưu</p>
-              <p className="font-mono tabular-nums">
-                {list ? `Trang ${list.page}/${totalPages}` : 'Đang tải…'}
-              </p>
+          <div className="bank-header-meta self-start sm:self-auto">
+            <div className="atelier-mirror-medallion bank-index-medallion">
+              <svg viewBox="0 0 36 36" className="h-9 w-9 shrink-0" aria-hidden="true">
+                <rect x="4" y="6" width="11" height="24" rx="2" fill="var(--atelier-paper-raised)" stroke="var(--atelier-ink-emphasis)" strokeOpacity="0.6" strokeWidth="1.2" />
+                <line x1="6.5" y1="12" x2="12.5" y2="12" stroke="var(--atelier-ink-emphasis)" strokeOpacity="0.45" strokeWidth="1.1" strokeLinecap="round" />
+                <line x1="6.5" y1="16" x2="11.5" y2="16" stroke="var(--atelier-ink-emphasis)" strokeOpacity="0.35" strokeWidth="1.1" strokeLinecap="round" />
+                <line x1="18" y1="3" x2="18" y2="33" stroke="var(--atelier-ink-emphasis)" strokeWidth="1.5" strokeDasharray="2.5 2" />
+                <rect x="21" y="6" width="11" height="24" rx="2" fill="var(--atelier-selection-soft)" stroke="var(--atelier-ink-emphasis)" strokeOpacity="0.85" strokeWidth="1.2" />
+                <line x1="23.5" y1="12" x2="29.5" y2="12" stroke="var(--atelier-ink-emphasis)" strokeOpacity="0.7" strokeWidth="1.1" strokeLinecap="round" />
+                <line x1="24.5" y1="16" x2="29.5" y2="16" stroke="var(--atelier-ink-emphasis)" strokeOpacity="0.5" strokeWidth="1.1" strokeLinecap="round" />
+              </svg>
+              <span className="bank-index-medallion-count">
+                {list ? list.total : '—'}
+              </span>
+              <div className="text-xs leading-tight text-[var(--atelier-ink-muted)]">
+                <p className="font-bold uppercase tracking-wider text-[var(--atelier-ink-emphasis)]">Bộ đề đã lưu</p>
+                <p className="font-mono tabular-nums">
+                  {list ? `Trang ${list.page}/${totalPages}` : 'Đang tải…'}
+                </p>
+              </div>
+            </div>
+
+            <div className="bank-view-toggle" role="group" aria-label="Chế độ hiển thị Ngân hàng đề">
+              <button
+                type="button"
+                data-testid="bank-view-shelf"
+                aria-pressed={viewMode === 'shelf'}
+                onClick={() => setViewMode('shelf')}
+                className={`bank-view-toggle-btn${viewMode === 'shelf' ? ' is-active' : ''}`}
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Kệ hồ sơ</span>
+              </button>
+              <button
+                type="button"
+                data-testid="bank-view-list"
+                aria-pressed={viewMode === 'list'}
+                onClick={() => setViewMode('list')}
+                className={`bank-view-toggle-btn${viewMode === 'list' ? ' is-active' : ''}`}
+              >
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Danh mục</span>
+              </button>
             </div>
           </div>
         </div>
@@ -287,137 +330,142 @@ function BankList({ client, resolveBankPath }) {
           />
         </div>
 
-        <div className="space-y-4">
-          {listError && (
-            <div
-              role="alert"
-              className="atelier-inset atelier-inset--danger flex flex-wrap items-center justify-between gap-3 rounded-[18px] p-4 text-sm font-medium"
+        {listError && (
+          <div
+            role="alert"
+            className="atelier-inset atelier-inset--danger flex flex-wrap items-center justify-between gap-3 rounded-[18px] p-4 text-sm font-medium"
+          >
+            <span>{listError}</span>
+            <button
+              className="atelier-btn atelier-btn--danger-soft !min-h-[38px] !px-4"
+              onClick={() => setRefresh((v) => v + 1)}
             >
-              <span>{listError}</span>
-              <button
-                className="atelier-btn atelier-btn--danger-soft !min-h-[38px] !px-4"
-                onClick={() => setRefresh((v) => v + 1)}
-              >
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                Tải lại
-              </button>
-            </div>
-          )}
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Tải lại
+            </button>
+          </div>
+        )}
+      </div>
 
-          {!list && !listError && (
-            <div className="atelier-sheet flex min-h-[240px] flex-col items-center justify-center p-8 text-center">
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-canvas-band)]">
-                <Layers className="h-5 w-5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
+      <div className="mt-6 space-y-4">
+        {!list && !listError && (
+          viewMode === 'shelf' ? (
+            <BankBookshelfSkeleton />
+          ) : (
+            <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
+              <div className="atelier-sheet flex min-h-[240px] flex-col items-center justify-center p-8 text-center">
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-canvas-band)]">
+                  <Layers className="h-5 w-5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
+                </div>
+                <p role="status" className="mt-3 text-base font-bold text-[var(--atelier-ink-strong)]">
+                  Đang tải Ngân hàng đề…
+                </p>
               </div>
-              <p role="status" className="mt-3 text-base font-bold text-[var(--atelier-ink-strong)]">
-                Đang tải Ngân hàng đề…
-              </p>
             </div>
-          )}
+          )
+        )}
 
-          {list && (
-            <section aria-label="Các bộ đề" className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atelier-seam)] pb-2.5 text-xs font-semibold text-[var(--atelier-ink-muted)]">
-                <span className="uppercase tracking-wider text-[var(--atelier-selection-accent)]">Danh mục bộ đề</span>
+        {list && (
+          <section aria-label="Các bộ đề" className="space-y-4">
+            <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-b border-[var(--atelier-seam)] pb-2.5 text-xs font-semibold text-[var(--atelier-ink-muted)]">
                 <span className="font-mono tabular-nums">
                   Hiển thị {list.items.length} / {list.total} bộ đề
                 </span>
               </div>
+            </div>
 
-              {list.items.length === 0 ? (
-                <div className="atelier-sheet flex flex-col items-center justify-center p-10 text-center">
-                  <div className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-canvas-band)]">
-                    <BookOpen className="h-6 w-6 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
-                  </div>
-                  <p role="status" className="mt-4 text-base font-semibold text-[var(--atelier-ink-strong)]">
-                    {params.size ? 'Không có bộ đề phù hợp.' : 'Chưa có bộ đề đã phê duyệt.'}
-                    {!params.size && (
-                      <>
-                        {' '}
-                        <Link to="/dashboard" className="font-bold text-[var(--atelier-ink-emphasis)] underline underline-offset-4 hover:text-[var(--atelier-ink-emphasis-hover)]">
-                          Về Tổng quan
-                        </Link>
-                      </>
-                    )}
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {list.items.map((item) => (
-                    <article
-                      key={item.bank_item_id}
-                      className="atelier-row bank-row-stagger grid grid-cols-1 items-center gap-4 px-5 py-4 md:grid-cols-[76px_minmax(0,1fr)_auto]"
-                    >
-                      <div className="hidden md:flex md:justify-center" aria-hidden="true">
-                        <div className="bank-count-tile">
-                          <span className="font-mono text-base font-extrabold leading-none tabular-nums text-[var(--atelier-structural)]">
-                            {item.version_count}
-                          </span>
-                          <span className="mt-1 text-[10px] font-bold uppercase tracking-wider text-[var(--atelier-selection-accent)]">
-                            mã đề
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 space-y-2 pl-2 md:pl-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex h-6 items-center rounded-full bg-[var(--atelier-walnut-band)] px-2.5 font-mono text-[11px] font-bold tabular-nums text-[var(--atelier-gold-on-dark)] md:hidden">
+            {list.items.length === 0 ? (
+              <BankBookshelfEmpty
+                hasFilters={Boolean(params.size)}
+                onClearFilters={params.size ? () => {
+                  setFilters({ page: 1 });
+                  setRefresh((value) => value + 1);
+                } : undefined}
+              />
+            ) : viewMode === 'shelf' ? (
+              <BankBookshelf items={list.items} onOpenItem={openItemDetail} />
+            ) : (
+              <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
+                <div className="space-y-3" data-testid="bank-list-view">
+                  {list.items.map((item, index) => {
+                    const appearance = resolveBinderAppearance(item, index);
+                    return (
+                      <article
+                        key={item.bank_item_id}
+                        data-binder-tone={appearance.tone}
+                        style={{ '--atelier-row-accent': 'var(--bank-tone-accent)' }}
+                        className="atelier-row bank-row-stagger grid grid-cols-1 items-center gap-4 px-5 py-4 md:grid-cols-[88px_minmax(0,1fr)_auto]"
+                      >
+                        <div className="hidden md:flex md:flex-col md:items-center md:justify-center md:gap-1" aria-hidden="true">
+                          <BankMiniPaperFan count={item.version_count} tone={appearance.tone} compact />
+                          <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--atelier-structural)]">
                             {item.version_count} mã đề
                           </span>
-                          <time className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-[var(--atelier-ink-muted)]">
-                            <Calendar className="h-3.5 w-3.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
-                            {new Date(item.created_at).toLocaleDateString('vi-VN')}
-                          </time>
-                          {item.metadata?.grade && (
-                            <span className="atelier-chip atelier-chip--neutral">Khối {item.metadata.grade}</span>
-                          )}
-                          {item.metadata?.school && (
-                            <span className="atelier-chip atelier-chip--neutral">{item.metadata.school}</span>
-                          )}
-                          {item.metadata?.exam_type && (
-                            <span className="atelier-chip atelier-chip--neutral">{item.metadata.exam_type}</span>
+                        </div>
+
+                        <div className="min-w-0 space-y-2 pl-2 md:pl-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex h-6 items-center rounded-full bg-[var(--atelier-walnut-band)] px-2.5 font-mono text-[11px] font-bold tabular-nums text-[var(--atelier-gold-on-dark)] md:hidden">
+                              {item.version_count} mã đề
+                            </span>
+                            <time className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-[var(--atelier-ink-muted)]">
+                              <Calendar className="h-3.5 w-3.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
+                              {new Date(item.created_at).toLocaleDateString('vi-VN')}
+                            </time>
+                            {item.metadata?.grade && (
+                              <span className="atelier-chip atelier-chip--neutral">Khối {item.metadata.grade}</span>
+                            )}
+                            {item.metadata?.school && (
+                              <span className="atelier-chip atelier-chip--neutral">{item.metadata.school}</span>
+                            )}
+                            {item.metadata?.exam_type && (
+                              <span className="atelier-chip atelier-chip--neutral">{item.metadata.exam_type}</span>
+                            )}
+                          </div>
+
+                          <h2 className="min-w-0 max-w-full text-lg font-bold leading-snug text-[var(--atelier-ink-strong)] sm:text-[19px]">
+                            <button
+                              type="button"
+                              className="max-w-full break-words [overflow-wrap:anywhere] text-left font-bold text-[var(--atelier-ink-strong)] underline-offset-4 transition-colors hover:text-[var(--atelier-ink-emphasis)] hover:underline"
+                              onClick={() => openItemDetail(item.bank_item_id)}
+                            >
+                              {item.display_name}
+                            </button>
+                          </h2>
+
+                          {item.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {item.tags.map((tag) => (
+                                <span key={tag} className="atelier-chip atelier-chip--primary !py-0.5 !text-[11px]">
+                                  <Tag className="h-2.5 w-2.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
                           )}
                         </div>
 
-                        <h2 className="min-w-0 max-w-full text-lg font-bold leading-snug text-[var(--atelier-ink-strong)] sm:text-[19px]">
+                        <div className="flex shrink-0 items-center justify-end md:justify-center">
                           <button
                             type="button"
-                            className="max-w-full break-words [overflow-wrap:anywhere] text-left font-bold text-[var(--atelier-ink-strong)] underline-offset-4 transition-colors hover:text-[var(--atelier-ink-emphasis)] hover:underline"
+                            aria-label={`Xem chi tiết ${item.display_name}`}
+                            title="Xem chi tiết bộ đề"
+                            data-testid={`bank-item-arrow-${item.bank_item_id}`}
                             onClick={() => openItemDetail(item.bank_item_id)}
+                            className="bank-row-arrow"
                           >
-                            {item.display_name}
+                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
                           </button>
-                        </h2>
-
-                        {item.tags.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {item.tags.map((tag) => (
-                              <span key={tag} className="atelier-chip atelier-chip--primary !py-0.5 !text-[11px]">
-                                <Tag className="h-2.5 w-2.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex shrink-0 items-center justify-end md:justify-center">
-                        <button
-                          type="button"
-                          aria-label={`Xem chi tiết ${item.display_name}`}
-                          title="Xem chi tiết bộ đề"
-                          data-testid={`bank-item-arrow-${item.bank_item_id}`}
-                          onClick={() => openItemDetail(item.bank_item_id)}
-                          className="bank-row-arrow"
-                        >
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </article>
-                  ))}
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
-              )}
+              </div>
+            )}
 
+            <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
               <ListPagination
                 page={list.page}
                 totalPages={totalPages}
@@ -426,9 +474,9 @@ function BankList({ client, resolveBankPath }) {
                 label="Phân trang Ngân hàng đề"
                 onPageChange={(next) => setFilters({ ...filters, page: next })}
               />
-            </section>
-          )}
-        </div>
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );
@@ -608,7 +656,7 @@ function BankDurationFilter({
 
   const validCustom = mode === 'custom' ? validateCustomDuration(customDraft) : null;
   const triggerDisplayLabel = mode === 'custom'
-    ? (validCustom.valid ? `Tùy chỉnh · ${validCustom.value} phút` : 'Tùy chỉnh')
+    ? (validCustom.valid ? `Tùy chỉnh (${validCustom.value} phút)` : 'Tùy chỉnh')
     : undefined;
 
   return (
@@ -648,13 +696,13 @@ function BankDurationFilter({
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--color-text-secondary)]"
+              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--atelier-ink-muted)]"
             >
               phút
             </span>
           </div>
           {error && (
-            <p id={`${id}-custom-error`} role="alert" className="mt-1 text-xs font-semibold text-[var(--color-status-error)]">
+            <p id={`${id}-custom-error`} role="alert" className="mt-1 text-xs font-semibold text-[var(--atelier-danger)]">
               {error}
             </p>
           )}
@@ -731,9 +779,11 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
     form.created_to,
   ].filter((val) => String(val ?? '').trim() !== '').length;
 
+  const activeFilterChips = useMemo(() => summarizeActiveFilters(applied), [applied]);
+
   return (
     <form
-      className="bank-filter-band space-y-3.5"
+      className="atelier-mirror-console bank-filter-band space-y-3.5"
       onSubmit={(event) => {
         event.preventDefault();
         if (durationMode === 'custom') {
@@ -743,15 +793,29 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
             return;
           }
           setDurationError('');
-          setFilters({ ...form, duration_minutes: check.value, tags: cleanTags(form.tags ?? []), page: 1, page_size: LIST_PAGE_SIZE });
+          setFilters({ ...form, duration_minutes: check.value, tags: cleanTags(form.tags ?? []), page: 1, page_size: BANK_SHELF_PAGE_SIZE });
           return;
         }
         setDurationError('');
-        setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: LIST_PAGE_SIZE });
+        setFilters({ ...form, tags: cleanTags(form.tags ?? []), page: 1, page_size: BANK_SHELF_PAGE_SIZE });
       }}
     >
+      <div className="atelier-mirror-eyebrow">
+        <span className="atelier-mirror-eyebrow-title">
+          <svg viewBox="0 0 16 16" className="atelier-mirror-axis-mark" aria-hidden="true">
+            <rect x="1.5" y="2.5" width="4.75" height="11" rx="1" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.65" />
+            <line x1="8" y1="1" x2="8" y2="15" stroke="currentColor" strokeWidth="1.4" strokeDasharray="2 1.5" />
+            <rect x="9.75" y="2.5" width="4.75" height="11" rx="1" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.2" />
+          </svg>
+          <span>Mục lục lọc hồ sơ</span>
+        </span>
+        <span className="rounded-full border border-[rgba(140,88,40,0.28)] bg-[rgba(255,253,248,0.82)] px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--atelier-ink-emphasis)]">
+          {activeFilterChips.length > 0 ? `${activeFilterChips.length} điều kiện đang bật` : 'Toàn bộ ngân hàng'}
+        </span>
+      </div>
+
       <div className="atelier-search-console">
-        <Search className="h-5 w-5 shrink-0 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
+        <Search className="h-5 w-5 shrink-0 text-[var(--atelier-ink-emphasis)]" aria-hidden="true" />
         <label className="min-w-0 flex-1">
           <span className="sr-only">Tìm tên, môn, khối hoặc ngày</span>
           <input
@@ -764,51 +828,59 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
         </label>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.45fr)_minmax(0,1.25fr)_minmax(0,0.85fr)]">
-        <BankFilterDropdown
-          id="bank-filter-generation_mode"
-          label="Chế độ sinh"
-          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]"
-          value={form.generation_mode ?? ''}
-          options={GENERATION_MODE_OPTIONS}
-          onChange={(generation_mode) => setForm({ ...form, generation_mode })}
-        />
+      <div className="atelier-mirror-compartment bank-filter-compartment grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.45fr)_minmax(0,1.25fr)_minmax(0,0.85fr)]">
+        <div className="bank-filter-cell">
+          <BankFilterDropdown
+            id="bank-filter-generation_mode"
+            label="Chế độ sinh"
+            labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-emphasis)]"
+            value={form.generation_mode ?? ''}
+            options={GENERATION_MODE_OPTIONS}
+            onChange={(generation_mode) => setForm({ ...form, generation_mode })}
+          />
+        </div>
 
-        <BankFilterDropdown
-          id="bank-filter-school"
-          label="Trường"
-          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]"
-          value={form.school ?? ''}
-          options={schoolOptions}
-          onChange={(school) => setForm({ ...form, school })}
-        />
+        <div className="bank-filter-cell">
+          <BankFilterDropdown
+            id="bank-filter-school"
+            label="Trường"
+            labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-emphasis)]"
+            value={form.school ?? ''}
+            options={schoolOptions}
+            onChange={(school) => setForm({ ...form, school })}
+          />
+        </div>
 
-        <BankFilterDropdown
-          id="bank-filter-exam_type"
-          label="Loại bài thi"
-          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]"
-          value={form.exam_type ?? ''}
-          options={examTypeOptions}
-          onChange={(exam_type) => setForm({ ...form, exam_type })}
-        />
+        <div className="bank-filter-cell">
+          <BankFilterDropdown
+            id="bank-filter-exam_type"
+            label="Loại bài thi"
+            labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-emphasis)]"
+            value={form.exam_type ?? ''}
+            options={examTypeOptions}
+            onChange={(exam_type) => setForm({ ...form, exam_type })}
+          />
+        </div>
 
-        <BankFilterDropdown
-          id="bank-filter-grade"
-          label="Khối"
-          labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-muted)]"
-          value={form.grade ?? ''}
-          options={ALL_GRADE_OPTIONS}
-          onChange={(grade) => setForm({ ...form, grade })}
-        />
+        <div className="bank-filter-cell">
+          <BankFilterDropdown
+            id="bank-filter-grade"
+            label="Khối"
+            labelClassName="text-xs font-bold uppercase tracking-wide text-[var(--atelier-ink-emphasis)]"
+            value={form.grade ?? ''}
+            options={ALL_GRADE_OPTIONS}
+            onChange={(grade) => setForm({ ...form, grade })}
+          />
+        </div>
       </div>
 
       <details
         open={advancedOpen}
         onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
-        className="atelier-inset atelier-inset--neutral bg-[var(--atelier-paper)]"
+        className="atelier-inset atelier-inset--neutral border-[rgba(140,88,40,0.22)] bg-[var(--atelier-paper)]"
       >
-        <summary className="flex cursor-pointer items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--atelier-structural)]">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
+        <summary className="flex cursor-default items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--atelier-structural)]">
+          <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--atelier-ink-emphasis)]" aria-hidden="true" />
           <span>Bộ lọc nâng cao &amp; mốc thời gian</span>
           {advancedFilterCount > 0 && (
             <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--atelier-selection-soft)] px-1.5 font-mono text-[11px] font-bold tabular-nums text-[var(--atelier-ink-emphasis)]">
@@ -861,6 +933,19 @@ function BankFiltersForm({ applied, knownOptions = EMPTY_KNOWN_OPTIONS, setFilte
           ))}
         </div>
       </details>
+
+      {activeFilterChips.length > 0 && (
+        <div className="bank-active-filters" aria-label="Bộ lọc đang áp dụng">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--atelier-ink-muted)]">
+            Đang lọc:
+          </span>
+          {activeFilterChips.map((chip) => (
+            <span key={chip.key} className="atelier-chip atelier-chip--primary !py-0.5 !text-[11px]">
+              {chip.label}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--atelier-seam)] pt-3.5">
         <button
@@ -1010,12 +1095,22 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
   const viewed = viewSource === 'original' ? detail.original : detail.versions.find((v) => v.version_id === viewSource);
   const rounds = detail.rounds ?? [];
   const numberBySession = new Map(rounds.map((round) => [round.session_id, round.round_number]));
+  const appearance = resolveBinderAppearance({
+    ...detail,
+    version_count: detail.versions?.length ?? 0,
+  });
+  const viewedLabel = viewSource === 'original'
+    ? 'Đề gốc'
+    : (viewed?.public_version_code ? `Mã đề ${viewed.public_version_code}` : 'Mã đề đã chọn');
+  const sourceLabel = source === 'original'
+    ? 'Đề gốc'
+    : (chosen?.public_version_code ? `Mã đề ${chosen.public_version_code}` : 'Nguồn đang chọn');
   const versionOptions = detail.versions.map((version) => {
     const round = numberBySession.get(version.session_id);
     const label = `Mã đề ${version.public_version_code}`;
     return (
       <option key={version.version_id} value={version.version_id}>
-        {round == null ? label : `${label} · Lượt ${round}`}
+        {round == null ? label : `${label} — Lượt ${round}`}
       </option>
     );
   });
@@ -1025,19 +1120,28 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
 
   return (
     <div className="space-y-6">
-      <div className="atelier-sheet atelier-sheet--raised p-6 sm:p-7">
+      <div
+        data-binder-tone={appearance.tone}
+        className="atelier-sheet atelier-sheet--raised atelier-sheet--accent-left bank-detail-header p-6 sm:p-7"
+      >
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--atelier-seam)] pb-4">
-          <div className="min-w-0 flex-1">
-            <h2
-              ref={heading}
-              tabIndex={-1}
-              className="break-words [overflow-wrap:anywhere] text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-[var(--atelier-ink-strong)] focus:outline-none sm:text-[30px]"
-            >
-              {detail.display_name}
-            </h2>
-            <p className="mt-1.5 font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
-              {new Date(detail.created_at).toLocaleString('vi-VN')}
-            </p>
+          <div className="flex min-w-0 flex-1 items-start gap-3.5">
+            <S07ApprovalSeal className="bank-approval-seal mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--atelier-success)]">
+                Đã phê duyệt lưu kho
+              </p>
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                className="mt-0.5 break-words [overflow-wrap:anywhere] text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-[var(--atelier-ink-strong)] focus:outline-none sm:text-[30px]"
+              >
+                {detail.display_name}
+              </h2>
+              <p className="mt-1.5 font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
+                {new Date(detail.created_at).toLocaleString('vi-VN')}
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             {detail.tags.length > 0 && (
@@ -1068,7 +1172,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                 className="atelier-btn atelier-btn--structural !min-h-[42px] !px-5 text-sm"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Xuất tài liệu</span>
+                <span>Xuất bộ đề</span>
               </button>
             )}
           </div>
@@ -1137,8 +1241,11 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                     key={sessionId}
                     className="atelier-sheet bank-timeline-card space-y-2.5 p-4 sm:p-5"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="font-bold text-[var(--atelier-ink-strong)]">Lượt tạo đề {number}</h4>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <BankMiniPaperFan count={versions.length} tone={appearance.tone} compact />
+                        <h4 className="font-bold text-[var(--atelier-ink-strong)]">Lượt tạo đề {number}</h4>
+                      </div>
                       <time dateTime={created} className="font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
                         {new Date(created).toLocaleString('vi-VN')}
                       </time>
@@ -1203,10 +1310,19 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
             </div>
 
             <div
-              className="atelier-sheet divide-y divide-[var(--atelier-seam)] p-6 sm:p-7 [&_.katex-display]:overflow-x-auto"
+              className="atelier-sheet p-6 sm:p-7 [&_.katex-display]:overflow-x-auto"
               aria-label="Nội dung nguồn"
             >
-              {viewed?.questions.map((q) => (
+              <div className="bank-reader-folio-head">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--atelier-ink-emphasis)]">
+                  Đang xem: {viewedLabel}
+                </span>
+                <span className="font-mono text-xs font-semibold tabular-nums text-[var(--atelier-ink-muted)]">
+                  {viewed?.questions?.length ?? 0} câu hỏi
+                </span>
+              </div>
+              <div className="divide-y divide-[var(--atelier-seam)]">
+                {viewed?.questions.map((q) => (
                 <article key={q.question_no} className="break-words py-6 first:pt-0 last:pb-0">
                   <div className="mb-2.5 flex items-center gap-2.5">
                     <span className="inline-flex h-7 items-center rounded-full bg-[var(--atelier-walnut-band)] px-3 font-mono text-xs font-bold tabular-nums text-[var(--atelier-gold-on-dark)]">
@@ -1247,6 +1363,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                   </div>
                 </article>
               ))}
+              </div>
             </div>
           </div>
         </div>
@@ -1281,9 +1398,11 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
               onChange={(e) => setMode(e.target.value)}
             >
               <option value="ai_generation">Tạo đề tương đương</option>
-              <option value="shuffle_only">Chỉ xáo trộn đề</option>
+              <option value="shuffle_only">Chỉ xáo trộn</option>
             </select>
           </label>
+
+          <BankReuseDiagram sourceLabel={sourceLabel} mode={mode} />
 
           {savedAttempt.error && (
             <p role="alert" className="atelier-inset atelier-inset--danger p-3 text-xs font-medium">
@@ -1341,7 +1460,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
               <p>
                 Giữ nguyên yêu cầu khi kiểm tra lại để tránh tạo trùng. Nguồn:{' '}
                 {reuseAttempt.current.body.source_type === 'original' ? 'đề gốc' : reuseAttempt.current.body.source_version_id};{' '}
-                chế độ: {reuseAttempt.current.body.generation_mode === 'ai_generation' ? 'tạo đề tương đương' : 'chỉ xáo trộn đề'}.
+                chế độ: {reuseAttempt.current.body.generation_mode === 'ai_generation' ? 'tạo đề tương đương' : 'chỉ xáo trộn'}.
                 Hãy kiểm tra Tổng quan trước khi tạo từ tab khác.
               </p>
               <button className="atelier-btn atelier-btn--secondary w-full" disabled={signingOut || busy} onClick={reload}>
