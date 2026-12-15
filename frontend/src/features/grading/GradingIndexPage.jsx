@@ -6,6 +6,7 @@ import { listWorkspace, workspaceListError } from '../../services/workspaceLists
 import { useAuthStore } from '../auth/authStore.js';
 import { LIST_PAGE_SIZE } from '../../services/listPageSize.js';
 import ListPagination from '../../components/ListPagination.jsx';
+import { supportsPdfGrading } from './gradingBatch.js';
 import '../../styles/grading.css';
 
 const statuses = {
@@ -30,7 +31,6 @@ function OmrReticleGraphic({ count, loading }) {
       <svg viewBox="0 0 64 64" className="h-11 w-11 shrink-0" aria-hidden="true">
         <circle cx="32" cy="32" r="29" stroke="var(--atelier-ink-emphasis)" strokeOpacity="0.28" strokeWidth="1.2" strokeDasharray="3 3" fill="none" />
         <circle cx="32" cy="32" r="22" stroke="var(--atelier-selection-accent)" strokeOpacity="0.6" strokeWidth="1.4" fill="var(--atelier-canvas-band)" />
-        {/* 4x3 OMR optical bubble grid inside reticle */}
         {[21, 28.5, 36, 43.5].map((cy, rIdx) =>
           [23.5, 32, 40.5].map((cx, cIdx) => {
             const filled = (rIdx === 0 && cIdx === 1) || (rIdx === 1 && cIdx === 2) || (rIdx === 2 && cIdx === 0) || (rIdx === 3 && cIdx === 1);
@@ -115,7 +115,7 @@ function GradingIndex({ bankEnabled }) {
         <OmrReticleGraphic count={totalCount} loading={isLoading} />
       </div>
 
-      <div className="atelier-mirror-console grading-filter-band space-y-3.5">
+      <div className="atelier-mirror-console grading-filter-band space-y-3">
         <div className="atelier-mirror-eyebrow">
           <span className="atelier-mirror-eyebrow-title">
             <svg viewBox="0 0 16 16" className="atelier-mirror-axis-mark" aria-hidden="true">
@@ -125,7 +125,7 @@ function GradingIndex({ bankEnabled }) {
             </svg>
             <span>Bộ lọc phiếu chấm</span>
           </span>
-          <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[rgba(255,253,248,0.82)] px-3 py-1 text-xs font-semibold text-[var(--atelier-ink-emphasis)]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper-raised)] px-3 py-1 text-xs font-semibold text-[var(--atelier-ink-emphasis)]">
             <ScanLine className="h-3.5 w-3.5 text-[var(--atelier-ink-emphasis)]" aria-hidden="true" />
             <span className="font-mono tabular-nums">
               {current.data ? `${current.data.items.length} / ${totalCount} hiển thị` : 'Đang đồng bộ…'}
@@ -133,7 +133,7 @@ function GradingIndex({ bankEnabled }) {
           </div>
         </div>
 
-        <div className="atelier-mirror-compartment grading-filter-compartment grid grid-cols-1 gap-3.5 md:grid-cols-[minmax(0,1fr)_260px] md:items-end">
+        <div className="atelier-mirror-compartment grading-filter-compartment grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div className="grading-filter-cell">
             <label className="block space-y-1.5 text-xs font-bold uppercase tracking-wider text-[var(--atelier-ink-emphasis)]">
               <span className="inline-flex items-center gap-1.5">
@@ -151,19 +151,23 @@ function GradingIndex({ bankEnabled }) {
             </label>
           </div>
 
-          <div className="grading-filter-cell">
-            <label className="block space-y-1.5 text-xs font-bold uppercase tracking-wider text-[var(--atelier-ink-emphasis)]">
-              <span>Trạng thái</span>
-              <select
-                className="atelier-input"
-                value={status}
-                onChange={(event) => update('status', event.target.value)}
-              >
-                {Object.entries(statuses).map(([value, label]) => (
-                  <option value={value} key={value}>{label}</option>
-                ))}
-              </select>
-            </label>
+          <div className="grading-filter-cell space-y-1.5">
+            <span id="grading-status-label" className="block text-xs font-bold uppercase tracking-wider text-[var(--atelier-ink-emphasis)]">
+              Trạng thái
+            </span>
+            <div role="group" aria-labelledby="grading-status-label" className="grading-segmented">
+              {Object.entries(statuses).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="grading-segmented-btn"
+                  aria-pressed={status === value}
+                  onClick={() => update('status', value === 'all' ? '' : value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -218,59 +222,60 @@ function GradingIndex({ bankEnabled }) {
         <ul className="space-y-3" aria-label="Lượt có thể chấm">
           {current.data.items.map((round) => {
             const isExported = round.status === 'exported';
+            const omrSupported = supportsPdfGrading(round.versions);
+            const targetPath = gradingPath(round.session_id);
+            const navState = { gradingSearch: params.toString() };
             return (
               <li
                 key={round.session_id}
                 className={`atelier-row grading-row-stagger flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center ${isExported ? 'atelier-row--success' : ''}`}
               >
-                <div className="flex min-w-0 flex-1 items-start gap-4 pl-1">
-                  <div
-                    aria-hidden="true"
-                    className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-[12px] border font-mono text-xs font-extrabold tabular-nums sm:inline-flex ${
-                      isExported
-                        ? 'border-[var(--atelier-success-border)] bg-[var(--atelier-success-bg)] text-[var(--atelier-success)]'
-                        : 'border-[var(--atelier-warning-border)] bg-[var(--atelier-warning-bg)] text-[var(--atelier-warning)]'
-                    }`}
-                  >
-                    {round.round_number ? `L${String(round.round_number).padStart(2, '0')}` : 'OMR'}
+                <div className="min-w-0 flex-1 space-y-1.5 pl-1 [overflow-wrap:anywhere]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`atelier-chip ${
+                        isExported ? 'atelier-chip--success' : 'atelier-chip--warning'
+                      }`}
+                    >
+                      {isExported ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Clock className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {statuses[round.status]}
+                    </span>
+                    {!omrSupported && (
+                      <span className="atelier-chip atelier-chip--neutral">
+                        Ngoài phạm vi OMR
+                      </span>
+                    )}
+                    <span className="font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
+                      {round.round_number && <>Lượt tạo đề {round.round_number} — </>}
+                      <time dateTime={round.created_at}>{dateFormat.format(new Date(round.created_at))}</time>
+                    </span>
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-1.5 [overflow-wrap:anywhere]">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span
-                        className={`atelier-chip ${
-                          isExported ? 'atelier-chip--success' : 'atelier-chip--warning'
-                        }`}
-                      >
-                        {isExported ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Clock className="h-3.5 w-3.5" aria-hidden="true" />}
-                        {statuses[round.status]}
-                      </span>
-                      <span className="font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
-                        {round.round_number && <>Lượt tạo đề {round.round_number} — </>}
-                        <time dateTime={round.created_at}>{dateFormat.format(new Date(round.created_at))}</time>
-                      </span>
-                    </div>
-
-                    <h2 className="text-lg font-bold text-[var(--atelier-ink-strong)]">
+                  <h2 className="text-lg font-bold text-[var(--atelier-ink-strong)]">
+                    <Link
+                      to={targetPath}
+                      state={navState}
+                      className="rounded-[6px] transition-colors hover:text-[var(--atelier-ink-emphasis)] hover:underline underline-offset-4"
+                    >
                       {round.display_name}
-                    </h2>
+                    </Link>
+                  </h2>
 
-                    <p className="text-xs font-medium text-[var(--atelier-ink-muted)]">
-                      <span className="font-semibold text-[var(--atelier-structural)]">{round.versions.length} mã đề</span>
-                      {' — '}
-                      {round.versions.map(({ code, question_count }) => [code, ' (', question_count, ' câu)'].join('')).join(', ')}
-                    </p>
-                  </div>
+                  <p className="text-xs font-medium text-[var(--atelier-ink-muted)]">
+                    <span className="font-semibold text-[var(--atelier-structural)]">{round.versions.length} mã đề</span>
+                    {' — '}
+                    {round.versions.map(({ code, question_count }) => [code, ' (', question_count, ' câu)'].join('')).join(', ')}
+                  </p>
                 </div>
 
                 <div className="flex shrink-0 items-center pl-1 sm:pl-0">
                   <Link
-                    className="grading-row-action"
-                    to={gradingPath(round.session_id)}
-                    state={{ gradingSearch: params.toString() }}
+                    className="atelier-btn atelier-btn--structural !min-h-[40px] !px-4 text-sm"
+                    to={targetPath}
+                    state={navState}
                   >
                     <span>Chấm bài</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    <ArrowRight className="atelier-btn-arrow h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
               </li>

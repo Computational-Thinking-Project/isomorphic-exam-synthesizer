@@ -1,6 +1,6 @@
 @import './warm-editorial-tokens.css';
 
-/* Sunlit Paper Atelier — Grading Index & OMR Grading Desk (/grading & /session/:sessionId/grading)
+/* Sunlit Paper Atelier — Adaptive Grading Desk (/grading & /session/:sessionId/grading)
  * Base surfaces, rows, insets, inputs, search console, chips, and buttons
  * are inherited directly from atelier-primitives.css. */
 
@@ -13,7 +13,17 @@
 .grading-route select,
 .grading-route a {
   font-family: inherit;
-  cursor: default;
+}
+
+.grading-route :is(button:not(:disabled), a, select, summary),
+.grading-file-trigger,
+.grading-dropzone--clickable {
+  cursor: pointer;
+}
+
+.grading-route button:disabled,
+.grading-route select:disabled {
+  cursor: not-allowed;
 }
 
 .grading-route :is(button, a, input:not(.sr-only), select, summary):focus-visible,
@@ -39,7 +49,7 @@
   min-width: 0;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .grading-filter-compartment {
     gap: 0 !important;
   }
@@ -49,73 +59,111 @@
   }
 
   .grading-filter-cell + .grading-filter-cell {
-    border-left: 1px solid rgba(140, 88, 40, 0.22);
+    border-left: 1px solid var(--atelier-seam);
     padding-left: 1rem;
   }
 }
 
-.grading-row-action {
+/* Segmented filter pills for status */
+.grading-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam-medium);
+  background: var(--atelier-canvas-band);
+  padding: 0.25rem;
+}
+
+.grading-segmented-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
+  min-height: 36px;
   border-radius: var(--atelier-radius-pill);
-  border: 1px solid var(--atelier-seam-medium);
+  border: 1px solid transparent;
+  padding: 0.375rem 0.875rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--atelier-ink-muted);
+  background: transparent;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.grading-segmented-btn:hover {
+  color: var(--atelier-ink-strong);
   background: var(--atelier-paper);
-  padding: 0 18px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--atelier-ink-emphasis);
-  text-decoration: none;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.grading-row-action svg {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.grading-row-action:hover {
+.grading-segmented-btn[aria-pressed='true'] {
   background: var(--atelier-structural);
   border-color: var(--atelier-structural);
   color: var(--atelier-paper);
+  box-shadow: var(--atelier-shadow-warm-sm);
 }
 
-.grading-row-action:hover svg {
-  transform: translateX(3px);
+/* 3-step OMR grading progress bar */
+.grading-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
 }
 
-.grading-row-action:active {
-  transform: scale(0.985);
-}
-
-.grading-back-link {
+.grading-step {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 0.5rem;
   min-height: 36px;
-  padding: 6px 14px 6px 12px;
   border-radius: var(--atelier-radius-pill);
-  border: 1px solid var(--atelier-seam-subtle);
-  background: var(--atelier-paper-raised);
-  color: var(--atelier-structural);
-  font-size: 13.5px;
+  border: 1px solid var(--atelier-seam);
+  background: var(--atelier-paper);
+  padding: 0.25rem 0.875rem 0.25rem 0.375rem;
+  font-size: 13px;
   font-weight: 600;
-  text-decoration: none;
-  box-shadow: var(--atelier-shadow-sm);
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--atelier-ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.grading-back-link:hover {
+.grading-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--atelier-radius-pill);
   background: var(--atelier-canvas-band);
-  border-color: var(--atelier-seam-medium);
+  color: var(--atelier-ink-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.grading-step.is-active {
+  border-color: var(--atelier-structural);
+  background: var(--atelier-paper-raised);
   color: var(--atelier-ink-strong);
+  box-shadow: var(--atelier-shadow-warm-sm);
 }
 
-.grading-back-link:active {
-  transform: scale(0.985);
+.grading-step.is-active .grading-step-num {
+  background: var(--atelier-structural);
+  color: var(--atelier-paper);
 }
 
+.grading-step.is-done {
+  border-color: var(--atelier-success-border);
+  background: var(--atelier-success-bg);
+  color: var(--atelier-success);
+}
+
+.grading-step.is-done .grading-step-num {
+  background: var(--atelier-success);
+  color: var(--atelier-paper);
+}
+
+/* Clickable PDF Dropzone */
 .grading-dropzone {
   position: relative;
   border-radius: var(--atelier-radius-sheet);
@@ -124,21 +172,17 @@
   transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.grading-dropzone:hover {
-  border-color: var(--atelier-seam-heavy);
+.grading-dropzone--clickable:hover {
+  border-color: var(--atelier-ink-emphasis);
   transform: translateY(-2px);
   box-shadow: var(--atelier-shadow-paper);
 }
 
 .grading-dropzone.is-dragover {
   border-style: solid;
-  border-color: var(--atelier-ink-emphasis);
+  border-color: var(--atelier-action-primary);
   background: var(--atelier-selection-soft);
   box-shadow: var(--atelier-shadow-warm-md);
-}
-
-.grading-file-trigger {
-  cursor: default;
 }
 
 .grading-file-trigger:has(input:focus-visible) {
@@ -177,40 +221,102 @@
   flex-shrink: 0;
 }
 
-.grading-kpi-card {
-  border-radius: var(--atelier-radius-control);
-  border: 1px solid var(--atelier-seam);
-  background: var(--atelier-canvas);
-  padding: 12px 14px;
+/* Adaptive Desk Tabs */
+.grading-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.grading-kpi-card--success {
-  border-color: var(--atelier-success-border);
-  background: var(--atelier-success-bg);
+.grading-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam-medium);
+  background: var(--atelier-paper);
+  padding: 0.4375rem 1rem;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--atelier-ink-muted);
+  font-variant-numeric: tabular-nums;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-.grading-kpi-card--error {
-  border-color: var(--atelier-danger-border);
-  background: var(--atelier-danger-bg);
+.grading-tab-btn:hover {
+  border-color: var(--atelier-seam-heavy);
+  color: var(--atelier-ink-strong);
+  background: var(--atelier-canvas-band);
 }
 
-.grading-error-sheet {
+.grading-tab-btn[aria-selected='true'] {
+  background: var(--atelier-structural);
+  border-color: var(--atelier-structural);
+  color: var(--atelier-paper);
+  box-shadow: var(--atelier-shadow-warm-sm);
+}
+
+/* Error list item in Review & Export Desk */
+.grading-error-item {
   border-radius: var(--atelier-radius-control);
   border: 1px solid var(--atelier-danger-border);
   border-left: 3px solid var(--atelier-danger);
   background: var(--atelier-danger-bg);
-  padding: 12px 14px;
+  padding: 0.875rem 1rem;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.grading-error-item.is-active {
+  border-color: var(--atelier-danger);
+  background: var(--atelier-paper);
+  box-shadow: var(--atelier-shadow-warm-sm);
+}
+
+/* Score preview table */
+.grading-score-table-wrap {
+  overflow-x: auto;
+  border-radius: var(--atelier-radius-control);
+  border: 1px solid var(--atelier-seam);
+  background: var(--atelier-paper);
+}
+
+.grading-score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.grading-score-table th {
+  border-bottom: 1px solid var(--atelier-seam-medium);
+  background: var(--atelier-canvas-band);
+  padding: 0.625rem 0.875rem;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--atelier-ink-emphasis);
+}
+
+.grading-score-table td {
+  border-top: 1px solid var(--atelier-seam);
+  padding: 0.625rem 0.875rem;
+  color: var(--atelier-ink-strong);
 }
 
 .grading-preview-frame {
   border-radius: var(--atelier-radius-control);
   border: 1px solid var(--atelier-seam-medium);
   background: var(--atelier-canvas-band);
-  padding: 8px;
+  padding: 12px;
 }
 
 .grading-dialog-backdrop {
   font-family: var(--atelier-font-sans);
+  background: color-mix(in srgb, var(--atelier-ink-strong) 42%, transparent);
+  backdrop-filter: blur(3px);
 }
 
 .grading-row-stagger {
@@ -235,19 +341,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .grading-back-link,
+  .grading-segmented-btn,
   .grading-dropzone,
-  .grading-row-stagger,
-  .grading-row-action,
-  .grading-row-action svg {
+  .grading-tab-btn,
+  .grading-error-item,
+  .grading-row-stagger {
     animation: none !important;
     transition: none !important;
   }
 
-  .grading-back-link:active,
-  .grading-dropzone:hover,
-  .grading-row-action:active,
-  .grading-row-action:hover svg {
+  .grading-dropzone--clickable:hover {
     transform: none !important;
   }
 }
