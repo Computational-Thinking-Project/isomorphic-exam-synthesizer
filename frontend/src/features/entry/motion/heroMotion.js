@@ -3,7 +3,33 @@ import gsap from 'gsap';
 export function heroMotion(host) {
   const stage = host.querySelector('.entry-stage');
   const paper = host.querySelector('.entry-paper');
-  if (!stage || !paper) return;
+  if (!stage || !paper) return undefined;
+
+  if (host.dataset.heroEntered !== 'true' && !host.hasAttribute('data-login-open')) {
+    host.dataset.heroEntered = 'true';
+    const entranceTargets = [
+      host.querySelector('.entry-headline-top'),
+      host.querySelector('.entry-headline-bottom'),
+      host.querySelector('.entry-story p'),
+      host.querySelector('.entry-actions'),
+      paper,
+    ].filter(Boolean);
+    if (entranceTargets.length) {
+      gsap.fromTo(
+        entranceTargets,
+        { opacity: 0, y: 12 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.44,
+          stagger: 0.07,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        },
+      );
+    }
+  }
+
   const depth = gsap.timeline({
     defaults: { ease: 'none' },
     scrollTrigger: { trigger: stage, start: 'top 77px', end: 'bottom top', scrub: true },
@@ -13,4 +39,42 @@ export function heroMotion(host) {
     .to('.epa-back--near', { y: '+=22', rotation: '-=2' }, 0)
     .to('.entry-ambient', { y: 20 }, 0)
     .to('.s00-scroll-cue', { opacity: 0, duration: 0.12 }, 0);
+
+  const epaStage = paper.querySelector('.epa-stage');
+  const finePointer = typeof window !== 'undefined'
+    && window.matchMedia?.('(pointer: fine)')?.matches;
+  if (!epaStage || !finePointer) return undefined;
+
+  const parallax = { x: 0, y: 0 };
+  const applyParallax = () => {
+    epaStage.style.setProperty('--epa-px', parallax.x.toFixed(3));
+    epaStage.style.setProperty('--epa-py', parallax.y.toFixed(3));
+  };
+  const setX = gsap.quickTo(parallax, 'x', { duration: 0.45, ease: 'power3.out', onUpdate: applyParallax });
+  const setY = gsap.quickTo(parallax, 'y', { duration: 0.45, ease: 'power3.out', onUpdate: applyParallax });
+
+  const handlePointerMove = (event) => {
+    if (host.hasAttribute('data-login-open')) return;
+    const rect = stage.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+    const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+    setX(Math.max(-1, Math.min(1, nx)));
+    setY(Math.max(-1, Math.min(1, ny)));
+  };
+
+  const resetParallax = () => {
+    setX(0);
+    setY(0);
+  };
+
+  stage.addEventListener('pointermove', handlePointerMove, { passive: true });
+  stage.addEventListener('pointerleave', resetParallax);
+
+  return () => {
+    stage.removeEventListener('pointermove', handlePointerMove);
+    stage.removeEventListener('pointerleave', resetParallax);
+    epaStage.style.removeProperty('--epa-px');
+    epaStage.style.removeProperty('--epa-py');
+  };
 }

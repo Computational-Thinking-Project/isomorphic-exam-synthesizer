@@ -380,12 +380,14 @@
 .epa-back--far {
   background: var(--atelier-surface-sand);
   transform: translate(12px, 10px) rotate(3deg);
+  translate: calc(var(--epa-px, 0) * 9px) calc(var(--epa-py, 0) * 6px);
   box-shadow: 0 14px 28px -6px rgba(175, 142, 104, 0.24);
 }
 
 .epa-back--near {
   background: var(--atelier-canvas-band);
   transform: translate(-10px, 3px) rotate(-2.4deg);
+  translate: calc(var(--epa-px, 0) * 5px) calc(var(--epa-py, 0) * 4px);
   box-shadow: 0 18px 34px -6px rgba(175, 142, 104, 0.28);
 }
 
@@ -512,6 +514,7 @@
     inset 0 14px 24px -12px rgba(255, 255, 255, 0.55);
   overflow: hidden;
   pointer-events: none;
+  translate: calc(var(--epa-px, 0) * 2.5px) calc(var(--epa-py, 0) * 2px);
   will-change: top;
 }
 
@@ -533,6 +536,7 @@
   overflow: visible;
   pointer-events: none;
   transform: rotate(-2.5deg);
+  translate: calc(var(--epa-px, 0) * -3px) calc(var(--epa-py, 0) * -2px);
   transform-origin: 50% 33%;
 }
 

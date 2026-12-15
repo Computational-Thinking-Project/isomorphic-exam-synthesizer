@@ -18,7 +18,7 @@ function comparePapers(root) {
     .from(variant, { xPercent: -40, rotation: -4, duration: 0.55 }, 0)
     .from(equation, { clipPath: 'inset(0 100% 0 0)', duration: 0.32 }, 0.32)
     .from(equation.querySelectorAll('strong'), {
-      backgroundSize: '0% 100%', borderBottomColor: 'transparent', duration: 0.24, stagger: timing.stagger,
+      backgroundSize: '0% 100%', borderBottomColor: 'transparent', y: 4, duration: 0.28, stagger: timing.stagger,
     }, 0.56)
     .from(variant.lastElementChild, { opacity: 0, y: 6, duration: 0.2 }, 0.8);
 }
