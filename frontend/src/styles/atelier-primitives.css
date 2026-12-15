@@ -1,0 +1,643 @@
+/* Paper Atelier Surface, Control, Search & Ambient Primitives (Wave 1)
+ * All colors, radii, seams, and shadows come from atelier-tokens.css.
+ * Radii are locked strictly to the 4 steps: control (12px), sheet (18px), stage (24px), pill (999px). */
+
+/* ==========================================================================
+ * 1. Surface Primitives (AtelierCanvas, AtelierBand, AtelierSheet, AtelierRow/Inset)
+ * ========================================================================== */
+
+.atelier-canvas {
+  background-color: var(--atelier-canvas);
+  color: var(--atelier-ink);
+  font-family: var(--atelier-font-sans);
+  position: relative;
+  overflow-x: clip;
+}
+
+.atelier-canvas--sunlit {
+  background-color: var(--atelier-canvas);
+  background-image:
+    radial-gradient(circle at 14% 8%, rgba(255, 253, 248, 0.85) 0%, transparent 48%),
+    radial-gradient(circle at 88% 16%, rgba(230, 173, 92, 0.08) 0%, transparent 44%);
+}
+
+.atelier-band {
+  width: 100%;
+  position: relative;
+}
+
+.atelier-band--linen {
+  background: var(--atelier-canvas-band);
+  border-bottom: 1px solid var(--atelier-seam);
+}
+
+.atelier-band--walnut {
+  background:
+    radial-gradient(circle at 82% 24%, rgba(230, 173, 92, 0.14), transparent 48%),
+    linear-gradient(135deg, var(--atelier-walnut-band-deep) 0%, var(--atelier-walnut-band) 64%, var(--atelier-walnut-edge) 100%);
+  color: var(--atelier-paper);
+  border-bottom: 1px solid var(--atelier-walnut-edge);
+  position: relative;
+}
+
+.atelier-band--seam {
+  border-top: 1px solid var(--atelier-seam);
+  border-bottom: 1px solid var(--atelier-seam);
+}
+
+.atelier-crop-marks {
+  position: relative;
+}
+
+.atelier-crop-marks::before,
+.atelier-crop-marks::after {
+  content: '+';
+  position: absolute;
+  top: -0.625rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--atelier-seam-strong);
+  pointer-events: none;
+  user-select: none;
+}
+
+.atelier-crop-marks::before {
+  left: 0;
+}
+
+.atelier-crop-marks::after {
+  right: 0;
+}
+
+/* Primary paper sheet — never nest .atelier-sheet inside another .atelier-sheet */
+.atelier-sheet {
+  position: relative;
+  border-radius: var(--atelier-radius-sheet);
+  border: 1px solid var(--atelier-seam);
+  background: var(--atelier-paper);
+  color: var(--atelier-ink);
+  box-shadow: var(--atelier-shadow-paper);
+}
+
+.atelier-sheet--raised {
+  background: var(--atelier-paper-raised);
+  border-color: var(--atelier-seam-strong);
+  box-shadow: var(--atelier-shadow-warm-md);
+}
+
+.atelier-sheet--mirror {
+  border-radius: var(--atelier-radius-stage);
+  border: 1px solid var(--atelier-seam-strong);
+  background: linear-gradient(155deg, var(--atelier-paper-raised) 0%, var(--atelier-canvas-band) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    var(--atelier-shadow-warm-lg);
+}
+
+/* 1b. Paper & Mirror Archival Console Primitives (Option C) */
+/* Never set overflow: hidden/clip here so portaled/absolute filter listboxes can extend downward freely. */
+@keyframes atelier-mirror-sheen-sweep {
+  0%, 18% {
+    background-position: 118% 0, 0 0;
+  }
+  56%, 100% {
+    background-position: -18% 0, 0 0;
+  }
+}
+
+.atelier-mirror-console {
+  position: relative;
+  border-radius: var(--atelier-radius-stage);
+  border: 1.5px solid rgba(140, 88, 40, 0.44);
+  padding: 1.125rem 1.25rem 1.25rem;
+  background-image:
+    linear-gradient(
+      116deg,
+      transparent 38%,
+      rgba(255, 253, 248, 0.16) 44%,
+      rgba(255, 255, 255, 0.68) 49.5%,
+      rgba(255, 253, 248, 0.2) 55%,
+      transparent 61%
+    ),
+    linear-gradient(155deg, var(--atelier-paper-raised) 0%, var(--atelier-paper) 54%, var(--atelier-canvas-band) 100%);
+  background-size: 260% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 118% 0, 0 0;
+  animation: atelier-mirror-sheen-sweep 7.5s ease-in-out infinite;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 4px rgba(251, 247, 238, 0.65),
+    inset 0 0 0 5px rgba(140, 88, 40, 0.16),
+    0 4px 0 -2px var(--atelier-paper),
+    0 5px 0 -2px rgba(140, 88, 40, 0.24),
+    0 14px 32px -12px rgba(61, 41, 26, 0.14);
+}
+
+.atelier-mirror-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px dashed rgba(140, 88, 40, 0.28);
+}
+
+.atelier-mirror-eyebrow-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--atelier-ink-emphasis);
+}
+
+.atelier-mirror-axis-mark {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--atelier-ink-emphasis);
+}
+
+.atelier-mirror-compartment {
+  border-radius: var(--atelier-radius-sheet);
+  border: 1px solid rgba(140, 88, 40, 0.22);
+  background: rgba(255, 253, 248, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  padding: 0.875rem 1rem;
+}
+
+.atelier-mirror-medallion {
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid rgba(140, 88, 40, 0.42);
+  background-image:
+    linear-gradient(
+      116deg,
+      transparent 38%,
+      rgba(255, 253, 248, 0.16) 44%,
+      rgba(255, 255, 255, 0.68) 49.5%,
+      rgba(255, 253, 248, 0.2) 55%,
+      transparent 61%
+    ),
+    linear-gradient(116deg, rgba(255, 253, 248, 0.95) 0%, var(--atelier-paper) 56%, var(--atelier-canvas-band) 100%);
+  background-size: 260% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 118% 0, 0 0;
+  animation: atelier-mirror-sheen-sweep 7.5s ease-in-out -1.6s infinite;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    var(--atelier-shadow-warm-sm);
+}
+
+.atelier-sheet--accent-left {
+  border-left-width: 3px;
+  border-left-color: var(--atelier-sheet-accent, var(--atelier-selection-accent));
+}
+
+.atelier-sheet--accent-left.is-success {
+  --atelier-sheet-accent: var(--atelier-success);
+}
+
+.atelier-sheet--accent-left.is-warning {
+  --atelier-sheet-accent: var(--atelier-warning);
+}
+
+.atelier-sheet--accent-left.is-danger {
+  --atelier-sheet-accent: var(--atelier-danger);
+}
+
+.atelier-sheet--accent-left.is-selection {
+  --atelier-sheet-accent: var(--atelier-selection-accent);
+}
+
+/* List row primitive (static read-only rows do not lift; only interactive rows translate on hover) */
+.atelier-row {
+  position: relative;
+  border-radius: var(--atelier-radius-sheet);
+  border: 1px solid var(--atelier-seam);
+  border-left: 3px solid var(--atelier-row-accent, var(--atelier-selection-accent));
+  background: var(--atelier-paper);
+  padding: 1rem 1.25rem;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.atelier-row--success {
+  --atelier-row-accent: var(--atelier-success);
+}
+
+.atelier-row--warning {
+  --atelier-row-accent: var(--atelier-warning);
+}
+
+.atelier-row--danger {
+  --atelier-row-accent: var(--atelier-danger);
+}
+
+.atelier-row--interactive,
+a.atelier-row,
+button.atelier-row {
+  cursor: pointer;
+}
+
+.atelier-row--interactive:hover,
+a.atelier-row:hover,
+button.atelier-row:hover {
+  transform: translateY(-2px);
+  border-color: var(--atelier-seam-strong);
+  box-shadow: var(--atelier-shadow-paper);
+}
+
+.atelier-row--interactive:focus-visible,
+a.atelier-row:focus-visible,
+button.atelier-row:focus-visible {
+  outline: 2px solid var(--atelier-action-primary);
+  outline-offset: 4px;
+}
+
+/* Flat inset block placed inside an AtelierSheet (no shadow, radius 12px) */
+.atelier-inset {
+  border-radius: var(--atelier-radius-control);
+  border: 1px solid var(--atelier-seam);
+  background: var(--atelier-canvas-band);
+  color: var(--atelier-ink);
+  box-shadow: none;
+  padding: 0.875rem 1rem;
+}
+
+.atelier-inset--neutral {
+  background: var(--atelier-canvas-band);
+  border-color: var(--atelier-seam);
+}
+
+.atelier-inset--success {
+  background: var(--atelier-success-bg);
+  border-color: var(--atelier-success-border);
+  color: var(--atelier-success);
+}
+
+.atelier-inset--warning {
+  background: var(--atelier-warning-bg);
+  border-color: var(--atelier-warning-border);
+  color: var(--atelier-warning);
+}
+
+.atelier-inset--danger {
+  background: var(--atelier-danger-bg);
+  border-color: var(--atelier-danger-border);
+  color: var(--atelier-danger);
+}
+
+/* ==========================================================================
+ * 2. Button Primitives (AtelierButton: 6 variants x 6 interaction states)
+ * ========================================================================== */
+
+.atelier-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5625rem 1.25rem;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid transparent;
+  font-family: var(--atelier-font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.atelier-btn--hero {
+  min-height: 3rem;
+  padding-inline: 1.5rem;
+  font-size: 0.9375rem;
+}
+
+.atelier-btn .atelier-btn-arrow,
+.atelier-btn svg {
+  flex-shrink: 0;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atelier-btn:hover:not(:disabled):not([aria-disabled='true']):not(.is-loading) {
+  transform: translateY(-1px);
+}
+
+.atelier-btn:hover:not(:disabled):not([aria-disabled='true']):not(.is-loading) .atelier-btn-arrow {
+  transform: translateX(4px);
+}
+
+.atelier-btn:active:not(:disabled):not([aria-disabled='true']):not(.is-loading) {
+  transform: scale(0.985);
+}
+
+.atelier-btn:focus-visible {
+  outline: 2px solid var(--atelier-action-primary);
+  outline-offset: 4px;
+}
+
+.atelier-btn:disabled,
+.atelier-btn[aria-disabled='true'] {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.atelier-btn:disabled .atelier-btn-arrow,
+.atelier-btn[aria-disabled='true'] .atelier-btn-arrow {
+  transform: none;
+}
+
+.atelier-btn.is-loading {
+  cursor: progress;
+  pointer-events: none;
+  transform: none;
+}
+
+.atelier-btn-spinner {
+  width: 0.95em;
+  height: 0.95em;
+  border-radius: var(--atelier-radius-pill);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: atelierBtnSpin 700ms linear infinite;
+}
+
+@keyframes atelierBtnSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Variant 1: Primary CTA (Cobalt solely) */
+.atelier-btn--primary {
+  background: var(--atelier-action-primary);
+  border-color: var(--atelier-action-primary);
+  color: var(--atelier-paper);
+  box-shadow:
+    0 2px 6px rgba(42, 28, 18, 0.12),
+    0 10px 22px -6px rgba(48, 76, 157, 0.34);
+}
+
+.atelier-btn--primary:hover:not(:disabled):not([aria-disabled='true']):not(.is-loading) {
+  background: var(--atelier-action-primary-hover);
+  border-color: var(--atelier-action-primary-hover);
+  box-shadow:
+    0 4px 10px rgba(42, 28, 18, 0.14),
+    0 14px 26px -6px rgba(38, 63, 134, 0.38);
+}
+
+/* Variant 2: Secondary */
+.atelier-btn--secondary {
+  background: var(--atelier-paper);
+  border-color: var(--atelier-seam-strong);
+  color: var(--atelier-ink);
+  box-shadow: var(--atelier-shadow-sm);
+}
+
+.atelier-btn--secondary:hover:not(:disabled):not([aria-disabled='true']):not(.is-loading) {
+  background: var(--atelier-canvas-band);
+  border-color: var(--atelier-seam-heavy);
+}
+
+/* Variant 3: Structural (Walnut secondary chrome — never replaces Primary CTA) */
+.atelier-btn--structural {
+  background: var(--atelier-structural);
+  border-color: var(--atelier-structural);
+  color: var(--atelier-paper);
+  box-shadow: var(--atelier-shadow-warm-sm);
+}
+
+.atelier-btn--structural:hover:not(:disabled):not([aria-disabled='true']):not(.is-loading) {
+  background: var(--atelier-structural-hover);
+  border-color: var(--atelier-structural-hover);
+}
+
+/* Variant 4: Ghost */
+.atelier-btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--atelier-ink-muted);
+}
+
+.atelier-btn--ghost:hover:not(:disabled):not([aria-disabled='true']):not(.is-loading) {
+  background: var(--atelier-canvas-band);
+  color: var(--atelier-ink);
+}
+
+/* Variant 5: Danger */
+.atelier-btn--danger {
+  background: var(--atelier-danger);
+  border-color: var(--atelier-danger);
+  color: var(--atelier-paper-raised);
+  box-shadow: var(--atelier-shadow-warm-sm);
+}
+
+.atelier-btn--danger:hover:not(:disabled):not([aria-disabled='true']):not(.is-loading) {
+  filter: brightness(0.92);
+}
+
+.atelier-btn--danger-soft {
+  background: var(--atelier-danger-bg);
+  border-color: var(--atelier-danger-border);
+  color: var(--atelier-danger);
+}
+
+.atelier-btn--danger-soft:hover:not(:disabled):not([aria-disabled='true']):not(.is-loading) {
+  border-color: var(--atelier-danger);
+}
+
+/* Variant 6: On dark Walnut band */
+.atelier-btn--on-dark {
+  background: var(--atelier-paper);
+  border-color: var(--atelier-paper);
+  color: var(--atelier-ink-strong);
+  box-shadow: var(--atelier-shadow-warm-sm);
+}
+
+.atelier-btn--on-dark:hover:not(:disabled):not([aria-disabled='true']):not(.is-loading) {
+  background: var(--atelier-canvas-band);
+  border-color: var(--atelier-canvas-band);
+}
+
+/* ==========================================================================
+ * 3. Input, Search Console & Chip Primitives
+ * ========================================================================== */
+
+.atelier-input {
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: var(--atelier-radius-control);
+  border: 1px solid var(--atelier-seam-strong);
+  background: var(--atelier-paper);
+  padding: 0.5rem 0.75rem;
+  font-family: var(--atelier-font-sans);
+  font-size: 0.875rem;
+  color: var(--atelier-ink);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.atelier-input::placeholder {
+  color: var(--atelier-ink-muted);
+}
+
+.atelier-input:hover:not(:disabled) {
+  border-color: var(--atelier-seam-heavy);
+}
+
+.atelier-input:focus,
+.atelier-input:focus-visible {
+  outline: none;
+  border-color: var(--atelier-action-primary);
+  box-shadow: 0 0 0 3px var(--atelier-action-primary-halo);
+}
+
+.atelier-input:disabled {
+  background: var(--atelier-action-disabled-bg);
+  color: var(--atelier-action-disabled-ink);
+  border-color: var(--atelier-action-disabled-border);
+  cursor: not-allowed;
+}
+
+.atelier-search-console {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: var(--atelier-radius-pill);
+  border: 1.5px solid var(--atelier-seam-strong);
+  background: var(--atelier-paper);
+  padding: 0.35rem 1.25rem;
+  box-shadow: var(--atelier-shadow-paper);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.atelier-search-console:focus-within {
+  border-color: var(--atelier-action-primary);
+  box-shadow:
+    0 0 0 3px var(--atelier-action-primary-halo),
+    var(--atelier-shadow-warm-md);
+}
+
+.atelier-search-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  background: transparent;
+  font-family: var(--atelier-font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--atelier-ink);
+}
+
+.atelier-search-input::placeholder {
+  color: var(--atelier-ink-muted);
+}
+
+.atelier-search-input:focus {
+  outline: none;
+}
+
+.atelier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam);
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.atelier-chip--neutral {
+  background: var(--atelier-canvas-band);
+  border-color: var(--atelier-seam);
+  color: var(--atelier-ink-muted);
+}
+
+.atelier-chip--primary {
+  background: var(--atelier-selection-soft);
+  border-color: var(--atelier-seam-strong);
+  color: var(--atelier-ink-emphasis);
+}
+
+.atelier-chip--success {
+  background: var(--atelier-success-bg);
+  border-color: var(--atelier-success-border);
+  color: var(--atelier-success);
+}
+
+.atelier-chip--warning {
+  background: var(--atelier-warning-bg);
+  border-color: var(--atelier-warning-border);
+  color: var(--atelier-warning);
+}
+
+.atelier-chip--danger {
+  background: var(--atelier-danger-bg);
+  border-color: var(--atelier-danger-border);
+  color: var(--atelier-danger);
+}
+
+/* ==========================================================================
+ * 4. Ambient Guard & Reduced Motion
+ * ========================================================================== */
+
+.atelier-ambient {
+  pointer-events: none;
+  cursor: default;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atelier-btn,
+  .atelier-btn .atelier-btn-arrow,
+  .atelier-btn svg,
+  .atelier-row,
+  .atelier-sheet,
+  .atelier-input,
+  .atelier-search-console {
+    transition: none !important;
+  }
+
+  .atelier-btn:hover,
+  .atelier-btn:active,
+  .atelier-btn:hover .atelier-btn-arrow,
+  .atelier-row--interactive:hover,
+  a.atelier-row:hover,
+  button.atelier-row:hover {
+    transform: none !important;
+  }
+
+  .atelier-btn-spinner {
+    animation: none !important;
+  }
+
+  .atelier-mirror-console,
+  .atelier-mirror-medallion {
+    animation: none !important;
+    background-position: 50% 0, 0 0;
+  }
+}

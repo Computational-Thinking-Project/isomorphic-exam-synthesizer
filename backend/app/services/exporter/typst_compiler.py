@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from app.models.solution_format import deduplicate_solution_md
 from app.services.exporter.exceptions import (
     TypstCompilationError,
     TypstNotFoundError,
@@ -279,6 +280,7 @@ class TypstCompiler:
 )
 #set text(font: ("Liberation Serif", "Times New Roman", "DejaVu Serif"), size: 11pt, lang: "vi")
 #set par(justify: true, leading: 0.7em)
+#show math.frac: math.display
 
 #grid(
   columns: (1.2fr, 1fr),
@@ -386,6 +388,7 @@ class TypstCompiler:
 )
 #set text(font: ("Liberation Serif", "Times New Roman", "DejaVu Serif"), size: 11pt, lang: "vi")
 #set par(justify: true, leading: 0.7em)
+#show math.frac: math.display
 
 {header}
 {_question_blocks(questions)}
@@ -491,7 +494,7 @@ class TypstCompiler:
                 q.get("solution_md") or q.get("canonical_solution_md") or q.get("solution") or ""
             )
             sol_typst = (
-                convert_markdown_to_typst(raw_sol)
+                convert_markdown_to_typst(deduplicate_solution_md(raw_sol))
                 if not is_missing_solution(raw_sol)
                 else f'#text(style: "italic")[{MISSING_SOLUTION_LABEL}]'
             )
@@ -525,6 +528,7 @@ class TypstCompiler:
 )
 #set text(font: ("Liberation Serif", "Times New Roman", "DejaVu Serif"), size: 11pt, lang: "vi")
 #set par(justify: true, leading: 0.7em)
+#show math.frac: math.display
 
 """
         template = f"""
@@ -643,6 +647,7 @@ class TypstCompiler:
 )
 #set text(font: ("Liberation Serif", "Times New Roman", "DejaVu Serif"), size: 11pt, lang: "vi")
 #set par(justify: true, leading: 0.7em)
+#show math.frac: math.display
 
 #align(center)[
   #text(weight: "bold", size: 14pt)[{clean_title_display}]\\

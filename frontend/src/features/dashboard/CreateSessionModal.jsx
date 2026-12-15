@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { ArrowRight, ChevronDown, Loader2, RotateCcw, X } from 'lucide-react';
 import { createSession, patchSessionMetadata } from '../../services/sessions.js';
 import { examSettingsClient } from '../../services/examSettingsService.js';
@@ -15,7 +16,7 @@ import './dashboardDialog.css';
 
 const BASE_METADATA_KEYS = ['grade'];
 const EXTRA_METADATA_KEYS = ['school', 'exam_type', 'semester', 'academic_year', 'exam_date', 'duration_minutes'];
-const FOCUSABLE_SELECTOR = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE_SELECTOR = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 function createInitialDraft() {
   return {
@@ -100,6 +101,7 @@ export default function CreateSessionModal({
   isSigningOut = false,
 }) {
   const fieldId = useId();
+  const inRouter = useInRouterContext();
   const [title, setTitle] = useState('');
   const [draft, setDraft] = useState(createInitialDraft);
   const [tags, setTags] = useState([]);
@@ -110,6 +112,7 @@ export default function CreateSessionModal({
   const [printOpen, setPrintOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
   const [settingsHint, setSettingsHint] = useState(null);
+  const [hasSavedDefaults, setHasSavedDefaults] = useState(null);
 
   const inputRef = useRef(null);
   const modalBoxRef = useRef(null);
@@ -225,6 +228,7 @@ export default function CreateSessionModal({
     setTagsOpen(false);
     setFieldErrors({});
     setSettingsHint(null);
+    setHasSavedDefaults(null);
 
     const focusTimer = setTimeout(() => {
       inputRef.current?.focus();
@@ -244,6 +248,7 @@ export default function CreateSessionModal({
           exam_type: EXAM_TYPE_PRESETS.includes(normalizeLegacyExamType(rawDraft.exam_type)) ? normalizeLegacyExamType(rawDraft.exam_type) : '',
         };
         const hasSavedValues = METADATA_FIELDS.some(({ key }) => loadedDraft[key] !== '');
+        setHasSavedDefaults(hasSavedValues);
         setDraft((previous) => {
           const next = { ...previous };
           for (const { key } of METADATA_FIELDS) {
@@ -380,6 +385,7 @@ export default function CreateSessionModal({
         exam_type: EXAM_TYPE_PRESETS.includes(normalizeLegacyExamType(loadedDraft.exam_type)) ? normalizeLegacyExamType(loadedDraft.exam_type) : '',
       };
       const hasAnyValue = METADATA_FIELDS.some(({ key }) => normalizedDraft[key] !== '');
+      setHasSavedDefaults(hasAnyValue);
       setDraft({
         ...normalizedDraft,
         subject: 'Toán',
@@ -471,7 +477,24 @@ export default function CreateSessionModal({
   }
 
   const formDisabled = creating || state.createUncertain;
+  const hasExtraDraftValues = EXTRA_METADATA_KEYS.some((key) => draft[key]);
+  const printSummary = saveAsDefault
+    ? 'Sẽ lưu mặc định'
+    : hasExtraDraftValues
+      ? 'Đã có thông tin'
+      : hasSavedDefaults === false
+        ? 'Chưa có mặc định'
+        : undefined;
+  const highlightSaveAsDefault = hasSavedDefaults === false && printOpen && hasExtraDraftValues;
   const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
+
+  function handleOpenSettings(event) {
+    if (creating) {
+      event.preventDefault();
+      return;
+    }
+    onClose();
+  }
 
   const modalNode = (
     <div
@@ -553,7 +576,7 @@ export default function CreateSessionModal({
                     {fieldErrors.title ? (
                       <p role="alert" className="create-modal-field-error">{fieldErrors.title}</p>
                     ) : <span />}
-                    <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(title) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
+                    <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(title) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[var(--atelier-danger)]' : 'text-[var(--atelier-ink-muted)]'}`}>
                       {countExamTitleChars(title)}/{MAX_EXAM_TITLE_LENGTH}
                     </span>
                   </div>
@@ -563,8 +586,26 @@ export default function CreateSessionModal({
                   fieldKeys={BASE_METADATA_KEYS} disabled={formDisabled} errors={fieldErrors} />
               </div>
 
+              {hasSavedDefaults === false && (
+                <p className="create-modal-defaults-callout" data-testid="create-modal-defaults-callout">
+                  <span>
+                    Chưa có thông tin in mặc định. Mở mục Thông tin in trên đề bên dưới để điền ngay hoặc thiết lập một lần tại{' '}
+                  </span>
+                  {inRouter ? (
+                    <Link to="/settings" onClick={handleOpenSettings} className="create-modal-settings-link">
+                      Cài đặt tài khoản
+                    </Link>
+                  ) : (
+                    <a href="/settings" onClick={handleOpenSettings} className="create-modal-settings-link">
+                      Cài đặt tài khoản
+                    </a>
+                  )}
+                  <span>.</span>
+                </p>
+              )}
+
               <OptionalGroup id={`${fieldId}-print`} title="Thông tin in trên đề"
-                summary={saveAsDefault ? 'Sẽ lưu mặc định' : EXTRA_METADATA_KEYS.some(key => draft[key]) ? 'Đã có thông tin' : undefined}
+                summary={printSummary}
                 open={printOpen} toggle={() => setPrintOpen(value => !value)}>
                 <div className="create-modal-group-header">
                   <button
@@ -590,14 +631,24 @@ export default function CreateSessionModal({
 
                 <SharedMetadataFields id={fieldId} draft={draft} onChange={updateDraftField}
                   fieldKeys={EXTRA_METADATA_KEYS} disabled={formDisabled} errors={fieldErrors} />
-                <label className="create-modal-checkbox-row">
+                <label
+                  className={`create-modal-checkbox-row${highlightSaveAsDefault ? ' is-highlighted' : ''}`}
+                  data-highlighted={highlightSaveAsDefault ? 'true' : undefined}
+                >
                   <input
                     type="checkbox"
                     disabled={formDisabled}
                     checked={saveAsDefault}
                     onChange={(event) => setSaveAsDefault(event.target.checked)}
                   />
-                  <span>Dùng khối lớp và thông tin in này làm mặc định</span>
+                  <span className="create-modal-checkbox-copy">
+                    <span>Dùng khối lớp và thông tin in này làm mặc định</span>
+                    {highlightSaveAsDefault && (
+                      <span className="create-modal-checkbox-note">
+                        {saveAsDefault ? 'Sẽ lưu làm mặc định cho tài khoản' : 'Chọn để lưu cho các lần tạo đề sau'}
+                      </span>
+                    )}
+                  </span>
                 </label>
               </OptionalGroup>
 

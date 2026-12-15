@@ -203,8 +203,8 @@ function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNav
     ['/help', 'Trợ giúp'],
   ];
   const linkClasses = tone === 'dark'
-    ? `group relative z-10 flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-[13px] xl:px-3 xl:text-sm font-semibold text-[#efe8d9] transition-[color,background-color,transform] duration-150 ease-out hover:bg-white/[0.06] hover:text-[#fbf7ee] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:text-[#fbf7ee] aria-[current=page]:hover:bg-transparent ${indicator.visible ? '' : 'aria-[current=page]:bg-[#fbf7ee]/[0.18]'}`
-    : 'flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold hover:bg-rail focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight aria-[current=page]:bg-rail aria-[current=page]:text-highlight';
+    ? `group relative z-10 flex min-h-11 items-center whitespace-nowrap rounded-[12px] px-2 text-[13px] xl:px-3 xl:text-sm font-semibold text-[var(--atelier-canvas-band)] transition-[color,background-color,transform] duration-150 ease-out hover:bg-[rgba(255,255,255,0.06)] hover:text-[var(--atelier-paper)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-gold-on-dark)] aria-[current=page]:text-[var(--atelier-paper)] aria-[current=page]:hover:bg-transparent ${indicator.visible ? '' : 'aria-[current=page]:bg-[rgba(251,247,238,0.18)]'}`
+    : 'flex min-h-11 items-center whitespace-nowrap rounded-[12px] px-3 text-sm font-semibold hover:bg-rail focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight aria-[current=page]:bg-rail aria-[current=page]:text-highlight';
   const indicatorStyle = {
     transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
     transformOrigin: 'left top',
@@ -224,24 +224,37 @@ function ManagementNavigation({ bankEnabled, gradingEnabled, isSigningOut, onNav
         aria-hidden="true"
         data-nav-indicator=""
         style={indicatorStyle}
-        className="pointer-events-none absolute left-0 top-0 z-0 rounded-lg border border-[#fbf7ee]/25 bg-[#fbf7ee]/[0.18] shadow-[inset_0_1px_0_rgba(255,248,236,0.32),0_2px_10px_rgba(18,10,4,0.28)] motion-reduce:transition-none"
+        className="pointer-events-none absolute left-0 top-0 z-0 rounded-[12px] border border-[rgba(251,247,238,0.25)] bg-[rgba(251,247,238,0.18)] shadow-[inset_0_1px_0_rgba(255,248,236,0.32),0_2px_10px_rgba(18,10,4,0.28)] motion-reduce:transition-none"
       >
-        <span className="absolute bottom-[3px] left-1/2 h-[2px] w-[52%] -translate-x-1/2 rounded-full bg-[#e6ad5c] shadow-[0_0_8px_rgba(230,173,92,0.55)]" />
+        <span className="absolute bottom-[3px] left-1/2 h-[2px] w-[52%] -translate-x-1/2 rounded-full bg-[var(--atelier-gold-on-dark)] shadow-[0_0_8px_rgba(230,173,92,0.55)]" />
       </span>
     )}
-    {links.map(([path, label]) => (
-      <NavLink key={path} to={path} end={path !== BANK_ROUTE} aria-disabled={isSigningOut} tabIndex={isSigningOut ? -1 : undefined}
-        onClick={(event) => {
+    {links.map(([path, label]) => {
+      const isSessionGradingRoute = /^\/session\/[^/]+\/grading\/?$/.test(pathname);
+      const labelNode = (
+        <span className={tone === 'dark' ? 'inline-block transition-transform duration-150 ease-out group-hover:-translate-y-px motion-reduce:transform-none' : undefined}>{label}</span>
+      );
+      const commonProps = {
+        'aria-disabled': isSigningOut,
+        tabIndex: isSigningOut ? -1 : undefined,
+        onClick: (event) => {
           guardNavigation(event);
           if (!event.defaultPrevented) {
             captureSnapshot();
             onNavigate?.();
           }
-        }}
-        className={linkClasses}>
-        <span className={tone === 'dark' ? 'inline-block transition-transform duration-150 ease-out group-hover:-translate-y-px motion-reduce:transform-none' : undefined}>{label}</span>
-      </NavLink>
-    ))}
+        },
+        className: linkClasses,
+      };
+      if (path === GRADING_INDEX_ROUTE && isSessionGradingRoute) {
+        return <Link key={path} to={path} aria-current="page" {...commonProps}>{labelNode}</Link>;
+      }
+      return (
+        <NavLink key={path} to={path} end={path !== BANK_ROUTE} {...commonProps}>
+          {labelNode}
+        </NavLink>
+      );
+    })}
   </nav>;
 }
 
@@ -258,19 +271,19 @@ function MobileNavigation({ pathname, ...props }) {
   }, []);
   return <div className="min-[900px]:hidden">
     <button ref={trigger} type="button" aria-label="Mở menu điều hướng" aria-expanded={open} aria-haspopup="dialog" disabled={props.isSigningOut}
-      className="grid size-11 place-items-center rounded-lg text-[#efe8d9] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]"
+      className="grid size-11 place-items-center rounded-[12px] text-[var(--atelier-canvas-band)] hover:bg-[rgba(255,255,255,0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-gold-on-dark)]"
       onClick={() => { dialog.current.showModal(); setOpen(true); }}>
       <Menu size={21} aria-hidden="true" />
     </button>
     <dialog ref={dialog} aria-labelledby="management-menu-title"
       style={{ fontFamily: HEADER_FONT_FAMILY }}
-      className="management-menu paper-ui fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-72 max-w-full border-r border-[#5a3d28] bg-[#2a1c12] p-4 text-[#fbf7ee] backdrop:bg-[#1d1813]/55"
+      className="management-menu paper-ui fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-72 max-w-full border-r border-[var(--atelier-walnut-edge)] bg-[var(--atelier-walnut-band-deep)] p-4 text-[var(--atelier-paper)] backdrop:bg-[rgba(29,24,19,0.55)]"
       onClose={() => { setOpen(false); trigger.current?.focus(); }}
       onClick={(event) => { if (event.target === event.currentTarget) dialog.current.close(); }}>
       <div className="min-h-full">
-        <div className="mb-3 flex items-center justify-between border-b border-[#5a3d28]/70 pb-3">
-          <h2 id="management-menu-title" className="font-bold text-[#fbf7ee]">Điều hướng</h2>
-          <button type="button" aria-label="Đóng menu" className="grid size-11 place-items-center rounded-lg text-[#efe8d9] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]"
+        <div className="mb-3 flex items-center justify-between border-b border-[rgba(90,61,40,0.7)] pb-3">
+          <h2 id="management-menu-title" className="font-bold text-[var(--atelier-paper)]">Điều hướng</h2>
+          <button type="button" aria-label="Đóng menu" className="grid size-11 place-items-center rounded-[12px] text-[var(--atelier-canvas-band)] hover:bg-[rgba(255,255,255,0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-gold-on-dark)]"
             onClick={() => dialog.current.close()}><X size={20} aria-hidden="true" /></button>
         </div>
         {open && <ManagementNavigation {...props} tone="dark" onNavigate={() => dialog.current.close()} />}
@@ -319,11 +332,11 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
     registerBeforeSignOut,
   }), [entryContext, isSigningOut]);
 
-  return <div className="application-shell paper-ui min-h-dvh bg-[#f7f3e8] text-[#1d1813]">
-    <header style={{ fontFamily: HEADER_FONT_FAMILY }} className="sticky top-0 z-40 border-b border-[#5a3d28] bg-[#3d291a] text-[#fbf7ee] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
+  return <div className="application-shell paper-ui min-h-dvh bg-[var(--atelier-canvas)] text-[var(--atelier-ink-strong)]">
+    <header style={{ fontFamily: HEADER_FONT_FAMILY }} className="sticky top-0 z-40 border-b border-[var(--atelier-walnut-edge)] bg-[var(--atelier-structural)] text-[var(--atelier-paper)] shadow-[0_2px_10px_rgba(29,24,19,0.16)]">
       <div className="flex min-h-[72px] w-full items-center gap-x-2 px-3 py-3 sm:min-h-[76px] sm:gap-x-4 sm:px-6 sm:py-3.5 min-[900px]:gap-x-3 lg:gap-x-6 lg:px-10">
         <Link to="/dashboard" onClick={guardNavigation} aria-disabled={isSigningOut}
-          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="flex min-h-11 shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c]">
+          tabIndex={isSigningOut ? -1 : undefined} aria-label="Tổng quan Exam Mirror" className="flex min-h-11 shrink-0 items-center rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-gold-on-dark)]">
           <BrandLogo size="sm" variant="light" className="!w-28 sm:!w-36 min-[900px]:!w-32 xl:!w-44" />
         </Link>
         <MobileNavigation pathname={location.pathname} {...navigation} />
@@ -337,14 +350,14 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
             aria-disabled={isSigningOut}
             tabIndex={isSigningOut ? -1 : undefined}
             title="Cài đặt tài khoản"
-            className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1 py-1 text-[#efe8d9] sm:px-2.5 transition-colors hover:bg-white/10 hover:text-[#fbf7ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] aria-[current=page]:bg-white/15 aria-[current=page]:text-[#fbf7ee] aria-[current=page]:ring-1 aria-[current=page]:ring-[#e6ad5c]/50"
+            className="flex min-h-11 min-w-0 items-center gap-2 rounded-[12px] px-1 py-1 text-[var(--atelier-canvas-band)] sm:px-2.5 transition-colors hover:bg-[rgba(255,255,255,0.1)] hover:text-[var(--atelier-paper)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-gold-on-dark)] aria-[current=page]:bg-[rgba(255,255,255,0.15)] aria-[current=page]:text-[var(--atelier-paper)] aria-[current=page]:ring-1 aria-[current=page]:ring-[rgba(230,173,92,0.5)]"
           >
             <UserAvatar key={`${user?.id}:${avatar}`} src={avatar} name={name} />
             <span className="hidden max-w-44 truncate text-sm font-semibold sm:inline">{name}</span>
           </NavLink>
           <button type="button" disabled={signOut === 'pending'} onClick={handleSignOut}
             aria-label={signOut === 'pending' ? 'Đang đăng xuất…' : 'Đăng xuất'}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-1.5 text-xs sm:px-2.5 font-semibold text-[#e6ad5c] hover:bg-white/10 hover:text-[#f0bf78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e6ad5c] disabled:opacity-50 sm:text-sm">
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] px-1.5 text-xs sm:px-2.5 font-semibold text-[var(--atelier-gold-on-dark)] hover:bg-[rgba(255,255,255,0.1)] hover:text-[var(--atelier-amber)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-gold-on-dark)] disabled:opacity-50 sm:text-sm">
             <LogOut className="h-5 w-5 sm:hidden" aria-hidden="true" />
             <span className="hidden sm:inline">{signOut === 'pending' ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
           </button>
@@ -367,7 +380,7 @@ export default function ApplicationShell({ bankEnabled, gradingEnabled }) {
         data-testid="back-to-top-btn"
         aria-label="Lên đầu trang"
         onClick={() => window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })}
-        className="fixed bottom-5 right-5 z-30 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#8c5828]/35 bg-[#fbf7ee]/95 px-3.5 py-2 text-xs font-semibold text-[#3d291a] shadow-[0_8px_22px_rgba(42,28,18,0.14)] backdrop-blur-sm transition-colors hover:bg-[#efe8d9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#304c9d]"
+        className="fixed bottom-5 right-5 z-30 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--atelier-seam-strong)] bg-[rgba(251,247,238,0.95)] px-3.5 py-2 text-xs font-semibold text-[var(--atelier-structural)] shadow-[0_8px_22px_rgba(42,28,18,0.14)] backdrop-blur-sm transition-colors hover:bg-[var(--atelier-canvas-band)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--atelier-action-primary)] lg:left-6 lg:right-auto"
       >
         <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Lên đầu trang</span>

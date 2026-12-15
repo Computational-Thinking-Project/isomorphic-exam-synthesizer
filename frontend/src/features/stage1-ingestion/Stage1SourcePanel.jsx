@@ -284,11 +284,11 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
       ) : (
         <>
           {!readOnly && (
-            <div className="flex md:hidden rounded-xl border border-[#1d1813]/10 bg-[#fbf7ee] p-1 shrink-0" role="group" aria-label="Vùng làm việc">
+            <div className="flex md:hidden shrink-0 rounded-[12px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-paper)] p-1" role="group" aria-label="Vùng làm việc">
               <button
                 type="button"
-                className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
-                  mobileTab === 'input' ? 'bg-[#3d291a] text-[#fbf7ee]' : 'text-[#6f685b] hover:text-[#1d1813]'
+                className={`flex-1 rounded-[12px] px-3 py-2 text-xs font-semibold transition-colors ${
+                  mobileTab === 'input' ? 'bg-[var(--atelier-structural)] text-[var(--atelier-paper)]' : 'text-[var(--atelier-ink-muted)] hover:text-[var(--atelier-ink-strong)]'
                 }`}
                 aria-pressed={mobileTab === 'input'}
                 onClick={() => setMobileTab('input')}
@@ -297,8 +297,8 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               </button>
               <button
                 type="button"
-                className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
-                  mobileTab === 'preview' ? 'bg-[#3d291a] text-[#fbf7ee]' : 'text-[#6f685b] hover:text-[#1d1813]'
+                className={`flex-1 rounded-[12px] px-3 py-2 text-xs font-semibold transition-colors ${
+                  mobileTab === 'preview' ? 'bg-[var(--atelier-structural)] text-[var(--atelier-paper)]' : 'text-[var(--atelier-ink-muted)] hover:text-[var(--atelier-ink-strong)]'
                 }`}
                 aria-pressed={mobileTab === 'preview'}
                 onClick={() => setMobileTab('preview')}
@@ -343,14 +343,14 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
                   type="button"
                   aria-pressed={filterWarningsOnly}
                   onClick={() => setFilterWarningsOnly((prev) => !prev)}
-                  className={`s03-btn-tactile flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold ${
+                  className={`s03-btn-tactile flex w-full items-center justify-between rounded-[12px] border px-3 py-2 text-xs font-semibold ${
                     filterWarningsOnly
-                      ? 'border-[#a66b32] bg-[#fbf3e4] text-[#7c4d1e]'
-                      : 'border-[#251d16]/12 bg-[#fffcf5] text-[#48443b] hover:bg-[#efe8d9]'
+                      ? 'border-[var(--atelier-selection-accent)] bg-[var(--atelier-warning-bg)] text-[var(--atelier-ink-emphasis-hover)]'
+                      : 'border-[var(--atelier-seam-subtle)] bg-[var(--atelier-paper-raised)] text-[var(--atelier-ink)] hover:bg-[var(--atelier-canvas-band)]'
                   }`}
                 >
                   <span>Chỉ xem câu cần sửa</span>
-                  <span className="s03-tabular rounded-full bg-[#efe8d9] px-2 py-0.5 text-[11px] text-[#251d16]">
+                  <span className="s03-tabular rounded-full bg-[var(--atelier-canvas-band)] px-2 py-0.5 text-[11px] text-[var(--atelier-ink)]">
                     {signalsSummary.warningCount}
                   </span>
                 </button>
@@ -397,12 +397,12 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
           }`}
         >
           <div ref={readerCardRef} className="source-reader flex flex-col overflow-hidden">
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-[clamp(20px,2.4vw,34px)] py-3.5 border-b border-[#251d16]/[0.08]">
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--atelier-seam-subtle)] px-[clamp(20px,2.4vw,34px)] py-3.5">
               <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                <h2 className="m-0 text-[17px] font-bold tracking-[-0.01em] text-[#251d16]">
+                <h2 className="m-0 text-[17px] font-bold tracking-[-0.01em] text-[var(--atelier-ink)]">
                   {readOnly ? 'Đề gốc đã xác nhận' : 'Đề gốc'}
                 </h2>
-                <span className="s03-tabular rounded-full bg-[#efe8d9] px-2.5 py-0.5 text-[12px] font-semibold text-[#74695c]">
+                <span className="s03-tabular rounded-full bg-[var(--atelier-canvas-band)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--atelier-ink-secondary)]">
                   {`${questionCount} câu`}
                 </span>
               </div>
@@ -410,7 +410,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
 
             <div ref={readerScrollRef} data-s03-reader-body className="source-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(20px,2.4vw,34px)] pt-5 pb-12 flex flex-col gap-4">
               {state.isInputDirty && (
-                <div role="status" className="shrink-0 flex items-start gap-2.5 rounded-xl border border-[#aa6627]/30 bg-[#efe8d9] p-3 text-xs text-[#8c5828] font-medium">
+                <div role="status" className="atelier-inset atelier-inset--warning shrink-0 flex items-start gap-2.5 rounded-[12px] p-3 text-xs font-medium">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <div>
                     <span className="font-bold block mb-0.5">Nguồn đã thay đổi — bản đọc chưa cập nhật</span>
@@ -424,17 +424,17 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
               )}
 
               {state.unavailable ? (
-                <div className="rounded-xl border border-[#1d1813]/10 bg-[#f7f3e8] p-5 text-sm text-[#6f685b] flex items-center gap-2.5">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-[#b43c2e]" aria-hidden="true" />
+                <div className="flex items-center gap-2.5 rounded-[12px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] p-5 text-sm text-[var(--atelier-ink-muted)]">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-[var(--atelier-danger)]" aria-hidden="true" />
                   <p className="m-0">Chưa thể hiển thị nguồn. Hãy kiểm tra lại quyền truy cập phiên.</p>
                 </div>
               ) : isReviewDesk && filterWarningsOnly && displayedQuestions.length === 0 ? (
-                <div className="rounded-xl border border-[#32654f]/25 bg-[#ebf3ee]/70 p-5 text-sm text-[#32654f] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--atelier-success-border)] bg-[var(--atelier-success-soft-bg)] p-5 text-sm text-[var(--atelier-success-soft-ink)]">
                   <p className="m-0 font-semibold">Không còn câu nào cần kiểm tra.</p>
                   <button
                     type="button"
                     onClick={() => setFilterWarningsOnly(false)}
-                    className="s03-btn-tactile rounded-full border border-[#32654f]/30 bg-[#fffcf5] px-4 py-1.5 text-xs font-semibold text-[#32654f] hover:bg-[#ebf3ee]"
+                    className="s03-btn-tactile rounded-full border border-[var(--atelier-success-border)] bg-[var(--atelier-paper)] px-4 py-1.5 text-xs font-semibold text-[var(--atelier-success-soft-ink)] hover:bg-[var(--atelier-success-bg)]"
                   >
                     Hiện tất cả câu
                   </button>
@@ -467,12 +467,12 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
             )}
 
             {((!readOnly && questionCount > 0) || showPanelFooter) && (
-              <footer className="s03-reader-footer shrink-0 border-t border-[#251d16]/[0.08] bg-[#f7f2e7]/80 px-[clamp(20px,2.4vw,34px)] py-3 flex flex-wrap items-center justify-between gap-3">
+              <footer className="s03-reader-footer shrink-0 border-t border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] px-[clamp(20px,2.4vw,34px)] py-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   {!readOnly && confirmHelpText && hasConfirmWarning && (
                     <p
                       id={`${inputId}-confirm-help`}
-                      className="m-0 text-xs leading-relaxed font-medium text-[#a66b32]"
+                      className="m-0 text-xs leading-relaxed font-medium text-[var(--atelier-selection-accent)]"
                     >
                       {confirmHelpText}
                     </p>
@@ -496,7 +496,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
                     aria-busy={state.phase === 'confirming' ? 'true' : undefined}
                     className={
                       state.retryConfirmation
-                        ? 's03-btn-tactile s03-confirm-cta inline-flex min-h-[42px] min-w-[204px] items-center justify-center gap-1.5 rounded-full border border-[#a66b32]/35 bg-[#efe8d9] px-5 py-2 text-sm font-semibold text-[#8c5828] hover:bg-[#e5dccb] disabled:cursor-not-allowed disabled:opacity-50'
+                        ? 's03-btn-tactile s03-confirm-cta inline-flex min-h-[42px] min-w-[204px] items-center justify-center gap-1.5 rounded-full border border-[var(--atelier-seam-strong)] bg-[var(--atelier-canvas-band)] px-5 py-2 text-sm font-semibold text-[var(--atelier-ink-emphasis)] hover:bg-[var(--atelier-surface-sand)] disabled:cursor-not-allowed disabled:opacity-50'
                         : ingestIsPrimary
                           ? `${buttonClass} s03-btn-tactile s03-confirm-cta min-h-[42px] min-w-[244px]`
                           : `${primaryButtonClass} s03-btn-tactile s03-confirm-cta min-h-[42px] min-w-[244px]`
@@ -540,7 +540,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
             {state.upload && (
               <progress
                 aria-label="Tiến độ tải tệp lên"
-                className="w-full h-1.5 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#efe8d9] [&::-webkit-progress-value]:bg-[#a66b32] [&::-moz-progress-bar]:bg-[#a66b32]"
+                className="w-full h-1.5 overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[var(--atelier-canvas-band)] [&::-webkit-progress-value]:bg-[var(--atelier-selection-accent)] [&::-moz-progress-bar]:bg-[var(--atelier-selection-accent)]"
                 max="100"
                 value={uploadPercent}
               />

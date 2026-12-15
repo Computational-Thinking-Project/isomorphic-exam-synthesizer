@@ -171,3 +171,17 @@ test('Settings allows combining Cuối kỳ with Học kỳ 2 without semester c
   assert.deepEqual(sent, { exam_type: 'Cuối kỳ', semester: 2 });
   assert.match(container.textContent, /Đã lưu thông tin đề mặc định trên tài khoản/);
 });
+
+test('Settings uses Vietnamese labels and explains browser-local scope for default output format', async (t) => {
+  const container = await renderSettings(t, {
+    status: 'authenticated',
+    user: { id: 'teacher-vi', name: 'Giáo viên', email: 'vi@example.com' },
+    session: null,
+  });
+
+  assert.match(container.textContent, /Định dạng xuất mặc định/);
+  assert.match(container.textContent, /Có thể đổi tự do khi xuất đề/);
+  assert.match(container.textContent, /Đặt sẵn định dạng ban đầu khi tải tệp lẻ ở bước Xuất bộ đề \(PDF, LaTeX hoặc Markdown\)\. Tùy chọn này được lưu riêng trên trình duyệt hiện tại, khác với Phần 1 lưu theo tài khoản\./);
+  assert.doesNotMatch(container.textContent, /Định dạng Export mặc định/);
+  assert.doesNotMatch(container.textContent, /Có thể đổi tự do khi Export/);
+});

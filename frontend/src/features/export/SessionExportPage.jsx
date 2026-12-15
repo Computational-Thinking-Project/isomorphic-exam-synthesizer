@@ -53,10 +53,8 @@ const PRIVATE_EXPORT_ENABLED = import.meta.env?.VITE_PRIVATE_EXPORT_ENABLED === 
 export const G5_CONFIGURED_EXPORT_ENABLED = import.meta.env?.VITE_EXT03_CONFIGURED_EXPORT_ENABLED === 'true';
 export const OMR_EXPORT_ENABLED = import.meta.env?.VITE_EXT03_OMR_EXPORT_ENABLED === 'true';
 
-const buttonClass =
-  'inline-flex items-center gap-2 rounded-full border border-[rgba(140,88,40,0.28)] bg-[#fbf7ee] px-4 py-2 text-sm font-semibold text-[#1d1813] hover:bg-[#efe8d9] disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
-const primaryButtonClass =
-  'inline-flex items-center gap-2 rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] hover:bg-[#243a7a] disabled:cursor-not-allowed disabled:opacity-50 transition-colors shadow-[0_6px_18px_rgba(48,76,157,0.2)]';
+const buttonClass = 'atelier-btn atelier-btn--secondary';
+const primaryButtonClass = 'atelier-btn atelier-btn--primary';
 
 function formatShortPackageKey(key) {
   if (!key) return '';
@@ -346,7 +344,7 @@ function SessionExportView({
   const getIdentityBadge = () => {
     if (state.identityKind === 'configured') {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#304c9d]/10 px-2.5 py-0.5 text-xs font-semibold text-[#304c9d] border border-[#304c9d]/25">
+        <span className="atelier-chip atelier-chip--primary">
           <Sliders className="w-3 h-3" />
           Gói xuất tùy chỉnh
         </span>
@@ -354,7 +352,7 @@ function SessionExportView({
     }
     if (state.identityKind === 'ext_default') {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#eef2fb] px-2.5 py-0.5 text-xs font-semibold text-[#304c9d] border border-[#304c9d]/25">
+        <span className="atelier-chip atelier-chip--neutral">
           <Layers className="w-3 h-3" />
           Gói mặc định (mã 101, 102...)
         </span>
@@ -362,7 +360,7 @@ function SessionExportView({
     }
     if (state.identityKind === 'legacy_default') {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#efe8d9] px-2.5 py-0.5 text-xs font-semibold text-[#5b5145] border border-[rgba(140,88,40,0.22)]">
+        <span className="atelier-chip atelier-chip--neutral">
           Gói chuẩn mặc định
         </span>
       );
@@ -397,8 +395,8 @@ function SessionExportView({
     && Boolean(state.packagingKey && isAttemptDifferentFromConfirmed(state.lastAttemptedExport, state));
 
   return (
-    <div className="session-export paper-ui ws-canvas min-h-screen text-[#1d1813]">
-      <header className="ws-band-linen px-4 py-7 sm:px-6 lg:px-10">
+    <div className="session-export paper-ui atelier-canvas atelier-canvas--sunlit min-h-screen text-[var(--atelier-ink-strong)]">
+      <div className="atelier-band atelier-band--linen px-4 py-7 sm:px-6 lg:px-10">
         <div className="mx-auto max-w-4xl space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {origin?.bankItemId && (
@@ -406,7 +404,7 @@ function SessionExportView({
                 <Link
                   to={origin?.returnPath || bankPath(origin.bankItemId)}
                   state={{ bankSearch: origin.bankSearch }}
-                  className="ws-pill-btn text-xs"
+                  className="atelier-btn atelier-btn--secondary !min-h-[38px] text-xs"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Về chi tiết bộ đề</span>
@@ -416,7 +414,7 @@ function SessionExportView({
             <Link
               to={previewLink}
               data-testid="export-link-preview"
-              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-3.5 py-1.5 text-xs font-semibold text-[#304c9d] hover:bg-[#304c9d] hover:text-[#fbf7ee] transition-colors"
+              className="atelier-btn atelier-btn--secondary ml-auto !min-h-[38px] text-xs"
             >
               <FileText className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Xem bản đã duyệt</span>
@@ -425,56 +423,56 @@ function SessionExportView({
 
           <div className="space-y-1.5 pt-1">
             <span className="ws-eyebrow">Xuất bản &amp; in ấn</span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1d1813]">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--atelier-ink-strong)]">
               Xuất tài liệu
             </h1>
-            <p className="mt-1 text-sm text-[#5b5145] leading-relaxed">
+            <p className="mt-1 text-sm text-[var(--atelier-ink-muted)] leading-relaxed">
               Chọn mục đích in, xem trước bản PDF đại diện và tải trọn bộ đề thi đã phê duyệt.
             </p>
           </div>
         </div>
-      </header>
+      </div>
 
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
         {state.phase === 'loading' && (
-          <div role="status" className="ws-paper-sheet flex items-center gap-3 p-6 text-[#5b5145]">
-            <Loader2 className="w-5 h-5 animate-spin text-[#304c9d]" />
+          <div role="status" className="atelier-sheet flex items-center gap-3 p-6 text-[var(--atelier-ink-muted)]">
+            <Loader2 className="w-5 h-5 animate-spin text-[var(--atelier-selection-accent)]" />
             <p className="text-sm font-medium">Đang tải thông tin xuất đề…</p>
           </div>
         )}
 
         {state.detail && (
-          <section className="ws-paper-sheet p-5 sm:p-7 space-y-6">
+          <section className="atelier-sheet p-5 sm:p-7 space-y-6">
             {/* 1. Snapshot Exam Summary (Read-only) */}
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[rgba(140,88,40,0.22)] pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--atelier-seam)] pb-4">
               <div className="min-w-0 flex-1 basis-full sm:basis-0">
-                <h2 className="break-words text-xl font-bold text-[#1d1813]">{state.detail.title}</h2>
-                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[#5b5145]">
+                <h2 className="break-words text-xl font-bold text-[var(--atelier-ink-strong)]">{state.detail.title}</h2>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[var(--atelier-ink-muted)]">
                   {typeof state.detail.school === 'string' && state.detail.school.trim() !== '' && (
-                    <span className="ws-chip">
+                    <span className="atelier-chip atelier-chip--neutral">
                       {state.detail.school.trim()}
                     </span>
                   )}
                   {typeof state.detail.subject === 'string' && state.detail.subject.trim() !== '' && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 font-medium text-[#304c9d]">
+                    <span className="atelier-chip atelier-chip--primary">
                       <BookOpen className="h-3 w-3" aria-hidden="true" />
                       Môn: {state.detail.subject.trim()}
                     </span>
                   )}
                   {state.detail.grade !== null && state.detail.grade !== undefined && String(state.detail.grade).trim() !== '' && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#304c9d]/25 bg-[#eef2fb] px-2.5 py-0.5 font-medium text-[#304c9d]">
+                    <span className="atelier-chip atelier-chip--neutral">
                       <GraduationCap className="h-3 w-3" aria-hidden="true" />
                       Khối {state.detail.grade}
                     </span>
                   )}
                   {Number.isFinite(Number(state.detail.duration_minutes)) && Number(state.detail.duration_minutes) > 0 && (
-                    <span className="ws-chip">
+                    <span className="atelier-chip atelier-chip--neutral">
                       <Clock className="h-3 w-3" aria-hidden="true" />
                       {Number(state.detail.duration_minutes)} phút
                     </span>
                   )}
                   {versionCodes.length > 0 && (
-                    <span className="ws-chip font-semibold text-[#1d1813]">
+                    <span className="atelier-chip atelier-chip--neutral font-semibold text-[var(--atelier-ink-strong)]">
                       {versionCodes.length} mã đề: {versionCodes.join(', ')}
                     </span>
                   )}
@@ -482,7 +480,7 @@ function SessionExportView({
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#eaf5ed] px-3 py-1 text-xs font-semibold text-[#255c3b] border border-[#2f6b4f]/30">
+                <span className="atelier-chip atelier-chip--success !px-3 !py-1">
                   <Lock className="h-3 w-3" aria-hidden="true" />
                   {statusLabel}
                 </span>
@@ -493,16 +491,16 @@ function SessionExportView({
               <>
                 {/* 2. Supplementary OMR Sheet Checkbox: Giấy làm bài kiểm tra */}
                 <div className="space-y-2.5">
-                  <span className="block text-xs font-bold text-[#5b5145] uppercase tracking-wider">
+                  <span className="block text-xs font-bold text-[var(--atelier-ink-muted)] uppercase tracking-wider">
                     Tài liệu bổ sung khi in phát
                   </span>
                   <label
-                    className={`rounded-xl border p-4 flex items-start gap-3 transition-all ${
+                    className={`rounded-[12px] border p-4 flex items-start gap-3 transition-all ${
                       !omrExportEnabled || isBusy
-                        ? 'border-[rgba(140,88,40,0.18)] bg-[#f7f3e8]/50 text-[#5b5145] opacity-65 cursor-not-allowed'
+                        ? 'border-[var(--atelier-seam)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-muted)] opacity-65 cursor-not-allowed'
                         : isOmrMode
-                          ? 'border-[#304c9d] bg-[#304c9d]/[0.06] ring-1 ring-[#304c9d] text-[#1d1813]'
-                          : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]/80'
+                          ? 'border-[var(--atelier-ink-emphasis)] bg-[var(--atelier-selection-soft)] ring-1 ring-[var(--atelier-ink-emphasis)] text-[var(--atelier-ink-strong)]'
+                          : 'border-[var(--atelier-seam)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-strong)] hover:bg-[var(--atelier-canvas-band)] cursor-pointer'
                     }`}
                   >
                     <input
@@ -511,16 +509,16 @@ function SessionExportView({
                       checked={isOmrMode}
                       disabled={!omrExportEnabled || isBusy}
                       onChange={(e) => handleSelectPurpose(e.target.checked ? 'omr' : 'standard')}
-                      className="mt-0.5 rounded border-[#3d291a]/30 text-[#304c9d] focus:ring-[#304c9d] h-4 w-4 shrink-0 disabled:cursor-not-allowed"
+                      className="mt-0.5 rounded border-[var(--atelier-seam-strong)] text-[var(--atelier-ink-emphasis)] focus:ring-[var(--atelier-action-primary)] h-4 w-4 shrink-0 disabled:cursor-not-allowed"
                     />
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold text-sm text-[#1d1813]">Giấy làm bài kiểm tra</span>
-                        <span className="inline-flex items-center rounded-full border border-[#2f6b4f]/30 bg-[#eaf5ed] px-2.5 py-0.5 text-[10px] font-semibold text-[#255c3b] w-fit">
+                        <span className="font-bold text-sm text-[var(--atelier-ink-strong)]">Giấy làm bài kiểm tra</span>
+                        <span className="atelier-chip atelier-chip--success !text-[10px] w-fit">
                           {isOmrMode ? 'Đã kèm phiếu OMR (omr_sheet.pdf)' : 'Tùy chọn bổ sung (OMR)'}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#5b5145] leading-relaxed">
+                      <p className="text-[11px] text-[var(--atelier-ink-muted)] leading-relaxed">
                         Kèm thêm 1 tờ phiếu tô tròn A4 dùng chung (<code>omr_sheet.pdf</code>) để quét chấm tự động trên web. Khi bật, đề thi giữ gọn và không lặp khung thí sinh hay bảng ô điền.
                       </p>
                     </div>
@@ -530,37 +528,37 @@ function SessionExportView({
                 {/* 3. Collapsible Customization Panel (Collapsed by default) */}
                 <div
                   data-testid="export-config-panel"
-                  className="rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/70 overflow-hidden"
+                  className="atelier-inset atelier-inset--neutral bg-[var(--atelier-canvas)] !p-0 overflow-hidden"
                 >
                   <button
                     type="button"
                     data-testid="toggle-custom-panel"
                     onClick={() => setCustomOpen((prev) => !prev)}
                     aria-expanded={customOpen}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#efe8d9]/70 transition-colors"
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--atelier-canvas-band)] transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#1d1813]">
-                        <Sliders className="h-4 w-4 text-[#304c9d] shrink-0" aria-hidden="true" />
+                      <div className="flex items-center gap-2 text-xs font-bold text-[var(--atelier-ink-strong)]">
+                        <Sliders className="h-4 w-4 text-[var(--atelier-selection-accent)] shrink-0" aria-hidden="true" />
                         <span>Tùy chỉnh bản in &amp; tài liệu</span>
                       </div>
-                      <p className="text-[11px] text-[#5b5145] mt-0.5 truncate">
+                      <p className="text-[11px] text-[var(--atelier-ink-muted)] mt-0.5 truncate">
                         {buildCustomSummary(selectedConfig, purpose, state.selectedDocuments, configuredExportEnabled)}
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#304c9d] shrink-0">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--atelier-ink-emphasis)] shrink-0">
                       <span>{customOpen ? 'Thu gọn' : 'Tùy chỉnh'}</span>
                       {customOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </span>
                   </button>
 
                   {customOpen && (
-                    <div className="border-t border-[rgba(140,88,40,0.22)] p-4 space-y-5 bg-[#fbf7ee]/65">
+                    <div className="border-t border-[var(--atelier-seam)] p-4 space-y-5 bg-[var(--atelier-paper)]">
                       {!configuredExportEnabled && (
                         <div
                           data-testid="g5-config-lock-notice"
                           role="status"
-                          className="rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-3 text-xs text-[#9a5b13] flex items-start gap-2.5"
+                          className="atelier-inset atelier-inset--warning p-3 text-xs flex items-start gap-2.5"
                         >
                           <Lock className="w-4 h-4 shrink-0 mt-0.5" />
                           <p>
@@ -573,18 +571,18 @@ function SessionExportView({
                       <div className="space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                           <div>
-                            <h3 className="text-xs font-bold text-[#1d1813]">Mẫu đầu đề PDF</h3>
-                            <p className="text-[11px] text-[#5b5145]">
+                            <h3 className="text-xs font-bold text-[var(--atelier-ink-strong)]">Mẫu đầu đề PDF</h3>
+                            <p className="text-[11px] text-[var(--atelier-ink-muted)]">
                               Giá trị lấy từ bản đã duyệt — trường thiếu dữ liệu tự bỏ qua. Mã đề và số câu luôn in.
                             </p>
                           </div>
-                          <div className="inline-flex rounded-full border border-[rgba(140,88,40,0.22)] bg-[#fbf7ee] p-0.5 text-xs shrink-0 self-start">
+                          <div className="inline-flex rounded-full border border-[var(--atelier-seam)] bg-[var(--atelier-paper-raised)] p-0.5 text-xs shrink-0 self-start">
                             <button
                               type="button"
                               data-testid="preset-select-all"
                               disabled={!configuredExportEnabled}
                               onClick={handleSelectAllHeaders}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${isAllHeadersSelected ? 'bg-[#304c9d] text-[#fbf7ee]' : 'text-[#5b5145] hover:text-[#1d1813]'
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${isAllHeadersSelected ? 'bg-[var(--atelier-structural)] text-[var(--atelier-paper)]' : 'text-[var(--atelier-ink-muted)] hover:text-[var(--atelier-ink-strong)]'
                                 }`}
                             >
                               <CheckSquare className="w-3.5 h-3.5 shrink-0" />
@@ -595,7 +593,7 @@ function SessionExportView({
                               data-testid="preset-clear-all"
                               disabled={!configuredExportEnabled}
                               onClick={handleClearAllHeaders}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${isNoHeadersSelected ? 'bg-[#304c9d] text-[#fbf7ee]' : 'text-[#5b5145] hover:text-[#1d1813]'
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${isNoHeadersSelected ? 'bg-[var(--atelier-structural)] text-[var(--atelier-paper)]' : 'text-[var(--atelier-ink-muted)] hover:text-[var(--atelier-ink-strong)]'
                                 }`}
                             >
                               <X className="w-3.5 h-3.5 shrink-0" />
@@ -610,11 +608,11 @@ function SessionExportView({
                             return (
                               <label
                                 key={field.id}
-                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${!configuredExportEnabled
-                                    ? 'border-[rgba(140,88,40,0.16)] bg-[#f7f3e8]/45 text-[#5b5145] opacity-65 cursor-not-allowed'
+                                className={`flex items-center gap-2 rounded-[12px] border px-2.5 py-2 transition-colors ${!configuredExportEnabled
+                                    ? 'border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-muted)] opacity-65 cursor-not-allowed'
                                     : isChecked
-                                      ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813]'
-                                      : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]'
+                                      ? 'border-[var(--atelier-ink-emphasis)] bg-[var(--atelier-selection-soft)] text-[var(--atelier-ink-strong)]'
+                                      : 'border-[var(--atelier-seam)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-strong)] hover:bg-[var(--atelier-canvas-band)]'
                                   }`}
                               >
                                 <input
@@ -623,7 +621,7 @@ function SessionExportView({
                                   disabled={!configuredExportEnabled}
                                   checked={isChecked}
                                   onChange={() => handleToggleVisibleField(field.id)}
-                                  className="rounded border-[#3d291a]/30 text-[#304c9d] focus:ring-[#304c9d] h-3.5 w-3.5 disabled:cursor-not-allowed"
+                                  className="rounded border-[var(--atelier-seam-strong)] text-[var(--atelier-ink-emphasis)] focus:ring-[var(--atelier-action-primary)] h-3.5 w-3.5 disabled:cursor-not-allowed"
                                 />
                                 <span className="font-medium truncate">{field.label}</span>
                               </label>
@@ -633,11 +631,11 @@ function SessionExportView({
                       </div>
 
                       {/* Student Box Toggles */}
-                      <div className="pt-4 border-t border-[rgba(140,88,40,0.22)] space-y-2">
+                      <div className="pt-4 border-t border-[var(--atelier-seam)] space-y-2">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                          <h3 className="text-xs font-bold text-[#1d1813]">Khung thông tin thí sinh trên đề</h3>
+                          <h3 className="text-xs font-bold text-[var(--atelier-ink-strong)]">Khung thông tin thí sinh trên đề</h3>
                           {isOmrMode && (
-                            <span className="text-[11px] text-[#304c9d]">
+                            <span className="text-[11px] text-[var(--atelier-ink-emphasis)]">
                               Mặc định tắt khi dùng phiếu OMR (thí sinh ghi trên phiếu).
                             </span>
                           )}
@@ -649,11 +647,11 @@ function SessionExportView({
                             return (
                               <label
                                 key={field.id}
-                                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${fieldDisabled
-                                    ? 'border-[rgba(140,88,40,0.16)] bg-[#f7f3e8]/45 text-[#5b5145] opacity-60 cursor-not-allowed'
+                                className={`flex items-center gap-2 rounded-[12px] border px-2.5 py-2 transition-colors ${fieldDisabled
+                                    ? 'border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-muted)] opacity-60 cursor-not-allowed'
                                     : isChecked
-                                      ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813]'
-                                      : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]'
+                                      ? 'border-[var(--atelier-ink-emphasis)] bg-[var(--atelier-selection-soft)] text-[var(--atelier-ink-strong)]'
+                                      : 'border-[var(--atelier-seam)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-strong)] hover:bg-[var(--atelier-canvas-band)]'
                                   }`}
                               >
                                 <input
@@ -662,7 +660,7 @@ function SessionExportView({
                                   disabled={fieldDisabled}
                                   checked={isChecked}
                                   onChange={() => handleToggleVisibleField(field.id)}
-                                  className="rounded border-[#3d291a]/30 text-[#304c9d] focus:ring-[#304c9d] h-3.5 w-3.5 disabled:cursor-not-allowed"
+                                  className="rounded border-[var(--atelier-seam-strong)] text-[var(--atelier-ink-emphasis)] focus:ring-[var(--atelier-action-primary)] h-3.5 w-3.5 disabled:cursor-not-allowed"
                                 />
                                 <span className="font-medium truncate">{field.label}</span>
                               </label>
@@ -672,21 +670,21 @@ function SessionExportView({
                       </div>
 
                       {/* Dynamic Written Boxes Toggle */}
-                      <div className="pt-4 border-t border-[rgba(140,88,40,0.22)] space-y-2">
+                      <div className="pt-4 border-t border-[var(--atelier-seam)] space-y-2">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                          <h3 className="text-xs font-bold text-[#1d1813]">Bảng ghi đáp án thủ công</h3>
+                          <h3 className="text-xs font-bold text-[var(--atelier-ink-strong)]">Bảng ghi đáp án thủ công</h3>
                           {isOmrMode && (
-                            <span className="text-[11px] text-[#304c9d]">
+                            <span className="text-[11px] text-[var(--atelier-ink-emphasis)]">
                               Không dùng khi đã tách phiếu tô OMR riêng.
                             </span>
                           )}
                         </div>
                         <label
-                          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${!configuredExportEnabled || isOmrMode
-                              ? 'border-[rgba(140,88,40,0.16)] bg-[#f7f3e8]/45 text-[#5b5145] opacity-60 cursor-not-allowed'
+                          className={`flex items-center gap-2 rounded-[12px] border px-3 py-2 text-xs transition-colors ${!configuredExportEnabled || isOmrMode
+                              ? 'border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-muted)] opacity-60 cursor-not-allowed'
                               : selectedConfig.answer_sheet === 'written_boxes'
-                                ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813]'
-                                : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]'
+                                ? 'border-[var(--atelier-ink-emphasis)] bg-[var(--atelier-selection-soft)] text-[var(--atelier-ink-strong)]'
+                                : 'border-[var(--atelier-seam)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-strong)] hover:bg-[var(--atelier-canvas-band)]'
                             }`}
                         >
                           <input
@@ -697,7 +695,7 @@ function SessionExportView({
                             onChange={(e) => controller.setConfig({
                               answer_sheet: e.target.checked ? 'written_boxes' : 'none',
                             })}
-                            className="rounded border-[#3d291a]/30 text-[#304c9d] focus:ring-[#304c9d] h-3.5 w-3.5 disabled:cursor-not-allowed"
+                            className="rounded border-[var(--atelier-seam-strong)] text-[var(--atelier-ink-emphasis)] focus:ring-[var(--atelier-action-primary)] h-3.5 w-3.5 disabled:cursor-not-allowed"
                           />
                           <span className="font-medium">
                             {questionCount && tierCount
@@ -708,15 +706,15 @@ function SessionExportView({
                       </div>
 
                       {/* Teacher Documents Toggles (G5 split documents support) */}
-                      <div className="pt-4 border-t border-[rgba(140,88,40,0.22)] space-y-2">
+                      <div className="pt-4 border-t border-[var(--atelier-seam)] space-y-2">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                          <h3 className="text-xs font-bold text-[#1d1813]">Tách tài liệu giáo viên</h3>
+                          <h3 className="text-xs font-bold text-[var(--atelier-ink-strong)]">Tách tài liệu giáo viên</h3>
                         </div>
-                        <p className="text-[11px] text-[#5b5145]">
+                        <p className="text-[11px] text-[var(--atelier-ink-muted)]">
                           Chọn các tài liệu giáo viên đi kèm trong gói tải về (tách riêng <code>answer_key.pdf</code> và <code>solutions.pdf</code> khỏi đề thi <code>exam_&lt;mã&gt;.pdf</code>).
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                          <label className="flex items-center gap-2 rounded-lg border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/75 px-3 py-2 text-[#1d1813]">
+                          <label className="flex items-center gap-2 rounded-[12px] border border-[var(--atelier-seam)] bg-[var(--atelier-canvas)] px-3 py-2 text-[var(--atelier-ink-strong)]">
                             <input
                               type="checkbox"
                               data-testid="toggle-doc-answer-key"
@@ -729,11 +727,11 @@ function SessionExportView({
                                 else current.delete('answer_key');
                                 controller.setDocuments(Array.from(current));
                               }}
-                              className="rounded border-[#3d291a]/30 text-[#304c9d] focus:ring-[#304c9d] h-3.5 w-3.5"
+                              className="rounded border-[var(--atelier-seam-strong)] text-[var(--atelier-ink-emphasis)] focus:ring-[var(--atelier-action-primary)] h-3.5 w-3.5"
                             />
                             <span className="font-medium">Kèm bảng đáp án (answer_key.pdf)</span>
                           </label>
-                          <label className="flex items-center gap-2 rounded-lg border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/75 px-3 py-2 text-[#1d1813]">
+                          <label className="flex items-center gap-2 rounded-[12px] border border-[var(--atelier-seam)] bg-[var(--atelier-canvas)] px-3 py-2 text-[var(--atelier-ink-strong)]">
                             <input
                               type="checkbox"
                               data-testid="toggle-doc-solutions"
@@ -746,7 +744,7 @@ function SessionExportView({
                                 else current.delete('solutions');
                                 controller.setDocuments(Array.from(current));
                               }}
-                              className="rounded border-[#3d291a]/30 text-[#304c9d] focus:ring-[#304c9d] h-3.5 w-3.5"
+                              className="rounded border-[var(--atelier-seam-strong)] text-[var(--atelier-ink-emphasis)] focus:ring-[var(--atelier-action-primary)] h-3.5 w-3.5"
                             />
                             <span className="font-medium">Kèm lời giải chi tiết (solutions.pdf)</span>
                           </label>
@@ -760,12 +758,12 @@ function SessionExportView({
                 {showPdfPreviewSection && (
                   <div
                     data-testid="export-pdf-preview"
-                    className="rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/70 p-4 sm:p-5 space-y-4"
+                    className="atelier-inset atelier-inset--neutral bg-[var(--atelier-canvas)] p-4 sm:p-5 space-y-4"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[rgba(140,88,40,0.22)] pb-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[var(--atelier-seam)] pb-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-xs font-bold text-[#1d1813]">
+                          <h3 className="text-xs font-bold text-[var(--atelier-ink-strong)]">
                             {isOmrMode && omrPreviewTab === 'sheet'
                               ? 'Xem trước Phiếu tô OMR độc lập — omr_sheet.pdf'
                               : repCode
@@ -775,13 +773,13 @@ function SessionExportView({
                           {isDraftDirty && (
                             <span
                               data-testid="preview-draft-badge"
-                              className="inline-flex items-center rounded-full border border-[#9a5b13]/30 bg-[#fdf5e6] px-2 py-0.5 text-[10px] font-semibold text-[#9a5b13]"
+                              className="atelier-chip atelier-chip--warning !text-[10px]"
                             >
                               Đang xem cấu hình nháp mới
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#5b5145]">
+                        <p className="text-[11px] text-[var(--atelier-ink-muted)]">
                           {isOmrMode && omrPreviewTab === 'sheet'
                             ? 'Một trang A4 riêng dùng chung cho mọi mã đề; thí sinh tự tô SBD và Mã đề.'
                             : versionCodes.length > 0
@@ -791,12 +789,12 @@ function SessionExportView({
                       </div>
 
                       {isOmrMode && canRenderExamPreview && (
-                        <div className="inline-flex items-center rounded-full border border-[rgba(140,88,40,0.22)] bg-[#fbf7ee] p-0.5 text-xs shrink-0 self-start">
+                        <div className="inline-flex items-center rounded-full border border-[var(--atelier-seam)] bg-[var(--atelier-paper)] p-0.5 text-xs shrink-0 self-start">
                           <button
                             type="button"
                             data-testid="omr-tab-exam"
                             onClick={() => setOmrPreviewTab('exam')}
-                            className={`px-3 py-1 rounded-full font-medium transition-colors ${omrPreviewTab === 'exam' ? 'bg-[#304c9d] text-[#fbf7ee]' : 'text-[#5b5145] hover:text-[#1d1813]'
+                            className={`px-3 py-1 rounded-full font-medium transition-colors ${omrPreviewTab === 'exam' ? 'bg-[var(--atelier-structural)] text-[var(--atelier-paper)]' : 'text-[var(--atelier-ink-muted)] hover:text-[var(--atelier-ink-strong)]'
                               }`}
                           >
                             {repCode ? `Đề thi (exam_${repCode}.pdf)` : 'Đề thi (PDF đại diện)'}
@@ -805,7 +803,7 @@ function SessionExportView({
                             type="button"
                             data-testid="omr-tab-sheet"
                             onClick={() => setOmrPreviewTab('sheet')}
-                            className={`px-3 py-1 rounded-full font-medium transition-colors ${omrPreviewTab === 'sheet' ? 'bg-[#304c9d] text-[#fbf7ee]' : 'text-[#5b5145] hover:text-[#1d1813]'
+                            className={`px-3 py-1 rounded-full font-medium transition-colors ${omrPreviewTab === 'sheet' ? 'bg-[var(--atelier-structural)] text-[var(--atelier-paper)]' : 'text-[var(--atelier-ink-muted)] hover:text-[var(--atelier-ink-strong)]'
                               }`}
                           >
                             Phiếu tô OMR (omr_sheet.pdf)
@@ -831,14 +829,14 @@ function SessionExportView({
                 {/* 5. Secondary Drawer: Định dạng nâng cao (LaTeX, Markdown) placed above Package Download */}
                 <div
                   data-testid="other-formats-drawer"
-                  className="rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/70 overflow-hidden"
+                  className="atelier-inset atelier-inset--neutral bg-[var(--atelier-canvas)] !p-0 overflow-hidden"
                 >
                   <button
                     type="button"
                     data-testid="toggle-other-formats"
                     onClick={() => setOtherFormatsOpen((prev) => !prev)}
                     aria-expanded={otherFormatsOpen}
-                    className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-semibold text-[#5b5145] hover:text-[#1d1813] hover:bg-[#efe8d9]/70 transition-colors"
+                    className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-semibold text-[var(--atelier-ink-muted)] hover:text-[var(--atelier-ink-strong)] hover:bg-[var(--atelier-canvas-band)] transition-colors"
                   >
                     <span>Định dạng nâng cao</span>
                     <span className="inline-flex items-center gap-1 shrink-0">
@@ -848,12 +846,12 @@ function SessionExportView({
                   </button>
 
                   {otherFormatsOpen && (
-                    <div className="border-t border-[rgba(140,88,40,0.22)] p-4 space-y-3 bg-[#fbf7ee]/65">
+                    <div className="border-t border-[var(--atelier-seam)] p-4 space-y-3 bg-[var(--atelier-paper)]">
                       {!configuredExportEnabled && (
                         <div
                           data-testid="g5-other-formats-lock-notice"
                           role="status"
-                          className="rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-3 text-xs text-[#9a5b13] flex items-start gap-2.5"
+                          className="atelier-inset atelier-inset--warning p-3 text-xs flex items-start gap-2.5"
                         >
                           <Lock className="w-4 h-4 shrink-0 mt-0.5" />
                           <p>
@@ -861,7 +859,7 @@ function SessionExportView({
                           </p>
                         </div>
                       )}
-                      <p className="text-[11px] text-[#5b5145]">
+                      <p className="text-[11px] text-[var(--atelier-ink-muted)]">
                         Chọn thêm định dạng nguồn để đóng gói cùng bản PDF mặc định khi tải về:
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -881,11 +879,11 @@ function SessionExportView({
                           return (
                             <label
                               key={fmt.id}
-                              className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${!configuredExportEnabled
-                                  ? 'border-[rgba(140,88,40,0.16)] bg-[#f7f3e8]/45 text-[#5b5145] opacity-60 cursor-not-allowed'
+                              className={`flex items-start gap-2.5 rounded-[12px] border px-3 py-2.5 transition-colors ${!configuredExportEnabled
+                                  ? 'border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-muted)] opacity-60 cursor-not-allowed'
                                   : checked
-                                    ? 'border-[#304c9d] bg-[#fbf7ee] text-[#1d1813]'
-                                    : 'border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 text-[#1d1813] hover:bg-[#efe8d9]'
+                                    ? 'border-[var(--atelier-ink-emphasis)] bg-[var(--atelier-selection-soft)] text-[var(--atelier-ink-strong)]'
+                                    : 'border-[var(--atelier-seam)] bg-[var(--atelier-canvas)] text-[var(--atelier-ink-strong)] hover:bg-[var(--atelier-canvas-band)]'
                                 }`}
                             >
                               <input
@@ -894,11 +892,11 @@ function SessionExportView({
                                 disabled={!configuredExportEnabled || isBusy}
                                 checked={checked}
                                 onChange={() => handleToggleAdvancedFormat(fmt.id)}
-                                className="mt-0.5 rounded border-[#3d291a]/30 text-[#304c9d] focus:ring-[#304c9d] h-3.5 w-3.5 disabled:cursor-not-allowed"
+                                className="mt-0.5 rounded border-[var(--atelier-seam-strong)] text-[var(--atelier-ink-emphasis)] focus:ring-[var(--atelier-action-primary)] h-3.5 w-3.5 disabled:cursor-not-allowed"
                               />
                               <span className="space-y-0.5">
-                                <span className="block font-semibold text-[#1d1813]">{fmt.label}</span>
-                                <span className="block text-[11px] text-[#5b5145]">{fmt.description}</span>
+                                <span className="block font-semibold text-[var(--atelier-ink-strong)]">{fmt.label}</span>
+                                <span className="block text-[11px] text-[var(--atelier-ink-muted)]">{fmt.description}</span>
                               </span>
                             </label>
                           );
@@ -911,7 +909,7 @@ function SessionExportView({
             )}
 
             {/* 5. Package Output Document List + Primary Actions */}
-            <div data-testid="export-package-section" className="rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/70 p-4 sm:p-5 space-y-4">
+            <div data-testid="export-package-section" className="atelier-inset atelier-inset--neutral bg-[var(--atelier-canvas)] p-4 sm:p-5 space-y-4">
               {showExportWorkspace && (() => {
                 const draftDocs = (state.selectedDocuments || DEFAULT_DOCUMENTS).filter(
                   (doc) => doc !== 'omr_sheet',
@@ -933,11 +931,11 @@ function SessionExportView({
                 return (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-bold text-[#1d1813] uppercase tracking-wider">
-                      <FileArchive className="w-4 h-4 text-[#304c9d] shrink-0" aria-hidden="true" />
+                    <div className="flex items-center gap-2 text-xs font-bold text-[var(--atelier-ink-strong)] uppercase tracking-wider">
+                      <FileArchive className="w-4 h-4 text-[var(--atelier-selection-accent)] shrink-0" aria-hidden="true" />
                       <span>Gói tài liệu sẽ tải</span>
                     </div>
-                    <span className="text-[11px] text-[#5b5145]">
+                    <span className="text-[11px] text-[var(--atelier-ink-muted)]">
                       {configuredExportEnabled
                         ? 'Tách đề thi học sinh & tài liệu giáo viên theo cấu hình'
                         : 'Gói đề thi chuẩn mặc định'}
@@ -947,17 +945,17 @@ function SessionExportView({
                   {configuredExportEnabled ? (
                     <div
                       data-testid="output-documents-list"
-                      className="rounded-lg border border-[rgba(140,88,40,0.22)] bg-[#fbf7ee] p-3.5 space-y-2 text-xs"
+                      className="rounded-[12px] border border-[var(--atelier-seam)] bg-[var(--atelier-paper)] p-3.5 space-y-2 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wide text-[#304c9d]">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--atelier-ink-emphasis)]">
                           Cấu trúc gói tài liệu
                         </span>
-                        <span className="inline-flex items-center rounded-full border border-[#2f6b4f]/30 bg-[#eaf5ed] px-2 py-0.5 text-[10px] font-semibold text-[#255c3b]">
+                        <span className="atelier-chip atelier-chip--success !text-[10px]">
                           Trong ZIP theo cấu hình
                         </span>
                       </div>
-                      <ul className="space-y-1 text-[#1d1813]">
+                      <ul className="space-y-1 text-[var(--atelier-ink-strong)]">
                         {draftFormats.includes('pdf') && draftDocs.includes('exam') && (
                           <li>
                             • <code>{samplePdfNames}</code> — Đề thi cho học sinh (không kèm đáp án hay lời giải)
@@ -989,12 +987,12 @@ function SessionExportView({
                         <li>• Kèm <code>README.txt</code></li>
                       </ul>
                       {hasBuiltPackage && isDefaultAllFormatsPackage && (
-                        <p className="text-[11px] text-[#5b5145]">
+                        <p className="text-[11px] text-[var(--atelier-ink-muted)]">
                           Gói đã tạo hiện tại là gói mặc định: {formatFileEntries.join(', ')}.
                         </p>
                       )}
                       {hasBuiltPackage && !isDefaultAllFormatsPackage && state.effectiveConfig && (
-                        <p className="text-[11px] text-[#5b5145]">
+                        <p className="text-[11px] text-[var(--atelier-ink-muted)]">
                           Gói đã tạo gần nhất: định dạng{' '}
                           <code>{(state.effectiveConfig.formats || ['pdf']).join(', ')}</code>.
                         </p>
@@ -1003,7 +1001,7 @@ function SessionExportView({
                         <div
                           data-testid="omr-lock-notice"
                           role="status"
-                          className="rounded-md border border-[#9a5b13]/25 bg-[#fdf5e6] px-2.5 py-1.5 text-[11px] text-[#9a5b13] leading-snug"
+                          className="atelier-inset atelier-inset--warning px-2.5 py-1.5 text-[11px] leading-snug"
                         >
                           Chế độ xuất phiếu OMR hiện chưa khả dụng. Vui lòng bỏ chọn &ldquo;Giấy làm bài kiểm tra&rdquo; để tiếp tục.
                         </div>
@@ -1016,28 +1014,28 @@ function SessionExportView({
                     >
                       <div
                         data-testid="current-bundle-structure"
-                        className="rounded-lg border border-[rgba(140,88,40,0.22)] bg-[#fbf7ee] p-3 space-y-2"
+                        className="rounded-[12px] border border-[var(--atelier-seam)] bg-[var(--atelier-paper)] p-3 space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="text-[11px] font-bold uppercase tracking-wide text-[#304c9d]">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--atelier-ink-emphasis)]">
                             Cấu trúc gói tải về
                           </span>
-                          <span className="inline-flex items-center rounded-full border border-[#2f6b4f]/30 bg-[#eaf5ed] px-2 py-0.5 text-[10px] font-semibold text-[#255c3b]">
+                          <span className="atelier-chip atelier-chip--success !text-[10px]">
                             Trong ZIP tải về
                           </span>
                         </div>
-                        <ul className="space-y-1 text-[#1d1813]">
+                        <ul className="space-y-1 text-[var(--atelier-ink-strong)]">
                           {formatFileEntries.map((entry, idx) => (
                             <li key={idx}>• <code>{entry}</code></li>
                           ))}
                           <li>• Kèm <code>README.txt</code></li>
                         </ul>
-                        <p className="text-[11px] text-[#5b5145] leading-relaxed">
+                        <p className="text-[11px] text-[var(--atelier-ink-muted)] leading-relaxed">
                           Mỗi file <code>exam_&lt;mã&gt;.*</code> hiện chứa trọn bộ theo thứ tự: <strong>Đề thi → Bảng đáp án của mã đó → Lời giải chi tiết</strong> (chưa tách file <code>answer_key.pdf</code> / <code>solutions.pdf</code> riêng).
                         </p>
                         <div
                           data-testid="current-bundle-print-warning"
-                          className="rounded-md border border-[#9a5b13]/25 bg-[#fdf5e6] px-2.5 py-1.5 text-[11px] text-[#9a5b13] leading-snug"
+                          className="atelier-inset atelier-inset--warning px-2.5 py-1.5 text-[11px] leading-snug"
                         >
                           Lưu ý khi in phát thí sinh: bản PDF hiện tại vẫn chứa kèm đáp án và lời giải ở các trang sau; hãy chọn đúng dải trang phần đề thi trước khi in phát.
                         </div>
@@ -1049,15 +1047,15 @@ function SessionExportView({
               })()}
 
               {state.phase === 'blocked' && (
-                <div role="alert" className="rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-4 text-xs text-[#9a5b13] flex items-start gap-2.5">
-                  <AlertTriangle className="w-4 h-4 shrink-0 text-[#9a5b13] mt-0.5" />
+                <div role="alert" className="atelier-inset atelier-inset--warning p-4 text-xs flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <p>{state.error}</p>
                 </div>
               )}
 
               {state.phase === 'unwired' && (
-                <div role="status" className="rounded-xl border border-[#304c9d]/25 bg-[#eef2fb] p-4 text-xs text-[#304c9d] flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-[#304c9d] mt-0.5" />
+                <div role="status" className="atelier-inset atelier-inset--neutral p-4 text-xs flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-[var(--atelier-selection-accent)] mt-0.5" />
                   <p>
                     {privateExportEnabled
                       ? 'Lượt tạo đề đã sẵn sàng để xuất đề, nhưng tính năng xuất tài liệu chưa được kết nối.'
@@ -1068,7 +1066,7 @@ function SessionExportView({
 
               {state.phase === 'ready_to_export' && (
                 <div className="space-y-3 pt-1">
-                  {state.error && <p role="alert" className="text-xs text-[#a32b32]">{state.error}</p>}
+                  {state.error && <p role="alert" className="text-xs text-[var(--atelier-danger)]">{state.error}</p>}
                   <div className="flex flex-wrap items-center gap-3">
                       <button
                         type="button"
@@ -1089,7 +1087,7 @@ function SessionExportView({
                         </>
                       )}
                     </button>
-                    <span className="text-xs text-[#5b5145]">
+                    <span className="text-xs text-[var(--atelier-ink-muted)]">
                       Gồm PDF chuẩn in ấn theo đúng bản xem trước ở trên.
                     </span>
                   </div>
@@ -1098,8 +1096,8 @@ function SessionExportView({
 
               {state.phase === 'preparing' && (
                 <div className="space-y-4">
-                  <div role="status" className="rounded-xl border border-[#304c9d]/25 bg-[#eef2fb] p-4 text-xs text-[#304c9d] flex items-center gap-3">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#304c9d] shrink-0" />
+                  <div role="status" className="atelier-inset atelier-inset--neutral p-4 text-xs flex items-center gap-3">
+                    <Loader2 className="w-4 h-4 animate-spin text-[var(--atelier-selection-accent)] shrink-0" />
                     <p>
                       Đang biên dịch PDF và chuẩn bị tài liệu… Vui lòng giữ nguyên trang hoặc quay lại sau.
                     </p>
@@ -1129,8 +1127,8 @@ function SessionExportView({
 
               {state.phase === 'poll_timeout' && (
                 <div className="space-y-4">
-                  <div role="status" className="rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-4 text-xs text-[#9a5b13] flex items-start gap-2.5">
-                    <AlertTriangle className="w-4 h-4 shrink-0 text-[#9a5b13] mt-0.5" />
+                  <div role="status" className="atelier-inset atelier-inset--warning p-4 text-xs flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <p>{state.error}</p>
                   </div>
                   <div>
@@ -1161,25 +1159,25 @@ function SessionExportView({
                   <div
                     data-testid="ready-package-card"
                     role="status"
-                    className="rounded-xl border border-[#2f6b4f]/30 bg-[#eaf5ed] p-4 text-xs text-[#255c3b] flex items-start gap-2.5"
+                    className="atelier-inset atelier-inset--success p-4 text-xs flex items-start gap-2.5"
                   >
-                    <CheckCircle2 className="w-5 h-5 text-[#255c3b] shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-5 h-5 text-[var(--atelier-success)] shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <p className="font-semibold">
                         Gói đề thi đã sẵn sàng để tải xuống ({state.artifact?.filename}).
                       </p>
-                      <p className="text-[11px] text-[#255c3b]">
+                      <p className="text-[11px] text-[var(--atelier-success)]">
                         {describeBuiltPackage(state.effectiveConfig, state.identityKind)}
                       </p>
                       {artifactSizeText && (
-                        <p className="text-[11px] text-[#255c3b]">
+                        <p className="text-[11px] text-[var(--atelier-success)]">
                           Dung lượng gói ZIP: <strong>{artifactSizeText}</strong>
                         </p>
                       )}
                       {state.packagingKey && (
-                        <p className="text-[11px] text-[#5b5145]">
+                        <p className="text-[11px] text-[var(--atelier-ink-muted)]">
                           Mã gói:{' '}
-                          <code className="font-mono text-[#1d1813]" title={state.packagingKey}>
+                          <code className="font-mono text-[var(--atelier-ink-strong)]" title={state.packagingKey}>
                             {formatShortPackageKey(state.packagingKey)}
                           </code>
                         </p>
@@ -1191,7 +1189,7 @@ function SessionExportView({
                     <div
                       data-testid="draft-differs-banner"
                       role="status"
-                      className="rounded-xl border border-[#9a5b13]/25 bg-[#fdf5e6] p-3.5 text-xs text-[#9a5b13] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                      className="atelier-inset atelier-inset--warning p-3.5 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                     >
                       <div className="flex items-start gap-2">
                         <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1226,7 +1224,7 @@ function SessionExportView({
                       type="button"
                       disabled={isBusy}
                       onClick={() => void controller.download()}
-                      className={primaryButtonClass}
+                      className={isDraftDirty ? buttonClass : primaryButtonClass}
                     >
                       {state.busyAction === 'download' ? (
                         <>
@@ -1250,7 +1248,7 @@ function SessionExportView({
                       <span>Làm mới trạng thái</span>
                     </button>
                   </div>
-                  <div className="border-t border-[rgba(140,88,40,0.22)] pt-4">
+                  <div className="border-t border-[var(--atelier-seam)] pt-4">
                     <ExportFiles
                       key={state.packagingKey ?? 'legacy'}
                       sessionId={sessionId}
@@ -1266,12 +1264,12 @@ function SessionExportView({
 
               {state.phase === 'failed' && (
                 <div className="space-y-4">
-                  <div role="alert" className="rounded-xl border border-[#a32b32]/25 bg-[#fff1f2] p-4 text-xs text-[#a32b32] flex items-start gap-2.5">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-[#a32b32] mt-0.5" />
+                  <div role="alert" className="atelier-inset atelier-inset--danger p-4 text-xs flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <p>{state.error}</p>
                       {hasFailedAlternativeAttempt && (
-                        <p className="text-[11px] text-[#a32b32]/90">
+                        <p className="text-[11px]">
                           Bấm <strong>Thử đóng gói lại</strong> sẽ gửi lại đúng cấu hình yêu cầu vừa thất bại; hoặc bạn có thể kiểm tra lại gói đã tạo trước đó.
                         </p>
                       )}
@@ -1314,12 +1312,12 @@ function SessionExportView({
 
               {state.phase === 'error' && (
                 <div className="space-y-4">
-                  <div role="alert" className="rounded-xl border border-[#a32b32]/25 bg-[#fff1f2] p-4 text-xs text-[#a32b32] flex items-start gap-2.5">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-[#a32b32] mt-0.5" />
+                  <div role="alert" className="atelier-inset atelier-inset--danger p-4 text-xs flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <p>{state.error}</p>
                       {hasUncertainAlternativeAttempt && (
-                        <p className="text-[11px] text-[#a32b32]/90">
+                        <p className="text-[11px]">
                           Yêu cầu đóng gói mới chưa rõ kết quả; nút đối soát bên dưới sẽ kiểm tra đúng yêu cầu vừa gửi thay vì đọc nhầm gói đã tạo trước đó.
                         </p>
                       )}
@@ -1352,8 +1350,8 @@ function SessionExportView({
               )}
 
               {state.phase === 'ready_to_download' && state.error && (
-                <div role="alert" className="rounded-xl border border-[#a32b32]/25 bg-[#fff1f2] p-4 text-xs text-[#a32b32] flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-[#a32b32] mt-0.5" />
+                <div role="alert" className="atelier-inset atelier-inset--danger p-4 text-xs flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <p>{state.error}</p>
                 </div>
               )}
@@ -1363,8 +1361,8 @@ function SessionExportView({
 
         {!state.detail && state.phase === 'error' && (
           <div className="space-y-4">
-            <div role="alert" className="rounded-xl border border-[#a32b32]/25 bg-[#fff1f2] p-4 text-xs text-[#a32b32] flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 text-[#a32b32] mt-0.5" />
+            <div role="alert" className="atelier-inset atelier-inset--danger p-4 text-xs flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <p>{state.error}</p>
             </div>
             <div>

@@ -1,32 +1,34 @@
+@import './atelier-tokens.css';
+
 /* Paper Atelier Workspace Design System (Bank · Grading · Statistics · Help) */
 
 :root {
-  --ws-cream: #f7f3e8;
-  --ws-linen: #efe8d9;
-  --ws-paper: #fbf7ee;
-  --ws-walnut: #3d291a;
-  --ws-walnut-deep: #2a1c12;
-  --ws-walnut-edge: #5a3d28;
-  --ws-ink: #1d1813;
-  --ws-umber: #5b5145;
-  --ws-cobalt: #304c9d;
-  --ws-cobalt-deep: #304c70;
-  --ws-ochre: #9a5b13;
-  --ws-amber: #c8832b;
-  --ws-gold: #e6ad5c;
-  --ws-green: #255c3b;
-  --ws-green-soft: #eaf5ed;
-  --ws-green-border: #b7d8c1;
-  --ws-carmine: #a32b32;
-  --ws-carmine-soft: #fff1f2;
-  --ws-seam: rgba(140, 88, 40, 0.22);
-  --ws-seam-strong: rgba(140, 88, 40, 0.36);
+  --ws-cream: var(--atelier-canvas);
+  --ws-linen: var(--atelier-canvas-band);
+  --ws-paper: var(--atelier-paper);
+  --ws-walnut: var(--atelier-walnut-band);
+  --ws-walnut-deep: var(--atelier-walnut-band-deep);
+  --ws-walnut-edge: var(--atelier-walnut-edge);
+  --ws-ink: var(--atelier-ink-strong);
+  --ws-umber: var(--atelier-ink-muted);
+  --ws-cobalt: var(--atelier-action-primary);
+  --ws-cobalt-deep: var(--atelier-action-primary-hover);
+  --ws-ochre: var(--atelier-ochre);
+  --ws-amber: var(--atelier-amber);
+  --ws-gold: var(--atelier-gold-on-dark);
+  --ws-green: var(--atelier-success);
+  --ws-green-soft: var(--atelier-success-bg);
+  --ws-green-border: var(--atelier-success-border);
+  --ws-carmine: var(--atelier-danger);
+  --ws-carmine-soft: var(--atelier-danger-bg);
+  --ws-seam: var(--atelier-seam);
+  --ws-seam-strong: var(--atelier-seam-strong);
 }
 
 .ws-canvas {
   background-color: var(--ws-cream);
   color: var(--ws-ink);
-  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--atelier-font-sans);
   position: relative;
   overflow-x: clip;
 }
@@ -103,41 +105,7 @@
   right: 0;
 }
 
-/* Sculptural Shapes & Containers */
-.ws-arch-window {
-  position: relative;
-  border-radius: 140px 140px 24px 24px;
-  border: 1px solid var(--ws-seam-strong);
-  background: radial-gradient(circle at 50% 42%, rgba(251, 247, 238, 0.96), var(--ws-cream));
-  box-shadow:
-    inset 0 0 0 6px rgba(251, 247, 238, 0.72),
-    0 14px 30px rgba(42, 28, 18, 0.08);
-  padding: 1.5rem 1.5rem 1.125rem;
-  overflow: hidden;
-}
-
-.ws-arch-top {
-  border-radius: 28px 28px 18px 18px;
-  border: 1px solid var(--ws-seam);
-  background: var(--ws-linen);
-  box-shadow: 0 8px 24px rgba(42, 28, 18, 0.05);
-}
-
-.ws-pedestal-arch {
-  border-radius: 26px 26px 16px 16px;
-  border: 1px solid var(--ws-seam);
-  background: var(--ws-paper);
-  box-shadow: 0 4px 14px rgba(42, 28, 18, 0.04);
-}
-
-.ws-hero-monolith {
-  border-radius: 28px 28px 18px 18px;
-  border: 1px solid var(--ws-walnut-edge);
-  background: radial-gradient(circle at 86% 18%, rgba(230, 173, 92, 0.16), transparent 52%),
-    linear-gradient(155deg, var(--ws-walnut) 0%, var(--ws-walnut-deep) 100%);
-  color: var(--ws-paper);
-  box-shadow: 0 14px 32px rgba(29, 24, 19, 0.16);
-}
+/* Decorative arch/pedestal/monolith frames retired: use AtelierBand (.atelier-band--*) or AtelierSheet (.atelier-sheet) in atelier-primitives.css. */
 
 .ws-dome-panel {
   border-radius: 44px 44px 20px 20px;
@@ -195,81 +163,9 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
-.ws-cylinder-vertical-track {
-  position: relative;
-  width: 0.75rem;
-  height: 5.25rem;
-  border-radius: 999px;
-  overflow: hidden;
-  display: flex;
-  align-items: flex-end;
-  background: linear-gradient(90deg, rgba(140, 88, 40, 0.18) 0%, rgba(239, 232, 217, 0.95) 58%, rgba(251, 247, 238, 0.9) 100%);
-  box-shadow: inset 1px 0 2px rgba(42, 28, 18, 0.14);
-}
+/* Retired vertical cylinder & local phase module selectors (now unified in 2-tier statistics layout). */
 
-.ws-cylinder-vertical-fill {
-  width: 100%;
-  border-radius: 999px;
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.45);
-  transition: height 500ms ease-out;
-}
-
-/* Interactive Archival Dossier Rows & OMR Strips */
-.ws-dossier-row {
-  position: relative;
-  border-radius: 16px;
-  border: 1px solid var(--ws-seam);
-  background: var(--ws-paper);
-  padding: 1rem 1.25rem;
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.ws-dossier-row::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.75rem;
-  bottom: 0.75rem;
-  width: 3px;
-  border-radius: 0 999px 999px 0;
-  background: var(--ws-amber);
-  opacity: 0.55;
-  transition: opacity 180ms ease;
-}
-
-.ws-dossier-row:hover {
-  transform: translateX(3px);
-  border-color: var(--ws-seam-strong);
-  box-shadow: 0 8px 20px rgba(42, 28, 18, 0.06);
-}
-
-.ws-dossier-row:hover::before {
-  opacity: 1;
-}
-
-.ws-omr-ticket {
-  position: relative;
-  border-radius: 18px;
-  border: 1px solid var(--ws-seam);
-  background: var(--ws-paper);
-  box-shadow: 0 4px 12px rgba(42, 28, 18, 0.04);
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
-}
-
-.ws-omr-ticket:hover {
-  transform: translateY(-1px);
-  border-color: var(--ws-seam-strong);
-  box-shadow: 0 10px 24px rgba(42, 28, 18, 0.07);
-}
-
-.ws-filter-capsule {
-  position: relative;
-  z-index: 10;
-  border-radius: 26px;
-  border: 1px solid var(--ws-seam-strong);
-  background: var(--ws-paper);
-  box-shadow: 0 12px 28px rgba(42, 28, 18, 0.09);
-}
+/* Retired list row and filter capsule selectors: use .atelier-row and AtelierBand (.atelier-band--linen) in atelier-primitives.css. */
 
 /* Tactile Paper Atelier Inputs & Pill Controls */
 .ws-input {
@@ -332,17 +228,7 @@
   border-color: var(--ws-walnut-deep);
 }
 
-.ws-pill-btn--cobalt {
-  border-color: var(--ws-cobalt);
-  background: var(--ws-cobalt);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(48, 76, 157, 0.18);
-}
-
-.ws-pill-btn--cobalt:hover:not(:disabled) {
-  background: var(--ws-cobalt-deep);
-  border-color: var(--ws-cobalt-deep);
-}
+/* Retired Cobalt button modifier: use .atelier-btn--primary in atelier-primitives.css. */
 
 .ws-chip {
   display: inline-flex;
@@ -358,31 +244,12 @@
 }
 
 @media (max-width: 1024px) {
-  .ws-arch-top,
-  .ws-hero-monolith {
-    border-radius: 22px 22px 16px 16px;
-  }
-
   .ws-dome-panel {
     border-radius: 30px 30px 18px 18px;
   }
 }
 
-@media (max-width: 640px) {
-  .ws-filter-capsule {
-    border-radius: 20px;
-  }
-
-  .ws-dossier-row {
-    padding: 0.9rem 1rem;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .ws-dossier-row,
-  .ws-ledger-row,
-  .ws-omr-ticket,
-  .ws-cylinder-vertical-fill,
   .ws-pill-btn,
   .ws-stack-tile,
   .ws-paper-sheet-mini,
@@ -392,14 +259,10 @@
   .ws-profile-main,
   .ws-sidebar-toggle,
   .ws-stat-ring-arc,
-  .ws-donut-slice,
-  .ws-phase-module {
+  .ws-donut-slice {
     transition: none !important;
   }
 
-  .ws-dossier-row:hover,
-  .ws-ledger-row:hover,
-  .ws-omr-ticket:hover,
   .ws-stack-tile:hover,
   .ws-format-card:hover {
     transform: none !important;
@@ -411,96 +274,7 @@
   }
 }
 
-/* Tiered Search-First Command Console (Ngân hàng đề) */
-.ws-search-console {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  border-radius: 999px;
-  border: 1.5px solid var(--ws-seam-strong);
-  background: var(--ws-paper);
-  padding: 0.35rem 1.25rem;
-  box-shadow:
-    0 4px 12px rgba(42, 28, 18, 0.05),
-    0 14px 32px rgba(42, 28, 18, 0.07);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.ws-search-console:focus-within {
-  border-color: var(--ws-cobalt);
-  box-shadow:
-    0 0 0 3px rgba(48, 76, 157, 0.14),
-    0 14px 32px rgba(42, 28, 18, 0.09);
-}
-
-.ws-search-input {
-  width: 100%;
-  min-width: 0;
-  min-height: 3.15rem;
-  border: 0;
-  background: transparent;
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--ws-ink);
-}
-
-.ws-search-input::placeholder {
-  color: rgba(91, 81, 69, 0.72);
-}
-
-.ws-search-input:focus {
-  outline: none;
-}
-
-.ws-ledger-row {
-  position: relative;
-  border-radius: 20px;
-  border: 1px solid var(--ws-seam);
-  background: var(--ws-paper);
-  padding: 1.25rem 1.5rem;
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.ws-ledger-row::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 1rem;
-  bottom: 1rem;
-  width: 3.5px;
-  border-radius: 0 999px 999px 0;
-  background: var(--ws-amber);
-  opacity: 0.6;
-  transition: opacity 180ms ease;
-}
-
-.ws-ledger-row:hover {
-  transform: translateX(3px);
-  border-color: var(--ws-seam-strong);
-  box-shadow: 0 10px 24px rgba(42, 28, 18, 0.07);
-}
-
-.ws-ledger-row:hover::before {
-  opacity: 1;
-}
-
-@media (max-width: 640px) {
-  .ws-search-console {
-    border-radius: 22px;
-    padding: 0.75rem 0.9rem;
-  }
-
-  .ws-search-input {
-    min-height: 2.75rem;
-    font-size: 0.95rem;
-  }
-
-  .ws-ledger-row {
-    padding: 1rem 1.1rem;
-  }
-}
+/* Retired search console & ledger row selectors: consolidated into .atelier-search-console, .atelier-search-input and .atelier-row in atelier-primitives.css. */
 
 /* Editorial Magazine Typography & Compass Plate (Trợ giúp) */
 .ws-compass-plate {
@@ -942,25 +716,4 @@
 
 .ws-donut-slice {
   transition: opacity 120ms ease;
-}
-
-.ws-phase-module {
-  border-width: 1px;
-  border-style: solid;
-  background: var(--ws-paper);
-  box-shadow: 0 3px 10px rgba(42, 28, 18, 0.04);
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
-}
-
-.ws-phase-module:hover {
-  box-shadow: 0 10px 24px rgba(42, 28, 18, 0.07);
-}
-
-.ws-phase-module--active {
-  background: linear-gradient(180deg, #fffdf8 0%, #fbf2e1 100%);
-  box-shadow:
-    0 0 0 2px rgba(61, 41, 26, 0.28),
-    0 14px 28px rgba(42, 28, 18, 0.12);
 }

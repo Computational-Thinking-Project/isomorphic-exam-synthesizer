@@ -399,6 +399,61 @@
   flex-shrink: 0;
 }
 
+.create-modal-checkbox-row.is-highlighted {
+  display: flex;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--atelier-radius-control);
+  border: 1px solid var(--atelier-selection-accent);
+  background: var(--atelier-canvas-band);
+  color: var(--atelier-ink-strong);
+}
+
+.create-modal-checkbox-row.is-highlighted input[type="checkbox"] {
+  margin-top: 2px;
+}
+
+.create-modal-checkbox-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.create-modal-checkbox-note {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 400;
+  color: var(--atelier-ink-muted);
+}
+
+.create-modal-defaults-callout {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--atelier-radius-control);
+  border: 1px solid var(--atelier-seam);
+  background: var(--atelier-canvas-band);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--atelier-ink-muted);
+}
+
+.create-modal-settings-link {
+  color: var(--atelier-ink-emphasis);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.create-modal-settings-link:hover {
+  color: var(--atelier-ink-strong);
+}
+
+.create-modal-settings-link:focus-visible {
+  outline: 2px solid var(--atelier-action-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .create-modal-footer {
   display: flex;
   align-items: center;

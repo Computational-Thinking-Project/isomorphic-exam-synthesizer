@@ -3,21 +3,21 @@
 /* Paper Atelier S04 Configuration surface & S03 -> S04 video layer */
 .exam-entry.entry-mode-config,
 .s04-modal-backdrop {
-  --bg-sand: var(--color-surface-sand, #e5dccb);
-  --bg-paper-mid: var(--color-surface-muted, #efe8d9);
-  --bg-canvas: var(--color-canvas, #f7f3e8);
-  --bg-paper: var(--color-paper, #fbf7ee);
-  --surface-espresso: #221d18;
-  --text-primary: var(--color-text-primary, #251d16);
-  --text-secondary: #48443b;
-  --text-muted: var(--color-text-secondary, #6f6052);
+  --bg-sand: var(--atelier-surface-sand);
+  --bg-paper-mid: var(--atelier-canvas-band);
+  --bg-canvas: var(--atelier-canvas);
+  --bg-paper: var(--atelier-paper);
+  --surface-espresso: var(--atelier-structural);
+  --text-primary: var(--atelier-ink);
+  --text-secondary: var(--atelier-ink);
+  --text-muted: var(--atelier-ink-secondary);
   --border-soft: rgba(29, 24, 19, 0.07);
-  --border-alpha: rgba(29, 24, 19, 0.1);
-  --fold-deep: #af8e68;
-  --accent-cobalt: var(--color-action-primary, #304c9d);
-  --accent-cobalt-hover: var(--color-action-primary-hover, #263f86);
-  --accent-ochre: var(--color-caramel, #a66b32);
-  --accent-amber-gold: #f2b872;
+  --border-alpha: var(--atelier-seam-subtle);
+  --fold-deep: rgb(175, 142, 104);
+  --accent-cobalt: var(--atelier-action-primary);
+  --accent-cobalt-hover: var(--atelier-action-primary-hover);
+  --accent-ochre: var(--atelier-selection-accent);
+  --accent-amber-gold: rgb(242, 184, 114);
   --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-press: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -45,7 +45,7 @@
 .exam-entry.entry-mode-config.entry-mode-config-flow {
   overflow-y: auto;
   overflow-x: hidden;
-  background: #f7f3e8;
+  background: var(--atelier-canvas);
 }
 
 .exam-entry.entry-mode-config.entry-mode-config-flow .entry-stage {
@@ -102,7 +102,7 @@
   top: -220px;
   width: 960px;
   height: 740px;
-  background: radial-gradient(ellipse, #fbf7ee9e 0%, #efe8d94d 55%, #efe8d900 100%);
+  background: radial-gradient(ellipse, rgba(251, 247, 238, 0.62) 0%, rgba(239, 232, 217, 0.3) 55%, rgba(239, 232, 217, 0) 100%);
 }
 
 .s04-ambient-parchment {
@@ -110,7 +110,7 @@
   bottom: -115px;
   width: 720px;
   height: 560px;
-  background: radial-gradient(ellipse, #efe8d973 0%, #e5dccb26 55%, #e5dccb00 100%);
+  background: radial-gradient(ellipse, rgba(239, 232, 217, 0.45) 0%, rgba(229, 220, 203, 0.15) 55%, rgba(229, 220, 203, 0) 100%);
 }
 
 .s04-ambient-kraft {
@@ -118,7 +118,7 @@
   bottom: -185px;
   width: 920px;
   height: 680px;
-  background: radial-gradient(ellipse, #d8c19e85 0%, #dbcdb638 55%, #dbcdb600 100%);
+  background: radial-gradient(ellipse, rgba(216, 193, 158, 0.52) 0%, rgba(219, 205, 182, 0.22) 55%, rgba(219, 205, 182, 0) 100%);
 }
 
 .s04-ambient-amber {
@@ -126,7 +126,7 @@
   top: -140px;
   width: 620px;
   height: 520px;
-  background: radial-gradient(ellipse, #f2e7d573 0%, #e5dccb1f 55%, #e5dccb00 100%);
+  background: radial-gradient(ellipse, rgba(242, 231, 213, 0.45) 0%, rgba(229, 220, 203, 0.12) 55%, rgba(229, 220, 203, 0) 100%);
 }
 
 .s04-contour-left {
@@ -134,7 +134,7 @@
   top: -120px;
   width: 680px;
   height: 680px;
-  border: 1px solid #af8e681f;
+  border: 1px solid rgba(175, 142, 104, 0.12);
 }
 
 .s04-contour-right {
@@ -142,7 +142,7 @@
   bottom: -265px;
   width: 720px;
   height: 720px;
-  border: 1px solid #af8e6824;
+  border: 1px solid rgba(175, 142, 104, 0.14);
 }
 
 /* S04 Top Flow Header + 3-Step Stepper */
@@ -167,10 +167,10 @@
   flex-shrink: 0;
   min-height: 36px;
   padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(175, 142, 104, 0.35);
-  background: #fbf7ee;
-  color: #1d1813;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam-strong);
+  background: var(--atelier-paper);
+  color: var(--atelier-ink-strong);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -178,9 +178,9 @@
 }
 
 .s04-header-back:hover:not(:disabled) {
-  background: #efe8d9;
-  border-color: rgba(175, 142, 104, 0.5);
-  color: #1d1813;
+  background: var(--atelier-canvas-band);
+  border-color: var(--atelier-seam-heavy);
+  color: var(--atelier-ink-strong);
 }
 
 .s04-header-back:disabled {
@@ -240,7 +240,7 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-  color: #e39b56;
+  color: var(--atelier-gold-on-dark);
   font-variant-numeric: tabular-nums;
 }
 
@@ -284,7 +284,7 @@
   width: 100%;
   height: 100%;
   color: var(--text-primary);
-  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: var(--atelier-font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -304,10 +304,10 @@
 .s04-tray {
   position: relative;
   min-width: 0;
-  border: 1px solid #72481920;
-  border-radius: 24px;
-  background: linear-gradient(145deg, #fffcf6 15%, #fcf7ec);
-  box-shadow: inset 0 1px white, 0 2px 3px #44270e10, 0 8px 18px #44270e0d, 0 28px 60px #44270e19;
+  border: 1px solid var(--atelier-seam-subtle);
+  border-radius: var(--atelier-radius-stage);
+  background: linear-gradient(145deg, var(--atelier-paper-raised) 15%, var(--atelier-paper));
+  box-shadow: inset 0 1px rgb(255, 255, 255), 0 2px 3px rgba(68, 39, 14, 0.06), 0 8px 18px rgba(68, 39, 14, 0.05), 0 28px 60px rgba(68, 39, 14, 0.1);
 }
 
 .s04-desk {
@@ -393,9 +393,9 @@
 }
 
 .s04-notice.is-error {
-  border: 1px solid rgba(180, 60, 46, 0.25);
-  background: #f8e5e0;
-  color: #8f2e22;
+  border: 1px solid var(--atelier-danger-border);
+  background: var(--atelier-danger-bg);
+  color: var(--atelier-danger);
 }
 
 .s04-notice.is-readonly {
@@ -465,9 +465,9 @@
   font-weight: 650;
   font-size: 15px;
   cursor: pointer;
-  background: #fffcf6;
-  color: #574b3e;
-  border: 1px solid #62421c36;
+  background: var(--atelier-paper-raised);
+  color: var(--atelier-ink);
+  border: 1px solid var(--atelier-seam-medium);
   transition: border-color 180ms, background-color 180ms, color 180ms, box-shadow 180ms, transform 160ms var(--ease-press);
 }
 
@@ -507,8 +507,8 @@
 }
 
 .s04-mode-option:hover, .s04-choice:hover .s04-choice-body {
-  border-color: var(--color-walnut);
-  background: #f9f3e6;
+  border-color: var(--atelier-ink-emphasis);
+  background: var(--atelier-selection-soft);
 }
 .s04-mode-option:has(:checked) {
   border-color: var(--color-selection-border);
@@ -528,7 +528,7 @@
   box-shadow: 0 3px 10px rgba(61, 41, 26, 0.22);
 }
 .s04-mode-option:has(:focus-visible), .s04-choice input:focus-visible + .s04-choice-body {
-  outline: 3px solid #304c9d80;
+  outline: 3px solid rgba(48, 76, 157, 0.5);
   outline-offset: 3px;
 }
 .s04-mode-option:active, .s04-choice:active .s04-choice-body { transform: scale(.98); }
@@ -550,7 +550,7 @@
   font-weight: 600;
 }
 .s04-ordering label { cursor: pointer; }
-.s04-ordering svg { color: #32654f; }
+.s04-ordering svg { color: var(--atelier-success-soft-ink); }
 .s04-ordering input {
   appearance: none;
   flex: none;
@@ -558,21 +558,21 @@
   height: 26px;
   border-radius: 20px;
   cursor: pointer;
-  background: #b5a795;
+  background: rgb(181, 167, 149);
   padding: 3px;
   transition: background 180ms;
 }
 .s04-ordering input::after {
   display: block;
   content: '';
-  background: white;
+  background: var(--atelier-paper-raised);
   border-radius: 50%;
   width: 20px;
   height: 20px;
-  box-shadow: 0 1px 3px #35231638;
+  box-shadow: 0 1px 3px rgba(53, 35, 22, 0.22);
   transition: transform 220ms var(--ease-paper);
 }
-.s04-ordering input:checked { background: var(--color-selection); }
+.s04-ordering input:checked { background: var(--atelier-structural); }
 .s04-ordering input:checked::after { transform: translateX(20px); }
 .s04-ordering input:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
 .s04-footer {
@@ -581,7 +581,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  border-top: 1px solid #65422224;
+  border-top: 1px solid var(--atelier-seam-subtle);
   padding-top: 20px;
 }
 .s04-workload { display: grid; gap: 3px; font-variant-numeric: tabular-nums; }
@@ -640,7 +640,7 @@
   flex: 0 0 32px;
   height: 32px;
   border-radius: 50%;
-  background: #fbf7ee2e;
+  background: rgba(251, 247, 238, 0.18);
 }
 
 .s04-arrow svg {
@@ -666,7 +666,7 @@
 
 /* S04 Confirm Dialog */
 .s04-modal-backdrop {
-  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--atelier-font-sans);
   -webkit-font-smoothing: antialiased;
   position: fixed;
   inset: 0;
@@ -676,7 +676,7 @@
   justify-content: center;
   overflow-y: auto;
   padding: 64px 24px 101px;
-  background: #1d181375;
+  background: rgba(29, 24, 19, 0.46);
   animation: s04ModalBackdropIn 180ms ease both;
 }
 
@@ -697,11 +697,11 @@
 .s04-modal-outer {
   flex: 0 0 auto;
   width: min(500px, 100%);
-  border: 1px solid #1d181324;
-  border-radius: 26px;
+  border: 1px solid var(--atelier-seam-medium);
+  border-radius: var(--atelier-radius-stage);
   overflow: hidden;
-  background: var(--bg-paper);
-  box-shadow: 0 26px 56px #1d181347;
+  background: var(--atelier-paper);
+  box-shadow: 0 26px 56px rgba(29, 24, 19, 0.28);
   color: var(--text-primary);
   animation: s04ModalEnter 240ms var(--ease-paper) both;
 }
@@ -723,7 +723,7 @@
   align-items: stretch;
   gap: 18px;
   padding: 30px;
-  background: linear-gradient(155deg, #fffdf8, #fbf6ec);
+  background: linear-gradient(155deg, var(--atelier-paper-raised), var(--atelier-paper));
 }
 
 .s04-modal-inner h2 {
@@ -749,8 +749,8 @@
   padding: 16px;
   margin: 16px 0;
   gap: 10px;
-  border-radius: 14px;
-  background: #efe6d784;
+  border-radius: var(--atelier-radius-control);
+  background: rgba(239, 230, 215, 0.52);
 }
 .s04-confirm-summary dt { font-size: 13px; }
 .s04-confirm-summary dd {
@@ -771,9 +771,9 @@
 .s04-cancel {
   height: 42px;
   padding: 10px 18px;
-  border: 1px solid #1d18131a;
-  border-radius: 999px;
-  background: var(--bg-paper-mid);
+  border: 1px solid var(--atelier-seam-subtle);
+  border-radius: var(--atelier-radius-pill);
+  background: var(--atelier-canvas-band);
   color: var(--text-primary);
   font-size: 14px;
   line-height: 20px;
@@ -782,7 +782,7 @@
 }
 
 .s04-cancel:hover:not(:disabled) {
-  background: #e5dccb;
+  background: var(--atelier-surface-sand);
 }
 
 .s04-primary:disabled,

@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from app.models.schemas import GeneratedVariant
+from app.models.solution_format import is_formula_in_explanation
 from app.services.validator.base import CheckResult
 
 AnswerKey = Literal["A", "B", "C", "D"]
@@ -59,7 +60,7 @@ def render_solution(solution: StepByStepSolution) -> str:
     paragraphs = []
     for index, step in enumerate(solution.steps, 1):
         text = f"{index}. {step.explanation}"
-        if step.latex:
+        if step.latex and not is_formula_in_explanation(step.explanation, step.latex):
             text += f"\n\n   $${step.latex}$$"
         paragraphs.append(text)
     paragraphs.append(f"Đáp án {solution.correct_key}: {solution.final_answer}")

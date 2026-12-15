@@ -28,22 +28,22 @@ export default function ProfileSectionSidebar({
             aria-controls="profile-mobile-toc-menu"
             data-testid="profile-mobile-toc-toggle"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl border border-[#8c5828]/25 bg-[#fbf7ee] px-4 py-2.5 text-left text-sm font-semibold text-[#1d1813] shadow-sm transition-colors hover:bg-[#efe8d9]/60"
+            className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] px-4 py-2.5 text-left text-sm font-semibold text-[var(--atelier-ink-strong)] shadow-[var(--atelier-shadow-sm)] transition-colors hover:bg-[var(--atelier-canvas-band)]"
           >
             <span className="flex min-w-0 items-center gap-2">
               {mobileOpen ? (
-                <PanelLeftClose className="h-4 w-4 shrink-0 text-[#9a5b13]" aria-hidden="true" />
+                <PanelLeftClose className="h-4 w-4 shrink-0 text-[var(--atelier-ochre)]" aria-hidden="true" />
               ) : (
-                <PanelLeftOpen className="h-4 w-4 shrink-0 text-[#9a5b13]" aria-hidden="true" />
+                <PanelLeftOpen className="h-4 w-4 shrink-0 text-[var(--atelier-ochre)]" aria-hidden="true" />
               )}
-              <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#9a5b13]">
+              <span className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--atelier-ochre)]">
                 Mục lục
               </span>
-              <span aria-hidden="true" className="text-[#8c5828]/45">—</span>
+              <span aria-hidden="true" className="text-[var(--atelier-seam-heavy)]">—</span>
               <span className="truncate">{activeSection?.label}</span>
             </span>
             <ChevronDown
-              className={`h-4 w-4 shrink-0 text-[#5b5145] transition-transform ${mobileOpen ? 'rotate-180' : ''}`}
+              className={`h-4 w-4 shrink-0 text-[var(--atelier-ink-muted)] transition-transform ${mobileOpen ? 'rotate-180' : ''}`}
               aria-hidden="true"
             />
           </button>
@@ -52,7 +52,7 @@ export default function ProfileSectionSidebar({
             <nav
               id="profile-mobile-toc-menu"
               aria-label="Mục lục trang thông tin cá nhân"
-              className="mt-2 space-y-1 rounded-xl border border-[#8c5828]/25 bg-[#fbf7ee] p-2 shadow-paper"
+              className="mt-2 space-y-1 rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] p-2 shadow-[var(--atelier-shadow-paper)]"
             >
               {sections.map((section) => {
                 const Icon = section.icon;
@@ -63,10 +63,10 @@ export default function ProfileSectionSidebar({
                     type="button"
                     aria-current={isActive ? 'location' : undefined}
                     onClick={() => handleSelect(section.id)}
-                    className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                    className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-left text-sm transition-colors ${
                       isActive
-                        ? 'bg-[#efe8d9] font-bold text-[#3d291a]'
-                        : 'font-medium text-[#5b5145] hover:bg-[#f7f3e8] hover:text-[#1d1813]'
+                        ? 'bg-[var(--atelier-canvas-band)] font-bold text-[var(--atelier-structural)]'
+                        : 'font-medium text-[var(--atelier-ink-muted)] hover:bg-[var(--atelier-canvas)] hover:text-[var(--atelier-ink-strong)]'
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
@@ -76,7 +76,7 @@ export default function ProfileSectionSidebar({
                     {section.hasUnsaved && (
                       <span
                         aria-label="Có thay đổi chưa lưu"
-                        className="h-2 w-2 shrink-0 rounded-full bg-[#c8832b]"
+                        className="h-2 w-2 shrink-0 rounded-full bg-[var(--atelier-amber)]"
                       />
                     )}
                   </button>
@@ -92,7 +92,7 @@ export default function ProfileSectionSidebar({
         {isOpen ? (
           <nav aria-label="Mục lục trang thông tin cá nhân" data-testid="profile-section-sidebar">
             <div className="mb-3 flex items-center justify-between gap-2 pl-2.5">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9a5b13]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--atelier-ochre)]">
                 Mục lục
               </p>
               <button
@@ -107,7 +107,7 @@ export default function ProfileSectionSidebar({
                 <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <ul className="space-y-1 border-l border-[#8c5828]/20">
+            <ul className="space-y-1 border-l border-[var(--atelier-seam)]">
               {sections.map((section) => {
                 const Icon = section.icon;
                 const isActive = section.id === activeId;
@@ -122,7 +122,7 @@ export default function ProfileSectionSidebar({
                       {Icon && (
                         <Icon
                           className={`h-3.5 w-3.5 shrink-0 ${
-                            isActive ? 'text-[#9a5b13]' : 'text-[#5b5145]/80'
+                            isActive ? 'text-[var(--atelier-ochre)]' : 'text-[var(--atelier-ink-muted)]'
                           }`}
                           aria-hidden="true"
                         />
@@ -132,7 +132,7 @@ export default function ProfileSectionSidebar({
                         <span
                           title="Có thay đổi chưa lưu"
                           aria-label="Có thay đổi chưa lưu"
-                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#c8832b]"
+                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--atelier-amber)]"
                         />
                       )}
                     </button>
@@ -158,7 +158,7 @@ export default function ProfileSectionSidebar({
               <span
                 title="Có thay đổi chưa lưu"
                 aria-label="Có thay đổi chưa lưu"
-                className="h-1.5 w-1.5 rounded-full bg-[#c8832b]"
+                className="h-1.5 w-1.5 rounded-full bg-[var(--atelier-amber)]"
               />
             )}
           </div>

@@ -50,14 +50,14 @@ export default function S03ReviewSidebar({
       {headerSlot}
 
       <div className="s03-sidebar-card flex flex-col gap-3.5 p-4 min-h-0">
-        <div className="flex items-start justify-between gap-2.5 border-b border-[#251d16]/[0.08] pb-3">
+        <div className="flex items-start justify-between gap-2.5 border-b border-[var(--atelier-seam-subtle)] pb-3">
           <div className="min-w-0">
-            <p className="m-0 text-[11px] font-bold uppercase tracking-[0.06em] text-[#74695c]">
+            <p className="m-0 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--atelier-ink-secondary)]">
               Nguồn hiện tại
             </p>
             <p
               title={sourceLabel}
-              className="mt-0.5 mb-0 truncate text-[13.5px] font-semibold text-[#251d16]"
+              className="mt-0.5 mb-0 truncate text-[13.5px] font-semibold text-[var(--atelier-ink)]"
             >
               {sourceLabel}
             </p>
@@ -68,18 +68,18 @@ export default function S03ReviewSidebar({
             aria-expanded={replacingSource}
             aria-controls={`${inputId}-replace-panel`}
             onClick={() => onToggleReplaceSource?.(!replacingSource)}
-            className="s03-btn-tactile shrink-0 rounded-full border border-[#251d16]/15 bg-[#fffefa] px-3 py-1.5 text-xs font-semibold text-[#251d16] hover:bg-[#efe8d9] disabled:opacity-50"
+            className="s03-btn-tactile shrink-0 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper-raised)] px-3 py-1.5 text-xs font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-canvas-band)] disabled:opacity-50"
           >
             {replacingSource ? 'Đóng' : 'Đổi nguồn'}
           </button>
         </div>
 
         <div className="s03-review-stats flex flex-col gap-1">
-          <p className="s03-tabular m-0 text-[13.5px] font-semibold text-[#251d16]">
+          <p className="s03-tabular m-0 text-[13.5px] font-semibold text-[var(--atelier-ink)]">
             {`${questionCount} câu đã đọc`}
           </p>
           {warningCount > 0 && (
-            <p className="s03-tabular m-0 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#a66b32]">
+            <p className="s03-tabular m-0 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--atelier-selection-accent)]">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{`${warningCount} câu cần kiểm tra`}</span>
             </p>
@@ -92,9 +92,9 @@ export default function S03ReviewSidebar({
             id={`${inputId}-form`}
             aria-label="Nhập nguồn"
             onSubmit={onSubmitForm}
-            className="s03-replace-drawer flex flex-col gap-3 rounded-[14px] border border-[#251d16]/12 bg-[#f7f2e7]/80 p-3"
+            className="s03-replace-drawer flex flex-col gap-3 rounded-[12px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] p-3"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#251d16]/10 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atelier-seam-subtle)] pb-2">
               <div role="group" aria-label="Cách nhập nguồn" className="flex items-center gap-3">
                 <button
                   type="button"
@@ -103,8 +103,8 @@ export default function S03ReviewSidebar({
                   onClick={() => controller.setMode('file')}
                   className={`s03-btn-tactile inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
                     state.mode === 'file'
-                      ? 'bg-[#251d16] text-[#fffcf5]'
-                      : 'bg-transparent text-[#74695c] hover:text-[#251d16]'
+                      ? 'bg-[var(--atelier-ink)] text-[var(--atelier-paper)]'
+                      : 'bg-transparent text-[var(--atelier-ink-secondary)] hover:text-[var(--atelier-ink)]'
                   }`}
                 >
                   <Upload className="h-3 w-3" aria-hidden="true" />
@@ -120,8 +120,8 @@ export default function S03ReviewSidebar({
                   }}
                   className={`s03-btn-tactile inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
                     state.mode === 'text'
-                      ? 'bg-[#251d16] text-[#fffcf5]'
-                      : 'bg-transparent text-[#74695c] hover:text-[#251d16]'
+                      ? 'bg-[var(--atelier-ink)] text-[var(--atelier-paper)]'
+                      : 'bg-transparent text-[var(--atelier-ink-secondary)] hover:text-[var(--atelier-ink)]'
                   }`}
                 >
                   <FileText className="h-3 w-3" aria-hidden="true" />
@@ -131,7 +131,7 @@ export default function S03ReviewSidebar({
               {state.mode === 'text' && (
                 <span
                   className={`s03-tabular text-[11px] font-medium ${
-                    overCharLimit ? 'font-semibold text-[#af493a]' : nearCharLimit ? 'text-[#a66b32]' : 'text-[#74695c]'
+                    overCharLimit ? 'font-semibold text-[var(--atelier-danger)]' : nearCharLimit ? 'text-[var(--atelier-selection-accent)]' : 'text-[var(--atelier-ink-secondary)]'
                   }`}
                 >
                   {charCount.toLocaleString('vi-VN')} / 100.000 ký tự
@@ -145,8 +145,8 @@ export default function S03ReviewSidebar({
                 state.mode === 'file'
                   ? `relative flex flex-col gap-2 rounded-[12px] border border-dashed p-3 transition-colors ${
                       isDragging
-                        ? 'border-[#8c5828] bg-[#f7efe0]'
-                        : 'border-[#a66b32]/45 bg-[#fffcf5]'
+                        ? 'border-[var(--atelier-ink-emphasis)] bg-[var(--atelier-selection-soft)]'
+                        : 'border-[var(--atelier-seam-heavy)] bg-[var(--atelier-paper)]'
                     }`
                   : 'hidden'
               }
@@ -186,7 +186,7 @@ export default function S03ReviewSidebar({
                 }}
               />
 
-              <p id={`${inputId}-file-help`} className="m-0 text-[11.5px] leading-relaxed text-[#74695c]">
+              <p id={`${inputId}-file-help`} className="m-0 text-[11.5px] leading-relaxed text-[var(--atelier-ink-secondary)]">
                 DOCX, PDF, TEX hoặc MD, tối đa 10 MiB. PDF tối đa 10 trang, 20 câu.
               </p>
 
@@ -199,10 +199,10 @@ export default function S03ReviewSidebar({
                     className="absolute left-3 -top-2.5 h-[24px] w-[13px] pointer-events-none"
                   />
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-[10px] font-bold tracking-[1px] text-[#a66b32]">
+                    <span className="text-[10px] font-bold tracking-[1px] text-[var(--atelier-selection-accent)]">
                       {fileExtensionBadge(state.file.name)}
                     </span>
-                    <span title={state.file.name} className="truncate text-xs font-semibold text-[#251d16]">
+                    <span title={state.file.name} className="truncate text-xs font-semibold text-[var(--atelier-ink)]">
                       {state.file.name}
                     </span>
                   </div>
@@ -210,7 +210,7 @@ export default function S03ReviewSidebar({
                     type="button"
                     disabled={inputDisabled}
                     onClick={() => controller.clearFile()}
-                    className="shrink-0 rounded-full bg-[#efe8d9] px-2.5 py-1 text-[11px] font-semibold text-[#48443b] hover:bg-[#e5dccb]"
+                    className="shrink-0 rounded-full bg-[var(--atelier-canvas-band)] px-2.5 py-1 text-[11px] font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-surface-sand)]"
                   >
                     Bỏ chọn tệp
                   </button>
@@ -220,7 +220,7 @@ export default function S03ReviewSidebar({
                   type="button"
                   disabled={inputDisabled}
                   onClick={openFilePicker}
-                  className="s03-btn-tactile inline-flex min-h-9 w-fit items-center gap-1.5 rounded-full border border-[#251d16]/15 bg-[#fffefa] px-3.5 py-1.5 text-xs font-semibold text-[#251d16] hover:bg-[#efe8d9] disabled:opacity-50"
+                  className="s03-btn-tactile inline-flex min-h-9 w-fit items-center gap-1.5 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper-raised)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-canvas-band)] disabled:opacity-50"
                 >
                   <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Chọn tệp</span>
@@ -231,7 +231,7 @@ export default function S03ReviewSidebar({
                 <div
                   role="note"
                   data-testid="pdf-ai-warning"
-                  className="flex items-start gap-2 rounded-lg border border-[#a66b32]/30 bg-[#f9f1e2] px-2.5 py-2 text-[11px] leading-relaxed text-[#6b4218]"
+                  className="flex items-start gap-2 rounded-[12px] border border-[var(--atelier-warning-border)] bg-[var(--atelier-warning-bg)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--atelier-ink-emphasis-hover)]"
                 >
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <p className="m-0">
@@ -259,7 +259,7 @@ export default function S03ReviewSidebar({
                   aria-describedby={`${inputId}-help${hasInlineError ? ` ${inputId}-error` : ''}`}
                   aria-invalid={state.cause?.code === 'ERR_INGEST_INPUT'}
                   placeholder="Dán hoặc nhập đề thi mới tại đây…"
-                  className="source-scrollbar min-h-[110px] max-h-[22vh] w-full resize-none rounded-[10px] border border-[#251d16]/15 bg-[#fffcf5] p-2.5 text-xs leading-relaxed text-[#251d16] outline-none focus:border-[#8c5828]"
+                  className="source-scrollbar min-h-[110px] max-h-[22vh] w-full resize-none rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] p-2.5 text-xs leading-relaxed text-[var(--atelier-ink)] outline-none focus:border-[var(--atelier-ink-emphasis)]"
                 />
               </div>
             )}
@@ -271,7 +271,7 @@ export default function S03ReviewSidebar({
                 disabled={!controller.canSubmit()}
                 className={
                   state.isInputDirty
-                    ? 'source-cta-cobalt s03-btn-tactile inline-flex items-center gap-1.5 rounded-full bg-highlight px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-100'
+                    ? 'atelier-btn atelier-btn--primary !min-h-[36px] !px-4 !text-xs'
                     : 'source-pill-btn s03-btn-tactile inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold disabled:opacity-50'
                 }
               >
@@ -292,14 +292,14 @@ export default function S03ReviewSidebar({
             </div>
 
             {state.mode === 'text' && (
-              <details className="rounded-xl border border-[#251d16]/10 bg-[#fffcf5]/80 px-3 py-2 text-xs text-[#74695c]">
-                <summary className="cursor-pointer select-none font-semibold text-[#48443b]">
+              <details className="rounded-[12px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-paper)] px-3 py-2 text-xs text-[var(--atelier-ink-secondary)]">
+                <summary className="cursor-pointer select-none font-semibold text-[var(--atelier-ink)]">
                   Gợi ý định dạng đề nguồn chuẩn
                 </summary>
-                <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-[#251d16]/10 bg-[#f7f2e7] p-2.5 font-mono text-[11px] leading-relaxed text-[#251d16]">
+                <pre className="mt-2 whitespace-pre-wrap rounded-[12px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--atelier-ink)]">
                   {'Câu 1: Rút gọn $\\frac{x^2-9}{x-3}$, với $x \\neq 3$.\nA. $x-3$\nB. $x+3$\nC. $x$\nD. $3$\n\nĐáp án:\n1. B'}
                 </pre>
-                <p className="mt-2 mb-0 text-[11px] leading-relaxed text-[#74695c]">
+                <p className="mt-2 mb-0 text-[11px] leading-relaxed text-[var(--atelier-ink-secondary)]">
                   Gom đáp án thành một mục "Đáp án:" ở cuối đề (1. A, 2. C…) hoặc in đậm nhãn phương án đúng (ví dụ **B.**). Không ghi "Đáp án: X" riêng dưới từng câu.
                 </p>
               </details>
@@ -312,12 +312,12 @@ export default function S03ReviewSidebar({
         {navigatorSlot}
 
         {shouldShowReload && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-[#251d16]/[0.08] pt-3">
+          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--atelier-seam-subtle)] pt-3">
             <button
               type="button"
               disabled={busy}
               onClick={() => void controller.reload()}
-              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-[#b43c2e]/35 bg-[#b43c2e] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#993024] disabled:opacity-50 transition-colors"
+              className="atelier-btn atelier-btn--danger !min-h-[36px] !px-4 !text-xs"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>

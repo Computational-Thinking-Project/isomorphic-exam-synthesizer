@@ -240,6 +240,41 @@ def _protect(typst_token: str) -> str:
     return f"{_PROTECTED_OPEN}{typst_token}{_PROTECTED_CLOSE}"
 
 
+def _escape_top_level_commas(expr: str) -> str:
+    """Quote top-level commas so Typst does not treat them as extra function arguments."""
+    out: List[str] = []
+    depth = 0
+    in_quotes = False
+    i = 0
+    while i < len(expr):
+        ch = expr[i]
+        if in_quotes:
+            if ch == "\\" and i + 1 < len(expr):
+                out.append(expr[i : i + 2])
+                i += 2
+                continue
+            out.append(ch)
+            if ch == '"':
+                in_quotes = False
+            i += 1
+            continue
+        if ch == '"':
+            in_quotes = True
+            out.append(ch)
+        elif ch in "([{":
+            depth += 1
+            out.append(ch)
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+            out.append(ch)
+        elif ch == "," and depth == 0:
+            out.append('","')
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def _transform_outside_quotes(text: str, transform: Callable[[str], str]) -> str:
     """Apply a string transformation only outside double-quoted literals."""
     parts: List[str] = []
@@ -428,7 +463,7 @@ def latex_math_to_typst(math_str: str) -> str:
     Convert LaTeX math syntax into Typst math syntax.
 
     Transformations:
-    - \\frac{A}{B}, \\dfrac{A}{B}, \\tfrac{A}{B} -> ((A)/(B)); \\binom{n}{k} -> binom(n, k)
+    - \\frac{A}{B} -> frac(A, B); \\dfrac{A}{B} -> display(frac(A, B)); \\tfrac{A}{B} -> inline(frac(A, B)); \\binom{n}{k} -> binom(n, k)
     - \\sqrt{A} -> sqrt(A); \\sqrt[n]{A} -> root(n, A)
     - \\text{A} and text-style wrappers -> "A"; \\mathrm{unit} -> upright("unit")
     - \\mathbb, \\mathbf, \\overline, \\vec, \\hat, \\bar, etc. -> Typst style/accent calls
@@ -506,11 +541,19 @@ def _latex_math_to_typst_impl(math_str: str, *, quote_unknown: bool = False) -> 
             den, end_idx = _extract_balanced_braces(s, idx2)
             conv_num = _latex_math_to_typst_impl(num, quote_unknown=quote_unknown)
             conv_den = _latex_math_to_typst_impl(den, quote_unknown=quote_unknown)
-            converted = (
-                f"{_protect('binom')}({conv_num}, {conv_den})"
-                if m.group(1).endswith("binom")
-                else f"(({conv_num})/({conv_den}))"
-            )
+            safe_num = _escape_top_level_commas(conv_num)
+            safe_den = _escape_top_level_commas(conv_den)
+            cmd = m.group(1)
+            if cmd.endswith("binom"):
+                converted = f"{_protect('binom')}({safe_num}, {safe_den})"
+            elif cmd == "dfrac":
+                converted = f"{_protect('display')}({_protect('frac')}({safe_num}, {safe_den}))"
+            elif cmd == "tfrac":
+                converted = f"{_protect('inline')}({_protect('frac')}({safe_num}, {safe_den}))"
+            else:
+                converted = f"{_protect('frac')}({safe_num}, {safe_den})"
+            if m.start() > 0 and s[m.start() - 1].isalnum():
+                converted = " " + converted
             s = s[: m.start()] + converted + s[end_idx:]
         else:
             break

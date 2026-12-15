@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { SOURCE_OPTION_KEYS, sourceQuestionOptions } from './sourceQuestionOptions.js';
 
 const normalize = (text) => text.replace(/\r\n?/g, '\n').replace(/\uFEFF/g, '').normalize('NFC');
-const buttonClass = 'rounded-[8px] border border-[#aa6627]/25 bg-[#efe8d9] px-3 py-2 text-sm font-semibold text-[#8c5828] focus:outline focus:outline-2 focus:outline-[#aa6627] disabled:opacity-50';
+const buttonClass = 'atelier-btn atelier-btn--secondary !min-h-[38px] !rounded-[12px] !px-3 !py-2 !text-sm';
 const QUICK_MATH_SNIPPETS = [
   { label: 'Phân số', snippet: '$\\frac{a}{b}$' },
   { label: 'Căn bậc 2', snippet: '$\\sqrt{x}$' },
@@ -85,7 +85,7 @@ export default function SourceQuestionEditor({
     const error = fieldError(field, key);
     return (
       <div key={key || field} className="min-w-0 space-y-1">
-        <label htmlFor={fieldId} className="block text-sm font-semibold text-[#48443b]">{label}</label>
+        <label htmlFor={fieldId} className="block text-sm font-semibold text-[var(--atelier-ink)]">{label}</label>
         <textarea
           ref={(node) => {
             fieldRefs.current[key || field] = node;
@@ -97,7 +97,7 @@ export default function SourceQuestionEditor({
           aria-describedby={error ? `${fieldId}-error` : undefined}
           onFocus={() => { activeTargetRef.current = { field, key: key || null }; }}
           onChange={(event) => change(field, event.target.value, key)}
-          className="w-full rounded-[8px] border border-[#1d1813]/20 bg-[#fbf7ee] px-3 py-2 text-sm text-[#1d1813] focus:outline focus:outline-2 focus:outline-[#aa6627] disabled:opacity-60"
+          className="atelier-input !min-h-0 !bg-[var(--atelier-paper)] !px-3 !py-2 !text-sm disabled:opacity-60"
         />
         {error && <p id={`${fieldId}-error`} role="alert" className="text-xs text-red-700">{error}</p>}
       </div>
@@ -116,19 +116,19 @@ export default function SourceQuestionEditor({
   return (
     <form aria-label={`Chỉnh sửa câu ${question.question_no ?? 'nguồn'}`} aria-busy={saving} data-question-id={questionId} onSubmit={submit} className="space-y-3">
       {typeof question.solution_md === 'string' && question.solution_md.trim() && (
-        <p className="text-xs text-[#8c5828]">Lời giải hiện có không được tự động cập nhật khi sửa câu hỏi.</p>
+        <p className="text-xs text-[var(--atelier-ink-emphasis)]">Lời giải hiện có không được tự động cập nhật khi sửa câu hỏi.</p>
       )}
       {conflict && <p role="alert" className="text-sm text-red-700">{typeof conflict === 'string' ? conflict : 'Nguồn đã thay đổi. Bản chỉnh sửa được giữ lại; tải lại nguồn trước khi lưu.'}</p>}
       {errors.form && <p role="alert" className="text-sm text-red-700">{errors.form}</p>}
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chèn nhanh ký hiệu toán">
-        <span className="mr-1 text-xs font-semibold text-[#6f685b]">Chèn công thức:</span>
+        <span className="mr-1 text-xs font-semibold text-[var(--atelier-ink-muted)]">Chèn công thức:</span>
         {QUICK_MATH_SNIPPETS.map(({ label, snippet }) => (
           <button
             key={label}
             type="button"
             disabled={locked}
             onClick={() => insertSnippet(snippet)}
-            className="inline-flex min-h-8 items-center rounded-md border border-[#8c5828]/25 bg-[#fbf7ee] px-2.5 py-1 text-xs font-semibold text-[#3d291a] transition-colors hover:bg-[#efe8d9] disabled:opacity-50"
+            className="inline-flex min-h-8 items-center rounded-[12px] border border-[var(--atelier-seam)] bg-[var(--atelier-paper)] px-2.5 py-1 text-xs font-semibold text-[var(--atelier-structural)] transition-colors hover:bg-[var(--atelier-canvas-band)] disabled:opacity-50"
           >
             {label}
           </button>
@@ -139,7 +139,7 @@ export default function SourceQuestionEditor({
         {SOURCE_OPTION_KEYS.map((key) => renderTextarea('options', `Phương án ${key}`, key))}
       </div>
       <fieldset disabled={locked} aria-describedby={fieldError('correct_key') ? `${id}-key-error` : undefined}>
-        <legend className="mb-1 text-sm font-semibold text-[#48443b]">Đáp án đúng</legend>
+        <legend className="mb-1 text-sm font-semibold text-[var(--atelier-ink)]">Đáp án đúng</legend>
         <div className="flex flex-wrap gap-4">
           {SOURCE_OPTION_KEYS.map((key) => (
             <label key={key} className="inline-flex items-center gap-1.5 text-sm">

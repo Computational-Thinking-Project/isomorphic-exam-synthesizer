@@ -85,7 +85,7 @@ test('F144-17 automatically grades one mixed batch and reports excluded pages', 
   assert.equal(writes, 1);
   assert.equal(harness.container.querySelector('input[type="checkbox"]'), null);
   assert.equal(harness.button('Chấm đợt'), undefined);
-  assert.match(harness.container.textContent, /Tổng số phiếu: 2 · Chấm thành công: 1 · Phiếu lỗi: 1/);
+  assert.match(harness.container.textContent, /Tổng số phiếu: 2 — Chấm thành công: 1 — Phiếu lỗi: 1/);
   assert.match(harness.container.textContent, /CSV không bao gồm 1 phiếu lỗi/);
   assert.match(harness.container.textContent, /Trang 2.*Thiếu hoặc không đọc được số báo danh hợp lệ/s);
   assert.equal(harness.button('Xuất CSV').getAttribute('disabled'), null);
@@ -554,5 +554,56 @@ test('GradingPage supports drag-and-drop PDF upload and rejects non-PDF drops in
   });
   assert.equal(reads, 1);
   assert.equal(posts, 1);
-  assert.match(harness.container.textContent, /Tổng số phiếu: 2 · Chấm thành công: 2 · Phiếu lỗi: 0/);
+  assert.match(harness.container.textContent, /Tổng số phiếu: 2 — Chấm thành công: 2 — Phiếu lỗi: 0/);
+  assert.equal(harness.button('Bảng điểm (2)').getAttribute('aria-selected'), 'true');
+  assert.match(harness.container.textContent, /001001/);
+  assert.match(harness.container.textContent, /3\/4/);
+  assert.match(harness.container.textContent, /001002/);
+  assert.match(harness.container.textContent, /1\/4/);
+});
+
+test('GradingPage hides Export CSV in Upload Desk state and supports switching to score table tab', async (t) => {
+  const batch = parseGradingBatch(fixture);
+  batch.pages[0].exam_code = '102';
+  batch.pages[1].exam_code = '101';
+
+  const harness = await withGradingHarness(t, {
+    initialPath: '/session/session-tabs/grading',
+    readPdfBatch: async () => batch,
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        return {
+          status: 200, headers: {}, config,
+          data: { items: [{ session_id: 'session-tabs', display_name: 'Đề kiểm tra OMR', round_number: 1, bank_item_id: 'bank-9', created_at: '2026-12-01T00:00:00Z' }], total: 1, page: 1, page_size: 20 },
+        };
+      }
+      if (config.method === 'get') {
+        return {
+          status: 200, headers: {}, config,
+          data: { title: 'Đề kiểm tra OMR', revision: 'rev-tabs', versions: [{ code: '101', question_count: 4 }, { code: '102', question_count: 4 }] },
+        };
+      }
+      return {
+        status: 200, headers: {}, config,
+        data: { revision: 'rev-tabs', can_export: true, pages: [{ page: 1, correct_count: 4, issues: [] }, { page: 2, correct_count: null, issues: [{ code: 'UNRESOLVED_MARK', question_no: 2 }] }] },
+      };
+    },
+  });
+
+  assert.equal(harness.button('Xuất CSV'), undefined);
+  assert.ok(harness.container.querySelector('a[href="/bank/bank-9"]'));
+
+  await act(async () => {
+    const file = harness.fileInput();
+    file.files = [{ name: 'tabs.pdf', size: 1024 }];
+    file.dispatchEvent({ type: 'change', bubbles: true });
+  });
+
+  assert.equal(harness.button('Phiếu lỗi (1)').getAttribute('aria-selected'), 'true');
+  assert.match(harness.container.textContent, /Trang 2/);
+  await act(async () => harness.button('Bảng điểm (1)').click());
+  assert.equal(harness.button('Bảng điểm (1)').getAttribute('aria-selected'), 'true');
+  assert.match(harness.container.textContent, /001001/);
+  assert.match(harness.container.textContent, /102/);
+  assert.match(harness.container.textContent, /4\/4/);
 });

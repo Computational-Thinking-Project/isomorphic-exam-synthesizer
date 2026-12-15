@@ -11,7 +11,13 @@ import { reuseModeIntent } from './reuseModeIntent.js';
 import { useAuthStore } from '../auth/authStore.js';
 ensureDomEnvironment();
 register('../../test-loader.mjs', import.meta.url);
-const { default: BankPage, BANK_DURATION_PRESETS, validateCustomDuration } = await import('./BankPage.jsx');
+const {
+  default: BankPage,
+  BANK_DOSSIER_NAVIGATE_MS,
+  BANK_DOSSIER_TOTAL_MS,
+  BANK_DURATION_PRESETS,
+  validateCustomDuration,
+} = await import('./BankPage.jsx');
 const { default: BankRoute } = await import('./BankRoute.jsx');
 const bank = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
@@ -200,6 +206,7 @@ test('cancelled detail read cannot replace a newly selected bank', async () => {
   const view = await mount(client);
   try {
     await goToBankList();
+    await click(view.container.querySelector('[data-testid="bank-view-list"]'));
     await click(button(view.container, 'Bộ khác'));
     await act(async () => resolveOld(detail));
     assert.doesNotMatch(view.container.textContent, /Bộ đã lưu/);
@@ -214,6 +221,7 @@ test('switching banks displays only the selected locked record name and tags', a
   const view = await mount(client);
   try {
     await goToBankList();
+    await click(view.container.querySelector('[data-testid="bank-view-list"]'));
     await click(button(view.container, 'Tên bộ thứ hai'));
     assert.match(view.container.textContent, /Tên bộ thứ hai/);
     assert.match(view.container.textContent, /Thẻ: Chỉ bộ hai/);
@@ -318,7 +326,7 @@ test('view and reuse labels distinguish repeated codes, and Xem lại selects it
     assert.equal(selects.length, 2);
     for (const select of selects) {
       assert.deepEqual(select.querySelectorAll('option').map((option) => option.textContent),
-        ['Đề gốc', 'Mã đề 101 · Lượt 1', 'Mã đề 101 · Lượt 2']);
+        ['Đề gốc', 'Mã đề 101 — Lượt 1', 'Mã đề 101 — Lượt 2']);
     }
     const viewLinks = view.container.querySelectorAll('a').filter((node) => node.textContent === 'Xem lại');
     assert.equal(viewLinks.length, 2);
@@ -497,7 +505,7 @@ test('Bank duration filter supports presets, custom positive minutes validation,
     assert.equal(container.querySelector('#bank-filter-duration_minutes-custom-error'), null);
     await submit();
     assert.equal(filtersSeen.at(-1).duration_minutes, '75');
-    assert.match(trigger().textContent, /Tùy chỉnh · 75 phút/);
+    assert.match(trigger().textContent, /Tùy chỉnh \(75 phút\)/);
 
     // 5. Switching preset -> back to custom preserves entered custom draft
     await click(trigger());
@@ -515,7 +523,7 @@ test('Bank duration filter supports presets, custom positive minutes validation,
     React.createElement(MemoryRouter, { initialEntries: ['/bank?duration_minutes=50'] },
       bankRoutes(React.createElement(BankPage, { client }))))));
   try {
-    assert.match(deepContainer.querySelector('#bank-filter-duration_minutes').textContent, /Tùy chỉnh · 50 phút/);
+    assert.match(deepContainer.querySelector('#bank-filter-duration_minutes').textContent, /Tùy chỉnh \(50 phút\)/);
     assert.equal(deepContainer.querySelector('#bank-filter-duration_minutes-custom-input').value, '50');
   } finally { await act(async () => deepRoot.unmount()); }
 });
@@ -547,11 +555,13 @@ test('trailing arrow button navigates to each exact bank detail item just like c
       React.createElement(Location), React.createElement(Navigator)))));
 
   try {
+    await click(container.querySelector('[data-testid="bank-view-list"]'));
     await click(container.querySelector(`[data-testid="bank-item-arrow-${other}"]`));
     assert.equal(container.querySelector('#location').textContent, `/bank/${other}`);
     assert.match(container.textContent, /Bộ đề thứ hai/);
 
     await goToBankList();
+    await click(container.querySelector('[data-testid="bank-view-list"]'));
     await click(container.querySelector(`[data-testid="bank-item-arrow-${bank}"]`));
     assert.equal(container.querySelector('#location').textContent, `/bank/${bank}`);
     assert.match(container.textContent, /Bộ đề thứ nhất/);
@@ -606,18 +616,19 @@ test('Bank UI polish preserves warm scope, Vietnamese export label, and highligh
   try {
     assert.ok(detailView.container.querySelector('.bank-route'));
     const exportBtn = detailView.container.querySelector('[data-testid="bank-detail-export-btn"]');
-    assert.match(exportBtn.textContent, /Xuất tài liệu/);
-    assert.ok((exportBtn.getAttribute('class') ?? '').includes('bank-btn-espresso'));
+    assert.match(exportBtn.textContent, /Xuất bộ đề/);
+    assert.ok((exportBtn.getAttribute('class') ?? '').includes('atelier-btn--structural'));
     const correctOption = detailView.container.querySelector('.bank-option-correct');
     assert.ok(correctOption);
     assert.match(correctOption.textContent, /A\.\s*Một.*Đáp án/);
 
     await goToBankList();
     assert.ok(detailView.container.querySelector('.bank-route'));
+    await click(detailView.container.querySelector('[data-testid="bank-view-list"]'));
     const titleButton = button(detailView.container, 'Bộ đã lưu');
     assert.equal((titleButton.getAttribute('class') ?? '').includes('304c9d'), false);
     const applyButton = button(detailView.container, 'Áp dụng bộ lọc');
-    assert.ok((applyButton.getAttribute('class') ?? '').includes('bank-btn-primary'));
+    assert.ok((applyButton.getAttribute('class') ?? '').includes('atelier-btn--primary'));
   } finally {
     await detailView.close();
   }
@@ -654,5 +665,299 @@ test('Bank detail omits whitespace-pre-wrap on solution articles and explains em
     assert.match(view.container.textContent, /Một số thông tin bộ đề chưa được điền/);
   } finally {
     await view.close();
+  }
+});
+
+test('Bank shelf view switches cleanly to list view, requests page_size 9, and syncs binder tone with BankDetail', async () => {
+  const filtersSeen = [];
+  const client = {
+    ...defaults(),
+    list: async (filters) => {
+      filtersSeen.push(filters);
+      return {
+        page: 1,
+        page_size: 9,
+        total: 2,
+        items: [
+          { ...detail, bank_item_id: bank, display_name: 'Bộ số 1', version_count: 2 },
+          { ...detail, bank_item_id: other, display_name: 'Bộ số 2', version_count: 3 },
+        ],
+      };
+    },
+    detail: async (id) => ({
+      ...detail,
+      bank_item_id: id,
+      display_name: id === bank ? 'Bộ số 1' : 'Bộ số 2',
+    }),
+  };
+
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => root.render(React.createElement(StrictMode, null,
+    React.createElement(MemoryRouter, { initialEntries: ['/bank'] },
+      bankRoutes(React.createElement(BankPage, { client })),
+      React.createElement(Location), React.createElement(Navigator)))));
+
+  try {
+    assert.equal(filtersSeen.at(-1).page_size, 9);
+    const shelfBtn = container.querySelector('[data-testid="bank-view-shelf"]');
+    const listBtn = container.querySelector('[data-testid="bank-view-list"]');
+    assert.equal(shelfBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(listBtn.getAttribute('aria-pressed'), 'false');
+    assert.ok(container.querySelector('[data-testid="bank-bookshelf"]'));
+    assert.ok(container.querySelector('[data-testid="bank-shelf-3d-stage"]'));
+
+    // Step to second item (other) on 3D shelf and capture its binder tone
+    await click(container.querySelector('[data-testid="bank-shelf-next"]'));
+    const stageEl = container.querySelector('[data-testid="bank-shelf-3d-stage"]');
+    assert.equal(stageEl.getAttribute('data-active-bank-id'), other);
+    const shelfTone = stageEl.getAttribute('data-binder-tone');
+    assert.ok(shelfTone);
+
+    // Toggle to list mode
+    await click(listBtn);
+    assert.equal(listBtn.getAttribute('aria-pressed'), 'true');
+    assert.ok(container.querySelector('[data-testid="bank-list-view"]'));
+
+    // Toggle back to shelf, select second item, and navigate to detail via spotlight CTA
+    await click(shelfBtn);
+    await click(container.querySelector('[data-testid="bank-shelf-next"]'));
+    await click(container.querySelector('[data-testid="bank-spotlight-open-btn"]'));
+    assert.equal(container.querySelector('#location').textContent, `/bank/${other}`);
+
+    // Detail preserves binder tone, folio shell tone, seal, mini paper fans, and unified Vietnamese reuse diagram
+    const folioShell = container.querySelector('.bank-dossier-folio');
+    assert.ok(folioShell);
+    assert.equal(folioShell.getAttribute('data-binder-tone'), shelfTone);
+    const detailHeader = container.querySelector('.bank-detail-header');
+    assert.equal(detailHeader.getAttribute('data-binder-tone'), shelfTone);
+    assert.ok(container.querySelector('[data-testid="s07-approval-seal"]'));
+    assert.ok(container.querySelector('[data-testid="bank-mini-paper-fan"]'));
+
+    const diagram = () => container.querySelector('[data-testid="bank-reuse-diagram"]');
+    assert.equal(diagram().getAttribute('data-reuse-mode'), 'ai_generation');
+    assert.match(diagram().textContent, /AI tạo câu hỏi tương đương mới từ nguồn đã chọn/);
+    const modeSelect = container.querySelectorAll('select').at(-1);
+    await act(async () => {
+      modeSelect.value = 'shuffle_only';
+      modeSelect.dispatchEvent({ type: 'change', bubbles: true });
+    });
+    assert.equal(diagram().getAttribute('data-reuse-mode'), 'shuffle_only');
+    assert.match(diagram().textContent, /Xáo trộn thứ tự câu và đáp án từ nguồn đã chọn/);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('Shelf open plays 3D book-open portal transition, guards double-clicks, and bypasses for reduced motion or list mode', async () => {
+  const prevBody = document.body;
+  const prevMatchMedia = window.matchMedia;
+  const hostBody = document.createElement('body');
+  document.body = hostBody;
+  let reducedMotion = false;
+  window.matchMedia = () => ({
+    matches: reducedMotion,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+
+  const client = {
+    ...defaults(),
+    list: async () => ({
+      page: 1,
+      page_size: 9,
+      total: 2,
+      items: [
+        { ...detail, bank_item_id: bank, display_name: 'Hồ sơ 3D mở sách', version_count: 2 },
+        { ...detail, bank_item_id: other, display_name: 'Hồ sơ thứ hai', version_count: 1 },
+      ],
+    }),
+    detail: async (id) => ({
+      ...detail,
+      bank_item_id: id,
+      display_name: id === bank ? 'Hồ sơ 3D mở sách' : 'Hồ sơ thứ hai',
+    }),
+  };
+
+  const container = document.createElement('div');
+  hostBody.appendChild(container);
+  const root = createRoot(container);
+
+  const attachCanvasRect = () => {
+    const canvas = container.querySelector('[data-testid="bank-shelf-3d-canvas"]');
+    if (canvas) {
+      canvas.getBoundingClientRect = () => ({
+        left: 40,
+        top: 120,
+        width: 1280,
+        height: 360,
+        right: 1320,
+        bottom: 480,
+      });
+    }
+  };
+
+  try {
+    await act(async () => root.render(React.createElement(StrictMode, null,
+      React.createElement(MemoryRouter, { initialEntries: ['/bank'] },
+        bankRoutes(React.createElement(BankPage, { client })),
+        React.createElement(Location), React.createElement(Navigator)))));
+
+    attachCanvasRect();
+    const openBtn = () => container.querySelector('[data-testid="bank-spotlight-open-btn"]');
+
+    // 1. Trigger shelf open -> shows portal overlay & prevents double navigation
+    await act(async () => {
+      openBtn().dispatchEvent({ type: 'click', bubbles: true, button: 0 });
+    });
+
+    const overlay = hostBody.querySelector('[data-testid="bank-dossier-open-overlay"]');
+    assert.ok(overlay, 'Overlay mở sách phải được portal vào document.body');
+    assert.equal(overlay.getAttribute('data-bank-id'), bank);
+    assert.equal(container.querySelector('#location').textContent, '/bank');
+
+    // Double-click during choreography stays ignored
+    await act(async () => {
+      openBtn().dispatchEvent({ type: 'click', bubbles: true, button: 0 });
+    });
+    assert.equal(hostBody.querySelectorAll('[data-testid="bank-dossier-open-overlay"]').length, 1);
+
+    // Wait past BANK_DOSSIER_NAVIGATE_MS -> route transitions with book-open arrival flag
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, BANK_DOSSIER_NAVIGATE_MS + 40));
+    });
+    assert.equal(container.querySelector('#location').textContent, `/bank/${bank}`);
+    assert.ok(container.querySelector('[data-dossier-arrival="book-open"]'));
+
+    // Wait past BANK_DOSSIER_TOTAL_MS -> portal overlay cleans up cleanly
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, BANK_DOSSIER_TOTAL_MS - BANK_DOSSIER_NAVIGATE_MS + 60));
+    });
+    assert.equal(hostBody.querySelector('[data-testid="bank-dossier-open-overlay"]'), null);
+
+    // 2. Reduced motion bypasses overlay and navigates immediately
+    await goToBankList();
+    attachCanvasRect();
+    reducedMotion = true;
+    await act(async () => {
+      openBtn().dispatchEvent({ type: 'click', bubbles: true, button: 0 });
+    });
+    assert.equal(hostBody.querySelector('[data-testid="bank-dossier-open-overlay"]'), null);
+    assert.equal(container.querySelector('#location').textContent, `/bank/${bank}`);
+    assert.equal(container.querySelector('[data-dossier-arrival="book-open"]'), null);
+
+    // 3. List mode bypasses overlay even when reduced motion is off
+    reducedMotion = false;
+    await goToBankList();
+    await click(container.querySelector('[data-testid="bank-view-list"]'));
+    await click(container.querySelector(`[data-testid="bank-item-arrow-${other}"]`));
+    assert.equal(hostBody.querySelector('[data-testid="bank-dossier-open-overlay"]'), null);
+    assert.equal(container.querySelector('#location').textContent, `/bank/${other}`);
+    assert.equal(container.querySelector('[data-dossier-arrival="book-open"]'), null);
+  } finally {
+    await act(async () => root.unmount());
+    document.body = prevBody;
+    window.matchMedia = prevMatchMedia;
+  }
+});
+
+test('Detail Dossier Folio renders Instant Dossier Shell while loading and back button preserves shelf search state', async () => {
+  const prevBody = document.body;
+  const prevMatchMedia = window.matchMedia;
+  const hostBody = document.createElement('body');
+  document.body = hostBody;
+  window.matchMedia = () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+
+  function FullLocation() {
+    const loc = useLocation();
+    return React.createElement('output', { id: 'full-location' }, `${loc.pathname}${loc.search}`);
+  }
+
+  let resolvePendingDetail = null;
+  const client = {
+    ...defaults(),
+    list: async () => ({
+      page: 1,
+      page_size: 9,
+      total: 1,
+      items: [{ ...detail, bank_item_id: bank, display_name: 'Hồ sơ chờ Instant Shell', version_count: 3 }],
+    }),
+    detail: () => new Promise((resolve) => {
+      resolvePendingDetail = resolve;
+    }),
+  };
+
+  const container = document.createElement('div');
+  hostBody.appendChild(container);
+  const root = createRoot(container);
+
+  const attachCanvasRect = () => {
+    const canvas = container.querySelector('[data-testid="bank-shelf-3d-canvas"]');
+    if (canvas) {
+      canvas.getBoundingClientRect = () => ({
+        left: 40,
+        top: 120,
+        width: 1280,
+        height: 360,
+        right: 1320,
+        bottom: 480,
+      });
+    }
+  };
+
+  try {
+    await act(async () => root.render(React.createElement(StrictMode, null,
+      React.createElement(MemoryRouter, { initialEntries: ['/bank?q=toan'] },
+        bankRoutes(React.createElement(BankPage, { client })),
+        React.createElement(FullLocation),
+        React.createElement(Navigator)))));
+
+    attachCanvasRect();
+    const expectedTone = container.querySelector('[data-testid="bank-shelf-3d-stage"]')?.getAttribute('data-binder-tone');
+    assert.ok(expectedTone);
+    await act(async () => {
+      container.querySelector('[data-testid="bank-spotlight-open-btn"]').dispatchEvent({ type: 'click', bubbles: true, button: 0 });
+    });
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, BANK_DOSSIER_NAVIGATE_MS + 40));
+    });
+
+    assert.equal(container.querySelector('#full-location').textContent, `/bank/${bank}`);
+
+    // While client.detail is pending, Instant Dossier Shell already renders title, count, and matching spine tone
+    const loadingShell = container.querySelector('[data-testid="bank-dossier-loading-shell"]');
+    assert.ok(loadingShell, 'Instant Dossier Shell phải hiển thị trong lúc tải chi tiết');
+    assert.match(loadingShell.textContent, /Hồ sơ chờ Instant Shell/);
+    assert.match(loadingShell.textContent, /3 mã đề/);
+    assert.match(loadingShell.textContent, /Đang tải bộ đề/);
+    assert.equal(container.querySelector('.bank-dossier-folio')?.getAttribute('data-binder-tone'), expectedTone);
+
+    // Resolve detail -> replaces loading shell with actual content and preserves back link search params
+    await act(async () => {
+      resolvePendingDetail({ ...detail, bank_item_id: bank, display_name: 'Hồ sơ chờ Instant Shell' });
+    });
+    assert.equal(container.querySelector('[data-testid="bank-dossier-loading-shell"]'), null);
+    const backBtn = container.querySelector('[data-testid="bank-detail-back-btn"]');
+    assert.ok(backBtn);
+    assert.equal(backBtn.getAttribute('href'), '/bank?q=toan');
+
+    await click(backBtn);
+    assert.equal(container.querySelector('#full-location').textContent, '/bank?q=toan');
+
+    // Direct entry without bankSearch falls back cleanly to /bank
+    await act(async () => {
+      navigateTo(`/bank/${bank}`);
+    });
+    const directBackBtn = container.querySelector('[data-testid="bank-detail-back-btn"]');
+    assert.equal(directBackBtn.getAttribute('href'), '/bank');
+  } finally {
+    await act(async () => root.unmount());
+    document.body = prevBody;
+    window.matchMedia = prevMatchMedia;
   }
 });

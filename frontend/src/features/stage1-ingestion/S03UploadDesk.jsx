@@ -102,7 +102,7 @@ export default function S03UploadDesk({
               type="button"
               disabled={busy}
               onClick={onBackToReview}
-              className="s03-btn-tactile shrink-0 rounded-full border border-[#251d16]/15 bg-[#fffcf5] px-4 py-2 text-xs font-semibold text-[#251d16] hover:bg-[#efe8d9] disabled:opacity-50"
+              className="s03-btn-tactile shrink-0 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] px-4 py-2 text-xs font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-canvas-band)] disabled:opacity-50"
             >
               Quay lại bản đọc
             </button>
@@ -165,10 +165,10 @@ export default function S03UploadDesk({
               <UploadPaperIllustration isDragging={isDragging} />
 
               <div className="space-y-1.5 text-center">
-                <h2 className="m-0 text-[20px] font-bold tracking-[-0.015em] text-[#251d16]">
+                <h2 className="m-0 text-[20px] font-bold tracking-[-0.015em] text-[var(--atelier-ink)]">
                   Thêm đề gốc của bạn
                 </h2>
-                <p id={`${inputId}-file-help`} className="m-0 text-[14px] text-[#74695c]">
+                <p id={`${inputId}-file-help`} className="m-0 text-[14px] text-[var(--atelier-ink-secondary)]">
                   {isDragging ? 'Thả tệp để nạp vào khu vực chuẩn bị' : 'Kéo thả tệp vào khu vực này'}
                 </p>
               </div>
@@ -184,18 +184,18 @@ export default function S03UploadDesk({
                     />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-bold tracking-[1.1px] text-[#a66b32]">
+                        <span className="text-[11px] font-bold tracking-[1.1px] text-[var(--atelier-selection-accent)]">
                           {fileExtensionBadge(state.file.name)}
                         </span>
                         {Number.isFinite(state.file.size) && state.file.size > 0 && (
-                          <span className="s03-tabular text-[11px] font-medium text-[#74695c]">
+                          <span className="s03-tabular text-[11px] font-medium text-[var(--atelier-ink-secondary)]">
                             {formatFileSize(state.file.size)}
                           </span>
                         )}
                       </div>
                       <span
                         title={state.file.name}
-                        className="truncate text-[14px] font-semibold text-[#251d16]"
+                        className="truncate text-[14px] font-semibold text-[var(--atelier-ink)]"
                       >
                         {state.file.name}
                       </span>
@@ -205,7 +205,7 @@ export default function S03UploadDesk({
                         type="button"
                         disabled={inputDisabled}
                         onClick={openFilePicker}
-                        className="s03-btn-tactile min-h-9 rounded-full border border-[#251d16]/15 bg-[#fffefa] px-3.5 py-1.5 text-xs font-semibold text-[#251d16] hover:bg-[#efe8d9] disabled:opacity-50"
+                        className="s03-btn-tactile min-h-9 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper-raised)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-canvas-band)] disabled:opacity-50"
                       >
                         Đổi tệp
                       </button>
@@ -213,7 +213,7 @@ export default function S03UploadDesk({
                         type="button"
                         disabled={inputDisabled}
                         onClick={() => controller.clearFile()}
-                        className="s03-btn-tactile min-h-9 rounded-full bg-[#efe8d9] px-3.5 py-1.5 text-xs font-semibold text-[#48443b] hover:bg-[#e5dccb] hover:text-[#251d16] disabled:opacity-50"
+                        className="s03-btn-tactile min-h-9 rounded-full bg-[var(--atelier-canvas-band)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-surface-sand)] disabled:opacity-50"
                       >
                         Bỏ chọn tệp
                       </button>
@@ -224,9 +224,9 @@ export default function S03UploadDesk({
                     <div
                       role="note"
                       data-testid="pdf-ai-warning"
-                      className="mt-3 flex items-start gap-2 rounded-xl border border-[#a66b32]/30 bg-[#f9f1e2] px-3.5 py-2.5 text-left text-xs leading-relaxed text-[#6b4218]"
+                      className="mt-3 flex items-start gap-2 rounded-[12px] border border-[var(--atelier-warning-border)] bg-[var(--atelier-warning-bg)] px-3.5 py-2.5 text-left text-xs leading-relaxed text-[var(--atelier-ink-emphasis-hover)]"
                     >
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#a66b32]" aria-hidden="true" />
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
                       <p className="m-0">
                         <strong>PDF được trích xuất bằng AI nên có thể sai sót.</strong> Đề bài, công thức, phương án
                         hoặc đáp án có thể bị chép sai; hãy kiểm tra kỹ từng câu trước khi xác nhận. Để chính xác nhất,
@@ -261,7 +261,7 @@ export default function S03UploadDesk({
                         setIsDragging(false);
                         controller.setMode('text');
                       }}
-                      className="s03-btn-tactile min-h-[40px] rounded-full border border-[#251d16]/12 bg-transparent px-4 py-2 text-[13.5px] font-semibold text-[#48443b] hover:bg-[#efe8d9] hover:text-[#251d16] disabled:opacity-50"
+                      className="s03-btn-tactile min-h-[40px] rounded-full border border-[var(--atelier-seam-subtle)] bg-transparent px-4 py-2 text-[13.5px] font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-canvas-band)] disabled:opacity-50"
                     >
                       Nhập trực tiếp
                     </button>
@@ -285,9 +285,9 @@ export default function S03UploadDesk({
                       setIsDragging(false);
                       controller.setMode('text');
                     }}
-                    className="s03-btn-tactile inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#251d16]/14 bg-[#fffefa] px-5 py-2 text-[13.5px] font-semibold text-[#251d16] hover:bg-[#efe8d9] disabled:opacity-50"
+                    className="s03-btn-tactile inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper-raised)] px-5 py-2 text-[13.5px] font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-canvas-band)] disabled:opacity-50"
                   >
-                    <FileText className="h-4 w-4 text-[#74695c]" aria-hidden="true" />
+                    <FileText className="h-4 w-4 text-[var(--atelier-ink-secondary)]" aria-hidden="true" />
                     <span>Nhập trực tiếp</span>
                   </button>
                 </div>
@@ -301,36 +301,36 @@ export default function S03UploadDesk({
                     </span>
                   ))}
                 </div>
-                <p className="m-0 text-center text-[12px] leading-relaxed text-[#74695c]">
+                <p className="m-0 text-center text-[12px] leading-relaxed text-[var(--atelier-ink-secondary)]">
                   Tối đa 10 MiB. PDF tối đa 10 trang, 20 câu; chưa hỗ trợ hình học hoặc đồ thị trong PDF.
                 </p>
               </div>
             </div>
           ) : (
             <div className="s03-text-desk">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#251d16]/10 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atelier-seam-subtle)] pb-3">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     disabled={inputDisabled}
                     onClick={() => controller.setMode('file')}
-                    className="s03-btn-tactile inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#251d16]/14 bg-[#fffefa] px-3.5 py-1.5 text-xs font-semibold text-[#251d16] hover:bg-[#efe8d9] disabled:opacity-50"
+                    className="s03-btn-tactile inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper-raised)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-canvas-band)] disabled:opacity-50"
                   >
                     <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Tải tệp</span>
                   </button>
-                  <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#efe8d9] px-3.5 py-1.5 text-xs font-semibold text-[#251d16]">
-                    <FileText className="h-3.5 w-3.5 text-[#a66b32]" aria-hidden="true" />
+                  <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--atelier-canvas-band)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink)]">
+                    <FileText className="h-3.5 w-3.5 text-[var(--atelier-selection-accent)]" aria-hidden="true" />
                     <span>Nhập trực tiếp</span>
                   </span>
                 </div>
                 <span
                   className={`s03-tabular text-xs font-medium ${
                     overCharLimit
-                      ? 'font-semibold text-[#af493a]'
+                      ? 'font-semibold text-[var(--atelier-danger)]'
                       : nearCharLimit
-                        ? 'text-[#a66b32]'
-                        : 'text-[#74695c]'
+                        ? 'text-[var(--atelier-selection-accent)]'
+                        : 'text-[var(--atelier-ink-secondary)]'
                   }`}
                 >
                   {charCount.toLocaleString('vi-VN')} / 100.000 ký tự
@@ -354,18 +354,18 @@ export default function S03UploadDesk({
                   aria-describedby={`${inputId}-help${hasInlineError ? ` ${inputId}-inline-error` : ''}`}
                   aria-invalid={hasInlineError}
                   placeholder="Dán hoặc nhập đề thi (1–20 câu, kèm phương án A–D và đáp án đúng) tại đây…"
-                  className="source-scrollbar min-h-[180px] max-h-[34vh] w-full resize-none rounded-[14px] border border-[#251d16]/15 bg-[#fffcf5] p-4 text-[14px] leading-[1.6] text-[#251d16] outline-none focus:border-[#8c5828]"
+                  className="source-scrollbar min-h-[180px] max-h-[34vh] w-full resize-none rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] p-4 text-[14px] leading-[1.6] text-[var(--atelier-ink)] outline-none focus:border-[var(--atelier-ink-emphasis)]"
                 />
               </div>
 
-              <details className="rounded-xl border border-[#251d16]/10 bg-[#f7f2e7]/80 px-3.5 py-2.5 text-xs text-[#74695c]">
-                <summary className="cursor-pointer select-none font-semibold text-[#48443b]">
+              <details className="rounded-[12px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-canvas)] px-3.5 py-2.5 text-xs text-[var(--atelier-ink-secondary)]">
+                <summary className="cursor-pointer select-none font-semibold text-[var(--atelier-ink)]">
                   Gợi ý định dạng đề nguồn chuẩn
                 </summary>
-                <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-[#251d16]/10 bg-[#fffefa] p-3 font-mono text-[11px] leading-relaxed text-[#251d16]">
+                <pre className="mt-2 whitespace-pre-wrap rounded-[12px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-paper-raised)] p-3 font-mono text-[11px] leading-relaxed text-[var(--atelier-ink)]">
                   {'Câu 1: Rút gọn $\\frac{x^2-9}{x-3}$, với $x \\neq 3$.\nA. $x-3$\nB. $x+3$\nC. $x$\nD. $3$\n\nĐáp án:\n1. B'}
                 </pre>
-                <p className="mt-2 mb-0 text-[11px] leading-relaxed text-[#74695c]">
+                <p className="mt-2 mb-0 text-[11px] leading-relaxed text-[var(--atelier-ink-secondary)]">
                   Gom đáp án thành một mục "Đáp án:" ở cuối đề (1. A, 2. C…) hoặc in đậm nhãn phương án đúng (ví dụ **B.**). Không ghi "Đáp án: X" riêng dưới từng câu.
                 </p>
               </details>
@@ -397,13 +397,13 @@ export default function S03UploadDesk({
           </div>
 
           {(shouldShowReload || ['submitting', 'reloading'].includes(state.phase)) && (
-            <div className="flex flex-wrap items-center justify-center gap-2.5 border-t border-[#251d16]/[0.08] pt-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 border-t border-[var(--atelier-seam-subtle)] pt-3">
               {shouldShowReload && (
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void controller.reload()}
-                  className="s03-btn-tactile inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-[#af493a]/35 bg-[#af493a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#953a2d] disabled:opacity-50"
+                  className="atelier-btn atelier-btn--danger !min-h-[36px] !px-4 !text-xs"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
@@ -419,7 +419,7 @@ export default function S03UploadDesk({
                 <button
                   type="button"
                   onClick={() => controller.cancelRequest()}
-                  className="s03-btn-tactile inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-[#251d16]/15 bg-[#efe8d9] px-4 py-1.5 text-xs font-semibold text-[#251d16] hover:bg-[#e5dccb]"
+                  className="s03-btn-tactile inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-canvas-band)] px-4 py-1.5 text-xs font-semibold text-[var(--atelier-ink)] hover:bg-[var(--atelier-surface-sand)]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Dừng chờ</span>

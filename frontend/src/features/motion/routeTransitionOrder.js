@@ -64,6 +64,10 @@ export function computeRouteTransition(fromPathname, toPathname, toState = null)
     return { enabled: false, dir: 1, reason: 's05-review-arrival' };
   }
 
+  if (toState?.bankDossierOpen) {
+    return { enabled: false, dir: 1, reason: 'bank-dossier-open' };
+  }
+
   const from = resolveRouteDescriptor(fromPath);
   const to = resolveRouteDescriptor(toPath);
 

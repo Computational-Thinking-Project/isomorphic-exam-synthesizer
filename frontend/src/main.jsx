@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import './styles/atelier-tokens.css';
+import './styles/atelier-primitives.css';
 import './index.css';
 import './styles/workspace-atelier.css';
 
