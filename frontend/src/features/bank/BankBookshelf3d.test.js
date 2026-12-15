@@ -14,6 +14,8 @@ import {
   buildBookshelf3dScene,
   createInitialShelf3dState,
   hitTestBookshelfScene,
+  resolveShelfViewport,
+  resolveVisibleBookWindow,
   stepShelf3dState,
 } from './bankShelf3dGeometry.js';
 import { renderBookshelf3d } from './bankShelf3dRenderer.js';
@@ -363,6 +365,145 @@ test('BankBookshelf3dCanvas runs rAF animation on selection change and cancels c
     HTMLElement.prototype.getContext = origGetContext;
     globalThis.requestAnimationFrame = origRAF;
     globalThis.cancelAnimationFrame = origCAF;
+    window.matchMedia = origMatchMedia;
+  }
+});
+
+test('resolveShelfViewport scales mobile to 3 books, tablet to 5 books, and desktop to 9 books centered on Hero', () => {
+  const mobile = resolveShelfViewport(390, 300);
+  assert.equal(mobile.logicalWidth, 540);
+  assert.equal(mobile.maxVisibleBooks, 3);
+  assert.ok(Math.abs(mobile.fitScale - 390 / 540) < 1e-6);
+  assert.ok(Math.abs((LOGICAL_WIDTH / 2) * mobile.fitScale + mobile.offsetX - 195) < 1e-6);
+
+  const tablet = resolveShelfViewport(768, 340);
+  assert.equal(tablet.logicalWidth, 860);
+  assert.equal(tablet.maxVisibleBooks, 5);
+  assert.ok(Math.abs(tablet.fitScale - 768 / 860) < 1e-6);
+  assert.ok(Math.abs((LOGICAL_WIDTH / 2) * tablet.fitScale + tablet.offsetX - 384) < 1e-6);
+
+  const desktop = resolveShelfViewport(1280, 360);
+  assert.equal(desktop.logicalWidth, LOGICAL_WIDTH);
+  assert.equal(desktop.maxVisibleBooks, 9);
+  assert.ok(Math.abs((LOGICAL_WIDTH / 2) * desktop.fitScale + desktop.offsetX - 640) < 1e-6);
+});
+
+test('resolveVisibleBookWindow and buildBookshelf3dScene clamp 3-book mobile window at start, middle, and end', () => {
+  assert.deepEqual(resolveVisibleBookWindow(9, 0, 3), { start: 0, end: 2 });
+  assert.deepEqual(resolveVisibleBookWindow(9, 4, 3), { start: 3, end: 5 });
+  assert.deepEqual(resolveVisibleBookWindow(9, 8, 3), { start: 6, end: 8 });
+  assert.deepEqual(resolveVisibleBookWindow(2, 1, 3), { start: 0, end: 1 });
+
+  const items = makeMockItems(9);
+  for (const [focusIdx, expectedIndices] of [
+    [0, [0, 1, 2]],
+    [4, [3, 4, 5]],
+    [8, [6, 7, 8]],
+  ]) {
+    const scene = buildBookshelf3dScene(items, createInitialShelf3dState(focusIdx, 9), {
+      maxVisibleBooks: 3,
+    });
+    const actualIndices = scene.books.map((book) => book.index).sort((a, b) => a - b);
+    assert.deepEqual(actualIndices, expectedIndices);
+    assert.equal(scene.books.find((book) => book.index === focusIdx)?.isHero, true);
+  }
+});
+
+test('BankBookshelf3dCanvas handles 390px hit-testing and horizontal touch swipe without spurious click', async () => {
+  const origGetContext = HTMLElement.prototype.getContext;
+  const origGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
+  const origMatchMedia = window.matchMedia;
+
+  const paintedTransforms = [];
+  HTMLElement.prototype.getContext = function getContext() {
+    return {
+      setTransform(a, b, c, d, e, f) {
+        if (a !== 1 || b !== 0 || c !== 0 || d !== 1 || e !== 0 || f !== 0) {
+          paintedTransforms.push({ a, b, c, d, e, f });
+        }
+      },
+      transform() {},
+      clearRect() {},
+      fillRect() {},
+      strokeRect() {},
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      arcTo() {},
+      arc() {},
+      ellipse() {},
+      fill() {},
+      stroke() {},
+      save() {},
+      restore() {},
+      translate() {},
+      rotate() {},
+      measureText(str) { return { width: String(str).length * 7 }; },
+      fillText() {},
+      createRadialGradient() { return { addColorStop() {} }; },
+    };
+  };
+  HTMLElement.prototype.getBoundingClientRect = () => ({
+    left: 0,
+    top: 0,
+    width: 390,
+    height: 300,
+    right: 390,
+    bottom: 300,
+  });
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+
+  const items = makeMockItems(9);
+  const selected = [];
+  const opened = [];
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(BankBookshelf3dCanvas, {
+          items,
+          activeId: items[4].bank_item_id,
+          onSelectId: (id) => selected.push(id),
+          onOpenItem: (id) => opened.push(id),
+        }),
+      );
+    });
+
+    const viewport = resolveShelfViewport(390, 300);
+    assert.ok(paintedTransforms.some((t) => Math.abs(t.a - viewport.fitScale) < 1e-4));
+
+    const canvas = container.querySelector('[data-testid="bank-shelf-3d-canvas"]');
+    const scene = buildBookshelf3dScene(items, createInitialShelf3dState(4, 9), {
+      maxVisibleBooks: viewport.maxVisibleBooks,
+    });
+    const wing = scene.books.find((book) => book.index === 5);
+    const wingSpine = wing.faces.find((face) => face.kind === 'spine');
+    const logicalX = (wingSpine.pts2[0].x + wingSpine.pts2[2].x) / 2;
+    const logicalY = (wingSpine.pts2[0].y + wingSpine.pts2[2].y) / 2;
+    const clientX = logicalX * viewport.fitScale + viewport.offsetX;
+    const clientY = logicalY * viewport.fitScale + viewport.offsetY;
+
+    await act(async () => {
+      canvas.dispatchEvent({ type: 'click', bubbles: true, clientX, clientY });
+    });
+    assert.deepEqual(selected, [items[5].bank_item_id]);
+    assert.deepEqual(opened, []);
+
+    // Swipe left advances from active item 4 to 5 and suppresses trailing click
+    await act(async () => {
+      canvas.dispatchEvent({ type: 'pointerdown', bubbles: true, pointerId: 1, clientX: 240, clientY: 160 });
+      canvas.dispatchEvent({ type: 'pointerup', bubbles: true, pointerId: 1, clientX: 160, clientY: 164 });
+      canvas.dispatchEvent({ type: 'click', bubbles: true, clientX: 195, clientY: 150 });
+    });
+    assert.deepEqual(selected, [items[5].bank_item_id, items[5].bank_item_id]);
+    assert.deepEqual(opened, []);
+  } finally {
+    await act(async () => root.unmount());
+    HTMLElement.prototype.getContext = origGetContext;
+    HTMLElement.prototype.getBoundingClientRect = origGetBoundingClientRect;
     window.matchMedia = origMatchMedia;
   }
 });
