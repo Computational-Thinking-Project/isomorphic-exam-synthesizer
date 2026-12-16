@@ -49,7 +49,7 @@ const FOLIO_SHEETS = [
   },
 ];
 
-function computeSheetPose(index, activeCount, hoveredIndex) {
+function computeSheetPose(index, activeCount, hoveredIndex, deckWidth = DEFAULT_DECK_WIDTH) {
   if (index >= activeCount) {
     return {
       x: 0,
@@ -63,11 +63,12 @@ function computeSheetPose(index, activeCount, hoveredIndex) {
   const grid = activeCount === 4;
   const offset = index - (activeCount - 1) / 2;
   const hovered = hoveredIndex === index;
+  const fit = deckWidth < 400 ? Math.min(1, Math.max(0.68, deckWidth / 410)) : 1;
   return {
-    x: grid ? (index % 2 ? 60 : -60) : offset * (activeCount === 2 ? 115 : 94),
-    y: (grid ? (index < 2 ? -5 : 114) : Math.abs(offset) * 9) - (hovered ? 8 : 0),
+    x: (grid ? (index % 2 ? 60 : -60) : offset * (activeCount === 2 ? 115 : 94)) * fit,
+    y: (grid ? (index < 2 ? -5 : 114) : Math.abs(offset) * 9) * fit - (hovered ? 8 : 0),
     rotate: grid || hovered ? 0 : offset * 6,
-    scale: (grid ? 0.53 : activeCount === 3 ? 0.88 : 1) * (hovered ? 1.025 : 1),
+    scale: (grid ? 0.53 : activeCount === 3 ? 0.88 : 1) * fit * (hovered ? 1.025 : 1),
     opacity: 1,
   };
 }
@@ -136,7 +137,7 @@ export default function S04FolioDeskPreview({
       if (!canUseGsapDom(sheet)) continue;
 
       const active = index < safeCount;
-      const pose = computeSheetPose(index, safeCount, activeHover);
+      const pose = computeSheetPose(index, safeCount, activeHover, deckWidth);
       if (isInitial || reduced) {
         gsap.set(sheet, {
           x: pose.x,
@@ -165,7 +166,7 @@ export default function S04FolioDeskPreview({
     return () => {
       cleanups.forEach((fn) => fn());
     };
-  }, [safeCount, hoveredIndex, handoffStamping]);
+  }, [safeCount, hoveredIndex, handoffStamping, deckWidth]);
 
   useLayoutEffect(() => {
     if (!handoffStamping) {
@@ -192,7 +193,7 @@ export default function S04FolioDeskPreview({
 
     for (let index = 0; index < safeCount; index += 1) {
       const sheet = sheetRefs.current[index];
-      const pose = computeSheetPose(index, safeCount, null);
+      const pose = computeSheetPose(index, safeCount, null, deckWidth);
       const tx = center + pose.x + 65 * pose.scale;
       const ty = pose.y + 24 * pose.scale;
 
