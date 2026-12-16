@@ -229,7 +229,14 @@ function BankDossierSpotlight({
 /**
  * Full-bleed eye-level 1-point perspective 3D Canvas Bookshelf paired with Dossier Spotlight & Index Strip.
  */
-export default function BankBookshelf({ items = [], onOpenItem }) {
+export default function BankBookshelf({
+  items = [],
+  onOpenItem,
+  hasPrevPage = false,
+  hasNextPage = false,
+  onPrevPage,
+  onNextPage,
+}) {
   const heroRectRef = useRef(null);
   const [selectedId, setSelectedId] = useState(
     () => items[resolveInitialActiveIndex(items)]?.bank_item_id ?? null,
@@ -295,6 +302,10 @@ export default function BankBookshelf({ items = [], onOpenItem }) {
           onSelectId={setSelectedId}
           onOpenItem={openActiveItem}
           heroRectRef={heroRectRef}
+          hasPrevPage={hasPrevPage}
+          hasNextPage={hasNextPage}
+          onPrevPage={onPrevPage}
+          onNextPage={onNextPage}
         />
       </div>
 

@@ -104,7 +104,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const [dismissedCause, setDismissedCause] = useState(null);
   const [replacingSource, setReplacingSource] = useState(false);
   const [filterWarningsOnly, setFilterWarningsOnly] = useState(false);
-  const [mobileTab, setMobileTab] = useState('input');
   const [isDragging, setIsDragging] = useState(false);
   const textInput = useRef(null);
   const fileInput = useRef(null);
@@ -282,39 +281,11 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
           onSubmitForm={handleFormSubmit}
         />
       ) : (
-        <>
-          {!readOnly && (
-            <div className="flex md:hidden shrink-0 rounded-[12px] border border-[var(--atelier-seam-subtle)] bg-[var(--atelier-paper)] p-1" role="group" aria-label="Vùng làm việc">
-              <button
-                type="button"
-                className={`flex-1 rounded-[12px] px-3 py-2 text-xs font-semibold transition-colors ${
-                  mobileTab === 'input' ? 'bg-[var(--atelier-structural)] text-[var(--atelier-paper)]' : 'text-[var(--atelier-ink-muted)] hover:text-[var(--atelier-ink-strong)]'
-                }`}
-                aria-pressed={mobileTab === 'input'}
-                onClick={() => setMobileTab('input')}
-              >
-                Điều hướng
-              </button>
-              <button
-                type="button"
-                className={`flex-1 rounded-[12px] px-3 py-2 text-xs font-semibold transition-colors ${
-                  mobileTab === 'preview' ? 'bg-[var(--atelier-structural)] text-[var(--atelier-paper)]' : 'text-[var(--atelier-ink-muted)] hover:text-[var(--atelier-ink-strong)]'
-                }`}
-                aria-pressed={mobileTab === 'preview'}
-                onClick={() => setMobileTab('preview')}
-              >
-                {`Đề gốc (${questionCount} câu)`}
-              </button>
-            </div>
-          )}
-
-          <div className="s03-adaptive-split">
+        <div className="s03-adaptive-split">
         {/* Editable review or read-only source reference */}
         <div
           ref={sidebarRef}
-          className={`s03-sidebar-column source-controls-column z-10 min-h-0 ${
-            readOnly || mobileTab === 'input' ? 'flex flex-col' : 'hidden md:flex md:flex-col'
-          }`}
+          className="s03-sidebar-column source-controls-column z-10 min-h-0 flex flex-col"
         >
           {isReviewDesk ? (
             <S03ReviewSidebar
@@ -391,11 +362,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
         </div>
 
         {/* Right ~70%: Paper Atelier manuscript reader */}
-        <div
-          className={`s03-reader-column source-reader-column source-reader-column--progress min-h-0 z-10 ${
-            readOnly || mobileTab === 'preview' ? 'flex flex-col' : 'hidden md:flex md:flex-col'
-          }`}
-        >
+        <div className="s03-reader-column source-reader-column source-reader-column--progress min-h-0 z-10 flex flex-col">
           <div ref={readerCardRef} className="source-reader flex flex-col overflow-hidden">
             <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--atelier-seam-subtle)] px-[clamp(20px,2.4vw,34px)] py-3.5">
               <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -530,7 +497,6 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
           </div>
         </div>
       </div>
-        </>
       )}
 
       <AtelierToastStack>

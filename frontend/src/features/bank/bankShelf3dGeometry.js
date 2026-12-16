@@ -7,6 +7,61 @@ export const FOCAL_LENGTH = 980;
 export const HORIZON_Y = 204;
 export const FLOOR_Y = 328;
 
+export function resolveShelfViewport(cssWidth = LOGICAL_WIDTH, cssHeight = LOGICAL_HEIGHT) {
+  const safeCssWidth = Number.isFinite(cssWidth) && cssWidth > 0 ? cssWidth : LOGICAL_WIDTH;
+  const safeCssHeight = Number.isFinite(cssHeight) && cssHeight > 0 ? cssHeight : LOGICAL_HEIGHT;
+
+  let logicalWidth = LOGICAL_WIDTH;
+  let maxVisibleBooks = 9;
+  if (safeCssWidth < 640) {
+    logicalWidth = 500;
+    maxVisibleBooks = 3;
+  } else if (safeCssWidth < 1024) {
+    logicalWidth = 820;
+    maxVisibleBooks = 5;
+  }
+
+  const logicalHeight = LOGICAL_HEIGHT;
+  const fitScale = Math.min(safeCssWidth / logicalWidth, safeCssHeight / logicalHeight);
+  const offsetX = safeCssWidth / 2 - (LOGICAL_WIDTH / 2) * fitScale;
+  const offsetY = (safeCssHeight - logicalHeight * fitScale) / 2;
+
+  return {
+    logicalWidth,
+    logicalHeight,
+    maxVisibleBooks,
+    fitScale,
+    offsetX,
+    offsetY,
+  };
+}
+
+export function resolveVisibleBookWindow(totalCount, focusIndex = 0, maxVisibleBooks = totalCount) {
+  if (!Number.isFinite(totalCount) || totalCount <= 0) {
+    return { start: 0, end: -1 };
+  }
+  if (!Number.isFinite(maxVisibleBooks) || maxVisibleBooks >= totalCount || maxVisibleBooks <= 0) {
+    return { start: 0, end: totalCount - 1 };
+  }
+
+  const count = Math.floor(maxVisibleBooks);
+  const safeFocus = clamp(Math.round(focusIndex ?? 0), 0, totalCount - 1);
+  const half = Math.floor(count / 2);
+  let start = safeFocus - half;
+  let end = start + count - 1;
+
+  if (start < 0) {
+    start = 0;
+    end = count - 1;
+  }
+  if (end > totalCount - 1) {
+    end = totalCount - 1;
+    start = Math.max(0, totalCount - count);
+  }
+
+  return { start, end };
+}
+
 const COVER_WIDTH = 168;
 const HERO_GAP = 124;
 const WING_GAP = 5;
@@ -172,7 +227,11 @@ function buildWingOffsets(specs, focusFloat) {
 /**
  * Projects all exam bank items into 3D faceted books sorted back-to-front for Canvas 2D.
  */
-export function buildBookshelf3dScene(items = [], state = createInitialShelf3dState(0, items.length)) {
+export function buildBookshelf3dScene(
+  items = [],
+  state = createInitialShelf3dState(0, items.length),
+  options = {},
+) {
   if (!Array.isArray(items) || items.length === 0) {
     return { books: [], heroIndex: -1 };
   }
@@ -201,27 +260,34 @@ export function buildBookshelf3dScene(items = [], state = createInitialShelf3dSt
   const offsetsCeil = buildWingOffsets(specs, ceilFocus);
 
   const heroIndex = Math.round(focusFloat);
+  const maxVisibleBooks = Number.isFinite(options?.maxVisibleBooks)
+    ? options.maxVisibleBooks
+    : items.length;
+  const visibleWindow = resolveVisibleBookWindow(items.length, heroIndex, maxVisibleBooks);
+  const renderStart = Math.max(0, visibleWindow.start - 1);
+  const renderEnd = Math.min(items.length - 1, visibleWindow.end + 1);
 
-  const books = specs.map((spec, index) => {
-    const distFromFocus = index - focusFloat;
-    const absDist = Math.abs(distFromFocus);
-    const openT = smoothstep(clamp(1 - absDist, 0, 1));
-    const hoverAmount = clamp(state.hoverAmounts?.[index] ?? 0, 0, 1);
-
-    const wingX = lerp(offsetsFloor[index], offsetsCeil[index], fracFocus);
-    const centerX = lerp(wingX, 0, openT);
-    const centerZ = openT * HERO_POP_Z + (1 - openT) * hoverAmount * HOVER_POP_Z;
-
-    // Wing yaw angles: left faces forward-left spine + inward right cover; right faces forward-right spine + inward left backCover
-    const distStep = clamp((absDist - 1) / 3, 0, 1);
-    const wingDeg = distFromFocus <= 0
-      ? lerp(74, 84, distStep) - hoverAmount * 6
-      : lerp(106, 96, distStep) + hoverAmount * 6;
-    const yawRad = degToRad(lerp(wingDeg, 0, openT));
-
+  const projectFacetedBook = ({
+    index,
+    item,
+    appearance,
+    thickness,
+    height,
+    centerX,
+    centerZ,
+    yawRad,
+    openT,
+    hoverAmount,
+    absDist,
+    isHero,
+    isPeek,
+    isPageStub,
+    pageDirection,
+    edgeDim,
+  }) => {
     const hw = COVER_WIDTH / 2;
-    const ht = spec.thickness / 2;
-    const topY = FLOOR_Y - spec.height;
+    const ht = thickness / 2;
+    const topY = FLOOR_Y - height;
     const botY = FLOOR_Y;
 
     const toWorld = (lx, ly, lz) => {
@@ -302,14 +368,18 @@ export function buildBookshelf3dScene(items = [], state = createInitialShelf3dSt
     visibleFaces.sort((a, b) => b.avgDepth - a.avgDepth);
 
     const floorAnchor = projectPoint({ x: centerX, y: FLOOR_Y, z: centerZ }, parallaxX, parallaxY);
-    const shadowWidth = lerp(spec.thickness * 1.15, COVER_WIDTH * 1.05, openT) * floorAnchor.scale;
+    const shadowWidth = lerp(thickness * 1.15, COVER_WIDTH * 1.05, openT) * floorAnchor.scale;
     const shadowHeight = lerp(18, 28, openT) * floorAnchor.scale;
 
     return {
       index,
-      item: spec.item,
-      appearance: spec.appearance,
-      isHero: index === heroIndex && openT > 0.5,
+      item,
+      appearance,
+      isHero,
+      isPeek,
+      isPageStub,
+      pageDirection,
+      edgeDim,
       openT,
       hoverAmount,
       yawRad,
@@ -323,14 +393,143 @@ export function buildBookshelf3dScene(items = [], state = createInitialShelf3dSt
       },
       faces: visibleFaces,
     };
-  });
+  };
+
+  const renderedEntries = [];
+  for (let index = renderStart; index <= renderEnd; index += 1) {
+    const spec = specs[index];
+    const distFromFocus = index - focusFloat;
+    const absDist = Math.abs(distFromFocus);
+    const openT = smoothstep(clamp(1 - absDist, 0, 1));
+    const hoverAmount = clamp(state.hoverAmounts?.[index] ?? 0, 0, 1);
+    const isPeek = index < visibleWindow.start || index > visibleWindow.end;
+    const distBeyond = index < visibleWindow.start
+      ? (visibleWindow.start - index) - Math.max(0, heroIndex - focusFloat)
+      : (index - visibleWindow.end) - Math.max(0, focusFloat - heroIndex);
+    const edgeDim = isPeek ? clamp(0.68 + 0.14 * clamp(distBeyond, 0, 1), 0.68, 0.92) : 0;
+
+    const wingX = lerp(offsetsFloor[index], offsetsCeil[index], fracFocus);
+    const centerX = lerp(wingX, 0, openT);
+    const centerZ = openT * HERO_POP_Z + (1 - openT) * hoverAmount * HOVER_POP_Z - edgeDim * 24;
+
+    // Wing yaw angles: left faces forward-left spine + inward right cover; right faces forward-right spine + inward left backCover
+    const distStep = clamp((absDist - 1) / 3, 0, 1);
+    const wingDeg = distFromFocus <= 0
+      ? lerp(74, 84, distStep) - hoverAmount * 6
+      : lerp(106, 96, distStep) + hoverAmount * 6;
+    const yawRad = degToRad(lerp(wingDeg, 0, openT));
+
+    renderedEntries.push({
+      index,
+      centerX,
+      openT,
+      absDist,
+      book: projectFacetedBook({
+        index,
+        item: spec.item,
+        appearance: spec.appearance,
+        thickness: spec.thickness,
+        height: spec.height,
+        centerX,
+        centerZ,
+        yawRad,
+        openT,
+        hoverAmount,
+        absDist,
+        isHero: index === heroIndex && openT > 0.5,
+        isPeek,
+        isPageStub: false,
+        pageDirection: null,
+        edgeDim,
+      }),
+    });
+  }
+
+  const visibleBooks = renderedEntries.map((entry) => entry.book);
+  const STUB_THICKNESS = 46;
+  const STUB_HEIGHT = resolveBookHeight(86);
+
+  if (options?.hasPrevPage && visibleWindow.start === 0 && renderedEntries.length > 0) {
+    const firstEntry = renderedEntries[0];
+    const firstSpec = specs[0];
+    const leftAnchorX = lerp(
+      firstEntry.centerX - (firstSpec.thickness + 6) / 2 - WING_GAP,
+      -HERO_GAP,
+      firstEntry.openT,
+    );
+    const stubX = leftAnchorX - (STUB_THICKNESS + 6) / 2;
+    visibleBooks.push(
+      projectFacetedBook({
+        index: -1,
+        item: {
+          bank_item_id: '__page_prev__',
+          display_name: 'Trang trước',
+          version_count: 0,
+          metadata: {},
+        },
+        appearance: { tone: 'espresso', widthPx: STUB_THICKNESS, heightPct: 86 },
+        thickness: STUB_THICKNESS,
+        height: STUB_HEIGHT,
+        centerX: stubX,
+        centerZ: -26,
+        yawRad: degToRad(84),
+        openT: 0,
+        hoverAmount: 0,
+        absDist: firstEntry.absDist + 1,
+        isHero: false,
+        isPeek: true,
+        isPageStub: true,
+        pageDirection: 'prev',
+        edgeDim: 0.92,
+      }),
+    );
+  }
+
+  if (options?.hasNextPage && visibleWindow.end === items.length - 1 && renderedEntries.length > 0) {
+    const lastIdx = items.length - 1;
+    const lastEntry = renderedEntries[renderedEntries.length - 1];
+    const lastSpec = specs[lastIdx];
+    const rightAnchorX = lerp(
+      lastEntry.centerX + (lastSpec.thickness + 6) / 2 + WING_GAP,
+      HERO_GAP,
+      lastEntry.openT,
+    );
+    const stubX = rightAnchorX + (STUB_THICKNESS + 6) / 2;
+    visibleBooks.push(
+      projectFacetedBook({
+        index: items.length,
+        item: {
+          bank_item_id: '__page_next__',
+          display_name: 'Trang sau',
+          version_count: 0,
+          metadata: {},
+        },
+        appearance: { tone: 'espresso', widthPx: STUB_THICKNESS, heightPct: 86 },
+        thickness: STUB_THICKNESS,
+        height: STUB_HEIGHT,
+        centerX: stubX,
+        centerZ: -26,
+        yawRad: degToRad(96),
+        openT: 0,
+        hoverAmount: 0,
+        absDist: lastEntry.absDist + 1,
+        isHero: false,
+        isPeek: true,
+        isPageStub: true,
+        pageDirection: 'next',
+        edgeDim: 0.92,
+      }),
+    );
+  }
 
   // Painter's order: draw farthest (back/outermost) first, Hero center last
-  books.sort((a, b) => b.sortDepth - a.sortDepth);
+  visibleBooks.sort((a, b) => b.sortDepth - a.sortDepth);
 
   return {
-    books,
+    books: visibleBooks,
     heroIndex,
+    hasOverflowLeft: visibleWindow.start > 0 || Boolean(options?.hasPrevPage),
+    hasOverflowRight: visibleWindow.end < items.length - 1 || Boolean(options?.hasNextPage),
   };
 }
 
@@ -343,11 +542,19 @@ export function hitTestBookshelfScene(scene, logicalX, logicalY) {
     const book = scene.books[i];
     for (let j = book.faces.length - 1; j >= 0; j -= 1) {
       if (isPointInPolygon(logicalX, logicalY, book.faces[j].pts2)) {
-        return {
-          index: book.index,
-          bankItemId: book.item.bank_item_id,
-          isHero: book.isHero,
-        };
+        return book.isPageStub
+          ? {
+              index: book.index,
+              bankItemId: book.item.bank_item_id,
+              isHero: book.isHero,
+              isPageStub: true,
+              pageDirection: book.pageDirection ?? null,
+            }
+          : {
+              index: book.index,
+              bankItemId: book.item.bank_item_id,
+              isHero: book.isHero,
+            };
       }
     }
   }

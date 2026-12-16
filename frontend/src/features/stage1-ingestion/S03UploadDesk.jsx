@@ -175,7 +175,7 @@ export default function S03UploadDesk({
 
               {state.file ? (
                 <div className="s03-file-preview-wrap w-full max-w-[520px]">
-                  <div className="source-paper-card s03-file-slip relative flex items-center justify-between gap-3 pl-5 pr-4 py-3.5">
+                  <div className="source-paper-card s03-file-slip relative flex flex-wrap items-center justify-between gap-3 pl-5 pr-4 py-3.5">
                     <img
                       src={sourcePaperclip}
                       alt=""
