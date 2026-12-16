@@ -10,17 +10,20 @@ export function useLandingMotion(root, enabled, setup) {
     if (!enabled || !node || !window.getComputedStyle || !window.requestAnimationFrame) return;
     let disposed = false;
     let context;
+    let cleanup;
     import('gsap/ScrollTrigger').then(({ ScrollTrigger }) => {
       if (disposed) return;
       gsap.registerPlugin(ScrollTrigger);
-      context = gsap.context(() => {}, node);
-      context.add(() => setup(node, ScrollTrigger));
+      context = gsap.context(() => {
+        cleanup = setup(node, ScrollTrigger);
+      }, node);
     }).catch((error) => {
       context?.revert();
       console.warn('Landing motion unavailable', error);
     });
     return () => {
       disposed = true;
+      if (typeof cleanup === 'function') cleanup();
       context?.revert();
     };
   }, [root, enabled, setup]);

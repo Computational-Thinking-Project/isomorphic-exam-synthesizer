@@ -297,10 +297,19 @@
   }
 }
 
-/* Phones: the folio desk is decorative and text-free; drop it so the form starts on the first screen. */
+/* Phones: keep a compact, scaled folio preview instead of hiding it completely */
 @media (max-width: 767px) {
+  .s04-desk {
+    gap: 10px;
+    padding: 0;
+  }
+
   .s04-desk-preview {
-    display: none;
+    padding: 4px 0 0;
+  }
+
+  .s04-folio-deck {
+    height: 204px;
   }
 }
 
