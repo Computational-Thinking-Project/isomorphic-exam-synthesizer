@@ -1017,8 +1017,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Desktop compact density breakpoints (1280x720, 1366x768) */
-@media (max-width: 1320px) {
+/* Desktop compact density breakpoints (1024px–1320px) */
+@media (min-width: 1024px) and (max-width: 1320px) {
   .source-stage {
     padding: 14px clamp(16px, 2.2vw, 32px);
   }
@@ -1150,6 +1150,7 @@
   }
 
   .s03-adaptive-split {
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
 
