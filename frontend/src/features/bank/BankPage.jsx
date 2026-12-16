@@ -513,7 +513,14 @@ function BankList({ client, resolveBankPath, onOpenFromShelf }) {
                 } : undefined}
               />
             ) : viewMode === 'shelf' ? (
-              <BankBookshelf items={list.items} onOpenItem={openShelfItemDetail} />
+              <BankBookshelf
+                items={list.items}
+                onOpenItem={openShelfItemDetail}
+                hasPrevPage={list.page > 1}
+                hasNextPage={list.page < totalPages}
+                onPrevPage={() => setFilters({ ...filters, page: Math.max(1, list.page - 1) })}
+                onNextPage={() => setFilters({ ...filters, page: Math.min(totalPages, list.page + 1) })}
+              />
             ) : (
               <div className="mx-auto max-w-[1160px] px-5 sm:px-8">
                 <div className="space-y-3" data-testid="bank-list-view">

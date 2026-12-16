@@ -84,6 +84,10 @@ export default function BankBookshelf3dCanvas({
   onSelectId,
   onOpenItem,
   heroRectRef,
+  hasPrevPage = false,
+  hasNextPage = false,
+  onPrevPage,
+  onNextPage,
 }) {
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
@@ -97,9 +101,13 @@ export default function BankBookshelf3dCanvas({
   itemsRef.current = items;
   const targetIndexRef = useRef(targetIndex);
   targetIndexRef.current = targetIndex;
+  const paginationRef = useRef({ hasPrevPage, hasNextPage });
+  paginationRef.current = { hasPrevPage, hasNextPage };
 
   const stateRef = useRef(createInitialShelf3dState(targetIndex, items.length));
-  const sceneRef = useRef(buildBookshelf3dScene(items, stateRef.current));
+  const sceneRef = useRef(
+    buildBookshelf3dScene(items, stateRef.current, { hasPrevPage, hasNextPage }),
+  );
   const hoveredIndexRef = useRef(-1);
   const parallaxTargetRef = useRef({ x: 0, y: 0 });
   const cssSizeRef = useRef({ width: DEFAULT_CSS_WIDTH, height: DEFAULT_CSS_HEIGHT });
@@ -137,6 +145,8 @@ export default function BankBookshelf3dCanvas({
     const viewport = resolveShelfViewport(width, height);
     const scene = buildBookshelf3dScene(itemsRef.current, stateRef.current, {
       maxVisibleBooks: viewport.maxVisibleBooks,
+      hasPrevPage: paginationRef.current.hasPrevPage,
+      hasNextPage: paginationRef.current.hasNextPage,
     });
     sceneRef.current = scene;
     renderBookshelf3d(ctx, scene, width, height, dpr);
@@ -295,7 +305,7 @@ export default function BankBookshelf3dCanvas({
     } else {
       paintFrame();
     }
-  }, [items, targetIndex, reducedMotion, paintFrame, startLoop, stopLoop]);
+  }, [items, targetIndex, reducedMotion, hasPrevPage, hasNextPage, paintFrame, startLoop, stopLoop]);
 
   function handleMouseMove(event) {
     if (reducedMotionRef.current) return;
@@ -304,7 +314,7 @@ export default function BankBookshelf3dCanvas({
     if (!logical) return;
 
     const hit = hitTestBookshelfScene(sceneRef.current, logical.x, logical.y);
-    const nextHovered = hit && !hit.isHero ? hit.index : -1;
+    const nextHovered = hit && !hit.isHero && !hit.isPageStub ? hit.index : -1;
     const { width, height } = cssSizeRef.current;
     const viewport = resolveShelfViewport(width, height);
     const normX = Math.max(-1, Math.min(1, (logical.x - LOGICAL_WIDTH / 2) / (viewport.logicalWidth / 2)));
@@ -373,6 +383,16 @@ export default function BankBookshelf3dCanvas({
     if (!logical) return;
     const hit = hitTestBookshelfScene(sceneRef.current, logical.x, logical.y);
     if (!hit) return;
+
+    if (hit.isPageStub) {
+      hoveredIndexRef.current = -1;
+      if (hit.pageDirection === 'prev') {
+        onPrevPage?.();
+      } else if (hit.pageDirection === 'next') {
+        onNextPage?.();
+      }
+      return;
+    }
 
     if (hit.isHero) {
       onOpenItem?.(hit.bankItemId, measureHeroCoverRect(canvasRef.current, sceneRef.current));

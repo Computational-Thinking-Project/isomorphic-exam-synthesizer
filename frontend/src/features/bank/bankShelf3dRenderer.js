@@ -1,6 +1,7 @@
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolveShelfViewport } from './bankShelf3dGeometry.js';
 
 const FONT_STACK = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif";
+const EDGE_SHADE_RGB = [24, 18, 13];
 
 const TONE_RGB = {
   terracotta: [184, 90, 56],
@@ -339,35 +340,19 @@ export function renderBookshelf3d(ctx, scene, cssWidth, cssHeight, dpr = 1) {
 
   if (!scene || !Array.isArray(scene.books) || scene.books.length === 0) return;
 
-  // Soft warm studio cyclorama halo behind the center hero book
-  if (typeof ctx.createRadialGradient === 'function' && typeof ctx.fillRect === 'function') {
-    const grad = ctx.createRadialGradient(
-      LOGICAL_WIDTH / 2,
-      LOGICAL_HEIGHT * 0.56,
-      20,
-      LOGICAL_WIDTH / 2,
-      LOGICAL_HEIGHT * 0.56,
-      360,
-    );
-    grad.addColorStop(0, 'rgba(255, 253, 248, 0.72)');
-    grad.addColorStop(0.65, 'rgba(239, 232, 217, 0.28)');
-    grad.addColorStop(1, 'rgba(247, 243, 232, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-  }
-
   // Pass 1: Anchored 2-layer studio floor contact shadows (DES-029)
   if (typeof ctx.ellipse === 'function' && typeof ctx.beginPath === 'function') {
     for (const book of scene.books) {
       const sh = book.floorShadow;
+      const edgeScale = 1 - (book.edgeDim ?? 0) * 0.42;
       ctx.beginPath();
       ctx.ellipse(sh.cx, sh.cy + 4, sh.rx * 1.12, sh.ry * 1.15, 0, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(42, 28, 18, ${(sh.alpha * 0.45).toFixed(3)})`;
+      ctx.fillStyle = `rgba(42, 28, 18, ${(sh.alpha * 0.45 * edgeScale).toFixed(3)})`;
       ctx.fill();
 
       ctx.beginPath();
       ctx.ellipse(sh.cx, sh.cy, sh.rx * 0.85, sh.ry * 0.62, 0, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(42, 28, 18, ${sh.alpha.toFixed(3)})`;
+      ctx.fillStyle = `rgba(42, 28, 18, ${(sh.alpha * edgeScale).toFixed(3)})`;
       ctx.fill();
     }
   }
@@ -375,43 +360,60 @@ export function renderBookshelf3d(ctx, scene, cssWidth, cssHeight, dpr = 1) {
   // Pass 2: Draw faceted 3D books in Painter's order (outer wings first, center Hero last)
   for (const book of scene.books) {
     const rgb = TONE_RGB[book.appearance.tone] ?? TONE_RGB.bronze;
+    const edgeDim = book.edgeDim ?? 0;
+    const shadeFactor = 1 - edgeDim * 0.46;
+    const edgeOverlay = edgeDim > 0.01
+      ? `rgba(${EDGE_SHADE_RGB[0]}, ${EDGE_SHADE_RGB[1]}, ${EDGE_SHADE_RGB[2]}, ${(edgeDim * 0.66).toFixed(3)})`
+      : null;
 
     for (const face of book.faces) {
+      const effectiveShade = face.shade * shadeFactor;
       if (face.kind === 'topPages' || face.kind === 'foreEdgePages') {
         drawPolygon(
           ctx,
           face.pts2,
-          rgbString([245, 235, 217], face.shade),
-          rgbString([140, 88, 40], face.shade, 0.26),
+          rgbString([245, 235, 217], effectiveShade),
+          rgbString([140, 88, 40], effectiveShade, 0.26),
           0.9,
         );
-        drawPageLines(ctx, face.pts2, face.shade);
+        drawPageLines(ctx, face.pts2, effectiveShade);
+        if (edgeOverlay) {
+          drawPolygon(ctx, face.pts2, edgeOverlay, null, 0);
+        }
       } else if (face.kind === 'backCover') {
         drawPolygon(
           ctx,
           face.pts2,
-          rgbString(rgb, face.shade * 0.92),
+          rgbString(rgb, effectiveShade * 0.92),
           rgbString([42, 28, 18], 1, 0.22),
           0.9,
         );
+        if (edgeOverlay) {
+          drawPolygon(ctx, face.pts2, edgeOverlay, null, 0);
+        }
       } else if (face.kind === 'spine') {
         drawPolygon(
           ctx,
           face.pts2,
-          rgbString(rgb, face.shade),
+          rgbString(rgb, effectiveShade),
           book.hoverAmount > 0.25 ? 'rgba(230, 173, 92, 0.78)' : 'rgba(29, 24, 19, 0.24)',
           book.hoverAmount > 0.25 ? 1.5 : 1,
         );
-        renderSpineDetail(ctx, baseTransform, face, book);
-        if (typeof ctx.setTransform === 'function') {
-          ctx.setTransform(
-            baseTransform.a,
-            baseTransform.b,
-            baseTransform.c,
-            baseTransform.d,
-            baseTransform.e,
-            baseTransform.f,
-          );
+        if (!book.isPageStub) {
+          renderSpineDetail(ctx, baseTransform, face, book);
+          if (typeof ctx.setTransform === 'function') {
+            ctx.setTransform(
+              baseTransform.a,
+              baseTransform.b,
+              baseTransform.c,
+              baseTransform.d,
+              baseTransform.e,
+              baseTransform.f,
+            );
+          }
+        }
+        if (edgeOverlay) {
+          drawPolygon(ctx, face.pts2, edgeOverlay, null, 0);
         }
       } else if (face.kind === 'frontCover') {
         const showPaperCover = book.openT > 0.45;
@@ -419,8 +421,8 @@ export function renderBookshelf3d(ctx, scene, cssWidth, cssHeight, dpr = 1) {
           ctx,
           face.pts2,
           showPaperCover
-            ? rgbString([251, 247, 238], Math.min(1.02, face.shade + 0.04))
-            : rgbString(rgb, face.shade * 0.96),
+            ? rgbString([251, 247, 238], Math.min(1.02, effectiveShade + 0.04))
+            : rgbString(rgb, effectiveShade * 0.96),
           showPaperCover ? 'rgba(140, 88, 40, 0.4)' : 'rgba(29, 24, 19, 0.22)',
           showPaperCover ? 1.3 : 1,
         );
@@ -437,7 +439,80 @@ export function renderBookshelf3d(ctx, scene, cssWidth, cssHeight, dpr = 1) {
             );
           }
         }
+        if (edgeOverlay) {
+          drawPolygon(ctx, face.pts2, edgeOverlay, null, 0);
+        }
       }
+    }
+  }
+
+  // Pass 3: Deep charcoal-espresso edge vignette restricted strictly to book/shadow pixels
+  const canEdgeVignette = (scene.hasOverflowLeft || scene.hasOverflowRight)
+    && typeof ctx.save === 'function'
+    && typeof ctx.restore === 'function'
+    && typeof ctx.createLinearGradient === 'function'
+    && typeof ctx.fillRect === 'function';
+  if (canEdgeVignette) {
+    ctx.save();
+    if (typeof ctx.setTransform === 'function') {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    ctx.globalCompositeOperation = 'source-atop';
+    const curtainW = Math.min(84, Math.max(40, cssWidth * 0.14));
+
+    if (scene.hasOverflowLeft) {
+      const leftGrad = ctx.createLinearGradient(0, 0, curtainW, 0);
+      leftGrad.addColorStop(0, 'rgba(24, 18, 13, 0.72)');
+      leftGrad.addColorStop(0.55, 'rgba(24, 18, 13, 0.24)');
+      leftGrad.addColorStop(1, 'rgba(24, 18, 13, 0)');
+      ctx.fillStyle = leftGrad;
+      ctx.fillRect(0, 0, curtainW, cssHeight);
+    }
+
+    if (scene.hasOverflowRight) {
+      const rightGrad = ctx.createLinearGradient(cssWidth, 0, cssWidth - curtainW, 0);
+      rightGrad.addColorStop(0, 'rgba(24, 18, 13, 0.72)');
+      rightGrad.addColorStop(0.55, 'rgba(24, 18, 13, 0.24)');
+      rightGrad.addColorStop(1, 'rgba(24, 18, 13, 0)');
+      ctx.fillStyle = rightGrad;
+      ctx.fillRect(cssWidth - curtainW, 0, curtainW, cssHeight);
+    }
+
+    ctx.restore();
+    if (typeof ctx.setTransform === 'function') {
+      ctx.setTransform(
+        baseTransform.a,
+        baseTransform.b,
+        baseTransform.c,
+        baseTransform.d,
+        baseTransform.e,
+        baseTransform.f,
+      );
+    }
+  }
+
+  // Pass 4: Soft warm studio cyclorama halo behind all rendered books (destination-over keeps edge background clean)
+  if (typeof ctx.createRadialGradient === 'function' && typeof ctx.fillRect === 'function') {
+    const canLayerBehind = typeof ctx.save === 'function' && typeof ctx.restore === 'function';
+    if (canLayerBehind) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-over';
+    }
+    const grad = ctx.createRadialGradient(
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT * 0.56,
+      20,
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT * 0.56,
+      360,
+    );
+    grad.addColorStop(0, 'rgba(255, 253, 248, 0.72)');
+    grad.addColorStop(0.65, 'rgba(239, 232, 217, 0.28)');
+    grad.addColorStop(1, 'rgba(247, 243, 232, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    if (canLayerBehind) {
+      ctx.restore();
     }
   }
 }
