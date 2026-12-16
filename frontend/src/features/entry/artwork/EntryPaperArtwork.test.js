@@ -16,14 +16,15 @@ test('BrandLogoSvg renders pure vector SVG without embedded raster images', () =
   assert.match(html, /EXAM MIRROR/);
 });
 
-test('EntryPaperArtwork renders sharp DOM Mirror Lens with round dots, paperclip, and no clutter pills/frame', () => {
+test('EntryPaperArtwork renders sharp DOM Mirror Lens with paperclip and without macOS dots or clutter pills', () => {
   const html = renderToStaticMarkup(createElement(EntryPaperArtwork, { mode: 'hero', reducedMotion: true }));
   assert.match(html, /data-paper-artwork="dom"/);
   assert.match(html, /aria-hidden="true"/);
   assert.doesNotMatch(html, /<img\b/i);
   assert.doesNotMatch(html, /<canvas\b/i);
   assert.doesNotMatch(html, /data:image\//i);
-  assert.match(html, /epa-dots/);
+  assert.doesNotMatch(html, /epa-dots/);
+  assert.doesNotMatch(html, /epa-divider/);
   assert.match(html, /epa-clip--back/);
   assert.match(html, /epa-clip--front/);
   assert.match(html, /epa-lens-glass/);

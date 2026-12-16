@@ -23,14 +23,6 @@ function ExamSheetFace({ variant }) {
   const rows = isMirror ? MIRROR_ROWS : ORIGINAL_ROWS;
   return (
     <div className={`epa-sheet epa-sheet--${variant}`}>
-      <div className="epa-head">
-        <div className="epa-dots">
-          <span className="epa-dot epa-dot--1" />
-          <span className="epa-dot epa-dot--2" />
-          <span className="epa-dot epa-dot--3" />
-        </div>
-      </div>
-      <div className="epa-divider" />
       <div className="epa-rows">
         {rows.map((row) => (
           <div key={row.id} className="epa-row">
