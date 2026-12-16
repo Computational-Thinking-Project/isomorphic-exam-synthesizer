@@ -1116,11 +1116,71 @@
   }
 }
 
-/* Stacked (single-column) Stage 1: the intake tray is pinned to the viewport bottom by
-   JS geometry, outside the layout flow, so it would cover the submit row. It is
-   decorative only; hide it until the two-column layout leaves room for it. */
+/* Mobile (<768px): unlock page-level vertical scrolling and keep S03 reader & CTAs reachable */
 @media (max-width: 767px) {
   .entry-mode-source .source-paper-layer {
     display: none;
+  }
+
+  .entry-route-frame:has(.entry-mode-source),
+  .entry-route-frame:has(.entry-mode-source-new) {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .exam-entry.entry-mode-source,
+  .exam-entry.entry-mode-source-new {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .entry-mode-source .entry-stage,
+  .entry-mode-source-new .entry-stage,
+  .entry-mode-source .application-shell,
+  .entry-mode-source-new .application-shell,
+  .source-route,
+  .source-stage {
+    height: auto;
+  }
+
+  .source-stage {
+    padding: 12px 14px 28px;
+  }
+
+  .s03-upload-desk {
+    justify-content: flex-start;
+    padding-block: 8px 20px;
+  }
+
+  .s03-upload-paper {
+    padding: 18px 16px;
+  }
+
+  .source-reader {
+    height: auto;
+    overflow: visible;
+  }
+
+  .source-reader [data-s03-reader-body] {
+    overflow-y: visible;
+    padding-inline: 16px;
+  }
+
+  .s03-reader-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    padding-inline: 16px;
+  }
+
+  .s03-confirm-cta {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .s03-nav-grid {
+    max-height: none;
   }
 }

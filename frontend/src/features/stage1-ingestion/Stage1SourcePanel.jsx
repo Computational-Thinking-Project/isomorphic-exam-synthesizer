@@ -104,7 +104,7 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   const [dismissedCause, setDismissedCause] = useState(null);
   const [replacingSource, setReplacingSource] = useState(false);
   const [filterWarningsOnly, setFilterWarningsOnly] = useState(false);
-  const [mobileTab, setMobileTab] = useState('input');
+  const [mobileTab, setMobileTab] = useState('preview');
   const [isDragging, setIsDragging] = useState(false);
   const textInput = useRef(null);
   const fileInput = useRef(null);
@@ -172,14 +172,26 @@ export default function Stage1SourcePanel({ detail, isCurrent, onConfirmed, onSo
   });
   const handleSelectNavigatorQuestion = useCallback((id) => {
     selectActiveQuestion(id);
-    const root = readerScrollRef.current;
-    const target = root?.querySelector(`[data-question-id="${id}"]`);
-    if (target && typeof target.scrollIntoView === 'function') {
-      const reduced = typeof window !== 'undefined'
-        && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-      target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    const scrollToTarget = () => {
+      const root = readerScrollRef.current;
+      const target = root?.querySelector(`[data-question-id="${id}"]`);
+      if (target && typeof target.scrollIntoView === 'function') {
+        const reduced = typeof window !== 'undefined'
+          && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      }
+    };
+    if (mobileTab !== 'preview') {
+      setMobileTab('preview');
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(scrollToTarget);
+      } else {
+        scrollToTarget();
+      }
+      return;
     }
-  }, [selectActiveQuestion]);
+    scrollToTarget();
+  }, [mobileTab, selectActiveQuestion]);
   const { captureUploadRect } = useS03PaperMotion({
     workspaceMode,
     uploadPaperRef,
