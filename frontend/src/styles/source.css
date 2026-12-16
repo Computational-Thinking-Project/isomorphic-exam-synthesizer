@@ -1149,6 +1149,10 @@
     padding: 12px 14px 28px;
   }
 
+  .s03-adaptive-split {
+    gap: 16px;
+  }
+
   .s03-upload-desk {
     justify-content: flex-start;
     padding-block: 8px 20px;
@@ -1168,6 +1172,10 @@
     padding-inline: 16px;
   }
 
+  .source-reader [data-question-id] {
+    scroll-margin-top: 84px;
+  }
+
   .s03-reader-footer {
     position: sticky;
     bottom: 0;
@@ -1181,6 +1189,6 @@
   }
 
   .s03-nav-grid {
-    max-height: none;
+    max-height: 176px;
   }
 }
