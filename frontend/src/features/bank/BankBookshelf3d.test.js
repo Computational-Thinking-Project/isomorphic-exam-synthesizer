@@ -371,15 +371,15 @@ test('BankBookshelf3dCanvas runs rAF animation on selection change and cancels c
 
 test('resolveShelfViewport scales mobile to 3 books, tablet to 5 books, and desktop to 9 books centered on Hero', () => {
   const mobile = resolveShelfViewport(390, 300);
-  assert.equal(mobile.logicalWidth, 540);
+  assert.equal(mobile.logicalWidth, 500);
   assert.equal(mobile.maxVisibleBooks, 3);
-  assert.ok(Math.abs(mobile.fitScale - 390 / 540) < 1e-6);
+  assert.ok(Math.abs(mobile.fitScale - 390 / 500) < 1e-6);
   assert.ok(Math.abs((LOGICAL_WIDTH / 2) * mobile.fitScale + mobile.offsetX - 195) < 1e-6);
 
   const tablet = resolveShelfViewport(768, 340);
-  assert.equal(tablet.logicalWidth, 860);
+  assert.equal(tablet.logicalWidth, 820);
   assert.equal(tablet.maxVisibleBooks, 5);
-  assert.ok(Math.abs(tablet.fitScale - 768 / 860) < 1e-6);
+  assert.ok(Math.abs(tablet.fitScale - 340 / 380) < 1e-6);
   assert.ok(Math.abs((LOGICAL_WIDTH / 2) * tablet.fitScale + tablet.offsetX - 384) < 1e-6);
 
   const desktop = resolveShelfViewport(1280, 360);
@@ -388,24 +388,141 @@ test('resolveShelfViewport scales mobile to 3 books, tablet to 5 books, and desk
   assert.ok(Math.abs((LOGICAL_WIDTH / 2) * desktop.fitScale + desktop.offsetX - 640) < 1e-6);
 });
 
-test('resolveVisibleBookWindow and buildBookshelf3dScene clamp 3-book mobile window at start, middle, and end', () => {
+test('resolveVisibleBookWindow and buildBookshelf3dScene clamp 3-book core plus adjacent shaded peek books', () => {
   assert.deepEqual(resolveVisibleBookWindow(9, 0, 3), { start: 0, end: 2 });
   assert.deepEqual(resolveVisibleBookWindow(9, 4, 3), { start: 3, end: 5 });
   assert.deepEqual(resolveVisibleBookWindow(9, 8, 3), { start: 6, end: 8 });
   assert.deepEqual(resolveVisibleBookWindow(2, 1, 3), { start: 0, end: 1 });
 
   const items = makeMockItems(9);
-  for (const [focusIdx, expectedIndices] of [
-    [0, [0, 1, 2]],
-    [4, [3, 4, 5]],
-    [8, [6, 7, 8]],
+  for (const [focusIdx, expectedIndices, expectedPeekIndices, overflowLeft, overflowRight] of [
+    [0, [0, 1, 2, 3], [3], false, true],
+    [4, [2, 3, 4, 5, 6], [2, 6], true, true],
+    [8, [5, 6, 7, 8], [5], true, false],
   ]) {
     const scene = buildBookshelf3dScene(items, createInitialShelf3dState(focusIdx, 9), {
       maxVisibleBooks: 3,
     });
     const actualIndices = scene.books.map((book) => book.index).sort((a, b) => a - b);
     assert.deepEqual(actualIndices, expectedIndices);
+    assert.equal(scene.hasOverflowLeft, overflowLeft);
+    assert.equal(scene.hasOverflowRight, overflowRight);
     assert.equal(scene.books.find((book) => book.index === focusIdx)?.isHero, true);
+
+    for (const book of scene.books) {
+      if (expectedPeekIndices.includes(book.index)) {
+        assert.equal(book.isPeek, true);
+        assert.ok(book.edgeDim >= 0.68 && book.edgeDim <= 0.95);
+      } else {
+        assert.equal(book.isPeek, false);
+        assert.equal(book.edgeDim, 0);
+      }
+    }
+  }
+});
+
+test('buildBookshelf3dScene, renderBookshelf3d and BankBookshelf3dCanvas support cross-page continuity stubs and charcoal-espresso shading', async () => {
+  const items = makeMockItems(4);
+  const scene = buildBookshelf3dScene(items, createInitialShelf3dState(0, 4), {
+    hasPrevPage: true,
+    hasNextPage: true,
+  });
+  assert.equal(scene.hasOverflowLeft, true);
+  assert.equal(scene.hasOverflowRight, true);
+
+  const prevStub = scene.books.find((b) => b.isPageStub && b.pageDirection === 'prev');
+  const nextStub = scene.books.find((b) => b.isPageStub && b.pageDirection === 'next');
+  assert.ok(prevStub);
+  assert.ok(nextStub);
+  assert.equal(prevStub.isPeek, true);
+  assert.ok(prevStub.edgeDim > 0.8);
+
+  const prevSpine = prevStub.faces.find((f) => f.kind === 'spine');
+  const prevX = (prevSpine.pts2[0].x + prevSpine.pts2[2].x) / 2;
+  const prevY = (prevSpine.pts2[0].y + prevSpine.pts2[2].y) / 2;
+  const stubHit = hitTestBookshelfScene(scene, prevX, prevY);
+  assert.equal(stubHit?.isPageStub, true);
+  assert.equal(stubHit?.pageDirection, 'prev');
+
+  const fillStyles = [];
+  const linearGradients = [];
+  const compositeOps = [];
+  const origGetContext = HTMLElement.prototype.getContext;
+  const origMatchMedia = window.matchMedia;
+
+  const createMockCtx = () => ({
+    setTransform() {},
+    transform() {},
+    clearRect() {},
+    fillRect() {},
+    strokeRect() {},
+    beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    arcTo() {},
+    arc() {},
+    ellipse() {},
+    fill() { fillStyles.push(this.fillStyle); },
+    stroke() {},
+    save() {},
+    restore() { this.globalCompositeOperation = 'source-over'; },
+    translate() {},
+    rotate() {},
+    measureText(str) { return { width: String(str).length * 7 }; },
+    fillText() {},
+    createRadialGradient() { return { addColorStop() {} }; },
+    createLinearGradient() {
+      const stops = [];
+      linearGradients.push(stops);
+      return { addColorStop(pos, color) { stops.push([pos, color]); } };
+    },
+    set globalCompositeOperation(val) {
+      compositeOps.push(val);
+    },
+  });
+
+  renderBookshelf3d(createMockCtx(), scene, 1280, 360, 1);
+  assert.ok(fillStyles.some((s) => typeof s === 'string' && s.startsWith('rgba(24, 18, 13,')));
+  assert.ok(compositeOps.includes('source-atop'));
+  assert.ok(compositeOps.includes('destination-over'));
+  assert.equal(linearGradients.length, 2);
+
+  HTMLElement.prototype.getContext = createMockCtx;
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+
+  let prevCalls = 0;
+  let nextCalls = 0;
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(BankBookshelf3dCanvas, {
+          items,
+          activeId: items[0].bank_item_id,
+          hasPrevPage: true,
+          hasNextPage: true,
+          onPrevPage: () => { prevCalls += 1; },
+          onNextPage: () => { nextCalls += 1; },
+          onSelectId: () => {},
+          onOpenItem: () => {},
+        }),
+      );
+    });
+
+    const canvas = container.querySelector('[data-testid="bank-shelf-3d-canvas"]');
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT });
+    await act(async () => {
+      canvas.dispatchEvent({ type: 'click', bubbles: true, clientX: prevX, clientY: prevY });
+    });
+    assert.equal(prevCalls, 1);
+    assert.equal(nextCalls, 0);
+  } finally {
+    await act(async () => root.unmount());
+    HTMLElement.prototype.getContext = origGetContext;
+    window.matchMedia = origMatchMedia;
   }
 });
 
