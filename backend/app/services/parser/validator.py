@@ -4,6 +4,7 @@ from typing import List, Optional
 
 from fastapi import HTTPException, status
 
+from app.models.question_type import question_type
 from app.models.schemas import ParsedQuestionItem, ParserErrorItem
 from app.services.parser.utils import RawAnswerKeyInfo
 
@@ -84,7 +85,7 @@ def validate_exam_integrity(
                 )
 
         # Check missing answer
-        if (
+        if q.question_type == "single_choice" and (
             q.has_missing_answer
             or not q.correct_key
             or q.correct_key.upper() not in {"A", "B", "C", "D"}
@@ -98,6 +99,23 @@ def validate_exam_integrity(
                         question_no=q.question_no,
                         error_type="MISSING_ANSWER",
                         message=f"Question {q.question_no} does not have a valid correct answer key.",
+                    )
+                )
+
+        # Parts II and III report precise locations while parsing; this is the last guard.
+        if q.question_type != "single_choice" and not any(
+            e.question_no == q.question_no for e in all_errors
+        ):
+            try:
+                matches = question_type(q.options, q.correct_key) == q.question_type
+            except ValueError:
+                matches = False
+            if not matches:
+                all_errors.append(
+                    ParserErrorItem(
+                        question_no=q.question_no,
+                        error_type="INVALID_FORMAT",
+                        message=f"Question {q.question_no} does not match its question type.",
                     )
                 )
 
@@ -130,7 +148,7 @@ def validate_exam_integrity(
                 )
 
         # Check options: all 4 keys A, B, C, D must exist and each option's text must not be empty after strip()
-        has_invalid_options = (
+        has_invalid_options = q.question_type == "single_choice" and (
             len(q.options) != 4
             or not all(k in q.options for k in ["A", "B", "C", "D"])
             or any(not (q.options.get(k) or "").strip() for k in ["A", "B", "C", "D"])
@@ -211,6 +229,6 @@ def assert_zero_mutation_or_raise(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
                 "message": "Exam content incomplete or unprocessable",
-                "errors": [err.model_dump() for err in consolidated_errors],
+                "errors": [err.model_dump(exclude=None if err.location else {"location"}) for err in consolidated_errors],
             },
         )

@@ -15,7 +15,7 @@ from pydantic import (
 )
 
 from app.models.exam_title import validate_exam_title
-from app.models.question_type import AnyAnswerKey, is_valid_answer
+from app.models.question_type import AnyAnswerKey, QuestionType, is_valid_answer
 
 
 class SourceQuestion(BaseModel):
@@ -240,13 +240,19 @@ class SourceQuestionOptions(BaseModel):
     D: StrictStr
 
 
+class SourceNoOptions(BaseModel):
+    """A short answer has no options."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class SourceQuestionUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source_revision: UUID
     raw_content: StrictStr
-    options: SourceQuestionOptions
-    correct_key: Literal["A", "B", "C", "D"]
+    options: SourceQuestionOptions | SourceNoOptions
+    correct_key: AnyAnswerKey
 
 
 class SourceQuestionUpdateResponse(BaseModel):
@@ -303,6 +309,7 @@ class ParserErrorItem(BaseModel):
         "INVALID_FORMAT",
     ] = Field(..., description="Mã phân loại lỗi bóc tách")
     message: Optional[str] = Field(None, description="Mô tả chi tiết nguyên nhân lỗi")
+    location: Optional[str] = Field(default=None, description="Vị trí in trên đề nhiều phần, ví dụ 'Phần II, câu 1'")
 
 
 class IngestValidationErrorResponse(BaseModel):
@@ -322,15 +329,18 @@ class ParsedQuestionItem(BaseModel):
     question_no: int
     raw_content: str
     options: Dict[str, str] = Field(
-        ..., description="Chính xác 4 lựa chọn {'A': '...', 'B': '...', 'C': '...', 'D': '...'}"
+        ..., description="4 lựa chọn hoặc 4 ý {'A': '...', ..., 'D': '...'}; rỗng với câu trả lời ngắn"
     )
-    correct_key: str = Field(..., description="'A', 'B', 'C', hoặc 'D'")
+    correct_key: str = Field(..., description="Xem app.models.question_type")
     solution_md: Optional[str] = None
     has_missing_answer: bool = False
     has_unparsed_omml: bool = False
     has_unparsed_image: bool = False
     is_empty_stem: bool = False
     has_security_warning: bool = False
+    # In-memory only: the stored type is derived from options and key.
+    question_type: QuestionType = "single_choice"
+    printed_no: int = 0
 
 
 class IngestSuccessResponse(BaseModel):

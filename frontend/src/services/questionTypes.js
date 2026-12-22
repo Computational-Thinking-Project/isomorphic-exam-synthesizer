@@ -1,0 +1,75 @@
+// Mirrors backend/app/models/question_type.py: the type follows from the stored
+// answer shape, so there is no separate field to keep in step.
+//   single_choice  four options             key 'A'..'D'
+//   true_false     four statements a) - d)  key of four T/F letters, 'TTFT'
+//   short_answer   no options               number of at most four characters, '-1,5'
+export const OPTION_KEYS = ['A', 'B', 'C', 'D'];
+export const STATEMENT_LABELS = ['a', 'b', 'c', 'd'];
+export const QUESTION_PARTS = [
+  { type: 'single_choice', numeral: 'I', title: 'Trắc nghiệm nhiều phương án' },
+  { type: 'true_false', numeral: 'II', title: 'Đúng sai' },
+  { type: 'short_answer', numeral: 'III', title: 'Trả lời ngắn' },
+];
+export const SHORT_ANSWER_HINT = 'Số nguyên hoặc số thập phân, tối đa 4 ký tự kể cả dấu âm và dấu phẩy. Ví dụ: -1,5.';
+
+const TRUE_FALSE = /^[TF]{4}$/;
+const SHORT_ANSWER = /^-?(0|[1-9][0-9]*)(,[0-9]+)?$/;
+
+export const isTrueFalseKey = (key) => typeof key === 'string' && TRUE_FALSE.test(key);
+export const isShortAnswer = (key) => typeof key === 'string' && key.length <= 4
+  && SHORT_ANSWER.test(key) && !/^-0(,0+)?$/.test(key);
+
+/** Options as an array in display order: [] or four strings; null when malformed. */
+export function optionValues(options) {
+  const isMap = options !== null && typeof options === 'object' && !Array.isArray(options);
+  if (!Array.isArray(options) && !isMap) return null;
+  if (isMap && Object.keys(options).length === 0) return [];
+  if (isMap && (Object.keys(options).length !== 4 || !OPTION_KEYS.every((key) => key in options))) return null;
+  const values = isMap ? OPTION_KEYS.map((key) => options[key]) : options;
+  return [0, 4].includes(values.length) && values.every((value) => typeof value === 'string') ? values : null;
+}
+
+/** null when the key does not fit the options. */
+export function questionType(options, key) {
+  const values = optionValues(options);
+  if (!values) return null;
+  if (values.length === 4 && OPTION_KEYS.includes(key)) return 'single_choice';
+  if (values.length === 4 && isTrueFalseKey(key)) return 'true_false';
+  if (values.length === 0 && isShortAnswer(key)) return 'short_answer';
+  return null;
+}
+export const hasValidAnswer = (options, key) => questionType(options, key) !== null;
+
+/** A letter key counts even when the options are damaged; that is reported separately. */
+export const hasAnswer = (question) => OPTION_KEYS.includes(question?.correct_key)
+  || hasValidAnswer(question?.options, question?.correct_key);
+
+/** Accept the usual ways to type a number; '' when it cannot be a key. Never rounds. */
+export function normalizeShortAnswer(text) {
+  let value = String(text ?? '').trim().replace(/^\$|\$$/g, '').replaceAll('{,}', ',')
+    .replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/\.$/, '');
+  if (!value.includes(',') && value.split('.').length === 2) value = value.replace('.', ',');
+  return isShortAnswer(value) ? value : '';
+}
+
+export function displayKey(key) {
+  if (!isTrueFalseKey(key)) return key;
+  return STATEMENT_LABELS.map((label, index) => `${label}) ${key[index] === 'T' ? 'Đúng' : 'Sai'}`).join(', ');
+}
+
+/**
+ * Printed positions. An exam with only multiple choice keeps "Câu 7"; a multi-part
+ * exam numbers every part from 1. `types` holds one question type per question.
+ */
+export function questionPositions(types) {
+  const multiPart = types.some((type) => type === 'true_false' || type === 'short_answer');
+  const counts = {};
+  return types.map((type, index) => {
+    const part = QUESTION_PARTS.find((item) => item.type === type) ?? QUESTION_PARTS[0];
+    counts[part.type] = (counts[part.type] ?? 0) + 1;
+    const number = counts[part.type];
+    return multiPart
+      ? { part, number, startsPart: number === 1, label: `Phần ${part.numeral}, câu ${number}`, short: `${part.numeral}.${number}` }
+      : { part: null, number: index + 1, startsPart: false, label: null, short: null };
+  });
+}
