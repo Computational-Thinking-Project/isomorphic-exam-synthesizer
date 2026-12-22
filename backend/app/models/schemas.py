@@ -1,6 +1,6 @@
 from collections.abc import Iterable, Mapping
 from enum import Enum, StrEnum
-from typing import Annotated, Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional, Self
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from app.models.exam_title import validate_exam_title
+from app.models.question_type import AnyAnswerKey, is_valid_answer
 
 
 class SourceQuestion(BaseModel):
@@ -520,7 +521,7 @@ class RegeneratedQuestionResponse(BaseModel):
     status: str = Field("pending_review", description="Trạng thái của biến thể mới")
     content: str = Field(..., description="Nội dung câu hỏi biến thể mới (LaTeX)")
     options: List[str] = Field(
-        ..., min_length=4, max_length=4, description="4 phương án A, B, C, D"
+        ..., max_length=4, description="4 phương án hoặc 4 mệnh đề; rỗng với câu trả lời ngắn"
     )
     correct_key: str = Field(..., description="Chữ cái đáp án đúng ('A', 'B', 'C', 'D')")
     solution_md: Optional[str] = Field(None, description="Lời giải chi tiết mới")
@@ -698,11 +699,10 @@ class PreviewQuestionItem(BaseModel):
     content: str = Field(..., description="Nội dung đề bài câu hỏi")
     options: List[str] = Field(
         ...,
-        min_length=4,
         max_length=4,
-        description="Danh sách 4 phương án hiển thị theo thứ tự [A, B, C, D]",
+        description="4 phương án [A, B, C, D] hoặc 4 mệnh đề [a, b, c, d]; rỗng với câu trả lời ngắn",
     )
-    correct_key: Literal["A", "B", "C", "D"] = Field(
+    correct_key: AnyAnswerKey = Field(
         ..., description="Đáp án đúng hiển thị tương ứng với thứ tự options mới ('A'..'D')"
     )
     solution_md: str = Field(..., description="Lời giải chi tiết đã đồng bộ nhãn đáp án hiển thị")
@@ -773,15 +773,21 @@ class ReviewSnapshotSource(BaseModel):
     source_revision_id: UUID = Field(..., description="Mã phiên bản nguồn đã xác nhận (UUID)")
     content: str = Field(..., description="Nội dung câu hỏi nguồn")
     options: List[str] = Field(..., description="Danh sách 4 phương án [A, B, C, D]")
-    correct_key: Literal["A", "B", "C", "D"] = Field(..., description="Đáp án đúng của câu nguồn")
+    correct_key: AnyAnswerKey = Field(..., description="Đáp án đúng của câu nguồn")
     solution_md: Optional[str] = Field(None, description="Lời giải chi tiết câu nguồn (Markdown)")
 
     @field_validator("options")
     @classmethod
     def validate_options_length(cls, v: List[str]) -> List[str]:
-        if len(v) != 4:
-            raise ValueError("options must contain exactly 4 elements")
+        if len(v) not in (0, 4):
+            raise ValueError("options must contain exactly 4 elements, or none for a short answer")
         return [str(opt) for opt in v]
+
+    @model_validator(mode="after")
+    def answer_matches_options(self) -> Self:
+        if not is_valid_answer(self.options, self.correct_key):
+            raise ValueError("correct_key does not match the options")
+        return self
 
 
 class ReviewSnapshotCandidate(BaseModel):
@@ -793,7 +799,7 @@ class ReviewSnapshotCandidate(BaseModel):
     )
     content: str = Field(..., description="Nội dung câu hỏi biến thể")
     options: List[str] = Field(..., description="Danh sách 4 phương án [A, B, C, D]")
-    correct_key: Literal["A", "B", "C", "D"] = Field(..., description="Đáp án đúng biến thể")
+    correct_key: AnyAnswerKey = Field(..., description="Đáp án đúng biến thể")
     solution_md: Optional[str] = Field(None, description="Lời giải chi tiết biến thể")
     has_warning: bool = Field(False, description="Cờ cảnh báo kiểm định toán học hoặc định dạng")
     validation_report: Optional[Dict[str, Any]] = Field(
@@ -816,9 +822,15 @@ class ReviewSnapshotCandidate(BaseModel):
     @field_validator("options")
     @classmethod
     def validate_options_length(cls, v: List[str]) -> List[str]:
-        if len(v) != 4:
-            raise ValueError("options must contain exactly 4 elements")
+        if len(v) not in (0, 4):
+            raise ValueError("options must contain exactly 4 elements, or none for a short answer")
         return [str(opt) for opt in v]
+
+    @model_validator(mode="after")
+    def answer_matches_options(self) -> Self:
+        if not is_valid_answer(self.options, self.correct_key):
+            raise ValueError("correct_key does not match the options")
+        return self
 
 
 class ReviewSnapshotSlot(BaseModel):

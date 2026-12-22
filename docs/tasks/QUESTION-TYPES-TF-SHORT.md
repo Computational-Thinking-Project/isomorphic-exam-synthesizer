@@ -69,17 +69,17 @@ Hệ thống chưa có khái niệm loại câu. "Bốn phương án và một �
 
 ## 3. Quyết định thiết kế
 
-### D1. Thêm `question_type`, giữ nguyên cột cũ
+### D1. Suy ra loại câu, không thêm cột
 
-| `question_type` | `options` | `correct_key` |
+| Loại | `options` | `correct_key` |
 |---|---|---|
-| `single_choice` (mặc định) | 4 phương án | `A`–`D` |
+| `single_choice` | 4 phương án | `A`–`D` |
 | `true_false` | 4 mệnh đề a–d | 4 ký tự `T`/`F`, ví dụ `TTTF` |
 | `short_answer` | `[]` | đáp số chuẩn hoá, ví dụ `-1,5` |
 
-Dữ liệu cũ nhận `single_choice` mà không cần sửa từng dòng. Phương án khác là tách bảng riêng cho mỗi loại; cách đó sạch hơn về mô hình nhưng phải viết lại toàn bộ RPC, không đáng với quy mô này.
+Ba dạng này không trùng nhau nên `options` + `correct_key` đủ để biết loại. Bản plan đầu định thêm cột `question_type`; khi làm PR 1 thì bỏ, vì cột đó phải đi qua mọi RPC, snapshot và hash mà không thêm thông tin nào, lại có thể lệch với hai cột kia. Quy tắc nằm ở `app/models/question_type.py` và hàm SQL `_question_answer_valid`, có test so hai bên.
 
-**Ràng buộc bắt buộc:** hash nguồn, Blueprint đã xác nhận và `revision` của bộ đề cũ không được đổi. `question_type` chỉ đi vào payload băm khi khác `single_choice`, ở cả Python và SQL. Có test so hash cũ và mới.
+**Ràng buộc bắt buộc:** hash nguồn, Blueprint đã xác nhận và `revision` của bộ đề cũ không được đổi. Có test ghi sẵn hash của câu trắc nghiệm trước khi sửa.
 
 ### D2. Nhận loại câu theo tiêu đề phần
 
@@ -131,7 +131,7 @@ Mỗi PR tự chạy được và không đổi hành vi của đề trắc nghi
 
 | PR | Nội dung | Xong khi |
 |---|---|---|
-| 1. Nền | `question_type` ở model, module chuẩn hoá key dùng chung, migration 043 (cột, CHECK theo loại, các RPC liên quan) | Test cũ xanh; hash và revision câu cũ không đổi; migration chạy sạch trên Postgres local |
+| 1. Nền | Module phân loại và chuẩn hoá key dùng chung, migration 043 (kiểm key theo loại trong các RPC liên quan) | Test cũ xanh; hash và revision câu cũ không đổi; migration chạy sạch trên Postgres local |
 | 2. Nạp đề | Parser Markdown, LaTeX, Word, PDF; đề mẫu mới; màn sửa câu nguồn | Nạp đề mẫu 3 phần ở cả 4 định dạng ra đúng loại, số câu, đáp án; đề mẫu cũ cho kết quả như trước |
 | 3. Sinh và kiểm tra | Blueprint, prompt, schema, validator, sinh lại một câu | Đạt ngưỡng benchmark ở mục 5 |
 | 4. Duyệt và trộn | Màn kiểm duyệt, preview, trộn theo phần, chốt, ngân hàng đề | Trọn luồng trên web tới bước chốt; mở lại được bộ đề cũ |
@@ -145,8 +145,8 @@ Phụ thuộc: 1 → 2 → 3 → 4 → 5 → 6 → 7. Sau PR 4, PR 5 và phần 
 
 ### Migration
 
-- 043 cho cột và RPC, một migration sau cho giới hạn 22. Kiểm lại số trống trước khi viết.
-- Các RPC phải sửa: `finalize_approve_session`, `finalize_persist_shuffle`, `_generation_source_item`, `_generation_fallback_record`, `_review_apply_action`, `persist_generation_clone`, `review_complete_regeneration`, `_review_current_snapshot_base`, `update_source_question`. Một số hàm đã bị đổi tên và bọc lại (`_generation_persist_010`, `_generation_legacy_*`); phải đọc định nghĩa đang chạy, không chỉ file migration gốc.
+- 043 cho các RPC, một migration sau cho giới hạn 22. Kiểm lại số trống trước khi viết.
+- 043 vá 11 hàm và thay một hàm SQL theo **định nghĩa đang chạy** (`pg_get_functiondef`), không chép lại cả hàm, vì nhiều hàm đã bị đổi tên và bọc lại. Mỗi đoạn phải khớp đúng một lần, nếu không migration dừng và không đổi gì. Chạy lại an toàn. Danh sách hàm ở cuối file SQL.
 - Chỉ chạy thử trên Postgres local. Áp lên DB chung khi Đạt cho GO, và áp **trước** khi deploy backend tương ứng.
 
 ## 5. Kiểm thử
