@@ -4,11 +4,24 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+# The standalone image ships without app.models.
+if TYPE_CHECKING:
+    from app.models.question_type import QuestionType
 
 ROOT = Path(__file__).resolve().parents[4]
 TOOL_DIR = Path(__file__).resolve().parent
 MAX_INPUT_BYTES = 262_144
 MAX_RESPONSE_BYTES = 2_097_152
+
+
+def item_type(item: dict[str, Any]) -> "QuestionType":
+    """Question type of a source_to_item() result."""
+    source = item["source"]
+    if not source["options"]:
+        return "short_answer"
+    return "true_false" if source["supplied_answer"]["value"] else "single_choice"
 
 
 class ToolError(Exception):
