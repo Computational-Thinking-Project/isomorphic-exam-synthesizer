@@ -1,5 +1,8 @@
 import { Download } from 'lucide-react';
 
+import { questionTypesEnabled as typesEnabled } from '../../services/questionTypes.js';
+import SourceStructurePicker from './SourceStructurePicker.jsx';
+
 // Files live in public/templates; backend/tests/test_source_templates.py parses them,
 // so a parser change that breaks a template fails CI before teachers see it.
 export const SOURCE_TEMPLATES = [
@@ -12,7 +15,7 @@ export const SOURCE_TEMPLATES = [
  * Downloadable source templates. DOCX/TeX/MD are read by fixed rules, so the
  * teacher must follow one of these templates; the usage guide lives inside each file.
  */
-export default function SourceTemplateDownloads({ compact = false, inline = false }) {
+export default function SourceTemplateDownloads({ compact = false, inline = false, questionTypesEnabled = typesEnabled }) {
   if (inline) {
     return (
       <section
@@ -21,12 +24,12 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
         className="flex flex-wrap items-center justify-center gap-2.5 text-center"
       >
         <span id="source-template-title" className="text-[13px] font-semibold text-[var(--atelier-ink-secondary)]">
-          Tải đề mẫu
+          {questionTypesEnabled ? 'Tải đề mẫu trắc nghiệm' : 'Tải đề mẫu'}
         </span>
         <div className="flex flex-wrap items-center justify-center gap-2">
           {SOURCE_TEMPLATES.map((template) => (
             <a
-              key={template.ext}
+              key={template.href}
               href={template.href}
               download
               data-testid={`source-template-${template.ext.slice(1)}`}
@@ -39,6 +42,7 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
             </a>
           ))}
         </div>
+        {questionTypesEnabled && <SourceStructurePicker />}
       </section>
     );
   }
@@ -57,12 +61,12 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
         </div>
       )}
       <p id="source-template-title" className="m-0 text-sm font-semibold text-[var(--atelier-ink-strong)]">
-        Soạn đề theo đề mẫu
+        {questionTypesEnabled ? 'Soạn đề trắc nghiệm theo đề mẫu' : 'Soạn đề theo đề mẫu'}
       </p>
       <div className="flex flex-wrap gap-2">
         {SOURCE_TEMPLATES.map((template) => (
           <a
-            key={template.ext}
+            key={template.href}
             href={template.href}
             download
             data-testid={`source-template-${template.ext.slice(1)}`}
@@ -73,6 +77,7 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
           </a>
         ))}
       </div>
+      {questionTypesEnabled && <SourceStructurePicker />}
     </section>
   );
 }

@@ -1,7 +1,6 @@
 import { getDocument, GlobalWorkerOptions, PDFWorker } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { geometry } from './omrTemplate.js';
-import { templateVersion } from './gradingConfig.js';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 const maxPdfBytes = 32 * 1024 * 1024;
@@ -155,9 +154,11 @@ export async function readPdfBatch(
   questionCount,
   signal,
   onProgress,
-  { openPdf: openDocument = openPdf, createWorker = defaultCreateWorker, pageTimeoutMs = timeoutMs } = {},
+  {
+    openPdf: openDocument = openPdf, createWorker = defaultCreateWorker, pageTimeoutMs = timeoutMs, parts = null,
+  } = {},
 ) {
-  const template = geometry(questionCount);
+  const template = geometry(questionCount, parts);
   if (!template) throw new Error('Số câu của lượt chưa được mẫu phiếu hỗ trợ.');
   if (!file.size || file.size > maxPdfBytes) throw new Error('Chọn PDF có dung lượng từ 1 byte đến 32 MiB.');
   const bytes = await file.arrayBuffer();
@@ -234,7 +235,7 @@ export async function readPdfBatch(
       onProgress(number, doc.numPages);
     }
     signal.throwIfAborted();
-    return { template_version: templateVersion, pages, readIssues };
+    return { template_version: template.template_version, pages, readIssues };
   } catch (error) {
     if (error.name === 'PasswordException') throw new Error('PDF được bảo vệ bằng mật khẩu.', { cause: error });
     if (error.name === 'InvalidPDFException') throw new Error('Tệp PDF bị hỏng hoặc sai định dạng.', { cause: error });

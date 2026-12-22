@@ -14,6 +14,7 @@ from supabase import Client
 from app.api.dependencies import assert_ownership, get_current_user, get_user_db
 from app.core.rate_limit import generation_focus_rate_limit, generation_rate_limit
 from app.core.rate_limit import limiter as default_limiter
+from app.models.question_type import MAX_QUESTIONS
 from app.models.schemas import CurrentUser
 from app.services.generation.job_contracts import GenerationJobError, GenerationJobStore
 from app.services.generation.job_repository import GenerationJobRepository
@@ -29,7 +30,7 @@ class GenerationAccepted(BaseModel):
 class GenerationFocusRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     snapshot_id: UUID
-    source_position: Annotated[int, Field(strict=True, ge=1, le=20)]
+    source_position: Annotated[int, Field(strict=True, ge=1, le=MAX_QUESTIONS)]
     expected_revision: Annotated[int, Field(strict=True, ge=0, le=2147483647)]
     retry: StrictBool = False
 

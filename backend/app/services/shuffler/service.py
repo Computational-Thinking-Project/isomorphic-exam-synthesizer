@@ -32,6 +32,7 @@ import random
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeVar, Union
 
+from app.models.question_type import PARTS, is_answer_key
 from app.services.shuffler.schemas import (
     AnswerKeyRecord,
     CanonicalQuestionInput,
@@ -142,10 +143,8 @@ def _normalize_question_input(
         if not raw_key:
             raise ValueError("Missing canonical_correct_key in question input.")
         raw_key_str = str(raw_key).strip().upper()
-        if raw_key_str not in ("A", "B", "C", "D"):
-            raise ValueError(
-                f"Invalid canonical_correct_key '{raw_key_str}'. Must be one of ['A', 'B', 'C', 'D']."
-            )
+        if not is_answer_key(raw_key_str):
+            raise ValueError(f"Invalid canonical_correct_key '{raw_key_str}'.")
         data["canonical_correct_key"] = raw_key_str
     if "canonical_question_no" not in data:
         data["canonical_question_no"] = data.get("question_no", 1)
@@ -209,11 +208,18 @@ def shuffle_exam_version(
         )
 
     # 2. Question Shuffling (Fisher-Yates)
-    if prefs.shuffle_questions:
-        shuffled_q_inputs = fisher_yates_shuffle(normalized_questions, rng)
-    else:
-        # Preserve stable canonical order sorted by canonical_question_no
-        shuffled_q_inputs = sorted(normalized_questions, key=lambda q: q.canonical_question_no)
+    # Questions never leave their part: I (single choice), II (true/false), III (short answer).
+    # An exam with one part consumes the generator exactly as before.
+    shuffled_q_inputs: List[CanonicalQuestionInput] = []
+    for part in PARTS:
+        group = [q for q in normalized_questions if q.kind == part]
+        if not group:
+            continue
+        if prefs.shuffle_questions:
+            shuffled_q_inputs += fisher_yates_shuffle(group, rng)
+        else:
+            # Preserve stable canonical order sorted by canonical_question_no
+            shuffled_q_inputs += sorted(group, key=lambda q: q.canonical_question_no)
 
     shuffled_questions: List[ShuffledQuestionOutput] = []
     answer_keys: List[AnswerKeyRecord] = []
@@ -225,17 +231,15 @@ def shuffle_exam_version(
     for idx, q_in in enumerate(shuffled_q_inputs):
         display_no = idx + 1
         canonical_opts = list(q_in.canonical_options)
-        canon_key = q_in.canonical_correct_key.strip().upper()
+        canon_key = q_in.canonical_correct_key
 
-        # Determine index of canonical correct answer (0..3)
-        if canon_key in labels:
+        if q_in.kind != "single_choice":
+            # Statements a-d build on each other and a short answer has no options.
+            display_opts = list(canonical_opts)
+            display_key = canon_key
+            canonical_to_display: Dict[str, str] = {lbl: lbl for lbl in labels} if canonical_opts else {}
+        elif prefs.shuffle_options:
             canon_idx = labels.index(canon_key)
-        else:
-            raise ValueError(
-                f"Invalid canonical_correct_key '{canon_key}'. Must be one of {labels}."
-            )
-
-        if prefs.shuffle_options:
             # Permute indices [0, 1, 2, 3] with deterministic RNG
             opt_indices = fisher_yates_shuffle([0, 1, 2, 3], rng)
             display_opts = [canonical_opts[i] for i in opt_indices]
@@ -245,7 +249,7 @@ def shuffle_exam_version(
             display_key = labels[new_key_idx]
 
             # Mapping canonical letter -> display letter
-            canonical_to_display: Dict[str, str] = {
+            canonical_to_display = {
                 labels[orig_i]: labels[new_pos] for new_pos, orig_i in enumerate(opt_indices)
             }
         else:

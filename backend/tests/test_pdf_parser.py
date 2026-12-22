@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from google.genai import types
 from pypdf import PdfWriter
 
+from app.services.parser import pdf_parser
 from app.services.parser.pdf_parser import (
     MAX_PDF_BYTES,
     PdfExtraction,
@@ -17,6 +18,12 @@ from app.services.parser.pdf_parser import (
     read_extraction,
     validate_extraction,
 )
+
+
+@pytest.fixture(autouse=True)
+def single_choice_mode(monkeypatch):
+    """These cases use the single-choice schema; the three-part tests turn the flag on."""
+    monkeypatch.setattr(pdf_parser.settings, "QUESTION_TYPES_ENABLED", False)
 
 
 def make_pdf(*, pages=1, password=None):
@@ -152,7 +159,7 @@ async def test_preflight_rejects_incomplete_document(kind, expected):
 ])
 def test_reject_incomplete_provider_envelope(text, reason, expected):
     with pytest.raises(PdfOutputError, match=expected):
-        read_extraction(provider_response(text, reason))
+        read_extraction(provider_response(text, reason), PdfExtraction)
 
 
 @pytest.mark.parametrize(("field", "location"), [
@@ -189,3 +196,65 @@ def test_pdf_complete_two_argument_math_preserves_transcription(formula):
     assert row.raw_content == f"Tính {formula}"
     assert row.correct_key == "C"
     assert row.options["C"] == "$0{,}5$"
+
+
+def part_extraction(**changes):
+    options = [{"label": label, "text": f"${n}$"} for n, label in enumerate("ABCD", 1)]
+    base = {"pages": [1], "solution_md": None}
+    answer = {"kind": "answer_table", "page": 1}
+    return {
+        "page_count_seen": 1, "question_count_seen": 3,
+        "questions": [
+            {**base, "part": "I", "question_no": 1, "stem": "Chọn.", "options": options},
+            {**base, "part": "II", "question_no": 1, "stem": "Cho $f$.", "options": options},
+            {**base, "part": "III", "question_no": 1, "stem": "Tính $x$.", "options": []},
+        ],
+        "answer_evidence": [
+            {**answer, "part": "I", "question_no": 1, "key": "B"},
+            {**answer, "part": "II", "question_no": 1, "key": "TFFT"},
+            {**answer, "part": "III", "question_no": 1, "key": "$-1{,}5$"},
+        ],
+        "issues": [], **changes,
+    }
+
+
+def read_parts(payload):
+    response = provider_response(json.dumps(payload))
+    return pdf_parser.validate_extraction(
+        pdf_parser.read_extraction(response, pdf_parser.PdfPartExtraction), 1)
+
+
+def test_three_part_pdf_numbers_and_normalizes():
+    questions = read_parts(part_extraction())
+    assert [(q.question_no, q.question_type, q.correct_key) for q in questions] == [
+        (1, "single_choice", "B"), (2, "true_false", "TFFT"), (3, "short_answer", "-1,5")]
+    assert questions[2].options == {}
+
+
+@pytest.mark.parametrize(("index", "key", "location"), [
+    (1, "TF?T", "Phần II, câu 1"), (2, "1/3", "Phần III, câu 1"), (0, "TTTT", "Phần I, câu 1"),
+])
+def test_three_part_pdf_reports_the_printed_location(index, key, location):
+    payload = part_extraction()
+    payload["answer_evidence"][index]["key"] = key
+    with pytest.raises(HTTPException) as caught:
+        read_parts(payload)
+    errors = caught.value.detail["errors"]
+    assert ("MISSING_ANSWER", location) in [(e["error_type"], e["location"]) for e in errors]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_part_prompt_is_only_sent_when_enabled(monkeypatch, enabled):
+    monkeypatch.setattr(pdf_parser.settings, "QUESTION_TYPES_ENABLED", enabled)
+    sent = {}
+
+    class Gateway:
+        async def generate_content(self, *, config, **_):
+            sent["config"] = config
+            return provider_response(json.dumps(part_extraction() if enabled else {**extraction(1), "page_count_seen": 2}))
+
+    await pdf_parser.extract_pdf(Gateway(), b"%PDF", 1 if enabled else 2)
+    assert ("Phần II" in sent["config"].system_instruction) is enabled
+    if not enabled:
+        assert sent["config"].system_instruction == pdf_parser.SYSTEM_INSTRUCTION
+        assert sent["config"].response_json_schema == pdf_parser.PdfExtraction.model_json_schema()

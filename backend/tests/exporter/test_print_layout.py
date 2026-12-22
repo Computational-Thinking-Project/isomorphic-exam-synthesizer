@@ -354,8 +354,8 @@ def test_only_chosen_formats_are_packaged(snapshot, formats, expected):
     assert ", ".join(formats) in readme
 
 
-def test_more_than_twenty_questions_cannot_reach_the_packager(snapshot_data):
-    snapshot_data["versions"][0]["questions"] = _questions(21)
+def test_too_many_questions_cannot_reach_the_packager(snapshot_data):
+    snapshot_data["versions"][0]["questions"] = _questions(39)
     with pytest.raises(ValidationError):
         ApprovedExportSnapshot.model_validate(snapshot_data)
 

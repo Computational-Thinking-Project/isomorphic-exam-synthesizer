@@ -1,9 +1,9 @@
 import { api } from './api.js';
+import { hasValidAnswer, optionValues, maxQuestions } from './questionTypes.js';
 import { isSourceUuid } from './sourceConfirmation.js';
 
 export const MAX_INGEST_TEXT_LENGTH = 100_000;
 export const MAX_INGEST_FILE_BYTES = 10 * 1024 * 1024;
-const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 // Python str.strip() includes NEL/control separators, but does not strip BOM.
 const STRIP_CHARS = '[\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680'
     + '\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
@@ -73,9 +73,8 @@ function isSavedQuestion(question, sessionId) {
         && sameId(question.session_id, sessionId)
         && Number.isInteger(question.question_no) && question.question_no > 0
         && hasText(question.raw_content)
-        && isRecord(question.options) && Object.keys(question.options).length === 4
-        && OPTION_KEYS.every((key) => hasText(question.options[key]))
-        && OPTION_KEYS.includes(question.correct_key)
+        && isRecord(question.options) && hasValidAnswer(question.options, question.correct_key)
+        && optionValues(question.options).every(hasText)
         && (question.solution_md == null || typeof question.solution_md === 'string')
         && ['has_missing_answer', 'has_unparsed_omml', 'has_unparsed_image', 'is_empty_stem']
             .every((flag) => question[flag] === undefined || question[flag] === false)
@@ -84,11 +83,11 @@ function isSavedQuestion(question, sessionId) {
 }
 
 function readIngestResponse(data, sessionId) {
-    // The current ingestion contract accepts 1–20 source questions per request.
+    // The current ingestion contract accepts 1–38 source questions per request.
     if (!isRecord(data) || !sameId(data.session_id, sessionId)
         || !isSourceUuid(data.source_revision)
         || !Number.isInteger(data.total_questions) || data.total_questions < 1
-        || data.total_questions > 20 || !Array.isArray(data.questions)
+        || data.total_questions > maxQuestions || !Array.isArray(data.questions)
         || data.questions.length !== data.total_questions
         || !data.questions.every((question) => isSavedQuestion(question, data.session_id))
         || new Set(data.questions.map((question) => question.id.toLowerCase())).size !== data.total_questions
@@ -144,6 +143,6 @@ export async function reconcilePdfIngest(sessionId, intent, { signal } = {}) {
     if (data?.outcome === 'closed_without_write') return data;
     if (data?.outcome === 'committed' && isSourceUuid(data.source_revision)
         && Number.isInteger(data.total_questions) && data.total_questions >= 1
-        && data.total_questions <= 20) return data;
+        && data.total_questions <= maxQuestions) return data;
     throw new IngestionResponseError();
 }

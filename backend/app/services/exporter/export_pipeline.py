@@ -1,9 +1,13 @@
 """Compile and package one locked display snapshot, without database or cloud access."""
 
+from app.models.question_type import compact_key
+
 from .bundle_builder import build_bundle
 from .bundle_models import ApprovedExportSnapshot, BundleArtifact, revalidate_snapshot
+from .omr_parts_sheet import part_counts, render_omr_parts_document
 from .omr_sheet import render_omr_document
 from .print_layout import ExamMetadata, ExportConfig
+from .question_layout import layout_questions
 from .typst_compiler import TypstCompiler, generate_pdf_filename
 
 
@@ -59,7 +63,7 @@ def build_compiled_bundle(
                     {
                         "version_code": version.code,
                         "answer_keys": {
-                            q.question_no: q.correct_key for q in version.questions
+                            q.question_no: compact_key(q.correct_key) for q in version.questions
                         },
                     }
                     for version in snapshot.versions
@@ -68,6 +72,9 @@ def build_compiled_bundle(
                     versions_matrix,
                     exam_title=snapshot.title,
                     subject=(metadata.subject if metadata and metadata.subject else "Toán học"),
+                    question_labels=[
+                        slot.label for slot in layout_questions(snapshot.versions[0].questions)
+                    ],
                 )
                 pdfs["answer_key.pdf"] = compiler.compile_document(matrix_source, "answer_key.pdf")
             if "solutions" in config.documents:
@@ -84,9 +91,14 @@ def build_compiled_bundle(
                 )
                 pdfs["solutions.pdf"] = compiler.compile_document(solutions_source, "solutions.pdf")
             if config.answer_sheet == "omr_bubbles" and snapshot.versions:
-                omr_source = render_omr_document(
-                    title=snapshot.title,
-                    question_count=len(snapshot.versions[0].questions),
-                )
+                kinds = [question.kind for question in snapshot.versions[0].questions]
+                if any(kind != "single_choice" for kind in kinds):
+                    omr_source = render_omr_parts_document(
+                        title=snapshot.title, counts=part_counts(kinds)
+                    )
+                else:
+                    omr_source = render_omr_document(
+                        title=snapshot.title, question_count=len(kinds)
+                    )
                 pdfs["omr_sheet.pdf"] = compiler.compile_document(omr_source, "omr_sheet.pdf")
     return build_bundle(snapshot, pdfs, config=config)

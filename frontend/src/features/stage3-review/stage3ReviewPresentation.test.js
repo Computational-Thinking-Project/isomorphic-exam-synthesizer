@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getVariantWarningFlags, reviewPairPresentation, summarizeReviewQuestion } from './stage3ReviewPresentation.js';
+import { getVariantWarningFlags, optionReviewWarning, reviewPairPresentation, summarizeReviewQuestion } from './stage3ReviewPresentation.js';
 
 test('snapshot candidate evidence retains missing, warning, clone and recovery distinctions', () => {
   assert.equal(reviewPairPresentation(null).state, 'missing');
@@ -25,4 +25,10 @@ test('question tick requires every current version, without converting it into s
   assert.equal(summarizeReviewQuestion([approved, approved]).fullyApproved, true);
   assert.equal(summarizeReviewQuestion([reviewPairPresentation({ status: 'regenerating' })]).busy, true);
   assert.equal('ready' in summarizeReviewQuestion([approved]), false);
+});
+
+test('an unverified answer names what the teacher has to check', () => {
+  const detail = 'Hệ thống chưa tự kiểm được ý c). Hãy kiểm tra trước khi duyệt.';
+  const variant = { validation_report: { checks: [{ check_name: 'answer_unverified', passed: false, status: 'inconclusive', detail }] } };
+  assert.equal(optionReviewWarning(variant), detail);
 });

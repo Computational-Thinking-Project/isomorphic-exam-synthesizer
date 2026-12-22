@@ -189,7 +189,7 @@ export function adaptPreviewSnapshot(raw) {
               .map((q) => {
                 let options = q.options;
                 if (options && !Array.isArray(options) && typeof options === 'object') {
-                  options = ['A', 'B', 'C', 'D'].map((k) => options[k] || '');
+                  options = Object.keys(options).length === 0 ? [] : ['A', 'B', 'C', 'D'].map((k) => options[k] || '');
                 } else if (!Array.isArray(options)) {
                   options = [];
                 }

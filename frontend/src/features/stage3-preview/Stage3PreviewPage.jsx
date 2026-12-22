@@ -30,6 +30,7 @@ import {
   reopenReview,
 } from '../../services/stage3PreviewService.js';
 import { exportPath, stage3Path } from '../../sessionPaths.js';
+import { questionNames } from '../../services/questionTypes.js';
 import { patchSessionMetadata } from '../../services/sessions.js';
 import Stage3PreviewMetadataCard from './Stage3PreviewMetadataCard.jsx';
 import Stage3PreviewSheet from './Stage3PreviewSheet.jsx';
@@ -410,6 +411,7 @@ export default function Stage3PreviewPage({
   };
 
   const currentVersion = previewData?.versions?.find((v) => v.version_code === selectedTab);
+  const names = questionNames(currentVersion?.questions);
 
   useEffect(() => {
     setActiveQuestionNo(null);
@@ -693,7 +695,7 @@ export default function Stage3PreviewPage({
                             onClick={() => handleJumpToQuestion(q.question_no)}
                             className={`s07-mini-btn ${isActive ? 'is-active' : ''}`}
                           >
-                            {String(q.question_no).padStart(2, '0')}
+                            {names.get(q.question_no)?.short.padStart(2, '0')}
                           </button>
                         );
                       })}

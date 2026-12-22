@@ -242,6 +242,38 @@ export function classifyMarks(samples) {
   return { status: marked.length ? 'MULTIPLE_MARKS' : 'BLANK', choice: null };
 }
 
+/** Every printed bubble of a question, in any part of the sheet. */
+export function answerPoints(answer) {
+  if (answer.rows) return answer.rows.flatMap(row => Object.values(row.bubbles));
+  if (answer.columns) return answer.columns.flatMap(column => column.map(item => item.center_mm));
+  return Object.values(answer.bubbles);
+}
+
+const unread = statuses => ['INVALID', 'AMBIGUOUS'].find(status => statuses.includes(status));
+
+/**
+ * Part II. One character per statement: T, F, '-' for no mark, '*' for both bubbles.
+ * The server scores each statement, so only an unclear mark needs the teacher.
+ */
+export function readStatements(marks) {
+  const status = unread(marks.map(mark => mark.status));
+  if (status) return { status, choice: null };
+  const text = marks.map(mark => ({ BLANK: '-', MULTIPLE_MARKS: '*' })[mark.status] ?? 'TF'[mark.choice]).join('');
+  return text === '----' ? { status: 'BLANK', choice: null } : { status: 'SINGLE_MARK', choice: null, statements: text };
+}
+
+/** Part III. `characters` holds the marked character of each column, null when blank. */
+export function readShortAnswer(marks, characters) {
+  const statuses = marks.map(mark => mark.status), status = unread(statuses);
+  if (status) return { status, choice: null };
+  if (statuses.includes('MULTIPLE_MARKS')) return { status: 'MULTIPLE_MARKS', choice: null };
+  const text = characters.map(value => value ?? ' ').join('').trim();
+  if (!text) return { status: 'BLANK', choice: null };
+  // A gap or a misplaced sign is not a number; the teacher decides what was meant.
+  if (!/^-?[0-9]+(,[0-9]+)?$/.test(text)) return { status: 'INVALID', choice: null };
+  return { status: 'SINGLE_MARK', choice: null, value: text };
+}
+
 export function recognizePage(cv, pixels, template, page, onDiagnostic) {
   const owned = [];
   const own = value => { owned.push(value); return value; };
@@ -310,16 +342,24 @@ export function recognizePage(cv, pixels, template, page, onDiagnostic) {
     const radius = template.bubble_radius_mm * scale;
     const studentPoints = template.student_id.columns.flatMap(column => column.map(item => item.center_mm));
     const examPoints = template.exam_code.columns.flatMap(column => column.map(item => item.center_mm));
-    const answerPoints = template.answers.flatMap(row => Object.values(row.bubbles));
     const studentOffset = regionOffset(image, studentPoints, radius, black);
     const examOffset = regionOffset(image, examPoints, radius, black);
-    const answerOffset = regionOffset(image, answerPoints, radius, black);
+    // Each part is a separate region of the sheet and aligns on its own.
+    const answerOffsets = new Map();
+    for (const type of new Set(template.answers.map(answer => answer.type))) {
+      answerOffsets.set(type, regionOffset(image,
+        template.answers.filter(answer => answer.type === type).flatMap(answerPoints), radius, black));
+    }
     if (!studentOffset) return reject('STUDENT_ALIGNMENT_FAILED');
     if (!examOffset) return reject('EXAM_ALIGNMENT_FAILED');
-    if (!answerOffset) return reject('ANSWER_ALIGNMENT_FAILED');
+    if ([...answerOffsets.values()].includes(null)) return reject('ANSWER_ALIGNMENT_FAILED');
+    const offsetOf = answer => answerOffsets.get(answer.type) ?? { dx: 0, dy: 0 };
     const visibleBubble = (point, offset) => borderEvidence(image, point[0] * scale + offset.dx,
       point[1] * scale + offset.dy, radius, black)?.visible === true;
-    const visibleRow = row => Object.values(row.bubbles).filter(point => visibleBubble(point, answerOffset)).length >= 3;
+    const visibleRow = answer => {
+      const points = answerPoints(answer);
+      return points.filter(point => visibleBubble(point, offsetOf(answer))).length >= points.length * 0.75;
+    };
     if (!template.answers.every(visibleRow) || (template.extra_answers || []).some(visibleRow)
         || !studentPoints.every(point => visibleBubble(point, studentOffset))
         || !examPoints.every(point => visibleBubble(point, examOffset))) return reject('LAYOUT_MISMATCH');
@@ -333,7 +373,17 @@ export function recognizePage(cv, pixels, template, page, onDiagnostic) {
       return digits.includes(null) ? null : digits.join('');
     }
     return { page, student_id: readDigits(template.student_id, studentOffset), exam_code: readDigits(template.exam_code, examOffset),
-      answers: template.answers.map(({ question_no, bubbles }) => {
+      answers: template.answers.map((answer) => {
+        const { question_no, bubbles } = answer, answerOffset = offsetOf(answer);
+        const marks = lists => lists.map(points => classifyMarks(points.map(point => sample(point, answerOffset))));
+        if (answer.rows) {
+          return { question_no, ...readStatements(marks(answer.rows.map(row => [row.bubbles.T, row.bubbles.F]))) };
+        }
+        if (answer.columns) {
+          const read = marks(answer.columns.map(column => column.map(item => item.center_mm)));
+          return { question_no, ...readShortAnswer(read,
+            read.map((mark, i) => (mark.status === 'SINGLE_MARK' ? answer.columns[i][mark.choice].value : null))) };
+        }
         const labels = Object.keys(bubbles), result = classifyMarks(labels.map(label => sample(bubbles[label], answerOffset)));
         return { question_no, status: result.status, choice: result.status === 'SINGLE_MARK' ? labels[result.choice] : null };
       }) };

@@ -11,7 +11,7 @@
 
 Module Ingestion nhận, bóc tách đề thi nguồn và hỗ trợ đối soát lượt nạp PDF.
 - **Bảo mật tệp (SEC-04):** Chống Path Traversal, chống Zip Bomb ($\le 50\text{MB}$ uncompressed), kiểm tra Magic Bytes `PK\x03\x04` và cấu trúc DOCX XML.
-- **Tiền kiểm tra 100% In-Memory (ADR-002):** Nếu phát hiện lỗi cấu trúc / dữ liệu (thiếu đáp án, lỗi công thức OMML, số câu ngoài khoảng $[1, 20]$), hệ thống trả về ngay mã **HTTP 422 Unprocessable Entity** và giữ nguyên vẹn 100% CSDL và Storage ("Zero Cloud Mutation").
+- **Tiền kiểm tra 100% In-Memory (ADR-002):** Nếu phát hiện lỗi cấu trúc / dữ liệu (thiếu đáp án, lỗi công thức OMML, số câu ngoài mức cho phép (tối đa 20 với đề chỉ có trắc nghiệm; 24/8/6 theo phần với đề ba phần)), hệ thống trả về ngay mã **HTTP 422 Unprocessable Entity** và giữ nguyên vẹn 100% CSDL và Storage ("Zero Cloud Mutation").
 - **Ghi đè Nguyên tử (Atomic Replace):** Sử dụng PostgreSQL Stored Procedure `replace_source_questions` để xóa dữ liệu cũ và chèn dữ liệu mới trong một transaction ACID duy nhất.
 - **Blueprint sau xác nhận (AI-02).** Chỉ `confirm-source` lên lịch chuẩn bị canonical Blueprint. PDF dùng một lượt gọi Gemini riêng để chép đề trước khi lưu nguồn.
 
@@ -66,7 +66,7 @@ Module Ingestion nhận, bóc tách đề thi nguồn và hỗ trợ đối soá
 
 #### PDF số và PDF scan/chụp
 
-Backend kiểm cấu trúc, mã hóa và giới hạn 1–10 trang, rồi gửi nguyên file inline với MIME `application/pdf` tới Gemini Flash-Lite. Nguồn gồm 1–20 câu, mỗi câu đúng bốn phương án và một đáp án có bằng chứng trong tài liệu. Một câu hình học, đồ thị, thiếu dữ kiện, công thức, đáp án hoặc cần đến hình trả `422` cho cả lượt. Giáo viên có thể chọn PDF rõ hơn, sửa nguồn hoặc dùng định dạng khác.
+Backend kiểm cấu trúc, mã hóa và giới hạn 1–10 trang, rồi gửi nguyên file inline với MIME `application/pdf` tới Gemini Flash-Lite. Nguồn gồm 1–20 câu (đề ba phần: tối đa 24/8/6 câu theo phần), mỗi câu đúng bốn phương án và một đáp án có bằng chứng trong tài liệu. Một câu hình học, đồ thị, thiếu dữ kiện, công thức, đáp án hoặc cần đến hình trả `422` cho cả lượt. Giáo viên có thể chọn PDF rõ hơn, sửa nguồn hoặc dùng định dạng khác.
 
 Mọi ingestion thành công trả `source_revision` sau commit và ID thật cho từng câu. Chỉ ghi khi revision dự kiến vẫn khớp và phiên còn `draft`. Với PDF, lưu câu, đổi revision và ghi biên nhận trong cùng transaction. Sau commit, thử lưu PDF gốc vào Supabase Storage. Tiền kiểm hay lỗi Gemini không ghi nguồn hoặc PDF gốc trong Supabase. Nếu lỗi xảy ra sau khi gọi Gemini, dữ liệu PDF đã được chuyển cho Google. [Kiến trúc](../architecture.md#23-ai-service-layer-gemini-api-integration)
 
@@ -249,7 +249,7 @@ Khi phát hiện bất kỳ lỗi nào trong quá trình bóc tách in-memory, b
 * **Các mã `error_type`:**
   * `MISSING_ANSWER`: Câu hỏi không tìm thấy đáp án đúng trong bảng đáp án rời hoặc inline.
   * `UNPARSED_OMML`: File DOCX chứa công thức Equation / MathType không đọc được text dạng LaTeX (kể cả công thức đứng riêng 1 đoạn).
-  * `INVALID_FORMAT`: Không đủ 4 phương án A/B/C/D hoặc số lượng câu không thuộc $[1, 20]$.
+  * `INVALID_FORMAT`: Không đủ 4 phương án A/B/C/D hoặc số lượng câu vượt mức cho phép (tối đa 20 với đề chỉ có trắc nghiệm; 24/8/6 theo phần với đề ba phần).
 * **Hành vi an toàn:** Database và Storage hoàn toàn không bị thay đổi khi gặp mã lỗi này.
 
 ### 3.2. HTTP 409 Conflict (Ràng buộc trạng thái phiên)
@@ -305,3 +305,7 @@ Khi xảy ra lỗi mạng hoặc timeout trong quá trình gọi Stored Procedur
   "detail": "Database atomic replacement failed. Please verify session state before retrying."
 }
 ```
+
+## Đề mẫu theo cấu trúc
+
+`GET /api/source-templates/{docx|tex|md}?single_choice=12&true_false=4&short_answer=6` trả về đề mẫu trống với số câu đã chọn. Cần đăng nhập. Mặc định 12/4/6. Số câu vượt phiếu hoặc đề không có câu nào trả `422`; khi `QUESTION_TYPES_ENABLED` tắt trả `404 ERR_SOURCE_TEMPLATE_UNAVAILABLE`.

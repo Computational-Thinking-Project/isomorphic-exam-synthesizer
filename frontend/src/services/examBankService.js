@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { maxQuestions } from './questionTypes.js';
 import { validateExamTitle } from '../utils/examTitle.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -105,7 +106,7 @@ export function createExamBankClient(http = api) {
         && data.status === 'draft' && data.generation_mode === body.generation_mode
         && ['confirm_source', 'analysis', 'stage2_config'].includes(data.next_step)
         && typeof data.replayed === 'boolean' && Number.isInteger(data.question_count)
-        && data.question_count >= 1 && data.question_count <= 20 && object(data.source)
+        && data.question_count >= 1 && data.question_count <= maxQuestions && object(data.source)
         && data.source.bank_item_id === bankId && uuid.test(data.source.source_session_id)
         && (!sourceSessionId || data.source.source_session_id === sourceSessionId)
         && data.source.source_type === body.source_type

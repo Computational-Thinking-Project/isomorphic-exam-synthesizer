@@ -17,6 +17,7 @@ from app.services.grading import (
     GradingSession,
     GradingVersion,
     grade_pages,
+    multi_part_counts,
 )
 
 router = APIRouter()
@@ -55,7 +56,11 @@ def get_grading_session(
         title=snapshot.title,
         revision=snapshot.revision,
         versions=[
-            GradingVersion(code=version.code, question_count=len(version.questions))
+            GradingVersion(
+                code=version.code,
+                question_count=len(version.questions),
+                parts=multi_part_counts(version),
+            )
             for version in snapshot.versions
         ],
     )

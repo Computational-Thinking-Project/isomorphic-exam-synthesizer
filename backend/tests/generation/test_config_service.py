@@ -111,7 +111,7 @@ def test_accept_source_count_boundaries(count: int) -> None:
     assert validate_generation_config(make_config(), make_context(count)).n_versions == 2
 
 
-@pytest.mark.parametrize("count", [0, 21])
+@pytest.mark.parametrize("count", [0, 39])
 def test_reject_invalid_source_counts(count: int) -> None:
     assert_domain_error(make_config(), make_context(count), 422, "ERR_SOURCE_NOT_READY")
 

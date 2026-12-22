@@ -561,7 +561,7 @@ def test_validator_question_count_boundary():
     with pytest.raises(HTTPException) as exc_info:
         assert_zero_mutation_or_raise(fake_questions, [])
     assert exc_info.value.status_code == 422
-    assert any("21 questions" in e["message"] for e in exc_info.value.detail["errors"])
+    assert any("21 câu, tối đa 20" in e["message"] for e in exc_info.value.detail["errors"])
 
 
 def create_docx_with_table(omml_in_table: bool = False) -> bytes:
