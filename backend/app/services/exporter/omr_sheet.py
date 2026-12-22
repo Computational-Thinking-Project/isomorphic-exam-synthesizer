@@ -134,8 +134,10 @@ def _label(
     )
 
 
-def _bubble(x: float, y: float, inner: str, filled: bool) -> str:
-    r = BUBBLE_RADIUS_MM
+def _bubble(
+    x: float, y: float, inner: str, filled: bool, radius: float = BUBBLE_RADIUS_MM
+) -> str:
+    r = radius
     fill = "black" if filled else "white"
     mark = (
         "" if filled else f"[#align(center + horizon, text(size: 5.5pt, fill: luma(150))[{inner}])]"

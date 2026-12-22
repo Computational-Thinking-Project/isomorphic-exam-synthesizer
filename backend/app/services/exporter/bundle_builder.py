@@ -119,6 +119,7 @@ def build_bundle(
         )
     else:
         pdf_parts: list[str] = []
+        multi_part = any(q.kind != "single_choice" for q in snapshot.versions[0].questions)
         if "pdf" in formats:
             if "exam" in config.documents:
                 pdf_parts.append("pdf/exam_<mã>.pdf (đề thi học sinh, không kèm đáp án/lời giải)")
@@ -127,7 +128,8 @@ def build_bundle(
             if "solutions" in config.documents:
                 pdf_parts.append("pdf/solutions.pdf (lời giải chi tiết tổng hợp)")
             if config.answer_sheet == "omr_bubbles":
-                pdf_parts.append("pdf/omr_sheet.pdf (phiếu tô OMR A4 độc lập ext03-omr-a4-v2)")
+                pdf_parts.append("pdf/omr_sheet.pdf (phiếu tô OMR A4 độc lập "
+                    + ("ext03-omr-a4-v3)" if multi_part else "ext03-omr-a4-v2)"))
         pdf_desc = (
             "PDF tách tài liệu: " + "; ".join(pdf_parts) + ".\n"
             if pdf_parts

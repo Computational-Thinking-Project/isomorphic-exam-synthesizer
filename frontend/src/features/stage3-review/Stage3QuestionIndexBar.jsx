@@ -84,12 +84,12 @@ export default function Stage3QuestionIndexBar({ items, activeQuestion, disabled
       : item.hasWarning ? <AlertTriangle size={14} aria-hidden="true" /> : null;
     return <button key={item.number} type="button" data-review-nav-q={item.number}
       aria-current={isActive ? 'true' : undefined}
-      aria-label={`Câu ${item.number}: ${item.label}`} data-review-all-approved={item.fullyApproved ? 'true' : 'false'}
+      aria-label={`${item.name ?? `Câu ${item.number}`}: ${item.label}`} data-review-all-approved={item.fullyApproved ? 'true' : 'false'}
       tabIndex={tabStop ? 0 : -1} disabled={disabled}
       data-review-state={item.state} onClick={() => onSelect(item.number)} onKeyDown={event => keyDown(event, index)}>
       <span className="stage3-nav-label">
         <span className="stage3-nav-prefix" aria-hidden="true"><span>Câu&nbsp;</span></span>
-        <span className="stage3-nav-num">{item.number}</span>
+        <span className="stage3-nav-num">{item.short ?? item.number}</span>
       </span>
       {statusIcon && <span className="stage3-nav-status">{statusIcon}</span>}
     </button>;

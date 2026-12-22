@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from app.core.config import settings
+from app.models.question_type import question_type
 from app.models.schemas import (
     ReviewDomainException,
     SourceQuestionUpdateRequest,
@@ -53,8 +55,14 @@ def prepare_source_edit(payload: SourceQuestionUpdateRequest) -> tuple[dict[str,
     if not stem.strip() or len(stem) > 12000 or any(not text.strip() or "\x00" in text for text in fields):
         raise _invalid()
     try:
-        resolve_answer_key(payload.correct_key, [options[key] for key in "ABCD"])
-    except ToolError:
+        kind = question_type(options, payload.correct_key)
+        if kind == "single_choice":
+            resolve_answer_key(payload.correct_key, [options[key] for key in "ABCD"])
+        elif not settings.QUESTION_TYPES_ENABLED:
+            raise _invalid()
+        elif len({value.strip() for value in options.values()}) != len(options):
+            raise _invalid()
+    except (ToolError, ValueError):
         raise _invalid() from None
     # Reuse existing deterministic math checks only. Markdown, links and plain
     # text do not inherit the PDF extraction/output profile.

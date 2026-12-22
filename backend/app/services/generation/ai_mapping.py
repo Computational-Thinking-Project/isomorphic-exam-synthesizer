@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.models.generation import QuestionResult, render_solution
+from app.models.question_type import display_key, option_list, option_map, question_type
 from app.models.schemas import SourceQuestion
 from app.services.blueprint.adapters import normalized_text, prepare_sources
 from app.services.blueprint.common import ToolError
@@ -47,13 +48,12 @@ def map_source_questions(
             raise ValueError("Source identity is duplicated or outside this session.")
         if type(number) is not int or number < 1 or number in numbers:
             raise ValueError("Expected unique positive question numbers.")
-        options = row.get("options")
-        if not isinstance(options, Mapping) or set(options) != set("ABCD"):
-            raise ValueError("Expected exactly A, B, C, D source options.")
-        option_list = [_text(options[key]) for key in "ABCD"]
+        raw_options = row.get("options")
+        if not isinstance(raw_options, Mapping):
+            raise ValueError("Expected labelled source options.")
+        options = option_list(raw_options)
         key = _text(row.get("correct_key"))
-        if key not in {"A", "B", "C", "D"}:
-            raise ValueError("Expected an A–D source answer key.")
+        question_type(options, key)
         solution = row.get("solution_md")
         if solution is not None and not isinstance(solution, str):
             raise ValueError("Expected source solution text or null.")
@@ -63,7 +63,7 @@ def map_source_questions(
         source = SourceQuestion(
             id=row["id"] if isinstance(row["id"], str) else str(source_id),
             question_text=_text(row.get("raw_content")),
-            options=option_list,
+            options=options,
             correct_answer=key,
             solution=solution if solution is not None else "",
             topic=None,
@@ -127,16 +127,23 @@ def prepare_question_result(result: QuestionResult, plan: GenerationPlan) -> Pre
         raise ValueError("AI candidate has inconsistent identity or validation state.")
     _text(candidate.variant_id)
     _text(candidate.blueprint_fingerprint)
+    kind, final_answer = candidate.kind, candidate.solution.final_answer
+    if kind == "single_choice":
+        answer_matches = normalized_text(final_answer) == normalized_text(
+            candidate.options["ABCD".index(candidate.correct_key)]
+        )
+    else:
+        # A short answer keeps the exact value there; the validator compared it with the key.
+        answer_matches = kind == "short_answer" or final_answer == display_key(candidate.correct_key)
     if (
         candidate.solution.correct_key != candidate.correct_key
-        or normalized_text(candidate.solution.final_answer)
-        != normalized_text(candidate.options["ABCD".index(candidate.correct_key)])
+        or not answer_matches
         or candidate.solution_md != render_solution(candidate.solution)
     ):
         raise ValueError("AI solution does not match the candidate's answer.")
     draft = GeneratedDraft(
         content=candidate.question_text,
-        options=dict(zip("ABCD", candidate.options, strict=True)),
+        options=option_map(candidate.options),
         correct_key=candidate.correct_key,
         solution_md=candidate.solution_md,
         has_warning=candidate.has_warning or report.has_warning,

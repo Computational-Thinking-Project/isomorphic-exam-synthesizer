@@ -10,9 +10,11 @@ Defines data contracts for:
 6. API response models conforming to w3.md#L316 contract.
 """
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Optional
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
+
+from app.models.question_type import AnyAnswerKey, QuestionType, question_type
 
 
 class OrderingPreferences(BaseModel):
@@ -47,12 +49,11 @@ class CanonicalQuestionInput(BaseModel):
     )
     canonical_options: List[str] = Field(
         ...,
-        min_length=4,
         max_length=4,
-        description="List of exactly 4 canonical option strings in A, B, C, D order",
+        description="Four canonical strings in A, B, C, D order; none for a short answer",
     )
-    canonical_correct_key: Literal["A", "B", "C", "D"] = Field(
-        ..., description="Canonical correct option letter: 'A', 'B', 'C', or 'D'"
+    canonical_correct_key: AnyAnswerKey = Field(
+        ..., description="'A'..'D', four T/F letters for a true/false group, or a short answer"
     )
     canonical_solution_md: Optional[str] = Field(
         default="",
@@ -66,6 +67,15 @@ class CanonicalQuestionInput(BaseModel):
         default="approved",
         description="Review status of question (e.g. approved, pending_review)",
     )
+
+    @model_validator(mode="after")
+    def _answer_fits_options(self) -> "CanonicalQuestionInput":
+        question_type(self.canonical_options, self.canonical_correct_key)
+        return self
+
+    @property
+    def kind(self) -> QuestionType:
+        return question_type(self.canonical_options, self.canonical_correct_key)
 
 
 class OptionPermutation(BaseModel):
@@ -90,7 +100,6 @@ class ShuffledQuestionOutput(BaseModel):
     content: str = Field(..., description="Question stem content")
     options: List[str] = Field(
         ...,
-        min_length=4,
         max_length=4,
         description="Permuted option strings in display A, B, C, D order",
     )
@@ -101,7 +110,6 @@ class ShuffledQuestionOutput(BaseModel):
     )
     canonical_options: List[str] = Field(
         ...,
-        min_length=4,
         max_length=4,
         description="Canonical option strings preserved verbatim",
     )
