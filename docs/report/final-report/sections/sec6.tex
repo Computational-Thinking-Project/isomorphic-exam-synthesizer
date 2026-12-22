@@ -1,0 +1,461 @@
+% ==============================================================================
+% CHƯƠNG 6 - KIỂM THỬ, THỰC NGHIỆM VÀ ĐÁNH GIÁ (bản nháp đợt 1) - Phụ trách: Đạt
+% Cần \usepackage{graphicx} trong name.tex. Hình: figures/, mã vẽ: figures/src/, dữ liệu: figures/data/
+% Mọi chỗ \canbosung{...} là phần CHƯA có số liệu, phải bổ sung hoặc lược bỏ trước khi nộp.
+% ==============================================================================
+\providecommand{\canbosung}[1]{\par\noindent\fbox{\parbox{0.96\linewidth}{\textbf{[CẦN BỔ SUNG]} #1}}\par}
+
+\chapter{KIỂM THỬ, THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+\label{chap:evaluation}
+
+Chương này trả lời bốn câu hỏi:
+\begin{enumerate}[label=\textbf{CH\arabic*.}, leftmargin=*]
+    \item Biến thể sinh ra có đúng toán học không, và đáp án hệ thống gán có đúng không?
+    \item Biến thể có giữ được tính đẳng cấu với câu nguồn mà không chép lại câu nguồn không?
+    \item Hệ thống có đủ nhanh và ổn định để giáo viên dùng trực tiếp trên web không?
+    \item Người dùng đánh giá hệ thống ra sao?
+\end{enumerate}
+
+\textbf{Phạm vi đánh giá.} Câu trắc nghiệm bốn phương án thuộc Đại số và Giải tích THPT. Hình học, xác suất, câu có đồ thị hoặc bảng nằm ngoài phạm vi. Các số liệu được đo ở những thời điểm và phiên bản khác nhau trong tháng 12/2026; mỗi bảng ghi rõ điều kiện đo.
+
+% ------------------------------------------------------------------------------
+\section{Thiết kế thực nghiệm và bộ dữ liệu kiểm thử}
+\label{sec:exp-design}
+
+\subsection{Bộ câu hỏi thực nghiệm}
+
+\begin{itemize}
+    \item \textbf{Nguồn:} 20 câu trắc nghiệm từ bộ dữ liệu công khai VNHSGE (Dao và cộng sự, arXiv:2305.12199), lấy từ đề thi tốt nghiệp THPT môn Toán năm 2022 và 2023, mã đề 101.
+    \item \textbf{Tiêu chí chọn:} thuộc phạm vi đã nêu; bỏ câu cần hình, đồ thị hoặc bảng. Đáp án của cả 20 câu đã được giải lại để kiểm tra.
+    \item \textbf{Cỡ mẫu:} mỗi câu gốc yêu cầu 3 biến thể, tổng cộng $20 \times 3 = 60$ biến thể mỗi lượt chạy.
+    \item \textbf{Mức độ:} 14 câu nhận biết, 6 câu thông hiểu, chưa có câu vận dụng.
+\end{itemize}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Phân bố 20 câu gốc theo chủ đề}
+    \label{tab:seeds}
+    \vspace{4pt}
+    \begin{tabular}{lrr}
+        \toprule
+        \textbf{Chủ đề} & \textbf{Số câu gốc} & \textbf{Biến thể yêu cầu} \\
+        \midrule
+        Nguyên hàm, tích phân & 7 & 21 \\
+        Hàm số, đạo hàm & 6 & 18 \\
+        Mũ, logarit & 4 & 12 \\
+        Số phức & 2 & 6 \\
+        Cấp số & 1 & 3 \\
+        \midrule
+        \textbf{Tổng} & \textbf{20} & \textbf{60} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Bộ chỉ số}
+
+Nhóm chỉ dùng các chỉ số đếm được và có định nghĩa cố định (Bảng~\ref{tab:metrics}).
+
+\begin{table}[htbp]
+    \centering
+    \caption{Các chỉ số đánh giá}
+    \label{tab:metrics}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.6cm}X}
+        \toprule
+        \textbf{Chỉ số} & \textbf{Cách tính} \\
+        \midrule
+        Tỷ lệ sinh thành công & Số biến thể sinh được / số biến thể yêu cầu, sau khi đã tính các lần thử lại của hệ thống \\
+        Tỷ lệ đạt ngay lần đầu & Trong các biến thể sinh được, tỷ lệ qua bộ kiểm chứng ở lần sinh đầu tiên \\
+        Hợp lệ cấu trúc & Đủ 4 phương án, đúng một đáp án, không trùng phương án, LaTeX của đề và lời giải hợp lệ \\
+        Khớp đáp án & Tỷ lệ biến thể mà bộ giải độc lập, không được xem đáp án, chọn đúng đáp án hệ thống gán \\
+        Chép câu gốc & Đề và bộ phương án trùng câu gốc sau khi chuẩn hóa cách viết LaTeX \\
+        Có đổi số liệu & Dãy số trong đề và phương án khác dãy số của câu gốc \\
+        Độ trễ p50, p95 & Thời gian xử lý trọn một câu gốc: trích Blueprint, sinh 3 biến thể và kiểm chứng \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Vì cỡ mẫu nhỏ, tỷ lệ khớp đáp án luôn được báo kèm khoảng tin cậy 95\% theo phương pháp Wilson. Với $k$ biến thể khớp trên $n$ biến thể, $\hat{p} = k/n$ và $z = 1{,}96$:
+\begin{equation}
+    \mathrm{CI}_{95\%} = \frac{\hat{p} + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}
+    \label{eq:wilson}
+\end{equation}
+
+\subsection{Quy trình đo}
+
+\begin{enumerate}
+    \item Chạy pipeline thật của hệ thống với mô hình \texttt{gemini-3.5-flash-lite}, tuần tự từng câu gốc, không bật nhà cung cấp AI dự phòng.
+    \item Trộn các biến thể với 20 câu gốc rồi giao cho hai mô hình ngôn ngữ khác (Claude Haiku và Claude Sonnet) giải mù, không cho xem đáp án.
+    \item So lời giải mù với đáp án hệ thống gán. Mọi câu không khớp được kiểm tay để xác định lỗi thuộc về biến thể hay bộ giải.
+    \item Dùng 20 câu gốc làm nhóm đối chứng: bộ giải phải khớp đáp án chính thức thì kết quả mới đáng tin.
+\end{enumerate}
+
+Ở cả ba lượt chạy, bộ giải khớp 20/20 câu đối chứng, và hai bộ giải cho kết quả giống nhau trên mọi câu.
+
+% ------------------------------------------------------------------------------
+\section{Kiểm thử chức năng, bảo mật và nhận diện OMR}
+\label{sec:testing}
+
+\subsection{Kiểm thử tự động và tích hợp liên tục}
+
+Mỗi pull request vào nhánh chính đều phải qua kiểm thử tự động. Bảng~\ref{tab:ci} là kết quả tại commit \texttt{a9b2b04e} (16/12/2026).
+
+\begin{table}[htbp]
+    \centering
+    \caption{Kết quả kiểm thử tự động trên CI, commit \texttt{a9b2b04e}}
+    \label{tab:ci}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{lrrrX}
+        \toprule
+        \textbf{Thành phần} & \textbf{Đạt} & \textbf{Hỏng} & \textbf{Bỏ qua} & \textbf{Nội dung chính} \\
+        \midrule
+        Backend & 3954 & 0 & 464 & Đọc đề, Blueprint, sinh, kiểm chứng, duyệt, trộn, xuất, chấm điểm, API \\
+        Frontend & 1319 & 0 & 0 & Trạng thái màn hình, gọi API, đọc phiếu OMR, chấm bài \\
+        Phân tích tĩnh & \multicolumn{3}{c}{Đạt} & Ruff; mypy trên 155 tệp nguồn; lint và build frontend \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Các ca bỏ qua} chủ yếu cần PostgreSQL hoặc dịch vụ thật nên không chạy mặc định trên CI. Vì vậy, 3954 ca đạt \emph{không} đồng nghĩa mọi luồng cơ sở dữ liệu đã được CI kiểm.
+    \item \textbf{Kiểm thử tích hợp cơ sở dữ liệu} được chạy riêng trên PostgreSQL dùng một lần. Nhóm ca về snapshot xuất đề, chốt đề và ngân hàng đề đạt 27 ca và 15 ca con, không bỏ qua ca nào.
+\end{itemize}
+
+\canbosung{Kiểm thử End-to-End trên bản nộp cuối: chạy trọn luồng nạp đề $\rightarrow$ sinh $\rightarrow$ duyệt $\rightarrow$ trộn $\rightarrow$ xuất $\rightarrow$ chấm, ghi ngày, phiên bản, số câu và chụp màn hình từng bước.}
+
+\subsection{Kiểm thử bảo mật}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Các nhóm kiểm thử bảo mật}
+    \label{tab:security}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.4cm}X}
+        \toprule
+        \textbf{Nhóm} & \textbf{Điều được kiểm} \\
+        \midrule
+        Xác thực & Thiếu token hoặc token sai bị từ chối trước khi truy cập cơ sở dữ liệu \\
+        Quyền sở hữu & Người dùng không đọc hoặc chấm được bộ đề của người khác; truy cập chéo giữa hai tài khoản trả về 404 ở cả hai chiều \\
+        Giới hạn tần suất & Hạn mức tính theo tài khoản, dùng chung giữa các phiên; vượt hạn mức trả về 429 kèm thời gian chờ \\
+        CORS & Chỉ chấp nhận nguồn đã khai báo, từ chối cấu hình cho phép mọi nguồn \\
+        Dữ liệu chấm bài & Tệp PDF bài làm được đọc ngay trên trình duyệt; lưu lượng mạng khi thử chỉ có dữ liệu JSON để chấm, không có PDF hoặc ảnh \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Nhận diện phiếu OMR}
+
+\textbf{Điều kiện đo.} PDF tổng hợp bằng máy, mẫu phiếu \texttt{ext03-omr-a4-v2}, 20 câu mỗi phiếu, 200 dpi, bốn góc xoay, mã đề biên 101 và 999. Trình duyệt Edge trên Windows, CPU Intel i5-12500H. Kết quả từng trang được so với bảng đáp án lập trước khi chạy.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Nhận diện phiếu OMR trên PDF tổng hợp}
+    \label{tab:omr}
+    \vspace{4pt}
+    \small
+    \begin{tabular}{rrrrr}
+        \toprule
+        \textbf{Số trang} & \textbf{Trang đúng} & \textbf{Tổng thời gian (s)} & \textbf{p50 (ms/trang)} & \textbf{p95 (ms/trang)} \\
+        \midrule
+        20 & 20/20 & 9,38 & 458 & 777 \\
+        50 & 50/50 & 37,81 & 738 & 838 \\
+        100 & 100/100 & 75,77 & 750 & 843 \\
+        100 (chạy lại) & 100/100 & 74,41 & 736 & 827 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{itemize}
+    \item Cả 270/270 trang đều đọc đúng số báo danh, mã đề và trạng thái từng câu.
+    \item Phiếu mất ô định vị, thừa hàng, thiếu hoặc tô hai ô ở số báo danh và mã đề, hoặc có ô tô mờ, được giữ lại để giáo viên kiểm tra. Câu trả lời tô rõ hai ô bị tính sai.
+    \item \textbf{Giới hạn quan trọng:} đây là phiếu dựng bằng máy. Kết quả này \emph{chưa} chứng minh độ chính xác trên phiếu in giấy, tô chì rồi quét hoặc chụp.
+\end{itemize}
+
+\canbosung{Thử trên phiếu giấy thật. Đề xuất tối thiểu 24 phiếu (tô rõ, tô nhạt, tẩy, tô hai ô, bỏ trống), mỗi phiếu quét bằng máy và chụp bằng điện thoại. Báo số trường đọc đúng, số trường \emph{đọc sai mà không cảnh báo}, tỷ lệ phiếu phải sửa tay và thời gian mỗi trang.}
+
+% ------------------------------------------------------------------------------
+\section{Đánh giá hiệu suất và độ trễ (Performance \& Latency)}
+\label{sec:performance}
+
+\subsection{Độ trễ sinh đề}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_latency_per_seed.png}
+    \caption{Thời gian xử lý từng câu gốc ở lượt chạy 13/12/2026 (phiên bản giải trước, chọn đáp án sau). Mỗi câu gốc sinh 3 biến thể.}
+    \label{fig:latency}
+\end{figure}
+
+\begin{itemize}
+    \item Mỗi câu gốc mất trung vị 13,6 giây, p95 là 18,5 giây (Hình~\ref{fig:latency}).
+    \item \textbf{Điểm nghẽn:} trích Blueprint chiếm khoảng 54\% tổng thời gian (trung vị 7,9 giây). Sinh 3 biến thể và kiểm chứng mất trung vị 6,1 giây.
+    \item Blueprint được lưu lại, nên khi sinh thêm biến thể từ cùng câu gốc, hệ thống không phải trích lại.
+    \item Câu chậm nhất (S13, 21,4 giây) là câu có một biến thể phải thử đủ 4 lần do trùng nội dung.
+    \item Độ trễ phụ thuộc nhà cung cấp AI: lượt chạy 12/12 gặp 51 phản hồi quá tải (HTTP 503), p95 lên tới 60,0 giây. Vì vậy \emph{không} dùng chênh lệch độ trễ giữa hai ngày để kết luận hệ thống nhanh hơn.
+\end{itemize}
+
+\subsection{Thời gian chờ câu đầu tiên}
+
+Để giáo viên không phải chờ sinh xong cả đề, hệ thống sinh trước một số câu trong lúc giáo viên duyệt (lookahead). Bảng~\ref{tab:lookahead} so với cách sinh toàn bộ rồi mới duyệt, trên đề 20 câu, một mã đề, gọi Gemini thật.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Sinh toàn bộ so với sinh trước khi duyệt (Gemini thật, một lượt mỗi kịch bản)}
+    \label{tab:lookahead}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{Xrrrr}
+        \toprule
+        \textbf{Kịch bản} & \textbf{Câu đầu (s)} & \textbf{Chờ chuyển câu (s)} & \textbf{Tổng (s)} & \textbf{Lượt gọi AI} \\
+        \midrule
+        Sinh toàn bộ, duyệt đủ 20 câu & 82,34 & 0,24 & 88,58 & 20 \\
+        Sinh trước, duyệt đủ 20 câu & 5,58 & 4,42 & 92,55 & 20 \\
+        Sinh trước, dừng ở câu 5 & 4,93 & 4,66 & 36,72 & 8 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item Thời gian chờ câu đầu giảm từ 82,34 xuống 5,58 giây, tức nhanh hơn khoảng 15 lần.
+    \item Đánh đổi: khi chuyển câu ngay lập tức, giáo viên phải chờ khoảng 4,4 giây, và tổng thời gian tăng khoảng 4 giây.
+    \item Nếu giáo viên dừng sớm, hệ thống chỉ gọi AI 8 lần thay vì 20.
+    \item Mỗi kịch bản mới đo một lượt, nên các con số thể hiện xu hướng, chưa phải phân phối ổn định.
+\end{itemize}
+
+\subsection{Khả năng phục vụ đồng thời}
+
+Nhóm phát hiện các lệnh gọi cơ sở dữ liệu đồng bộ làm nghẽn vòng lặp sự kiện của máy chủ, nên chuyển chúng sang luồng riêng. Phép đo dùng một tiến trình máy chủ, 3 yêu cầu đồng thời, 90 yêu cầu mỗi kịch bản, và độ trễ truy cập dữ liệu \emph{giả lập} 50 ms.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_concurrency.png}
+    \caption{Độ trễ p95 trước và sau khi loại bỏ lệnh gọi đồng bộ gây nghẽn. Đo trong môi trường giả lập, không phải trên bản triển khai thật.}
+    \label{fig:concurrency}
+\end{figure}
+
+Độ trễ p95 của các yêu cầu nghiệp vụ giảm khoảng 62--66\%. Khi máy chủ đang có tải, p95 của điểm kiểm tra sức khỏe giảm từ 139--1502 ms xuống dưới 2 ms (Hình~\ref{fig:concurrency}).
+
+\canbosung{Chưa có số đo riêng cho bước nạp đề (từng định dạng), bước xuất PDF và độ trễ trên bản triển khai Azure. Nếu không đo kịp, thu hẹp mục này về các bước đã có số liệu.}
+
+% ------------------------------------------------------------------------------
+\section{Đánh giá tính đúng toán học (Mathematical Validity)}
+\label{sec:validity}
+
+\subsection{Kết quả qua ba phiên bản}
+
+Cùng bộ 20 câu gốc được chạy lại sau mỗi thay đổi lớn:
+\begin{enumerate}
+    \item \textbf{Ban đầu:} bộ kiểm chứng chủ yếu kiểm cấu trúc.
+    \item \textbf{Thêm bước kiểm đáp án:} so kết luận của lời giải với đáp án được gán và tính lại một số dạng bài.
+    \item \textbf{Giải trước, chọn đáp án sau:} đổi thứ tự các trường trong cấu trúc đầu ra, buộc mô hình viết lời giải trước khi chọn đáp án; đồng thời thay bước tính lại bằng bộ giải tổng quát hơn dựa trên SymPy.
+\end{enumerate}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Kết quả ba lượt chạy trên cùng 20 câu gốc}
+    \label{tab:benchmark}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{Xrrr}
+        \toprule
+        \textbf{Chỉ số} & \textbf{Ban đầu} & \textbf{Thêm kiểm đáp án} & \textbf{Giải trước} \\
+        \midrule
+        Sinh thành công & 59/60 (98,3\%) & 60/60 (100\%) & 59/60 (98,3\%) \\
+        Đạt ngay lần đầu & 49/59 (83,1\%) & 57/60 (95,0\%) & 56/59 (94,9\%) \\
+        Hợp lệ cấu trúc & 100\% & 100\% & 100\% \\
+        \textbf{Khớp đáp án} & 52/59 (88,1\%) & 56/60 (93,3\%) & \textbf{59/59 (100\%)} \\
+        \quad Khoảng tin cậy 95\% & 77,5--94,1\% & 84,1--97,4\% & 93,9--100\% \\
+        Đối chứng câu gốc & 20/20 & 20/20 & 20/20 \\
+        Số yêu cầu Gemini & 55 & 43 & 46 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/fig_benchmark_runs.png}
+    \caption{Chất lượng sinh đề qua ba phiên bản. Thanh sai số ở nhóm ``Khớp đáp án'' là khoảng tin cậy Wilson 95\%.}
+    \label{fig:benchmark}
+\end{figure}
+
+\begin{itemize}
+    \item Phiên bản cuối không còn đáp án sai nào trong 59 biến thể. Tuy vậy, cận dưới của khoảng tin cậy là 93,9\%, nên \emph{không thể} khẳng định hệ thống luôn đúng.
+    \item Hợp lệ cấu trúc đạt 100\% ngay từ đầu trong khi vẫn có 7 đáp án sai. Kiểm cấu trúc vì vậy không thay được kiểm toán học.
+    \item Thay đổi thứ tự sinh không làm tăng số lượt gọi AI một cách đáng kể (43 so với 46).
+\end{itemize}
+
+\subsection{Khả năng phát hiện lỗi của bộ kiểm chứng}
+
+Bộ giải tổng quát tính lại đáp án cho 11 họ câu hỏi, gồm nghiệm phương trình, tích phân, đạo hàm, cực trị trên đoạn, tiệm cận, mô-đun số phức và logarit có điều kiện. Bộ giải được chạy lại trên dữ liệu của cả ba lượt.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Bộ giải tổng quát trên dữ liệu ba lượt chạy}
+    \label{tab:solver}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{Xrrrr}
+        \toprule
+        \textbf{Lượt chạy} & \textbf{Biến thể} & \textbf{Kết luận được} & \textbf{Bắt đáp án sai} & \textbf{Báo nhầm} \\
+        \midrule
+        Ban đầu & 59 & 40 (68\%) & 7/7 & 0 \\
+        Thêm kiểm đáp án & 60 & 42 (70\%) & 4/4 & 0 \\
+        Giải trước & 59 & 38 (64\%) & không có lỗi & 0 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item Khoảng một phần ba số câu nằm ngoài khả năng kết luận của bộ giải. Các câu này không bị chặn mà chuyển cho giáo viên duyệt, nên bước duyệt của con người là bắt buộc.
+    \item \textbf{Nguy cơ đánh giá lạc quan:} 11 họ câu hỏi được chọn từ chính bộ câu gốc này, và nhóm đã thấy các đáp án sai khi viết bộ giải. Kết quả bắt lỗi 7/7 và 4/4 không ước lượng được khả năng trên câu hỏi mới.
+\end{itemize}
+
+\canbosung{Chạy lại với bộ câu gốc mới chưa từng dùng khi phát triển (đề xuất 20 câu trở lên, có câu vận dụng) để có số liệu khách quan hơn.}
+
+% ------------------------------------------------------------------------------
+\section{Đánh giá chất lượng đẳng cấu (Isomorphism Quality)}
+\label{sec:isomorphism}
+
+\subsection{Rubric đánh giá}
+
+Hai câu được xem là đẳng cấu khi kiểm tra cùng kiến thức ở cùng mức nhận thức, giải bằng cùng phương pháp và có khối lượng tính toán tương đương. Nhóm xây dựng rubric gồm bốn tiêu chí (Bảng~\ref{tab:rubric}), mỗi tiêu chí xếp một trong bốn mức PASS, MINOR, MAJOR, CRITICAL. Biến thể đạt khi không có tiêu chí nào ở mức MAJOR hoặc CRITICAL.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Rubric đánh giá đẳng cấu}
+    \label{tab:rubric}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.3cm}XX}
+        \toprule
+        \textbf{Tiêu chí} & \textbf{Đạt (PASS)} & \textbf{Lỗi nặng (MAJOR, CRITICAL)} \\
+        \midrule
+        Mục tiêu kiến thức & Cùng khái niệm, cùng mức nhận thức & Đổi mức nhận thức hoặc lệch sang kiến thức khác \\
+        Phương pháp giải & Giữ nguyên các bước giải cốt lõi & Giải được không cần phương pháp dự kiến, hoặc phương pháp không còn dùng được \\
+        Khối lượng tính toán & Số bước và độ phức tạp số học tương đương & Số quá lẻ, tốn thời gian hơn hẳn \\
+        Phương án nhiễu & Mỗi phương án ứng với một lỗi sai thường gặp & Phương án vô lý, hoặc có hai phương án cùng đúng \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Kết quả hiện có}
+
+\textbf{Chỉ số đếm được} ở phiên bản cuối: 0/59 biến thể chép lại câu gốc và 98,3\% có số liệu khác câu gốc. Hai chỉ số này cho thấy biến thể \emph{khác} câu gốc, chưa chứng minh biến thể \emph{đẳng cấu} với câu gốc.
+
+\textbf{Chấm thử theo rubric.} Trong lượt chạy sơ bộ ngày 04/12/2026 trên 53 biến thể, một mô hình ngôn ngữ (Claude Haiku) đóng vai người chấm cho kết quả:
+\begin{itemize}
+    \item 92,5\% biến thể đạt, không có lỗi CRITICAL.
+    \item Mục tiêu kiến thức, phương pháp giải và khối lượng tính toán đều 100\% ở mức PASS hoặc MINOR; phương án nhiễu là 92,5\%.
+    \item Điểm yếu nằm ở phương án nhiễu: một số câu chỉ có một phương án gắn với lỗi sai điển hình.
+\end{itemize}
+Kết quả này \emph{chỉ để tham khảo}: người chấm là AI, 7 trong 20 câu gốc của lượt đó nằm ngoài phạm vi hiện tại, và hệ thống đã thay đổi từ sau lần đo.
+
+\canbosung{Cần hai người chấm độc lập (tốt nhất là giáo viên Toán) chấm cùng một tập biến thể của phiên bản cuối theo Bảng~\ref{tab:rubric}, đề xuất tối thiểu 20--30 biến thể. Báo tỷ lệ từng mức, độ đồng thuận Cohen's $\kappa$ và một ví dụ cho mỗi loại lỗi.}
+
+% ------------------------------------------------------------------------------
+\section{Đánh giá độ tin cậy, chi phí và trải nghiệm sử dụng}
+\label{sec:reliability-ux}
+
+\subsection{Độ tin cậy và phục hồi lỗi}
+
+\begin{itemize}
+    \item \textbf{Thử lại tự động:} ở phiên bản cuối, 56/59 biến thể đạt ngay lần đầu, 3 biến thể đạt ở lần thứ hai. Một biến thể thất bại sau 4 lần thử vì trùng nội dung với biến thể khác.
+    \item \textbf{Lỗi nhà cung cấp AI:} lượt chạy 12/12 gặp 51 phản hồi 503. Hệ thống chuyển khóa hoặc chờ rồi thử lại, vẫn sinh được 59/60 biến thể, đổi lại độ trễ tăng.
+    \item \textbf{Bộ đọc phiếu:} khi một trang lỗi hoặc quá thời gian, hệ thống khởi động lại bộ đọc và tiếp tục các trang còn lại. Kiểm thử tự động có bao phủ các tình huống này.
+\end{itemize}
+
+\subsection{Chi phí AI}
+
+Phiên bản cuối dùng 46 yêu cầu Gemini cho 20 câu gốc, tức 2,3 yêu cầu mỗi câu gốc và khoảng 0,78 yêu cầu cho mỗi biến thể sinh được.
+
+\canbosung{Số token và chi phí quy ra tiền chưa được ghi trong các lượt đo trên. Cần ghi token vào/ra khi chạy lại, rồi nhân với bảng giá chính thức tại ngày đo.}
+
+\canbosung{Tỷ lệ giáo viên chấp nhận ngay lần đầu và so sánh thời gian với cách soạn thủ công: chưa có số liệu. Đề xuất nhờ 2--3 người soạn 5 biến thể bằng tay và bằng hệ thống rồi bấm giờ. Nếu không làm kịp, bỏ nhận định về tiết kiệm thời gian.}
+
+\subsection{Trải nghiệm người dùng}
+
+Nhóm khảo sát 13 người dùng bằng 12 câu hỏi thang Likert 5 mức.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_survey.png}
+    \caption{Kết quả khảo sát người dùng ($n = 13$), xếp theo điểm trung bình (TB). Không có phản hồi nào ở mức 1.}
+    \label{fig:survey}
+\end{figure}
+
+\begin{itemize}
+    \item Điểm trung bình chung là 4,25/5; hài lòng tổng thể 4,15/5.
+    \item \textbf{Điểm mạnh:} giao diện trực quan (4,54), bố cục rõ ràng, nội dung dễ đọc và hoạt động ổn định (cùng 4,38).
+    \item \textbf{Cần cải thiện:} chức năng đáp ứng nhu cầu thấp nhất (4,00), với 5/13 người chọn mức trung lập. Có 4/13 người còn trung lập về việc dùng tiếp.
+    \item \textbf{Giới hạn:} mẫu nhỏ; 2 người chọn mức 5 cho mọi câu; khảo sát đo cảm nhận, không đo khả năng hoàn thành tác vụ.
+\end{itemize}
+
+\canbosung{Mô tả người tham gia khảo sát: giáo viên, sinh viên hay học sinh; cách mời; ngày khảo sát; đã dùng những chức năng nào. Nếu có thể, bổ sung thử nghiệm tác vụ: tỷ lệ hoàn thành và thời gian tạo xong một đề.}
+
+% ------------------------------------------------------------------------------
+\section{Thảo luận tổng hợp và hạn chế}
+\label{sec:discussion}
+
+\subsection{Đối chiếu với câu hỏi đánh giá}
+
+Bảng~\ref{tab:summary} tóm tắt bằng chứng cho bốn câu hỏi ở đầu chương và mức độ kết luận mà bằng chứng đó cho phép.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Tổng hợp kết quả theo câu hỏi đánh giá}
+    \label{tab:summary}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.7cm}X>{\raggedright\arraybackslash}p{4.1cm}}
+        \toprule
+        \textbf{Câu hỏi} & \textbf{Bằng chứng} & \textbf{Mức kết luận} \\
+        \midrule
+        CH1. Đúng toán học & 59/59 khớp đáp án, khoảng tin cậy 93,9--100\% & Tốt trong phạm vi mẫu; vẫn cần giáo viên duyệt \\
+        CH2. Đẳng cấu & Không chép câu gốc, 98,3\% đổi số liệu; rubric mới do AI chấm thử & Chưa đủ, cần người chấm \\
+        CH3. Nhanh, ổn định & p50 13,6 s mỗi câu gốc; câu đầu sau 5,58 s; OMR 270/270 trang tổng hợp & Đạt ở điều kiện thử; chưa đo trên phiếu giấy \\
+        CH4. Người dùng & 4,25/5 trên 13 người & Tích cực, mẫu nhỏ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Phân tích các trường hợp thất bại}
+
+Bảng~\ref{tab:failures} nêu bốn ví dụ trong 11 biến thể sai đáp án ở hai phiên bản đầu.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Một số biến thể sai đáp án ở các phiên bản trước}
+    \label{tab:failures}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5.3cm}X>{\raggedright\arraybackslash}p{3.7cm}}
+        \toprule
+        \textbf{Câu hỏi} & \textbf{Lỗi} & \textbf{Nhóm lỗi} \\
+        \midrule
+        Giải $5^{4x-2} = 5^{x+1}$ & Lời giải ra $x = 1$ nhưng đáp án gán là $\frac{1}{3}$ & Lời giải và đáp án không khớp \\
+        $\int_0^4 [2f(x) - 1]\,dx$, biết $\int_0^4 f(x)\,dx = 5$ & Kết quả đúng là 6 nhưng không có trong bốn phương án & Thiếu phương án đúng \\
+        Hàm số nào đồng biến trên $\mathbf{R}$? & Có hai phương án cùng đúng & Nhiều đáp án đúng \\
+        $\log_{a^3}(ab^3)$, biết $\log_a b = 4$ & Đáp án đúng là $\frac{13}{3}$ nhưng gán phương án khác & Lời giải sai theo đáp án \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Nguyên nhân chính được nhận diện:} mô hình viết các trường theo đúng thứ tự trong cấu trúc đầu ra. Khi trường đáp án đứng trước lời giải, mô hình chọn đáp án trước khi giải.
+    \item \textbf{Cách khắc phục:} đưa lời giải lên trước và thêm lớp tính lại độc lập. Lượt chạy sau thay đổi không còn đáp án sai, nhưng do hai thay đổi được áp dụng cùng lúc nên chưa tách được đóng góp của từng thay đổi.
+    \item \textbf{Lỗi còn lại:} biến thể trùng nội dung với biến thể khác; hệ thống từ chối các biến thể này nên đề có thể thiếu câu và phải sinh lại.
+\end{itemize}
+
+\subsection{Các yếu tố ảnh hưởng đến độ tin cậy của thực nghiệm}
+
+\begin{itemize}
+    \item \textbf{Cỡ mẫu nhỏ:} 20 câu gốc, 70\% ở mức nhận biết; riêng cấp số chỉ có 1 câu gốc.
+    \item \textbf{Dùng lại dữ liệu:} cùng bộ câu gốc vừa để cải tiến vừa để đánh giá, nên kết quả có thể lạc quan.
+    \item \textbf{Một lượt chạy mỗi phiên bản:} mô hình AI có tính ngẫu nhiên, chưa đo độ dao động giữa các lượt.
+    \item \textbf{Bộ giải độc lập là AI:} hai mô hình có thể cùng sai một cách giống nhau. Nhóm giảm rủi ro bằng câu đối chứng và kiểm tay các câu không khớp; các câu đã khớp chưa được kiểm tay.
+    \item \textbf{Môi trường đo:} phần lớn số liệu lấy trên máy phát triển hoặc môi trường giả lập, không phải bản triển khai thật.
+    \item \textbf{Chưa có dữ liệu học sinh:} chưa đo được độ khó và độ phân biệt của câu hỏi theo lý thuyết khảo thí cổ điển.
+\end{itemize}

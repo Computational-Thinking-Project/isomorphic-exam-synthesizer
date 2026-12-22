@@ -1,0 +1,4 @@
+﻿run,label,requested,generated,first_attempt_ok,key_match,key_total,ci_low,ci_high,copy_pct,numbers_changed_pct,p50_s,p95_s,requests
+2026-12-12,Ban đầu (12/12),60,59,49,52,59,77.5,94.1,0.0,96.6,20.16,60.0,55
+2026-12-13,Thêm kiểm đáp án (13/12),60,60,57,56,60,84.1,97.4,1.7,93.3,13.11,16.34,43
+2026-12-13-solvefirst,"Giải trước, chọn đáp án sau (13/12)",60,59,56,59,59,93.9,100.0,0.0,98.3,13.59,18.5,46
