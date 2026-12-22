@@ -2,12 +2,21 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Literal, Protocol
+from typing import Annotated, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StrictBool,
+    field_validator,
+    model_validator,
+)
 
 from app.models.generation_events import SessionOutcome
+from app.models.question_type import AnyAnswerKey, option_list, question_type
 
 SOURCE_SOLUTION_REQUIRED = "ERR_SOURCE_SOLUTION_REQUIRED"
 FALLBACK_WARNING = "GENERATION_RETRIES_EXHAUSTED"
@@ -113,7 +122,7 @@ class GeneratedDraft(BaseModel):
 
     content: Annotated[str, Field(strict=True, min_length=1)]
     options: dict[str, str]
-    correct_key: Literal["A", "B", "C", "D"]
+    correct_key: AnyAnswerKey
     solution_md: Annotated[str, Field(strict=True, min_length=1)]
     has_warning: StrictBool = False
     retry_count: Annotated[int, Field(strict=True, ge=0)] = 0
@@ -129,9 +138,13 @@ class GeneratedDraft(BaseModel):
     @field_validator("options")
     @classmethod
     def complete_options(cls, value: dict[str, str]) -> dict[str, str]:
-        if set(value) != set("ABCD") or any(not option.strip() for option in value.values()):
-            raise ValueError("Exactly four nonblank options are required.")
+        option_list(value)
         return value
+
+    @model_validator(mode="after")
+    def answer_matches_options(self) -> "GeneratedDraft":
+        question_type(self.options, self.correct_key)
+        return self
 
 
 class GenerationJobStore(Protocol):
