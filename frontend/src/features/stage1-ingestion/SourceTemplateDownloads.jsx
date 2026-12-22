@@ -7,12 +7,17 @@ export const SOURCE_TEMPLATES = [
   { label: 'LaTeX', ext: '.tex', href: '/templates/de-mau.tex' },
   { label: 'Markdown', ext: '.md', href: '/templates/de-mau.md' },
 ];
+export const THREE_PART_TEMPLATES = SOURCE_TEMPLATES.map((template) => ({
+  ...template, label: `${template.label} ba phần`, href: template.href.replace('de-mau', 'de-mau-ba-phan'),
+}));
+const typesEnabled = import.meta.env?.VITE_QUESTION_TYPES_ENABLED === 'true';
 
 /**
  * Downloadable source templates. DOCX/TeX/MD are read by fixed rules, so the
  * teacher must follow one of these templates; the usage guide lives inside each file.
  */
-export default function SourceTemplateDownloads({ compact = false, inline = false }) {
+export default function SourceTemplateDownloads({ compact = false, inline = false, questionTypesEnabled = typesEnabled }) {
+  const templates = questionTypesEnabled ? [...SOURCE_TEMPLATES, ...THREE_PART_TEMPLATES] : SOURCE_TEMPLATES;
   if (inline) {
     return (
       <section
@@ -24,12 +29,12 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
           Tải đề mẫu
         </span>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {SOURCE_TEMPLATES.map((template) => (
+          {templates.map((template) => (
             <a
-              key={template.ext}
+              key={template.href}
               href={template.href}
               download
-              data-testid={`source-template-${template.ext.slice(1)}`}
+              data-testid={`source-template-${template.href.includes('ba-phan') ? 'parts-' : ''}${template.ext.slice(1)}`}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink-emphasis)] hover:bg-[var(--atelier-canvas-band)] focus:outline focus:outline-2 focus:outline-[var(--atelier-action-primary)]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -60,12 +65,12 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
         Soạn đề theo đề mẫu
       </p>
       <div className="flex flex-wrap gap-2">
-        {SOURCE_TEMPLATES.map((template) => (
+        {templates.map((template) => (
           <a
-            key={template.ext}
+            key={template.href}
             href={template.href}
             download
-            data-testid={`source-template-${template.ext.slice(1)}`}
+            data-testid={`source-template-${template.href.includes('ba-phan') ? 'parts-' : ''}${template.ext.slice(1)}`}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--atelier-seam-strong)] bg-[var(--atelier-paper)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink-emphasis)] hover:bg-[var(--atelier-canvas-band)] focus:outline focus:outline-2 focus:outline-[var(--atelier-action-primary)]"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />

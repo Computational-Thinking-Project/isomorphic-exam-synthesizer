@@ -32,6 +32,8 @@ const descriptions = new Map([
   ['INVALID_QUESTION_NO', ['Số câu không hợp lệ', 'Dùng số nguyên dương cho số câu và đối chiếu lại bảng đáp án.']],
   ['INVALID_FORMAT', ['Nguồn chưa đúng cấu trúc', 'Kiểm tra nội dung câu hỏi, đủ bốn phương án A–D, đáp án và số câu từ 1 đến 20.']],
 ]);
+// Parts II and III are not answered with A-D; the backend message names the exact rule.
+const partGuidance = 'Sửa đúng vị trí nêu trên trong nguồn theo đề mẫu ba phần rồi nạp lại.';
 const fallback = ['Lỗi nội dung chưa xác định', 'Kiểm tra cấu trúc câu hỏi, các phương án và đáp án trong nguồn rồi nạp lại.'];
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string' ? value.trim() : '';
@@ -47,9 +49,10 @@ export function readIncompleteError(cause) {
     errors: detail.errors.map(value => {
       const item = isRecord(value) ? value : {};
       const [title, guidance] = descriptions.get(text(item.error_type)) ?? fallback;
-      const location = item.question_no === 0 ? 'Toàn đề'
-        : Number.isInteger(item.question_no) && item.question_no > 0 ? `Câu ${item.question_no}` : 'Chưa xác định vị trí';
-      return { location, title, detail: text(item.message), guidance };
+      const location = text(item.location) || (item.question_no === 0 ? 'Toàn đề'
+        : Number.isInteger(item.question_no) && item.question_no > 0 ? `Câu ${item.question_no}` : 'Chưa xác định vị trí');
+      return { location, title, detail: text(item.message),
+        guidance: /^Phần II/.test(text(item.location)) ? partGuidance : guidance };
     }),
   };
 }

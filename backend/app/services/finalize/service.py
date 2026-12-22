@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.models.exam_bank import BankMatrixResponse, BankPreviewResponse, FinalizeReceipt
+from app.models.question_type import is_answer_key
 from app.models.schemas import (
     AnswersMatrixResponse,
     FinalizeApproveResponse,
@@ -323,7 +324,7 @@ class FinalizeService:
             if (
                 v_code in grouped[q_no]
                 or v_code not in version_codes
-                or ans not in ("A", "B", "C", "D")
+                or not is_answer_key(ans)
             ):
                 raise ReviewDomainException(
                     409, "ERR_INCONSISTENT_ANSWER_KEYS", "Ma trận đáp án không hợp lệ"

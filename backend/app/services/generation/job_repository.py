@@ -16,6 +16,7 @@ from supabase import Client
 
 from app.core.database import get_service_role_client
 from app.models.generation import QuestionResult
+from app.models.question_type import is_valid_answer, option_list
 from app.models.schemas import SourceQuestion
 from app.services.generation.ai_batch_adapter import AIBatchInputs
 from app.services.generation.ai_mapping import PreparedAIResult
@@ -175,9 +176,7 @@ def _fallback_record(
     options, correct_key = confirmed.get("options"), confirmed.get("correct_answer")
     if (
         not isinstance(content, str) or not content.strip()
-        or not isinstance(options, list) or len(options) != 4
-        or any(not isinstance(option, str) or not option.strip() for option in options)
-        or correct_key not in ("A", "B", "C", "D")
+        or not isinstance(options, list) or not is_valid_answer(options, correct_key)
     ):
         raise IncompleteGenerationSource("Frozen fallback source is incomplete.")
     return {
@@ -631,7 +630,7 @@ class GenerationJobRepository:
             "p_request_fingerprint": raw.request_fingerprint,
             "p_raw_result": raw.model_dump(mode="json"),
             "p_content": draft.content if draft else None,
-            "p_options": [draft.options[key] for key in "ABCD"] if draft else None,
+            "p_options": option_list(draft.options) if draft else None,
             "p_correct_key": draft.correct_key if draft else None,
             "p_solution_md": draft.solution_md if draft else None,
             "p_has_warning": draft.has_warning if draft else False,
