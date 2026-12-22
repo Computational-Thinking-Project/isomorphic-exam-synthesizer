@@ -309,3 +309,11 @@ def test_f166_01_raw_solution_controls_request_solution_repair(text):
 
     with pytest.raises(ValueError, match='escape'):
         normalize_solution_latex(text)
+
+
+def test_letters_of_another_script_are_rejected():
+    """Real Gemini output: Cyrillic letters where an equivalence arrow belongs."""
+    broken = check_latex_delimiters("$3x^2 - 12 = 0 \u0412\u0430 x^2 = 4$", "solution")
+    assert broken.passed is False and "\u0412\u0430" in broken.errors[0]
+    for text in (r"Đạo hàm: $y' = 0 \Leftrightarrow x = \pm 2$", "Góc α, tập ℝ, số π ≈ 3,14", "$x ∈ (−∞; 2]$"):
+        assert check_latex_delimiters(text).passed
