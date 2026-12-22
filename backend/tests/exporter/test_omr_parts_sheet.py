@@ -41,6 +41,7 @@ def centers(template):
     return digits + [list(center) for a in template["answers"] for _, center in answer_bubbles(a)]
 
 
+@pytest.mark.skipif(not FRONTEND.parent.is_dir(), reason="frontend sources are not in this image")
 def test_web_reader_uses_the_generated_template():
     assert json.loads(FRONTEND.read_text(encoding="utf-8")) == omr_parts_template(PART_CAPACITY)
 

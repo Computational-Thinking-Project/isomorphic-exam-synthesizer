@@ -3,8 +3,7 @@
 import hashlib
 import json
 
-from .adapters import item_type
-from .common import canonical
+from .common import canonical, item_type
 
 PROMPT_VERSION = "1.0.1"
 FILES = (
