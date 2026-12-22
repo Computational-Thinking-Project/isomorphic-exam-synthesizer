@@ -10,16 +10,24 @@ from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from typing import Any, Literal
 
+from pydantic import BaseModel
+
 from app.models.generation import (
     BatchResult,
+    Candidate,
     CandidatePayload,
     GeneratedQuestion,
     QuestionCandidates,
     QuestionResult,
+    ShortAnswerCandidates,
+    ShortAnswerDraft,
     StepByStepSolution,
+    TrueFalseCandidates,
+    TrueFalseDraft,
     ValidationReport,
     render_solution,
 )
+from app.models.question_type import QuestionType
 from app.models.schemas import SourceQuestion
 from app.services.ai.gateway import (
     GatewayError,
@@ -31,6 +39,7 @@ from app.services.ai.gateway import (
 from app.services.ai.router import cache_models
 from app.services.ai.structured_output import parse_model_output
 from app.services.blueprint.adapters import (
+    item_type,
     normalized_text,
     prepare_sources,
     source_to_item,
@@ -55,19 +64,20 @@ from app.services.validator.syntax_checker import normalize_solution_latex
 from .feedback import schema_feedback, validation_feedback
 from .prompts import (
     BLUEPRINT_PROMPT_VERSION,
-    BLUEPRINT_SYSTEM,
     PROMPT_VERSION,
-    SYSTEM,
+    TYPED_PROMPT_VERSION,
     build_prompt,
+    system_prompt,
+    true_false_key,
 )
 
 ResultCallback = Callable[[QuestionResult], Awaitable[None]]
-AcceptCandidate = Callable[[CandidatePayload], Awaitable[bool]]
+AcceptCandidate = Callable[[Candidate], Awaitable[bool]]
 
 _CHECKS = {
-    "answer_consistency", "answer_recomputed", "answer_verified", "distractor_reasonableness", "four_options", "generated_math_delimiters",
+    "answer_consistency", "answer_recomputed", "answer_rounding", "answer_unverified", "answer_verified", "distractor_reasonableness", "four_options", "generated_math_delimiters",
     "latex_syntax", "logic_valid", "mathematical_invariants", "no_duplicates", "one_correct",
-    "parameter_bounds", "rule_fallback", "solution_consistency", "solution_latex",
+    "parameter_bounds", "rule_fallback", "solution_arithmetic", "solution_consistency", "solution_latex",
     "sympy_evaluator", "syntax_valid", "validation_aggregate",
 }
 
@@ -102,12 +112,21 @@ def fingerprint(value: Any) -> str:
     return hashlib.sha256(canonical(value).encode("utf-8")).hexdigest()
 
 
-def candidate_identity(candidate: CandidatePayload) -> str:
+def candidate_identity(candidate: Candidate) -> str:
     # Option shuffling or a different solution alone does not create a new question.
+    if candidate.kind == "short_answer":
+        # No options tell two versions apart, so LaTeX spacing must not either.
+        return fingerprint(["".join(normalized_text(candidate.question_text).split())])
     return fingerprint([
         normalized_text(candidate.question_text),
         sorted(normalized_text(option) for option in candidate.options),
     ])
+
+
+def current_prompt_version(kind: QuestionType, mapping_version: str) -> str:
+    if kind != "single_choice":
+        return f"{kind}-{TYPED_PROMPT_VERSION}"
+    return BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION
 
 
 class GenerationService:
@@ -149,7 +168,7 @@ class GenerationService:
             "source": item, "blueprint": blueprint, "seed": seed,
             "variation_modes": sorted(set(variation_modes)),
             "model": cache_models(self.gateway)[int(fallback)],
-            "prompt_version": prompt_version or (BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION),
+            "prompt_version": prompt_version or current_prompt_version(item_type(item), mapping_version),
         })
 
     def _generation_config(
@@ -171,16 +190,19 @@ class GenerationService:
         return JsonRequest(**kwargs)
 
     async def _request_candidate(
-        self, prompt: str, context: RequestContext, repair: CandidatePayload | None,
-        *, mapping_version: str = "1.2",
-    ) -> CandidatePayload:
+        self, prompt: str, context: RequestContext, repair: Candidate | None,
+        *, mapping_version: str = "1.2", kind: QuestionType = "single_choice", seed: int = 0,
+    ) -> Candidate:
+        # Only single-choice questions use the solution-only repair.
+        schema: type[BaseModel] = (
+            StepByStepSolution if repair else CandidatePayload if kind == "single_choice"
+            else TrueFalseDraft if kind == "true_false" else ShortAnswerDraft
+        )
         response = await self.gateway.generate_content(
             contents=prompt,
             config=self._generation_config(
-                system_instruction=BLUEPRINT_SYSTEM if mapping_version == "1.3" else SYSTEM,
-                response_json_schema=(
-                    StepByStepSolution if repair else CandidatePayload
-                ).model_json_schema(),
+                system_instruction=system_prompt(kind, mapping_version),
+                response_json_schema=schema.model_json_schema(),
                 max_output_tokens=16384,
             ),
             context=context,
@@ -188,13 +210,21 @@ class GenerationService:
         text = reply_from_response(response).text
         if repair:
             return repair.model_copy(update={"solution": parse_model_output(text, StepByStepSolution)})
-        return parse_model_output(text, CandidatePayload)
+        if kind == "single_choice":
+            return parse_model_output(text, CandidatePayload)
+        if kind == "true_false":
+            return parse_model_output(text, TrueFalseDraft).to_candidate(true_false_key(seed))
+        try:
+            return parse_model_output(text, ShortAnswerDraft).to_candidate()
+        except ValueError:
+            raise ToolError("ANSWER_FORMAT_INVALID", "Đáp số không vừa bốn ô của phiếu trả lời.") from None
 
     async def _request_versions(
         self, blueprint: dict[str, Any], modes: list[str], seeds: dict[int, int],
         context: RequestContext,
         *, feedback: list[dict[str, str]] | None = None, mapping_version: str = "1.2",
-    ) -> dict[int, CandidatePayload]:
+        kind: QuestionType = "single_choice",
+    ) -> dict[int, Candidate]:
         prompt = build_prompt(
             blueprint=blueprint, seed=next(iter(seeds.values())), variation_modes=modes,
             feedback=feedback,
@@ -207,19 +237,39 @@ class GenerationService:
             + canonical({"versions": [{"version_index": v, "seed": seed} for v, seed in seeds.items()],
                          })
         )
+        if kind != "single_choice":
+            prompt += "\nMỗi version_index dùng dữ kiện (số liệu, hàm số hoặc tình huống) khác nhau trong question_text."
+        schema: type[QuestionCandidates | TrueFalseCandidates | ShortAnswerCandidates] = (
+            TrueFalseCandidates if kind == "true_false"
+            else ShortAnswerCandidates if kind == "short_answer" else QuestionCandidates
+        )
         response = await self.gateway.generate_content(
             contents=prompt, context=context,
             config=self._generation_config(
-                system_instruction=BLUEPRINT_SYSTEM if mapping_version == "1.3" else SYSTEM,
-                response_json_schema=QuestionCandidates.model_json_schema(),
+                system_instruction=system_prompt(kind, mapping_version),
+                response_json_schema=schema.model_json_schema(),
                 max_output_tokens=32768,
             ),
         )
-        batch = parse_model_output(reply_from_response(response).text, QuestionCandidates)
+        batch = parse_model_output(reply_from_response(response).text, schema)
         indices = [entry.version_index for entry in batch.variants]
         if len(indices) != len(set(indices)) or set(indices) != set(seeds):
             raise ToolError("GENERATION_INVALID", "Batch không khớp các mã đề được yêu cầu.")
-        return {entry.version_index: entry.candidate for entry in batch.variants}
+        candidates: dict[int, Candidate] = {}
+        for entry in batch.variants:
+            draft = entry.candidate
+            if isinstance(draft, CandidatePayload):
+                candidates[entry.version_index] = draft
+                continue
+            if isinstance(draft, TrueFalseDraft):
+                candidates[entry.version_index] = draft.to_candidate(true_false_key(seeds[entry.version_index]))
+                continue
+            try:
+                candidates[entry.version_index] = draft.to_candidate()
+            except ValueError:
+                # This version alone is requested again by _generate.
+                continue
+        return candidates
 
     async def generate_question(
         self, source: SourceQuestion, blueprint: dict[str, Any], *,
@@ -235,7 +285,7 @@ class GenerationService:
         return await self._generate(source, item, blueprint, context, seed, version_index, modes)
 
     @staticmethod
-    def _normalize_candidate(candidate: CandidatePayload) -> CandidatePayload:
+    def _normalize_candidate(candidate: Candidate) -> Candidate:
         # Normalize only new provider output, including batch and solution repair.
         # Invalid expressions stay intact so solution_latex can request repair.
         normalized = candidate.model_copy(deep=True)
@@ -251,7 +301,7 @@ class GenerationService:
         context: RequestContext, seed: int, version_index: int, variation_modes: list[str],
         previous: GeneratedQuestion | None = None, accept: AcceptCandidate | None = None,
         excluded_identities: set[str] | None = None, max_math_retries: int | None = None,
-        initial_candidate: CandidatePayload | None = None,
+        initial_candidate: Candidate | None = None,
         initial_attempt: int = 1,
         initial_validation: Any = None,
         allow_relation_warning: bool = False,
@@ -273,7 +323,11 @@ class GenerationService:
             excluded.add(candidate_identity(previous))
         feedback: list[dict[str, str]] = []
         previous_payload: Any = previous.model_dump() if previous else None
-        repair_candidate: CandidatePayload | None = None
+        repair_candidate: Candidate | None = None
+        kind = item_type(item)
+        request_options: dict[str, Any] = {"mapping_version": mapping_version} if mapping_version == "1.3" else {}
+        if kind != "single_choice":
+            request_options.update(kind=kind, seed=seed)
         solution_repairs = schema_failures = math_failures = 0
         last_code = "GENERATION_INVALID"
         started = time.monotonic()
@@ -308,7 +362,7 @@ class GenerationService:
                         else:
                             candidate = await self._request_candidate(
                                 prompt, context, repair_candidate,
-                                **({"mapping_version": mapping_version} if mapping_version == "1.3" else {}),
+                                **request_options,
                             )
                     except (GatewayError, ProviderError) as exc:
                         last_code = exc.code
@@ -379,7 +433,9 @@ class GenerationService:
                             record_attempt(last_code, "stop", failures, duplicate)
                             break
                     previous_payload = candidate.model_dump()
-                    feedback = validation_feedback(result.validation, feedback, duplicate)
+                    feedback = validation_feedback(
+                        result.validation, feedback, duplicate, typed=kind != "single_choice",
+                    )
                     last_code = "DUPLICATE_CANDIDATE" if duplicate else "VALIDATION_FAILED"
                     if context.priority != "review":
                         logging.getLogger(__name__).info(
@@ -388,7 +444,7 @@ class GenerationService:
                         )
                     result._exhausted_attempts = attempt == self.MAX_ATTEMPTS
                     solution_only = (
-                        not duplicate and failures
+                        kind == "single_choice" and not duplicate and failures
                         and all(check.check_name in {"solution_consistency", "solution_latex"} for check in failures)
                     )
                     repair_candidate = candidate if solution_only and solution_repairs == 0 else None
@@ -537,7 +593,7 @@ class GenerationService:
                         items[index], blueprints[source.id], seed, per_source_modes[source.id],
                         mapping_version=mapping_version, fallback=True,
                     ))
-                current_prompt = BLUEPRINT_PROMPT_VERSION if mapping_version == "1.3" else PROMPT_VERSION
+                current_prompt = current_prompt_version(item_type(items[index]), mapping_version)
                 older = {"2.0.4": ("2.0.3", "2.0.2", "2.0.1"), "2.1.3": ("2.1.2", "2.1.1", "2.1.0")}
                 for previous_prompt in older.get(current_prompt, ()):
                     # Allow already validated slots from the same mapping and provider.
@@ -587,7 +643,11 @@ class GenerationService:
                     results[position] = cached[(version, source.id)]
             if not pending:
                 continue
-            initial: dict[int, CandidatePayload] = {}
+            kind = item_type(items[index])
+            request_options: dict[str, Any] = {"mapping_version": mapping_version} if mapping_version == "1.3" else {}
+            if kind != "single_choice":
+                request_options["kind"] = kind
+            initial: dict[int, Candidate] = {}
             batch_error: str | None = None
             batch_attempt = 1
             batch_exhausted = False
@@ -603,7 +663,7 @@ class GenerationService:
                                     {version: seed for _, version, seed in pending},
                                     request_context(tuple(version for _, version, _ in pending)),
                                     feedback=batch_feedback,
-                                    **({"mapping_version": mapping_version} if mapping_version == "1.3" else {}),
+                                    **request_options,
                                 )
                                 batch_error = None
                                 break
@@ -623,14 +683,14 @@ class GenerationService:
                 except TimeoutError:
                     batch_error = "JOB_DEADLINE"
                     batch_exhausted = False
-            async def accept(candidate: CandidatePayload) -> bool:
+            async def accept(candidate: Candidate) -> bool:
                 identity = candidate_identity(candidate)
                 if identity in seen[source.id]:
                     return False
                 seen[source.id].add(identity)
                 return True
 
-            val_tasks: dict[int, tuple[CandidatePayload, asyncio.Task[Any]]] = {}
+            val_tasks: dict[int, tuple[Candidate, asyncio.Task[Any]]] = {}
             if not batch_error and len(pending) > 1 and initial:
                 for _, version, _ in pending:
                     if version in initial:

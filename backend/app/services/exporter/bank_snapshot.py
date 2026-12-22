@@ -132,8 +132,8 @@ def _question(
     if type(canonical) is not int or canonical < 1:
         raise _invalid(f"{where}: canonical_question_no không hợp lệ")
     options = q["options"]
-    if not isinstance(options, list) or len(options) != 4:
-        raise _invalid(f"{where}: cần đúng 4 phương án")
+    if not isinstance(options, list) or len(options) not in (0, 4):
+        raise _invalid(f"{where}: cần 4 phương án, hoặc không có phương án với câu trả lời ngắn")
     solution = q["solution_md"]
     if solution is not None and not isinstance(solution, str):
         raise _invalid(f"{where}: lời giải không hợp lệ")

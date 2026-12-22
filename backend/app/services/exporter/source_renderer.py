@@ -6,9 +6,11 @@ from importlib.resources import files
 
 from jinja2 import Environment, StrictUndefined
 
+from app.models.question_type import compact_key, display_key
 from app.models.solution_format import deduplicate_solution_md
 
 from .bundle_models import ApprovedExportSnapshot, BundleBuildError, DisplayVersion
+from .question_layout import layout_questions
 from .snapshot_provenance import MISSING_SOLUTION_LABEL, is_missing_solution
 
 _ESCAPE = {
@@ -121,22 +123,35 @@ def render_tex(snapshot: ApprovedExportSnapshot, version: DisplayVersion) -> str
     return _ENV.from_string(template).render(
         title=latex_text(snapshot.title), code=latex_text(version.code),
         questions=[{
-            "number": q.question_no, "content": latex_text(q.content),
+            "number": slot.number, "heading": slot.heading, "label": slot.short_label,
+            "name": slot.label,
+            "true_false": slot.kind == "true_false", "content": latex_text(q.content),
             "options": [latex_text(option) for option in q.options],
-            "correct_key": q.correct_key, "solution": _tex_solution(q.solution_md),
-        } for q in version.questions],
+            "correct_key": q.correct_key, "table_key": compact_key(q.correct_key),
+            "display_key": display_key(q.correct_key), "solution": _tex_solution(q.solution_md),
+        } for q, slot in zip(version.questions, layout_questions(version.questions), strict=True)],
     )
 
 
 def render_markdown(snapshot: ApprovedExportSnapshot, version: DisplayVersion) -> str:
     lines = [f"# {markdown_text(snapshot.title)}", "", f"Mã đề: {version.code}", ""]
-    for q in version.questions:
-        lines.extend([f"## Câu {q.question_no}", "", markdown_text(q.content), ""])
-        lines.extend(f"- **{key}.** {markdown_text(option)}" for key, option in zip("ABCD", q.options, strict=True))
-        lines.append("")
+    slots = layout_questions(version.questions)
+    for q, slot in zip(version.questions, slots, strict=True):
+        if slot.heading:
+            lines.extend([f"# {slot.heading}", ""])
+        lines.extend([f"## Câu {slot.number}", "", markdown_text(q.content), ""])
+        lines.extend(
+            f"- **{label}** {markdown_text(option)}"
+            for label, option in zip(slot.option_labels, q.options, strict=True)
+        )
+        if q.options:
+            lines.append("")
     lines.extend(["# Ma trận đáp án", "", "| Câu | Đáp án |", "| --- | --- |"])
-    lines.extend(f"| {q.question_no} | {q.correct_key} |" for q in version.questions)
+    lines.extend(
+        f"| {slot.short_label} | {compact_key(q.correct_key)} |"
+        for q, slot in zip(version.questions, slots, strict=True)
+    )
     lines.extend(["", "# Đáp án và lời giải", ""])
-    for q in version.questions:
-        lines.extend([f"## Câu {q.question_no} — Đáp án {q.correct_key}", "", _markdown_solution(q.solution_md), ""])
+    for q, slot in zip(version.questions, slots, strict=True):
+        lines.extend([f"## {slot.label} — Đáp án {display_key(q.correct_key)}", "", _markdown_solution(q.solution_md), ""])
     return "\n".join(lines)

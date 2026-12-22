@@ -8,10 +8,13 @@ snapshot reader supplies the metadata locked at Approve.
 
 import json
 import re
+from collections import Counter
 from datetime import date
 from typing import Any, Literal, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from app.models.question_type import QuestionType
 
 _TYPST_MARKUP = re.compile(r"([\\#$*_\[\]<>@`~=+/-])")
 _LONG_TOKEN = re.compile(r"\S{25,}")
@@ -214,6 +217,50 @@ def _metadata_lines(
     return left, right
 
 
+def _part_boxes(kinds: Sequence[QuestionType]) -> str:
+    """Answer boxes of a multi-part exam: one table per part, numbered from 1."""
+    totals = Counter(kinds)
+    parts: list[str] = []
+
+    def table(title: str, hint: str, total: int, rows: Sequence[str], columns: int) -> None:
+        cells: list[str] = []
+        for start in range(1, total + 1, columns):
+            numbers = range(start, start + columns)
+            cells.append("table.cell(fill: luma(240))[*Câu*]" if rows[0] else "")
+            for n in numbers:
+                cells.append(
+                    f"table.cell(fill: luma(240))[*{n}*]" if n <= total
+                    else "table.cell(stroke: none)[]"
+                )
+            for row in rows:
+                if row:
+                    cells.append(f"table.cell(fill: luma(240))[*{row}*]")
+                for n in numbers:
+                    cells.append(
+                        "table.cell(inset: (y: 8pt))[]" if n <= total
+                        else "table.cell(stroke: none)[]"
+                    )
+        widths = (["1.3fr"] if rows[0] else []) + ["1fr"] * columns
+        parts.append(
+            f'#text(weight: "bold")[{title}] #text(size: 9pt, style: "italic")[{hint}]\n#v(2pt)\n'
+            f"#table(columns: ({', '.join(widths)}), align: center + horizon, stroke: 0.5pt,\n  "
+            + ", ".join(cell for cell in cells if cell)
+            + "\n)\n#v(4pt)"
+        )
+
+    if total := totals["single_choice"]:
+        table("Phần I", "(Ghi A, B, C hoặc D)", total, [""], _SHEET_COLUMNS)
+    if total := totals["true_false"]:
+        table("Phần II", "(Mỗi ý ghi Đ hoặc S)", total, ["a)", "b)", "c)", "d)"], min(total, 8))
+    if total := totals["short_answer"]:
+        table("Phần III", "(Ghi đáp số, tối đa 4 ký tự)", total, [""], min(total, 6))
+    return (
+        '#align(center)[#text(weight: "bold")[PHIẾU TRẢ LỜI]]\n#v(3pt)\n'
+        + "\n".join(parts)
+        + "\n#v(4pt)"
+    )
+
+
 def _written_boxes(question_count: int) -> str:
     """Answer grid across the full width: tiers of ten, a numbered row above an empty row.
 
@@ -254,6 +301,7 @@ def render_exam_header(
     question_count: int,
     metadata: ExamMetadata,
     config: ExportConfig,
+    kinds: Sequence[QuestionType] = (),
 ) -> str:
     """Typst header for a configured exam: metadata, code/count, student box, answer sheet."""
     visible = set(config.visible_fields)
@@ -284,7 +332,8 @@ def render_exam_header(
             "]\n#v(8pt)"
         )
     if config.answer_sheet == "written_boxes":
-        parts.append(_written_boxes(question_count))
+        multi_part = any(kind != "single_choice" for kind in kinds)
+        parts.append(_part_boxes(kinds) if multi_part else _written_boxes(question_count))
     elif config.answer_sheet == "omr_bubbles":
         parts.append(
             '#align(center)[#text(style: "italic")[Thí sinh tô đáp án vào '

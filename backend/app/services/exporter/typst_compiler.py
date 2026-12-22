@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from app.models.question_type import compact_key, display_key
 from app.models.solution_format import deduplicate_solution_md
 from app.services.exporter.exceptions import (
     TypstCompilationError,
@@ -24,6 +25,7 @@ from app.services.exporter.print_layout import (
     _soft_wrap_long_tokens,
     render_exam_header,
 )
+from app.services.exporter.question_layout import layout_questions, question_key, question_options
 from app.services.exporter.snapshot_provenance import (
     MISSING_SOLUTION_LABEL,
     is_missing_solution,
@@ -86,34 +88,41 @@ def _clean_typst_string(s: str) -> str:
 def _question_blocks(questions: Sequence[Dict[str, Any]]) -> str:
     """Question blocks shared by the MVP and the configured exam layouts."""
     q_blocks: List[str] = []
-    labels = ["A", "B", "C", "D"]
 
-    for idx, q in enumerate(questions, 1):
-        disp_no = q.get("display_no") or q.get("question_no") or q.get("display_order") or idx
+    for q, slot in zip(questions, layout_questions(questions), strict=True):
         raw_stem = q.get("content") or q.get("canonical_content") or q.get("stem") or ""
         stem = convert_markdown_to_typst(raw_stem)
-        opts = q.get("options") or q.get("canonical_options") or ["", "", "", ""]
+        opts = question_options(q)
 
         opts_typst = [
-            f"[*{labels[i]}.* {convert_markdown_to_typst(opt)}]" for i, opt in enumerate(opts)
+            f"[*{label}* {convert_markdown_to_typst(opt)}]"
+            for label, opt in zip(slot.option_labels, opts, strict=False)
         ]
 
         # Use 2-column or 4-column grid depending on option length
         max_opt_len = max((len(opt) for opt in opts), default=0)
-        if max_opt_len <= 15:
+        if slot.kind == "true_false":
+            grid_cols = "(1fr,)"  # Statements are read in order, one per line.
+        elif max_opt_len <= 15:
             grid_cols = "(1fr, 1fr, 1fr, 1fr)"
         elif max_opt_len <= 45:
             grid_cols = "(1fr, 1fr)"
         else:
             grid_cols = "(1fr,)"
 
-        grid_markup = f"#grid(columns: {grid_cols}, gutter: 8pt, {', '.join(opts_typst)})"
+        grid_markup = (
+            f"  #v(4pt)\n  #grid(columns: {grid_cols}, gutter: 8pt, {', '.join(opts_typst)})\n"
+            if opts_typst
+            else ""
+        )
+        # The heading shares the first question's block, so it never ends a page alone.
+        heading = f"  *{escape_typst_text(slot.heading)}*\n  #v(4pt)\n\n" if slot.heading else ""
 
         block = (
             f"#block(breakable: false)[\n"
-            f"  *Câu {disp_no}:* {stem}\n"
-            f"  #v(4pt)\n"
-            f"  {grid_markup}\n"
+            f"{heading}"
+            f"  *Câu {slot.number}:* {stem}\n"
+            f"{grid_markup}"
             f"]\n#v(6pt)"
         )
         q_blocks.append(block)
@@ -375,6 +384,7 @@ class TypstCompiler:
             question_count=len(questions),
             metadata=metadata,
             config=config,
+            kinds=[slot.kind for slot in layout_questions(questions)],
         )
         exam = f"""// Auto-generated Configured Exam Document
 #set document(title: "{_clean_typst_string(exam_title)}", author: "Isomorphic Exam Synthesizer")
@@ -448,16 +458,10 @@ class TypstCompiler:
         row1: List[str] = []
         row2: List[str] = []
 
-        for idx, q in enumerate(questions, 1):
-            disp_no = q.get("display_no") or q.get("question_no") or q.get("display_order") or idx
-            corr_key = (
-                q.get("display_correct_key")
-                or q.get("correct_key")
-                or q.get("canonical_correct_key")
-                or "A"
-            )
-            row1.append(f"[*Câu {disp_no}*]")
-            row2.append(f"[*{corr_key}*]")
+        slots = layout_questions(questions)
+        for q, slot in zip(questions, slots, strict=True):
+            row1.append(f"[*{slot.table_label}*]")
+            row2.append(f"[*{escape_typst_text(compact_key(question_key(q)))}*]")
 
         # Break into chunks of 10 columns
         chunk_size = 10
@@ -480,14 +484,8 @@ class TypstCompiler:
 
         # 2. Build Detailed Solutions
         sol_blocks: List[str] = []
-        for idx, q in enumerate(questions, 1):
-            disp_no = q.get("display_no") or q.get("question_no") or q.get("display_order") or idx
-            corr_key = (
-                q.get("display_correct_key")
-                or q.get("correct_key")
-                or q.get("canonical_correct_key")
-                or "A"
-            )
+        for q, slot in zip(questions, slots, strict=True):
+            corr_key = escape_typst_text(display_key(question_key(q)))
             raw_stem = q.get("content") or q.get("canonical_content") or q.get("stem") or ""
             stem = convert_markdown_to_typst(raw_stem)
             raw_sol = (
@@ -499,9 +497,22 @@ class TypstCompiler:
                 else f'#text(style: "italic")[{MISSING_SOLUTION_LABEL}]'
             )
 
+            statements = ""
+            if slot.kind == "true_false":
+                # The solution refers to "Ý a)", so print the statements it explains.
+                statements = "".join(
+                    f"  #v(3pt)\n  *{label}* {convert_markdown_to_typst(statement)}\n"
+                    for label, statement in zip(
+                        slot.option_labels, question_options(q), strict=True
+                    )
+                )
+            # Four explained statements can be longer than a page; let those break.
+            breakable = "true" if slot.kind == "true_false" else "false"
+
             sol_block = (
-                f"#block(breakable: false)[\n"
-                f"  *Câu {disp_no} (Đáp án {corr_key}):* {stem}\n"
+                f"#block(breakable: {breakable})[\n"
+                f"  *{slot.label} (Đáp án {corr_key}):* {stem}\n"
+                f"{statements}"
                 f"  #v(3pt)\n"
                 f'  #text(style: "italic")[*Lời giải chi tiết:*]\n'
                 f"  #v(2pt)\n"
@@ -562,6 +573,7 @@ class TypstCompiler:
         versions_matrix: Sequence[Dict[str, Any]],
         exam_title: str = "BẢNG MA TRẬN ĐÁP ÁN TOÀN KHÓA",
         subject: str = "Toán học",
+        question_labels: Sequence[str] | None = None,
     ) -> str:
         """
         Generate complete Typst source code for cross-version answers matrix (TASK-306 / TASK-305).
@@ -573,6 +585,7 @@ class TypstCompiler:
                   OR list of questions/keys with display_no and display_correct_key
             exam_title: Document title.
             subject: Subject name.
+            question_labels: Row names in order; defaults to "Câu 1", "Câu 2"...
         """
         clean_title_meta = _clean_typst_string(exam_title)
         clean_title_display = escape_typst_text(_soft_wrap_long_tokens(exam_title))
@@ -626,7 +639,12 @@ class TypstCompiler:
 
         # Build rows for each question
         for q_i in range(1, max_q_num + 1):
-            row_items = [f'[#text(weight: "bold")[Câu {q_i}]]']
+            label = (
+                question_labels[q_i - 1]
+                if question_labels and q_i <= len(question_labels)
+                else f"Câu {q_i}"
+            )
+            row_items = [f'[#text(weight: "bold")[{label}]]']
             for _, q_map in version_data:
                 k = q_map.get(q_i, "-")
                 row_items.append(f"[{escape_typst_text(k)}]")
