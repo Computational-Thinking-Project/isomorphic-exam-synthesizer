@@ -340,11 +340,46 @@ function AnswerBubbleColumn({ startQ, endQ, questionCount }) {
   );
 }
 
-/**
- * Preview of standalone ext03-omr-a4-v2 sheet (omr_sheet.pdf).
- */
+/** Preview of the standalone sheet (omr_sheet.pdf): v2, or v3 for a multi-part exam. */
+function PartBubbles({ parts }) {
+  const bubble = (text) => (
+    <span key={text} className="w-3.5 h-3.5 rounded-full border border-[#374151] text-[7.5px] text-[#9ca3af] flex items-center justify-center">{text}</span>
+  );
+  const row = 'flex items-center gap-1';
+  return (
+    <div data-testid="omr-parts-preview" className="mt-3.5 mx-3 space-y-3 text-[9.5px]">
+      {parts.map(({ type, numeral, title, count }) => (
+        <div key={type}>
+          <div className="text-[10.5px] font-bold">PHẦN {numeral}. {title}</div>
+          <div className={`mt-1 grid gap-2 ${type === 'single_choice' ? 'grid-cols-4' : type === 'true_false' ? 'grid-cols-4 sm:grid-cols-8' : 'grid-cols-3 sm:grid-cols-6'}`}>
+            {Array.from({ length: count }, (_, index) => (
+              <div key={index} className={type === 'single_choice' ? row : 'space-y-0.5'}>
+                <strong>{type === 'single_choice' ? String(index + 1).padStart(2, '0') : `Câu ${index + 1}`}</strong>
+                {type === 'single_choice' && OPTION_KEYS.map(bubble)}
+                {type === 'true_false' && STATEMENT_LABELS.map((label) => (
+                  <div key={label} className={row}><span className="w-2.5">{label})</span>{['Đ', 'S'].map(bubble)}</div>
+                ))}
+                {type === 'short_answer' && [...'-,0123456789'].map((value) => (
+                  <div key={value} className="flex gap-0.5">
+                    {[0, 1, 2, 3].map((column) => (
+                      (value === '-' && column !== 0) || (value === ',' && ![1, 2].includes(column))
+                        ? <span key={column} className="w-3.5 h-3.5" />
+                        : <span key={column} className="w-3.5 h-3.5 rounded-full border border-[#374151] text-[7.5px] text-[#9ca3af] flex items-center justify-center">{value}</span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function OmrSheetPreview({ detail }) {
   const questionCount = resolveQuestionCount(detail);
+  const parts = resolvePartCounts(detail);
   const title = nonEmptyText(detail?.title) || 'Phiếu trả lời trắc nghiệm';
 
   if (questionCount === null) {
@@ -389,7 +424,7 @@ export function OmrSheetPreview({ detail }) {
         <DigitBubbleGrid title="MÃ ĐỀ (3 SỐ)" digits={3} />
       </div>
 
-      <div className="mt-3.5 mx-3 space-y-2">
+      {parts ? <PartBubbles parts={parts} /> : <div className="mt-3.5 mx-3 space-y-2">
         <div className="text-[10.5px] font-bold text-center">
           PHẦN TRẢ LỜI (Tô kín bằng bút chì hoặc bút mực đen)
         </div>
@@ -397,7 +432,7 @@ export function OmrSheetPreview({ detail }) {
           <AnswerBubbleColumn startQ={1} endQ={10} questionCount={questionCount} />
           <AnswerBubbleColumn startQ={11} endQ={20} questionCount={questionCount} />
         </div>
-      </div>
+      </div>}
 
       <div className="mt-4 flex items-end justify-between">
         <div className="w-4 h-4 bg-[#111827] shrink-0" title="Mốc định vị góc dưới trái" />

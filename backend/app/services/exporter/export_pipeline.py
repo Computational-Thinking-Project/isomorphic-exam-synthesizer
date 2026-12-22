@@ -4,6 +4,7 @@ from app.models.question_type import compact_key
 
 from .bundle_builder import build_bundle
 from .bundle_models import ApprovedExportSnapshot, BundleArtifact, revalidate_snapshot
+from .omr_parts_sheet import part_counts, render_omr_parts_document
 from .omr_sheet import render_omr_document
 from .print_layout import ExamMetadata, ExportConfig
 from .question_layout import layout_questions
@@ -90,9 +91,14 @@ def build_compiled_bundle(
                 )
                 pdfs["solutions.pdf"] = compiler.compile_document(solutions_source, "solutions.pdf")
             if config.answer_sheet == "omr_bubbles" and snapshot.versions:
-                omr_source = render_omr_document(
-                    title=snapshot.title,
-                    question_count=len(snapshot.versions[0].questions),
-                )
+                kinds = [question.kind for question in snapshot.versions[0].questions]
+                if any(kind != "single_choice" for kind in kinds):
+                    omr_source = render_omr_parts_document(
+                        title=snapshot.title, counts=part_counts(kinds)
+                    )
+                else:
+                    omr_source = render_omr_document(
+                        title=snapshot.title, question_count=len(kinds)
+                    )
                 pdfs["omr_sheet.pdf"] = compiler.compile_document(omr_source, "omr_sheet.pdf")
     return build_bundle(snapshot, pdfs, config=config)

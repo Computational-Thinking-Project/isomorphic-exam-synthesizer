@@ -74,3 +74,19 @@ Fixture JSON dùng cho kiểm tra API. Trên giao diện, chọn lượt đã ph
 - Kiểm CSV với 100 phiếu hợp lệ, 98 hợp lệ và 2 lỗi, cùng đợt toàn lỗi. Đối chiếu số dòng dữ liệu, SBD giữ số 0 đầu, điểm 0 của phiếu hợp lệ và lý do theo số trang. Kiểm đổi lượt, đổi tài khoản, revision thay đổi và hai lượt có cùng mã với đáp án khác nhau.
 - Dùng lượt thử đã phê duyệt và phiếu OMR xuất từ chính lượt đó cho nghiệm thu Supabase. Nhóm in A4 ở 100%, tô bằng SBD tổng hợp và scan theo thứ tự đã ghi. Bảng kỳ vọng ghi số trang, mã đề, kết quả từng phiếu và lý do loại nếu có. Chọn mẫu có phiếu bỏ trống, tô nhiều rõ ràng, SBD trùng và trang không đọc được.
 - Bàn giao PDF scan và bảng kỳ vọng qua kênh nội bộ. So sánh với CSV tải thực tế trên HEAD kiểm tra. Ghi SHA, thiết bị scan, tổng số trang và kết quả so sánh trong PR. Giữ bản scan, CSV, SBD thật và thông tin xác thực ngoài repo.
+
+## Đề ba phần (mẫu `ext03-omr-a4-v3`)
+
+Áp dụng khi lượt có câu đúng/sai hoặc trả lời ngắn. Đề chỉ có trắc nghiệm giữ nguyên mẫu v2, request và phản hồi như trên.
+
+- **GET** thêm `parts` cho mỗi mã đề: `{"single_choice": 12, "true_false": 4, "short_answer": 6}`. Phiếu có chỗ cho tối đa 24, 8 và 6 câu.
+- **POST** dùng `question_no` liên tục qua cả ba phần (câu 13 là phần II, câu 1 của đề 12/4/6). `SINGLE_MARK` cần đúng một trong ba trường:
+  - `choice`: A–D cho phần I;
+  - `statements`: bốn ký tự cho ý a) đến d) của phần II, gồm `T`, `F`, `-` (không tô), `*` (tô cả hai);
+  - `value`: đáp số phần III, ví dụ `-1,5`.
+- Ý không tô hoặc tô cả hai tính là sai ý đó. Đáp số so theo giá trị nên `0,50` bằng `0,5`. Các ký tự không ghép thành số (có ô trống ở giữa, thiếu chữ số) gửi `INVALID` để giáo viên xem.
+- **Điểm:** phần I 0,25 mỗi câu; phần II 0,1/0,25/0,5/1 khi đúng 1/2/3/4 ý; phần III 0,5 mỗi câu. Đề 12/4/6 được tối đa 10.
+- **Phản hồi** của phiếu chấm được có thêm `part_scores` (ba phần), `score`, `max_score`. `correct_count` là số câu được điểm tối đa.
+- **CSV** giữ `student_id,correct_count` và thêm ở cuối `part1_score,part2_score,part3_score,score,max_score`.
+
+Mẫu v3 mới được kiểm bằng phiếu dựng từ Typst rồi làm nghiêng, nhiễu, mờ và xoay 180°. Chưa kiểm bằng bản in, tô chì và scan thật.
