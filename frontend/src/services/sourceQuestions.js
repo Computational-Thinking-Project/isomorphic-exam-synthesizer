@@ -1,3 +1,4 @@
+import { hasValidAnswer, optionValues } from './questionTypes.js';
 import { api } from './api.js';
 import { isSourceUuid } from './sourceConfirmation.js';
 import { sourceQuestionOptions } from '../features/stage1-ingestion/sourceQuestionOptions.js';
@@ -11,9 +12,7 @@ const sessionPath = (id) => {
 };
 export function isSourceQuestionRow(q, sessionId) {
   const raw = q?.options;
-  const shape = Array.isArray(raw) ? raw.length === 4 && raw.every(v => typeof v === 'string')
-    : raw && typeof raw === 'object' && Object.keys(raw).length === 4
-      && ['A', 'B', 'C', 'D'].every(k => typeof raw[k] === 'string');
+  const shape = optionValues(raw) !== null;
   const options = sourceQuestionOptions(raw);
   return q && same(q.id, q.id) && same(q.session_id, sessionId)
     && Number.isInteger(q.question_no) && q.question_no > 0
@@ -31,9 +30,9 @@ export async function updateSourceQuestion(sessionId, questionId, payload, { sig
     { signal, authReplay: false });
   if (status !== 200 || !same(data?.session_id, sessionId) || !isSourceUuid(data.source_revision)
     || !isSourceQuestionRow(data.question, sessionId) || !same(data.question.id, questionId)
-    || !['A', 'B', 'C', 'D'].includes(data.question.correct_key) || data.question.has_missing_answer
+    || !hasValidAnswer(data.question.options, data.question.correct_key) || data.question.has_missing_answer
     || !data.question.raw_content.trim()
-    || Object.values(sourceQuestionOptions(data.question.options)).some(v => !v.trim())) throw failure();
+    || optionValues(data.question.options).some(v => !v.trim())) throw failure();
   return data;
 }
 export async function reconcileSourceWrite(sessionId, sourceRevision, { signal } = {}) {

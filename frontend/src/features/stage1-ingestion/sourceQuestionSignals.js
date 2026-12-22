@@ -1,4 +1,4 @@
-import { SOURCE_OPTION_KEYS } from './sourceQuestionOptions.js';
+import { hasAnswer } from '../../services/questionTypes.js';
 
 /**
  * Classifies display signals for a single source question.
@@ -6,7 +6,7 @@ import { SOURCE_OPTION_KEYS } from './sourceQuestionOptions.js';
  * and verified local edits saved in this session — never fabricates mathematical accuracy.
  */
 export function classifySourceQuestion(question, editedIdSet = null) {
-  const validKey = SOURCE_OPTION_KEYS.includes(question?.correct_key);
+  const validKey = hasAnswer(question);
   const missingAnswer = !validKey || question?.has_missing_answer === true;
   const hasSecurityWarning = question?.has_security_warning === true;
   const hasWarning = missingAnswer || hasSecurityWarning;

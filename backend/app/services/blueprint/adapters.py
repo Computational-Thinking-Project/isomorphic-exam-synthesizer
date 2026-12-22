@@ -4,6 +4,7 @@ import hashlib
 import unicodedata
 from typing import Any
 
+from app.models.question_type import LABELS, question_type
 from app.models.schemas import SourceQuestion
 from app.services.validator.logic_checker import normalize_latex_string
 
@@ -17,6 +18,12 @@ def normalized_text(text: str) -> str:
 
 def resolve_answer_key(answer: str, options: list[str]) -> str:
     """Resolve a legacy key or exact normalized content; never guess on ambiguity."""
+    if not options:
+        try:
+            question_type(options, answer.strip())
+        except ValueError:
+            raise ToolError("SOURCE_ANSWER_INVALID", "Đáp số trả lời ngắn không hợp lệ.") from None
+        return answer.strip()
     if len(options) != 4 or any(not option.strip() for option in options):
         raise ToolError("SOURCE_OPTIONS_INVALID", "Cần đúng bốn phương án có nội dung.")
     normalized = [normalized_text(option) for option in options]
@@ -24,6 +31,8 @@ def resolve_answer_key(answer: str, options: list[str]) -> str:
         raise ToolError("SOURCE_OPTIONS_INVALID", "Phương án nguồn bị trùng.")
     matches = [index for index, option in enumerate(normalized) if option == normalized_text(answer)]
     key = answer.strip()
+    if len(key) == 4 and set(key) <= {"T", "F"} and not matches:
+        return key
     if key in "ABCD" and len(key) == 1:
         index = "ABCD".index(key)
         if matches and matches != [index]:
@@ -38,15 +47,23 @@ def source_to_item(source: SourceQuestion) -> dict[str, Any]:
     key = resolve_answer_key(source.correct_answer, source.options)
     # DB UUIDs may start with a digit; canonical Blueprint IDs must start with a letter.
     qid = "q_" + hashlib.sha256(source.id.encode("utf-8")).hexdigest()[:24]
+    # Single-choice items keep their exact historical shape: it is hashed at confirmation.
+    if key in LABELS:
+        supplied_answer: dict[str, Any] = {"option_ids": [qid + "." + key], "value": None, "explanation": None}
+    else:
+        true_ids = [
+            f"{qid}.{letter}" for letter, truth in zip(LABELS, key, strict=True) if truth == "T"
+        ] if source.options else []
+        supplied_answer = {"option_ids": true_ids, "value": {"type": "text", "value": key}, "explanation": None}
     canonical_source = {
         "question_id": qid,
         "content": [{"id": qid + ".stem", "type": "text", "text": source.question_text}],
         "options": [
             {"id": qid + "." + letter,
              "content": [{"id": qid + "." + letter + ".text", "type": "text", "text": text}]}
-            for letter, text in zip("ABCD", source.options, strict=True)
+            for letter, text in zip(LABELS if source.options else "", source.options, strict=True)
         ],
-        "supplied_answer": {"option_ids": [qid + "." + key], "value": None, "explanation": None},
+        "supplied_answer": supplied_answer,
         "supplied_solution": (
             [{"id": qid + ".solution", "type": "text", "text": source.solution}]
             if source.solution.strip() else None
