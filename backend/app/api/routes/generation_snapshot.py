@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.api.dependencies import assert_ownership, get_current_user, get_user_db
+from app.models.question_type import MAX_QUESTIONS
 from app.models.schemas import CurrentUser
 from app.services.generation.events import GenerationEventBroker
 
@@ -94,7 +95,7 @@ def create_generation_snapshot_router(
             n_versions = context["n_versions"]
             if (
                 not isinstance(sources, list)
-                or not 1 <= len(sources) <= 20
+                or not 1 <= len(sources) <= MAX_QUESTIONS
                 or type(n_versions) is not int
                 or not 1 <= n_versions <= 4
             ):

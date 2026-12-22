@@ -1,6 +1,7 @@
 import { AlertTriangle, FileText, RefreshCw, Upload, X } from 'lucide-react';
 import { isPdfIngestFile, MAX_INGEST_TEXT_LENGTH } from '../../services/ingestion.js';
 import { sourcePaperclip } from '../paper-motion/sourcePaperAssets.js';
+import { questionTypesEnabled } from '../../services/questionTypes.js';
 
 function fileExtensionBadge(filename) {
   if (typeof filename !== 'string') return 'FILE';
@@ -187,7 +188,7 @@ export default function S03ReviewSidebar({
               />
 
               <p id={`${inputId}-file-help`} className="m-0 text-[11.5px] leading-relaxed text-[var(--atelier-ink-secondary)]">
-                DOCX, PDF, TEX hoặc MD, tối đa 10 MiB. PDF tối đa 10 trang, 20 câu.
+                DOCX, PDF, TEX hoặc MD, tối đa 10 MiB. PDF tối đa 10 trang, {questionTypesEnabled ? '38' : '20'} câu.
               </p>
 
               {state.file ? (

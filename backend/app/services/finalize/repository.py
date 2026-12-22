@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
 from app.models.exam_bank import BankPreviewContext, FinalizeReceipt
-from app.models.question_type import LABELS, is_answer_key, is_valid_answer
+from app.models.question_type import LABELS, MAX_QUESTIONS, is_answer_key, is_valid_answer
 from app.models.schemas import ReviewDomainException
 from app.services.blueprint.adapters import normalized_text
 from app.services.exam_bank import exam_bank_rpc
@@ -755,7 +755,7 @@ class FinalizeRepository:
         2. Exactly 1 generation config with 1..4 versions.
         3. All exam versions are finalized (is_finalized=True) and match n_versions.
         4. Validated shuffle provenance and permutation metadata (permutations JSON).
-        5. Source questions count M in range 1..20.
+        5. Source questions count M in range 1..MAX_QUESTIONS.
         6. Complete set of approved, current questions for each version with contiguous question_no (1..M).
         7. Strict parity with exporter DisplayQuestion invariants and Q01 policy:
            - Non-empty, non-whitespace content (1..16000 chars)
@@ -842,9 +842,9 @@ class FinalizeRepository:
             .eq("session_id", session_id)
             .execute()
         )
-        if not sources or not (1 <= len(sources) <= 20):
+        if not sources or not (1 <= len(sources) <= MAX_QUESTIONS):
             raise inconsistent(
-                f"Số lượng câu hỏi nguồn ({len(sources) if sources else 0}) không nằm trong giới hạn cho phép (1..20)"
+                f"Số lượng câu hỏi nguồn ({len(sources) if sources else 0}) không nằm trong giới hạn cho phép (1..{MAX_QUESTIONS})"
             )
         m = len(sources)
         source_by_no: Dict[int, str] = {}

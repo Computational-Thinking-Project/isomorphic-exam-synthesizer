@@ -89,3 +89,27 @@ export function questionPositions(types) {
       : { part: null, number: index + 1, startsPart: false, label: null, short: null };
   });
 }
+
+export const questionTypesEnabled = import.meta.env?.VITE_QUESTION_TYPES_ENABLED === 'true';
+// Room on the three-part answer sheet; the same numbers as PART_CAPACITY in question_type.py.
+export const partCapacity = { single_choice: 24, true_false: 8, short_answer: 6 };
+export const maxQuestions = 38;
+export const maxSingleChoiceOnly = 20;
+// The official mathematics exam.
+export const officialStructure = { single_choice: 12, true_false: 4, short_answer: 6 };
+
+/** Why these counts cannot make an exam, or '' when they can. */
+export function structureError(counts) {
+  const names = { single_choice: 'Phần I', true_false: 'Phần II', short_answer: 'Phần III' };
+  for (const [type, room] of Object.entries(partCapacity)) {
+    if (!Number.isInteger(counts[type]) || counts[type] < 0 || counts[type] > room) {
+      return `${names[type]} nhận từ 0 đến ${room} câu.`;
+    }
+  }
+  const { single_choice: choice, true_false: statements, short_answer: short } = counts;
+  if (!choice && !statements && !short) return 'Đề cần ít nhất một câu.';
+  if (!statements && !short && choice > maxSingleChoiceOnly) {
+    return `Đề chỉ có trắc nghiệm nhận tối đa ${maxSingleChoiceOnly} câu.`;
+  }
+  return '';
+}

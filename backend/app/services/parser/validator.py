@@ -1,15 +1,36 @@
 """In-Memory Pre-validator and Zero Database Mutation Guard (TASK-202, ADR-002, TASK-203b)."""
 
+from collections import Counter
+from collections.abc import Sequence
 from typing import List, Optional
 
 from fastapi import HTTPException, status
 
-from app.models.question_type import question_type
+from app.models.question_type import (
+    MAX_SINGLE_CHOICE_ONLY,
+    PART_CAPACITY,
+    PART_NUMERALS,
+    QuestionType,
+    question_type,
+)
 from app.models.schemas import ParsedQuestionItem, ParserErrorItem
 from app.services.parser.utils import RawAnswerKeyInfo
 
 MIN_QUESTIONS: int = 1
-MAX_QUESTIONS: int = 20
+
+
+def count_error(kinds: Sequence[QuestionType]) -> str | None:
+    """Room on the answer sheet: 20 for a single-choice exam, 24/8/6 for an exam with parts."""
+    counts = Counter(kinds)
+    if set(counts) <= {"single_choice"}:
+        if len(kinds) > MAX_SINGLE_CHOICE_ONLY:
+            return f"Đề chỉ có trắc nghiệm gồm {len(kinds)} câu, tối đa {MAX_SINGLE_CHOICE_ONLY} câu."
+        return None
+    over = [
+        f"Phần {PART_NUMERALS[kind]} có {counts[kind]} câu, tối đa {room} câu."
+        for kind, room in PART_CAPACITY.items() if counts[kind] > room
+    ]
+    return " ".join(over) or None
 
 
 def validate_exam_integrity(
@@ -20,7 +41,7 @@ def validate_exam_integrity(
     """Validate parsed questions in-memory and return a consolidated list of errors."""
     all_errors: List[ParserErrorItem] = list(parser_errors)
 
-    # 1. Question count boundary check [1, 20]
+    # 1. Question count
     total_q = len(questions)
     if total_q < MIN_QUESTIONS:
         all_errors.append(
@@ -30,12 +51,12 @@ def validate_exam_integrity(
                 message="No valid exam questions detected. Exam must contain at least 1 question.",
             )
         )
-    elif total_q > MAX_QUESTIONS:
+    elif message := count_error([q.question_type for q in questions]):
         all_errors.append(
             ParserErrorItem(
                 question_no=0,
                 error_type="INVALID_FORMAT",
-                message=f"Detected {total_q} questions. Exam cannot exceed maximum limit of {MAX_QUESTIONS} questions.",
+                message=message,
             )
         )
 

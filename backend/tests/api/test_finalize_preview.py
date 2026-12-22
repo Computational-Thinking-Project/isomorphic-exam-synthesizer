@@ -556,10 +556,10 @@ async def test_preview_rejects_mismatched_canonical_no_in_answer_keys():
 
 @pytest.mark.asyncio
 async def test_preview_rejects_too_many_questions():
-    """Fails closed with 409 when source question count exceeds upper bound of 20."""
+    """Fails closed with 409 when source question count exceeds the upper bound."""
     db_state = _build_valid_preview_db_state()
-    # Add 21 sources
-    db_state["source_questions"] = [{"id": str(uuid4()), "session_id": MOCK_SESSION_ID, "question_no": i} for i in range(1, 22)]
+    # Add 39 sources
+    db_state["source_questions"] = [{"id": str(uuid4()), "session_id": MOCK_SESSION_ID, "question_no": i} for i in range(1, 40)]
     client = MockSupabaseClient(db_state)
     service = FinalizeService(client)
 
@@ -1177,7 +1177,7 @@ def test_preview_router_integration_success(
 
 
 def test_preview_version_item_total_questions_bounds():
-    """Validates that PreviewVersionItem enforces 1 <= total_questions <= 20."""
+    """Validates that PreviewVersionItem enforces 1 <= total_questions <= 38."""
     valid_payload = {
         "id": "10100000-0000-0000-0000-000000000101",
         "version_code": "101",
@@ -1192,16 +1192,16 @@ def test_preview_version_item_total_questions_bounds():
     item_min = PreviewVersionItem.model_validate({**valid_payload, "total_questions": 1})
     assert item_min.total_questions == 1
 
-    item_max = PreviewVersionItem.model_validate({**valid_payload, "total_questions": 20})
-    assert item_max.total_questions == 20
+    item_max = PreviewVersionItem.model_validate({**valid_payload, "total_questions": 38})
+    assert item_max.total_questions == 38
 
     # Invalid: 0
     with pytest.raises(ValidationError):
         PreviewVersionItem.model_validate({**valid_payload, "total_questions": 0})
 
-    # Invalid: 21
+    # Invalid: 39
     with pytest.raises(ValidationError):
-        PreviewVersionItem.model_validate({**valid_payload, "total_questions": 21})
+        PreviewVersionItem.model_validate({**valid_payload, "total_questions": 39})
 
 
 # ==============================================================================

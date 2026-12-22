@@ -120,7 +120,7 @@ def test_source_batch_boundaries_and_duplicates(problem):
     if problem == "empty":
         rows = []
     elif problem == "overflow":
-        rows = [source_row(id=str(UUID(int=100 + i)), question_no=i + 1) for i in range(21)]
+        rows = [source_row(id=str(UUID(int=100 + i)), question_no=i + 1) for i in range(39)]
     elif problem == "duplicate_id":
         rows.append(source_row(question_no=2))
     else:

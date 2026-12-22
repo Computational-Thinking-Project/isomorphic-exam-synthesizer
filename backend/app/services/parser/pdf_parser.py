@@ -9,7 +9,13 @@ from google.genai import types
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.core.config import settings
-from app.models.question_type import LABELS, PART_NUMERALS, QuestionType, normalize_short_answer
+from app.models.question_type import (
+    LABELS,
+    MAX_QUESTIONS,
+    PART_NUMERALS,
+    QuestionType,
+    normalize_short_answer,
+)
 from app.models.schemas import ParsedQuestionItem, ParserErrorItem
 from app.services.ai.gateway import GeminiGateway, RequestBudget, RequestContext
 from app.services.blueprint.adapters import resolve_answer_key
@@ -21,7 +27,7 @@ from app.services.parser.utils import (
     check_prompt_injection,
     normalize_unicode_nfc,
 )
-from app.services.parser.validator import MAX_QUESTIONS, assert_zero_mutation_or_raise
+from app.services.parser.validator import assert_zero_mutation_or_raise, count_error
 from app.services.pdf_inspection import MAX_PDF_BYTES as MAX_PDF_BYTES
 from app.services.pdf_inspection import MAX_PDF_PAGES as MAX_PDF_PAGES
 from app.services.pdf_inspection import PdfFileError as PdfFileError
@@ -62,6 +68,9 @@ key của phần I là A, B, C hoặc D. key của phần II là đúng bốn k�
 T nếu đề ghi Đúng, F nếu ghi Sai, ? nếu ý đó không có bằng chứng. key của phần III là đáp số in trong đề,
 giữ dấu âm và dấu phẩy thập phân. Không tự giải hoặc tự kết luận Đúng/Sai.
 """.strip()
+
+_PARTS_SYSTEM_INSTRUCTION = re.sub(
+    r"(hơn|xuống) 20\b", rf"\1 {MAX_QUESTIONS}", SYSTEM_INSTRUCTION) + "\n" + PARTS_INSTRUCTION
 
 _MATH_DELIMITER = re.compile(r"(?<!\\)(\${1,2}|\\[()[\]])")
 _MATH_CLOSERS = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
@@ -297,10 +306,11 @@ def validate_extraction(
     places: dict[int, str] = {}
     if isinstance(result, PdfPartExtraction):
         result, kinds, places, errors = _flatten_parts(result)
-    if result.question_count_seen > MAX_QUESTIONS:
+    found = [kinds.get(number, "single_choice") for number in range(1, result.question_count_seen + 1)]
+    if message := count_error(found):
         errors.append(ParserErrorItem(
             question_no=0, error_type="INVALID_FORMAT",
-            message=f"PDF có hơn {MAX_QUESTIONS} câu. Hãy nạp từng đề hoàn chỉnh có bảng đáp án.",
+            message=f"{message} Hãy nạp từng đề hoàn chỉnh có bảng đáp án.",
         ))
         assert_zero_mutation_or_raise([], errors)
     if result.page_count_seen != page_count or result.question_count_seen != len(result.questions):
@@ -403,7 +413,7 @@ async def extract_pdf(
             types.Part.from_bytes(data=file_bytes, mime_type="application/pdf"),
         ]),
         config=types.GenerateContentConfig(
-            system_instruction=f"{SYSTEM_INSTRUCTION}\n{PARTS_INSTRUCTION}" if parts else SYSTEM_INSTRUCTION,
+            system_instruction=_PARTS_SYSTEM_INSTRUCTION if parts else SYSTEM_INSTRUCTION,
             response_mime_type="application/json",
             response_json_schema=(PdfPartExtraction if parts else PdfExtraction).model_json_schema(),
             max_output_tokens=32768,

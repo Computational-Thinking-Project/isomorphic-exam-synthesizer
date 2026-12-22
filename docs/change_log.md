@@ -1,8 +1,8 @@
 ## DEC-QTYPES-001 - Question type derived from options and key - 2026-12-22
 
 - **Context:** The 2025+ national Maths exam has true/false groups and short answers. Every layer assumed four options and an A-D key.
-- **Decision:** Keep the schema. Four options with `A`-`D` is multiple choice, four statements with a `T`/`F` string is a true/false group, and no options with a number of at most four characters is a short answer. Migration 043 patches the ten functions that enforced four options. No `question_type` column is added.
-- **Impact:** Fingerprints and revisions of existing questions stay the same. New types stay blocked by `QUESTION_TYPES_ENABLED` (default off). 043 has only run on disposable local databases. See [plan](tasks/QUESTION-TYPES-TF-SHORT.md).
+- **Decision:** Keep the schema. Four options with `A`-`D` is multiple choice, four statements with a `T`/`F` string is a true/false group, and no options with a number of at most four characters is a short answer. Migration 043 patches the functions that enforced four options. No `question_type` column is added.
+- **Impact:** Fingerprints and revisions of existing questions stay the same. An exam holds up to 24/8/6 questions per part (38 in total, migration 044); an exam with only multiple choice keeps the limit of 20. `QUESTION_TYPES_ENABLED` and `VITE_QUESTION_TYPES_ENABLED` are on by default, so **apply 043 and 044 before deploying**. Both have only run on disposable local databases. See [plan](tasks/QUESTION-TYPES-TF-SHORT.md).
 
 ---
 

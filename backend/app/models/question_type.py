@@ -24,6 +24,11 @@ PARTS: tuple[QuestionType, ...] = ("single_choice", "true_false", "short_answer"
 PART_NUMERALS: dict[QuestionType, str] = {
     "single_choice": "I", "true_false": "II", "short_answer": "III",
 }
+# Room on the three-part answer sheet. The official mathematics exam uses 12/4/6.
+PART_CAPACITY: dict[QuestionType, int] = {"single_choice": 24, "true_false": 8, "short_answer": 6}
+MAX_QUESTIONS = sum(PART_CAPACITY.values())  # 38, also checked by migration 044
+# An exam with only single choice keeps the original two-column sheet.
+MAX_SINGLE_CHOICE_ONLY = 20
 # The official answer grid has four cells, including the minus sign and the comma.
 SHORT_ANSWER_MAX_LENGTH = 4
 

@@ -1,8 +1,8 @@
+import { partCapacity } from '../../services/questionTypes.js';
+
 export const templateVersion = 'ext03-omr-a4-v2';
 export const partsTemplateVersion = 'ext03-omr-a4-v3';
 export const pdfGradingEnabled = import.meta.env?.VITE_PDF_GRADING_PILOT === 'true';
-// Room on the v3 sheet; the same numbers as PART_CAPACITY in omr_parts_sheet.py.
-export const partCapacity = { single_choice: 24, true_false: 8, short_answer: 6 };
 
 export function fitsPartsSheet(parts) {
   const counts = Object.keys(partCapacity).map((type) => [parts?.[type], partCapacity[type]]);

@@ -20,6 +20,12 @@ from app.services.parser.pdf_parser import (
 )
 
 
+@pytest.fixture(autouse=True)
+def single_choice_mode(monkeypatch):
+    """These cases use the single-choice schema; the three-part tests turn the flag on."""
+    monkeypatch.setattr(pdf_parser.settings, "QUESTION_TYPES_ENABLED", False)
+
+
 def make_pdf(*, pages=1, password=None):
     writer = PdfWriter()
     for _ in range(pages):

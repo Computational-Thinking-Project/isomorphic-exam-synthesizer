@@ -16,7 +16,7 @@ from pydantic import (
 )
 
 from app.models.generation_events import SessionOutcome
-from app.models.question_type import AnyAnswerKey, option_list, question_type
+from app.models.question_type import MAX_QUESTIONS, AnyAnswerKey, option_list, question_type
 
 SOURCE_SOLUTION_REQUIRED = "ERR_SOURCE_SOLUTION_REQUIRED"
 FALLBACK_WARNING = "GENERATION_RETRIES_EXHAUSTED"
@@ -105,8 +105,8 @@ class GenerationPlan:
                 raise ValueError("Source numbering changed across versions.")
             sources[target.source_question_id] = target.question_no
             versions.add(target.version_index)
-        if not 1 <= len(sources) <= 20 or len(set(sources.values())) != len(sources):
-            raise ValueError("Expected 1–20 uniquely numbered sources.")
+        if not 1 <= len(sources) <= MAX_QUESTIONS or len(set(sources.values())) != len(sources):
+            raise ValueError(f"Expected 1–{MAX_QUESTIONS} uniquely numbered sources.")
         if versions != set(range(1, max(versions) + 1)) or len(self.targets) != len(sources) * len(
             versions
         ):

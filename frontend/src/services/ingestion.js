@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { hasValidAnswer, optionValues } from './questionTypes.js';
+import { hasValidAnswer, optionValues, maxQuestions } from './questionTypes.js';
 import { isSourceUuid } from './sourceConfirmation.js';
 
 export const MAX_INGEST_TEXT_LENGTH = 100_000;
@@ -83,11 +83,11 @@ function isSavedQuestion(question, sessionId) {
 }
 
 function readIngestResponse(data, sessionId) {
-    // The current ingestion contract accepts 1–20 source questions per request.
+    // The current ingestion contract accepts 1–38 source questions per request.
     if (!isRecord(data) || !sameId(data.session_id, sessionId)
         || !isSourceUuid(data.source_revision)
         || !Number.isInteger(data.total_questions) || data.total_questions < 1
-        || data.total_questions > 20 || !Array.isArray(data.questions)
+        || data.total_questions > maxQuestions || !Array.isArray(data.questions)
         || data.questions.length !== data.total_questions
         || !data.questions.every((question) => isSavedQuestion(question, data.session_id))
         || new Set(data.questions.map((question) => question.id.toLowerCase())).size !== data.total_questions
@@ -143,6 +143,6 @@ export async function reconcilePdfIngest(sessionId, intent, { signal } = {}) {
     if (data?.outcome === 'closed_without_write') return data;
     if (data?.outcome === 'committed' && isSourceUuid(data.source_revision)
         && Number.isInteger(data.total_questions) && data.total_questions >= 1
-        && data.total_questions <= 20) return data;
+        && data.total_questions <= maxQuestions) return data;
     throw new IngestionResponseError();
 }

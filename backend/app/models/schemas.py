@@ -15,7 +15,7 @@ from pydantic import (
 )
 
 from app.models.exam_title import validate_exam_title
-from app.models.question_type import AnyAnswerKey, QuestionType, is_valid_answer
+from app.models.question_type import MAX_QUESTIONS, AnyAnswerKey, QuestionType, is_valid_answer
 
 
 class SourceQuestion(BaseModel):
@@ -366,7 +366,7 @@ class PdfIngestReconcileRequest(BaseModel):
 class PdfIngestCommitted(BaseModel):
     outcome: Literal["committed"] = "committed"
     source_revision: UUID
-    total_questions: int = Field(ge=1, le=20)
+    total_questions: int = Field(ge=1, le=MAX_QUESTIONS)
 
 
 class PdfIngestClosed(BaseModel):
@@ -701,7 +701,7 @@ class PreviewQuestionItem(BaseModel):
     id: str = Field(..., description="Mã định danh duy nhất của câu hỏi phiên bản (UUID)")
     source_question_id: str = Field(..., description="Mã định danh câu hỏi nguồn tương ứng (UUID)")
     question_no: int = Field(
-        ..., ge=1, le=20, description="Thứ tự hiển thị của câu hỏi sau hoán vị (1..N)"
+        ..., ge=1, le=MAX_QUESTIONS, description="Thứ tự hiển thị của câu hỏi sau hoán vị (1..N)"
     )
     canonical_question_no: int = Field(
         ..., ge=1, description="Thứ tự gốc của câu hỏi trong đề nguồn"
@@ -728,7 +728,7 @@ class PreviewVersionItem(BaseModel):
     shuffle_seed: Optional[str] = Field(
         None, description="Seed ngẫu nhiên xác định dùng cho hoán vị"
     )
-    total_questions: int = Field(..., ge=1, le=20, description="Tổng số câu hỏi trong phiên bản đề")
+    total_questions: int = Field(..., ge=1, le=MAX_QUESTIONS, description="Tổng số câu hỏi trong phiên bản đề")
     questions: List[PreviewQuestionItem] = Field(
         ...,
         description="Danh sách câu hỏi theo đúng thứ tự in đề (question_no 1..N)",
@@ -751,7 +751,7 @@ class PreviewSnapshotResponse(BaseModel):
         ..., description="Đánh dấu toàn bộ các phiên bản đề đã hoàn tất hoán vị"
     )
     n_versions: int = Field(..., ge=1, le=4, description="Số lượng mã đề thi được tạo")
-    total_questions: int = Field(..., ge=1, le=20, description="Số lượng câu hỏi trên mỗi đề")
+    total_questions: int = Field(..., ge=1, le=MAX_QUESTIONS, description="Số lượng câu hỏi trên mỗi đề")
     versions: List[PreviewVersionItem] = Field(
         ..., description="Danh sách chi tiết từng phiên bản đề đã sắp xếp theo mã đề"
     )
@@ -880,9 +880,9 @@ class ReviewSnapshotProgress(BaseModel):
 
 class GenerationFocusSnapshot(BaseModel):
     snapshot_id: UUID
-    source_position: int = Field(ge=1, le=20)
+    source_position: int = Field(ge=1, le=MAX_QUESTIONS)
     revision: int = Field(ge=0)
-    window_end: int = Field(ge=1, le=20)
+    window_end: int = Field(ge=1, le=MAX_QUESTIONS)
     lease_active: bool
 
 

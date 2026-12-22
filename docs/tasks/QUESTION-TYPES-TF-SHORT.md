@@ -1,6 +1,6 @@
 # Câu đúng/sai và câu trả lời ngắn
 
-Đề xuất ngày 22/12/2026. Nhánh `feat/question-types-tf-short`, base `dev` tại `a9b2b04e`. Trạng thái: chờ duyệt, chưa có dòng code nào.
+Đề xuất ngày 22/12/2026. Nhánh `feat/question-types-tf-short`, base `dev` tại `a9b2b04e`. Trạng thái: đã làm cả 7 PR trên nhánh, chưa merge, chưa áp migration lên DB chung.
 
 **Mục tiêu:** giáo viên nạp một đề Toán theo định dạng thi tốt nghiệp THPT hiện hành (12 trắc nghiệm, 4 đúng/sai, 6 trả lời ngắn), rồi sinh biến thể, duyệt, trộn mã, xuất file và chấm được cả ba dạng.
 
@@ -123,8 +123,15 @@ Chỉ trộn câu trong cùng phần, giữ thứ tự I → II → III. Phần 
 
 - Thêm mẫu phiếu mới `ext03-omr-a4-v3` bố cục theo phiếu mẫu: phần I, phần II (Đúng/Sai × 4 ý), phần III (4 cột ký tự). Đề thuần trắc nghiệm vẫn dùng `v2`, phiếu đã in vẫn chấm được.
 - Đúng/sai: ý bỏ trống hoặc tô cả hai tính là sai ý đó. Trả lời ngắn: so theo **giá trị số**, nên `0,50` bằng `0,5`. Chuỗi không đọc được thành số thì đánh dấu để giáo viên xem lại.
-- Kết quả thêm điểm từng phần và điểm tổng. Bảng điểm là cấu hình, mặc định theo mục 1. Đề không đủ 12/4/6 thì hiển thị điểm thô, không tự quy về thang 10.
+- Kết quả thêm điểm từng phần và điểm tổng. Bảng điểm là cấu hình, mặc định theo mục 1. Đề khác 12/4/6 thì hiển thị điểm thô, không tự quy về thang 10.
 - CSV giữ hai cột cũ, thêm cột mới ở cuối.
+
+### D8. Cấu trúc đề
+
+- Chuẩn là đề Toán chính thức **12/4/6** (22 câu, 10 điểm). Giáo viên đổi được số câu từng phần, trong sức chứa của phiếu: 24 câu phần I, 8 câu phần II, 6 câu phần III, tổng 38.
+- Đề chỉ có trắc nghiệm giữ giới hạn 20 câu và phiếu cũ.
+- Màn nạp đề có ô chọn số câu và tải đề mẫu trống đúng cấu trúc (Word, LaTeX, Markdown). Đáp án để trống có chủ đích: nạp lại mà chưa điền thì hệ thống chỉ ra từng câu còn thiếu.
+- Điểm mỗi câu không đổi theo cấu trúc, nên tổng điểm của đề khác 12/4/6 có thể khác 10. Màn nạp đề hiện tổng này.
 
 ## 4. Các PR
 
@@ -138,7 +145,7 @@ Mỗi PR tự chạy được và không đổi hành vi của đề trắc nghi
 | 4. Duyệt và trộn | Màn kiểm duyệt, preview, trộn theo phần, chốt, ngân hàng đề | Trọn luồng trên web tới bước chốt; mở lại được bộ đề cũ |
 | 5. Xuất file | PDF, TeX, Markdown, bảng đáp án ba phần | PDF nhìn đúng, không vỡ mệnh đề qua trang |
 | 6. Phiếu và chấm | Mẫu phiếu v3, nhận dạng, tính điểm, CSV | Chấm đúng phiếu tự tô gồm số âm, số thập phân, ý bỏ trống, ý tô đôi; phiếu v2 vẫn đúng |
-| 7. Đề 22 câu và bật tính năng | Nâng giới hạn 20 → 22 ở Python, SQL, frontend; bật biến | Một đề 12/4/6 đi trọn luồng trên web |
+| 7. Cấu trúc đề và bật tính năng | Nâng giới hạn 20 → 38 ở Python, SQL, frontend; chọn số câu từng phần; bật biến | Một đề 12/4/6 đi trọn luồng trên web |
 
 Phụ thuộc: 1 → 2 → 3 → 4 → 5 → 6 → 7. Sau PR 4, PR 5 và phần nhận dạng của PR 6 có thể làm song song.
 
@@ -146,7 +153,7 @@ Phụ thuộc: 1 → 2 → 3 → 4 → 5 → 6 → 7. Sau PR 4, PR 5 và phần 
 
 ### Migration
 
-- 043 cho các RPC, một migration sau cho giới hạn 22. Kiểm lại số trống trước khi viết.
+- 043 cho các RPC, 044 cho giới hạn số câu.
 - 043 vá 11 hàm và thay một hàm SQL theo **định nghĩa đang chạy** (`pg_get_functiondef`), không chép lại cả hàm, vì nhiều hàm đã bị đổi tên và bọc lại. Mỗi đoạn phải khớp đúng một lần, nếu không migration dừng và không đổi gì. Chạy lại an toàn. Danh sách hàm ở cuối file SQL.
 - Chỉ chạy thử trên Postgres local. Áp lên DB chung khi Đạt cho GO, và áp **trước** khi deploy backend tương ứng.
 
@@ -168,11 +175,12 @@ Phụ thuộc: 1 → 2 → 3 → 4 → 5 → 6 → 7. Sau PR 4, PR 5 và phần 
 | Đụng màn hình vừa làm lại ở PR 195–198 | Tạo mỗi nhánh con từ `dev` mới nhất, báo người phụ trách giao diện trước PR 2, 4, 6 |
 | Đọc nhầm phiếu phần III (ô nhỏ, nhiều ô hơn) | Bộ ảnh chụp thật, câu không chắc chắn chuyển giáo viên xem |
 
-## 7. Cần Đạt chốt
+## 7. Đã chốt với Đạt (22/12/2026)
 
-1. **Phạm vi:** làm cả 7 PR, hay dừng ở mốc chưa có chấm phiếu? Đề xuất: làm tới mốc đó trước, rồi quyết định PR 6.
-2. **Đúng/sai giữa các mã:** cho phép giá trị từng ý thay đổi như D4? Đề xuất: có.
-3. **Chấm `0,50` bằng `0,5`:** đề xuất có, vì đây là công cụ cho giáo viên, không phải hệ thống chấm của Bộ.
+1. **Phạm vi:** làm cả 7 PR.
+2. **Đúng/sai giữa các mã:** giá trị từng ý thay đổi như D4 (theo đề xuất).
+3. **Chấm `0,50` bằng `0,5`:** có (theo đề xuất), vì đây là công cụ cho giáo viên, không phải hệ thống chấm của Bộ.
+4. **Cấu trúc:** theo đề Toán chính thức 12/4/6, số câu từng phần tuỳ chỉnh được.
 
 ## Nguồn
 

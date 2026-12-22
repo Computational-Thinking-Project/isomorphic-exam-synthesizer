@@ -4,6 +4,7 @@ import MathRenderer from '../../components/MathRenderer.jsx';
 import TrueFalseStatements from '../../components/TrueFalseStatements.jsx';
 import { hasAnswer, questionPositions, questionType } from '../../services/questionTypes.js';
 import { SOURCE_OPTION_KEYS, sourceQuestionOptions } from './sourceQuestionOptions.js';
+import { questionTypesEnabled } from '../../services/questionTypes.js';
 
 const VALID_OPTION_KEYS = SOURCE_OPTION_KEYS;
 
@@ -31,7 +32,7 @@ export default function SourceQuestionPreview({
         Chọn tệp hoặc nhập trực tiếp ở khung bên cạnh để nạp đề.
       </p>
       <ol className="mt-5 w-full max-w-md space-y-2 border-t border-[var(--atelier-seam-subtle)] pt-4 text-left text-xs leading-relaxed text-[var(--atelier-ink)]">
-        <li>1. Chọn tệp DOCX, TeX, MD (soạn theo đề mẫu bên dưới), PDF hoặc dán đề kèm 4 phương án A–D và đáp án.</li>
+        <li>1. Chọn tệp DOCX, TeX, MD (soạn theo đề mẫu bên dưới), PDF hoặc dán đề kèm {questionTypesEnabled ? '' : '4 phương án A–D và '}đáp án.</li>
         <li>2. Bấm <strong>Nạp nguồn</strong> để kiểm tra hiển thị công thức và đáp án.</li>
         <li>3. Bấm <strong>Xác nhận đề gốc và tiếp tục</strong> khi bản đọc đã chính xác.</li>
       </ol>

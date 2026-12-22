@@ -10,7 +10,7 @@ from copy import deepcopy
 from typing import Any
 from uuid import UUID, uuid4
 
-from app.models.question_type import option_list, question_type
+from app.models.question_type import MAX_QUESTIONS, option_list, question_type
 from app.models.schemas import SourceQuestion
 from app.services.blueprint.adapters import source_to_item, validate_math_blueprint
 from app.services.blueprint.common import ToolError, load_json
@@ -23,7 +23,7 @@ def prepare_source_artifacts(session_id: str, rows: list[dict[str, Any]]) -> lis
     """Prepare a new per-question revision without altering persisted content."""
     try:
         session = UUID(session_id)
-        if not 1 <= len(rows) <= 20:
+        if not 1 <= len(rows) <= MAX_QUESTIONS:
             raise ValueError("Confirmation requires one to twenty sources")
         prepared = []
         seen: set[UUID] = set()

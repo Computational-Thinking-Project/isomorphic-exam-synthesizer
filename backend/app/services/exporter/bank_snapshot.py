@@ -26,6 +26,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from app.models.question_type import MAX_QUESTIONS
 from app.models.schemas import ReviewDomainException
 from app.services.exporter.bundle_models import (
     EXAM_CODE_MAX,
@@ -128,7 +129,7 @@ def _question(
     source_id = _uuid(q["source_question_id"], f"{where}: source_question_id")
     canonical = q["canonical_question_no"]
     # A source label, not a display position: gapped labels above 20 are valid.
-    # The 1–20 limit is on the question count, checked per version.
+    # The limit is on the question count, checked per version.
     if type(canonical) is not int or canonical < 1:
         raise _invalid(f"{where}: canonical_question_no không hợp lệ")
     options = q["options"]
@@ -228,8 +229,8 @@ def build_bank_snapshot(
         if code in version_ids or version_id in version_ids.values():
             raise _invalid(f"Mã đề {code} bị trùng")
         raw_questions = v["questions"]
-        if not isinstance(raw_questions, list) or not 1 <= len(raw_questions) <= 20:
-            raise _invalid(f"Mã đề {code}: cần 1–20 câu")
+        if not isinstance(raw_questions, list) or not 1 <= len(raw_questions) <= MAX_QUESTIONS:
+            raise _invalid(f"Mã đề {code}: cần 1–{MAX_QUESTIONS} câu")
         built = [
             _question(q, pos, code, verified_empty_ids)
             for pos, q in enumerate(raw_questions, start=1)

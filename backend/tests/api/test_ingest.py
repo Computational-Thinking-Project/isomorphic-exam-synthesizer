@@ -257,7 +257,8 @@ def test_ingest_file_unsupported_extension_returns_400(client, mock_auth_user, a
     ("rpc_missing", 503), ("precheck_network", 503), ("precheck_timeout", 503),
     ("write_timeout", 504), ("storage_deadline", 504),
 ])
-def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, status):
+def test_ingest_pdf_boundary(client, mock_auth_user, auth_headers, outcome, status, monkeypatch):
+    monkeypatch.setattr("app.services.parser.pdf_parser.settings.QUESTION_TYPES_ENABLED", False)
     from test_pdf_parser import extraction, make_pdf, provider_response
 
     from app.api.dependencies import get_service_db

@@ -5,7 +5,13 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.models.generation import QuestionResult, render_solution
-from app.models.question_type import display_key, option_list, option_map, question_type
+from app.models.question_type import (
+    MAX_QUESTIONS,
+    display_key,
+    option_list,
+    option_map,
+    question_type,
+)
 from app.models.schemas import SourceQuestion
 from app.services.blueprint.adapters import normalized_text, prepare_sources
 from app.services.blueprint.common import ToolError
@@ -34,8 +40,8 @@ def map_source_questions(
     Confirmation/hash and the database visibility of these rows remain the
     caller's responsibility. Canonical IDs are created by the AI's own helper.
     """
-    if not isinstance(session_id, UUID) or not 1 <= len(rows) <= 20:
-        raise ValueError("Expected a session and 1–20 source questions.")
+    if not isinstance(session_id, UUID) or not 1 <= len(rows) <= MAX_QUESTIONS:
+        raise ValueError(f"Expected a session and 1–{MAX_QUESTIONS} source questions.")
     sources: list[tuple[int, SourceQuestion]] = []
     ids: set[UUID] = set()
     numbers: set[int] = set()

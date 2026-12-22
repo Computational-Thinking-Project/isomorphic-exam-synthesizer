@@ -30,7 +30,7 @@ const descriptions = new Map([
   ['SURPLUS_ANSWER_KEY', ['Có đáp án không khớp câu hỏi', 'Đối chiếu số câu với bảng đáp án; sửa hoặc bỏ đáp án thừa trong nguồn.']],
   ['DUPLICATE_QUESTION_NO', ['Số câu bị trùng', 'Đánh số các câu không trùng nhau và cập nhật bảng đáp án tương ứng.']],
   ['INVALID_QUESTION_NO', ['Số câu không hợp lệ', 'Dùng số nguyên dương cho số câu và đối chiếu lại bảng đáp án.']],
-  ['INVALID_FORMAT', ['Nguồn chưa đúng cấu trúc', 'Kiểm tra nội dung câu hỏi, đủ bốn phương án A–D, đáp án và số câu từ 1 đến 20.']],
+  ['INVALID_FORMAT', ['Nguồn chưa đúng cấu trúc', 'Kiểm tra nội dung câu hỏi, đủ bốn phương án A–D, đáp án và số câu của đề.']],
 ]);
 // Parts II and III are not answered with A-D; the backend message names the exact rule.
 const partGuidance = 'Sửa đúng vị trí nêu trên trong nguồn theo đề mẫu ba phần rồi nạp lại.';

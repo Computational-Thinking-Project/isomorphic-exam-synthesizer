@@ -85,7 +85,7 @@ Fixture JSON dùng cho kiểm tra API. Trên giao diện, chọn lượt đã ph
   - `statements`: bốn ký tự cho ý a) đến d) của phần II, gồm `T`, `F`, `-` (không tô), `*` (tô cả hai);
   - `value`: đáp số phần III, ví dụ `-1,5`.
 - Ý không tô hoặc tô cả hai tính là sai ý đó. Đáp số so theo giá trị nên `0,50` bằng `0,5`. Các ký tự không ghép thành số (có ô trống ở giữa, thiếu chữ số) gửi `INVALID` để giáo viên xem.
-- **Điểm:** phần I 0,25 mỗi câu; phần II 0,1/0,25/0,5/1 khi đúng 1/2/3/4 ý; phần III 0,5 mỗi câu. Đề 12/4/6 được tối đa 10.
+- **Điểm:** phần I 0,25 mỗi câu; phần II 0,1/0,25/0,5/1 khi đúng 1/2/3/4 ý; phần III 0,5 mỗi câu. Đề 12/4/6 được tối đa 10; đề có cấu trúc khác được chấm cùng mức điểm mỗi câu.
 - **Phản hồi** của phiếu chấm được có thêm `part_scores` (ba phần), `score`, `max_score`. `correct_count` là số câu được điểm tối đa.
 - **CSV** giữ `student_id,correct_count` và thêm ở cuối `part1_score,part2_score,part3_score,score,max_score`.
 

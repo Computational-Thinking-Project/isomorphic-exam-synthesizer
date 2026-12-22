@@ -18,7 +18,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from app.models.question_type import PARTS, STATEMENT_LABELS, QuestionType
+from app.models.question_type import PART_CAPACITY, PARTS, STATEMENT_LABELS, QuestionType
 from app.services.exporter.omr_sheet import (
     CHOICES,
     EXAM_CODE_DIGITS,
@@ -34,7 +34,6 @@ from app.services.exporter.omr_sheet import (
 )
 
 OMR_PARTS_TEMPLATE_VERSION = "ext03-omr-a4-v3"
-PART_CAPACITY: dict[QuestionType, int] = {"single_choice": 24, "true_false": 8, "short_answer": 6}
 # The reader looks for white paper out to 1.45 radii, so centres stay 2.45 radii apart.
 BUBBLE_RADIUS_MM = 2.1
 

@@ -9,6 +9,7 @@ from postgrest.exceptions import APIError
 from supabase import Client
 
 from app.models.generation_config import GenerationConfigRequest, GenerationConfigResponse
+from app.models.question_type import MAX_QUESTIONS
 from app.services.generation.config_service import (
     CanonicalBlueprintConfigContext,
     GenerationConfigContext,
@@ -90,7 +91,7 @@ def _canonical_context(
         not isinstance(manifest, dict)
         or _uuid(manifest["confirmation_id"]) != confirmation_id
         or not isinstance(confirmed, list)
-        or not 1 <= len(confirmed) <= 20
+        or not 1 <= len(confirmed) <= MAX_QUESTIONS
         or not isinstance(source_order, list)
         or not isinstance(source_hash, str)
         or len(source_hash) != 64

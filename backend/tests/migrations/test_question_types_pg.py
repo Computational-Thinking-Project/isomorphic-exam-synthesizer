@@ -10,6 +10,7 @@ from app.models.schemas import SourceQuestion
 from app.services.blueprint.adapters import source_to_item
 
 MIGRATION = ROOT / "backend/migrations/043_question_types.sql"
+LIMIT = ROOT / "backend/migrations/044_exam_structure_limit.sql"
 PATCHED = 11
 
 
@@ -36,10 +37,20 @@ class QuestionTypesPostgres(PostgresCase):
         query = ("SELECT md5(string_agg(pg_get_functiondef(oid),'' ORDER BY oid::regprocedure::text)) "
                  "FROM pg_proc WHERE pronamespace='public'::regnamespace AND prokind='f';")
         before = self.value(query)
-        self.sql(MIGRATION.read_text(encoding="utf-8"))
+        self.sql(MIGRATION.read_text(encoding="utf-8") + LIMIT.read_text(encoding="utf-8"))
         assert self.value(query) == before
         assert self.value("SELECT count(*) FROM pg_proc WHERE prosrc LIKE '%question types (043)%';") == str(PATCHED)
-        assert self.value("SELECT count(*) FROM pg_proc WHERE proname='_qtypes_patch';") == "0"
+        assert self.value("SELECT count(*) FROM pg_proc WHERE proname IN ('_qtypes_patch','_limit_patch');") == "0"
+
+    def test_every_question_limit_is_38(self):
+        assert self.value(
+            "SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace "
+            "AND prosrc ~ 'BETWEEN 1 AND 20\\M|1-20 questions';") == "0"
+        assert self.value(
+            "SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace "
+            "AND prosrc ~ 'BETWEEN 1 AND 38\\M';") == "9"
+        assert self.value(
+            "SELECT count(*) FROM pg_constraint WHERE pg_get_constraintdef(oid) ~ '<= 38';") == "2"
 
     def test_answer_rules_match_python(self):
         four, labelled = ["1", "2", "3", "4"], {"A": "1", "B": "2", "C": "3", "D": "4"}

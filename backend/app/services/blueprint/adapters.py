@@ -4,7 +4,7 @@ import hashlib
 import unicodedata
 from typing import Any
 
-from app.models.question_type import LABELS, QuestionType, question_type
+from app.models.question_type import LABELS, MAX_QUESTIONS, QuestionType, question_type
 from app.models.schemas import SourceQuestion
 from app.services.validator.logic_checker import normalize_latex_string
 
@@ -92,8 +92,8 @@ _RESPONSE_FORMATS: dict[QuestionType, str] = {
 
 
 def prepare_sources(sources: list[SourceQuestion]) -> list[dict[str, Any]]:
-    if not 1 <= len(sources) <= 20 or len({source.id for source in sources}) != len(sources):
-        raise ToolError("SOURCE_BATCH_INVALID", "Cần 1–20 câu nguồn có ID duy nhất.")
+    if not 1 <= len(sources) <= MAX_QUESTIONS or len({source.id for source in sources}) != len(sources):
+        raise ToolError("SOURCE_BATCH_INVALID", f"Cần 1–{MAX_QUESTIONS} câu nguồn có ID duy nhất.")
     return [source_to_item(source) for source in sources]
 
 

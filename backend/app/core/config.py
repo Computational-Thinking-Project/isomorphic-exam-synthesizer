@@ -86,9 +86,9 @@ class Settings(BaseSettings):
     # EXT-04 Bank, Finalize, and workspace read models. Needs migrations 030-036.
     EXT04_REHEARSAL_ENABLED: bool = True
 
-    # True/false groups and short answers. Needs migration 043. While off, ingestion
+    # True/false groups and short answers. Needs migrations 043-044. While off, ingestion
     # accepts single-choice exams only, so no other stage can receive the new types.
-    QUESTION_TYPES_ENABLED: bool = False
+    QUESTION_TYPES_ENABLED: bool = True
 
     # Ports
     BACKEND_PORT: int = 8000

@@ -15,7 +15,13 @@ from pydantic import (
     model_validator,
 )
 
-from app.models.question_type import AnyAnswerKey, QuestionType, is_valid_answer, question_type
+from app.models.question_type import (
+    MAX_QUESTIONS,
+    AnyAnswerKey,
+    QuestionType,
+    is_valid_answer,
+    question_type,
+)
 from app.services.blueprint.adapters import normalized_text
 from app.services.exporter.snapshot_provenance import is_missing_solution
 
@@ -39,7 +45,7 @@ class DisplayQuestion(BaseModel):
     _empty_solution_id: UUID | None = PrivateAttr(default=None)
 
     id: UUID
-    question_no: int = Field(ge=1, le=20)
+    question_no: int = Field(ge=1, le=MAX_QUESTIONS)
     content: Text
     # Four options or statements; a short-answer question has none.
     options: tuple[Text, Text, Text, Text] | tuple[()]
@@ -89,7 +95,7 @@ class DisplayVersion(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     code: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
-    questions: tuple[DisplayQuestion, ...] = Field(min_length=1, max_length=20)
+    questions: tuple[DisplayQuestion, ...] = Field(min_length=1, max_length=MAX_QUESTIONS)
 
     @model_validator(mode="after")
     def check_positions(self) -> "DisplayVersion":
