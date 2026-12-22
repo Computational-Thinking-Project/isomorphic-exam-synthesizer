@@ -4,7 +4,7 @@ import hashlib
 import unicodedata
 from typing import Any
 
-from app.models.question_type import LABELS, question_type
+from app.models.question_type import LABELS, QuestionType, question_type
 from app.models.schemas import SourceQuestion
 from app.services.validator.logic_checker import normalize_latex_string
 
@@ -76,6 +76,21 @@ def source_to_item(source: SourceQuestion) -> dict[str, Any]:
     }
 
 
+def item_type(item: dict[str, Any]) -> QuestionType:
+    """Question type of a source_to_item() result."""
+    source = item["source"]
+    if not source["options"]:
+        return "short_answer"
+    return "true_false" if source["supplied_answer"]["value"] else "single_choice"
+
+
+# Blueprint 0.4.0 already describes both new shapes: a true/false group is a choice
+# question with several correct statements, a short answer is a numeric response.
+_RESPONSE_FORMATS: dict[QuestionType, str] = {
+    "single_choice": "single_choice", "true_false": "multiple_choice", "short_answer": "numeric",
+}
+
+
 def prepare_sources(sources: list[SourceQuestion]) -> list[dict[str, Any]]:
     if not 1 <= len(sources) <= 20 or len({source.id for source in sources}) != len(sources):
         raise ToolError("SOURCE_BATCH_INVALID", "Cần 1–20 câu nguồn có ID duy nhất.")
@@ -88,15 +103,23 @@ def validate_math_blueprint(blueprint: dict[str, Any], item: dict[str, Any], con
     if issues:
         raise ToolError("BLUEPRINT_INVALID", "Blueprint không khớp nguồn hoặc contract.", issues)
     response = blueprint["requirement"]["response_spec"]
+    kind = item_type(item)
     if (
         blueprint["requirement"]["subject"] != "mathematics"
-        or response["format"] != "single_choice"
-        or response["option_count"] != 4
-        or response["correct_option_count"] != 1
+        or response["format"] != _RESPONSE_FORMATS[kind]
+        or kind != "short_answer" and response["option_count"] != 4
+        or kind == "single_choice" and response["correct_option_count"] != 1
     ):
-        raise ToolError("BLUEPRINT_PROFILE_INVALID", "Ứng dụng yêu cầu Toán, bốn options, một đáp án.")
+        raise ToolError(
+            "BLUEPRINT_PROFILE_INVALID",
+            "Ứng dụng yêu cầu Toán, bốn options, một đáp án." if kind == "single_choice"
+            else "Blueprint không đúng dạng câu hỏi nguồn.",
+        )
     computed = blueprint["constraint"]["source_check"]["computed_answer"]
     supplied = item["source"]["supplied_answer"]["option_ids"]
-    if computed and computed["option_ids"] and computed["option_ids"] != supplied:
+    if computed and computed["option_ids"] and (
+        set(computed["option_ids"]) != set(supplied) if kind == "true_false"
+        else computed["option_ids"] != supplied
+    ):
         # Detect a declared contradiction; this does not prove which answer is right.
         raise ToolError("BLUEPRINT_SOURCE_ANSWER_CONFLICT", "Blueprint và đáp án nguồn mâu thuẫn; cần rà soát nguồn.")

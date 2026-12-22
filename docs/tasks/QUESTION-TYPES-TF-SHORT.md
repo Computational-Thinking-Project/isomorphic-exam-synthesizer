@@ -89,19 +89,20 @@ Số thứ tự lưu trong DB vẫn chạy 1..N để không đụng khoá hiệ
 
 ### D3. Blueprint
 
-- Trả lời ngắn dùng format `numeric` có sẵn, thêm quy tắc làm tròn.
-- Đúng/sai cần format mới `true_false_group`: bốn mệnh đề, mỗi mệnh đề ghi kỹ năng, giá trị ở câu gốc, ý nó phụ thuộc và kiểu nhầm lẫn nếu sai.
-- Format `true_false` hiện tại chỉ dành cho một mệnh đề. Không dùng `multiple_choice` thay thế vì nó đòi ít nhất một ý đúng.
-- `schema_version` giữ `0.4.0` nếu chỉ thêm giá trị mới, vì DB có CHECK trên trường này. Xác nhận lại khi làm PR 3.
+Không thêm format mới, `schema_version` và file schema giữ nguyên:
+
+- Trả lời ngắn dùng `numeric`.
+- Đúng/sai dùng `multiple_choice` với 4 phương án, số phương án đúng bằng số ý đúng. Câu gốc không có ý nào đúng thì ghi 1, vì schema đòi ít nhất một.
+- Prompt của hai loại này có thêm một ghi chú về loại câu. Ghi chú nằm trong fingerprint của riêng hai loại, nên Blueprint trắc nghiệm đã lưu vẫn dùng lại được.
 
 ### D4. Sinh câu
 
 Mỗi loại một prompt và một response schema, vẫn một request cho mỗi câu gốc. Giữ nguyên tắc "giải trước, chọn đáp án sau":
 
-- Đúng/sai: đề dẫn → mệnh đề → lời giải từng ý → kết luận từng ý → `correct_key` do **code ghép**, không để model tự viết.
-- Trả lời ngắn: đề dẫn → lời giải → giá trị chính xác → giá trị làm tròn. Code tự làm tròn và so lại.
+- Đúng/sai: với mỗi ý, model giải trước rồi viết **cả bản đúng và bản sai** của mệnh đề. Code chọn bản theo mẫu có 1–3 ý đúng và tự ghép key; model không biết mẫu. Bản thử đầu tiên cho model biết trước ý nào phải đúng, và model bẻ lời giải theo ở 5/30 biến thể.
+- Trả lời ngắn: đề dẫn → lời giải → giá trị chính xác → đáp số. Code tự làm tròn và so lại.
 
-Giá trị đúng/sai của từng ý **được phép khác câu gốc**, nếu không các mã đề sẽ có chung đáp án phần II. Với mỗi biến thể, code chọn trước mẫu đúng/sai rồi yêu cầu model viết theo; lời giải phải độc lập xác nhận mẫu đó. Mẫu mặc định có 1–3 ý đúng.
+Giá trị đúng/sai của từng ý vì vậy khác nhau giữa các mã đề.
 
 ### D5. Kiểm tra đáp án
 
@@ -109,10 +110,10 @@ Giá trị đúng/sai của từng ý **được phép khác câu gốc**, nếu
 |---|---|---|
 | Cú pháp | regex ở mục 1, ≤ 4 ký tự | đủ 4 mệnh đề khác nhau, key 4 ký tự T/F |
 | Tự giải | tính đáp số, làm tròn, so bằng | kiểm từng mệnh đề |
-| Lời giải | bước cuối khớp đáp số | kết luận mỗi ý khớp key |
+| Lời giải | bước cuối khớp đáp số; tính lại mọi đẳng thức số trong các bước | tính lại mọi đẳng thức số trong các bước |
 | Không kết luận được | cảnh báo "chưa kiểm được" | cảnh báo **theo từng ý** |
 
-Bộ giải hiện kết luận được 38/59 câu trắc nghiệm trong benchmark 13/12. Mệnh đề đúng/sai khó hơn vì không có phương án để đối chiếu, nên **rủi ro sai đáp án ở phần II là lớn nhất**. Nếu benchmark cho thấy tỉ lệ khớp thấp, thêm một lượt Gemini giải độc lập không thấy key. Lượt này tốn thêm request nên chỉ quyết định sau khi có số đo.
+Mệnh đề đúng/sai khó kiểm hơn trắc nghiệm vì không có phương án để đối chiếu. Benchmark 22/12: 56/60 biến thể sinh được, 56/56 đúng đáp án khi giải lại bằng tay, nhưng máy chỉ tự kiểm trọn vẹn được 9/56. Vì vậy cảnh báo theo từng ý là bắt buộc. Chi tiết: `benchmark/results/2026-12-22-question-types/REPORT.md`.
 
 ### D6. Trộn đề
 

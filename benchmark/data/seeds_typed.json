@@ -1,0 +1,252 @@
+[
+  {
+    "id": "T01",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Cho hàm số $y=f(x)=x^3-6x^2+9x+1$.",
+    "options": [
+      "Đạo hàm của hàm số đã cho là $f'(x)=3x^2-12x+9$.",
+      "Phương trình $f'(x)=0$ có hai nghiệm là $x=1$ và $x=3$.",
+      "Hàm số đồng biến trên khoảng $(1;3)$.",
+      "Giá trị cực tiểu của hàm số bằng $1$."
+    ],
+    "correct_key": "TTFT",
+    "solution_brief": "$f'(x)=3(x-1)(x-3)$; $f(3)=1$.",
+    "key_checked": true
+  },
+  {
+    "id": "T02",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Cho hàm số $y=f(x)=\\dfrac{2x+1}{x-1}$.",
+    "options": [
+      "Tập xác định của hàm số là $\\mathbb{R}\\setminus\\{1\\}$.",
+      "Đạo hàm của hàm số là $f'(x)=\\dfrac{3}{(x-1)^2}$.",
+      "Đồ thị hàm số có tiệm cận đứng là đường thẳng $x=1$.",
+      "Giá trị lớn nhất của hàm số trên đoạn $[2;4]$ bằng $3$."
+    ],
+    "correct_key": "TFTF",
+    "solution_brief": "$f'(x)=\\frac{-3}{(x-1)^2}$, $f(2)=5$.",
+    "key_checked": true
+  },
+  {
+    "id": "T03",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Cho hàm số $f(x)=2\\cos x+x$.",
+    "options": [
+      "$f(0)=2$ và $f\\left(\\dfrac{\\pi}{2}\\right)=\\dfrac{\\pi}{2}$.",
+      "Đạo hàm của hàm số đã cho là $f'(x)=2\\sin x+1$.",
+      "Nghiệm của phương trình $f'(x)=0$ trên đoạn $\\left[0;\\dfrac{\\pi}{2}\\right]$ là $\\dfrac{\\pi}{6}$.",
+      "Giá trị lớn nhất của $f(x)$ trên đoạn $\\left[0;\\dfrac{\\pi}{2}\\right]$ là $\\sqrt{3}+\\dfrac{\\pi}{6}$."
+    ],
+    "correct_key": "TFTT",
+    "solution_brief": "$f'(x)=-2\\sin x+1$.",
+    "key_checked": true
+  },
+  {
+    "id": "T04",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Một chất điểm chuyển động thẳng với vận tốc $v(t)=3t^2-12t+9$ (m/s), trong đó $t\\ge 0$ tính bằng giây.",
+    "options": [
+      "Gia tốc của chất điểm tại thời điểm $t$ là $a(t)=6t-12$ (m/s$^2$).",
+      "Chất điểm có vận tốc bằng $0$ tại $t=1$ và $t=3$.",
+      "Trong khoảng thời gian từ $t=1$ đến $t=3$, vận tốc của chất điểm luôn dương.",
+      "Quãng đường chất điểm đi được trong $3$ giây đầu tiên bằng $8$ m."
+    ],
+    "correct_key": "TTFT",
+    "solution_brief": "Quãng đường $4+4=8$.",
+    "key_checked": true
+  },
+  {
+    "id": "T05",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Số lượng vi khuẩn trong một mẻ nuôi cấy sau $t$ giờ được mô hình hóa bởi $N(t)=500e^{0{,}2t}$.",
+    "options": [
+      "Số vi khuẩn ban đầu là $500$.",
+      "Tốc độ tăng của số vi khuẩn tại thời điểm $t$ là $N'(t)=100e^{0{,}2t}$.",
+      "Sau $5$ giờ, số vi khuẩn lớn hơn $1500$.",
+      "Số vi khuẩn tăng gấp đôi sau đúng $5$ giờ."
+    ],
+    "correct_key": "TTFF",
+    "solution_brief": "$N(5)=500e\\approx 1359$; gấp đôi khi $t=5\\ln 2$.",
+    "key_checked": true
+  },
+  {
+    "id": "T06",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Cho hàm số $f(x)=\\ln(x^2-2x+2)$.",
+    "options": [
+      "Tập xác định của hàm số là $\\mathbb{R}$.",
+      "Đạo hàm của hàm số là $f'(x)=\\dfrac{1}{x^2-2x+2}$.",
+      "Phương trình $f'(x)=0$ có nghiệm duy nhất $x=1$.",
+      "Giá trị nhỏ nhất của hàm số bằng $1$."
+    ],
+    "correct_key": "TFTF",
+    "solution_brief": "$f'(x)=\\frac{2x-2}{x^2-2x+2}$, $f(1)=0$.",
+    "key_checked": true
+  },
+  {
+    "id": "T07",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Cho hàm số $f(x)=3x^2-4x+1$ và $F(x)$ là nguyên hàm của $f(x)$ thỏa mãn $F(0)=2$.",
+    "options": [
+      "$F(x)=x^3-2x^2+x+2$.",
+      "$F(1)=3$.",
+      "$\\int_0^1 f(x)\\,dx=0$.",
+      "$\\int_1^2 f(x)\\,dx=2$."
+    ],
+    "correct_key": "TFTT",
+    "solution_brief": "$F(1)=2$, $F(2)=4$.",
+    "key_checked": true
+  },
+  {
+    "id": "T08",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Cho hình phẳng $(H)$ giới hạn bởi parabol $y=x^2$ và đường thẳng $y=2x$.",
+    "options": [
+      "Hoành độ giao điểm của hai đồ thị là $x=0$ và $x=2$.",
+      "Diện tích của $(H)$ bằng $\\dfrac{4}{3}$.",
+      "Đường thẳng $x=1$ chia $(H)$ thành hai phần có diện tích bằng nhau.",
+      "Thể tích khối tròn xoay tạo thành khi quay $(H)$ quanh trục $Ox$ bằng $\\dfrac{32\\pi}{15}$."
+    ],
+    "correct_key": "TTTF",
+    "solution_brief": "Thể tích $\\pi\\int_0^2(4x^2-x^4)dx=\\frac{64\\pi}{15}$.",
+    "key_checked": true
+  },
+  {
+    "id": "T09",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "day_so",
+    "content": "Cho cấp số cộng $(u_n)$ có $u_1=3$ và công sai $d=4$.",
+    "options": [
+      "$u_2=7$.",
+      "Số hạng tổng quát là $u_n=4n+1$.",
+      "$u_{10}=39$.",
+      "Tổng của $20$ số hạng đầu tiên bằng $820$."
+    ],
+    "correct_key": "TFTT",
+    "solution_brief": "$u_n=4n-1$.",
+    "key_checked": true
+  },
+  {
+    "id": "T10",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Cho phương trình $4^x-5\\cdot 2^x+4=0$. Đặt $t=2^x$ với $t>0$.",
+    "options": [
+      "Phương trình đã cho trở thành $t^2-5t+4=0$.",
+      "Các giá trị của $t$ thỏa mãn là $t=1$ và $t=4$.",
+      "Các nghiệm của phương trình đã cho là $x=1$ và $x=4$.",
+      "Tổng các nghiệm của phương trình đã cho bằng $2$."
+    ],
+    "correct_key": "TTFT",
+    "solution_brief": "$x=0$ và $x=2$.",
+    "key_checked": true
+  },
+  {
+    "id": "A01",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Tìm giá trị lớn nhất của hàm số $f(x)=x^3-3x+1$ trên đoạn $[0;2]$.",
+    "options": [],
+    "correct_key": "3",
+    "solution_brief": "$f(0)=1,f(1)=-1,f(2)=3$.",
+    "key_checked": true
+  },
+  {
+    "id": "A02",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Tính $\\int_0^1\\left(2x+\\dfrac{1}{2}\\right)dx$.",
+    "options": [],
+    "correct_key": "1,5",
+    "solution_brief": "$1+\\frac12$.",
+    "key_checked": true
+  },
+  {
+    "id": "A03",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Từ một tấm bìa hình vuông cạnh $12$ cm, người ta cắt ở bốn góc bốn hình vuông bằng nhau rồi gập lại thành một chiếc hộp không nắp. Thể tích lớn nhất của chiếc hộp bằng bao nhiêu centimét khối?",
+    "options": [],
+    "correct_key": "128",
+    "solution_brief": "$V=x(12-2x)^2$, $x=2$.",
+    "key_checked": true
+  },
+  {
+    "id": "A04",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Lợi nhuận (triệu đồng) khi sản xuất $x$ sản phẩm được cho bởi $P(x)=-x^2+50x-200$ với $0\\le x\\le 40$. Lợi nhuận lớn nhất bằng bao nhiêu triệu đồng?",
+    "options": [],
+    "correct_key": "425",
+    "solution_brief": "$x=25$.",
+    "key_checked": true
+  },
+  {
+    "id": "A05",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Một người gửi $100$ triệu đồng vào ngân hàng với lãi suất $6\\%$ một năm theo hình thức lãi kép, kì hạn một năm. Hỏi sau ít nhất bao nhiêu năm (số nguyên) người đó có nhiều hơn $150$ triệu đồng cả gốc lẫn lãi?",
+    "options": [],
+    "correct_key": "7",
+    "solution_brief": "$1{,}06^n>1{,}5$.",
+    "key_checked": true
+  },
+  {
+    "id": "A06",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Tìm nghiệm của phương trình $\\log_2(x-1)=3$.",
+    "options": [],
+    "correct_key": "9",
+    "solution_brief": "$x-1=8$.",
+    "key_checked": true
+  },
+  {
+    "id": "A07",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Tính diện tích hình phẳng giới hạn bởi hai đường $y=x^2$ và $y=x$ (làm tròn kết quả đến hàng phần trăm).",
+    "options": [],
+    "correct_key": "0,17",
+    "solution_brief": "$\\frac16$.",
+    "key_checked": true
+  },
+  {
+    "id": "A08",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "day_so",
+    "content": "Cho cấp số nhân $(u_n)$ có $u_1=4$ và công bội $q=-\\dfrac{1}{2}$. Tìm $u_4$.",
+    "options": [],
+    "correct_key": "-0,5",
+    "solution_brief": "$4\\cdot(-\\frac18)$.",
+    "key_checked": true
+  },
+  {
+    "id": "A09",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Một vật chuyển động với vận tốc $v(t)=-t^2+4t$ (m/s) kể từ lúc $t=0$ cho đến khi dừng lại tại $t=4$ (giây). Tính quãng đường vật đi được, đơn vị mét (làm tròn kết quả đến hàng phần mười).",
+    "options": [],
+    "correct_key": "10,7",
+    "solution_brief": "$\\frac{32}{3}$.",
+    "key_checked": true
+  },
+  {
+    "id": "A10",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Có bao nhiêu số nguyên $m$ để đồ thị hàm số $y=x^3-3x+m$ cắt trục hoành tại ba điểm phân biệt?",
+    "options": [],
+    "correct_key": "3",
+    "solution_brief": "$-2<m<2$.",
+    "key_checked": true
+  }
+]

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.models.generation import QuestionResult, render_solution
-from app.models.question_type import option_list, option_map, question_type
+from app.models.question_type import display_key, option_list, option_map, question_type
 from app.models.schemas import SourceQuestion
 from app.services.blueprint.adapters import normalized_text, prepare_sources
 from app.services.blueprint.common import ToolError
@@ -127,10 +127,17 @@ def prepare_question_result(result: QuestionResult, plan: GenerationPlan) -> Pre
         raise ValueError("AI candidate has inconsistent identity or validation state.")
     _text(candidate.variant_id)
     _text(candidate.blueprint_fingerprint)
+    kind, final_answer = candidate.kind, candidate.solution.final_answer
+    if kind == "single_choice":
+        answer_matches = normalized_text(final_answer) == normalized_text(
+            candidate.options["ABCD".index(candidate.correct_key)]
+        )
+    else:
+        # A short answer keeps the exact value there; the validator compared it with the key.
+        answer_matches = kind == "short_answer" or final_answer == display_key(candidate.correct_key)
     if (
         candidate.solution.correct_key != candidate.correct_key
-        or normalized_text(candidate.solution.final_answer)
-        != normalized_text(candidate.options["ABCD".index(candidate.correct_key)])
+        or not answer_matches
         or candidate.solution_md != render_solution(candidate.solution)
     ):
         raise ValueError("AI solution does not match the candidate's answer.")
