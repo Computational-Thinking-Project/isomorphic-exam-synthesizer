@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  displayKey, normalizeShortAnswer, questionPositions, questionType,
+  compactKey, displayKey, normalizeShortAnswer, questionNames, questionPositions, questionType,
 } from './questionTypes.js';
 
 const four = ['1', '2', '3', '4'];
@@ -31,4 +31,18 @@ test('parts restart numbering; plain exams keep one sequence', () => {
   );
   assert.equal(displayKey('TFFT'), 'a) Đúng, b) Sai, c) Sai, d) Đúng');
   assert.equal(displayKey('-1,5'), '-1,5');
+});
+
+test('question names and table keys follow the parts', () => {
+  const names = questionNames([
+    { question_no: 1, options: ['1', '2', '3', '4'], correct_key: 'A' },
+    { question_no: 2, options: { A: 'a', B: 'b', C: 'c', D: 'd' }, correct_key: 'TFFT' },
+    { question_no: 3, options: {}, correct_key: '-1,5' },
+  ]);
+  assert.deepEqual([...names.values()].map((n) => [n.name, n.short, n.part?.numeral]), [
+    ['Phần I, câu 1', 'I.1', 'I'], ['Phần II, câu 1', 'II.1', 'II'], ['Phần III, câu 1', 'III.1', 'III'],
+  ]);
+  assert.equal(questionNames([{ number: 7, options: ['1', '2', '3', '4'], correct_key: 'B' }]).get(7).name, 'Câu 7');
+  assert.equal(compactKey('TFFT'), 'Đ S S Đ');
+  assert.equal(compactKey('C'), 'C');
 });

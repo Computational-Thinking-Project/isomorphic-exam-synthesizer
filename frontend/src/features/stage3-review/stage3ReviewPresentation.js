@@ -36,6 +36,10 @@ function hasOnlyIgnorableCheckFailures(variant) {
 
 export function optionReviewWarning(variant) {
   const checks = variant?.validation_report?.checks;
+  // Names the statements or the short answer that no solver could confirm.
+  const unverified = Array.isArray(checks) && checks.find(check =>
+    check?.check_name === 'answer_unverified' && check.passed === false && typeof check.detail === 'string');
+  if (unverified) return unverified.detail;
   const uncertain = Array.isArray(checks) && checks.some(check =>
     check?.check_name === 'no_duplicates' && check.passed === false && check.status === 'inconclusive'
   );

@@ -12,6 +12,8 @@ import { bankError, examBankClient, optionEntries, reuseRejectedWithoutWrite } f
 import { bankPath, exportPath, gradingPath } from '../../sessionPaths.js';
 import { reuseDestination } from './reuseDestination.js';
 import MathRenderer from '../../components/MathRenderer.jsx';
+import TrueFalseStatements from '../../components/TrueFalseStatements.jsx';
+import { displayKey, optionValues, questionNames, questionType } from '../../services/questionTypes.js';
 import { reuseAttemptStore } from './reuseAttemptStore.js';
 import { reuseModeIntent } from './reuseModeIntent.js';
 import S07ApprovalSeal from '../stage3-preview/S07ApprovalSeal.jsx';
@@ -1351,6 +1353,7 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
 
   const chosen = source === 'original' ? detail.original : detail.versions.find((v) => v.version_id === source);
   const viewed = viewSource === 'original' ? detail.original : detail.versions.find((v) => v.version_id === viewSource);
+  const names = questionNames(viewed?.questions);
   const rounds = detail.rounds ?? [];
   const numberBySession = new Map(rounds.map((round) => [round.session_id, round.round_number]));
   const appearance = resolveBinderAppearance({
@@ -1584,13 +1587,18 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                 <article key={q.question_no} className="break-words py-6 first:pt-0 last:pb-0">
                   <div className="mb-2.5 flex items-center gap-2.5">
                     <span className="inline-flex h-7 items-center rounded-full bg-[var(--atelier-walnut-band)] px-3 font-mono text-xs font-bold tabular-nums text-[var(--atelier-gold-on-dark)]">
-                      Câu {q.question_no}
+                      {names.get(q.question_no)?.name ?? `Câu ${q.question_no}`}
                     </span>
-                    <h4 className="sr-only font-bold">Câu {q.question_no}</h4>
+                    <h4 className="sr-only font-bold">{names.get(q.question_no)?.name ?? `Câu ${q.question_no}`}</h4>
                   </div>
                   <div className="text-base leading-relaxed text-[var(--atelier-ink-strong)]">
                     <MathRenderer content={q.content} />
                   </div>
+                  {questionType(q.options, q.correct_key) === 'true_false' ? (
+                    <div className="mt-3.5">
+                      <TrueFalseStatements statements={optionValues(q.options)} answerKey={q.correct_key} />
+                    </div>
+                  ) : (
                   <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
                     {optionEntries(q.options).map(([key, value]) => {
                       const isCorrect = Boolean(
@@ -1612,8 +1620,9 @@ function BankDetail({ detail, client, makeKey, navigate, reload, accountScope, s
                       );
                     })}
                   </div>
+                  )}
                   <div className="atelier-inset atelier-inset--success mt-3.5 space-y-1.5 px-4 py-3 text-sm">
-                    <p className="font-bold text-[var(--atelier-success)]">Đáp án: {q.correct_key ?? 'Chưa có'}</p>
+                    <p className="font-bold text-[var(--atelier-success)]">Đáp án: {displayKey(q.correct_key) ?? 'Chưa có'}</p>
                     <div className="text-[var(--atelier-ink)]">
                       <span className="mb-1 block font-semibold text-[var(--atelier-ink-muted)]">Lời giải:</span>
                       <MathRenderer content={q.solution_md ?? 'Chưa có lời giải'} />

@@ -109,8 +109,15 @@ def is_valid_answer(options: Any, key: Any) -> bool:
     return True
 
 
+def is_answer_key(key: Any) -> bool:
+    """A valid key of any type, for places that have no options to check against."""
+    return isinstance(key, str) and (
+        (len(key) == 1 and key in LABELS) or _TRUE_FALSE.fullmatch(key) is not None or is_short_answer(key)
+    )
+
+
 def _check_key(key: str) -> str:
-    if not ((len(key) == 1 and key in LABELS) or _TRUE_FALSE.fullmatch(key) or is_short_answer(key)):
+    if not is_answer_key(key):
         raise ValueError("Invalid answer key.")
     return key
 

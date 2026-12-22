@@ -57,6 +57,22 @@ export function displayKey(key) {
   return STATEMENT_LABELS.map((label, index) => `${label}) ${key[index] === 'T' ? 'Đúng' : 'Sai'}`).join(', ');
 }
 
+/** Table cell: "Đ S Đ Đ" for statements a-d. */
+export const compactKey = (key) => (isTrueFalseKey(key) ? [...key].map((c) => (c === 'T' ? 'Đ' : 'S')).join(' ') : key);
+
+/** Map question number -> printed name: "Câu 7", or "Phần II, câu 1" in a multi-part exam. */
+export function questionNames(questions) {
+  const positions = questionPositions((questions ?? []).map((q) => questionType(q.options, q.correct_key)));
+  return new Map((questions ?? []).map((q, index) => {
+    const number = q.question_no ?? q.number;
+    return [number, {
+      name: positions[index].label ?? `Câu ${number}`,
+      short: positions[index].short ?? String(number),
+      part: positions[index].startsPart ? positions[index].part : null,
+    }];
+  }));
+}
+
 /**
  * Printed positions. An exam with only multiple choice keeps "Câu 7"; a multi-part
  * exam numbers every part from 1. `types` holds one question type per question.
