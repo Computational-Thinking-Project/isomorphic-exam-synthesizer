@@ -15,6 +15,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.models.question_type import AnyAnswerKey, QuestionType, is_valid_answer, question_type
 from app.services.blueprint.adapters import normalized_text
 from app.services.exporter.snapshot_provenance import is_missing_solution
 
@@ -40,8 +41,9 @@ class DisplayQuestion(BaseModel):
     id: UUID
     question_no: int = Field(ge=1, le=20)
     content: Text
-    options: tuple[Text, Text, Text, Text]
-    correct_key: Literal["A", "B", "C", "D"]
+    # Four options or statements; a short-answer question has none.
+    options: tuple[Text, Text, Text, Text] | tuple[()]
+    correct_key: AnyAnswerKey
     solution_md: Annotated[str, Field(max_length=16000)]
     status: Literal["approved"]
 
@@ -65,10 +67,22 @@ class DisplayQuestion(BaseModel):
 
     @field_validator("options")
     @classmethod
-    def distinct_options(cls, value: tuple[str, str, str, str]) -> tuple[str, str, str, str]:
-        if len({normalized_text(option) for option in value}) != 4:
+    def distinct_options(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if len({normalized_text(option) for option in value}) != len(value):
             raise ValueError("Duplicate display options")
         return value
+
+    @field_validator("correct_key")
+    @classmethod
+    def key_fits_options(cls, value: str, info: ValidationInfo) -> str:
+        options = info.data.get("options")
+        if options is not None and not is_valid_answer(options, value):
+            raise ValueError("The answer key does not match the options")
+        return value
+
+    @property
+    def kind(self) -> QuestionType:
+        return question_type(self.options, self.correct_key)
 
 
 class DisplayVersion(BaseModel):
@@ -101,6 +115,8 @@ class ApprovedExportSnapshot(BaseModel):
             raise ValueError("Version filenames collide")
         if len({len(version.questions) for version in self.versions}) != 1:
             raise ValueError("Versions must have the same question count")
+        if len({tuple(q.kind for q in version.questions) for version in self.versions}) != 1:
+            raise ValueError("Versions must have the same parts")
         return self
 
 

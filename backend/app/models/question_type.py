@@ -136,6 +136,13 @@ def display_key(key: str) -> str:
     return key
 
 
+def compact_key(key: str) -> str:
+    """Key for a table cell: "Đ S Đ Đ" for statements a) to d)."""
+    if _TRUE_FALSE.fullmatch(key):
+        return " ".join("Đ" if value == "T" else "S" for value in key)
+    return key
+
+
 def part_numbers(types: Sequence[QuestionType]) -> list[int]:
     """Number questions from 1 inside each part, as the printed exam does."""
     counts: dict[QuestionType, int] = {}
