@@ -8,7 +8,7 @@ from app.models.question_type import LABELS, QuestionType, question_type
 from app.models.schemas import SourceQuestion
 from app.services.validator.logic_checker import normalize_latex_string
 
-from .common import ToolError
+from .common import ToolError, item_type
 from .validators import language_hint, validate_blueprint, validate_input
 
 
@@ -74,14 +74,6 @@ def source_to_item(source: SourceQuestion) -> dict[str, Any]:
         "source": canonical_source,
         "context": {"subject": "mathematics", "language": language_hint(canonical_source) or "vi"},
     }
-
-
-def item_type(item: dict[str, Any]) -> QuestionType:
-    """Question type of a source_to_item() result."""
-    source = item["source"]
-    if not source["options"]:
-        return "short_answer"
-    return "true_false" if source["supplied_answer"]["value"] else "single_choice"
 
 
 # Blueprint 0.4.0 already describes both new shapes: a true/false group is a choice
