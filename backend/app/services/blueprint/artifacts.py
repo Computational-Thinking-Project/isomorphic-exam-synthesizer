@@ -10,6 +10,7 @@ from copy import deepcopy
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.models.question_type import option_list, question_type
 from app.models.schemas import SourceQuestion
 from app.services.blueprint.adapters import source_to_item, validate_math_blueprint
 from app.services.blueprint.common import ToolError, load_json
@@ -31,15 +32,8 @@ def prepare_source_artifacts(session_id: str, rows: list[dict[str, Any]]) -> lis
             if UUID(row["session_id"]) != session or source_id in seen:
                 raise ValueError("Source ownership/identity mismatch")
             seen.add(source_id)
-            raw_options = row["options"]
-            if isinstance(raw_options, dict) and set(raw_options) == set("ABCD"):
-                options = [raw_options[key] for key in "ABCD"]
-            elif isinstance(raw_options, list):
-                options = raw_options
-            else:
-                raise ValueError("Invalid source options")
-            if row["correct_key"] not in "ABCD" or len(row["correct_key"]) != 1:
-                raise ValueError("Invalid source key")
+            options = option_list(row["options"])
+            question_type(options, row["correct_key"])
             # Strict validation prevents numbers/flags from being coerced into
             # source text. NULL solution has the explicitly agreed empty mapping.
             source = SourceQuestion.model_validate(
@@ -54,7 +48,7 @@ def prepare_source_artifacts(session_id: str, rows: list[dict[str, Any]]) -> lis
             )
             if not source.question_text.strip() or len(source.question_text) > 12000:
                 raise ValueError("Invalid source stem")
-            item = source_to_item(source)  # validates answer association/unique four options
+            item = source_to_item(source)  # validates answer association/unique options
             prepared.append(
                 {
                     "source_question_id": str(source_id),

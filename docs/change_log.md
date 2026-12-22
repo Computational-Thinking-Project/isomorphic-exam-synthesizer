@@ -1,3 +1,11 @@
+## DEC-QTYPES-001 - Question type derived from options and key - 2026-12-22
+
+- **Context:** The 2025+ national Maths exam has true/false groups and short answers. Every layer assumed four options and an A-D key.
+- **Decision:** Keep the schema. Four options with `A`-`D` is multiple choice, four statements with a `T`/`F` string is a true/false group, and no options with a number of at most four characters is a short answer. Migration 043 patches the ten functions that enforced four options. No `question_type` column is added.
+- **Impact:** Fingerprints and revisions of existing questions stay the same. New types stay blocked by `QUESTION_TYPES_ENABLED` (default off). 043 has only run on disposable local databases. See [plan](tasks/QUESTION-TYPES-TF-SHORT.md).
+
+---
+
 ## PR #173 — Validator & IsolatedWorkerPool Lifecycle (Gói A) · 11/12/2026
 
 - **Ngữ cảnh:** Tối ưu bộ kiểm Toán THPT (`logic_checker.py`, `rule_checker.py`, `aggregator.py`), tái sử dụng warm worker process có cách ly (`IsolatedWorkerPool` trong `process_runner.py` & `pipeline.py`), validate song song và lưu theo thứ tự trong `service.py`, cùng các bản sửa review `F173-01`..`F173-07`.

@@ -11,7 +11,8 @@ import pytest
 from postgrest.exceptions import APIError
 
 from app.api.dependencies import get_current_user, get_service_db, get_user_db
-from app.models.schemas import SourceQuestionUpdateRequest
+from app.core.config import settings
+from app.models.schemas import ReviewDomainException, SourceQuestionUpdateRequest
 from app.services.parser.ingestion_service import replace_source_questions_atomically
 from app.services.parser.source_question_editing import prepare_source_edit, update_source_question
 
@@ -186,6 +187,30 @@ async def test_entire_patch_rpc_builder_and_execution_are_offloaded():
         return SimpleNamespace(execute=execute)
     await update_source_question(SimpleNamespace(rpc=rpc), UUID(SID), "actor", UUID(QID),
                                  SourceQuestionUpdateRequest.model_validate(BODY))
+
+
+@pytest.mark.parametrize(("change", "expected"), [
+    ({"correct_key": "TFFT"}, "TFFT"), ({"options": {}, "correct_key": "-1,5"}, "-1,5"),
+])
+def test_new_question_types_need_the_flag(monkeypatch, change, expected):
+    payload = SourceQuestionUpdateRequest.model_validate({**BODY, **change})
+    monkeypatch.setattr(settings, "QUESTION_TYPES_ENABLED", False)
+    with pytest.raises(ReviewDomainException):
+        prepare_source_edit(payload)
+    monkeypatch.setattr(settings, "QUESTION_TYPES_ENABLED", True)
+    question, _ = prepare_source_edit(payload)
+    assert question["correct_key"] == expected
+    assert question["options"] == change.get("options", BODY["options"])
+
+
+@pytest.mark.parametrize("change", [
+    {"options": {}, "correct_key": "B"}, {"options": {}, "correct_key": "TFFT"}, {"correct_key": "5"},
+    {"correct_key": "TFFT", "options": {**BODY["options"], "B": "1"}},
+])
+def test_answer_must_match_the_question_type(monkeypatch, change):
+    monkeypatch.setattr(settings, "QUESTION_TYPES_ENABLED", True)
+    with pytest.raises(ReviewDomainException):
+        prepare_source_edit(SourceQuestionUpdateRequest.model_validate({**BODY, **change}))
 
 
 def test_plain_markdown_and_internal_whitespace_are_preserved():
