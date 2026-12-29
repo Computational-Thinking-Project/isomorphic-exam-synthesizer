@@ -1,0 +1,199 @@
+% =====================================================================
+%  Chapter 2 -- Requirements and Analysis
+%  Reuse: personas, journey map, decomposition tree, use-case diagram and
+%  use-case specifications from Weeks 01-03.
+% =====================================================================
+\chapter{Requirements and Analysis}
+\label{ch:req}
+
+\begin{guide}
+This chapter turns the problem into things the system must do. Keep the chain visible:
+\textbf{pain point $\rightarrow$ use case $\rightarrow$ requirement $\rightarrow$ test case} (\cref{ch:test}).
+Length: 4--6 pages.
+\end{guide}
+
+% ---------------------------------------------------------------------
+\section{Personas and user journey}
+\label{sec:personas}
+
+\begin{guide}
+One or two personas based on real interviews (name, role, goals, frustrations, tech comfort), and one journey map
+of the main task \emph{today}, with the painful steps marked. Keep personas short; a table per persona is enough.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Persona: \fillin{name}}
+\label{tab:persona1}
+\begin{tabularx}{\linewidth}{l Y}
+\toprule
+Name, role        & \fillin{Ms. Lan, 34, grade-10 maths teacher, 5 classes} \\
+Goals             & \fillin{\ldots} \\
+Frustrations      & \fillin{\ldots} \\
+Tech comfort      & \fillin{uses Zalo, Google Forms; no coding} \\
+Quote (interview) & \fillin{``\ldots''} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figbox{4.5cm}{Journey map of the main task today: steps, time per step, pain points marked}
+\caption{\fillin{Journey map: grading a quiz today}}
+\label{fig:journey}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{Stakeholders and actors}
+\label{sec:actors}
+
+\begin{guide}
+Actors are \textbf{roles outside your system} that interact with it: human roles and external systems
+(e.g. an email service, a school database). Your own database, frontend or LLM are \emph{not} actors.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Actors}
+\label{tab:actors}
+\begin{tabularx}{\linewidth}{l l Y}
+\toprule
+\textbf{Actor} & \textbf{Type} & \textbf{Goals with the system} \\
+\midrule
+\fillin{Teacher} & Human, primary & \fillin{\ldots} \\
+\fillin{Student} & Human, secondary & \fillin{\ldots} \\
+\fillin{Email service} & External system & \fillin{delivers score reports} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Use-case diagram}
+\label{sec:usecase-diagram}
+
+\begin{guide}
+One UML use-case diagram of the \textbf{final} version: system boundary, actors outside it, use cases named
+\emph{verb + noun} at the level of a user goal (``Grade quiz'', not ``Click upload button'').
+Check the Week 03 pitfalls: no single giant ``Chat'' use case; internal parts are not actors;
+\texttt{<<include>>} points to the included part, \texttt{<<extend>>} points to the base use case.
+Draw it in draw.io or PlantUML and export as PNG or PDF.
+\end{guide}
+
+\begin{figure}[H]
+\centering
+\figbox{8cm}{UML use-case diagram of the final version (draw.io / PlantUML export)}
+\caption{\fillin{Use-case diagram of \ProductName}}
+\label{fig:usecase}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{Use-case catalogue}
+\label{sec:uc-catalogue}
+
+\begin{guide}
+List every use case in the diagram with its priority (MoSCoW) and its status in the final version.
+Status shows honestly what was delivered.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Use-case catalogue}
+\label{tab:uc-catalogue}
+\begin{tabularx}{\linewidth}{l Y l c l}
+\toprule
+\textbf{ID} & \textbf{Use case} & \textbf{Actor} & \textbf{Priority} & \textbf{Status in v1.0} \\
+\midrule
+UC-01 & \fillin{Grade a quiz from photos} & \fillin{Teacher} & Must & \fillin{Done} \\
+UC-02 & \fillin{Review flagged answers} & \fillin{Teacher} & Must & \fillin{Done} \\
+UC-03 & \fillin{Export scores} & \fillin{Teacher} & Should & \fillin{Partial} \\
+UC-04 & \fillin{\ldots} & \fillin{} & Could & \fillin{Not started} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Use-case specifications}
+\label{sec:uc-spec}
+
+\begin{guide}
+Write a full specification for the 2--3 most important use cases (one shown below). Others can go in an appendix.
+Alternative flows are where most bugs live --- they become your test scenarios in \cref{ch:test}.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Use-case specification UC-01: \fillin{Grade a quiz}}
+\label{tab:uc01}
+\begin{tabularx}{\linewidth}{l Y}
+\toprule
+ID and name      & UC-01 \fillin{Grade a quiz from photos} \\
+Primary actor    & \fillin{Teacher} \\
+Preconditions    & \fillin{Teacher is logged in; an answer key exists} \\
+Trigger          & \fillin{Teacher uploads photos of answer sheets} \\
+Main flow        & \fillin{1. \ldots\ 2. \ldots\ 3. \ldots} \\
+Alternative flows& \fillin{2a. A photo is blurry $\rightarrow$ flagged, others continue. 3a. AI service times out $\rightarrow$ retry, then \ldots} \\
+Postconditions   & \fillin{Scores saved; report sent} \\
+Related pain     & \fillin{P1, P2} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Functional requirements}
+\label{sec:fr}
+
+\begin{table}[H]
+\centering
+\caption{Functional requirements}
+\label{tab:fr}
+\begin{tabularx}{\linewidth}{l Y l c}
+\toprule
+\textbf{ID} & \textbf{The system shall\ldots} & \textbf{Use case} & \textbf{Priority} \\
+\midrule
+FR-01 & \fillin{accept JPG/PNG photos up to 10 MB} & UC-01 & Must \\
+FR-02 & \fillin{flag answers with confidence below 0.8 for review} & UC-02 & Must \\
+FR-03 & \fillin{\ldots} & \fillin{} & \fillin{} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Non-functional requirements}
+\label{sec:nfr}
+
+\begin{guide}
+Use ISO/IEC 25010:2023 as a checklist (performance efficiency, interaction capability, reliability, security,
+compatibility, maintainability, flexibility, safety, functional suitability). Every NFR must be measurable ---
+these are the numbers you check in \cref{ch:eval}.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Non-functional requirements}
+\label{tab:nfr}
+\begin{tabularx}{\linewidth}{l l Y l}
+\toprule
+\textbf{ID} & \textbf{Quality} & \textbf{Requirement (measurable)} & \textbf{Checked in} \\
+\midrule
+NFR-01 & Performance & \fillin{p95 response time $<$ 3 s for one sheet} & \cref{sec:eval-latency} \\
+NFR-02 & Interaction capability & \fillin{SUS $\geq$ 68 with 5--8 pilot users} & \cref{sec:eval-ux} \\
+NFR-03 & Security & \fillin{students can only see their own scores} & \cref{ch:sec} \\
+NFR-04 & Reliability & \fillin{error rate $<$ 2\% of requests during the pilot} & \cref{sec:eval-other} \\
+NFR-05 & \fillin{\ldots} & \fillin{\ldots} & \fillin{} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Acceptance criteria}
+\label{sec:acceptance}
+
+\begin{guide}
+For each Must use case, write 1--3 criteria in Given / When / Then form. Each one becomes at least one test case.
+\end{guide}
+
+\begin{itemize}
+  \item \textbf{AC-01 (UC-01):} \emph{Given} \fillin{a teacher with an answer key}, \emph{when} \fillin{she uploads 40 clear photos},
+        \emph{then} \fillin{40 scores are saved within 2 minutes}.
+  \item \textbf{AC-02 (UC-01):} \emph{Given} \fillin{\ldots}, \emph{when} \fillin{\ldots}, \emph{then} \fillin{\ldots}.
+\end{itemize}
