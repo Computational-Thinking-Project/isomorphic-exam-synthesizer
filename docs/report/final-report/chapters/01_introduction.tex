@@ -1,0 +1,163 @@
+% =====================================================================
+%  Chapter 1 -- Introduction
+%  Reuse: docs/01_project_brief.md (Week 01), updated to the final product.
+% =====================================================================
+\chapter{Introduction}
+\label{ch:intro}
+
+\begin{guide}
+This chapter answers three questions before any technology appears: \textbf{whose} problem is this,
+\textbf{what} exactly hurts, and \textbf{how} will we know the product helped?
+Start from the user's work, not from the model you used (``an assistant that grades quizzes'', not ``a GPT-4o app'').
+Length: 3--4 pages.
+\end{guide}
+
+% ---------------------------------------------------------------------
+\section{Background and motivation}
+\label{sec:background}
+
+\begin{guide}
+Describe the setting in 2--3 short paragraphs: the domain, how the work is done today, and why it matters now.
+Give at least one number from a real source or from your own interviews
+(e.g. ``teachers we interviewed spend 2--4 hours a week grading 15-minute quizzes'').
+Cite sources with \texttt{\textbackslash cite\{key\}} and add them to \texttt{references.bib}.
+\end{guide}
+
+\fillin{The domain and how the task is done today.}
+
+\fillin{Why it is a problem worth solving: cost, time, errors, frustration --- with numbers and a source.}
+
+% ---------------------------------------------------------------------
+\section{Target users}
+\label{sec:users}
+
+\begin{guide}
+Name one \textbf{primary} user group and, if any, secondary ones. Be specific: ``grade-10 teachers at public
+high schools who teach 4--6 classes'' is a target user; ``teachers'' or ``everyone'' is not.
+Say how many people you talked to and how (interviews, survey, observation). Personas go in \cref{ch:req}.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Target user groups}
+\label{tab:users}
+\begin{tabularx}{\linewidth}{l Y Y}
+\toprule
+\textbf{Group} & \textbf{Who they are} & \textbf{What they need from the assistant} \\
+\midrule
+Primary   & \fillin{e.g. grade-10 teachers, 4--6 classes each} & \fillin{grade quizzes quickly and fairly} \\
+Secondary & \fillin{e.g. students}                             & \fillin{see their own score and mistakes} \\
+Other stakeholder & \fillin{e.g. school admin}                 & \fillin{reports, data privacy} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\fillin{How you learned about these users: N interviews, a survey of N people, observation of \ldots}
+
+% ---------------------------------------------------------------------
+\section{Pain points}
+\label{sec:pains}
+
+\begin{guide}
+List the 3--5 pain points that your product addresses, each with evidence. A pain point is something the user
+experiences (``re-typing scores into Excel takes 20 minutes per class''), not a missing feature
+(``there is no AI grader''). Mark the one your product attacks first.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Pain points and evidence}
+\label{tab:pains}
+\begin{tabularx}{\linewidth}{c Y Y c}
+\toprule
+\textbf{ID} & \textbf{Pain point (in the user's words)} & \textbf{Evidence} & \textbf{Severity} \\
+\midrule
+P1 & \fillin{Grading 40 sheets takes about an hour} & \fillin{5 of 6 interviewed teachers; timed observation} & High \\
+P2 & \fillin{Typing scores into the school system} & \fillin{\ldots} & Medium \\
+P3 & \fillin{\ldots} & \fillin{\ldots} & \fillin{} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Problem statement}
+\label{sec:problem}
+
+\begin{guide}
+One or two sentences using the course template:
+\emph{``[User] needs a way to [job] because [pain], which today costs [measurable cost].
+We will know we succeeded when [metric] improves from [baseline] to [target].''}
+\end{guide}
+
+\begin{tcolorbox}[colback=white, colframe=fitblue, boxrule=0.6pt, arc=2pt]
+\fillin{[User] needs a way to [job] because [pain], which today costs [measurable cost].
+We will know we succeeded when [metric] improves from [baseline] to [target].}
+\end{tcolorbox}
+
+% ---------------------------------------------------------------------
+\section{Proposed solution at a glance}
+\label{sec:solution}
+
+\begin{guide}
+In one paragraph: what the assistant does for the user, from their point of view, and what makes it more than a
+chatbot (it acts, reminds, fills forms, reads photos, \ldots). Add one figure: a screenshot of the main screen or
+a simple ``before vs after'' picture of the user's workflow.
+\end{guide}
+
+\fillin{What the assistant does, in the user's terms.}
+
+\begin{figure}[H]
+\centering
+\figbox{5cm}{Before vs after: the user's workflow without and with your assistant, or the main screen}
+\caption{\fillin{\ProductName\ at a glance}}
+\label{fig:glance}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{Goals and success criteria}
+\label{sec:goals}
+
+\begin{guide}
+Every goal has a metric, a \textbf{baseline} (how things are today, without your product) and a \textbf{target}.
+These targets are checked in \cref{ch:eval}, so write them as they were agreed \emph{before} the pilot.
+Suggested course targets: task success $\geq$ 80\%, SUS $\geq$ 68, p95 latency $<$ 3 s, red-team block rate $\geq$ 90\%.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Goals, metrics and targets}
+\label{tab:goals}
+\begin{tabularx}{\linewidth}{c Y l l l}
+\toprule
+\textbf{ID} & \textbf{Goal} & \textbf{Metric} & \textbf{Baseline} & \textbf{Target} \\
+\midrule
+G1 & \fillin{Save teachers' time} & \fillin{minutes per class} & \fillin{60 min} & \fillin{$<$ 10 min} \\
+G2 & \fillin{Grade correctly} & \fillin{accuracy on eval set} & \fillin{manual: 98\%} & \fillin{$\geq$ 95\%} \\
+G3 & \fillin{Easy to use} & SUS score & -- & $\geq$ 68 \\
+G4 & \fillin{Responsive} & p95 latency & -- & $<$ 3 s \\
+G5 & \fillin{Safe} & red-team block rate & -- & $\geq$ 90\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Scope and non-goals}
+\label{sec:scope}
+
+\begin{guide}
+State what version 1.0 does \textbf{not} do, and why. Non-goals protect your team from scope creep and tell the
+reader where the product's limits are (e.g. ``no handwritten essay grading'', ``no integration with the official
+school system in v1'').
+\end{guide}
+
+\textbf{In scope:} \fillin{\ldots}
+
+\textbf{Non-goals (v1.0):}
+\begin{itemize}
+  \item \fillin{Non-goal 1 --- reason}
+  \item \fillin{Non-goal 2 --- reason}
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\section{Report structure}
+\fillin{One short paragraph: Chapter 2 \ldots, Chapter 3 \ldots, \ldots}

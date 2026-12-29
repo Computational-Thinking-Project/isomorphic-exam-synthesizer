@@ -1,0 +1,56 @@
+% =====================================================================
+%  CSC10014 -- Computational Thinking -- Final Project Report Template
+%  Faculty of Information Technology, University of Science, VNU-HCM
+%
+%  COMPILER: pdfLaTeX (Overleaf default) or XeLaTeX -- both work.
+%            Overleaf: Menu > Compiler.
+%
+%  HOW TO START
+%    1. Fill in info.tex (product, team, members, links).
+%    2. Write each chapter in chapters/ -- replace every red [placeholder].
+%    3. Put images in figures/ and swap each \figbox{...} for \includegraphics.
+%    4. Before submitting: set \showguidefalse below and check no red text remains.
+% =====================================================================
+\documentclass[12pt, oneside]{report}
+
+\input{info}
+\input{settings}
+
+% --------- Show guidance boxes while writing; set to \showguidefalse to hide them
+\showguidetrue
+
+\begin{document}
+
+% ---------------- Front matter ----------------
+\input{chapters/00_cover}
+\pagenumbering{roman}
+\input{chapters/00_abstract}
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+% ---------------- Main chapters ----------------
+\input{chapters/01_introduction}
+\input{chapters/02_requirements}
+\input{chapters/03_design}
+\input{chapters/04_data}
+\input{chapters/05_security}
+\input{chapters/06_uiux}
+\input{chapters/07_implementation}
+\input{chapters/08_testing}
+\input{chapters/09_evaluation}
+\input{chapters/10_conclusion}
+
+% ---------------- References ----------------
+% Standards and methods used by the course template; remove any you do not use.
+\nocite{nielsen1993usability, owasp2025llm, iso25010}
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+% ---------------- Appendices ----------------
+\appendix
+\input{chapters/11_appendices}
+
+\end{document}

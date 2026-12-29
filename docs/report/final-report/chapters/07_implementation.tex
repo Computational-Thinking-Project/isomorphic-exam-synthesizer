@@ -1,0 +1,116 @@
+% =====================================================================
+%  Chapter 7 -- Implementation and Final Version
+%  Reuse: sprint board, roadmap to PoC (Week 04), repo history.
+% =====================================================================
+\chapter{Implementation and Final Version}
+\label{ch:impl}
+
+\begin{guide}
+Describe what was actually built, how the team worked, and the state of version 1.0. Be honest about what is
+missing --- reviewers value a clear ``partial'' over a hidden gap. Length: 3--5 pages.
+\end{guide}
+
+% ---------------------------------------------------------------------
+\section{Features delivered}
+\label{sec:features}
+
+\begin{table}[H]
+\centering
+\caption{Features in version 1.0}
+\label{tab:features}
+\begin{tabularx}{\linewidth}{l Y c l}
+\toprule
+\textbf{ID} & \textbf{Feature} & \textbf{Priority} & \textbf{Status} \\
+\midrule
+F1 & \fillin{Grade a quiz from photos} & Must & \fillin{Done} \\
+F2 & \fillin{Flag uncertain answers for review} & Must & \fillin{Done} \\
+F3 & \fillin{Export to Excel} & Should & \fillin{Partial: CSV only} \\
+F4 & \fillin{\ldots} & Could & \fillin{Not done} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Development process}
+\label{sec:process}
+
+\begin{guide}
+Summarise your sprints from Week 04 onward: goal, what was delivered, and one lesson. Include a screenshot of your
+board (GitHub Projects, Jira, Trello) near the end of the project.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Sprint summary}
+\label{tab:sprints}
+\begin{tabularx}{\linewidth}{c l Y Y}
+\toprule
+\textbf{Sprint} & \textbf{Dates} & \textbf{Goal and delivered} & \textbf{Lesson / change} \\
+\midrule
+1 & \fillin{} & \fillin{Blueprint, repo, first UI sketches} & \fillin{} \\
+2 & \fillin{} & \fillin{PoC: upload + AI grading on one sheet} & \fillin{} \\
+3 & \fillin{} & \fillin{\ldots} & \fillin{} \\
+4 & \fillin{} & \fillin{Pilot, fixes, final version} & \fillin{} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figbox{5cm}{Screenshot of the team board (GitHub Projects / Jira / Trello) near the end of the project}
+\caption{\fillin{Team board}}
+\label{fig:board}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{Repository and how to run}
+\label{sec:run}
+
+\fillin{Link: \url{\RepoURL}, release tag \texttt{v1.0-final}.}
+
+\begin{lstlisting}[language=bash, caption={How to run the product locally}, label={lst:run}]
+git clone https://github.com/your-team/your-repo.git
+cd your-repo
+cp .env.example .env          # add your own API keys
+pip install -r requirements.txt
+uvicorn app.main:app --reload # backend on http://localhost:8000
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Repository structure (shortened)}, label={lst:repo}, numbers=none]
+your-repo/
+  app/            # backend source
+  web/            # frontend source
+  tests/          # pytest suite
+  docs/           # brief, blueprint, evaluation evidence
+  .github/workflows/test.yml
+\end{lstlisting}
+
+% ---------------------------------------------------------------------
+\section{Known limitations}
+\begin{itemize}
+  \item \fillin{Limitation 1 and its effect on users}
+  \item \fillin{Limitation 2}
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\section{Team contributions}
+\label{sec:contrib}
+
+\begin{guide}
+Must match the cover page percentages and the repository history (commits, issues, pull requests, reviews).
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Individual contributions}
+\label{tab:contrib}
+\begin{tabularx}{\linewidth}{l Y c}
+\toprule
+\textbf{Member} & \textbf{Main work (with evidence: PRs, issues)} & \textbf{\%} \\
+\midrule
+\fillin{Name 1} & \fillin{\ldots} & \fillin{} \\
+\fillin{Name 2} & \fillin{\ldots} & \fillin{} \\
+\fillin{Name 3} & \fillin{\ldots} & \fillin{} \\
+\bottomrule
+\end{tabularx}
+\end{table}

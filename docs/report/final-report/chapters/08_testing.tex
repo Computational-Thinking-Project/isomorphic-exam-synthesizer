@@ -1,0 +1,193 @@
+% =====================================================================
+%  Chapter 8 -- Testing                                  Owner: Dat
+%  Red [..] text is data the team still has to supply. Nothing here is estimated.
+% =====================================================================
+\chapter{Testing}
+\label{ch:test}
+
+This chapter checks whether \ProductName\ works as specified. How well it serves teachers is a separate question,
+answered in \cref{ch:eval}. All results below refer to the \texttt{dev} branch at commit \texttt{a9b2b04e}
+(16 December 2026) unless a table says otherwise. Later commits on that branch, up to 22 December, changed only the
+report. \fillin{Re-run on the submitted build and update the commit.}
+
+% ---------------------------------------------------------------------
+\section{Test strategy}
+\label{sec:test-strategy}
+
+Most of the risk lies in the backend, where a wrong answer key or a leaked exam does real harm, so most of the
+automated tests are there. External services are replaced by test doubles in the default run. This keeps the suite
+repeatable and free of AI cost. \Cref{tab:test-levels} shows the levels.
+
+\begin{table}[H]
+\centering
+\caption{Test levels and number of automated tests}
+\label{tab:test-levels}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.6cm} Y >{\raggedright\arraybackslash}p{3.6cm} r}
+\toprule
+\textbf{Level} & \textbf{What is checked} & \textbf{How} & \textbf{\# tests} \\
+\midrule
+Unit and component & Parsers, Blueprint, generation, validators, shuffling, export, AI gateway & pytest with a mock AI client & 2,791 \\
+API and security & HTTP routes, ownership, authentication, CORS, rate limits & pytest with FastAPI test client and a fake database & 1,164 \\
+Database integration & Migrations, stored procedures, row-level security, concurrent writes & pytest; most cases need a disposable PostgreSQL & 898 \\
+Frontend & Screen state, API calls, answer-sheet recognition, grading & Node test runner & 1,319 \\
+System, end to end & Upload, generate, review, shuffle, export, grade & Manual, on the final build & \fillin{N} \\
+Acceptance & Acceptance criteria of \cref{sec:acceptance} & Manual, with users & \fillin{N} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Backend tests are grouped by test folder. The first three rows add up to the 4,853 tests that pytest collects. A folder
+can mix levels, so the split is approximate while the total is exact.
+
+% ---------------------------------------------------------------------
+\section{Test scenarios}
+\label{sec:scenarios}
+
+The scenarios in \cref{tab:scenarios} follow the main workflow and give most of the space to error paths.
+\fillin{Match the use-case names with the IDs in \cref{tab:uc-catalogue} once Chapter 2 is final.}
+
+\begin{table}[H]
+\centering
+\caption{Test scenarios}
+\label{tab:scenarios}
+\small
+\begin{tabularx}{\linewidth}{l Y >{\raggedright\arraybackslash}p{2.6cm} Y}
+\toprule
+\textbf{ID} & \textbf{Scenario} & \textbf{Use case} & \textbf{Expected behaviour} \\
+\midrule
+TS-01 & A well-formed Word exam is uploaded & Import exam & Questions, options and keys are saved \\
+TS-02 & A file of an unsupported type is uploaded & Import exam & Rejected with a clear message \\
+TS-03 & The source exam has a question without a key & Import exam & Rejected; nothing is written to the database \\
+TS-04 & The AI returns two identical options & Generate variants & The candidate is rejected and retried \\
+TS-05 & The AI marks the wrong option as correct & Generate variants & The validator rejects the candidate \\
+TS-06 & Gemini answers with HTTP 503 & Generate variants & Another API key is tried within the same budget \\
+TS-07 & A question has not been approved yet & Preview, export & The operation is refused \\
+TS-08 & A teacher opens another teacher's exam & All & Access is refused \\
+TS-09 & A user sends too many generation requests & Generate variants & HTTP 429 with a waiting time \\
+TS-10 & An answer sheet is rotated or damaged & Grade sheets & Rotation is corrected; damaged sheets are held for review \\
+TS-11 & The sheet reader hangs on one page & Grade sheets & It restarts and continues with the next page \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Test cases}
+\label{sec:testcases}
+
+\Cref{tab:testcases} lists the most important cases. Each one is an automated test in the repository. The backend cases
+were run again for this report on 29 December 2026. The two frontend cases (TC-12 and TC-13) are taken from the
+continuous integration run. The location of the full suite is given in \cref{app:testsheet}.
+
+\begin{small}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.2cm} >{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{3.7cm} p{1.1cm}}
+\caption{Selected test cases}\label{tab:testcases}\\
+\toprule
+\textbf{ID} & \textbf{Steps} & \textbf{Test data} & \textbf{Expected result} & \textbf{Status} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Steps} & \textbf{Test data} & \textbf{Expected result} & \textbf{Status} \\
+\midrule
+\endhead
+TC-01 & Upload a Word exam (TS-01) & Valid \texttt{.docx} & HTTP 200, questions saved & \pass \\
+TC-02 & Upload an unsupported file (TS-02) & Unsupported extension & HTTP 400 & \pass \\
+TC-03 & Submit an exam as text (TS-03) & Two questions, key for the first only & HTTP 422, database untouched & \pass \\
+TC-04 & Submit an exam without logging in & No access token & Request refused & \pass \\
+TC-05 & Generate a variant (TS-04) & Options 1, 1, 2, 3 & Candidate rejected as duplicate & \pass \\
+TC-06 & Validate variants with a wrong key (TS-05) & Wrong-key cases taken from the benchmark & Key rejected & \pass \\
+TC-07 & Generate while Gemini is overloaded (TS-06) & Four API keys, HTTP 503 replies & All four keys are tried, one budget unit is used & \pass \\
+TC-08 & Preview the exam (TS-07) & One question still pending review & HTTP 409 & \pass \\
+TC-09 & Preview another user's exam (TS-08) & Session owned by a second account & HTTP 403 & \pass \\
+TC-10 & Send generation requests repeatedly (TS-09) & 11th request in the window & HTTP 429 & \pass \\
+TC-11 & Grade a batch, then correct one mark & Batch with hand-computed scores & Scores equal the hand-graded ones & \pass \\
+TC-12 & Read a rotated sheet (TS-10) & Same sheet at four right-angle rotations & Same answers at every angle & \pass \\
+TC-13 & Read a batch with a stuck page (TS-11) & One page exceeds the time limit & Reader restarts, no result leaks into the next page & \pass \\
+TC-14 & Run the whole workflow by hand & \fillin{final build, 20-question exam} & \fillin{exam exported and graded} & \fillin{} \\
+\bottomrule
+\end{longtable}
+\end{small}
+
+% ---------------------------------------------------------------------
+\section{Automated tests and continuous integration}
+\label{sec:autotest}
+
+GitHub Actions runs the backend and frontend suites, static analysis and the Docker build on every pull request to
+\texttt{dev}. \Cref{tab:ci} shows the result at the commit above.
+
+\begin{table}[H]
+\centering
+\caption{Continuous integration results at commit \texttt{a9b2b04e}}
+\label{tab:ci}
+\small
+\begin{tabularx}{\linewidth}{l r r r Y}
+\toprule
+\textbf{Part} & \textbf{Passed} & \textbf{Failed} & \textbf{Skipped} & \textbf{Notes} \\
+\midrule
+Backend & 3,954 & 0 & 464 & Skipped cases mainly need PostgreSQL or a live service \\
+Frontend & 1,319 & 0 & 0 & \\
+Static analysis & \multicolumn{3}{c}{\pass} & Ruff, mypy on 155 source files, frontend lint and build \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The skipped cases matter: 3,954 passing tests do \emph{not} mean that CI covers every database path. The database
+tests are run separately against a disposable PostgreSQL instance. The group covering export snapshots, exam
+finalisation and the exam bank passed with 27 tests and 15 subtests, and none were skipped. Code coverage was not measured.
+\fillin{Optional: run \texttt{pytest --cov} and report the percentage.}
+
+\Cref{lst:pytest} shows a typical test. It feeds the generator a fake AI reply with a repeated option and expects a
+refusal.
+
+\begin{lstlisting}[language=Python, caption={Duplicate options are rejected (shortened from \texttt{test\_generator.py})}, label={lst:pytest}]
+def test_generator_detects_duplicate_options():
+    class BadOptionsClient(MockGeminiClient):
+        def generate_variant(self, source, **kwargs):
+            return GeneratedVariant(
+                variant_id="bad_var", source_question_id=source.id,
+                options=["1", "1", "2", "3"],      # "1" appears twice
+                correct_answer="1", ...)
+
+    gen = VariantGenerator(ai_client=BadOptionsClient())
+    with pytest.raises(ValueError):
+        gen.generate_single_variant(source=..., max_retries=1)
+\end{lstlisting}
+
+% ---------------------------------------------------------------------
+\section{Defects found and fixed}
+\label{sec:bugs}
+
+Defects were handled through GitHub issues and pull requests, but the team did not record a severity for each one.
+\Cref{tab:bugs} therefore has to be completed by going through that history.
+
+\begin{table}[H]
+\centering
+\caption{Defect summary}
+\label{tab:bugs}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Severity} & \textbf{Found} & \textbf{Fixed} & \textbf{Open} \\
+\midrule
+Critical & \fillin{} & \fillin{} & \fillin{} \\
+High     & \fillin{} & \fillin{} & \fillin{} \\
+Medium   & \fillin{} & \fillin{} & \fillin{} \\
+Low      & \fillin{} & \fillin{} & \fillin{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three defects changed how the team works:
+
+\begin{itemize}
+  \item \textbf{Wrong answer keys passed validation} (\href{\RepoURL/pull/187}{pull request 187}). The benchmark of
+        12 December found 7 wrong keys among 59 variants, although every variant had passed the validator. The SymPy check
+        did not support calculus, logarithm or complex-number questions and let them through. The fix compares the key with the
+        value reached in the solution and recomputes the answer for 11 question families. The wrong keys from the
+        benchmark are now regression tests.
+  \item \textbf{The login page crashed only in production} (\href{\RepoURL/pull/171}{pull request 171}). The build tool
+        rewrote a default parameter into code that used an undefined variable. The development server did not show the
+        error, so the team now also checks the production build.
+  \item \textbf{A short Gemini outage disabled keys for the rest of the day} (\href{\RepoURL/pull/164}{pull request 164}).
+        A key that received HTTP 503 was retired until the next day even if the service recovered within seconds. Keys now
+        cool down, for 30 seconds by default, and return to the pool.
+\end{itemize}

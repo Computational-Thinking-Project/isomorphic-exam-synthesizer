@@ -1,0 +1,112 @@
+% =====================================================================
+%  Appendices
+% =====================================================================
+
+\chapter{Survey Questionnaire}
+\label{app:survey}
+
+\begin{guide}
+Include the exact questionnaire you used (and the Vietnamese version if you translated it), plus a link to the form
+and to the anonymised responses in your repository.
+\end{guide}
+
+\textbf{Satisfaction survey used so far} (13 responses, 1 = strongly disagree, 5 = strongly agree). It was answered in
+Vietnamese; the statements below are short English versions. \fillin{Add the exact Vietnamese wording and the form link.}
+\begin{enumerate}
+  \item The interface is clear and pleasant.
+  \item The layout is clear and logical.
+  \item The actions are easy to follow.
+  \item Information and features are easy to find.
+  \item Pages load and respond quickly.
+  \item The product works reliably.
+  \item The features meet my needs.
+  \item The workflow is logical and convenient.
+  \item The output is clear.
+  \item The content is easy to read.
+  \item Overall, I am satisfied.
+  \item I am willing to keep using it.
+\end{enumerate}
+Anonymised responses: \path{docs/evaluation/data/survey.csv}.
+
+\fillin{Keep the SUS part below only if the pilot is run.}
+
+\textbf{System Usability Scale} (1 = strongly disagree, 5 = strongly agree), Brooke (1996)~\cite{brooke1996sus}:
+\begin{enumerate}
+  \item I think that I would like to use this system frequently.
+  \item I found the system unnecessarily complex.
+  \item I thought the system was easy to use.
+  \item I think that I would need the support of a technical person to be able to use this system.
+  \item I found the various functions in this system were well integrated.
+  \item I thought there was too much inconsistency in this system.
+  \item I would imagine that most people would learn to use this system very quickly.
+  \item I found the system very cumbersome to use.
+  \item I felt very confident using the system.
+  \item I needed to learn a lot of things before I could get going with this system.
+\end{enumerate}
+
+\textbf{Open questions:}
+\begin{enumerate}[resume]
+  \item What was the most confusing moment?
+  \item What would make you use it every week?
+  \item \fillin{your own question}
+\end{enumerate}
+
+Form: \fillin{link} \quad Responses: \fillin{\texttt{docs/evaluation/sus\_responses.csv}}
+
+\chapter{Full Test Case Sheet}
+\label{app:testsheet}
+The automated tests are the full test sheet. They are stored in the repository under \path{backend/tests/} and next to
+the source files in \texttt{frontend/} (\texttt{*.test.js}). The result of each run is kept in GitHub Actions.
+\fillin{Add the manual end-to-end and acceptance test sheet for the final build.}
+
+\chapter{Prompts and AI Configuration}
+\label{app:prompts}
+\begin{lstlisting}[caption={System prompt (final version)}, numbers=none]
+[paste the final system prompt here; remove any secrets]
+\end{lstlisting}
+
+\chapter{Declaration of AI Tool Use}
+\label{app:ai-use}
+
+\begin{guide}
+Course policy: AI tools are allowed; disclose, verify and own every line you submit. List the tools, what you used
+them for, and how you checked the output. Undisclosed use is treated as misrepresentation.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{AI tools used during the project}
+\label{tab:ai-use}
+\begin{tabularx}{\linewidth}{l Y Y}
+\toprule
+\textbf{Tool} & \textbf{Used for} & \textbf{How we verified it} \\
+\midrule
+Claude & Blind solving and rubric rating in \cref{sec:eval-ai}; drafting Chapters 8 and 9 and the figure script & Solvers checked against 20 official keys; numbers taken from stored data; \fillin{author's review} \\
+OpenAI Codex & Docker setup and parts of the AI service code, as recorded in \path{docs/ai-use-log.md} & Tests, static analysis, team review \\
+\fillin{other tools} & \fillin{what each member used them for} & \fillin{how it was checked} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\chapter{Submission Checklist}
+\label{app:checklist}
+
+\begin{guide}
+Tick every item before submitting, then delete this appendix or keep it --- your choice.
+\end{guide}
+
+\begin{itemize}[label=$\square$]
+  \item \texttt{info.tex} filled in; contributions add up to 100\% and match the repository.
+  \item No red \fillin{placeholder} text remains; \texttt{\textbackslash showguidefalse} is set in \texttt{main.tex}.
+  \item Problem statement, target users and pain points are backed by evidence (\cref{ch:intro}).
+  \item Use-case diagram and class diagram show the \textbf{final} version and follow UML notation.
+  \item Data inventory lists every kind of data with where it is stored and for how long (\cref{ch:data}).
+  \item Security level claimed has evidence for every ticked line (\cref{ch:sec}).
+  \item Screenshots are from the final product; sketch vs final comparison included (\cref{ch:uiux}).
+  \item Test scenarios cover error paths; test results recorded on the final build (\cref{ch:test}).
+  \item Evaluation reports task success, SUS, latency p50/p95, red-team block rate and AI quality, each against its target (\cref{ch:eval}).
+  \item Raw evaluation data and scripts are in \texttt{docs/evaluation/} in the repository.
+  \item Every figure and table has a numbered caption and is referenced in the text.
+  \item References cited; AI tool use declared (\cref{app:ai-use}).
+  \item Repository tagged \texttt{v1.0-final}; demo video link works (max 5 minutes).
+\end{itemize}
