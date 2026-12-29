@@ -29,7 +29,7 @@
 | 5 | 05_security | threats, security level & evidence, auth, OWASP LLM risks, privacy |
 | 6 | 06_uiux | principles, user flow, sketch vs final, final screens, iterations |
 | 7 | 07_implementation | features, sprints, how to run, limitations, contributions |
-| 8 | 08_testing | strategy, scenarios, test cases, automation & CI, defects |
-| 9 | 09_evaluation | pilot setup, task success, SUS, latency, red team, AI quality, results vs targets |
+| 8 | in main.tex | strategy, scenarios, test cases, automation & CI, defects |
+| 9 | in main.tex | pilot setup, task success, SUS, latency, red team, AI quality, results vs targets |
 | 10 | 10_conclusion | summary, goals achieved, lessons, limitations, future work |
 | A–E | 11_appendices | survey, test sheet, prompts, AI-use declaration, submission checklist |
