@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, Loader2, RefreshCw, RotateCcw, X } from 'lucide-react';
+import { displayKey } from '../../services/questionTypes.js';
 import { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
 import { getVariantWarningFlags, optionReviewWarning } from './stage3ReviewPresentation.js';
 const reasons = {
@@ -11,7 +12,7 @@ const reasons = {
   DIFFICULTY_MISMATCH: 'Mức độ khó không tương đương',
 };
 
-export default function Stage3InspectionDialog({ selection, boundReasons, versionLabel, message, readOnly, approved, onUnapprove, initialConfirmation = null,
+export default function Stage3InspectionDialog({ selection, questionName, boundReasons, versionLabel, message, readOnly, approved, onUnapprove, initialConfirmation = null,
   busy, rejectBusy, canRevert, canRegenerate, onClose, onApprove, onRegenerate, onRevert, onNext }) {
   const dialog = useRef(null);
   const heading = useRef(null);
@@ -69,6 +70,7 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
     } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   };
   const activeReasons = boundReasons || selectedReasons;
+  const name = questionName ?? `Câu ${qNo}`;
   const dialogMode = confirmation ? 'confirm' : 'inspect';
   return (
     <dialog ref={dialog} role="dialog" aria-modal="true" aria-labelledby="stage3-inspection-title"
@@ -79,7 +81,7 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
       <header className="stage3-inspection-header">
         <div className="stage3-inspection-heading">
           <div className="stage3-inspection-meta">
-            <span className="stage3-inspection-pill">Câu {qNo}</span>
+            <span className="stage3-inspection-pill">{name}</span>
             <span className="stage3-inspection-pill stage3-inspection-pill-code">{versionLabel}</span>
           </div>
           <h2 id="stage3-inspection-title" ref={heading} tabIndex={-1}>
@@ -109,19 +111,19 @@ export default function Stage3InspectionDialog({ selection, boundReasons, versio
             <span className="stage3-confirm-scope-icon" aria-hidden="true">
               {confirmation === 'revert' ? <RotateCcw size={18} /> : <RefreshCw size={18} />}
             </span>
-            <p>Thao tác chỉ áp dụng Câu {qNo} / {versionLabel}. Kết quả mới phải được kiểm tra và duyệt lại; các cặp khác được giữ nguyên.</p>
+            <p>Thao tác chỉ áp dụng {name} / {versionLabel}. Kết quả mới phải được kiểm tra và duyệt lại; các cặp khác được giữ nguyên.</p>
           </div>
         ) : (
           <div className="stage3-inspection-columns">
             <section className="stage3-inspection-card" aria-label="Biến thể đang xem">
-              <h3>Biến thể / Câu {qNo}</h3>
+              <h3>Biến thể / {name}</h3>
               <ReviewQuestionContent question={variant} />
             </section>
             <section className="stage3-inspection-card" aria-label="Đáp án và lời giải">
               <h3>Đáp án và lời giải</h3>
               <p className="stage3-answer-pill">
                 <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Đáp án đúng: {variant.correct_key || variant.answer || 'Chưa có đáp án'}</span>
+                <span>Đáp án đúng: {displayKey(variant.correct_key) || variant.answer || 'Chưa có đáp án'}</span>
               </p>
               <ReviewSolution question={variant} />
             </section>

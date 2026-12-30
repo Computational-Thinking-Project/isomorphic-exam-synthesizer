@@ -1,6 +1,6 @@
 from collections.abc import Iterable, Mapping
 from enum import Enum, StrEnum
-from typing import Annotated, Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional, Self
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from app.models.exam_title import validate_exam_title
+from app.models.question_type import MAX_QUESTIONS, AnyAnswerKey, QuestionType, is_valid_answer
 
 
 class SourceQuestion(BaseModel):
@@ -239,13 +240,19 @@ class SourceQuestionOptions(BaseModel):
     D: StrictStr
 
 
+class SourceNoOptions(BaseModel):
+    """A short answer has no options."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class SourceQuestionUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source_revision: UUID
     raw_content: StrictStr
-    options: SourceQuestionOptions
-    correct_key: Literal["A", "B", "C", "D"]
+    options: SourceQuestionOptions | SourceNoOptions
+    correct_key: AnyAnswerKey
 
 
 class SourceQuestionUpdateResponse(BaseModel):
@@ -302,6 +309,7 @@ class ParserErrorItem(BaseModel):
         "INVALID_FORMAT",
     ] = Field(..., description="Mã phân loại lỗi bóc tách")
     message: Optional[str] = Field(None, description="Mô tả chi tiết nguyên nhân lỗi")
+    location: Optional[str] = Field(default=None, description="Vị trí in trên đề nhiều phần, ví dụ 'Phần II, câu 1'")
 
 
 class IngestValidationErrorResponse(BaseModel):
@@ -321,15 +329,18 @@ class ParsedQuestionItem(BaseModel):
     question_no: int
     raw_content: str
     options: Dict[str, str] = Field(
-        ..., description="Chính xác 4 lựa chọn {'A': '...', 'B': '...', 'C': '...', 'D': '...'}"
+        ..., description="4 lựa chọn hoặc 4 ý {'A': '...', ..., 'D': '...'}; rỗng với câu trả lời ngắn"
     )
-    correct_key: str = Field(..., description="'A', 'B', 'C', hoặc 'D'")
+    correct_key: str = Field(..., description="Xem app.models.question_type")
     solution_md: Optional[str] = None
     has_missing_answer: bool = False
     has_unparsed_omml: bool = False
     has_unparsed_image: bool = False
     is_empty_stem: bool = False
     has_security_warning: bool = False
+    # In-memory only: the stored type is derived from options and key.
+    question_type: QuestionType = "single_choice"
+    printed_no: int = 0
 
 
 class IngestSuccessResponse(BaseModel):
@@ -355,7 +366,7 @@ class PdfIngestReconcileRequest(BaseModel):
 class PdfIngestCommitted(BaseModel):
     outcome: Literal["committed"] = "committed"
     source_revision: UUID
-    total_questions: int = Field(ge=1, le=20)
+    total_questions: int = Field(ge=1, le=MAX_QUESTIONS)
 
 
 class PdfIngestClosed(BaseModel):
@@ -520,7 +531,7 @@ class RegeneratedQuestionResponse(BaseModel):
     status: str = Field("pending_review", description="Trạng thái của biến thể mới")
     content: str = Field(..., description="Nội dung câu hỏi biến thể mới (LaTeX)")
     options: List[str] = Field(
-        ..., min_length=4, max_length=4, description="4 phương án A, B, C, D"
+        ..., max_length=4, description="4 phương án hoặc 4 mệnh đề; rỗng với câu trả lời ngắn"
     )
     correct_key: str = Field(..., description="Chữ cái đáp án đúng ('A', 'B', 'C', 'D')")
     solution_md: Optional[str] = Field(None, description="Lời giải chi tiết mới")
@@ -690,7 +701,7 @@ class PreviewQuestionItem(BaseModel):
     id: str = Field(..., description="Mã định danh duy nhất của câu hỏi phiên bản (UUID)")
     source_question_id: str = Field(..., description="Mã định danh câu hỏi nguồn tương ứng (UUID)")
     question_no: int = Field(
-        ..., ge=1, le=20, description="Thứ tự hiển thị của câu hỏi sau hoán vị (1..N)"
+        ..., ge=1, le=MAX_QUESTIONS, description="Thứ tự hiển thị của câu hỏi sau hoán vị (1..N)"
     )
     canonical_question_no: int = Field(
         ..., ge=1, description="Thứ tự gốc của câu hỏi trong đề nguồn"
@@ -698,11 +709,10 @@ class PreviewQuestionItem(BaseModel):
     content: str = Field(..., description="Nội dung đề bài câu hỏi")
     options: List[str] = Field(
         ...,
-        min_length=4,
         max_length=4,
-        description="Danh sách 4 phương án hiển thị theo thứ tự [A, B, C, D]",
+        description="4 phương án [A, B, C, D] hoặc 4 mệnh đề [a, b, c, d]; rỗng với câu trả lời ngắn",
     )
-    correct_key: Literal["A", "B", "C", "D"] = Field(
+    correct_key: AnyAnswerKey = Field(
         ..., description="Đáp án đúng hiển thị tương ứng với thứ tự options mới ('A'..'D')"
     )
     solution_md: str = Field(..., description="Lời giải chi tiết đã đồng bộ nhãn đáp án hiển thị")
@@ -718,7 +728,7 @@ class PreviewVersionItem(BaseModel):
     shuffle_seed: Optional[str] = Field(
         None, description="Seed ngẫu nhiên xác định dùng cho hoán vị"
     )
-    total_questions: int = Field(..., ge=1, le=20, description="Tổng số câu hỏi trong phiên bản đề")
+    total_questions: int = Field(..., ge=1, le=MAX_QUESTIONS, description="Tổng số câu hỏi trong phiên bản đề")
     questions: List[PreviewQuestionItem] = Field(
         ...,
         description="Danh sách câu hỏi theo đúng thứ tự in đề (question_no 1..N)",
@@ -741,7 +751,7 @@ class PreviewSnapshotResponse(BaseModel):
         ..., description="Đánh dấu toàn bộ các phiên bản đề đã hoàn tất hoán vị"
     )
     n_versions: int = Field(..., ge=1, le=4, description="Số lượng mã đề thi được tạo")
-    total_questions: int = Field(..., ge=1, le=20, description="Số lượng câu hỏi trên mỗi đề")
+    total_questions: int = Field(..., ge=1, le=MAX_QUESTIONS, description="Số lượng câu hỏi trên mỗi đề")
     versions: List[PreviewVersionItem] = Field(
         ..., description="Danh sách chi tiết từng phiên bản đề đã sắp xếp theo mã đề"
     )
@@ -773,15 +783,21 @@ class ReviewSnapshotSource(BaseModel):
     source_revision_id: UUID = Field(..., description="Mã phiên bản nguồn đã xác nhận (UUID)")
     content: str = Field(..., description="Nội dung câu hỏi nguồn")
     options: List[str] = Field(..., description="Danh sách 4 phương án [A, B, C, D]")
-    correct_key: Literal["A", "B", "C", "D"] = Field(..., description="Đáp án đúng của câu nguồn")
+    correct_key: AnyAnswerKey = Field(..., description="Đáp án đúng của câu nguồn")
     solution_md: Optional[str] = Field(None, description="Lời giải chi tiết câu nguồn (Markdown)")
 
     @field_validator("options")
     @classmethod
     def validate_options_length(cls, v: List[str]) -> List[str]:
-        if len(v) != 4:
-            raise ValueError("options must contain exactly 4 elements")
+        if len(v) not in (0, 4):
+            raise ValueError("options must contain exactly 4 elements, or none for a short answer")
         return [str(opt) for opt in v]
+
+    @model_validator(mode="after")
+    def answer_matches_options(self) -> Self:
+        if not is_valid_answer(self.options, self.correct_key):
+            raise ValueError("correct_key does not match the options")
+        return self
 
 
 class ReviewSnapshotCandidate(BaseModel):
@@ -793,7 +809,7 @@ class ReviewSnapshotCandidate(BaseModel):
     )
     content: str = Field(..., description="Nội dung câu hỏi biến thể")
     options: List[str] = Field(..., description="Danh sách 4 phương án [A, B, C, D]")
-    correct_key: Literal["A", "B", "C", "D"] = Field(..., description="Đáp án đúng biến thể")
+    correct_key: AnyAnswerKey = Field(..., description="Đáp án đúng biến thể")
     solution_md: Optional[str] = Field(None, description="Lời giải chi tiết biến thể")
     has_warning: bool = Field(False, description="Cờ cảnh báo kiểm định toán học hoặc định dạng")
     validation_report: Optional[Dict[str, Any]] = Field(
@@ -816,9 +832,15 @@ class ReviewSnapshotCandidate(BaseModel):
     @field_validator("options")
     @classmethod
     def validate_options_length(cls, v: List[str]) -> List[str]:
-        if len(v) != 4:
-            raise ValueError("options must contain exactly 4 elements")
+        if len(v) not in (0, 4):
+            raise ValueError("options must contain exactly 4 elements, or none for a short answer")
         return [str(opt) for opt in v]
+
+    @model_validator(mode="after")
+    def answer_matches_options(self) -> Self:
+        if not is_valid_answer(self.options, self.correct_key):
+            raise ValueError("correct_key does not match the options")
+        return self
 
 
 class ReviewSnapshotSlot(BaseModel):
@@ -858,9 +880,9 @@ class ReviewSnapshotProgress(BaseModel):
 
 class GenerationFocusSnapshot(BaseModel):
     snapshot_id: UUID
-    source_position: int = Field(ge=1, le=20)
+    source_position: int = Field(ge=1, le=MAX_QUESTIONS)
     revision: int = Field(ge=0)
-    window_end: int = Field(ge=1, le=20)
+    window_end: int = Field(ge=1, le=MAX_QUESTIONS)
     lease_active: bool
 
 

@@ -6,11 +6,25 @@ Feedback = list[dict[str, str]]
 
 
 def schema_feedback(code: str) -> Feedback:
+    if code == "ANSWER_FORMAT_INVALID":
+        return [{"check": "answer_format", "code": code,
+                 "message": "answer phải là số tối đa bốn ký tự, tính cả dấu âm và dấu phẩy. "
+                            "Đổi dữ kiện hoặc thêm quy tắc làm tròn vào đề."}]
     return [{"check": "output_schema", "code": code,
              "message": "Xuất đúng một JSON theo schema, đủ trường, đúng kiểu và escape LaTeX."}]
 
 
-def validation_feedback(report: ValidationReport, previous: Feedback, duplicate: bool) -> Feedback:
+_TYPED_MESSAGES = {
+    "no_duplicates": "Bốn mệnh đề phải khác nhau về nội dung. Viết lại mệnh đề bị trùng.",
+    "answer_recomputed": "Hệ thống tính lại và thấy kết luận chưa đúng: {detail} Giải lại từ đầu rồi mới kết luận.",
+    "solution_latex": "Trong explanation, bọc TOÀN BỘ công thức trong một cặp $...$, ví dụ $V(x)=x(12-2x)^2$. {detail}",
+    "answer_consistency": "Bước giải cuối không dẫn tới đáp số đã ghi: {detail}",
+    "solution_arithmetic": "{detail} Tính lại bước này, sửa cả đáp số hoặc mệnh đề dựa vào nó.",
+    "answer_rounding": "Đáp số không khớp giá trị chính xác hoặc quy tắc làm tròn: {detail}",
+}
+
+
+def validation_feedback(report: ValidationReport, previous: Feedback, duplicate: bool, typed: bool = False) -> Feedback:
     result: Feedback = []
     for check in report.failures:
         row = {"check": check.check_name, "code": check.status or "failed",
@@ -18,6 +32,8 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
         if check.check_name == "generated_math_delimiters":
             row.update(field=check._format_field, issue=check._format_issue,
                        message="Kiểm tra escape JSON, bọc công thức bằng cặp $ cân bằng, không lồng delimiter.")
+        elif typed and check.check_name in _TYPED_MESSAGES:
+            row["message"] = _TYPED_MESSAGES[check.check_name].format(detail=(check.detail or "")[:300])
         elif check.check_name == "no_duplicates":
             row["message"] = "Thay phương án nhiễu trùng giá trị rồi kiểm tra lại cả sáu cặp và đáp án đúng."
         elif check.check_name in {"answer_consistency", "answer_recomputed"}:

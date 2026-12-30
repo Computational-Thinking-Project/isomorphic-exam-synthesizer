@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.models.generation_config import GenerationConfigRequest
+from app.models.question_type import MAX_QUESTIONS
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,7 @@ def _source_not_ready() -> GenerationConfigError:
     return GenerationConfigError(
         422,
         "ERR_SOURCE_NOT_READY",
-        "The session requires 1–20 source questions with confirmed Blueprints.",
+        f"The session requires 1–{MAX_QUESTIONS} source questions with confirmed Blueprints.",
     )
 
 
@@ -111,7 +112,7 @@ def validate_generation_config(
         raise _storage_failure()
 
     sources = context.source_questions
-    if not 1 <= len(sources) <= 20:
+    if not 1 <= len(sources) <= MAX_QUESTIONS:
         raise _source_not_ready()
 
     source_ids = {source.id for source in sources}

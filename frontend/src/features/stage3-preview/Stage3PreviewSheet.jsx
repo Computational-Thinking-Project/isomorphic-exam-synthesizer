@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Check, FileText, Grid } from 'lucide-react';
 import MathRenderer from '../../components/MathRenderer.jsx';
+import TrueFalseStatements from '../../components/TrueFalseStatements.jsx';
+import { compactKey, questionNames, questionType } from '../../services/questionTypes.js';
 
 export default function Stage3PreviewSheet({
   previewData,
@@ -11,7 +13,8 @@ export default function Stage3PreviewSheet({
   currentVersion,
   activeQuestionNo = null,
 }) {
-
+  // Every version keeps the same parts, so one numbering serves the matrix too.
+  const names = questionNames((currentVersion ?? previewData?.versions?.[0])?.questions);
   const tabListRef = useRef(null);
   const tabRefs = useRef({});
   const hasMeasuredRef = useRef(false);
@@ -139,6 +142,8 @@ export default function Stage3PreviewSheet({
 
           <div className="s07-question-list">
             {currentVersion.questions?.map((q) => {
+              const place = names.get(q.question_no);
+              const kind = questionType(q.options, q.correct_key);
               const isFocused = activeQuestionNo === q.question_no;
               return (
                 <article
@@ -146,9 +151,14 @@ export default function Stage3PreviewSheet({
                   data-testid={`question-card-${q.question_no}`}
                   className={`s07-question-item space-y-4 ${isFocused ? 'is-focused-question' : ''}`}
                 >
+                  {place?.part && (
+                    <h3 className="text-base font-bold text-ink">
+                      Phần {place.part.numeral}. {place.part.title}
+                    </h3>
+                  )}
                   <div className="s07-question-meta">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="s07-question-badge">Câu {q.question_no}</span>
+                      <span className="s07-question-badge">{place?.name ?? `Câu ${q.question_no}`}</span>
                       {isTeacherMode && (
                         <span className="text-xs text-muted">
                           [Gốc: #{q.canonical_question_no}]
@@ -161,6 +171,13 @@ export default function Stage3PreviewSheet({
                     <MathRenderer content={q.content} />
                   </div>
 
+                  {kind === 'true_false' && (
+                    <TrueFalseStatements statements={q.options} answerKey={isTeacherMode ? q.correct_key : null} />
+                  )}
+                  {kind === 'short_answer' && isTeacherMode && (
+                    <p data-testid="badge-correct" className="text-sm font-semibold text-ink">Đáp số: {q.correct_key}</p>
+                  )}
+                  {kind !== 'true_false' && kind !== 'short_answer' && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                     {q.options?.map((opt, idx) => {
                       const optionLabel = String.fromCharCode(65 + idx);
@@ -189,6 +206,7 @@ export default function Stage3PreviewSheet({
                       );
                     })}
                   </div>
+                  )}
 
                   {isTeacherMode && q.solution_md && (
                     <div className="s07-solution-box min-w-0 overflow-x-auto">
@@ -253,7 +271,7 @@ export default function Stage3PreviewSheet({
                       key={row.question_no}
                       className={isCrossRow ? 'is-cross-row' : ''}
                     >
-                      <td className="s07-matrix-qno font-semibold text-strong">Câu {row.question_no}</td>
+                      <td className="s07-matrix-qno font-semibold text-strong">{names.get(row.question_no)?.name ?? `Câu ${row.question_no}`}</td>
                       {previewData?.versions?.map((v) => {
                         const ans = row.answers?.[v.version_code] || '-';
                         const isCrossCol = hoveredCell.versionCode === v.version_code;
@@ -269,7 +287,7 @@ export default function Stage3PreviewSheet({
                               isCrossCell ? 'is-cross-cell' : '',
                             ].filter(Boolean).join(' ')}
                           >
-                            <span className="s07-matrix-answer">{ans}</span>
+                            <span className="s07-matrix-answer">{compactKey(ans)}</span>
                           </td>
                         );
                       })}

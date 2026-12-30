@@ -6,6 +6,7 @@ validate the snapshot and results under the session row lock before persisting.
 
 from uuid import UUID
 
+from app.models.question_type import PARTS, is_valid_answer
 from app.models.schemas import ReviewDomainException
 from app.services.shuffler.schemas import CanonicalQuestionInput, OrderingPreferences
 from app.services.shuffler.service import (
@@ -80,9 +81,7 @@ def prepare_shuffle(session_id, config, versions, sources, questions):
                 or row.get("canonical_question_no") != source_numbers[sid]
                 or type(row.get("canonical_question_no")) is not int
                 or not isinstance(options, list)
-                or len(options) != 4
-                or any(not isinstance(option, str) for option in options)
-                or row.get("canonical_correct_key") not in ("A", "B", "C", "D")
+                or not is_valid_answer(options, row.get("canonical_correct_key"))
                 or not isinstance(row.get("content"), str)
                 or (
                     row.get("canonical_solution_md") is not None
@@ -124,12 +123,13 @@ def prepare_shuffle(session_id, config, versions, sources, questions):
                 or {q.display_no for q in result.questions} != set(range(1, len(sources) + 1))
             ):
                 raise _invalid()
-            labels = "ABCD"
             for q, key in zip(result.questions, result.answer_keys):
                 original = current.get((vid, q.source_question_id))
                 mapping = q.permutation_map
+                labels = "ABCD" if q.canonical_options else ""
                 if (
                     original is None
+                    or len(q.options) != len(labels)
                     or q.id != original.id
                     or set(mapping) != set(labels)
                     or set(mapping.values()) != set(labels)
@@ -138,7 +138,9 @@ def prepare_shuffle(session_id, config, versions, sources, questions):
                     or q.canonical_correct_key != original.canonical_correct_key
                     or q.canonical_solution_md != original.canonical_solution_md
                     or q.content != original.content
-                    or q.display_correct_key != mapping[original.canonical_correct_key]
+                    or q.display_correct_key
+                    != mapping.get(original.canonical_correct_key, original.canonical_correct_key)
+                    or original.kind == "true_false" and mapping != {c: c for c in labels}
                     or any(
                         q.options[labels.index(mapping[label])] != original.canonical_options[i]
                         for i, label in enumerate(labels)
@@ -157,12 +159,15 @@ def prepare_shuffle(session_id, config, versions, sources, questions):
                     raise _invalid()
             if len({q.id for q in result.questions}) != len(sources):
                 raise _invalid()
-            if not prefs.shuffle_questions and [
-                q.canonical_question_no for q in result.questions
-            ] != sorted(numbers):
+            by_part = sorted(inputs, key=lambda q: (PARTS.index(q.kind), q.canonical_question_no))
+            kinds = {q.canonical_question_no: q.kind for q in inputs}
+            order = [q.canonical_question_no for q in result.questions]
+            if [kinds[number] for number in order] != [q.kind for q in by_part]:
+                raise _invalid()
+            if not prefs.shuffle_questions and order != [q.canonical_question_no for q in by_part]:
                 raise _invalid()
             if not prefs.shuffle_options and any(
-                q.permutation_map != {c: c for c in labels} for q in result.questions
+                q.permutation_map != {c: c for c in ("ABCD" if q.options else "")} for q in result.questions
             ):
                 raise _invalid()
             expected_permutations = {

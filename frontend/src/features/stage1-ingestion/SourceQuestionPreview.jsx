@@ -1,7 +1,10 @@
 import { AlertTriangle, CheckCircle2, FileText } from 'lucide-react';
 import SourceTemplateDownloads from './SourceTemplateDownloads.jsx';
 import MathRenderer from '../../components/MathRenderer.jsx';
+import TrueFalseStatements from '../../components/TrueFalseStatements.jsx';
+import { hasAnswer, questionPositions, questionType } from '../../services/questionTypes.js';
 import { SOURCE_OPTION_KEYS, sourceQuestionOptions } from './sourceQuestionOptions.js';
+import { questionTypesEnabled } from '../../services/questionTypes.js';
 
 const VALID_OPTION_KEYS = SOURCE_OPTION_KEYS;
 
@@ -13,7 +16,9 @@ export default function SourceQuestionPreview({
   onEdit, editingQuestionId = null, renderEditor, fromPdf = false,
   signalsById = null,
 }) {
-  const invalidKeyCount = questions.filter((q) => !VALID_OPTION_KEYS.includes(q.correct_key)).length;
+  const invalidKeyCount = questions.filter((q) => !hasAnswer(q)).length;
+  const types = questions.map((q) => questionType(q.options, q.correct_key));
+  const positions = questionPositions(types);
 
   const content = questions.length === 0 ? (
     <div className="flex h-full min-h-[16rem] flex-col items-center justify-center px-4 py-8 text-center">
@@ -27,7 +32,7 @@ export default function SourceQuestionPreview({
         Chọn tệp hoặc nhập trực tiếp ở khung bên cạnh để nạp đề.
       </p>
       <ol className="mt-5 w-full max-w-md space-y-2 border-t border-[var(--atelier-seam-subtle)] pt-4 text-left text-xs leading-relaxed text-[var(--atelier-ink)]">
-        <li>1. Chọn tệp DOCX, TeX, MD (soạn theo đề mẫu bên dưới), PDF hoặc dán đề kèm 4 phương án A–D và đáp án.</li>
+        <li>1. Chọn tệp DOCX, TeX, MD (soạn theo đề mẫu bên dưới), PDF hoặc dán đề kèm {questionTypesEnabled ? '' : '4 phương án A–D và '}đáp án.</li>
         <li>2. Bấm <strong>Nạp nguồn</strong> để kiểm tra hiển thị công thức và đáp án.</li>
         <li>3. Bấm <strong>Xác nhận đề gốc và tiếp tục</strong> khi bản đọc đã chính xác.</li>
       </ol>
@@ -49,7 +54,9 @@ export default function SourceQuestionPreview({
     )}
     <ol className="space-y-6">
       {questions.map((question, idx) => {
-        const hasValidKey = VALID_OPTION_KEYS.includes(question.correct_key);
+        const type = types[idx];
+        const position = positions[idx];
+        const hasValidKey = hasAnswer(question);
         const signal = signalsById?.[question.id] ?? null;
         const hasWarningSignal = Boolean(signal?.hasSecurityWarning || question.has_security_warning);
         const isEditedSignal = Boolean(signal?.isEdited);
@@ -62,12 +69,15 @@ export default function SourceQuestionPreview({
             data-question-id={question.id}
             className={`s03-question-item min-w-0 space-y-3.5 ${idx < questions.length - 1 ? 'border-b border-[var(--atelier-seam-subtle)] pb-6' : ''}`}
           >
+            {position.startsPart && (
+              <h4 className="m-0 text-sm font-bold text-[var(--atelier-ink)]">{`Phần ${position.part.numeral}. ${position.part.title}`}</h4>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="s03-tabular rounded-[12px] bg-[var(--atelier-canvas-band)] px-2.5 py-1 text-xs font-bold text-[var(--atelier-ink-emphasis)]">
-                  {Number.isInteger(question.question_no)
+                  {position.label ?? (Number.isInteger(question.question_no)
                     ? `Câu ${question.question_no}`
-                    : 'Câu nguồn'}
+                    : 'Câu nguồn')}
                 </span>
                 {!hasValidKey && (
                   <span className="inline-flex items-center gap-1 rounded-[12px] border border-[var(--atelier-danger-border)] bg-[var(--atelier-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atelier-danger)]">
@@ -91,7 +101,7 @@ export default function SourceQuestionPreview({
               {editable && (
                 <button
                   type="button"
-                  aria-label={`Chỉnh sửa câu ${question.question_no ?? idx + 1}`}
+                  aria-label={`Chỉnh sửa ${position.label?.replace('Phần', 'phần') ?? `câu ${question.question_no ?? idx + 1}`}`}
                   disabled={disabled || editingQuestionId !== null}
                   onClick={(event) => onEdit?.(question.id, event)}
                   className="s03-btn-tactile inline-flex min-h-9 items-center rounded-full border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink-emphasis)] hover:bg-[var(--atelier-canvas-band)] focus:outline focus:outline-2 focus:outline-[var(--atelier-action-primary)] disabled:opacity-50"
@@ -110,7 +120,13 @@ export default function SourceQuestionPreview({
               />
             </div>
 
-            <ol className="grid grid-cols-1 gap-2 pt-0.5 sm:grid-cols-2">
+            {type === 'short_answer' && (
+              <p className="m-0 text-sm font-semibold text-approved-ink">{`Đáp số: ${question.correct_key}`}</p>
+            )}
+            {type === 'true_false' && (
+              <TrueFalseStatements statements={VALID_OPTION_KEYS.map((key) => options[key])} answerKey={question.correct_key} />
+            )}
+            {type !== 'short_answer' && type !== 'true_false' && <ol className="grid grid-cols-1 gap-2 pt-0.5 sm:grid-cols-2">
               {VALID_OPTION_KEYS.map((key, optionIndex) => {
                 const isKey = question.correct_key === key;
                 const storedOption = Array.isArray(question.options)
@@ -157,7 +173,7 @@ export default function SourceQuestionPreview({
                   </li>
                 );
               })}
-            </ol>
+            </ol>}
 
             {!hasValidKey && (
               <p className="pt-1 text-xs text-[var(--atelier-ink-muted)]">Đáp án: Chưa xác định</p>

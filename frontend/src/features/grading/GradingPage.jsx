@@ -21,6 +21,7 @@ import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { api } from '../../services/api.js';
 import { listWorkspace } from '../../services/workspaceLists.js';
 import { gradingCsv, gradingResultsByPage, maxBatchBytes, supportsPdfGrading } from './gradingBatch.js';
+import { gradingQuestionName } from './gradingConfig.js';
 import '../../styles/grading.css';
 
 const buttonClass = 'atelier-btn atelier-btn--secondary text-xs sm:text-sm';
@@ -32,6 +33,8 @@ function isPdfFile(file) {
   if (file.type === 'application/pdf') return true;
   return /\.pdf$/i.test(String(file.name ?? '').trim());
 }
+
+const formatPoints = (value) => Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
 function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes <= 0) return '';
@@ -45,7 +48,7 @@ const issueLabels = {
   DUPLICATE_STUDENT_ID: 'Số báo danh trùng với trang khác.',
   UNKNOWN_EXAM_CODE: 'Mã đề không thuộc lượt này.',
   INVALID_QUESTION_NUMBERS: 'Số thứ tự câu thiếu, thừa hoặc lặp trên phiếu.',
-  UNRESOLVED_MARK: 'Không xác định được ô tô ở câu',
+  UNRESOLVED_MARK: 'Không xác định được ô tô ở',
 };
 
 function downloadCsv(csv) {
@@ -126,6 +129,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
     hasUnsavedBatch && currentLocation.pathname !== nextLocation.pathname);
   const prompt = useDialogFocus(blocker.state === 'blocked', false, () => blocker.reset?.());
   const questionCount = session?.versions[0]?.question_count;
+  const parts = session?.versions[0]?.parts ?? null;
   const supportsPdf = supportsPdfGrading(session?.versions);
   const isRoundReady = Boolean(!loading && session && round && round.session_id === sessionId);
 
@@ -251,7 +255,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
       controller.signal.throwIfAborted();
       const next = await readBatch(file, questionCount, controller.signal, (done, total) => {
         if (!controller.signal.aborted) setProgress(`Đã đọc ${done}/${total} trang`);
-      });
+      }, { parts });
       if (!controller.signal.aborted) {
         setSource(file);
         setBatch(next);
@@ -567,7 +571,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
                     {dragActive ? 'Thả tệp PDF để bắt đầu chấm' : 'Kéo thả hoặc nhấn vào khung để chọn tệp PDF phiếu đã scan'}
                   </p>
                   <p className="mt-1 text-xs text-[var(--atelier-ink-muted)]">
-                    Hỗ trợ PDF phiếu chuẩn OMR (1 đến 20 câu, tối đa 100 trang mỗi đợt)
+                    {parts ? 'Hỗ trợ PDF phiếu OMR ba phần xuất từ lượt này (tối đa 100 trang mỗi đợt)' : 'Hỗ trợ PDF phiếu chuẩn OMR (1 đến 20 câu, tối đa 100 trang mỗi đợt)'}
                   </p>
 
                   <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
@@ -603,7 +607,9 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
                 </div>
               ) : (
                 <p className="atelier-inset atelier-inset--neutral px-4 py-3 text-sm text-[var(--atelier-ink-muted)]">
-                  Phiếu OMR dùng mã đề gồm ba chữ số từ 101 đến 999 và cùng số câu trên mọi mã, từ 1 đến 20 câu.
+                  {parts
+                    ? 'Phiếu OMR ba phần có chỗ cho 24 câu phần I, 8 câu phần II và 6 câu phần III; mã đề gồm ba chữ số từ 101 đến 999.'
+                    : 'Phiếu OMR dùng mã đề gồm ba chữ số từ 101 đến 999 và cùng số câu trên mọi mã, từ 1 đến 20 câu.'}
                 </p>
               )}
 
@@ -816,7 +822,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
                               ) : (
                                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-medium text-[var(--atelier-danger)]">
                                   {pageResult.issues.map(({ code, question_no }, index) => (
-                                    <li key={index}>{issueLabels[code] ?? 'Không chấm được phiếu.'}{question_no != null && ' ' + question_no + '.'}</li>
+                                    <li key={index}>{issueLabels[code] ?? 'Không chấm được phiếu.'}{question_no != null && ' ' + gradingQuestionName(parts, question_no) + '.'}</li>
                                   ))}
                                 </ul>
                               )}
@@ -869,7 +875,8 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
                               <th scope="col">Số báo danh</th>
                               <th scope="col">Mã đề</th>
                               <th scope="col">Trang</th>
-                              <th scope="col">Số câu đúng</th>
+                              {parts && ['Phần I', 'Phần II', 'Phần III'].map((label) => <th key={label} scope="col">{label}</th>)}
+                              <th scope="col">{parts ? 'Điểm' : 'Số câu đúng'}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -878,8 +885,11 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
                                 <td className="font-mono font-bold">{pageItem.student_id ?? '—'}</td>
                                 <td className="font-mono">{pageItem.exam_code ?? '—'}</td>
                                 <td className="font-mono text-[var(--atelier-ink-muted)]">{pageItem.page}</td>
+                                {parts && score.part_scores.map((value, index) => (
+                                  <td key={index} className="font-mono">{formatPoints(value)}</td>
+                                ))}
                                 <td className="font-mono font-bold text-[var(--atelier-success)]">
-                                  {questionCount ? `${score.correct_count}/${questionCount}` : score.correct_count}
+                                  {parts ? `${formatPoints(score.score)}/${formatPoints(score.max_score)}` : questionCount ? `${score.correct_count}/${questionCount}` : score.correct_count}
                                 </td>
                               </tr>
                             ))}

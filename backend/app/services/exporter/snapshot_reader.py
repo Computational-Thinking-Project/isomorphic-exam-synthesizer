@@ -19,6 +19,7 @@ from uuid import UUID
 
 from supabase import Client
 
+from app.core.id_batches import id_batches
 from app.models.schemas import ReviewDomainException
 from app.services.exporter.snapshot_common import LOCKED_STATUSES, valid_timestamp
 from app.services.exporter.snapshot_provenance import is_missing_solution
@@ -191,16 +192,17 @@ class ExportSnapshotReader:
             and (provenance_question_ids is None or str(q["id"]) in provenance_question_ids)
         ]
         if empty_ids and self.provenance_db is not None:
-            results = _rows(
-                self.provenance_db.table("generation_target_results")
-                .select(
-                    "version_question_id, snapshot_id, session_id, source_question_id, "
-                    "is_success, result_kind, clone_fingerprint"
+            for batch in id_batches(empty_ids):
+                results += _rows(
+                    self.provenance_db.table("generation_target_results")
+                    .select(
+                        "version_question_id, snapshot_id, session_id, source_question_id, "
+                        "is_success, result_kind, clone_fingerprint"
+                    )
+                    .eq("session_id", canonical_id)
+                    .in_("version_question_id", batch)
+                    .execute()
                 )
-                .eq("session_id", canonical_id)
-                .in_("version_question_id", empty_ids)
-                .execute()
-            )
             # The session's one frozen job: clones, fallbacks and Reverts are all
             # checked against its mapping version, slot policies and frozen sources.
             snapshots = _rows(

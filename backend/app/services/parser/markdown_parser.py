@@ -14,6 +14,7 @@ import re
 from typing import Any, Dict, List, Tuple
 
 from app.models.schemas import ParsedQuestionItem, ParserErrorItem
+from app.services.parser.sections import Lines, parse_parts
 from app.services.parser.utils import (
     check_prompt_injection,
     extract_options_from_text,
@@ -40,7 +41,11 @@ def parse_markdown(raw_content: str) -> Tuple[List[ParsedQuestionItem], List[Par
     - Captures conflicting answer keys from the answer section.
     """
     text = normalize_unicode_nfc(raw_content)
+    parts = parse_parts(Lines(text.split("\n")), lambda part: _parse_single_choice("\n".join(part.text)))
+    return _parse_single_choice(text) if parts is None else parts
 
+
+def _parse_single_choice(text: str) -> Tuple[List[ParsedQuestionItem], List[ParserErrorItem]]:
     # 1. Mask code blocks across the pipeline (preserves 100% exact character length and newlines)
     masked_text = mask_markdown_code_blocks(text)
 

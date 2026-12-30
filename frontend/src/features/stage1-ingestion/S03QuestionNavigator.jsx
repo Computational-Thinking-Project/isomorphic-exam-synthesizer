@@ -1,3 +1,5 @@
+import { questionPositions, questionType } from '../../services/questionTypes.js';
+
 /**
  * 5-column question navigator grid for S03B Review Desk.
  * Supports 1 to 40+ questions with fixed tabular digits, active highlight,
@@ -11,12 +13,14 @@ export default function S03QuestionNavigator({
 }) {
   if (!Array.isArray(questions) || questions.length === 0) return null;
 
+  const positions = questionPositions(questions.map((q) => questionType(q.options, q.correct_key)));
+
   return (
     <nav aria-label="Điều hướng câu hỏi" data-s03-navigator="" className="flex flex-col gap-2 min-h-0">
       <div className="s03-nav-grid source-scrollbar" role="list">
         {questions.map((question, index) => {
           const number = Number.isInteger(question.question_no) ? question.question_no : index + 1;
-          const label = String(number).padStart(2, '0');
+          const label = positions[index].short ?? String(number).padStart(2, '0');
           const isActive = question.id === activeQuestionId;
           const signal = signalsById?.[question.id] ?? null;
           const toneClass = signal?.missingAnswer
@@ -39,7 +43,7 @@ export default function S03QuestionNavigator({
               key={question.id}
               type="button"
               role="listitem"
-              aria-label={`Câu ${number}${statusSuffix}`}
+              aria-label={`${positions[index].label ?? `Câu ${number}`}${statusSuffix}`}
               aria-current={isActive ? 'true' : undefined}
               data-nav-question-id={question.id}
               onClick={() => onSelectQuestion?.(question.id)}

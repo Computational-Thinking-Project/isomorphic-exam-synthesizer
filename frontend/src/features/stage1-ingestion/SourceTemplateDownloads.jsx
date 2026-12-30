@@ -1,5 +1,8 @@
 import { Download } from 'lucide-react';
 
+import { questionTypesEnabled as typesEnabled } from '../../services/questionTypes.js';
+import SourceStructurePicker from './SourceStructurePicker.jsx';
+
 // Files live in public/templates; backend/tests/test_source_templates.py parses them,
 // so a parser change that breaks a template fails CI before teachers see it.
 export const SOURCE_TEMPLATES = [
@@ -12,7 +15,16 @@ export const SOURCE_TEMPLATES = [
  * Downloadable source templates. DOCX/TeX/MD are read by fixed rules, so the
  * teacher must follow one of these templates; the usage guide lives inside each file.
  */
-export default function SourceTemplateDownloads({ compact = false, inline = false }) {
+export default function SourceTemplateDownloads({ compact = false, inline = false, questionTypesEnabled = typesEnabled }) {
+  // The structure picker also makes a multiple-choice template (Parts II and III set to 0),
+  // so the fixed templates below would only repeat it.
+  if (questionTypesEnabled) {
+    return (
+      <section data-testid="source-template-downloads" className="flex w-full justify-center">
+        <SourceStructurePicker />
+      </section>
+    );
+  }
   if (inline) {
     return (
       <section
@@ -26,7 +38,7 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
         <div className="flex flex-wrap items-center justify-center gap-2">
           {SOURCE_TEMPLATES.map((template) => (
             <a
-              key={template.ext}
+              key={template.href}
               href={template.href}
               download
               data-testid={`source-template-${template.ext.slice(1)}`}
@@ -62,7 +74,7 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
       <div className="flex flex-wrap gap-2">
         {SOURCE_TEMPLATES.map((template) => (
           <a
-            key={template.ext}
+            key={template.href}
             href={template.href}
             download
             data-testid={`source-template-${template.ext.slice(1)}`}

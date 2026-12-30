@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import {
+  isTrueFalseKey, normalizeShortAnswer, optionValues, SHORT_ANSWER_HINT, STATEMENT_LABELS,
+} from '../../services/questionTypes.js';
 import { SOURCE_OPTION_KEYS, sourceQuestionOptions } from './sourceQuestionOptions.js';
 
 const normalize = (text) => text.replace(/\r\n?/g, '\n').replace(/\uFEFF/g, '').normalize('NFC');
@@ -18,21 +21,31 @@ const draftFrom = (question) => ({
   correct_key: question.correct_key || '',
 });
 
-function validate(draft) {
+/** The type is fixed while editing; changing it means loading the source again. */
+const typeOf = (question) => (optionValues(question.options)?.length === 0 ? 'short_answer'
+  : isTrueFalseKey(question.correct_key) ? 'true_false' : 'single_choice');
+
+function validate(draft, type) {
   const errors = { options: {} };
   const stem = normalize(draft.raw_content);
   if (!stem.trim()) errors.raw_content = 'Nhập nội dung câu hỏi.';
   else if ([...stem].length > 12000) errors.raw_content = 'Nội dung tối đa 12.000 ký tự.';
   else if (stem.includes('\0')) errors.raw_content = 'Nội dung chứa ký tự không hợp lệ.';
   const seen = new Set();
-  for (const key of SOURCE_OPTION_KEYS) {
+  const noun = type === 'true_false' ? 'ý' : 'phương án';
+  const name = (key) => (type === 'true_false' ? `${key.toLowerCase()})` : key);
+  for (const key of type === 'short_answer' ? [] : SOURCE_OPTION_KEYS) {
     const option = normalize(draft.options[key]);
-    if (!option.trim()) errors.options[key] = `Nhập phương án ${key}.`;
+    if (!option.trim()) errors.options[key] = `Nhập ${noun} ${name(key)}.`;
     else if (option.includes('\0')) errors.options[key] = 'Phương án chứa ký tự không hợp lệ.';
-    else if (seen.has(option.trim())) errors.options[key] = 'Các phương án phải khác nhau.';
+    else if (seen.has(option.trim())) errors.options[key] = `Các ${noun} phải khác nhau.`;
     seen.add(option.trim());
   }
-  if (!SOURCE_OPTION_KEYS.includes(draft.correct_key)) errors.correct_key = 'Chọn đáp án đúng A–D.';
+  if (type === 'short_answer') {
+    if (!normalizeShortAnswer(draft.correct_key)) errors.correct_key = SHORT_ANSWER_HINT;
+  } else if (type === 'true_false') {
+    if (!isTrueFalseKey(draft.correct_key)) errors.correct_key = 'Chọn Đúng hoặc Sai cho cả bốn ý.';
+  } else if (!SOURCE_OPTION_KEYS.includes(draft.correct_key)) errors.correct_key = 'Chọn đáp án đúng A–D.';
   return errors;
 }
 
@@ -41,6 +54,7 @@ export default function SourceQuestionEditor({
   question, questionId = question.id, saving = false, disabled = false,
   errors = {}, conflict = false, onSave, onCancel, onDirtyChange,
 }) {
+  const [type] = useState(() => typeOf(question));
   const [initial] = useState(() => draftFrom(question));
   const [draft, setDraft] = useState(initial);
   const [localErrors, setLocalErrors] = useState({});
@@ -107,10 +121,11 @@ export default function SourceQuestionEditor({
   const submit = (event) => {
     event.preventDefault();
     if (locked || conflict) return;
-    const nextErrors = validate(draft);
+    const nextErrors = validate(draft, type);
     setLocalErrors(nextErrors);
     if (nextErrors.raw_content || nextErrors.correct_key || Object.keys(nextErrors.options).length) return;
-    onSave?.({ raw_content: draft.raw_content, options: { ...draft.options }, correct_key: draft.correct_key });
+    onSave?.({ raw_content: draft.raw_content, options: type === 'short_answer' ? {} : { ...draft.options },
+      correct_key: type === 'short_answer' ? normalizeShortAnswer(draft.correct_key) : draft.correct_key });
   };
 
   return (
@@ -135,19 +150,47 @@ export default function SourceQuestionEditor({
         ))}
       </div>
       {renderTextarea('raw_content', 'Nội dung câu hỏi')}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {SOURCE_OPTION_KEYS.map((key) => renderTextarea('options', `Phương án ${key}`, key))}
-      </div>
+      {type !== 'short_answer' && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {SOURCE_OPTION_KEYS.map((key) => renderTextarea('options',
+          type === 'true_false' ? `Ý ${key.toLowerCase()})` : `Phương án ${key}`, key))}
+      </div>}
       <fieldset disabled={locked} aria-describedby={fieldError('correct_key') ? `${id}-key-error` : undefined}>
         <legend className="mb-1 text-sm font-semibold text-[var(--atelier-ink)]">Đáp án đúng</legend>
-        <div className="flex flex-wrap gap-4">
+        {type === 'short_answer' && (
+          <input
+            type="text" inputMode="decimal" name="correct_key" aria-label="Đáp số" value={draft.correct_key}
+            onChange={(event) => change('correct_key', event.target.value)}
+            className="atelier-input !min-h-0 !w-32 !bg-[var(--atelier-paper)] !px-3 !py-2 !text-sm"
+          />
+        )}
+        {type === 'true_false' && (
+          <div className="flex flex-col gap-2">
+            {STATEMENT_LABELS.map((label, index) => (
+              <div key={label} role="radiogroup" aria-label={`Ý ${label})`} className="flex items-center gap-4 text-sm">
+                <span className="w-5 font-semibold">{`${label})`}</span>
+                {[['T', 'Đúng'], ['F', 'Sai']].map(([value, text]) => (
+                  <label key={value} className="inline-flex items-center gap-1.5">
+                    <input
+                      type="radio" name={`${id}-statement-${label}`} value={value}
+                      checked={draft.correct_key[index] === value}
+                      onChange={() => change('correct_key', STATEMENT_LABELS
+                        .map((_, i) => (i === index ? value : draft.correct_key[i] ?? '?')).join(''))}
+                    />
+                    {text}
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+        {type === 'single_choice' && <div className="flex flex-wrap gap-4">
           {SOURCE_OPTION_KEYS.map((key) => (
             <label key={key} className="inline-flex items-center gap-1.5 text-sm">
               <input type="radio" name={`${id}-correct_key`} value={key} checked={draft.correct_key === key} disabled={locked} onChange={() => change('correct_key', key)} />
               {key}
             </label>
           ))}
-        </div>
+        </div>}
         {fieldError('correct_key') && <p id={`${id}-key-error`} role="alert" className="text-xs text-red-700">{fieldError('correct_key')}</p>}
       </fieldset>
       <div className="flex flex-wrap gap-2">

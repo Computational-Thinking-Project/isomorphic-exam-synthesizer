@@ -153,7 +153,7 @@ test('file: PDF thiếu intent, sai đuôi/rỗng/quá10MiB và object giả b�
     assert.equal(calls, 0);
 });
 
-test('response: nhận số câu1–20, số thứ tự không liên tiếp, không sửa cảnh báo/solution', options, async () => {
+test('response: nhận số câu 1–38, số thứ tự không liên tiếp, không sửa cảnh báo/solution', options, async () => {
     const questions = Array.from({ length: 20 }, (_, index) => savedQuestion({
         id: `40000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`, question_no: index + 10,
     }));
@@ -188,7 +188,7 @@ for (const operation of operations) {
     test(`${operation.name}: response sai phiên/count/shape/ID/key không thành success và cần đối chiếu`, options, async () => {
         const invalid = [null, [], { data: success() }, success({ session_id: 'other-session' }),
             success({ total_questions: '1' }), success({ total_questions: 0, questions: [] }),
-            success({ total_questions: 21, questions: Array.from({ length: 21 }, (_, index) =>
+            success({ total_questions: 39, questions: Array.from({ length: 39 }, (_, index) =>
                 savedQuestion({ id: `40000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`, question_no: index + 1 })) }),
             success({ questions: undefined }),
             success({ total_questions: 2 }), success({ questions: [null] })];

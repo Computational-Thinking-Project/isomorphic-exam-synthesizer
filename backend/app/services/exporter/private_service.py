@@ -32,6 +32,7 @@ from .exceptions import TypstCompilationError, TypstNotFoundError, TypstTimeoutE
 from .export_identity import IdentityKind, resolve_identity
 from .export_pipeline import build_compiled_bundle
 from .manifest_bundle import build_private_bundle, with_manifest
+from .omr_parts_sheet import fits_sheet, part_counts
 from .omr_sheet import MAX_QUESTIONS as OMR_MAX_QUESTIONS
 from .print_layout import ExamMetadata, ExportConfig, ExportConfigError, parse_export_config
 from .private_models import (
@@ -103,14 +104,15 @@ def _validate_omr_snapshot(snapshot: ApprovedExportSnapshot) -> None:
     if len(counts) != 1:
         raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
     question_count = next(iter(counts))
-    if not 1 <= question_count <= OMR_MAX_QUESTIONS:
+    kinds = [question.kind for question in snapshot.versions[0].questions]
+    if any(kind != "single_choice" for kind in kinds):
+        if not fits_sheet(part_counts(kinds)):
+            raise ExportFailure("ERR_EXPORT_QUESTION_LIMIT", 422)
+    elif not 1 <= question_count <= OMR_MAX_QUESTIONS:
         raise ExportFailure("ERR_EXPORT_QUESTION_LIMIT", 422)
     for version in snapshot.versions:
         if not is_valid_public_exam_code(version.code):
             raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
-        for question in version.questions:
-            if question.correct_key not in {"A", "B", "C", "D"}:
-                raise ExportFailure("ERR_EXPORT_OMR_UNAVAILABLE", 422)
 
 
 class PrivateExportService:

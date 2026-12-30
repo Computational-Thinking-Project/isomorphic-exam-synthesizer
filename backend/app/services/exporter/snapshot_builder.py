@@ -157,7 +157,7 @@ def _display_question(
     ):
         raise _keys_invalid(f"Đáp án bảng tra không khớp câu {number} của mã đề {code}")
     options = question.get("options")
-    if not isinstance(options, list) or len(options) != 4:
+    if not isinstance(options, list) or len(options) not in (0, 4):
         raise _invalid(f"Phương án câu {number} của mã đề {code} không hợp lệ")
     solution = question.get("solution_md")
     allow_empty = False

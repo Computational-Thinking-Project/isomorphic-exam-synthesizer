@@ -6,6 +6,7 @@ import { ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { auth } from '../../services/test-support/supabase.stub.js';
 import { gradingCsv, parseGradingBatch, supportsPdfGrading } from './gradingBatch.js';
+import { gradingQuestionName } from './gradingConfig.js';
 
 ensureDomEnvironment();
 document.oninput = null;
@@ -606,4 +607,20 @@ test('GradingPage hides Export CSV in Upload Desk state and supports switching t
   assert.match(harness.container.textContent, /001001/);
   assert.match(harness.container.textContent, /102/);
   assert.match(harness.container.textContent, /4\/4/);
+});
+
+test('multi-part exams add score columns after the original CSV columns', () => {
+  const pages = [{ page: 1, student_id: '000123' }];
+  const result = { can_export: true, pages: [
+    { page: 1, correct_count: 20, issues: [], part_scores: [3, 3.5, 2.5], score: 9, max_score: 10 },
+  ] };
+  assert.equal(gradingCsv(pages, result),
+    'student_id,correct_count,part1_score,part2_score,part3_score,score,max_score\r\n000123,20,3,3.5,2.5,9,10\r\n');
+  const versions = (parts) => [{ code: '101', question_count: 22, parts }];
+  assert.equal(supportsPdfGrading(versions({ single_choice: 12, true_false: 4, short_answer: 6 })), true);
+  assert.equal(supportsPdfGrading(versions({ single_choice: 11, true_false: 4, short_answer: 7 })), false);
+  assert.equal(supportsPdfGrading(versions(undefined)), false);
+  const parts = { single_choice: 12, true_false: 4, short_answer: 6 };
+  assert.deepEqual([12, 13, 22].map((n) => gradingQuestionName(parts, n)), ['Phần I, câu 12', 'Phần II, câu 1', 'Phần III, câu 6']);
+  assert.equal(gradingQuestionName(null, 15), 'câu 15');
 });

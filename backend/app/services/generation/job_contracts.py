@@ -2,12 +2,27 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Literal, Protocol
+from typing import Annotated, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StrictBool,
+    field_validator,
+    model_validator,
+)
 
 from app.models.generation_events import SessionOutcome
+from app.models.question_type import (
+    MAX_JOB_TARGETS,
+    MAX_QUESTIONS,
+    AnyAnswerKey,
+    option_list,
+    question_type,
+)
 
 SOURCE_SOLUTION_REQUIRED = "ERR_SOURCE_SOLUTION_REQUIRED"
 FALLBACK_WARNING = "GENERATION_RETRIES_EXHAUSTED"
@@ -74,7 +89,7 @@ class GenerationPlan:
             raise ValueError("Job identities must be UUIDs.")
         if (
             not self.targets
-            or len(self.targets) > 80
+            or len(self.targets) > MAX_JOB_TARGETS
             or len(set(self.targets)) != len(self.targets)
         ):
             raise ValueError("Expected unique generation targets.")
@@ -96,8 +111,8 @@ class GenerationPlan:
                 raise ValueError("Source numbering changed across versions.")
             sources[target.source_question_id] = target.question_no
             versions.add(target.version_index)
-        if not 1 <= len(sources) <= 20 or len(set(sources.values())) != len(sources):
-            raise ValueError("Expected 1–20 uniquely numbered sources.")
+        if not 1 <= len(sources) <= MAX_QUESTIONS or len(set(sources.values())) != len(sources):
+            raise ValueError(f"Expected 1–{MAX_QUESTIONS} uniquely numbered sources.")
         if versions != set(range(1, max(versions) + 1)) or len(self.targets) != len(sources) * len(
             versions
         ):
@@ -113,7 +128,7 @@ class GeneratedDraft(BaseModel):
 
     content: Annotated[str, Field(strict=True, min_length=1)]
     options: dict[str, str]
-    correct_key: Literal["A", "B", "C", "D"]
+    correct_key: AnyAnswerKey
     solution_md: Annotated[str, Field(strict=True, min_length=1)]
     has_warning: StrictBool = False
     retry_count: Annotated[int, Field(strict=True, ge=0)] = 0
@@ -129,9 +144,13 @@ class GeneratedDraft(BaseModel):
     @field_validator("options")
     @classmethod
     def complete_options(cls, value: dict[str, str]) -> dict[str, str]:
-        if set(value) != set("ABCD") or any(not option.strip() for option in value.values()):
-            raise ValueError("Exactly four nonblank options are required.")
+        option_list(value)
         return value
+
+    @model_validator(mode="after")
+    def answer_matches_options(self) -> "GeneratedDraft":
+        question_type(self.options, self.correct_key)
+        return self
 
 
 class GenerationJobStore(Protocol):

@@ -3,6 +3,7 @@ import { AlertTriangle, FileText, Loader2, RefreshCw, Upload, X } from 'lucide-r
 import { isPdfIngestFile, MAX_INGEST_TEXT_LENGTH } from '../../services/ingestion.js';
 import { sourcePaperclip } from '../paper-motion/sourcePaperAssets.js';
 import SourceTemplateDownloads from './SourceTemplateDownloads.jsx';
+import { questionTypesEnabled } from '../../services/questionTypes.js';
 
 const FORMAT_CHIPS = ['DOCX', 'PDF', 'TEX', 'MD'];
 
@@ -302,7 +303,7 @@ export default function S03UploadDesk({
                   ))}
                 </div>
                 <p className="m-0 text-center text-[12px] leading-relaxed text-[var(--atelier-ink-secondary)]">
-                  Tối đa 10 MiB. PDF tối đa 10 trang, 20 câu; chưa hỗ trợ hình học hoặc đồ thị trong PDF.
+                  Tối đa 10 MiB. PDF tối đa 10 trang, {questionTypesEnabled ? '38' : '20'} câu; chưa hỗ trợ hình học hoặc đồ thị trong PDF.
                 </p>
               </div>
             </div>
@@ -353,7 +354,9 @@ export default function S03UploadDesk({
                   rows={8}
                   aria-describedby={`${inputId}-help${hasInlineError ? ` ${inputId}-inline-error` : ''}`}
                   aria-invalid={hasInlineError}
-                  placeholder="Dán hoặc nhập đề thi (1–20 câu, kèm phương án A–D và đáp án đúng) tại đây…"
+                  placeholder={questionTypesEnabled
+                    ? 'Dán hoặc nhập đề thi kèm đáp án tại đây. Đề có thể gồm Phần I, Phần II, Phần III…'
+                    : 'Dán hoặc nhập đề thi (1–20 câu, kèm phương án A–D và đáp án đúng) tại đây…'}
                   className="source-scrollbar min-h-[180px] max-h-[34vh] w-full resize-none rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] p-4 text-[14px] leading-[1.6] text-[var(--atelier-ink)] outline-none focus:border-[var(--atelier-ink-emphasis)]"
                 />
               </div>

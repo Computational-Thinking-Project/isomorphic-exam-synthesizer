@@ -21,6 +21,7 @@ import Stage3InspectionDialog from './Stage3InspectionDialog.jsx';
 import Stage3ReviewNotifications from './Stage3ReviewNotifications.jsx';
 import Stage3ReviewHeader from './Stage3ReviewHeader.jsx';
 import Stage3QuestionIndexBar from './Stage3QuestionIndexBar.jsx';
+import { questionNames } from '../../services/questionTypes.js';
 import { getVariantWarningFlags, optionReviewWarning, reviewPairPresentation, summarizeReviewQuestion } from './stage3ReviewPresentation.js';
 import Stage3Comparison, { ReviewQuestionContent, ReviewSolution } from './Stage3Comparison.jsx';
 import ShuffleOnlyConfirmRetry from './ShuffleOnlyConfirmRetry.jsx';
@@ -1103,6 +1104,8 @@ export default function Stage3ReviewPage({
     ? selectedSolution.qNo
     : sourceNumbers.includes(selectedQuestionNo) ? selectedQuestionNo : sourceNumbers[0] ?? null;
   const currentVariant = findVariantInSession(session, activeVersionTab, currentQuestionNo);
+  const names = useMemo(() => questionNames(session?.source_questions), [session?.source_questions]);
+  const questionName = (number) => names.get(number)?.name ?? `Câu ${number}`;
   const currentSource = session?.source_questions?.find((source) =>
     currentVariant?.source_question_id && (source.source_question_id || source.id) === currentVariant.source_question_id
   ) || session?.source_questions?.find((source) => (source.question_no ?? source.number) === currentQuestionNo);
@@ -1629,7 +1632,7 @@ export default function Stage3ReviewPage({
               });
               const activePair = pairs[activeVersionTab - 1];
               const label = activePair.state === 'missing' ? missingLabel(activeVersionTab, number) : activePair.label;
-              return { number, ...activePair, label, ...summarizeReviewQuestion(pairs) };
+              return { number, name: questionName(number), short: names.get(number)?.short, ...activePair, label, ...summarizeReviewQuestion(pairs) };
             })} />}
         </div>
       </div>
@@ -1716,7 +1719,7 @@ export default function Stage3ReviewPage({
         </div>
       )}
 
-      <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} versionIndex={activeVersionTab}
+      <Stage3Comparison source={currentSource} questionNo={currentQuestionNo} questionName={questionName(currentQuestionNo)} versionIndex={activeVersionTab}
         paperReadable={arrival.paperReadable} mirrorReadable={arrival.mirrorReadable}
         contentKey={currentContentKey}
         questionSlideDir={slideState.qDir}
@@ -1771,11 +1774,11 @@ export default function Stage3ReviewPage({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-danger-soft text-xs font-bold text-danger">
-                      {qNo}
+                      {names.get(qNo)?.short ?? qNo}
                     </span>
                     <div>
                       <h4 className="text-sm font-bold text-strong">
-                        Câu {qNo} ({versionLabel(session, activeVersionTab)}) — {generationFocus
+                        {questionName(qNo)} ({versionLabel(session, activeVersionTab)}) — {generationFocus
                           ? missingLabel(activeVersionTab, qNo)
                           : 'Chưa được sinh thành công'}
                       </h4>
@@ -1793,7 +1796,7 @@ export default function Stage3ReviewPage({
                         onClick={() => handleSelectNavigatorQuestion(firstReadyQNo)}
                         className="inline-flex items-center gap-1.5 rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-selection-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--atelier-ink-emphasis)] hover:bg-[var(--atelier-canvas-band)] transition-colors"
                       >
-                        Tới câu đã sẵn sàng (Câu {firstReadyQNo})
+                        Tới câu đã sẵn sàng ({questionName(firstReadyQNo)})
                       </button>
                     )}
 
@@ -1849,10 +1852,10 @@ export default function Stage3ReviewPage({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--atelier-seam)] pb-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[12px] border border-[var(--atelier-seam)] bg-[var(--atelier-selection-soft)] text-xs font-bold text-[var(--atelier-ink-emphasis)]">
-                    {qNo}
+                    {names.get(qNo)?.short ?? qNo}
                   </span>
                   <span className="text-xs font-semibold text-[var(--atelier-ink-strong)]">
-                    Câu {qNo} ({versionLabel(session, activeVersionTab)})
+                    {questionName(qNo)} ({versionLabel(session, activeVersionTab)})
                   </span>
 
                   {/* Badge trạng thái duyệt */}
@@ -1938,7 +1941,7 @@ export default function Stage3ReviewPage({
         key={`${sessionId}-${selectedSolution.versionIndex}-${selectedSolution.qNo}-${selectedSolution.variant.candidate_id || selectedSolution.variant.id}`}
         boundReasons={actionKeysRef.current.get(JSON.stringify(['reject', selectedSolution.variant.candidate_id ||
           selectedSolution.variant.id || selectedSolution.variant.question_id]))?.reasons}
-        selection={selectedSolution} initialConfirmation={selectedSolution.initialConfirmation} versionLabel={versionLabel(session, selectedSolution.versionIndex)}
+        selection={selectedSolution} questionName={questionName(selectedSolution.qNo)} initialConfirmation={selectedSolution.initialConfirmation} versionLabel={versionLabel(session, selectedSolution.versionIndex)}
         message={actionMessage} readOnly={isReviewReadOnly || Boolean(persistenceError) || reviewSyncRequired || selectedSolution.variant.status === 'regenerating'} approved={isSelectedVariantApproved}
         busy={pendingActions.has(selectedSolution.variant.candidate_id || selectedSolution.variant.id || selectedSolution.variant.question_id)}
         canRegenerate={selectedSolution.variant.result_kind !== 'ORIGINAL_CLONE'}

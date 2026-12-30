@@ -14,7 +14,7 @@ test('incomplete: nhãn toàn đề/câu và hướng sửa key, không đoán h
   assert.deepEqual(model.errors.map(e => e.location), ['Câu 3', 'Toàn đề', 'Câu 1']);
   assert.match(model.errors[0].guidance, /đáp án đúng \(A\/B\/C\/D\)/);
   assert.match(model.errors[0].guidance, /đáp án tương ứng vào bảng đáp án cuối đề/);
-  assert.match(model.errors[1].guidance, /1 đến 20/);
+  assert.match(model.errors[1].guidance, /số câu của đề/);
   assert.equal(model.errors[1].detail, 'No valid questions');
   assert.match(model.errors[2].guidance, /Bổ sung nội dung/);
 });

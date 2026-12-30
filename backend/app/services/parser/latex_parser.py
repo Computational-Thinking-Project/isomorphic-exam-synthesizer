@@ -14,6 +14,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.models.schemas import ParsedQuestionItem, ParserErrorItem
+from app.services.parser.sections import Lines, parse_parts
 from app.services.parser.utils import (
     check_prompt_injection,
     extract_options_from_text,
@@ -285,6 +286,47 @@ def split_latex_items(enum_body: str, source_body: Optional[str] = None) -> List
 def parse_latex(raw_content: str) -> Tuple[List[ParsedQuestionItem], List[ParserErrorItem]]:
     """Parse raw LaTeX exam text and return parsed questions and errors."""
     text = normalize_unicode_nfc(raw_content)
+    masked = strip_latex_comments_preserve_len(mask_latex_verbatim_spans(text)[0])
+    # Comments may mention a part heading; blank them before looking for parts.
+    visible = "".join(" " if m == " " else c for c, m in zip(text, masked, strict=True))
+    parts = parse_parts(
+        Lines(visible.split("\n")),
+        lambda part: _parse_single_choice("\n".join(part.text)),
+        _plain_part,
+    )
+    return _parse_single_choice(text) if parts is None else parts
+
+
+def _label_items(match: re.Match) -> str:
+    """Number an unlabelled four-item list a) to d)."""
+    body = match.group("body")
+    pieces = re.split(r"\\(?:item|task)(?![a-zA-Z])(?!\s*\[)", body)
+    if len(pieces) != 5:
+        return body
+    return pieces[0] + "".join(f"\n{label}) {piece.strip()}" for label, piece in zip("abcd", pieces[1:], strict=True))
+
+
+def _plain_part(lines: Lines, answers: bool) -> Lines:
+    """Turn the list, bold and table markup of Parts II and III into plain lines."""
+    text = "\n".join(lines.text)
+    text = re.sub(r"\\(?:item|task)\s*\[\s*\(?([A-Da-d])\s*[.)]?\s*\]", r"\n\1) ", text)
+    text = re.sub(
+        r"\\begin\{(?P<env>enumerate|itemize|tasks)\}(?:\[[^\]]*\]|\(\d+\))*(?P<body>.*?)\\end\{(?P=env)\}",
+        _label_items, text, flags=re.DOTALL,
+    )
+    text = re.sub(r"\\(?:textbf|textit|underline)\s*\{\s*((?:câu|bài)\s+\d+\s*[.:]?)\s*\}", r"\1", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"\\(?:begin|end)\{(?:document|center|multicols|flushleft)\}(?:\{\d+\})?"
+        r"|\\(?:newpage|clearpage|noindent|medskip|bigskip|smallskip|hfill)(?![a-zA-Z])", "", text,
+    )
+    if answers:
+        text = re.sub(r"\\begin\{(?:tabular|array)\}\s*\{[^\n]*\}|\\end\{(?:tabular|array)\}|\\hline|\\cline\{[^}]*\}", "", text)
+        text = re.sub(r"\\(?:textbf|textit|underline|text)\s*\{([^{}]*)\}", r"\1", text)
+        text = re.sub(r"\\q?quad(?![a-zA-Z])", "   ", text).replace("\\\\", "\n").replace("&", "|")
+    return Lines(text.split("\n"))
+
+
+def _parse_single_choice(text: str) -> Tuple[List[ParsedQuestionItem], List[ParserErrorItem]]:
 
     # 1. Mask verbatim/lstlisting first to protect code % characters
     masked_verbatim, verbatim_spans = mask_latex_verbatim_spans(text)

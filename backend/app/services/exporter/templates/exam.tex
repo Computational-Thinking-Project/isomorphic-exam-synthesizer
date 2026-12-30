@@ -10,13 +10,15 @@
 Mã đề: ((( code )))
 \end{center}
 ((* for q in questions *))
-\noindent\textbf{Câu ((( q.number ))).} ((( q.content )))
-\begin{enumerate}[label=\Alph*.,leftmargin=2em]
+((* if q.heading *))\medskip\noindent\textbf{((( q.heading )))}\par\medskip
+((* endif *))\noindent\textbf{Câu ((( q.number ))).} ((( q.content )))
+((* if q.options *))\begin{enumerate}[label=((* if q.true_false *))\alph*)((* else *))\Alph*.((* endif *)),leftmargin=2em]
 ((* for option in q.options *))
 \item ((( option )))
 ((* endfor *))
 \end{enumerate}
-((* endfor *))
+((* else *))\par\medskip
+((* endif *))((* endfor *))
 \begin{center}\textbf{HẾT}\end{center}
 \clearpage
 \section*{Ma trận đáp án}
@@ -26,14 +28,14 @@ Mã đề: ((( code )))
 Câu & Đáp án \\
 \hline
 ((* for q in questions *))
-((( q.number ))) & ((( q.correct_key ))) \\
+((( q.label ))) & ((( q.table_key ))) \\
 \hline
 ((* endfor *))
 \end{tabular}
 \end{center}
 \section*{Đáp án và lời giải}
 ((* for q in questions *))
-\noindent\textbf{Câu ((( q.number ))) — Đáp án ((( q.correct_key ))).}
+\noindent\textbf{((( q.name ))) — Đáp án ((( q.display_key ))).}
 
 ((( q.solution )))
 

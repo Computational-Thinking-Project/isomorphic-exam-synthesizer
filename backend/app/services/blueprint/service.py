@@ -24,7 +24,7 @@ from .common import ToolError, canonical, load_json
 from .config import Config
 from .extractor import Extractor
 from .input_adapter import Contracts, input_items
-from .prompt_builder import PROMPT_VERSION, Prompts
+from .prompt_builder import PROMPT_VERSION, TYPE_NOTES_VERSION, Prompts, type_note
 from .schema_adapter import build_api_schema
 
 
@@ -95,6 +95,7 @@ class BlueprintService:
         return hashlib.sha256(canonical({
             "item": item, "model": cache_models(self.gateway)[int(fallback)],
             "schema": self.schema, "prompts": self.prompts.hash,
+            **({"type_notes": TYPE_NOTES_VERSION} if type_note(item) else {}),
         }).encode("utf-8")).hexdigest()
 
     async def extract_sources(

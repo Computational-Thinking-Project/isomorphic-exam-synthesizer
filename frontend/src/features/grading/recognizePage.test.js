@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import opencv from '@techstark/opencv-js';
-import { recognizePage, classifyMarks } from './recognizePage.js';
+import {
+  recognizePage, classifyMarks, readShortAnswer, readStatements,
+} from './recognizePage.js';
 
 const template = JSON.parse(await readFile(new URL('./omrTemplate.v2.json', import.meta.url), 'utf8'));
 template.extra_answers = template.answers.splice(3);
@@ -16,9 +18,10 @@ const ink = {
 
 function makeScan(rotation, {
   missingMarker = false, missingBar = false, omitLastRow = false, extraRow,
-  student = ink.student, exam = ink.exam, skew = false,
+  student = ink.student, exam = ink.exam, skew = false, template: sheet = template, fills,
 } = {}) {
   const scale = 6;
+  const template = sheet;
   const [w, h] = template.page_mm.map((mm) => mm * scale);
   const width = rotation % 2 ? h : w;
   const height = rotation % 2 ? w : h;
@@ -53,13 +56,25 @@ function makeScan(rotation, {
   if (!missingBar) rect(template.orientation_marker.center_mm, 8, 12);
   for (const [field, input] of [[template.student_id, student], [template.exam_code, exam]]) {
     for (const [i, column] of field.columns.entries()) {
-      rect([column[0].center_mm[0], 64.5], 6, 7, true);
+      rect([column[0].center_mm[0], column[0].center_mm[1] - 11.5], 6, 7, true);
       for (const item of column) bubble(item.center_mm, input[i]?.includes(item.value));
     }
   }
-  const rows = omitLastRow ? template.answers.slice(0, -1) : template.answers;
+  const rows = fills ? [] : omitLastRow ? template.answers.slice(0, -1) : template.answers;
   for (const [i, row] of rows.entries()) {
     for (const [letter, center] of Object.entries(row.bubbles)) bubble(center, ink.answers[i].includes(letter));
+  }
+  if (fills) {
+    for (const answer of template.answers) {
+      const fill = fills[answer.question_no] ?? '';
+      if (answer.bubbles) for (const [key, center] of Object.entries(answer.bubbles)) bubble(center, fill.includes(key));
+      answer.rows?.forEach(({ bubbles }, i) => {
+        for (const [key, center] of Object.entries(bubbles)) bubble(center, fill[i] === key);
+      });
+      answer.columns?.forEach((column, i) => {
+        for (const { value, center_mm } of column) bubble(center_mm, fill[i] === value);
+      });
+    }
   }
   if (extraRow) for (const center of Object.values(extraRow.bubbles)) bubble(center, false);
   return { data, width, height };
@@ -123,4 +138,50 @@ test('separates borderline marks and unreadable regions', () => {
   assert.equal(classifyMarks([empty, { darkness: 0.2, fillRatio: 0.5 }, empty, empty]).status, 'AMBIGUOUS');
   assert.equal(classifyMarks([null, marked, empty, empty]).status, 'INVALID');
   assert.equal(classifyMarks([{ darkness: NaN, fillRatio: 0.9 }, marked]).status, 'INVALID');
+});
+
+const partsSheet = JSON.parse(await readFile(new URL('./omrTemplate.v3.json', import.meta.url), 'utf8'));
+const counts = { single_choice: 2, true_false: 2, short_answer: 3 };
+const partsTemplate = {
+  ...partsSheet,
+  answers: partsSheet.answers.filter(({ type, number }) => number <= counts[type])
+    .map((answer, index) => ({ ...answer, question_no: index + 1 })),
+  extra_answers: partsSheet.answers.filter(({ type, number }) => number > counts[type]),
+};
+
+test('reads all three parts of the v3 sheet', () => {
+  const fills = { 1: 'C', 3: 'TF-T', 5: '-1,5', 6: '12', 7: '1 2' };
+  for (const options of [{}, { skew: true }]) {
+    let reason;
+    const result = recognizePage(cv, makeScan(1, { template: partsTemplate, fills, ...options }), partsTemplate, 1,
+      (code) => { reason = code; });
+    assert.ok(result, reason);
+    assert.equal(result.student_id, '001027');
+    assert.deepEqual(result.answers, [
+      { question_no: 1, status: 'SINGLE_MARK', choice: 'C' },
+      { question_no: 2, status: 'BLANK', choice: null },
+      { question_no: 3, status: 'SINGLE_MARK', choice: null, statements: 'TF-T' },
+      { question_no: 4, status: 'BLANK', choice: null },
+      { question_no: 5, status: 'SINGLE_MARK', choice: null, value: '-1,5' },
+      { question_no: 6, status: 'SINGLE_MARK', choice: null, value: '12' },
+      { question_no: 7, status: 'INVALID', choice: null },
+    ]);
+  }
+});
+
+test('rejects a v3 sheet printed for more questions than the exam has', () => {
+  const smaller = { ...partsTemplate, answers: partsTemplate.answers.slice(0, -1),
+    extra_answers: [partsTemplate.answers.at(-1), ...partsTemplate.extra_answers] };
+  assert.equal(recognizePage(cv, makeScan(0, { template: partsTemplate, fills: {} }), smaller, 1), null);
+});
+
+test('marks of Parts II and III become one answer', () => {
+  const blank = { status: 'BLANK', choice: null }, both = { status: 'MULTIPLE_MARKS', choice: null };
+  const mark = (choice) => ({ status: 'SINGLE_MARK', choice }), unclear = { status: 'AMBIGUOUS', choice: null };
+  assert.equal(readStatements([mark(0), mark(1), both, blank]).statements, 'TF*-');
+  assert.equal(readStatements([mark(0), unclear, blank, blank]).status, 'AMBIGUOUS');
+  const short = (text) => readShortAnswer([...text].map((c) => (c === ' ' ? blank : mark(0))), [...text].map((c) => (c === ' ' ? null : c)));
+  assert.equal(short('  12').value, '12');
+  for (const text of ['1 2 ', '-   ', '1,  ', '-,5 ']) assert.equal(short(text).status, 'INVALID', text);
+  assert.equal(readShortAnswer([both, blank, blank, blank], [null, null, null, null]).status, 'MULTIPLE_MARKS');
 });

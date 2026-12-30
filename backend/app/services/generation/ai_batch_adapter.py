@@ -13,6 +13,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 
 from app.models.generation import BatchResult, QuestionResult
+from app.models.question_type import MAX_QUESTIONS
 from app.models.schemas import SourceQuestion
 from app.services.generation.ai_mapping import PreparedAIResult, prepare_question_result
 from app.services.generation.ai_request_context import JobRequestReservation
@@ -35,7 +36,7 @@ class AIBatchInputs(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
-    sources: tuple[SourceQuestion, ...] = Field(min_length=1, max_length=20)
+    sources: tuple[SourceQuestion, ...] = Field(min_length=1, max_length=MAX_QUESTIONS)
     blueprints: dict[str, dict[str, Any]]
     confirmed_source_hash: StrictStr
     base_seed: StrictInt

@@ -21,6 +21,7 @@ const { api } = await import('../../services/api.js');
 const { default: Stage1Route } = await import('./Stage1Route.jsx');
 const { default: ProtectedRoute } = await import('../auth/ProtectedRoute.jsx');
 const { default: SourceQuestionPreview } = await import('./SourceQuestionPreview.jsx');
+const { default: SourceTemplateDownloads } = await import('./SourceTemplateDownloads.jsx');
 const questionIds = new Map();
 const questionId = (label) => {
   if (!questionIds.has(label)) questionIds.set(label, `40000000-0000-4000-8000-${String(questionIds.size + 1).padStart(12, '0')}`);
@@ -1587,6 +1588,16 @@ test('đề mẫu: trạng thái trống có 3 file mẫu tải về, hướng d
   assert(html.includes('Soạn đề theo đề mẫu'));
   assert(!html.includes('Công thức viết trong'));
   assert(html.includes('Hoặc'));
+});
+
+test('đề mẫu: khi bật ba phần chỉ còn một chỗ tải, có chọn số câu', () => {
+  for (const inline of [true, false]) {
+    const html = renderToStaticMarkup(React.createElement(SourceTemplateDownloads, { inline, questionTypesEnabled: true }));
+    assert.equal((html.match(/Tải đề mẫu/g) ?? []).length, 1);
+    assert.equal((html.match(/Word \(\.docx\)/g) ?? []).length, 1);
+    assert(!html.includes('/templates/de-mau.docx'));
+    assert(html.includes('đặt Phần II và Phần III là 0'));
+  }
 });
 
 test('đề mẫu: đã có câu nguồn thì không hiện khối tải mẫu', () => {

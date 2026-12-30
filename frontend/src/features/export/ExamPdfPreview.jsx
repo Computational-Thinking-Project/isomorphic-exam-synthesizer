@@ -1,3 +1,7 @@
+import {
+  OPTION_KEYS, QUESTION_PARTS, STATEMENT_LABELS, questionType,
+} from '../../services/questionTypes.js';
+
 const STUDENT_BOX_WEIGHTS = {
   student_name: { label: 'Họ và tên thí sinh', weight: '2.1fr' },
   student_id: { label: 'Số báo danh', weight: '1.1fr' },
@@ -114,6 +118,49 @@ export function resolveQuestionCount(detail) {
     return detail.source_questions.length;
   }
   return null;
+}
+
+/** Questions per part of a multi-part exam, or null for a multiple-choice exam. */
+export function resolvePartCounts(detail) {
+  const types = (Array.isArray(detail?.source_questions) ? detail.source_questions : [])
+    .map((q) => questionType(q.options, q.correct_key));
+  if (!types.some((type) => type === 'true_false' || type === 'short_answer')) return null;
+  return QUESTION_PARTS
+    .map((part) => ({ ...part, count: types.filter((type) => (type ?? 'single_choice') === part.type).length }))
+    .filter((part) => part.count > 0);
+}
+
+function PartBoxes({ parts }) {
+  const hints = {
+    single_choice: '(Ghi A, B, C hoặc D)', true_false: '(Mỗi ý ghi Đ hoặc S)', short_answer: '(Ghi đáp số, tối đa 4 ký tự)',
+  };
+  return (
+    <div data-testid="written-boxes-preview" className="mb-4 space-y-2 text-[10.5px]">
+      <div className="text-center text-[11px] font-bold">PHIẾU TRẢ LỜI</div>
+      {parts.map(({ type, numeral, count }) => (
+        <div key={type}>
+          <strong>Phần {numeral}</strong> <span className="italic text-[#374151]">{hints[type]}</span>
+          <div className="mt-1 flex flex-wrap">
+            {type === 'true_false' && (
+              <div className="w-8 text-center font-bold bg-[#f0f0f0] border border-[#374151]">
+                {['Câu', ...STATEMENT_LABELS.map((label) => `${label})`)].map((text) => (
+                  <div key={text} className="h-5 border-b border-[#374151] last:border-b-0">{text}</div>
+                ))}
+              </div>
+            )}
+            {Array.from({ length: count }, (_, index) => (
+              <div key={index} className={`${type === 'single_choice' ? 'w-[10%]' : 'flex-1'} border border-[#374151] text-center`}>
+                <div className="h-5 bg-[#f0f0f0] font-bold">{index + 1}</div>
+                {(type === 'true_false' ? STATEMENT_LABELS : ['']).map((label) => (
+                  <div key={label} className="h-5 border-t border-[#374151]" />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function resolvePositiveNumber(value) {
@@ -293,11 +340,46 @@ function AnswerBubbleColumn({ startQ, endQ, questionCount }) {
   );
 }
 
-/**
- * Preview of standalone ext03-omr-a4-v2 sheet (omr_sheet.pdf).
- */
+/** Preview of the standalone sheet (omr_sheet.pdf): v2, or v3 for a multi-part exam. */
+function PartBubbles({ parts }) {
+  const bubble = (text) => (
+    <span key={text} className="w-3.5 h-3.5 rounded-full border border-[#374151] text-[7.5px] text-[#9ca3af] flex items-center justify-center">{text}</span>
+  );
+  const row = 'flex items-center gap-1';
+  return (
+    <div data-testid="omr-parts-preview" className="mt-3.5 mx-3 space-y-3 text-[9.5px]">
+      {parts.map(({ type, numeral, title, count }) => (
+        <div key={type}>
+          <div className="text-[10.5px] font-bold">PHẦN {numeral}. {title}</div>
+          <div className={`mt-1 grid gap-2 ${type === 'single_choice' ? 'grid-cols-4' : type === 'true_false' ? 'grid-cols-4 sm:grid-cols-8' : 'grid-cols-3 sm:grid-cols-6'}`}>
+            {Array.from({ length: count }, (_, index) => (
+              <div key={index} className={type === 'single_choice' ? row : 'space-y-0.5'}>
+                <strong>{type === 'single_choice' ? String(index + 1).padStart(2, '0') : `Câu ${index + 1}`}</strong>
+                {type === 'single_choice' && OPTION_KEYS.map(bubble)}
+                {type === 'true_false' && STATEMENT_LABELS.map((label) => (
+                  <div key={label} className={row}><span className="w-2.5">{label})</span>{['Đ', 'S'].map(bubble)}</div>
+                ))}
+                {type === 'short_answer' && [...'-,0123456789'].map((value) => (
+                  <div key={value} className="flex gap-0.5">
+                    {[0, 1, 2, 3].map((column) => (
+                      (value === '-' && column !== 0) || (value === ',' && ![1, 2].includes(column))
+                        ? <span key={column} className="w-3.5 h-3.5" />
+                        : <span key={column} className="w-3.5 h-3.5 rounded-full border border-[#374151] text-[7.5px] text-[#9ca3af] flex items-center justify-center">{value}</span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function OmrSheetPreview({ detail }) {
   const questionCount = resolveQuestionCount(detail);
+  const parts = resolvePartCounts(detail);
   const title = nonEmptyText(detail?.title) || 'Phiếu trả lời trắc nghiệm';
 
   if (questionCount === null) {
@@ -342,7 +424,7 @@ export function OmrSheetPreview({ detail }) {
         <DigitBubbleGrid title="MÃ ĐỀ (3 SỐ)" digits={3} />
       </div>
 
-      <div className="mt-3.5 mx-3 space-y-2">
+      {parts ? <PartBubbles parts={parts} /> : <div className="mt-3.5 mx-3 space-y-2">
         <div className="text-[10.5px] font-bold text-center">
           PHẦN TRẢ LỜI (Tô kín bằng bút chì hoặc bút mực đen)
         </div>
@@ -350,7 +432,7 @@ export function OmrSheetPreview({ detail }) {
           <AnswerBubbleColumn startQ={1} endQ={10} questionCount={questionCount} />
           <AnswerBubbleColumn startQ={11} endQ={20} questionCount={questionCount} />
         </div>
-      </div>
+      </div>}
 
       <div className="mt-4 flex items-end justify-between">
         <div className="w-4 h-4 bg-[#111827] shrink-0" title="Mốc định vị góc dưới trái" />
@@ -374,6 +456,7 @@ export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
     return null;
   }
 
+  const parts = resolvePartCounts(detail);
   const visibleFields = config?.visible_fields || [];
   const { left, right } = buildMetadataLines(detail, visibleFields);
 
@@ -456,11 +539,25 @@ export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
       )}
 
       {purpose === 'standard' && config?.answer_sheet === 'written_boxes' && (
-        <WrittenBoxesGrid questionCount={questionCount} />
+        parts ? <PartBoxes parts={parts} /> : <WrittenBoxesGrid questionCount={questionCount} />
       )}
 
       <div className="space-y-2.5 text-[12px] text-[#111827]">
-        <div>
+        {(parts ?? []).map(({ type, numeral, title, count }) => (
+          <div key={type}>
+            <p><strong>PHẦN {numeral}. {title}</strong> — {count} câu, đánh số từ 1.</p>
+            <p className="mt-1"><strong>Câu 1.</strong> Nội dung câu hỏi của mã <strong>{repCode}</strong>.</p>
+            {type === 'single_choice' && (
+              <div className="grid grid-cols-4 gap-2 pl-3 text-[11.5px]">
+                {OPTION_KEYS.map((key) => <span key={key}><strong>{key}.</strong> Phương án {key}</span>)}
+              </div>
+            )}
+            {type === 'true_false' && STATEMENT_LABELS.map((label) => (
+              <div key={label} className="pl-3 text-[11.5px]"><strong>{label})</strong> Ý {label}</div>
+            ))}
+          </div>
+        ))}
+        {!parts && <div>
           <p>
             <strong>Câu 1.</strong> Nội dung câu hỏi trắc nghiệm trích xuất từ phiên bản mã{' '}
             <strong>{repCode}</strong> đã phê duyệt.
@@ -471,7 +568,7 @@ export function ExamPdfPreview({ detail, config, purpose = 'standard' }) {
             <span><strong>C.</strong> Phương án C</span>
             <span><strong>D.</strong> Phương án D</span>
           </div>
-        </div>
+        </div>}
         <p className="text-[11px] text-[#6b7280] italic">
           … (Hiển thị đầy đủ {questionCount} câu hỏi trong tệp PDF khi xuất bản chính thức) …
         </p>

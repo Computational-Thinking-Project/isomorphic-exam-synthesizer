@@ -216,7 +216,7 @@ cancellation while sending and header failure before generator entry.
 - The shared runner has a local duplicate guard; the DB claim remains authoritative.
   `job_id` fences every later mutation to prevent stale workers from saving after
   recovery. No endpoint accepts a caller-selected job ID or owner ID.
-- A plan contains every source in every version (1–20 sources, 1–4 versions),
+- A plan contains every source in every version (1–38 sources, 1–4 versions),
   committed targets and the existing durable Gemini count. Retry does not reset it.
 - AI runs missing targets in its bounded batch; clone traverses frozen slots in
   deterministic order. Save each result immediately;
@@ -326,7 +326,7 @@ for available candidates and progress; an SDK call count is not a completion sig
 | Request field | Meaning |
 |---|---|
 | `snapshot_id` | UUID of the frozen generation snapshot. |
-| `source_position` | Integer, one-based position in the frozen source order, within the actual source count (1–20). |
+| `source_position` | Integer, one-based position in the frozen source order, within the actual source count (1–38). |
 | `expected_revision` | Nonnegative integer from the latest focus receipt or snapshot. |
 | `retry` | Optional boolean, default `false`. With `true`, rearm eligible failed or uncertain slots at the current focus. |
 
