@@ -7,6 +7,7 @@ import { useAuthStore } from '../auth/authStore.js';
 import UserAvatar from '../auth/UserAvatar.jsx';
 import BankPage from '../bank/BankPage.jsx';
 import GradingIndexPage from '../grading/GradingIndexPage.jsx';
+import GradingPage from '../grading/GradingPage.jsx';
 import StatisticsPage from '../statistics/StatisticsPage.jsx';
 import HelpPage from '../help/HelpPage.jsx';
 import SettingsPage from '../settings/SettingsPage.jsx';
@@ -80,6 +81,24 @@ function findPrototypeExportSession(sessionId) {
     };
   }
   return null;
+}
+
+async function prototypeReadPdfBatch(_file, _questionCount, _signal, onProgress) {
+  onProgress?.(1, 3);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  onProgress?.(3, 3);
+  return {
+    template_version: 'ext03-omr-a4-v2',
+    pages: [
+      { page: 1, student_id: '001001', exam_code: '501', answers: [{ question_no: 1, status: 'SINGLE_MARK', choice: 'A' }] },
+      { page: 2, student_id: null, exam_code: '502', answers: [{ question_no: 1, status: 'BLANK' }] },
+      { page: 3, student_id: '001003', exam_code: '501', answers: [{ question_no: 1, status: 'SINGLE_MARK', choice: 'C' }] },
+    ],
+  };
+}
+
+function PrototypeGradingRoute() {
+  return <GradingPage readPdfBatch={prototypeReadPdfBatch} />;
 }
 
 function PrototypeExportRoute({ adapters }) {
@@ -312,6 +331,7 @@ const MOCK_GRADING_ROUNDS = [
   },
   {
     session_id: 'proto-grade-03',
+    bank_item_id: 'proto-bank-01',
     display_name: 'Kiểm tra 45 phút — Dãy số, Cấp số cộng & Cấp số nhân',
     round_number: 1,
     status: 'approved',
@@ -551,6 +571,48 @@ export default function WorkspacePrototypePreview() {
         return { status: 200, config, data, headers: {} };
       }
 
+      if (config.url === '/sessions/workspace-list' && config.params?.view === 'round') {
+        const sid = config.params.session_id;
+        const matched = MOCK_GRADING_ROUNDS.find((item) => item.session_id === sid);
+        return {
+          status: 200,
+          config,
+          data: { items: matched ? [matched] : [], total: matched ? 1 : 0, page: 1, page_size: 20 },
+          headers: {},
+        };
+      }
+
+      const gradingMatch = /^\/sessions\/([^/]+)\/grading$/.exec(config.url ?? '');
+      if (gradingMatch) {
+        const sid = decodeURIComponent(gradingMatch[1]);
+        const matched = MOCK_GRADING_ROUNDS.find((item) => item.session_id === sid) ?? MOCK_GRADING_ROUNDS[2];
+        const method = String(config.method ?? 'get').toLowerCase();
+        if (method === 'get') {
+          return {
+            status: 200,
+            config,
+            data: { title: matched.display_name, revision: 'proto-rev-1', versions: matched.versions },
+            headers: {},
+          };
+        }
+        if (method === 'post') {
+          return {
+            status: 200,
+            config,
+            data: {
+              revision: 'proto-rev-1',
+              can_export: true,
+              pages: [
+                { page: 1, correct_count: 18, issues: [] },
+                { page: 2, correct_count: null, issues: [{ code: 'INVALID_STUDENT_ID' }] },
+                { page: 3, correct_count: 15, issues: [] },
+              ],
+            },
+            headers: {},
+          };
+        }
+      }
+
       if (config.url === '/sessions/workspace-list' && config.params?.view === 'grading') {
         const q = (config.params.q ?? config.params.query ?? '').trim().toLowerCase();
         const status = config.params.status;
@@ -677,6 +739,7 @@ export default function WorkspacePrototypePreview() {
               element={<PrototypeExportRoute adapters={prototypeExportAdapters} />}
             />
             <Route path="grading" element={<GradingIndexPage bankEnabled />} />
+            <Route path="session/:sessionId/grading" element={<PrototypeGradingRoute />} />
             <Route path="statistics" element={<StatisticsPage key={statScenario} />} />
             <Route path="help" element={<HelpPage insideShell />} />
             <Route path="profile" element={<PrototypeProfileRoute metadataClient={profileMetadataClient} />} />

@@ -144,6 +144,9 @@ function RoundFinalization({ sessionId, client, loadRound, bankEnabled, exportEn
               Xuất tài liệu
             </Link>}
           </div>
+          <p className="text-xs leading-relaxed text-muted">
+            Bộ đề đã được khóa để giữ nguyên đáp án và lời giải khi in. Khi cần chỉnh sửa cho đợt thi sau, hãy mở bộ đề trong Ngân hàng đề và chọn Tái sử dụng bộ đề.
+          </p>
         </> : state.phase === 'resume' ? <>
           <h1 className="text-2xl font-bold text-strong">Lượt này chưa sẵn sàng duyệt</h1>
           {destination.path ? <Link to={destination.path} className="text-highlight underline font-semibold">Tiếp tục lượt tạo đề</Link>

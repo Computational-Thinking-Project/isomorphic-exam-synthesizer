@@ -63,12 +63,9 @@ test('lists exported and approved rounds together with pagination, retry and acc
     }
     return response([...(status ? [] : [row('Đã xuất A', 'exported')]), row(`Lượt chưa xuất ${page}`, 'approved')], 21);
   };
+  const statusLabels = { all: 'Tất cả', exported: 'Đã xuất bộ đề', approved: 'Đã phê duyệt, chưa xuất' };
   const click = (label) => act(async () => container.querySelectorAll('button').find((node) => node.textContent === label).click());
-  const filter = (status) => act(async () => {
-    const select = container.querySelector('select');
-    const props = select[Object.keys(select).find((key) => key.startsWith('__reactProps$'))];
-    props.onChange({ target: { value: status } });
-  });
+  const filter = (nextStatus) => click(statusLabels[nextStatus]);
   await act(async () => root.render(React.createElement(MemoryRouter, null, React.createElement(GradingIndexPage))));
   assert.match(container.textContent, /Đã xuất A.*Lượt chưa xuất 1/);
   assert.doesNotMatch(container.textContent, /Lượt sai owner|Đề nháp/);
@@ -91,4 +88,41 @@ test('lists exported and approved rounds together with pagination, retry and acc
   assert.doesNotMatch(container.textContent, /Lượt chưa xuất|Kết quả cũ/);
   assert.match(container.textContent, /Không có lượt đề phù hợp/);
   assert.deepEqual(calls.at(-1), ['exported', 1]);
+});
+
+test('GradingIndex uses warm grading-route scope, structural row actions, and OMR scope badge', async (t) => {
+  signIn('teacher-warm');
+  const oldAdapter = api.defaults.adapter;
+  const oldGetSession = auth.getSession;
+  auth.getSession = async () => ({ data: { session: useAuthStore.getState().session }, error: null });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  t.after(async () => {
+    await act(() => root.unmount());
+    api.defaults.adapter = oldAdapter;
+    auth.getSession = oldGetSession;
+    useAuthStore.getState().setSession(null);
+  });
+  api.defaults.adapter = async (config) => ({
+    config,
+    status: 200,
+    data: {
+      items: [
+        row('session-warm', 'exported'),
+        { ...row('session-non-omr', 'approved'), versions: [{ code: '101', question_count: 25 }] },
+      ],
+      total: 2,
+      page: 1,
+      page_size: 20,
+    },
+  });
+  await act(async () => root.render(React.createElement(MemoryRouter, null, React.createElement(GradingIndexPage))));
+  assert.ok(container.querySelector('.grading-route'));
+  const rowLinks = Array.from(container.querySelectorAll('a[href="/session/session-warm/grading"]'));
+  assert.equal(rowLinks.length, 2);
+  const actionLink = rowLinks.find((link) => link.textContent.includes('Chấm bài'));
+  assert.ok(actionLink);
+  assert.ok((actionLink.getAttribute('class') ?? '').includes('atelier-btn--structural'));
+  assert.equal((actionLink.getAttribute('class') ?? '').includes('cobalt'), false);
+  assert.match(container.textContent, /Ngoài phạm vi OMR/);
 });

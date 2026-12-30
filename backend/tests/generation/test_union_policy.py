@@ -69,7 +69,7 @@ def test_old_profile_rejects_union_and_preserves_cached_fingerprint():
     service = GenerationService(SimpleNamespace(model="fixture"))
     with pytest.raises(ToolError):
         service._prepare(sources[3], blueprint, ["values", "context", "wording"])
-    item = {"test": "source"}
+    item = {"source": {"options": ["fixture"], "supplied_answer": {"value": None}}}
     expected = fingerprint({
         "source": item, "blueprint": blueprint, "seed": 1,
         "variation_modes": ["values"], "model": "fixture", "prompt_version": "2.0.1",

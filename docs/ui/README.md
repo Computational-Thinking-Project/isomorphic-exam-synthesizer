@@ -1,5 +1,7 @@
 # UI hiện có — bản nháp quy định cho pilot EXT-04
 
+> **Chuẩn nâng cấp & đồng bộ Paper Atelier (14/12/2026):** Đọc [PAPER_ATELIER_PRIMITIVES_SPEC.md](PAPER_ATELIER_PRIMITIVES_SPEC.md) (đặc tả hợp nhất token, 4 Surface Primitives, 1 Primary CTA và 3 Wave triển khai) cùng [UI_COHESION_RUBRIC.md](../review/UI_COHESION_RUBRIC.md) (bộ 12 tiêu chí VCI cho reviewer) trước khi thiết kế lại hoặc refactor giao diện màn hình mới.
+
 **Review vector migration05/12/2026:** [Điểm vào và baseline](vector-migration/README.md). Đây là brief review kỹ thuật riêng, chưa thay quy định/owner của pilot EXT-04 bên dưới và chưa giao triển khai UI.
 
 Trạng thái quy định chung: **proposed**, cập nhật 29/11/2026. Hùng đã duyệt mẫu Paper Canvas và pilot Settings hai cột/tách lưu cho web Chrome 1440×900. Pilot đã code/test và kiểm UI-02 bằng fixture trong working tree; chưa tích hợp API/DB thật hoặc thành policy toàn nhóm. Baseline sản phẩm `b19eb0c`; workflow v0.1 proposed + INPUT-20261109, tài liệu `7b7387f`. [Plan, kết quả UI-02 và quyết định còn chờ](EXT04_UI_PLAN.md); [kết quả UI-01 trên Chrome](UI01_BASELINE.md).

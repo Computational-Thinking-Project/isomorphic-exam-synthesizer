@@ -278,7 +278,7 @@ test('Stage2ConfigPage hiển thị cảnh báo khi phiên đang ở trạng th�
   await harness.unmount();
 });
 
-test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hiệu hoá, hiển thị quay về Stage 1 và không gọi save config hay start generation', async () => {
+test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: cho phép chỉnh nháp, hiển thị quay về Stage 1 và không gọi save config hay start generation', async () => {
   let saveCalls = 0;
   let startCalls = 0;
   const mockLoadSession = async () => ({
@@ -302,21 +302,17 @@ test('Issue 44: Direct Stage 2 URL khi blueprinted chưa ready: form bị vô hi
   });
   await harness.render();
 
-  const text = harness.container.textContent;
-  assert.ok(text.includes('Cấu trúc đề chưa sẵn sàng'));
-  assert.ok(text.includes('Đề nguồn chưa hoàn tất phân tích cấu trúc đề'));
-  assert.ok(text.includes('Quay về Nhập đề gốc'));
-
+  assert.ok(harness.container.querySelector('.s04-tray'));
   const submitBtn = harness.container.querySelector('button[type="submit"]');
   assert.ok(submitBtn);
   assert.equal(submitBtn.getAttribute('disabled') !== null, true);
 
   const fieldset = harness.container.querySelector('fieldset');
   assert.ok(fieldset);
-  assert.equal(fieldset.getAttribute('disabled') !== null, true);
+  assert.equal(fieldset.getAttribute('disabled'), null);
 
   const buttons = Array.from(harness.container.querySelectorAll('button'));
-  const returnBtn = buttons.find((b) => b.textContent.includes('Quay về Nhập đề gốc'));
+  const returnBtn = buttons.find((b) => b.textContent.includes('Xem đề gốc'));
   assert.ok(returnBtn, 'Phải tìm thấy nút Quay về Giai đoạn 1');
   let fieldsetParent = returnBtn.parentElement;
   while (fieldsetParent && fieldsetParent.tagName !== 'FIELDSET') {
@@ -459,7 +455,7 @@ test('Stage2ConfigPage tải thành công và hiển thị form Stage2ConfigCard
   assert.ok(text.includes('Đề thi chuẩn hóa'));
   assert.equal(text.includes('câu đã xác nhận'), false);
   assert.ok(text.includes('2 câu gốc'));
-  assert.ok(text.includes('Tạo 2 mã đề'));
+  assert.ok(text.includes('Xem lại và tạo'));
 
   await harness.unmount();
 });
@@ -580,7 +576,7 @@ test('Stage2ConfigPage cô lập trạng thái: chuyển từ phiên A đang gen
   await harness.navigate('session-B');
   text = harness.container.textContent;
   assert.ok(text.includes('Đề B mới duyệt'), 'Phải hiển thị tiêu đề đề B');
-  assert.ok(text.includes('Tạo 2 mã đề'), 'Phải hiển thị nút Tạo 2 mã đề của form, không kẹt lại màn tiến độ A');
+  assert.ok(text.includes('Xem lại và tạo'), 'Phải hiển thị nút Xem lại và tạo của form, không kẹt lại màn tiến độ A');
 
   await harness.unmount();
 });
@@ -697,7 +693,7 @@ test('Stage2ConfigPage cô lập submit: chuyển A đang lưu sang B thì form 
   const submitBtnB = harness.container.querySelector('button[type="submit"]');
   assert.ok(submitBtnB, 'Phải có nút submit trên form B');
   assert.equal(submitBtnB.getAttribute('disabled') === null, true, 'Nút submit của B không được bị khoá');
-  assert.ok(submitBtnB.textContent.includes('Tạo 2 mã đề'));
+  assert.ok(submitBtnB.textContent.includes('Xem lại và tạo'));
 
   // Phản hồi saveConfig của A trả về muộn
   await act(async () => {
@@ -2985,4 +2981,110 @@ test('F166-02 Xem đề gốc carries explicit source-review navigation state', 
     assert.equal(app.getLocation(), '/session/source-review/stage1');
     assert.equal(app.getState()?.viewSourceOnly, true);
   } finally { await app.unmount(); }
+});
+
+test('S04 tương thích với lựa chọn cũ từ S03C, ưu tiên cấu hình đã lưu, vô hiệu hóa khi đổi source_revision và xóa sau khi lưu', async (t) => {
+  const { writePreliminaryVersions, readPreliminaryVersions } = await import('../stage1-ingestion/preliminaryConfigStore.js');
+  const originalAuth = useAuthStore.getState();
+  useAuthStore.setState({
+    status: 'signed_in',
+    user: { id: 'teacher-prelim' },
+    session: { user: { id: 'teacher-prelim' } },
+  });
+  const sessStorage = new Map();
+  const prevSess = window.sessionStorage;
+  window.sessionStorage = {
+    get length() { return sessStorage.size; },
+    key(i) { return Array.from(sessStorage.keys())[i] ?? null; },
+    getItem(k) { return sessStorage.get(k) ?? null; },
+    setItem(k, v) { sessStorage.set(String(k), String(v)); },
+    removeItem(k) { sessStorage.delete(k); },
+    clear() { sessStorage.clear(); },
+  };
+  const localValues = new Map();
+  const prevLocal = window.localStorage;
+  window.localStorage = {
+    getItem: (key) => localValues.get(key) ?? null,
+    setItem: (key, value) => localValues.set(key, value),
+  };
+
+  writeDefaultNumVersions('teacher-prelim', 4);
+  writePreliminaryVersions('teacher-prelim', 'sess-prelim', 3, 'rev-1');
+  writePreliminaryVersions('teacher-prelim', 'sess-saved', 1, 'rev-saved');
+  writePreliminaryVersions('teacher-prelim', 'sess-stale', 1, 'rev-old');
+
+  const saveConfig = t.mock.fn(async () => ({}));
+  const harness = renderPage('sess-prelim', {
+    saveConfig,
+    startGen: async () => { throw new Error('stop before gen'); },
+    loadSession: async (id) => ({
+      id,
+      status: id === 'sess-saved' ? 'configured' : 'blueprinted',
+      source_revision: id === 'sess-saved' ? 'rev-saved' : id === 'sess-stale' ? 'rev-new' : 'rev-1',
+      config: id === 'sess-saved' ? { n_versions: 2 } : null,
+      savedNumVersions: id === 'sess-saved' ? 2 : null,
+      blueprint_summary: { is_ready: true, total_questions: 5, supported_modes: [] },
+    }),
+  });
+  t.after(async () => {
+    await harness.unmount();
+    useAuthStore.setState(originalAuth);
+    window.sessionStorage = prevSess;
+    window.localStorage = prevLocal;
+  });
+
+  const activeValue = () =>
+    Array.from(harness.container.querySelectorAll('input'))
+      .find((input) => (input.type || input.getAttribute?.('type')) === 'radio'
+        && (input.name || input.getAttribute?.('name')) === 's04-versions'
+        && Boolean(input.checked))
+      ?.value;
+
+  await harness.render();
+  assert.equal(activeValue(), '3', 'Unconfigured session inherits preliminary S03C selection over Settings default');
+
+  await harness.navigate('sess-saved');
+  assert.equal(activeValue(), '2', 'Saved session config overrides preliminary S03C selection');
+
+  await harness.navigate('sess-stale');
+  assert.equal(activeValue(), '4', 'Mismatched source_revision invalidates preliminary selection and falls back');
+
+  await harness.navigate('sess-prelim');
+  const form = harness.container.querySelector('form');
+  await act(async () => form.dispatchEvent({
+    type: 'submit', bubbles: true, cancelable: true, preventDefault() {},
+  }));
+  const confirmBtn = document.body.querySelector('.flow-modal')?.querySelector('.button-primary');
+  if (confirmBtn) {
+    await act(async () => confirmBtn.click());
+  }
+  assert.equal(saveConfig.mock.calls[0].arguments[1].n_versions, 3);
+  assert.equal(readPreliminaryVersions('teacher-prelim', 'sess-prelim', 'rev-1'), null);
+});
+
+test('lost start response reconciles the running job before another generation can be submitted', async () => {
+  let reads = 0;
+  let starts = 0;
+  const harness = renderPage('lost-start', {
+    loadSession: async id => ({
+      id, title: 'Đề kiểm tra', status: ++reads === 1 ? 'blueprinted' : 'generating',
+      blueprint_summary: { is_ready: true, total_questions: 5, supported_modes: [] },
+      config: { n_versions: 2, generation_mode: 'ai_generation' },
+    }),
+    saveConfig: async () => {},
+    startGen: async () => { starts++; throw new Error('offline'); },
+    useSSEHook: () => ({ progress: null, questionStatuses: {}, warnings: [], connectionState: 'idle',
+      isDone: false, error: null, reconnectCount: 0 }),
+  });
+  try {
+    await harness.render();
+    await act(async () => harness.container.querySelector('form').dispatchEvent({
+      type: 'submit', bubbles: true, cancelable: true,
+    }));
+    await act(async () => document.body.querySelector('.flow-modal').querySelector('.button-primary').click());
+    assert.equal(starts, 1);
+    assert.equal(reads, 2);
+    assert.equal(harness.container.querySelector('.s04-tray'), null);
+    assert.doesNotMatch(harness.container.textContent, /Không thể bắt đầu sinh đề/);
+  } finally { await harness.unmount(); }
 });

@@ -14,7 +14,7 @@ None, so unsupported forms never block a candidate.
 import re
 from fractions import Fraction
 
-from app.models.generation import CandidatePayload
+from app.models.generation import Candidate
 
 from .base import CheckResult
 
@@ -64,7 +64,7 @@ def as_rational(text: str) -> Fraction | None:
     return None
 
 
-def final_value(candidate: CandidatePayload) -> Fraction | None:
+def final_value(candidate: Candidate) -> Fraction | None:
     """The value derived by the last solution step that carries LaTeX, if plain."""
     for step in reversed(candidate.solution.steps):
         if not step.latex:
@@ -88,7 +88,7 @@ def final_value(candidate: CandidatePayload) -> Fraction | None:
     return None
 
 
-def check_answer_consistency(candidate: CandidatePayload) -> CheckResult | None:
+def check_answer_consistency(candidate: Candidate) -> CheckResult | None:
     """Return a failed check when the derived value is not the keyed option.
 
     None means the check could not decide and adds nothing to the report.

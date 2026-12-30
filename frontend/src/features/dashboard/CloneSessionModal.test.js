@@ -384,6 +384,18 @@ test('CloneSessionModal render đầy đủ dialog, aria attributes và tiêu đ
   await harness.unmount();
 });
 
+test('Nhân bản dùng tên quản lý đang hiển thị trên Dashboard', async () => {
+  const harness = await renderRealModal({
+    isOpen: true,
+    session: { ...sampleSessionA, display_name: 'Đề ôn giữa kỳ' },
+    onClose: () => {},
+  });
+  try {
+    const { input } = harness.getElements();
+    assert.equal(input.value, '[Bản sao] Đề ôn giữa kỳ');
+  } finally { await harness.unmount(); }
+});
+
 test('Tab và Shift+Tab giữ focus trong modal qua modalBoxRef thật; đóng trả focus về nút mở', async () => {
   // 1. Nút kích hoạt mở modal nhận focus ban đầu
   const triggerBtn = doc.createElement('button');

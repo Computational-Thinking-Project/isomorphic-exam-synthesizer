@@ -27,7 +27,7 @@ import '../../styles/source.css';
 const buttonClass =
   'source-cta-cobalt inline-flex items-center justify-center gap-2 rounded-full bg-highlight px-6 py-2.5 text-sm font-semibold text-white ' +
   'focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+  'focus-visible:ring-highlight focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-100';
 
 function sameSessionId(actual, expected) {
   return typeof actual === 'string' && actual.length > 0
@@ -213,109 +213,110 @@ function SessionEntry({ sessionId, accountKey }) {
     if (ok) setEditingTitle(false);
   }
 
+  const sessionTitleSlot = (
+    <div className="flex items-start gap-2 min-w-0">
+      {editingTitle && canEditMeta ? (
+        <form
+          className="flex w-full flex-wrap items-center gap-1.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void commitTitleEdit();
+          }}
+        >
+          <input
+            ref={titleInputRef}
+            type="text"
+            aria-label="Tên bộ đề"
+            value={draftTitle}
+            disabled={savingMeta}
+            onChange={(event) => {
+              setDraftTitle(event.target.value);
+              if (metaError) setMetaError('');
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                setEditingTitle(false);
+                setMetaError('');
+              }
+            }}
+            className="min-w-0 flex-1 rounded-[12px] border border-[var(--atelier-seam-heavy)] bg-[var(--atelier-paper)] px-2.5 py-1 text-[clamp(22px,1.8vw,26px)] font-bold leading-[1.15] tracking-[-0.02em] text-[var(--atelier-ink-strong)] outline-none focus:border-[var(--atelier-ink-emphasis)]"
+          />
+          <button
+            type="submit"
+            disabled={savingMeta}
+            aria-label="Lưu tên bộ đề"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--atelier-structural)] text-[var(--atelier-paper)] hover:bg-[var(--atelier-structural-hover)] disabled:opacity-50"
+          >
+            <Check className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            disabled={savingMeta}
+            aria-label="Hủy sửa tên bộ đề"
+            onClick={() => {
+              setEditingTitle(false);
+              setMetaError('');
+            }}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--atelier-canvas-band)] text-[var(--atelier-ink)] hover:bg-[var(--atelier-surface-sand)]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <div className="flex w-full items-start justify-between gap-2">
+            {metaError ? (
+              <p role="alert" className="text-xs font-medium text-[var(--atelier-danger)]">{metaError}</p>
+            ) : <span />}
+            <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(draftTitle) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[var(--atelier-danger)]' : 'text-[var(--atelier-ink-muted)]'}`}>
+              {countExamTitleChars(draftTitle)}/{MAX_EXAM_TITLE_LENGTH}
+            </span>
+          </div>
+        </form>
+      ) : (
+        <>
+          <h1
+            id="source-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            title={detail?.title || undefined}
+            className="m-0 min-w-0 flex-1 line-clamp-2 break-words [overflow-wrap:anywhere] text-[clamp(24px,2vw,30px)] font-bold leading-[1.16] tracking-[-0.022em] text-[var(--atelier-ink)]"
+          >
+            {detail ? detail.title : state.error ? 'Không tải được phiên' : (
+              <>
+                <SkeletonBlock width="78%" height={30} radius={8} />
+                <span className="atelier-sr-only">Đang tải…</span>
+              </>
+            )}
+          </h1>
+          {canEditMeta && (
+            <button
+              type="button"
+              aria-label="Sửa tên bộ đề"
+              disabled={savingMeta}
+              onClick={() => {
+                setDraftTitle(detail.title);
+                setMetaError('');
+                setEditingTitle(true);
+              }}
+              className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] text-[var(--atelier-ink-secondary)] transition-colors hover:bg-[var(--atelier-canvas-band)] hover:text-[var(--atelier-ink)]"
+            >
+              <Pencil className="h-[15px] w-[15px]" aria-hidden="true" />
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+
   const sessionHeader = (
     <div className="flex flex-col gap-2.5">
       <Link
         to="/dashboard"
-        className="inline-flex w-fit items-center gap-2 text-[14px] font-medium text-[#48443b] hover:text-[#1d1813] transition-colors"
+        className="inline-flex w-fit items-center gap-2 text-[14px] font-medium text-[var(--atelier-ink)] hover:text-[var(--atelier-ink-strong)] transition-colors"
       >
         <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
         <span>Tổng quan</span>
       </Link>
-
-      <div className="flex items-start gap-2 min-w-0">
-        {editingTitle && canEditMeta ? (
-          <form
-            className="flex w-full flex-wrap items-center gap-1.5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void commitTitleEdit();
-            }}
-          >
-            <input
-              ref={titleInputRef}
-              type="text"
-              aria-label="Tên bộ đề"
-              value={draftTitle}
-              disabled={savingMeta}
-              onChange={(event) => {
-                setDraftTitle(event.target.value);
-                if (metaError) setMetaError('');
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  setEditingTitle(false);
-                  setMetaError('');
-                }
-              }}
-              className="min-w-0 flex-1 rounded-[10px] border border-[#aa6627]/45 bg-[#fbf7ee] px-2.5 py-1 text-[clamp(22px,1.8vw,26px)] font-bold leading-[1.15] tracking-[-0.02em] text-[#1d1813] outline-none focus:border-[#304c9d]"
-            />
-            <button
-              type="submit"
-              disabled={savingMeta}
-              aria-label="Lưu tên bộ đề"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#304c9d] text-[#fbf7ee] hover:bg-[#263f86] disabled:opacity-50"
-            >
-              <Check className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              disabled={savingMeta}
-              aria-label="Hủy sửa tên bộ đề"
-              onClick={() => {
-                setEditingTitle(false);
-                setMetaError('');
-              }}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#efe8d9] text-[#48443b] hover:bg-[#e5dccb]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <div className="flex w-full items-start justify-between gap-2">
-              {metaError ? (
-                <p role="alert" className="text-xs font-medium text-[#a32b32]">{metaError}</p>
-              ) : <span />}
-              <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(draftTitle) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
-                {countExamTitleChars(draftTitle)}/{MAX_EXAM_TITLE_LENGTH}
-              </span>
-            </div>
-          </form>
-        ) : (
-          <>
-            <h1
-              id="source-heading"
-              ref={headingRef}
-              tabIndex={-1}
-              title={detail?.title || undefined}
-              className="m-0 min-w-0 flex-1 line-clamp-2 break-words [overflow-wrap:anywhere] text-[clamp(26px,2.1vw,32px)] font-bold leading-[1.15] tracking-[-0.022em] text-[#1d1813]"
-            >
-              {detail ? detail.title : state.error ? 'Không tải được phiên' : (
-                <>
-                  <SkeletonBlock width="78%" height={30} radius={8} />
-                  <span className="atelier-sr-only">Đang tải…</span>
-                </>
-              )}
-            </h1>
-            {canEditMeta && (
-              <button
-                type="button"
-                aria-label="Sửa tên bộ đề"
-                disabled={savingMeta}
-                onClick={() => {
-                  setDraftTitle(detail.title);
-                  setMetaError('');
-                  setEditingTitle(true);
-                }}
-                className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[#6f685b] hover:bg-[#efe8d9] hover:text-[#1d1813] transition-colors"
-              >
-                <Pencil className="h-[15px] w-[15px]" aria-hidden="true" />
-              </button>
-            )}
-          </>
-        )}
-      </div>
-
-
+      {sessionTitleSlot}
     </div>
   );
 
@@ -326,7 +327,7 @@ function SessionEntry({ sessionId, accountKey }) {
           <div className="w-full max-w-xl">
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#304c9d] hover:text-[#263f86] transition-colors mb-4"
+              className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--atelier-ink-emphasis)] transition-colors hover:text-[var(--atelier-ink-emphasis-hover)]"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               <span>Quay về Tổng quan</span>
@@ -334,16 +335,16 @@ function SessionEntry({ sessionId, accountKey }) {
 
             <section
               aria-labelledby="create-title"
-              className="source-paper-card border border-[#1d1813]/10 p-5 sm:p-8"
+              className="source-paper-card border border-[var(--atelier-seam-subtle)] p-5 sm:p-8"
             >
-              <span className="inline-flex items-center rounded-full bg-[#efe8d9] px-3 py-1 text-xs font-semibold text-[#8c5828]">
+              <span className="inline-flex items-center rounded-full bg-[var(--atelier-canvas-band)] px-3 py-1 text-xs font-semibold text-[var(--atelier-ink-emphasis)]">
                 Nhập đề gốc
               </span>
-              <h1 id="create-title" className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#1d1813]">
+              <h1 id="create-title" className="mt-3 text-2xl font-bold tracking-tight text-[var(--atelier-ink-strong)] sm:text-3xl">
                 Tạo bộ đề mới
               </h1>
 
-              <p className="mt-2 text-sm text-[#6f685b] leading-relaxed">
+              <p className="mt-2 text-sm leading-relaxed text-[var(--atelier-ink-muted)]">
                 Đặt tên bộ đề. Bạn sẽ thêm đề gốc ở bước tiếp theo.
               </p>
 
@@ -399,7 +400,7 @@ function SessionEntry({ sessionId, accountKey }) {
               isCurrent={isCurrent}
               onConfirmed={openConfirmed}
               onSourceStateChange={onSourceStateChange}
-              headerSlot={sessionHeader}
+              headerSlot={sessionTitleSlot}
             />
           ) : (
             <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-12 gap-[clamp(20px,3vw,42px)]">
@@ -484,14 +485,14 @@ function Stage1NonDraftStatus({ detail }) {
   const linkLabel = isLocked ? 'Mở màn hình Xuất bản' : 'Đi tới bước hiện tại';
 
   return (
-    <div role="status" className="source-reader p-6 sm:p-8 flex flex-col justify-center gap-4 text-sm text-[#48443b]">
+    <div role="status" className="source-reader flex flex-col justify-center gap-4 p-6 text-sm text-[var(--atelier-ink)] sm:p-8">
       <p className="m-0 leading-relaxed">
         {isLocked
           ? 'Phiên không còn ở trạng thái nháp. Đề thi đã được phê duyệt và khóa chỉnh sửa đề nguồn.'
           : 'Phiên không còn ở trạng thái nháp. Bạn có thể quay về Tổng quan hoặc chuyển tới bước tiếp theo của phiên.'}
       </p>
       {destination.path && (
-        <Link to={destination.path} className="inline-flex w-fit items-center gap-1.5 font-semibold text-[#304c9d] underline">
+        <Link to={destination.path} className="inline-flex w-fit items-center gap-1.5 font-semibold text-[var(--atelier-ink-emphasis)] underline hover:text-[var(--atelier-ink-emphasis-hover)]">
           {linkLabel}
         </Link>
       )}

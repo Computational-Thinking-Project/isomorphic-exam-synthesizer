@@ -42,13 +42,13 @@ class TargetedGenerationError(RuntimeError):
 def snapshot_identity(snapshot: dict[str, Any]) -> str:
     stem = snapshot.get("content", snapshot.get("stem_latex", snapshot.get("question_text")))
     options = snapshot.get("options")
-    if not isinstance(stem, str) or not stem.strip() or not isinstance(options, list) or len(options) != 4:
+    if not isinstance(stem, str) or not stem.strip() or not isinstance(options, list) or len(options) not in (0, 4):
         raise TargetedGenerationError("VARIANT_SNAPSHOT_INVALID")
     if any(not isinstance(option, str) or not option.strip() for option in options):
         raise TargetedGenerationError("VARIANT_SNAPSHOT_INVALID")
     # Persisted review options may carry their display labels; generation options do not.
     normalized = []
-    for key, option in zip("ABCD", options, strict=True):
+    for key, option in zip("ABCD" if options else "", options, strict=True):
         prefix = f"{key}. "
         normalized.append(normalized_text(option.removeprefix(prefix)))
     return fingerprint([normalized_text(stem), sorted(normalized)])

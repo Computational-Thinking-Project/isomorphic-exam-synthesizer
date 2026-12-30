@@ -38,11 +38,11 @@ test('sessionPaths encode sessionId đúng một lần cho tất cả route Stag
 
 test('resolver nối đủ 10 trạng thái phiên tới đúng màn và chỉ chặn trạng thái chưa hỗ trợ', () => {
   assert.deepEqual(sessionDestination({ id: 'a/b', status: 'draft' }), { path: '/session/a%2Fb/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted' }), { path: '/session/saved/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: false } }), { path: '/session/saved/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: null } }), { path: '/session/saved/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: 'true' } }), { path: '/session/saved/stage1', notice: '' });
-  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: 1 } }), { path: '/session/saved/stage1', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted' }), { path: '/session/saved/stage2', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: false } }), { path: '/session/saved/stage2', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: null } }), { path: '/session/saved/stage2', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: 'true' } }), { path: '/session/saved/stage2', notice: '' });
+  assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: 1 } }), { path: '/session/saved/stage2', notice: '' });
   assert.deepEqual(sessionDestination({ id: 'saved', status: 'blueprinted', blueprint_summary: { is_ready: true } }), { path: '/session/saved/stage2', notice: '' });
   for (const status of ['configured', 'generating', 'failed']) {
     assert.deepEqual(sessionDestination({ id: 'saved', status }), { path: '/session/saved/stage2', notice: '' });
@@ -155,4 +155,15 @@ test('rời trang rồi mở mới không để lỗi request cũ ghi đè', asy
   assert.equal(opener.getSnapshot().sessionId, 'next');
   assert.equal(opener.getSnapshot().error, '');
   assert.deepEqual(destinations, ['/session/next/stage1']);
+});
+
+test('confirmation boundary keeps drafts in the editor and resumes generation on its own route', () => {
+  const id = 'resume';
+  for (const status of ['draft', 'configured', 'generating', 'partial_generated', 'generated']) {
+    const expected = status === 'draft' ? stage1Path(id)
+      : ['configured', 'generating'].includes(status) ? stage2Path(id) : stage3Path(id);
+    for (const is_ready of [false, true]) {
+      assert.equal(sessionDestination({ id, status, blueprint_summary: { is_ready } }).path, expected);
+    }
+  }
 });

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import S05ArtworkLoop from './S05ArtworkLoop.jsx';
 import S05ProgressDetails from './S05ProgressDetails.jsx';
+import S05StudioBackdrop from './S05StudioBackdrop.jsx';
 import { useS05Presentation } from './useS05Presentation.js';
 import { canLeaveS05, summarizeS05, S05_TIMING } from './s05Presentation.js';
 import './s05.css';
@@ -45,6 +46,13 @@ export default function GenerationProgressView({
   const recovering = failed || partial;
   return <section className="s05-screen" data-s05-screen="glass-mirroring" data-s05-leaving={leaving ? 'true' : 'false'}
     data-s05-ready={complete ? 'true' : 'false'} data-s05-run={runKey} aria-labelledby="s05-heading">
+    <S05StudioBackdrop
+      reduced={reduced}
+      paused={recovering}
+      complete={complete}
+      generationMode={generationMode}
+      numVersions={numVersions}
+    />
     <div className="s05-center" inert={leaving ? '' : undefined}>
       <S05ArtworkLoop
         reduced={reduced}

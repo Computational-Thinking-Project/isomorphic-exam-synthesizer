@@ -23,6 +23,7 @@ from app.api.routes import (
     review,
     sessions,
     source_artifacts,
+    source_templates,
     users,
 )
 from app.core.config import settings
@@ -230,6 +231,7 @@ app.include_router(
     tags=["Generation events"],
 )
 app.include_router(source_artifacts.router, prefix="/api/sessions", tags=["Sources"])
+app.include_router(source_templates.router, prefix="/api/source-templates", tags=["Sources"])
 app.include_router(review.router, prefix="/api/sessions", tags=["Review"])
 app.include_router(finalize.router, prefix="/api/sessions", tags=["Finalize"])
 app.include_router(private_export.router, prefix="/api/sessions", tags=["Export"])

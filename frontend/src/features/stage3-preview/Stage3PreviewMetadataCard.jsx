@@ -161,7 +161,7 @@ export default function Stage3PreviewMetadataCard({
               }} />
             <div className="mt-1 flex items-start justify-between gap-2">
               {fieldErrors.title ? <p role="alert" className="create-modal-field-error">{fieldErrors.title}</p> : <span />}
-              <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(draftTitle) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
+              <span className={`ml-auto shrink-0 text-xs tabular-nums ${countExamTitleChars(draftTitle) > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[var(--atelier-danger)]' : 'text-[var(--atelier-ink-muted)]'}`}>
                 {countExamTitleChars(draftTitle)}/{MAX_EXAM_TITLE_LENGTH}
               </span>
             </div>

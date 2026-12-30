@@ -16,7 +16,9 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
+from app.core.id_batches import id_batches
 from app.models.exam_bank import BankPreviewContext, FinalizeReceipt
+from app.models.question_type import LABELS, MAX_QUESTIONS, is_answer_key, is_valid_answer
 from app.models.schemas import ReviewDomainException
 from app.services.blueprint.adapters import normalized_text
 from app.services.exam_bank import exam_bank_rpc
@@ -118,16 +120,18 @@ class FinalizeRepository:
         provenance_db = self._resolve_provenance_db()
         if provenance_db is None:
             return {}, None
-        target_rows = _get_rows(
-            provenance_db.table("generation_target_results")
-            .select(
-                "version_question_id, snapshot_id, session_id, "
-                "source_question_id, is_success, result_kind, clone_fingerprint"
+        target_rows: List[Dict[str, Any]] = []
+        for batch in id_batches(question_ids):
+            target_rows += _get_rows(
+                provenance_db.table("generation_target_results")
+                .select(
+                    "version_question_id, snapshot_id, session_id, "
+                    "source_question_id, is_success, result_kind, clone_fingerprint"
+                )
+                .eq("session_id", session_id)
+                .in_("version_question_id", batch)
+                .execute()
             )
-            .eq("session_id", session_id)
-            .in_("version_question_id", question_ids)
-            .execute()
-        )
         ledger_by_qid: Dict[str, Dict[str, Any]] = {}
         for row in target_rows:
             qid = str(row.get("version_question_id", ""))
@@ -728,7 +732,7 @@ class FinalizeRepository:
                 not isinstance(number, int)
                 or isinstance(number, bool)
                 or (display_no is not None and display_no != number)
-                or answer not in ("A", "B", "C", "D")
+                or not is_answer_key(answer)
                 or (display_answer is not None and display_answer != answer)
             ):
                 raise inconsistent()
@@ -754,7 +758,7 @@ class FinalizeRepository:
         2. Exactly 1 generation config with 1..4 versions.
         3. All exam versions are finalized (is_finalized=True) and match n_versions.
         4. Validated shuffle provenance and permutation metadata (permutations JSON).
-        5. Source questions count M in range 1..20.
+        5. Source questions count M in range 1..MAX_QUESTIONS.
         6. Complete set of approved, current questions for each version with contiguous question_no (1..M).
         7. Strict parity with exporter DisplayQuestion invariants and Q01 policy:
            - Non-empty, non-whitespace content (1..16000 chars)
@@ -841,9 +845,9 @@ class FinalizeRepository:
             .eq("session_id", session_id)
             .execute()
         )
-        if not sources or not (1 <= len(sources) <= 20):
+        if not sources or not (1 <= len(sources) <= MAX_QUESTIONS):
             raise inconsistent(
-                f"Số lượng câu hỏi nguồn ({len(sources) if sources else 0}) không nằm trong giới hạn cho phép (1..20)"
+                f"Số lượng câu hỏi nguồn ({len(sources) if sources else 0}) không nằm trong giới hạn cho phép (1..{MAX_QUESTIONS})"
             )
         m = len(sources)
         source_by_no: Dict[int, str] = {}
@@ -927,7 +931,7 @@ class FinalizeRepository:
                 or not isinstance(q_no, int)
                 or isinstance(q_no, bool)
                 or (display_no is not None and display_no != q_no)
-                or opt not in ("A", "B", "C", "D")
+                or not is_answer_key(opt)
                 or (display_opt is not None and display_opt != opt)
                 or not isinstance(canonical_q_no, int)
                 or isinstance(canonical_q_no, bool)
@@ -1046,7 +1050,6 @@ class FinalizeRepository:
             sorted_v_questions = sorted(v_questions, key=lambda x: int(x["question_no"]))
             formatted_questions: List[Dict[str, Any]] = []
 
-            labels = "ABCD"
             for q in sorted_v_questions:
                 q_no = int(q["question_no"])
                 content = q.get("content")
@@ -1090,17 +1093,18 @@ class FinalizeRepository:
                         )
                     normalized_solution = solution_md.strip() if isinstance(solution_md, str) else ""
 
-                # Exporter DisplayQuestion Invariant: Options 4 distinct after normalization, each 1..16000 chars
+                # Exporter DisplayQuestion Invariant: options distinct after normalization, each 1..16000 chars.
+                # Only a short answer has none; the key check below ties the count to the type.
                 if (
                     not isinstance(options, list)
-                    or len(options) != 4
+                    or len(options) not in (0, 4)
                     or not all(isinstance(o, str) and (1 <= len(o.strip()) <= 16000) for o in options)
                 ):
                     raise inconsistent(f"Phương án của câu {q_no} trong phiên bản {v_code} không hợp lệ hoặc vượt quá giới hạn 16,000 ký tự")
-                if len({normalized_text(o) for o in options}) != 4:
+                if len({normalized_text(o) for o in options}) != len(options):
                     raise inconsistent(f"Phương án của câu {q_no} trong phiên bản {v_code} chứa các lựa chọn trùng lặp sau chuẩn hóa")
 
-                if correct_key not in ("A", "B", "C", "D"):
+                if not is_valid_answer(options, correct_key):
                     raise inconsistent(f"Đáp án đúng của câu {q_no} trong phiên bản {v_code} không hợp lệ")
 
                 # Exporter DisplayQuestion Invariant: status must be approved
@@ -1124,16 +1128,21 @@ class FinalizeRepository:
                     raise inconsistent(f"Ánh xạ hoán vị không khớp giữa version_questions và permutations cho câu {q_no} trong phiên bản {v_code}")
 
                 # Option Permutation & Canonical Consistency
-                if not isinstance(canonical_options, list) or len(canonical_options) != 4 or not all(isinstance(o, str) and o.strip() for o in canonical_options):
+                if not isinstance(canonical_options, list) or len(canonical_options) != len(options) or not all(isinstance(o, str) and o.strip() for o in canonical_options):
                     raise inconsistent(f"Phương án gốc (canonical_options) của câu {q_no} trong phiên bản {v_code} không hợp lệ")
-                if canonical_correct_key not in ("A", "B", "C", "D"):
+                if not is_valid_answer(canonical_options, canonical_correct_key):
                     raise inconsistent(f"Đáp án gốc (canonical_correct_key) của câu {q_no} trong phiên bản {v_code} không hợp lệ")
 
-                perm_map = opt_perms.get(q_str) or opt_perms.get(q_no)
-                if not isinstance(perm_map, dict) or set(perm_map.keys()) != set("ABCD") or set(perm_map.values()) != set("ABCD"):
+                perm_map = opt_perms.get(q_str, opt_perms.get(q_no))
+                labels = "ABCD" if canonical_options else ""
+                if (
+                    not isinstance(perm_map, dict) or set(perm_map.keys()) != set(labels) or set(perm_map.values()) != set(labels)
+                    # Statements a-d of a true/false group keep their order.
+                    or str(canonical_correct_key) not in LABELS and any(a != b for a, b in perm_map.items())
+                ):
                     raise inconsistent(f"Bảng hoán vị phương án (option_permutations) của câu {q_no} trong phiên bản {v_code} không hợp lệ")
 
-                if correct_key != perm_map.get(canonical_correct_key):
+                if correct_key != perm_map.get(canonical_correct_key, canonical_correct_key):
                     raise inconsistent(f"Đáp án đúng sau hoán vị không khớp bảng hoán vị cho câu {q_no} trong phiên bản {v_code}")
 
                 for i, label in enumerate(labels):
@@ -1146,8 +1155,8 @@ class FinalizeRepository:
                 if has_canonical_solution:
                     expected_solution = sync_solution_text(
                         cast(str, canonical_solution_md),
-                        canonical_key=canonical_correct_key,
-                        display_key=correct_key,
+                        canonical_key=str(canonical_correct_key),
+                        display_key=str(correct_key),
                     )
                     if normalized_solution != expected_solution.strip():
                         raise inconsistent(f"Lời giải câu {q_no} trong phiên bản {v_code} không khớp lời giải sau đồng bộ hoán vị")

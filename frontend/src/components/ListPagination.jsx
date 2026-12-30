@@ -50,7 +50,7 @@ export default function ListPagination({ page, totalPages, total, unit, label, o
       </button>
       <p role="status" className="library-pagination-status">
         {`Trang ${page} / ${totalPages}`}
-        <span>{`Tổng ${total} ${unit}`}</span>
+        {unit && <span>{`Tổng ${total} ${unit}`}</span>}
       </p>
     </nav>
   );

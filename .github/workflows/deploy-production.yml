@@ -142,6 +142,7 @@ jobs:
           VITE_API_BASE_URL: https://exam-backend-kr.delightfulflower-b00f03e2.koreacentral.azurecontainerapps.io/api
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_QUESTION_TYPES_ENABLED: 'true'
           VITE_EXT04_FINALIZE_ENABLED: 'true'
           VITE_EXT04_BANK_ENABLED: 'true'
           VITE_PRIVATE_EXPORT_ENABLED: 'true'

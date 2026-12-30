@@ -1,21 +1,54 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useBlocker, useLocation, useParams } from 'react-router-dom';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  Eye,
+  FileText,
+  FileUp,
+  RefreshCw,
+  ScanLine,
+  Table2,
+  Upload,
+} from 'lucide-react';
 import { isSignOutPending, registerBeforeSignOut, useAuthStore } from '../auth/authStore.js';
 import { GRADING_INDEX_ROUTE, bankPath } from '../../sessionPaths.js';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import { api } from '../../services/api.js';
 import { listWorkspace } from '../../services/workspaceLists.js';
 import { gradingCsv, gradingResultsByPage, maxBatchBytes, supportsPdfGrading } from './gradingBatch.js';
+import { gradingQuestionName } from './gradingConfig.js';
+import '../../styles/grading.css';
 
-const buttonClass = 'ws-pill-btn text-xs sm:text-sm';
-const primaryButtonClass = 'ws-pill-btn ws-pill-btn--cobalt text-xs sm:text-sm';
+const buttonClass = 'atelier-btn atelier-btn--secondary text-xs sm:text-sm';
+const primaryButtonClass = 'atelier-btn atelier-btn--primary text-xs sm:text-sm';
 const discardMessage = 'Đợt chấm chưa được tải kết quả. Dữ liệu của đợt sẽ mất nếu bạn rời đi.';
+
+function isPdfFile(file) {
+  if (!file) return false;
+  if (file.type === 'application/pdf') return true;
+  return /\.pdf$/i.test(String(file.name ?? '').trim());
+}
+
+const formatPoints = (value) => Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
 const issueLabels = {
   INVALID_STUDENT_ID: 'Thiếu hoặc không đọc được số báo danh hợp lệ.',
   DUPLICATE_STUDENT_ID: 'Số báo danh trùng với trang khác.',
   UNKNOWN_EXAM_CODE: 'Mã đề không thuộc lượt này.',
   INVALID_QUESTION_NUMBERS: 'Số thứ tự câu thiếu, thừa hoặc lặp trên phiếu.',
-  UNRESOLVED_MARK: 'Không xác định được ô tô ở câu',
+  UNRESOLVED_MARK: 'Không xác định được ô tô ở',
 };
 
 function downloadCsv(csv) {
@@ -35,6 +68,35 @@ export default function GradingPage({ readPdfBatch: customReadPdfBatch } = {}) {
     customReadPdfBatch={customReadPdfBatch} isSigningOut={isSigningOut} />;
 }
 
+function GradingStepper({ currentStep, csvDownloaded }) {
+  const steps = [
+    { id: 1, num: '01', label: 'Nạp PDF' },
+    { id: 2, num: '02', label: 'Rà soát phiếu' },
+    { id: 3, num: '03', label: 'Xuất CSV' },
+  ];
+  return (
+    <ol className="grading-stepper" aria-label="Tiến trình chấm bài">
+      {steps.map(({ id, num, label }) => {
+        const isDone = id < currentStep || (id === 3 && csvDownloaded);
+        const isActive = id === currentStep && !isDone;
+        const stateClass = isDone ? 'is-done' : isActive ? 'is-active' : '';
+        return (
+          <li
+            key={id}
+            aria-current={isActive ? 'step' : undefined}
+            className={`grading-step ${stateClass}`.trim()}
+          >
+            <span className="grading-step-num" aria-hidden="true">
+              {isDone ? <Check className="h-3.5 w-3.5" /> : num}
+            </span>
+            <span>{label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
   const endpoint = `/sessions/${encodeURIComponent(sessionId)}/grading`;
   const [session, setSession] = useState(null);
@@ -50,19 +112,24 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
   const [csvDownloaded, setCsvDownloaded] = useState(false);
   const [gradingInterrupted, setGradingInterrupted] = useState(false);
   const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState('errors');
+  const [selectedErrorPage, setSelectedErrorPage] = useState(null);
   const gradingRequest = useRef(null);
   const gradingMode = useRef(null);
   const pdfRequest = useRef(null);
   const imageRequest = useRef(null);
   const imageUrl = useRef(null);
+  const fileInputRef = useRef(null);
   const [source, setSource] = useState(null);
   const [preview, setPreview] = useState(null);
   const [progress, setProgress] = useState(null);
+  const [dragActive, setDragActive] = useState(false);
   const hasUnsavedBatch = Boolean(progress || busy || (batch && !csvDownloaded));
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     hasUnsavedBatch && currentLocation.pathname !== nextLocation.pathname);
   const prompt = useDialogFocus(blocker.state === 'blocked', false, () => blocker.reset?.());
   const questionCount = session?.versions[0]?.question_count;
+  const parts = session?.versions[0]?.parts ?? null;
   const supportsPdf = supportsPdfGrading(session?.versions);
   const isRoundReady = Boolean(!loading && session && round && round.session_id === sessionId);
 
@@ -157,6 +224,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
     setCheckingCsv(false);
     setCsvDownloaded(false);
     setGradingInterrupted(false);
+    setSelectedErrorPage(null);
     setError('');
   }
 
@@ -166,14 +234,18 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
     releasePreview();
     setSource(null);
     setProgress(null);
+    setDragActive(false);
     setBatch(null);
     invalidateResult();
   }
 
-  async function importPdf(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (isSignOutPending() || !file || !isRoundReady || !supportsPdf || (hasUnsavedBatch && !window.confirm(discardMessage))) return;
+  async function importPdfFile(file, { enforcePdfType = false } = {}) {
+    if (isSignOutPending() || !file || !isRoundReady || !supportsPdf) return;
+    if (enforcePdfType && !isPdfFile(file)) {
+      setError('Chỉ hỗ trợ tệp PDF (.pdf) phiếu trắc nghiệm đã scan.');
+      return;
+    }
+    if (hasUnsavedBatch && !window.confirm(discardMessage)) return;
     resetPdf();
     const controller = new AbortController();
     pdfRequest.current = controller;
@@ -183,7 +255,7 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
       controller.signal.throwIfAborted();
       const next = await readBatch(file, questionCount, controller.signal, (done, total) => {
         if (!controller.signal.aborted) setProgress(`Đã đọc ${done}/${total} trang`);
-      });
+      }, { parts });
       if (!controller.signal.aborted) {
         setSource(file);
         setBatch(next);
@@ -200,7 +272,14 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
     }
   }
 
+  function importPdf(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    void importPdfFile(file);
+  }
+
   async function showPreview(page) {
+    setSelectedErrorPage(page);
     if (isSignOutPending() || !source) return;
     releasePreview();
     const controller = new AbortController();
@@ -245,6 +324,12 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
         } else if (!gradingResultsByPage(recognizedBatch.pages, data)) {
           setError('Kết quả chấm không khớp với các trang đã nạp. Hãy nạp lại PDF.');
         } else {
+          const errorPages = data.pages.filter((pageItem) => pageItem.correct_count === null);
+          const firstErrorPage = recognizedBatch.pages.find(({ page }) =>
+            errorPages.some((item) => item.page === page),
+          )?.page ?? null;
+          setActiveTab(errorPages.length > 0 ? 'errors' : 'scores');
+          setSelectedErrorPage(firstErrorPage);
           setResult(data);
         }
       }
@@ -345,155 +430,499 @@ function GradingView({ sessionId, customReadPdfBatch, isSigningOut }) {
   }
 
   const results = new Map(result?.pages.map((page) => [page.page, page]));
+  const hasReviewDesk = Boolean(isRoundReady && result && batch);
   const gradedCount = result?.pages.filter(({ correct_count }) => Number.isInteger(correct_count)).length ?? 0;
-  return (
-    <main className="paper-ui ws-canvas min-h-screen text-[#1d1813]">
-      <div className="ws-band-linen px-4 py-7 sm:px-6 lg:px-10">
-        <div className="mx-auto max-w-4xl space-y-3">
-          <div>
-            <Link
-              className="ws-pill-btn text-xs"
-              to={backToBank ? bankPath(round.bank_item_id) : {
-                pathname: GRADING_INDEX_ROUTE, search: origin?.gradingSearch,
-              }}
-              state={backToBank ? { bankSearch: origin.bankSearch } : undefined}
-            >
-              {backToBank ? 'Về chi tiết bộ đề' : 'Danh sách chấm bài'}
-            </Link>
-          </div>
-          <span className="ws-eyebrow">Chấm phiếu OMR</span>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1d1813] sm:text-3xl">
-            Chấm phiếu trắc nghiệm
-          </h1>
-          {isRoundReady && (
-            <div className="space-y-2 pt-1 [overflow-wrap:anywhere]">
-              <h2 className="text-base font-bold text-[#1d1813]">{round.display_name ?? session.title}</h2>
-              {(round.round_number != null || round.created_at) && (
-                <p className="text-sm text-[#5b5145]">
-                  {round.round_number != null && <>Lượt tạo đề {round.round_number}{round.created_at ? ' · ' : ''}</>}
-                  {round.created_at && <time dateTime={round.created_at}>{new Date(round.created_at).toLocaleString('vi-VN')}</time>}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#5b5145]">
-                <span className="font-semibold text-[#1d1813]">Mã đề hợp lệ:</span>
-                {session.versions.map(({ code, question_count }) => (
-                  <span key={code} className="ws-chip">{`${code} (${question_count} câu)`}</span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+  const failedPages = hasReviewDesk
+    ? batch.pages.filter(({ page }) => results.get(page)?.correct_count === null)
+    : [];
+  const failedCount = hasReviewDesk ? batch.pages.length - gradedCount : 0;
+  const scoredRows = hasReviewDesk
+    ? batch.pages
+      .map((pageItem) => ({ pageItem, score: results.get(pageItem.page) }))
+      .filter(({ score }) => Number.isInteger(score?.correct_count))
+      .sort((a, b) => String(a.pageItem.student_id ?? '').localeCompare(String(b.pageItem.student_id ?? ''), 'en'))
+    : [];
+  const currentStep = !hasReviewDesk ? 1 : csvDownloaded ? 3 : 2;
 
-      <div className="mx-auto max-w-4xl space-y-6 px-4 py-7 sm:px-6 lg:px-10">
+  return (
+    <main className="paper-ui atelier-canvas atelier-canvas--sunlit grading-route min-h-screen pb-12 text-[var(--atelier-ink)]">
+      <div className="mx-auto max-w-[1160px] space-y-6 px-5 pt-7 sm:px-8 sm:pt-9">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                className="atelier-btn atelier-btn--secondary !min-h-[36px] !px-3.5 text-xs"
+                to={backToBank ? bankPath(round.bank_item_id) : {
+                  pathname: GRADING_INDEX_ROUTE, search: origin?.gradingSearch,
+                }}
+                state={backToBank ? { bankSearch: origin.bankSearch } : undefined}
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{backToBank ? 'Về chi tiết bộ đề' : 'Danh sách chấm bài'}</span>
+              </Link>
+              {isRoundReady && round?.bank_item_id && !backToBank && (
+                <Link
+                  className="atelier-btn atelier-btn--secondary !min-h-[36px] !px-3.5 text-xs text-[var(--atelier-ink-emphasis)]"
+                  to={bankPath(round.bank_item_id)}
+                >
+                  <span>Xem bộ đề</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+
+            {isRoundReady && <GradingStepper currentStep={currentStep} csvDownloaded={csvDownloaded} />}
+          </div>
+
+          <div className="space-y-1.5">
+            <h1 className="text-[26px] font-extrabold leading-[1.15] tracking-[-0.02em] text-[var(--atelier-ink-strong)] sm:text-[30px]">
+              Chấm phiếu trắc nghiệm
+            </h1>
+            {isRoundReady && (
+              <div className="space-y-2.5 pt-1 [overflow-wrap:anywhere]">
+                <h2 className="text-[18px] font-bold leading-snug text-[var(--atelier-structural)] sm:text-[21px]">
+                  {round.display_name ?? session.title}
+                </h2>
+                {(round.round_number != null || round.created_at) && (
+                  <p className="font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
+                    {round.round_number != null && <>Lượt tạo đề {round.round_number}{round.created_at ? ' — ' : ''}</>}
+                    {round.created_at && <time dateTime={round.created_at}>{new Date(round.created_at).toLocaleString('vi-VN')}</time>}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--atelier-ink-muted)]">
+                  <span className="font-semibold text-[var(--atelier-ink-strong)]">Mã đề hợp lệ:</span>
+                  {session.versions.map(({ code, question_count: count }) => (
+                    <span key={code} className="atelier-chip atelier-chip--neutral font-mono tabular-nums">{`${code} (${count} câu)`}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
         {error && (
-          <p role="alert" className="rounded-2xl border border-[#a32b32]/25 bg-[#fff1f2] p-4 text-sm font-medium text-[#a32b32]">
+          <p role="alert" className="atelier-inset atelier-inset--danger rounded-[18px] p-4 text-sm font-medium">
             {error}
           </p>
         )}
+
         {!isRoundReady && (loading ? (
-          <div className="ws-paper-sheet p-6">
-            <p role="status" className="text-sm font-medium text-[#5b5145]">Đang tải thông tin lượt đề…</p>
+          <div className="atelier-sheet flex min-h-[200px] items-center justify-center p-8 text-center">
+            <p role="status" className="text-sm font-semibold text-[var(--atelier-ink-muted)]">Đang tải thông tin lượt đề…</p>
           </div>
         ) : (
           error && (
             <div>
-              <button className={buttonClass} onClick={() => {
-                setError('');
-                setSession(null);
-                setRound(null);
-                setLoading(true);
-                setLoadAttempt((attempt) => attempt + 1);
-              }}>Tải lại thông tin lượt</button>
+              <button
+                className={buttonClass}
+                onClick={() => {
+                  setError('');
+                  setSession(null);
+                  setRound(null);
+                  setLoading(true);
+                  setLoadAttempt((attempt) => attempt + 1);
+                }}
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                <span>Tải lại thông tin lượt</span>
+              </button>
             </div>
           )
         ))}
-        {isRoundReady && (
-          <section className="ws-paper-sheet p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center gap-3">
+
+        {/* State 1: Focused Upload Desk */}
+        {isRoundReady && !hasReviewDesk && (
+          <div className="mx-auto max-w-3xl space-y-5">
+            <section className="atelier-sheet atelier-sheet--raised space-y-4 p-6 sm:p-8">
+              <p className="grading-eyebrow">Bước 1 — Nạp phiếu OMR đã scan</p>
+
               {supportsPdf ? (
-                <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-[#1d1813]">
-                  <span>PDF phiếu đã scan</span>
-                  <input
-                    type="file"
-                    accept=".pdf,application/pdf"
-                    onChange={importPdf}
-                    className="block rounded-xl border border-[rgba(140,88,40,0.25)] bg-[#f7f3e8] px-3 py-2 text-xs text-[#1d1813] file:mr-3 file:rounded-full file:border-0 file:bg-[#efe8d9] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#3d291a] hover:file:bg-[#e5dcc7]"
-                  />
-                </label>
+                <div
+                  data-testid="grading-pdf-dropzone"
+                  className={`grading-dropzone grading-dropzone--clickable p-6 text-center sm:p-8 ${dragActive ? 'is-dragover' : ''}`}
+                  onClick={(event) => {
+                    if (event.target?.closest?.('label, input, button, a')) return;
+                    fileInputRef.current?.click();
+                  }}
+                  onDragEnter={(event) => {
+                    event.preventDefault();
+                    setDragActive(true);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (!dragActive) setDragActive(true);
+                  }}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                      setDragActive(false);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setDragActive(false);
+                    const dropped = event.dataTransfer?.files?.[0];
+                    if (dropped) void importPdfFile(dropped, { enforcePdfType: true });
+                  }}
+                >
+                  <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-canvas-band)] text-[var(--atelier-selection-accent)]">
+                    <FileUp className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <p className="mt-3 text-base font-bold text-[var(--atelier-ink-strong)]">
+                    {dragActive ? 'Thả tệp PDF để bắt đầu chấm' : 'Kéo thả hoặc nhấn vào khung để chọn tệp PDF phiếu đã scan'}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--atelier-ink-muted)]">
+                    {parts ? 'Hỗ trợ PDF phiếu OMR ba phần xuất từ lượt này (tối đa 100 trang mỗi đợt)' : 'Hỗ trợ PDF phiếu chuẩn OMR (1 đến 20 câu, tối đa 100 trang mỗi đợt)'}
+                  </p>
+
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    <label
+                      className={`grading-file-trigger ${!batch && !progress && !gradingInterrupted ? primaryButtonClass : buttonClass}`}
+                    >
+                      <Upload className="h-4 w-4" aria-hidden="true" />
+                      <span>{source ? 'Chọn PDF khác' : 'Chọn tệp PDF'}</span>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        aria-label="PDF phiếu đã scan"
+                        onChange={importPdf}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+
+                  {source && (
+                    <div className="grading-file-pill mx-auto mt-4 max-w-md text-left">
+                      <FileText className="h-4 w-4 shrink-0 text-[var(--atelier-ink-emphasis)]" aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-bold text-[var(--atelier-ink-strong)]">{source.name}</p>
+                        {formatBytes(source.size) && (
+                          <p className="font-mono text-[11px] tabular-nums text-[var(--atelier-ink-muted)]">
+                            {formatBytes(source.size)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               ) : (
-                <p className="rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/80 px-4 py-3 text-sm text-[#5b5145]">
-                  Phiếu OMR dùng mã đề gồm ba chữ số từ 101 đến 999 và cùng số câu trên mọi mã, từ 1 đến 20 câu.
+                <p className="atelier-inset atelier-inset--neutral px-4 py-3 text-sm text-[var(--atelier-ink-muted)]">
+                  {parts
+                    ? 'Phiếu OMR ba phần có chỗ cho 24 câu phần I, 8 câu phần II và 6 câu phần III; mã đề gồm ba chữ số từ 101 đến 999.'
+                    : 'Phiếu OMR dùng mã đề gồm ba chữ số từ 101 đến 999 và cùng số câu trên mọi mã, từ 1 đến 20 câu.'}
                 </p>
               )}
-              {progress && (
-                <>
-                  <p role="status" className="text-sm font-medium text-[#5b5145]">{progress}</p>
-                  <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button>
-                </>
+
+              {(progress || busy) && (
+                <div className="atelier-inset atelier-inset--warning flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--atelier-selection-accent)]">
+                    <ScanLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <p role="status" className="tabular-nums">{progress || 'Đang chấm các phiếu…'}</p>
+                  </div>
+                  {progress && (
+                    <button className={buttonClass} onClick={resetPdf}>Hủy đọc PDF</button>
+                  )}
+                </div>
               )}
-              {busy && <p role="status" className="text-sm font-medium text-[#304c9d]">Đang chấm các phiếu…</p>}
-              {gradingInterrupted && batch && !result && (
-                <button className={buttonClass} disabled={busy || checkingCsv || isSigningOut} onClick={retryGrade}>
-                  Thử chấm lại
-                </button>
+
+              {(gradingInterrupted || batch) && (
+                <div className="flex flex-wrap items-center gap-2.5 border-t border-[var(--atelier-seam)] pt-3.5">
+                  {gradingInterrupted && batch && !result && (
+                    <button className={primaryButtonClass} disabled={busy || checkingCsv || isSigningOut} onClick={retryGrade}>
+                      Thử chấm lại
+                    </button>
+                  )}
+                  {batch && (
+                    <button
+                      className={buttonClass}
+                      onClick={() => {
+                        if (hasUnsavedBatch && !window.confirm(discardMessage)) return;
+                        resetPdf();
+                      }}
+                    >
+                      Đợt mới
+                    </button>
+                  )}
+                </div>
               )}
-              <button className={primaryButtonClass} disabled={!csv || checkingCsv} onClick={exportCsv}>
-                {checkingCsv ? 'Đang kiểm tra lượt…' : 'Xuất CSV'}
-              </button>
-              {batch && (
-                <button className={buttonClass} onClick={() => {
-                  if (hasUnsavedBatch && !window.confirm(discardMessage)) return;
-                  resetPdf();
-                }}>Đợt mới</button>
-              )}
-            </div>
-          </section>
+
+              <ol className="grid gap-3 border-t border-[var(--atelier-seam)] pt-4 sm:grid-cols-3">
+                {[
+                  ['01', 'Nạp PDF phiếu scan', 'Tải một đợt phiếu scan A4 theo định dạng OMR chuẩn.'],
+                  ['02', 'Đối chiếu mã đề', 'Hệ thống đọc số báo danh, mã đề và so khớp đáp án đã lưu.'],
+                  ['03', 'Rà lỗi & xuất CSV', 'Kiểm tra phiếu lỗi và xem bảng điểm trước khi tải CSV.'],
+                ].map(([stepNo, title, desc]) => (
+                  <li key={stepNo} className="atelier-inset atelier-inset--neutral bg-[var(--atelier-canvas)] p-3.5">
+                    <span className="font-mono text-xs font-extrabold tabular-nums text-[var(--atelier-selection-accent)]">{stepNo}</span>
+                    <p className="mt-1 text-sm font-bold text-[var(--atelier-ink-strong)]">{title}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--atelier-ink-muted)]">{desc}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
         )}
-        {result && batch && (
-          <section aria-label="Kết quả chấm" className="ws-paper-sheet p-5 sm:p-6 space-y-4">
-            <p role="status" className="text-sm font-semibold text-[#1d1813]">
-              Tổng số phiếu: {batch.pages.length} · Chấm thành công: {gradedCount} · Phiếu lỗi: {batch.pages.length - gradedCount}
-            </p>
-            {csv && gradedCount < batch.pages.length && (
-              <p className="text-sm text-[#5b5145]">CSV không bao gồm {batch.pages.length - gradedCount} phiếu lỗi.</p>
-            )}
-            {batch.pages.filter(({ page }) => results.get(page)?.correct_count === null).map(({ page }) => (
-              <details key={page} className="rounded-xl border border-[rgba(140,88,40,0.22)] bg-[#f7f3e8]/70 p-4">
-                <summary className="font-semibold text-[#1d1813]">Trang {page}</summary>
-                {batch.readIssues?.[page] ? (
-                  <p className="mt-2 text-sm text-[#a32b32]">{batch.readIssues[page]}</p>
-                ) : (
-                  <ul className="mt-2 list-disc pl-5 text-sm text-[#a32b32]">
-                    {results.get(page).issues.map(({ code, question_no }, index) => (
-                      <li key={index}>{issueLabels[code] ?? 'Không chấm được phiếu.'}{question_no != null && ' ' + question_no + '.'}</li>
-                    ))}
-                  </ul>
+
+        {/* State 2: Review & Export Desk */}
+        {hasReviewDesk && (
+          <div className="space-y-5">
+            {/* Compact source summary bar */}
+            <section className="atelier-sheet flex flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-canvas-band)] text-[var(--atelier-ink-emphasis)]">
+                  <FileText className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-[var(--atelier-ink-strong)]">
+                    {source?.name ?? 'Đợt phiếu OMR đã nạp'}
+                  </p>
+                  <p className="font-mono text-xs tabular-nums text-[var(--atelier-ink-muted)]">
+                    {batch.pages.length} trang đã đọc
+                    {formatBytes(source?.size) ? ` — ${formatBytes(source.size)}` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {supportsPdf && (
+                  <label className={`grading-file-trigger ${buttonClass}`}>
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    <span>Chọn PDF khác</span>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      aria-label="PDF phiếu đã scan"
+                      onChange={importPdf}
+                      className="sr-only"
+                    />
+                  </label>
                 )}
-                {source && <button className={`${buttonClass} mt-3`} onClick={() => showPreview(page)}>Xem trang scan</button>}
-                {preview?.page === page && <img className="mt-3 rounded-lg border border-[rgba(140,88,40,0.22)]" src={preview.url} alt={'Ảnh scan trang ' + page} />}
-              </details>
-            ))}
-          </section>
+                <button
+                  className={buttonClass}
+                  onClick={() => {
+                    if (hasUnsavedBatch && !window.confirm(discardMessage)) return;
+                    resetPdf();
+                  }}
+                >
+                  Đợt mới
+                </button>
+              </div>
+            </section>
+
+            {/* Summary KPI + Single Primary Export Action + Tabbed Results */}
+            <section aria-label="Kết quả chấm" className="atelier-sheet atelier-sheet--raised space-y-5 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--atelier-seam)] pb-4">
+                <div>
+                  <p className="grading-eyebrow">Kết quả đối chiếu OMR</p>
+                  <h3 className="mt-1 text-lg font-extrabold text-[var(--atelier-ink-strong)]">
+                    Rà soát phiếu &amp; xuất bảng điểm
+                  </h3>
+                </div>
+
+                <button className={primaryButtonClass} disabled={!csv || checkingCsv} onClick={exportCsv}>
+                  {checkingCsv ? 'Đang kiểm tra lượt…' : 'Xuất CSV'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="atelier-inset atelier-inset--neutral">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--atelier-ink-muted)]">Tổng số phiếu</p>
+                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--atelier-ink-strong)]">
+                    {batch.pages.length}
+                  </p>
+                </div>
+                <div className="atelier-inset atelier-inset--success">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--atelier-success)]">Chấm thành công</p>
+                  <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[var(--atelier-success)]">
+                    {gradedCount}
+                  </p>
+                </div>
+                <div className={`atelier-inset ${failedCount > 0 ? 'atelier-inset--danger' : 'atelier-inset--neutral'}`}>
+                  <p className={`text-[11px] font-bold uppercase tracking-wider ${failedCount > 0 ? 'text-[var(--atelier-danger)]' : 'text-[var(--atelier-ink-muted)]'}`}>
+                    Phiếu lỗi
+                  </p>
+                  <p className={`mt-1 font-mono text-2xl font-extrabold tabular-nums ${failedCount > 0 ? 'text-[var(--atelier-danger)]' : 'text-[var(--atelier-ink-strong)]'}`}>
+                    {failedCount}
+                  </p>
+                </div>
+              </div>
+
+              <p role="status" className="sr-only">
+                Tổng số phiếu: {batch.pages.length} — Chấm thành công: {gradedCount} — Phiếu lỗi: {failedCount}
+              </p>
+
+              {csv && gradedCount < batch.pages.length && (
+                <p className="text-sm font-medium text-[var(--atelier-ink-muted)]">
+                  CSV không bao gồm {failedCount} phiếu lỗi.
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--atelier-seam)] pt-4">
+                <div role="tablist" aria-label="Xem chi tiết kết quả" className="grading-tabs">
+                  <button
+                    type="button"
+                    role="tab"
+                    id="grading-tab-errors"
+                    aria-selected={activeTab === 'errors'}
+                    aria-controls="grading-panel-errors"
+                    className="grading-tab-btn"
+                    onClick={() => setActiveTab('errors')}
+                  >
+                    <AlertCircle className="h-4 w-4" aria-hidden="true" />
+                    <span>{`Phiếu lỗi (${failedCount})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="grading-tab-scores"
+                    aria-selected={activeTab === 'scores'}
+                    aria-controls="grading-panel-scores"
+                    className="grading-tab-btn"
+                    onClick={() => setActiveTab('scores')}
+                  >
+                    <Table2 className="h-4 w-4" aria-hidden="true" />
+                    <span>{`Bảng điểm (${gradedCount})`}</span>
+                  </button>
+                </div>
+              </div>
+
+              {activeTab === 'errors' && (
+                <div id="grading-panel-errors" role="tabpanel" aria-labelledby="grading-tab-errors">
+                  {failedCount === 0 ? (
+                    <div className="atelier-inset atelier-inset--success flex items-center gap-2.5 text-sm font-semibold">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Tất cả {batch.pages.length} phiếu đều hợp lệ, sẵn sàng xuất bảng điểm CSV.</span>
+                    </div>
+                  ) : (
+                    <div className="grid items-start gap-5 lg:grid-cols-[minmax(300px,42fr)_minmax(0,58fr)]">
+                      <ul className="space-y-3" aria-label="Danh sách phiếu lỗi">
+                        {failedPages.map(({ page }) => {
+                          const isSelected = preview?.page === page || selectedErrorPage === page;
+                          const pageResult = results.get(page);
+                          return (
+                            <li key={page} className={`grading-error-item ${isSelected ? 'is-active' : ''}`}>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="font-mono text-sm font-extrabold tabular-nums text-[var(--atelier-ink-strong)]">
+                                  Trang {page}
+                                </p>
+                                {source && (
+                                  <button
+                                    type="button"
+                                    className="atelier-btn atelier-btn--secondary !min-h-[34px] !px-3 !text-xs !text-[var(--atelier-ink-emphasis)]"
+                                    onClick={() => { void showPreview(page); }}
+                                  >
+                                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Xem trang scan</span>
+                                  </button>
+                                )}
+                              </div>
+                              {batch.readIssues?.[page] ? (
+                                <p className="mt-2 text-sm font-medium text-[var(--atelier-danger)]">{batch.readIssues[page]}</p>
+                              ) : (
+                                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-medium text-[var(--atelier-danger)]">
+                                  {pageResult.issues.map(({ code, question_no }, index) => (
+                                    <li key={index}>{issueLabels[code] ?? 'Không chấm được phiếu.'}{question_no != null && ' ' + gradingQuestionName(parts, question_no) + '.'}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+
+                      <div className="grading-preview-frame lg:sticky lg:top-24">
+                        {preview ? (
+                          <div className="space-y-2">
+                            <p className="font-mono text-xs font-bold tabular-nums text-[var(--atelier-ink-emphasis)]">
+                              Ảnh scan trang {preview.page}
+                            </p>
+                            <img className="w-full rounded-[12px]" src={preview.url} alt={'Ảnh scan trang ' + preview.page} />
+                          </div>
+                        ) : (
+                          <div className="flex min-h-[220px] flex-col items-center justify-center p-6 text-center text-sm text-[var(--atelier-ink-muted)]">
+                            <Eye className="h-6 w-6 text-[var(--atelier-ink-emphasis)] opacity-70" aria-hidden="true" />
+                            <p className="mt-2 max-w-xs">
+                              {source
+                                ? 'Chọn "Xem trang scan" ở một phiếu lỗi bên trái để đối chiếu ảnh gốc.'
+                                : 'Không có tệp PDF nguồn để hiển thị ảnh xem trước.'}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'scores' && (
+                <div id="grading-panel-scores" role="tabpanel" aria-labelledby="grading-tab-scores" className="space-y-3">
+                  {scoredRows.length === 0 ? (
+                    <div className="atelier-inset atelier-inset--neutral text-sm font-medium text-[var(--atelier-ink-muted)]">
+                      Chưa có phiếu hợp lệ nào trong đợt này để lập bảng điểm.
+                    </div>
+                  ) : (
+                    <>
+                      {!csv && (
+                        <p className="atelier-inset atelier-inset--warning text-sm font-medium">
+                          Một số phiếu hợp lệ có số báo danh thiếu hoặc trùng nên chưa đủ điều kiện xuất CSV.
+                        </p>
+                      )}
+                      <div className="grading-score-table-wrap">
+                        <table className="grading-score-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">Số báo danh</th>
+                              <th scope="col">Mã đề</th>
+                              <th scope="col">Trang</th>
+                              {parts && ['Phần I', 'Phần II', 'Phần III'].map((label) => <th key={label} scope="col">{label}</th>)}
+                              <th scope="col">{parts ? 'Điểm' : 'Số câu đúng'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {scoredRows.map(({ pageItem, score }) => (
+                              <tr key={pageItem.page}>
+                                <td className="font-mono font-bold">{pageItem.student_id ?? '—'}</td>
+                                <td className="font-mono">{pageItem.exam_code ?? '—'}</td>
+                                <td className="font-mono text-[var(--atelier-ink-muted)]">{pageItem.page}</td>
+                                {parts && score.part_scores.map((value, index) => (
+                                  <td key={index} className="font-mono">{formatPoints(value)}</td>
+                                ))}
+                                <td className="font-mono font-bold text-[var(--atelier-success)]">
+                                  {parts ? `${formatPoints(score.score)}/${formatPoints(score.max_score)}` : questionCount ? `${score.correct_count}/${questionCount}` : score.correct_count}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
         )}
       </div>
 
-      {blocker.state === 'blocked' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]">
-          <div className="w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
+      {blocker.state === 'blocked' && (() => {
+        const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
+        const leaveDialog = (
+          <div className="paper-ui grading-dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4">
             <div ref={prompt} role="alertdialog" aria-modal="true" aria-labelledby="grading-leave-title"
               aria-describedby="grading-leave-description" tabIndex={-1}
-              className="w-full space-y-4 rounded-[18px] border border-[#3d291a]/10 bg-[#fbf7ee] p-6 text-[#1d1813]">
-              <h2 id="grading-leave-title" className="text-lg font-bold text-[#1d1813]">Rời đợt chấm?</h2>
-              <p id="grading-leave-description" className="text-sm text-[#5b5145]">{discardMessage}</p>
-              <div className="flex flex-wrap justify-end gap-2 border-t border-[rgba(140,88,40,0.22)] pt-4">
+              className="w-full max-w-lg space-y-4 rounded-[24px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] p-6 text-[var(--atelier-ink)] shadow-[var(--atelier-shadow-overlay)]">
+              <h2 id="grading-leave-title" className="text-lg font-bold text-[var(--atelier-ink-strong)]">Rời đợt chấm?</h2>
+              <p id="grading-leave-description" className="text-sm text-[var(--atelier-ink-muted)]">{discardMessage}</p>
+              <div className="flex flex-wrap justify-end gap-2.5 border-t border-[var(--atelier-seam)] pt-4">
                 <button type="button" className={buttonClass} onClick={blocker.reset}>Ở lại</button>
-                <button type="button" className="rounded-full border border-[#a32b32]/30 bg-[#a32b32] px-4 py-2 text-sm font-semibold text-[#fbf7ee] hover:bg-[#872228] transition-colors" onClick={blocker.proceed}>Rời đợt chấm</button>
+                <button type="button" className="atelier-btn atelier-btn--danger" onClick={blocker.proceed}>Rời đợt chấm</button>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+        return portalTarget ? createPortal(leaveDialog, portalTarget) : leaveDialog;
+      })()}
     </main>
   );
 }

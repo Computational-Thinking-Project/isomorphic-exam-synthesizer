@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  ASTROLABE_SYMBOLS,
   KEY_LIGHT,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   SHEET_LENGTH,
   SHOWCASE_PASSAGE_PHASE,
+  buildAstrolabeOrbitGeometry,
+  buildDraftingFloorGeometry,
   buildMirrorGeometry,
   buildPaperRibbonMesh,
   buildPassageWaves,
@@ -283,5 +286,92 @@ test('bars are tessellated per paper slice and stay flush inside curved parent s
         }
       }
     }
+  }
+});
+
+test('buildAstrolabeOrbitGeometry loops seamlessly, partitions back/front around mirror x=0, stays within 960x540, and uses Algebra symbols only', () => {
+  assert.deepEqual(ASTROLABE_SYMBOLS, ['∑', 'f(x)', 'Δ', 'α', 'x²', '≡']);
+  assert.equal(ASTROLABE_SYMBOLS.some((symbol) => symbol.includes('∫')), false);
+
+  const start = buildAstrolabeOrbitGeometry({ phase: 0 });
+  const end = buildAstrolabeOrbitGeometry({ phase: 1 });
+  assert.equal(start.backSegments.length, end.backSegments.length);
+  assert.equal(start.frontSegments.length, end.frontSegments.length);
+  assert.ok(Math.abs(start.orbitAngle - (end.orbitAngle % (Math.PI * 2))) < 1e-9);
+  assert.equal(
+    start.backMedallions.map((m) => m.symbol).join(','),
+    end.backMedallions.map((m) => m.symbol).join(','),
+  );
+
+  for (const phase of [0, 0.125, 0.25, 0.475, 0.65, 0.85, 1]) {
+    const yawRad = computeDynamicYaw(phase);
+    const orbit = buildAstrolabeOrbitGeometry({
+      width: LOGICAL_WIDTH,
+      height: LOGICAL_HEIGHT,
+      yawRad,
+      phase,
+    });
+
+    assert.ok(orbit.backSegments.length > 0 && orbit.frontSegments.length > 0);
+    assert.ok(orbit.backMeridian.length > 0 && orbit.frontMeridian.length > 0);
+    assert.ok(orbit.backTicks.length > 0 && orbit.frontTicks.length > 0);
+    assert.equal(orbit.backMedallions.length + orbit.frontMedallions.length, 6);
+
+    for (const seg of orbit.backSegments) {
+      assert.ok(seg.xMid >= 0);
+      for (const pt of seg.quad) {
+        assert.ok(pt.x >= 0 && pt.x <= LOGICAL_WIDTH, `back segment x=${pt.x} outside canvas at phase=${phase}`);
+        assert.ok(pt.y >= 0 && pt.y <= LOGICAL_HEIGHT, `back segment y=${pt.y} outside canvas at phase=${phase}`);
+      }
+    }
+    for (const seg of orbit.frontSegments) {
+      assert.ok(seg.xMid < 0);
+      for (const pt of seg.quad) {
+        assert.ok(pt.x >= 0 && pt.x <= LOGICAL_WIDTH, `front segment x=${pt.x} outside canvas at phase=${phase}`);
+        assert.ok(pt.y >= 0 && pt.y <= LOGICAL_HEIGHT, `front segment y=${pt.y} outside canvas at phase=${phase}`);
+      }
+    }
+    for (const seg of [...orbit.backMeridian, ...orbit.frontMeridian]) {
+      for (const pt of [seg.from, seg.to]) {
+        assert.ok(pt.x >= 0 && pt.x <= LOGICAL_WIDTH, `meridian x=${pt.x} outside canvas at phase=${phase}`);
+        assert.ok(pt.y >= 0 && pt.y <= LOGICAL_HEIGHT, `meridian y=${pt.y} outside canvas at phase=${phase}`);
+      }
+    }
+    for (const tick of [...orbit.backTicks, ...orbit.frontTicks]) {
+      for (const pt of [tick.from, tick.to]) {
+        assert.ok(pt.x >= 0 && pt.x <= LOGICAL_WIDTH, `tick x=${pt.x} outside canvas at phase=${phase}`);
+        assert.ok(pt.y >= 0 && pt.y <= LOGICAL_HEIGHT, `tick y=${pt.y} outside canvas at phase=${phase}`);
+      }
+    }
+    for (const med of [...orbit.backMedallions, ...orbit.frontMedallions]) {
+      assert.ok(ASTROLABE_SYMBOLS.includes(med.symbol));
+      assert.ok(med.x >= 0 && med.x <= LOGICAL_WIDTH, `medallion x=${med.x} outside canvas at phase=${phase}`);
+      assert.ok(med.y >= 0 && med.y <= LOGICAL_HEIGHT, `medallion y=${med.y} outside canvas at phase=${phase}`);
+    }
+  }
+
+  const pausedA = buildAstrolabeOrbitGeometry({ phase: 0.1, paused: true });
+  const pausedB = buildAstrolabeOrbitGeometry({ phase: 0.75, paused: true });
+  assert.equal(pausedA.orbitAngle, pausedB.orbitAngle, 'paused state freezes orbit angle deterministically');
+
+  const completeA = buildAstrolabeOrbitGeometry({ phase: 0.2, complete: true });
+  const completeB = buildAstrolabeOrbitGeometry({ phase: 0.9, complete: true });
+  assert.equal(completeA.orbitAngle, completeB.orbitAngle, 'complete state settles orbit angle deterministically');
+});
+
+test('buildDraftingFloorGeometry returns finite projected compass rings and orthogonal floor axes', () => {
+  const floorGeo = buildDraftingFloorGeometry(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  assert.equal(floorGeo.rings.length, 2);
+  assert.equal(floorGeo.axes.length, 2);
+
+  for (const ring of floorGeo.rings) {
+    assert.ok(ring.points.length >= 49);
+    for (const pt of ring.points) {
+      assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.y) && pt.perspective > 0);
+    }
+  }
+  for (const axis of floorGeo.axes) {
+    assert.ok(Number.isFinite(axis.from.x) && Number.isFinite(axis.from.y));
+    assert.ok(Number.isFinite(axis.to.x) && Number.isFinite(axis.to.y));
   }
 });

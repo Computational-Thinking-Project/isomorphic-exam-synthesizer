@@ -2,6 +2,8 @@
 
 Trạng thái: **đề xuất**, mẫu `ext03-omr-a4-v2`. Đây là đầu vào I-EXT-04 cho bộ đọc phiếu trên web ở [#123](https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer/pull/123). Nhóm đã đổi từ TNMaker sang chấm trực tiếp trên web, nên phiếu do EXT-03 thiết kế và giao kèm thông số.
 
+Trang này mô tả mẫu v2 cho đề chỉ có trắc nghiệm. Đề có phần II hoặc III dùng `ext03-omr-a4-v3`, xem [chấm bài](exam-grading.md).
+
 Trên nhánh PR #144, cấu hình xuất `answer_sheet: "omr_bubbles"` tạo `omr_sheet.pdf` trong gói riêng. Dùng chính PDF tải từ gói xuất để nghiệm thu trên staging. Điều kiện phát hành production là hoàn thành lượt in A4 ở tỷ lệ 100%, tô, scan, đọc và đối chiếu với đáp án.
 
 ## Phiếu

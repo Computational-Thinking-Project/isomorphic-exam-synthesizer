@@ -163,11 +163,11 @@ export default function CreatableCombobox({
   return (
     <div ref={rootRef} className="relative min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor={id} className="block text-sm font-semibold text-[#1d1813]">
+        <label htmlFor={id} className="block text-sm font-semibold text-[var(--atelier-ink-strong)]">
           {label}
         </label>
         {badgeLabel && (
-          <span className="rounded-full border border-[#9a5b13]/25 bg-[#fff6e7] px-2 py-0.5 text-[11px] font-semibold text-[#9a5b13]">
+          <span className="atelier-chip atelier-chip--warning !py-0.5 !text-[11px]">
             {badgeLabel}
           </span>
         )}
@@ -204,8 +204,8 @@ export default function CreatableCombobox({
             }
           }}
           onKeyDown={handleKeyDown}
-          className={`ws-input block min-w-0 pr-16 disabled:bg-[#efe8d9]/70 disabled:text-[#5b5145] ${
-            error ? '!border-[#a32b32] !bg-[#fff8f8]' : ''
+          className={`atelier-input block min-w-0 pr-16 ${
+            error ? '!border-[var(--atelier-danger)] !bg-[var(--atelier-danger-bg)]' : ''
           }`}
         />
 
@@ -224,7 +224,7 @@ export default function CreatableCombobox({
                 setOpen(true);
                 setFilterActive(false);
               }}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#5b5145] transition-colors hover:bg-[#efe8d9] hover:text-[#1d1813]"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--atelier-ink-muted)] transition-colors hover:bg-[var(--atelier-canvas-band)] hover:text-[var(--atelier-ink-strong)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -240,7 +240,7 @@ export default function CreatableCombobox({
               setFilterActive(false);
               setHighlightIndex(0);
             }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#5b5145] transition-colors hover:bg-[#efe8d9] hover:text-[#1d1813] disabled:opacity-40"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--atelier-ink-muted)] transition-colors hover:bg-[var(--atelier-canvas-band)] hover:text-[var(--atelier-ink-strong)] disabled:opacity-40"
           >
             <ChevronDown
               className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}
@@ -252,7 +252,7 @@ export default function CreatableCombobox({
         {open && !disabled && (
           <div id={listboxId} role="listbox" aria-label={label} className="ws-combobox-popover">
             {visibleEntries.length === 0 && !createError ? (
-              <p className="px-3 py-2.5 text-xs text-[#5b5145]">
+              <p className="px-3 py-2.5 text-xs text-[var(--atelier-ink-muted)]">
                 Không có lựa chọn phù hợp.
               </p>
             ) : (
@@ -293,25 +293,25 @@ export default function CreatableCombobox({
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate">{entry.label}</span>
                       {entry.custom && (
-                        <span className="shrink-0 rounded-full border border-[#9a5b13]/25 bg-[#fff6e7] px-1.5 py-0.5 text-[10px] font-bold text-[#9a5b13]">
+                        <span className="atelier-chip atelier-chip--warning shrink-0 !px-1.5 !py-0.5 !text-[10px]">
                           Đã tạo
                         </span>
                       )}
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       {entry.meta && (
-                        <span className="text-[11px] font-medium text-[#5b5145]">
+                        <span className="text-[11px] font-medium text-[var(--atelier-ink-muted)]">
                           {entry.meta}
                         </span>
                       )}
-                      {isSelected && <Check className="h-4 w-4 shrink-0 text-[#304c9d]" aria-hidden="true" />}
+                      {isSelected && <Check className="h-4 w-4 shrink-0 text-[var(--atelier-ink-emphasis)]" aria-hidden="true" />}
                     </span>
                   </button>
                 );
               })
             )}
             {createError && (
-              <p role="alert" className="mt-1 rounded-lg border border-[#a32b32]/25 bg-[#fff1f2] px-3 py-2 text-xs font-semibold text-[#a32b32]">
+              <p role="alert" className="atelier-inset atelier-inset--danger mt-1 px-3 py-2 text-xs font-semibold">
                 {createError}
               </p>
             )}
@@ -320,7 +320,7 @@ export default function CreatableCombobox({
       </div>
 
       {helperText && (
-        <p className="mt-1.5 text-xs leading-relaxed text-[#5b5145]">
+        <p className="mt-1.5 text-xs leading-relaxed text-[var(--atelier-ink-muted)]">
           {helperText}
         </p>
       )}

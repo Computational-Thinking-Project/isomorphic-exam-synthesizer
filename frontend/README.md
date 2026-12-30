@@ -309,3 +309,31 @@ Vietnamese line breaks, CTA/artwork clearance, paired equations, formula reading
 order, FAQ keyboard/focus and reduced motion. Check both guest and authenticated
 CTA labels and the transition to the library. The local fixture is not live Auth/API
 acceptance. No word-count reduction percentage has been measured.
+
+
+## S01 login copy alignment — 13/12/2026
+
+Login (`/login`) now aligns with the S00 editorial wording criteria from PR #189
+under Option 1 (matching the hero headline without the decorative `<em>` stress):
+
+- `EntryStory.jsx` (`mode="login"`): uses the unified headline
+  `"Từ một đề gốc, tạo nhiều mã đề Toán."` and updates the lead copy to
+  `"Lưu đề gốc, tạo câu tương tự, duyệt từng câu và xuất bộ đề PDF trong Thư viện đề."`
+  (removing `"đẳng cấu"`, `"sinh"`, and `"sẵn sàng in cho lớp học"`).
+- `LoginView.jsx`: updates the card description to
+  `"Dùng tài khoản Google để mở Thư viện đề và lưu đề gốc, câu đang duyệt."`
+  and aligns the help link copy to `"Cần xem trước cách dùng?"` + `"Xem hướng dẫn sử dụng"`.
+- `login.css`: removes unused `.entry-story--login em` rules, sets `.entry-headline-top`
+  to `display: block`, and sets `.entry-story--login p` to `max-width: 42ch`.
+
+Implementation mapping on `refactor/s01-login-copy-alignment`:
+- `7e70d0e` — S01 copy and CSS alignment (`EntryStory.jsx`, `LoginView.jsx`, `login.css`).
+- C2 — updates `S00ExtendedSections.test.js` and `AppEntry.test.js` assertions plus this note.
+
+Verification (run after all code and test edits, before this docs append):
+- Targeted (`AppEntry.test.js`, `S00ExtendedSections.test.js`, `entryMotion.test.js`): 48/48 passed.
+- `npm.cmd run lint`: 0 errors, 0 warnings.
+- `npm.cmd test -- --test-concurrency=1`: 1239/1239 passed (0 fail, 0 skipped).
+- `npm.cmd run build`: passed (2074 modules).
+- Visual browser inspection of `/login` across desktop (`1366×650`, `1440×915`, `1920×1080`)
+  and mobile (`390×844`) viewports remains pending.

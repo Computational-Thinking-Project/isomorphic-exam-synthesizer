@@ -80,7 +80,7 @@ function StatisticsPreview() {
         <div className="mx-auto max-w-[1160px] flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2">
             <span className="font-bold text-highlight uppercase tracking-wider">DEV PREVIEW</span>
-            <span className="text-muted">· Xem thử giao diện Thống kê</span>
+            <span className="text-muted">— Xem thử giao diện Thống kê</span>
           </div>
 
           <div className="flex items-center gap-2">

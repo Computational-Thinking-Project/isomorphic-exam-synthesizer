@@ -1,0 +1,77 @@
+% =====================================================================
+%  Chapter 4 -- Data Storage and Management
+% =====================================================================
+\chapter{Data Storage and Management}
+\label{ch:data}
+
+\begin{guide}
+Explain what data the product keeps, where, for how long, and who can see it. Principle from Week 03:
+\textbf{store only what the task needs --- less data, less risk}. Length: 2--4 pages.
+\end{guide}
+
+% ---------------------------------------------------------------------
+\section{Data inventory}
+\label{sec:data-inventory}
+
+\begin{guide}
+List every kind of data, including files (photos, audio), logs and the knowledge base used by the AI.
+Sensitivity: Public / Internal / Personal / Sensitive personal (e.g. grades, health, ID numbers).
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{Data inventory}
+\label{tab:data-inventory}
+\begin{tabularx}{\linewidth}{Y l l l l}
+\toprule
+\textbf{Data} & \textbf{Source} & \textbf{Sensitivity} & \textbf{Stored in} & \textbf{Kept for} \\
+\midrule
+\fillin{User accounts (email, hashed password)} & \fillin{sign-up} & Personal & \fillin{PostgreSQL} & \fillin{until deleted} \\
+\fillin{Answer-sheet photos} & \fillin{upload} & Personal & \fillin{object storage} & \fillin{30 days} \\
+\fillin{Scores} & \fillin{AI grader} & Sensitive & \fillin{PostgreSQL} & \fillin{school year} \\
+\fillin{Request logs} & \fillin{server} & Internal & \fillin{log files} & \fillin{14 days} \\
+\fillin{Knowledge base / documents for RAG} & \fillin{\ldots} & \fillin{} & \fillin{vector store} & \fillin{} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Data model}
+\label{sec:data-model}
+
+\begin{guide}
+An ER diagram or database schema with tables, keys and relationships. For a NoSQL store, show the document
+structure as a JSON example. Keep it consistent with the class diagram in \cref{sec:class}.
+\end{guide}
+
+\begin{figure}[H]
+\centering
+\figbox{7cm}{ER diagram / database schema (tables, primary and foreign keys, relationships)}
+\caption{\fillin{Data model}}
+\label{fig:er}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{Storage choices}
+\label{sec:storage-choices}
+
+\fillin{Why this database / file store / vector store; what alternatives you considered (e.g. SQLite for the PoC, PostgreSQL for the final); where it is hosted.}
+
+% ---------------------------------------------------------------------
+\section{Data lifecycle and management}
+\label{sec:lifecycle}
+
+\begin{guide}
+Walk through the lifecycle: collect $\rightarrow$ validate $\rightarrow$ store $\rightarrow$ use $\rightarrow$
+share $\rightarrow$ delete. Cover backups, how a user deletes their data, and how the knowledge base is updated
+(who adds documents, how often, how outdated content is removed).
+\end{guide}
+
+\begin{itemize}
+  \item \textbf{Collection and validation:} \fillin{what is checked on input (type, size, format)}
+  \item \textbf{Access:} \fillin{which roles can read or change which data}
+  \item \textbf{Backup and recovery:} \fillin{how often, where, tested or not}
+  \item \textbf{Retention and deletion:} \fillin{automatic deletion after N days; user-initiated deletion}
+  \item \textbf{Knowledge base updates:} \fillin{\ldots}
+  \item \textbf{Data sent to third parties:} \fillin{which data goes to the LLM API; whether the provider may use it for training}
+\end{itemize}

@@ -1,0 +1,115 @@
+% =====================================================================
+%  settings.tex -- layout, fonts and helper commands.
+%  Teams normally do NOT need to edit this file.
+% =====================================================================
+
+% ---------- Fonts: works with pdfLaTeX (Overleaf default) AND XeLaTeX/LuaLaTeX ----------
+\usepackage{iftex}
+\ifPDFTeX
+  % pdfLaTeX: T5 encoding gives full Vietnamese diacritics (package vntex, included in TeX Live/Overleaf)
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1,T5]{fontenc}     % last one (T5) is the default encoding
+  \usepackage{tgtermes}           % Times-like serif
+  \usepackage[scale=0.92]{tgheros}% Helvetica-like sans
+  \usepackage{lmodern}\renewcommand{\rmdefault}{qtm}\renewcommand{\sfdefault}{qhv}
+  \usepackage{microtype}
+\else
+  % XeLaTeX / LuaLaTeX: system OpenType fonts
+  \usepackage{fontspec}
+  \setmainfont{TeX Gyre Termes}
+  \setsansfont{TeX Gyre Heros}[Scale=0.92]
+  \setmonofont{Latin Modern Mono}[Scale=0.95]
+\fi
+\usepackage[english]{babel}
+
+% ---------- Page layout (VN university convention) ----------
+\usepackage[a4paper, left=3cm, right=2cm, top=2.5cm, bottom=2.5cm, headheight=15pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.25}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+% ---------- Packages ----------
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{float}
+\usepackage{tikz}
+\usepackage{caption}
+\usepackage{subcaption}
+\captionsetup{font=small, labelfont=bf, labelsep=period}
+\usepackage{booktabs, tabularx, longtable, array, multirow, makecell}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=1.5em}
+\usepackage{xcolor}
+\definecolor{fitblue}{HTML}{0D259B}
+\definecolor{fitpale}{HTML}{EEF2FF}
+\definecolor{fillred}{HTML}{C62828}
+\definecolor{codebg}{HTML}{F5F7FD}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single,
+        rulecolor=\color{fitpale}, breaklines=true, columns=fullflexible,
+        keywordstyle=\color{fitblue}, commentstyle=\color{gray}\itshape,
+        stringstyle=\color{teal}, showstringspaces=false, numbers=left,
+        numberstyle=\tiny\color{gray}, xleftmargin=2em}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{environ}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise, noabbrev]{cleveref}
+
+% ---------- Chapter headings: compact, blue ----------
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\bfseries\color{fitblue}}
+  {\large CHAPTER \thechapter}{4pt}{\LARGE}[\vspace{2pt}{\color{fitblue}\titlerule[0.8pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
+\titleformat{\section}{\normalfont\sffamily\bfseries\large\color{fitblue}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\sffamily\bfseries\normalsize}{\thesubsection}{0.6em}{}
+
+% ---------- Running header / footer ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily CSC10014 -- Computational Thinking}
+\fancyhead[R]{\small\sffamily \TeamName\ -- \ProductName}
+\fancyfoot[L]{\small\sffamily University of Science, VNU-HCM \textbullet\ Faculty of Information Technology}
+\fancyfoot[R]{\small\sffamily \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\small\sffamily \thepage}%
+  \renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}}
+
+% =====================================================================
+%  Helper commands used throughout the template
+% =====================================================================
+
+% Guidance boxes: shown while you write, hidden with \showguidefalse in main.tex
+\newif\ifshowguide
+\NewEnviron{guide}{\ifshowguide
+  \begin{tcolorbox}[breakable, enhanced, colback=fitpale, colframe=fitblue,
+    boxrule=0.5pt, leftrule=3pt, arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt,
+    fontupper=\small\sffamily, title={\small\sffamily\bfseries Guidance -- delete or hide before submitting},
+    coltitle=white, colbacktitle=fitblue]
+  \BODY
+  \end{tcolorbox}\fi}
+
+% Placeholder text you must replace: shows in red so nothing is forgotten
+\usepackage{etoolbox}
+\newcommand{\fillin}[1]{\textcolor{fillred}{[\ifblank{#1}{\quad}{#1}]}}
+
+% Figure placeholder: a framed box. Replace with \includegraphics when ready.
+%   \figbox{<height>}{<what goes here>}
+\newcommand{\figbox}[2]{%
+  \fcolorbox{fitblue}{fitpale}{\parbox[c][#1][c]{0.92\linewidth}{\centering\sffamily\small
+  \textcolor{fitblue}{\textbf{FIGURE PLACEHOLDER}}\\[4pt]\textcolor{fillred}{#2}\\[4pt]
+  \textcolor{gray}{replace this box with \texttt{\textbackslash includegraphics[width=\textbackslash linewidth]\{figures/your-file\}}}}}}
+
+% Status words for tables
+\newcommand{\pass}{\textcolor{teal}{\textbf{Pass}}}
+\newcommand{\fail}{\textcolor{fillred}{\textbf{Fail}}}
+\newcommand{\blocked}{\textcolor{orange}{\textbf{Blocked}}}
+\newcommand{\met}{\textcolor{teal}{\textbf{Met}}}
+\newcommand{\notmet}{\textcolor{fillred}{\textbf{Not met}}}

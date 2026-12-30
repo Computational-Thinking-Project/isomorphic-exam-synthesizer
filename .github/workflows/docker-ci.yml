@@ -2,8 +2,16 @@ name: Docker environment
 on:
   pull_request:
     branches: [dev, main]
+    paths-ignore:
+      - "docs/report/**"
+      - "docs/evaluation/**"
+      - "docs/report-overleaf-base.txt"
   push:
     branches: [dev, main]
+    paths-ignore:
+      - "docs/report/**"
+      - "docs/evaluation/**"
+      - "docs/report-overleaf-base.txt"
   workflow_dispatch:
 
 permissions:

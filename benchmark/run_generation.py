@@ -1,9 +1,9 @@
 """Mini benchmark, step 1: run the real Blueprint + generation pipeline on the seed set.
 
-    python run_generation.py CODE_BACKEND_DIR ENV_FILE SEEDS_JSON OUT_JSON [--versions 3]
+    python run_generation.py CODE_BACKEND_DIR ENV_FILE SEEDS_JSON OUT_JSON [--versions 3] [--parallel 1]
 
-Calls live Gemini through the app's own gateway. Each source runs alone, so its
-wall-clock time is the per-question latency (Blueprint + N variants + validation).
+Calls live Gemini through the app's own gateway. With --parallel 1 each source runs alone, so
+its wall-clock time is the per-question latency (Blueprint + N variants + validation).
 Never prints or stores credentials; the output holds only questions, timings and checks.
 """
 
@@ -33,10 +33,12 @@ async def main(args: argparse.Namespace) -> None:
     settings = Settings(_env_file=args.env)
     runs = []
     async with GeminiGateway(settings) as gateway:
-        for seed in seeds:
+        slots = asyncio.Semaphore(args.parallel)
+
+        async def one(seed):
             if seed["id"] in done:
                 runs.append(done[seed["id"]])
-                continue
+                return
             source = SourceQuestion(
                 id=seed["id"], question_text=seed["content"], options=seed["options"],
                 correct_answer=seed["correct_key"], solution=seed.get("solution_brief", ""),
@@ -66,7 +68,7 @@ async def main(args: argparse.Namespace) -> None:
                             "attempts": r.attempts,
                             "candidate": r.candidate.model_dump(mode="json") if r.candidate else None,
                             "checks": [
-                                {"name": c.check_name, "passed": c.passed, "status": c.status}
+                                {"name": c.check_name, "passed": c.passed, "status": c.status, "detail": c.detail}
                                 for c in (r.validation.checks if r.validation else [])
                             ],
                         }
@@ -82,6 +84,12 @@ async def main(args: argparse.Namespace) -> None:
                 {"model": settings.GEMINI_MODEL, "versions": args.versions, "runs": runs},
                 ensure_ascii=False, indent=2), encoding="utf-8")
 
+        async def limited(seed):
+            async with slots:
+                await one(seed)
+
+        await asyncio.gather(*(limited(seed) for seed in seeds))
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -90,4 +98,5 @@ if __name__ == "__main__":
     parser.add_argument("seeds")
     parser.add_argument("out")
     parser.add_argument("--versions", type=int, default=3)
+    parser.add_argument("--parallel", type=int, default=1)
     asyncio.run(main(parser.parse_args()))

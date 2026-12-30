@@ -19,6 +19,7 @@ from docx.table import Table
 from docx.text.paragraph import Paragraph
 
 from app.models.schemas import ParsedQuestionItem, ParserErrorItem
+from app.services.parser.sections import Lines, is_answer_heading, parse_parts
 from app.services.parser.utils import (
     ANSWER_SECTION_PATTERNS,
     KEY_PAIR_PATTERN,
@@ -307,7 +308,26 @@ def parse_docx(file_bytes: bytes) -> Tuple[List[ParsedQuestionItem], List[Parser
             )
         ]
 
-    # 1. Aggregate text and paragraph info in strict document order (both paragraphs and tables)
+    lines = _read_lines(doc)
+    # Answer tables of a multi-part exam are kept as rows and read per part.
+    parts = parse_parts(_read_lines(doc, table_rows=True), _parse_single_choice)
+    return _parse_single_choice(lines) if parts is None else parts
+
+
+def _table_rows(tbl: Table) -> List[str]:
+    rows = []
+    for row in tbl.rows:
+        cells, seen = [], set()
+        for cell in row.cells:
+            if id(cell._tc) not in seen:
+                seen.add(id(cell._tc))
+                cells.append(" ".join(normalize_unicode_nfc(cell.text).replace("|", " ").split()))
+        rows.append("| " + " | ".join(cells) + " |")
+    return rows
+
+
+def _read_lines(doc: DocumentObject, table_rows: bool = False) -> Lines:
+    """Aggregate text and visual flags in strict document order (paragraphs and tables)."""
     full_paragraphs: List[str] = []
     paragraph_omml_flags: List[bool] = []
     paragraph_image_flags: List[bool] = []
@@ -323,6 +343,12 @@ def parse_docx(file_bytes: bytes) -> Tuple[List[ParsedQuestionItem], List[Parser
             paragraph_image_flags.append(has_image)
         elif child.tag.endswith("tbl"):
             tbl = Table(child, doc)
+            if table_rows and any(is_answer_heading(line) for line in full_paragraphs):
+                rows = ["", *_table_rows(tbl), ""]
+                full_paragraphs.extend(rows)
+                paragraph_omml_flags.extend([False] * len(rows))
+                paragraph_image_flags.extend([False] * len(rows))
+                continue
             # Check if this table is at the tail of the document (no questions start after it)
             has_subsequent_q = False
             for rem in body_elements[idx_el + 1:]:
@@ -374,6 +400,12 @@ def parse_docx(file_bytes: bytes) -> Tuple[List[ParsedQuestionItem], List[Parser
                         full_paragraphs.append(subline)
                         paragraph_omml_flags.append(u_omml)
                         paragraph_image_flags.append(u_img)
+
+    return Lines(full_paragraphs, paragraph_omml_flags, paragraph_image_flags)
+
+
+def _parse_single_choice(lines: Lines) -> Tuple[List[ParsedQuestionItem], List[ParserErrorItem]]:
+    full_paragraphs, paragraph_omml_flags, paragraph_image_flags = lines.text, lines.omml, lines.image
 
     # Combine full text for separate answer key parsing
     all_text = "\n".join(full_paragraphs)

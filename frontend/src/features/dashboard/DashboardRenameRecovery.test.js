@@ -52,7 +52,7 @@ for (const outcome of ['pending', 'lost']) test(`F03: search hide/show preserves
     await act(async () => { root.render(React.createElement(React.StrictMode, null,
       React.createElement(MemoryRouter, null, React.createElement(DashboardRoute, { bankEnabled: true, drafts: true })))); await tick(); });
     await act(async () => { await tick(); });
-    assert.equal(button('Đổi tên'), undefined, 'Không còn nút chữ Đổi tên');
+    assert.ok(button('Đổi tên'));
     assert.ok(renameButton(), 'Phải có nút icon bút đổi tên');
     const initialGets = gets;
     await act(async () => renameButton().click());

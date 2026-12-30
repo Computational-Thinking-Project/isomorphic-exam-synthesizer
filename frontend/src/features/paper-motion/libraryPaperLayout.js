@@ -7,7 +7,7 @@ export function fitLibraryPaper({ width, height, columnLeft, columnWidth, listLe
   const bottom = Math.min(28, Math.max(16, height * .03));
   const maxArtworkWidth = Math.min(columnWidth, listLeft - 64 - paperLeft);
   const scale = Math.min(.80, maxArtworkWidth / 542, (height - bottom - safeTop - 24) / 290);
-  if (scale <= 0) return null;
+  if (scale < 0.35) return null;
   const maxTop = height - bottom - 350 * scale;
   const minTop = safeTop + 24 - 60 * scale;
   const preferredTop = safeTop + 52 - 21 * scale;

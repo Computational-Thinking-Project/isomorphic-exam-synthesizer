@@ -76,7 +76,11 @@ function paintCanvas(canvas, { visualState, visualMode, plateCount, pointerYaw, 
  * Paper Atelier S03 3D Canvas ("Bàn rọi Phiến Bản vẽ 3D"):
  * Visually communicates Blueprint preparation state without exposing internal canonical schemas.
  */
+const SETTLE_WINDOW_SEC = 0.9;
+const READY_SETTLE_WINDOW_SEC = 1.5;
+
 export default function S03BlueprintCanvas({
+  compact = false,
   status = null,
   ready = false,
   retryInProgress = false,
@@ -121,6 +125,7 @@ export default function S03BlueprintCanvas({
   const pointerCurrentRef = useRef({ yaw: 0, pitch: 0 });
   const wakeLoopRef = useRef(null);
   const didMountUpdateRef = useRef(false);
+  const burstRemainingSecRef = useRef(visualMode === 'ready' ? 0 : SETTLE_WINDOW_SEC);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -175,9 +180,9 @@ export default function S03BlueprintCanvas({
     const needsAnimation = () => {
       const state = visualStateRef.current;
       if (!state) return true;
-      if (state.mode !== 'ready') return true;
-      if (!state.isSettled) return true;
-      return pointerIsActive();
+      if (pointerIsActive()) return true;
+      if (state.mode === 'ready') return !state.isSettled;
+      return burstRemainingSecRef.current > 0;
     };
 
     const isActive = () => !disposed && !document.hidden && intersectingRef.current && needsAnimation();
@@ -193,6 +198,7 @@ export default function S03BlueprintCanvas({
       lastTime = now;
 
       visualStateRef.current = stepBlueprintVisualState(visualStateRef.current, targetRef.current, dt);
+      burstRemainingSecRef.current = Math.max(0, burstRemainingSecRef.current - dt);
 
       const pBlend = 1 - Math.exp(-dt * 9);
       pointerCurrentRef.current.yaw += (pointerTargetRef.current.yaw - pointerCurrentRef.current.yaw) * pBlend;
@@ -288,6 +294,9 @@ export default function S03BlueprintCanvas({
     if (visualStateRef.current) {
       visualStateRef.current = stepBlueprintVisualState(visualStateRef.current, updatedTarget, 1 / 60);
     }
+    burstRemainingSecRef.current = updatedTarget.visualMode === 'ready'
+      ? READY_SETTLE_WINDOW_SEC
+      : SETTLE_WINDOW_SEC;
     wakeLoopRef.current?.();
   }, [reduced, status, ready, retryInProgress, progressPercent, measuredProgress, plateCount, visualMode]);
 
@@ -312,9 +321,10 @@ export default function S03BlueprintCanvas({
   return (
     <div
       ref={hostRef}
-      className="s03-blueprint-stage"
+      className={compact ? 's03-blueprint-stage is-compact' : 's03-blueprint-stage'}
       aria-hidden="true"
       data-testid="s03-blueprint-canvas-stage"
+      data-blueprint-density={compact ? 'compact' : 'standard'}
       data-blueprint-state={visualMode}
       data-blueprint-motion={reduced ? 'still' : 'animated'}
       data-blueprint-plates={plateCount}

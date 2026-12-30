@@ -6,6 +6,7 @@ import { ensureDomEnvironment } from '../../test-support/domHarness.js';
 import { useAuthStore } from '../auth/authStore.js';
 import { auth } from '../../services/test-support/supabase.stub.js';
 import { gradingCsv, parseGradingBatch, supportsPdfGrading } from './gradingBatch.js';
+import { gradingQuestionName } from './gradingConfig.js';
 
 ensureDomEnvironment();
 document.oninput = null;
@@ -85,7 +86,7 @@ test('F144-17 automatically grades one mixed batch and reports excluded pages', 
   assert.equal(writes, 1);
   assert.equal(harness.container.querySelector('input[type="checkbox"]'), null);
   assert.equal(harness.button('Chấm đợt'), undefined);
-  assert.match(harness.container.textContent, /Tổng số phiếu: 2 · Chấm thành công: 1 · Phiếu lỗi: 1/);
+  assert.match(harness.container.textContent, /Tổng số phiếu: 2 — Chấm thành công: 1 — Phiếu lỗi: 1/);
   assert.match(harness.container.textContent, /CSV không bao gồm 1 phiếu lỗi/);
   assert.match(harness.container.textContent, /Trang 2.*Thiếu hoặc không đọc được số báo danh hợp lệ/s);
   assert.equal(harness.button('Xuất CSV').getAttribute('disabled'), null);
@@ -490,4 +491,136 @@ test('F144-25: retry rejects stale batch when revision changed and successful si
   });
   assert.equal(harness.button('Đợt mới'), undefined);
   assert.equal(reads, 1);
+});
+
+test('GradingPage supports drag-and-drop PDF upload and rejects non-PDF drops inline', async (t) => {
+  let reads = 0;
+  let posts = 0;
+  const batch = parseGradingBatch(fixture);
+  batch.pages[0].exam_code = '101';
+  batch.pages[1].exam_code = '101';
+
+  const harness = await withGradingHarness(t, {
+    initialPath: '/session/session-1/grading',
+    readPdfBatch: async () => {
+      reads += 1;
+      return batch;
+    },
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        return {
+          status: 200, headers: {}, config,
+          data: { items: [{ session_id: 'session-1', display_name: 'Đề A', round_number: 1, created_at: '2026-12-01T00:00:00Z' }], total: 1, page: 1, page_size: 20 },
+        };
+      }
+      if (config.method === 'get') {
+        return {
+          status: 200, headers: {}, config,
+          data: { title: 'Đề A', revision: 'rev-a', versions: [{ code: '101', question_count: 4 }] },
+        };
+      }
+      posts += 1;
+      return {
+        status: 200, headers: {}, config,
+        data: { revision: 'rev-a', can_export: true, pages: [{ page: 1, correct_count: 3, issues: [] }, { page: 2, correct_count: 1, issues: [] }] },
+      };
+    },
+  });
+
+  assert.ok(harness.container.querySelector('.grading-route'));
+  const dropzone = harness.container.querySelector('[data-testid="grading-pdf-dropzone"]');
+  assert.ok(dropzone);
+
+  await act(async () => {
+    dropzone.dispatchEvent({
+      type: 'drop',
+      bubbles: true,
+      cancelable: true,
+      preventDefault() {},
+      dataTransfer: { files: [{ name: 'notes.txt', type: 'text/plain', size: 128 }] },
+    });
+  });
+  assert.equal(reads, 0);
+  assert.equal(posts, 0);
+  assert.match(harness.container.querySelector('[role="alert"]')?.textContent ?? '', /Chỉ hỗ trợ tệp PDF/);
+
+  await act(async () => {
+    dropzone.dispatchEvent({
+      type: 'drop',
+      bubbles: true,
+      cancelable: true,
+      preventDefault() {},
+      dataTransfer: { files: [{ name: 'scan.pdf', type: 'application/pdf', size: 2048 }] },
+    });
+  });
+  assert.equal(reads, 1);
+  assert.equal(posts, 1);
+  assert.match(harness.container.textContent, /Tổng số phiếu: 2 — Chấm thành công: 2 — Phiếu lỗi: 0/);
+  assert.equal(harness.button('Bảng điểm (2)').getAttribute('aria-selected'), 'true');
+  assert.match(harness.container.textContent, /001001/);
+  assert.match(harness.container.textContent, /3\/4/);
+  assert.match(harness.container.textContent, /001002/);
+  assert.match(harness.container.textContent, /1\/4/);
+});
+
+test('GradingPage hides Export CSV in Upload Desk state and supports switching to score table tab', async (t) => {
+  const batch = parseGradingBatch(fixture);
+  batch.pages[0].exam_code = '102';
+  batch.pages[1].exam_code = '101';
+
+  const harness = await withGradingHarness(t, {
+    initialPath: '/session/session-tabs/grading',
+    readPdfBatch: async () => batch,
+    adapter: async (config) => {
+      if (config.url === '/sessions/workspace-list') {
+        return {
+          status: 200, headers: {}, config,
+          data: { items: [{ session_id: 'session-tabs', display_name: 'Đề kiểm tra OMR', round_number: 1, bank_item_id: 'bank-9', created_at: '2026-12-01T00:00:00Z' }], total: 1, page: 1, page_size: 20 },
+        };
+      }
+      if (config.method === 'get') {
+        return {
+          status: 200, headers: {}, config,
+          data: { title: 'Đề kiểm tra OMR', revision: 'rev-tabs', versions: [{ code: '101', question_count: 4 }, { code: '102', question_count: 4 }] },
+        };
+      }
+      return {
+        status: 200, headers: {}, config,
+        data: { revision: 'rev-tabs', can_export: true, pages: [{ page: 1, correct_count: 4, issues: [] }, { page: 2, correct_count: null, issues: [{ code: 'UNRESOLVED_MARK', question_no: 2 }] }] },
+      };
+    },
+  });
+
+  assert.equal(harness.button('Xuất CSV'), undefined);
+  assert.ok(harness.container.querySelector('a[href="/bank/bank-9"]'));
+
+  await act(async () => {
+    const file = harness.fileInput();
+    file.files = [{ name: 'tabs.pdf', size: 1024 }];
+    file.dispatchEvent({ type: 'change', bubbles: true });
+  });
+
+  assert.equal(harness.button('Phiếu lỗi (1)').getAttribute('aria-selected'), 'true');
+  assert.match(harness.container.textContent, /Trang 2/);
+  await act(async () => harness.button('Bảng điểm (1)').click());
+  assert.equal(harness.button('Bảng điểm (1)').getAttribute('aria-selected'), 'true');
+  assert.match(harness.container.textContent, /001001/);
+  assert.match(harness.container.textContent, /102/);
+  assert.match(harness.container.textContent, /4\/4/);
+});
+
+test('multi-part exams add score columns after the original CSV columns', () => {
+  const pages = [{ page: 1, student_id: '000123' }];
+  const result = { can_export: true, pages: [
+    { page: 1, correct_count: 20, issues: [], part_scores: [3, 3.5, 2.5], score: 9, max_score: 10 },
+  ] };
+  assert.equal(gradingCsv(pages, result),
+    'student_id,correct_count,part1_score,part2_score,part3_score,score,max_score\r\n000123,20,3,3.5,2.5,9,10\r\n');
+  const versions = (parts) => [{ code: '101', question_count: 22, parts }];
+  assert.equal(supportsPdfGrading(versions({ single_choice: 12, true_false: 4, short_answer: 6 })), true);
+  assert.equal(supportsPdfGrading(versions({ single_choice: 11, true_false: 4, short_answer: 7 })), false);
+  assert.equal(supportsPdfGrading(versions(undefined)), false);
+  const parts = { single_choice: 12, true_false: 4, short_answer: 6 };
+  assert.deepEqual([12, 13, 22].map((n) => gradingQuestionName(parts, n)), ['Phần I, câu 12', 'Phần II, câu 1', 'Phần III, câu 6']);
+  assert.equal(gradingQuestionName(null, 15), 'câu 15');
 });

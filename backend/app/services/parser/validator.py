@@ -1,14 +1,36 @@
 """In-Memory Pre-validator and Zero Database Mutation Guard (TASK-202, ADR-002, TASK-203b)."""
 
+from collections import Counter
+from collections.abc import Sequence
 from typing import List, Optional
 
 from fastapi import HTTPException, status
 
+from app.models.question_type import (
+    MAX_SINGLE_CHOICE_ONLY,
+    PART_CAPACITY,
+    PART_NUMERALS,
+    QuestionType,
+    question_type,
+)
 from app.models.schemas import ParsedQuestionItem, ParserErrorItem
 from app.services.parser.utils import RawAnswerKeyInfo
 
 MIN_QUESTIONS: int = 1
-MAX_QUESTIONS: int = 20
+
+
+def count_error(kinds: Sequence[QuestionType]) -> str | None:
+    """Room on the answer sheet: 20 for a single-choice exam, 24/8/6 for an exam with parts."""
+    counts = Counter(kinds)
+    if set(counts) <= {"single_choice"}:
+        if len(kinds) > MAX_SINGLE_CHOICE_ONLY:
+            return f"Đề chỉ có trắc nghiệm gồm {len(kinds)} câu, tối đa {MAX_SINGLE_CHOICE_ONLY} câu."
+        return None
+    over = [
+        f"Phần {PART_NUMERALS[kind]} có {counts[kind]} câu, tối đa {room} câu."
+        for kind, room in PART_CAPACITY.items() if counts[kind] > room
+    ]
+    return " ".join(over) or None
 
 
 def validate_exam_integrity(
@@ -19,7 +41,7 @@ def validate_exam_integrity(
     """Validate parsed questions in-memory and return a consolidated list of errors."""
     all_errors: List[ParserErrorItem] = list(parser_errors)
 
-    # 1. Question count boundary check [1, 20]
+    # 1. Question count
     total_q = len(questions)
     if total_q < MIN_QUESTIONS:
         all_errors.append(
@@ -29,12 +51,12 @@ def validate_exam_integrity(
                 message="No valid exam questions detected. Exam must contain at least 1 question.",
             )
         )
-    elif total_q > MAX_QUESTIONS:
+    elif message := count_error([q.question_type for q in questions]):
         all_errors.append(
             ParserErrorItem(
                 question_no=0,
                 error_type="INVALID_FORMAT",
-                message=f"Detected {total_q} questions. Exam cannot exceed maximum limit of {MAX_QUESTIONS} questions.",
+                message=message,
             )
         )
 
@@ -84,7 +106,7 @@ def validate_exam_integrity(
                 )
 
         # Check missing answer
-        if (
+        if q.question_type == "single_choice" and (
             q.has_missing_answer
             or not q.correct_key
             or q.correct_key.upper() not in {"A", "B", "C", "D"}
@@ -98,6 +120,23 @@ def validate_exam_integrity(
                         question_no=q.question_no,
                         error_type="MISSING_ANSWER",
                         message=f"Question {q.question_no} does not have a valid correct answer key.",
+                    )
+                )
+
+        # Parts II and III report precise locations while parsing; this is the last guard.
+        if q.question_type != "single_choice" and not any(
+            e.question_no == q.question_no for e in all_errors
+        ):
+            try:
+                matches = question_type(q.options, q.correct_key) == q.question_type
+            except ValueError:
+                matches = False
+            if not matches:
+                all_errors.append(
+                    ParserErrorItem(
+                        question_no=q.question_no,
+                        error_type="INVALID_FORMAT",
+                        message=f"Question {q.question_no} does not match its question type.",
                     )
                 )
 
@@ -130,7 +169,7 @@ def validate_exam_integrity(
                 )
 
         # Check options: all 4 keys A, B, C, D must exist and each option's text must not be empty after strip()
-        has_invalid_options = (
+        has_invalid_options = q.question_type == "single_choice" and (
             len(q.options) != 4
             or not all(k in q.options for k in ["A", "B", "C", "D"])
             or any(not (q.options.get(k) or "").strip() for k in ["A", "B", "C", "D"])
@@ -211,6 +250,6 @@ def assert_zero_mutation_or_raise(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
                 "message": "Exam content incomplete or unprocessable",
-                "errors": [err.model_dump() for err in consolidated_errors],
+                "errors": [err.model_dump(exclude=None if err.location else {"location"}) for err in consolidated_errors],
             },
         )

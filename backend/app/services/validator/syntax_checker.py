@@ -26,6 +26,11 @@ _MATH_COMMANDS = frozenset(
         "text mathrm mathbf mathit left right big Big bigg Bigg begin end degree angle perp parallel triangle cong sim"
     ).split()
 )
+# Scripts that never occur in a Vietnamese mathematics exam. Gemini has returned Cyrillic
+# letters in place of \\Leftrightarrow; Typst then rejects the whole export package.
+_FOREIGN_SCRIPT = re.compile(
+    "[\u0400-\u052f\u0590-\u06ff\u0900-\u0e7f\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+"
+)
 # Deliberately narrow: dates, paths and multi-letter identifiers remain prose.
 _BARE_MATH = (
     r"(?<![\w./\\])(?:[A-Za-z][_^](?:\{[A-Za-z0-9+ -]+\}|[A-Za-z0-9]+)"
@@ -170,6 +175,9 @@ def check_latex_delimiters(text: str, field_name: str = "text") -> CheckResult:
     Enforces stack-based ordering and nesting for '\\[' / '\\]' and '\\(' / '\\)'.
     """
     errors: List[str] = []
+
+    if match := _FOREIGN_SCRIPT.search(text):
+        errors.append(f"Unexpected characters '{match.group()}' in {field_name}.")
 
     # 1. Check brace balancing '{}'
     # We strip escaped braces '\\{' and '\\}'

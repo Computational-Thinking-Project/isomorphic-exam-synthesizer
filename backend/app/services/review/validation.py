@@ -5,6 +5,7 @@ from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
+from app.models.question_type import is_valid_answer
 from app.models.schemas import ReviewDomainException, SourceQuestion
 from app.services.blueprint.adapters import normalized_text, source_to_item, validate_math_blueprint
 from app.services.blueprint.common import ToolError, load_json
@@ -86,7 +87,7 @@ def frozen_inputs(receipt: ReservationReceipt) -> dict[str, Any]:
                 not isinstance(stem, str)
                 or not stem.strip()
                 or not isinstance(options, list)
-                or len(options) != 4
+                or len(options) not in (0, 4)
                 or any(not isinstance(o, str) or not o.strip() for o in options)
             ):
                 raise ValueError("Variant representation invalid")
@@ -140,16 +141,16 @@ def validate_candidate(value: Any) -> dict[str, Any]:
     if not isinstance(solution, str) or not solution.strip():
         invalid("Candidate requires solution_md")
     options = value.get("options")
-    if not isinstance(options, list) or len(options) != 4:
-        invalid("Candidate requires four options")
+    if not isinstance(options, list) or len(options) not in (0, 4):
+        invalid("Candidate requires four options, or none for a short answer")
     if any(not isinstance(opt, str) or not 1 <= len(opt.strip()) <= 4000 for opt in options):
         invalid("Candidate options must be nonempty strings")
     if (
-        len({normalized_text(opt) for opt in options}) != 4
-        or len({opt.strip().lower() for opt in options}) != 4
+        len({normalized_text(opt) for opt in options}) != len(options)
+        or len({opt.strip().lower() for opt in options}) != len(options)
     ):
         invalid("Candidate options must be distinct")
-    if value.get("correct_key") not in ("A", "B", "C", "D"):
+    if not is_valid_answer(options, value.get("correct_key")):
         invalid("Candidate requires a valid answer key")
     calls = value.get("api_calls_count")
     if type(calls) is not int or not 0 <= calls <= 4:

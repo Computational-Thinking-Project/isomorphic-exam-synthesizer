@@ -21,6 +21,7 @@
   lang: "vi"
 )
 #set par(justify: true, leading: 0.7em)
+#show math.frac: math.display
 
 // Header layout
 #grid(

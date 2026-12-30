@@ -105,7 +105,8 @@ test('SessionExportPage hiển thị trạng thái unwired khi chưa truyền Q1
 
   assert.match(view.container.textContent, /Đề Đại số 12/);
   assert.match(view.container.textContent, /chưa được kết nối/);
-  assert.match(view.container.textContent, /Tổng quan/);
+  assert.doesNotMatch(view.container.textContent, /Tổng quan/);
+  assert.match(view.container.textContent, /Xem bản đã duyệt/);
   await view.unmount();
 });
 
@@ -159,7 +160,7 @@ test('SessionExportPage: giao diện mặc định Preview-First chọn mã 101 
     await Promise.resolve();
   });
 
-  assert.match(viewDefault.container.textContent, /Xem trước bản PDF đại diện · Mã đề 101/);
+  assert.match(viewDefault.container.textContent, /Xem trước bản PDF đại diện — Mã đề 101/);
   assert.equal(viewDefault.container.querySelector('select'), null, 'Không có dropdown chọn mã đề ở màn mặc định');
   assert.ok(!viewDefault.container.textContent.includes('Chưa ghi'));
   assert.ok(!viewDefault.container.textContent.includes('null'));
@@ -183,7 +184,7 @@ test('SessionExportPage: giao diện mặc định Preview-First chọn mã 101 
     await Promise.resolve();
   });
 
-  assert.match(viewFallback.container.textContent, /Xem trước bản PDF đại diện · Mã đề 205/);
+  assert.match(viewFallback.container.textContent, /Xem trước bản PDF đại diện — Mã đề 205/);
   assert.match(viewFallback.container.textContent, /MÃ ĐỀ THI: 205/);
   await viewFallback.unmount();
 });
@@ -1144,5 +1145,89 @@ test('OmrSheetPreview and ExamPdfPreview wrap unbroken 100-char exam titles clea
     await act(async () => {
       root.unmount();
     });
+  }
+});
+
+test('SessionExportPage chỉ giữ nút Về chi tiết bộ đề khi đi từ Ngân hàng đề', async () => {
+  const view = await mountExportPage(
+    {
+      loadSession: async (id) => ({
+        id,
+        title: 'Đề Đại số 12',
+        subject: 'Toán',
+        grade: 12,
+        status: 'approved',
+      }),
+      getStatus: async () => ({ status: 'idle' }),
+    },
+    {
+      pathname: '/session/s1/export',
+      state: { bankItemId: 'bank-1', bankSearch: '?q=toan' },
+    },
+  );
+
+  try {
+    assert.doesNotMatch(view.container.textContent, /Tổng quan/);
+    const links = view.container.querySelectorAll('a');
+    const backLink = links.find((node) => node.textContent.includes('Về chi tiết bộ đề'));
+    assert.ok(backLink);
+    assert.equal(backLink.getAttribute('href'), '/bank/bank-1');
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('SessionExportPage rút gọn mã SHA-256 packaging_key ở thẻ sẵn sàng và ẩn mã raw trong cảnh báo lỗi', async () => {
+  const fullHash = 'b77eeff0d1c848056d108c112233445566778899aabbccddeeff001122334455';
+  const view = await mountExportPage({
+    configuredExportEnabled: true,
+    loadSession: async () => ({
+      id: 's_hash',
+      title: 'Đề Đại số 10',
+      question_count: 10,
+      public_version_codes: ['101'],
+      status: 'exported',
+    }),
+    getStatus: async () => ({
+      status: 'ready',
+      filename: 'exam_hash.zip',
+      packaging_key: fullHash,
+      identity_kind: 'configured',
+      effective_config: DEFAULT_EXPORT_CONFIG,
+    }),
+    triggerExport: async () => {
+      throw { response: { status: 422, data: { error_code: 'ERR_EXPORT_BUILD_FAILED' } } };
+    },
+  });
+
+  try {
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const readyCard = view.container.querySelector('[data-testid="ready-package-card"]');
+    assert.ok(readyCard);
+    assert.equal(readyCard.textContent.includes(fullHash), false);
+    assert.ok(readyCard.textContent.includes('b77eeff0…'));
+    assert.equal(readyCard.querySelector('code')?.getAttribute('title'), fullHash);
+
+    await act(async () => {
+      view.container.querySelector('[data-testid="toggle-custom-panel"]').click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      view.container.querySelector('[data-testid="toggle-written-boxes"]').click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      view.container.querySelector('[data-testid="rebuild-draft-export-btn"]').click();
+      await Promise.resolve();
+    });
+
+    const alertText = view.container.querySelector('[role="alert"]')?.textContent || '';
+    assert.equal(alertText.includes(fullHash), false);
+    assert.match(alertText, /kiểm tra lại gói đã tạo trước đó/);
+  } finally {
+    await view.unmount();
   }
 });

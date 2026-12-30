@@ -11,6 +11,7 @@ from postgrest.exceptions import APIError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.generation_config import GenerationMode
+from app.models.question_type import MAX_QUESTIONS
 
 
 class ReuseRequest(BaseModel):
@@ -52,7 +53,7 @@ class ReuseResult(BaseModel):
     status: Literal["draft"]
     next_step: Literal["confirm_source", "analysis", "stage2_config"]
     generation_mode: GenerationMode
-    question_count: int = Field(ge=1, le=20)
+    question_count: int = Field(ge=1, le=MAX_QUESTIONS)
     source: ReuseSource
 
 
@@ -71,7 +72,7 @@ class _RpcClient(Protocol):
 _BUSINESS_ERRORS: tuple[tuple[str, int, str], ...] = (
     ("ERR_IDEMPOTENCY_CONFLICT", 409, "The idempotency key was used with a different request."),
     ("ERR_SOURCE_NOT_APPROVED", 409, "Only an approved round can be reused."),
-    ("ERR_SOURCE_NOT_READY", 422, "The source must have 1-20 questions."),
+    ("ERR_SOURCE_NOT_READY", 422, f"The source must have 1-{MAX_QUESTIONS} questions."),
     ("ERR_REUSE_INVALID", 422, "Invalid reuse request."),
     ("ERR_BANK_UNAVAILABLE", 503, "The exam bank is not available yet."),
     ("ERR_BANK_ITEM_NOT_FOUND", 404, "Bank item not found."),

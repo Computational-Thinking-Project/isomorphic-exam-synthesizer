@@ -59,7 +59,7 @@ const PROCESS_STATIONS = [
           <path
             d="M 21 124 A 76 76 0 0 1 68 12"
             fill="none"
-            stroke="#6280d6"
+            stroke="#e6ad5c"
             strokeWidth="6"
             strokeLinecap="round"
             strokeDasharray="6 6"
@@ -111,15 +111,16 @@ const PROCESS_STATIONS = [
   },
 ];
 
-export default function S00ProcessShowcase({ inView = false }) {
+export default function S00ProcessShowcase() {
   const [hoveredStep, setHoveredStep] = useState(null);
 
   return (
     <section
       id="s00-process"
-      className={`s00-band s00-band--walnut s00-seam-c${inView ? ' is-in-view' : ''}`}
+      className="s00-band s00-band--walnut s00-seam-c"
       aria-labelledby="s00-process-heading"
     >
+      <span className="s00-depth" aria-hidden="true" />
       <div className="s00-container">
         <div className="s00-process-top">
           <header className="s00-section-header s00-section-header--left s00-section-header--dark">

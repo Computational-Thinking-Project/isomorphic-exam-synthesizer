@@ -1,0 +1,202 @@
+/* Statistics Screen Semantic Tokens & Interactive States */
+
+:root {
+  /* Productivity KPI Pill & Progress Tokens (WCAG AA contrast >= 4.5:1) */
+  --stat-pill-exported-bg: #eaf5ed;
+  --stat-pill-exported-ink: #1c472d;
+  --stat-pill-exported-border: #b7d8c1;
+
+  --stat-pill-action-bg: #f5ecdc;
+  --stat-pill-action-ink: #633b18;
+  --stat-pill-action-border: #dfc7ab;
+
+  --stat-pill-prep-bg: #ede6d8;
+  --stat-pill-prep-ink: #3d291a;
+  --stat-pill-prep-border: rgba(140, 88, 40, 0.30);
+
+  --stat-pill-danger-bg: #fff1f2;
+  --stat-pill-danger-ink: #7f1d23;
+  --stat-pill-danger-border: #f4bec3;
+
+  --stat-progress-track-bg: #e8dfd0;
+  --stat-progress-fill-bg: linear-gradient(90deg, #337950 0%, #255c3b 100%);
+
+  /* Phase accents */
+  --stat-phase-setup: #8c5828;
+  --stat-phase-setup-bg: #f5ede0;
+  --stat-phase-setup-border: rgba(140, 88, 40, 0.30);
+  --stat-phase-setup-gauge: linear-gradient(180deg, #b1753d 0%, #8c5828 100%);
+
+  --stat-phase-production: #c8832b;
+  --stat-phase-production-bg: #fef7dd;
+  --stat-phase-production-border: rgba(200, 131, 43, 0.38);
+  --stat-phase-production-gauge: linear-gradient(180deg, #e6ad5c 0%, #c8832b 100%);
+
+  --stat-phase-delivery: #304c9d;
+  --stat-phase-delivery-bg: #edf1f7;
+  --stat-phase-delivery-border: rgba(48, 76, 157, 0.30);
+  --stat-phase-delivery-gauge: linear-gradient(180deg, #4b69bd 0%, #304c9d 100%);
+
+  --stat-phase-exceptions: #a32b32;
+  --stat-phase-exceptions-bg: #fff1f2;
+  --stat-phase-exceptions-border: rgba(163, 43, 50, 0.30);
+  --stat-phase-exceptions-gauge: linear-gradient(180deg, #c24148 0%, #a32b32 100%);
+
+  /* 11 Exam pipeline status tones */
+  --stat-tone-draft: #665c52;
+  --stat-tone-draft-bg: #f3efe7;
+  --stat-tone-draft-border: #d7cec0;
+  --stat-tone-draft-ink: #3f3730;
+  --stat-tone-draft-bar: linear-gradient(90deg, #7e7368 0%, #665c52 100%);
+
+  --stat-tone-blueprinted: #304c70;
+  --stat-tone-blueprinted-bg: #edf1f7;
+  --stat-tone-blueprinted-border: #c5d2e3;
+  --stat-tone-blueprinted-ink: #233a57;
+  --stat-tone-blueprinted-bar: linear-gradient(90deg, #43648e 0%, #304c70 100%);
+
+  --stat-tone-configured: #8c5828;
+  --stat-tone-configured-bg: #f7eee3;
+  --stat-tone-configured-border: #dfc7ab;
+  --stat-tone-configured-ink: #633b18;
+  --stat-tone-configured-bar: linear-gradient(90deg, #ab713b 0%, #8c5828 100%);
+
+  --stat-tone-generating: #c8832b;
+  --stat-tone-generating-bg: #fef7dd;
+  --stat-tone-generating-border: #ebd08b;
+  --stat-tone-generating-ink: #7d4b0f;
+  --stat-tone-generating-bar: linear-gradient(90deg, #e6ad5c 0%, #c8832b 100%);
+
+  --stat-tone-partial_generated: #b8562b;
+  --stat-tone-partial_generated-bg: #fdf0e8;
+  --stat-tone-partial_generated-border: #e8bfa8;
+  --stat-tone-partial_generated-ink: #803616;
+  --stat-tone-partial_generated-bar: linear-gradient(90deg, #d46d40 0%, #b8562b 100%);
+
+  --stat-tone-generated: #6d4575;
+  --stat-tone-generated-bg: #f5eef7;
+  --stat-tone-generated-border: #d6bedb;
+  --stat-tone-generated-ink: #4d2d54;
+  --stat-tone-generated-bar: linear-gradient(90deg, #875b90 0%, #6d4575 100%);
+
+  --stat-tone-reviewed: #1f6b64;
+  --stat-tone-reviewed-bg: #e8f5f3;
+  --stat-tone-reviewed-border: #acd6d0;
+  --stat-tone-reviewed-ink: #144b46;
+  --stat-tone-reviewed-bar: linear-gradient(90deg, #2b877f 0%, #1f6b64 100%);
+
+  --stat-tone-approved: #255c3b;
+  --stat-tone-approved-bg: #eaf5ed;
+  --stat-tone-approved-border: #b7d8c1;
+  --stat-tone-approved-ink: #1c472d;
+  --stat-tone-approved-bar: linear-gradient(90deg, #337950 0%, #255c3b 100%);
+
+  --stat-tone-exported: #304c9d;
+  --stat-tone-exported-bg: #eaf0fb;
+  --stat-tone-exported-border: #b9caf0;
+  --stat-tone-exported-ink: #1f3573;
+  --stat-tone-exported-bar: linear-gradient(90deg, #4967bd 0%, #304c9d 100%);
+
+  --stat-tone-failed: #a32b32;
+  --stat-tone-failed-bg: #fff1f2;
+  --stat-tone-failed-border: #f4bec3;
+  --stat-tone-failed-ink: #7f1d23;
+  --stat-tone-failed-bar: linear-gradient(90deg, #c24148 0%, #a32b32 100%);
+
+  --stat-tone-unknown: #78716c;
+  --stat-tone-unknown-bg: #f4f2ee;
+  --stat-tone-unknown-border: #d6d1ca;
+  --stat-tone-unknown-ink: #4a4541;
+  --stat-tone-unknown-bar: linear-gradient(90deg, #918a84 0%, #78716c 100%);
+}
+
+/* Tier 1 Productivity Hero Progress Bar */
+.stat-progress-track {
+  position: relative;
+  height: 0.625rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid var(--atelier-seam);
+  background: var(--stat-progress-track-bg);
+}
+
+.stat-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--atelier-radius-pill);
+  background: var(--stat-progress-fill-bg);
+  transition: width 260ms ease-out;
+}
+
+/* Tier 1 Action-Oriented Productivity Cards (flat inset on paper sheet, no box-in-box shadow) */
+.stat-kpi-card {
+  border-radius: var(--atelier-radius-control);
+  border: 1px solid var(--atelier-seam);
+  border-left-width: 4px;
+  background-color: var(--atelier-canvas);
+  padding: 0.875rem 1rem;
+}
+
+.stat-kpi-card--exported {
+  border-left-color: var(--atelier-success);
+}
+
+.stat-kpi-card--action {
+  border-left-color: var(--atelier-selection-accent);
+}
+
+.stat-kpi-card--prep {
+  border-left-color: var(--atelier-structural);
+}
+
+/* High-Contrast Metric Ratio Pills */
+.stat-kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--atelier-radius-pill);
+  border: 1px solid transparent;
+  padding: 0.125rem 0.625rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-kpi-pill--exported {
+  background-color: var(--stat-pill-exported-bg);
+  border-color: var(--stat-pill-exported-border);
+  color: var(--stat-pill-exported-ink);
+}
+
+.stat-kpi-pill--action {
+  background-color: var(--stat-pill-action-bg);
+  border-color: var(--stat-pill-action-border);
+  color: var(--stat-pill-action-ink);
+}
+
+.stat-kpi-pill--prep {
+  background-color: var(--stat-pill-prep-bg);
+  border-color: var(--stat-pill-prep-border);
+  color: var(--stat-pill-prep-ink);
+}
+
+.stat-kpi-pill--danger {
+  background-color: var(--stat-pill-danger-bg);
+  border-color: var(--stat-pill-danger-border);
+  color: var(--stat-pill-danger-ink);
+}
+
+/* Keyboard focus ring for SVG Donut slices */
+.ws-donut-slice:focus-visible {
+  outline: 2px solid var(--atelier-action-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-progress-fill,
+  .ws-stat-ring-arc,
+  .ws-donut-slice {
+    transition: none !important;
+  }
+}

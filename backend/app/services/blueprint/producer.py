@@ -27,6 +27,7 @@ from pydantic import (
 from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
+from app.models.question_type import MAX_QUESTIONS
 from app.models.schemas import ReviewDomainException, SourceQuestion
 from app.services.ai.gateway import RequestContext
 from app.services.blueprint.adapters import source_to_item
@@ -99,8 +100,8 @@ class SourceConfirmation(BaseModel):
     actor_id: UUID
     confirmed_at: AwareDatetime
     status: Literal["blueprinted"]
-    total_questions: Annotated[StrictInt, Field(ge=1, le=20)]
-    total_blueprints: Annotated[StrictInt, Field(ge=0, le=20)]
+    total_questions: Annotated[StrictInt, Field(ge=1, le=MAX_QUESTIONS)]
+    total_blueprints: Annotated[StrictInt, Field(ge=0, le=MAX_QUESTIONS)]
     # Older confirmation receipts counted legacy rows. They must not imply ready;
     # only get_source_artifacts' current canonical heads establish readiness.
     canonical_status: Literal["pending"] = "pending"
@@ -140,7 +141,7 @@ class SupportedSourceMode(BaseModel):
     id: Literal["NUMERICAL", "parameter_variation", "context_swap"]
     label: Annotated[StrictStr, Field(min_length=1)]
     description: Annotated[StrictStr, Field(min_length=1)]
-    question_count: Annotated[StrictInt, Field(ge=1, le=20)]
+    question_count: Annotated[StrictInt, Field(ge=1, le=MAX_QUESTIONS)]
     is_available: StrictBool
 
 

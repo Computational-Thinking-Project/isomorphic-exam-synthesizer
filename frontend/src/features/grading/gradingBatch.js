@@ -1,3 +1,5 @@
+import { fitsPartsSheet } from './gradingConfig.js';
+
 export const maxBatchBytes = 256 * 1024;
 export const choices = ['A', 'B', 'C', 'D'];
 export const markStatuses = {
@@ -15,7 +17,9 @@ export function supportsPdfGrading(versions) {
   if (!versions?.length) return false;
   const count = versions[0].question_count;
   const codes = versions.map(({ code }) => code);
-  return Number.isInteger(count) && count >= 1 && count <= 20
+  const { parts } = versions[0];
+  return Number.isInteger(count) && count >= 1
+    && (parts ? fitsPartsSheet(parts) : count <= 20)
     && codes.every((code) => isValidExamCode(code))
     && new Set(codes).size === versions.length
     && versions.every(({ question_count }) => question_count === count);
@@ -50,6 +54,7 @@ export function gradingResultsByPage(pages, result) {
   const entries = new Map();
   for (const score of result.pages) {
     if (!expected.delete(score?.page) || !Array.isArray(score.issues)
+        || (score.score != null && !(Number.isFinite(score.score) && Array.isArray(score.part_scores)))
         || (score.correct_count !== null && (!Number.isInteger(score.correct_count) || score.correct_count < 0
           || score.issues.length))) return null;
     entries.set(score.page, score);
@@ -70,12 +75,14 @@ export function gradingCsv(pages, result) {
     if (typeof student_id !== 'string' || !/^[0-9]+$/.test(student_id)
         || studentIds.has(student_id)) return null;
     studentIds.add(student_id);
-    rows.push({ student_id, correct_count: score.correct_count });
+    rows.push({ student_id, correct_count: score.correct_count, points: score.score == null ? [] : [...score.part_scores, score.score, score.max_score] });
   }
   if (!rows.length) return null;
   rows.sort((a, b) => a.student_id.localeCompare(b.student_id, 'en'));
-  return ['student_id,correct_count',
-    ...rows.map(({ student_id, correct_count }) => student_id + ',' + correct_count),
+  // Old columns keep their place; a multi-part exam only adds columns at the end.
+  const multiPart = rows.some(({ points }) => points.length);
+  return ['student_id,correct_count' + (multiPart ? ',part1_score,part2_score,part3_score,score,max_score' : ''),
+    ...rows.map(({ student_id, correct_count, points }) => [student_id, correct_count, ...points].join(',')),
     '',
   ].join('\r\n');
 }

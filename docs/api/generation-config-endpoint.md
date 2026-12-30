@@ -235,7 +235,7 @@ the optional fifth argument; canonical callers must adopt it. Migration 010
 removes the old four-argument function to avoid ambiguous overloads.
 
 save_generation_config locks the parent session, checks owner/state, 1–4 versions,
-1–20 sources, boolean ordering preferences, readiness, exact manifest and mode
+1–38 sources, boolean ordering preferences, readiness, exact manifest and mode
 intersection before updating config/status. It stores source_manifest,
 canonical_dimensions and mapping_version alongside existing config fields.
 Direct authenticated config writes cannot bypass this boundary.

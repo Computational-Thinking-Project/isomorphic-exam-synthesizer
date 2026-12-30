@@ -407,21 +407,22 @@ test('Stage3PreviewPage: Bấm "Phê duyệt & Khóa đề" mở modal xác nh�
     });
 
     // Modal hiển thị
-    const modal = harness.container.querySelector('[role="dialog"]');
+    const modalRoot = document.body || harness.container;
+    const modal = modalRoot.querySelector('[role="dialog"]');
     assert.ok(modal, 'Modal phê duyệt phải mở');
     assert.match(modal.textContent, /Xác nhận phê duyệt & Khóa đề thi/);
     assert.match(modal.textContent, /Kiểm tra kỹ trước khi xác nhận./);
     assert.match(modal.textContent, /Hành động này không thể hoàn tác/);
 
     // Bấm nút Hủy bỏ đóng modal
-    const cancelBtn = harness.container.querySelector('[data-testid="btn-cancel-approve"]');
+    const cancelBtn = modalRoot.querySelector('[data-testid="btn-cancel-approve"]');
     assert.ok(cancelBtn);
 
     await act(async () => {
       cancelBtn.click();
     });
 
-    assert.equal(harness.container.querySelector('[role="dialog"]'), null, 'Modal phải đóng sau khi bấm Hủy');
+    assert.equal(modalRoot.querySelector('[role="dialog"]'), null, 'Modal phải đóng sau khi bấm Hủy');
   } finally {
     api.get = originalGet;
     await harness.unmount();
@@ -455,7 +456,8 @@ test('Stage3PreviewPage: Xác nhận phê duyệt trong modal gọi POST /finali
       openApproveBtn.click();
     });
 
-    const confirmBtn = harness.container.querySelector('[data-testid="btn-confirm-approve"]');
+    const modalRoot = document.body || harness.container;
+    const confirmBtn = modalRoot.querySelector('[data-testid="btn-confirm-approve"]');
     assert.ok(confirmBtn);
 
     await act(async () => {
@@ -826,14 +828,15 @@ test('R1: Đổi sessionId từ A sang B khi modal phê duyệt đang mở, moda
     });
 
     // Modal đang mở ở session A
-    assert.ok(harness.container.querySelector('[role="dialog"]'), 'Modal phê duyệt của A phải đang mở');
+    const modalRoot = document.body || harness.container;
+    assert.ok(modalRoot.querySelector('[role="dialog"]'), 'Modal phê duyệt của A phải đang mở');
 
     // 2. Chuyển sang session B trên cùng component
     await harness.navigate('/session/session-B/stage3/preview');
 
     // 3. Modal phải lập tức đóng lại khi sessionId đổi, không được giữ modal của A dưới session B
     assert.equal(
-      harness.container.querySelector('[role="dialog"]'),
+      modalRoot.querySelector('[role="dialog"]'),
       null,
       'Modal phê duyệt của A phải tự động đóng khi chuyển sang session B',
     );
@@ -1066,15 +1069,16 @@ test('F84-04-A: Approval commit nhưng response mất -> GET trả approved -> K
     await act(async () => {
       harness.container.querySelector('[data-testid="btn-open-approve"]').click();
     });
+    const modalRoot = document.body || harness.container;
     await act(async () => {
-      harness.container.querySelector('[data-testid="btn-confirm-approve"]').click();
+      modalRoot.querySelector('[data-testid="btn-confirm-approve"]').click();
     });
 
     assert.equal(postCount, 1);
-    assert.match(harness.container.textContent, /Network timeout on approve/);
+    assert.match(modalRoot.textContent, /Network timeout on approve/);
 
     // Nút "Kiểm tra trạng thái" xuất hiện
-    const checkStatusBtn = Array.from(harness.container.querySelectorAll('button')).find(
+    const checkStatusBtn = Array.from(modalRoot.querySelectorAll('button')).find(
       (b) => b.textContent.includes('Kiểm tra trạng thái'),
     );
     assert.ok(checkStatusBtn, 'Phải có nút Kiểm tra trạng thái');
@@ -1113,11 +1117,12 @@ test('F84-04-B: Approval chưa thành công (GET trả reviewed) -> không đi�
     await act(async () => {
       harness.container.querySelector('[data-testid="btn-open-approve"]').click();
     });
+    const modalRoot = document.body || harness.container;
     await act(async () => {
-      harness.container.querySelector('[data-testid="btn-confirm-approve"]').click();
+      modalRoot.querySelector('[data-testid="btn-confirm-approve"]').click();
     });
 
-    const checkStatusBtn = Array.from(harness.container.querySelectorAll('button')).find(
+    const checkStatusBtn = Array.from(modalRoot.querySelectorAll('button')).find(
       (b) => b.textContent.includes('Kiểm tra trạng thái'),
     );
     assert.ok(checkStatusBtn);
@@ -1158,11 +1163,12 @@ test('F84-04-C: GET tiếp tục thất bại -> không làm mất trạng thái
     await act(async () => {
       harness.container.querySelector('[data-testid="btn-open-approve"]').click();
     });
+    const modalRoot = document.body || harness.container;
     await act(async () => {
-      harness.container.querySelector('[data-testid="btn-confirm-approve"]').click();
+      modalRoot.querySelector('[data-testid="btn-confirm-approve"]').click();
     });
 
-    const checkStatusBtn = Array.from(harness.container.querySelectorAll('button')).find(
+    const checkStatusBtn = Array.from(modalRoot.querySelectorAll('button')).find(
       (b) => b.textContent.includes('Kiểm tra trạng thái'),
     );
     assert.ok(checkStatusBtn);
@@ -1172,7 +1178,7 @@ test('F84-04-C: GET tiếp tục thất bại -> không làm mất trạng thái
     });
 
     assert.equal(harness.getLocation(), '/session/sess-f84-04-c/stage3/preview');
-    assert.match(harness.container.textContent, /Initial approve failed/);
+    assert.match(modalRoot.textContent, /Initial approve failed/);
   } finally {
     api.get = originalGet;
     api.post = originalPost;
@@ -1206,11 +1212,12 @@ test('F84-04-D: Session switching bỏ qua response cũ khi đối soát', async
     await act(async () => {
       harness.container.querySelector('[data-testid="btn-open-approve"]').click();
     });
+    const modalRoot = document.body || harness.container;
     await act(async () => {
-      harness.container.querySelector('[data-testid="btn-confirm-approve"]').click();
+      modalRoot.querySelector('[data-testid="btn-confirm-approve"]').click();
     });
 
-    const checkStatusBtn = Array.from(harness.container.querySelectorAll('button')).find(
+    const checkStatusBtn = Array.from(modalRoot.querySelectorAll('button')).find(
       (b) => b.textContent.includes('Kiểm tra trạng thái'),
     );
     assert.ok(checkStatusBtn);
@@ -2018,7 +2025,7 @@ test('S07 metadata edit saves patch, refreshes preview_revision, and passes upda
     assert.match(harness.container.textContent, /60/);
 
     await act(async () => harness.container.querySelector('[data-testid="btn-open-approve"]').click());
-    await act(async () => harness.container.querySelector('[data-testid="btn-confirm-approve"]').click());
+    await act(async () => modalRoot.querySelector('[data-testid="btn-confirm-approve"]').click());
     assert.deepEqual(approveCalls, [{ sid: 'sess-meta-1', opts: { previewRevision: 'rev-2' } }]);
   } finally {
     await harness.unmount();
@@ -2270,18 +2277,19 @@ test('Bấm bước Kiểm duyệt: xác nhận thì gọi reopen-review rồi c
     const step = harness.container.querySelector('[data-testid="exam-flow-step-3"]');
     assert.ok(step, 'Bước Kiểm duyệt phải bấm được khi đề chưa phê duyệt');
 
+    const modalRoot = document.body || harness.container;
     await act(async () => { step.click(); });
-    assert.ok(harness.container.querySelector('[data-testid="reopen-review-dialog"]'));
+    assert.ok(modalRoot.querySelector('[data-testid="reopen-review-dialog"]'));
 
     await act(async () => {
-      harness.container.querySelector('[data-testid="btn-cancel-reopen"]').click();
+      modalRoot.querySelector('[data-testid="btn-cancel-reopen"]').click();
     });
-    assert.equal(harness.container.querySelector('[data-testid="reopen-review-dialog"]'), null);
+    assert.equal(modalRoot.querySelector('[data-testid="reopen-review-dialog"]'), null);
     assert.equal(posts.length, 0);
 
     await act(async () => { step.click(); });
     await act(async () => {
-      harness.container.querySelector('[data-testid="btn-confirm-reopen"]').click();
+      modalRoot.querySelector('[data-testid="btn-confirm-reopen"]').click();
     });
     assert.deepEqual(posts, ['/sessions/sess-reopen/finalize/reopen-review']);
     assert.equal(harness.getLocation(), '/session/sess-reopen/stage3');
@@ -2359,5 +2367,52 @@ test('Bước Kiểm duyệt chỉ bấm được sau khi trang tự trộn đ�
     api.get = originalGet;
     api.post = originalPost;
     await harness.unmount();
+  }
+});
+
+test('S07 reopen and approve modals portal into document.body outside stage3-preview-workspace', async () => {
+  const originalGet = api.get;
+  const previousBody = document.body;
+  const portalBody = document.createElement('body');
+  document.body = portalBody;
+  api.get = async (url) => {
+    if (url.includes('/finalize/preview')) {
+      return { data: { ...GOLDEN_PREVIEW_FIXTURE, session_id: 'sess-portal-layers', status: 'reviewed', is_finalized: true } };
+    }
+    return {
+      data: {
+        id: 'sess-portal-layers',
+        status: 'reviewed',
+        generation_config: { ordering_preferences: { shuffle_questions: true, shuffle_options: false } },
+      },
+    };
+  };
+
+  const harness = renderPreviewPage('sess-portal-layers');
+  try {
+    await harness.render();
+    await act(async () => {
+      harness.container.querySelector('[data-testid="btn-open-approve"]').click();
+    });
+    const approveDialog = portalBody.querySelector('.s07-modal-backdrop');
+    assert.ok(approveDialog, 'Approve modal must render inside document.body');
+    assert.equal(harness.container.querySelector('.s07-modal-backdrop'), null, 'Approve modal must portal out of harness container');
+    assert.equal(approveDialog.closest?.('.stage3-preview-workspace') ?? null, null, 'Approve modal must escape workspace isolation context');
+    await act(async () => {
+      portalBody.querySelector('[data-testid="btn-cancel-approve"]').click();
+    });
+
+    await act(async () => {
+      harness.container.querySelector('[data-testid="exam-flow-step-3"]').click();
+    });
+    const reopenDialog = portalBody.querySelector('[data-testid="reopen-review-dialog"]');
+    assert.ok(reopenDialog, 'Reopen modal must render inside document.body');
+    assert.equal(harness.container.querySelector('[data-testid="reopen-review-dialog"]'), null, 'Reopen modal must portal out of harness container');
+    assert.equal(reopenDialog.closest?.('.stage3-preview-workspace') ?? null, null, 'Reopen modal must escape workspace isolation context');
+  } finally {
+    api.get = originalGet;
+    await harness.unmount();
+    assert.equal(portalBody.querySelector('.s07-modal-backdrop'), null);
+    document.body = previousBody;
   }
 });

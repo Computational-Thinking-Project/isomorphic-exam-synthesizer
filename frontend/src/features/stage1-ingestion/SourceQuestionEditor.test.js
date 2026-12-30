@@ -149,3 +149,41 @@ test('edit action delivers target and focus origin without changing persisted ro
   assert.equal(edits.length, 1);
   await act(async () => root.unmount());
 });
+
+test('quick math buttons insert LaTeX snippet into active field and mark draft dirty', async () => {
+  const dirty = [];
+  const app = mount({ onDirtyChange: (value) => dirty.push(value) });
+  await app.render();
+  const fracBtn = button(app.container, 'Phân số');
+  assert.ok(fracBtn);
+  await act(async () => fracBtn.click());
+  assert.equal(app.container.querySelector('textarea').value, 'Giải $x+1=2$.$\\frac{a}{b}$');
+  assert.deepEqual(dirty, [false, true]);
+  await app.unmount();
+});
+
+test('true/false and short-answer editors save the typed answer only', async () => {
+  const saved = [];
+  const onSave = (value) => saved.push(value);
+  const group = mount({ question: question({ correct_key: 'TFFT' }), onSave });
+  await group.render();
+  assert.equal(group.container.querySelectorAll('input[type="radio"]').length, 8);
+  await act(async () => submit(group.container));
+  assert.equal(saved[0].correct_key, 'TFFT');
+  await group.unmount();
+  const short = mount({ question: question({ options: {}, correct_key: '-1.5' }), onSave });
+  await short.render();
+  assert.equal(short.container.querySelectorAll('textarea').length, 1);
+  await act(async () => submit(short.container));
+  assert.deepEqual([saved[1].options, saved[1].correct_key], [{}, '-1,5']);
+  await short.unmount();
+});
+
+test('multi-part preview numbers every part from one and shows typed answers', () => {
+  const html = renderToStaticMarkup(React.createElement(SourceQuestionPreview, { questions: [
+    question({ id: '1' }), question({ id: '2', question_no: 4, correct_key: 'TFFT' }),
+    question({ id: '3', question_no: 5, options: {}, correct_key: '-1,5' }),
+  ] }));
+  for (const text of ['Phần I, câu 1', 'Phần II, câu 1', 'Phần III, câu 1', 'Đáp số: -1,5']) assert.ok(html.includes(text), text);
+  assert.ok(!html.includes('Chưa xác định đáp án'));
+});

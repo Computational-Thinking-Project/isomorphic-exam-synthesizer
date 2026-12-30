@@ -8,6 +8,8 @@
 export const LOGICAL_WIDTH = 960;
 export const LOGICAL_HEIGHT = 540;
 
+export const ASTROLABE_SYMBOLS = Object.freeze(['∑', 'f(x)', 'Δ', 'α', 'x²', '≡']);
+
 export const SHEET_LENGTH = 1.28;
 export const PASSAGE_START_S = -2.15;
 export const PASSAGE_END_S = 2.45;
@@ -303,6 +305,264 @@ export function buildMirrorGeometry(
     castShadow: shadowPoly,
     shadowPoly,
     litRimEdges,
+  };
+}
+
+/**
+ * Project concentric brass compass rings and orthogonal drafting axes lying on the studio floor plane.
+ */
+export function buildDraftingFloorGeometry(
+  width = LOGICAL_WIDTH,
+  height = LOGICAL_HEIGHT,
+  yawRad = BASE_YAW,
+) {
+  const safeW = Math.max(1, Number(width) || LOGICAL_WIDTH);
+  const safeH = Math.max(1, Number(height) || LOGICAL_HEIGHT);
+  const floorY = MIRROR_DIMENSIONS.bottomY - 0.04;
+  const segments = 48;
+  const radii = [1.06, 1.54];
+
+  const rings = radii.map((radius) => {
+    const points = [];
+    for (let i = 0; i <= segments; i += 1) {
+      const theta = (i / segments) * Math.PI * 2;
+      points.push(
+        project3D(
+          {
+            x: Math.cos(theta) * radius,
+            y: floorY,
+            z: Math.sin(theta) * radius,
+          },
+          safeW,
+          safeH,
+          yawRad,
+        ),
+      );
+    }
+    return { radius, points };
+  });
+
+  const axes = [
+    {
+      id: 'x',
+      from: project3D({ x: -1.72, y: floorY, z: 0 }, safeW, safeH, yawRad),
+      to: project3D({ x: 1.72, y: floorY, z: 0 }, safeW, safeH, yawRad),
+    },
+    {
+      id: 'z',
+      from: project3D({ x: 0, y: floorY, z: -1.72 }, safeW, safeH, yawRad),
+      to: project3D({ x: 0, y: floorY, z: 1.72 }, safeW, safeH, yawRad),
+    },
+  ];
+
+  return { rings, axes };
+}
+
+function evalRingPoint(radius, angle, tiltX, tiltZ, centerY = 0.02) {
+  const x0 = radius * Math.cos(angle);
+  const z0 = radius * Math.sin(angle);
+
+  const cosTX = Math.cos(tiltX);
+  const sinTX = Math.sin(tiltX);
+  const y1 = -z0 * sinTX;
+  const z1 = z0 * cosTX;
+
+  const cosTZ = Math.cos(tiltZ);
+  const sinTZ = Math.sin(tiltZ);
+  const x2 = x0 * cosTZ - y1 * sinTZ;
+  const y2 = x0 * sinTZ + y1 * cosTZ + centerY;
+
+  return { x: x2, y: y2, z: z1 };
+}
+
+function computeRingFacetLighting({ angleMid, tiltX, tiltZ, yawRad }) {
+  // Base plane normal (0, 1, 0) tilted by tiltX then tiltZ, blended with outward radial bevel normal.
+  const radialX = Math.cos(angleMid);
+  const radialZ = Math.sin(angleMid);
+  const baseNormal = normalizeVec3({ x: radialX * 0.32, y: 0.9, z: radialZ * 0.32 });
+
+  const cosTX = Math.cos(tiltX);
+  const sinTX = Math.sin(tiltX);
+  const ny1 = baseNormal.y * cosTX - baseNormal.z * sinTX;
+  const nz1 = baseNormal.y * sinTX + baseNormal.z * cosTX;
+
+  const cosTZ = Math.cos(tiltZ);
+  const sinTZ = Math.sin(tiltZ);
+  const nx2 = baseNormal.x * cosTZ - ny1 * sinTZ;
+  const ny2 = baseNormal.x * sinTZ + ny1 * cosTZ;
+
+  const camNormal = rotateNormalToCamera(normalizeVec3({ x: nx2, y: ny2, z: nz1 }), yawRad);
+  const ndl = camNormal.x * KEY_LIGHT.x + camNormal.y * KEY_LIGHT.y + camNormal.z * KEY_LIGHT.z;
+  const diffuse = clamp(0.28 + 0.72 * Math.max(0, ndl), 0, 1);
+
+  const ndh = Math.max(0, camNormal.x * HALF_VEC.x + camNormal.y * HALF_VEC.y + camNormal.z * HALF_VEC.z);
+  const specular = clamp(Math.pow(ndh, 14), 0, 1);
+
+  return { diffuse, specular };
+}
+
+/**
+ * Build tilted 3D Brass Astrolabe / Calibration Ring geometry centered around the mirror (x=0),
+ * cleanly partitioned into back (x >= 0) and front (x < 0) halves for depth-accurate occlusion.
+ */
+export function buildAstrolabeOrbitGeometry({
+  width = LOGICAL_WIDTH,
+  height = LOGICAL_HEIGHT,
+  yawRad = BASE_YAW,
+  phase = 0,
+  paused = false,
+  complete = false,
+} = {}) {
+  const safeW = Math.max(1, Number(width) || LOGICAL_WIDTH);
+  const safeH = Math.max(1, Number(height) || LOGICAL_HEIGHT);
+  const p0 = ((Number(phase) || 0) % 1 + 1) % 1;
+  const orbitAngle = paused ? 0.35 : complete ? 0.5 : p0 * Math.PI * 2;
+
+  const centerY = 0.02;
+  const primaryTiltX = (22 * Math.PI) / 180;
+  const primaryTiltZ = (-14 * Math.PI) / 180;
+  const rInner = 1.33;
+  const rOuter = 1.44;
+  const segments = 64;
+
+  const backSegments = [];
+  const frontSegments = [];
+
+  for (let i = 0; i < segments; i += 1) {
+    const a0 = orbitAngle + (i / segments) * Math.PI * 2;
+    const a1 = orbitAngle + ((i + 1) / segments) * Math.PI * 2;
+    const aMid = (a0 + a1) * 0.5;
+
+    const wIn0 = evalRingPoint(rInner, a0, primaryTiltX, primaryTiltZ, centerY);
+    const wOut0 = evalRingPoint(rOuter, a0, primaryTiltX, primaryTiltZ, centerY);
+    const wOut1 = evalRingPoint(rOuter, a1, primaryTiltX, primaryTiltZ, centerY);
+    const wIn1 = evalRingPoint(rInner, a1, primaryTiltX, primaryTiltZ, centerY);
+
+    const xMid = (wIn0.x + wOut0.x + wOut1.x + wIn1.x) * 0.25;
+    const pIn0 = project3D(wIn0, safeW, safeH, yawRad);
+    const pOut0 = project3D(wOut0, safeW, safeH, yawRad);
+    const pOut1 = project3D(wOut1, safeW, safeH, yawRad);
+    const pIn1 = project3D(wIn1, safeW, safeH, yawRad);
+    const avgDepth = (pIn0.depth + pOut0.depth + pOut1.depth + pIn1.depth) * 0.25;
+    const lighting = computeRingFacetLighting({
+      angleMid: aMid,
+      tiltX: primaryTiltX,
+      tiltZ: primaryTiltZ,
+      yawRad,
+    });
+
+    const seg = {
+      quad: [pIn0, pOut0, pOut1, pIn1],
+      xMid,
+      avgDepth,
+      diffuse: lighting.diffuse,
+      specular: lighting.specular,
+    };
+
+    if (xMid >= 0) backSegments.push(seg);
+    else frontSegments.push(seg);
+  }
+
+  backSegments.sort((a, b) => b.avgDepth - a.avgDepth);
+  frontSegments.sort((a, b) => b.avgDepth - a.avgDepth);
+
+  // Secondary counter-rotating hairline meridian ring.
+  const meridianTiltX = (-16 * Math.PI) / 180;
+  const meridianTiltZ = (18 * Math.PI) / 180;
+  const rMeridian = 1.56;
+  const backMeridian = [];
+  const frontMeridian = [];
+
+  for (let i = 0; i < segments; i += 1) {
+    const a0 = -orbitAngle + (i / segments) * Math.PI * 2;
+    const a1 = -orbitAngle + ((i + 1) / segments) * Math.PI * 2;
+    const w0 = evalRingPoint(rMeridian, a0, meridianTiltX, meridianTiltZ, centerY);
+    const w1 = evalRingPoint(rMeridian, a1, meridianTiltX, meridianTiltZ, centerY);
+    const xMid = (w0.x + w1.x) * 0.5;
+    const from = project3D(w0, safeW, safeH, yawRad);
+    const to = project3D(w1, safeW, safeH, yawRad);
+    const seg = {
+      from,
+      to,
+      xMid,
+      avgDepth: (from.depth + to.depth) * 0.5,
+    };
+    if (xMid >= 0) backMeridian.push(seg);
+    else frontMeridian.push(seg);
+  }
+
+  // 36 degree tick marks (major every 30deg, minor every 10deg).
+  const tickCount = 36;
+  const backTicks = [];
+  const frontTicks = [];
+  for (let i = 0; i < tickCount; i += 1) {
+    const major = i % 3 === 0;
+    const angle = orbitAngle + (i / tickCount) * Math.PI * 2;
+    const r0 = major ? rInner - 0.035 : rInner + 0.015;
+    const r1 = major ? rOuter + 0.04 : rOuter - 0.015;
+    const w0 = evalRingPoint(r0, angle, primaryTiltX, primaryTiltZ, centerY);
+    const w1 = evalRingPoint(r1, angle, primaryTiltX, primaryTiltZ, centerY);
+    const xMid = (w0.x + w1.x) * 0.5;
+    const from = project3D(w0, safeW, safeH, yawRad);
+    const to = project3D(w1, safeW, safeH, yawRad);
+    const tick = {
+      id: `astrolabe-tick-${i}`,
+      major,
+      xMid,
+      avgDepth: (from.depth + to.depth) * 0.5,
+      from,
+      to,
+    };
+    if (xMid >= 0) backTicks.push(tick);
+    else frontTicks.push(tick);
+  }
+
+  // 6 orbiting algebra calibration medallions along ring midline.
+  const rMid = (rInner + rOuter) * 0.5;
+  const backMedallions = [];
+  const frontMedallions = [];
+
+  for (let k = 0; k < ASTROLABE_SYMBOLS.length; k += 1) {
+    const symbol = ASTROLABE_SYMBOLS[k];
+    const angle = orbitAngle + (k * Math.PI) / 3;
+    const worldPt = evalRingPoint(rMid, angle, primaryTiltX, primaryTiltZ, centerY);
+    const projected = project3D(worldPt, safeW, safeH, yawRad);
+    const lighting = computeRingFacetLighting({
+      angleMid: angle,
+      tiltX: primaryTiltX,
+      tiltZ: primaryTiltZ,
+      yawRad,
+    });
+    const side = worldPt.x >= 0 ? 'back' : 'front';
+    const depthFade = clamp(1 - (projected.depth - 4.8) * 0.08, 0.72, 1);
+    const medallion = {
+      id: `medallion-${k}`,
+      symbol,
+      x: projected.x,
+      y: projected.y,
+      depth: projected.depth,
+      perspective: projected.perspective,
+      side,
+      alpha: side === 'back' ? depthFade * 0.9 : depthFade,
+      diffuse: lighting.diffuse,
+    };
+    if (side === 'back') backMedallions.push(medallion);
+    else frontMedallions.push(medallion);
+  }
+
+  backMedallions.sort((a, b) => b.depth - a.depth);
+  frontMedallions.sort((a, b) => b.depth - a.depth);
+
+  return {
+    orbitAngle,
+    backSegments,
+    frontSegments,
+    backMeridian,
+    frontMeridian,
+    backTicks,
+    frontTicks,
+    backMedallions,
+    frontMedallions,
   };
 }
 

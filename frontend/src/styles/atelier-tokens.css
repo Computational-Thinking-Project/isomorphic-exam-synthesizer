@@ -1,0 +1,79 @@
+/* Paper Atelier Unified Token Foundation (Wave 1)
+ * Single source of truth for surfaces, typography, actions, semantics,
+ * borders, shadows, 4-step radii, and layering z-index scale. */
+
+:root {
+  /* 1. 5-level Tonal Surfaces */
+  --atelier-canvas: #f7f3e8;
+  --atelier-canvas-band: #efe8d9;
+  --atelier-paper: #fbf7ee;
+  --atelier-paper-raised: #fffdf8;
+  --atelier-surface-sand: #e5dccb;
+  --atelier-walnut-band: #3d291a;
+  --atelier-walnut-band-deep: #2a1c12;
+  --atelier-walnut-edge: #5a3d28;
+
+  /* 2. 4-level Ink & Typography */
+  --atelier-font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --atelier-ink-strong: #1d1813;
+  --atelier-ink: #251d16;
+  --atelier-ink-muted: #5b5145;
+  --atelier-ink-secondary: #6f6052;
+  --atelier-ink-emphasis: #8c5828;
+  --atelier-ink-emphasis-hover: #6e441e;
+
+  /* 3. Interactive & Accent Roles (Cobalt solely for Primary CTA) */
+  --atelier-action-primary: #304c9d;
+  --atelier-action-primary-hover: #263f86;
+  --atelier-action-primary-halo: rgba(48, 76, 157, 0.14);
+  --atelier-action-disabled-bg: #e5dccb;
+  --atelier-action-disabled-ink: #5d4f43;
+  --atelier-action-disabled-border: rgba(61, 41, 26, 0.16);
+  --atelier-structural: #3d291a;
+  --atelier-structural-hover: #2a1c12;
+  --atelier-selection-accent: #a66b32;
+  --atelier-selection-soft: #f5ecdc;
+  --atelier-gold-on-dark: #e6ad5c;
+  --atelier-ochre: #9a5b13;
+  --atelier-amber: #c8832b;
+
+  /* 4. Semantic Status */
+  --atelier-success: #255c3b;
+  --atelier-success-soft-ink: #32654f;
+  --atelier-success-bg: #eaf5ed;
+  --atelier-success-soft-bg: #ebf3ee;
+  --atelier-success-border: #b7d8c1;
+  --atelier-warning: #8c5828;
+  --atelier-warning-bg: #fbf3e4;
+  --atelier-warning-border: rgba(140, 88, 40, 0.36);
+  --atelier-danger: #af493a;
+  --atelier-danger-bg: #f8e5e0;
+  --atelier-danger-border: rgba(175, 73, 58, 0.32);
+
+  /* 5. Seams, Borders & Shadows */
+  --atelier-seam-subtle: rgba(61, 41, 26, 0.1);
+  --atelier-seam: rgba(140, 88, 40, 0.22);
+  --atelier-seam-medium: rgba(140, 88, 40, 0.28);
+  --atelier-seam-strong: rgba(140, 88, 40, 0.38);
+  --atelier-seam-heavy: rgba(140, 88, 40, 0.45);
+  --atelier-shadow-sm: 0 2px 6px rgba(42, 28, 18, 0.06);
+  --atelier-shadow-paper: 0 2px 6px rgba(42, 28, 18, 0.04), 0 12px 26px rgba(42, 28, 18, 0.06);
+  --atelier-shadow-overlay: 0 20px 48px rgba(42, 28, 18, 0.18);
+  --atelier-shadow-warm-sm: 0 2px 6px rgba(61, 41, 26, 0.08);
+  --atelier-shadow-warm-md: 0 10px 26px -8px rgba(61, 41, 26, 0.16);
+  --atelier-shadow-warm-lg: 0 24px 56px -14px rgba(61, 41, 26, 0.22);
+
+  /* 6. Exactly 4 Fixed Border-Radius Steps */
+  --atelier-radius-control: 12px;
+  --atelier-radius-sheet: 18px;
+  --atelier-radius-stage: 24px;
+  --atelier-radius-pill: 999px;
+
+  /* 7. Layer & Stacking Context Scale (WORKFLOW §6.1) */
+  --atelier-z-ambient: 0;
+  --atelier-z-content: 10;
+  --atelier-z-dropdown: 30;
+  --atelier-z-header: 40;
+  --atelier-z-toast: 90;
+  --atelier-z-modal: 100;
+}

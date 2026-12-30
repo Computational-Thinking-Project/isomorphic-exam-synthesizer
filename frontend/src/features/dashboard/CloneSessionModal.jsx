@@ -1,4 +1,6 @@
+import './dashboardDialog.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isSignOutPending, registerBeforeSignOut } from '../auth/authStore.js';
 import { mockCloneSession } from '../../services/mocks/cloneMock.js';
 import {
@@ -8,21 +10,13 @@ import {
   validateExamTitle,
 } from '../../utils/examTitle.js';
 
-const primaryButtonClass =
-  'rounded-full bg-[#304c9d] px-5 py-2.5 text-sm font-semibold text-[#fbf7ee] ' +
-  'hover:bg-[#243a7a] focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-[#304c9d] focus-visible:ring-offset-2 ' +
-  'disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(48,76,157,0.2)] transition-all';
+const primaryButtonClass = 'atelier-btn atelier-btn--primary';
 
-const secondaryButtonClass =
-  'rounded-full border border-[#3d291a]/20 bg-[#fbf7ee] px-4 py-2.5 text-sm font-semibold text-[#1d1813] ' +
-  'hover:bg-[#efe8d9] focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-[#304c9d] focus-visible:ring-offset-2 ' +
-  'disabled:cursor-not-allowed disabled:opacity-50 transition-all';
+const secondaryButtonClass = 'atelier-btn atelier-btn--secondary';
 
 function getDefaultTitle(session) {
   if (!session) return '';
-  return buildDefaultCloneTitle(session.title);
+  return buildDefaultCloneTitle(session.display_name?.trim() || session.title);
 }
 
 /**
@@ -305,7 +299,7 @@ export default function CloneSessionModal({
         const message =
           cause instanceof Error && cause.message
             ? cause.message
-            : 'Không thể nhân bản phiên lúc này. Vui lòng thử lại.';
+            : 'Không thể nhân bản bộ đề lúc này. Vui lòng thử lại.';
         setErrorMessage(message);
       }
     }
@@ -317,36 +311,35 @@ export default function CloneSessionModal({
     }
   }
 
-  return (
+  const portalTarget = typeof document !== 'undefined' && document.body ? document.body : null;
+
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="clone-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1813]/42 p-4 backdrop-blur-[3px]"
+      className="paper-ui dashboard-dialog"
       onClick={handleBackdropClick}
     >
-      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg rounded-[24px] border border-[#1d1813]/12 bg-[#efe8d9] p-1.5 shadow-[0_28px_68px_rgba(29,24,19,0.24)]">
+      <div className="dashboard-panel">
         <div
           ref={modalBoxRef}
-          className="max-h-[calc(100dvh-2.75rem)] w-full overflow-y-auto rounded-[18px] border border-[#3d291a]/10 bg-[#fbf7ee] p-6 sm:p-7 text-[#1d1813]"
+          className="dashboard-content space-y-4"
         >
           <header className="mb-4">
-            <h2 id="clone-modal-title" className="text-xl font-bold text-[#1d1813]">
-              Nhân bản lượt tạo đề
+            <h2 id="clone-modal-title" className="text-xl font-bold text-[var(--atelier-ink-strong)]">
+              Nhân bản bộ đề
             </h2>
-            <p className="mt-1 text-sm text-[#5b5145]">
-              Tạo một bản sao độc lập từ phiên{' '}
-              <span className="font-semibold text-[#1d1813]">
-                “{session.title || 'Chưa đặt tên'}”
-              </span>
-              .
+            <p className="mt-1 text-sm text-[var(--atelier-ink-muted)]">
+              Tạo bản nháp riêng từ <strong>“{session.display_name?.trim() || session.title || 'Chưa đặt tên'}”</strong>.
+              Bộ đề gốc được giữ nguyên.
             </p>
           </header>
 
           {errorMessage && (
             <div
               role="alert"
-              className="mb-4 rounded-xl border border-[#a32b32]/25 bg-[#fff1f2] p-3.5 text-sm text-[#a32b32]"
+              className="atelier-inset atelier-inset--danger mb-4 rounded-[12px] p-3.5 text-sm"
             >
               <p>{errorMessage}</p>
               {isOutcomeUncertain && (
@@ -358,7 +351,7 @@ export default function CloneSessionModal({
                     if (onCheckLibrary) onCheckLibrary();
                     handleClose();
                   }}
-                  className="mt-3 inline-flex items-center rounded-full border border-[#a32b32]/30 bg-[#fbf7ee] px-3.5 py-1.5 text-xs font-semibold text-[#a32b32] hover:bg-[#ffe4e6] transition-colors"
+                  className="atelier-btn atelier-btn--danger-soft mt-3 !min-h-[36px] !px-3.5 !text-xs"
                 >
                   Kiểm tra thư viện
                 </button>
@@ -370,9 +363,9 @@ export default function CloneSessionModal({
             <div>
               <label
                 htmlFor="clone-session-title"
-                className="block text-sm font-semibold text-[#1d1813] mb-1.5"
+                className="mb-1.5 block text-sm font-semibold text-[var(--atelier-ink-strong)]"
               >
-                Tiêu đề phiên mới <span className="text-[#a32b32]">*</span>
+                Tên bộ đề mới <span className="text-[var(--atelier-danger)]">*</span>
               </label>
               <input
                 ref={inputRef}
@@ -388,15 +381,15 @@ export default function CloneSessionModal({
                     setIsOutcomeUncertain(false);
                   }
                 }}
-                placeholder="Nhập tiêu đề cho phiên nhân bản..."
+                placeholder="Nhập tên bộ đề mới…"
                 aria-invalid={titleValidationError ? true : undefined}
-                className="w-full rounded-xl border border-[#3d291a]/20 bg-[#fffdf8] px-3.5 py-2.5 text-[#1d1813] placeholder-[#7a6d5d] focus:border-[#304c9d] focus:outline-none focus:ring-2 focus:ring-[#304c9d]/20 transition-all disabled:opacity-50"
+                className="atelier-input"
               />
               <div className="mt-1 flex items-start justify-between gap-2">
                 {titleValidationError ? (
-                  <p role="alert" className="text-xs font-medium text-[#a32b32]">{titleValidationError}</p>
+                  <p role="alert" className="text-xs font-medium text-[var(--atelier-danger)]">{titleValidationError}</p>
                 ) : <span />}
-                <span className={`ml-auto shrink-0 text-xs tabular-nums ${titleCount > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[#a32b32]' : 'text-[#71695e]'}`}>
+                <span className={`ml-auto shrink-0 text-xs tabular-nums ${titleCount > MAX_EXAM_TITLE_LENGTH ? 'font-semibold text-[var(--atelier-danger)]' : 'text-[var(--atelier-ink-muted)]'}`}>
                   {countExamTitleChars(title)}/{MAX_EXAM_TITLE_LENGTH}
                 </span>
               </div>
@@ -432,4 +425,6 @@ export default function CloneSessionModal({
       </div>
     </div>
   );
+
+  return portalTarget ? createPortal(modalNode, portalTarget) : modalNode;
 }

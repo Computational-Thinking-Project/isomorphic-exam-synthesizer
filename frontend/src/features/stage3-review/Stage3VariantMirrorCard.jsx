@@ -2,7 +2,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 const EMPTY_SLIDER = Object.freeze({ ready: false, animated: false, x: 0, y: 0, w: 0, h: 0 });
 
-export default function Stage3VariantMirrorCard({ questionNo, versionIndex, tabs, actions, children, contentKey, readable = true }) {
+export default function Stage3VariantMirrorCard({
+  questionNo,
+  versionIndex,
+  tabs,
+  actions,
+  children,
+  contentKey,
+  readable = true,
+  slideDir = null,
+  slideKind = null,
+}) {
   const tablistRef = useRef(null);
   const hasMeasuredRef = useRef(false);
   const [slider, setSlider] = useState(EMPTY_SLIDER);
@@ -91,7 +101,14 @@ export default function Stage3VariantMirrorCard({ questionNo, versionIndex, tabs
         </div>
         <div role="tabpanel" id="stage3-variant-panel" aria-labelledby={`stage3-version-${versionIndex}`}
           tabIndex={0} className="stage3-panel-body" key={`${questionNo}-${versionIndex}`}>
-          <div className="stage3-reading-content" key={contentKey}>{children}</div>
+          <div
+            className="stage3-reading-content"
+            key={contentKey}
+            data-slide-dir={slideDir || undefined}
+            data-slide-kind={slideDir && slideKind ? slideKind : undefined}
+          >
+            {children}
+          </div>
         </div>
         <footer className="stage3-mirror-actions">{actions}</footer>
         </div>

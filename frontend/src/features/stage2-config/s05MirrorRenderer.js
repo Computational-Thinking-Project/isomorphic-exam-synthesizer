@@ -2,6 +2,8 @@ import {
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   SHEET_LENGTH,
+  buildAstrolabeOrbitGeometry,
+  buildDraftingFloorGeometry,
   buildMirrorGeometry,
   buildPaperRibbonMesh,
   buildPassageWaves,
@@ -189,6 +191,197 @@ function drawStudioFloor(ctx, mirror) {
   ctx.restore();
 }
 
+function drawDraftingFloorRings(ctx, floorGeo) {
+  if (!floorGeo) return;
+  const { rings = [], axes = [] } = floorGeo;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (let i = 0; i < axes.length; i += 1) {
+    const axis = axes[i];
+    ctx.beginPath();
+    ctx.moveTo(axis.from.x, axis.from.y);
+    ctx.lineTo(axis.to.x, axis.to.y);
+    ctx.strokeStyle = 'rgba(140, 88, 40, 0.14)';
+    ctx.lineWidth = 1;
+    if (typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash([4, 5]);
+    }
+    ctx.stroke();
+  }
+
+  for (let r = 0; r < rings.length; r += 1) {
+    const ring = rings[r];
+    if (!ring?.points?.length) continue;
+    ctx.beginPath();
+    ctx.moveTo(ring.points[0].x, ring.points[0].y);
+    for (let i = 1; i < ring.points.length; i += 1) {
+      ctx.lineTo(ring.points[i].x, ring.points[i].y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = r === 0 ? 'rgba(140, 88, 40, 0.22)' : 'rgba(140, 88, 40, 0.14)';
+    ctx.lineWidth = r === 0 ? 1.1 : 0.9;
+    if (typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash(r === 0 ? [] : [5, 6]);
+    }
+    ctx.stroke();
+  }
+
+  if (typeof ctx.setLineDash === 'function') {
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+function mixBrassFill(diffuse, specular) {
+  // Brushed brass palette interpolating across #5e4835 -> #c8b69b -> #f4e3c0 specular lift.
+  const baseR = 94 + (200 - 94) * diffuse;
+  const baseG = 72 + (182 - 72) * diffuse;
+  const baseB = 53 + (155 - 53) * diffuse;
+
+  const specBoost = specular * 0.65;
+  const r = Math.min(255, Math.round(baseR + (244 - baseR) * specBoost));
+  const g = Math.min(255, Math.round(baseG + (227 - baseG) * specBoost));
+  const b = Math.min(255, Math.round(baseB + (192 - baseB) * specBoost));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function medallionAccentStroke({ generationMode, paused, complete }) {
+  if (paused) return 'rgba(175, 73, 58, 0.85)';
+  if (complete) return 'rgba(37, 92, 59, 0.82)';
+  if (generationMode === 'shuffle_only') return 'rgba(140, 88, 40, 0.86)';
+  return 'rgba(48, 76, 157, 0.82)';
+}
+
+function drawAstrolabeHalf(ctx, astrolabe, half, { generationMode, paused, complete }) {
+  if (!astrolabe) return;
+  const isBack = half === 'back';
+  const meridians = isBack ? astrolabe.backMeridian : astrolabe.frontMeridian;
+  const segments = isBack ? astrolabe.backSegments : astrolabe.frontSegments;
+  const ticks = isBack ? astrolabe.backTicks : astrolabe.frontTicks;
+  const medallions = isBack ? astrolabe.backMedallions : astrolabe.frontMedallions;
+  const halfAlpha = isBack ? 0.82 : 0.96;
+
+  ctx.save();
+  ctx.globalAlpha = (ctx.globalAlpha ?? 1) * halfAlpha;
+
+  // Counter-rotating hairline meridian ring.
+  if (meridians?.length) {
+    ctx.save();
+    if (typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash([4, 4]);
+    }
+    ctx.strokeStyle = isBack ? 'rgba(140, 88, 40, 0.24)' : 'rgba(140, 88, 40, 0.36)';
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < meridians.length; i += 1) {
+      const seg = meridians[i];
+      ctx.beginPath();
+      ctx.moveTo(seg.from.x, seg.from.y);
+      ctx.lineTo(seg.to.x, seg.to.y);
+      ctx.stroke();
+    }
+    if (typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  // Primary chamfered brass astrolabe band.
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    const fill = mixBrassFill(seg.diffuse, seg.specular);
+    tracePoly(ctx, seg.quad);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = 0.65;
+    ctx.stroke();
+
+    // Fine chamfered highlight on outer arc edge.
+    ctx.beginPath();
+    ctx.moveTo(seg.quad[1].x, seg.quad[1].y);
+    ctx.lineTo(seg.quad[2].x, seg.quad[2].y);
+    ctx.strokeStyle = seg.specular > 0.35
+      ? 'rgba(255, 248, 232, 0.72)'
+      : 'rgba(61, 41, 26, 0.28)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    // Inner bevel hairline.
+    ctx.beginPath();
+    ctx.moveTo(seg.quad[0].x, seg.quad[0].y);
+    ctx.lineTo(seg.quad[3].x, seg.quad[3].y);
+    ctx.strokeStyle = 'rgba(61, 41, 26, 0.24)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  }
+
+  // Degree tick marks along primary band.
+  if (ticks?.length) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < ticks.length; i += 1) {
+      const tick = ticks[i];
+      ctx.beginPath();
+      ctx.moveTo(tick.from.x, tick.from.y);
+      ctx.lineTo(tick.to.x, tick.to.y);
+      ctx.strokeStyle = tick.major ? 'rgba(61, 41, 26, 0.56)' : 'rgba(94, 72, 53, 0.36)';
+      ctx.lineWidth = tick.major ? 1.35 : 0.85;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Orbiting algebra calibration medallions.
+  const rimAccent = medallionAccentStroke({ generationMode, paused, complete });
+  for (let i = 0; i < medallions.length; i += 1) {
+    const med = medallions[i];
+    const radius = Math.max(10, Math.min(15, 12.2 * (med.perspective || 1)));
+    ctx.save();
+    ctx.globalAlpha = (ctx.globalAlpha ?? 1) * (med.alpha ?? 1);
+
+    // Subtle drop contact shadow underneath badge.
+    ctx.beginPath();
+    ctx.arc(med.x + 1, med.y + 1.5, radius + 1.2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(42, 28, 18, 0.14)';
+    ctx.fill();
+
+    // Paper & brass disk fill.
+    ctx.beginPath();
+    ctx.arc(med.x, med.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = med.diffuse > 0.55 ? '#fffdf8' : '#f5ecdc';
+    ctx.fill();
+    ctx.strokeStyle = '#8c5828';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Inner status-tinted hairline rim.
+    ctx.beginPath();
+    ctx.arc(med.x, med.y, Math.max(4, radius - 2.6), 0, Math.PI * 2);
+    ctx.strokeStyle = rimAccent;
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
+
+    if (typeof ctx.fillText === 'function') {
+      const fontSize = med.symbol.length > 2
+        ? Math.round(radius * 0.72)
+        : Math.round(radius * 0.92);
+      ctx.font = `600 ${fontSize}px 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#3d291a';
+      ctx.fillText(med.symbol, med.x, med.y + 0.5);
+    }
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
 function drawMirrorAssembly(
   ctx,
   mirror,
@@ -341,6 +534,15 @@ export function renderS05MirrorScene(
   ctx.clearRect(0, 0, safeW, safeH);
 
   const mirror = buildMirrorGeometry(safeW, safeH, yawRad);
+  const floorGeo = buildDraftingFloorGeometry(safeW, safeH, yawRad);
+  const astrolabe = buildAstrolabeOrbitGeometry({
+    width: safeW,
+    height: safeH,
+    yawRad,
+    phase,
+    paused,
+    complete,
+  });
   const { waves, slitIntensity } = buildPassageWaves(phase, { complete });
 
   const incomingMeshes = [];
@@ -396,8 +598,12 @@ export function renderS05MirrorScene(
   outgoingMeshes.sort((a, b) => b.avgDepth - a.avgDepth);
   incomingMeshes.sort((a, b) => b.avgDepth - a.avgDepth);
 
-  // Layer 1: Warm studio light pool + directional cast shadow + contact shadow.
+  // Layer 1: Warm studio light pool + directional cast shadow + contact shadow + 3D floor compass rings.
   drawStudioFloor(ctx, mirror);
+  drawDraftingFloorRings(ctx, floorGeo);
+
+  // Layer 1.5: Back half of 3D Brass Astrolabe orbit (x >= 0, behind mirror plane).
+  drawAstrolabeHalf(ctx, astrolabe, 'back', { generationMode, paused, complete });
 
   // Layer 2: Outgoing 1..N finite sheets curling outward behind the mirror (x >= 0).
   for (let i = 0; i < outgoingMeshes.length; i += 1) {
@@ -418,4 +624,7 @@ export function renderS05MirrorScene(
   for (let i = 0; i < incomingMeshes.length; i += 1) {
     drawPaperRibbon(ctx, incomingMeshes[i]);
   }
+
+  // Layer 4.5: Front half of 3D Brass Astrolabe orbit (x < 0, crossing in front of mirror & incoming ribbon).
+  drawAstrolabeHalf(ctx, astrolabe, 'front', { generationMode, paused, complete });
 }

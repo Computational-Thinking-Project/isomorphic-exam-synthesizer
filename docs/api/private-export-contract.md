@@ -137,7 +137,7 @@ All responses use `Cache-Control: no-store`.
   (defaulting to all three) controlling PDF document splitting only (`tex`/`md` keep the
   MVP layout). `omr_sheet.pdf` is controlled via `"answer_sheet": "omr_bubbles"`, never in
   `documents`. Passing non-default `documents` without `"pdf"` in `formats` returns
-  `422 ERR_EXPORT_CONFIG_INVALID`. 1–20 questions per exam.
+  `422 ERR_EXPORT_CONFIG_INVALID`. 1–38 questions per exam.
 - Configured split-PDF packages use `CONFIGURED_PACKAGER_VERSION = "ext03-configured-v2"`,
   domain tag `"i-ext-05/configured/v2"`, and `manifest.json` `"format": "ext03-configured-v2"`,
   producing `pdf/exam_<code>.pdf` (student exam without answers/solutions),
@@ -147,8 +147,8 @@ All responses use `Cache-Control: no-store`.
 - Errors added: `422 ERR_EXPORT_CONFIG_INVALID` (unknown field or value, or only
   non-PDF formats with a non-default PDF option); `422 ERR_EXPORT_OMR_UNAVAILABLE`
   (OMR gate `EXT03_OMR_EXPORT_ENABLED=false` or code/question-count incompatible with
-  `ext03-omr-a4-v2`); `422 ERR_EXPORT_QUESTION_LIMIT` (more than 20
-  questions); `404 ERR_EXPORT_PACKAGE_NOT_FOUND` (key not in this session or
+  the answer sheet); `422 ERR_EXPORT_QUESTION_LIMIT` (more than 20
+  single-choice questions, or more than 24/8/6 in Parts I/II/III); `404 ERR_EXPORT_PACKAGE_NOT_FOUND` (key not in this session or
   account, indistinguishable from a missing key); `409 ERR_EXPORT_NOT_READY`
   (download before ready). Existing Private Export codes are unchanged.
 

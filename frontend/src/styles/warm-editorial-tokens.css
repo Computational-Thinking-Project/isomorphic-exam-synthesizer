@@ -1,0 +1,81 @@
+@import './atelier-tokens.css';
+
+/* Warm Editorial semantic color tokens scoped to S00-S04, Bank, Grading, and their portaled modals.
+ * Backed by atelier-tokens.css aliases for backward compatibility during Wave 1-3 migration. */
+.exam-entry,
+.dashboard-dialog,
+.s04-modal-backdrop,
+.bank-route,
+.grading-route,
+.grading-dialog-backdrop {
+  /* Core surfaces */
+  --color-canvas: var(--atelier-canvas);
+  --color-paper: var(--atelier-paper);
+  --color-paper-raised: var(--atelier-paper-raised);
+  --color-surface-muted: var(--atelier-canvas-band);
+  --color-surface-sand: var(--atelier-surface-sand);
+
+  /* Ink & typography */
+  --color-heading: var(--atelier-ink);
+  --color-text-primary: var(--atelier-ink);
+  --color-text-secondary: var(--atelier-ink-secondary);
+  --color-text-emphasis: var(--atelier-ink-emphasis);
+
+  /* Warm brand accents */
+  --color-espresso: var(--atelier-walnut-band);
+  --color-espresso-deep: var(--atelier-walnut-band-deep);
+  --color-walnut: var(--atelier-ink-emphasis);
+  --color-walnut-hover: var(--atelier-ink-emphasis-hover);
+  --color-caramel: var(--atelier-selection-accent);
+  --color-honey-gold: var(--atelier-gold-on-dark);
+
+  /* Interactive & semantic roles */
+  --color-selection: var(--atelier-structural);
+  --color-selection-soft: var(--atelier-selection-soft);
+  --color-selection-border: var(--atelier-ink-emphasis);
+  --color-link: var(--atelier-ink-emphasis);
+  --color-link-hover: var(--atelier-ink-emphasis-hover);
+  --color-progress: var(--atelier-selection-accent);
+  --color-action-primary: var(--atelier-action-primary);
+  --color-action-primary-hover: var(--atelier-action-primary-hover);
+  --color-action-disabled: var(--atelier-action-disabled-bg);
+  --color-action-disabled-ink: var(--atelier-action-disabled-ink);
+  --color-action-disabled-border: var(--atelier-action-disabled-border);
+  --color-focus-ring: var(--atelier-action-primary);
+
+  /* Semantic status */
+  --color-status-success: var(--atelier-success-soft-ink);
+  --color-status-success-bg: var(--atelier-success-soft-bg);
+  --color-status-warning: var(--atelier-warning);
+  --color-status-warning-bg: var(--atelier-warning-bg);
+  --color-status-error: var(--atelier-danger);
+  --color-status-error-bg: var(--atelier-danger-bg);
+
+  /* Warm borders & shadows */
+  --color-border-subtle: var(--atelier-seam-subtle);
+  --color-border-medium: var(--atelier-seam-medium);
+  --color-border-strong: var(--atelier-seam-heavy);
+  --color-shadow-warm-sm: var(--atelier-shadow-warm-sm);
+  --color-shadow-warm-md: var(--atelier-shadow-warm-md);
+  --color-shadow-warm-lg: var(--atelier-shadow-warm-lg);
+}
+
+/* Scope info/loading toast accents to warm caramel inside S00-S04 only (exclude S05 .entry-mode-config-flow). */
+.exam-entry:not(.entry-mode-config-flow) .atelier-toast--info,
+.exam-entry:not(.entry-mode-config-flow) .atelier-toast--loading {
+  border-left-color: var(--color-progress);
+}
+
+.exam-entry:not(.entry-mode-config-flow) .atelier-toast--info .atelier-toast-icon,
+.exam-entry:not(.entry-mode-config-flow) .atelier-toast--loading .atelier-toast-icon {
+  color: var(--color-walnut);
+}
+
+.exam-entry:not(.entry-mode-config-flow) .atelier-toast--info .atelier-toast-progress,
+.exam-entry:not(.entry-mode-config-flow) .atelier-toast--loading .atelier-toast-progress {
+  background: var(--color-progress);
+}
+
+.exam-entry:not(.entry-mode-config-flow) .atelier-toast-action {
+  color: var(--color-link);
+}

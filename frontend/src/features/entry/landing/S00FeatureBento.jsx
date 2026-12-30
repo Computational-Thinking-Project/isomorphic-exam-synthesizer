@@ -3,6 +3,7 @@ import { Check, RefreshCw, FileCheck2, Braces } from 'lucide-react';
 export default function S00FeatureBento() {
   return (
     <section id="s00-features" className="s00-band s00-band--cream s00-seam-c-out" aria-labelledby="s00-bento-heading">
+      <span className="s00-depth" aria-hidden="true" />
       <div className="s00-container">
         <div className="s00-review-layout">
           <div className="s00-review-copy" data-feature-item="">

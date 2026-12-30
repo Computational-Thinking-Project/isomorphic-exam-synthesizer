@@ -125,6 +125,23 @@ Reviewer kiểm cả bản sửa và đường chạy liên quan; test pass/CI x
 
 **Đề xuất cho pilot, chưa là luật bắt buộc:** sau hai lần author báo sửa cùng finding mà vẫn không đạt, chuyển người phụ trách quyết định/hỗ trợ. Không vì hết lượt mà ép approve; vẫn nhận finding mới có căn cứ. Phạm vi/quyền xử lý bất đồng được xác nhận trước pilot.
 
+### 6.1. Kiểm tra tầng hiển thị Frontend (Layer & Stacking Context)
+
+Mọi PR chạm bố cục, animation/transition, sticky header, dropdown, toast hoặc modal/dialog phải kiểm tra thang tầng (`z-index`) và ngữ cảnh xếp tầng (`stacking context`):
+
+- **Thang `z-index` chuẩn:** Nền/Artwork (`0–10`) < Nội dung & Dropdown cục bộ (`10–30`) < Sticky Header (`40`) < Toast (`90`, `top >= 88px` dưới header) < Modal/Dialog (`100`) < Native `<dialog>` top layer.
+- **Không khóa stacking context vĩnh viễn trên wrapper bố cục:** Không đặt `z-index`, `will-change: transform`, `transform`, `filter`, `contain: paint/layout` hoặc `isolation: isolate` cố định lên container bọc `<Outlet />` hay khung trang ở trạng thái nghỉ (chỉ bật tạm khi animation đang chạy rồi gỡ sạch sau khi kết thúc).
+- **Portal cho lớp phủ toàn màn hình:** Mọi modal/dialog tùy chỉnh dùng `position: fixed; inset: 0` bắt buộc render qua `createPortal(..., document.body)` (hoặc native `<dialog>.showModal()`), không render inline bên trong cây DOM chứa artwork nền, sticky header hoặc wrapper chuyển màn.
+- **Ca kiểm bắt buộc khi review UI:** Khi mở ít nhất 1 modal/dialog (ví dụ Tạo bộ đề mới, Xóa, Xác nhận), 1 toast thông báo và 1 dropdown trên trang đã cuộn, không được để artwork nền, nút khác hoặc sticky header đè lên modal hay che toast; phát hiện đè layer tính là **blocker (P0)**.
+
+### 6.2. Kiểm tra tính nhất quán và tích hợp hệ thống UI (VCI Rubric)
+
+Mọi PR, thiết kế lại màn hình hoặc lượt review giao diện áp dụng bộ quy chuẩn tại [UI_COHESION_RUBRIC.md](UI_COHESION_RUBRIC.md) (đối chiếu [PAPER_ATELIER_PRIMITIVES_SPEC.md](../ui/PAPER_ATELIER_PRIMITIVES_SPEC.md)) để đánh giá **12 tiêu chí / 6 nhóm** (Token & Scale `T1–T2`, Surfaces & No Box-in-Box `S1–S2`, Card Anti-Proliferation & Hierarchy `C1–C2`, Button Singularity & 6-State `A1–A2`, Functional Atelier Integration & Honest Affordance `E1–E2`, Typography/Copy Rules & Layer Gate `H1–H2`):
+
+- **Chấm điểm & ngưỡng:** mỗi tiêu chí chấm `2` (Pass), `1` (Partial — `P2`), `0` (Fail — `P1`, riêng fail `H2` hoặc lỗi cản tác vụ là `P0`). Tính `VCI (%) = (Tổng điểm / 24) * 100`.
+- **Ngưỡng quyết định:** `VCI >= 90%` và `0` lỗi `P0` đạt chuẩn cohesion; `75% <= VCI < 90%` lập finding `P2` cần polish; `VCI < 75%` hoặc có bất kỳ `P0` đề nghị **Request changes** trước khi thêm màn hoặc biến thể mới.
+- **Mục tiêu thực hành:** không dùng `raw hex` ngoài token chuẩn, không đẻ thêm biến thể thẻ/nút riêng theo màn, thống nhất một màu Primary CTA (`#304c9d`) và gắn element Paper Atelier trực tiếp vào nền bàn, thanh thao tác và trạng thái chức năng thay vì đặt làm khung trang trí rời.
+
 ## 7. Đồng bộ, dùng agent và thử quy trình
 
 Sau khi PR docs được chấp nhận, mỗi owner nhận đúng bản tài liệu theo trạng thái Git của mình, giữ thay đổi đang có; không kéo/checkout đè công việc chưa lưu. Nhánh task cũ phải có docs hoặc nguồn đọc chung đúng phiên bản.

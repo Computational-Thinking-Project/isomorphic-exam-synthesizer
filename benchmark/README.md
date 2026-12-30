@@ -57,6 +57,7 @@ Test offline cho `metrics.py`, không gọi API: `python -m pytest benchmark/tes
 
 ## Kết quả
 
+- [2026-12-22](results/2026-12-22-question-types/REPORT.md): câu đúng/sai và trả lời ngắn, bộ câu gốc riêng `data/seeds_typed.json`, chạy với `--parallel 4`.
 - [2026-12-12](results/2026-12-12/REPORT.md): bộ đề chỉ gồm câu trong phạm vi MVP, metric rõ ràng. **Dùng số liệu này.**
 - [2026-12-04](results/2026-12-04/REPORT.md): bộ đề cũ (có câu ngoài phạm vi) và bộ metric cũ, có rubric do LLM chấm. Giữ lại để tham khảo.
 

@@ -5,11 +5,12 @@ import threading
 import time
 from typing import Any
 
-from app.models.generation import CandidatePayload, ValidationReport, render_solution
+from app.models.generation import Candidate, ValidationReport, render_solution
+from app.models.question_type import display_key, short_answer_value
 from app.services.blueprint.adapters import normalized_text
 from app.services.observability.regeneration import event
 
-from .answer_consistency import check_answer_consistency
+from .answer_consistency import as_rational, check_answer_consistency, final_value
 from .base import CheckResult
 from .base import ValidationReport as AggregateReport
 from .process_runner import IsolatedWorkerPool, ProcessResult, run_with_timeout
@@ -18,17 +19,37 @@ from .syntax_checker import (
     check_latex_delimiters,
     normalize_solution_latex,
 )
-from .worker import _validate_four_tiers
+from .worker import _validate_four_tiers, _validate_typed
 
 _DEFAULT_RUN_WITH_TIMEOUT = run_with_timeout
 
 
-def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
-    solution = candidate.solution
-    key_matches = solution.correct_key == candidate.correct_key
-    answer_matches = normalized_text(solution.final_answer) == normalized_text(
-        candidate.options["ABCD".index(candidate.correct_key)]
+def _short_answer_consistency(candidate: Candidate) -> CheckResult | None:
+    """The last derived value must be the exact value, or the rounded key itself."""
+    plain = candidate.model_copy(deep=True)
+    for step in plain.solution.steps:
+        step.latex = step.latex.replace("{,}", ".") if step.latex else None
+    derived = final_value(plain)
+    exact = as_rational(candidate.solution.final_answer.replace("{,}", "."))
+    if derived is None or exact is None:
+        return None
+    passed = derived in (exact, short_answer_value(candidate.correct_key))
+    return CheckResult(
+        check_name="answer_consistency", passed=passed, status="verified" if passed else "failed",
+        detail="Lời giải dẫn tới đúng đáp số." if passed else f"Lời giải ra {derived}, khác giá trị chính xác {exact}.",
     )
+
+
+def validate_solution(candidate: Candidate) -> list[CheckResult]:
+    solution, kind = candidate.solution, candidate.kind
+    key_matches = solution.correct_key == candidate.correct_key
+    if kind == "single_choice":
+        answer_matches = normalized_text(solution.final_answer) == normalized_text(
+            candidate.options["ABCD".index(candidate.correct_key)]
+        )
+    else:
+        # The worker compares a short answer's exact value with the key.
+        answer_matches = kind == "short_answer" or solution.final_answer == display_key(candidate.correct_key)
     solution_md = render_solution(solution)
     latex = check_latex_delimiters(solution_md, "solution")
     if latex.passed:
@@ -46,7 +67,11 @@ def validate_solution(candidate: CandidatePayload) -> list[CheckResult]:
     # The model writes correct_key and final_answer itself, so also compare the
     # key with what the solution derives. The worker recomputes the answer itself
     # (answer_solver.judge_answer, check `answer_recomputed`).
-    key_checks = [check for check in (check_answer_consistency(candidate),) if check is not None]
+    consistency = (
+        check_answer_consistency(candidate) if kind == "single_choice"
+        else _short_answer_consistency(candidate) if kind == "short_answer" else None
+    )
+    key_checks = [consistency] if consistency is not None else []
     return [
         *key_checks,
         CheckResult(
@@ -124,7 +149,7 @@ class CandidateValidator:
 
     async def validate(
         self,
-        candidate: CandidatePayload,
+        candidate: Candidate,
         *,
         deadline: float,
         blueprint: dict[str, Any] | None = None,
@@ -149,7 +174,7 @@ class CandidateValidator:
                 solution_checks = validate_solution(candidate)
                 fields = [
                     ("question_text", candidate.question_text),
-                    *[(f"option_{key}", value) for key, value in zip("ABCD", candidate.options, strict=True)],
+                    *[(f"option_{key}", value) for key, value in zip("ABCD" if candidate.options else "", candidate.options, strict=True)],
                 ]
                 format_failures = {
                     field: check for field, value in fields
@@ -163,18 +188,20 @@ class CandidateValidator:
                         failure._format_field = field
                     return ValidationReport(checks=[*format_failures.values(), *solution_checks])
                 cancel_signal = threading.Event()
-                worker_args = (
-                    candidate.question_text,
-                    candidate.options,
-                    candidate.correct_key,
-                    blueprint,
-                    cas_timeout,
+                typed = candidate.kind != "single_choice"
+                entry = _validate_typed if typed else _validate_four_tiers
+                worker_args: tuple[Any, ...] = (
+                    (candidate.question_text, candidate.options, candidate.correct_key,
+                     candidate.solution.final_answer, blueprint,
+                     [step.latex for step in candidate.solution.steps if step.latex])
+                    if typed else
+                    (candidate.question_text, candidate.options, candidate.correct_key, blueprint, cas_timeout)
                 )
                 if run_with_timeout is _DEFAULT_RUN_WITH_TIMEOUT:
                     worker = asyncio.create_task(
                         asyncio.to_thread(
                             self._pool.run,
-                            _validate_four_tiers,
+                            entry,
                             args=worker_args,
                             timeout=process_timeout,
                             cancel_signal=cancel_signal,
@@ -184,7 +211,7 @@ class CandidateValidator:
                     worker = asyncio.create_task(
                         asyncio.to_thread(
                             run_with_timeout,
-                            _validate_four_tiers,
+                            entry,
                             args=worker_args,
                             timeout=process_timeout,
                             start_method="spawn",

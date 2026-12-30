@@ -1,0 +1,102 @@
+% =====================================================================
+%  Chapter 6 -- UI/UX Design
+% =====================================================================
+\chapter{UI/UX Design}
+\label{ch:uiux}
+
+\begin{guide}
+Show how the interface evolved from sketch to final version and \emph{why}. Screenshots must come from the final
+product. Each screenshot gets a caption and 1--3 sentences on what the user does there. The UX survey
+\emph{results} go in \cref{sec:eval-ux}. Length: 4--6 pages, mostly figures.
+\end{guide}
+
+% ---------------------------------------------------------------------
+\section{Design principles}
+\fillin{3--5 principles you followed, tied to your users (e.g. ``one main action per screen'', ``works on a phone in a classroom'', ``always show what the AI is unsure about'').}
+
+% ---------------------------------------------------------------------
+\section{User flow}
+\label{sec:userflow}
+
+\begin{figure}[H]
+\centering
+\figbox{5cm}{Screen flow: which screen leads to which, for the main use cases}
+\caption{\fillin{Screen flow}}
+\label{fig:userflow}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{From sketch to final version}
+\label{sec:sketch-final}
+
+\begin{guide}
+Put the midterm wireframe and the final screen side by side for the 2--3 most important screens.
+Replace each \texttt{\textbackslash figbox} with \texttt{\textbackslash includegraphics[width=\textbackslash linewidth]\{figures/\ldots\}}.
+\end{guide}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \fcolorbox{fitblue}{fitpale}{\parbox[c][5cm][c]{0.9\linewidth}{\centering\small\sffamily\textcolor{fillred}{Wireframe (midterm PoC)}}}
+  % \includegraphics[width=\linewidth]{figures/wireframe-upload}
+  \caption{Wireframe}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \fcolorbox{fitblue}{fitpale}{\parbox[c][5cm][c]{0.9\linewidth}{\centering\small\sffamily\textcolor{fillred}{Final screenshot}}}
+  % \includegraphics[width=\linewidth]{figures/final-upload}
+  \caption{Final version}
+\end{subfigure}
+\caption{\fillin{Upload screen: from wireframe to final version}}
+\label{fig:upload-evolution}
+\end{figure}
+
+\fillin{What changed between the two and why (user feedback, test results).}
+
+% ---------------------------------------------------------------------
+\section{Final screens}
+\label{sec:final-screens}
+
+\begin{guide}
+One figure per key screen, in the order of the main user flow. Mobile screenshots can be placed two or three per
+row with \texttt{subfigure}.
+\end{guide}
+
+\begin{figure}[H]
+\centering
+\figbox{6cm}{Final screenshot: main screen}
+\caption{\fillin{Main screen}}
+\label{fig:screen-main}
+\end{figure}
+\fillin{What the user does here.}
+
+\begin{figure}[H]
+\centering
+\figbox{6cm}{Final screenshot: result / review screen}
+\caption{\fillin{Result screen}}
+\label{fig:screen-result}
+\end{figure}
+\fillin{What the user does here.}
+
+% ---------------------------------------------------------------------
+\section{Design iterations from feedback}
+\label{sec:ux-iterations}
+
+\begin{table}[H]
+\centering
+\caption{UX changes made from feedback}
+\label{tab:ux-iterations}
+\begin{tabularx}{\linewidth}{Y Y Y}
+\toprule
+\textbf{Finding (source)} & \textbf{Change} & \textbf{Result} \\
+\midrule
+\fillin{3 of 6 users could not find Export (pilot)} & \fillin{moved Export to the result screen} & \fillin{task success 3/6 $\rightarrow$ 6/6} \\
+\fillin{\ldots} & \fillin{\ldots} & \fillin{\ldots} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Accessibility and responsiveness}
+\fillin{Font sizes, contrast, Vietnamese/English support, mobile layout, feedback while the AI is working (progress indicator for waits above 1 s).}

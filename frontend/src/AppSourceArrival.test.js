@@ -243,8 +243,9 @@ test('pointer click on draft card in S02 plays S02->S03 motion and opens S03 wit
   assert.ok(motionLayer, 'Pointer S02->S03 arrival mounts 93-pose canvas layer');
   assert.ok(['loading', 'playing'].includes(motionLayer.getAttribute('data-source-paper-phase')));
   assert.ok(
-    container.querySelectorAll('button[aria-pressed="true"]').some((btn) => btn.textContent === 'Tải tệp'),
-    'Upload tab (Tải tệp) should be active by default on S03',
+    Boolean(container.querySelector('[data-testid="s03-upload-desk"]'))
+    && Boolean(container.querySelector('input[type="file"]')),
+    'Upload desk dropzone (Chọn tệp / file input) should be active by default on S03',
   );
 });
 

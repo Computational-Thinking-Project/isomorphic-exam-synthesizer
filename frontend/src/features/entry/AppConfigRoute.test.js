@@ -162,7 +162,7 @@ test('PublicEntryShell enters entry-mode-config on /session/:id/stage2 direct UR
   const tray = container.querySelector('.s04-tray');
   assert.ok(tray, 'Phải render S04 tray');
   assert.equal(tray.getAttribute('data-config-reveal'), 'false', 'Truy cập trực tiếp không replay motion S03->S04');
-  assert.equal(container.querySelector('#config-heading')?.textContent.trim(), 'Cấu hình và sinh đề');
+  assert.equal(container.querySelector('#config-heading')?.textContent.trim(), 'Cấu hình mã đề');
   assert.equal(container.textContent.includes('\u00b7'), false);
 });
 
@@ -348,10 +348,10 @@ const configConfirmationCases = [
 ];
 for (const { name, id, routeId } of configConfirmationCases) {
   for (const canonicalStatus of ['ready', 'pending']) {
-    test(`BUG-09 draft ${canonicalStatus}, ${name} automatically enters config only after backend readiness`, async t => {
+    test(`BUG-09 draft ${canonicalStatus}, ${name} opens configuration once the source is confirmed`, async t => {
       sessionPayloads[id] = { ...readySourcePayload(id), status: 'draft', blueprint_summary: { is_ready: false } };
       const adapter = api.defaults.adapter;
-      let ready = canonicalStatus === 'ready';
+      const ready = canonicalStatus === 'ready';
       api.defaults.adapter = async config => {
         if (config.url === `/sessions/${routeId}`) return { config, status: 200, headers: {}, data: sessionPayloads[id] };
         if (config.url === `/sessions/${id}/confirm-source`) {
@@ -360,21 +360,15 @@ for (const { name, id, routeId } of configConfirmationCases) {
             confirmation_id: config.headers.get('Idempotency-Key'), status: 'blueprinted', canonical_status: canonicalStatus } };
         }
         if (config.url === `/sessions/${id}/source-artifacts` && !ready) return { config, status: 200, headers: {},
-          data: { session_id: id, ready: false, canonical_status: 'pending', total_questions: 1, completed_count: 1 } };
+          data: { session_id: id, ready: false, canonical_status: 'pending', total_questions: 1, completed_count: 1, supported_modes: null } };
         return adapter(config);
       };
       const container = await mountRoute(t, `/session/${routeId}/stage1`);
       const main = container.querySelector('main');
       const confirm = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Xác nhận đề gốc và tiếp tục'));
       await act(async () => confirm.click());
-      if (!ready) {
-        assert.equal(container.querySelector('output').textContent, `/session/${routeId}/stage1`);
-        assert.doesNotMatch(container.textContent, /Tiếp tục cấu hình/);
-        ready = true;
-        await act(async () => { await new Promise(resolve => setTimeout(resolve, 2100)); });
-      }
       assert.equal(container.querySelector('output').textContent, `/session/${id}/stage2`);
-      assert.ok(container.querySelector('main') === main, 'same shell survives automatic transition');
+      assert.ok(container.querySelector('main') === main, 'same shell survives confirmed S03->S04 transition');
       assert.ok(container.querySelector('.s04-tray'));
       assert.equal(container.querySelector('.s04-tray').getAttribute('data-config-reveal'), 'false');
     });
@@ -418,4 +412,67 @@ test('S03 UUID identity rejects invalid or different session signals and null cl
   await act(async () => signals.onSourceStateChange(null));
   assert.equal(container.querySelector('button[aria-label="Sửa tên bộ đề"]'), null, 'null status cleanup does not unlock confirmed metadata');
   assert.equal(container.querySelector('[data-config-motion]'), null);
+});
+
+test('S04 keeps edits during two minutes of analysis, connectivity loss and retry, then stops polling', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const id = '10000000-0000-4000-8000-000000000045';
+  sessionPayloads[id] = { ...readySourcePayload(id), blueprint_summary: { is_ready: false } };
+  const adapter = api.defaults.adapter;
+  let status = 'running';
+  let reads = 0;
+  let retries = 0;
+  const writes = [];
+  api.defaults.adapter = async config => {
+    if (config.url.endsWith('/source-artifacts/retry')) {
+      retries++;
+      status = 'ready';
+    } else if (config.url.endsWith('/source-artifacts')) {
+      reads++;
+      if (status === 'offline') throw new Error('offline');
+    } else {
+      if (config.method !== 'get') writes.push(config.url);
+      return adapter(config);
+    }
+    return { config, status: 200, headers: {}, data: {
+      session_id: id, canonical_status: status, ready: status === 'ready',
+      supported_modes: status === 'ready' ? [] : null,
+      total_questions: 20, completed_count: status === 'ready' ? 20 : 8,
+    } };
+  };
+  const container = await mountRoute(t, `/session/${id}/stage2`);
+  const tick = () => act(async () => t.mock.timers.tick(2000));
+  const submit = container.querySelector('button[type="submit"]');
+  assert.equal(reads, 1);
+  assert.notEqual(submit.getAttribute('disabled'), null);
+  const four = [...container.querySelectorAll('input[name="s04-versions"]')][3];
+  await act(async () => four.click());
+  await act(async () => container.querySelector('form').dispatchEvent({ type: 'submit', bubbles: true, cancelable: true }));
+  assert.equal(document.body.querySelector('.flow-modal'), null);
+  for (let i = 0; i < 60; i++) await tick();
+  assert.equal(reads, 61);
+  assert.equal(four.checked, true);
+  status = 'offline';
+  await tick();
+  assert.match(container.textContent, /Đang kết nối lại/);
+  assert.ok(container.textContent.includes('8/20 câu'));
+  document.hidden = true;
+  try {
+    await tick();
+    assert.equal(reads, 62);
+  } finally { document.hidden = false; }
+  status = 'failed';
+  await act(async () => document.dispatchEvent({ type: 'visibilitychange' }));
+  await tick();
+  assert.equal(reads, 63);
+  const retry = [...container.querySelectorAll('button')].find(b => b.textContent.includes('Thử lại'));
+  assert.ok(retry);
+  await act(async () => { retry.click(); retry.click(); });
+  assert.equal(retries, 1);
+  await tick();
+  assert.equal(reads, 63);
+  assert.equal(submit.getAttribute('disabled'), null);
+  assert.equal(four.checked, true);
+  assert.match(container.textContent, /Đề đã sẵn sàng/);
+  assert.deepEqual(writes, []);
 });

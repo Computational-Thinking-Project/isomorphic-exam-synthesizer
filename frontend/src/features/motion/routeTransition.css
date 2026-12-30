@@ -1,0 +1,137 @@
+.route-transition-stage {
+  position: relative;
+  min-width: 0;
+}
+
+.route-transition-stage[data-route-transitioning="true"] {
+  overflow-x: clip;
+}
+
+.route-transition-slot-exiting {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform, opacity, filter;
+}
+
+.route-transition-slot-active {
+  min-width: 0;
+}
+
+/* Chỉ tạo stacking context và layer GPU trong lúc đang chuyển màn; ở trạng thái nghỉ không bẫy position: fixed hay đè z-index của header/artwork. */
+.route-transition-slot-active[data-transition-dir] {
+  position: relative;
+  z-index: 1;
+  will-change: transform, opacity, filter;
+}
+
+.route-transition-slot-exiting[data-transition-dir="forward"] {
+  animation: route-slide-out-left 400ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.route-transition-slot-exiting[data-transition-dir="backward"] {
+  animation: route-slide-out-right 400ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.route-transition-slot-active[data-transition-dir="forward"] {
+  animation: route-slide-in-from-right 500ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.route-transition-slot-active[data-transition-dir="backward"] {
+  animation: route-slide-in-from-left 500ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+/* Giữ nguyên height cho S03, S04 và flex stretching cho S06. */
+.entry-mode-source .route-transition-stage,
+.entry-mode-source-new .route-transition-stage,
+.entry-mode-config .route-transition-stage,
+.entry-mode-source .route-transition-slot-active,
+.entry-mode-source-new .route-transition-slot-active,
+.entry-mode-config .route-transition-slot-active {
+  height: 100%;
+  min-height: 0;
+}
+
+.entry-mode-config.entry-mode-config-flow .route-transition-stage,
+.entry-mode-config.entry-mode-config-flow .route-transition-slot-active {
+  height: auto;
+}
+
+.application-shell:has(.stage3-review-workspace) {
+  display: flex;
+  flex-direction: column;
+}
+
+.application-shell-body:has(.stage3-review-workspace),
+.application-shell-body:has(.stage3-review-workspace) > .route-transition-stage,
+.application-shell-body:has(.stage3-review-workspace) .route-transition-slot-active:has(> .stage3-review-workspace) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.route-transition-slot-active > .paper-ui.stage3-review-workspace {
+  min-height: auto;
+  flex: 1 0 auto;
+}
+
+@keyframes route-slide-out-left {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-44px, 0, 0);
+    filter: blur(4px);
+  }
+}
+
+@keyframes route-slide-out-right {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(44px, 0, 0);
+    filter: blur(4px);
+  }
+}
+
+@keyframes route-slide-in-from-right {
+  from {
+    opacity: 0;
+    transform: translate3d(44px, 0, 0);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes route-slide-in-from-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-44px, 0, 0);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-transition-slot-exiting,
+  .route-transition-slot-active {
+    animation: none !important;
+  }
+}

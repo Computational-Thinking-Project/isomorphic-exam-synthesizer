@@ -1,0 +1,167 @@
+% =====================================================================
+%  Chapter 3 -- System Design
+%  Reuse: user pipelines, component cards (Week 03), blueprint (Week 04).
+% =====================================================================
+\chapter{System Design}
+\label{ch:design}
+
+\begin{guide}
+Show how the system is split into parts and how they talk to each other. Draw the \textbf{final} design; if it
+changed since the midterm blueprint, say what changed and why in \cref{sec:design-changes}.
+Every diagram is followed by 2--4 sentences that tell the reader what to notice. Length: 5--7 pages.
+\end{guide}
+
+% ---------------------------------------------------------------------
+\section{Architecture overview}
+\label{sec:architecture}
+
+\begin{guide}
+One blueprint diagram with 5--8 components, each with exactly one job, and arrows labelled with what flows
+between them (request, JSON, file, event). Mark external services (LLM API, email, storage) clearly.
+\end{guide}
+
+\begin{figure}[H]
+\centering
+\figbox{7cm}{System blueprint / architecture diagram: components, arrows labelled with data, external services}
+\caption{\fillin{Architecture of \ProductName}}
+\label{fig:architecture}
+\end{figure}
+
+\fillin{2--4 sentences: how a request travels through the system.}
+
+\begin{table}[H]
+\centering
+\caption{Components and their responsibilities}
+\label{tab:components}
+\begin{tabularx}{\linewidth}{l Y Y l}
+\toprule
+\textbf{Component} & \textbf{One job} & \textbf{Interface (input $\rightarrow$ output)} & \textbf{Technology} \\
+\midrule
+\fillin{Web app}       & \fillin{UI for teachers} & \fillin{user actions $\rightarrow$ REST calls} & \fillin{React} \\
+\fillin{API server}    & \fillin{orchestrates requests} & \fillin{HTTP JSON $\rightarrow$ JSON} & \fillin{FastAPI} \\
+\fillin{AI grader}     & \fillin{reads answers from a photo} & \fillin{image $\rightarrow$ \{answers, confidence\}} & \fillin{Gemini API} \\
+\fillin{Database}      & \fillin{stores classes, scores} & \fillin{SQL} & \fillin{PostgreSQL} \\
+\fillin{\ldots}        & & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{User workflow pipeline}
+\label{sec:pipeline}
+
+\begin{guide}
+The pipeline of the main use case from Week 03: swimlanes (user, assistant, external services), each step, the
+decision points where something can fail, and the concrete result the user gets at the end.
+\end{guide}
+
+\begin{figure}[H]
+\centering
+\figbox{6cm}{Swimlane pipeline of the main use case: steps, decisions, alternative paths, final result}
+\caption{\fillin{Workflow pipeline for UC-01}}
+\label{fig:pipeline}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{Class diagram}
+\label{sec:class}
+
+\begin{guide}
+A UML class diagram of the core domain (5--12 classes): classes with key attributes and methods, relationships
+(association, composition, inheritance) with multiplicities. Nouns in your use cases become classes; verbs become
+methods. Show interfaces you used to hide external services (e.g. an \texttt{AIGrader} interface with a
+\texttt{GeminiGrader} implementation). Generated diagrams (e.g. from PlantUML or pyreverse) are fine if readable.
+\end{guide}
+
+\begin{figure}[H]
+\centering
+\figbox{8cm}{UML class diagram: classes, attributes, methods, relationships with multiplicities}
+\caption{\fillin{Class diagram of the core domain}}
+\label{fig:class}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Main classes}
+\label{tab:classes}
+\begin{tabularx}{\linewidth}{l Y Y}
+\toprule
+\textbf{Class} & \textbf{Responsibility} & \textbf{Key methods} \\
+\midrule
+\fillin{Quiz}         & \fillin{a quiz with its answer key} & \fillin{\texttt{grade(sheet)}} \\
+\fillin{AnswerSheet}  & \fillin{one student's photographed sheet} & \fillin{\ldots} \\
+\fillin{AIGrader (interface)} & \fillin{hides the AI vendor} & \fillin{\texttt{read\_answers(image)}} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Sequence diagram of the main use case}
+\label{sec:sequence}
+
+\begin{guide}
+Optional but recommended: one UML sequence diagram for the main use case, showing calls between components and
+the fallback when the AI service fails or is slow.
+\end{guide}
+
+\begin{figure}[H]
+\centering
+\figbox{6cm}{UML sequence diagram of UC-01, including the failure/fallback path}
+\caption{\fillin{Sequence diagram for UC-01}}
+\label{fig:sequence}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{AI component design}
+\label{sec:ai-design}
+
+\begin{guide}
+Treat the AI part like any other component, with a contract. Explain why AI is needed here (and where simple rules
+were enough), which model or API you chose and why, the prompt or pipeline, the input/output format, and what
+happens when it is wrong, slow or unavailable. Put long prompts in an appendix.
+\end{guide}
+
+\begin{table}[H]
+\centering
+\caption{AI component contract}
+\label{tab:ai-contract}
+\begin{tabularx}{\linewidth}{l Y}
+\toprule
+Task            & \fillin{read the chosen option for each question from a photo} \\
+Why AI          & \fillin{handwriting and photo quality vary; rules cannot cover it} \\
+Model / service & \fillin{name, version, why chosen (cost, speed, Vietnamese support)} \\
+Input           & \fillin{JPG image, up to 10 MB} \\
+Output          & \fillin{JSON: \{question: option, confidence\}} \\
+Prompt / method & \fillin{summary; full prompt in Appendix} \\
+Fallback        & \fillin{confidence $<$ 0.8 $\rightarrow$ ask the teacher; timeout $>$ 10 s $\rightarrow$ retry once, then queue} \\
+Cost            & \fillin{approx. cost per request} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Technology stack}
+\label{sec:stack}
+
+\begin{table}[H]
+\centering
+\caption{Technology stack}
+\label{tab:stack}
+\begin{tabularx}{\linewidth}{l l Y}
+\toprule
+\textbf{Layer} & \textbf{Choice} & \textbf{Why} \\
+\midrule
+Frontend & \fillin{} & \fillin{} \\
+Backend  & \fillin{} & \fillin{} \\
+AI       & \fillin{} & \fillin{} \\
+Storage  & \fillin{} & \fillin{} \\
+Hosting / deployment & \fillin{} & \fillin{} \\
+Testing and CI & \fillin{pytest, GitHub Actions} & \fillin{} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Design changes since the midterm}
+\label{sec:design-changes}
+\fillin{What changed from the PoC blueprint, and why (e.g. a component merged, a vendor replaced after latency tests).}

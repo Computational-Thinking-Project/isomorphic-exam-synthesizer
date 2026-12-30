@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   buildDonutSlices,
   buildPhaseSummary,
+  buildProductivityInsights,
   describeDonutArc,
 } from './statisticsConfig.js';
 
@@ -65,4 +66,49 @@ test('buildDonutSlices computes slices, supports single-slice 100%, and recalcul
   const empty = buildDonutSlices({});
   assert.equal(empty.visibleTotal, 0);
   assert.deepEqual(empty.slices, []);
+});
+
+test('buildProductivityInsights computes completion rate, bottleneck, and edge states from real counts', () => {
+  const insights = buildProductivityInsights({
+    total_sessions: 23,
+    exported_sessions: 2,
+    approved_not_exported_sessions: 3,
+    by_status: sampleCounts,
+  });
+
+  assert.equal(insights.total, 23);
+  assert.equal(insights.exported, 2);
+  assert.equal(insights.completionRate, Math.round((2 / 23) * 100));
+  assert.equal(insights.readyToExport, 3);
+  assert.equal(insights.waitingReview, 6);
+  assert.equal(insights.actionableTotal, 9);
+  assert.equal(insights.preparingTotal, 11);
+  assert.equal(insights.exceptionTotal, 1);
+  assert.equal(insights.allCompleted, false);
+  assert.deepEqual(insights.bottleneck, {
+    id: 'preparing',
+    label: 'Chuẩn bị và sinh đề',
+    count: 11,
+    filterPhase: 'setup',
+  });
+  assert.equal(insights.projectedCompletionRate, Math.round((13 / 23) * 100));
+
+  // 100% exported account
+  const completed = buildProductivityInsights({
+    total_sessions: 5,
+    exported_sessions: 5,
+    approved_not_exported_sessions: 0,
+    by_status: { exported: 5 },
+  });
+  assert.equal(completed.completionRate, 100);
+  assert.equal(completed.allCompleted, true);
+  assert.equal(completed.bottleneck, null);
+  assert.equal(completed.projectedCompletionRate, 100);
+
+  // Empty account
+  const emptyInsights = buildProductivityInsights({ total_sessions: 0, exported_sessions: 0, by_status: {} });
+  assert.equal(emptyInsights.total, 0);
+  assert.equal(emptyInsights.completionRate, 0);
+  assert.equal(emptyInsights.allCompleted, false);
+  assert.equal(emptyInsights.bottleneck, null);
 });
