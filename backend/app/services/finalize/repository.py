@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from supabase import Client
 
+from app.core.id_batches import id_batches
 from app.models.exam_bank import BankPreviewContext, FinalizeReceipt
 from app.models.question_type import LABELS, MAX_QUESTIONS, is_answer_key, is_valid_answer
 from app.models.schemas import ReviewDomainException
@@ -119,16 +120,18 @@ class FinalizeRepository:
         provenance_db = self._resolve_provenance_db()
         if provenance_db is None:
             return {}, None
-        target_rows = _get_rows(
-            provenance_db.table("generation_target_results")
-            .select(
-                "version_question_id, snapshot_id, session_id, "
-                "source_question_id, is_success, result_kind, clone_fingerprint"
+        target_rows: List[Dict[str, Any]] = []
+        for batch in id_batches(question_ids):
+            target_rows += _get_rows(
+                provenance_db.table("generation_target_results")
+                .select(
+                    "version_question_id, snapshot_id, session_id, "
+                    "source_question_id, is_success, result_kind, clone_fingerprint"
+                )
+                .eq("session_id", session_id)
+                .in_("version_question_id", batch)
+                .execute()
             )
-            .eq("session_id", session_id)
-            .in_("version_question_id", question_ids)
-            .execute()
-        )
         ledger_by_qid: Dict[str, Dict[str, Any]] = {}
         for row in target_rows:
             qid = str(row.get("version_question_id", ""))
