@@ -3,8 +3,16 @@ name: CI Pipeline
 on:
   push:
     branches: [main, dev]
+    paths-ignore:
+      - "docs/report/**"
+      - "docs/evaluation/**"
+      - "docs/report-overleaf-base.txt"
   pull_request:
     branches: [main, dev]
+    paths-ignore:
+      - "docs/report/**"
+      - "docs/evaluation/**"
+      - "docs/report-overleaf-base.txt"
   workflow_dispatch:
 
 jobs:

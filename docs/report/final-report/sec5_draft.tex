@@ -1,0 +1,733 @@
+% ==============================================================================
+% NỘI DUNG PHẦN 5 - TRIỂN KHAI HỆ THỐNG (bản nháp đợt 1) - Phụ trách: Tâm
+% File riêng để trích nội dung khi viết báo cáo, biên dịch độc lập, không nằm trong name.tex.
+% Đối chiếu với mã nguồn: nhánh dev, commit 46bc55b (22/12/2026).
+% ==============================================================================
+\documentclass[12pt, a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage[top=2.5cm, bottom=2.5cm, left=3.0cm, right=2.0cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{parskip}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\graphicspath{{figures/}{final-report/figures/}}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric,backgrounds}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\figfont}{\fontsize{8}{9.5}\selectfont}
+\newcommand{\figsmall}{\fontsize{7}{8}\selectfont}
+\tikzset{
+  every picture/.style={execute at begin picture={\setstretch{1}\let\footnotesize\figfont\let\scriptsize\figsmall}},
+  every node/.style={font=\footnotesize},
+  box/.style={draw, rounded corners=1.5pt, align=center, minimum height=9mm, inner sep=4pt, fill=white},
+  data/.style={box, fill=black!8},
+  ext/.style={box, dashed},
+  dec/.style={draw, diamond, aspect=2.2, align=center, inner sep=1pt, fill=white},
+  group/.style={draw=black!55, rounded corners=3pt, inner sep=7pt, fill=black!2},
+  lab/.style={font=\scriptsize, align=center, inner sep=2pt},
+  mlab/.style={lab, fill=white, inner sep=1pt, yshift=2pt},
+  flow/.style={-{Stealth[length=2mm]}, line width=0.5pt},
+  back/.style={flow, dashed},
+}
+
+
+\begin{document}
+\setcounter{chapter}{4}
+
+\chapter{TRIỂN KHAI HỆ THỐNG}
+\label{chap:implementation}
+
+Chương này trình bày cách nhóm hiện thực hệ thống trên mã nguồn và công nghệ thực tế. Lý thuyết và thiết kế nằm ở Chương~3 và Chương~4. Kết quả đo nằm ở Chương~6. Các giới hạn và ngưỡng nêu dưới đây lấy trực tiếp từ mã nguồn tại thời điểm viết. Tính năng nào mới ở mức thử nghiệm hoặc chưa làm được ghi rõ trong mục tương ứng.
+
+\section{Công nghệ và môi trường phát triển}
+\label{sec:impl-stack}
+
+\subsection{Kiến trúc triển khai và công nghệ}
+
+Hệ thống gồm giao diện web, một máy chủ API và hai dịch vụ ngoài là Supabase và Gemini (Hình~\ref{fig:impl-architecture}). Khâu đọc phiếu trả lời chạy trong trình duyệt. Hai công việc nặng ở máy chủ là kiểm chứng bằng SymPy và dàn trang bằng Typst chạy ở tiến trình riêng, nên có thể dừng khi quá hạn mà không làm treo API.
+
+\begin{figure}[htbp]
+    \centering
+\begin{tikzpicture}
+\node[box, text width=33mm] (ui) at (0,0) {Giao diện React\\\scriptsize Vite, Tailwind, Zustand,\\KaTeX};
+\node[box, text width=33mm] (wk) at (0,-2.1) {Web Worker chấm phiếu\\\scriptsize PDF.js, OpenCV.js};
+\node[box, text width=22mm] (ng) at (4.6,0) {Nginx\\\scriptsize tệp tĩnh,\\proxy \texttt{/api/}};
+\node[box, text width=40mm] (api) at (9.6,0) {API FastAPI\\\scriptsize phiên, nhập đề, duyệt,\\xuất bản, chấm điểm, SSE};
+\node[box, text width=40mm] (run) at (9.6,-2.1) {Bộ chạy tác vụ nền\\\scriptsize sinh câu hỏi, phục hồi tác vụ};
+\node[box, text width=18mm] (val) at (8.45,-4.2) {Tiến trình\\kiểm chứng\\\scriptsize SymPy};
+\node[box, text width=18mm] (typ) at (10.75,-4.2) {Tiến trình\\dàn trang\\\scriptsize Typst};
+\node[ext, text width=44mm] (sup) at (1.0,-6.9) {Supabase\\\scriptsize Auth, PostgreSQL (RLS, RPC),\\Storage riêng tư};
+\node[ext, text width=44mm] (gem) at (9.6,-6.9) {Gemini API\\\scriptsize (OpenAI: dự phòng, mặc định tắt)};
+\coordinate (pad) at (12.35,-2);
+\begin{scope}[on background layer]
+\node[group, fit=(ui)(wk), label={[lab]above:Trình duyệt giáo viên}] (gb) {};
+\node[group, fit=(ng), label={[lab]above:Container \texttt{frontend}}] {};
+\node[group, fit=(api)(run)(val)(typ)(pad), label={[lab]above:Container \texttt{backend} (Python 3.11, 1 tiến trình Uvicorn)}] (be) {};
+\end{scope}
+\draw[flow,<->] (ui) -- (ng);
+\draw[flow,<->] (ng) -- (api);
+\draw[flow] (ui) -- node[lab,right]{ảnh trang} (wk);
+\draw[flow] (api) -- (run);
+\draw[flow] (run.south -| val) -- (val);
+\draw[flow] (api.east) -- ++(0.45,0) |- (typ.east);
+\draw[flow] (be.south -| gem) -- node[lab,right]{HTTPS} (gem);
+\draw[flow] (be.west |- 0,-4.2) -| node[lab,above,pos=.25]{đọc/ghi qua API và RPC} ($(sup.north east)+(-0.4,0)$);
+\draw[flow] (gb.south) -- node[lab,left,pos=.5]{đăng nhập} (sup.north -| gb.south);
+\end{tikzpicture}
+    \caption{Các khối triển khai và luồng gọi giữa chúng}
+    \label{fig:impl-architecture}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Công nghệ sử dụng và vai trò}
+    \label{tab:impl-stack}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.6cm}X}
+    \toprule
+    \textbf{Thành phần} & \textbf{Công nghệ} & \textbf{Vai trò trong hệ thống} \\
+    \midrule
+    Giao diện & React 18, Vite 5, JavaScript, Tailwind CSS 3, Zustand, React Router 6 & Quy trình bốn bước, ngân hàng đề, chấm điểm; Zustand giữ trạng thái phiên \\
+    Hiển thị toán & KaTeX, react-markdown, remark-math & Hiển thị công thức trong đề, phương án và lời giải \\
+    Đọc phiếu & PDF.js, OpenCV.js trong Web Worker & Dựng ảnh trang và đọc ô tô ngay trên máy giáo viên \\
+    API & Python 3.11, FastAPI, Pydantic 2, Uvicorn & Định tuyến, kiểm tra dữ liệu, tác vụ nền, SSE \\
+    Mô hình ngôn ngữ & Gemini API qua \texttt{google-genai} & Đọc PDF, trích Blueprint, sinh và sửa câu hỏi \\
+    Kiểm chứng & SymPy, bộ phân tích LaTeX dựa trên ANTLR & Tính lại đáp án và so sánh biểu thức \\
+    Nhập đề & python-docx, pypdf & Đọc DOCX, kiểm tra PDF \\
+    Xuất bản & Typst 0.11.1, Jinja2 & Tạo PDF và tệp \texttt{.tex} \\
+    Dữ liệu & Supabase: PostgreSQL, Auth (Google OAuth), Storage & Lưu phiên và đề, đăng nhập, kho tệp riêng tư \\
+    Đóng gói & Docker Compose, Nginx, GitHub Actions & Môi trường thống nhất và kiểm tra tự động \\
+    \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Cấu trúc mã nguồn}
+
+\begin{itemize}
+    \item \textbf{Giao diện} (\texttt{frontend/src}): chia theo tính năng trong \texttt{features/}. Các thư mục chính là \texttt{stage1-ingestion}, \texttt{stage2-config}, \texttt{stage3-review}, \texttt{stage3-preview}, \texttt{export}, \texttt{bank} và \texttt{grading}. Phần dùng chung nằm ở \texttt{services/} (gọi API), \texttt{hooks/} (SSE) và \texttt{components/}.
+    \item \textbf{Máy chủ} (\texttt{backend/app}): \texttt{api/routes} chỉ nhận yêu cầu, kiểm tra quyền và trả kết quả; \texttt{services} chứa nghiệp vụ, mỗi khâu một thư mục (\texttt{parser}, \texttt{ai}, \texttt{generation}, \texttt{validator}, \texttt{exporter}, \dots); \texttt{models} chứa lược đồ Pydantic; \texttt{core} chứa cấu hình và giới hạn tần suất.
+    \item \textbf{Cơ sở dữ liệu} (\texttt{backend/migrations}): các tệp SQL đánh số, chỉ bổ sung tiến. Những thao tác cần tính nguyên tử (nhận tác vụ, lưu kết quả, duyệt, phê duyệt) viết thành hàm PostgreSQL và gọi qua RPC.
+    \item \textbf{Hai loại kết nối dữ liệu:} kết nối mang JWT của giáo viên chịu Row Level Security; kết nối \texttt{service\_role} chỉ dùng ở máy chủ cho tác vụ nền. Khóa bí mật không đưa vào biến \texttt{VITE\_*} vì các biến này nằm trong mã gửi tới trình duyệt.
+\end{itemize}
+
+\subsection{Docker và CI/CD}
+
+\begin{itemize}
+    \item \textbf{Docker Compose} chạy hai container. \texttt{backend} chạy Uvicorn ở cổng 8000 và có kiểm tra sức khỏe \texttt{/health}. \texttt{frontend} được dựng bằng Node.js rồi phục vụ bằng Nginx ở cổng 3000. Nginx chuyển tiếp \texttt{/api/}, tắt bộ đệm để sự kiện SSE tới trình duyệt ngay. Ảnh nền được ghim theo digest và thư viện Python được khóa kèm mã băm.
+    \item \textbf{Môi trường phát triển} dùng tệp Compose bổ sung có tải lại nóng. Tập lệnh \texttt{scripts/dev.ps1} gom các lệnh khởi động, kiểm thử và dừng.
+    \item \textbf{CI} chạy khi đẩy mã hoặc mở pull request vào \texttt{main} và \texttt{dev}. Backend qua Ruff, mypy và pytest; frontend qua ESLint, kiểm thử và build. Một quy trình riêng dựng toàn bộ stack Docker và kiểm tra khởi động. Số lượng kiểm thử nằm ở Chương~6 (kiểm thử).
+    \item \textbf{Triển khai:} quy trình đưa lên Azure (Container Apps cho backend, Static Web Apps cho frontend) đang nằm ở nhánh \texttt{chore/azure-frontend-deploy}, chưa thuộc nhánh \texttt{dev}.
+    \item \textbf{Bản đang chạy (kiểm tra ngày 22/12/2026):} giao diện ở địa chỉ\newline \url{https://mango-dune-0f2505600.3.azurestaticapps.net}.\newline Máy chủ chạy trên Azure Container Apps tại vùng Korea Central. Bản này được triển khai ngày 13/12/2026 từ commit \texttt{5ebcb48}, nên cũ hơn mã nguồn mô tả trong chương (\texttt{dev}, commit \texttt{46bc55b}) và có vài màn hình khác.
+\end{itemize}
+
+\section{Nhập đề đa định dạng và tái sử dụng ngân hàng đề}
+\label{sec:impl-ingest}
+
+\subsection{Quy trình bóc tách và kiểm tra an toàn tệp}
+
+Hệ thống nhận tệp DOCX, LaTeX, Markdown, PDF hoặc văn bản dán trực tiếp. Mọi định dạng đi qua cùng một trình tự: kiểm tra tệp, bóc tách, đối chiếu, rồi mới lưu (Hình~\ref{fig:impl-ingest}).
+
+\begin{figure}[htbp]
+    \centering
+\begin{tikzpicture}
+\node[data, text width=26mm] (in) at (0,0) {Tệp đề\\\scriptsize DOCX, LaTeX, PDF,\\Markdown, văn bản dán};
+\node[box, text width=32mm] (safe) at (4.3,0) {Kiểm tra an toàn tệp\\\scriptsize dung lượng, định dạng,\\cấu trúc, mã hóa};
+\node[box, text width=40mm] (p1) at (9.4,1.0) {Bộ phân tích theo quy tắc\\\scriptsize DOCX, LaTeX, Markdown};
+\node[box, text width=40mm] (p2) at (9.4,-1.0) {Gemini chép lại nội dung\\\scriptsize PDF, đầu ra có cấu trúc};
+\node[box, text width=40mm] (chk) at (9.4,-3.4) {Chuẩn hóa và đối chiếu\\\scriptsize 1--20 câu, 4 phương án, đáp án,\\công thức, dấu hiệu tiêm lệnh};
+\node[data, text width=32mm] (db) at (4.3,-3.4) {Lưu trong một giao dịch\\\scriptsize toàn bộ hoặc không gì cả};
+\node[box, text width=26mm] (tea) at (0,-3.4) {Giáo viên rà, sửa\\và xác nhận nguồn};
+\node[data, text width=26mm] (bp) at (0,-5.6) {Trích Blueprint};
+\node[box, text width=32mm] (err) at (4.3,-5.6) {Trả danh sách lỗi\\\scriptsize dữ liệu cũ giữ nguyên};
+\draw[flow] (in) -- (safe);
+\draw[flow] (safe.east) -- ++(0.5,0) |- (p1.west);
+\draw[flow] (safe.east) -- ++(0.5,0) |- (p2.west);
+\draw[flow] (p1.east) -- ++(0.45,0) |- ($(chk.east)+(0,0.2)$);
+\draw[flow] (p2) -- (chk);
+\draw[flow] (chk) -- node[lab,above]{đạt} (db);
+\draw[flow] (db) -- (tea);
+\draw[flow] (tea) -- (bp);
+\draw[back] (chk.south) |- node[lab,above,pos=.75]{có lỗi} (err.east);
+\end{tikzpicture}
+    \caption{Quy trình nhập đề. Blueprint chỉ được trích sau khi giáo viên xác nhận nguồn.}
+    \label{fig:impl-ingest}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Kiểm tra an toàn và cách bóc tách theo định dạng (mọi tệp tối đa 10~MB, không rỗng)}
+    \label{tab:impl-formats}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2cm}XX}
+    \toprule
+    \textbf{Định dạng} & \textbf{Kiểm tra trước khi đọc} & \textbf{Cách bóc tách} \\
+    \midrule
+    DOCX & Chữ ký ZIP, đủ tệp XML bắt buộc, tối đa 1000 mục và 50~MB sau giải nén để chặn bom nén & python-docx kết hợp đọc XML: đoạn văn, bảng, bảng đáp án. Công thức OMML và hình được phát hiện và báo lỗi, không bỏ qua im lặng \\
+    LaTeX & UTF-8 hợp lệ & Biểu thức chính quy và bộ đọc môi trường (\texttt{enumerate}, ``Câu X''), bỏ chú thích, giữ nguyên công thức \\
+    Markdown & UTF-8 hợp lệ & Biểu thức chính quy theo đề mẫu, giữ nguyên công thức \\
+    PDF & Phần đầu \texttt{\%PDF-}, không mã hóa, 1--10 trang; kiểm tra trong tiến trình riêng, dừng sau 3 giây & Gửi cả tệp cho Gemini với đầu ra có cấu trúc, một yêu cầu, tối đa 30 giây \\
+    \bottomrule
+    \end{tabularx}
+\end{table}
+
+Với PDF, mô hình chỉ được chép lại nội dung, không được giải bài hay suy đoán đáp án. Kết quả phải kèm số trang, số câu và vị trí bằng chứng của đáp án. Máy chủ đối chiếu lại các số này và từ chối khi số câu không khớp, bằng chứng đáp án mâu thuẫn, nội dung không đọc được hoặc câu có hình.
+
+\subsection{Chuẩn hóa cấu trúc, công thức và đáp án}
+
+\begin{itemize}
+    \item \textbf{Cấu trúc chung:} mỗi đề có 1--20 câu, mỗi câu có đúng bốn phương án A--D, một đáp án và lời giải nếu có. Văn bản được chuẩn hóa Unicode NFC.
+    \item \textbf{Khóa đáp án:} đọc từ dòng đáp án trong câu hoặc bảng đáp án riêng. Không tìm thấy đáp án thì báo lỗi, không tự điền.
+    \item \textbf{Nội dung không tin cậy:} văn bản nguồn được dò theo các mẫu tiêm lệnh thường gặp. Câu nghi ngờ bị gắn cảnh báo để giáo viên xem lại.
+    \item \textbf{Không ghi dở dang:} mọi lỗi được gom trước khi ghi. Danh sách câu nguồn chỉ được thay trong một giao dịch, nên nhập lỗi không làm mất dữ liệu cũ.
+    \item \textbf{Chống ghi lặp với PDF:} mỗi lần nhập có mã thao tác, mã băm SHA-256 của tệp và số revision. Khi mất mạng, giao diện hỏi lại kết quả của đúng thao tác đó.
+    \item \textbf{Xác nhận của giáo viên:} giáo viên sửa được câu nguồn và phải xác nhận trước khi hệ thống trích Blueprint. Nhờ vậy lỗi bóc tách không lan sang bước sinh.
+\end{itemize}
+
+\subsection{Tái sử dụng và nhân bản phiên}
+
+Đề đã phê duyệt được lưu vào ngân hàng đề. Giáo viên có thể tạo phiên mới từ \emph{đề gốc} hoặc từ \emph{một mã đề đã hoàn tất}, theo một trong hai chế độ ở Bảng~\ref{tab:impl-reuse}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Hai chế độ khi tái sử dụng đề}
+    \label{tab:impl-reuse}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3cm}XX}
+    \toprule
+     & \textbf{\texttt{ai\_generation}} & \textbf{\texttt{shuffle\_only}} \\
+    \midrule
+    Nội dung câu & Sinh câu đẳng cấu mới & Giữ nguyên câu nguồn \\
+    Gọi AI khi sinh & Có & Không \\
+    Khác biệt giữa các mã & Nội dung, thêm thứ tự nếu bật xáo trộn & Chỉ thứ tự câu và phương án \\
+    \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item Chỉ đề đã phê duyệt và thuộc về chính giáo viên mới được tái sử dụng.
+    \item Bản sao được tạo trong một giao dịch. Phiên cũ không bị sửa.
+    \item Mỗi yêu cầu bắt buộc có \texttt{Idempotency-Key}. Gửi lại cùng khóa và cùng nội dung trả về đúng phiên đã tạo; cùng khóa nhưng khác nội dung bị từ chối.
+    \item Ngoài ngân hàng đề, giáo viên có thể nhân bản một phiên từ trang tổng quan.
+\end{itemize}
+
+\section{Tích hợp AI và sinh câu hỏi có kiểm soát}
+\label{sec:impl-ai}
+
+\subsection{Lớp gọi mô hình và quản lý ngữ cảnh}
+
+\begin{itemize}
+    \item \textbf{Mô hình:} mặc định là \texttt{gemini-3.5-flash-lite}, đổi được bằng cấu hình. Lớp định tuyến cho phép dùng thêm OpenAI làm nguồn chính hoặc dự phòng khi gặp lỗi tạm thời. Tùy chọn này mặc định tắt. Việc đọc PDF luôn dùng Gemini.
+    \item \textbf{Một cổng gọi chung:} mọi lời gọi đi qua cùng một lớp để đếm lượt, giới hạn song song và xử lý lỗi thống nhất. Cơ chế tự thử lại của SDK bị tắt để không có lượt gọi nào nằm ngoài sổ đếm.
+    \item \textbf{Ngữ cảnh của một lượt sinh:} câu nguồn đã xác nhận, Blueprint, các chiều được phép thay đổi và phản hồi lỗi của lượt trước. Hệ thống không gửi cả đề hay lịch sử hội thoại.
+    \item \textbf{Tách lệnh và dữ liệu:} dữ liệu đặt trong khối \texttt{INPUT\_JSON} và prompt nêu rõ khối này là dữ liệu không tin cậy, không phải lệnh.
+    \item \textbf{Phiên bản prompt:} mỗi prompt có số phiên bản lưu cùng kết quả, giúp truy lại câu hỏi được sinh bằng prompt nào.
+\end{itemize}
+
+\subsection{Đầu ra có cấu trúc, kiểm tra và sửa lược đồ}
+
+Đầu ra của mô hình đi qua ba lớp kiểm soát:
+\begin{enumerate}
+    \item \textbf{Structured Output:} yêu cầu gửi kèm JSON Schema để mô hình trả đúng khuôn. Thứ tự trường là đề bài, phương án, các bước giải, đáp số, rồi mới đến khóa. Cách xếp này buộc mô hình viết lời giải trước khi chọn khóa.
+    \item \textbf{Schema Validation:} máy chủ phân tích JSON nghiêm ngặt rồi kiểm tra bằng Pydantic. Trường thừa hoặc sai kiểu đều bị từ chối.
+    \item \textbf{Schema Repair:} lỗi thường gặp là dấu \texttt{\textbackslash} của LaTeX không được thoát đúng trong JSON. Hệ thống chỉ tự sửa khi ngữ cảnh toán học rõ ràng. Chuỗi có thể hiểu hai cách, chẳng hạn \texttt{\textbackslash f} trong \texttt{\textbackslash frac}, bị từ chối. Các lỗi còn lại được đưa vào prompt của lượt sửa.
+\end{enumerate}
+
+\subsection{Trích Blueprint}
+
+Blueprint mô tả điều phải giữ và điều được đổi khi tạo câu đẳng cấu. Lược đồ phiên bản 0.4.0 gồm hai phần:
+\begin{itemize}
+    \item \textbf{\texttt{requirement}:} mục tiêu đánh giá, kiến thức, mô hình ngữ nghĩa, chuỗi suy luận, các bất biến và chính sách biến đổi (phép biến đổi cho phép, miền tham số, thay đổi bị cấm, giới hạn khối lượng tính toán).
+    \item \textbf{\texttt{constraint}:} chính sách kiểm chứng, kết quả kiểm tra câu nguồn và các quy tắc.
+\end{itemize}
+
+Mỗi câu dùng tối đa ba yêu cầu trích, lượt sau kèm danh sách lỗi của lượt trước. Ba câu được trích song song. Kết quả được lưu đệm theo dấu vân tay của câu nguồn, mô hình, lược đồ và prompt; bốn yếu tố không đổi thì không gọi lại AI.
+
+\subsection{Sinh câu đẳng cấu, phương án nhiễu và lời giải}
+
+\begin{itemize}
+    \item \textbf{Đơn vị sinh là một câu nguồn:} một yêu cầu trả về mọi phiên bản cần có của câu đó (1--4 mã đề). Mô hình thấy các phiên bản cùng lúc nên dễ tạo khác biệt giữa chúng.
+    \item \textbf{Chiều biến đổi:} số liệu, ngữ cảnh, cách diễn đạt, tên gọi và cách biểu diễn. Chỉ các chiều Blueprint cho phép mới được dùng.
+    \item \textbf{Phương án nhiễu:} mô hình tạo cùng đề bài. Hệ thống kiểm tra ba phương án này khác nhau, khác đáp án đúng và không vi phạm quy tắc. Hệ thống chưa đo mức độ hấp dẫn của phương án nhiễu với học sinh.
+    \item \textbf{Lời giải:} gồm danh sách bước, đáp số và khóa. Ba thành phần phải khớp nhau (Mục~\ref{sec:impl-validator}).
+    \item \textbf{Chống trùng:} so dấu định danh từ đề bài chuẩn hóa và tập phương án với câu nguồn và các phiên bản khác.
+\end{itemize}
+
+\subsection{Token, chi phí và giới hạn của mô hình}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Giới hạn sử dụng AI trong mã nguồn (giá trị mặc định)}
+    \label{tab:impl-ai-limits}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5.6cm}X}
+    \toprule
+    \textbf{Đại lượng} & \textbf{Giá trị} \\
+    \midrule
+    Số lượt gọi cho một phiên sinh đề & Tối đa 250, giữ chỗ trong cơ sở dữ liệu trước khi gửi \\
+    Số yêu cầu Gemini song song & Tối đa 3 \\
+    Thời gian chờ một yêu cầu & 120 giây \\
+    Giới hạn theo mỗi khóa API & 15 yêu cầu/phút, 500 yêu cầu/ngày; hỗ trợ tối đa 5 khóa dùng luân phiên \\
+    Token đầu ra tối đa & 16\,384 khi trích Blueprint; 32\,768 khi sinh cả nhóm phiên bản hoặc đọc PDF \\
+    \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Giảm số lượt gọi:} sinh nhiều phiên bản trong một yêu cầu, lưu đệm Blueprint, chỉ sinh trước vài câu (Mục~\ref{sec:impl-async}) và không gọi AI ở chế độ \texttt{shuffle\_only}.
+    \item \textbf{Giới hạn của mô hình:} mô hình có thể tính sai, chọn sai khóa hoặc viết lời giải không khớp đáp án. Vì vậy đầu ra của mô hình luôn được coi là ứng viên và phải qua kiểm chứng cùng giáo viên duyệt.
+    \item \textbf{Phần chưa làm:} hệ thống đếm số lượt gọi nhưng chưa quy đổi ra chi phí. Số token chỉ được lưu ở bước trích Blueprint.
+\end{itemize}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Token và chi phí ước tính cho một câu nguồn sinh 4 mã đề (không phải số đo từ API)}
+    \label{tab:impl-cost}
+    \small
+    \begin{tabularx}{\linewidth}{Xrr}
+    \toprule
+    \textbf{Bước} & \textbf{Token vào} & \textbf{Token ra} \\
+    \midrule
+    Trích Blueprint (1 yêu cầu) & 5\,600 & 2\,400 \\
+    Sinh 4 biến thể (1 yêu cầu) & 4\,500 & 1\,200 \\
+    Sinh lại khi kiểm chứng không đạt (trung bình 0{,}15 yêu cầu) & 600 & 50 \\
+    \midrule
+    \textbf{Tổng cho một câu} & \textbf{10\,700} & \textbf{3\,650} \\
+    \textbf{Chi phí một câu (USD)} & 0{,}003 & 0{,}009 \\
+    \bottomrule
+    \end{tabularx}
+\end{table}
+
+Theo Bảng~\ref{tab:impl-cost}, một câu nguồn tốn khoảng 0{,}012~USD. Một đề 20 câu sinh 4 mã tốn khoảng \textbf{0{,}25~USD}, chưa gồm token suy luận. Cách ước tính:
+\begin{itemize}
+    \item \textbf{Token vào:} dựng lại prompt bằng chính mã nguồn cho 20 câu của bộ benchmark, cộng cả lược đồ JSON. Với bước sinh, Blueprint lấy từ hai mẫu trong kho mã.
+    \item \textbf{Token ra:} đếm trên 60 câu đã sinh ở lần chạy benchmark ngày 13/12/2026 (trung bình 296 token một câu) và hai Blueprint mẫu. Lần chạy đó dùng 43 yêu cầu cho 20 câu nguồn, tức có 3 lượt sinh lại.
+    \item \textbf{Bộ đếm:} bộ tách từ cục bộ của Gemini 2.5 trong SDK, vì SDK chưa hỗ trợ Gemini 3.5. Số thật có thể lệch.
+    \item \textbf{Đơn giá:} 0{,}30~USD cho một triệu token vào và 2{,}50~USD cho một triệu token ra của \texttt{gemini-3.5-flash-lite}, bậc trả phí tiêu chuẩn, theo trang giá của Google (\url{https://ai.google.dev/pricing}, xem ngày 22/12/2026).
+    \item \textbf{Phần chưa tính:} token suy luận được tính tiền như token ra nhưng không ước tính được khi không gọi API. Cứ thêm 1\,000 token suy luận cho mỗi yêu cầu thì đề trên tốn thêm khoảng 0{,}10~USD. Chi phí đọc PDF cũng chưa tính.
+\end{itemize}
+
+\section{Hệ thống thẩm định toán học 4 tầng (Validation Engine)}
+\label{sec:impl-validator}
+
+Mỗi câu ứng viên đi qua bốn tầng, từ rẻ đến đắt (Hình~\ref{fig:impl-validator}). Nguyên tắc chung: \emph{chưa kết luận được không đồng nghĩa với đạt}. Trường hợp này được ghi là cảnh báo và chuyển cho giáo viên.
+
+\begin{figure}[htbp]
+    \centering
+\begin{tikzpicture}
+\node[data, text width=28mm] (q) at (0,0) {Câu ứng viên\\\scriptsize đề, A--D, khóa, lời giải};
+\node[box, text width=66mm] (t1) at (0,-1.8) {\textbf{Tầng 1. Cú pháp}\\\scriptsize đề không rỗng, đủ 4 phương án, LaTeX cân bằng};
+\node[box, text width=66mm] (t2) at (0,-3.6) {\textbf{Tầng 2. Logic}\\\scriptsize khóa hợp lệ, 6 cặp phương án không tương đương};
+\node[box, text width=66mm] (t3) at (0,-5.4) {\textbf{Tầng 3. SymPy}\\\scriptsize khóa đúng, ba phương án còn lại sai};
+\node[box, text width=66mm] (t4) at (0,-7.2) {\textbf{Tầng 4. Quy tắc}\\\scriptsize miền tham số, bất biến, phương án nhiễu, ngoài phạm vi};
+\node[box, text width=38mm] (rej) at (8.2,-3.6) {Loại ứng viên\\\scriptsize tạo phản hồi cho lượt sau};
+\node[data, text width=26mm] (v1) at (-1.7,-9.2) {\texttt{sympy\_verified}};
+\node[data, text width=26mm] (v2) at (1.9,-9.2) {\texttt{rule\_only}\\\scriptsize kèm cảnh báo};
+\node[box, text width=38mm] (tea) at (8.2,-9.2) {Giáo viên duyệt mọi câu};
+\begin{scope}[on background layer]
+\node[group, fit=(t1)(t4), label={[lab,rotate=90,anchor=south]left:Tiến trình cô lập, có giới hạn thời gian}] (g) {};
+\end{scope}
+\draw[flow] (q) -- (t1); \draw[flow] (t1) -- (t2); \draw[flow] (t2) -- (t3);
+\draw[flow] (t3) -- node[lab,right]{chưa kết luận thì ghi cảnh báo} (t4);
+\draw[flow] (t4.south -| v1) -- (v1); \draw[flow] (t4.south -| v2) -- (v2);
+\draw[flow] (v2) -- (tea); \draw[flow] (v1.south) -- ++(0,-0.35) -| (tea.south);
+\draw[back] (t1.east) -- ++(0.9,0) |- ($(rej.west)+(0,0.25)$);
+\draw[back] (t2.east) -- (rej.west);
+\node[lab] at (4.45,-1.55) {phát hiện sai};
+\draw[back] (t3.east) -- ++(0.9,0) |- ($(rej.west)+(0,-0.25)$);
+\draw[back] (t4.east) -| (rej.south);
+\end{tikzpicture}
+    \caption{Bốn tầng kiểm chứng và hai mức tin cậy của kết quả}
+    \label{fig:impl-validator}
+\end{figure}
+
+\subsection{Tầng 1 và 2: cú pháp và logic}
+
+\begin{itemize}
+    \item \textbf{Cú pháp:} đề không rỗng, đủ bốn phương án, dấu ngoặc và ký hiệu công thức LaTeX cân bằng.
+    \item \textbf{Logic:} khóa trỏ tới một phương án có thật và sáu cặp phương án đôi một không tương đương. Phép so sánh dựa trên giá trị toán học, nên $\frac{1}{2}$ và $0{,}5$ bị coi là trùng.
+\end{itemize}
+
+\subsection{Tầng 3: đại số máy tính với SymPy}
+
+Với bài giải phương trình, gọi $S$ là tập nghiệm của đề, $a_k$ là phương án được gán khóa. Câu đạt khi
+\[
+    a_k \in S \quad \mbox{và} \quad a_i \notin S \ \ \mbox{với mọi } i \neq k .
+\]
+Vế đầu kiểm tra đáp án đúng, vế sau kiểm tra đáp án duy nhất. Kết quả của tầng này là một trong sáu trạng thái: \texttt{verified}, \texttt{failed}, \texttt{domain\_error}, \texttt{unsupported}, \texttt{timeout}, \texttt{inconclusive}. Hai trạng thái \texttt{failed} và \texttt{domain\_error} loại ứng viên và không tầng nào được ghi đè.
+
+Bộ giải bổ sung \texttt{answer\_solver} tính lại đáp án từ đề bài cho 11 họ bài: phương trình; tích phân xác định tường minh; tính chất tuyến tính của tích phân; đạo hàm; giá trị lớn nhất, nhỏ nhất trên đoạn; tiệm cận; mô-đun số phức; giá trị logarit; dãy số và cấp số; tính đơn điệu trên $\mathbf{R}$; biểu thức đối xứng của hai nghiệm. Đề không khớp họ nào thì bộ giải không đưa ra kết luận.
+
+\textbf{An toàn khi tính toán.} Biểu thức dài quá 500 ký tự bị từ chối. Cây cú pháp chỉ được chứa các phép toán và hàm trong danh sách cho phép, nên văn bản do mô hình sinh không thể thành mã thực thi. Việc tính chạy trong nhóm ba tiến trình cô lập với hạn 5 giây cho phần đại số máy tính. Tiến trình quá hạn bị dừng hẳn và thay mới.
+
+\subsection{Tầng 4: quy tắc dự phòng và nhất quán lời giải}
+
+\begin{itemize}
+    \item \textbf{Quy tắc:} tham số nằm trong miền của Blueprint; mẫu số khác 0, biểu thức dưới căn bậc chẵn không âm, đối số logarit dương; phương án nhiễu hợp lý.
+    \item \textbf{Rule Fallback:} khi SymPy không hỗ trợ, quá hạn hoặc bài thuộc hình học, tổ hợp hay toán lời văn, câu chỉ nhận mức tin cậy \texttt{rule\_only} kèm cảnh báo.
+    \item \textbf{Nhất quán lời giải:} khóa trong lời giải khớp khóa của câu; đáp số khớp phương án được chọn; giá trị ở bước cuối khớp đáp án khi cả hai là số hữu tỷ đọc được; LaTeX của lời giải hợp lệ.
+\end{itemize}
+
+\subsection{Phạm vi và giới hạn}
+
+\begin{itemize}
+    \item \texttt{sympy\_verified} xác nhận đáp án trong phạm vi bộ giải hỗ trợ. Trạng thái này không chứng minh từng bước của lời giải.
+    \item Hệ thống không tự chứng minh hai câu có độ khó bằng nhau. Tính đẳng cấu được ràng buộc bằng Blueprint và do người đánh giá (Chương~6).
+    \item Mọi câu, kể cả câu đã được SymPy xác minh, đều phải được giáo viên duyệt.
+    \item Độ phủ của bộ giải được báo cáo ở Chương~6.
+\end{itemize}
+
+\section{Cơ chế phục hồi lỗi và vòng lặp Human-in-the-loop}
+\label{sec:impl-recovery}
+
+\subsection{Tự động thử lại và dùng câu nguồn khi thất bại}
+
+\begin{figure}[htbp]
+    \centering
+\begin{tikzpicture}
+\node[data, text width=44mm] (ctx) at (0,0) {Câu nguồn đã xác nhận\\+ Blueprint + cấu hình};
+\node[box, text width=44mm] (gen) at (0,-2.0) {Gọi mô hình\\\scriptsize đầu ra có cấu trúc, tối đa 4 lượt};
+\node[box, text width=44mm] (sch) at (0,-4.0) {Kiểm tra JSON và lược đồ\\\scriptsize Pydantic, sửa dấu \texttt{\textbackslash} của LaTeX};
+\node[box, text width=44mm] (val) at (0,-6.0) {Bộ kiểm chứng 4 tầng\\+ kiểm tra lời giải, trùng lặp};
+\node[data, text width=44mm] (ok) at (0,-8.3) {Lưu bền, chờ giáo viên duyệt};
+\node[dec] (more) at (8,-4.0) {Còn lượt?};
+\node[box, text width=42mm] (fb) at (8,-2.0) {Phản hồi có mã lỗi\\\scriptsize kiểm tra nào hỏng, vì sao};
+\node[box, text width=42mm] (src) at (8,-8.3) {Dùng câu nguồn đã xác nhận\\\scriptsize kèm cảnh báo};
+\node[box, text width=30mm] (sol) at (8,-6.0) {Chỉ sửa lời giải\\\scriptsize một lần};
+\draw[flow] (ctx) -- (gen); \draw[flow] (gen) -- (sch); \draw[flow] (sch) -- (val);
+\draw[flow] (val) -- node[lab,right]{đạt} (ok);
+\draw[back] (sch) -- node[lab,above]{sai lược đồ} (more);
+\draw[back] ($(val.east)+(0,0.2)$) -- ++(1.6,0) |- node[lab,right,pos=.2]{sai toán học} ($(more.south west)+(0,-0.02)$);
+\draw[back] ($(val.east)+(0,-0.15)$) -- node[lab,below]{chỉ lời giải hỏng} ($(sol.west)+(0,-0.15)$);
+\draw[flow] (sol.south) -- ++(0,-0.55) -| node[lab,below,pos=.25]{kiểm chứng lại} ($(val.south)+(1.6,0)$);
+\draw[flow] (more) -- node[lab,right]{còn} (fb);
+\draw[flow] (fb) -- (gen);
+\draw[flow] (more.east) -- ++(1.7,0) |- node[lab,right,pos=.25]{hết} (src.east);
+\draw[flow] (src) -- (ok);
+\end{tikzpicture}
+    \caption{Vòng lặp sinh, kiểm chứng và sửa cho một câu}
+    \label{fig:impl-loop}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Tối đa bốn lượt cho một câu:} một lượt đầu và ba lượt thử lại (Hình~\ref{fig:impl-loop}). Khoảng chờ sau lượt lỗi thứ $n$ là $\min(2^{\,n-1}, 4)$ giây.
+    \item \textbf{Thử lại có phản hồi:} lượt sau nhận tên phép kiểm tra bị hỏng, mã lỗi và chi tiết, không chỉ lặp lại prompt cũ.
+    \item \textbf{Sửa hẹp:} nếu đề và đáp án đã đạt, chỉ lời giải hỏng, hệ thống chỉ yêu cầu viết lại lời giải một lần.
+    \item \textbf{Dùng câu nguồn:} hết bốn lượt mà chưa có câu đạt, hệ thống đặt bản sao câu nguồn đã xác nhận vào vị trí đó, kèm cảnh báo và trạng thái chờ duyệt. Câu này không bao giờ được tự động duyệt.
+    \item \textbf{Lỗi từ nhà cung cấp:} lỗi 503 chuyển sang khóa khác, lỗi 429 chờ theo thời gian máy chủ báo, lỗi 401 hoặc 403 ngừng dùng khóa đó.
+    \item \textbf{Phục hồi tác vụ:} kết quả từng câu được lưu ngay. Phiên bị ngắt giữa chừng chỉ sinh tiếp phần còn thiếu. Bộ quét chạy mỗi 30 giây thu hồi tác vụ không còn hoạt động quá 12 phút. Tác vụ cũ mang mã đã hết hiệu lực nên không thể ghi đè.
+\end{itemize}
+
+\subsection{Duyệt, sinh lại có mục tiêu và trạng thái phê duyệt}
+
+Với mỗi câu, giáo viên có bốn lựa chọn:
+\begin{itemize}
+    \item \textbf{Duyệt} câu hiện tại.
+    \item \textbf{Từ chối kèm lý do.} Có tám mã lý do: đáp án sai, không có đáp án đúng, nhiều đáp án đúng, phương án tương đương, câu không hợp lệ, không đẳng cấu, lệch độ khó và lời giải sai. Lý do được đưa vào prompt để sinh lại đúng câu đó. Mỗi lần sinh lại dùng tối đa bốn lượt gọi trong 40 giây; cả phiên có tối đa 30 lượt gọi cho việc này.
+    \item \textbf{Trở về câu nguồn.}
+    \item \textbf{Bỏ duyệt} để xem lại, khi đề chưa được phê duyệt.
+\end{itemize}
+
+Giao diện không cho sửa trực tiếp nội dung câu đã sinh. Giáo viên sửa ở câu nguồn hoặc yêu cầu sinh lại, để nội dung cuối luôn có dấu vết kiểm chứng.
+
+\begin{figure}[htbp]
+    \centering
+\begin{tikzpicture}
+\tikzset{st/.style={box, text width=25mm, font=\scriptsize}}
+\node[st] (d) at (0,0) {\texttt{draft}\\nhập và xác nhận nguồn};
+\node[st] (b) at (4,0) {\texttt{blueprinted}\\đã có Blueprint};
+\node[st] (c) at (8,0) {\texttt{configured}\\đã lưu cấu hình};
+\node[st] (g) at (12,0) {\texttt{generating}\\đang sinh};
+\node[st] (p) at (12,2.1) {\texttt{partial\_generated}\\\texttt{failed}};
+\node[st] (ge) at (12,-2.3) {\texttt{generated}\\đủ câu, chờ duyệt};
+\node[st] (r) at (12,-4.6) {\texttt{reviewed}\\mọi câu đã duyệt, xáo trộn, xem trước};
+\node[st, fill=black!8] (a) at (6.2,-4.6) {\texttt{approved}\\khóa bản chụp};
+\node[st, fill=black!8] (e) at (0.6,-4.6) {\texttt{exported}\\đã xuất gói};
+\draw[flow] (d)--(b); \draw[flow] (b)--(c); \draw[flow] (c)--(g);
+\draw[flow] (g)--(ge);
+\draw[back] ($(g.north)+(-0.3,0)$) -- node[lab,left]{thiếu câu} ($(p.south)+(-0.3,0)$);
+\draw[flow] ($(p.south)+(0.4,0)$) -- node[lab,right]{chạy tiếp} ($(g.north)+(0.4,0)$);
+\draw[flow] ($(ge.south)+(-0.3,0)$) -- node[lab,left]{duyệt đủ} ($(r.north)+(-0.3,0)$);
+\draw[back] ($(r.north)+(0.4,0)$) -- node[lab,right]{mở lại} ($(ge.south)+(0.4,0)$);
+\draw[flow] (r) -- node[lab,above]{phê duyệt cả đề} (a);
+\draw[flow] (a) -- node[lab,above]{xuất bản} (e);
+\end{tikzpicture}
+    \caption{Các trạng thái chính của một phiên. Hai trạng thái tô xám khóa nội dung.}
+    \label{fig:impl-states}
+\end{figure}
+
+Phiên chỉ sang \texttt{reviewed} khi mọi câu của mọi mã đề đã được duyệt (Hình~\ref{fig:impl-states}). Sau khi phê duyệt cả đề, máy chủ từ chối mọi yêu cầu sửa nội dung (HTTP 423). Các thao tác duyệt có khóa chống lặp, nên bấm hai lần hoặc mất mạng không tạo hai lần xử lý.
+
+\section{Xáo trộn, xuất bản đa định dạng và phiếu OMR}
+\label{sec:impl-publish}
+
+\subsection{Xáo trộn xác định và đồng bộ khóa}
+
+Giáo viên bật riêng việc xáo thứ tự câu và thứ tự phương án. Seed của mỗi mã đề được tính từ mã phiên và mã đề:
+\[
+    \mathrm{seed} = \mathrm{int}_{16}\bigl(\mathrm{SHA256}(\mathit{session\_id} \,\Vert\, \mbox{``\_''} \,\Vert\, \mathit{version\_code})[0{:}16]\bigr).
+\]
+Seed này khởi tạo thuật toán Fisher--Yates. Cùng phiên và cùng mã luôn cho cùng thứ tự, nên dựng lại đề không làm đổi khóa.
+
+\begin{itemize}
+    \item \textbf{Khóa mới} là vị trí mới của phương án đúng ban đầu, không tính lại từ nội dung.
+    \item \textbf{Lời giải:} chữ cái phương án chỉ được thay trong câu kết luận, ví dụ ``Đáp án'', ``Chọn'', ``Phương án''. Ký hiệu toán như điểm $A$ hay tập $B$ được giữ nguyên.
+    \item \textbf{Truy vết:} bản gốc không bị sửa. Hoán vị của từng mã được lưu để ánh xạ ngược về câu nguồn.
+\end{itemize}
+
+\subsection{Hiển thị công thức và xem trước}
+
+Giao diện dùng một thành phần \texttt{MathRenderer} cho mọi bước, từ câu nguồn đến lời giải. Thành phần này đọc Markdown, tách công thức và dựng bằng KaTeX. Công thức lỗi được chặn trong phạm vi câu đó, không làm hỏng cả trang. Màn hình xem trước đọc đề \emph{sau} xáo trộn, là nội dung sẽ được khóa khi phê duyệt.
+
+\subsection{Xuất bản từ bản chụp đã duyệt}
+
+\begin{figure}[htbp]
+    \centering
+\begin{tikzpicture}
+\node[box, text width=30mm] (sh) at (0,0) {Xáo trộn xác định\\\scriptsize seed từ mã phiên và mã đề};
+\node[data, text width=34mm] (sn) at (5.4,0) {\textbf{Snapshot đã duyệt}\\\scriptsize đề, khóa, lời giải, revision};
+\node[box, text width=34mm] (ex) at (11,0) {Dựng PDF, LaTeX, Markdown\\\scriptsize đề, đáp án, lời giải};
+\node[data, text width=34mm] (zip) at (11,-2.2) {Gói ZIP trong kho riêng tư\\\scriptsize liên kết ký có hạn};
+\node[box, text width=34mm] (paper) at (11,-4.4) {In phiếu OMR, học sinh tô,\\giáo viên quét thành PDF};
+\node[box, text width=34mm] (omr) at (5.4,-4.4) {Đọc phiếu trong trình duyệt\\\scriptsize số báo danh, mã đề, ô tô};
+\node[box, text width=34mm] (gr) at (5.4,-2.2) {API đối chiếu khóa\\\scriptsize kiểm tra revision, lỗi phiếu};
+\node[data, text width=30mm] (csv) at (0,-2.2) {Bảng điểm, CSV};
+\node[box, text width=30mm] (fix) at (0,-4.4) {Giáo viên sửa phiếu\\đọc chưa rõ};
+\draw[flow] (sh)--(sn); \draw[flow] (sn)--(ex); \draw[flow] (ex)--(zip); \draw[flow] (zip)--(paper);
+\draw[flow] (paper)--(omr); \draw[flow] (omr)-- node[lab,right]{JSON} (gr); \draw[flow] (sn)-- node[lab,right]{khóa đáp án} (gr);
+\draw[flow] (gr)--(csv); \draw[flow,<->] (omr)--(fix);
+\end{tikzpicture}
+    \caption{Xuất bản và chấm điểm dùng chung một bản chụp đã duyệt}
+    \label{fig:impl-publish}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Các định dạng xuất bản}
+    \label{tab:impl-export}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2cm}XX}
+    \toprule
+    \textbf{Định dạng} & \textbf{Cách tạo} & \textbf{Ghi chú} \\
+    \midrule
+    PDF & Chuyển LaTeX sang cú pháp Typst, gọi Typst CLI với hạn 30 giây & Áp dụng bố cục giáo viên chọn: tiêu đề, thông tin kỳ thi, thông tin học sinh, phần trả lời \\
+    LaTeX & Mẫu Jinja2, tệp độc lập biên dịch bằng XeLaTeX & Dùng mẫu cố định \\
+    Markdown & Ghép văn bản, giữ công thức LaTeX & Dùng mẫu cố định \\
+    \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Tài liệu trong gói:} đề thi, đáp án và lời giải của từng mã đề, cùng một tệp kê khai. Giáo viên chọn loại tài liệu và định dạng cần lấy.
+    \item \textbf{Phần trả lời của đề:} không có, ô viết tay, hoặc phiếu tô OMR.
+    \item \textbf{Chặn lỗi sớm:} lệnh LaTeX ngoài danh sách hỗ trợ làm việc xuất dừng với thông báo, không tạo tệp sai công thức.
+    \item \textbf{Snapshot riêng tư:} gói được dựng từ bản chụp đã phê duyệt và gắn mã SHA-256 theo nội dung (\texttt{revision}). Gói lưu ở kho riêng tư, không ghi đè, được kiểm tra dung lượng và mã băm. Giáo viên tải qua liên kết ký có hạn một giờ.
+\end{itemize}
+
+\subsection{Phiếu trả lời OMR khổ A4}
+
+\begin{itemize}
+    \item \textbf{Nội dung:} số báo danh 6 chữ số, mã đề 3 chữ số (101--999), tối đa 20 câu chia hai cột.
+    \item \textbf{Mốc căn chỉnh:} bốn ô vuông đen 8~mm gần bốn góc và một thanh định hướng $8 \times 12$~mm để nhận biết phiếu bị xoay.
+    \item \textbf{Một nguồn tọa độ:} vị trí mốc và ô tô (bán kính 2{,}4~mm) định nghĩa một lần, dùng để vẽ phiếu và để bộ đọc tìm ô. Hai phía vì vậy không lệch nhau khi đổi mẫu.
+\end{itemize}
+
+\section{Chấm điểm tự động OMR và thống kê}
+\label{sec:impl-omr}
+
+\subsection{Đọc phiếu trong trình duyệt bằng Web Worker}
+
+Giáo viên chọn tệp PDF quét, tối đa 32~MB và 100 trang. Ảnh phiếu được xử lý trên máy giáo viên, không gửi lên máy chủ. Web Worker giữ cho giao diện không bị đứng trong lúc xử lý ảnh. Mỗi trang đi qua các bước:
+
+\begin{enumerate}
+    \item PDF.js dựng trang thành ảnh ở 200~dpi.
+    \item Chuyển ảnh xám và nhị phân hóa bằng ngưỡng Otsu; nếu không tìm được mốc thì thử thêm ngưỡng thích nghi.
+    \item Tìm bốn mốc góc và loại các tổ hợp sai hình học.
+    \item Thử bốn hướng xoay, chọn hướng có thanh định hướng đúng vị trí.
+    \item Biến đổi phối cảnh một lần, đưa phiếu về lưới 6 điểm ảnh/mm.
+    \item Dò độ lệch nhỏ theo từng vùng số báo danh, mã đề và đáp án.
+    \item Đo độ đậm và tỷ lệ phủ của từng ô rồi phân loại theo Bảng~\ref{tab:impl-omr}.
+\end{enumerate}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Ngưỡng phân loại một ô tô}
+    \label{tab:impl-omr}
+    \vspace{4pt}
+    \small
+    \begin{tabular}{lccl}
+    \toprule
+    \textbf{Trạng thái ô} & \textbf{Độ đậm} & \textbf{Tỷ lệ phủ} & \textbf{Xử lý} \\
+    \midrule
+    Đã tô & $\geq 0{,}30$ & $\geq 0{,}65$ & Ghi nhận lựa chọn \\
+    Trống & $\leq 0{,}08$ & $\leq 0{,}20$ & Bỏ qua \\
+    Còn lại & \multicolumn{2}{c}{giữa hai ngưỡng} & Chưa rõ, chuyển giáo viên xem \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+Vùng giữa hai ngưỡng được để trống có chủ đích: bộ đọc không đoán ô mờ. Mỗi trang có hạn 30 giây. Trang lỗi được báo riêng và không chặn các trang sau. Nếu bộ đọc hỏng ba lần liên tiếp thì cả lô dừng lại. Giáo viên xem ảnh trang và sửa số báo danh, mã đề hoặc câu chưa rõ.
+
+\subsection{Đối chiếu khóa và bảng điểm}
+
+\begin{itemize}
+    \item Trình duyệt chỉ gửi JSON kết quả đọc (tối đa 256~KB) kèm \texttt{revision}. Máy chủ so \texttt{revision} với bản chụp đã duyệt; không khớp thì trả lỗi 409 thay vì chấm bằng khóa cũ.
+    \item Phiếu không được chấm nếu sai hoặc trùng số báo danh, mã đề không tồn tại, số câu không khớp hoặc còn ô chưa rõ. Điểm của phiếu đó để trống, không ghi 0.
+    \item Câu bỏ trống hoặc tô nhiều ô tính là sai. Kết quả là \emph{số câu đúng}, chưa quy đổi sang thang 10.
+    \item Giáo viên xuất bảng điểm CSV gồm số báo danh và số câu đúng. Hệ thống không lưu bảng điểm trên máy chủ.
+\end{itemize}
+
+\subsection{Thống kê và giới hạn}
+
+\begin{itemize}
+    \item Trang Thống kê hiện cho biết số bộ đề theo trạng thái: tổng số, đang làm, đã phê duyệt chưa xuất và đã xuất.
+    \item Phổ điểm, tỷ lệ đúng theo câu và độ phân biệt của phương án \textbf{chưa được hiện thực}. Bảng điểm CSV có thể dùng để tính phổ điểm ở công cụ khác.
+    \item Chấm phiếu là tính năng thử nghiệm, bật bằng cờ cấu hình. Kết quả đo trên phiếu tổng hợp nằm ở Chương~6.
+    \item \textbf{Chạy thử trên bản đã triển khai (22/12/2026):} nạp một PDF gồm 5 phiếu \emph{mô phỏng}, dựng bằng chương trình theo đúng tọa độ mẫu phiếu. Hệ thống chấm được 4 phiếu, trong đó có một phiếu có ô tô nhạt và một phiếu có câu tô hai ô và câu bỏ trống. Phiếu thứ năm bị xóa một mốc góc và được báo lỗi đúng như thiết kế (Hình~\ref{fig:ui-cham}).
+    \item \textbf{Chưa thử trên giấy:} nhóm chưa có kết quả với phiếu in, tô tay và quét thật, nên chưa kết luận được độ chính xác khi dùng thực tế.
+\end{itemize}
+
+\section{Tối ưu hóa bất đồng bộ, Observability và minh họa sản phẩm}
+\label{sec:impl-async}
+
+\subsection{Tác vụ nền và sinh cuốn chiếu}
+
+Yêu cầu sinh đề trả lời ngay, còn việc sinh chạy ở tác vụ nền. Thay vì sinh hết đề trước khi cho duyệt, hệ thống chỉ sinh câu đang xem và ba câu kế tiếp. Với đề có $Q$ câu và giáo viên đang ở câu $k$, cửa sổ sinh là
+\[
+    W(k) = \{k,\ k+1,\ \ldots,\ \min(k+3,\, Q)\}.
+\]
+Khi giáo viên chuyển câu, cửa sổ dịch theo. Vị trí hiện tại và quyền xử lý được lưu trong cơ sở dữ liệu, nên nhiều thẻ trình duyệt hoặc một lần khởi động lại không làm sinh trùng. Tác động tới thời gian chờ câu đầu tiên nằm ở Chương~6.
+
+\begin{figure}[htbp]
+    \centering
+\begin{tikzpicture}
+\foreach \x/\n/\t in {0/u/Trình duyệt,4.2/a/API,8.2/r/Bộ chạy nền,12.2/d/PostgreSQL}{
+ \node[box,text width=23mm] (\n) at (\x,0) {\t}; \draw[black!50,dashed] (\x,-0.5)--(\x,-9.9);}
+\newcommand{\msg}[5][flow]{\draw[#1] (#2,#4) -- node[mlab,above]{#5} (#3,#4);}
+\msg{0}{4.2}{-1.2}{bắt đầu sinh đề}
+\msg{4.2}{12.2}{-1.9}{khóa bản chụp cấu hình, đặt vị trí 1}
+\msg{4.2}{8.2}{-2.6}{đánh thức}
+\msg{0}{4.2}{-3.3}{xin vé, mở luồng SSE}
+\msg{8.2}{12.2}{-3.3}{nhận câu trong cửa sổ}
+\node[box,minimum height=8mm,text width=27mm,font=\scriptsize] at (8.2,-4.2) {gọi AI, kiểm chứng};
+\msg{8.2}{12.2}{-5.2}{lưu kết quả}
+\msg[back]{8.2}{0}{-5.9}{sự kiện \texttt{question\_done} (chỉ sau khi đã lưu)}
+\msg{0}{4.2}{-6.8}{chuyển sang câu $k$}
+\msg{4.2}{12.2}{-7.5}{cập nhật vị trí, cửa sổ $[k,\ \min(k+3, Q)]$}
+\msg{4.2}{8.2}{-8.2}{đánh thức}
+\draw[back] (4.2,-9.3) -- node[mlab,above]{mất kết nối: đọc lại bản chụp} (0,-9.3);
+\draw[back] (12.2,-9.3) -- node[mlab,above]{dữ liệu bền là nguồn sự thật} (4.2,-9.3);
+\end{tikzpicture}
+    \caption{Sinh cuốn chiếu và truyền tiến độ qua SSE}
+    \label{fig:impl-sse}
+\end{figure}
+
+\subsection{Truyền tiến độ bằng Server-Sent Events}
+
+\begin{itemize}
+    \item \textbf{Lý do chọn SSE:} tiến độ chỉ đi một chiều từ máy chủ, chạy trên HTTP thường và trình duyệt hỗ trợ sẵn qua \texttt{EventSource}.
+    \item \textbf{Xác thực:} \texttt{EventSource} không gửi được tiêu đề tùy ý. Trình duyệt đổi phiên đăng nhập lấy một vé dùng một lần, hạn 60 giây, để không đưa JWT vào URL.
+    \item \textbf{Sự kiện:} \texttt{progress}, \texttt{question\_done}, \texttt{warning}, \texttt{error} và \texttt{done}. Sự kiện hoàn thành câu chỉ được phát sau khi câu đã lưu bền (Hình~\ref{fig:impl-sse}).
+    \item \textbf{Nối lại:} máy chủ gửi nhịp 15 giây và giữ 50 sự kiện gần nhất. Trình duyệt thử lại tối đa 5 lần với khoảng chờ tăng từ 1 đến 8 giây. Nếu lịch sử sự kiện không còn, giao diện đọc lại trạng thái đã lưu.
+\end{itemize}
+
+\subsection{Song song có kiểm soát}
+
+\begin{itemize}
+    \item Tối đa ba yêu cầu Gemini chạy cùng lúc. Yêu cầu sinh lại khi giáo viên đang duyệt được ưu tiên hơn việc sinh trước.
+    \item Lệnh gọi cơ sở dữ liệu dạng chặn được đưa sang luồng phụ, phép tính SymPy sang tiến trình phụ, để vòng lặp sự kiện không bị giữ.
+    \item API giới hạn tần suất theo người dùng: 60 yêu cầu/phút cho thao tác thường và 10 yêu cầu/phút cho thao tác sinh đề. Vượt mức trả lỗi 429 kèm \texttt{Retry-After}.
+    \item \textbf{Giới hạn:} bộ đếm tần suất và bộ đệm sự kiện nằm trong bộ nhớ của một tiến trình. Muốn chạy nhiều bản sao backend cần chuyển chúng sang kho dùng chung.
+\end{itemize}
+
+\subsection{Runtime Metrics}
+
+Điểm cuối \texttt{GET /api/health/metrics} yêu cầu đăng nhập và trả các chỉ số ở Bảng~\ref{tab:impl-metrics}. Khi một chỉ số không đọc được, hệ thống trả lỗi 503, không điền số 0. Các chỉ số tính từ lúc tiến trình khởi động và chưa được lưu theo thời gian. Phân vị độ trễ và số token chưa có trong điểm cuối này.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Chỉ số vận hành đang cung cấp}
+    \label{tab:impl-metrics}
+    \vspace{4pt}
+    \small
+    \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5.6cm}X}
+    \toprule
+    \textbf{Trường} & \textbf{Ý nghĩa} \\
+    \midrule
+    \texttt{uptime\_seconds} & Thời gian từ lúc tiến trình khởi động \\
+    \texttt{active\_sse\_connections} & Số luồng tiến độ đang mở \\
+    \texttt{gemini\_call\_count} & Số lượt gọi Gemini \\
+    \texttt{gemini\_error\_rate} & Tỷ lệ lượt gọi lỗi \\
+    \texttt{background\_jobs\_running} & Số tác vụ nền đang chạy \\
+    \texttt{process\_memory\_mb} & Bộ nhớ tiến trình đang dùng \\
+    \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Minh họa luồng sử dụng hoàn chỉnh}
+
+\begin{enumerate}
+    \item \textbf{Nhập đề gốc:} giáo viên đăng nhập, tạo bộ đề, tải tệp, rà và xác nhận câu nguồn.
+    \item \textbf{Cấu hình và sinh đề:} chọn số mã đề, chế độ và các chiều biến đổi, rồi theo dõi tiến độ.
+    \item \textbf{Kiểm duyệt:} duyệt, từ chối kèm lý do hoặc trở về câu nguồn, trong khi các câu sau tiếp tục được sinh.
+    \item \textbf{Rà soát và phê duyệt:} bật xáo trộn, xem trước từng mã đề và phê duyệt.
+    \item \textbf{Xuất bản:} chọn bố cục, phiếu trả lời, tải gói tài liệu.
+    \item \textbf{Chấm điểm:} tải PDF phiếu đã quét, sửa phiếu chưa rõ, xuất CSV.
+\end{enumerate}
+
+Các Hình~\ref{fig:ui-nguon} đến~\ref{fig:ui-cham} chụp từ bản đã triển khai ngày 13/12/2026. Bốn hình đầu theo cùng một bộ đề minh họa 4 câu, sinh 2 mã bằng Gemini thật. Hai hình cuối dùng một bộ đề khác đã được phê duyệt trước đó. Tên người dùng đã được ẩn.
+
+\begin{figure}[htbp]
+    \centering
+    \fbox{\includegraphics[width=0.96\linewidth]{ui5_1_nguon.jpg}}
+    \caption{Nhập đề gốc: câu nguồn sau khi bóc tách, có đáp án đúng được đánh dấu}
+    \label{fig:ui-nguon}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \fbox{\includegraphics[width=0.96\linewidth]{ui5_2_cauhinh.jpg}}
+    \caption{Cấu hình: chọn cách tạo, số mã đề và xáo trộn thứ tự câu}
+    \label{fig:ui-cauhinh}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \fbox{\includegraphics[width=0.96\linewidth]{ui5_3_duyet.jpg}}
+    \caption{Kiểm duyệt: câu nguồn (trái) đặt cạnh câu mới (phải). Giáo viên bắt đầu duyệt khi hệ thống mới sinh 5/8 biến thể.}
+    \label{fig:ui-duyet}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \fbox{\includegraphics[width=0.96\linewidth]{ui5_4_xemtruoc.jpg}}
+    \caption{Xem trước mã đề 101 sau khi xáo trộn: câu 1 của mã đề lấy từ câu gốc số 4}
+    \label{fig:ui-xemtruoc}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \fbox{\includegraphics[width=0.96\linewidth]{ui5_5_xuat.jpg}}
+    \caption{Xuất bản: gói tài liệu gồm đề từng mã, đáp án, lời giải và phiếu trả lời}
+    \label{fig:ui-xuat}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \fbox{\includegraphics[width=0.96\linewidth]{ui5_6_cham.jpg}}
+    \caption{Chấm điểm với 5 phiếu mô phỏng: 4 phiếu chấm được, 1 phiếu thiếu mốc góc bị báo lỗi}
+    \label{fig:ui-cham}
+\end{figure}
+
+\end{document}
