@@ -90,6 +90,10 @@ def test_answer_layouts(answers):
     ("short_answer", ["1. 7,35  2. -5   3. 12"], [(1, "7,35"), (2, "-5"), (3, "12")]),
     ("short_answer", ["1. 7,35 2. -5; 3. 12"], [(1, "7,35"), (2, "-5"), (3, "12")]),
     ("short_answer", ["|Câu|1|2|", "|Đáp án|7|9|"], [(1, "7"), (2, "9")]),
+    # Word turns " - " into " – "; the dash separates, it is not a minus sign.
+    ("short_answer", ["1 – 3", "Câu 2 – 1,5", "3 — 7", "4–8"], [(1, "3"), (2, "1,5"), (3, "7"), (4, "8")]),
+    ("short_answer", ["1: –3", "2 – -4"], [(1, "–3"), (2, "-4")]),
+    ("single_choice", ["1 – A", "2–B"], [(1, "A"), (2, "B")]),
     # Without a header this could be "1 -> 2, 7 -> 9" or "1 -> 7, 2 -> 9".
     ("short_answer", ["|1|2|", "|7|9|"], []),
     ("true_false", ["1. ĐSĐS  2. SSĐĐ"], [(1, "ĐSĐS"), (2, "SSĐĐ")]),
@@ -98,6 +102,18 @@ def test_answer_layouts(answers):
 ])
 def test_read_answers(kind, lines, expected):
     assert read_answers(lines, kind) == expected
+
+
+@pytest.mark.parametrize(("answer", "expected"), [("1 – 3", "3"), ("Câu 1 – 3", "3"), ("1: –3", "-3")])
+def test_dash_after_the_number_is_not_a_sign(answer, expected):
+    questions, errors = parse_markdown(exam(f"PHẦN I\n1. B\n\nPHẦN II\n1. ĐSSĐ\n\nPHẦN III\n{answer}"))
+    assert errors == [] and questions[2].correct_key == expected
+
+
+@pytest.mark.parametrize("answer", ["1 -3", "Câu 1 –3"])
+def test_unclear_sign_is_reported(answer):
+    questions, errors = parse_markdown(exam(f"PHẦN I\n1. B\n\nPHẦN II\n1. ĐSSĐ\n\nPHẦN III\n{answer}"))
+    assert questions[2].correct_key == "" and [e.error_type for e in errors] == ["MISSING_ANSWER"]
 
 
 @pytest.mark.parametrize(("text", "expected"), [

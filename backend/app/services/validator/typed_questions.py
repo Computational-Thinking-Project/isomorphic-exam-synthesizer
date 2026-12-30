@@ -62,13 +62,23 @@ def _result(name: str, passed: bool, status: str, detail: str) -> CheckResult:
 # --- short answer --------------------------------------------------------------------
 
 _ROUND = re.compile(r"làm\s*tròn|round", re.IGNORECASE)
+_DIGITS = r"chữ\s*số\s*(?:thập\s*phân|(?:ở\s*)?(?:phía\s*)?sau\s*dấu\s*ph[ẩả]y)"
+
+
+def _decimals(count: str, ordinal: str) -> str:
+    """"hai chữ số thập phân", "chữ số thập phân thứ hai", "chữ số thứ hai sau dấu phẩy"."""
+    return (rf"\b(?:{count})\s*{_DIGITS}|{_DIGITS}\s*thứ\s*(?:{ordinal})\b"
+            rf"|chữ\s*số\s*thứ\s*(?:{ordinal})\s*(?:phía\s*)?sau\s*dấu\s*ph[ẩả]y")
+
+
 _PLACES: tuple[tuple[str, int], ...] = (
-    (r"phần\s*nghìn|phần\s*ngàn|ba\s*chữ\s*số\s*thập\s*phân", 3),
-    (r"phần\s*trăm|hai\s*chữ\s*số\s*thập\s*phân", 2),
-    (r"phần\s*(?:mười|chục)|(?:một|1)\s*chữ\s*số\s*thập\s*phân", 1),
+    (r"phần\s*(?:nghìn|ngàn)|" + _decimals("ba|3", "ba|3"), 3),
+    (r"phần\s*trăm|" + _decimals("hai|2", "hai|nhì|2"), 2),
+    (r"phần\s*(?:mười|chục)|" + _decimals("một|1", "nhất|một|1"), 1),
     (r"hàng\s*đơn\s*vị|số\s*nguyên|hàng\s*đơn", 0),
-    (r"hàng\s*chục", -1),
-    (r"hàng\s*trăm", -2),
+    (r"hàng\s*chục(?!\s*(?:nghìn|ngàn))", -1),
+    (r"hàng\s*trăm(?!\s*(?:nghìn|ngàn))", -2),
+    (r"hàng\s*(?:nghìn|ngàn)", -3),
 )
 
 
@@ -96,7 +106,10 @@ def check_rounding(stem: str, exact_text: str, key: str) -> CheckResult:
         return _result(ROUNDING, False, "failed", f"Đáp số {key} khác giá trị chính xác mà đề không yêu cầu làm tròn.")
     places = _rounding_places(stem)
     if places is None:
-        places = len(key.partition(",")[2])
+        # The key cannot say which place the question asked for.
+        if any(_round(exact, place) == answer for _, place in _PLACES):
+            return _result(ROUNDING, False, "inconclusive", f"Chưa đọc được đề yêu cầu làm tròn {key} đến hàng nào.")
+        return _result(ROUNDING, False, "failed", f"Đáp số {key} không phải giá trị chính xác đã làm tròn.")
     if _round(exact, places) == answer:
         return _result(ROUNDING, True, "verified", f"Đáp số {key} là giá trị chính xác đã làm tròn đúng quy tắc.")
     return _result(ROUNDING, False, "failed", f"Làm tròn giá trị chính xác theo đề không ra {key}.")

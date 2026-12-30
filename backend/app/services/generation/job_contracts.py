@@ -16,7 +16,13 @@ from pydantic import (
 )
 
 from app.models.generation_events import SessionOutcome
-from app.models.question_type import MAX_QUESTIONS, AnyAnswerKey, option_list, question_type
+from app.models.question_type import (
+    MAX_JOB_TARGETS,
+    MAX_QUESTIONS,
+    AnyAnswerKey,
+    option_list,
+    question_type,
+)
 
 SOURCE_SOLUTION_REQUIRED = "ERR_SOURCE_SOLUTION_REQUIRED"
 FALLBACK_WARNING = "GENERATION_RETRIES_EXHAUSTED"
@@ -83,7 +89,7 @@ class GenerationPlan:
             raise ValueError("Job identities must be UUIDs.")
         if (
             not self.targets
-            or len(self.targets) > 80
+            or len(self.targets) > MAX_JOB_TARGETS
             or len(set(self.targets)) != len(self.targets)
         ):
             raise ValueError("Expected unique generation targets.")

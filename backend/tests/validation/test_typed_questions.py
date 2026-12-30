@@ -63,6 +63,14 @@ def test_stems_without_one_plain_function_are_not_judged(stem):
     ("(làm tròn kết quả đến hàng phần trăm)", r"\frac{5}{3}", "1,7", "failed"),
     ("(làm tròn kết quả đến hàng đơn vị)", r"-\frac{5}{2}", "-3", "verified"),
     ("Tính.", "khoảng 2", "2", "inconclusive"),
+    ("(làm tròn đến chữ số thập phân thứ hai)", r"\frac{5}{3}", "1,7", "failed"),
+    ("(làm tròn đến chữ số thập phân thứ hai)", r"\frac{5}{3}", "1,67", "verified"),
+    ("(làm tròn đến chữ số thứ nhất sau dấu phẩy)", r"\frac{5}{3}", "1,7", "verified"),
+    ("(làm tròn đến hàng nghìn)", "3625", "4000", "verified"),
+    ("(làm tròn đến hàng nghìn)", "3625", "3600", "failed"),
+    # The place is missing: never inferred from the key itself.
+    ("(làm tròn kết quả)", r"\frac{5}{3}", "1,7", "inconclusive"),
+    ("(làm tròn kết quả)", r"\frac{5}{3}", "1,8", "failed"),
 ])
 def test_rounding(stem, exact, key, status):
     assert check_rounding(stem, f"${exact}$", key).status == status

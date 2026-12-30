@@ -4,6 +4,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from app.models.question_type import MAX_JOB_TARGETS
+
 EventName = Literal["progress", "question_done", "warning", "error", "done"]
 QuestionStatus = Literal["generating", "validating", "retrying", "done", "warning"]
 SessionOutcome = Literal["generated", "partial_generated", "failed"]
@@ -21,8 +23,8 @@ class GenerationEventData(BaseModel):
     error_message: str | None = None
     error_code: str | None = None
     session_status: SessionOutcome | None = None
-    completed_count: Annotated[int, Field(strict=True, ge=0, le=80)] | None = None
-    total_count: Annotated[int, Field(strict=True, ge=1, le=80)] | None = None
+    completed_count: Annotated[int, Field(strict=True, ge=0, le=MAX_JOB_TARGETS)] | None = None
+    total_count: Annotated[int, Field(strict=True, ge=1, le=MAX_JOB_TARGETS)] | None = None
     message: Annotated[str, Field(strict=True, min_length=1)] | None = None
 
     @model_validator(mode="after")

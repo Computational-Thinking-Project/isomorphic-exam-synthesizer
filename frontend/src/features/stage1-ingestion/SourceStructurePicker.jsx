@@ -45,7 +45,7 @@ export default function SourceStructurePicker({ download = downloadSourceTemplat
       data-testid="source-structure-picker"
       className="m-0 w-full max-w-md space-y-3 rounded-[12px] border border-[var(--atelier-seam-medium)] bg-[var(--atelier-paper)] p-4 text-left"
     >
-      <legend className="px-1 text-sm font-semibold text-[var(--atelier-ink-strong)]">Đề ba phần: chọn số câu</legend>
+      <legend className="px-1 text-sm font-semibold text-[var(--atelier-ink-strong)]">Tải đề mẫu: chọn số câu từng phần</legend>
       <div className="grid grid-cols-3 gap-2.5">
         {parts.map(([type, name, kind]) => (
           <label key={type} htmlFor={`${id}-${type}`} className="block text-xs font-semibold text-[var(--atelier-ink)]">
@@ -94,7 +94,7 @@ export default function SourceStructurePicker({ download = downloadSourceTemplat
       </div>
       {failure && <p role="alert" className="m-0 text-xs font-semibold text-[var(--atelier-danger)]">{failure}</p>}
       <p className="m-0 text-xs text-[var(--atelier-ink-muted)]">
-        Tệp tải về là đề trống để điền.{' '}
+        Tệp tải về là đề trống để điền. Đề chỉ có trắc nghiệm thì đặt Phần II và Phần III là 0.{' '}
         <a href="/templates/de-mau-ba-phan.docx" download className="font-semibold text-[var(--atelier-action-primary)] underline">
           Xem đề ví dụ đã điền
         </a>

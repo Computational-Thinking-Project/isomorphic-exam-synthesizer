@@ -16,6 +16,15 @@ export const SOURCE_TEMPLATES = [
  * teacher must follow one of these templates; the usage guide lives inside each file.
  */
 export default function SourceTemplateDownloads({ compact = false, inline = false, questionTypesEnabled = typesEnabled }) {
+  // The structure picker also makes a multiple-choice template (Parts II and III set to 0),
+  // so the fixed templates below would only repeat it.
+  if (questionTypesEnabled) {
+    return (
+      <section data-testid="source-template-downloads" className="flex w-full justify-center">
+        <SourceStructurePicker />
+      </section>
+    );
+  }
   if (inline) {
     return (
       <section
@@ -24,7 +33,7 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
         className="flex flex-wrap items-center justify-center gap-2.5 text-center"
       >
         <span id="source-template-title" className="text-[13px] font-semibold text-[var(--atelier-ink-secondary)]">
-          {questionTypesEnabled ? 'Tải đề mẫu trắc nghiệm' : 'Tải đề mẫu'}
+          Tải đề mẫu
         </span>
         <div className="flex flex-wrap items-center justify-center gap-2">
           {SOURCE_TEMPLATES.map((template) => (
@@ -42,7 +51,6 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
             </a>
           ))}
         </div>
-        {questionTypesEnabled && <SourceStructurePicker />}
       </section>
     );
   }
@@ -61,7 +69,7 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
         </div>
       )}
       <p id="source-template-title" className="m-0 text-sm font-semibold text-[var(--atelier-ink-strong)]">
-        {questionTypesEnabled ? 'Soạn đề trắc nghiệm theo đề mẫu' : 'Soạn đề theo đề mẫu'}
+        Soạn đề theo đề mẫu
       </p>
       <div className="flex flex-wrap gap-2">
         {SOURCE_TEMPLATES.map((template) => (
@@ -77,7 +85,6 @@ export default function SourceTemplateDownloads({ compact = false, inline = fals
           </a>
         ))}
       </div>
-      {questionTypesEnabled && <SourceStructurePicker />}
     </section>
   );
 }

@@ -13,6 +13,7 @@ from app.services.exporter.print_layout import ExamMetadata, ExportConfig
 from app.services.exporter.question_layout import layout_questions
 from app.services.exporter.source_renderer import render_markdown, render_tex
 from app.services.exporter.typst_compiler import TypstCompiler
+from app.services.exporter.typst_converter import convert_markdown_to_typst
 
 STATEMENTS = ["$f'(x)=3x^2-3$.", "$f'(x)=0$ có hai nghiệm.", "Hàm số đồng biến trên $(-1;1)$.", "Giá trị cực tiểu bằng $-1$."]
 
@@ -108,3 +109,28 @@ def test_real_pdfs_contain_every_part():
     assert all(f"PHẦN {n}." in text["exam_101.pdf"] for n in ("I", "II", "III"))
     assert "Phần II, câu 1" in text["answer_key.pdf"] and "Đ Đ S Đ" in text["answer_key.pdf"]
     assert "c) Sai" in text["solutions.pdf"]
+
+
+# Each of these once failed the whole PDF.
+FORMULAS = {
+    "m/s$^2$": 'm/s$""^2$', "CO$_2$": 'CO$""_2$', r"30$^\circ$C": '30$""^circle.small$C',
+    r"$x\sqrt{2}$": "$x sqrt(2)$", r"$x\mathrm{d}x$": "$x upright(d)x$", "$2x3$": "$2x 3$",
+    r"$\frac{^2}{3}$": '$frac(""^2, 3)$', r"$\text{cm}^2$": '$"cm"^2$',
+}
+
+
+@pytest.mark.parametrize(("source", "expected"), FORMULAS.items())
+def test_formula_without_space_or_base(source, expected):
+    assert convert_markdown_to_typst(source) == expected
+
+
+@pytest.mark.skipif(shutil.which("typst") is None, reason="Typst CLI is not installed")
+def test_formulas_compile():
+    source = "\n\n".join(convert_markdown_to_typst(formula) for formula in FORMULAS)
+    assert TypstCompiler().compile_document(source).startswith(b"%PDF")
+
+
+def test_rows_with_fractions_are_further_apart():
+    tall = question(1, [r"$\dfrac{1}{2}$"] * 4, "TTFT")
+    assert "row-gutter: 18pt" in TypstCompiler().render_exam_document("101", [tall])
+    assert "row-gutter: 8pt" in TypstCompiler().render_exam_document("101", [question(1, STATEMENTS, "TTFT")])

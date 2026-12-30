@@ -53,7 +53,11 @@ _INLINE_ANSWER = re.compile(
 )
 _LABEL = r"(?:\*{{1,2}}|_{{1,2}})?(?P<label>[{chars}])(?:\*{{1,2}}|_{{1,2}})?[.)](?:\*{{1,2}}|_{{1,2}})?(?=\s|~|$)"
 _NUMBER_CELL = re.compile(r"^(?:câu\s*)?(\d{1,3})\s*[.:)]?$", re.IGNORECASE)
-_KEY_START = re.compile(r"^(?:câu\s*)?(\d{1,3})\s*[.:)\-]?(?:\s+|(?<=[:)\-]))(?P<rest>.*)$", re.IGNORECASE)
+# Word turns "1 - 3" into "1 – 3", so every dash can separate a number from its answer.
+_KEY_START = re.compile(
+    r"^(?:câu\s*)?(\d{1,3})\s*[.:)\-–—−]?(?:\s+|(?<=[:)\-–—−]))(?P<rest>.*)$", re.IGNORECASE)
+# "1 -3" is question 1 with the answer 3 or -3.
+_UNCLEAR_SIGN = re.compile(r"^(?:câu\s*)?\d{1,3}\s+[-–—−]\$?\d", re.IGNORECASE)
 _TRUTH = re.compile(
     r"\s*[,;|\-–]*\s*(?:(?P<label>[a-dA-D])\s*[).:]\s*)?(?P<value>đúng|sai|true|false|[đstf])\s*[.]?", re.IGNORECASE,
 )
@@ -287,7 +291,7 @@ def _read_line(line: str, kind: QuestionType) -> list[tuple[int, str]]:
     clean = re.sub(r"^[-*+•]\s+", "", re.sub(r"\*\*|__", "", line).strip())
     if kind == "single_choice":
         return [(int(no), key.upper()) for no, key in re.findall(
-            r"(\d{1,3})\s*[.:)\-/]?\s*[(\[]?([A-Da-d])[)\]]?(?![\w])", clean)]
+            r"(\d{1,3})\s*[.:)\-–—−/]?\s*[(\[]?([A-Da-d])[)\]]?(?![\w])", clean)]
     if kind == "short_answer":
         matches = list(_SHORT_PAIRS.finditer(clean))
         if matches and not re.sub(r"[\s;]", "", _SHORT_PAIRS.sub("", clean)):
@@ -295,7 +299,9 @@ def _read_line(line: str, kind: QuestionType) -> list[tuple[int, str]]:
     pairs = []
     for chunk in re.split(r"\s{2,}(?=(?:câu\s*)?\d{1,3}\s*[.:)])|;\s*(?=(?:câu\s*)?\d{1,3}\s*[.:)])", clean, flags=re.IGNORECASE):
         if match := _KEY_START.match(chunk.strip() + " "):
-            pairs.append((int(match.group(1)), match["rest"].strip()))
+            unclear = kind == "short_answer" and _UNCLEAR_SIGN.match(chunk.strip())
+            # The whole chunk is not a number, so the question is reported, never guessed.
+            pairs.append((int(match.group(1)), chunk.strip() if unclear else match["rest"].strip()))
     return pairs
 
 

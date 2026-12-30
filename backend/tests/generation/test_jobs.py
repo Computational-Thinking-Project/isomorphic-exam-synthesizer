@@ -1,12 +1,13 @@
 import asyncio
 import json
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
 
+from app.models.generation_events import GenerationEventData
 from app.services.generation.events import GenerationEventBroker
 from app.services.generation.job_contracts import (
     GeneratedDraft,
@@ -462,3 +463,15 @@ def test_invalid_job_plans_are_rejected(problem: str) -> None:
 def test_incomplete_drafts_are_not_saveable(field: str, value: object) -> None:
     with pytest.raises(ValidationError):
         GeneratedDraft.model_validate({**draft().model_dump(), field: value})
+
+
+@pytest.mark.parametrize(("questions", "versions"), [(22, 4), (38, 3), (38, 4)])
+def test_three_part_exam_fits_one_job(questions, versions):
+    ids = [uuid4() for _ in range(questions)]
+    targets = tuple(QuestionTarget(ids[q], q + 1, v + 1) for v in range(versions) for q in range(questions))
+    assert len(GenerationPlan(uuid4(), uuid4(), targets, frozenset(), 0, inputs=None).targets) == questions * versions
+    event = GenerationEventData(
+        timestamp=datetime.now(UTC), status="done", percent_complete=100.0,
+        completed_count=len(targets), total_count=len(targets),
+    )
+    assert event.total_count == questions * versions

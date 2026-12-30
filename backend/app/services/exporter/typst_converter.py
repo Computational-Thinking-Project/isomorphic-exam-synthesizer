@@ -458,6 +458,23 @@ def _convert_mathrm(inner: str) -> str:
     return f"{_protect('upright')}({converted_inner})"
 
 
+_MISSING_BASE_RE = re.compile(_QUOTED_STR_RE.pattern + r"|(?:^|[(,;&])\s*(?=[_^])")
+
+
+def _make_compilable(math: str) -> str:
+    """Keep LaTeX that has no spaces or no base from failing the whole document.
+
+    Typst reads "xsqrt" and "x2" as one unknown name, and rejects a script with
+    nothing before it, such as the "^2" of "m/s$^2$".
+    """
+    math = _transform_outside_quotes(
+        math, lambda segment: re.sub(rf"(?<=[A-Za-z])(?={_PROTECTED_OPEN}|[0-9])", " ", segment),
+    )
+    return _MISSING_BASE_RE.sub(
+        lambda m: m.group(0) if m.group(0).startswith('"') else m.group(0) + '""', math,
+    )
+
+
 def latex_math_to_typst(math_str: str) -> str:
     """
     Convert LaTeX math syntax into Typst math syntax.
@@ -485,6 +502,7 @@ def latex_math_to_typst(math_str: str) -> str:
         else math_str
     )
     out = _latex_math_to_typst_impl(escaped_input, quote_unknown=False)
+    out = _make_compilable(out)
     out = out.replace(_PROTECTED_OPEN, "").replace(_PROTECTED_CLOSE, "")
     if has_pua:
         out = (

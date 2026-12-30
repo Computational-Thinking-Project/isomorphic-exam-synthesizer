@@ -110,8 +110,11 @@ def _question_blocks(questions: Sequence[Dict[str, Any]]) -> str:
         else:
             grid_cols = "(1fr,)"
 
+        # Typst lets a tall formula reach past its line, so fractions in rows 8pt apart touch.
+        row_gutter = "18pt" if any(re.search(r"\b(?:frac|binom|mat|cases)\(", opt) for opt in opts_typst) else "8pt"
         grid_markup = (
-            f"  #v(4pt)\n  #grid(columns: {grid_cols}, gutter: 8pt, {', '.join(opts_typst)})\n"
+            f"  #v(4pt)\n  #grid(columns: {grid_cols}, column-gutter: 8pt, row-gutter: {row_gutter}, "
+            f"{', '.join(opts_typst)})\n"
             if opts_typst
             else ""
         )
