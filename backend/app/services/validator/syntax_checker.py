@@ -20,6 +20,7 @@ _MATH_COMMANDS = frozenset(
         "sin cos tan cot sec csc arcsin arccos arctan log ln lg exp "
         "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta lambda mu nu xi pi "
         "rho sigma tau phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega nabla "
+        "mathbb mathrm mathbf mathcal left right "
         "in notin subset subseteq supset supseteq cup cap setminus emptyset varnothing "
         "Rightarrow Leftarrow Leftrightarrow implies iff to rightarrow leftarrow leftrightarrow mapsto "
         "forall exists neg land lor overline underline widehat widetilde vec dot bar hat tilde "
@@ -207,6 +208,16 @@ def wrap_bare_math(text: str) -> str:
             closing = _MATH_CLOSERS.get(token)
     wrapped = "".join(pieces) + text[position:]
     return wrapped if check_generated_math_delimiters(wrapped).passed else text
+
+
+def wrap_formula_option(option: str) -> str:
+    """Put an option that is one whole LaTeX formula, such as "\\mathbb{R}", in $...$."""
+    if "\\" not in option or re.search(r"[$`]|\\[()\[\]]|://", option) or option.count("{") != option.count("}"):
+        return option
+    if re.search(r"[^\W\d_]{2,}|[^\x00-\x7f]", re.sub(r"\\[A-Za-z]+", " ", option)):
+        return option  # prose, not a formula
+    wrapped = f"${option.strip()}$"
+    return wrapped if check_generated_math_delimiters(wrapped).passed else option
 
 
 def check_question_not_empty(question_text: Optional[str]) -> CheckResult:

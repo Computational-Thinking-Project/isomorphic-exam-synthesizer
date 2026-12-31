@@ -65,6 +65,7 @@ from app.services.validator.syntax_checker import (
     normalize_solution_latex,
     strip_math,
     wrap_bare_math,
+    wrap_formula_option,
 )
 
 from .feedback import schema_feedback, validation_feedback
@@ -342,6 +343,7 @@ class GenerationService:
         # Normalize only new provider output, including batch and solution repair.
         # Invalid expressions stay intact so solution_latex can request repair.
         normalized = candidate.model_copy(deep=True)
+        normalized.options = [wrap_formula_option(option) for option in normalized.options]
         for step in normalized.solution.steps:
             try:
                 step.latex = normalize_solution_latex(step.latex)

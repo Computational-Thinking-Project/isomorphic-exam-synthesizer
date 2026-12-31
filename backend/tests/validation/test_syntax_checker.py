@@ -360,3 +360,19 @@ def test_text_that_wrapping_cannot_fix_is_unchanged(text):
     from app.services.validator.syntax_checker import wrap_bare_math
 
     assert wrap_bare_math(text) == text
+
+
+@pytest.mark.parametrize(("option", "expected"), [
+    (r"\mathbb{R}", r"$\mathbb{R}$"),
+    (r"\left(2;+\infty\right)", r"$\left(2;+\infty\right)$"),
+    (r"x=\frac{1}{2}", r"$x=\frac{1}{2}$"),
+    (r"$\mathbb{R}$", r"$\mathbb{R}$"),
+    (r"Tập \mathbb{R}", r"Tập \mathbb{R}"),
+    (r"\frac{1}{2", r"\frac{1}{2"),
+    ("7", "7"),
+])
+def test_an_option_that_is_one_formula_gets_its_delimiters(option, expected):
+    from app.services.validator.syntax_checker import check_generated_math_delimiters, wrap_formula_option
+
+    assert wrap_formula_option(option) == expected
+    assert not check_generated_math_delimiters(r"\mathbb{R}").passed

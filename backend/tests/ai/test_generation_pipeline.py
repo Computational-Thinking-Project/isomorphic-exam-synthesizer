@@ -232,7 +232,7 @@ async def test_unwrapped_candidate_latex_retries_generation(real_candidate_valid
         broken[field] += r" Biểu thức tham chiếu là \frac{1}{2}."
     else:
         fixed["options"][3] = r"$\frac{1}{2}$"
-        broken["options"][3] = r"\frac{1}{2}"
+        broken["options"][3] = r"$\frac{1}{2}"
     p.responses[:] = [broken, fixed]
 
     result = await generate(p)
