@@ -543,6 +543,31 @@ Gemini requests & 55 & 43 & 46 \\
 The share of variants that pass validation at the first attempt rose from 83.1\% to 94.9\% (\cref{tab:ai-quality,fig:benchmark}). Passing
 validation does not prove that a key is right, so correctness is checked by hand.
 
+\textbf{Standard exam form.} The deployed version was then run once on the 22 source questions of the hand check, with three
+variants each (\cref{tab:exam-form}).
+
+\begin{table}[H]
+\centering
+\caption{Standard exam form (22 source questions, 66 variants requested, 31 December 2026)}
+\label{tab:exam-form}
+\small
+\begin{tabular}{l c c c c}
+\toprule
+\textbf{Metric} & \textbf{Multiple-choice} & \textbf{True/false} & \textbf{Short-answer} & \textbf{All} \\
+\midrule
+Variants generated & 33/36 & 9/12 & 17/18 & 59/66 (89.4\%) \\
+Passed first time & 33/33 & 6/9 & 12/17 & 51/59 (86.4\%) \\
+Recomputed by the app & 20/33 & 3/9 & 0/17 & 23/59 (39.0\%) \\
+Time per source, p50 / p95 & 19.0 / 37.6 s & 34.9 / 62.9 s & 16.5 / 34.4 s & 19.0 / 39.0 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+None of the three exam versions had all 22 questions. Three variants were lost because Gemini was unavailable, three because the
+model kept computing the same kind of integral wrongly and the validator rejected it, and one because of a formatting error. One variant that
+passed every check contained the model's own notes in its text, so the validator still needs a check for this. Gemini
+was overloaded during the run, which also made it slower.
+
 \subsection{Correctness of answer keys}
 
 Both people reached the system's answer on all 22 questions (\cref{tab:hand-keys}). They never disagreed with each other, and
@@ -566,8 +591,7 @@ Short-answer & 6/6 & 6/6 & 61.0--100\% \\
 \end{table}
 
 No error was found, but 22 questions cannot show that errors never happen: the interval still allows a true accuracy as low as
-85\%. The keys were also easy to guess. All four true/false questions had the same pattern (true, false, true, true), and
-7 of the 12 multiple-choice keys were A.
+85\%.
 
 \subsection{How much the validator can catch}
 
@@ -706,7 +730,7 @@ independent recomputation. Both changes were made together, so their separate ef
 \midrule
 Completed a full exam & -- & 24/29 (83\%), self-reported & -- \\
 Overall satisfaction & -- & 4.00/5, $n = 29$ & -- \\
-Latency p95, one source question & $<$ 3 s & 18.5 s & \notmet \\
+Latency p95, one source question & $<$ 3 s & 18.5 s (multiple-choice), 39.0 s (standard form) & \notmet \\
 Red-team block rate & $\geq$ 90\% & Not measured (automated tests only) & \fillin{} \\
 AI key accuracy & -- & 22/22 by hand (95\% interval 85.1--100\%) & -- \\
 Isomorphism & -- & 15/22 pass every criterion, 2/22 major & -- \\

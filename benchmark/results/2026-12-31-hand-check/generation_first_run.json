@@ -1,0 +1,2503 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "versions": 1,
+  "runs": [
+    {
+      "seed_id": "S24",
+      "topic": "ham_so_dao_ham_cuc_tri",
+      "level": "nhan_biet",
+      "blueprint_seconds": 16.75,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Tiệm cận đứng của đồ thị hàm số $y=\\frac{2x+3}{x-1}$ có phương trình là",
+            "options": [
+              "$x=1$",
+              "$x=-1$",
+              "$x=-\\frac{3}{2}$",
+              "$x=2$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Xác định tập xác định của hàm số bằng cách đặt điều kiện cho mẫu số khác 0: $x - 1 \\neq 0 \\iff x \\neq 1$.",
+                  "latex": "x \\neq 1"
+                },
+                {
+                  "explanation": "Tìm điểm làm cho mẫu số bằng 0 nhưng tử số khác 0: tại $x = 1$, ta có tử số bằng $2(1) + 3 = 5 \\neq 0$. Do đó $x = 1$ là nghiệm của mẫu số và không là nghiệm của tử số.",
+                  "latex": "2(1)+3 = 5 \\neq 0"
+                },
+                {
+                  "explanation": "Tính giới hạn của hàm số khi $x$ tiến đến $1$ từ hai phía: $\\lim_{x \\to 1^{\\pm}} \\frac{2x+3}{x-1} = \\pm\\infty$. Vậy đường thẳng $x = 1$ là tiệm cận đứng của đồ thị hàm số.",
+                  "latex": "\\lim_{x \\to 1^{\\pm}} \\frac{2x+3}{x-1} = \\pm\\infty"
+                }
+              ],
+              "final_answer": "$x=1$",
+              "correct_key": "A"
+            },
+            "correct_key": "A",
+            "variant_id": "var_9c0a674141f44dc1a2e62a200765fbd7",
+            "source_question_id": "S24",
+            "blueprint_fingerprint": "7a0f0c2f11af4068f9a4987cc09a51babfa67da8ce3b7c9350927fa7496c01bd",
+            "seed": 1100,
+            "solution_md": "1. Xác định tập xác định của hàm số bằng cách đặt điều kiện cho mẫu số khác 0: $x - 1 \\neq 0 \\iff x \\neq 1$.\n\n2. Tìm điểm làm cho mẫu số bằng 0 nhưng tử số khác 0: tại $x = 1$, ta có tử số bằng $2(1) + 3 = 5 \\neq 0$. Do đó $x = 1$ là nghiệm của mẫu số và không là nghiệm của tử số.\n\n3. Tính giới hạn của hàm số khi $x$ tiến đến $1$ từ hai phía: $\\lim_{x \\to 1^{\\pm}} \\frac{2x+3}{x-1} = \\pm\\infty$. Vậy đường thẳng $x = 1$ là tiệm cận đứng của đồ thị hàm số.\n\nĐáp án A: $x=1$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'A' designates Option 1 ('$x=1$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Question domain 'calculus' is out-of-scope for single-equation CAS. Routed directly to Rule Fallback Checker."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported' (out-of-scope math detected: calculus). Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "answer_recomputed",
+              "passed": true,
+              "status": "verified",
+              "detail": "asymptote: recomputed answer is option A."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 28.43,
+      "requests": 2
+    },
+    {
+      "seed_id": "S13",
+      "topic": "ham_so_dao_ham_cuc_tri",
+      "level": "thong_hieu",
+      "blueprint_seconds": 15.67,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 2,
+          "candidate": {
+            "question_text": "Giá trị lớn nhất của hàm số $f(x) = x^3 - 3x^2 - 9x + 6$ trên đoạn $[-2; 3]$ bằng",
+            "options": [
+              "11",
+              "5",
+              "8",
+              "-22"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Tính đạo hàm của hàm số $f(x)$ trên khoảng cần xét.",
+                  "latex": "f'(x) = 3x^2 - 6x - 9"
+                },
+                {
+                  "explanation": "Giải phương trình $f'(x) = 0$ để tìm các điểm tới hạn.",
+                  "latex": "3x^2 - 6x - 9 = 0 \\Leftrightarrow \\begin{bmatrix} x = -1 \\\\ x = 3 \\end{bmatrix}"
+                },
+                {
+                  "explanation": "Kiểm tra các nghiệm thuộc đoạn $[-2; 3]$: Cả hai nghiệm $x = -1$ và $x = 3$ đều thuộc đoạn $[-2; 3]$.",
+                  "latex": "x = -1 \\in [-2; 3], \\, x = 3 \\in [-2; 3]"
+                },
+                {
+                  "explanation": "Tính giá trị của hàm số tại các điểm tới hạn và tại hai đầu mút của đoạn.",
+                  "latex": "f(-2) = 4, \\quad f(-1) = 11, \\quad f(3) = -21"
+                },
+                {
+                  "explanation": "So sánh các giá trị vừa tính: $f(-2) = 4$, $f(-1) = 11$, $f(3) = -21$. Ta thấy giá trị lớn nhất của hàm số trên đoạn $[-2; 3]$ là 11.",
+                  "latex": "\\max_{[-2; 3]} f(x) = 11"
+                }
+              ],
+              "final_answer": "11",
+              "correct_key": "A"
+            },
+            "correct_key": "A",
+            "variant_id": "var_2f9f9923990b4965a9471539f968dc67",
+            "source_question_id": "S13",
+            "blueprint_fingerprint": "623475708a13a8bfb42eb23e6b1b433812e3474de46b7bc0613ed4995b2a94de",
+            "seed": 1100,
+            "solution_md": "1. Tính đạo hàm của hàm số $f(x)$ trên khoảng cần xét.\n\n   $$f'(x) = 3x^2 - 6x - 9$$\n\n2. Giải phương trình $f'(x) = 0$ để tìm các điểm tới hạn.\n\n   $$3x^2 - 6x - 9 = 0 \\Leftrightarrow \\begin{bmatrix} x = -1 \\\\ x = 3 \\end{bmatrix}$$\n\n3. Kiểm tra các nghiệm thuộc đoạn $[-2; 3]$: Cả hai nghiệm $x = -1$ và $x = 3$ đều thuộc đoạn $[-2; 3]$.\n\n   $$x = -1 \\in [-2; 3], \\, x = 3 \\in [-2; 3]$$\n\n4. Tính giá trị của hàm số tại các điểm tới hạn và tại hai đầu mút của đoạn.\n\n   $$f(-2) = 4, \\quad f(-1) = 11, \\quad f(3) = -21$$\n\n5. So sánh các giá trị vừa tính: $f(-2) = 4$, $f(-1) = 11$, $f(3) = -21$. Ta thấy giá trị lớn nhất của hàm số trên đoạn $[-2; 3]$ là 11.\n\n   $$\\max_{[-2; 3]} f(x) = 11$$\n\nĐáp án A: 11",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'A' designates Option 1 ('11')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Question contains multiple mathematical segments (2 found). Only single-equation root finding without additional conditions is supported in VAL-03. Fallback to rule checking."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported'. Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "answer_recomputed",
+              "passed": true,
+              "status": "verified",
+              "detail": "extremum: recomputed answer is option A."
+            },
+            {
+              "name": "answer_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "The solution derives 11, which is option A."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 30.95,
+      "requests": 3
+    },
+    {
+      "seed_id": "S23",
+      "topic": "ham_so_dao_ham_cuc_tri",
+      "level": "nhan_biet",
+      "blueprint_seconds": 20.17,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Đạo hàm của hàm số $y=\\log_{3}(2x+1)$ là",
+            "options": [
+              "$y'=\\frac{2}{(2x+1)\\ln 3}$",
+              "$y'=\\frac{1}{(2x+1)\\ln 3}$",
+              "$y'=\\frac{2}{2x+1}$",
+              "$y'=\\frac{2x+1}{\\ln 3}$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Nhận diện hàm số có dạng $y = \\log_a(u)$ với $a = 3$ và $u = 2x + 1$. Áp dụng công thức đạo hàm hàm logarit $y' = \\frac{u'}{u \\cdot \\ln a}$, ta có $y' = \\frac{(2x + 1)'}{(2x + 1) \\ln 3}$.",
+                  "latex": "y'=\\frac{(2x+1)'}{(2x+1)\\ln 3}"
+                },
+                {
+                  "explanation": "Tính đạo hàm của biểu thức bên trong: $(2x + 1)' = 2$. Thay vào biểu thức ta được kết quả cuối cùng là $y' = \\frac{2}{(2x+1)\\ln 3}$.",
+                  "latex": "y'=\\frac{2}{(2x+1)\\ln 3}"
+                }
+              ],
+              "final_answer": "$y'=\\frac{2}{(2x+1)\\ln 3}$",
+              "correct_key": "A"
+            },
+            "correct_key": "A",
+            "variant_id": "var_24909db14ec94843997b6e813267d2b2",
+            "source_question_id": "S23",
+            "blueprint_fingerprint": "511a390a500a8d2ca7ab3d962217bce234b18539f2bf8af01d56d67af92806cb",
+            "seed": 1100,
+            "solution_md": "1. Nhận diện hàm số có dạng $y = \\log_a(u)$ với $a = 3$ và $u = 2x + 1$. Áp dụng công thức đạo hàm hàm logarit $y' = \\frac{u'}{u \\cdot \\ln a}$, ta có $y' = \\frac{(2x + 1)'}{(2x + 1) \\ln 3}$.\n\n2. Tính đạo hàm của biểu thức bên trong: $(2x + 1)' = 2$. Thay vào biểu thức ta được kết quả cuối cùng là $y' = \\frac{2}{(2x+1)\\ln 3}$.\n\nĐáp án A: $y'=\\frac{2}{(2x+1)\\ln 3}$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'A' designates Option 1 ('$y'=\\frac{2}{(2x+1)\\ln 3}$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Question domain 'calculus' is out-of-scope for single-equation CAS. Routed directly to Rule Fallback Checker."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported' (out-of-scope math detected: calculus). Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "answer_recomputed",
+              "passed": true,
+              "status": "verified",
+              "detail": "derivative: recomputed answer is option A."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 31.4,
+      "requests": 2
+    },
+    {
+      "seed_id": "S15",
+      "topic": "ham_so_dao_ham_cuc_tri",
+      "level": "thong_hieu",
+      "blueprint_seconds": 29.08,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Hàm số nào sau đây đồng biến trên $\\mathbb{R}$?",
+            "options": [
+              "$y=x^4+2x^2$",
+              "$y=x^3+3x$",
+              "$y=\\frac{2x+1}{x-1}$",
+              "$y=x^3-3x$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Xét phương án A: Hàm số $y=x^4+2x^2$ có tập xác định $\\mathbb{R}$ và đạo hàm $y'=4x^3+4x$. Cho $y'=0 \\Leftrightarrow 4x(x^2+1)=0 \\Leftrightarrow x=0$. Đạo hàm đổi dấu khi qua điểm $x=0$, nên hàm số không đồng biến trên $\\mathbb{R}$.",
+                  "latex": "y'=4x^3+4x"
+                },
+                {
+                  "explanation": "Xét phương án B: Hàm số $y=x^3+3x$ có tập xác định $\\mathbb{R}$ và đạo hàm $y'=3x^2+3$. Ta thấy $3x^2+3 > 0, \\forall x \\in \\mathbb{R}$. Do đó hàm số đồng biến trên toàn bộ tập số thực $\\mathbb{R}$.",
+                  "latex": "y'=3x^2+3>0, \\forall x \\in \\mathbb{R}"
+                },
+                {
+                  "explanation": "Xét phương án C: Hàm số $y=\\frac{2x+1}{x-1}$ có tập xác định là $\\mathbb{R}\\setminus\\{1\\}$, do đó không thể đồng biến trên $\\mathbb{R}$.",
+                  "latex": "D = \\mathbb{R}\\setminus\\{1\\}"
+                },
+                {
+                  "explanation": "Xét phương án D: Hàm số $y=x^3-3x$ có đạo hàm $y'=3x^2-3$. Đạo hàm này đổi dấu trên $\\mathbb{R}$ (nhận giá trị âm trên khoảng $(-1; 1)$), nên hàm số không đồng biến trên $\\mathbb{R}$.",
+                  "latex": "y'=3x^2-3"
+                }
+              ],
+              "final_answer": "$y=x^3+3x$",
+              "correct_key": "B"
+            },
+            "correct_key": "B",
+            "variant_id": "var_23f568c388da4109b84a0e5ecc1b7489",
+            "source_question_id": "S15",
+            "blueprint_fingerprint": "c40ccc4f6643bca9a855ec6059690c6987c5175cdfda0f054dc30d885ba36208",
+            "seed": 1100,
+            "solution_md": "1. Xét phương án A: Hàm số $y=x^4+2x^2$ có tập xác định $\\mathbb{R}$ và đạo hàm $y'=4x^3+4x$. Cho $y'=0 \\Leftrightarrow 4x(x^2+1)=0 \\Leftrightarrow x=0$. Đạo hàm đổi dấu khi qua điểm $x=0$, nên hàm số không đồng biến trên $\\mathbb{R}$.\n\n2. Xét phương án B: Hàm số $y=x^3+3x$ có tập xác định $\\mathbb{R}$ và đạo hàm $y'=3x^2+3$. Ta thấy $3x^2+3 > 0, \\forall x \\in \\mathbb{R}$. Do đó hàm số đồng biến trên toàn bộ tập số thực $\\mathbb{R}$.\n\n   $$y'=3x^2+3>0, \\forall x \\in \\mathbb{R}$$\n\n3. Xét phương án C: Hàm số $y=\\frac{2x+1}{x-1}$ có tập xác định là $\\mathbb{R}\\setminus\\{1\\}$, do đó không thể đồng biến trên $\\mathbb{R}$.\n\n   $$D = \\mathbb{R}\\setminus\\{1\\}$$\n\n4. Xét phương án D: Hàm số $y=x^3-3x$ có đạo hàm $y'=3x^2-3$. Đạo hàm này đổi dấu trên $\\mathbb{R}$ (nhận giá trị âm trên khoảng $(-1; 1)$), nên hàm số không đồng biến trên $\\mathbb{R}$.\n\nĐáp án B: $y=x^3+3x$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'B' designates Option 2 ('$y=x^3+3x$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Question domain 'calculus' is out-of-scope for single-equation CAS. Routed directly to Rule Fallback Checker."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "No parameter domains specified in blueprint; bounds check passed by default."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported' (out-of-scope math detected: calculus). Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "answer_recomputed",
+              "passed": true,
+              "status": "verified",
+              "detail": "monotonic: recomputed answer is option B."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 34.16,
+      "requests": 2
+    },
+    {
+      "seed_id": "S11",
+      "topic": "mu_logarit",
+      "level": "nhan_biet",
+      "blueprint_seconds": 7.97,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Nghiệm của phương trình $2^{3x-1} = 2^{4-x}$ là",
+            "options": [
+              "$x = \\frac{5}{4}$",
+              "$x = \\frac{3}{4}$",
+              "$x = 1$",
+              "$x = \\frac{5}{2}$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Do hai vế có cùng cơ số $2$, ta cho hai số mũ bằng nhau để suy ra phương trình tương đương: $3x - 1 = 4 - x$.",
+                  "latex": "3x - 1 = 4 - x"
+                },
+                {
+                  "explanation": "Chuyển vế và thu gọn phương trình bậc nhất ẩn $x$: $3x + x = 4 + 1 \\Leftrightarrow 4x = 5 \\Leftrightarrow x = \\frac{5}{4}$.",
+                  "latex": "4x = 5 \\Leftrightarrow x = \\frac{5}{4}"
+                }
+              ],
+              "final_answer": "$x = \\frac{5}{4}$",
+              "correct_key": "A"
+            },
+            "correct_key": "A",
+            "variant_id": "var_9828a44f8fcf4b72b3614a5c29e1d0e8",
+            "source_question_id": "S11",
+            "blueprint_fingerprint": "f9149b02e234e012ef4314937a2b36e0109f13749ae2f4a01a9f2a6444fe9314",
+            "seed": 1100,
+            "solution_md": "1. Do hai vế có cùng cơ số $2$, ta cho hai số mũ bằng nhau để suy ra phương trình tương đương: $3x - 1 = 4 - x$.\n\n2. Chuyển vế và thu gọn phương trình bậc nhất ẩn $x$: $3x + x = 4 + 1 \\Leftrightarrow 4x = 5 \\Leftrightarrow x = \\frac{5}{4}$.\n\n   $$4x = 5 \\Leftrightarrow x = \\frac{5}{4}$$\n\nĐáp án A: $x = \\frac{5}{4}$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'A' designates Option 1 ('$x = \\frac{5}{4}$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Question structure 'Nghiệm của phương trình <EQUATION> là' did not match supported single-equation question patterns. Any additional conditions outside math delimiters or unclassified phrasing require rule fallback."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported'. Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "answer_recomputed",
+              "passed": true,
+              "status": "verified",
+              "detail": "equation: recomputed answer is option A."
+            },
+            {
+              "name": "answer_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "The solution derives 5/4, which is option A."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 13.87,
+      "requests": 2
+    },
+    {
+      "seed_id": "S21",
+      "topic": "mu_logarit",
+      "level": "nhan_biet",
+      "blueprint_seconds": 11.46,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Tập nghiệm của bất phương trình $3^{3x} < 27$ là",
+            "options": [
+              "$\\left(-\\infty; 1\\right)$",
+              "$\\left(1; +\\infty\\right)$",
+              "$\\left(-\\infty; 3\\right)$",
+              "$\\left(0; 1\\right)$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Biểu diễn vế phải dưới dạng lũy thừa cùng cơ số $3$ với vế trái: $27 = 3^3$. Khi đó bất phương trình trở thành $3^{3x} < 3^3$.",
+                  "latex": "3^{3x} < 3^3"
+                },
+                {
+                  "explanation": "Vì cơ số $3 > 1$, hàm số mũ đồng biến nên ta suy ra bất phương trình đối với số mũ giữ nguyên chiều: $3x < 3$.",
+                  "latex": "3x < 3"
+                },
+                {
+                  "explanation": "Giải bất phương trình bậc nhất trên, ta được $x < 1$. Do đó tập nghiệm của bất phương trình là khoảng $\\left(-\\infty; 1\\right)$.",
+                  "latex": "x < 1"
+                }
+              ],
+              "final_answer": "$\\left(-\\infty; 1\\right)$",
+              "correct_key": "A"
+            },
+            "correct_key": "A",
+            "variant_id": "var_856f0d11c1dd47a7b005d3b8c2a7b83c",
+            "source_question_id": "S21",
+            "blueprint_fingerprint": "a50b13a12220ad313c668b592efdade40901a8258944bf7e7b1d066ad8fdc32c",
+            "seed": 1100,
+            "solution_md": "1. Biểu diễn vế phải dưới dạng lũy thừa cùng cơ số $3$ với vế trái: $27 = 3^3$. Khi đó bất phương trình trở thành $3^{3x} < 3^3$.\n\n2. Vì cơ số $3 > 1$, hàm số mũ đồng biến nên ta suy ra bất phương trình đối với số mũ giữ nguyên chiều: $3x < 3$.\n\n3. Giải bất phương trình bậc nhất trên, ta được $x < 1$. Do đó tập nghiệm của bất phương trình là khoảng $\\left(-\\infty; 1\\right)$.\n\nĐáp án A: $\\left(-\\infty; 1\\right)$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'A' designates Option 1 ('$\\left(-\\infty; 1\\right)$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Mathematical segment '3^{3x} < 27' is not a single algebraic equation. Fallback to rule checking."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported'. Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 16.59,
+      "requests": 2
+    },
+    {
+      "seed_id": "S20",
+      "topic": "mu_logarit",
+      "level": "nhan_biet",
+      "blueprint_seconds": 11.46,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Tập xác định của hàm số $y=\\log_{2}\\left(x-5\\right)$ là",
+            "options": [
+              "$\\left(5;+\\infty\\right)$",
+              "$\\left(-\\infty;5\\right)$",
+              "$\\left(-\\infty;+\\infty\\right)$",
+              "$\\left(-5;+\\infty\\right)$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Hàm số $y=\\log_{2}\\left(x-5\\right)$ xác định khi và chỉ khi biểu thức dưới dấu logarit dương, tức là $x - 5 > 0$.",
+                  "latex": "x - 5 > 0"
+                },
+                {
+                  "explanation": "Giải bất phương trình trên ta thu được $x > 5$.",
+                  "latex": "x > 5"
+                },
+                {
+                  "explanation": "Do đó, tập xác định của hàm số là khoảng $\\left(5;+\\infty\\right)$.",
+                  "latex": "D = \\left(5;+\\infty\\right)"
+                }
+              ],
+              "final_answer": "$\\left(5;+\\infty\\right)$",
+              "correct_key": "A"
+            },
+            "correct_key": "A",
+            "variant_id": "var_70f217895de748088d2787845a9017e4",
+            "source_question_id": "S20",
+            "blueprint_fingerprint": "7abe67eb88897c838ce1644922b41559a247a9012b266a288d38eec64d738ece",
+            "seed": 1100,
+            "solution_md": "1. Hàm số $y=\\log_{2}\\left(x-5\\right)$ xác định khi và chỉ khi biểu thức dưới dấu logarit dương, tức là $x - 5 > 0$.\n\n2. Giải bất phương trình trên ta thu được $x > 5$.\n\n3. Do đó, tập xác định của hàm số là khoảng $\\left(5;+\\infty\\right)$.\n\n   $$D = \\left(5;+\\infty\\right)$$\n\nĐáp án A: $\\left(5;+\\infty\\right)$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'A' designates Option 1 ('$\\left(5;+\\infty\\right)$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Equation formula contains condition/inequality symbol ('\\le'). Fallback to rule checking."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported'. Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 20.87,
+      "requests": 2
+    },
+    {
+      "seed_id": "S17",
+      "topic": "nguyen_ham_tich_phan",
+      "level": "nhan_biet",
+      "blueprint_seconds": 8.09,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Nếu $\\int_{0}^{2} f(x) \\mathrm{d} x = 3$ và $\\int_{2}^{5} f(x) \\mathrm{d} x = 4$ thì $\\int_{0}^{5} f(x) \\mathrm{d} x$ bằng",
+            "options": [
+              "$12$",
+              "$7$",
+              "$1$",
+              "$-1$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Áp dụng tính chất cộng được của tích phân xác định trên các khoảng liền kề, ta có công thức: $$\\int_{0}^{5} f(x) \\mathrm{d} x = \\int_{0}^{2} f(x) \\mathrm{d} x + \\int_{2}^{5} f(x) \\mathrm{d} x$$",
+                  "latex": "\\int_{0}^{5} f(x) \\mathrm{d} x = \\int_{0}^{2} f(x) \\mathrm{d} x + \\int_{2}^{5} f(x) \\mathrm{d} x"
+                },
+                {
+                  "explanation": "Thay các giá trị đã cho $\\int_{0}^{2} f(x) \\mathrm{d} x = 3$ và $\\int_{2}^{5} f(x) \\mathrm{d} x = 4$ vào biểu thức, ta được: $$\\int_{0}^{5} f(x) \\mathrm{d} x = 3 + 4 = 7$$",
+                  "latex": "\\int_{0}^{5} f(x) \\mathrm{d} x = 3 + 4 = 7"
+                }
+              ],
+              "final_answer": "$7$",
+              "correct_key": "B"
+            },
+            "correct_key": "B",
+            "variant_id": "var_458228d8e66142e0b4a32f1b2f635d96",
+            "source_question_id": "S17",
+            "blueprint_fingerprint": "6bf1500c9f1ef5928c21a1a0f3f7b024bc96a0988443a4c142e5d391e1740ef0",
+            "seed": 1100,
+            "solution_md": "1. Áp dụng tính chất cộng được của tích phân xác định trên các khoảng liền kề, ta có công thức: $$\\int_{0}^{5} f(x) \\mathrm{d} x = \\int_{0}^{2} f(x) \\mathrm{d} x + \\int_{2}^{5} f(x) \\mathrm{d} x$$\n\n2. Thay các giá trị đã cho $\\int_{0}^{2} f(x) \\mathrm{d} x = 3$ và $\\int_{2}^{5} f(x) \\mathrm{d} x = 4$ vào biểu thức, ta được: $$\\int_{0}^{5} f(x) \\mathrm{d} x = 3 + 4 = 7$$\n\nĐáp án B: $7$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'B' designates Option 2 ('$7$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Question contains multiple mathematical segments (3 found). Only single-equation root finding without additional conditions is supported in VAL-03. Fallback to rule checking."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported'. Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "answer_recomputed",
+              "passed": true,
+              "status": "verified",
+              "detail": "integral_linearity: recomputed answer is option B."
+            },
+            {
+              "name": "answer_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "The solution derives 7, which is option B."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 12.86,
+      "requests": 2
+    },
+    {
+      "seed_id": "S25",
+      "topic": "nguyen_ham_tich_phan",
+      "level": "nhan_biet",
+      "blueprint_seconds": 8.23,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Cho hàm số $f(x)$ liên tục trên $\\mathbb{R}$. Biết $F(x)$ là một nguyên hàm của $f(x)$ trên $\\mathbb{R}$ và $F(1)=3$, $F(5)=15$. Tích phân $\\int_{1}^{5}f(x)dx$ bằng",
+            "options": [
+              "$12$",
+              "$18$",
+              "$-12$",
+              "$5$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Áp dụng công thức Newton - Leibniz cho tích phân xác định: $\\int_{1}^{5}f(x)dx = F(5) - F(1)$.",
+                  "latex": "\\int_{1}^{5}f(x)dx = F(5) - F(1)"
+                },
+                {
+                  "explanation": "Thay các giá trị đã cho $F(5) = 15$ và $F(1) = 3$ vào biểu thức ta được $\\int_{1}^{5}f(x)dx = 15 - 3 = 12$.",
+                  "latex": "15 - 3 = 12"
+                }
+              ],
+              "final_answer": "$12$",
+              "correct_key": "A"
+            },
+            "correct_key": "A",
+            "variant_id": "var_a8051857848d4f43865cda86d9efe23e",
+            "source_question_id": "S25",
+            "blueprint_fingerprint": "7f4c0a3307b5b1e867c4c396629843b2b4e41c83be265bd4d10edbd7d0af9fbc",
+            "seed": 1100,
+            "solution_md": "1. Áp dụng công thức Newton - Leibniz cho tích phân xác định: $\\int_{1}^{5}f(x)dx = F(5) - F(1)$.\n\n2. Thay các giá trị đã cho $F(5) = 15$ và $F(1) = 3$ vào biểu thức ta được $\\int_{1}^{5}f(x)dx = 15 - 3 = 12$.\n\nĐáp án A: $12$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'A' designates Option 1 ('$12$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Question domain 'calculus' is out-of-scope for single-equation CAS. Routed directly to Rule Fallback Checker."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported' (out-of-scope math detected: calculus). Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "answer_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "The solution derives 12, which is option A."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 12.5,
+      "requests": 2
+    },
+    {
+      "seed_id": "S26",
+      "topic": "mu_logarit",
+      "level": "thong_hieu",
+      "blueprint_seconds": 13.13,
+      "status": "failed",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": "VALIDATION_FAILED",
+          "attempts": 4,
+          "candidate": null,
+          "checks": [
+            {
+              "name": "generated_math_delimiters",
+              "passed": false,
+              "status": "failed",
+              "detail": "option_B: Wrap the math expression \\frac in math delimiters."
+            },
+            {
+              "name": "generated_math_delimiters",
+              "passed": false,
+              "status": "failed",
+              "detail": "option_D: Wrap the math expression \\frac in math delimiters."
+            },
+            {
+              "name": "answer_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "The solution derives 4, which is option A."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 31.84,
+      "requests": 5
+    },
+    {
+      "seed_id": "S16",
+      "topic": "day_so_cap_so",
+      "level": "nhan_biet",
+      "blueprint_seconds": 14.52,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Cho cấp số nhân $(u_n)$ với $u_1 = 3$ và $u_2 = 6$. Công bội của cấp số nhân đã cho là",
+            "options": [
+              "$q = \\frac{1}{2}$",
+              "$q = 2$",
+              "$q = -2$",
+              "$q = -\\frac{1}{2}$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Áp dụng định nghĩa công bội cấp số nhân, công bội $q$ được tính bằng thương của số hạng thứ hai chia cho số hạng thứ nhất: $q = \\frac{u_2}{u_1}$.",
+                  "latex": "q = \\frac{u_2}{u_1}"
+                },
+                {
+                  "explanation": "Thay giá trị $u_1 = 3$ và $u_2 = 6$ vào công thức ta được $q = \\frac{6}{3} = 2$.",
+                  "latex": "q = \\frac{6}{3} = 2"
+                }
+              ],
+              "final_answer": "$q = 2$",
+              "correct_key": "B"
+            },
+            "correct_key": "B",
+            "variant_id": "var_5f47478e595543a78efe1dc4a0bc192f",
+            "source_question_id": "S16",
+            "blueprint_fingerprint": "287ca288e49fc56b3d98f1822767a1077d515163e49cdb22ae8a39ff3bc98c90",
+            "seed": 1100,
+            "solution_md": "1. Áp dụng định nghĩa công bội cấp số nhân, công bội $q$ được tính bằng thương của số hạng thứ hai chia cho số hạng thứ nhất: $q = \\frac{u_2}{u_1}$.\n\n2. Thay giá trị $u_1 = 3$ và $u_2 = 6$ vào công thức ta được $q = \\frac{6}{3} = 2$.\n\nĐáp án B: $q = 2$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'B' designates Option 2 ('$q = 2$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Question contains multiple mathematical segments (3 found). Only single-equation root finding without additional conditions is supported in VAL-03. Fallback to rule checking."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported'. Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "answer_recomputed",
+              "passed": true,
+              "status": "verified",
+              "detail": "sequence: recomputed answer is option B."
+            },
+            {
+              "name": "answer_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "The solution derives 2, which is option B."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 19.18,
+      "requests": 2
+    },
+    {
+      "seed_id": "S03",
+      "topic": "nguyen_ham_tich_phan",
+      "level": "nhan_biet",
+      "blueprint_seconds": 32.21,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Cho $\\int f\\left(x\\right)dx=\\sin x+C$. Khẳng định nào dưới đây đúng?",
+            "options": [
+              "$f\\left(x\\right)=-\\sin x$",
+              "$f\\left(x\\right)=-\\cos x$",
+              "$f\\left(x\\right)=\\sin x$",
+              "$f\\left(x\\right)=\\cos x$"
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Sử dụng tính chất mối liên hệ giữa tích phân bất định và đạo hàm, ta có đạo hàm của vế phải bằng hàm số dưới dấu tích phân: $f(x) = \\left( \\int f(x)dx \\right)'$.",
+                  "latex": "f(x) = (\\sin x + C)'"
+                },
+                {
+                  "explanation": "Thực hiện phép tính đạo hàm của hàm số lượng giác cơ bản $\\sin x$, ta được kết quả là $\\cos x$.",
+                  "latex": "f(x) = \\cos x"
+                },
+                {
+                  "explanation": "Đối chiếu với các phương án lựa chọn, ta thấy đáp án đúng là phương án D.",
+                  "latex": "f(x) = \\cos x"
+                }
+              ],
+              "final_answer": "$f\\left(x\\right)=\\cos x$",
+              "correct_key": "D"
+            },
+            "correct_key": "D",
+            "variant_id": "var_0861150c44e84e94a4a709c63b1120b3",
+            "source_question_id": "S03",
+            "blueprint_fingerprint": "16c1d6aca2c54c9771abed84316939c12660a0ddb51961739586ba502b705cae",
+            "seed": 1100,
+            "solution_md": "1. Sử dụng tính chất mối liên hệ giữa tích phân bất định và đạo hàm, ta có đạo hàm của vế phải bằng hàm số dưới dấu tích phân: $f(x) = \\left( \\int f(x)dx \\right)'$.\n\n   $$f(x) = (\\sin x + C)'$$\n\n2. Thực hiện phép tính đạo hàm của hàm số lượng giác cơ bản $\\sin x$, ta được kết quả là $\\cos x$.\n\n   $$f(x) = \\cos x$$\n\n3. Đối chiếu với các phương án lựa chọn, ta thấy đáp án đúng là phương án D.\n\n   $$f(x) = \\cos x$$\n\nĐáp án D: $f\\left(x\\right)=\\cos x$",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "four_options",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "one_correct",
+              "passed": true,
+              "status": "verified",
+              "detail": "Correct answer letter 'D' designates Option 4 ('$f\\left(x\\right)=\\cos x$')."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "All 4 options are distinct and mutually exclusive."
+            },
+            {
+              "name": "answer_verified",
+              "passed": false,
+              "status": "unsupported",
+              "detail": "Equation formula contains condition/inequality symbol ('\\in'). Fallback to rule checking."
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "No parameter domains specified in blueprint; bounds check passed by default."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "distractor_reasonableness",
+              "passed": true,
+              "status": "verified",
+              "detail": "Distractors are distinct, non-empty, and valid."
+            },
+            {
+              "name": "rule_fallback",
+              "passed": true,
+              "status": "passed_rule_fallback",
+              "detail": "SymPy evaluator returned 'unsupported'. Rule-based fallback verification passed: all mathematical invariants and parameter bounds satisfied."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 38.63,
+      "requests": 2
+    },
+    {
+      "seed_id": "T01",
+      "topic": "ham_so",
+      "level": null,
+      "blueprint_seconds": 9.23,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 4,
+          "candidate": {
+            "question_text": "Cho hàm số $y=f(x)=x^3-3x^2-9x+2$.",
+            "options": [
+              "Đạo hàm của hàm số đã cho là $f'(x)=3x^2-6x-9$.",
+              "Phương trình $f'(x)=0$ có hai nghiệm là $x=1$ và $x=-3$.",
+              "Hàm số nghịch biến trên khoảng $(-1; 3)$.",
+              "Giá trị cực tiểu của hàm số bằng $-25$."
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Ý a) (Đúng) Tính đạo hàm của hàm số đã cho theo quy tắc tính đạo hàm, ta được $f'(x) = 3x^2 - 6x - 9$.",
+                  "latex": "f'(x) = 3x^2 - 6x - 9"
+                },
+                {
+                  "explanation": "Ý b) (Sai) Giải phương trình $f'(x) = 0 \\Leftrightarrow 3x^2 - 6x - 9 = 0 \\Leftrightarrow x^2 - 2x - 3 = 0$, ta tìm được hai nghiệm phân biệt là $x = -1$ và $x = 3$. Nghiệm đúng của phương trình đạo hàm là $x=-1$ và $x=3$, mệnh đề sai do bị nhầm dấu các nghiệm.",
+                  "latex": "3x^2 - 6x - 9 = 0 \\iff \\left[ \\begin{aligned} x &= -1 \\\\ x &= 3 \\end{aligned} \\right."
+                },
+                {
+                  "explanation": "Ý c) (Đúng) Dựa vào tam thức bậc hai của đạo hàm, $f'(x) < 0$ với mọi $x \\in (-1; 3)$, do đó hàm số nghịch biến trên khoảng $(-1; 3)$.",
+                  "latex": "f'(x) < 0, \\forall x \\in (-1; 3)"
+                },
+                {
+                  "explanation": "Ý d) (Đúng) Hàm số đạt cực tiểu tại hoành độ $x = 3$, thay vào hàm số ban đầu ta tính được giá trị cực tiểu là $f(3) = 3^3 - 3(3^2) - 9(3) + 2 = -25$.",
+                  "latex": "f(3) = 3^3 - 3(3)^2 - 9(3) + 2 = -25"
+                }
+              ],
+              "final_answer": "a) Đúng, b) Sai, c) Đúng, d) Đúng",
+              "correct_key": "TFTT"
+            },
+            "correct_key": "TFTT",
+            "variant_id": "var_b20d365533d24319ba86ba0cf692a9d3",
+            "source_question_id": "T01",
+            "blueprint_fingerprint": "879b9f70eda56e13270f20b5420abe36d3769693468ebc70bd60098a91f75d27",
+            "seed": 1100,
+            "solution_md": "1. Ý a) (Đúng) Tính đạo hàm của hàm số đã cho theo quy tắc tính đạo hàm, ta được $f'(x) = 3x^2 - 6x - 9$.\n\n2. Ý b) (Sai) Giải phương trình $f'(x) = 0 \\Leftrightarrow 3x^2 - 6x - 9 = 0 \\Leftrightarrow x^2 - 2x - 3 = 0$, ta tìm được hai nghiệm phân biệt là $x = -1$ và $x = 3$. Nghiệm đúng của phương trình đạo hàm là $x=-1$ và $x=3$, mệnh đề sai do bị nhầm dấu các nghiệm.\n\n   $$3x^2 - 6x - 9 = 0 \\iff \\left[ \\begin{aligned} x &= -1 \\\\ x &= 3 \\end{aligned} \\right.$$\n\n3. Ý c) (Đúng) Dựa vào tam thức bậc hai của đạo hàm, $f'(x) < 0$ với mọi $x \\in (-1; 3)$, do đó hàm số nghịch biến trên khoảng $(-1; 3)$.\n\n   $$f'(x) < 0, \\forall x \\in (-1; 3)$$\n\n4. Ý d) (Đúng) Hàm số đạt cực tiểu tại hoành độ $x = 3$, thay vào hàm số ban đầu ta tính được giá trị cực tiểu là $f(3) = 3^3 - 3(3^2) - 9(3) + 2 = -25$.\n\n   $$f(3) = 3^3 - 3(3)^2 - 9(3) + 2 = -25$$\n\nĐáp án: a) Đúng, b) Sai, c) Đúng, d) Đúng",
+            "has_warning": false,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "Bốn mệnh đề khác nhau."
+            },
+            {
+              "name": "answer_recomputed",
+              "passed": true,
+              "status": "verified",
+              "detail": "Hệ thống đã tính lại và xác nhận ý a), b), c), d)."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 32.58,
+      "requests": 5
+    },
+    {
+      "seed_id": "T04",
+      "topic": "tich_phan",
+      "level": null,
+      "blueprint_seconds": 45.32,
+      "status": "blueprint_failed",
+      "error": "{'code': 'API_SERVICE_UNAVAILABLE', 'message': 'API_SERVICE_UNAVAILABLE', 'details': []}",
+      "total_seconds": 45.32,
+      "requests": 1
+    },
+    {
+      "seed_id": "T05",
+      "topic": "mu_logarit",
+      "level": null,
+      "blueprint_seconds": 8.0,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 2,
+          "candidate": {
+            "question_text": "Số lượng vi khuẩn trong một mẻ nuôi cấy được điều khiển theo thời gian $t$ (giờ) bởi hàm số $N(t) = 600e^{0{,}3t}$.",
+            "options": [
+              "Số lượng vi khuẩn ban đầu lúc bắt đầu quan sát là $600$.",
+              "Tốc độ thay đổi của số lượng vi khuẩn tại thời điểm $t$ là $N'(t) = 600e^{0{,}3t}$.",
+              "Sau $3$ giờ, số lượng vi khuẩn lớn hơn $1200$.",
+              "Số lượng vi khuẩn tăng gấp đôi sau khoảng thời gian $2{,}31$ giờ."
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Ý a) (Đúng) Thay $t = 0$ vào hàm số ta tính được số lượng vi khuẩn ban đầu là $N(0) = 600e^0 = 600$.",
+                  "latex": "N(0) = 600e^{0} = 600"
+                },
+                {
+                  "explanation": "Ý b) (Sai) Tính đạo hàm của hàm số $N(t)$ theo biến $t$ ta được $N'(t) = 600 \\cdot 0{,}3 \\cdot e^{0{,}3t} = 180e^{0{,}3t}$. Kết quả đúng là $180e^{0{,}3t}$ do áp dụng đúng công thức đạo hàm hàm hợp, còn biểu thức $600e^{0{,}3t}$ quên nhân với hệ số $0{,}3$ của số mũ.",
+                  "latex": "N'(t) = 600 \\cdot 0{,}3 \\cdot e^{0{,}3t} = 180e^{0{,}3t}"
+                },
+                {
+                  "explanation": "Ý c) (Đúng) Thay $t = 3$ vào hàm số ta có $N(3) = 600e^{0{,}3 \\cdot 3} = 600e^{0{,}9} \\approx 600 \\cdot 2{,}4596 = 1475{,}8$, giá trị này lớn hơn $1200$.",
+                  "latex": "N(3) = 600e^{0{,}9} \\approx 1475{,}8 > 1200"
+                },
+                {
+                  "explanation": "Ý d) (Đúng) Để số lượng vi khuẩn tăng gấp đôi thì $N(t) = 2N(0)$, tức là $600e^{0{,}3t} = 1200$, suy ra $e^{0{,}3t} = 2$ hay $t = \\frac{\\ln 2}{0{,}3} \\approx 2{,}31$ giờ.",
+                  "latex": "600e^{0{,}3t} = 1200 \\implies t = \\frac{\\ln 2}{0{,}3} \\approx 2{,}31"
+                }
+              ],
+              "final_answer": "a) Đúng, b) Sai, c) Đúng, d) Đúng",
+              "correct_key": "TFTT"
+            },
+            "correct_key": "TFTT",
+            "variant_id": "var_e5ffab9d901246a69f4446600c0d8cd4",
+            "source_question_id": "T05",
+            "blueprint_fingerprint": "ceef7bb9cf89ef164a01ffe79365e1c7a21937c4d778d3d70968a9d0248916fc",
+            "seed": 1100,
+            "solution_md": "1. Ý a) (Đúng) Thay $t = 0$ vào hàm số ta tính được số lượng vi khuẩn ban đầu là $N(0) = 600e^0 = 600$.\n\n   $$N(0) = 600e^{0} = 600$$\n\n2. Ý b) (Sai) Tính đạo hàm của hàm số $N(t)$ theo biến $t$ ta được $N'(t) = 600 \\cdot 0{,}3 \\cdot e^{0{,}3t} = 180e^{0{,}3t}$. Kết quả đúng là $180e^{0{,}3t}$ do áp dụng đúng công thức đạo hàm hàm hợp, còn biểu thức $600e^{0{,}3t}$ quên nhân với hệ số $0{,}3$ của số mũ.\n\n3. Ý c) (Đúng) Thay $t = 3$ vào hàm số ta có $N(3) = 600e^{0{,}3 \\cdot 3} = 600e^{0{,}9} \\approx 600 \\cdot 2{,}4596 = 1475{,}8$, giá trị này lớn hơn $1200$.\n\n   $$N(3) = 600e^{0{,}9} \\approx 1475{,}8 > 1200$$\n\n4. Ý d) (Đúng) Để số lượng vi khuẩn tăng gấp đôi thì $N(t) = 2N(0)$, tức là $600e^{0{,}3t} = 1200$, suy ra $e^{0{,}3t} = 2$ hay $t = \\frac{\\ln 2}{0{,}3} \\approx 2{,}31$ giờ.\n\n   $$600e^{0{,}3t} = 1200 \\implies t = \\frac{\\ln 2}{0{,}3} \\approx 2{,}31$$\n\nĐáp án: a) Đúng, b) Sai, c) Đúng, d) Đúng",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "Bốn mệnh đề khác nhau."
+            },
+            {
+              "name": "answer_unverified",
+              "passed": false,
+              "status": "inconclusive",
+              "detail": "Hệ thống chưa tự kiểm được ý a), b), c), d). Hãy kiểm tra trước khi duyệt."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 44.18,
+      "requests": 3
+    },
+    {
+      "seed_id": "A04",
+      "topic": "ham_so",
+      "level": null,
+      "blueprint_seconds": 14.04,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Lợi nhuận (triệu đồng) khi sản xuất $x$ sản phẩm được cho bởi hàm số $P(x) = -x^2 + 60x - 300$ với $0 \\le x \\le 50$. Lợi nhuận lớn nhất bằng bao nhiêu triệu đồng?",
+            "options": [],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Tính đạo hàm của hàm số $P(x)$ để tìm điểm tới hạn.",
+                  "latex": "P'(x) = -2x + 60"
+                },
+                {
+                  "explanation": "Cho đạo hàm bằng 0 để tìm hoành độ đỉnh thuộc đoạn $[0, 50]$.",
+                  "latex": "-2x + 60 = 0 \\implies x = 30"
+                },
+                {
+                  "explanation": "Tính giá trị của hàm số tại điểm tới hạn $x = 30$ và các đầu mút $x = 0, x = 50$, sau đó so sánh để tìm giá trị lớn nhất.",
+                  "latex": "P(30) = -(30)^2 + 60(30) - 300 = 600; \\quad P(0) = -300; \\quad P(50) = 200"
+                }
+              ],
+              "final_answer": "$600$",
+              "correct_key": "600"
+            },
+            "correct_key": "600",
+            "variant_id": "var_4d934de9fe41439291881c6f6e5ebaa1",
+            "source_question_id": "A04",
+            "blueprint_fingerprint": "74499deff012d6d1a39fd24689c5ffaaefe77ebd1cef293381fc50dd875aa2c6",
+            "seed": 1100,
+            "solution_md": "1. Tính đạo hàm của hàm số $P(x)$ để tìm điểm tới hạn.\n\n   $$P'(x) = -2x + 60$$\n\n2. Cho đạo hàm bằng 0 để tìm hoành độ đỉnh thuộc đoạn $[0, 50]$.\n\n   $$-2x + 60 = 0 \\implies x = 30$$\n\n3. Tính giá trị của hàm số tại điểm tới hạn $x = 30$ và các đầu mút $x = 0, x = 50$, sau đó so sánh để tìm giá trị lớn nhất.\n\n   $$P(30) = -(30)^2 + 60(30) - 300 = 600; \\quad P(0) = -300; \\quad P(50) = 200$$\n\nĐáp số: 600",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "answer_rounding",
+              "passed": true,
+              "status": "verified",
+              "detail": "Đáp số 600 đúng bằng giá trị chính xác."
+            },
+            {
+              "name": "answer_unverified",
+              "passed": false,
+              "status": "inconclusive",
+              "detail": "Hệ thống chưa tự giải lại được câu này. Hãy kiểm tra đáp số trước khi duyệt."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 17.86,
+      "requests": 2
+    },
+    {
+      "seed_id": "T10",
+      "topic": "mu_logarit",
+      "level": null,
+      "blueprint_seconds": 43.32,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 2,
+          "candidate": {
+            "question_text": "Cho phương trình $25^x - 6 \\cdot 5^x + 5 = 0$. Đặt $t = 5^x$ với $t > 0$.",
+            "options": [
+              "Phương trình đã cho trở thành $t^2 - 6t + 5 = 0$.",
+              "Các giá trị của $t$ thỏa mãn điều kiện là $t = -1$ và $t = -5$.",
+              "Các nghiệm của phương trình đã cho là $x = 0$ và $x = 1$.",
+              "Tổng các nghiệm của phương trình đã cho bằng $1$."
+            ],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Ý a) (Đúng) Sử dụng tính chất lũy thừa $25^x = (5^x)^2$ để thay vào phương trình ban đầu và đưa về phương trình bậc hai theo ẩn $t$.",
+                  "latex": "t^2 - 6t + 5 = 0"
+                },
+                {
+                  "explanation": "Ý b) (Sai) Giải phương trình bậc hai $t^2 - 6t + 5 = 0$ ta được hai nghiệm $t = 1$ và $t = 5$, thỏa mãn điều kiện $t > 0$. Các giá trị của $t$ phải dương do điều kiện $t > 5^x > 0$, nên $t = -1$ và $t = -5$ là sai.",
+                  "latex": "t = 1, \\, t = 5"
+                },
+                {
+                  "explanation": "Ý c) (Đúng) Thay ngược lại $t = 5^x$, ta có $5^x = 1$ suy ra $x = 0$ và $5^x = 5$ suy ra $x = 1$.",
+                  "latex": "x = 0, \\, x = 1"
+                },
+                {
+                  "explanation": "Ý d) (Đúng) Tính tổng các nghiệm của phương trình vừa tìm được: $S = 0 + 1 = 1$.",
+                  "latex": "S = 1"
+                }
+              ],
+              "final_answer": "a) Đúng, b) Sai, c) Đúng, d) Đúng",
+              "correct_key": "TFTT"
+            },
+            "correct_key": "TFTT",
+            "variant_id": "var_902e90aeb2c44ee49464f12906c70b4c",
+            "source_question_id": "T10",
+            "blueprint_fingerprint": "2aae85740bc5a82038972065601701c0d9fea848a66753a332d8a9c30307ee1a",
+            "seed": 1100,
+            "solution_md": "1. Ý a) (Đúng) Sử dụng tính chất lũy thừa $25^x = (5^x)^2$ để thay vào phương trình ban đầu và đưa về phương trình bậc hai theo ẩn $t$.\n\n   $$t^2 - 6t + 5 = 0$$\n\n2. Ý b) (Sai) Giải phương trình bậc hai $t^2 - 6t + 5 = 0$ ta được hai nghiệm $t = 1$ và $t = 5$, thỏa mãn điều kiện $t > 0$. Các giá trị của $t$ phải dương do điều kiện $t > 5^x > 0$, nên $t = -1$ và $t = -5$ là sai.\n\n   $$t = 1, \\, t = 5$$\n\n3. Ý c) (Đúng) Thay ngược lại $t = 5^x$, ta có $5^x = 1$ suy ra $x = 0$ và $5^x = 5$ suy ra $x = 1$.\n\n   $$x = 0, \\, x = 1$$\n\n4. Ý d) (Đúng) Tính tổng các nghiệm của phương trình vừa tìm được: $S = 0 + 1 = 1$.\n\n   $$S = 1$$\n\nĐáp án: a) Đúng, b) Sai, c) Đúng, d) Đúng",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "no_duplicates",
+              "passed": true,
+              "status": "verified",
+              "detail": "Bốn mệnh đề khác nhau."
+            },
+            {
+              "name": "answer_unverified",
+              "passed": false,
+              "status": "inconclusive",
+              "detail": "Hệ thống chưa tự kiểm được ý a), b), c), d). Hãy kiểm tra trước khi duyệt."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 57.13,
+      "requests": 3
+    },
+    {
+      "seed_id": "A08",
+      "topic": "day_so",
+      "level": null,
+      "blueprint_seconds": 22.38,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 2,
+          "candidate": {
+            "question_text": "Cho cấp số nhân $(u_n)$ có số hạng đầu $u_1 = 2$ và công bội $q = -\\frac{1}{2}$. Hãy tính giá trị của số hạng thứ tư $u_4$ (làm tròn kết quả đến hàng phần mười).",
+            "options": [],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Xác định công thức số hạng tổng quát của cấp số nhân là $u_n = u_1 \\cdot q^{n-1}$.",
+                  "latex": "u_n = u_1 \\cdot q^{n-1}"
+                },
+                {
+                  "explanation": "Thay các giá trị $u_1 = 2$, $q = -\\frac{1}{2}$ và $n = 4$ vào công thức, ta có $u_4 = 2 \\cdot \\left(-\\frac{1}{2}\\right)^{4-1} = 2 \\cdot \\left(-\\frac{1}{2}\\right)^3$.",
+                  "latex": "u_4 = 2 \\cdot \\left(-\\frac{1}{2}\\right)^3"
+                },
+                {
+                  "explanation": "Thực hiện phép tính lũy thừa và nhân để thu được kết quả chính xác $u_4 = 2 \\cdot \\left(-\\frac{1}{8}\\right) = -\\frac{1}{4} = -0{,}25$, làm tròn đến hàng phần mười ta được $-0{,}3$.",
+                  "latex": "u_4 = -\\frac{1}{4}"
+                }
+              ],
+              "final_answer": "$-1/4$",
+              "correct_key": "-0,3"
+            },
+            "correct_key": "-0,3",
+            "variant_id": "var_a1639a2f2fd843d3a513e2d6bd0db2b2",
+            "source_question_id": "A08",
+            "blueprint_fingerprint": "2d7b916ba21374fc4eb3909328a04969fdafc85f4a6b01f027e53e381fb64d17",
+            "seed": 1100,
+            "solution_md": "1. Xác định công thức số hạng tổng quát của cấp số nhân là $u_n = u_1 \\cdot q^{n-1}$.\n\n2. Thay các giá trị $u_1 = 2$, $q = -\\frac{1}{2}$ và $n = 4$ vào công thức, ta có $u_4 = 2 \\cdot \\left(-\\frac{1}{2}\\right)^{4-1} = 2 \\cdot \\left(-\\frac{1}{2}\\right)^3$.\n\n   $$u_4 = 2 \\cdot \\left(-\\frac{1}{2}\\right)^3$$\n\n3. Thực hiện phép tính lũy thừa và nhân để thu được kết quả chính xác $u_4 = 2 \\cdot \\left(-\\frac{1}{8}\\right) = -\\frac{1}{4} = -0{,}25$, làm tròn đến hàng phần mười ta được $-0{,}3$.\n\n   $$u_4 = -\\frac{1}{4}$$\n\nĐáp số: -0,3 (giá trị chính xác: $-1/4$)",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "answer_rounding",
+              "passed": true,
+              "status": "verified",
+              "detail": "Đáp số -0,3 là giá trị chính xác đã làm tròn đúng quy tắc."
+            },
+            {
+              "name": "answer_unverified",
+              "passed": false,
+              "status": "inconclusive",
+              "detail": "Hệ thống chưa tự giải lại được câu này. Hãy kiểm tra đáp số trước khi duyệt."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 48.94,
+      "requests": 3
+    },
+    {
+      "seed_id": "A07",
+      "topic": "tich_phan",
+      "level": null,
+      "blueprint_seconds": 16.06,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Tính diện tích hình phẳng giới hạn bởi các đường $y = x^2$ và $y = 2x - x^2$ (làm tròn kết quả đến hàng phần trăm).",
+            "options": [],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Lập phương trình hoành độ giao điểm của hai đồ thị hàm số và tìm các nghiệm.",
+                  "latex": "x^2 = 2x - x^2 \\iff 2x^2 - 2x = 0 \\iff x = 0 \\text{ hoặc } x = 1"
+                },
+                {
+                  "explanation": "Xác định tích phân tính diện tích hình phẳng trên đoạn từ $0$ đến $1$.",
+                  "latex": "S = \\int_{0}^{1} |2x^2 - 2x| \\, dx = \\int_{0}^{1} (2x - 2x^2) \\, dx"
+                },
+                {
+                  "explanation": "Tính giá trị nguyên hàm và thay cận để tìm diện tích chính xác dưới dạng phân số.",
+                  "latex": "S = \\left[ x^2 - \\frac{2x^3}{3} \\right]_{0}^{1} = 1 - \\frac{2}{3} = \\frac{1}{3}"
+                },
+                {
+                  "explanation": "Đổi phân số ra số thập phân và làm tròn kết quả đến hàng phần trăm.",
+                  "latex": "S = \\frac{1}{3} \\approx 0{,}33"
+                }
+              ],
+              "final_answer": "$1/3$",
+              "correct_key": "0,33"
+            },
+            "correct_key": "0,33",
+            "variant_id": "var_f663a85e304c4f99a1e190b5f8b8b10a",
+            "source_question_id": "A07",
+            "blueprint_fingerprint": "aeb0eecaf4c9543154d1330affe09a84bbb7ab602601a19fb88d62f23414880d",
+            "seed": 1100,
+            "solution_md": "1. Lập phương trình hoành độ giao điểm của hai đồ thị hàm số và tìm các nghiệm.\n\n   $$x^2 = 2x - x^2 \\iff 2x^2 - 2x = 0 \\iff x = 0 \\text{ hoặc } x = 1$$\n\n2. Xác định tích phân tính diện tích hình phẳng trên đoạn từ $0$ đến $1$.\n\n   $$S = \\int_{0}^{1} |2x^2 - 2x| \\, dx = \\int_{0}^{1} (2x - 2x^2) \\, dx$$\n\n3. Tính giá trị nguyên hàm và thay cận để tìm diện tích chính xác dưới dạng phân số.\n\n   $$S = \\left[ x^2 - \\frac{2x^3}{3} \\right]_{0}^{1} = 1 - \\frac{2}{3} = \\frac{1}{3}$$\n\n4. Đổi phân số ra số thập phân và làm tròn kết quả đến hàng phần trăm.\n\n   $$S = \\frac{1}{3} \\approx 0{,}33$$\n\nĐáp số: 0,33 (giá trị chính xác: $1/3$)",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "answer_rounding",
+              "passed": true,
+              "status": "verified",
+              "detail": "Đáp số 0,33 là giá trị chính xác đã làm tròn đúng quy tắc."
+            },
+            {
+              "name": "answer_unverified",
+              "passed": false,
+              "status": "inconclusive",
+              "detail": "Hệ thống chưa tự giải lại được câu này. Hãy kiểm tra đáp số trước khi duyệt."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 20.58,
+      "requests": 3
+    },
+    {
+      "seed_id": "A05",
+      "topic": "mu_logarit",
+      "level": null,
+      "blueprint_seconds": 19.73,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Một người gửi $200$ triệu đồng vào ngân hàng với lãi suất $7\\%$ một năm theo hình thức lãi kép, kì hạn một năm. Hỏi sau ít nhất bao nhiêu năm (số nguyên) người đó có nhiều hơn $300$ triệu đồng cả gốc lẫn lãi?",
+            "options": [],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Gọi $n$ là số năm gửi tiền. Theo công thức lãi kép, số tiền cả gốc lẫn lãi thu được sau $n$ năm là $A = P(1 + r)^n$. Thay các giá trị $P = 200$, $r = 0{,}07$ và điều kiện số tiền lớn hơn $300$ triệu đồng, ta có bất phương trình:",
+                  "latex": "200(1 + 0{,}07)^n > 300"
+                },
+                {
+                  "explanation": "Rút gọn bất phương trình về dạng cơ bản đối với hàm mũ:",
+                  "latex": "1{,}07^n > \\frac{3}{2}"
+                },
+                {
+                  "explanation": "Giải bất phương trình trên bằng cách lấy logarit cơ số $1{,}07$ hai vế hoặc dùng phép thử với các giá trị nguyên của $n$. Với $n = 5$, ta có $1{,}07^5 \\approx 1{,}4025 < 1{,}5$. Với $n = 6$, ta có $1{,}07^6 \\approx 1{,}5007 > 1{,}5$.",
+                  "latex": "n > \\log_{1{,}07}(1{,}5) \\approx 6{,}04"
+                },
+                {
+                  "explanation": "Do $n$ là số nguyên tối thiểu, ta lấy giá trị nguyên nhỏ nhất thỏa mãn là $n = 6$.",
+                  "latex": "n = 6"
+                }
+              ],
+              "final_answer": "$6$",
+              "correct_key": "6"
+            },
+            "correct_key": "6",
+            "variant_id": "var_e683a584ca9d4e878cad7173f14d7840",
+            "source_question_id": "A05",
+            "blueprint_fingerprint": "4228143d26bf214c6dee37cf5cbb6ae490f674f25419c36d9d8293c1e8ab2c09",
+            "seed": 1100,
+            "solution_md": "1. Gọi $n$ là số năm gửi tiền. Theo công thức lãi kép, số tiền cả gốc lẫn lãi thu được sau $n$ năm là $A = P(1 + r)^n$. Thay các giá trị $P = 200$, $r = 0{,}07$ và điều kiện số tiền lớn hơn $300$ triệu đồng, ta có bất phương trình:\n\n   $$200(1 + 0{,}07)^n > 300$$\n\n2. Rút gọn bất phương trình về dạng cơ bản đối với hàm mũ:\n\n   $$1{,}07^n > \\frac{3}{2}$$\n\n3. Giải bất phương trình trên bằng cách lấy logarit cơ số $1{,}07$ hai vế hoặc dùng phép thử với các giá trị nguyên của $n$. Với $n = 5$, ta có $1{,}07^5 \\approx 1{,}4025 < 1{,}5$. Với $n = 6$, ta có $1{,}07^6 \\approx 1{,}5007 > 1{,}5$.\n\n   $$n > \\log_{1{,}07}(1{,}5) \\approx 6{,}04$$\n\n4. Do $n$ là số nguyên tối thiểu, ta lấy giá trị nguyên nhỏ nhất thỏa mãn là $n = 6$.\n\nĐáp số: 6",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "answer_rounding",
+              "passed": true,
+              "status": "verified",
+              "detail": "Đáp số 6 đúng bằng giá trị chính xác."
+            },
+            {
+              "name": "answer_unverified",
+              "passed": false,
+              "status": "inconclusive",
+              "detail": "Hệ thống chưa tự giải lại được câu này. Hãy kiểm tra đáp số trước khi duyệt."
+            },
+            {
+              "name": "answer_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Lời giải dẫn tới đúng đáp số."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 23.73,
+      "requests": 2
+    },
+    {
+      "seed_id": "A10",
+      "topic": "ham_so",
+      "level": null,
+      "blueprint_seconds": 10.07,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Có bao nhiêu giá trị nguyên của tham số $m$ để đồ thị hàm số $y = x^3 - 12x + m$ cắt trục hoành tại ba điểm phân biệt?",
+            "options": [],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Tính đạo hàm của hàm số đã cho để tìm các điểm cực trị.",
+                  "latex": "y' = 3x^2 - 12"
+                },
+                {
+                  "explanation": "Cho đạo hàm bằng 0 để tìm hoành độ các điểm cực trị.",
+                  "latex": "3x^2 - 12 = 0 \\iff x = -2 \\text{ hoặc } x = 2"
+                },
+                {
+                  "explanation": "Tính giá trị của hàm số tại các điểm cực trị $x = -2$ và $x = 2$.",
+                  "latex": "y(-2) = m + 16, \\quad y(2) = m - 16"
+                },
+                {
+                  "explanation": "Điều kiện để đồ thị hàm số cắt trục hoành tại ba điểm phân biệt là giá trị cực đại và cực trị tiểu trái dấu, tức là tích của chúng phải nhỏ hơn 0.",
+                  "latex": "y(-2) \\cdot y(2) < 0 \\iff (m + 16)(m - 16) < 0"
+                },
+                {
+                  "explanation": "Giải bất phương trình trên để tìm khoảng giá trị của $m$.",
+                  "latex": "-16 < m < 16"
+                },
+                {
+                  "explanation": "Do $m$ là số nguyên, ta đếm các giá trị nguyên thuộc khoảng trên từ $-15$ đến $15$. Số lượng giá trị nguyên là $31$.",
+                  "latex": "m \\in \\{-15, -14, \\dots, 14, 15\\}"
+                }
+              ],
+              "final_answer": "$31$",
+              "correct_key": "31"
+            },
+            "correct_key": "31",
+            "variant_id": "var_743a30138375411ca58e9184cb0e9f95",
+            "source_question_id": "A10",
+            "blueprint_fingerprint": "c8d7438a803a8d62992c252e3a5df30d7ffd53ae93bfe6b5cb61fa40710efc0d",
+            "seed": 1100,
+            "solution_md": "1. Tính đạo hàm của hàm số đã cho để tìm các điểm cực trị.\n\n   $$y' = 3x^2 - 12$$\n\n2. Cho đạo hàm bằng 0 để tìm hoành độ các điểm cực trị.\n\n   $$3x^2 - 12 = 0 \\iff x = -2 \\text{ hoặc } x = 2$$\n\n3. Tính giá trị của hàm số tại các điểm cực trị $x = -2$ và $x = 2$.\n\n   $$y(-2) = m + 16, \\quad y(2) = m - 16$$\n\n4. Điều kiện để đồ thị hàm số cắt trục hoành tại ba điểm phân biệt là giá trị cực đại và cực trị tiểu trái dấu, tức là tích của chúng phải nhỏ hơn 0.\n\n   $$y(-2) \\cdot y(2) < 0 \\iff (m + 16)(m - 16) < 0$$\n\n5. Giải bất phương trình trên để tìm khoảng giá trị của $m$.\n\n   $$-16 < m < 16$$\n\n6. Do $m$ là số nguyên, ta đếm các giá trị nguyên thuộc khoảng trên từ $-15$ đến $15$. Số lượng giá trị nguyên là $31$.\n\n   $$m \\in \\{-15, -14, \\dots, 14, 15\\}$$\n\nĐáp số: 31",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "No parameter domains specified in blueprint; bounds check passed by default."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "answer_rounding",
+              "passed": true,
+              "status": "verified",
+              "detail": "Đáp số 31 đúng bằng giá trị chính xác."
+            },
+            {
+              "name": "answer_unverified",
+              "passed": false,
+              "status": "inconclusive",
+              "detail": "Hệ thống chưa tự giải lại được câu này. Hãy kiểm tra đáp số trước khi duyệt."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 15.0,
+      "requests": 2
+    },
+    {
+      "seed_id": "A03",
+      "topic": "ham_so",
+      "level": null,
+      "blueprint_seconds": 13.03,
+      "status": "generated",
+      "variants": [
+        {
+          "version": 1,
+          "error_code": null,
+          "attempts": 1,
+          "candidate": {
+            "question_text": "Từ một tấm bìa hình vuông cạnh $18$ cm, người ta cắt ở bốn góc bốn hình vuông bằng nhau rồi gập lại thành một chiếc hộp không nắp. Thể tích lớn nhất của chiếc hộp bằng bao nhiêu centimét khối?",
+            "options": [],
+            "solution": {
+              "steps": [
+                {
+                  "explanation": "Gọi $x$ (cm) là cạnh của bốn hình vuông bị cắt ở bốn góc, điều kiện là $0 < x < 9$. Khi đó, kích thước của chiếc hộp không nắp là chiều cao $x$ và diện tích đáy là hình vuông có cạnh $(18 - 2x)$ cm.",
+                  "latex": "V(x) = x(18 - 2x)^2"
+                },
+                {
+                  "explanation": "Biến đổi hàm số thể tích để dễ dàng tính đạo hàm: $V(x) = 4x(9 - x)^2$. Tính đạo hàm của hàm số $V(x)$ theo biến $x$.",
+                  "latex": "V'(x) = 4(9 - x)^2 - 8x(9 - x) = 4(9 - x)(9 - x - 2x) = 4(9 - x)(9 - 3x)"
+                },
+                {
+                  "explanation": "Giải phương trình $V'(x) = 0$ trên khoảng $(0; 9)$, ta thu được các nghiệm tới hạn là $x = 3$ và $x = 9$ (loại $x = 9$).",
+                  "latex": "x = 3"
+                },
+                {
+                  "explanation": "Tính giá trị của hàm số tại điểm tới hạn $x = 3$ để tìm thể tích lớn nhất của chiếc hộp.",
+                  "latex": "V(3) = 3(18 - 2 \\cdot 3)^2 = 3(12)^2 = 432"
+                }
+              ],
+              "final_answer": "$432$",
+              "correct_key": "432"
+            },
+            "correct_key": "432",
+            "variant_id": "var_986b11f9a5fe49ee949b4ed849b7d619",
+            "source_question_id": "A03",
+            "blueprint_fingerprint": "6da84cc8c27e52bf78119104fc0a76778b339f963812391dfd9b5d4bc88f3e8b",
+            "seed": 1100,
+            "solution_md": "1. Gọi $x$ (cm) là cạnh của bốn hình vuông bị cắt ở bốn góc, điều kiện là $0 < x < 9$. Khi đó, kích thước của chiếc hộp không nắp là chiều cao $x$ và diện tích đáy là hình vuông có cạnh $(18 - 2x)$ cm.\n\n   $$V(x) = x(18 - 2x)^2$$\n\n2. Biến đổi hàm số thể tích để dễ dàng tính đạo hàm: $V(x) = 4x(9 - x)^2$. Tính đạo hàm của hàm số $V(x)$ theo biến $x$.\n\n   $$V'(x) = 4(9 - x)^2 - 8x(9 - x) = 4(9 - x)(9 - x - 2x) = 4(9 - x)(9 - 3x)$$\n\n3. Giải phương trình $V'(x) = 0$ trên khoảng $(0; 9)$, ta thu được các nghiệm tới hạn là $x = 3$ và $x = 9$ (loại $x = 9$).\n\n4. Tính giá trị của hàm số tại điểm tới hạn $x = 3$ để tìm thể tích lớn nhất của chiếc hộp.\n\n   $$V(3) = 3(18 - 2 \\cdot 3)^2 = 3(12)^2 = 432$$\n\nĐáp số: 432",
+            "has_warning": true,
+            "requires_teacher_review": true
+          },
+          "checks": [
+            {
+              "name": "syntax_valid",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "latex_syntax",
+              "passed": true,
+              "status": null,
+              "detail": null
+            },
+            {
+              "name": "parameter_bounds",
+              "passed": true,
+              "status": "no_parameter_domains",
+              "detail": "Parameter bounds verified successfully (0 values checked)."
+            },
+            {
+              "name": "mathematical_invariants",
+              "passed": true,
+              "status": "verified",
+              "detail": "All mathematical invariants verified successfully."
+            },
+            {
+              "name": "answer_rounding",
+              "passed": true,
+              "status": "verified",
+              "detail": "Đáp số 432 đúng bằng giá trị chính xác."
+            },
+            {
+              "name": "answer_unverified",
+              "passed": false,
+              "status": "inconclusive",
+              "detail": "Hệ thống chưa tự giải lại được câu này. Hãy kiểm tra đáp số trước khi duyệt."
+            },
+            {
+              "name": "answer_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Lời giải dẫn tới đúng đáp số."
+            },
+            {
+              "name": "solution_consistency",
+              "passed": true,
+              "status": "verified",
+              "detail": "Solution key and final_answer must match the designated option content."
+            },
+            {
+              "name": "solution_latex",
+              "passed": true,
+              "status": null,
+              "detail": null
+            }
+          ]
+        }
+      ],
+      "total_seconds": 17.0,
+      "requests": 2
+    }
+  ]
+}
