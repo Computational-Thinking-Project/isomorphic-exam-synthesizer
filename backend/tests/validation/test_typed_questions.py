@@ -162,3 +162,18 @@ def test_wrong_arithmetic_reports_both_values_for_the_repair():
     assert result is not None and "vế trái bằng khoảng 2.296, vế phải bằng 7/3" in result.detail
     long = check_arithmetic([r"\int_{0}^{2} |3t^2 - 8t + 5| \, dt = 1" + r"\," * 130], time.monotonic() + 30)
     assert long is not None and len(long.detail) <= 300 and "vế phải bằng 1)" in long.detail
+
+
+@pytest.mark.parametrize(("formulas", "wrong"), [
+    ([r"n > \log_{1{,}07}(1{,}5) \approx 6{,}07"], True),
+    ([r"n > \log_{1{,}07}(1{,}5) \approx 5{,}99"], False),
+    ([r"t = \frac{\ln 2}{0{,}3} \approx 2{,}31 \text{ giờ}"], False),
+    ([r"S = \frac{5}{3} \approx 1{,}6"], False),  # truncated instead of rounded
+    ([r"\ln 1{,}5 \approx 0{,}41", r"\frac{0{,}41}{0{,}0677} \approx 5{,}99"], False),  # rounded number reused
+    ([r"x \approx 3", r"f(2) \approx 7", r"\pi \approx \frac{22}{7}"], False),
+])
+def test_approximate_values_are_recomputed(formulas, wrong):
+    from app.services.validator.typed_questions import check_approximations
+
+    result = check_approximations(formulas, time.monotonic() + 30)
+    assert (result is not None and result.status == "failed") is wrong

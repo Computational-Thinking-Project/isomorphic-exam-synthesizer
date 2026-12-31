@@ -654,3 +654,20 @@ def test_question_identity_ignores_latex_style_and_distractors_only():
     generic = "Mệnh đề nào sau đây đúng?"
     assert question_identity("single_choice", generic, ["1", "2", "3", "4"], "A") != question_identity(
         "single_choice", generic, ["1", "2", "3", "4"], "B")
+
+
+def test_true_false_versions_with_the_same_stem_are_the_same_question():
+    from app.services.generation.service import question_identity
+
+    first = question_identity("true_false", "Cho phương trình $4^x - 6 = 0$.", ["a", "b", "c", "d"], "TFTF")
+    assert question_identity("true_false", "Cho phương trình $4^x-6=0$.", ["a", "b1", "c1", "d"], "TTFF") == first
+
+
+def test_bounds_feedback_names_the_value():
+    from app.models.generation import ValidationReport
+    from app.services.generation.feedback import validation_feedback
+    from app.services.validator.base import CheckResult
+
+    check = CheckResult(check_name="parameter_bounds", passed=False, status="failed",
+                        detail="Parameter bounds violation: 1 error(s) found.", errors=["q = -3 is below -2"])
+    assert "q = -3 is below -2" in validation_feedback(ValidationReport(checks=[check]), [], False, typed=True)[0]["message"]

@@ -134,7 +134,8 @@ def question_identity(kind: QuestionType, question_text: str, options: Sequence[
 
     if kind == "single_choice":
         return fingerprint([bare(question_text), bare(options["ABCD".index(correct_key)])])
-    return fingerprint([bare(question_text), sorted(bare(option) for option in options)])
+    # The true or false wording of each statement differs per version, so compare the stem.
+    return fingerprint([bare(question_text)])
 
 
 def _identity(candidate: Candidate) -> str:

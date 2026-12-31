@@ -131,6 +131,11 @@ _MATH_TEXT = re.compile(r"\\(?:text|textbf|textit|textrm|mathrm|mbox|operatornam
 _ACCENTED = re.compile("[\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u1e00-\u1eff]")
 
 
+def math_regions(text: str) -> List[str]:
+    """The formulas of a text, without their delimiters."""
+    return [next(group for group in match.groups() if group is not None) for match in _MATH_REGION.finditer(text)]
+
+
 def check_drafting_notes(text: str, field_name: str = "text") -> CheckResult:
     """Reject the model's own notes left in a question.
 

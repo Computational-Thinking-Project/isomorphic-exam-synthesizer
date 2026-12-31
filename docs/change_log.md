@@ -7,7 +7,8 @@
   (3) Short bare formulas in solution steps get their `$` added by code instead of a new request. (4) Questions with
   drafting notes are rejected. (5) After a second run: a Blueprint step that lists a declared relation as a dependency has
   it removed instead of failing three times. (6) The same stem and answer with new distractors or LaTeX spacing counts as
-  a repeated question, and the retry says what to change.
+  a repeated question, and the retry says what to change. (7) Values after "≈" in the solution are recomputed: a wrong
+  logarithm had produced a wrong key. (8) Out-of-range numbers are named in the retry.
 - **Impact:** Gateway, generation retry and validator only. No schema, prompt version or migration change, so exams in
   progress can resume.
 

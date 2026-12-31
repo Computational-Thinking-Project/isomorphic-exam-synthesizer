@@ -51,6 +51,11 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
                 + " Giải lại từ đầu, chọn correct_key là phương án bằng đúng kết quả, "
                 "và bảo đảm kết quả đúng có trong bốn phương án."
             )
+        elif check.check_name == "parameter_bounds" and check.errors:
+            row["message"] = (
+                "Số liệu nằm ngoài miền Blueprint cho phép: " + "; ".join(check.errors)[:500]
+                + " Chọn lại số trong miền đó rồi giải lại."
+            )
         elif check.check_name == "answer_verified":
             row["message"] = "Giải lại theo miền đã cho, loại nghiệm ngoại lai rồi đối chiếu đáp án và lời giải."
         result.append(row)

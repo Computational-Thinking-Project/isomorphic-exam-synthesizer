@@ -18,6 +18,7 @@ from .syntax_checker import (
     check_drafting_notes,
     check_generated_math_delimiters,
     check_latex_delimiters,
+    math_regions,
     normalize_solution_latex,
 )
 from .worker import _validate_four_tiers, _validate_typed
@@ -195,7 +196,8 @@ class CandidateValidator:
                 worker_args: tuple[Any, ...] = (
                     (candidate.question_text, candidate.options, candidate.correct_key,
                      candidate.solution.final_answer, blueprint,
-                     [step.latex for step in candidate.solution.steps if step.latex])
+                     [step.latex for step in candidate.solution.steps if step.latex],
+                     [formula for step in candidate.solution.steps for formula in math_regions(step.explanation)])
                     if typed else
                     (candidate.question_text, candidate.options, candidate.correct_key, blueprint, cas_timeout)
                 )

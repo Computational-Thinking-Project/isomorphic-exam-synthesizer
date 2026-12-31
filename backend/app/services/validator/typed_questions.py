@@ -468,6 +468,50 @@ def _shown(value: float) -> str:
     return f"khoảng {value:.4g}"  # integrals of |f| are computed numerically
 
 
+_RELATION = re.compile(r"(\\approx|≈)|\\(?:neq?|leq?|geq?|leqslant|geqslant|Rightarrow|Leftrightarrow|iff|implies)\b|[=<>≠]")
+_DECIMAL = re.compile(r"\d+\.\d+")
+_PLAIN_NUMBER = re.compile(r"-?\d+(?:\.(\d+))?")
+
+
+def check_approximations(formulas: Sequence[str], deadline: float) -> CheckResult | None:
+    """Recompute "a \\approx 6.07" for a closed a; None when nothing is wrong or readable.
+
+    The right side must be within one unit of its last digit. A left side that reuses an
+    already rounded number is skipped: its error depends on the unrounded value.
+    """
+    rounded: set[str] = set()
+    for latex in formulas:
+        if len(latex) > 600 or not re.search(r"\\approx|≈", latex):
+            continue
+        text = re.sub(r"\\(?:text|mathrm)\s*\{[^{}]*\}", " ", _dots(latex))
+        relations = list(_RELATION.finditer(text))
+        starts = [0, *(match.end() for match in relations)]
+        ends = [*(match.start() for match in relations), len(text)]
+        sides = [text[a:b].strip(" .,;") for a, b in zip(starts, ends, strict=True)]
+        for index, relation in enumerate(relations):
+            if relation.group(1) is None:
+                continue
+            if time.monotonic() > deadline:
+                return None
+            left, right = sides[index], sides[index + 1]
+            reused = bool(rounded.intersection(_DECIMAL.findall(left)))
+            rounded.update(_DECIMAL.findall(right))
+            number = _PLAIN_NUMBER.fullmatch(right)
+            try:
+                value = _constant(left) if number and not reused else None
+            except Exception:  # cannot read this side
+                value = None
+            if number is None or value is None:
+                continue
+            tolerance = 10.0 ** -len(number.group(1) or "")
+            if abs(value - float(right)) > tolerance * (1 + 1e-9):
+                return _result(
+                    ARITHMETIC, False, "failed",
+                    f"Giá trị gần đúng sai trong lời giải: {left[:150]} bằng khoảng {value:.6g}, không phải {right}.",
+                )
+    return None
+
+
 def check_arithmetic(steps: Sequence[str], deadline: float) -> CheckResult | None:
     """Recompute every closed "a = b" in the steps; None when nothing is wrong or readable.
 
@@ -501,7 +545,7 @@ def check_arithmetic(steps: Sequence[str], deadline: float) -> CheckResult | Non
 
 def validate_typed_question(
     question_text: str, options: list[str], correct_key: str, final_answer: str,
-    blueprint: dict[str, Any] | None, steps: Sequence[str] = (),
+    blueprint: dict[str, Any] | None, steps: Sequence[str] = (), formulas: Sequence[str] = (),
 ) -> ValidationReport:
     deadline = time.monotonic() + 7.0
     kind = question_type(options, correct_key)
@@ -522,7 +566,10 @@ def validate_typed_question(
         checks.append(recomputed if recomputed is not None else _result(
             UNVERIFIED, False, "inconclusive", "Hệ thống chưa tự giải lại được câu này. Hãy kiểm tra đáp số trước khi duyệt.",
         ))
-    if (arithmetic := check_arithmetic(steps, deadline)) is not None:
+    arithmetic = check_arithmetic(steps, deadline)
+    if arithmetic is None:
+        arithmetic = check_approximations([*steps, *formulas], deadline)
+    if arithmetic is not None:
         checks.append(arithmetic)
     errors = [error for check in checks if not check.passed and check.status != "inconclusive"
               for error in (check.errors or [check.detail or check.check_name])]
