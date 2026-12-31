@@ -288,13 +288,10 @@ class GenerationService:
         prompt += (
             "\nSinh các biến thể khác nhau cho cùng câu nguồn trong MỘT JSON variants. "
             "Mỗi phần tử gồm version_index và candidate theo schema. "
-            "Trả đúng các version_index được yêu cầu, không trùng mã. "
-            "Mỗi candidate tuân thủ đầy đủ quy tắc câu hỏi, đáp án và lời giải.\n"
+            "Trả đúng các version_index được yêu cầu, không trùng mã.\n"
             + canonical({"versions": [{"version_index": v, "seed": seed} for v, seed in seeds.items()],
                          })
         )
-        if kind != "single_choice":
-            prompt += "\nMỗi version_index dùng dữ kiện (số liệu, hàm số hoặc tình huống) khác nhau trong question_text."
         schema: type[QuestionCandidates | TrueFalseCandidates | ShortAnswerCandidates] = (
             TrueFalseCandidates if kind == "true_false"
             else ShortAnswerCandidates if kind == "short_answer" else QuestionCandidates

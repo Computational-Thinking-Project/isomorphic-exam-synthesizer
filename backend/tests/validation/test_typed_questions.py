@@ -260,3 +260,8 @@ async def test_single_choice_solutions_are_recomputed_in_the_real_worker():
     finally:
         await validator.aclose()
     assert "solution_arithmetic" in {check.check_name for check in report.failures}
+
+
+def test_pi_values_are_shown_readably_for_the_repair():
+    check = check_worked_solution([r"\pi \int_0^4 (16x^2 - x^4) dx = \dfrac{512\pi}{15}"], time.monotonic() + 20)
+    assert check is not None and "2048π/15" in check.detail and "512π/15" in check.detail

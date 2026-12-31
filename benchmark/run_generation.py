@@ -61,6 +61,7 @@ async def main(args: argparse.Namespace) -> None:
                     # Same variation policy as a job started on the web.
                     modes = question_policy(blueprint, BLUEPRINT_MAPPING_VERSION)["canonical_dimensions"]
                     run["variation_modes"] = modes
+                    run["blueprint"] = blueprint
                     drafts = await GenerationService(gateway).generate_exam_drafts(
                         [source], {source.id: blueprint}, confirmed_source_hash=confirmed,
                         n_versions=args.versions, context=context,

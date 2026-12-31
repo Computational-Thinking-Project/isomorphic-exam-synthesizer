@@ -16,7 +16,9 @@
   each question, as the web does; earlier runs did not. (13) The calculations in every solution are recomputed, for
   multiple choice too and wherever they are written; `\pi` is now read as a number, so areas and volumes are covered.
   (14) A solution that corrects itself midway is written again. On 501 earlier questions, rules 13 and 14 flagged 12
-  solutions, all of them really wrong or unfinished.
+  solutions, all of them really wrong or unfinished. (15) The generation prompts are rebuilt from shared blocks without
+  repeated or unused rules, and Blueprint guidance must not be copied into the question. (16) The Blueprint prompt (1.0.2)
+  considers changing the values first whenever the source has numbers; some questions had allowed new wording only.
 - **Impact:** Gateway, generation retry and validator only. No database schema or migration change; exams in
   progress can resume.
 

@@ -13,6 +13,7 @@ that names the statements the teacher has to check.
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from decimal import ROUND_HALF_UP, Decimal
@@ -488,9 +489,11 @@ def _closed_sides(part: str) -> list[tuple[str, float]]:
 
 def _shown(value: float) -> str:
     """A value the model can use to repair the step: a short fraction if there is one."""
-    fraction = Fraction(value).limit_denominator(1000)
-    if abs(float(fraction) - value) <= 1e-6 * max(1.0, abs(value)):
-        return str(fraction)
+    for unit, name in ((1.0, ""), (math.pi, "π")):
+        fraction = Fraction(value / unit).limit_denominator(200)
+        if abs(float(fraction) * unit - value) <= 1e-9 * max(1.0, abs(value)):
+            top = f"{fraction.numerator}{name}"
+            return top if fraction.denominator == 1 else f"{top}/{fraction.denominator}"
     return f"khoảng {value:.4g}"  # integrals of |f| are computed numerically
 
 
