@@ -40,8 +40,8 @@ def _validate_four_tiers(
 
 def _validate_typed(
     question_text: str, options: list[str], correct_key: str, final_answer: str, blueprint: dict[str, Any] | None,
-    steps: list[str],
+    steps: list[str], formulas: list[str],
 ) -> AggregateReport:
     """True/false and short-answer checks in the same reclaimable process."""
     with validator_process_context():
-        return validate_typed_question(question_text, options, correct_key, final_answer, blueprint, steps)
+        return validate_typed_question(question_text, options, correct_key, final_answer, blueprint, steps, formulas)

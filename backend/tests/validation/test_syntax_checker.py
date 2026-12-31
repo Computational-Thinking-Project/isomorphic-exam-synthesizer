@@ -354,6 +354,7 @@ def test_bare_formulas_in_a_step_are_wrapped(text, expected):
 
 @pytest.mark.parametrize("text", [
     "Đã đúng $x = 4$.", "Thiếu dấu $x = 4", r"Lệnh \alpha đứng một mình", "Mã `x = 4` và y = 2", "",
+    "Đặt t=3^x với t > 0.", r"Suy ra 2 + \frac{1}{2} là kết quả.",
 ])
 def test_text_that_wrapping_cannot_fix_is_unchanged(text):
     from app.services.validator.syntax_checker import wrap_bare_math

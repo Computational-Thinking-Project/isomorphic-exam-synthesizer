@@ -1,5 +1,6 @@
 """Statement judges, rounding rules and the worker report for the two new question types."""
 
+import asyncio
 import time
 
 import pytest
@@ -177,3 +178,21 @@ def test_approximate_values_are_recomputed(formulas, wrong):
 
     result = check_approximations(formulas, time.monotonic() + 30)
     assert (result is not None and result.status == "failed") is wrong
+
+
+@pytest.mark.asyncio
+async def test_typed_questions_pass_through_the_real_validation_worker():
+    """The checks run in another process, so call it the way generation does."""
+    from app.services.validator.pipeline import CandidateValidator
+
+    validator = CandidateValidator(timeout=20)
+    try:
+        deadline = asyncio.get_running_loop().time() + 90
+        good = await validator.validate(draft().to_candidate("TTFT"), deadline=deadline)
+        assert not good.failures and "answer_recomputed" in {check.check_name for check in good.checks}
+        wrong = short("2", "2", "I = 2")
+        wrong.steps[0].explanation = r"Ta có $\log_{1{,}07}(1{,}5) \approx 6{,}07$."
+        report = await validator.validate(wrong.to_candidate(), deadline=deadline)
+        assert [check.check_name for check in report.failures] == ["solution_arithmetic"]
+    finally:
+        await validator.aclose()

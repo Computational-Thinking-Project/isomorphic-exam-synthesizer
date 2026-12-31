@@ -177,6 +177,9 @@ def wrap_bare_math(text: str) -> str:
         token = match.group()
         if match.group("bare") is not None:
             if closing is None:
+                around = text[:match.start()].rstrip()[-1:] + text[match.end():].lstrip()[:1]
+                if re.search(r"[\^_={}()+\-*/<>\\]", around):
+                    return text  # part of a longer formula, such as "t=3^x"
                 pieces += [text[position:match.start()], f"${token}$"]
                 position = match.end()
         elif closing is not None:
