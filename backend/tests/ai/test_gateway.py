@@ -743,15 +743,39 @@ async def test_persistent_503_stops_at_bounded_failover_without_leaks(pool, cloc
     for _, client in pool:
         client.aio.models.generate_content.side_effect = errors.ServerError(
             503, {"message": "secret-provider-detail"})
-    budget = RequestBudget(2 * key_count + 1)
+    budget = RequestBudget(4 * key_count + 1)
     with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE") as caught:
         await send(gateway, deadline_context(budget, clock))
     assert not caught.value.retryable
     assert budget.used == 1
-    assert sum(c.aio.models.generate_content.await_count for _, c in pool) == 2 * key_count + 1
+    assert sum(c.aio.models.generate_content.await_count for _, c in pool) == 4 * key_count + 1
     assert all(e.pending == 0 for e in gateway._credentials)
     assert gateway._semaphore._value == cfg.GEMINI_MAX_CONCURRENCY
     assert "secret" not in caplog.text and "test-zero" not in caplog.text
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_outage_longer_than_one_cooldown_is_survived(pool, clock):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    gateway._sleep = clock.sleep
+    pool[0][1].aio.models.generate_content.side_effect = [errors.ServerError(503, {})] * 4 + ["response"]
+    budget = RequestBudget(1)
+    assert await send(gateway, deadline_context(budget, clock)) == "response"
+    assert budget.used == 1 and clock.slept == [5.0, 5.0]
+    await gateway.aclose()
+
+
+@pytest.mark.asyncio
+async def test_teacher_waiting_for_one_question_gets_the_short_limit(pool, clock):
+    gateway = GeminiGateway(settings(GEMINI_API_KEY_2=""))
+    gateway._sleep = clock.sleep
+    model = pool[0][1].aio.models.generate_content
+    model.side_effect = errors.ServerError(503, {})
+    review = RequestContext(clock.now + 600, RequestBudget(1).reserve, priority="review")
+    with pytest.raises(GatewayError, match="API_SERVICE_UNAVAILABLE"):
+        await send(gateway, review)
+    assert model.await_count == 3
     await gateway.aclose()
 
 
@@ -937,7 +961,7 @@ async def test_concurrent_503_waiters_do_not_leak_slots(pool, clock):
                                     for _ in range(3)), return_exceptions=True)
     assert all(isinstance(r, GatewayError) and r.code == "API_SERVICE_UNAVAILABLE" for r in results)
     assert budget.used == 3
-    assert pool[0][1].aio.models.generate_content.await_count == 9
+    assert pool[0][1].aio.models.generate_content.await_count == 15  # three requests, five tries each
     assert gateway._credentials[0].pending == 0
     assert gateway._semaphore._value == 2
     await gateway.aclose()

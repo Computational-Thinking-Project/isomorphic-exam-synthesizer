@@ -19,7 +19,11 @@ _TYPED_MESSAGES = {
     "answer_recomputed": "Hệ thống tính lại và thấy kết luận chưa đúng: {detail} Giải lại từ đầu rồi mới kết luận.",
     "solution_latex": "Trong explanation, bọc TOÀN BỘ công thức trong một cặp $...$, ví dụ $V(x)=x(12-2x)^2$. {detail}",
     "answer_consistency": "Bước giải cuối không dẫn tới đáp số đã ghi: {detail}",
-    "solution_arithmetic": "{detail} Tính lại bước này, sửa cả đáp số hoặc mệnh đề dựa vào nó.",
+    "solution_arithmetic": (
+        "{detail} Tính lại bước này, sửa cả đáp số hoặc mệnh đề dựa vào nó. "
+        "Với tích phân của trị tuyệt đối: tìm nghiệm của biểu thức bên trong thuộc đoạn, tách tích phân tại các "
+        "nghiệm đó, tính từng phần rồi cộng lại; nên chọn dữ kiện để các nghiệm là số nguyên."
+    ),
     "answer_rounding": "Đáp số không khớp giá trị chính xác hoặc quy tắc làm tròn: {detail}",
 }
 
@@ -32,6 +36,11 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
         if check.check_name == "generated_math_delimiters":
             row.update(field=check._format_field, issue=check._format_issue,
                        message="Kiểm tra escape JSON, bọc công thức bằng cặp $ cân bằng, không lồng delimiter.")
+            if check._format_issue == "drafting_note":
+                row["message"] = (
+                    "Chỉ ghi nội dung hoàn chỉnh của câu hỏi. Bỏ mọi ghi chú nháp, tên giữ chỗ và mũi tên ->; "
+                    "chữ tiếng Việt trong công thức phải nằm trong \\text{...}."
+                )
         elif typed and check.check_name in _TYPED_MESSAGES:
             row["message"] = _TYPED_MESSAGES[check.check_name].format(detail=(check.detail or "")[:300])
         elif check.check_name == "no_duplicates":

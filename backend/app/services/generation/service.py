@@ -59,7 +59,7 @@ from app.services.validator.review_relations import (
     reviewable_relations,
     with_review_warning,
 )
-from app.services.validator.syntax_checker import normalize_solution_latex
+from app.services.validator.syntax_checker import normalize_solution_latex, wrap_bare_math
 
 from .feedback import schema_feedback, validation_feedback
 from .prompts import (
@@ -294,6 +294,7 @@ class GenerationService:
                 step.latex = normalize_solution_latex(step.latex)
             except ValueError:
                 pass
+            step.explanation = wrap_bare_math(step.explanation)
         return normalized
 
     async def _generate(

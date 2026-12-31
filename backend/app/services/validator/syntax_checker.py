@@ -125,6 +125,63 @@ def check_generated_math_delimiters(text: str, field_name: str = "text") -> Chec
     return CheckResult(check_name="generated_math_delimiters", passed=True)
 
 
+_MATH_REGION = re.compile(r"\$\$(.+?)\$\$|\$(.+?)\$|\\\((.+?)\\\)|\\\[(.+?)\\\]", re.DOTALL)
+_MATH_TEXT = re.compile(r"\\(?:text|textbf|textit|textrm|mathrm|mbox|operatorname)\s*\{[^{}]*\}")
+# Accented Latin letters, which cover Vietnamese; the signs × and ÷ sit in the same block.
+_ACCENTED = re.compile("[\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u1e00-\u1eff]")
+
+
+def check_drafting_notes(text: str, field_name: str = "text") -> CheckResult:
+    """Reject the model's own notes left in a question.
+
+    Gemini once returned "$y = x^3 - 3tuấn_biến_đổi$ -> thay bằng $y = x^3 - 48x + m$":
+    words inside a formula, then an ASCII arrow to the corrected version.
+    """
+    note = next(
+        (region.group() for region in _MATH_REGION.finditer(text)
+         if _ACCENTED.search(_MATH_TEXT.sub("", region.group()))), None,
+    )
+    if note is None and "->" in _MATH_REGION.sub(" ", text):
+        note = "->"
+    if note is None:
+        return CheckResult(check_name="generated_math_delimiters", passed=True)
+    detail = f"{field_name}: Remove drafting notes such as {note[:80]}."
+    check = CheckResult(check_name="generated_math_delimiters", passed=False, status="failed",
+                        detail=detail, errors=[detail])
+    check._format_issue = "drafting_note"
+    return check
+
+
+_WRAP_TOKEN = re.compile(
+    r"\\\$|\$\$|\$|\\[()\[\]]|(?P<bare>\\[dt]?frac\s*\{[^{}$]*\}\s*\{[^{}$]*\}|\\sqrt\s*\{[^{}$]*\}|" + _BARE_MATH + ")"
+)
+
+
+def wrap_bare_math(text: str) -> str:
+    """Put short formulas such as "x = 4" in $...$ when that alone makes the text valid.
+
+    Only delimiters are added, so the content cannot change. Anything else is returned
+    as it was, for the usual repair request.
+    """
+    if check_generated_math_delimiters(text)._format_issue != "bare_math" or "`" in text or "://" in text:
+        return text
+    pieces: List[str] = []
+    position = 0
+    closing: Optional[str] = None
+    for match in _WRAP_TOKEN.finditer(text):
+        token = match.group()
+        if match.group("bare") is not None:
+            if closing is None:
+                pieces += [text[position:match.start()], f"${token}$"]
+                position = match.end()
+        elif closing is not None:
+            closing = None if token == closing else closing
+        else:
+            closing = _MATH_CLOSERS.get(token)
+    wrapped = "".join(pieces) + text[position:]
+    return wrapped if check_generated_math_delimiters(wrapped).passed else text
+
+
 def check_question_not_empty(question_text: Optional[str]) -> CheckResult:
     """Check that the question stem is not empty or whitespace only."""
     if not question_text or not question_text.strip():

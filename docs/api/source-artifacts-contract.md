@@ -61,6 +61,8 @@ change is required. Implemented on the dedicated 503 branch, pending peer review
   failures never shorten cooldown; successful in-flight requests cannot clear it.
   The key becomes eligible at expiry in the same Pacific day, without restart.
   This cooldown is separate from HTTP 429 `available_at` and daily quota state.
+- Retry limit (31/12/2026): a request gives up after four 503 responses per key plus one, always within its deadline.
+  Priority `review` (one question, teacher waiting) keeps the earlier limit of two per key plus one.
 - The gateway retries the same payload with other eligible keys. Every actual
   SDK dispatch has its own request reservation, observer event and concurrency
   slot. SDK retries remain disabled. Deadline, quota and durable permit errors

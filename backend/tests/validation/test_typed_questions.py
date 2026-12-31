@@ -155,3 +155,10 @@ def test_short_answer_checks_solution_and_key():
 def test_solution_arithmetic(steps, wrong):
     result = check_arithmetic(steps, time.monotonic() + 30)
     assert (result is not None and result.status == "failed") is wrong
+
+
+def test_wrong_arithmetic_reports_both_values_for_the_repair():
+    result = check_arithmetic([r"\int_{0}^{2} |3t^2 - 8t + 5| \, dt = \frac{7}{3}"], time.monotonic() + 30)
+    assert result is not None and "vế trái bằng khoảng 2.296, vế phải bằng 7/3" in result.detail
+    long = check_arithmetic([r"\int_{0}^{2} |3t^2 - 8t + 5| \, dt = 1" + r"\," * 130], time.monotonic() + 30)
+    assert long is not None and len(long.detail) <= 300 and "vế phải bằng 1)" in long.detail

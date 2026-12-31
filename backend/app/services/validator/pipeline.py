@@ -15,6 +15,7 @@ from .base import CheckResult
 from .base import ValidationReport as AggregateReport
 from .process_runner import IsolatedWorkerPool, ProcessResult, run_with_timeout
 from .syntax_checker import (
+    check_drafting_notes,
     check_generated_math_delimiters,
     check_latex_delimiters,
     normalize_solution_latex,
@@ -179,6 +180,7 @@ class CandidateValidator:
                 format_failures = {
                     field: check for field, value in fields
                     if not (check := check_generated_math_delimiters(value, field)).passed
+                    or not (check := check_drafting_notes(value, field)).passed
                 }
                 event("precheck", elapsed_ms=round((time.monotonic() - acquired) * 1000),
                       format_failures=len(format_failures),

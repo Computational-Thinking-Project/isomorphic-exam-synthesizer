@@ -317,3 +317,45 @@ def test_letters_of_another_script_are_rejected():
     assert broken.passed is False and "\u0412\u0430" in broken.errors[0]
     for text in (r"Đạo hàm: $y' = 0 \Leftrightarrow x = \pm 2$", "Góc α, tập ℝ, số π ≈ 3,14", "$x ∈ (−∞; 2]$"):
         assert check_latex_delimiters(text).passed
+
+
+@pytest.mark.parametrize("text", [
+    r"đồ thị hàm số $y = x^3 - 3tuấn_biến_đổi_khác$ cắt trục hoành",
+    r"Cho hàm số $y = x^3$ -> thay bằng $y = x^3 - 48x + m$",
+])
+def test_drafting_notes_are_rejected(text):
+    from app.services.validator.syntax_checker import check_drafting_notes
+
+    check = check_drafting_notes(text, "question_text")
+    assert not check.passed and check._format_issue == "drafting_note"
+
+
+@pytest.mark.parametrize("text", [
+    r"Lãi suất $7\%$ một năm, thu được $300 \text{ triệu đồng}$.",
+    r"Vận tốc $v(t) = 3t^2 \, \mathrm{(m/s)}$ khi $x \to +\infty$, $a \times b$, $6 ÷ 2$.",
+    r"Hàm số $f: \mathbb{R} -> \mathbb{R}$ đồng biến.",
+])
+def test_ordinary_questions_have_no_drafting_notes(text):
+    from app.services.validator.syntax_checker import check_drafting_notes
+
+    assert check_drafting_notes(text).passed
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Với x = 4 thì thể tích lớn nhất.", "Với $x = 4$ thì thể tích lớn nhất."),
+    (r"Từ $V'(x) = 0$ suy ra x = 4.", r"Từ $V'(x) = 0$ suy ra $x = 4$."),
+    (r"Quãng đường bằng \frac{62}{27} mét.", r"Quãng đường bằng $\frac{62}{27}$ mét."),
+])
+def test_bare_formulas_in_a_step_are_wrapped(text, expected):
+    from app.services.validator.syntax_checker import wrap_bare_math
+
+    assert wrap_bare_math(text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "Đã đúng $x = 4$.", "Thiếu dấu $x = 4", r"Lệnh \alpha đứng một mình", "Mã `x = 4` và y = 2", "",
+])
+def test_text_that_wrapping_cannot_fix_is_unchanged(text):
+    from app.services.validator.syntax_checker import wrap_bare_math
+
+    assert wrap_bare_math(text) == text

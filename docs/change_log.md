@@ -1,3 +1,16 @@
+## DEC-GEN-COMPLETE-001 - Fewer missing questions in a standard exam - 2026-12-31
+
+- **Context:** The first benchmark on the 12/4/6 form lost 7 of 66 variants, so no exam version was complete. One question
+  also reached the teacher with the model's own notes in its text.
+- **Decision:** (1) Background requests survive a longer Gemini outage: four 503 tries per key instead of two. (2) When a
+  step is computed wrongly, the retry tells the model the value of both sides and how to split an integral of |f|.
+  (3) Short bare formulas in solution steps get their `$` added by code instead of a new request. (4) Questions with
+  drafting notes are rejected.
+- **Impact:** Gateway, generation retry and validator only. No schema, prompt version or migration change, so exams in
+  progress can resume.
+
+---
+
 ## DEC-QTYPES-001 - Question type derived from options and key - 2026-12-22
 
 - **Context:** The 2025+ national Maths exam has true/false groups and short answers. Every layer assumed four options and an A-D key.

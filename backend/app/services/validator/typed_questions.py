@@ -460,6 +460,14 @@ def _closed_sides(part: str) -> list[tuple[str, float]]:
     return sides
 
 
+def _shown(value: float) -> str:
+    """A value the model can use to repair the step: a short fraction if there is one."""
+    fraction = Fraction(value).limit_denominator(1000)
+    if abs(float(fraction) - value) <= 1e-6 * max(1.0, abs(value)):
+        return str(fraction)
+    return f"khoảng {value:.4g}"  # integrals of |f| are computed numerically
+
+
 def check_arithmetic(steps: Sequence[str], deadline: float) -> CheckResult | None:
     """Recompute every closed "a = b" in the steps; None when nothing is wrong or readable.
 
@@ -485,9 +493,9 @@ def check_arithmetic(steps: Sequence[str], deadline: float) -> CheckResult | Non
                 # Numeric integration of |f| is only good to a few digits.
                 tolerance = 1e-3 if "\\int" in left + right else 1e-6
                 if abs(a - b) > tolerance * max(1.0, abs(a), abs(b)):
-                    return _result(
-                        ARITHMETIC, False, "failed", f"Phép tính sai trong lời giải: {left} = {right}"[:300],
-                    )
+                    values = f" (vế trái bằng {_shown(a)}, vế phải bằng {_shown(b)})."
+                    claim = f"Phép tính sai trong lời giải: {left} = {right}"
+                    return _result(ARITHMETIC, False, "failed", claim[:300 - len(values)] + values)
     return None
 
 
