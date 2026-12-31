@@ -162,6 +162,20 @@ def check_drafting_notes(text: str, field_name: str = "text") -> CheckResult:
     return check
 
 
+# "nhầm" alone is normal when a solution explains why a statement is false.
+_SELF_CORRECTION = re.compile(
+    r"(?:kiểm\s*tra|tính|xem|sửa|giải|chỉnh)\s+lại\b|\bnhầm\s+hệ\s+số,|\.{3}\s*(?:à|không|nhưng)\b|có\s+sai\s+sót", re.IGNORECASE)
+
+
+def check_solution_notes(explanations: Sequence[str]) -> CheckResult | None:
+    """A solution that corrects itself midway: its later steps often use the wrong line."""
+    for text in explanations:
+        if found := _SELF_CORRECTION.search(text):
+            detail = "Lời giải còn chỗ tự sửa: ..." + text[max(0, found.start() - 40):found.end() + 40]
+            return CheckResult(check_name="solution_notes", passed=False, status="failed", detail=detail, errors=[detail])
+    return None
+
+
 _WRAP_TOKEN = re.compile(
     r"\\\$|\$\$|\$|\\[()\[\]]|(?P<bare>\\[dt]?frac\s*\{[^{}$]*\}\s*\{[^{}$]*\}|\\sqrt\s*\{[^{}$]*\}|" + _BARE_MATH + ")"
 )

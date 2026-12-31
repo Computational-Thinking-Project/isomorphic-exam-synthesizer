@@ -41,7 +41,12 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
                     "Chỉ ghi nội dung hoàn chỉnh của câu hỏi. Bỏ mọi ghi chú nháp, tên giữ chỗ và mũi tên ->; "
                     "chữ tiếng Việt trong công thức phải nằm trong \\text{...}."
                 )
-        elif typed and check.check_name in _TYPED_MESSAGES:
+        elif check.check_name == "solution_notes":
+            row["message"] = (
+                (check.detail or "")[:300] + " Giải lại từ đầu trong draft cho tới khi đúng, rồi chỉ chép bản cuối "
+                "vào lời giải. Đáp án phải theo đúng bản cuối đó."
+            )
+        elif (typed or check.check_name == "solution_arithmetic") and check.check_name in _TYPED_MESSAGES:
             row["message"] = _TYPED_MESSAGES[check.check_name].format(detail=(check.detail or "")[:300])
         elif check.check_name == "no_duplicates":
             row["message"] = "Thay phương án nhiễu trùng giá trị rồi kiểm tra lại cả sáu cặp và đáp án đúng."

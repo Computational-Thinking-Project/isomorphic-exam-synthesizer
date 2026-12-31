@@ -13,7 +13,10 @@
   typed 1.1.0; results from the earlier prompts still resume). (10) A version that repeats the numbers of another one is
   asked once for other data; if that fails, the valid question is kept. (11) Parameter bounds read only complete numbers in
   the stem, not `t = 3^x` and not statements that are false on purpose. (12) The benchmark passes the variation policy of
-  each question, as the web does; earlier runs did not.
+  each question, as the web does; earlier runs did not. (13) The calculations in every solution are recomputed, for
+  multiple choice too and wherever they are written; `\pi` is now read as a number, so areas and volumes are covered.
+  (14) A solution that corrects itself midway is written again. On 501 earlier questions, rules 13 and 14 flagged 12
+  solutions, all of them really wrong or unfinished.
 - **Impact:** Gateway, generation retry and validator only. No database schema or migration change; exams in
   progress can resume.
 

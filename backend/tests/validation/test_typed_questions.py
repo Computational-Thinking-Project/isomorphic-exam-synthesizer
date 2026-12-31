@@ -5,11 +5,14 @@ import time
 
 import pytest
 
-from app.models.generation import ShortAnswerDraft, TrueFalseDraft, render_solution
-from app.services.validator.pipeline import validate_solution
+from app.models.generation import Candidate, ShortAnswerDraft, TrueFalseDraft, render_solution
+from app.services.validator.pipeline import CandidateValidator, validate_solution
+from app.services.validator.syntax_checker import check_solution_notes
 from app.services.validator.typed_questions import (
+    _constant,
     check_arithmetic,
     check_rounding,
+    check_worked_solution,
     judge_short_answer,
     judge_statement,
     stem_function,
@@ -160,7 +163,7 @@ def test_solution_arithmetic(steps, wrong):
 
 def test_wrong_arithmetic_reports_both_values_for_the_repair():
     result = check_arithmetic([r"\int_{0}^{2} |3t^2 - 8t + 5| \, dt = \frac{7}{3}"], time.monotonic() + 30)
-    assert result is not None and "vế trái bằng khoảng 2.296, vế phải bằng 7/3" in result.detail
+    assert result is not None and "vế trái bằng 62/27, vế phải bằng 7/3" in result.detail
     long = check_arithmetic([r"\int_{0}^{2} |3t^2 - 8t + 5| \, dt = 1" + r"\," * 130], time.monotonic() + 30)
     assert long is not None and len(long.detail) <= 300 and "vế phải bằng 1)" in long.detail
 
@@ -213,3 +216,47 @@ def test_bounds_apply_to_chosen_data_only():
     result = validate_typed_question(
         candidate.question_text, candidate.options, candidate.correct_key, candidate.solution.final_answer, blueprint)
     assert "parameter_bounds" not in {check.check_name for check in result.checks if not check.passed}
+
+
+@pytest.mark.parametrize("formulas", [
+    # A value named in one sentence and contradicted in a later one.
+    [r"V = \pi \int_{0}^{4} \left((4x)^2 - (x^2)^2\right) dx", r"V = \dfrac{512\pi}{15}"],
+    [r"\pi\left(\frac{1}{3} - 2\right) = \frac{5\pi}{3}"],
+    [r"3 \cdot 4 = 13"],
+])
+def test_wrong_solution_values_are_found(formulas):
+    check = check_worked_solution(formulas, time.monotonic() + 20)
+    assert check is not None and check.check_name == "solution_arithmetic"
+
+
+@pytest.mark.parametrize("formulas", [
+    [r"V = \pi \int_{0}^{4} \left((4x)^2 - (x^2)^2\right) dx", r"V = \dfrac{2048\pi}{15}"],
+    [r"400 \cdot 2{,}71828 = 1087{,}3"],
+    [r"\log_3 2 + \log_3 4 = \log_3 8"],
+])
+def test_right_or_rounded_solution_values_pass(formulas):
+    assert check_worked_solution(formulas, time.monotonic() + 20) is None
+
+
+def test_absolute_integrals_are_split_at_the_roots():
+    started = time.monotonic()
+    assert _constant(r"\int_{0}^{4} |3t^2 - 18t + 24| \, dt") == pytest.approx(24, abs=1e-12)
+    assert time.monotonic() - started < 5
+
+
+def test_self_correcting_solutions_are_rejected():
+    assert check_solution_notes(["Ta được $x^2-2x-9=0$ (nhầm hệ số, kiểm tra lại: $x=1$)."]) is not None
+    assert check_solution_notes(["Mệnh đề sai do nhầm dấu của đạo hàm.", "Kiểm tra điều kiện: thỏa mãn."]) is None
+
+
+@pytest.mark.asyncio
+async def test_single_choice_solutions_are_recomputed_in_the_real_worker():
+    candidate = Candidate.model_validate({
+        "question_text": "Tìm giá trị của $P$ trong bài toán đã cho.", "options": ["12", "13", "14", "15"], "correct_key": "B",
+        "solution": {"steps": [{"explanation": r"Ta có $P = 3 \cdot 4 = 13$."}], "final_answer": "13", "correct_key": "B"}})
+    validator = CandidateValidator(timeout=20)
+    try:
+        report = await validator.validate(candidate, deadline=asyncio.get_running_loop().time() + 60)
+    finally:
+        await validator.aclose()
+    assert "solution_arithmetic" in {check.check_name for check in report.failures}

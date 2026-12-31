@@ -18,6 +18,7 @@ from .syntax_checker import (
     check_drafting_notes,
     check_generated_math_delimiters,
     check_latex_delimiters,
+    check_solution_notes,
     math_regions,
     normalize_solution_latex,
 )
@@ -174,6 +175,9 @@ class CandidateValidator:
                 event("validation_start", queue_ms=round((acquired - started) * 1000),
                       remaining_ms=round(remaining * 1000), budget_ms=round(process_timeout * 1000))
                 solution_checks = validate_solution(candidate)
+                notes = check_solution_notes([step.explanation for step in candidate.solution.steps])
+                if notes is not None:
+                    solution_checks.append(notes)
                 fields = [
                     ("question_text", candidate.question_text),
                     *[(f"option_{key}", value) for key, value in zip("ABCD" if candidate.options else "", candidate.options, strict=True)],
@@ -193,13 +197,17 @@ class CandidateValidator:
                 cancel_signal = threading.Event()
                 typed = candidate.kind != "single_choice"
                 entry = _validate_typed if typed else _validate_four_tiers
+                # Formulas in reading order: a value named in one sentence is reused in the next.
+                formulas = [
+                    formula for step in candidate.solution.steps
+                    for formula in [*math_regions(step.explanation), *([step.latex] if step.latex else [])]
+                ]
                 worker_args: tuple[Any, ...] = (
                     (candidate.question_text, candidate.options, candidate.correct_key,
                      candidate.solution.final_answer, blueprint,
-                     [step.latex for step in candidate.solution.steps if step.latex],
-                     [formula for step in candidate.solution.steps for formula in math_regions(step.explanation)])
+                     [], formulas)
                     if typed else
-                    (candidate.question_text, candidate.options, candidate.correct_key, blueprint, cas_timeout)
+                    (candidate.question_text, candidate.options, candidate.correct_key, blueprint, cas_timeout, formulas)
                 )
                 if run_with_timeout is _DEFAULT_RUN_WITH_TIMEOUT:
                     worker = asyncio.create_task(

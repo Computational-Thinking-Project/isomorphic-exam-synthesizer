@@ -432,6 +432,29 @@ _CHAIN_BREAK = re.compile(
 )
 
 
+# "\\log_3 2 + 1" reads as log(2 + 1) unless a bare numeric argument is bracketed.
+_BARE_ARGUMENT = re.compile(r"(\\(?:log|ln)\s*(?:_\s*(?:\{[^{}]*\}|\w))?)\s*(\d+(?:\.\d+)?)(?![\d.]|\s*[\^(])")
+
+
+def _split_absolute(integral: Any) -> Any:
+    """Integrate |p(x)| between the roots of p: quadrature across a corner is slow and inexact."""
+    sp = _sp()
+    if len(integral.limits) != 1 or len(integral.limits[0]) != 3 or not integral.has(sp.Abs):
+        return integral
+    variable, low, high = integral.limits[0]
+    if not (low.is_real and high.is_real and low < high):
+        return integral
+    points = {low, high}
+    for inner in (term.args[0] for term in integral.function.atoms(sp.Abs)):
+        if not inner.is_polynomial(variable) or inner.free_symbols != {variable}:
+            return integral
+        points.update(root for root in sp.real_roots(sp.Poly(inner, variable)) if low < root < high)
+    ordered = sorted(points)
+    return sum(sp.Integral(
+        integral.function.replace(sp.Abs, lambda inner, at=(a + b) / 2: inner if inner.subs(variable, at) >= 0 else -inner),
+        (variable, a, b)) for a, b in zip(ordered, ordered[1:]))
+
+
 def _constant(text: str) -> float | None:
     """Numeric value of a closed expression, definite integrals included."""
     text = re.sub(r"\\left|\\right|\\[,;!:]", " ", text).strip()
@@ -439,9 +462,12 @@ def _constant(text: str) -> float | None:
     # "|_0^3" evaluates an antiderivative, and "f(2)" or "u_{10}" name a value of the stem.
     if not text or re.search(r"\|\s*_|\\bigg?|\\Bigg?|[A-Za-z]\s*(?:'|_)|\b[A-Za-z]\s*\(", re.sub(r"\\[A-Za-z]+", "", text)):
         return None
-    expression = _parse(text)
+    expression = _parse(_BARE_ARGUMENT.sub(r"\1(\2)", text))
     if expression is None or getattr(expression, "free_symbols", True):
         return None
+    integrals = expression.atoms(_sp().Integral)
+    if integrals:
+        expression = expression.xreplace({integral: _split_absolute(integral) for integral in integrals})
     value = complex(_sp().N(expression, 20))
     if value != value or abs(value) == float("inf") or abs(value.imag) > 1e-12:
         return None
@@ -512,6 +538,13 @@ def check_approximations(formulas: Sequence[str], deadline: float) -> CheckResul
     return None
 
 
+def _rounding_slack(left: str, right: str) -> float:
+    """Decimals written after "=" are often rounded: allow one unit of the last digit shown."""
+    shown = [number for side in (left, right) if (number := _PLAIN_NUMBER.fullmatch(side))]
+    digits = [len(number.group(1) or "") for number in shown]
+    return 10.0 ** -min(digits) if digits and _DECIMAL.search(left + " " + right) else 0.0
+
+
 def check_arithmetic(steps: Sequence[str], deadline: float) -> CheckResult | None:
     """Recompute every closed "a = b" in the steps; None when nothing is wrong or readable.
 
@@ -536,11 +569,17 @@ def check_arithmetic(steps: Sequence[str], deadline: float) -> CheckResult | Non
             for (left, a), (right, b) in zip(sides, sides[1:]):
                 # Numeric integration of |f| is only good to a few digits.
                 tolerance = 1e-3 if "\\int" in left + right else 1e-6
-                if abs(a - b) > tolerance * max(1.0, abs(a), abs(b)):
+                if abs(a - b) > max(tolerance * max(1.0, abs(a), abs(b)), _rounding_slack(left, right) * (1 + 1e-9)):
                     values = f" (vế trái bằng {_shown(a)}, vế phải bằng {_shown(b)})."
                     claim = f"Phép tính sai trong lời giải: {left} = {right}"
                     return _result(ARITHMETIC, False, "failed", claim[:300 - len(values)] + values)
     return None
+
+
+def check_worked_solution(formulas: Sequence[str], deadline: float) -> CheckResult | None:
+    """The closed calculations of a solution, wherever the model wrote them."""
+    result = check_arithmetic(formulas, deadline)
+    return result if result is not None else check_approximations(formulas, deadline)
 
 
 def validate_typed_question(
@@ -567,9 +606,7 @@ def validate_typed_question(
         checks.append(recomputed if recomputed is not None else _result(
             UNVERIFIED, False, "inconclusive", "Hệ thống chưa tự giải lại được câu này. Hãy kiểm tra đáp số trước khi duyệt.",
         ))
-    arithmetic = check_arithmetic(steps, deadline)
-    if arithmetic is None:
-        arithmetic = check_approximations([*steps, *formulas], deadline)
+    arithmetic = check_worked_solution([*steps, *formulas], deadline)
     if arithmetic is not None:
         checks.append(arithmetic)
     errors = [error for check in checks if not check.passed and check.status != "inconclusive"

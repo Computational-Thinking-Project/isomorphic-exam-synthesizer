@@ -83,7 +83,7 @@ AcceptCandidate = Callable[[Candidate], Awaitable[bool]]
 _CHECKS = {
     "answer_consistency", "answer_recomputed", "answer_rounding", "answer_unverified", "answer_verified", "distractor_reasonableness", "four_options", "generated_math_delimiters",
     "latex_syntax", "logic_valid", "mathematical_invariants", "no_duplicates", "one_correct",
-    "parameter_bounds", "rule_fallback", "solution_arithmetic", "solution_consistency", "solution_latex",
+    "parameter_bounds", "rule_fallback", "solution_arithmetic", "solution_consistency", "solution_latex", "solution_notes",
     "sympy_evaluator", "syntax_valid", "validation_aggregate",
 }
 
@@ -144,6 +144,7 @@ def question_identity(kind: QuestionType, question_text: str, options: Sequence[
 
 
 _NAMED = re.compile(r"^(?:[A-Za-z]=)?[A-Za-z](?:\([a-z]\))?=")
+_FIELD_NAME = re.compile(r"\b(?:false|true)_text\b")  # schema names the model repeats to readers
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 
 
@@ -349,7 +350,7 @@ class GenerationService:
                 step.latex = normalize_solution_latex(step.latex)
             except ValueError:
                 pass
-            step.explanation = wrap_bare_math(step.explanation)
+            step.explanation = wrap_bare_math(_FIELD_NAME.sub("mệnh đề", step.explanation))
         return normalized
 
     async def _generate(
