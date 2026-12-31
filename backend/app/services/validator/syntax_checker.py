@@ -136,6 +136,11 @@ def math_regions(text: str) -> List[str]:
     return [next(group for group in match.groups() if group is not None) for match in _MATH_REGION.finditer(text)]
 
 
+def strip_math(text: str) -> str:
+    """The text around the formulas."""
+    return _MATH_REGION.sub(" ", text)
+
+
 def check_drafting_notes(text: str, field_name: str = "text") -> CheckResult:
     """Reject the model's own notes left in a question.
 

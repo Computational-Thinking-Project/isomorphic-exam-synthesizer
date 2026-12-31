@@ -196,3 +196,20 @@ async def test_typed_questions_pass_through_the_real_validation_worker():
         assert [check.check_name for check in report.failures] == ["solution_arithmetic"]
     finally:
         await validator.aclose()
+
+
+def test_bounds_apply_to_chosen_data_only():
+    """Not to the start of a formula, and not to a statement that is false on purpose."""
+    from app.services.validator.rule_checker import check_parameter_bounds
+
+    blueprint = {"requirement": {"variation_policy": {"parameter_domains": [
+        {"quantity_ref": "Q_t", "minimum": {"type": "integer", "value": 5}, "maximum": None}]}}}
+    for stem in ("Đặt $t = 3^x$.", r"Cho $t = 2\cdot 5$.", "Cho $t = 1/2$.", "Cho $t = 3m$.", "Cho $t = 0{,}5$."):
+        assert check_parameter_bounds(stem, blueprint=blueprint).passed, stem
+    for stem in ("Cho $t = 3$.", "Cho t = 3, tính giá trị.", r"Cho $t = 12$ và $t = 4 \text{ giờ}$."):
+        assert not check_parameter_bounds(stem, blueprint=blueprint).passed, stem
+    candidate = draft().to_candidate("TTFT")
+    candidate.options[3] = "Giá trị cần tìm là $t = 1$."
+    result = validate_typed_question(
+        candidate.question_text, candidate.options, candidate.correct_key, candidate.solution.final_answer, blueprint)
+    assert "parameter_bounds" not in {check.check_name for check in result.checks if not check.passed}

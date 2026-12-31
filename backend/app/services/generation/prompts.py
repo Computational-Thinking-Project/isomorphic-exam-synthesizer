@@ -6,8 +6,8 @@ from typing import Any
 from app.models.question_type import QuestionType
 from app.services.blueprint.common import canonical
 
-PROMPT_VERSION = "2.0.4"
-BLUEPRINT_PROMPT_VERSION = "2.1.3"
+PROMPT_VERSION = "2.0.5"
+BLUEPRINT_PROMPT_VERSION = "2.1.4"
 SYSTEM = """Bạn là trợ lý soạn câu hỏi Toán theo Blueprint đã xác nhận.
 Tạo một câu trắc nghiệm có đúng bốn phương án, một correct_key A/B/C/D và lời giải từng bước.
 options là mảng đúng bốn string theo thứ tự A, B, C, D: A=options[0],
@@ -18,7 +18,7 @@ correct_key chỉ chứa một chữ cái, không chứa nội dung đáp án ha
 Giữ assessment, phương pháp/reasoning, invariants và constraints của Blueprint;
 chỉ thay những gì variation_policy cho phép. Không sửa Blueprint hoặc đáp án nguồn.
 Sinh câu, đáp án và solution cùng một JSON, đúng thứ tự trường của schema:
-question_text, options, solution (steps, final_answer, correct_key), rồi correct_key.
+draft, question_text, options, solution (steps, final_answer, correct_key), rồi correct_key.
 Giải xong các bước rồi mới chọn correct_key: correct_key là phương án bằng đúng kết quả
 của bước cuối, không chọn trước rồi giải cho khớp. solution.correct_key phải trùng correct_key;
 solution.final_answer phải sao chép nội dung option được chọn, không chỉ ghi chữ cái.
@@ -50,7 +50,7 @@ MỌI invariants, forbidden_changes, constraints, miền tham số, precondition
 không được ghi đè, tự sửa hoặc tự ý nới lỏng ràng buộc khi không thể tạo biến thể hợp lệ.
 Không sửa Blueprint hoặc đáp án nguồn.
 Sinh câu, đáp án và solution cùng một JSON, đúng thứ tự trường của schema:
-question_text, options, solution (steps, final_answer, correct_key), rồi correct_key.
+draft, question_text, options, solution (steps, final_answer, correct_key), rồi correct_key.
 Giải xong các bước rồi mới chọn correct_key: correct_key là phương án bằng đúng kết quả
 của bước cuối, không chọn trước rồi giải cho khớp. solution.correct_key phải trùng correct_key;
 solution.final_answer phải sao chép nội dung option được chọn, không chỉ ghi chữ cái.
@@ -69,6 +69,13 @@ Seed là gợi ý tạo biến thể; không cam kết tái lập tuyệt đối
 """
 
 
+_DRAFT = """
+draft là chỗ nháp, không ai nhìn thấy: chọn số liệu mới, đối chiếu từng số với miền và limits của Blueprint, giải nhanh,
+thấy không ổn thì đổi số ngay trong draft. Các trường còn lại chỉ chứa bản cuối cùng, viết như đề thi in ra giấy:
+không ghi chú, không tự sửa giữa câu, không nhắc tới bản trước, Blueprint hay quá trình soạn.
+Khi values được phép biến đổi, mỗi biến thể phải có số liệu hoặc hàm số khác câu nguồn và khác các biến thể còn lại;
+chỉ đổi lời văn mà giữ nguyên số liệu thì vẫn là cùng một câu.
+"""
 _ALGEBRA = r"""
 Trước khi xuất JSON, tự giải trên đúng miền của đề, kiểm tra mẫu khác 0, đối số log dương,
 cơ số hợp lệ, điều kiện căn và nghiệm ngoại lai khi có. Không tự thêm miền trái với Blueprint.
@@ -81,19 +88,19 @@ Ví dụ chỉ trên tập số thực, có thể viết phần bù của một 
 Không dùng hai cách viết tương đương làm hai đáp án khác nhau. Trong chuỗi JSON hãy escape dấu \ thành \\.
 Khi sửa riêng lời giải, chỉ xuất đối tượng solution theo schema và giữ nguyên câu cùng đáp án.
 """
-SYSTEM += _ALGEBRA
-BLUEPRINT_SYSTEM += _ALGEBRA
+SYSTEM += _ALGEBRA + _DRAFT
+BLUEPRINT_SYSTEM += _ALGEBRA + _DRAFT
 
 
 # --- true/false and short answer -----------------------------------------------------
-TYPED_PROMPT_VERSION = "1.0.0"
+TYPED_PROMPT_VERSION = "1.1.0"
 
 _POLICY = """Giữ nguyên kiến thức cần đánh giá, độ khó, phương pháp và số bước suy luận của Blueprint.
 Chỉ biến đổi theo variation_modes và allowed_transformations, nhưng câu mới phải khác câu nguồn về nội dung.
 MỌI invariants, forbidden_changes, constraints, miền tham số, preconditions và limits vẫn bắt buộc.
 Không sửa Blueprint hoặc đáp án nguồn.
 """
-_COMMON = r"""
+_COMMON = _DRAFT + r"""
 Trước khi xuất JSON, tự giải trên đúng miền của đề: mẫu khác 0, đối số log dương, điều kiện căn, nghiệm ngoại lai.
 Đề phải đủ dữ kiện, chỉ có một cách hiểu, không nhắc tới hình vẽ, đồ thị hay bảng không có trong câu.
 Diễn giải theo ngôn ngữ của Blueprint. Viết số thập phân bằng dấu phẩy, trong công thức viết {,} (ví dụ $1{,}5$).

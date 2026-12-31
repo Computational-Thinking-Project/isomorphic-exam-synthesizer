@@ -18,9 +18,12 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.models.generation import (
+    Candidate,
     CandidatePayload,
     QuestionResult,
+    ShortAnswerDraft,
     StepByStepSolution,
+    TrueFalseDraft,
     ValidationReport,
 )
 from app.models.generation_events import GenerationEventData
@@ -40,7 +43,7 @@ from app.services.generation.job_contracts import (
     QuestionTarget,
 )
 from app.services.generation.jobs import GenerationJobRunner
-from app.services.generation.service import GenerationService, candidate_identity
+from app.services.generation.service import GenerationService, candidate_identity, data_identity
 from app.services.observability.runtime_registry import RuntimeRegistry
 from app.services.validator.base import CheckResult
 from app.services.validator.pipeline import CandidateValidator
@@ -375,7 +378,7 @@ async def test_save_failure_preserves_acknowledged_rows_and_resume_skips_them(
     assert len(case.calls) == case.store.count == 1
     assert failed.raw_result.candidate is not None
     payload = CandidatePayload.model_validate(
-        {name: getattr(failed.raw_result.candidate, name) for name in CandidatePayload.model_fields}
+        {name: getattr(failed.raw_result.candidate, name) for name in Candidate.model_fields}
     )
     case.responses[:] = [payload.model_dump(mode="json")]
     requests_before = len(case.calls)
@@ -671,3 +674,49 @@ def test_bounds_feedback_names_the_value():
     check = CheckResult(check_name="parameter_bounds", passed=False, status="failed",
                         detail="Parameter bounds violation: 1 error(s) found.", errors=["q = -3 is below -2"])
     assert "q = -3 is below -2" in validation_feedback(ValidationReport(checks=[check]), [], False, typed=True)[0]["message"]
+
+
+def with_numbers(candidate, stem):
+    return {**deepcopy(candidate), "question_text": stem}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("second", ["new data", "same data", "invalid"])
+async def test_repeated_data_gets_one_retry_and_never_loses_the_question(ai_case, second):
+    """Same numbers in other words: ask once for other data, else keep the valid question."""
+    case = ai_case
+    source = case.inputs.sources[0]
+    first, other = case.data["candidates"][:2]
+    changed = with_numbers(other, other["question_text"].replace("12", "14"))
+    reply = {"new data": changed, "same data": other, "invalid": {**deepcopy(changed), "options": ["1", "1", "1", "1"]}}[second]
+    responses = [deepcopy(first), deepcopy(reply)]
+    case.service._request_candidate = AsyncMock(side_effect=[Candidate.model_validate(r) for r in responses])
+    item = case.service._prepare(source, case.inputs.blueprints[source.id], [])
+    checks = [ValidationReport(), ValidationReport(checks=[
+        CheckResult(check_name="no_duplicates", passed=False, status="failed")] if second == "invalid" else [])]
+    case.service.validator = SimpleNamespace(validate=AsyncMock(side_effect=checks))
+    used = {data_identity("single_choice", source.question_text, source.options, key) for key in "ABCD"}
+    result = await case.service._generate(
+        source, item, case.inputs.blueprints[source.id],
+        RequestContext(asyncio.get_running_loop().time() + 30, AsyncMock()), 1, 1, ["values"], used_data=used)
+    assert result.error_code is None and result.attempts == 2
+    expected = {"new data": changed, "same data": other, "invalid": first}[second]
+    assert result.candidate.question_text == expected["question_text"]
+
+
+def test_data_identity_ignores_wording_and_names():
+    def data(stem, answer="6"):
+        return data_identity("short_answer", stem, [], answer)
+
+    base = data("Có bao nhiêu số nguyên $m$ để đồ thị $y = x^3 - 3x + m$ cắt $Ox$ tại ba điểm?", "3")
+    assert data("Cho hàm số $f(x)=x^3-3x+m$. Tìm số giá trị nguyên của $m$ để có ba giao điểm.", "3") == base
+    assert data("Có bao nhiêu số nguyên $m$ để đồ thị $y = x^3 - 12x + m$ cắt $Ox$ tại ba điểm?", "31") != base
+    assert data("Bạn An có 5 viên bi và 7 thẻ.") != data("Bạn An có 5 viên bi và 8 thẻ.")
+    assert data("Hàm số nào đồng biến trên $\\mathbb{R}$?") is None
+
+
+@pytest.mark.parametrize("model", [CandidatePayload, TrueFalseDraft, ShortAnswerDraft])
+def test_scratch_work_is_written_first_and_never_stored(model):
+    schema = model.model_json_schema()
+    assert next(iter(schema["properties"])) == schema["required"][0] == "draft"
+    assert "draft" not in model.model_construct(draft="nháp").model_dump(warnings=False)

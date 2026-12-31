@@ -124,7 +124,8 @@ async def test_adapter_union_batch_and_resume_keep_profile(ai_case, handoff, leg
     batch = await execute(case, inputs=inputs)
     assert batch.status == "generated"
     assert case.calls[0]["config"].system_instruction == BLUEPRINT_SYSTEM
-    assert case.store.count == 1
+    # The fixture versions share their numbers, so each one is asked once for other data.
+    assert case.store.count == 3
     completed = [row.model_copy(deep=True) for row in batch.results]
     if legacy:
         item = case.service._prepare(source, inputs.blueprints[source.id], modes, mapping_version="1.3")
@@ -138,7 +139,7 @@ async def test_adapter_union_batch_and_resume_keep_profile(ai_case, handoff, leg
     resumed = inputs.model_copy(update={"completed": tuple(completed)})
     result = await execute(case, inputs=resumed, plan=replace(case.plan, saved=frozenset(case.plan.targets)))
     assert result.status == "generated"
-    assert case.store.count == 1
+    assert case.store.count == 3
     assert len(case.calls) == dispatched
     assert [row.model_dump() for row in result.results] == before
 

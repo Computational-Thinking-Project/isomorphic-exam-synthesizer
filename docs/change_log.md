@@ -8,8 +8,13 @@
   drafting notes are rejected. (5) After a second run: a Blueprint step that lists a declared relation as a dependency has
   it removed instead of failing three times. (6) The same stem and answer with new distractors or LaTeX spacing counts as
   a repeated question, and the retry says what to change. (7) Values after "≈" in the solution are recomputed: a wrong
-  logarithm had produced a wrong key. (8) Out-of-range numbers are named in the retry.
-- **Impact:** Gateway, generation retry and validator only. No schema, prompt version or migration change, so exams in
+  logarithm had produced a wrong key. (8) Out-of-range numbers are named in the retry. (9) The model gets a scratch field
+  `draft`, written first and never stored, so it no longer corrects itself inside the question (prompts 2.0.5, 2.1.4 and
+  typed 1.1.0; results from the earlier prompts still resume). (10) A version that repeats the numbers of another one is
+  asked once for other data; if that fails, the valid question is kept. (11) Parameter bounds read only complete numbers in
+  the stem, not `t = 3^x` and not statements that are false on purpose. (12) The benchmark passes the variation policy of
+  each question, as the web does; earlier runs did not.
+- **Impact:** Gateway, generation retry and validator only. No database schema or migration change; exams in
   progress can resume.
 
 ---

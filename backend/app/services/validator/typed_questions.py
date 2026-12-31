@@ -554,7 +554,8 @@ def validate_typed_question(
         check_latex_delimiters(question_text, field_name="question_text"),
         *(check_latex_delimiters(text, field_name=f"statement_{label}")
           for label, text in zip(STATEMENT_LABELS if options else "", options, strict=True)),
-        check_parameter_bounds(question_text=question_text, options=options, blueprint=blueprint),
+        # Statements state results, some of them false on purpose; only the stem holds chosen data.
+        check_parameter_bounds(question_text=question_text, blueprint=blueprint),
         check_mathematical_invariants(question_text=question_text, options=options, blueprint=blueprint),
     ]
     if kind == "true_false":
