@@ -1,0 +1,45 @@
+question,grader,goal,method,workload,distractors,reason
+I.1,1,PASS,PASS,PASS,PASS,
+I.2,1,PASS,MINOR,PASS,PASS,Cách giải (MINOR): Câu gốc có u = x - 1 nên u' = 1; câu trong đề đổi thành u = 2x + 1 buộc thêm bước nhỏ tính và nhân đạo hàm hàm hợp u' = 2.
+I.3,1,PASS,PASS,PASS,MAJOR,"Phương án nhiễu (MAJOR): Phương án D (-22) âm là sai lộ liễu/vô lý khi dễ thấy f(0) = 6 > 0 trên đoạn [-2; 3] (GTNN thực tế cũng là -21, không phải -22); các nhiễu B (5) và C (8) cũng không tương ứng với giá trị tại đầu mút f(-2) = 4, f(0) = 6 hay lỗi sai điển hình nào."
+I.4,1,PASS,PASS,PASS,PASS,
+I.5,1,PASS,PASS,PASS,PASS,
+I.6,1,PASS,PASS,PASS,MINOR,"Phương án nhiễu (MINOR): 2/3 phương án sai gắn rõ với lỗi chuyển vế sai dấu (x = 3/4 do 4 - 1 = 3; x = 5/2 do 3x - x = 2x), còn phương án C (x = 1) không gắn trực tiếp với lỗi sai điển hình của phương trình 3x - 1 = 4 - x."
+I.7,1,PASS,PASS,PASS,PASS,
+I.8,1,PASS,PASS,PASS,MINOR,"Phương án nhiễu (MINOR): 2/3 phương án sai gắn với lỗi biến đổi logarit (A: 2 do quên số mũ 3 ở b^3; B: 7/2 do nhầm tách log_a(ab^3) = 1 + 3 + log_a b), còn phương án D (5/2) không tương ứng với lỗi sai tự nhiên nào của biểu thức."
+I.9,1,PASS,PASS,PASS,PASS,
+I.10,1,PASS,PASS,PASS,PASS,
+I.11,1,PASS,PASS,PASS,PASS,
+I.12,1,PASS,PASS,PASS,PASS,
+II.1,1,PASS,PASS,PASS,,
+II.2,1,MINOR,MAJOR,PASS,,"Mục tiêu học (MINOR), Cách giải (MAJOR): Câu gốc có v(t) = 3(t - 1)(t - 3) đổi dấu trên [0; 3] nên ý d bắt buộc tách cận tích phân tại t = 1 để khử giá trị tuyệt đối; câu trong đề đổi thành v(t) = 3(t - 2)^2 >= 0 không đổi dấu khiến ý d không còn cần kỹ thuật tách đoạn đổi chiều chuyển động của câu gốc (bỏ qua trị tuyệt đối vẫn ra 9 m), đồng thời ý c phải thêm điều kiện t != 2."
+II.3,1,PASS,MINOR,MINOR,,"Cách giải (MINOR), Khối lượng tính (MINOR): Ở ý d, câu gốc chỉ cần thay t = 5 kiểm tra e != 2, còn câu trong đề hỏi khoảng thời gian 2,31 giờ nên thêm bước giải phương trình logarit t = ln(2)/0,3 và dùng máy tính cầm tay xử lý số thập phân (cùng với tính 600*e^0,9 ở ý c)."
+II.4,1,PASS,PASS,PASS,,
+III.1,1,PASS,MINOR,PASS,,"Cách giải (MINOR): Câu gốc cho u4 = -0,5 đúng 1 chữ số thập phân, còn câu trong đề ra u4 = -0,25 và yêu cầu làm tròn đến hàng phần mười nên thêm bước làm tròn số âm có chữ số hàng phần trăm bằng 5 thành -0,3."
+III.2,1,PASS,PASS,PASS,,
+III.3,1,PASS,PASS,PASS,,
+III.4,1,PASS,PASS,PASS,,
+III.5,1,PASS,PASS,PASS,,
+III.6,1,PASS,PASS,PASS,,
+I.1,2,PASS,PASS,PASS,PASS,
+I.2,2,PASS,MINOR,PASS,PASS,Hàm gốc log_2(x-1) có u'=1; câu trong đề log_3(2x+1) là hàm hợp nên thêm một bước nhỏ tính đạo hàm u'=(2x+1)'=2.
+I.3,2,PASS,PASS,PASS,MAJOR,"Các phương án nhiễu ở câu gốc (-12, 10, -1) đều gắn với giá trị đầu mút hoặc điểm dừng; ở câu trong đề, các nhiễu 5, 8, -22 không khớp f(-2)=4, f(3)=-21 hay nghiệm đạo hàm (-1, 3), đặc biệt -22 vô lý vì f(-2)=4 > 0."
+I.4,2,PASS,PASS,PASS,PASS,
+I.5,2,PASS,PASS,PASS,PASS,
+I.6,2,PASS,PASS,PASS,PASS,
+I.7,2,PASS,PASS,PASS,PASS,
+I.8,2,PASS,PASS,PASS,PASS,
+I.9,2,PASS,PASS,PASS,PASS,
+I.10,2,PASS,PASS,PASS,PASS,
+I.11,2,PASS,PASS,PASS,PASS,
+I.12,2,PASS,PASS,PASS,PASS,
+II.1,2,PASS,PASS,PASS,,
+II.2,2,PASS,MAJOR,PASS,,Ở câu gốc v(t)=3(t-1)(t-3) đổi dấu tại t=1 nên bắt buộc tách tích phân theo dấu để tính quãng đường; ở câu trong đề v(t)=3(t-2)^2 >= 0 không đổi dấu trên [0;3] nên không còn cần bước xét dấu và tách tích phân như câu gốc.
+II.3,2,PASS,MINOR,MINOR,,"Ở ý d), câu gốc chỉ cần thay t=5 kiểm tra e^1 != 2; câu trong đề cho mốc 2,31 giờ nên phải giải thêm bước t = ln(2)/0,3 và làm tròn đối chiếu. Ngoài ra hệ số 0,3t tại t=3 (e^{0,9}) và ln(2)/0,3 đòi hỏi bấm máy tính cầm tay thay vì nhẩm e^1."
+II.4,2,PASS,PASS,PASS,,
+III.1,2,PASS,MINOR,PASS,,"Câu gốc ra giá trị đúng -0,5; câu trong đề ra -0,25 và yêu cầu thêm bước làm tròn đến hàng phần mười thành -0,3 (dễ gây phân vân quy ước làm tròn số âm có chữ số bỏ đi là 5)."
+III.2,2,PASS,PASS,PASS,,
+III.3,2,PASS,PASS,PASS,,
+III.4,2,PASS,PASS,PASS,,
+III.5,2,PASS,PASS,PASS,,
+III.6,2,PASS,PASS,PASS,,

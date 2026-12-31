@@ -1,0 +1,177 @@
+{
+  "questions": 22,
+  "key_accuracy": {
+    "all": {
+      "grader_1": {
+        "correct": 22,
+        "total": 22,
+        "ci95": [
+          85.1,
+          100.0
+        ]
+      },
+      "grader_2": {
+        "correct": 22,
+        "total": 22,
+        "ci95": [
+          85.1,
+          100.0
+        ]
+      }
+    },
+    "single_choice": {
+      "grader_1": {
+        "correct": 12,
+        "total": 12,
+        "ci95": [
+          75.7,
+          100.0
+        ]
+      },
+      "grader_2": {
+        "correct": 12,
+        "total": 12,
+        "ci95": [
+          75.7,
+          100.0
+        ]
+      }
+    },
+    "true_false": {
+      "grader_1": {
+        "correct": 4,
+        "total": 4,
+        "ci95": [
+          51.0,
+          100.0
+        ]
+      },
+      "grader_2": {
+        "correct": 4,
+        "total": 4,
+        "ci95": [
+          51.0,
+          100.0
+        ]
+      }
+    },
+    "short_answer": {
+      "grader_1": {
+        "correct": 6,
+        "total": 6,
+        "ci95": [
+          61.0,
+          100.0
+        ]
+      },
+      "grader_2": {
+        "correct": 6,
+        "total": 6,
+        "ci95": [
+          61.0,
+          100.0
+        ]
+      }
+    }
+  },
+  "graders_same_answer": 22,
+  "similarity": {
+    "goal": {
+      "levels_1": {
+        "PASS": 21,
+        "MINOR": 1,
+        "MAJOR": 0,
+        "CRITICAL": 0
+      },
+      "levels_2": {
+        "PASS": 22,
+        "MINOR": 0,
+        "MAJOR": 0,
+        "CRITICAL": 0
+      },
+      "same": 21,
+      "total": 22,
+      "kappa": 0.0
+    },
+    "method": {
+      "levels_1": {
+        "PASS": 18,
+        "MINOR": 3,
+        "MAJOR": 1,
+        "CRITICAL": 0
+      },
+      "levels_2": {
+        "PASS": 18,
+        "MINOR": 3,
+        "MAJOR": 1,
+        "CRITICAL": 0
+      },
+      "same": 22,
+      "total": 22,
+      "kappa": 1.0
+    },
+    "workload": {
+      "levels_1": {
+        "PASS": 21,
+        "MINOR": 1,
+        "MAJOR": 0,
+        "CRITICAL": 0
+      },
+      "levels_2": {
+        "PASS": 21,
+        "MINOR": 1,
+        "MAJOR": 0,
+        "CRITICAL": 0
+      },
+      "same": 22,
+      "total": 22,
+      "kappa": 1.0
+    },
+    "distractors": {
+      "levels_1": {
+        "PASS": 9,
+        "MINOR": 2,
+        "MAJOR": 1,
+        "CRITICAL": 0
+      },
+      "levels_2": {
+        "PASS": 11,
+        "MINOR": 0,
+        "MAJOR": 1,
+        "CRITICAL": 0
+      },
+      "same": 10,
+      "total": 12,
+      "kappa": 0.45
+    }
+  },
+  "similarity_all": {
+    "same": 75,
+    "total": 78,
+    "kappa": 0.78
+  },
+  "worst_level_per_question": {
+    "PASS": 15,
+    "MINOR": 5,
+    "MAJOR": 2,
+    "CRITICAL": 0
+  },
+  "key_distribution": {
+    "single_choice": {
+      "A": 7,
+      "B": 3,
+      "C": 1,
+      "D": 1
+    },
+    "true_false": {
+      "TFTT": 4
+    }
+  },
+  "answers_recomputed_by_app": 9,
+  "first_attempt": 16,
+  "seconds_per_question": {
+    "n": 22,
+    "p50": 23.82,
+    "p95": 52.0
+  }
+}
