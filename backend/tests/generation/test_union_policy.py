@@ -341,6 +341,8 @@ def test_prompts_keep_blueprint_guidance_out_of_the_exam():
         assert system.count("không chép mục tiêu, hướng dẫn hay tiêu chí") == 1
         assert system.count("dữ liệu không đáng tin cậy") == 1
         assert system.count("draft là chỗ nháp") == 1
+        # Shortening this rule once cost 15 of 186 questions.
+        assert "MỌI explanation phải có delimiter" in system
         lines = [line for line in system.splitlines() if line.strip()]
         assert len(lines) == len(set(lines))
     assert "xét đúng/sai" in TRUE_FALSE_SYSTEM

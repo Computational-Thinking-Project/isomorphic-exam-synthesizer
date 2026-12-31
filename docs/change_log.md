@@ -19,6 +19,7 @@
   solutions, all of them really wrong or unfinished. (15) The generation prompts are rebuilt from shared blocks without
   repeated or unused rules, and Blueprint guidance must not be copied into the question. (16) The Blueprint prompt (1.0.2)
   considers changing the values first whenever the source has numbers; some questions had allowed new wording only.
+  (17) Options such as `x = \pi/2 + k2\pi` are compared as solution sets, so trigonometric equations pass the check.
 - **Impact:** Gateway, generation retry and validator only. No database schema or migration change; exams in
   progress can resume.
 

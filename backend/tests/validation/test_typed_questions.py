@@ -6,6 +6,7 @@ import time
 import pytest
 
 from app.models.generation import Candidate, ShortAnswerDraft, TrueFalseDraft, render_solution
+from app.services.validator.logic_checker import check_duplicate_options
 from app.services.validator.pipeline import CandidateValidator, validate_solution
 from app.services.validator.syntax_checker import check_solution_notes
 from app.services.validator.typed_questions import (
@@ -265,3 +266,12 @@ async def test_single_choice_solutions_are_recomputed_in_the_real_worker():
 def test_pi_values_are_shown_readably_for_the_repair():
     check = check_worked_solution([r"\pi \int_0^4 (16x^2 - x^4) dx = \dfrac{512\pi}{15}"], time.monotonic() + 20)
     assert check is not None and "2048π/15" in check.detail and "512π/15" in check.detail
+
+
+def test_periodic_solution_families_are_compared_as_sets():
+    note = r"\ (k\in\mathbb{Z})$"
+    distinct = [r"$x=k\pi" + note, r"$x=\frac{\pi}{2}+k\pi" + note, r"$x=-\frac{\pi}{2}+k2\pi" + note, r"$x=k2\pi" + note]
+    assert check_duplicate_options(distinct).passed
+    for same in (r"$x=-\frac{\pi}{2}+k\pi, k\in\mathbb{Z}$", r"$x=\pm\frac{\pi}{2}+k2\pi" + note):
+        assert check_duplicate_options([*distinct[:2], same, distinct[3]]).status == "failed"
+    assert not check_duplicate_options([*distinct[:3], r"$x=\arcsin 3+k2\pi" + note]).passed
