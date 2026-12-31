@@ -5,7 +5,9 @@
 - **Decision:** (1) Background requests survive a longer Gemini outage: four 503 tries per key instead of two. (2) When a
   step is computed wrongly, the retry tells the model the value of both sides and how to split an integral of |f|.
   (3) Short bare formulas in solution steps get their `$` added by code instead of a new request. (4) Questions with
-  drafting notes are rejected.
+  drafting notes are rejected. (5) After a second run: a Blueprint step that lists a declared relation as a dependency has
+  it removed instead of failing three times. (6) The same stem and answer with new distractors or LaTeX spacing counts as
+  a repeated question, and the retry says what to change.
 - **Impact:** Gateway, generation retry and validator only. No schema, prompt version or migration change, so exams in
   progress can resume.
 

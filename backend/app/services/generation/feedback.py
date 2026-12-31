@@ -75,5 +75,9 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
         )
         result.append(hint)
     if duplicate:
-        result.append({"check": "duplicate_candidate", "code": "unchanged_question"})
+        result.append({"check": "duplicate_candidate", "code": "unchanged_question", "message": (
+            "Câu này trùng câu nguồn hoặc trùng câu của mã đề khác; chỉ đổi phương án nhiễu hay cách viết công thức "
+            "thì vẫn là trùng. Đổi ít nhất hai số liệu trong đề (hoặc ngữ cảnh, nếu Blueprint không cho đổi số), "
+            "rồi giải lại từ đầu."
+        )})
     return result

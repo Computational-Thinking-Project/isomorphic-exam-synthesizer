@@ -640,3 +640,17 @@ async def test_deadline_expiring_in_preparation_never_dispatches(ai_case, monkey
     assert all(result.error_code == "JOB_DEADLINE" and result.candidate is None for result in batch.results)
     assert ai_case.sdk_send.await_count == 0
     assert ai_case.store.count == 0 and ai_case.store.rows == {}
+
+
+def test_question_identity_ignores_latex_style_and_distractors_only():
+    from app.services.generation.service import question_identity
+
+    stem = r"Giá trị lớn nhất của $f\left(x\right)=x^3-3x$ trên đoạn $\left[-2;2\right]$ bằng"
+    source = question_identity("single_choice", stem, ["$-12$", "10", "15", "$-1$"], "C")
+    restyled = r"Giá trị lớn nhất của $f(x) = x^3 - 3x$ trên đoạn $[-2; 2]$ bằng"
+    assert question_identity("single_choice", restyled, ["$8$", "$15$", "$10$", "$-12$"], "B") == source
+    assert question_identity("single_choice", restyled.replace("3x$", "5x$"), ["$8$", "$15$", "$10$", "$-12$"], "B") != source
+    # Same stem, another correct statement: a different question.
+    generic = "Mệnh đề nào sau đây đúng?"
+    assert question_identity("single_choice", generic, ["1", "2", "3", "4"], "A") != question_identity(
+        "single_choice", generic, ["1", "2", "3", "4"], "B")

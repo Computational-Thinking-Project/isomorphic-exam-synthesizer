@@ -3,10 +3,11 @@
 import asyncio
 import hashlib
 import logging
+import re
 import secrets
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from copy import deepcopy
 from typing import Any, Literal
 
@@ -121,6 +122,23 @@ def candidate_identity(candidate: Candidate) -> str:
         normalized_text(candidate.question_text),
         sorted(normalized_text(option) for option in candidate.options),
     ])
+
+
+_COSMETIC = re.compile(r"\\left(?![a-z])|\\right(?![a-z])|\\[,;!]|[$\s]")
+
+
+def question_identity(kind: QuestionType, question_text: str, options: Sequence[str], correct_key: str) -> str:
+    """Same question for a student: LaTeX spacing and new distractors do not make another one."""
+    def bare(text: str) -> str:
+        return _COSMETIC.sub("", normalized_text(text))
+
+    if kind == "single_choice":
+        return fingerprint([bare(question_text), bare(options["ABCD".index(correct_key)])])
+    return fingerprint([bare(question_text), sorted(bare(option) for option in options)])
+
+
+def _identity(candidate: Candidate) -> str:
+    return question_identity(candidate.kind, candidate.question_text, candidate.options, candidate.correct_key)
 
 
 def current_prompt_version(kind: QuestionType, mapping_version: str) -> str:
@@ -315,13 +333,13 @@ class GenerationService:
                 item, blueprint, seed, variation_modes, mapping_version=mapping_version,
             ),
         )
-        original_identity = fingerprint([
-            normalized_text(source.question_text),
-            sorted(normalized_text(option) for option in source.options),
-        ])
-        excluded = {original_identity, *(excluded_identities or set())}
+        # The source carries no key: its own stem with any of its options as the answer is a copy.
+        excluded = {
+            question_identity(item_type(item), source.question_text, source.options, key)
+            for key in ("ABCD" if item_type(item) == "single_choice" else "-")
+        } | (excluded_identities or set())
         if previous:
-            excluded.add(candidate_identity(previous))
+            excluded.add(_identity(previous))
         feedback: list[dict[str, str]] = []
         previous_payload: Any = previous.model_dump() if previous else None
         repair_candidate: Candidate | None = None
@@ -399,7 +417,8 @@ class GenerationService:
                         result.validation = await self.validator.validate(
                             candidate, deadline=context.deadline, blueprint=blueprint
                         )
-                    duplicate = candidate_identity(candidate) in excluded
+                    # Snapshots of a single regenerated question use the older identity.
+                    duplicate = not excluded.isdisjoint({_identity(candidate), candidate_identity(candidate)})
                     if (allow_relation_warning and not duplicate
                             and reviewable_relations(candidate.options, result.validation)):
                         result.validation = with_review_warning(result.validation)
@@ -520,7 +539,7 @@ class GenerationService:
         seed = (previous.seed + 1 + secrets.randbelow(2 ** 30)) % (2 ** 31)
         return await self._generate(
             source, item, blueprint, context, seed, version_index, modes, previous=previous,
-            excluded_identities={candidate_identity(candidate) for candidate in peers},
+            excluded_identities={_identity(candidate) for candidate in peers},
         )
 
     async def generate_exam_drafts(
@@ -584,6 +603,8 @@ class GenerationService:
         ):
             raise ToolError("RESUME_MISMATCH", "Kết quả lưu không khớp các vị trí cần sinh.")
         seen: dict[str, set[str]] = {source.id: set() for source in sources}
+        # Exams saved before the stricter identity must still resume.
+        saved_identities: dict[str, set[str]] = {source.id: set() for source in sources}
         for version, index, source, seed in slots:
             saved = cached.get((version, source.id))
             if saved:
@@ -611,9 +632,10 @@ class GenerationService:
                 ):
                     raise ToolError("RESUME_MISMATCH", "Không tái dùng kết quả cũ khác nguồn/config hoặc bị lỗi.")
                 identity = candidate_identity(saved.candidate)
-                if identity in seen[source.id]:
+                if identity in saved_identities[source.id]:
                     raise ToolError("RESUME_MISMATCH", "Kết quả lưu trùng câu giữa các mã đề.")
-                seen[source.id].add(identity)
+                saved_identities[source.id].add(identity)
+                seen[source.id].add(_identity(saved.candidate))
         # Validate cached siblings before filtering so uniqueness and seeds depend
         # on the frozen exam, including slots outside the current window.
         if selected_slots is not None:
@@ -685,7 +707,7 @@ class GenerationService:
                     batch_error = "JOB_DEADLINE"
                     batch_exhausted = False
             async def accept(candidate: Candidate) -> bool:
-                identity = candidate_identity(candidate)
+                identity = _identity(candidate)
                 if identity in seen[source.id]:
                     return False
                 seen[source.id].add(identity)
