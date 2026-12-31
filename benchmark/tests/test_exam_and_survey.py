@@ -14,7 +14,7 @@ import exam_metrics  # noqa: E402
 import survey_metrics  # noqa: E402
 
 SEEDS = ROOT / "data" / "seeds_exam.json"
-EXAM = ROOT / "results" / "2026-12-31-exam-form"
+EXAMS = [ROOT / "results" / name for name in ("2026-12-31-exam-form", "2026-12-31-exam-form-solution-check")]
 SURVEY = ROOT / "results" / "2026-12-30-survey"
 RESPONSES = ROOT.parent / "docs" / "evaluation" / "data" / "survey.csv"
 
@@ -28,9 +28,10 @@ def test_seed_file_has_the_standard_form():
     assert kinds == ["single_choice"] * 12 + ["true_false"] * 4 + ["short_answer"] * 6
 
 
-def test_exam_metrics_match_the_raw_run(tmp_path):
-    shutil.copy(EXAM / "generation.json", tmp_path)
-    assert exam_metrics.main(str(SEEDS), str(tmp_path)) == published(EXAM)
+@pytest.mark.parametrize("exam", EXAMS, ids=lambda folder: folder.name)
+def test_exam_metrics_match_the_raw_run(tmp_path, exam):
+    shutil.copy(exam / "generation.json", tmp_path)
+    assert exam_metrics.main(str(SEEDS), str(tmp_path)) == published(exam)
 
 
 def test_missing_copied_and_repeated_variants_are_counted(tmp_path):

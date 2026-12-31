@@ -8,8 +8,8 @@ Bộ benchmark nhỏ để đo pipeline sinh đề (Blueprint, sinh biến thể
 |---|---|---|---|
 | Đáp án có đúng không? | **22/22** đúng theo cả hai người giải tay (Wilson 95%: 85,1–100%) | 1 đề, 22 câu, ba dạng | [31/12](results/2026-12-31-hand-check/REPORT.md) |
 | Có tương đương câu gốc không? | 15 câu đạt mọi tiêu chí, 5 câu lệch nhẹ, 2 câu lệch nặng; kappa gộp 0,78 | Như trên | [31/12](results/2026-12-31-hand-check/REPORT.md) |
-| Sinh được đề chuẩn không? | **89,4%** (59/66): trắc nghiệm 33/36, đúng/sai 9/12, trả lời ngắn 17/18. Chưa mã đề nào đủ 22 câu | 22 câu gốc × 3 biến thể | [31/12](results/2026-12-31-exam-form/REPORT.md) |
-| Mất bao lâu? | p50 19,0 s, p95 39,0 s mỗi câu gốc, 69 request Gemini | Như trên, lúc Gemini hay báo 503 | [31/12](results/2026-12-31-exam-form/REPORT.md) |
+| Sinh được đề chuẩn không? | **97,0%** (64/66, Wilson 95%: 89,6–99,2%): trắc nghiệm 36/36, đúng/sai 10/12, trả lời ngắn 18/18. 1/3 mã đề đủ 22 câu | 22 câu gốc × 3 biến thể | [31/12](results/2026-12-31-exam-form-solution-check/REPORT.md) |
+| Mất bao lâu? | p50 19,1 s, p95 46,0 s mỗi câu gốc, 63 request Gemini | Như trên, Gemini báo 503 19 lần | [31/12](results/2026-12-31-exam-form-solution-check/REPORT.md) |
 | Người dùng thấy sao? | Hài lòng chung **4,00/5**; 24/29 người tự báo làm được đề hoàn chỉnh | 29 người | [30/12](results/2026-12-30-survey/REPORT.md) |
 
 ## Dữ liệu
@@ -113,8 +113,9 @@ Chạy từ gốc repo, không gọi API. Test tính lại kết quả chấm ta
 
 | Ngày | Nội dung | Ai kiểm đáp án |
 |---|---|---|
-| [31/12, đề chuẩn](results/2026-12-31-exam-form/REPORT.md) | 22 câu gốc × 3 biến thể, ba dạng, bản đang deploy | Không chấm đáp án |
-| [31/12, chấm tay](results/2026-12-31-hand-check/REPORT.md) | Đề 22 câu, ba dạng, bản đang deploy | **Hai người giải tay** |
+| [31/12, tính lại lời giải](results/2026-12-31-exam-form-solution-check/REPORT.md) | Đề chuẩn, 22 câu gốc × 3 biến thể, bản mới nhất | Không chấm tay |
+| [31/12, đề chuẩn](results/2026-12-31-exam-form/REPORT.md) | Như trên, bản `6b15ccd9` | Không chấm đáp án |
+| [31/12, chấm tay](results/2026-12-31-hand-check/REPORT.md) | Đề 22 câu, ba dạng, bản `6b15ccd9` | **Hai người giải tay** |
 | [30/12](results/2026-12-30-survey/REPORT.md) | Khảo sát 29 người dùng | Không áp dụng |
 | [22/12](results/2026-12-22-question-types/REPORT.md) | Câu đúng/sai và trả lời ngắn, `--parallel 4` | AI |
 | [13/12, solve-first](results/2026-12-13-solvefirst/REPORT.md) | Cho model giải trước khi chọn đáp án | AI |
@@ -125,7 +126,7 @@ Chạy từ gốc repo, không gọi API. Test tính lại kết quả chấm ta
 ## Giới hạn
 
 - Kết quả giải tay dựa trên một đề 22 câu, nên khoảng tin cậy còn rộng. Hai người chấm là sinh viên Sư phạm Toán, chưa phải giáo viên.
-- Đề chuẩn mới chạy một lần. Mỗi câu gốc được sinh riêng, nên phân bố đáp án không giống khi sinh cả đề trên web.
+- Mỗi phiên bản mới chạy đề chuẩn một lần. Đề chấm tay sinh từ bản trước, không phải bản mới nhất. Mỗi câu gốc được sinh riêng, nên phân bố đáp án không giống khi sinh cả đề trên web.
 - Người trả lời khảo sát là bạn của nhóm, nên điểm có thể cao hơn thực tế.
 - Phần lớn câu trắc nghiệm ở mức nhận biết, chưa có câu vận dụng.
 - Các câu gốc này cũng được dùng khi cải tiến hệ thống, nên kết quả có thể tốt hơn so với câu mới.
