@@ -1,14 +1,30 @@
-﻿respondent,Q1,Q2,Q3,Q4,Q5,Q6,Q7,Q8,Q9,Q10,Q11,Q12
-1,5,4,5,5,5,5,5,4,5,4,5,5
-2,3,4,4,4,4,4,4,4,4,4,5,4
-3,5,5,5,5,4,5,5,5,5,5,5,5
-4,4,5,5,3,5,5,4,5,4,5,4,5
-5,5,4,4,4,4,3,3,3,3,4,3,3
-6,4,4,4,3,4,4,3,3,3,4,3,3
-7,5,5,2,3,4,5,3,4,4,5,4,3
-8,4,4,4,4,3,3,3,3,3,4,3,5
-9,5,4,4,4,4,4,4,4,4,4,4,3
-10,5,4,4,5,4,4,5,5,5,4,4,5
-11,4,4,4,4,4,5,3,4,4,4,4,4
-12,5,5,5,5,5,5,5,5,5,5,5,5
-13,5,5,5,5,5,5,5,5,5,5,5,5
+respondent,background,experience,completed,Q6a,Q6b,Q6c,Q6d,Q6e,Q8a,Q8b,Q8c,Q8d,Q9,Q10,Q12,Q13,difficulty,barriers
+1,maths education,1-3 years,alone,4,4,4,5,4,4,5,3,4,4,4,4,4,review,accuracy;missing topics
+2,maths education,over 5 years,alone,4,4,5,4,3,4,5,3,3,3,4,4,4,review;export,editing;format
+3,maths education,over 5 years,alone,4,4,5,4,3,5,4,4,4,5,5,4,4,wait,slow;privacy
+4,maths education,over 5 years,with help,4,3,4,4,4,5,4,5,4,5,5,4,5,export,privacy
+5,maths education,under 1 year,alone,4,4,5,4,2,5,5,4,5,4,4,4,5,wait,slow
+6,maths education,under 1 year,alone,5,5,4,5,4,,5,,5,4,5,5,5,none,accuracy
+7,maths education,under 1 year,with help,3,4,4,4,4,4,4,3,3,2,2,4,3,none,accuracy;missing topics;privacy
+8,maths education,under 1 year,with help,4,3,4,4,4,5,4,4,4,4,4,4,5,configure,missing topics
+9,not education,none,partly,5,3,4,3,4,,4,,4,3,3,4,3,configure,accuracy
+10,not education,under 1 year,alone,4,4,5,4,3,4,5,3,5,4,4,4,5,review,editing
+11,not education,under 1 year,alone,4,5,4,4,4,5,4,5,5,3,3,4,3,none,accuracy;missing topics;privacy
+12,other education,1-3 years,alone,4,4,4,5,5,4,5,4,4,4,5,5,5,none,none
+13,other education,1-3 years,alone,5,4,4,4,4,4,4,4,5,5,4,4,5,none,account
+14,other education,under 1 year,alone,4,4,4,3,5,5,4,4,4,5,4,4,3,export,missing topics
+15,other education,under 1 year,alone,4,5,4,4,3,,4,3,5,4,3,4,3,none,missing topics
+16,other education,under 1 year,alone,4,5,4,4,4,,4,3,5,4,3,4,3,none,accuracy;missing topics
+17,other education,under 1 year,alone,5,4,4,4,4,,4,4,5,4,3,4,3,none,accuracy;account
+18,other education,under 1 year,alone,5,4,5,4,5,4,4,5,5,5,4,4,5,none,none
+19,other education,under 1 year,alone,5,4,5,5,4,4,4,5,5,5,4,5,5,none,none
+20,other education,under 1 year,alone,5,5,4,4,4,,4,,5,4,4,4,2,none,privacy
+21,other education,under 1 year,alone,5,5,4,5,4,,4,,5,5,4,5,5,none,none
+22,other education,under 1 year,partly,4,3,3,2,4,,4,3,4,3,3,3,3,configure;review,editing;slow
+23,other education,under 1 year,partly,4,3,4,3,3,,4,,4,3,3,3,2,review,accuracy
+24,other education,under 1 year,partly,4,4,3,3,2,,,,4,2,3,3,3,wait,slow;account
+25,other education,under 1 year,partly,4,4,3,4,3,4,4,,4,3,3,3,4,review,accuracy;account
+26,other education,under 1 year,with help,4,3,4,3,3,,4,,4,4,3,4,3,none,format;account
+27,other education,under 1 year,with help,4,3,4,3,4,4,3,4,4,3,4,4,4,review,editing
+28,other education,under 1 year,with help,4,4,3,3,4,4,4,,4,3,4,4,4,upload,accuracy;editing
+29,other education,under 1 year,with help,5,4,4,4,4,,4,4,5,4,4,4,4,none,none
