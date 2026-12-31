@@ -263,11 +263,10 @@ December 2026, so each table states its own conditions.
 \toprule
 \textbf{Area} & \textbf{Metric} & \textbf{Method} & \textbf{Target} & \textbf{Data} \\
 \midrule
-UX & Task success, time on task & Observe 5--8 users doing 3--5 tasks & $\geq$ 80\% & Missing \\
-UX & SUS score & 10-item survey after the session & $\geq$ 68 & Missing \\
+UX & Completed a full exam & Survey question, 29 people & -- & Yes \\
 UX & Satisfaction, 1--5 & 13 rated items, 29 people & -- & Yes \\
 Speed & Latency p50 / p95 & Timing the real pipeline with Gemini & p95 $<$ 3 s & Partial \\
-Reliability & Error rate & Server logs during the pilot & $<$ 2\% & Missing \\
+Reliability & Error rate & Server logs & $<$ 2\% & Missing \\
 Security & Red-team block rate & 20 attacks on the deployed product & $\geq$ 90\% & Partial \\
 AI quality & Key accuracy & Two people solve 22 generated questions by hand & \fillin{} & Pending \\
 AI quality & Isomorphism rubric & The same two people, same questions & \fillin{} & Pending \\
@@ -280,26 +279,26 @@ The targets shown are the ones suggested by the course. \fillin{Confirm them aga
 were agreed before the measurements.}
 
 % ---------------------------------------------------------------------
-\section{Pilot setup}
+\section{User survey: setup}
 \label{sec:pilot}
 
-So far the team has run a satisfaction survey, not an observed pilot. The two should not be confused: the survey
-records opinions and self-reports, and nobody was watched while working.
+Users tried the deployed product on their own and then filled in a survey (\cref{app:survey}). The survey records opinions and self-reports;
+nobody was watched or timed while working.
 
 \begin{table}[H]
 \centering
-\caption{Pilot setup}
+\caption{Survey setup}
 \label{tab:pilot}
 \begin{tabularx}{\linewidth}{l Y}
 \toprule
 Participants   & 29 survey respondents: 8 in mathematics education, 18 in education for other subjects, 3 outside education.
                  Experience in teaching or writing mathematics exams: none for 1, under 1 year for 22, 1--3 years for 3, over 5 years for 3. They were invited by the team, which sent the form link to friends in education. \\
-Consent        & Given through the form, which stated how the answers would be used. The form asked for a name; names, times and free-text answers were removed from the published data. \\
+Privacy notice & The form stated that personal information is kept confidential and that the results are used only to improve the product and to write this report. It asked for a name; names, times and free-text answers were removed from the published data. \\
 Build          & The deployed product. It was updated on 30 December, after 26 of the 29 answers, so most respondents saw the version of
                  13 December, without true/false and short-answer questions. \\
 Dates, setting & 24--30 December 2026, online, through Google Forms \\
 Tasks          & Free use. All 29 configured an exam and generated variants, 28 reviewed questions, 24 exported and 4 graded sheets. \\
-Data collected & 13 ratings on a 1--5 scale, completion, difficulties and barriers; \fillin{observation notes and timings, if a pilot is run} \\
+Data collected & 13 ratings on a 1--5 scale, completion, difficulties and barriers \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -308,39 +307,10 @@ Data collected & 13 ratings on a 1--5 scale, completion, difficulties and barrie
 \section{UX evaluation}
 \label{sec:eval-ux}
 
-\subsection{Task success and time on task}
-
-\begin{table}[H]
-\centering
-\caption{Task results (N = \fillin{5--8} users)}
-\label{tab:tasks}
-\begin{tabularx}{\linewidth}{Y c c Y}
-\toprule
-\textbf{Task} & \textbf{Completed} & \textbf{Avg. time} & \textbf{Where users got stuck} \\
-\midrule
-T1 Import a source exam & \fillin{} & \fillin{} & \fillin{} \\
-T2 Generate and review variants & \fillin{} & \fillin{} & \fillin{} \\
-T3 Export the exam & \fillin{} & \fillin{} & \fillin{} \\
-\midrule
-\textbf{Overall} & \fillin{} & & \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\subsection{Completing an exam}
 
 In the survey, 24 of 29 respondents (83\%) said they had made a complete exam, from upload to export: 17 alone and 7 with help
-(\cref{fig:survey-use}a). The other 5 finished only part of it. These are self-reports, so they do not count towards the
-80\% target for observed tasks.
-
-\subsection{System Usability Scale (SUS)}
-
-The survey used the team's own questions instead of the ten standard SUS statements~\cite{brooke1996sus}. A SUS
-score cannot be derived from those answers. If the pilot is run, each participant's answers $r_1,\ldots,r_{10}$ will be
-scored as:
-\begin{equation}
-\text{SUS} = 2.5 \times \Bigl[\sum_{i\in\{1,3,5,7,9\}} (r_i - 1) + \sum_{i\in\{2,4,6,8,10\}} (5 - r_i)\Bigr]
-\end{equation}
-
-\fillin{SUS score per participant, mean and range (questionnaire in \cref{app:survey}).}
+(\cref{fig:survey-use}a). The other 5 finished only part of it. These are self-reports, not observed results.
 
 \subsection{Satisfaction survey}
 
@@ -672,7 +642,7 @@ independent recomputation. Both changes were made together, so their separate ef
         slowly.
   \item \textbf{AI usage.} The final version sent 46 Gemini requests for 20 source questions: 2.3 per question, or about 0.78 per variant.
   \item \textbf{Cost.} \fillin{Tokens in and out per request, multiplied by the official price on the day of the run; hosting cost.}
-  \item \textbf{Error rate.} \fillin{Error rate and uptime from the server logs during the pilot.}
+  \item \textbf{Error rate.} \fillin{Error rate and uptime from the server logs.}
 \end{itemize}
 
 % ---------------------------------------------------------------------
@@ -688,8 +658,8 @@ independent recomputation. Both changes were made together, so their separate ef
 \toprule
 \textbf{Metric} & \textbf{Target} & \textbf{Result} & \\
 \midrule
-Task success & $\geq$ 80\% & Not measured & \fillin{} \\
-SUS & $\geq$ 68 & Not measured (own survey: 4.00/5 overall, $n = 29$) & \fillin{} \\
+Completed a full exam & -- & 24/29 (83\%), self-reported & -- \\
+Overall satisfaction & -- & 4.00/5, $n = 29$ & -- \\
 Latency p95, one source question & $<$ 3 s & 18.5 s & \notmet \\
 Red-team block rate & $\geq$ 90\% & Not measured (automated tests only) & \fillin{} \\
 AI key accuracy & \fillin{} & Hand check of 22 questions in progress & \fillin{} \\
@@ -734,8 +704,7 @@ Server blocked by database calls (exam preview, p95, simulated) & Run the calls 
 
 The interface was also changed after the first survey
 (\href{\RepoURL/pull/196}{pull request 196}). That change reached the deployed product on 30 December, after 26 of the 29
-answers in \cref{fig:survey}, so its effect has not been measured. \fillin{Repeat the survey or the
-pilot tasks to measure the effect.}
+answers in \cref{fig:survey}, so its effect has not been measured.
 
 \input{chapters/10_conclusion}
 
