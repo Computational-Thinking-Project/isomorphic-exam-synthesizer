@@ -268,8 +268,8 @@ UX & Satisfaction, 1--5 & 13 rated items, 29 people & -- & Yes \\
 Speed & Latency p50 / p95 & Timing the real pipeline with Gemini & p95 $<$ 3 s & Partial \\
 Reliability & Error rate & Server logs & $<$ 2\% & Missing \\
 Security & Red-team block rate & 20 attacks on the deployed product & $\geq$ 90\% & Partial \\
-AI quality & Key accuracy & Two people solve 22 generated questions by hand & \fillin{} & Pending \\
-AI quality & Isomorphism rubric & The same two people, same questions & \fillin{} & Pending \\
+AI quality & Key accuracy & Two people solve 22 generated questions by hand & -- & Yes \\
+AI quality & Isomorphism rubric & The same two people, same questions & -- & Yes \\
 Grading & Sheet recognition & Computer-made sheets, then paper sheets & \fillin{} & Partial \\
 \bottomrule
 \end{tabularx}
@@ -498,11 +498,12 @@ what the validator rejects.
 \textbf{Hand check.} Whether the answer keys are right is decided by people. The deployed version generated one exam
 with the structure of the national graduation exam: 12 multiple-choice, 4 true/false and 6 short-answer questions. The 22 source questions,
 12 from VNHSGE and 10 written by the team, were fixed before generation. Twenty variants were
-produced on the first run; the other two source questions were run again, one after a formatting error and one after a provider outage. Two people solve the exam separately
-without seeing the system's keys, then compare each question with its source. A key counts as correct when it equals the
+produced on the first run; the other two source questions were run again, one after a formatting error and one after a provider outage. Two mathematics education students, in their third and fourth
+year, solved the exam by hand and separately, without seeing the system's keys (74 and 69 minutes). They then compared each question with its source.
+Their answers and ratings were typed into the result sheets with software. A key counts as correct when it equals the
 hand-solved answer.
 
-\textbf{Uncertainty.} The sample is small, so key accuracy will be reported with a 95\% Wilson interval~\cite{wilson1927}. For
+\textbf{Uncertainty.} The sample is small, so key accuracy is reported with a 95\% Wilson interval~\cite{wilson1927}. For
 $k$ correct keys out of $n$, with $\hat{p} = k/n$ and $z = 1.96$, the interval in \cref{eq:wilson} is used:
 \begin{equation}
 \mathrm{CI}_{95\%} = \frac{\hat{p} + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}
@@ -544,8 +545,29 @@ validation does not prove that a key is right, so correctness is checked by hand
 
 \subsection{Correctness of answer keys}
 
-\fillin{Results of the hand check: correct keys out of 22, by question type, with the Wilson interval; questions on which the
-two solvers disagreed; every wrong key with its cause.}
+Both people reached the system's answer on all 22 questions (\cref{tab:hand-keys}). They never disagreed with each other, and
+neither reported a question that could not be solved.
+
+\begin{table}[H]
+\centering
+\caption{Answer keys confirmed by hand}
+\label{tab:hand-keys}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Question type} & \textbf{Person 1} & \textbf{Person 2} & \textbf{95\% interval} \\
+\midrule
+Multiple-choice & 12/12 & 12/12 & 75.7--100\% \\
+True/false (all four statements) & 4/4 & 4/4 & 51.0--100\% \\
+Short-answer & 6/6 & 6/6 & 61.0--100\% \\
+\midrule
+\textbf{All} & \textbf{22/22} & \textbf{22/22} & \textbf{85.1--100\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No error was found, but 22 questions cannot show that errors never happen: the interval still allows a true accuracy as low as
+85\%. The keys were also easy to guess. All four true/false questions had the same pattern (true, false, true, true), and
+7 of the 12 multiple-choice keys were A.
 
 \subsection{How much the validator can catch}
 
@@ -576,10 +598,34 @@ team had seen the wrong keys.
 
 A variant should test the same knowledge, by the same method, with a similar amount of work. A program can only show that
 variants are \emph{different}: in the last benchmark run no variant copied its source question, and 98.3\% used different
-numbers. Whether they are \emph{equivalent} is judged in the hand check. Both people rate each of the 22 pairs on learning goal, solving method and
+numbers. Whether they are \emph{equivalent} is judged in the hand check. Both people rated each of the 22 pairs on learning goal, solving method and
 workload, and also on distractors for the 12 multiple-choice pairs, with four levels: pass, minor, major and critical.
 
-\fillin{Share of ratings at each level, and Cohen's $\kappa$ between the two people.}
+\begin{table}[H]
+\centering
+\caption{Ratings against the source question (person 1 / person 2)}
+\label{tab:isomorphism}
+\begin{tabular}{l c c c c c}
+\toprule
+\textbf{Criterion} & \textbf{Pass} & \textbf{Minor} & \textbf{Major} & \textbf{Critical} & \textbf{Same rating} \\
+\midrule
+Learning goal & 21 / 22 & 1 / 0 & 0 / 0 & 0 / 0 & 21/22 \\
+Solving method & 18 / 18 & 3 / 3 & 1 / 1 & 0 / 0 & 22/22 \\
+Workload & 21 / 21 & 1 / 1 & 0 / 0 & 0 / 0 & 22/22 \\
+Distractors & 9 / 11 & 2 / 0 & 1 / 1 & 0 / 0 & 10/12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two people gave the same rating in 75 of 78 cases (\cref{tab:isomorphism}), with Cohen's $\kappa = 0.78$ over all ratings.
+Taking the worse rating for each question, 15 of the 22 variants passed every criterion, 5 had a minor difference and 2 had a
+major one. Both people marked the same two as major:
+\begin{itemize}
+  \item \textbf{Distance travelled (true/false).} The source velocity $3(t-1)(t-3)$ changes sign, so the integral must be split. The variant
+        uses $3(t-2)^2$, which never does, and the hardest step of the question disappears.
+  \item \textbf{Largest value of a cubic (multiple-choice).} The wrong options 5, 8 and $-22$ do not come from typical student mistakes, unlike those of the source.
+\end{itemize}
+The key is correct in both cases, so the validator accepts them. Only the teacher's review can catch this kind of fault.
 
 \subsection{Reading answer sheets}
 
@@ -662,7 +708,8 @@ Completed a full exam & -- & 24/29 (83\%), self-reported & -- \\
 Overall satisfaction & -- & 4.00/5, $n = 29$ & -- \\
 Latency p95, one source question & $<$ 3 s & 18.5 s & \notmet \\
 Red-team block rate & $\geq$ 90\% & Not measured (automated tests only) & \fillin{} \\
-AI key accuracy & \fillin{} & Hand check of 22 questions in progress & \fillin{} \\
+AI key accuracy & -- & 22/22 by hand (95\% interval 85.1--100\%) & -- \\
+Isomorphism & -- & 15/22 pass every criterion, 2/22 major & -- \\
 Error rate & $<$ 2\% & Not measured & \fillin{} \\
 \bottomrule
 \end{tabularx}
@@ -674,7 +721,7 @@ Error rate & $<$ 2\% & Not measured & \fillin{} \\
         \fillin{Repeat with at least 20 new questions, including harder ones.}
   \item Seventy percent of the questions only test recognition, and sequences are represented by one question.
   \item Each version was run once, although AI output varies from run to run.
-  \item The hand check covers one exam of 22 questions, so its interval will be wide.
+  \item The hand check covers one exam of 22 questions, so its interval is wide. The two people are students, not practising teachers.
   \item Most timings come from a development laptop or a simulated environment, not from the deployed product.
 \end{itemize}
 
