@@ -1,0 +1,30 @@
+% Logical components and interfaces at dev@037231f0.
+\begin{tikzpicture}[
+  every node/.style={font=\sffamily\scriptsize,align=center},
+  component/.style={draw=fitblue,fill=white,rounded corners=3pt,
+    line width=0.7pt,minimum height=0.95cm,text width=3.15cm,inner sep=4pt},
+  external/.style={component,draw=teal!75!black,fill=teal!6},
+  arrow/.style={->,>=latex,line width=0.65pt,draw=black!75},
+  both/.style={<->,>=latex,line width=0.65pt,draw=black!75},
+  note/.style={font=\sffamily\tiny,fill=white,inner sep=1pt}
+]
+\node[component,fill=fitpale] (web) at (0,0) {\textbf{Web client}\\React, KaTeX, OMR worker};
+\node[component] (api) at (5.25,0) {\textbf{API server}\\FastAPI};
+\node[external] (db) at (10.5,0) {\textbf{Supabase}\\Auth, PostgreSQL,\\private object storage};
+\node[component] (source) at (0,-2.05) {\textbf{Source preparation}\\Parse, confirm, Blueprint};
+\node[component] (gen) at (5.25,-2.05) {\textbf{Candidate processing}\\Generate, validate, Review};
+\node[component] (out) at (10.5,-2.05) {\textbf{Approved exam services}\\Finalize, Bank, Export, grading};
+\node[external] (llm) at (2.65,-4.05) {\textbf{LLM providers}\\Gemini; optional OpenAI text API};
+\draw[both] (web) -- node[note,above]{REST / JSON} node[note,below]{SSE events} (api);
+\draw[both] (api) -- node[note,above]{Queries / RPC} node[note,below]{Files / access checks} (db);
+\draw[both,dashed,draw=teal!75!black] (web.north) -- ++(0,0.48)
+  -| node[note,pos=0.25,above]{Google OAuth via Supabase Auth} (db.north);
+\draw[arrow] (api.south) -- ++(0,-0.48) -| node[note,pos=0.6,above]{Source / confirmation} (source.north);
+\draw[arrow] (api.south) -- (gen.north);
+\draw[arrow] (api.south) -- ++(0,-0.48) -| node[note,pos=0.6,above]{Snapshot / files} (out.north);
+\node[note,anchor=west] at (5.27,-1.19) {Job / Review};
+\draw[both] (source.south) -- ++(0,-0.5) -| node[note,pos=0.25,below]{PDF / Blueprint JSON} (llm.north west);
+\draw[both] (gen.south) -- ++(0,-0.5) -| node[note,pos=0.25,below]{Prompt / candidate JSON} (llm.north east);
+\node[anchor=west,font=\sffamily\tiny,text=black!75] at (5.1,-4.0)
+  {Blue: application components \quad Teal: external services};
+\end{tikzpicture}

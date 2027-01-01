@@ -1,0 +1,44 @@
+% Sequence for an AI-generation job; only the selected focus window is dispatched.
+\begin{tikzpicture}[
+  every node/.style={font=\sffamily\scriptsize,align=center},
+  actor/.style={draw=fitblue,fill=fitpale,rounded corners=2pt,line width=0.65pt,
+    text width=1.67cm,minimum height=0.66cm,inner sep=3pt},
+  external/.style={actor,draw=teal!75!black,fill=teal!6},
+  line/.style={densely dashed,draw=black!40,line width=0.45pt},
+  call/.style={->,>=latex,line width=0.58pt,draw=black!75},
+  reply/.style={call,dashed},
+  msg/.style={font=\sffamily\tiny,fill=white,inner sep=0.8pt},
+]
+\node[actor] (web) at (0,0) {\textbf{Teacher / Web}};
+\node[actor] (api) at (2.45,0) {\textbf{FastAPI}};
+\node[actor] (runner) at (4.9,0) {\textbf{Job runner}};
+\node[external] (llm) at (7.35,0) {\textbf{LLM}};
+\node[actor] (validator) at (9.8,0) {\textbf{Validator}};
+\node[external] (db) at (12.25,0) {\textbf{PostgreSQL}};
+\foreach \participant in {web,api,runner,llm,validator,db} {
+  \draw[line] (\participant.south) -- ++(0,-7.40);
+}
+\draw[call] (0,-0.73)--node[msg,above]{POST generate} (2.45,-0.73);
+\draw[call] (2.45,-1.06)--node[msg,above]{Claim job and freeze plan} (12.25,-1.06);
+\draw[reply] (2.45,-1.39)--node[msg,above]{202 Accepted} (0,-1.39);
+\draw[call] (2.45,-1.72)--node[msg,above]{Wake runner} (4.9,-1.72);
+\draw[call] (0,-2.05)--node[msg,above]{Ticket, open SSE} (2.45,-2.05);
+\draw[call] (4.9,-2.38)--node[msg,above]{Claim focus window} (12.25,-2.38);
+\draw[call] (4.9,-2.71)--node[msg,above]{Blueprint prompt} (7.35,-2.71);
+\draw[reply] (7.35,-3.04)--node[msg,above]{Candidate JSON} (4.9,-3.04);
+\draw[call] (4.9,-3.37)--node[msg,above]{Validate candidate} (9.8,-3.37);
+\draw[reply] (9.8,-3.70)--node[msg,above]{Checks / warning / error} (4.9,-3.70);
+\draw[draw=fitblue!50,line width=0.5pt] (3.62,-4.00) rectangle (12.95,-5.68);
+\node[msg,anchor=west,text=fitblue] at (3.65,-3.99) {\textbf{alt} accepted / reviewable};
+\draw[call] (4.9,-4.30)--node[msg,above]{Commit candidate and evidence} (12.25,-4.30);
+\draw[reply] (12.25,-4.59)--node[msg,above]{Commit confirmed} (4.9,-4.59);
+\draw[draw=fitblue!50,dashed] (3.62,-4.78)--(12.95,-4.78);
+\node[msg,anchor=west,text=fillred] at (3.65,-4.80) {\textbf{else} rejected / failed candidate};
+\draw[call,dashed] (4.9,-5.10)--node[msg,above]{Retry if eligible} (7.35,-5.10);
+\draw[call] (4.9,-5.43)--node[msg,above]{Record outcome or eligible source fallback} (12.25,-5.43);
+\draw[reply] (4.9,-5.94)--node[msg,above]{Publish status} (2.45,-5.94);
+\draw[reply] (2.45,-6.27)--node[msg,above]{SSE progress / error} (0,-6.27);
+\draw[call] (0,-6.63)--node[msg,above]{Read snapshot} (2.45,-6.63);
+\draw[call] (2.45,-6.96)--node[msg,above]{Read committed state} (12.25,-6.96);
+\draw[reply] (2.45,-7.29)--node[msg,above]{Reviewable slots} (0,-7.29);
+\end{tikzpicture}
