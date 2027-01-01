@@ -246,8 +246,8 @@ Three defects changed how the team works:
 This chapter asks whether \ProductName\ is easy to use, fast, safe, and correct. Correctness gets the most space: a
 teacher can forgive a slow page, but not an exam with a wrong answer key.
 
-The evaluation covers high-school algebra and calculus. The benchmark runs use four-option multiple-choice questions; the
-hand check also includes true/false and short-answer questions. Geometry, probability, and questions that depend on a graph or a table are out of scope. The measurements were taken on different days in
+The evaluation covers high-school algebra and calculus. The comparison of three versions uses four-option
+multiple-choice questions; the standard exam form and the hand check also include true/false and short-answer questions. Geometry, probability, and questions that depend on a graph or a table are out of scope. The measurements were taken on different days in
 December 2026, so each table states its own conditions.
 
 % ---------------------------------------------------------------------
@@ -256,27 +256,26 @@ December 2026, so each table states its own conditions.
 
 \begin{table}[H]
 \centering
-\caption{Evaluation plan and what has been measured so far}
+\caption{Evaluation plan}
 \label{tab:eval-plan}
 \small
-\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}p{3.3cm} Y l l}
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}p{3.8cm} Y l}
 \toprule
-\textbf{Area} & \textbf{Metric} & \textbf{Method} & \textbf{Target} & \textbf{Data} \\
+\textbf{Area} & \textbf{Metric} & \textbf{Method} & \textbf{Target} \\
 \midrule
-UX & Completed a full exam & Survey question, 29 people & -- & Yes \\
-UX & Satisfaction, 1--5 & 13 rated items, 29 people & -- & Yes \\
-Speed & Latency p50 / p95 & Timing the real pipeline with Gemini & p95 $<$ 3 s & Partial \\
-Reliability & Error rate & Server logs & $<$ 2\% & Missing \\
-Security & Red-team block rate & 20 attacks on the deployed product & $\geq$ 90\% & Partial \\
-AI quality & Key accuracy & Two people solve 22 generated questions by hand & -- & Yes \\
-AI quality & Isomorphism rubric & The same two people, same questions & -- & Yes \\
-Grading & Sheet recognition & Computer-made sheets, then paper sheets & \fillin{} & Partial \\
+UX & Completed a full exam & Survey question, 29 people & -- \\
+UX & Satisfaction, 1--5 & 13 rated items, 29 people & -- \\
+Speed & Latency p50 / p95 & Timing the real pipeline with Gemini & p95 $<$ 3 s \\
+Security & Known attacks blocked & 11 automated tests in continuous integration & -- \\
+AI quality & Generation success & 22 source questions in the standard exam form, 3 variants each & -- \\
+AI quality & Key accuracy & Two people solve 22 generated questions by hand & -- \\
+AI quality & Isomorphism rubric & The same two people, same questions & -- \\
+Grading & Sheet recognition & Computer-made answer sheets & -- \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The targets shown are the ones suggested by the course. \fillin{Confirm them against \cref{tab:goals}, and state which
-were agreed before the measurements.}
+The latency target is the one suggested by the course. The other metrics are reported without a target.
 
 % ---------------------------------------------------------------------
 \section{User survey: setup}
@@ -405,7 +404,6 @@ numbers:
 \end{itemize}
 
 With 20 timed questions this is below the 50 requests recommended by the course, so p95 rests on very few points.
-\fillin{Repeat with at least 50 requests on the deployed product. Also time exam import and PDF export.}
 
 \subsection{Waiting for the first question}
 
@@ -480,8 +478,7 @@ report was prepared.
 \end{table}
 
 This is not a red-team exercise. The tests were written by the developers, run against test doubles, and cover known
-weaknesses. No block rate is claimed from them. \fillin{Run at least 20 attacks on the deployed product, including
-prompt injection inside an uploaded exam, and report the block rate.}
+weaknesses. No block rate is claimed from them.
 
 % ---------------------------------------------------------------------
 \section{AI quality}
@@ -676,8 +673,7 @@ orientations, using Microsoft Edge on an Intel i5-12500H laptop.
 \end{table}
 
 All 270 pages were read correctly, including student number, exam code and every answer. Real sheets are printed, filled in with
-a pencil, then scanned or photographed, and that has \emph{not} been tested. \fillin{Test at least 24 paper sheets with clear, faint,
-erased, double and empty marks. Report the fields read wrongly without a warning.}
+a pencil, then scanned or photographed, and that has \emph{not} been tested.
 
 \subsection{Error analysis}
 
@@ -705,7 +701,7 @@ before the solution, the model chose an answer before solving. The fix moved the
 independent recomputation. Both changes were made together, so their separate effects are unknown.
 
 % ---------------------------------------------------------------------
-\section{Reliability and cost}
+\section{Reliability and AI usage}
 \label{sec:eval-other}
 
 \begin{itemize}
@@ -714,8 +710,6 @@ independent recomputation. Both changes were made together, so their separate ef
   \item \textbf{Provider overload.} On 12 December the system met 51 HTTP 503 replies and still delivered 59 of 60 variants, more
         slowly.
   \item \textbf{AI usage.} The solve-first run sent 46 Gemini requests for 20 source questions: 2.3 per question, or about 0.78 per variant. The standard form took 63 requests for 22 source questions: 2.9 per question, or about 0.98 per variant.
-  \item \textbf{Cost.} \fillin{Tokens in and out per request, multiplied by the official price on the day of the run; hosting cost.}
-  \item \textbf{Error rate.} \fillin{Error rate and uptime from the server logs.}
 \end{itemize}
 
 % ---------------------------------------------------------------------
@@ -734,10 +728,9 @@ independent recomputation. Both changes were made together, so their separate ef
 Completed a full exam & -- & 24/29 (83\%), self-reported & -- \\
 Overall satisfaction & -- & 4.00/5, $n = 29$ & -- \\
 Latency p95, one source question & $<$ 3 s & 18.5 s (multiple-choice), 46.0 s (standard form) & \notmet \\
-Red-team block rate & $\geq$ 90\% & Not measured (automated tests only) & \fillin{} \\
+Variants generated, standard form & -- & 64/66 (95\% interval 89.6--99.2\%) & -- \\
 AI key accuracy & -- & 22/22 by hand (95\% interval 85.1--100\%) & -- \\
 Isomorphism & -- & 15/22 pass every criterion, 2/22 major & -- \\
-Error rate & $<$ 2\% & Not measured & \fillin{} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -745,14 +738,12 @@ Error rate & $<$ 2\% & Not measured & \fillin{} \\
 \textbf{Threats to validity.}
 \begin{itemize}
   \item The source questions, including the 22 of the standard form, were used both to improve the system and to evaluate it, so the results may be too good.
-        \fillin{Repeat with at least 20 new questions, including harder ones.}
   \item Seventy percent of the questions only test recognition, and sequences are represented by one question.
   \item Each version was run once, although AI output varies from run to run.
   \item The hand check covers one exam of 22 questions, so its interval is wide. The two people are students, not practising teachers.
   \item Most timings come from a development laptop or a simulated environment, not from the deployed product.
+  \item Uptime, server error rate, running cost, a red-team exercise and paper answer sheets were not measured.
 \end{itemize}
-
-\textbf{Decision after the evaluation:} \fillin{launch, fix and re-test, or stop, and why.}
 
 % ---------------------------------------------------------------------
 \section{Improvements after the evaluation}
