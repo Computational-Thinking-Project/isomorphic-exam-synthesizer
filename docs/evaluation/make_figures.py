@@ -54,9 +54,9 @@ def latency():
     ax.bar(x, g, bottom=b, color=P["green"], hatch="//", edgecolor="black", linewidth=1.2, label="Generate and validate 3 variants")
     for q, ls in ((50, "--"), (95, ":")):
         v = np.percentile(t, q); ax.axhline(v, color=P["red"], ls=ls, lw=2)
-        ax.text(-0.6, v+0.25, f"p{q} = {num(v)} s", color=P["red"], fontsize=13)
+        ax.text(-0.6, v+0.8, f"p{q} = {num(v)} s", color=P["red"], fontsize=13)
     ax.set_xticks(x, [r["seed"] for r in rows], rotation=60, fontsize=12); ax.set_xlim(-0.8, len(rows)-0.3)
-    ax.set_ylabel("Time (s)"); ax.set_xlabel("Source question, sorted by total time"); ax.set_ylim(0, 23.5)
+    ax.set_ylabel("Time (s)"); ax.set_xlabel("Source question, sorted by total time"); ax.set_ylim(0, 69)
     ax.legend(ncol=2, loc="upper center", bbox_to_anchor=(0.5, 1.13), fontsize=13)
     save(fig, "eval_latency_per_seed")
     print("latency: blueprint p50", np.median(b), "gen p50", np.median(g), "share", b.sum()/t.sum(), "p50/p95", np.percentile(t, [50, 95]), "max", t.max())
