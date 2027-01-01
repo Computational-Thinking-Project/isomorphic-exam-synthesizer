@@ -27,7 +27,7 @@
 | 3 | 03_design | architecture, pipeline, class diagram, sequence diagram, AI component, stack |
 | 4 | 04_data | data inventory, data model, storage choices, lifecycle |
 | 5 | 05_security | threats, security level & evidence, auth, OWASP LLM risks, privacy |
-| 6 | in main.tex | principles, user flow, sketch vs final, final screens, iterations |
+| 6 | 06_uiux | principles, user flow, sketch vs final, final screens, iterations |
 | 7 | 07_implementation | features, sprints, how to run, limitations, contributions |
 | 8 | in main.tex | strategy, scenarios, test cases, automation & CI, defects |
 | 9 | in main.tex | pilot setup, task success, SUS, latency, red team, AI quality, results vs targets |
