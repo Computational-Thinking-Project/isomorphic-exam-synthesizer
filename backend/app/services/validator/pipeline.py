@@ -15,8 +15,11 @@ from .base import CheckResult
 from .base import ValidationReport as AggregateReport
 from .process_runner import IsolatedWorkerPool, ProcessResult, run_with_timeout
 from .syntax_checker import (
+    check_drafting_notes,
     check_generated_math_delimiters,
     check_latex_delimiters,
+    check_solution_notes,
+    math_regions,
     normalize_solution_latex,
 )
 from .worker import _validate_four_tiers, _validate_typed
@@ -172,6 +175,9 @@ class CandidateValidator:
                 event("validation_start", queue_ms=round((acquired - started) * 1000),
                       remaining_ms=round(remaining * 1000), budget_ms=round(process_timeout * 1000))
                 solution_checks = validate_solution(candidate)
+                notes = check_solution_notes([step.explanation for step in candidate.solution.steps])
+                if notes is not None:
+                    solution_checks.append(notes)
                 fields = [
                     ("question_text", candidate.question_text),
                     *[(f"option_{key}", value) for key, value in zip("ABCD" if candidate.options else "", candidate.options, strict=True)],
@@ -179,6 +185,7 @@ class CandidateValidator:
                 format_failures = {
                     field: check for field, value in fields
                     if not (check := check_generated_math_delimiters(value, field)).passed
+                    or not (check := check_drafting_notes(value, field)).passed
                 }
                 event("precheck", elapsed_ms=round((time.monotonic() - acquired) * 1000),
                       format_failures=len(format_failures),
@@ -190,12 +197,17 @@ class CandidateValidator:
                 cancel_signal = threading.Event()
                 typed = candidate.kind != "single_choice"
                 entry = _validate_typed if typed else _validate_four_tiers
+                # Formulas in reading order: a value named in one sentence is reused in the next.
+                formulas = [
+                    formula for step in candidate.solution.steps
+                    for formula in [*math_regions(step.explanation), *([step.latex] if step.latex else [])]
+                ]
                 worker_args: tuple[Any, ...] = (
                     (candidate.question_text, candidate.options, candidate.correct_key,
                      candidate.solution.final_answer, blueprint,
-                     [step.latex for step in candidate.solution.steps if step.latex])
+                     [], formulas)
                     if typed else
-                    (candidate.question_text, candidate.options, candidate.correct_key, blueprint, cas_timeout)
+                    (candidate.question_text, candidate.options, candidate.correct_key, blueprint, cas_timeout, formulas)
                 )
                 if run_with_timeout is _DEFAULT_RUN_WITH_TIMEOUT:
                     worker = asyncio.create_task(

@@ -1116,6 +1116,46 @@ def _real_bound(option: str) -> tuple[str, str, Fraction] | None:
     return left, op, value
 
 
+_INTEGER_NOTE = re.compile(r"[,(]?\\?\s*([a-z])\\in\\(?:mathbb\{?Z\}?|Z)\)?$")
+_PI_TERM = re.compile(r"(\d*)\\pi|\\[dt]?frac\{(\d*)\\pi\}\{(\d+)\}")
+
+
+def _periodic_solutions(option: str) -> tuple[frozenset[Fraction], Fraction] | None:
+    """Read "x = a + k b (k in Z)" with a, b rational multiples of pi, as (a mod b, b) over pi."""
+    text = re.sub(r"\\left|\\right|\\[,;:! ]|\$|\s", "", option).rstrip(".")
+    note = _INTEGER_NOTE.search(text)
+    if note is None:
+        return None
+    text = re.sub(r"^[a-z]=", "", text[:note.start()].rstrip(",("))
+    offsets, period = [Fraction(0)], None
+    for sign, body in re.findall(r"(\\pm|[+-]?)((?:\\(?!pm)|[^+\\-])+)", text):
+        has_index = body.startswith(note.group(1))
+        term = _PI_TERM.fullmatch(body.removeprefix(note.group(1)).removeprefix("\\cdot"))
+        if term is None:
+            return None
+        value = Fraction(int(term.group(1) or term.group(2) or 1), int(term.group(3) or 1))
+        if has_index:
+            if period is not None or value == 0:
+                return None
+            period = value
+        elif sign == "\\pm":
+            offsets = [offset + change for offset in offsets for change in (value, -value)]
+        else:
+            offsets = [offset + (-value if sign == "-" else value) for offset in offsets]
+    if period is None or re.sub(r"(\\pm|[+-]?)((?:\\(?!pm)|[^+\\-])+)", "", text):
+        return None
+    return frozenset(offset % period for offset in offsets), period
+
+
+def _same_periodic(a: tuple[frozenset[Fraction], Fraction], b: tuple[frozenset[Fraction], Fraction]) -> bool:
+    """Compare both families over one common period."""
+    (left, p), (right, q) = a, b
+    ratio = p / q
+    common = p * ratio.denominator
+    return ({offset + p * k for offset in left for k in range(int(common / p))}
+            == {offset + q * k for offset in right for k in range(int(common / q))})
+
+
 def check_duplicate_options(
     options: Optional[Sequence[str]], *, real_domain: bool = False,
 ) -> CheckResult:
@@ -1143,6 +1183,7 @@ def check_duplicate_options(
     sympy_cache: dict[str, Optional[Any]] = {}
     # Distinct real half-lines may coincide over integers or restricted domains.
     bounds = [_real_bound(str(opt)) for opt in options] if real_domain else []
+    periodic = [_periodic_solutions(str(opt)) for opt in options]
 
     for i in range(len(options)):
         for j in range(i + 1, len(options)):
@@ -1152,6 +1193,8 @@ def check_duplicate_options(
             a, b = (bounds[i], bounds[j]) if bounds else (None, None)
             if a is not None and b is not None and a[0] == b[0]:
                 eq: Optional[bool] = a == b
+            elif (left := periodic[i]) is not None and (right := periodic[j]) is not None:
+                eq = _same_periodic(left, right)
             else:
                 eq = are_expressions_equivalent(opt_i, opt_j, _sympy_cache=sympy_cache, _reasons=pair_reasons)
             if eq is True:

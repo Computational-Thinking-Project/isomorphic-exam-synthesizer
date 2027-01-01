@@ -20,6 +20,7 @@ _MATH_COMMANDS = frozenset(
         "sin cos tan cot sec csc arcsin arccos arctan log ln lg exp "
         "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta lambda mu nu xi pi "
         "rho sigma tau phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega nabla "
+        "mathbb mathrm mathbf mathcal left right "
         "in notin subset subseteq supset supseteq cup cap setminus emptyset varnothing "
         "Rightarrow Leftarrow Leftrightarrow implies iff to rightarrow leftarrow leftrightarrow mapsto "
         "forall exists neg land lor overline underline widehat widetilde vec dot bar hat tilde "
@@ -123,6 +124,100 @@ def check_generated_math_delimiters(text: str, field_name: str = "text") -> Chec
         check._format_issue = issue
         return check
     return CheckResult(check_name="generated_math_delimiters", passed=True)
+
+
+_MATH_REGION = re.compile(r"\$\$(.+?)\$\$|\$(.+?)\$|\\\((.+?)\\\)|\\\[(.+?)\\\]", re.DOTALL)
+_MATH_TEXT = re.compile(r"\\(?:text|textbf|textit|textrm|mathrm|mbox|operatorname)\s*\{[^{}]*\}")
+# Accented Latin letters, which cover Vietnamese; the signs × and ÷ sit in the same block.
+_ACCENTED = re.compile("[\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u1e00-\u1eff]")
+
+
+def math_regions(text: str) -> List[str]:
+    """The formulas of a text, without their delimiters."""
+    return [next(group for group in match.groups() if group is not None) for match in _MATH_REGION.finditer(text)]
+
+
+def strip_math(text: str) -> str:
+    """The text around the formulas."""
+    return _MATH_REGION.sub(" ", text)
+
+
+def check_drafting_notes(text: str, field_name: str = "text") -> CheckResult:
+    """Reject the model's own notes left in a question.
+
+    Gemini once returned "$y = x^3 - 3tuấn_biến_đổi$ -> thay bằng $y = x^3 - 48x + m$":
+    words inside a formula, then an ASCII arrow to the corrected version.
+    """
+    note = next(
+        (region.group() for region in _MATH_REGION.finditer(text)
+         if _ACCENTED.search(_MATH_TEXT.sub("", region.group()))), None,
+    )
+    if note is None and "->" in _MATH_REGION.sub(" ", text):
+        note = "->"
+    if note is None:
+        return CheckResult(check_name="generated_math_delimiters", passed=True)
+    detail = f"{field_name}: Remove drafting notes such as {note[:80]}."
+    check = CheckResult(check_name="generated_math_delimiters", passed=False, status="failed",
+                        detail=detail, errors=[detail])
+    check._format_issue = "drafting_note"
+    return check
+
+
+# "nhầm" alone is normal when a solution explains why a statement is false.
+_SELF_CORRECTION = re.compile(
+    r"(?:kiểm\s*tra|tính|xem|sửa|giải|chỉnh)\s+lại\b|\bnhầm\s+hệ\s+số,|\.{3}\s*(?:à|không|nhưng)\b|có\s+sai\s+sót", re.IGNORECASE)
+
+
+def check_solution_notes(explanations: Sequence[str]) -> CheckResult | None:
+    """A solution that corrects itself midway: its later steps often use the wrong line."""
+    for text in explanations:
+        if found := _SELF_CORRECTION.search(text):
+            detail = "Lời giải còn chỗ tự sửa: ..." + text[max(0, found.start() - 40):found.end() + 40]
+            return CheckResult(check_name="solution_notes", passed=False, status="failed", detail=detail, errors=[detail])
+    return None
+
+
+_WRAP_TOKEN = re.compile(
+    r"\\\$|\$\$|\$|\\[()\[\]]|(?P<bare>\\[dt]?frac\s*\{[^{}$]*\}\s*\{[^{}$]*\}|\\sqrt\s*\{[^{}$]*\}|" + _BARE_MATH + ")"
+)
+
+
+def wrap_bare_math(text: str) -> str:
+    """Put short formulas such as "x = 4" in $...$ when that alone makes the text valid.
+
+    Only delimiters are added, so the content cannot change. Anything else is returned
+    as it was, for the usual repair request.
+    """
+    if check_generated_math_delimiters(text)._format_issue != "bare_math" or "`" in text or "://" in text:
+        return text
+    pieces: List[str] = []
+    position = 0
+    closing: Optional[str] = None
+    for match in _WRAP_TOKEN.finditer(text):
+        token = match.group()
+        if match.group("bare") is not None:
+            if closing is None:
+                around = text[:match.start()].rstrip()[-1:] + text[match.end():].lstrip()[:1]
+                if re.search(r"[\^_={}()+\-*/<>\\]", around):
+                    return text  # part of a longer formula, such as "t=3^x"
+                pieces += [text[position:match.start()], f"${token}$"]
+                position = match.end()
+        elif closing is not None:
+            closing = None if token == closing else closing
+        else:
+            closing = _MATH_CLOSERS.get(token)
+    wrapped = "".join(pieces) + text[position:]
+    return wrapped if check_generated_math_delimiters(wrapped).passed else text
+
+
+def wrap_formula_option(option: str) -> str:
+    """Put an option that is one whole LaTeX formula, such as "\\mathbb{R}", in $...$."""
+    if "\\" not in option or re.search(r"[$`]|\\[()\[\]]|://", option) or option.count("{") != option.count("}"):
+        return option
+    if re.search(r"[^\W\d_]{2,}|[^\x00-\x7f]", re.sub(r"\\[A-Za-z]+", " ", option)):
+        return option  # prose, not a formula
+    wrapped = f"${option.strip()}$"
+    return wrapped if check_generated_math_delimiters(wrapped).passed else option
 
 
 def check_question_not_empty(question_text: Optional[str]) -> CheckResult:

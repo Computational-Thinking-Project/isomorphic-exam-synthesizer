@@ -165,7 +165,8 @@ async def test_blueprint_503_failover_uses_budget_beyond_three_logical_attempts(
         return sdk
     monkeypatch.setattr(gateway_module.genai, "Client", create)
     config = Settings(_env_file=None, GEMINI_API_KEY="fake0", GEMINI_API_KEY_1="fake1",
-                      GEMINI_API_KEY_2="fake2", GEMINI_API_KEY_3="fake3", GEMINI_API_KEY_4="")
+                      GEMINI_API_KEY_2="fake2", GEMINI_API_KEY_3="fake3", GEMINI_API_KEY_4="",
+                      GEMINI_KEY_COOLDOWN_SECONDS=0.1)
     async with GeminiGateway(config) as gateway:
         service = BlueprintService(gateway)
         assert service.request_budget_per_item == 7
@@ -175,7 +176,7 @@ async def test_blueprint_503_failover_uses_budget_beyond_three_logical_attempts(
     assert metadata[0]["requests"] == 1  # logical extractor call, not SDK dispatches
     if all_unavailable:
         assert budget.used == 1
-        assert [c.aio.models.generate_content.await_count for c in clients] == [3, 2, 2, 2]
+        assert [c.aio.models.generate_content.await_count for c in clients] == [5, 4, 4, 4]
         assert results[0]["blueprint"] is None
         assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
     else:
@@ -256,3 +257,16 @@ async def test_blueprint_preserves_service_unavailable_when_cooldown_exceeds_req
     assert results[0]["blueprint"] is None
     assert results[0]["error"]["code"] == "API_SERVICE_UNAVAILABLE"
     assert budget.used == 0
+
+
+def test_step_dependency_on_a_declared_relation_is_dropped_but_unknown_ids_stay(setup_service):
+    from app.services.blueprint.extractor import assemble
+
+    example = load_json(Path(__file__).resolve().parents[1] / "fixtures/blueprint_math.json")
+    payload = generation_payload(example)
+    model = payload["requirement"]["reasoning_model"]["steps"]
+    relation = payload["requirement"]["semantic_model"]["relations"][0]["id"]
+    before = list(model[-1]["depends_on"])
+    model[-1]["depends_on"] = [*before, relation, "REL_never_declared"]
+    result = assemble(payload, example["requirement"]["source"], "bp_test")
+    assert result["requirement"]["reasoning_model"]["steps"][-1]["depends_on"] == [*before, "REL_never_declared"]

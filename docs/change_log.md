@@ -1,3 +1,30 @@
+## DEC-GEN-COMPLETE-001 - Fewer missing questions in a standard exam - 2026-12-31
+
+- **Context:** The first benchmark on the 12/4/6 form lost 7 of 66 variants, so no exam version was complete. One question
+  also reached the teacher with the model's own notes in its text.
+- **Decision:** (1) Background requests survive a longer Gemini outage: four 503 tries per key instead of two. (2) When a
+  step is computed wrongly, the retry tells the model the value of both sides and how to split an integral of |f|.
+  (3) Short bare formulas in solution steps get their `$` added by code instead of a new request. (4) Questions with
+  drafting notes are rejected. (5) After a second run: a Blueprint step that lists a declared relation as a dependency has
+  it removed instead of failing three times. (6) The same stem and answer with new distractors or LaTeX spacing counts as
+  a repeated question, and the retry says what to change. (7) Values after "≈" in the solution are recomputed: a wrong
+  logarithm had produced a wrong key. (8) Out-of-range numbers are named in the retry. (9) The model gets a scratch field
+  `draft`, written first and never stored, so it no longer corrects itself inside the question (prompts 2.0.5, 2.1.4 and
+  typed 1.1.0; results from the earlier prompts still resume). (10) A version that repeats the numbers of another one is
+  asked once for other data; if that fails, the valid question is kept. (11) Parameter bounds read only complete numbers in
+  the stem, not `t = 3^x` and not statements that are false on purpose. (12) The benchmark passes the variation policy of
+  each question, as the web does; earlier runs did not. (13) The calculations in every solution are recomputed, for
+  multiple choice too and wherever they are written; `\pi` is now read as a number, so areas and volumes are covered.
+  (14) A solution that corrects itself midway is written again. On 501 earlier questions, rules 13 and 14 flagged 12
+  solutions, all of them really wrong or unfinished. (15) The generation prompts are rebuilt from shared blocks without
+  repeated or unused rules, and Blueprint guidance must not be copied into the question. (16) The Blueprint prompt (1.0.2)
+  considers changing the values first whenever the source has numbers; some questions had allowed new wording only.
+  (17) Options such as `x = \pi/2 + k2\pi` are compared as solution sets, so trigonometric equations pass the check. (18) An option that is one LaTeX formula without `$` gets its delimiters automatically.
+- **Impact:** Gateway, generation retry and validator only. No database schema or migration change; exams in
+  progress can resume.
+
+---
+
 ## DEC-QTYPES-001 - Question type derived from options and key - 2026-12-22
 
 - **Context:** The 2025+ national Maths exam has true/false groups and short answers. Every layer assumed four options and an A-D key.

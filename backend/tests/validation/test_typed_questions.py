@@ -1,14 +1,19 @@
 """Statement judges, rounding rules and the worker report for the two new question types."""
 
+import asyncio
 import time
 
 import pytest
 
-from app.models.generation import ShortAnswerDraft, TrueFalseDraft, render_solution
-from app.services.validator.pipeline import validate_solution
+from app.models.generation import Candidate, ShortAnswerDraft, TrueFalseDraft, render_solution
+from app.services.validator.logic_checker import check_duplicate_options
+from app.services.validator.pipeline import CandidateValidator, validate_solution
+from app.services.validator.syntax_checker import check_solution_notes
 from app.services.validator.typed_questions import (
+    _constant,
     check_arithmetic,
     check_rounding,
+    check_worked_solution,
     judge_short_answer,
     judge_statement,
     stem_function,
@@ -155,3 +160,118 @@ def test_short_answer_checks_solution_and_key():
 def test_solution_arithmetic(steps, wrong):
     result = check_arithmetic(steps, time.monotonic() + 30)
     assert (result is not None and result.status == "failed") is wrong
+
+
+def test_wrong_arithmetic_reports_both_values_for_the_repair():
+    result = check_arithmetic([r"\int_{0}^{2} |3t^2 - 8t + 5| \, dt = \frac{7}{3}"], time.monotonic() + 30)
+    assert result is not None and "vế trái bằng 62/27, vế phải bằng 7/3" in result.detail
+    long = check_arithmetic([r"\int_{0}^{2} |3t^2 - 8t + 5| \, dt = 1" + r"\," * 130], time.monotonic() + 30)
+    assert long is not None and len(long.detail) <= 300 and "vế phải bằng 1)" in long.detail
+
+
+@pytest.mark.parametrize(("formulas", "wrong"), [
+    ([r"n > \log_{1{,}07}(1{,}5) \approx 6{,}07"], True),
+    ([r"n > \log_{1{,}07}(1{,}5) \approx 5{,}99"], False),
+    ([r"t = \frac{\ln 2}{0{,}3} \approx 2{,}31 \text{ giờ}"], False),
+    ([r"S = \frac{5}{3} \approx 1{,}6"], False),  # truncated instead of rounded
+    ([r"\ln 1{,}5 \approx 0{,}41", r"\frac{0{,}41}{0{,}0677} \approx 5{,}99"], False),  # rounded number reused
+    ([r"x \approx 3", r"f(2) \approx 7", r"\pi \approx \frac{22}{7}"], False),
+])
+def test_approximate_values_are_recomputed(formulas, wrong):
+    from app.services.validator.typed_questions import check_approximations
+
+    result = check_approximations(formulas, time.monotonic() + 30)
+    assert (result is not None and result.status == "failed") is wrong
+
+
+@pytest.mark.asyncio
+async def test_typed_questions_pass_through_the_real_validation_worker():
+    """The checks run in another process, so call it the way generation does."""
+    from app.services.validator.pipeline import CandidateValidator
+
+    validator = CandidateValidator(timeout=20)
+    try:
+        deadline = asyncio.get_running_loop().time() + 90
+        good = await validator.validate(draft().to_candidate("TTFT"), deadline=deadline)
+        assert not good.failures and "answer_recomputed" in {check.check_name for check in good.checks}
+        wrong = short("2", "2", "I = 2")
+        wrong.steps[0].explanation = r"Ta có $\log_{1{,}07}(1{,}5) \approx 6{,}07$."
+        report = await validator.validate(wrong.to_candidate(), deadline=deadline)
+        assert [check.check_name for check in report.failures] == ["solution_arithmetic"]
+    finally:
+        await validator.aclose()
+
+
+def test_bounds_apply_to_chosen_data_only():
+    """Not to the start of a formula, and not to a statement that is false on purpose."""
+    from app.services.validator.rule_checker import check_parameter_bounds
+
+    blueprint = {"requirement": {"variation_policy": {"parameter_domains": [
+        {"quantity_ref": "Q_t", "minimum": {"type": "integer", "value": 5}, "maximum": None}]}}}
+    for stem in ("Đặt $t = 3^x$.", r"Cho $t = 2\cdot 5$.", "Cho $t = 1/2$.", "Cho $t = 3m$.", "Cho $t = 0{,}5$."):
+        assert check_parameter_bounds(stem, blueprint=blueprint).passed, stem
+    for stem in ("Cho $t = 3$.", "Cho t = 3, tính giá trị.", r"Cho $t = 12$ và $t = 4 \text{ giờ}$."):
+        assert not check_parameter_bounds(stem, blueprint=blueprint).passed, stem
+    candidate = draft().to_candidate("TTFT")
+    candidate.options[3] = "Giá trị cần tìm là $t = 1$."
+    result = validate_typed_question(
+        candidate.question_text, candidate.options, candidate.correct_key, candidate.solution.final_answer, blueprint)
+    assert "parameter_bounds" not in {check.check_name for check in result.checks if not check.passed}
+
+
+@pytest.mark.parametrize("formulas", [
+    # A value named in one sentence and contradicted in a later one.
+    [r"V = \pi \int_{0}^{4} \left((4x)^2 - (x^2)^2\right) dx", r"V = \dfrac{512\pi}{15}"],
+    [r"\pi\left(\frac{1}{3} - 2\right) = \frac{5\pi}{3}"],
+    [r"3 \cdot 4 = 13"],
+])
+def test_wrong_solution_values_are_found(formulas):
+    check = check_worked_solution(formulas, time.monotonic() + 20)
+    assert check is not None and check.check_name == "solution_arithmetic"
+
+
+@pytest.mark.parametrize("formulas", [
+    [r"V = \pi \int_{0}^{4} \left((4x)^2 - (x^2)^2\right) dx", r"V = \dfrac{2048\pi}{15}"],
+    [r"400 \cdot 2{,}71828 = 1087{,}3"],
+    [r"\log_3 2 + \log_3 4 = \log_3 8"],
+])
+def test_right_or_rounded_solution_values_pass(formulas):
+    assert check_worked_solution(formulas, time.monotonic() + 20) is None
+
+
+def test_absolute_integrals_are_split_at_the_roots():
+    started = time.monotonic()
+    assert _constant(r"\int_{0}^{4} |3t^2 - 18t + 24| \, dt") == pytest.approx(24, abs=1e-12)
+    assert time.monotonic() - started < 5
+
+
+def test_self_correcting_solutions_are_rejected():
+    assert check_solution_notes(["Ta được $x^2-2x-9=0$ (nhầm hệ số, kiểm tra lại: $x=1$)."]) is not None
+    assert check_solution_notes(["Mệnh đề sai do nhầm dấu của đạo hàm.", "Kiểm tra điều kiện: thỏa mãn."]) is None
+
+
+@pytest.mark.asyncio
+async def test_single_choice_solutions_are_recomputed_in_the_real_worker():
+    candidate = Candidate.model_validate({
+        "question_text": "Tìm giá trị của $P$ trong bài toán đã cho.", "options": ["12", "13", "14", "15"], "correct_key": "B",
+        "solution": {"steps": [{"explanation": r"Ta có $P = 3 \cdot 4 = 13$."}], "final_answer": "13", "correct_key": "B"}})
+    validator = CandidateValidator(timeout=20)
+    try:
+        report = await validator.validate(candidate, deadline=asyncio.get_running_loop().time() + 60)
+    finally:
+        await validator.aclose()
+    assert "solution_arithmetic" in {check.check_name for check in report.failures}
+
+
+def test_pi_values_are_shown_readably_for_the_repair():
+    check = check_worked_solution([r"\pi \int_0^4 (16x^2 - x^4) dx = \dfrac{512\pi}{15}"], time.monotonic() + 20)
+    assert check is not None and "2048π/15" in check.detail and "512π/15" in check.detail
+
+
+def test_periodic_solution_families_are_compared_as_sets():
+    note = r"\ (k\in\mathbb{Z})$"
+    distinct = [r"$x=k\pi" + note, r"$x=\frac{\pi}{2}+k\pi" + note, r"$x=-\frac{\pi}{2}+k2\pi" + note, r"$x=k2\pi" + note]
+    assert check_duplicate_options(distinct).passed
+    for same in (r"$x=-\frac{\pi}{2}+k\pi, k\in\mathbb{Z}$", r"$x=\pm\frac{\pi}{2}+k2\pi" + note):
+        assert check_duplicate_options([*distinct[:2], same, distinct[3]]).status == "failed"
+    assert not check_duplicate_options([*distinct[:3], r"$x=\arcsin 3+k2\pi" + note]).passed

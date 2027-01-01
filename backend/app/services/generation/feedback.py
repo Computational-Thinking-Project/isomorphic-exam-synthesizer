@@ -19,7 +19,11 @@ _TYPED_MESSAGES = {
     "answer_recomputed": "Hệ thống tính lại và thấy kết luận chưa đúng: {detail} Giải lại từ đầu rồi mới kết luận.",
     "solution_latex": "Trong explanation, bọc TOÀN BỘ công thức trong một cặp $...$, ví dụ $V(x)=x(12-2x)^2$. {detail}",
     "answer_consistency": "Bước giải cuối không dẫn tới đáp số đã ghi: {detail}",
-    "solution_arithmetic": "{detail} Tính lại bước này, sửa cả đáp số hoặc mệnh đề dựa vào nó.",
+    "solution_arithmetic": (
+        "{detail} Tính lại bước này, sửa cả đáp số hoặc mệnh đề dựa vào nó. "
+        "Với tích phân của trị tuyệt đối: tìm nghiệm của biểu thức bên trong thuộc đoạn, tách tích phân tại các "
+        "nghiệm đó, tính từng phần rồi cộng lại; nên chọn dữ kiện để các nghiệm là số nguyên."
+    ),
     "answer_rounding": "Đáp số không khớp giá trị chính xác hoặc quy tắc làm tròn: {detail}",
 }
 
@@ -32,7 +36,17 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
         if check.check_name == "generated_math_delimiters":
             row.update(field=check._format_field, issue=check._format_issue,
                        message="Kiểm tra escape JSON, bọc công thức bằng cặp $ cân bằng, không lồng delimiter.")
-        elif typed and check.check_name in _TYPED_MESSAGES:
+            if check._format_issue == "drafting_note":
+                row["message"] = (
+                    "Chỉ ghi nội dung hoàn chỉnh của câu hỏi. Bỏ mọi ghi chú nháp, tên giữ chỗ và mũi tên ->; "
+                    "chữ tiếng Việt trong công thức phải nằm trong \\text{...}."
+                )
+        elif check.check_name == "solution_notes":
+            row["message"] = (
+                (check.detail or "")[:300] + " Giải lại từ đầu trong draft cho tới khi đúng, rồi chỉ chép bản cuối "
+                "vào lời giải. Đáp án phải theo đúng bản cuối đó."
+            )
+        elif (typed or check.check_name == "solution_arithmetic") and check.check_name in _TYPED_MESSAGES:
             row["message"] = _TYPED_MESSAGES[check.check_name].format(detail=(check.detail or "")[:300])
         elif check.check_name == "no_duplicates":
             row["message"] = "Thay phương án nhiễu trùng giá trị rồi kiểm tra lại cả sáu cặp và đáp án đúng."
@@ -41,6 +55,11 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
                 "Đáp án được gán không khớp giá trị đúng: " + (check.detail or "")[:300]
                 + " Giải lại từ đầu, chọn correct_key là phương án bằng đúng kết quả, "
                 "và bảo đảm kết quả đúng có trong bốn phương án."
+            )
+        elif check.check_name == "parameter_bounds" and check.errors:
+            row["message"] = (
+                "Số liệu nằm ngoài miền Blueprint cho phép: " + "; ".join(check.errors)[:500]
+                + " Chọn lại số trong miền đó rồi giải lại."
             )
         elif check.check_name == "answer_verified":
             row["message"] = "Giải lại theo miền đã cho, loại nghiệm ngoại lai rồi đối chiếu đáp án và lời giải."
@@ -66,5 +85,9 @@ def validation_feedback(report: ValidationReport, previous: Feedback, duplicate:
         )
         result.append(hint)
     if duplicate:
-        result.append({"check": "duplicate_candidate", "code": "unchanged_question"})
+        result.append({"check": "duplicate_candidate", "code": "unchanged_question", "message": (
+            "Câu này trùng câu nguồn hoặc trùng câu của mã đề khác; chỉ đổi phương án nhiễu hay cách viết công thức "
+            "thì vẫn là trùng. Đổi ít nhất hai số liệu trong đề (hoặc ngữ cảnh, nếu Blueprint không cho đổi số), "
+            "rồi giải lại từ đầu."
+        )})
     return result
