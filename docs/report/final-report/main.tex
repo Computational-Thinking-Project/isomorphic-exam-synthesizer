@@ -37,7 +37,221 @@
 \input{chapters/03_design}
 \input{chapters/04_data}
 \input{chapters/05_security}
-\input{chapters/06_uiux}
+% =====================================================================
+%  Chapter 6 -- UI/UX Design                             Owner: Trung Anh
+%  Full draft prepared for editorial style rewrite. All screenshots were
+%  captured in Microsoft Edge at 1440x915 from the Midterm PoC snapshot
+%  (commit 7cca8113~1) and the dev product fixtures/prototype routes
+%  (commit 65a8614f). Survey satisfaction scores are reported in Chapter 9.
+% =====================================================================
+\chapter{UI/UX Design}
+\label{ch:uiux}
+
+\ProductName\ targets high-school mathematics teachers who need to prepare parallel exam versions, verify formulas quickly, export print-ready packages, and grade paper sheets without fighting technical tooling. This chapter documents the design principles, screen flow, evolution from the midterm proof of concept to the final build, key screens, feedback-driven revisions, and accessibility decisions. Survey satisfaction scores from the late-December study are presented separately in \cref{sec:eval-ux}.
+
+% ---------------------------------------------------------------------
+\section{Design principles}
+\label{sec:uiux-principles}
+
+Five principles guided interface decisions from the redesign cycle onward:
+
+\begin{enumerate}
+  \item \textbf{Calm Paper Atelier surfaces with minimal containment.} Inspired by printed test papers on a wooden desk, the workspace uses a warm cream canvas (\texttt{\#f7f3e8}), muted linen control bands (\texttt{\#efe8d9}), ivory paper sheets (\texttt{\#fbf7ee}), and upright \textit{Plus Jakarta Sans} typography. Instead of stacking rounded boxes inside boxes, all screens consolidate onto four surface primitives (\texttt{AtelierCanvas}, \texttt{AtelierBand}, \texttt{AtelierSheet}, and \texttt{AtelierRow}/\texttt{AtelierInset}) backed by one token source (\texttt{atelier-tokens.css}) and governed by the 12-criterion Visual Cohesion Index rubric (\texttt{VCI}).
+  \item \textbf{One primary call to action per task region.} On light surfaces, Cobalt (\texttt{\#304c9d}) pill buttons are reserved strictly for the single primary forward action in each region. Walnut (\texttt{\#3d291a}) is used for structural navigation bars, dark headers, and active view switches so secondary actions never compete visually with the primary step.
+  \item \textbf{AI drafts, the teacher decides.} Generated variants never approve themselves. The review screen places the locked source question beside the selected variant, separates \emph{generated} from \emph{approved} states explicitly, blocks silent manual text drift that could break answer keys, and flags fallback copies (\texttt{ORIGINAL\_CLONE}) with a clear Vietnamese notice instead of hiding failed regenerations.
+  \item \textbf{Mathematics-first readability and low-friction editing.} Formulas render via KaTeX with local horizontal overflow so long expressions never break the page layout. Because teachers may not know LaTeX, the source question editor provides one-click math symbol insertion buttons (fraction, square root, exponent, $\leq$, $\geq$, $\neq$, $\pm$) directly at the cursor position.
+  \item \textbf{Hide AI latency inside the workflow.} Because generating a source question exceeds the 10-second attention threshold (\cref{sec:eval-latency}), the interface pairs real progress counters, the \emph{Mirroring} waiting studio, lookahead navigation into review as soon as initial variants are ready, 120\,ms anti-flash skeleton loaders (\texttt{AtelierSkeleton}), and non-shifting top-right notifications (\texttt{AtelierToast}).
+\end{enumerate}
+
+% ---------------------------------------------------------------------
+\section{User flow}
+\label{sec:userflow}
+
+\Cref{fig:userflow} summarises the end-to-end route architecture of \ProductName\ across four sequential, gated exam-creation stages and two closed-loop post-export tools.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/src/ui6_user_flow}}
+\caption{Screen flow of \ProductName. Public entry routes lead to the authenticated Dashboard hub, which feeds the four-stage exam pipeline (S03--S08). An immutable approval gate separates S07 Preview from S08 Export, while Exam Bank and OMR Grading close the reuse and assessment loops.}
+\label{fig:userflow}
+\end{figure}
+
+Teachers enter through the public landing page (\texttt{/}) and authenticate via Google OAuth (\texttt{/login}) to reach the Dashboard (\texttt{/dashboard}). From there they resume an existing draft or create a new session and step through four gated stages: (1)~upload or enter the source exam, check parsed questions, and confirm the source to trigger background Blueprint extraction (S03); (2)~choose the number of versions (1--4) and generation mode (AI variants or shuffle-only), then monitor generation (S04--S05); (3)~inspect each source-variant pair, regenerate weak items, and approve every required slot (S06); and (4)~preview the complete assembled exam codes, optionally shuffle question order, reopen S06 if edits are needed before locking, and finally lock the exam for export (S07--S08). Utility routes for account defaults (\texttt{/settings}), workflow metrics (\texttt{/statistics}), and usage guidance (\texttt{/help}) remain reachable from the top navigation bar.
+
+% ---------------------------------------------------------------------
+\section{From sketch to final version}
+\label{sec:sketch-final}
+
+The midterm proof of concept (early November 2026 walkthrough snapshot, neutral white--zinc palette with yellow highlights) proved the basic workflow but surfaced usability and visual-cohesion gaps once teachers tested real algebra exams. Figures~\ref{fig:upload-evolution}--\ref{fig:workspace-evolution} compare three core screens between the midterm snapshot (left) and the final build (right).
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_midterm_s03.png}
+  \caption{Midterm PoC: fixed two-column reader with yellow CTA and a read-only parsed view.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s03.png}
+  \caption{Final build: adaptive S03 workspace with numbered navigator, inline edit trigger, sage answer highlight, and unified Cobalt CTA.}
+\end{subfigure}
+\caption{Source preparation screen (S03): from midterm PoC to final build.}
+\label{fig:upload-evolution}
+\end{figure}
+
+In S03 (\cref{fig:upload-evolution}), the early split view placed empty document controls beside a read-only preview and required teachers to re-upload the entire file to fix minor mistakes. The final adaptive desk starts with a centred upload sheet when empty, switches to a 30/70 split with a scrollable question navigator once questions are loaded (scaling cleanly to 40+ items), adds quick math-symbol buttons inside the question editor, highlights the keyed option with both sage tint and an explicit label, and surfaces real background Blueprint progress before handing off to configuration.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_midterm_s06.png}
+  \caption{Midterm PoC: boxed white cards with a dismissible error banner pushing the stepper header.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s06.png}
+  \caption{Final build: flat Paper-Mirror split with warm metallic variant shell, inline solution, non-overlapping progress footer, and explicit approval bar.}
+\end{subfigure}
+\caption{Side-by-side comparison review (S06): from midterm PoC to final build.}
+\label{fig:review-evolution}
+\end{figure}
+
+In S06 (\cref{fig:review-evolution}), the midterm screen showed flat white boxes with an overlapping alert callout that obscured the stepper label. An intermediate 3D tilted-card experiment ($\pm 8^\circ$ yaw) was later flattened because angled planes slightly hurt formula readability and clipped pointer hit-testing across browser tabs. The final flat Paper-Mirror layout keeps the source fixed on the left and the selected variant on the right with a sliding brown version indicator, bounds panel height to avoid nested scrollbars on laptop viewports, places a one-click jump to the first ready question when entering review early, and clearly labels fallback clones.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_midterm_s02.png}
+  \caption{Midterm PoC: generic table layout with mixed yellow/outline action buttons.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s02.png}
+  \caption{Final build: Paper Atelier Dashboard with unified Walnut navigation, bookshelf visual, segmented progress dots, and shared round-button pagination.}
+\end{subfigure}
+\caption{Workspace Dashboard (S02): from midterm PoC to final build.}
+\label{fig:workspace-evolution}
+\end{figure}
+
+On the Dashboard (\cref{fig:workspace-evolution}), replacing the flat zinc table with the warm Paper Atelier hierarchy gave every session row a scannable progress strip, a clear status label, and consistent pagination (shared across Dashboard, Exam Bank, and Grading). Consolidating three competing stylesheet token sets into \texttt{atelier-tokens.css} eliminated inconsistent corner radii and conflicting primary button colours across the application.
+
+% ---------------------------------------------------------------------
+\section{Final screens}
+\label{sec:final-screens}
+
+Screens S02, S03, and S06 were shown in \cref{sec:sketch-final}. Figures~\ref{fig:screens-entry-config}--\ref{fig:screens-bank-grade} present the remaining key screens of the final build in workflow order. All captures use a 1440$\times$915 desktop viewport in Microsoft Edge against the product components and isolated local fixtures (secondary workspace captures show the built-in \textit{UI Prototype Mode} header badge).
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s00.png}
+  \caption{S00 Landing hero: introduces the product value proposition, animated layered paper preview, and a single Cobalt entry CTA.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s04.png}
+  \caption{S04 Generation config: lets teachers pick AI generation or shuffle-only mode, choose 1--4 exam codes, and toggle question shuffling.}
+\end{subfigure}
+\caption{Entry landing page (S00) and exam generation configuration (S04).}
+\label{fig:screens-entry-config}
+\end{figure}
+
+On S00 (\cref{fig:screens-entry-config}a), teachers immediately see how one source exam mirrors into parallel versions and enter the workspace via Google login or the Help guide. On S04 (\cref{fig:screens-entry-config}b), teachers confirm the generation mode, version count (1--4 codes, with 10 projected variants shown immediately for a 5-question, 2-code run), and optional question shuffling before starting generation.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s05.png}
+  \caption{S05 Mirroring studio: replaces silent waits with a calm ambient animation, live step label, and toggleable progress details.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s07.png}
+  \caption{S07 Preview and lock: displays assembled exam codes, answer-key tab, editable metadata card, and the final approval lock gate.}
+\end{subfigure}
+\caption{Generation progress studio (S05) and full-exam preview with approval gate (S07).}
+\label{fig:screens-gen-preview}
+\end{figure}
+
+During generation, S05 (\cref{fig:screens-gen-preview}a) communicates what stage the backend is running while letting teachers return to the Dashboard or open detailed slot status. Once all items are approved, S07 (\cref{fig:screens-gen-preview}b) lets teachers inspect every assembled code and the answer key, adjust exam metadata via a portalled modal, or reopen S06 before locking the snapshot.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s08.png}
+  \caption{S08 Export: configures print header fields, optional A4 OMR sheet bundling, live PDF preview, and PDF/LaTeX/Markdown downloads.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.485\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_bank.png}
+  \caption{Exam Bank: combines unified archival filters with an interactive 3D bookshelf canvas to browse and reuse approved exam sets.}
+\end{subfigure}
+\caption{Export packaging desk (S08) and interactive Exam Bank (\texttt{/bank}).}
+\label{fig:screens-export-bank}
+\end{figure}
+
+On S08 (\cref{fig:screens-export-bank}a), teachers preview the formatted PDF representative code, toggle optional A4 OMR answer-sheet generation, and download the locked export package without exposing raw 64-character packaging hashes. In the Exam Bank (\cref{fig:screens-export-bank}b), approved exams appear as interactive binders on a 3D shelf alongside filter controls, letting teachers inspect past sets or clone a frozen source into a fresh session.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{ui6_final_grading.png}
+\caption{OMR Grading index (\texttt{/grading}): lists approved and exported exam sessions with status filters, readiness labels, and direct entry to the browser-side PDF grading desk.}
+\label{fig:screens-bank-grade}
+\end{figure}
+
+From the Grading index (\cref{fig:screens-bank-grade}), teachers filter approved sessions by export status and launch the grading desk, where scanned answer sheets are processed locally via a Web Worker (PDF.js and OpenCV.js), matched against the locked snapshot answer key, reviewed for flagged pages, and exported to CSV.
+
+% ---------------------------------------------------------------------
+\section{Design iterations from feedback}
+\label{sec:ux-iterations}
+
+Feedback came from three sources prior to finalising the report: (a)~an early-December formative survey (13 respondents plus a detailed 15-screenshot walkthrough), (b)~an internal UI cohesion audit against the VCI rubric (14--15 December 2026), and (c)~feature requests raised across both surveys for Vietnam's 2018 general education exam structure (GDPT~2018). Because the early-December survey used different questions from the late-December 29-response survey in \cref{sec:eval-ux}, the two datasets are not numerically compared. \Cref{tab:ux-iterations} lists the concrete changes and verifiable outcomes.
+
+\begin{table}[H]
+\centering
+\caption{Key UI/UX changes driven by feedback and internal audits}
+\label{tab:ux-iterations}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.1cm} >{\raggedright\arraybackslash}p{5.4cm} Y}
+\toprule
+\textbf{Finding (source)} & \textbf{Change} & \textbf{Result} \\
+\midrule
+Nested scrollbars and lost top navigation on laptop viewports (early-Dec survey) & Added route-change scroll reset, floating ``back to top'' button after 480\,px scroll, and viewport-capped height for S06 comparison cards (PR \#196). & Eliminated trapped dual scrolling at 1280$\times$720 and 1366$\times$768 in DOM/visual checks. \\
+\addlinespace[3pt]
+Mixed English labels (\textit{Export}, \textit{Tags}), medical jargon (\textit{Chẩn đoán}), and raw 64-character SHA-256 hashes (early-Dec walkthrough) & Standardised Vietnamese copy across Bank, Statistics, Help, and Export; truncated displayed package keys to 8 characters with full value in tooltip; removed raw hashes from alerts (PR \#195--\#196). & Consistent Vietnamese labels across inspected screens; zero raw hashes in error alerts. \\
+\addlinespace[3pt]
+Teachers unfamiliar with LaTeX struggled to edit source formulas (early-Dec survey) & Added a quick-insert math toolbar (fraction, square root, exponent, $\leq$, $\geq$, $\neq$, $\pm$) inserting LaTeX at the cursor in \texttt{SourceQuestionEditor} (PR \#196). & Covered by unit tests; basic notation editable without memorising LaTeX commands. \\
+\addlinespace[3pt]
+Early entry into S06 hit blank slots; disappeared Regenerate button caused confusion (early-Dec survey \& walkthrough) & Added a one-click jump to the first ready question, explicit fallback-clone label (\texttt{ORIGINAL\_CLONE}), and a safe reopen path from S07 before locking (PR \#196--\#197). & Reduced manual hunting through empty slots and clarified fallback states before approval. \\
+\addlinespace[3pt]
+Eight empty \textit{Chưa có thông tin} metadata boxes and fear of irreversible lock (early-Dec walkthrough) & Collapsed empty metadata into one callout linking to \texttt{/settings}; added missing-default reminder in the Create Session modal; added Bank reuse reassurance on lock (PR \#196--\#197). & Clearer setup path for first-time teachers and reduced hesitation at final approval. \\
+\addlinespace[3pt]
+Fragmented card/button styles and S07 modals clipped behind sticky header (internal VCI audit, 14--15 Dec) & Merged three token sets into \texttt{atelier-tokens.css}, retired dead \texttt{.ws-*} rules, unified Cobalt primary CTAs, and portalled S07 modals to \texttt{document.body} at $z=100$ (PR \#197). & Foundation contracts locked by \texttt{atelierFoundation.test.js}; clean stacking above header when scrolled. \\
+\addlinespace[3pt]
+Broken mobile layouts on narrow screens (early-Dec survey) & Added responsive 3-book touch-swipe window on the 3D Bank shelf, vertical stacking below 768\,px on S03, compact S04/S06 layouts, and bottom toast placement (PR \#190, \#198). & Core creation and browsing flows fit narrow viewports without horizontal page overflow. \\
+\addlinespace[3pt]
+Missing true/false and short-answer question types (early- and late-Dec surveys) & Extended ingestion, review, preview, export, and OMR grading UI for three-part GDPT~2018 exams (30 Dec update). & Supported on the final build (deployed after 26 of 29 late-Dec survey answers, matching \cref{tab:pilot}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Accessibility and responsiveness}
+\label{sec:uiux-a11y}
+
+\begin{itemize}
+  \item \textbf{Typography and mathematical content.} All functional screens use upright \textit{Plus Jakarta Sans} with full Vietnamese diacritics, 15--16\,px body text for reading questions, \texttt{tabular-nums} for aligned counters, and no middle-dot (\texttt{U+00B7}) separators on updated UI labels. Long KaTeX display formulas scroll locally (\texttt{overflow-x: auto}) so horizontal overflow never pushes controls off-screen.
+  \item \textbf{Colour contrast and redundant cues.} Status indicators never rely on colour alone: keyed answers carry both a sage background/border and an explicit text label, approved slots pair green styling with check icons and text, and low-contrast dark-on-brown filter chips identified in Statistics were updated to light ivory text on Walnut.
+  \item \textbf{Keyboard, focus, stacking order, and reduced motion.} Interactive controls meet a 44\,px minimum target height and display a visible Cobalt \texttt{:focus-visible} ring. Dialogs render via \texttt{createPortal} into \texttt{document.body} with focus trapping and \texttt{Escape} dismissal under a fixed stacking scale (ambient artwork $z=0$--$10$ $<$ content/dropdowns $10$--$30$ $<$ sticky header $40$ $<$ toast $90$ $<$ modal $100$). All animations, skeletons, and toasts respect \texttt{@media (prefers-reduced-motion: reduce)}.
+  \item \textbf{Feedback for waits above 1 second.} Data-loading screens display \texttt{AtelierSkeleton} placeholders with a 120\,ms anti-flash delay instead of blank spinners. Short mutation results appear in non-blocking \texttt{AtelierToast} alerts whose countdown bars pause on hover or focus, while multi-second AI generation uses S03 Blueprint progress, the S05 \emph{Mirroring} studio, and lookahead entry into S06.
+  \item \textbf{Responsiveness and known limits.} Exam authoring and PDF inspection remain desktop-first (verified across 1440$\times$915, 1366$\times$768, and 1280$\times$720), while later updates (PR \#190 and PR \#198) added mobile-friendly layouts below 768\,px for S00, the 3D Exam Bank shelf, S03, S04, and S06. \emph{Limitation:} full screen-reader testing (NVDA/VoiceOver) and formal WCAG AAA certification have not been performed.
+\end{itemize}
 \input{chapters/07_implementation}
 
 % =====================================================================
