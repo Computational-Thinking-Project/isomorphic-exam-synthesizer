@@ -1,0 +1,107 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "versions": 3,
+  "all": {
+    "source_questions": 22,
+    "requested": 66,
+    "generated": 64,
+    "generated_%": 97.0,
+    "generated_ci95": [
+      89.6,
+      99.2
+    ],
+    "first_attempt": 56,
+    "first_attempt_%": 87.5,
+    "recomputed_by_app": 23,
+    "copy_of_source": 0,
+    "duplicate_in_source": 0,
+    "numbers_changed": 62,
+    "keys": null,
+    "seconds_per_source_p50": 19.08,
+    "seconds_per_source_p95": 45.95,
+    "requests": 63
+  },
+  "single_choice": {
+    "source_questions": 12,
+    "requested": 36,
+    "generated": 36,
+    "generated_%": 100.0,
+    "generated_ci95": [
+      90.4,
+      100.0
+    ],
+    "first_attempt": 35,
+    "first_attempt_%": 97.2,
+    "recomputed_by_app": 21,
+    "copy_of_source": 0,
+    "duplicate_in_source": 0,
+    "numbers_changed": 35,
+    "keys": {
+      "A": 10,
+      "B": 11,
+      "C": 11,
+      "D": 4
+    },
+    "seconds_per_source_p50": 18.38,
+    "seconds_per_source_p95": 24.12,
+    "requests": 26
+  },
+  "true_false": {
+    "source_questions": 4,
+    "requested": 12,
+    "generated": 10,
+    "generated_%": 83.3,
+    "generated_ci95": [
+      55.2,
+      95.3
+    ],
+    "first_attempt": 5,
+    "first_attempt_%": 50.0,
+    "recomputed_by_app": 2,
+    "copy_of_source": 0,
+    "duplicate_in_source": 0,
+    "numbers_changed": 10,
+    "keys": {
+      "TFTF": 3,
+      "TFTT": 4,
+      "TTFF": 3
+    },
+    "seconds_per_source_p50": 39.37,
+    "seconds_per_source_p95": 60.62,
+    "requests": 21
+  },
+  "short_answer": {
+    "source_questions": 6,
+    "requested": 18,
+    "generated": 18,
+    "generated_%": 100.0,
+    "generated_ci95": [
+      82.4,
+      100.0
+    ],
+    "first_attempt": 16,
+    "first_attempt_%": 88.9,
+    "recomputed_by_app": 0,
+    "copy_of_source": 0,
+    "duplicate_in_source": 0,
+    "numbers_changed": 17,
+    "keys": null,
+    "seconds_per_source_p50": 19.49,
+    "seconds_per_source_p95": 25.77,
+    "requests": 16
+  },
+  "complete_exams": 1,
+  "total_seconds": 508.0,
+  "failures": [
+    {
+      "item": "T01-v3",
+      "type": "true_false",
+      "error": "DUPLICATE_CANDIDATE"
+    },
+    {
+      "item": "T05-v2",
+      "type": "true_false",
+      "error": "VALIDATION_FAILED"
+    }
+  ]
+}

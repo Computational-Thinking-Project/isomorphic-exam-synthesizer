@@ -1136,9 +1136,11 @@ def check_parameter_bounds(
                 clean_target = (
                     target_name[2:].lower() if target_name.startswith("Q_") else target_name.lower()
                 )
+                # Only a complete number is a value: "t = 3^x", "k = 2m" and "q = 1/2" start with a digit too.
+                whole = r"(-?\d+(?:\.\d+)?)(?![\d.]*\d|[A-Za-z]|\{,\}|,\d|\s*(?:[\^(/+\-*]|\\(?:cdot|times|frac|sqrt|ln|log)))"
                 patterns = [
-                    rf"(?<![a-zA-Z0-9_]){re.escape(clean_target)}\s*=\s*(-?\d+(?:\.\d+)?)",
-                    rf"(?<![a-zA-Z0-9_]){re.escape(target_name)}\s*=\s*(-?\d+(?:\.\d+)?)",
+                    rf"(?<![a-zA-Z0-9_]){re.escape(clean_target)}\s*=\s*{whole}",
+                    rf"(?<![a-zA-Z0-9_]){re.escape(target_name)}\s*=\s*{whole}",
                 ]
                 # Special pattern for multipliers like 3190P
                 if clean_target in ("k", "multiplier"):

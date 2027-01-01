@@ -1,0 +1,72 @@
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=0.000 streak=1
+S24 generated 29.03s req=3
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=30.000 streak=2
+S23 blueprint_failed 39.02s req=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+S13 generated 36.34s req=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=30.000 streak=2
+S15 generated 19.32s req=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+S20 generated 12.56s req=2
+S11 generated 11.87s req=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=30.000 streak=2
+S21 generated 27.95s req=2
+S26 generated 13.65s req=2
+S03 generated 11.64s req=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=0.000 streak=1
+S17 generated 20.51s req=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=0.000 streak=1
+S25 generated 18.65s req=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+S16 generated 18.19s req=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=0.000 streak=1
+T01 generated 34.95s req=6
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=30.000 streak=2
+T04 failed 67.83s req=11
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=2 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=30.000 streak=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+T05 generated 34.82s req=2
+T10 generated 15.51s req=2
+A08 generated 17.2s req=5
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+A04 generated 14.44s req=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=30.000 streak=2
+A07 generated 23.41s req=3
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+A05 generated 15.84s req=2
+A10 generated 14.93s req=2
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=3 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=4 cooldown_seconds=0.000 streak=1
+Gemini provider unavailable: model=gemini-3.5-flash-lite status=503 credential=1 cooldown_seconds=0.000 streak=1
+A03 partial_generated 38.03s req=10

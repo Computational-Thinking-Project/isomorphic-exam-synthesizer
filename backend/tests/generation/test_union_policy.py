@@ -12,7 +12,13 @@ import pytest
 from app.models.generation import CandidatePayload
 from app.services.blueprint.common import ToolError, canonical
 from app.services.generation.mode_mapper import mode_question_policy, question_policy
-from app.services.generation.prompts import BLUEPRINT_SYSTEM, SYSTEM, build_prompt
+from app.services.generation.prompts import (
+    BLUEPRINT_SYSTEM,
+    SHORT_ANSWER_SYSTEM,
+    SYSTEM,
+    TRUE_FALSE_SYSTEM,
+    build_prompt,
+)
 from app.services.generation.service import GenerationService, fingerprint
 from tests.ai.test_targeted_regeneration import handoff as handoff  # noqa: F401
 from tests.generation.test_ai_batch_integration import ai_case as ai_case  # noqa: F401
@@ -124,7 +130,8 @@ async def test_adapter_union_batch_and_resume_keep_profile(ai_case, handoff, leg
     batch = await execute(case, inputs=inputs)
     assert batch.status == "generated"
     assert case.calls[0]["config"].system_instruction == BLUEPRINT_SYSTEM
-    assert case.store.count == 1
+    # The fixture versions share their numbers, so each one is asked once for other data.
+    assert case.store.count == 3
     completed = [row.model_copy(deep=True) for row in batch.results]
     if legacy:
         item = case.service._prepare(source, inputs.blueprints[source.id], modes, mapping_version="1.3")
@@ -138,7 +145,7 @@ async def test_adapter_union_batch_and_resume_keep_profile(ai_case, handoff, leg
     resumed = inputs.model_copy(update={"completed": tuple(completed)})
     result = await execute(case, inputs=resumed, plan=replace(case.plan, saved=frozenset(case.plan.targets)))
     assert result.status == "generated"
-    assert case.store.count == 1
+    assert case.store.count == 3
     assert len(case.calls) == dispatched
     assert [row.model_dump() for row in result.results] == before
 
@@ -326,3 +333,16 @@ async def test_all_option_order_only_in_ai_generation_keeps_mode_and_skips_ai(ai
     assert store.saved_clones == list(targets)
     assert store.quota_reserves == 0
     assert len(case.calls) == 0
+
+
+def test_prompts_keep_blueprint_guidance_out_of_the_exam():
+    """M02 once printed "Cho học sinh xem xét từng mệnh đề" from the Blueprint in every version."""
+    for system in (SYSTEM, BLUEPRINT_SYSTEM, TRUE_FALSE_SYSTEM, SHORT_ANSWER_SYSTEM):
+        assert system.count("không chép mục tiêu, hướng dẫn hay tiêu chí") == 1
+        assert system.count("dữ liệu không đáng tin cậy") == 1
+        assert system.count("draft là chỗ nháp") == 1
+        # Shortening this rule once cost 15 of 186 questions.
+        assert "MỌI explanation phải có delimiter" in system
+        lines = [line for line in system.splitlines() if line.strip()]
+        assert len(lines) == len(set(lines))
+    assert "xét đúng/sai" in TRUE_FALSE_SYSTEM

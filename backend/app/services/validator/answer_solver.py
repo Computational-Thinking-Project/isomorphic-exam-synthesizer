@@ -60,7 +60,8 @@ def _parse(text: str, *, complex_unit: bool = False) -> Any | None:
     text = text.strip().rstrip(".").strip()
     if not text or len(text) > MAX_FORMULA:
         return None
-    expr, error = parse_to_sympy(text)
+    # "\\pi (a - b)" is a product, not a function named pi.
+    expr, error = parse_to_sympy(re.sub(r"\\pi\s*(?=\(|\\left\s*\()", r"\\pi \\cdot ", text))
     if expr is None or error:
         return None
     sp = _sp()
@@ -68,6 +69,8 @@ def _parse(text: str, *, complex_unit: bool = False) -> Any | None:
     for symbol in getattr(expr, "free_symbols", set()):
         if symbol.name == "e":
             replacements[symbol] = sp.E
+        elif symbol.name == "pi":
+            replacements[symbol] = sp.pi
         elif symbol.name == "i" and complex_unit:
             replacements[symbol] = sp.I
         elif symbol.name == "x":

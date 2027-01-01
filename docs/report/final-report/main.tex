@@ -246,8 +246,8 @@ Three defects changed how the team works:
 This chapter asks whether \ProductName\ is easy to use, fast, safe, and correct. Correctness gets the most space: a
 teacher can forgive a slow page, but not an exam with a wrong answer key.
 
-The evaluation covers four-option multiple-choice questions in high-school algebra and calculus. Geometry,
-probability, and questions that depend on a graph or a table are out of scope. The measurements were taken on different days in
+The evaluation covers high-school algebra and calculus. The benchmark runs use four-option multiple-choice questions; the
+hand check also includes true/false and short-answer questions. Geometry, probability, and questions that depend on a graph or a table are out of scope. The measurements were taken on different days in
 December 2026, so each table states its own conditions.
 
 % ---------------------------------------------------------------------
@@ -263,14 +263,13 @@ December 2026, so each table states its own conditions.
 \toprule
 \textbf{Area} & \textbf{Metric} & \textbf{Method} & \textbf{Target} & \textbf{Data} \\
 \midrule
-UX & Task success, time on task & Observe 5--8 users doing 3--5 tasks & $\geq$ 80\% & Missing \\
-UX & SUS score & 10-item survey after the session & $\geq$ 68 & Missing \\
-UX & Satisfaction, 1--5 & 12-item survey, 13 people & -- & Yes \\
+UX & Completed a full exam & Survey question, 29 people & -- & Yes \\
+UX & Satisfaction, 1--5 & 13 rated items, 29 people & -- & Yes \\
 Speed & Latency p50 / p95 & Timing the real pipeline with Gemini & p95 $<$ 3 s & Partial \\
-Reliability & Error rate & Server logs during the pilot & $<$ 2\% & Missing \\
+Reliability & Error rate & Server logs & $<$ 2\% & Missing \\
 Security & Red-team block rate & 20 attacks on the deployed product & $\geq$ 90\% & Partial \\
-AI quality & Key accuracy & 20 source questions, 3 variants each & \fillin{} & Yes \\
-AI quality & Isomorphism rubric & Two human raters & \fillin{} & Missing \\
+AI quality & Key accuracy & Two people solve 22 generated questions by hand & -- & Yes \\
+AI quality & Isomorphism rubric & The same two people, same questions & -- & Yes \\
 Grading & Sheet recognition & Computer-made sheets, then paper sheets & \fillin{} & Partial \\
 \bottomrule
 \end{tabularx}
@@ -280,24 +279,26 @@ The targets shown are the ones suggested by the course. \fillin{Confirm them aga
 were agreed before the measurements.}
 
 % ---------------------------------------------------------------------
-\section{Pilot setup}
+\section{User survey: setup}
 \label{sec:pilot}
 
-So far the team has run a satisfaction survey, not an observed pilot. The two should not be confused: the survey
-records opinions and does not show whether people can finish a task.
+Users tried the deployed product on their own and then filled in a survey (\cref{app:survey}). The survey records opinions and self-reports;
+nobody was watched or timed while working.
 
 \begin{table}[H]
 \centering
-\caption{Pilot setup}
+\caption{Survey setup}
 \label{tab:pilot}
 \begin{tabularx}{\linewidth}{l Y}
 \toprule
-Participants   & 13 survey respondents; \fillin{who they are (teachers, students) and how they were invited} \\
-Consent        & \fillin{how consent was obtained}. The stored responses contain no names or contact details. \\
-Build          & \fillin{version or commit that respondents used} \\
-Dates, setting & \fillin{survey dates; online or in person} \\
-Tasks          & \fillin{T1 import an exam; T2 generate and review variants; T3 export; T4 grade sheets} \\
-Data collected & 12 ratings on a 1--5 scale per person; \fillin{observation notes and timings, if a pilot is run} \\
+Participants   & 29 survey respondents: 8 in mathematics education, 18 in education for other subjects, 3 outside education.
+                 Experience in teaching or writing mathematics exams: none for 1, under 1 year for 22, 1--3 years for 3, over 5 years for 3. They were invited by the team, which sent the form link to friends in education. \\
+Privacy notice & The form stated that personal information is kept confidential and that the results are used only to improve the product and to write this report. It asked for a name; names, times and free-text answers were removed from the published data. \\
+Build          & The deployed product. It was updated on 30 December, after 26 of the 29 answers, so most respondents saw the version of
+                 13 December, without true/false and short-answer questions. \\
+Dates, setting & 24--30 December 2026, online, through Google Forms \\
+Tasks          & Free use. All 29 configured an exam and generated variants, 28 reviewed questions, 24 exported and 4 graded sheets. \\
+Data collected & 13 ratings on a 1--5 scale, completion, difficulties and barriers \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -306,57 +307,58 @@ Data collected & 12 ratings on a 1--5 scale per person; \fillin{observation note
 \section{UX evaluation}
 \label{sec:eval-ux}
 
-\subsection{Task success and time on task}
+\subsection{Completing an exam}
 
-\begin{table}[H]
-\centering
-\caption{Task results (N = \fillin{5--8} users)}
-\label{tab:tasks}
-\begin{tabularx}{\linewidth}{Y c c Y}
-\toprule
-\textbf{Task} & \textbf{Completed} & \textbf{Avg. time} & \textbf{Where users got stuck} \\
-\midrule
-T1 Import a source exam & \fillin{} & \fillin{} & \fillin{} \\
-T2 Generate and review variants & \fillin{} & \fillin{} & \fillin{} \\
-T3 Export the exam & \fillin{} & \fillin{} & \fillin{} \\
-\midrule
-\textbf{Overall} & \fillin{} & & \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\subsection{System Usability Scale (SUS)}
-
-The survey used the team's own 12 statements instead of the ten standard SUS statements~\cite{brooke1996sus}. A SUS
-score cannot be derived from those answers. If the pilot is run, each participant's answers $r_1,\ldots,r_{10}$ will be
-scored as:
-\begin{equation}
-\text{SUS} = 2.5 \times \Bigl[\sum_{i\in\{1,3,5,7,9\}} (r_i - 1) + \sum_{i\in\{2,4,6,8,10\}} (5 - r_i)\Bigr]
-\end{equation}
-
-\fillin{SUS score per participant, mean and range (questionnaire in \cref{app:survey}).}
+In the survey, 24 of 29 respondents (83\%) said they had made a complete exam, from upload to export: 17 alone and 7 with help
+(\cref{fig:survey-use}a). The other 5 finished only part of it. These are self-reports, not observed results.
 
 \subsection{Satisfaction survey}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{eval_survey.png}
-\caption{Satisfaction survey, 13 respondents, sorted by mean score. Nobody chose 1.}
+\caption{Survey ratings, 29 respondents. Means leave out the people who chose ``cannot judge''. Nobody chose 1.}
 \label{fig:survey}
 \end{figure}
 
-The mean over all statements is 4.25 out of 5, and overall satisfaction is 4.15 (\cref{fig:survey}).
+Overall satisfaction is 4.00 out of 5, and 25 of 29 respondents gave 4 or 5 (\cref{fig:survey}).
 
 \begin{itemize}
-  \item \textbf{Strongest:} a clear and pleasant interface (4.54), followed by layout, readability and reliability (4.38
-        each).
-  \item \textbf{Weakest:} ``features meet my needs'' (4.00), where 5 of 13 people were neutral. Four of 13 were also
-        neutral about using the product again.
-  \item \textbf{Limits:} the sample is small, and two respondents gave 5 to every statement.
+  \item \textbf{Strongest:} the presentation of the generated exam (4.38) and the look of the interface (4.28).
+  \item \textbf{Weakest:} speed and fit with the respondent's own needs (3.72 each). Twelve of 29 gave 2 or 3 for
+        wanting to keep using the product.
+  \item \textbf{Mathematical correctness:} 17 respondents rated it, with a mean of 4.35; the other 12 chose ``cannot judge''.
+        Ten of these 12 study or studied education in subjects other than mathematics, and all 12 have less than one year of experience with mathematics exams. The
+        rating is an opinion, not a test of the answer keys, which \cref{sec:eval-ai} covers.
+  \item \textbf{Same difficulty as the source:} 3.85 from 20 respondents; 9 could not judge.
 \end{itemize}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{eval_survey_use.png}
+\caption{Completion, difficult steps and barriers to real use. Panels (b) and (c) allowed several answers.}
+\label{fig:survey-use}
+\end{figure}
+
+Half of the respondents (14 of 29) reported no difficulty. Reviewing questions was the step named most often (7 people).
+The main barrier to real use is trust: 10 of 29 doubt the accuracy of the questions, and 7 miss a topic they need
+(\cref{fig:survey-use}).
+
+\textbf{Limits.} The sample is small, and only 8 respondents come from mathematics education. Respondents were friends of the team and gave
+their names, which may have made the ratings kinder than those of strangers. The first survey of early December asked other questions, so the two are not compared.
+
 \subsection{Qualitative findings}
-\fillin{The 3--5 most important comments or observations, each with the number of users affected and a short quote.}
+
+Fifteen respondents described a problem in their own words. Three themes came up more than once (quotes translated from
+Vietnamese):
+
+\begin{itemize}
+  \item \textbf{Waiting (3 people).} ``Making 4 exam codes takes a while.'' One respondent worked on something else meanwhile and
+        asked for a notification when generation ends.
+  \item \textbf{Harder numbers (3 people).} ``The exam has ugly numbers and more calculation steps.'' One respondent regenerated two
+        questions to suit grade 10. This agrees with the lower rating for equal difficulty.
+  \item \textbf{Unclear configuration (2 people).} ``It is not clear what the number of exam codes means.''
+\end{itemize}
 
 % ---------------------------------------------------------------------
 \section{Performance: latency}
@@ -487,25 +489,28 @@ prompt injection inside an uploaded exam, and report the block rate.}
 
 \subsection{Method}
 
-\textbf{Data.} The evaluation set has 20 multiple-choice questions from the public VNHSGE
+\textbf{Benchmark runs.} The evaluation set has 20 multiple-choice questions from the public VNHSGE
 dataset~\cite{dao2023vnhsge}, taken from the 2022 and 2023 national graduation exams: 7 on integrals, 6 on functions and derivatives, 4 on exponentials
 and logarithms, 2 on complex numbers and 1 on sequences. Fourteen test recognition and six test
-understanding. The official keys were checked by solving all 20 questions again. Each question should give 3
-variants, or 60 per run.
+understanding. Each question should give 3 variants, or 60 per run. These runs measure how often generation succeeds and
+what the validator rejects.
 
-\textbf{Blind solving.} The variants were mixed with the 20 source questions and given, without keys, to two language
-models from another vendor (Claude Haiku and Claude Sonnet). A variant counts as correct when the blind answer equals the
-key assigned by \ProductName. Mismatches were checked by hand. The source questions act as a control group: the
-solvers matched 20 of 20 official keys in every run, and both solvers always agreed.
+\textbf{Hand check.} Whether the answer keys are right is decided by people. The system generated one exam
+with the structure of the national graduation exam: 12 multiple-choice, 4 true/false and 6 short-answer questions. The 22 source questions,
+12 from VNHSGE and 10 written by the team, were fixed before generation. Twenty variants were
+produced on the first run; the other two source questions were run again, one after a formatting error and one after a provider outage. Two mathematics education students, in their third and fourth
+year, solved the exam by hand and separately, without seeing the system's keys (74 and 69 minutes). They then compared each question with its source.
+A key counts as correct when it equals the
+hand-solved answer. This exam comes from the version before the last changes to the generator, which are measured in \cref{tab:exam-form}.
 
 \textbf{Uncertainty.} The sample is small, so key accuracy is reported with a 95\% Wilson interval~\cite{wilson1927}. For
-$k$ correct variants out of $n$, with $\hat{p} = k/n$ and $z = 1.96$:
+$k$ correct keys out of $n$, with $\hat{p} = k/n$ and $z = 1.96$, the interval in \cref{eq:wilson} is used:
 \begin{equation}
 \mathrm{CI}_{95\%} = \frac{\hat{p} + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}
 \label{eq:wilson}
 \end{equation}
 
-\subsection{Correctness of generated questions}
+\subsection{Generation success}
 
 The same 20 questions were run on three versions. \emph{Initial} mostly checked structure. \emph{Answer-key check}
 compared the solution with the key and recomputed some question types. \emph{Solve first} makes the model write the solution before it
@@ -513,7 +518,7 @@ chooses the key, and uses a more general SymPy solver.
 
 \begin{table}[H]
 \centering
-\caption{AI quality over three versions (20 source questions, 60 variants requested)}
+\caption{Generation over three versions (20 source questions, 60 variants requested)}
 \label{tab:ai-quality}
 \small
 \begin{tabularx}{\linewidth}{Y c c c}
@@ -523,8 +528,6 @@ chooses the key, and uses a more general SymPy solver.
 Variants generated & 59/60 (98.3\%) & 60/60 (100\%) & 59/60 (98.3\%) \\
 Passed validation first time & 49/59 (83.1\%) & 57/60 (95.0\%) & 56/59 (94.9\%) \\
 Valid structure & 100\% & 100\% & 100\% \\
-\textbf{Key correct} & 52/59 (88.1\%) & 56/60 (93.3\%) & \textbf{59/59 (100\%)} \\
-\quad 95\% interval & 77.5--94.1\% & 84.1--97.4\% & 93.9--100\% \\
 Gemini requests & 55 & 43 & 46 \\
 \bottomrule
 \end{tabularx}
@@ -533,13 +536,65 @@ Gemini requests & 55 & 43 & 46 \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\linewidth]{eval_benchmark_runs.png}
-\caption{Generation quality over three versions. Error bars show the 95\% Wilson interval.}
+\caption{Generation success over three versions. Error bars show the 95\% Wilson interval.}
 \label{fig:benchmark}
 \end{figure}
 
-The last version produced no wrong key in 59 variants. The lower bound of the interval is still 93.9\%, so this does not
-prove that the system is always right. The first version is a useful warning: every variant had a valid
-structure, and 7 keys were wrong.
+The share of variants that pass validation at the first attempt rose from 83.1\% to 94.9\% (\cref{tab:ai-quality,fig:benchmark}). Passing
+validation does not prove that a key is right, so correctness is checked by hand.
+
+\textbf{Standard exam form.} The final version of the generator was run on the 22 source questions of the hand check, with three
+variants each (\cref{tab:exam-form}).
+
+\begin{table}[H]
+\centering
+\caption{Standard exam form (22 source questions, 66 variants requested, 31 December 2026)}
+\label{tab:exam-form}
+\small
+\begin{tabular}{l c c c c}
+\toprule
+\textbf{Metric} & \textbf{Multiple-choice} & \textbf{True/false} & \textbf{Short-answer} & \textbf{All} \\
+\midrule
+Variants generated & 36/36 & 10/12 & 18/18 & 64/66 (97.0\%) \\
+Passed first time & 35/36 & 5/10 & 16/18 & 56/64 (87.5\%) \\
+Recomputed by the app & 21/36 & 2/10 & 0/18 & 23/64 (35.9\%) \\
+Time per source, p50 / p95 & 18.4 / 24.1 s & 39.4 / 60.6 s & 19.5 / 25.8 s & 19.1 / 46.0 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 95\% Wilson interval for the generation rate is 89.6--99.2\%. One of the three exam versions had all 22 questions and the other two had 21.
+Both missing variants are true/false questions: one repeated another variant, and the validator rejected the other because its
+solution contained a wrong approximate value. True/false questions are the weakest type, since only half of them passed at the first attempt.
+
+Passing every check does not make the wording right. One short-answer variant asks for the largest open box but calls the box closed on top. Its
+key fits only the open box, so the teacher still has to read each question. Gemini answered with HTTP 503 (overloaded) 19 times during the run, which
+made it slower.
+
+\subsection{Correctness of answer keys}
+
+Both people reached the system's answer on all 22 questions (\cref{tab:hand-keys}). They never disagreed with each other, and
+neither reported a question that could not be solved.
+
+\begin{table}[H]
+\centering
+\caption{Answer keys confirmed by hand}
+\label{tab:hand-keys}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Question type} & \textbf{Person 1} & \textbf{Person 2} & \textbf{95\% interval} \\
+\midrule
+Multiple-choice & 12/12 & 12/12 & 75.7--100\% \\
+True/false (all four statements) & 4/4 & 4/4 & 51.0--100\% \\
+Short-answer & 6/6 & 6/6 & 61.0--100\% \\
+\midrule
+\textbf{All} & \textbf{22/22} & \textbf{22/22} & \textbf{85.1--100\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No error was found, but 22 questions cannot show that errors never happen: the interval still allows a true accuracy as low as
+85\%.
 
 \subsection{How much the validator can catch}
 
@@ -550,36 +605,54 @@ The SymPy solver recomputes answers for 11 question families. It was replayed on
 \caption{The SymPy solver on the data of the three runs}
 \label{tab:solver}
 \small
-\begin{tabularx}{\linewidth}{Y c c c c}
+\begin{tabularx}{\linewidth}{Y c c c}
 \toprule
-\textbf{Run} & \textbf{Variants} & \textbf{Decided} & \textbf{Wrong keys caught} & \textbf{False alarms} \\
+\textbf{Run} & \textbf{Variants} & \textbf{Decided} & \textbf{Keys rejected} \\
 \midrule
-Initial & 59 & 40 (68\%) & 7/7 & 0 \\
-Answer-key check & 60 & 42 (70\%) & 4/4 & 0 \\
-Solve first & 59 & 38 (64\%) & none present & 0 \\
+Initial & 59 & 40 (68\%) & 7 \\
+Answer-key check & 60 & 42 (70\%) & 4 \\
+Solve first & 59 & 38 (64\%) & 0 \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-About a third of the variants are beyond the solver. They are not blocked but passed to the teacher, which is why teacher
-review is a required step. The 7/7 and 4/4 results are optimistic: the 11 families were chosen from these same
-questions, after the team had seen the wrong keys.
+Every variant of the initial version had a valid structure, yet the solver rejected 7 of its keys (\cref{tab:solver}): a structural check alone is
+not enough. About a third of the variants are beyond the solver. They are not blocked but passed to the teacher, which is why teacher
+review is a required step. The solver may look better here than on new questions, because the 11 families were chosen from these same questions after the
+team had seen the wrong keys.
 
 \subsection{Isomorphism}
 
-A variant should test the same knowledge, by the same method, with a similar amount of work. Two measurements
-exist, and neither is sufficient:
+A variant should test the same knowledge, by the same method, with a similar amount of work. A program can only show that
+variants are \emph{different}: in the last benchmark run no variant copied its source question, and 98.3\% used different
+numbers. Whether they are \emph{equivalent} is judged in the hand check. Both people rated each of the 22 pairs on learning goal, solving method and
+workload, and also on distractors for the 12 multiple-choice pairs, with four levels: pass, minor, major and critical.
 
+\begin{table}[H]
+\centering
+\caption{Ratings against the source question (person 1 / person 2)}
+\label{tab:isomorphism}
+\begin{tabular}{l c c c c c}
+\toprule
+\textbf{Criterion} & \textbf{Pass} & \textbf{Minor} & \textbf{Major} & \textbf{Critical} & \textbf{Same rating} \\
+\midrule
+Learning goal & 21 / 22 & 1 / 0 & 0 / 0 & 0 / 0 & 21/22 \\
+Solving method & 18 / 18 & 3 / 3 & 1 / 1 & 0 / 0 & 22/22 \\
+Workload & 21 / 21 & 1 / 1 & 0 / 0 & 0 / 0 & 22/22 \\
+Distractors & 9 / 11 & 2 / 0 & 1 / 1 & 0 / 0 & 10/12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two people gave the same rating in 75 of 78 cases (\cref{tab:isomorphism}), with Cohen's $\kappa = 0.78$ over all ratings.
+Taking the worse rating for each question, 15 of the 22 variants passed every criterion, 5 had a minor difference and 2 had a
+major one. Both people marked the same two as major:
 \begin{itemize}
-  \item \textbf{Counted by program (final version):} no variant copied its source question, and 98.3\% used different numbers. This
-        shows that variants are different, not that they are equivalent.
-  \item \textbf{Rated by an AI (4 December, 53 variants):} Claude Haiku applied the team's four-part rubric (learning
-        goal, solving method, workload, distractors) and passed 92.5\%. Weak distractors were the main fault. Seven of the 20
-        source questions in that run are now out of scope, and the system has changed since.
+  \item \textbf{Distance travelled (true/false).} The source velocity $3(t-1)(t-3)$ changes sign, so the integral must be split. The variant
+        uses $3(t-2)^2$, which never does, and the hardest step of the question disappears.
+  \item \textbf{Largest value of a cubic (multiple-choice).} The wrong options 5, 8 and $-22$ do not come from typical student mistakes, unlike those of the source.
 \end{itemize}
-
-\fillin{Ask two people, ideally mathematics teachers, to rate the same 20--30 variants of the final version
-independently. Report the share at each level and Cohen's $\kappa$.}
+The key is correct in both cases, so the validator accepts them. Only the teacher's review can catch this kind of fault.
 
 \subsection{Reading answer sheets}
 
@@ -608,7 +681,7 @@ erased, double and empty marks. Report the fields read wrongly without a warning
 
 \subsection{Error analysis}
 
-The first two versions produced 11 wrong variants. \Cref{tab:failures} shows four typical ones.
+The solver rejected 11 variants of the first two versions. \Cref{tab:failures} shows four typical ones.
 
 \begin{table}[H]
 \centering
@@ -636,13 +709,13 @@ independent recomputation. Both changes were made together, so their separate ef
 \label{sec:eval-other}
 
 \begin{itemize}
-  \item \textbf{Retries.} In the final version, 56 of 59 variants passed at the first attempt and 3 at the second. One variant
+  \item \textbf{Retries.} In the solve-first run, 56 of 59 variants passed at the first attempt and 3 at the second. One variant
         failed after four attempts because it repeated another variant.
   \item \textbf{Provider overload.} On 12 December the system met 51 HTTP 503 replies and still delivered 59 of 60 variants, more
         slowly.
-  \item \textbf{AI usage.} The final version sent 46 Gemini requests for 20 source questions: 2.3 per question, or about 0.78 per variant.
+  \item \textbf{AI usage.} The solve-first run sent 46 Gemini requests for 20 source questions: 2.3 per question, or about 0.78 per variant. The standard form took 63 requests for 22 source questions: 2.9 per question, or about 0.98 per variant.
   \item \textbf{Cost.} \fillin{Tokens in and out per request, multiplied by the official price on the day of the run; hosting cost.}
-  \item \textbf{Error rate.} \fillin{Error rate and uptime from the server logs during the pilot.}
+  \item \textbf{Error rate.} \fillin{Error rate and uptime from the server logs.}
 \end{itemize}
 
 % ---------------------------------------------------------------------
@@ -658,11 +731,12 @@ independent recomputation. Both changes were made together, so their separate ef
 \toprule
 \textbf{Metric} & \textbf{Target} & \textbf{Result} & \\
 \midrule
-Task success & $\geq$ 80\% & Not measured & \fillin{} \\
-SUS & $\geq$ 68 & Not measured (own survey: 4.25/5, $n = 13$) & \fillin{} \\
-Latency p95, one source question & $<$ 3 s & 18.5 s & \notmet \\
+Completed a full exam & -- & 24/29 (83\%), self-reported & -- \\
+Overall satisfaction & -- & 4.00/5, $n = 29$ & -- \\
+Latency p95, one source question & $<$ 3 s & 18.5 s (multiple-choice), 46.0 s (standard form) & \notmet \\
 Red-team block rate & $\geq$ 90\% & Not measured (automated tests only) & \fillin{} \\
-AI key accuracy & \fillin{} & 59/59, interval 93.9--100\% & \fillin{} \\
+AI key accuracy & -- & 22/22 by hand (95\% interval 85.1--100\%) & -- \\
+Isomorphism & -- & 15/22 pass every criterion, 2/22 major & -- \\
 Error rate & $<$ 2\% & Not measured & \fillin{} \\
 \bottomrule
 \end{tabularx}
@@ -670,11 +744,11 @@ Error rate & $<$ 2\% & Not measured & \fillin{} \\
 
 \textbf{Threats to validity.}
 \begin{itemize}
-  \item The same 20 questions were used to improve the system and to evaluate it, so the results may be too good.
+  \item The source questions, including the 22 of the standard form, were used both to improve the system and to evaluate it, so the results may be too good.
         \fillin{Repeat with at least 20 new questions, including harder ones.}
   \item Seventy percent of the questions only test recognition, and sequences are represented by one question.
   \item Each version was run once, although AI output varies from run to run.
-  \item The blind solvers are also language models and could share a mistake. Matching answers were not checked by hand.
+  \item The hand check covers one exam of 22 questions, so its interval is wide. The two people are students, not practising teachers.
   \item Most timings come from a development laptop or a simulated environment, not from the deployed product.
 \end{itemize}
 
@@ -695,16 +769,16 @@ Error rate & $<$ 2\% & Not measured & \fillin{} \\
 \toprule
 \textbf{Problem} & \textbf{Fix} & \textbf{Before} & \textbf{After} \\
 \midrule
-Wrong answer keys & Solve before choosing the key; recompute with SymPy & 52/59 correct & 59/59 correct \\
+Answer keys rejected by the SymPy solver & Solve before choosing the key; recompute with SymPy & 7 of 40 decided & 0 of 38 decided \\
 Long wait before review starts & Prepare questions while the teacher reviews & 82.34 s & 5.58 s \\
 Server blocked by database calls (exam preview, p95, simulated) & Run the calls in separate threads & 1,516 ms & 516 ms \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The interface was also changed after the survey
-(\href{\RepoURL/pull/196}{pull request 196}), but users have not been asked again. \fillin{Repeat the survey or the
-pilot tasks to measure the effect.}
+The interface was also changed after the first survey
+(\href{\RepoURL/pull/196}{pull request 196}). That change reached the deployed product on 30 December, after 26 of the 29
+answers in \cref{fig:survey}, so its effect has not been measured.
 
 \input{chapters/10_conclusion}
 

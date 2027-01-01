@@ -3,10 +3,11 @@
 import asyncio
 import hashlib
 import logging
+import re
 import secrets
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from copy import deepcopy
 from typing import Any, Literal
 
@@ -59,7 +60,13 @@ from app.services.validator.review_relations import (
     reviewable_relations,
     with_review_warning,
 )
-from app.services.validator.syntax_checker import normalize_solution_latex
+from app.services.validator.syntax_checker import (
+    math_regions,
+    normalize_solution_latex,
+    strip_math,
+    wrap_bare_math,
+    wrap_formula_option,
+)
 
 from .feedback import schema_feedback, validation_feedback
 from .prompts import (
@@ -77,7 +84,7 @@ AcceptCandidate = Callable[[Candidate], Awaitable[bool]]
 _CHECKS = {
     "answer_consistency", "answer_recomputed", "answer_rounding", "answer_unverified", "answer_verified", "distractor_reasonableness", "four_options", "generated_math_delimiters",
     "latex_syntax", "logic_valid", "mathematical_invariants", "no_duplicates", "one_correct",
-    "parameter_bounds", "rule_fallback", "solution_arithmetic", "solution_consistency", "solution_latex",
+    "parameter_bounds", "rule_fallback", "solution_arithmetic", "solution_consistency", "solution_latex", "solution_notes",
     "sympy_evaluator", "syntax_valid", "validation_aggregate",
 }
 
@@ -121,6 +128,56 @@ def candidate_identity(candidate: Candidate) -> str:
         normalized_text(candidate.question_text),
         sorted(normalized_text(option) for option in candidate.options),
     ])
+
+
+_COSMETIC = re.compile(r"\\left(?![a-z])|\\right(?![a-z])|\\[,;!]|[$\s]")
+
+
+def question_identity(kind: QuestionType, question_text: str, options: Sequence[str], correct_key: str) -> str:
+    """Same question for a student: LaTeX spacing and new distractors do not make another one."""
+    def bare(text: str) -> str:
+        return _COSMETIC.sub("", normalized_text(text))
+
+    if kind == "single_choice":
+        return fingerprint([bare(question_text), bare(options["ABCD".index(correct_key)])])
+    # The true or false wording of each statement differs per version, so compare the stem.
+    return fingerprint([bare(question_text)])
+
+
+_NAMED = re.compile(r"^(?:[A-Za-z]=)?[A-Za-z](?:\([a-z]\))?=")
+_FIELD_NAME = re.compile(r"\b(?:false|true)_text\b")  # schema names the model repeats to readers
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def data_identity(kind: QuestionType, question_text: str, options: Sequence[str], correct_key: str) -> str | None:
+    """The mathematical data of a question, whatever its wording; None when the stem has no numbers.
+
+    Three versions that ask about the same function in other words share one answer, so they
+    are one question for students who compare papers.
+    """
+    def bare(text: str) -> str:
+        return _NAMED.sub("", _COSMETIC.sub("", normalized_text(text)))
+
+    formulas = {bare(formula) for formula in math_regions(question_text)}
+    data = sorted(formula for formula in formulas if _NUMBER.search(formula))
+    prose = sorted(_NUMBER.findall(strip_math(question_text)))
+    if not data and not prose:
+        return None
+    answer = bare(options["ABCD".index(correct_key)]) if kind == "single_choice" else correct_key
+    return fingerprint(["data", data, prose, None if kind == "true_false" else answer])
+
+
+def _identity(candidate: Candidate) -> str:
+    return question_identity(candidate.kind, candidate.question_text, candidate.options, candidate.correct_key)
+
+
+def _data(candidate: Candidate) -> str | None:
+    return data_identity(candidate.kind, candidate.question_text, candidate.options, candidate.correct_key)
+
+
+def _source_keys(source: SourceQuestion, item: dict[str, Any]) -> list[str]:
+    """The source carries no resolved key: with any of its options as the answer it is still a copy."""
+    return list("ABCD") if item_type(item) == "single_choice" else [source.correct_answer]
 
 
 def current_prompt_version(kind: QuestionType, mapping_version: str) -> str:
@@ -232,13 +289,10 @@ class GenerationService:
         prompt += (
             "\nSinh các biến thể khác nhau cho cùng câu nguồn trong MỘT JSON variants. "
             "Mỗi phần tử gồm version_index và candidate theo schema. "
-            "Trả đúng các version_index được yêu cầu, không trùng mã. "
-            "Mỗi candidate tuân thủ đầy đủ quy tắc câu hỏi, đáp án và lời giải.\n"
+            "Trả đúng các version_index được yêu cầu, không trùng mã.\n"
             + canonical({"versions": [{"version_index": v, "seed": seed} for v, seed in seeds.items()],
                          })
         )
-        if kind != "single_choice":
-            prompt += "\nMỗi version_index dùng dữ kiện (số liệu, hàm số hoặc tình huống) khác nhau trong question_text."
         schema: type[QuestionCandidates | TrueFalseCandidates | ShortAnswerCandidates] = (
             TrueFalseCandidates if kind == "true_false"
             else ShortAnswerCandidates if kind == "short_answer" else QuestionCandidates
@@ -289,11 +343,13 @@ class GenerationService:
         # Normalize only new provider output, including batch and solution repair.
         # Invalid expressions stay intact so solution_latex can request repair.
         normalized = candidate.model_copy(deep=True)
+        normalized.options = [wrap_formula_option(option) for option in normalized.options]
         for step in normalized.solution.steps:
             try:
                 step.latex = normalize_solution_latex(step.latex)
             except ValueError:
                 pass
+            step.explanation = wrap_bare_math(_FIELD_NAME.sub("mệnh đề", step.explanation))
         return normalized
 
     async def _generate(
@@ -307,6 +363,7 @@ class GenerationService:
         allow_relation_warning: bool = False,
         mapping_version: str = "1.2",
         teacher_feedback: list[dict[str, str]] | None = None,
+        used_data: set[str] | None = None,
     ) -> QuestionResult:
         result = QuestionResult(
             version_index=version_index, source_question_id=source.id,
@@ -314,13 +371,12 @@ class GenerationService:
                 item, blueprint, seed, variation_modes, mapping_version=mapping_version,
             ),
         )
-        original_identity = fingerprint([
-            normalized_text(source.question_text),
-            sorted(normalized_text(option) for option in source.options),
-        ])
-        excluded = {original_identity, *(excluded_identities or set())}
+        excluded = {
+            question_identity(item_type(item), source.question_text, source.options, key)
+            for key in _source_keys(source, item)
+        } | (excluded_identities or set())
         if previous:
-            excluded.add(candidate_identity(previous))
+            excluded.add(_identity(previous))
         feedback: list[dict[str, str]] = []
         previous_payload: Any = previous.model_dump() if previous else None
         repair_candidate: Candidate | None = None
@@ -332,6 +388,25 @@ class GenerationService:
         last_code = "GENERATION_INVALID"
         started = time.monotonic()
         mode = "new"
+        # A valid question that only repeats the data of another version: kept while one more
+        # request tries other data, because some problems allow no other numbers.
+        spare: tuple[int, Candidate, ValidationReport] | None = None
+
+        def finish(candidate: Candidate, validation: ValidationReport) -> QuestionResult:
+            result.validation = validation
+            result.candidate = GeneratedQuestion(
+                **candidate.model_dump(), variant_id="var_" + uuid.uuid4().hex,
+                source_question_id=source.id, blueprint_fingerprint=fingerprint(blueprint),
+                seed=seed, solution_md=render_solution(candidate.solution),
+                has_warning=validation.has_warning,
+            )
+            if context.route.fallback:
+                result.request_fingerprint = self._request_fingerprint(
+                    item, blueprint, seed, variation_modes, mapping_version=mapping_version, fallback=True,
+                )
+            result._exhausted_attempts = False
+            record_attempt("VALID", "accept")
+            return result
 
         def record_attempt(
             code: str, decision: str, failed: list[CheckResult] | None = None, duplicate: bool = False,
@@ -348,6 +423,8 @@ class GenerationService:
         try:
             async with asyncio.timeout_at(context.deadline):
                 for attempt in range(initial_attempt, self.MAX_ATTEMPTS + 1):
+                    if spare is not None and attempt > spare[0] + 1:
+                        break
                     result.attempts = attempt
                     started = time.monotonic()
                     mode = "repair_solution" if repair_candidate is not None else "new"
@@ -398,7 +475,8 @@ class GenerationService:
                         result.validation = await self.validator.validate(
                             candidate, deadline=context.deadline, blueprint=blueprint
                         )
-                    duplicate = candidate_identity(candidate) in excluded
+                    # Snapshots of a single regenerated question use the older identity.
+                    duplicate = not excluded.isdisjoint({_identity(candidate), candidate_identity(candidate)})
                     if (allow_relation_warning and not duplicate
                             and reviewable_relations(candidate.options, result.validation)):
                         result.validation = with_review_warning(result.validation)
@@ -411,21 +489,18 @@ class GenerationService:
                     failures = result.validation.failures
                     if context.priority == "review" and any(c.check_name == "validation_aggregate" for c in failures):
                         _trace_aggregate(result.validation, attempt)
+                    if (used_data is not None and spare is None and not failures and not duplicate
+                            and attempt < self.MAX_ATTEMPTS and _data(candidate) in used_data):
+                        spare = (attempt, candidate, result.validation)
+                        previous_payload = candidate.model_dump()
+                        feedback = validation_feedback(result.validation, [], True, typed=kind != "single_choice")
+                        repair_candidate = None
+                        record_attempt("DUPLICATE_CANDIDATE", "retry", duplicate=True)
+                        continue
                     if not failures and not duplicate and accept is not None:
                         duplicate = not await accept(candidate)
                     if not failures and not duplicate:
-                        result.candidate = GeneratedQuestion(
-                            **candidate.model_dump(), variant_id="var_" + uuid.uuid4().hex,
-                            source_question_id=source.id, blueprint_fingerprint=fingerprint(blueprint),
-                            seed=seed, solution_md=render_solution(candidate.solution),
-                            has_warning=result.validation.has_warning,
-                        )
-                        if context.route.fallback:
-                            result.request_fingerprint = self._request_fingerprint(
-                                item, blueprint, seed, variation_modes, mapping_version=mapping_version, fallback=True,
-                            )
-                        record_attempt("VALID", "accept")
-                        return result
+                        return finish(candidate, result.validation)
                     if any(check.check_name == "answer_verified" for check in failures):
                         math_failures += 1
                         if max_math_retries is not None and math_failures > max_math_retries:
@@ -467,6 +542,8 @@ class GenerationService:
             result._exhausted_attempts = False
             last_code = "GENERATION_INTERNAL"
             record_attempt(last_code, "stop")
+        if spare is not None and last_code != "JOB_DEADLINE" and (accept is None or await accept(spare[1])):
+            return finish(spare[1], spare[2])
         result.error_code = last_code
         return result
 
@@ -519,7 +596,7 @@ class GenerationService:
         seed = (previous.seed + 1 + secrets.randbelow(2 ** 30)) % (2 ** 31)
         return await self._generate(
             source, item, blueprint, context, seed, version_index, modes, previous=previous,
-            excluded_identities={candidate_identity(candidate) for candidate in peers},
+            excluded_identities={_identity(candidate) for candidate in peers},
         )
 
     async def generate_exam_drafts(
@@ -583,6 +660,15 @@ class GenerationService:
         ):
             raise ToolError("RESUME_MISMATCH", "Kết quả lưu không khớp các vị trí cần sinh.")
         seen: dict[str, set[str]] = {source.id: set() for source in sources}
+        # Exams saved before the stricter identity must still resume.
+        saved_identities: dict[str, set[str]] = {source.id: set() for source in sources}
+        used_data: dict[str, set[str]] = {
+            source.id: {
+                data for key in _source_keys(source, item)
+                if (data := data_identity(item_type(item), source.question_text, source.options, key))
+            }
+            for source, item in zip(sources, items, strict=True)
+        }
         for version, index, source, seed in slots:
             saved = cached.get((version, source.id))
             if saved:
@@ -594,7 +680,12 @@ class GenerationService:
                         mapping_version=mapping_version, fallback=True,
                     ))
                 current_prompt = current_prompt_version(item_type(items[index]), mapping_version)
-                older = {"2.0.4": ("2.0.3", "2.0.2", "2.0.1"), "2.1.3": ("2.1.2", "2.1.1", "2.1.0")}
+                older = {
+                    "2.0.5": ("2.0.4", "2.0.3", "2.0.2", "2.0.1"),
+                    "2.1.4": ("2.1.3", "2.1.2", "2.1.1", "2.1.0"),
+                    "true_false-1.1.0": ("true_false-1.0.0",),
+                    "short_answer-1.1.0": ("short_answer-1.0.0",),
+                }
                 for previous_prompt in older.get(current_prompt, ()):
                     # Allow already validated slots from the same mapping and provider.
                     compatible.add(self._request_fingerprint(
@@ -610,9 +701,12 @@ class GenerationService:
                 ):
                     raise ToolError("RESUME_MISMATCH", "Không tái dùng kết quả cũ khác nguồn/config hoặc bị lỗi.")
                 identity = candidate_identity(saved.candidate)
-                if identity in seen[source.id]:
+                if identity in saved_identities[source.id]:
                     raise ToolError("RESUME_MISMATCH", "Kết quả lưu trùng câu giữa các mã đề.")
-                seen[source.id].add(identity)
+                saved_identities[source.id].add(identity)
+                seen[source.id].add(_identity(saved.candidate))
+                if data := _data(saved.candidate):
+                    used_data[source.id].add(data)
         # Validate cached siblings before filtering so uniqueness and seeds depend
         # on the frozen exam, including slots outside the current window.
         if selected_slots is not None:
@@ -684,10 +778,12 @@ class GenerationService:
                     batch_error = "JOB_DEADLINE"
                     batch_exhausted = False
             async def accept(candidate: Candidate) -> bool:
-                identity = candidate_identity(candidate)
+                identity = _identity(candidate)
                 if identity in seen[source.id]:
                     return False
                 seen[source.id].add(identity)
+                if data := _data(candidate):
+                    used_data[source.id].add(data)
                 return True
 
             val_tasks: dict[int, tuple[Candidate, asyncio.Task[Any]]] = {}
@@ -735,6 +831,8 @@ class GenerationService:
                             initial_attempt=batch_attempt,
                             initial_validation=init_val,
                             mapping_version=mapping_version,
+                            # Keeping the numbers is legitimate when only context or wording may change.
+                            used_data=used_data[source.id] if "values" in per_source_modes[source.id] else None,
                         )
                     if on_result:
                         await on_result(result.model_copy(deep=True))

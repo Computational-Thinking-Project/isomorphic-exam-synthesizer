@@ -232,7 +232,7 @@ async def test_unwrapped_candidate_latex_retries_generation(real_candidate_valid
         broken[field] += r" Biểu thức tham chiếu là \frac{1}{2}."
     else:
         fixed["options"][3] = r"$\frac{1}{2}$"
-        broken["options"][3] = r"\frac{1}{2}"
+        broken["options"][3] = r"$\frac{1}{2}"
     p.responses[:] = [broken, fixed]
 
     result = await generate(p)
@@ -250,17 +250,30 @@ async def test_unwrapped_solution_latex_reuses_solution_repair(real_candidate_va
     p = real_candidate_validation
     fixed = copy.deepcopy(p.candidates[0])
     broken = copy.deepcopy(fixed)
-    fixed["solution"]["steps"][0]["explanation"] += r" Tỉ lệ là $\frac{1}{2}$."
-    broken["solution"]["steps"][0]["explanation"] += r" Tỉ lệ là \frac{1}{2}."
+    fixed["solution"]["steps"][0]["explanation"] += r" Tỉ lệ là $1 \div 2$."
+    broken["solution"]["steps"][0]["explanation"] += r" Tỉ lệ là 1 \div 2."
     p.responses[:] = [broken, fixed["solution"]]
 
     result = await generate(p)
 
     assert result.candidate is not None and result.attempts == p.budget.used == 2
     assert result.candidate.question_text == broken["question_text"]
-    assert r"$\frac{1}{2}$" in result.candidate.solution_md
+    assert r"$1 \div 2$" in result.candidate.solution_md
     assert p.calls[1]["config"].response_json_schema == StepByStepSolution.model_json_schema()
     assert "solution_latex" in p.calls[1]["contents"]
+
+
+@pytest.mark.asyncio
+async def test_short_bare_formula_in_a_step_needs_no_second_request(real_candidate_validation):
+    p = real_candidate_validation
+    broken = copy.deepcopy(p.candidates[0])
+    broken["solution"]["steps"][0]["explanation"] += r" Tỉ lệ là \frac{1}{2}."
+    p.responses[:] = [broken]
+
+    result = await generate(p)
+
+    assert result.candidate is not None and result.attempts == p.budget.used == 1
+    assert r"$\frac{1}{2}$" in result.candidate.solution_md
 
 
 @pytest.fixture

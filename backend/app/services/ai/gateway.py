@@ -146,6 +146,10 @@ def gemini_config(request: JsonRequest) -> types.GenerateContentConfig:
 
 
 _WINDOW_SECONDS = 60.0
+# 503 tries per key before a request gives up. Two tries earn a key one cooldown, so four
+# rounds outlast a short outage. A teacher waiting for one question gets the short limit.
+_FAILOVER_ROUNDS = 4
+_REVIEW_FAILOVER_ROUNDS = 2
 
 
 def _pacific_day(now: datetime | None = None) -> date:
@@ -451,7 +455,8 @@ class GeminiGateway:
         # across keys is bounded without consuming additional caller permits.
         reserved = False
         failovers = 0
-        max_failovers = 2 * len(self._credentials)
+        rounds = _REVIEW_FAILOVER_ROUNDS if context.priority == "review" else _FAILOVER_ROUNDS
+        max_failovers = rounds * len(self._credentials)
         while True:
             try:
                 return await self._generate_once(

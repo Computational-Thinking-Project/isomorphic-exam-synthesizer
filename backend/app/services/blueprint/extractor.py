@@ -9,7 +9,7 @@ from copy import deepcopy
 from .ai_client import ProviderError
 from .common import MAX_RESPONSE_BYTES, ToolError, canonical, strict_json
 from .input_adapter import question_id
-from .validators import schema_issues, validate_blueprint, validate_input
+from .validators import ids, schema_issues, validate_blueprint, validate_input
 
 
 def assemble(payload, source, blueprint_id):
@@ -34,6 +34,12 @@ def assemble(payload, source, blueprint_id):
         "advisory_can_override_required": False,
     }
     con["source_check"].update(methods=[], evidence=[])
+    # A step may only depend on other steps. The model sometimes also lists the relation it
+    # uses; that id exists but is not a dependency. Unknown ids are kept and still rejected.
+    steps = {step["id"] for step in req["reasoning_model"]["steps"]}
+    declared = ids(req) - steps
+    for step in req["reasoning_model"]["steps"]:
+        step["depends_on"] = [ref for ref in step["depends_on"] if ref not in declared]
     return result
 
 

@@ -1,0 +1,302 @@
+[
+  {
+    "id": "N01",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Nghiệm của phương trình $\\log_2(x+3)=4$ là",
+    "options": [
+      "$x=5$",
+      "$x=11$",
+      "$x=13$",
+      "$x=19$"
+    ],
+    "correct_key": "C",
+    "solution_brief": "$x+3=16$.",
+    "key_checked": true
+  },
+  {
+    "id": "N02",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Tập xác định của hàm số $y=(x-2)^{\\sqrt{3}}$ là",
+    "options": [
+      "$\\mathbb{R}$",
+      "$(2;+\\infty)$",
+      "$\\mathbb{R}\\setminus\\{2\\}$",
+      "$[2;+\\infty)$"
+    ],
+    "correct_key": "B",
+    "solution_brief": "Số mũ không nguyên nên $x-2>0$.",
+    "key_checked": true
+  },
+  {
+    "id": "N03",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "nguyen_ham_tich_phan",
+    "content": "Họ nguyên hàm của hàm số $f(x)=3x^2+2x$ là",
+    "options": [
+      "$x^3+x^2+C$",
+      "$6x+2+C$",
+      "$3x^3+2x^2+C$",
+      "$x^3+2x^2+C$"
+    ],
+    "correct_key": "A",
+    "solution_brief": "$x^3+x^2+C$.",
+    "key_checked": true
+  },
+  {
+    "id": "N04",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Tiệm cận ngang của đồ thị hàm số $y=\\frac{3x+1}{x-2}$ là đường thẳng",
+    "options": [
+      "$y=2$",
+      "$y=-\\frac{1}{2}$",
+      "$y=1$",
+      "$y=3$"
+    ],
+    "correct_key": "D",
+    "solution_brief": "Giới hạn tại vô cực bằng $3$.",
+    "key_checked": true
+  },
+  {
+    "id": "N05",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Số điểm cực trị của hàm số $y=x^4-2x^2+1$ là",
+    "options": [
+      "$0$",
+      "$1$",
+      "$2$",
+      "$3$"
+    ],
+    "correct_key": "D",
+    "solution_brief": "$y'=4x(x^2-1)$ đổi dấu ba lần.",
+    "key_checked": true
+  },
+  {
+    "id": "N06",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Giá trị nhỏ nhất của hàm số $f(x)=x+\\frac{4}{x}$ trên đoạn $[1;4]$ bằng",
+    "options": [
+      "$5$",
+      "$4$",
+      "$3$",
+      "$2$"
+    ],
+    "correct_key": "B",
+    "solution_brief": "$f(2)=4$, $f(1)=f(4)=5$.",
+    "key_checked": true
+  },
+  {
+    "id": "N07",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "day_so",
+    "content": "Cho cấp số cộng $(u_n)$ có $u_1=3$ và công sai $d=4$. Số hạng $u_5$ bằng",
+    "options": [
+      "$19$",
+      "$23$",
+      "$15$",
+      "$20$"
+    ],
+    "correct_key": "A",
+    "solution_brief": "$3+4\\cdot 4=19$.",
+    "key_checked": true
+  },
+  {
+    "id": "N08",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "luong_giac",
+    "content": "Nghiệm của phương trình $\\sin x=1$ là",
+    "options": [
+      "$x=k\\pi\\ (k\\in\\mathbb{Z})$",
+      "$x=\\frac{\\pi}{2}+k\\pi\\ (k\\in\\mathbb{Z})$",
+      "$x=\\frac{\\pi}{2}+k2\\pi\\ (k\\in\\mathbb{Z})$",
+      "$x=k2\\pi\\ (k\\in\\mathbb{Z})$"
+    ],
+    "correct_key": "C",
+    "solution_brief": "$x=\\frac{\\pi}{2}+k2\\pi$.",
+    "key_checked": true
+  },
+  {
+    "id": "N09",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "nguyen_ham_tich_phan",
+    "content": "Tích phân $\\int_{0}^{1}e^{2x}\\,dx$ bằng",
+    "options": [
+      "$e^2-1$",
+      "$\\frac{e^2-1}{2}$",
+      "$2(e^2-1)$",
+      "$\\frac{e^2+1}{2}$"
+    ],
+    "correct_key": "B",
+    "solution_brief": "$\\frac{e^2-1}{2}$.",
+    "key_checked": true
+  },
+  {
+    "id": "N10",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Hệ số góc của tiếp tuyến của đồ thị hàm số $y=x^3-2x$ tại điểm có hoành độ bằng $2$ là",
+    "options": [
+      "$4$",
+      "$12$",
+      "$10$",
+      "$8$"
+    ],
+    "correct_key": "C",
+    "solution_brief": "$y'(2)=3\\cdot 4-2=10$.",
+    "key_checked": true
+  },
+  {
+    "id": "N11",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Với $a$ là số thực dương khác $1$, giá trị của $\\log_a\\left(a^2\\sqrt{a}\\right)$ bằng",
+    "options": [
+      "$\\frac{5}{2}$",
+      "$1$",
+      "$3$",
+      "$\\frac{3}{2}$"
+    ],
+    "correct_key": "A",
+    "solution_brief": "$2+\\frac12=\\frac52$.",
+    "key_checked": true
+  },
+  {
+    "id": "N12",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Tập nghiệm của bất phương trình $\\log_{\\frac{1}{2}}(x-1)>-2$ là",
+    "options": [
+      "$(5;+\\infty)$",
+      "$(-\\infty;5)$",
+      "$(1;3)$",
+      "$(1;5)$"
+    ],
+    "correct_key": "D",
+    "solution_brief": "$0<x-1<4$.",
+    "key_checked": true
+  },
+  {
+    "id": "M01",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Cho hàm số $y=f(x)=x^4-8x^2+3$.",
+    "options": [
+      "Đạo hàm của hàm số đã cho là $f'(x)=4x^3-16x$.",
+      "Hàm số đã cho có ba điểm cực trị.",
+      "Hàm số đồng biến trên khoảng $(0;2)$.",
+      "Giá trị nhỏ nhất của hàm số bằng $-13$."
+    ],
+    "correct_key": "TTFT",
+    "solution_brief": "$f(\\pm 2)=-13$; nghịch biến trên $(0;2)$.",
+    "key_checked": true
+  },
+  {
+    "id": "M02",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "nguyen_ham_tich_phan",
+    "content": "Cho hình phẳng $(H)$ giới hạn bởi đồ thị hàm số $y=\\sqrt{x}$, trục hoành và đường thẳng $x=4$.",
+    "options": [
+      "Diện tích của $(H)$ bằng $\\frac{16}{3}$.",
+      "$\\int_{0}^{1}\\sqrt{x}\\,dx=\\frac{2}{3}$.",
+      "Thể tích khối tròn xoay tạo thành khi quay $(H)$ quanh trục $Ox$ bằng $8\\pi$.",
+      "Đường thẳng $x=2$ chia $(H)$ thành hai phần có diện tích bằng nhau."
+    ],
+    "correct_key": "TTTF",
+    "solution_brief": "Phần bên trái $x=2$ có diện tích $\\frac{4\\sqrt2}{3}$, nhỏ hơn $\\frac{8}{3}$.",
+    "key_checked": true
+  },
+  {
+    "id": "M03",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Cho phương trình $\\log_2^2 x-3\\log_2 x+2=0$. Đặt $t=\\log_2 x$.",
+    "options": [
+      "Điều kiện xác định của phương trình là $x>0$.",
+      "Phương trình đã cho trở thành $t^2-3t+2=0$.",
+      "Các nghiệm của phương trình đã cho là $x=1$ và $x=2$.",
+      "Tích các nghiệm của phương trình đã cho bằng $8$."
+    ],
+    "correct_key": "TTFT",
+    "solution_brief": "$x=2$ và $x=4$.",
+    "key_checked": true
+  },
+  {
+    "id": "M04",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "luong_giac",
+    "content": "Cho hàm số $f(x)=\\sin 2x$.",
+    "options": [
+      "Đạo hàm của hàm số đã cho là $f'(x)=2\\cos 2x$.",
+      "$f\\left(\\frac{\\pi}{4}\\right)=1$.",
+      "Phương trình $f'(x)=0$ có hai nghiệm trên đoạn $[0;\\pi]$.",
+      "Giá trị lớn nhất của $f(x)$ trên đoạn $[0;\\pi]$ bằng $2$."
+    ],
+    "correct_key": "TTTF",
+    "solution_brief": "Giá trị lớn nhất bằng $1$.",
+    "key_checked": true
+  },
+  {
+    "id": "K01",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Người ta dùng $100$ m lưới để rào ba cạnh của một mảnh vườn hình chữ nhật, cạnh còn lại giáp bờ sông nên không cần rào. Diện tích lớn nhất của mảnh vườn bằng bao nhiêu mét vuông?",
+    "options": [],
+    "correct_key": "1250",
+    "solution_brief": "$x(100-2x)$ lớn nhất khi $x=25$.",
+    "key_checked": true
+  },
+  {
+    "id": "K02",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "nguyen_ham_tich_phan",
+    "content": "Tính tích phân $\\int_{1}^{2}\\left(2x+\\frac{1}{x}\\right)dx$ (làm tròn kết quả đến hàng phần trăm).",
+    "options": [],
+    "correct_key": "3,69",
+    "solution_brief": "$3+\\ln 2$.",
+    "key_checked": true
+  },
+  {
+    "id": "K03",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Một chất phóng xạ có chu kì bán rã $8$ ngày. Hỏi sau ít nhất bao nhiêu ngày (số nguyên) thì lượng chất còn lại nhỏ hơn $10\\%$ lượng ban đầu?",
+    "options": [],
+    "correct_key": "27",
+    "solution_brief": "$8\\log_2 10\\approx 26{,}58$.",
+    "key_checked": true
+  },
+  {
+    "id": "K04",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "nguyen_ham_tich_phan",
+    "content": "Tính diện tích hình phẳng giới hạn bởi parabol $y=x^2$ và đường thẳng $y=2x+3$ (làm tròn kết quả đến hàng phần mười).",
+    "options": [],
+    "correct_key": "10,7",
+    "solution_brief": "$\\frac{32}{3}$.",
+    "key_checked": true
+  },
+  {
+    "id": "K05",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "day_so",
+    "content": "Một rạp hát có $20$ hàng ghế, hàng đầu tiên có $15$ ghế, mỗi hàng sau nhiều hơn hàng liền trước $2$ ghế. Hỏi rạp hát có tất cả bao nhiêu ghế?",
+    "options": [],
+    "correct_key": "680",
+    "solution_brief": "$\\frac{20(15+53)}{2}=680$.",
+    "key_checked": true
+  },
+  {
+    "id": "K06",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Có bao nhiêu số nguyên $m$ để hàm số $y=\\frac{1}{3}x^3-mx^2+4x+1$ đồng biến trên $\\mathbb{R}$?",
+    "options": [],
+    "correct_key": "5",
+    "solution_brief": "$m^2-4\\le 0$.",
+    "key_checked": true
+  }
+]

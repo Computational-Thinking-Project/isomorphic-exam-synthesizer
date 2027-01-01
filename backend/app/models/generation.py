@@ -69,8 +69,30 @@ class Candidate(BaseModel):
         return question_type(self.options, self.correct_key)
 
 
+def _draft_first(schema: dict[str, Any]) -> None:
+    """Gemini writes keys in schema order: the scratch field must come before the question."""
+    properties = schema["properties"]
+    schema["properties"] = {"draft": properties.pop("draft"), **properties}
+    schema["required"] = ["draft", *(name for name in schema["required"] if name != "draft")]
+
+
+def _draft_field() -> Any:
+    # Without a place to think, the model corrected itself inside question_text (benchmark 2026-12-31).
+    return Field(
+        default="", exclude=True, repr=False,
+        description=(
+            "Scratch work in at most four short sentences, never shown to anyone: choose the data, check them against "
+            "the Blueprint limits, solve quickly, change the data here if needed. All other fields hold final text only."
+        ),
+    )
+
+
 class CandidatePayload(Candidate):
     """Only model-owned content is requested from Gemini."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, json_schema_extra=_draft_first)
+
+    draft: str = _draft_field()
 
     question_text: str = Field(min_length=1, max_length=12000)
     options: list[Annotated[str, Field(min_length=1, max_length=4000)]] = Field(
@@ -120,8 +142,9 @@ class TrueFalseStatement(BaseModel):
 class TrueFalseDraft(BaseModel):
     """Model output for a true/false question. Code picks the versions and builds the key."""
 
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, json_schema_extra=_draft_first)
 
+    draft: str = _draft_field()
     question_text: str = Field(min_length=1, max_length=12000)
     statements: list[TrueFalseStatement] = Field(min_length=4, max_length=4)
 
@@ -153,8 +176,9 @@ class TrueFalseDraft(BaseModel):
 class ShortAnswerDraft(BaseModel):
     """Model output for a short-answer question."""
 
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, json_schema_extra=_draft_first)
 
+    draft: str = _draft_field()
     question_text: str = Field(min_length=1, max_length=12000)
     steps: list[SolutionStep] = Field(min_length=1, max_length=20)
     exact_value: str = Field(

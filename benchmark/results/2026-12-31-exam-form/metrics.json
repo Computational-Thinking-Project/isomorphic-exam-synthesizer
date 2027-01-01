@@ -1,0 +1,132 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "versions": 3,
+  "all": {
+    "source_questions": 22,
+    "requested": 66,
+    "generated": 59,
+    "generated_%": 89.4,
+    "generated_ci95": [
+      79.7,
+      94.8
+    ],
+    "first_attempt": 51,
+    "first_attempt_%": 86.4,
+    "recomputed_by_app": 23,
+    "copy_of_source": 1,
+    "duplicate_in_source": 0,
+    "numbers_changed": 55,
+    "keys": null,
+    "seconds_per_source_p50": 18.98,
+    "seconds_per_source_p95": 38.97,
+    "requests": 69
+  },
+  "single_choice": {
+    "source_questions": 12,
+    "requested": 36,
+    "generated": 33,
+    "generated_%": 91.7,
+    "generated_ci95": [
+      78.2,
+      97.1
+    ],
+    "first_attempt": 33,
+    "first_attempt_%": 100.0,
+    "recomputed_by_app": 20,
+    "copy_of_source": 1,
+    "duplicate_in_source": 0,
+    "numbers_changed": 29,
+    "keys": {
+      "A": 12,
+      "B": 11,
+      "C": 5,
+      "D": 5
+    },
+    "seconds_per_source_p50": 18.98,
+    "seconds_per_source_p95": 37.55,
+    "requests": 24
+  },
+  "true_false": {
+    "source_questions": 4,
+    "requested": 12,
+    "generated": 9,
+    "generated_%": 75.0,
+    "generated_ci95": [
+      46.8,
+      91.1
+    ],
+    "first_attempt": 6,
+    "first_attempt_%": 66.7,
+    "recomputed_by_app": 3,
+    "copy_of_source": 0,
+    "duplicate_in_source": 0,
+    "numbers_changed": 9,
+    "keys": {
+      "TFTF": 3,
+      "TFTT": 3,
+      "TTFF": 3
+    },
+    "seconds_per_source_p50": 34.89,
+    "seconds_per_source_p95": 62.9,
+    "requests": 21
+  },
+  "short_answer": {
+    "source_questions": 6,
+    "requested": 18,
+    "generated": 17,
+    "generated_%": 94.4,
+    "generated_ci95": [
+      74.2,
+      99.0
+    ],
+    "first_attempt": 12,
+    "first_attempt_%": 70.6,
+    "recomputed_by_app": 0,
+    "copy_of_source": 0,
+    "duplicate_in_source": 0,
+    "numbers_changed": 17,
+    "keys": null,
+    "seconds_per_source_p50": 16.52,
+    "seconds_per_source_p95": 34.38,
+    "requests": 24
+  },
+  "complete_exams": 0,
+  "total_seconds": 535.7,
+  "failures": [
+    {
+      "item": "S23-v1",
+      "type": "single_choice",
+      "error": "blueprint_failed"
+    },
+    {
+      "item": "S23-v2",
+      "type": "single_choice",
+      "error": "blueprint_failed"
+    },
+    {
+      "item": "S23-v3",
+      "type": "single_choice",
+      "error": "blueprint_failed"
+    },
+    {
+      "item": "T04-v1",
+      "type": "true_false",
+      "error": "VALIDATION_FAILED"
+    },
+    {
+      "item": "T04-v2",
+      "type": "true_false",
+      "error": "VALIDATION_FAILED"
+    },
+    {
+      "item": "T04-v3",
+      "type": "true_false",
+      "error": "VALIDATION_FAILED"
+    },
+    {
+      "item": "A03-v1",
+      "type": "short_answer",
+      "error": "VALIDATION_FAILED"
+    }
+  ]
+}

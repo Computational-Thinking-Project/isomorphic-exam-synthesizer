@@ -1,0 +1,195 @@
+{
+  "respondents": 29,
+  "background": {
+    "other education": 18,
+    "maths education": 8,
+    "not education": 3
+  },
+  "experience": {
+    "under 1 year": 22,
+    "1-3 years": 3,
+    "over 5 years": 3,
+    "none": 1
+  },
+  "completed_an_exam": {
+    "alone": 17,
+    "with help": 7,
+    "partly": 5
+  },
+  "ratings": {
+    "interface": {
+      "mean": 4.28,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 1,
+        "4": 19,
+        "5": 9
+      }
+    },
+    "layout": {
+      "mean": 3.97,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 7,
+        "4": 16,
+        "5": 6
+      }
+    },
+    "ease_of_actions": {
+      "mean": 4.07,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 4,
+        "4": 19,
+        "5": 6
+      }
+    },
+    "guidance_and_messages": {
+      "mean": 3.86,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 1,
+        "3": 7,
+        "4": 16,
+        "5": 5
+      }
+    },
+    "speed": {
+      "mean": 3.72,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 2,
+        "3": 7,
+        "4": 17,
+        "5": 3
+      }
+    },
+    "exam_correctness": {
+      "mean": 4.35,
+      "n": 17,
+      "cannot_judge": 12,
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 11,
+        "5": 6
+      }
+    },
+    "exam_question_type": {
+      "mean": 4.18,
+      "n": 28,
+      "cannot_judge": 1,
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 1,
+        "4": 21,
+        "5": 6
+      }
+    },
+    "exam_difficulty": {
+      "mean": 3.85,
+      "n": 20,
+      "cannot_judge": 9,
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 7,
+        "4": 9,
+        "5": 4
+      }
+    },
+    "exam_presentation": {
+      "mean": 4.38,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 2,
+        "4": 14,
+        "5": 13
+      }
+    },
+    "time_saved": {
+      "mean": 3.83,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 2,
+        "3": 8,
+        "4": 12,
+        "5": 7
+      }
+    },
+    "fits_needs": {
+      "mean": 3.72,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 1,
+        "3": 10,
+        "4": 14,
+        "5": 4
+      }
+    },
+    "overall": {
+      "mean": 4.0,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 4,
+        "4": 21,
+        "5": 4
+      }
+    },
+    "keep_using": {
+      "mean": 3.86,
+      "n": 29,
+      "cannot_judge": 0,
+      "counts": {
+        "1": 0,
+        "2": 2,
+        "3": 10,
+        "4": 7,
+        "5": 10
+      }
+    }
+  },
+  "difficult_steps": {
+    "none": 14,
+    "review": 7,
+    "export": 3,
+    "wait": 3,
+    "configure": 3,
+    "upload": 1
+  },
+  "barriers": {
+    "accuracy": 10,
+    "missing topics": 7,
+    "editing": 5,
+    "privacy": 5,
+    "none": 5,
+    "account": 5,
+    "slow": 4,
+    "format": 2
+  }
+}

@@ -13,6 +13,7 @@ that names the statements the teacher has to check.
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from decimal import ROUND_HALF_UP, Decimal
@@ -432,6 +433,29 @@ _CHAIN_BREAK = re.compile(
 )
 
 
+# "\\log_3 2 + 1" reads as log(2 + 1) unless a bare numeric argument is bracketed.
+_BARE_ARGUMENT = re.compile(r"(\\(?:log|ln)\s*(?:_\s*(?:\{[^{}]*\}|\w))?)\s*(\d+(?:\.\d+)?)(?![\d.]|\s*[\^(])")
+
+
+def _split_absolute(integral: Any) -> Any:
+    """Integrate |p(x)| between the roots of p: quadrature across a corner is slow and inexact."""
+    sp = _sp()
+    if len(integral.limits) != 1 or len(integral.limits[0]) != 3 or not integral.has(sp.Abs):
+        return integral
+    variable, low, high = integral.limits[0]
+    if not (low.is_real and high.is_real and low < high):
+        return integral
+    points = {low, high}
+    for inner in (term.args[0] for term in integral.function.atoms(sp.Abs)):
+        if not inner.is_polynomial(variable) or inner.free_symbols != {variable}:
+            return integral
+        points.update(root for root in sp.real_roots(sp.Poly(inner, variable)) if low < root < high)
+    ordered = sorted(points)
+    return sum(sp.Integral(
+        integral.function.replace(sp.Abs, lambda inner, at=(a + b) / 2: inner if inner.subs(variable, at) >= 0 else -inner),
+        (variable, a, b)) for a, b in zip(ordered, ordered[1:]))
+
+
 def _constant(text: str) -> float | None:
     """Numeric value of a closed expression, definite integrals included."""
     text = re.sub(r"\\left|\\right|\\[,;!:]", " ", text).strip()
@@ -439,9 +463,12 @@ def _constant(text: str) -> float | None:
     # "|_0^3" evaluates an antiderivative, and "f(2)" or "u_{10}" name a value of the stem.
     if not text or re.search(r"\|\s*_|\\bigg?|\\Bigg?|[A-Za-z]\s*(?:'|_)|\b[A-Za-z]\s*\(", re.sub(r"\\[A-Za-z]+", "", text)):
         return None
-    expression = _parse(text)
+    expression = _parse(_BARE_ARGUMENT.sub(r"\1(\2)", text))
     if expression is None or getattr(expression, "free_symbols", True):
         return None
+    integrals = expression.atoms(_sp().Integral)
+    if integrals:
+        expression = expression.xreplace({integral: _split_absolute(integral) for integral in integrals})
     value = complex(_sp().N(expression, 20))
     if value != value or abs(value) == float("inf") or abs(value.imag) > 1e-12:
         return None
@@ -458,6 +485,67 @@ def _closed_sides(part: str) -> list[tuple[str, float]]:
         if value is not None:
             sides.append((side.strip(), value))
     return sides
+
+
+def _shown(value: float) -> str:
+    """A value the model can use to repair the step: a short fraction if there is one."""
+    for unit, name in ((1.0, ""), (math.pi, "π")):
+        fraction = Fraction(value / unit).limit_denominator(200)
+        if abs(float(fraction) * unit - value) <= 1e-9 * max(1.0, abs(value)):
+            top = f"{fraction.numerator}{name}"
+            return top if fraction.denominator == 1 else f"{top}/{fraction.denominator}"
+    return f"khoảng {value:.4g}"  # integrals of |f| are computed numerically
+
+
+_RELATION = re.compile(r"(\\approx|≈)|\\(?:neq?|leq?|geq?|leqslant|geqslant|Rightarrow|Leftrightarrow|iff|implies)\b|[=<>≠]")
+_DECIMAL = re.compile(r"\d+\.\d+")
+_PLAIN_NUMBER = re.compile(r"-?\d+(?:\.(\d+))?")
+
+
+def check_approximations(formulas: Sequence[str], deadline: float) -> CheckResult | None:
+    """Recompute "a \\approx 6.07" for a closed a; None when nothing is wrong or readable.
+
+    The right side must be within one unit of its last digit. A left side that reuses an
+    already rounded number is skipped: its error depends on the unrounded value.
+    """
+    rounded: set[str] = set()
+    for latex in formulas:
+        if len(latex) > 600 or not re.search(r"\\approx|≈", latex):
+            continue
+        text = re.sub(r"\\(?:text|mathrm)\s*\{[^{}]*\}", " ", _dots(latex))
+        relations = list(_RELATION.finditer(text))
+        starts = [0, *(match.end() for match in relations)]
+        ends = [*(match.start() for match in relations), len(text)]
+        sides = [text[a:b].strip(" .,;") for a, b in zip(starts, ends, strict=True)]
+        for index, relation in enumerate(relations):
+            if relation.group(1) is None:
+                continue
+            if time.monotonic() > deadline:
+                return None
+            left, right = sides[index], sides[index + 1]
+            reused = bool(rounded.intersection(_DECIMAL.findall(left)))
+            rounded.update(_DECIMAL.findall(right))
+            number = _PLAIN_NUMBER.fullmatch(right)
+            try:
+                value = _constant(left) if number and not reused else None
+            except Exception:  # cannot read this side
+                value = None
+            if number is None or value is None:
+                continue
+            tolerance = 10.0 ** -len(number.group(1) or "")
+            if abs(value - float(right)) > tolerance * (1 + 1e-9):
+                return _result(
+                    ARITHMETIC, False, "failed",
+                    f"Giá trị gần đúng sai trong lời giải: {left[:150]} bằng khoảng {value:.6g}, không phải {right}.",
+                )
+    return None
+
+
+def _rounding_slack(left: str, right: str) -> float:
+    """Decimals written after "=" are often rounded: allow one unit of the last digit shown."""
+    shown = [number for side in (left, right) if (number := _PLAIN_NUMBER.fullmatch(side))]
+    digits = [len(number.group(1) or "") for number in shown]
+    return 10.0 ** -min(digits) if digits and _DECIMAL.search(left + " " + right) else 0.0
 
 
 def check_arithmetic(steps: Sequence[str], deadline: float) -> CheckResult | None:
@@ -484,16 +572,22 @@ def check_arithmetic(steps: Sequence[str], deadline: float) -> CheckResult | Non
             for (left, a), (right, b) in zip(sides, sides[1:]):
                 # Numeric integration of |f| is only good to a few digits.
                 tolerance = 1e-3 if "\\int" in left + right else 1e-6
-                if abs(a - b) > tolerance * max(1.0, abs(a), abs(b)):
-                    return _result(
-                        ARITHMETIC, False, "failed", f"Phép tính sai trong lời giải: {left} = {right}"[:300],
-                    )
+                if abs(a - b) > max(tolerance * max(1.0, abs(a), abs(b)), _rounding_slack(left, right) * (1 + 1e-9)):
+                    values = f" (vế trái bằng {_shown(a)}, vế phải bằng {_shown(b)})."
+                    claim = f"Phép tính sai trong lời giải: {left} = {right}"
+                    return _result(ARITHMETIC, False, "failed", claim[:300 - len(values)] + values)
     return None
+
+
+def check_worked_solution(formulas: Sequence[str], deadline: float) -> CheckResult | None:
+    """The closed calculations of a solution, wherever the model wrote them."""
+    result = check_arithmetic(formulas, deadline)
+    return result if result is not None else check_approximations(formulas, deadline)
 
 
 def validate_typed_question(
     question_text: str, options: list[str], correct_key: str, final_answer: str,
-    blueprint: dict[str, Any] | None, steps: Sequence[str] = (),
+    blueprint: dict[str, Any] | None, steps: Sequence[str] = (), formulas: Sequence[str] = (),
 ) -> ValidationReport:
     deadline = time.monotonic() + 7.0
     kind = question_type(options, correct_key)
@@ -502,7 +596,8 @@ def validate_typed_question(
         check_latex_delimiters(question_text, field_name="question_text"),
         *(check_latex_delimiters(text, field_name=f"statement_{label}")
           for label, text in zip(STATEMENT_LABELS if options else "", options, strict=True)),
-        check_parameter_bounds(question_text=question_text, options=options, blueprint=blueprint),
+        # Statements state results, some of them false on purpose; only the stem holds chosen data.
+        check_parameter_bounds(question_text=question_text, blueprint=blueprint),
         check_mathematical_invariants(question_text=question_text, options=options, blueprint=blueprint),
     ]
     if kind == "true_false":
@@ -514,7 +609,8 @@ def validate_typed_question(
         checks.append(recomputed if recomputed is not None else _result(
             UNVERIFIED, False, "inconclusive", "Hệ thống chưa tự giải lại được câu này. Hãy kiểm tra đáp số trước khi duyệt.",
         ))
-    if (arithmetic := check_arithmetic(steps, deadline)) is not None:
+    arithmetic = check_worked_solution([*steps, *formulas], deadline)
+    if arithmetic is not None:
         checks.append(arithmetic)
     errors = [error for check in checks if not check.passed and check.status != "inconclusive"
               for error in (check.errors or [check.detail or check.check_name])]

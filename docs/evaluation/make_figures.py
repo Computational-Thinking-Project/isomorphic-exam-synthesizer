@@ -25,21 +25,22 @@ def save(fig, name):
 def num(v, n=1):
     return f"{v:.{n}f}"
 
+def wilson(k, n, z=1.96):
+    p, d = k/n, 1+z*z/n; c = p+z*z/2/n; h = z*(p*(1-p)/n+z*z/4/n/n)**0.5
+    return 100*(c-h)/d, 100*(c+h)/d
+
 def benchmark():
     rows = read("benchmark_runs.csv")
     names = ["Initial", "Answer-key check", "Solve first, then choose key"]
-    vals = np.array([[100*int(r["generated"])/int(r["requested"]), 100*int(r["first_attempt_ok"])/int(r["generated"]),
-                      100*int(r["key_match"])/int(r["key_total"])] for r in rows])
-    fig, ax = plt.subplots(figsize=(11, 5.4)); x = np.arange(3); w = 0.26
+    fig, ax = plt.subplots(figsize=(11, 5.4)); x = np.arange(2); w = 0.26
     for i, (c, h) in enumerate(((P["red2"], "//"), (P["green"], ""), (P["blue"], ""))):
-        pos = x + (i-1)*w
-        ax.bar(pos, vals[i], w, color=c, hatch=h, edgecolor="black", linewidth=1.5, label=names[i])
-        lo, hi = float(rows[i]["ci_low"]), float(rows[i]["ci_high"]); v = vals[i][2]
-        ax.errorbar(pos[2], v, yerr=[[v-lo], [max(hi-v, 0)]], color="#272727", capsize=6, lw=2)
-        for j in range(3):
-            top = max(vals[i][j], hi) if j == 2 else vals[i][j]
-            ax.text(pos[j], top+1.5, num(vals[i][j]), ha="center", fontsize=13)
-    ax.set_xticks(x, ["Generated", "Passed first time", "Key correct"])
+        r = {k: int(v) for k, v in rows[i].items() if k in ("requested", "generated", "first_attempt_ok")}
+        for j, (k, n) in enumerate(((r["generated"], r["requested"]), (r["first_attempt_ok"], r["generated"]))):
+            v = 100*k/n; lo, hi = wilson(k, n); pos = x[j]+(i-1)*w
+            ax.bar(pos, v, w, color=c, hatch=h, edgecolor="black", linewidth=1.5, label=names[i] if j == 0 else None)
+            ax.errorbar(pos, v, yerr=[[v-lo], [max(hi-v, 0)]], color="#272727", capsize=6, lw=2)
+            ax.text(pos, max(v, hi)+1.5, num(v), ha="center", fontsize=13)
+    ax.set_xticks(x, ["Generated", "Passed first time"])
     ax.set_ylim(0, 112); ax.set_yticks(range(0, 101, 20)); ax.set_ylabel("Rate (%)")
     ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.1), fontsize=13, columnspacing=1.2)
     save(fig, "eval_benchmark_runs")
@@ -73,27 +74,59 @@ def concurrency():
     hd, lb = axes[0].get_legend_handles_labels(); fig.legend(hd, lb, ncol=2, loc="lower center", bbox_to_anchor=(0.55, -0.06), fontsize=13)
     save(fig, "eval_concurrency")
 
-def survey():
-    D = np.array([[int(r[f"Q{i}"]) for i in range(1, 13)] for r in read("survey.csv")]); n = len(D); mean = D.mean(0)
-    Q = ["Interface is clear and pleasant", "Layout is clear and logical", "Actions are easy to follow", "Easy to find information and features", "Pages load and respond quickly", "Works reliably",
-         "Features meet my needs", "Workflow is logical and convenient", "Output is clear", "Content is easy to read", "Overall satisfaction", "Willing to keep using it"]
-    C = {2: P["red2"], 3: P["grey"], 4: "#8FB7E0", 5: P["blue"]}; L = {2: "2 Disagree", 3: "3 Neutral", 4: "4 Agree", 5: "5 Strongly agree"}
-    order = np.argsort(mean, kind="stable"); fig, ax = plt.subplots(figsize=(12.5, 6.8))
-    for i, j in enumerate(order):
-        left = 0
-        for k in (2, 3, 4, 5):
-            c = int((D[:, j] == k).sum())
-            if c:
-                ax.barh(i, c, left=left, color=C[k], edgecolor="black", linewidth=1, height=0.72)
-                ax.text(left+c/2, i, c, ha="center", va="center", fontsize=12, color="white" if k == 5 else "#272727")
-            left += c
-        ax.text(n+0.25, i, num(mean[j], 2), va="center", fontsize=13, fontweight="bold")
-    ax.text(n+0.25, 11.75, "Mean", fontsize=13, fontweight="bold", va="center")
-    ax.set_yticks(range(12), [f"{Q[j]} (Q{j+1})" for j in order], fontsize=13); ax.set_xlim(0, n+1.2); ax.set_xticks(range(0, 14, 2)); ax.set_ylim(-0.6, 12.1)
-    ax.set_xlabel(f"Respondents (n = {n})")
-    ax.legend([plt.Rectangle((0, 0), 1, 1, fc=C[k], ec="black") for k in C], list(L.values()), ncol=4, loc="upper center", bbox_to_anchor=(0.36, -0.11), fontsize=12.5)
-    save(fig, "eval_survey"); assert D.min() >= 2
-    print("survey mean", mean.round(2), "all", D.mean().round(3), ">=4", ((D >= 4).mean(0)*100).round(0), "Q11,12 >=4", (D[:, 10:] >= 4).sum(0), "all-5 rows", (D == 5).all(1).sum())
+SCORES = {2: P["red2"], 3: P["grey"], 4: "#8FB7E0", 5: P["blue"]}
 
-for f in (benchmark, latency, concurrency, survey):
+def survey():
+    """Ratings (1-5) by group. A blank cell means the respondent chose "cannot judge"; it is left out of the mean."""
+    rows = read("survey.csv"); n = len(rows)
+    groups = [("Website", {"Q6a": "Interface is easy on the eye", "Q6b": "Functions are where I expect them", "Q6c": "Steps are easy to carry out", "Q6d": "Labels and messages are clear", "Q6e": "Pages and generation are fast"}),
+              ("Generated exam", {"Q8a": "Mathematically correct", "Q8b": "Keeps the question type and method", "Q8c": "Same difficulty as the source", "Q8d": "Well presented"}),
+              ("Overall", {"Q9": "Saves time over writing by hand", "Q10": "Fits my teaching or revision needs", "Q12": "Overall satisfaction", "Q13": "Want to keep using it"})]
+    fig, ax = plt.subplots(figsize=(13, 8.2)); y, ticks, names = 0, [], []
+    for title, items in groups:
+        ax.text(-0.3, y, title, ha="right", va="center", fontsize=14, fontweight="bold", color=P["blue"]); y -= 0.85
+        V = {q: np.array([int(r[q]) for r in rows if r[q]]) for q in items}
+        for q in sorted(items, key=lambda q: -V[q].mean()):
+            v, left = V[q], 0
+            for k in (5, 4, 3, 2):
+                c = int((v == k).sum())
+                if c:
+                    ax.barh(y, c, left=left, color=SCORES[k], edgecolor="black", linewidth=1, height=0.74)
+                    ax.text(left+c/2, y, c, ha="center", va="center", fontsize=12, color="white" if k == 5 else "#272727")
+                left += c
+            if left < n:
+                ax.barh(y, n-left, left=left, color="white", edgecolor="#767676", linewidth=1, height=0.74, hatch="///")
+                ax.text(left+(n-left)/2, y, n-left, ha="center", va="center", fontsize=12, bbox=dict(fc="white", ec="none", pad=1.2))
+            ax.text(n+0.4, y, num(v.mean(), 2), va="center", fontsize=13, fontweight="bold")
+            ticks.append(y); names.append(items[q]); print(q, len(v), num(v.mean(), 2), int((v >= 4).sum())); y -= 1
+            assert v.min() >= 2
+        y -= 0.25
+    ax.text(n+0.4, 0, "Mean", fontsize=13, fontweight="bold", va="center")
+    ax.set_yticks(ticks, names, fontsize=13); ax.set_xlim(0, n+2.2); ax.set_xticks(range(0, n+1, 5)); ax.set_ylim(y+0.6, 0.6)
+    ax.set_xlabel(f"Respondents (n = {n})")
+    ax.legend([plt.Rectangle((0, 0), 1, 1, fc=SCORES[k], ec="black") for k in (5, 4, 3, 2)] + [plt.Rectangle((0, 0), 1, 1, fc="white", ec="#767676", hatch="///")],
+              ["5 (best)", "4", "3", "2", "Cannot judge"], ncol=5, loc="upper center", bbox_to_anchor=(0.42, -0.1), fontsize=13, columnspacing=1.4)
+    save(fig, "eval_survey")
+
+def survey_use():
+    """Completion, difficult steps and barriers. The last two allowed several answers."""
+    rows = read("survey.csv"); n = len(rows)
+    panels = [("(a) Made a complete exam", "completed", {"alone": "Yes, alone", "with help": "Yes, with help", "partly": "Only in part"}, P["blue"]),
+              ("(b) Steps with difficulty", "difficulty", {"review": "Reviewing questions", "wait": "Waiting for generation", "configure": "Configuring the exam", "export": "Exporting files", "upload": "Uploading the source", "none": "No difficulty"}, P["blue2"]),
+              ("(c) Barriers to real use", "barriers", {"accuracy": "Doubts about accuracy", "missing topics": "Missing topics", "privacy": "Exam data privacy", "account": "Needs account, Internet", "editing": "Too much editing", "slow": "Too slow", "format": "Export format", "none": "No barrier"}, P["red"])]
+    fig, axes = plt.subplots(1, 3, figsize=(17, 5.4))
+    for ax, (title, col, names, color) in zip(axes, panels):
+        got = [a for r in rows for a in r[col].split(";")]; assert set(got) <= set(names)
+        keys = [k for k in names if k != "none"]
+        if col != "completed":
+            keys.sort(key=lambda k: -got.count(k)); keys.append("none")
+        for i, k in enumerate(keys):
+            c = got.count(k); ax.barh(-i, c, color=P["grey"] if k == "none" else color, edgecolor="black", linewidth=1, height=0.7)
+            ax.text(c+0.35, -i, c, va="center", fontsize=14, fontweight="bold"); print(col, k, c)
+        ax.set_yticks([-i for i in range(len(keys))], [names[k] for k in keys], fontsize=13); ax.set_ylim(-7.6, 0.6)
+        ax.set_xlim(0, 20); ax.set_xticks(range(0, 21, 5)); ax.set_title(title, fontsize=15, fontweight="bold", loc="left"); ax.set_xlabel(f"Respondents (n = {n})", fontsize=14)
+        if len(keys) < 8: ax.set_ylim(-len(keys)+0.4, 0.6)
+    save(fig, "eval_survey_use")
+
+for f in (benchmark, latency, concurrency, survey, survey_use):
     f()

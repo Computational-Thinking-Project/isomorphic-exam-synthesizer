@@ -10,48 +10,27 @@ Include the exact questionnaire you used (and the Vietnamese version if you tran
 and to the anonymised responses in your repository.
 \end{guide}
 
-\textbf{Satisfaction survey used so far} (13 responses, 1 = strongly disagree, 5 = strongly agree). It was answered in
-Vietnamese; the statements below are short English versions. \fillin{Add the exact Vietnamese wording and the form link.}
+\textbf{Satisfaction survey} (29 responses, 24--30 December 2026). It was answered in Vietnamese; short English versions
+follow. The form has the original wording:
+\href{https://docs.google.com/forms/d/e/1FAIpQLSebsuFkxhtCM8RAoiotSczsEFIDdgKyDrRBihIvLCNY87J77w/viewform}{\underline{Google Forms survey}}.
 \begin{enumerate}
-  \item The interface is clear and pleasant.
-  \item The layout is clear and logical.
-  \item The actions are easy to follow.
-  \item Information and features are easy to find.
-  \item Pages load and respond quickly.
-  \item The product works reliably.
-  \item The features meet my needs.
-  \item The workflow is logical and convenient.
-  \item The output is clear.
-  \item The content is easy to read.
-  \item Overall, I am satisfied.
-  \item I am willing to keep using it.
+  \item Full name (removed from the published data).
+  \item Do you study, or have you graduated in, education?
+  \item Experience in teaching or writing mathematics exams.
+  \item Which functions did you try?
+  \item Could you make a complete exam, from uploading the source to exporting the file?
+  \item Rate the website from 1 to 5: interface, layout, ease of actions, guidance and messages, speed.
+  \item At which step did you have difficulty? Describe it.
+  \item Rate the generated exam from 1 to 5, or ``cannot judge'': correctness, question type, difficulty, presentation.
+  \item How much time does the website save compared with writing by hand? (1--5)
+  \item How well does it fit your teaching or revision needs? (1--5)
+  \item What could stop you from using it in practice?
+  \item Overall satisfaction (1--5).
+  \item Do you want to keep using it? (1--5)
+  \item What did you like most? (optional)
+  \item What should be improved first? (optional)
 \end{enumerate}
 Anonymised responses: \path{docs/evaluation/data/survey.csv}.
-
-\fillin{Keep the SUS part below only if the pilot is run.}
-
-\textbf{System Usability Scale} (1 = strongly disagree, 5 = strongly agree), Brooke (1996)~\cite{brooke1996sus}:
-\begin{enumerate}
-  \item I think that I would like to use this system frequently.
-  \item I found the system unnecessarily complex.
-  \item I thought the system was easy to use.
-  \item I think that I would need the support of a technical person to be able to use this system.
-  \item I found the various functions in this system were well integrated.
-  \item I thought there was too much inconsistency in this system.
-  \item I would imagine that most people would learn to use this system very quickly.
-  \item I found the system very cumbersome to use.
-  \item I felt very confident using the system.
-  \item I needed to learn a lot of things before I could get going with this system.
-\end{enumerate}
-
-\textbf{Open questions:}
-\begin{enumerate}[resume]
-  \item What was the most confusing moment?
-  \item What would make you use it every week?
-  \item \fillin{your own question}
-\end{enumerate}
-
-Form: \fillin{link} \quad Responses: \fillin{\texttt{docs/evaluation/sus\_responses.csv}}
 
 \chapter{Full Test Case Sheet}
 \label{app:testsheet}
@@ -81,7 +60,7 @@ them for, and how you checked the output. Undisclosed use is treated as misrepre
 \toprule
 \textbf{Tool} & \textbf{Used for} & \textbf{How we verified it} \\
 \midrule
-Claude & Blind solving and rubric rating in \cref{sec:eval-ai}; drafting Chapters 8 and 9 and the figure script & Solvers checked against 20 official keys; numbers taken from stored data; \fillin{author's review} \\
+Claude & Checking answer keys during development (results not used in this report); drafting Chapters 8 and 9 and the figure script & Numbers taken from stored data; \fillin{author's review} \\
 OpenAI Codex & Docker setup and parts of the AI service code, as recorded in \path{docs/ai-use-log.md} & Tests, static analysis, team review \\
 \fillin{other tools} & \fillin{what each member used them for} & \fillin{how it was checked} \\
 \bottomrule

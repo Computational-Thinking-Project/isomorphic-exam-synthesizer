@@ -1,0 +1,284 @@
+[
+  {
+    "id": "S01",
+    "source": "VNHSGE Toán 2022, mã đề 101, câu 1",
+    "source_url": "https://raw.githubusercontent.com/Xdao85/VNHSGE/main/Dataset/VNHSGE-V/JSON%20format/test/Mathematics/MET_Math_OE_2022_101.json",
+    "topic": "nguyen_ham_tich_phan",
+    "level": "nhan_biet",
+    "content": "Nếu $\\int_{0}^{2}f\\left(x\\right)dx=4$ thì $\\int_{0}^{2}\\left[\\frac{1}{2}f\\left(x\\right)+2\\right]dx$ bằng",
+    "options": [
+      "6",
+      "8",
+      "4",
+      "2"
+    ],
+    "correct_key": "A",
+    "answer_sympy": "6",
+    "solution_brief": "$\\int_0^2\\left[\\frac12 f(x)+2\\right]dx=\\frac12\\cdot 4+2\\cdot 2=6$.",
+    "key_checked": true,
+    "note": ""
+  },
+  {
+    "id": "S02",
+    "source": "VNHSGE Toán 2022, mã đề 101, câu 3",
+    "source_url": "https://raw.githubusercontent.com/Xdao85/VNHSGE/main/Dataset/VNHSGE-V/JSON%20format/test/Mathematics/MET_Math_OE_2022_101.json",
+    "topic": "nguyen_ham_tich_phan",
+    "level": "nhan_biet",
+    "content": "Nếu $\\int_{-1}^{5}f\\left(x\\right)dx=-3$ thì $\\int_{5}^{-1}f\\left(x\\right)dx$ bằng",
+    "options": [
+      "5",
+      "6",
+      "4",
+      "3"
+    ],
+    "correct_key": "D",
+    "answer_sympy": "3",
+    "solution_brief": "$\\int_5^{-1}f(x)dx=-\\int_{-1}^{5}f(x)dx=3$.",
+    "key_checked": true,
+    "note": ""
+  },
+  {
+    "id": "S04",
+    "source": "VNHSGE Toán 2022, mã đề 101, câu 35",
+    "source_url": "https://raw.githubusercontent.com/Xdao85/VNHSGE/main/Dataset/VNHSGE-V/JSON%20format/test/Mathematics/MET_Math_OE_2022_101.json",
+    "topic": "nguyen_ham_tich_phan",
+    "level": "thong_hieu",
+    "content": "Cho hàm số $f\\left(x\\right)=1-\\frac{1}{\\cos^2 2x}$. Khẳng định nào dưới đây đúng?",
+    "options": [
+      "$\\int f\\left(x\\right)dx=x+\\tan 2x+C$",
+      "$\\int f\\left(x\\right)dx=x+\\frac{1}{2}\\cot 2x+C$",
+      "$\\int f\\left(x\\right)dx=x-\\frac{1}{2}\\tan 2x+C$",
+      "$\\int f\\left(x\\right)dx=x+\\frac{1}{2}\\tan 2x+C$"
+    ],
+    "correct_key": "C",
+    "answer_sympy": null,
+    "solution_brief": "$\\int\\left(1-\\sec^2 2x\\right)dx=x-\\frac12\\tan 2x+C$.",
+    "key_checked": true,
+    "note": ""
+  },
+  {
+    "id": "S09",
+    "source": "VNHSGE Toán 2022, mã đề 101, câu 14",
+    "source_url": "https://raw.githubusercontent.com/Xdao85/VNHSGE/main/Dataset/VNHSGE-V/JSON%20format/test/Mathematics/MET_Math_OE_2022_101.json",
+    "topic": "so_phuc",
+    "level": "nhan_biet",
+    "content": "Môđun của số phức $z=3+4i$ bằng",
+    "options": [
+      "25",
+      "$\\sqrt{7}$",
+      "5",
+      "7"
+    ],
+    "correct_key": "C",
+    "answer_sympy": "5",
+    "solution_brief": "$|z|=\\sqrt{3^2+4^2}=5$.",
+    "key_checked": true,
+    "note": ""
+  },
+  {
+    "id": "S12",
+    "source": "VNHSGE Toán 2022, mã đề 101, câu 28",
+    "source_url": "https://raw.githubusercontent.com/Xdao85/VNHSGE/main/Dataset/VNHSGE-V/JSON%20format/test/Mathematics/MET_Math_OE_2022_101.json",
+    "topic": "ham_so_dao_ham_cuc_tri",
+    "level": "nhan_biet",
+    "content": "Đạo hàm của hàm số $y=x^{-3}$ là:",
+    "options": [
+      "$y^\\prime=-x^{-4}$",
+      "$y^\\prime=-\\frac{1}{2}x^{-2}$",
+      "$y^\\prime=-\\frac{1}{3}x^{-3}$",
+      "$y^\\prime=-3x^{-4}$"
+    ],
+    "correct_key": "D",
+    "answer_sympy": null,
+    "solution_brief": "$y'=-3x^{-4}$.",
+    "key_checked": true,
+    "note": ""
+  },
+  {
+    "id": "S14",
+    "source": "VNHSGE Toán 2022, mã đề 101, câu 32",
+    "source_url": "https://raw.githubusercontent.com/Xdao85/VNHSGE/main/Dataset/VNHSGE-V/JSON%20format/test/Mathematics/MET_Math_OE_2022_101.json",
+    "topic": "so_phuc",
+    "level": "thong_hieu",
+    "content": "Gọi $z_1$ và $z_2$ là hai nghiệm phức của phương trình $z^2+z+6=0$. Khi đó $z_1+z_2+z_1z_2$ bằng",
+    "options": [
+      "7",
+      "5",
+      "-7",
+      "-5"
+    ],
+    "correct_key": "B",
+    "answer_sympy": "5",
+    "solution_brief": "Theo Viète $z_1+z_2=-1$, $z_1z_2=6$, nên $z_1+z_2+z_1z_2=5$.",
+    "key_checked": true,
+    "note": ""
+  },
+  {
+    "id": "S22",
+    "source": "VNHSGE Toán 2023, mã đề 101, câu 2",
+    "source_url": "https://raw.githubusercontent.com/Xdao85/VNHSGE/main/Dataset/VNHSGE-V/JSON%20format/test/Mathematics/MET_Math_OE_2023_101.json",
+    "topic": "nguyen_ham_tich_phan",
+    "level": "nhan_biet",
+    "content": "Khẳng định nào dưới đây đúng?",
+    "options": [
+      "$\\int x^{\\frac{1}{3}}dx=x^{\\frac{4}{3}}+C$",
+      "$\\int x^{\\frac{1}{3}}dx=\\frac{3}{4}x^{\\frac{4}{3}}+C$",
+      "$\\int x^{\\frac{1}{3}}dx=x^{\\frac{2}{3}}+C$",
+      "$\\int x^{\\frac{1}{3}}dx=\\frac{3}{2}x^{\\frac{2}{3}}+C$"
+    ],
+    "correct_key": "B",
+    "answer_sympy": "3/4*x**(4/3)",
+    "solution_brief": "$\\int x^{\\frac13}dx=\\frac{1}{\\frac13+1}x^{\\frac43}+C=\\frac34x^{\\frac43}+C$.",
+    "key_checked": true,
+    "note": "Đáp án kiểm lại bằng SymPy."
+  },
+  {
+    "id": "S27",
+    "source": "VNHSGE Toán 2023, mã đề 101, câu 32",
+    "source_url": "https://raw.githubusercontent.com/Xdao85/VNHSGE/main/Dataset/VNHSGE-V/JSON%20format/test/Mathematics/MET_Math_OE_2023_101.json",
+    "topic": "ham_so_dao_ham_cuc_tri",
+    "level": "thong_hieu",
+    "content": "Biết đường thẳng $y=x-1$ cắt đồ thị hàm số $y=\\frac{-x+5}{x-2}$ tại hai điểm phân biệt có hoành độ là $x_{1},x_{2}$. Giá trị $x_{1}+x_{2}$ bằng",
+    "options": [
+      "-1",
+      "3",
+      "2",
+      "1"
+    ],
+    "correct_key": "C",
+    "answer_sympy": "2",
+    "solution_brief": "$x-1=\\frac{-x+5}{x-2}\\Leftrightarrow x^2-2x-3=0$ ($x\\neq2$), nên $x_1+x_2=2$.",
+    "key_checked": true,
+    "note": "Đáp án kiểm lại bằng SymPy."
+  },
+  {
+    "id": "T02",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Cho hàm số $y=f(x)=\\dfrac{2x+1}{x-1}$.",
+    "options": [
+      "Tập xác định của hàm số là $\\mathbb{R}\\setminus\\{1\\}$.",
+      "Đạo hàm của hàm số là $f'(x)=\\dfrac{3}{(x-1)^2}$.",
+      "Đồ thị hàm số có tiệm cận đứng là đường thẳng $x=1$.",
+      "Giá trị lớn nhất của hàm số trên đoạn $[2;4]$ bằng $3$."
+    ],
+    "correct_key": "TFTF",
+    "solution_brief": "$f'(x)=\\frac{-3}{(x-1)^2}$, $f(2)=5$.",
+    "key_checked": true
+  },
+  {
+    "id": "T03",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Cho hàm số $f(x)=2\\cos x+x$.",
+    "options": [
+      "$f(0)=2$ và $f\\left(\\dfrac{\\pi}{2}\\right)=\\dfrac{\\pi}{2}$.",
+      "Đạo hàm của hàm số đã cho là $f'(x)=2\\sin x+1$.",
+      "Nghiệm của phương trình $f'(x)=0$ trên đoạn $\\left[0;\\dfrac{\\pi}{2}\\right]$ là $\\dfrac{\\pi}{6}$.",
+      "Giá trị lớn nhất của $f(x)$ trên đoạn $\\left[0;\\dfrac{\\pi}{2}\\right]$ là $\\sqrt{3}+\\dfrac{\\pi}{6}$."
+    ],
+    "correct_key": "TFTT",
+    "solution_brief": "$f'(x)=-2\\sin x+1$.",
+    "key_checked": true
+  },
+  {
+    "id": "T06",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Cho hàm số $f(x)=\\ln(x^2-2x+2)$.",
+    "options": [
+      "Tập xác định của hàm số là $\\mathbb{R}$.",
+      "Đạo hàm của hàm số là $f'(x)=\\dfrac{1}{x^2-2x+2}$.",
+      "Phương trình $f'(x)=0$ có nghiệm duy nhất $x=1$.",
+      "Giá trị nhỏ nhất của hàm số bằng $1$."
+    ],
+    "correct_key": "TFTF",
+    "solution_brief": "$f'(x)=\\frac{2x-2}{x^2-2x+2}$, $f(1)=0$.",
+    "key_checked": true
+  },
+  {
+    "id": "T07",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Cho hàm số $f(x)=3x^2-4x+1$ và $F(x)$ là nguyên hàm của $f(x)$ thỏa mãn $F(0)=2$.",
+    "options": [
+      "$F(x)=x^3-2x^2+x+2$.",
+      "$F(1)=3$.",
+      "$\\int_0^1 f(x)\\,dx=0$.",
+      "$\\int_1^2 f(x)\\,dx=2$."
+    ],
+    "correct_key": "TFTT",
+    "solution_brief": "$F(1)=2$, $F(2)=4$.",
+    "key_checked": true
+  },
+  {
+    "id": "T08",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Cho hình phẳng $(H)$ giới hạn bởi parabol $y=x^2$ và đường thẳng $y=2x$.",
+    "options": [
+      "Hoành độ giao điểm của hai đồ thị là $x=0$ và $x=2$.",
+      "Diện tích của $(H)$ bằng $\\dfrac{4}{3}$.",
+      "Đường thẳng $x=1$ chia $(H)$ thành hai phần có diện tích bằng nhau.",
+      "Thể tích khối tròn xoay tạo thành khi quay $(H)$ quanh trục $Ox$ bằng $\\dfrac{32\\pi}{15}$."
+    ],
+    "correct_key": "TTTF",
+    "solution_brief": "Thể tích $\\pi\\int_0^2(4x^2-x^4)dx=\\frac{64\\pi}{15}$.",
+    "key_checked": true
+  },
+  {
+    "id": "T09",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "day_so",
+    "content": "Cho cấp số cộng $(u_n)$ có $u_1=3$ và công sai $d=4$.",
+    "options": [
+      "$u_2=7$.",
+      "Số hạng tổng quát là $u_n=4n+1$.",
+      "$u_{10}=39$.",
+      "Tổng của $20$ số hạng đầu tiên bằng $820$."
+    ],
+    "correct_key": "TFTT",
+    "solution_brief": "$u_n=4n-1$.",
+    "key_checked": true
+  },
+  {
+    "id": "A01",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "ham_so",
+    "content": "Tìm giá trị lớn nhất của hàm số $f(x)=x^3-3x+1$ trên đoạn $[0;2]$.",
+    "options": [],
+    "correct_key": "3",
+    "solution_brief": "$f(0)=1,f(1)=-1,f(2)=3$.",
+    "key_checked": true
+  },
+  {
+    "id": "A02",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Tính $\\int_0^1\\left(2x+\\dfrac{1}{2}\\right)dx$.",
+    "options": [],
+    "correct_key": "1,5",
+    "solution_brief": "$1+\\frac12$.",
+    "key_checked": true
+  },
+  {
+    "id": "A06",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "mu_logarit",
+    "content": "Tìm nghiệm của phương trình $\\log_2(x-1)=3$.",
+    "options": [],
+    "correct_key": "9",
+    "solution_brief": "$x-1=8$.",
+    "key_checked": true
+  },
+  {
+    "id": "A09",
+    "source": "Tự soạn theo cấu trúc đề tốt nghiệp THPT 2025-2026",
+    "topic": "tich_phan",
+    "content": "Một vật chuyển động với vận tốc $v(t)=-t^2+4t$ (m/s) kể từ lúc $t=0$ cho đến khi dừng lại tại $t=4$ (giây). Tính quãng đường vật đi được, đơn vị mét (làm tròn kết quả đến hàng phần mười).",
+    "options": [],
+    "correct_key": "10,7",
+    "solution_brief": "$\\frac{32}{3}$.",
+    "key_checked": true
+  }
+]

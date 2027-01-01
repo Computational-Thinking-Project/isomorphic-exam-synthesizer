@@ -22,6 +22,7 @@ async def main(args: argparse.Namespace) -> None:
     from app.services.ai.gateway import GeminiGateway, RequestBudget, RequestContext
     from app.services.blueprint.adapters import prepare_sources
     from app.services.blueprint.service import BlueprintService, source_fingerprint
+    from app.services.generation.mode_mapper import BLUEPRINT_MAPPING_VERSION, question_policy
     from app.services.generation.service import GenerationService
 
     seeds = json.loads(Path(args.seeds).read_text(encoding="utf-8"))
@@ -57,9 +58,16 @@ async def main(args: argparse.Namespace) -> None:
                 if blueprint is None:
                     run.update(status="blueprint_failed", error=str(results[0]["error"])[:500])
                 else:
+                    # Same variation policy as a job started on the web.
+                    modes = question_policy(blueprint, BLUEPRINT_MAPPING_VERSION)["canonical_dimensions"]
+                    run["variation_modes"] = modes
+                    run["blueprint"] = blueprint
                     drafts = await GenerationService(gateway).generate_exam_drafts(
                         [source], {source.id: blueprint}, confirmed_source_hash=confirmed,
-                        n_versions=args.versions, context=context)
+                        n_versions=args.versions, context=context,
+                        source_variation_modes={source.id: tuple(modes)},
+                        clone_source_ids=frozenset() if modes else frozenset({source.id}),
+                        mapping_version=BLUEPRINT_MAPPING_VERSION)
                     run["status"] = drafts.status
                     run["variants"] = [
                         {
