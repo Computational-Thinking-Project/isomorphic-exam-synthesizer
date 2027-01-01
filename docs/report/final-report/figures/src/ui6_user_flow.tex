@@ -1,33 +1,33 @@
 % Source diagram for Chapter 6 (fig:userflow) -- Exam Mirror User Flow
 % Compatible with pdfLaTeX and XeLaTeX using standard TikZ only.
 \begin{tikzpicture}[
-  x=1cm, y=1cm,
+  x=1.08cm, y=1cm,
   every node/.style={font=\sffamily\scriptsize, align=center},
   pub/.style={draw=fitblue!70, fill=fitpale, rounded corners=3pt, minimum width=2.4cm, minimum height=0.85cm, inner sep=3pt},
-  core/.style={draw=fitblue, fill=white, line width=0.7pt, rounded corners=3pt, minimum width=2.55cm, minimum height=0.95cm, inner sep=3pt},
-  gate/.style={draw=fillred!80, fill=fillred!8, line width=0.7pt, rounded corners=3pt, minimum width=2.55cm, minimum height=0.95cm, inner sep=3pt},
-  loop/.style={draw=teal!80!black, fill=teal!8, line width=0.7pt, rounded corners=3pt, minimum width=2.55cm, minimum height=0.9cm, inner sep=3pt},
+  core/.style={draw=fitblue, fill=white, line width=0.7pt, rounded corners=3pt, minimum width=2.45cm, minimum height=0.95cm, inner sep=3pt},
+  gate/.style={draw=fillred!80, fill=fillred!8, line width=0.7pt, rounded corners=3pt, minimum width=2.45cm, minimum height=0.95cm, inner sep=3pt},
+  loop/.style={draw=teal!80!black, fill=teal!8, line width=0.7pt, rounded corners=3pt, minimum width=2.5cm, minimum height=0.9cm, inner sep=3pt},
   util/.style={draw=gray!70, fill=gray!8, dashed, rounded corners=3pt, minimum width=2.4cm, minimum height=0.75cm, inner sep=3pt},
   arr/.style={->, >=latex, line width=0.6pt, draw=black!75},
   darr/.style={->, >=latex, line width=0.55pt, dashed, draw=teal!70!black}
 ]
 
 % Row 1: Public entry & workspace hub
-\node[pub]  (land) at (0, 3.0) {\textbf{S00 Landing}\\\texttt{/}};
-\node[pub]  (auth) at (3.2, 3.0) {\textbf{Google Login}\\\texttt{/login}};
-\node[core] (dash) at (6.4, 3.0) {\textbf{S02 Dashboard}\\\texttt{/dashboard}};
-\node[util] (util) at (10.2, 3.0) {\textbf{Settings / Stats / Help}\\\texttt{/settings}, \texttt{/statistics}, \texttt{/help}};
+\node[pub]  (land) at (0, 3.0) {\textbf{Landing}\\\texttt{/}};
+\node[pub]  (auth) at (3.3, 3.0) {\textbf{Google Login}\\\texttt{/login}};
+\node[core] (dash) at (6.6, 3.0) {\textbf{Dashboard}\\\texttt{/dashboard}};
+\node[util] (util) at (10.3, 3.0) {\textbf{Settings / Stats / Help}\\\texttt{/settings}, \texttt{/statistics}, \texttt{/help}};
 
 % Row 2: Main 4-stage gated exam pipeline
-\node[core] (s03) at (0, 1.0) {\textbf{S03 Source Desk}\\Upload/edit, confirm\\\& Blueprint};
-\node[core] (s04) at (3.2, 1.0) {\textbf{S04--S05 Config \& Gen}\\1--4 codes, AI/shuffle,\\live progress};
-\node[core] (s06) at (6.4, 1.0) {\textbf{S06 Mirror Review}\\Compare, regenerate\\\& approve per item};
-\node[gate] (s07) at (9.6, 1.0) {\textbf{S07 Preview \& Lock}\\Full paper, shuffle,\\approve \& lock};
-\node[core] (s08) at (12.8, 1.0) {\textbf{S08 Export}\\PDF, LaTeX, MD,\\OMR A4 sheet};
+\node[core] (s03) at (0, 1.0) {\textbf{Upload \&}\\\textbf{Confirm}\\Upload/edit \& Blueprint};
+\node[core] (s04) at (3.3, 1.0) {\textbf{Configure \&}\\\textbf{Generate}\\1--4 codes, AI/shuffle};
+\node[core] (s06) at (6.6, 1.0) {\textbf{Side-by-Side}\\\textbf{Review}\\Compare \& approve};
+\node[gate] (s07) at (9.9, 1.0) {\textbf{Preview \&}\\\textbf{Lock}\\Full paper \& gate};
+\node[core] (s08) at (13.2, 1.0) {\textbf{Export}\\PDF, LaTeX, MD,\\A4 OMR sheet};
 
 % Row 3: Closed-loop reuse & grading
-\node[loop] (bank)  at (3.2, -1.0) {\textbf{Exam Bank}\\\texttt{/bank}, \texttt{/bank/:id}\\Reuse frozen source};
-\node[loop] (grade) at (9.6, -1.0) {\textbf{OMR Grading Desk}\\\texttt{/grading}\\Web Worker + CSV};
+\node[loop] (bank)  at (3.3, -1.0) {\textbf{Exam Bank}\\\texttt{/bank}, \texttt{/bank/:id}\\Reuse frozen source};
+\node[loop] (grade) at (9.9, -1.0) {\textbf{OMR Grading}\\\texttt{/grading}\\Scan, review \& CSV};
 
 % Arrows: Row 1
 \draw[arr] (land) -- (auth);
@@ -38,10 +38,10 @@
 \draw[arr] (dash.south) -- ++(0,-0.45) -| (s03.north);
 
 % Arrows: Main pipeline
-\draw[arr] (s03) -- node[above, font=\sffamily\tiny]{confirm} (s04);
-\draw[arr] (s04) -- node[above, font=\sffamily\tiny]{lookahead} (s06);
-\draw[arr] (s06) -- node[above, font=\sffamily\tiny]{all ok} (s07);
-\draw[arr] (s07) -- node[above, font=\sffamily\tiny]{lock} (s08);
+\draw[arr] (s03) -- node[above, yshift=1pt, font=\sffamily\tiny]{confirm} (s04);
+\draw[arr] (s04) -- node[above, yshift=1pt, font=\sffamily\tiny]{early open} (s06);
+\draw[arr] (s06) -- node[above, yshift=1pt, font=\sffamily\tiny]{all ok} (s07);
+\draw[arr] (s07) -- node[above, yshift=1pt, font=\sffamily\tiny]{lock} (s08);
 
 % Back arrow from S07 to S06 (before lock)
 \draw[arr, dashed] (s07.north west) to[bend right=20] node[above, font=\sffamily\tiny]{reopen} (s06.north east);
