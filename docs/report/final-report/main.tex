@@ -495,13 +495,13 @@ and logarithms, 2 on complex numbers and 1 on sequences. Fourteen test recogniti
 understanding. Each question should give 3 variants, or 60 per run. These runs measure how often generation succeeds and
 what the validator rejects.
 
-\textbf{Hand check.} Whether the answer keys are right is decided by people. The deployed version generated one exam
+\textbf{Hand check.} Whether the answer keys are right is decided by people. The system generated one exam
 with the structure of the national graduation exam: 12 multiple-choice, 4 true/false and 6 short-answer questions. The 22 source questions,
 12 from VNHSGE and 10 written by the team, were fixed before generation. Twenty variants were
 produced on the first run; the other two source questions were run again, one after a formatting error and one after a provider outage. Two mathematics education students, in their third and fourth
 year, solved the exam by hand and separately, without seeing the system's keys (74 and 69 minutes). They then compared each question with its source.
 A key counts as correct when it equals the
-hand-solved answer.
+hand-solved answer. This exam comes from the version before the last changes to the generator, which are measured in \cref{tab:exam-form}.
 
 \textbf{Uncertainty.} The sample is small, so key accuracy is reported with a 95\% Wilson interval~\cite{wilson1927}. For
 $k$ correct keys out of $n$, with $\hat{p} = k/n$ and $z = 1.96$, the interval in \cref{eq:wilson} is used:
@@ -543,7 +543,7 @@ Gemini requests & 55 & 43 & 46 \\
 The share of variants that pass validation at the first attempt rose from 83.1\% to 94.9\% (\cref{tab:ai-quality,fig:benchmark}). Passing
 validation does not prove that a key is right, so correctness is checked by hand.
 
-\textbf{Standard exam form.} The deployed version was then run once on the 22 source questions of the hand check, with three
+\textbf{Standard exam form.} The final version of the generator was run on the 22 source questions of the hand check, with three
 variants each (\cref{tab:exam-form}).
 
 \begin{table}[H]
@@ -555,18 +555,21 @@ variants each (\cref{tab:exam-form}).
 \toprule
 \textbf{Metric} & \textbf{Multiple-choice} & \textbf{True/false} & \textbf{Short-answer} & \textbf{All} \\
 \midrule
-Variants generated & 33/36 & 9/12 & 17/18 & 59/66 (89.4\%) \\
-Passed first time & 33/33 & 6/9 & 12/17 & 51/59 (86.4\%) \\
-Recomputed by the app & 20/33 & 3/9 & 0/17 & 23/59 (39.0\%) \\
-Time per source, p50 / p95 & 19.0 / 37.6 s & 34.9 / 62.9 s & 16.5 / 34.4 s & 19.0 / 39.0 s \\
+Variants generated & 36/36 & 10/12 & 18/18 & 64/66 (97.0\%) \\
+Passed first time & 35/36 & 5/10 & 16/18 & 56/64 (87.5\%) \\
+Recomputed by the app & 21/36 & 2/10 & 0/18 & 23/64 (35.9\%) \\
+Time per source, p50 / p95 & 18.4 / 24.1 s & 39.4 / 60.6 s & 19.5 / 25.8 s & 19.1 / 46.0 s \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-None of the three exam versions had all 22 questions. Three variants were lost because Gemini was unavailable, three because the
-model kept computing the same kind of integral wrongly and the validator rejected it, and one because of a formatting error. One variant that
-passed every check contained the model's own notes in its text, so the validator still needs a check for this. Gemini
-was overloaded during the run, which also made it slower.
+The 95\% Wilson interval for the generation rate is 89.6--99.2\%. One of the three exam versions had all 22 questions and the other two had 21.
+Both missing variants are true/false questions: one repeated another variant, and the validator rejected the other because its
+solution contained a wrong approximate value. True/false questions are the weakest type, since only half of them passed at the first attempt.
+
+Passing every check does not make the wording right. One short-answer variant asks for the largest open box but calls the box closed on top. Its
+key fits only the open box, so the teacher still has to read each question. Gemini answered with HTTP 503 (overloaded) 19 times during the run, which
+made it slower.
 
 \subsection{Correctness of answer keys}
 
@@ -706,11 +709,11 @@ independent recomputation. Both changes were made together, so their separate ef
 \label{sec:eval-other}
 
 \begin{itemize}
-  \item \textbf{Retries.} In the final version, 56 of 59 variants passed at the first attempt and 3 at the second. One variant
+  \item \textbf{Retries.} In the solve-first run, 56 of 59 variants passed at the first attempt and 3 at the second. One variant
         failed after four attempts because it repeated another variant.
   \item \textbf{Provider overload.} On 12 December the system met 51 HTTP 503 replies and still delivered 59 of 60 variants, more
         slowly.
-  \item \textbf{AI usage.} The final version sent 46 Gemini requests for 20 source questions: 2.3 per question, or about 0.78 per variant.
+  \item \textbf{AI usage.} The solve-first run sent 46 Gemini requests for 20 source questions: 2.3 per question, or about 0.78 per variant. The standard form took 63 requests for 22 source questions: 2.9 per question, or about 0.98 per variant.
   \item \textbf{Cost.} \fillin{Tokens in and out per request, multiplied by the official price on the day of the run; hosting cost.}
   \item \textbf{Error rate.} \fillin{Error rate and uptime from the server logs.}
 \end{itemize}
@@ -730,7 +733,7 @@ independent recomputation. Both changes were made together, so their separate ef
 \midrule
 Completed a full exam & -- & 24/29 (83\%), self-reported & -- \\
 Overall satisfaction & -- & 4.00/5, $n = 29$ & -- \\
-Latency p95, one source question & $<$ 3 s & 18.5 s (multiple-choice), 39.0 s (standard form) & \notmet \\
+Latency p95, one source question & $<$ 3 s & 18.5 s (multiple-choice), 46.0 s (standard form) & \notmet \\
 Red-team block rate & $\geq$ 90\% & Not measured (automated tests only) & \fillin{} \\
 AI key accuracy & -- & 22/22 by hand (95\% interval 85.1--100\%) & -- \\
 Isomorphism & -- & 15/22 pass every criterion, 2/22 major & -- \\
@@ -741,7 +744,7 @@ Error rate & $<$ 2\% & Not measured & \fillin{} \\
 
 \textbf{Threats to validity.}
 \begin{itemize}
-  \item The same 20 questions were used to improve the system and to evaluate it, so the results may be too good.
+  \item The source questions, including the 22 of the standard form, were used both to improve the system and to evaluate it, so the results may be too good.
         \fillin{Repeat with at least 20 new questions, including harder ones.}
   \item Seventy percent of the questions only test recognition, and sequences are represented by one question.
   \item Each version was run once, although AI output varies from run to run.
