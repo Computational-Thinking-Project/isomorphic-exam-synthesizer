@@ -9,7 +9,7 @@ Bộ benchmark nhỏ để đo pipeline sinh đề (Blueprint, sinh biến thể
 | Đáp án có đúng không? | **22/22** đúng theo cả hai người giải tay (Wilson 95%: 85,1–100%) | 1 đề, 22 câu, ba dạng | [31/12](results/2026-12-31-hand-check/REPORT.md) |
 | Có tương đương câu gốc không? | 15 câu đạt mọi tiêu chí, 5 câu lệch nhẹ, 2 câu lệch nặng; kappa gộp 0,78 | Như trên | [31/12](results/2026-12-31-hand-check/REPORT.md) |
 | Sinh được đề chuẩn không? | **97,0%** (64/66, Wilson 95%: 89,6–99,2%): trắc nghiệm 36/36, đúng/sai 10/12, trả lời ngắn 18/18. 1/3 mã đề đủ 22 câu | 22 câu gốc × 3 biến thể | [31/12](results/2026-12-31-exam-form-solution-check/REPORT.md) |
-| Mất bao lâu? | p50 19,1 s, p95 46,0 s mỗi câu gốc, 63 request Gemini | Như trên, Gemini báo 503 19 lần | [31/12](results/2026-12-31-exam-form-solution-check/REPORT.md) |
+| Mất bao lâu? | p50 19,1 s, p95 45,9 s mỗi câu gốc, 63 request Gemini | Như trên, Gemini báo 503 19 lần | [31/12](results/2026-12-31-exam-form-solution-check/REPORT.md) |
 | Người dùng thấy sao? | Hài lòng chung **4,00/5**; 24/29 người tự báo làm được đề hoàn chỉnh | 29 người | [30/12](results/2026-12-30-survey/REPORT.md) |
 
 ## Dữ liệu

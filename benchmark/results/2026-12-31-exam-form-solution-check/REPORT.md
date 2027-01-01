@@ -22,7 +22,7 @@ whether the system can produce the exam and how fast. **Nobody has solved these 
 | Copy of the source | 0 | 0 | 0 | 0 |
 | Same variant twice | 0 | 0 | 0 | 0 |
 | Numbers changed | 35/36 | 10/10 | 17/18 | 62/64 |
-| Seconds per source question, p50 / p95 | 18.4 / 24.1 | 39.4 / 60.6 | 19.5 / 25.8 | 19.1 / 46.0 |
+| Seconds per source question, p50 / p95 | 18.4 / 24.1 | 39.4 / 60.6 | 19.5 / 25.8 | 19.1 / 45.9 |
 | Gemini requests | 26 | 21 | 16 | 63 |
 
 One of the three exam versions had all 22 questions; the other two had 21.
