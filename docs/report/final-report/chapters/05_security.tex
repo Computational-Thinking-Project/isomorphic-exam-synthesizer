@@ -26,7 +26,7 @@ or AI responses can contain unsafe text. The likelihood ratings in \cref{tab:thr
 \textbf{Threat} & \textbf{Impact} & \textbf{Likelihood} & \textbf{Mitigation} \\
 \midrule
 Change a session ID to read, export or grade another teacher's exam & Disclosure of exams or keys & Medium & Authentication, owner checks, row-level security (RLS). \\
-Steal a token or expose an API key & Account or service abuse & Medium & Server-held provider keys, verified tokens, private files and time-limited download URLs. \\
+Steal a token or expose an API key & Account or service abuse & Medium & Keep provider keys server-side; reject invalid or expired tokens. Stolen valid tokens remain usable. \\
 Upload a malformed or oversized file & Resource exhaustion or invalid source & Medium & Format, size and structure checks; bounded PDF inspection and DOCX decompression. \\
 Inject instructions in exam content & Misleading AI output or disclosure & Medium & Detection of known patterns, audit events and structured prompts. \\
 Return a wrong key or executable markup & Incorrect exam or unsafe output & Medium & Schema and mathematical checks, safe rendering and teacher Review. \\
@@ -99,12 +99,13 @@ Protected resource access uses the verified identity, ownership checks and a use
 whose queries are constrained by RLS (\href{\RepoURL/blob/d109f44/backend/app/api/dependencies.py}{API dependencies}).
 Foreign resources are refused with a forbidden or not-found response, according to the route.
 
-Privileged worker operations use a server-held service role credential and restricted RPCs. Admin metrics require
-an email allowlist outside development; development permits authenticated access. The SSE route consumes a
+The server-only \href{\RepoURL/blob/d109f44/backend/app/core/database.py}{service role} bypasses RLS, so privileged paths
+rely on explicit authorisation and restricted database grants and RPCs. Admin metrics require an email allowlist
+outside development; development permits authenticated access. The SSE route consumes a
 single-use, 60-second ticket issued after authentication and ownership verification, then rechecks ownership.
 CORS permits configured origins only and complements API authentication. Approved content is protected by session
 state, revision checks and restricted write paths. Export download permission is checked before issuing a private
-signed URL valid for 3,600 seconds (\cref{sec:lifecycle}).
+signed URL valid for 3,600 seconds (\cref{sec:lifecycle}). Anyone holding a valid URL can download the file.
 
 % ---------------------------------------------------------------------
 \section{LLM-specific risks}
