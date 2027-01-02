@@ -206,12 +206,14 @@ Static analysis & \multicolumn{3}{c}{\pass} & Ruff, mypy on 163 source files, fr
 
 The skipped cases matter: 4,234 passing tests do \emph{not} mean that CI covers every database path. The database tests were
 therefore run separately on 2 January 2027 against disposable PostgreSQL instances. In that run 862 passed and 52 failed. We
-looked into the failures and found no fault in the product. In 37 cases the test double or the table setup is older than the
-code it tests. The other 15 expect the permissions and error messages of an earlier schema. The current schema is stricter: in a
+looked into the failures and found no fault in the product, although one is not fully explained. In 37 cases the test double or the table setup is older than the
+code it tests. Another 14 expect the permissions and error messages of an earlier
+schema, and one concurrency test timed out for a reason we have not established. The current schema is stricter: in a
 direct check it refused every attempt by a signed-in user to create, approve or reassign an exam outside the intended procedures.
 These tests still have to be updated, because CI skips them and did not show that they were out of date.
 
-The default backend run covers 88\% of the 18,865 statements in the application code. Among the main
+The backend suite, together with the database tests of the service layer, covers 89\% of the 18,865 statements in the
+application code. Among the main
 service modules it ranges from 79\% (Blueprint) to 95\% (AI gateway).
 
 \Cref{lst:pytest} shows a typical test. It feeds the generator a fake AI reply with a repeated option and expects a
