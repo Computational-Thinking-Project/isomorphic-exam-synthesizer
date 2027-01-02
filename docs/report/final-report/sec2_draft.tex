@@ -1,0 +1,373 @@
+% Bản nháp Chương 2 (Yêu cầu và phân tích) -- Hùng
+% File riêng để trích nội dung khi viết báo cáo, biên dịch độc lập. Không nằm trong main.tex.
+% Báo cáo chính viết bằng tiếng Anh, nên khi ghép cần dịch phần giữa START và END.
+% Số liệu đối chiếu với mã nguồn: nhánh dev, commit 037231f0 (01/01/2027).
+\documentclass[12pt, oneside]{report}
+\input{info}
+\input{settings}
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\bfseries\color{fitblue}}
+  {\large CHƯƠNG \thechapter}{4pt}{\LARGE}[\vspace{2pt}{\color{fitblue}\titlerule[0.8pt]}]
+% Các chương khác không nằm trong file này nên số mục được ghi sẵn ở đây.
+\newcommand{\ext}[2]{\expandafter\def\csname ext@#1\endcsname{#2}}
+\ext{ch:design}{Chương 3}
+\ext{ch:test}{Chương 8}
+\ext{sec:testcases}{Mục 8.3}
+\ext{tab:testcases}{Bảng 8.3}
+\ext{sec:uiux-a11y}{Mục 6.6}
+\ext{sec:pilot}{Mục 9.2}
+\ext{sec:eval-ux}{Mục 9.3}
+\ext{sec:eval-latency}{Mục 9.4}
+\ext{sec:eval-security}{Mục 9.5}
+\ext{sec:eval-ai}{Mục 9.6}
+\ext{sec:eval-other}{Mục 9.7}
+\AtBeginDocument{%
+  \renewcommand{\tablename}{Bảng}\renewcommand{\figurename}{Hình}\renewcommand{\bibname}{Tài liệu tham khảo}%
+  \crefname{table}{Bảng}{Bảng}\crefname{figure}{Hình}{Hình}%
+  \Crefname{table}{Bảng}{Bảng}\Crefname{figure}{Hình}{Hình}%
+  \renewcommand{\crefrangeconjunction}{ đến }%
+  \let\origcref\cref
+  \renewcommand{\cref}[1]{\ifcsname ext@#1\endcsname\csname ext@#1\endcsname\else\origcref{#1}\fi}}
+\begin{document}
+\setcounter{chapter}{1}
+% ===== START =====
+\chapter{Yêu cầu và phân tích}
+\label{ch:req}
+
+Chương này chuyển vấn đề của giáo viên thành các yêu cầu kiểm thử được. Điểm đau dẫn tới ca sử dụng, ca sử dụng dẫn tới yêu cầu,
+và yêu cầu dẫn tới ca kiểm thử ở \cref{ch:test}. Mọi nội dung đều mô tả phiên bản cuối.
+
+% ---------------------------------------------------------------------
+\section{Chân dung người dùng và hành trình hiện tại}
+\label{sec:personas}
+
+Hai chân dung trong \cref{tab:persona1} được tổng hợp từ nhiều người, không phải người thật. Kinh nghiệm, khó khăn và rào cản lấy từ
+29 phiếu khảo sát ở \cref{sec:pilot}; mục tiêu lấy từ phần phân tích bài toán của nhóm ở Tuần 2.
+
+\begin{table}[htbp]
+\centering
+\caption{Chân dung người dùng}
+\label{tab:persona1}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.3cm} Y Y}
+\toprule
+ & \textbf{Giáo viên Toán nhiều kinh nghiệm} & \textbf{Người mới dạy hoặc mới ra đề} \\
+\midrule
+Căn cứ & 3 người thuộc ngành sư phạm Toán, có trên 5 năm kinh nghiệm với đề Toán & 22 người có dưới 1 năm kinh nghiệm với đề Toán; 20 người thuộc ngành sư phạm, trong đó 4 người sư phạm Toán \\
+Mục tiêu & Có nhiều mã đề cùng độ khó từ một đề đã tin dùng & Có một đề đầy đủ, đúng mà không phải tự viết từng câu \\
+Khó khăn & Duyệt câu hỏi, xuất đề và chờ đợi & 12/22 người không gặp khó khăn; số còn lại nhắc nhiều nhất đến bước duyệt \\
+Rào cản & Quyền riêng tư (2/3 người), tốc độ, phải sửa thêm, định dạng xuất & Nghi ngờ độ chính xác (8/22 người), thiếu chủ đề cần dùng (6/22 người) \\
+Điều cần có & Quyền quyết định từng câu và tệp in được & Bước kiểm tra và lời giải chi tiết, vì 11/22 người không tự đánh giá được đề có đúng hay không \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\Cref{fig:journey} cho thấy cách làm nhiều mã đề bằng tay. Có bốn điểm đau chính:
+\begin{itemize}
+  \item \textbf{P1, lặp lại công việc:} mỗi mã đề cần bộ câu hỏi riêng, và câu mới nào cũng phải giải lại.
+  \item \textbf{P2, lệch độ khó:} số liệu mới có thể làm câu hỏi khó hơn hoặc dễ hơn câu nguồn.
+  \item \textbf{P3, sai đáp án:} chỉ một lỗi khi giải hoặc chép là đáp án sai.
+  \item \textbf{P4, nhầm giữa các mã:} sau khi xáo trộn, mỗi mã có đáp án riêng và phải dùng đúng đáp án đó khi chấm.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  x=1cm, y=1cm, every node/.style={font=\sffamily\scriptsize, align=center},
+  st/.style={draw=fitblue, fill=white, line width=0.6pt, rounded corners=3pt, text width=2.05cm, minimum height=1.3cm, inner sep=3pt},
+  pain/.style={draw=fillred!80, fill=fillred!8, line width=0.6pt, rounded corners=3pt, text width=2.05cm, minimum height=1.3cm, inner sep=3pt},
+  help/.style={draw=teal!80!black, fill=teal!8, line width=0.6pt, rounded corners=3pt, text width=2.05cm, minimum height=1.7cm, inner sep=3pt},
+  lab/.style={font=\sffamily\scriptsize\bfseries, text width=1.5cm, align=left},
+  arr/.style={->, >=latex, line width=0.6pt, draw=black!70}]
+\node[lab] at (-2.0,0) {Hiện nay, làm tay};
+\node[lab, text=fillred] at (-2.0,-1.9) {Điểm đau};
+\node[lab, text=teal!70!black] at (-2.0,-3.9) {Với \ProductName};
+\foreach \i/\t in {0/{\textbf{1. Chọn}\\một đề nguồn},1/{\textbf{2. Viết lại}\\từng câu với số liệu mới},2/{\textbf{3. Giải}\\từng câu mới},3/{\textbf{4. Sửa}\\phương án và đáp án},4/{\textbf{5. Ghép}\\và xáo trộn các mã đề},5/{\textbf{6. Chấm}\\mỗi mã theo đáp án riêng}}
+  \node[st] (s\i) at (2.6*\i,0) {\t};
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {0,...,4} \draw[arr] (s\i) -- (s\j);
+\node[pain] (p1) at (2.6,-1.9) {\textbf{P2}\\lệch độ khó so với câu nguồn};
+\node[pain] (p2) at (5.2,-1.9) {\textbf{P1}\\lặp lại cho từng mã đề};
+\node[pain] (p3) at (7.8,-1.9) {\textbf{P3}\\lọt đáp án sai};
+\node[pain] (p4) at (11.7,-1.9) {\textbf{P4}\\câu hỏi và đáp án lệch nhau};
+\draw[fillred!80, line width=0.5pt] (s1) -- (p1) (s2) -- (p2) (s3) -- (p3) (s4.south) -- (p4.north west) (s5.south) -- (p4.north east);
+\node[help] at (0,-3.9) {Nhập đề\\(UC-01)};
+\node[help, text width=4.65cm] at (3.9,-3.9) {Sinh biến thể giữ nguyên cách giải, kèm lời giải (UC-02)};
+\node[help] at (7.8,-3.9) {Kiểm tra đáp án, giáo viên duyệt\\(UC-03)};
+\node[help] at (10.4,-3.9) {Xáo trộn kèm đáp án, khóa, xuất (UC-04, UC-05)};
+\node[help] at (13,-3.9) {Đọc phiếu, chấm đúng đáp án\\(UC-07)};
+\end{tikzpicture}}
+\caption{Hành trình làm nhiều mã đề bằng tay và ca sử dụng hỗ trợ từng bước. Nhóm chưa đo thời gian của từng bước.}
+\label{fig:journey}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{Các bên liên quan và tác nhân}
+\label{sec:actors}
+
+Chỉ có hai tác nhân tương tác với hệ thống (\cref{tab:actors}). Cơ sở dữ liệu và mô hình Gemini là thành phần của giải pháp nên được
+trình bày ở \cref{ch:design}.
+
+\begin{table}[htbp]
+\centering
+\caption{Tác nhân}
+\label{tab:actors}
+\small
+\begin{tabularx}{\linewidth}{l l Y}
+\toprule
+\textbf{Tác nhân} & \textbf{Loại} & \textbf{Mục tiêu khi dùng hệ thống} \\
+\midrule
+Giáo viên & Người dùng chính & Tạo nhiều mã đề tương đương từ một đề, giữ quyền quyết định nội dung và chấm phiếu trả lời \\
+Đăng nhập Google & Hệ thống ngoài & Xác nhận danh tính giáo viên \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Học sinh là bên liên quan nhưng không phải tác nhân: các em làm đề in, tô phiếu trả lời và không có tài khoản. Đáp án sai hoặc biến thể
+không công bằng vẫn ảnh hưởng trực tiếp đến học sinh, nên không câu nào được xuất bản khi giáo viên chưa duyệt.
+
+% ---------------------------------------------------------------------
+\section{Sơ đồ ca sử dụng}
+\label{sec:usecase-diagram}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.8\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm, y=1cm,
+  every node/.style={font=\sffamily\scriptsize, align=center},
+  assoc/.style={draw=black!65, line width=0.5pt},
+  dep/.style={->, >=latex, dashed, draw=fitblue, line width=0.55pt},
+  tag/.style={font=\sffamily\fontsize{7.5}{8}\selectfont, text=fitblue, inner sep=1pt, above}]
+\def\uc#1#2#3#4{\draw[draw=fitblue, fill=fitpale, line width=0.6pt] (#2) ellipse (1.72 and 0.5); \node (#1) at (#2) {\textbf{#3}\\#4};}
+\def\sub#1#2#3{\draw[draw=fitblue, fill=white, line width=0.6pt] (#2) ellipse (1.72 and 0.5); \node (#1) at (#2) {#3};}
+\def\person#1#2#3{\draw[line width=0.8pt] (#1,#2+0.95) circle (0.2) (#1,#2+0.75) -- (#1,#2+0.15) (#1-0.35,#2+0.55) -- (#1+0.35,#2+0.55) (#1,#2+0.15) -- (#1-0.28,#2-0.3) (#1,#2+0.15) -- (#1+0.28,#2-0.3); \node[anchor=north] at (#1,#2-0.35) {#3};}
+\draw[draw=black!60, line width=0.7pt, rounded corners=4pt] (1.7,-7.1) rectangle (12.3,6.1);
+\node[font=\sffamily\small\bfseries] at (7,5.75) {\ProductName};
+\person{0}{-0.9}{\textbf{Giáo viên}}
+\person{14}{4.4}{\textbf{Google}\\dịch vụ đăng nhập}
+\foreach \y in {4.9,3.65,2.4,1.15,-0.1,-1.35,-2.6,-3.85,-5.1,-6.35} \draw[assoc] (0.45,-0.35) -- (3.05,\y);
+\draw[assoc] (6.5,4.9) -- (13.5,4.9);
+\uc{u10}{4.75,4.9}{UC-10}{Đăng nhập}
+\uc{u1}{4.75,3.65}{UC-01}{Nhập đề}
+\uc{u2}{4.75,2.4}{UC-02}{Sinh biến thể}
+\uc{u3}{4.75,1.15}{UC-03}{Duyệt biến thể}
+\uc{u4}{4.75,-0.1}{UC-04}{Phê duyệt đề}
+\uc{u5}{4.75,-1.35}{UC-05}{Xuất đề}
+\uc{u6}{4.75,-2.6}{UC-06}{Tái sử dụng đề}
+\uc{u7}{4.75,-3.85}{UC-07}{Chấm phiếu}
+\uc{u8}{4.75,-5.1}{UC-08}{Quản lý đề}
+\uc{u9}{4.75,-6.35}{UC-09}{Xem thống kê}
+\sub{x1}{9.9,3.65}{Xác nhận đề nguồn}
+\sub{x2}{9.9,2.4}{Kiểm tra đáp án}
+\sub{x3}{9.9,1.15}{Tạo lại câu hỏi}
+\sub{x4}{9.9,-3.85}{Sửa kết quả đọc phiếu}
+\draw[dep] (6.47,3.65) -- node[tag] {$\ll$include$\gg$} (8.18,3.65);
+\draw[dep] (6.47,2.4) -- node[tag] {$\ll$include$\gg$} (8.18,2.4);
+\draw[dep] (8.18,1.15) -- node[tag] {$\ll$extend$\gg$} (6.47,1.15);
+\draw[dep] (8.18,-3.85) -- node[tag] {$\ll$extend$\gg$} (6.47,-3.85);
+\end{tikzpicture}}
+\caption{Sơ đồ ca sử dụng của \ProductName. Trừ UC-10, mọi ca sử dụng đều yêu cầu giáo viên đã đăng nhập.}
+\label{fig:usecase}
+\end{figure}
+
+UC-01 đến UC-05 tạo thành quy trình chính (\cref{fig:usecase}). Hai quan hệ \texttt{include} thể hiện hai quy tắc an toàn: giáo viên luôn
+phải xác nhận đề nguồn, và đáp án của mọi câu được sinh ra luôn được kiểm tra. Việc tạo lại câu hỏi và sửa kết quả đọc phiếu chỉ diễn ra
+khi giáo viên yêu cầu.
+
+% ---------------------------------------------------------------------
+\section{Danh mục ca sử dụng}
+\label{sec:uc-catalogue}
+
+Mức ưu tiên trong \cref{tab:uc-catalogue} dựa trên phạm vi đã chốt ở Tuần 2. Những gì cần để hoàn thành một đề được xếp mức Must. Chấm phiếu
+nằm ngoài phạm vi đó và được bổ sung trong tháng 12.
+
+\begin{table}[htbp]
+\centering
+\caption{Danh mục ca sử dụng}
+\label{tab:uc-catalogue}
+\small
+\begin{tabularx}{\linewidth}{l l Y c >{\raggedright\arraybackslash}p{4.3cm}}
+\toprule
+\textbf{Mã} & \textbf{Ca sử dụng} & \textbf{Giáo viên nhận được} & \textbf{Ưu tiên} & \textbf{Trạng thái ở bản 1.0} \\
+\midrule
+UC-01 & Nhập đề & Đề nguồn đã kiểm tra, kèm đáp án & Must & Hoàn thành \\
+UC-02 & Sinh biến thể & 1--4 phiên bản cho mỗi câu, kèm lời giải & Must & Hoàn thành \\
+UC-03 & Duyệt biến thể & Quyết định cho từng câu & Must & Hoàn thành \\
+UC-04 & Phê duyệt đề & Các mã đề đã ghép và khóa nội dung & Must & Hoàn thành; giao diện chỉ cho xáo trộn câu hỏi, chưa xáo trộn phương án \\
+UC-05 & Xuất đề & Tệp để in hoặc chỉnh sửa & Must & Hoàn thành \\
+UC-06 & Tái sử dụng đề & Đề mới từ một đề đã phê duyệt & Should & Hoàn thành \\
+UC-07 & Chấm phiếu & Bảng điểm dạng CSV & Could & Hoàn thành ở mức thử nghiệm; chưa thử với phiếu giấy quét \\
+UC-08 & Quản lý đề & Tìm, mở tiếp, đổi tên, nhân bản, xóa đề nháp & Should & Hoàn thành \\
+UC-09 & Xem thống kê & Số đề theo trạng thái & Could & Một phần: chưa có thống kê chất lượng và điểm số \\
+UC-10 & Đăng nhập & Không gian làm việc riêng & Must & Hoàn thành \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Đặc tả ca sử dụng}
+\label{sec:uc-spec}
+
+\Cref{tab:uc01,tab:uc02,tab:uc03} đặc tả ba ca sử dụng quyết định nội dung đề có đúng hay không. Trong luồng thay thế, con số đứng đầu là
+bước của luồng chính nơi luồng đó bắt đầu.
+
+\begin{table}[htbp]
+\centering
+\caption{Đặc tả ca sử dụng UC-01: Nhập đề}
+\label{tab:uc01}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y}
+\toprule
+Tác nhân chính   & Giáo viên \\
+Điều kiện trước  & Giáo viên đã đăng nhập và có đề kèm đáp án \\
+Kích hoạt        & Giáo viên tạo đề mới \\
+Luồng chính      & 1. Giáo viên tải tệp lên hoặc dán văn bản. 2. Hệ thống kiểm tra tệp và bóc tách câu hỏi, phương án, đáp án.
+                   3. Hệ thống hiển thị kết quả cạnh khung tải lên. 4. Giáo viên sửa chỗ sai và xác nhận đề nguồn.
+                   5. Hệ thống trích Blueprint cho từng câu: điều phải giữ nguyên và điều được thay đổi. \\
+Luồng thay thế   & 2a. Định dạng không được hỗ trợ hoặc tệp quá lớn: hệ thống từ chối và báo lý do.
+                   2b. Có câu thiếu đáp án hợp lệ: hệ thống từ chối cả đề và không lưu gì.
+                   4a. Giáo viên tải tệp khác: nội dung mới thay đề nguồn đang nháp. \\
+Kết quả          & Đề nguồn đã được xác nhận, sẵn sàng để sinh biến thể \\
+Điểm đau         & P3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Đặc tả ca sử dụng UC-02: Sinh biến thể}
+\label{tab:uc02}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y}
+\toprule
+Tác nhân chính   & Giáo viên \\
+Điều kiện trước  & Đề nguồn đã được xác nhận \\
+Kích hoạt        & Giáo viên chọn số mã đề và bắt đầu sinh \\
+Luồng chính      & 1. Hệ thống chuẩn bị các câu đầu tiên. 2. AI viết các biến thể của một câu nguồn, kèm lời giải và đáp án.
+                   3. Hệ thống kiểm tra cấu trúc, đáp án, lời giải và sự trùng lặp. 4. Biến thể hợp lệ được lưu và hiển thị.
+                   5. Giáo viên bắt đầu duyệt trong khi hệ thống chuẩn bị các câu tiếp theo. \\
+Luồng thay thế   & 1a. Giáo viên chọn chế độ chỉ xáo trộn: hệ thống dùng lại câu nguồn và không gọi AI.
+                   2a. Dịch vụ AI quá tải: hệ thống thử khóa API khác.
+                   3a. Biến thể không qua kiểm tra: hệ thống sinh lại, tối đa ba lần nữa.
+                   3b. Cả bốn lần đều không đạt: hệ thống dùng câu nguồn kèm cảnh báo, và câu này vẫn phải được duyệt. \\
+Kết quả          & Mọi biến thể đều chờ duyệt; không câu nào được duyệt tự động \\
+Điểm đau         & P1, P2, P3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Đặc tả ca sử dụng UC-03: Duyệt biến thể}
+\label{tab:uc03}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y}
+\toprule
+Tác nhân chính   & Giáo viên \\
+Điều kiện trước  & Đề có ít nhất một biến thể đã sẵn sàng \\
+Kích hoạt        & Giáo viên mở màn hình duyệt \\
+Luồng chính      & 1. Hệ thống hiển thị câu nguồn và biến thể cạnh nhau, kèm cảnh báo nếu có. 2. Giáo viên đọc câu hỏi, đáp án và lời giải.
+                   3. Giáo viên duyệt biến thể. 4. Lặp lại bước 1--3 cho đến khi mọi câu của mọi mã đề đều được duyệt. \\
+Luồng thay thế   & 2a. Biến thể chưa đạt: giáo viên yêu cầu tạo câu mới; câu mới được kiểm tra và duyệt lại.
+                   2b. Các câu mới vẫn chưa phù hợp: giáo viên quay về câu nguồn, và câu này cũng cần được duyệt.
+                   3a. Giáo viên duyệt nhầm: có thể rút lại quyết định duyệt. \\
+Kết quả          & Mọi câu đã được duyệt, đề có thể xem trước và khóa (UC-04) \\
+Điểm đau         & P2, P3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Yêu cầu chức năng}
+\label{sec:fr}
+
+\Cref{tab:fr} nêu những việc hệ thống phải làm. Mỗi yêu cầu gắn với ít nhất một ca sử dụng trong \cref{tab:uc-catalogue}. Các giới hạn lấy
+từ mã nguồn.
+
+\begin{small}
+\begin{longtable}{l >{\raggedright\arraybackslash}p{9.7cm} l l}
+\caption{Yêu cầu chức năng}\label{tab:fr}\\
+\toprule
+\textbf{Mã} & \textbf{Hệ thống phải\ldots} & \textbf{Ca sử dụng} & \textbf{Ưu tiên} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Hệ thống phải\ldots} & \textbf{Ca sử dụng} & \textbf{Ưu tiên} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+FR-01 & nhận tệp Word, LaTeX, Markdown và PDF tối đa 10 MB (PDF tối đa 10 trang), và văn bản LaTeX hoặc Markdown dán trực tiếp & UC-01 & Must \\
+FR-02 & nhận câu trắc nghiệm, đúng/sai và trả lời ngắn, lần lượt tối đa 24, 8 và 6 câu trong một đề, hoặc 20 câu nếu đề chỉ có trắc nghiệm & UC-01 & Must \\
+FR-03 & từ chối đề có câu thiếu đáp án hợp lệ và không lưu gì từ đề đó & UC-01 & Must \\
+FR-04 & cho giáo viên sửa đề nguồn, và không sinh câu nào trước khi giáo viên xác nhận & UC-01 & Must \\
+FR-05 & sinh 1--4 biến thể cho mỗi câu nguồn, mỗi biến thể có đáp án và lời giải chi tiết & UC-02 & Must \\
+FR-06 & kiểm tra mọi biến thể được sinh, thử tối đa bốn lần, sau đó dùng câu nguồn kèm cảnh báo & UC-02 & Must \\
+FR-07 & hiển thị biến thể cạnh câu nguồn; cho giáo viên duyệt, rút lại quyết định duyệt, tạo lại hoặc quay về câu nguồn & UC-03 & Must \\
+FR-08 & từ chối xem trước và xuất đề khi còn câu chưa duyệt & UC-04, UC-05 & Must \\
+FR-09 & xáo trộn thứ tự câu trong từng phần của đề và giữ đáp án, lời giải khớp theo & UC-04 & Must \\
+FR-10 & khóa nội dung đề sau khi giáo viên phê duyệt & UC-04 & Must \\
+FR-11 & xuất tệp PDF, LaTeX và Markdown kèm đáp án, lời giải, và phiếu trả lời A4 nếu cần & UC-05 & Must \\
+FR-12 & tạo đề mới từ đề đã phê duyệt, bằng cách sinh biến thể mới hoặc chỉ xáo trộn & UC-06 & Should \\
+FR-13 & đọc tệp PDF tối đa 100 phiếu trả lời đã quét, giữ lại phiếu không rõ cho giáo viên xử lý, và xuất CSV gồm số câu đúng, thêm điểm theo thang đề thi nếu đề có nhiều phần & UC-07 & Could \\
+FR-14 & cho giáo viên tìm, mở tiếp, đổi tên, nhân bản và xóa đề nháp & UC-08 & Should \\
+FR-15 & đếm số đề của giáo viên theo trạng thái & UC-09 & Could \\
+FR-16 & cho giáo viên đăng nhập bằng Google và chỉ hiển thị đề của chính họ & UC-10 & Must \\
+\end{longtable}
+\end{small}
+
+% ---------------------------------------------------------------------
+\section{Yêu cầu phi chức năng}
+\label{sec:nfr}
+
+Các thuộc tính chất lượng trong \cref{tab:nfr} lấy từ ISO/IEC 25010:2023~\cite{iso25010}. Chỉ tiêu của NFR-02 và NFR-04 là mức môn học gợi ý;
+NFR-01 dùng ngưỡng 10 giây mà người dùng còn giữ được sự chú ý~\cite{nielsen1993usability}. Nhóm lập bảng này sau những lần đo đầu tiên, nên đây là
+yêu cầu đối với phiên bản cuối, không phải dự đoán trước khi đo.
+
+\begin{table}[htbp]
+\centering
+\caption{Yêu cầu phi chức năng}
+\label{tab:nfr}
+\small
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}p{2.9cm} Y l}
+\toprule
+\textbf{Mã} & \textbf{Thuộc tính} & \textbf{Yêu cầu (đo được)} & \textbf{Kiểm tra ở} \\
+\midrule
+NFR-01 & Hiệu năng & Câu đầu tiên sẵn sàng để duyệt trong vòng 10 giây kể từ khi bắt đầu sinh & \cref{sec:eval-latency} \\
+NFR-02 & Khả năng tương tác & Ít nhất 80\% người dùng thử hoàn thành một đề, từ tải lên đến xuất & \cref{sec:eval-ux} \\
+NFR-03 & Tính phù hợp chức năng & Mọi đáp án trong đề được kiểm tra bằng tay đều khớp với kết quả giải tay & \cref{sec:eval-ai} \\
+NFR-04 & Bảo mật & Ít nhất 90\% tấn công trong bộ kiểm thử bảo mật bị chặn hoặc bị gắn cờ & \cref{sec:eval-security} \\
+NFR-05 & Bảo mật & Giáo viên không thể mở, xem trước hay chấm đề của người khác & \cref{sec:eval-security} \\
+NFR-06 & Độ tin cậy & Không mất biến thể nào vì dịch vụ AI quá tải & \cref{sec:eval-other} \\
+NFR-07 & Hiệu năng & Mỗi tài khoản gửi tối đa 10 yêu cầu sinh đề một phút, nhờ đó hạn chế chi phí AI & \cref{sec:testcases} \\
+NFR-08 & Tính linh hoạt & Màn hình nhập đề, duyệt và ngân hàng đề không tràn ngang ở chiều rộng 390 px & \cref{sec:uiux-a11y} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Tiêu chí chấp nhận}
+\label{sec:acceptance}
+
+Mỗi ca sử dụng mức Must có ít nhất một tiêu chí. Các ca kiểm thử trong ngoặc nằm ở \cref{tab:testcases}.
+
+\begin{itemize}
+  \item \textbf{AC-01 (UC-01):} \emph{Cho} giáo viên đã đăng nhập, \emph{khi} tải lên một đề Word hợp lệ, \emph{thì} câu hỏi, phương án và
+        đáp án được lưu (TC-01).
+  \item \textbf{AC-02 (UC-01):} \emph{Cho} một đề hai câu nhưng chỉ có đáp án cho một câu, \emph{khi} gửi đề, \emph{thì} đề bị từ chối và
+        cơ sở dữ liệu không thay đổi (TC-03).
+  \item \textbf{AC-03 (UC-02):} \emph{Cho} đề nguồn đã xác nhận, \emph{khi} AI trả về biến thể có hai phương án giống nhau hoặc sai đáp án,
+        \emph{thì} biến thể đó bị loại và không được lưu (TC-05, TC-06).
+  \item \textbf{AC-04 (UC-02):} \emph{Cho} nhiều khóa API, \emph{khi} Gemini báo quá tải, \emph{thì} hệ thống thử các khóa còn lại trước khi
+        báo lỗi (TC-07).
+  \item \textbf{AC-05 (UC-03, UC-04):} \emph{Cho} đề còn một câu chờ duyệt, \emph{khi} giáo viên mở xem trước, \emph{thì} hệ thống từ chối
+        (TC-08).
+  \item \textbf{AC-06 (UC-05):} \emph{Cho} đề đã phê duyệt, \emph{khi} giáo viên xuất đề, \emph{thì} mỗi mã đề có đáp án khớp với thứ tự câu
+        in trên đề (TC-14, kiểm tra thủ công).
+  \item \textbf{AC-07 (UC-10):} \emph{Cho} hai tài khoản, \emph{khi} tài khoản này mở đề của tài khoản kia, \emph{thì} hệ thống từ chối
+        truy cập (TC-09).
+\end{itemize}
+% ===== END =====
+\bibliographystyle{ieeetr}
+\bibliography{references}
+\end{document}

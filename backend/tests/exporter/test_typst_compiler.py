@@ -95,6 +95,20 @@ class TestSanitizeCompilerError:
 
 
 class TestLatexMathToTypstConverter:
+    @pytest.mark.parametrize(
+        ("latex", "expected"),
+        [
+            (r"0{,}3", '"0,3"'),
+            (r"e^{0{,}3t}", 'e^("0,3"t)'),
+            (r"\frac{1{,}5}{2}", 'frac("1,5", 2)'),
+            (r"\sqrt{2{,}25}", 'sqrt("2,25")'),
+            (r"\text{0{,}3 m}", '"0,3 m"'),
+            (r"\mathrm{0{,}3}", 'upright("0,3")'),
+        ],
+    )
+    def test_decimal_comma_has_no_braces(self, latex: str, expected: str) -> None:
+        assert latex_math_to_typst(latex) == expected
+
     def test_fractions_conversion(self):
         assert latex_math_to_typst(r"\frac{1}{2}") == "frac(1, 2)"
         assert latex_math_to_typst(r"\dfrac{x + 1}{x - 1}") == "display(frac(x + 1, x - 1))"

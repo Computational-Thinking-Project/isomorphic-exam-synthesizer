@@ -1,45 +1,76 @@
 % =====================================================================
-%  Chapter 2 -- Requirements and Analysis
-%  Reuse: personas, journey map, decomposition tree, use-case diagram and
-%  use-case specifications from Weeks 01-03.
+%  Chapter 2 -- Requirements and Analysis                Owner: Hung
+%  Facts checked against the code at commit 037231f0 (1 January 2027).
 % =====================================================================
 \chapter{Requirements and Analysis}
 \label{ch:req}
 
-\begin{guide}
-This chapter turns the problem into things the system must do. Keep the chain visible:
-\textbf{pain point $\rightarrow$ use case $\rightarrow$ requirement $\rightarrow$ test case} (\cref{ch:test}).
-Length: 4--6 pages.
-\end{guide}
+This chapter turns the teacher's problem into requirements that can be tested. Pain points lead to use cases, use cases to
+requirements, and requirements to the test cases in \cref{ch:test}. Everything here describes the final version.
 
 % ---------------------------------------------------------------------
 \section{Personas and user journey}
 \label{sec:personas}
 
-\begin{guide}
-One or two personas based on real interviews (name, role, goals, frustrations, tech comfort), and one journey map
-of the main task \emph{today}, with the painful steps marked. Keep personas short; a table per persona is enough.
-\end{guide}
+The two personas in \cref{tab:persona1} are composites, not real people. Their experience, difficulties and barriers come from the
+29 survey answers described in \cref{sec:pilot}; their goals come from the team's own analysis of the task in Week 2.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Persona: \fillin{name}}
+\caption{Personas}
 \label{tab:persona1}
-\begin{tabularx}{\linewidth}{l Y}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.3cm} Y Y}
 \toprule
-Name, role        & \fillin{Ms. Lan, 34, grade-10 maths teacher, 5 classes} \\
-Goals             & \fillin{\ldots} \\
-Frustrations      & \fillin{\ldots} \\
-Tech comfort      & \fillin{uses Zalo, Google Forms; no coding} \\
-Quote (interview) & \fillin{``\ldots''} \\
+ & \textbf{Experienced mathematics teacher} & \textbf{Beginning teacher} \\
+\midrule
+Based on & 3 respondents in mathematics education with over 5 years of exam experience & 22 respondents with less than 1 year of exam experience; 20 come from education, 4 of them from mathematics education \\
+Goal & Several exam codes of equal difficulty from an exam they already trust & A complete, correct exam without writing every question \\
+Difficulties & Reviewing, exporting and waiting & None for 12 of 22; reviewing is named most often by the others \\
+Barriers to use & Privacy (2 of 3), speed, extra editing, export format & Doubts about accuracy (8 of 22), missing topics (6 of 22) \\
+What they need & Control over every question, and files they can print & Checks and worked solutions, because 11 of the 22 could not judge correctness themselves \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\begin{figure}[H]
+\Cref{fig:journey} shows how several exam codes are prepared by hand. Four pain points stand out:
+\begin{itemize}
+  \item \textbf{P1, repeated work:} every code needs its own questions, and every new question has to be solved again.
+  \item \textbf{P2, uneven difficulty:} new numbers can make a question harder or easier than its source.
+  \item \textbf{P3, wrong keys:} a slip in solving or copying puts a wrong answer in the key.
+  \item \textbf{P4, mixed-up codes:} once questions are shuffled, each code has its own key, which must be matched again when grading.
+\end{itemize}
+
+\begin{figure}[htbp]
 \centering
-\figbox{4.5cm}{Journey map of the main task today: steps, time per step, pain points marked}
-\caption{\fillin{Journey map: grading a quiz today}}
+\resizebox{\linewidth}{!}{%
+% Source diagram for Chapter 2 (fig:journey) -- preparing several exam codes by hand
+\begin{tikzpicture}[
+  x=1cm, y=1cm, every node/.style={font=\sffamily\scriptsize, align=center},
+  st/.style={draw=fitblue, fill=white, line width=0.6pt, rounded corners=3pt, text width=2.05cm, minimum height=1.25cm, inner sep=3pt},
+  pain/.style={draw=fillred!80, fill=fillred!8, line width=0.6pt, rounded corners=3pt, text width=2.05cm, minimum height=1.45cm, inner sep=3pt},
+  help/.style={draw=teal!80!black, fill=teal!8, line width=0.6pt, rounded corners=3pt, text width=2.05cm, minimum height=1.25cm, inner sep=3pt},
+  lab/.style={font=\sffamily\scriptsize\bfseries, text width=1.5cm, align=left},
+  arr/.style={->, >=latex, line width=0.6pt, draw=black!70}]
+\node[lab] at (-2.0,0) {Today, by hand};
+\node[lab, text=fillred] at (-2.0,-1.9) {Pain point};
+\node[lab, text=teal!70!black] at (-2.0,-3.75) {With \ProductName};
+\foreach \i/\t in {0/{\textbf{1. Choose}\\a source exam},1/{\textbf{2. Rewrite}\\each question with new data},2/{\textbf{3. Solve}\\every new question},3/{\textbf{4. Fix}\\options and answer key},4/{\textbf{5. Assemble}\\and shuffle the codes},5/{\textbf{6. Grade}\\each code with its own key}}
+  \node[st] (s\i) at (2.6*\i,0) {\t};
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {0,...,4} \draw[arr] (s\i) -- (s\j);
+\node[pain] (p1) at (2.6,-1.9) {\textbf{P2}\\difficulty drifts from the source};
+\node[pain] (p2) at (5.2,-1.9) {\textbf{P1}\\repeated for every code};
+\node[pain] (p3) at (7.8,-1.9) {\textbf{P3}\\a wrong key slips in};
+\node[pain] (p4) at (11.7,-1.9) {\textbf{P4}\\questions and keys get out of step};
+\draw[fillred!80, line width=0.5pt] (s1) -- (p1) (s2) -- (p2) (s3) -- (p3) (s4.south) -- (p4.north west) (s5.south) -- (p4.north east);
+\node[help] at (0,-3.75) {Import the exam\\(UC-01)};
+\node[help, text width=4.65cm] at (3.9,-3.75) {Generate variants that keep the solving method, with solutions (UC-02)};
+\node[help] at (7.8,-3.75) {Check the key,\\teacher reviews\\(UC-03)};
+\node[help] at (10.4,-3.75) {Shuffle with the key, lock, export\\(UC-04, UC-05)};
+\node[help] at (13,-3.75) {Read the sheets, apply the right key\\(UC-07)};
+\end{tikzpicture}
+}
+\caption{Journey map: preparing several exam codes by hand, and the use case that helps at each step. The time per step was not measured.}
 \label{fig:journey}
 \end{figure}
 
@@ -47,66 +78,104 @@ Quote (interview) & \fillin{``\ldots''} \\
 \section{Stakeholders and actors}
 \label{sec:actors}
 
-\begin{guide}
-Actors are \textbf{roles outside your system} that interact with it: human roles and external systems
-(e.g. an email service, a school database). Your own database, frontend or LLM are \emph{not} actors.
-\end{guide}
+Only two actors interact with the system (\cref{tab:actors}). The database and the Gemini model are parts of the solution, so they
+are described in \cref{ch:design}.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Actors}
 \label{tab:actors}
+\small
 \begin{tabularx}{\linewidth}{l l Y}
 \toprule
 \textbf{Actor} & \textbf{Type} & \textbf{Goals with the system} \\
 \midrule
-\fillin{Teacher} & Human, primary & \fillin{\ldots} \\
-\fillin{Student} & Human, secondary & \fillin{\ldots} \\
-\fillin{Email service} & External system & \fillin{delivers score reports} \\
+Teacher & Human, primary & Turn one exam into several equivalent codes, stay in control of the content, and grade the answer sheets \\
+Google sign-in & External system & Confirms who the teacher is \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+Students are stakeholders but not actors. They sit the printed exam and fill in the answer sheet, and they have no account. A wrong
+key or an unfair variant still affects them directly, which is why no question is released without a teacher's approval.
 
 % ---------------------------------------------------------------------
 \section{Use-case diagram}
 \label{sec:usecase-diagram}
 
-\begin{guide}
-One UML use-case diagram of the \textbf{final} version: system boundary, actors outside it, use cases named
-\emph{verb + noun} at the level of a user goal (``Grade quiz'', not ``Click upload button'').
-Check the Week 03 pitfalls: no single giant ``Chat'' use case; internal parts are not actors;
-\texttt{<<include>>} points to the included part, \texttt{<<extend>>} points to the base use case.
-Draw it in draw.io or PlantUML and export as PNG or PDF.
-\end{guide}
-
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
-\figbox{8cm}{UML use-case diagram of the final version (draw.io / PlantUML export)}
-\caption{\fillin{Use-case diagram of \ProductName}}
+\resizebox{0.8\linewidth}{!}{%
+% Source diagram for Chapter 2 (fig:usecase) -- UML use-case diagram of the final version
+\begin{tikzpicture}[x=1cm, y=1cm,
+  every node/.style={font=\sffamily\scriptsize, align=center},
+  assoc/.style={draw=black!65, line width=0.5pt},
+  dep/.style={->, >=latex, dashed, draw=fitblue, line width=0.55pt},
+  tag/.style={font=\sffamily\fontsize{7.5}{8}\selectfont, text=fitblue, inner sep=1pt, above}]
+\def\uc#1#2#3#4{\draw[draw=fitblue, fill=fitpale, line width=0.6pt] (#2) ellipse (1.72 and 0.5); \node (#1) at (#2) {\textbf{#3}\\#4};}
+\def\sub#1#2#3{\draw[draw=fitblue, fill=white, line width=0.6pt] (#2) ellipse (1.72 and 0.5); \node (#1) at (#2) {#3};}
+\def\person#1#2#3{\draw[line width=0.8pt] (#1,#2+0.95) circle (0.2) (#1,#2+0.75) -- (#1,#2+0.15) (#1-0.35,#2+0.55) -- (#1+0.35,#2+0.55) (#1,#2+0.15) -- (#1-0.28,#2-0.3) (#1,#2+0.15) -- (#1+0.28,#2-0.3); \node[anchor=north] at (#1,#2-0.35) {#3};}
+\draw[draw=black!60, line width=0.7pt, rounded corners=4pt] (1.7,-7.1) rectangle (12.3,6.1);
+\node[font=\sffamily\small\bfseries] at (7,5.75) {\ProductName};
+\person{0}{-0.9}{\textbf{Teacher}}
+\person{14}{4.4}{\textbf{Google}\\sign-in service}
+% associations first, so the ellipses cover the line ends
+\foreach \y in {4.9,3.65,2.4,1.15,-0.1,-1.35,-2.6,-3.85,-5.1,-6.35} \draw[assoc] (0.45,-0.35) -- (3.05,\y);
+\draw[assoc] (6.5,4.9) -- (13.5,4.9);
+\uc{u10}{4.75,4.9}{UC-10}{Sign in}
+\uc{u1}{4.75,3.65}{UC-01}{Import exam}
+\uc{u2}{4.75,2.4}{UC-02}{Generate variants}
+\uc{u3}{4.75,1.15}{UC-03}{Review variants}
+\uc{u4}{4.75,-0.1}{UC-04}{Approve exam}
+\uc{u5}{4.75,-1.35}{UC-05}{Export exam}
+\uc{u6}{4.75,-2.6}{UC-06}{Reuse exam}
+\uc{u7}{4.75,-3.85}{UC-07}{Grade sheets}
+\uc{u8}{4.75,-5.1}{UC-08}{Manage exams}
+\uc{u9}{4.75,-6.35}{UC-09}{View statistics}
+\sub{x1}{9.9,3.65}{Confirm source}
+\sub{x2}{9.9,2.4}{Check answer key}
+\sub{x3}{9.9,1.15}{Regenerate question}
+\sub{x4}{9.9,-3.85}{Correct a mark}
+\draw[dep] (6.47,3.65) -- node[tag, above, fill=none] {$\ll$include$\gg$} (8.18,3.65);
+\draw[dep] (6.47,2.4) -- node[tag, above, fill=none] {$\ll$include$\gg$} (8.18,2.4);
+\draw[dep] (8.18,1.15) -- node[tag, above, fill=none] {$\ll$extend$\gg$} (6.47,1.15);
+\draw[dep] (8.18,-3.85) -- node[tag, above, fill=none] {$\ll$extend$\gg$} (6.47,-3.85);
+\end{tikzpicture}
+}
+\caption{Use-case diagram of \ProductName. Every use case except UC-10 requires the teacher to be signed in.}
 \label{fig:usecase}
 \end{figure}
+
+UC-01 to UC-05 form the main workflow (\cref{fig:usecase}). Two inclusions carry the main safety rules: the teacher always confirms the
+imported source, and the answer key of every generated question is always checked. Regenerating a question and correcting
+a mark happen only when the teacher asks for them.
 
 % ---------------------------------------------------------------------
 \section{Use-case catalogue}
 \label{sec:uc-catalogue}
 
-\begin{guide}
-List every use case in the diagram with its priority (MoSCoW) and its status in the final version.
-Status shows honestly what was delivered.
-\end{guide}
+Priorities in \cref{tab:uc-catalogue} follow the Week 2 scope. What a teacher needs to finish an exam is a Must. Grading was outside
+that scope and was added in December.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Use-case catalogue}
 \label{tab:uc-catalogue}
-\begin{tabularx}{\linewidth}{l Y l c l}
+\small
+\begin{tabularx}{\linewidth}{l l Y c >{\raggedright\arraybackslash}p{4.3cm}}
 \toprule
-\textbf{ID} & \textbf{Use case} & \textbf{Actor} & \textbf{Priority} & \textbf{Status in v1.0} \\
+\textbf{ID} & \textbf{Use case} & \textbf{What the teacher gets} & \textbf{Priority} & \textbf{Status in v1.0} \\
 \midrule
-UC-01 & \fillin{Grade a quiz from photos} & \fillin{Teacher} & Must & \fillin{Done} \\
-UC-02 & \fillin{Review flagged answers} & \fillin{Teacher} & Must & \fillin{Done} \\
-UC-03 & \fillin{Export scores} & \fillin{Teacher} & Should & \fillin{Partial} \\
-UC-04 & \fillin{\ldots} & \fillin{} & Could & \fillin{Not started} \\
+UC-01 & Import exam & A checked source exam with its key & Must & Done \\
+UC-02 & Generate variants & 1--4 versions of each question, with solutions & Must & Done \\
+UC-03 & Review variants & A decision on every question & Must & Done \\
+UC-04 & Approve exam & Assembled codes that can no longer change & Must & Done; the screen shuffles questions, not options \\
+UC-05 & Export exam & Files to print or edit & Must & Done \\
+UC-06 & Reuse exam & A new exam from an approved one & Should & Done \\
+UC-07 & Grade sheets & Scores as a CSV file & Could & Done as a pilot; not tested on paper scans \\
+UC-08 & Manage exams & Drafts to find, resume, rename, copy or delete & Should & Done \\
+UC-09 & View statistics & Numbers of exams by status & Could & Partial: no quality or score statistics \\
+UC-10 & Sign in & A private workspace & Must & Done \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -115,25 +184,71 @@ UC-04 & \fillin{\ldots} & \fillin{} & Could & \fillin{Not started} \\
 \section{Use-case specifications}
 \label{sec:uc-spec}
 
-\begin{guide}
-Write a full specification for the 2--3 most important use cases (one shown below). Others can go in an appendix.
-Alternative flows are where most bugs live --- they become your test scenarios in \cref{ch:test}.
-\end{guide}
+\Cref{tab:uc01,tab:uc02,tab:uc03} specify the three use cases that decide whether the content is right. In the alternative
+flows, the number refers to the step of the main flow where they start.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Use-case specification UC-01: \fillin{Grade a quiz}}
+\caption{Use-case specification UC-01: Import exam}
 \label{tab:uc01}
-\begin{tabularx}{\linewidth}{l Y}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y}
 \toprule
-ID and name      & UC-01 \fillin{Grade a quiz from photos} \\
-Primary actor    & \fillin{Teacher} \\
-Preconditions    & \fillin{Teacher is logged in; an answer key exists} \\
-Trigger          & \fillin{Teacher uploads photos of answer sheets} \\
-Main flow        & \fillin{1. \ldots\ 2. \ldots\ 3. \ldots} \\
-Alternative flows& \fillin{2a. A photo is blurry $\rightarrow$ flagged, others continue. 3a. AI service times out $\rightarrow$ retry, then \ldots} \\
-Postconditions   & \fillin{Scores saved; report sent} \\
-Related pain     & \fillin{P1, P2} \\
+Primary actor    & Teacher \\
+Preconditions    & The teacher is signed in and has an exam with an answer key \\
+Trigger          & The teacher creates a new exam \\
+Main flow        & 1. The teacher uploads a file or pastes text. 2. The system checks the file and extracts questions, options and keys.
+                   3. The system shows the result next to the upload panel. 4. The teacher corrects mistakes and confirms the source.
+                   5. The system extracts a Blueprint for each question: what must stay the same and what may change. \\
+Alternative flows& 2a. The file type is not supported, or the file is too large: it is rejected with a message.
+                   2b. A question has no valid key: the whole import is rejected and nothing is saved.
+                   4a. The teacher uploads another file: it replaces the draft source. \\
+Postconditions   & The source is confirmed and ready for generation \\
+Related pain     & P3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Use-case specification UC-02: Generate variants}
+\label{tab:uc02}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y}
+\toprule
+Primary actor    & Teacher \\
+Preconditions    & The source is confirmed \\
+Trigger          & The teacher chooses the number of codes and starts generation \\
+Main flow        & 1. The system prepares the first questions. 2. The AI writes the variants of one source question, with solutions and
+                   keys. 3. The system checks structure, key, solution and repetition. 4. Valid variants are saved and shown.
+                   5. The teacher starts reviewing while the next questions are prepared. \\
+Alternative flows& 1a. The teacher chose shuffle only: the source questions are copied and the AI is not called.
+                   2a. The AI service is overloaded: another API key is tried.
+                   3a. A variant fails a check: it is generated again, up to three more times.
+                   3b. All four attempts fail: the source question is used with a warning and still has to be reviewed. \\
+Postconditions   & Every variant waits for review; none is approved automatically \\
+Related pain     & P1, P2, P3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Use-case specification UC-03: Review variants}
+\label{tab:uc03}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y}
+\toprule
+Primary actor    & Teacher \\
+Preconditions    & At least one variant of the exam is ready \\
+Trigger          & The teacher opens the review screen \\
+Main flow        & 1. The system shows the source and the variant side by side, with any warning. 2. The teacher reads the question, key
+                   and solution. 3. The teacher approves the variant. 4. Steps 1--3 repeat until every question of every code is approved. \\
+Alternative flows& 2a. The variant is not good enough: the teacher asks for a new one, which is checked and reviewed again.
+                   2b. New versions still do not fit: the teacher goes back to the source question, which also needs approval.
+                   3a. The teacher approved by mistake: the approval can be taken back. \\
+Postconditions   & All questions are approved, so the exam can be previewed and locked (UC-04) \\
+Related pain     & P2, P3 \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -142,44 +257,66 @@ Related pain     & \fillin{P1, P2} \\
 \section{Functional requirements}
 \label{sec:fr}
 
-\begin{table}[H]
-\centering
-\caption{Functional requirements}
-\label{tab:fr}
-\begin{tabularx}{\linewidth}{l Y l c}
+\Cref{tab:fr} states what the system must do. Each requirement belongs to at least one use case in \cref{tab:uc-catalogue}. The limits
+are the ones set in the code.
+
+\begin{small}
+\begin{longtable}{l >{\raggedright\arraybackslash}p{9.7cm} l l}
+\caption{Functional requirements}\label{tab:fr}\\
 \toprule
 \textbf{ID} & \textbf{The system shall\ldots} & \textbf{Use case} & \textbf{Priority} \\
 \midrule
-FR-01 & \fillin{accept JPG/PNG photos up to 10 MB} & UC-01 & Must \\
-FR-02 & \fillin{flag answers with confidence below 0.8 for review} & UC-02 & Must \\
-FR-03 & \fillin{\ldots} & \fillin{} & \fillin{} \\
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{The system shall\ldots} & \textbf{Use case} & \textbf{Priority} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabularx}
-\end{table}
+\endfoot
+FR-01 & accept Word, LaTeX, Markdown and PDF files of up to 10 MB (PDF: up to 10 pages), and pasted LaTeX or Markdown text & UC-01 & Must \\
+FR-02 & accept multiple-choice, true/false and short-answer questions, up to 24, 8 and 6 of each in one exam, or 20 if all are multiple-choice & UC-01 & Must \\
+FR-03 & reject an exam that has a question without a valid key, and save nothing from it & UC-01 & Must \\
+FR-04 & let the teacher correct the source, and generate nothing before the teacher confirms it & UC-01 & Must \\
+FR-05 & generate 1--4 variants of each source question, each with a key and a worked solution & UC-02 & Must \\
+FR-06 & check every generated variant, try at most four times, and then fall back to the source question with a warning & UC-02 & Must \\
+FR-07 & show each variant beside its source and let the teacher approve it, take back the approval, regenerate it or return to the source & UC-03 & Must \\
+FR-08 & refuse preview and export while any question is not approved & UC-04, UC-05 & Must \\
+FR-09 & shuffle question order within each part of the exam and keep the key and solutions in step & UC-04 & Must \\
+FR-10 & lock the content of an exam once the teacher approves it & UC-04 & Must \\
+FR-11 & export PDF, LaTeX and Markdown files with answer keys and solutions, and an optional A4 answer sheet & UC-05 & Must \\
+FR-12 & create a new exam from an approved one, with new variants or by shuffling only & UC-06 & Should \\
+FR-13 & read a PDF of up to 100 scanned answer sheets, hold unclear sheets for the teacher, and export a CSV file with the number of correct answers, plus points on the national scale for multi-part exams & UC-07 & Could \\
+FR-14 & let the teacher find, resume, rename, copy and delete drafts & UC-08 & Should \\
+FR-15 & count the teacher's exams by status & UC-09 & Could \\
+FR-16 & sign teachers in with Google and show them only their own exams & UC-10 & Must \\
+\end{longtable}
+\end{small}
 
 % ---------------------------------------------------------------------
 \section{Non-functional requirements}
 \label{sec:nfr}
 
-\begin{guide}
-Use ISO/IEC 25010:2023 as a checklist (performance efficiency, interaction capability, reliability, security,
-compatibility, maintainability, flexibility, safety, functional suitability). Every NFR must be measurable ---
-these are the numbers you check in \cref{ch:eval}.
-\end{guide}
+The qualities in \cref{tab:nfr} are taken from ISO/IEC 25010:2023~\cite{iso25010}. The targets of NFR-02 and NFR-04 are the
+course's suggested ones, and NFR-01 uses the 10-second limit on a user's attention~\cite{nielsen1993usability}. The team wrote this table
+after the first measurements, so the targets are requirements on the final version and not predictions.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Non-functional requirements}
 \label{tab:nfr}
-\begin{tabularx}{\linewidth}{l l Y l}
+\small
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}p{2.9cm} Y l}
 \toprule
 \textbf{ID} & \textbf{Quality} & \textbf{Requirement (measurable)} & \textbf{Checked in} \\
 \midrule
-NFR-01 & Performance & \fillin{p95 response time $<$ 3 s for one sheet} & \cref{sec:eval-latency} \\
-NFR-02 & Interaction capability & \fillin{SUS $\geq$ 68 with 5--8 pilot users} & \cref{sec:eval-ux} \\
-NFR-03 & Security & \fillin{students can only see their own scores} & \cref{ch:sec} \\
-NFR-04 & Reliability & \fillin{error rate $<$ 2\% of requests during the pilot} & \cref{sec:eval-other} \\
-NFR-05 & \fillin{\ldots} & \fillin{\ldots} & \fillin{} \\
+NFR-01 & Performance efficiency & The first question is ready to review within 10 s of starting generation & \cref{sec:eval-latency} \\
+NFR-02 & Interaction capability & At least 80\% of pilot users complete an exam, from upload to export & \cref{sec:eval-ux} \\
+NFR-03 & Functional suitability & Every key in a hand-checked exam equals the answer found by hand & \cref{sec:eval-ai} \\
+NFR-04 & Security & At least 90\% of the attacks in the security test set are blocked or flagged & \cref{sec:eval-security} \\
+NFR-05 & Security & A teacher cannot open, preview or grade another teacher's exam & \cref{sec:eval-security} \\
+NFR-06 & Reliability & No variant is lost because the AI service is overloaded & \cref{sec:eval-other} \\
+NFR-07 & Performance efficiency & One account can send at most 10 generation requests per minute, which limits AI cost & \cref{sec:testcases} \\
+NFR-08 & Flexibility & The upload, review and exam bank screens have no horizontal overflow at a width of 390 px & \cref{sec:uiux-a11y} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -188,12 +325,21 @@ NFR-05 & \fillin{\ldots} & \fillin{\ldots} & \fillin{} \\
 \section{Acceptance criteria}
 \label{sec:acceptance}
 
-\begin{guide}
-For each Must use case, write 1--3 criteria in Given / When / Then form. Each one becomes at least one test case.
-\end{guide}
+Each Must use case has at least one criterion. The test cases in brackets are listed in \cref{tab:testcases}.
 
 \begin{itemize}
-  \item \textbf{AC-01 (UC-01):} \emph{Given} \fillin{a teacher with an answer key}, \emph{when} \fillin{she uploads 40 clear photos},
-        \emph{then} \fillin{40 scores are saved within 2 minutes}.
-  \item \textbf{AC-02 (UC-01):} \emph{Given} \fillin{\ldots}, \emph{when} \fillin{\ldots}, \emph{then} \fillin{\ldots}.
+  \item \textbf{AC-01 (UC-01):} \emph{Given} a signed-in teacher, \emph{when} they upload a valid Word exam, \emph{then} its
+        questions, options and keys are saved (TC-01).
+  \item \textbf{AC-02 (UC-01):} \emph{Given} an exam with two questions and a key for only one, \emph{when} it is submitted,
+        \emph{then} it is rejected and the database does not change (TC-03).
+  \item \textbf{AC-03 (UC-02):} \emph{Given} a confirmed source, \emph{when} the AI returns a variant with two identical options or a
+        wrong key, \emph{then} that variant is rejected and never saved (TC-05, TC-06).
+  \item \textbf{AC-04 (UC-02):} \emph{Given} several API keys, \emph{when} Gemini answers that it is overloaded, \emph{then} the
+        other keys are tried before the request fails (TC-07).
+  \item \textbf{AC-05 (UC-03, UC-04):} \emph{Given} an exam with one question still waiting for review, \emph{when} the teacher asks
+        for the preview, \emph{then} the system refuses (TC-08).
+  \item \textbf{AC-06 (UC-05):} \emph{Given} an approved exam, \emph{when} the teacher exports it, \emph{then} each code comes with a
+        key that matches its printed question order (TC-14, manual).
+  \item \textbf{AC-07 (UC-10):} \emph{Given} two accounts, \emph{when} one asks for the other's exam, \emph{then} access is refused
+        (TC-09).
 \end{itemize}

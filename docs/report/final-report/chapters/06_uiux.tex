@@ -1,102 +1,198 @@
 % =====================================================================
-%  Chapter 6 -- UI/UX Design
+%  Chapter 6 -- UI/UX Design                             Owner: Trung Anh
+%  Tightened to match the report style and 4--6 page budget. Screenshots
+%  combine live deployed captures (Export, Exam Bank, Grading) with local
+%  product fixtures (commit 65a8614f) and the midterm PoC (7cca8113~1).
 % =====================================================================
 \chapter{UI/UX Design}
 \label{ch:uiux}
 
-\begin{guide}
-Show how the interface evolved from sketch to final version and \emph{why}. Screenshots must come from the final
-product. Each screenshot gets a caption and 1--3 sentences on what the user does there. The UX survey
-\emph{results} go in \cref{sec:eval-ux}. Length: 4--6 pages, mostly figures.
-\end{guide}
+This chapter covers the design principles, screen flow, changes from the midterm proof of concept to the final build, key screens, feedback-driven revisions, and accessibility checks for \ProductName. Screenshots come from the deployed product (Export, Exam Bank, and Grading) and local product fixtures at commit \texttt{65a8614f}, with midterm comparisons from commit \texttt{7cca8113\textasciitilde 1}. Survey satisfaction scores are reported separately in \cref{sec:eval-ux}.
 
 % ---------------------------------------------------------------------
 \section{Design principles}
-\fillin{3--5 principles you followed, tied to your users (e.g. ``one main action per screen'', ``works on a phone in a classroom'', ``always show what the AI is unsure about'').}
+\label{sec:uiux-principles}
+
+Four principles guided the interface redesign:
+
+\begin{enumerate}
+  \item \textbf{Clear visual hierarchy.} The interface uses a light paper-like palette (\texttt{\#f7f3e8} canvas, \texttt{\#fbf7ee} content sheets) and one sans-serif typeface (\textit{Plus Jakarta Sans}). Each task area reserves one blue primary button (\texttt{\#304c9d}) for the next workflow step, while dark brown bars (\texttt{\#3d291a}) hold navigation and secondary controls.
+  \item \textbf{Teacher control over AI drafts.} Generated variants never approve themselves. Review places the locked source beside the selected variant, blocks free-text edits that could break answer keys, and marks fallback copies with a clear Vietnamese notice.
+  \item \textbf{Mathematics-first readability.} Formulas render with KaTeX inside locally scrollable containers so long expressions do not break the page layout.
+  \item \textbf{Visible feedback during long waits.} Generating a source question exceeds the 10-second attention limit (\cref{sec:eval-latency}; \cite{nielsen1993usability}). The interface pairs progress indicators, an active waiting view, and early lookahead entry into Review so teachers can start checking finished items right away.
+\end{enumerate}
 
 % ---------------------------------------------------------------------
 \section{User flow}
 \label{sec:userflow}
 
-\begin{figure}[H]
+\Cref{fig:userflow} shows the screen flow of \ProductName\ across its main exam workflow and post-export tools.
+
+\begin{figure}[htbp]
 \centering
-\figbox{5cm}{Screen flow: which screen leads to which, for the main use cases}
-\caption{\fillin{Screen flow}}
+\resizebox{\linewidth}{!}{\input{figures/src/ui6_user_flow}}
+\caption{Screen flow of \ProductName. A lock gate separates Preview from Export, while Exam Bank and OMR Grading support reuse and assessment.}
 \label{fig:userflow}
 \end{figure}
+
+Teachers enter through the landing page and sign in with Google to open the Dashboard. From there they start a new exam or resume a saved draft across four sequential stages: Upload \& Confirm, Configure \& Generate, Side-by-Side Review, and Preview \& Lock before Export. An approval gate prevents exporting unapproved exams, while teachers can still reopen Review from Preview before locking. Approved exams flow into the Exam Bank for reuse and into OMR Grading after export; Settings, Statistics, and Help remain reachable from the top navigation bar.
 
 % ---------------------------------------------------------------------
 \section{From sketch to final version}
 \label{sec:sketch-final}
 
-\begin{guide}
-Put the midterm wireframe and the final screen side by side for the 2--3 most important screens.
-Replace each \texttt{\textbackslash figbox} with \texttt{\textbackslash includegraphics[width=\textbackslash linewidth]\{figures/\ldots\}}.
-\end{guide}
+The early November midterm proof of concept (white--zinc palette with yellow highlights) validated the core flow but exposed layout and editing gaps on real algebra exams. Figures~\ref{fig:upload-evolution} and~\ref{fig:review-evolution} compare the two core authoring screens between the midterm snapshot (left) and the final build (right).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{subfigure}[t]{0.48\linewidth}
   \centering
-  \fcolorbox{fitblue}{fitpale}{\parbox[c][5cm][c]{0.9\linewidth}{\centering\small\sffamily\textcolor{fillred}{Wireframe (midterm PoC)}}}
-  % \includegraphics[width=\linewidth]{figures/wireframe-upload}
-  \caption{Wireframe}
+  \includegraphics[width=\linewidth]{ui6_midterm_s03.png}
+  \caption{Midterm PoC: fixed split reader with yellow primary button and read-only preview.}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.48\linewidth}
   \centering
-  \fcolorbox{fitblue}{fitpale}{\parbox[c][5cm][c]{0.9\linewidth}{\centering\small\sffamily\textcolor{fillred}{Final screenshot}}}
-  % \includegraphics[width=\linewidth]{figures/final-upload}
-  \caption{Final version}
+  \includegraphics[width=\linewidth]{ui6_final_s03.png}
+  \caption{Final build: adaptive upload desk with question list, inline edit trigger, and blue primary button.}
 \end{subfigure}
-\caption{\fillin{Upload screen: from wireframe to final version}}
+\caption{Upload \& Confirm screen: midterm PoC versus final build.}
 \label{fig:upload-evolution}
 \end{figure}
 
-\fillin{What changed between the two and why (user feedback, test results).}
+On Upload \& Confirm (\cref{fig:upload-evolution}), the midterm screen showed empty file controls beside a read-only preview, forcing teachers to re-upload the entire document to fix a typo. The final desk centres the upload panel when empty and switches to a 30/70 split with a scrollable question list once items load. It also surfaces background blueprint progress before moving to configuration.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_midterm_s06.png}
+  \caption{Midterm PoC: boxed white cards with an alert overlapping the step header.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s06.png}
+  \caption{Final build: flat side-by-side layout comparing source ($P=\frac{x^2-9}{x-3}$) and variant ($P=\frac{x^2-25}{x-5}$).}
+\end{subfigure}
+\caption{Side-by-Side Review screen: midterm PoC versus final build.}
+\label{fig:review-evolution}
+\end{figure}
+
+On Side-by-Side Review (\cref{fig:review-evolution}), the midterm alert callout obscured the step header and made long reviews cramped. We also tested an angled card layout ($\pm 8^\circ$ tilt) but dropped it because tilted text hurt formula reading and broke pointer hit targets across browsers. The final flat split keeps the source fixed on the left, shows the selected variant and solution on the right, and places approval status cleanly in the footer.
 
 % ---------------------------------------------------------------------
 \section{Final screens}
 \label{sec:final-screens}
 
-\begin{guide}
-One figure per key screen, in the order of the main user flow. Mobile screenshots can be placed two or three per
-row with \texttt{subfigure}.
-\end{guide}
+Figures~\ref{fig:screens-pipeline} and~\ref{fig:screens-post-export} show the remaining screens of the final build in workflow order. All desktop captures use a 1440$\times$915 viewport; Configure, Generation progress, and Preview use local fixtures at commit \texttt{65a8614f}, whereas Export, Exam Bank, and Grading are captured directly from the deployed product.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
-\figbox{6cm}{Final screenshot: main screen}
-\caption{\fillin{Main screen}}
-\label{fig:screen-main}
-\end{figure}
-\fillin{What the user does here.}
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s04.png}
+  \caption{Configure: mode, 1--4 codes, and shuffle toggle.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s05.png}
+  \caption{Generation progress: live stage status and details toggle.}
+\end{subfigure}
 
-\begin{figure}[H]
-\centering
-\figbox{6cm}{Final screenshot: result / review screen}
-\caption{\fillin{Result screen}}
-\label{fig:screen-result}
+\medskip
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s07.png}
+  \caption{Preview \& Lock: assembled codes, answer key, and lock gate.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_s08.png}
+  \caption{Export: A4 OMR option, print settings, and ZIP package download.}
+\end{subfigure}
+\caption{Core final screens from configuration to export packaging.}
+\label{fig:screens-pipeline}
 \end{figure}
-\fillin{What the user does here.}
+
+In Configure and Generation progress (\cref{fig:screens-pipeline}a--b), teachers choose AI variants or shuffle-only mode, set 1--4 exam codes, toggle question shuffling, and track generation progress without leaving the workspace. In Preview \& Lock and Export (\cref{fig:screens-pipeline}c--d), teachers check each assembled code alongside its answer key, edit exam metadata, and lock the exam before previewing or downloading PDF, LaTeX, and Markdown packages with an optional A4 OMR sheet.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_bank.png}
+  \caption{Exam Bank: filter bar and interactive 3D shelf.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui6_final_grading.png}
+  \caption{OMR Grading index: approved sessions and status filters.}
+\end{subfigure}
+\caption{Post-export reuse and grading workspaces.}
+\label{fig:screens-post-export}
+\end{figure}
+
+After export, teachers browse past approved exams in the Exam Bank (\cref{fig:screens-post-export}a) to inspect or reuse a frozen source in a new session. From the OMR Grading index (\cref{fig:screens-post-export}b), they filter approved sessions, open the grading desk to review scanned answer sheets and flagged pages, and download scores as CSV.
 
 % ---------------------------------------------------------------------
 \section{Design iterations from feedback}
 \label{sec:ux-iterations}
 
-\begin{table}[H]
+Feedback came from an early-December formative survey (13 respondents plus a 15-screenshot walkthrough) and an internal UI cohesion audit on 14--15 December 2026. The early-December survey used different questions from the late-December 29-response survey in \cref{sec:eval-ux}, so the two datasets are not numerically compared. As noted in \cref{tab:pilot}, the late-December interface changes reached deployment on 30 December (after 26 of the 29 answers), so their effect on teachers has not yet been measured. \Cref{tab:ux-iterations} lists the implemented changes and how each was checked.
+
+\begin{table}[htbp]
 \centering
-\caption{UX changes made from feedback}
+\caption{UI/UX changes from feedback and internal audits}
 \label{tab:ux-iterations}
-\begin{tabularx}{\linewidth}{Y Y Y}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{5.2cm} Y}
 \toprule
-\textbf{Finding (source)} & \textbf{Change} & \textbf{Result} \\
+\textbf{Finding (source)} & \textbf{Change} & \textbf{Verification} \\
 \midrule
-\fillin{3 of 6 users could not find Export (pilot)} & \fillin{moved Export to the result screen} & \fillin{task success 3/6 $\rightarrow$ 6/6} \\
-\fillin{\ldots} & \fillin{\ldots} & \fillin{\ldots} \\
+Nested scrollbars on laptop screens (early-Dec survey) & Route scroll reset, back-to-top button, and viewport-capped review cards (\href{\RepoURL/pull/196}{PR 196}). & Checked at 1280$\times$720 and 1366$\times$768; no nested scroll trap. \\
+\addlinespace[2pt]
+Mixed English labels and raw 64-char hashes (walkthrough) & Standardised Vietnamese copy; shortened displayed keys to 8 chars with tooltip; dropped hashes from alerts (\href{\RepoURL/pull/195}{PR 195}, \href{\RepoURL/pull/196}{196}). & Checked across updated screens; no raw hashes in alerts. \\
+\addlinespace[2pt]
+Difficulty editing LaTeX formulas (early-Dec survey) & Added quick-insert math toolbar ($\frac{a}{b}$, $\sqrt{\cdot}$, $x^n$, $\leq, \geq, \neq, \pm$) at cursor (\href{\RepoURL/pull/196}{PR 196}). & Covered by frontend unit tests. \\
+\addlinespace[2pt]
+Empty slots on early review and unclear fallback copies (survey \& walkthrough) & Added jump-to-first-ready button, explicit fallback notice, and reopen link from Preview before lock (\href{\RepoURL/pull/196}{PR 196}, \href{\RepoURL/pull/197}{197}). & Verified in review fixtures; user effect not measured. \\
+\addlinespace[2pt]
+Eight empty metadata boxes and lock hesitation (walkthrough) & Collapsed empty fields into one notice linking to Settings; added Exam Bank reuse note on lock (\href{\RepoURL/pull/196}{PR 196}, \href{\RepoURL/pull/197}{197}). & Implemented on final build; user effect not measured. \\
+\addlinespace[2pt]
+Inconsistent button styles and clipped preview dialogs (internal audit) & Unified colour tokens and primary blue actions; rendered preview dialogs above the sticky header (\href{\RepoURL/pull/197}{PR 197}). & Locked by frontend style tests and scroll checks. \\
+\addlinespace[2pt]
+Horizontal overflow on narrow screens (early-Dec survey) & Added vertical stacking below 768\,px and a 3-book mobile Exam Bank shelf (\href{\RepoURL/pull/190}{PR 190}, \href{\RepoURL/pull/198}{198}). & 0\,px horizontal overflow at 390$\times$844 (\cref{fig:mobile-responsive}). \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 % ---------------------------------------------------------------------
 \section{Accessibility and responsiveness}
-\fillin{Font sizes, contrast, Vietnamese/English support, mobile layout, feedback while the AI is working (progress indicator for waits above 1 s).}
+\label{sec:uiux-a11y}
+
+\begin{itemize}
+  \item \textbf{Typography and contrast.} Screens use upright \textit{Plus Jakarta Sans} (15--16\,px body text) with full Vietnamese diacritics. Status cues never rely on colour alone: correct options combine a sage highlight with an explicit label, approved items pair colour with check icons and text, and dark filter chips were updated to light text on dark brown.
+  \item \textbf{Keyboard, dialogs, and motion.} Controls keep a 44\,px minimum target height and visible blue focus rings. Dialogs trap focus and close on Escape. Animations and loading placeholders respect \texttt{prefers-reduced-motion}.
+  \item \textbf{Wait indicators.} Short data fetches display skeleton placeholders instead of blank spinners. Mutation results appear in non-blocking toast messages that pause when hovered or focused.
+  \item \textbf{Responsiveness and limits.} Authoring and PDF inspection remain desktop-first (tested at 1440$\times$915, 1366$\times$768, and 1280$\times$720). Mobile layouts below 768\,px cover entry, Upload, Configure, Review, and the 3D Exam Bank shelf (\cref{fig:mobile-responsive}). \emph{Limitation:} full screen-reader testing (NVDA/VoiceOver) and formal WCAG AAA auditing have not been performed.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.305\linewidth}
+  \centering
+  \fboxsep=0pt\fbox{\includegraphics[width=\linewidth]{ui6_mobile_s03.png}}
+  \caption{Upload \& Confirm stacked vertically.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.305\linewidth}
+  \centering
+  \fboxsep=0pt\fbox{\includegraphics[width=\linewidth]{ui6_mobile_s06.png}}
+  \caption{Side-by-Side Review in single column.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.305\linewidth}
+  \centering
+  \fboxsep=0pt\fbox{\includegraphics[width=\linewidth]{ui6_mobile_bank.png}}
+  \caption{Exam Bank 3-book mobile shelf.}
+\end{subfigure}
+\caption{Responsive mobile layouts at 390$\times$844 (0\,px horizontal overflow across all three screens; Exam Bank is captured from the deployed product).}
+\label{fig:mobile-responsive}
+\end{figure}

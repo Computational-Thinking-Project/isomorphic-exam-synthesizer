@@ -1,116 +1,258 @@
 % =====================================================================
 %  Chapter 7 -- Implementation and Final Version
-%  Reuse: sprint board, roadmap to PoC (Week 04), repo history.
+%  Checked against the source code: branch dev, commit 037231f0 (1 January 2027).
 % =====================================================================
 \chapter{Implementation and Final Version}
 \label{ch:impl}
 
-\begin{guide}
-Describe what was actually built, how the team worked, and the state of version 1.0. Be honest about what is
-missing --- reviewers value a clear ``partial'' over a hidden gap. Length: 3--5 pages.
-\end{guide}
+This chapter describes what the team built, how the main parts work in code, how the work was organised, and what is still
+missing. Limits and thresholds are taken from the source code of the final version. Measured results are in \cref{ch:eval}.
 
 % ---------------------------------------------------------------------
 \section{Features delivered}
 \label{sec:features}
 
-\begin{table}[H]
+\Cref{tab:features} follows the use cases of \cref{tab:uc-catalogue}. All Must features are done. Grading is a pilot, and the
+statistics page is partial.
+
+\begin{table}[htbp]
 \centering
 \caption{Features in version 1.0}
 \label{tab:features}
-\begin{tabularx}{\linewidth}{l Y c l}
+\small
+\begin{tabularx}{\linewidth}{l Y l c >{\raggedright\arraybackslash}p{3.6cm}}
 \toprule
-\textbf{ID} & \textbf{Feature} & \textbf{Priority} & \textbf{Status} \\
+\textbf{ID} & \textbf{Feature} & \textbf{Use case} & \textbf{Priority} & \textbf{Status} \\
 \midrule
-F1 & \fillin{Grade a quiz from photos} & Must & \fillin{Done} \\
-F2 & \fillin{Flag uncertain answers for review} & Must & \fillin{Done} \\
-F3 & \fillin{Export to Excel} & Should & \fillin{Partial: CSV only} \\
-F4 & \fillin{\ldots} & Could & \fillin{Not done} \\
+F1 & Import an exam from Word, LaTeX, Markdown, PDF or pasted text; edit and confirm it & UC-01 & Must & Done \\
+F2 & Generate 1--4 variants per question for multiple-choice, true/false and short-answer questions, with solutions & UC-02 & Must & Done \\
+F3 & Check every variant automatically; retry or fall back to the source question & UC-02 & Must & Done \\
+F4 & Review side by side: approve, regenerate with a reason, or return to the source & UC-03 & Must & Done \\
+F5 & Shuffle questions, preview each exam code, approve and lock & UC-04 & Must & Done; options are not shuffled \\
+F6 & Export PDF, LaTeX and Markdown with keys, solutions and an A4 answer sheet & UC-05 & Must & Done \\
+F7 & Sign in with Google; each teacher sees only their own exams & UC-10 & Must & Done \\
+F8 & Exam bank: reuse an approved exam by generating again or only shuffling & UC-06 & Should & Done \\
+F9 & Dashboard: search, resume, rename, duplicate and delete drafts & UC-08 & Should & Done \\
+F10 & Read scanned answer sheets in the browser and export scores as CSV & UC-07 & Could & Pilot; not tested on paper scans \\
+F11 & Statistics page & UC-09 & Could & Partial: counts of exams by status only \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+% ---------------------------------------------------------------------
+\section{How the main parts work}
+\label{sec:core-impl}
+
+\subsection{Importing an exam}
+
+Every format goes through the same steps: check the file, extract the questions, validate them, and save them in one
+transaction. Word, LaTeX and Markdown files are read by rule-based parsers. A PDF is sent to Gemini with a fixed output schema;
+the prompt tells the model to copy the text and not to solve anything. The server then checks the page numbers and question
+numbers, and reports a missing or contradictory answer as an error. It cannot detect every copying mistake, so the teacher
+confirms the questions before generation starts.
+
+The system accepts the three question types of the national graduation exam: up to 24 multiple-choice, 8 true/false and 6
+short-answer questions, or 20 questions when the exam is multiple-choice only. Files are limited to 10~MB, and a PDF to 10
+pages. A Word file is rejected if it expands to more than 50~MB or 1,000 entries, which blocks zip bombs.
+
+\subsection{Generating and checking variants}
+
+After the teacher confirms the source, the system extracts a \emph{Blueprint} for each question: what must stay the same and
+what may change. Generation uses the Blueprint, not the text of the source question. One request returns all
+versions of a question, which helps the model make them different. \Cref{fig:impl-loop} shows the loop around each request.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.94\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm, y=1cm, every node/.style={font=\sffamily\scriptsize, align=center},
+  bx/.style={draw=fitblue, fill=white, line width=0.6pt, rounded corners=3pt, text width=4.2cm, minimum height=1cm, inner sep=3pt},
+  da/.style={bx, fill=fitpale},
+  ok/.style={->, >=latex, line width=0.6pt, draw=black!75},
+  bad/.style={ok, dashed, draw=fillred!85}]
+\node[da] (ctx) at (0,0) {\textbf{Blueprint} of the question};
+\node[bx] (gen) at (0,-1.7) {\textbf{Call the model}\\fixed output schema, up to 4 attempts};
+\node[bx] (sch) at (0,-3.4) {\textbf{Check the structure}\\JSON, schema, LaTeX escapes};
+\node[bx] (val) at (0,-5.1) {\textbf{Check the mathematics}\\key, options, solution, duplicates};
+\node[da] (save) at (0,-6.8) {\textbf{Save}, waiting for the teacher};
+\node[bx] (fb) at (7.6,-1.7) {\textbf{Feedback for the next attempt}\\which check failed, and why};
+\node[bx] (sol) at (7.6,-5.1) {\textbf{Rewrite the solution only}\\once, multiple choice};
+\node[bx] (src) at (7.6,-6.8) {\textbf{Use the source question}\\with a warning};
+\draw[ok] (ctx) -- (gen); \draw[ok] (gen) -- (sch); \draw[ok] (sch) -- (val);
+\draw[ok] (val) -- node[right] {passed} (save);
+\draw[bad] (sch.east) -- node[above] {invalid} (7.6,-3.4) -- (fb.south);
+\draw[bad] (2.25,-4.9) -- (3.4,-4.9) -- node[right] {wrong} (3.4,-3.4);
+\draw[ok] (fb) -- (gen);
+\draw[bad] (2.25,-5.25) -- node[below] {only the solution is wrong} (5.35,-5.25);
+\draw[ok] (sol.north) -- (7.6,-4.25) -- (1.2,-4.25) -- (1.2,-4.58);
+\draw[bad] (fb.east) -- (10.6,-1.7) -- node[left] {no attempt left} (10.6,-6.8) -- (src.east);
+\draw[ok] (src) -- (save);
+\end{tikzpicture}}
+\caption{Generation loop for one question. No path skips the teacher's review.}
+\label{fig:impl-loop}
+\end{figure}
+
+The checks depend on the question type:
+\begin{itemize}
+  \item \textbf{Multiple choice} passes four layers: syntax (four options, balanced LaTeX), logic (valid key, no two options
+        equal in value), SymPy (the key is right and the other options are wrong, when SymPy can solve the question), and rules (parameter ranges, Blueprint
+        constraints). A dedicated solver recomputes the answer for 11 families of problems, such as
+        derivatives, integrals, logarithms and sequences.
+  \item \textbf{True/false.} The model writes a true and a false version of each statement. The code picks one of them, so
+        the key does not depend on the habits of the model. Statements about a given function are judged again with SymPy.
+  \item \textbf{Short answer.} The number must fit the four boxes of the answer sheet and match the exact value after rounding.
+  \item \textbf{Solutions.} The system recomputes the numeric equalities it can read. A solution with a wrong
+        calculation, or one that corrects itself halfway, is rejected.
+\end{itemize}
+
+A check that cannot decide does not count as a pass: the question is kept with a warning, and the teacher decides. SymPy runs in
+three separate processes with a 5-second limit, and only accepts a fixed list of operations, so text written by the model is
+never executed as code.
+
+\subsection{Reviewing while generation continues}
+
+The system does not wait for the whole exam. It generates the question on screen and the next three, and moves this window when
+the teacher moves. Each result is saved before the browser is told about it through Server-Sent Events, so a lost connection or a
+restarted server does not lose saved questions. When the teacher rejects a variant, the reason goes into the prompt of
+the next attempt.
+
+\subsection{Shuffling, exporting and grading}
+
+The order of questions is derived from a hash of the exam and its code, so the same code always gives the same order. Questions
+stay within their part. Approval locks the content. Export and grading then read the same approved snapshot, which keeps the
+printed exam and its answer key in step.
+
+Scanned sheets are read in the browser with OpenCV and are not uploaded. The reader finds four corner markers, corrects rotation and
+perspective, and measures how dark each bubble is. If a bubble falls between the ``empty'' and ``filled'' thresholds,
+the teacher decides. Multiple-choice exams get a number of correct answers. Multi-part exams also get points on the national scale: 0.25 per
+multiple-choice question, 0.1 to 1 per true/false question, and 0.5 per short answer.
+
+\subsection{Cost of AI calls}
+
+\Cref{tab:ai-cost} estimates the cost of one multiple-choice question with four exam codes. We rebuilt the prompts of the
+31 December benchmark from the code and counted tokens locally. An exam of 20 such questions costs about 0.25~USD, and a
+12/4/6 exam about 0.33~USD.
+
+\begin{table}[htbp]
+\centering
+\caption{Estimated tokens and cost for one multiple-choice question, four exam codes}
+\label{tab:ai-cost}
+\small
+\begin{tabularx}{\linewidth}{Y r r}
+\toprule
+\textbf{Step} & \textbf{Input tokens} & \textbf{Output tokens} \\
+\midrule
+Extract the Blueprint (1 request) & 6,700 & 2,400 \\
+Generate four variants (1 request) & 4,250 & 1,100 \\
+Retry after a failed check (0.17 requests on average) & 700 & 50 \\
+\midrule
+Total & 11,650 & 3,550 \\
+Cost (USD) at 0.30 and 2.50 per million tokens & 0.0035 & 0.0089 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+These figures are estimates. They leave out the model's thinking tokens, its scratch work and PDF reading, so the real cost is
+higher. The prices are those of \texttt{gemini-3.5-flash-lite} on Google's price page, read on 22 December 2026.
 
 % ---------------------------------------------------------------------
 \section{Development process}
 \label{sec:process}
 
-\begin{guide}
-Summarise your sprints from Week 04 onward: goal, what was delivered, and one lesson. Include a screenshot of your
-board (GitHub Projects, Jira, Trello) near the end of the project.
-\end{guide}
+The team worked on one integration branch, \texttt{dev}. After the first setup, changes came through pull requests with automated checks. \Cref{tab:sprints}
+groups the work into six periods, based on the dates of the merged pull requests.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Sprint summary}
+\caption{Development periods}
 \label{tab:sprints}
-\begin{tabularx}{\linewidth}{c l Y Y}
+\small
+\begin{tabularx}{\linewidth}{c >{\raggedright\arraybackslash}p{2.1cm} Y Y}
 \toprule
-\textbf{Sprint} & \textbf{Dates} & \textbf{Goal and delivered} & \textbf{Lesson / change} \\
+\textbf{\#} & \textbf{Dates (2026)} & \textbf{Delivered} & \textbf{Lesson or change} \\
 \midrule
-1 & \fillin{} & \fillin{Blueprint, repo, first UI sketches} & \fillin{} \\
-2 & \fillin{} & \fillin{PoC: upload + AI grading on one sheet} & \fillin{} \\
-3 & \fillin{} & \fillin{\ldots} & \fillin{} \\
-4 & \fillin{} & \fillin{Pilot, fixes, final version} & \fillin{} \\
+1 & 14--24 Oct & Repository, CI, Docker, database with row-level security, Google sign-in, Gemini client, first mathematical checks & SymPy can hang on some inputs, so it runs in separate processes with a time limit \\
+2 & 25 Oct--8 Nov & Import, Blueprint, asynchronous generation, one-to-one review, shuffling, PDF export & A regenerated question could repeat one from another exam code, so the other codes are now compared \\
+3 & 9--23 Nov & First complete flow from import to export, recovery of interrupted jobs, redesigned screens & Teachers now confirm the source before the Blueprint is extracted; exams without solutions are accepted \\
+4 & 24 Nov--5 Dec & Regeneration with reasons, exam bank, reuse, PDF import, answer sheets, grading, look-ahead generation & Generating all versions of a question in one request replaced one request per version \\
+5 & 6--16 Dec & Speed, recovery from overloaded AI service, mobile layouts, fixes after the first user feedback & API keys are switched when the service returns error 503 \\
+6 & 17 Dec--1 Jan & True/false and short-answer questions, survey, benchmark, hand check of answer keys & Solutions needed their own checks, not only the answer key \\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-\begin{figure}[H]
-\centering
-\figbox{5cm}{Screenshot of the team board (GitHub Projects / Jira / Trello) near the end of the project}
-\caption{\fillin{Team board}}
-\label{fig:board}
-\end{figure}
 
 % ---------------------------------------------------------------------
 \section{Repository and how to run}
 \label{sec:run}
 
-\fillin{Link: \url{\RepoURL}, release tag \texttt{v1.0-final}.}
+The code is in the \href{\RepoURL}{project repository on GitHub}. This report describes branch \texttt{dev} at commit
+\texttt{037231f0} (1 January 2027). The \href{\ProductURL}{live product} was last updated on 30 December 2026, so it can differ
+from the code in small details. Both addresses are on the cover page.
 
-\begin{lstlisting}[language=bash, caption={How to run the product locally}, label={lst:run}]
-git clone https://github.com/your-team/your-repo.git
-cd your-repo
-cp .env.example .env          # add your own API keys
-pip install -r requirements.txt
-uvicorn app.main:app --reload # backend on http://localhost:8000
+\begin{lstlisting}[language=bash, caption={Running the product locally with Docker}, label={lst:run}]
+git clone https://github.com/Computational-Thinking-Project/isomorphic-exam-synthesizer.git
+cd isomorphic-exam-synthesizer
+cp .env.example .env      # add your own Supabase and Gemini keys
+docker compose up --build --detach --wait
+# web app:  http://localhost:3000
+# API docs: http://localhost:8000/docs
 \end{lstlisting}
 
+Without cloud keys, the containers start and the tests run with mock services, but sign-in, saving and generation do not work.
+The database needs the SQL files in \texttt{backend/migrations}, applied in order.
+
 \begin{lstlisting}[caption={Repository structure (shortened)}, label={lst:repo}, numbers=none]
-your-repo/
-  app/            # backend source
-  web/            # frontend source
-  tests/          # pytest suite
-  docs/           # brief, blueprint, evaluation evidence
-  .github/workflows/test.yml
+isomorphic-exam-synthesizer/
+  frontend/src/features/   # one folder per screen: import, review, export, grading
+  backend/app/api/         # FastAPI routes: permissions and input checks
+  backend/app/services/    # parsers, AI, generation, validator, exporter
+  backend/migrations/      # numbered SQL files
+  backend/tests/           # pytest suite
+  benchmark/               # seed questions, runs and results
+  docs/                    # design notes, evaluation data, this report
+  .github/workflows/       # CI, Docker check, report sync
 \end{lstlisting}
 
 % ---------------------------------------------------------------------
 \section{Known limitations}
+\label{sec:limitations}
+
 \begin{itemize}
-  \item \fillin{Limitation 1 and its effect on users}
-  \item \fillin{Limitation 2}
+  \item The app recomputed the key of 23 of 64 variants in the benchmark
+        (\cref{sec:eval-ai}). For the others, the teacher has to check the answer.
+  \item Questions with figures, and Word equations in the native equation format, are reported as errors. Teachers have to type
+        formulas in LaTeX.
+  \item Teachers cannot edit a generated question directly. They can edit the source or ask for a new variant.
+  \item Options are not shuffled. Exam codes differ by content and question order only.
+  \item Grading has not been tested on paper. All test sheets were made by computer.
+  \item The server does not store scores, and score distributions must be computed from the CSV file.
+  \item Rate limits and progress events are kept in memory, so the backend cannot yet
+        run as several copies. AI quotas (15 requests per minute and 500 per day for each key) also limit how many teachers can
+        generate at once.
 \end{itemize}
 
 % ---------------------------------------------------------------------
 \section{Team contributions}
 \label{sec:contrib}
 
-\begin{guide}
-Must match the cover page percentages and the repository history (commits, issues, pull requests, reviews).
-\end{guide}
+\Cref{tab:contrib} counts pull requests merged into \texttt{dev} up to 1 January 2027, including those for this report. Each one is
+counted for the member who wrote most of its commits. The sizes vary widely, so the counts do not measure effort.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Individual contributions}
 \label{tab:contrib}
-\begin{tabularx}{\linewidth}{l Y c}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.1cm} Y c c}
 \toprule
-\textbf{Member} & \textbf{Main work (with evidence: PRs, issues)} & \textbf{\%} \\
+\textbf{Member} & \textbf{Main work (examples of pull requests)} & \textbf{Merged PRs} & \textbf{\%} \\
 \midrule
-\fillin{Name 1} & \fillin{\ldots} & \fillin{} \\
-\fillin{Name 2} & \fillin{\ldots} & \fillin{} \\
-\fillin{Name 3} & \fillin{\ldots} & \fillin{} \\
+Dương Trung Anh & Sign-in, dashboard, import screens, visual design of the product (\#7, \#29, \#105, \#147) & 36 & \fillin{} \\
+Hà Trần Bội Anh & Formula rendering, generation settings, review and preview screens, export screen (\#5, \#22, \#59, \#116) & 8 & \fillin{} \\
+Trương Thành Đạt & Gemini client, variant generation, export, answer sheets, new question types, benchmark (\#1, \#110, \#135, \#205) & 62 & \fillin{} \\
+Nguyễn Bá Duy & Project setup, database, parsers, review API, PDF import, grading, look-ahead generation (\#15, \#28, \#121, \#123, \#127) & 41 & \fillin{} \\
+Nguyễn Nhật Quỳnh & Rate limits, metrics, background generation, exam bank database, settings (\#10, \#30, \#67, \#114) & 9 & \fillin{} \\
+Phạm Khánh Tâm & Mathematical checks, shuffling, PDF compiler, Docker, exam reuse, report sync (\#12, \#20, \#24, \#25, \#112) & 17 & \fillin{} \\
+Nguyễn Đình Hùng & Blueprint, private export, exam bank screens, recovery from AI errors (\#9, \#63, \#124, \#160) & 13 & \fillin{} \\
 \bottomrule
 \end{tabularx}
 \end{table}

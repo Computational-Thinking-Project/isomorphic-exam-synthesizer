@@ -1,47 +1,48 @@
-% =====================================================================
-%  Chapter 3 -- System Design
+ % =====================================================================
+%  Chapter 3 -- System Design                                Owner: Nhật Quỳnh
 %  Reuse: user pipelines, component cards (Week 03), blueprint (Week 04).
 % =====================================================================
 \chapter{System Design}
 \label{ch:design}
 
-\begin{guide}
-Show how the system is split into parts and how they talk to each other. Draw the \textbf{final} design; if it
-changed since the midterm blueprint, say what changed and why in \cref{sec:design-changes}.
-Every diagram is followed by 2--4 sentences that tell the reader what to notice. Length: 5--7 pages.
-\end{guide}
+\ProductName\ separates exam authoring, AI generation, validation and approval to support teachers preparing
+high-school algebra and calculus exams with text and formulas. The design described here follows \texttt{dev} at commit
+\href{\RepoURL/commit/037231f0eb8d519f52fba0c11585fe788965c786}{\texttt{037231f0}}. The interface is described in
+\cref{ch:uiux}, and measured results are reported in \cref{ch:eval}.
 
 % ---------------------------------------------------------------------
 \section{Architecture overview}
 \label{sec:architecture}
 
-\begin{guide}
-One blueprint diagram with 5--8 components, each with exactly one job, and arrows labelled with what flows
-between them (request, JSON, file, event). Mark external services (LLM API, email, storage) clearly.
-\end{guide}
-
 \begin{figure}[H]
 \centering
-\figbox{7cm}{System blueprint / architecture diagram: components, arrows labelled with data, external services}
-\caption{\fillin{Architecture of \ProductName}}
+\resizebox{\linewidth}{!}{\input{figures/src/ch3_architecture}}
+\caption{Logical architecture of \ProductName. External services are shown in teal.}
 \label{fig:architecture}
 \end{figure}
 
-\fillin{2--4 sentences: how a request travels through the system.}
+The architecture in \cref{fig:architecture} keeps teacher interaction in the browser and places ownership checks,
+orchestration and persistence behind the API. A background generation runner calls the LLM through a gateway and
+publishes Server-Sent Events (SSE) after saving results. The browser also recognises OMR marks locally, while the
+server grades the recognised answers against the approved exam snapshot. \Cref{tab:components} lists the logical
+service groups. Data ownership and access controls are covered in \cref{ch:data,ch:sec}.
 
 \begin{table}[H]
 \centering
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
 \caption{Components and their responsibilities}
 \label{tab:components}
-\begin{tabularx}{\linewidth}{l Y Y l}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y Y >{\raggedright\arraybackslash}p{2.25cm}}
 \toprule
-\textbf{Component} & \textbf{One job} & \textbf{Interface (input $\rightarrow$ output)} & \textbf{Technology} \\
+\textbf{Component} & \textbf{Responsibility} & \textbf{Interface} & \textbf{Technology} \\
 \midrule
-\fillin{Web app}       & \fillin{UI for teachers} & \fillin{user actions $\rightarrow$ REST calls} & \fillin{React} \\
-\fillin{API server}    & \fillin{orchestrates requests} & \fillin{HTTP JSON $\rightarrow$ JSON} & \fillin{FastAPI} \\
-\fillin{AI grader}     & \fillin{reads answers from a photo} & \fillin{image $\rightarrow$ \{answers, confidence\}} & \fillin{Gemini API} \\
-\fillin{Database}      & \fillin{stores classes, scores} & \fillin{SQL} & \fillin{PostgreSQL} \\
-\fillin{\ldots}        & & & \\
+Web client & Teacher workflow, formulas, local OMR recognition & REST requests, SSE and recognised marks & React, KaTeX, Web Worker \\
+API server & Authenticate, check access and coordinate services & HTTP/JSON, database queries and RPCs & FastAPI, Pydantic \\
+Source preparation & Parse and confirm source, prepare Blueprint & Source $\rightarrow$ canonical source and Blueprint & Python, AI gateway \\
+Candidate processing & Generate, validate and review variants & Frozen plan $\rightarrow$ candidates and validation evidence & Python, SymPy \\
+Approved exam services & Assemble, save, package and grade exams & Snapshot $\rightarrow$ files and scores & SQL, Typst \\
+Supabase & Identity, durable data and private files & OAuth/JWT, SQL/RPC, object storage & Auth, PostgreSQL, Storage \\
+LLM providers & Extract PDF and generate structured text & Document or prompt $\rightarrow$ JSON & Gemini, optional OpenAI \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -50,47 +51,61 @@ between them (request, JSON, file, event). Mark external services (LLM API, emai
 \section{User workflow pipeline}
 \label{sec:pipeline}
 
-\begin{guide}
-The pipeline of the main use case from Week 03: swimlanes (user, assistant, external services), each step, the
-decision points where something can fail, and the concrete result the user gets at the end.
-\end{guide}
-
 \begin{figure}[H]
 \centering
-\figbox{6cm}{Swimlane pipeline of the main use case: steps, decisions, alternative paths, final result}
-\caption{\fillin{Workflow pipeline for UC-01}}
+\resizebox{0.90\linewidth}{!}{\input{figures/src/ch3_workflow}}
+\caption{Exam creation, approval and downstream processing across the teacher, application and external services.}
 \label{fig:pipeline}
 \end{figure}
+
+\Cref{fig:pipeline} follows the main exam-creation use case (\cref{sec:uc-catalogue}). Teachers upload DOCX, LaTeX,
+Markdown or PDF and can edit parsed questions before confirmation. Invalid source content is rejected before replacing
+saved questions, and uncertain PDF uploads are reconciled through an ingestion receipt. Confirmation freezes the source
+revision for Blueprint preparation. Configuration requires Blueprint readiness and sets one to four versions. AI mode
+generates within the review window, while shuffle-only mode copies the confirmed source and confirms eligible clones
+without calling AI for variants.
+
+Review supports individual approval, regeneration and revert. Preview requires readiness. A deterministic Fisher-Yates
+permutation preserves canonical data and aligns displayed questions, options and keys. In three-part exams, question
+ordering respects the parts and true/false statements keep their order. Approve rechecks the preview revision and saves
+the snapshot, Bank round and public codes atomically (\href{\RepoURL/pull/114}{PR 114}). Export stores a private ZIP.
+For OMR, the browser recognises marks, sends the answers for grading against the approved snapshot and builds the CSV
+from the returned results. Bank reuse creates a separate session from an approved source or version, routes unprepared
+sources through Stage 1 for confirmation or Blueprint preparation, and sends ready sources directly to configuration.
 
 % ---------------------------------------------------------------------
 \section{Class diagram}
 \label{sec:class}
 
-\begin{guide}
-A UML class diagram of the core domain (5--12 classes): classes with key attributes and methods, relationships
-(association, composition, inheritance) with multiplicities. Nouns in your use cases become classes; verbs become
-methods. Show interfaces you used to hide external services (e.g. an \texttt{AIGrader} interface with a
-\texttt{GeminiGrader} implementation). Generated diagrams (e.g. from PlantUML or pyreverse) are fine if readable.
-\end{guide}
-
 \begin{figure}[H]
 \centering
-\figbox{8cm}{UML class diagram: classes, attributes, methods, relationships with multiplicities}
-\caption{\fillin{Class diagram of the core domain}}
+\resizebox{\linewidth}{!}{\input{figures/src/ch3_classes}}
+\caption{Selected generation-domain models, services and provider interface.}
 \label{fig:class}
 \end{figure}
 
+\Cref{fig:class} connects the confirmed \href{\RepoURL/blob/037231f0/backend/app/models/schemas.py}{source model}
+to the \href{\RepoURL/blob/037231f0/backend/app/services/generation/service.py}{generation service},
+\href{\RepoURL/blob/037231f0/backend/app/services/ai/gateway.py}{gateway} and validator. The
+\href{\RepoURL/blob/037231f0/backend/app/models/generation.py}{\texttt{QuestionResult}} records a candidate or error.
+\Cref{sec:data-model} describes persistent relationships.
+
 \begin{table}[H]
 \centering
-\caption{Main classes}
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
+\caption{Main generation classes and selected interfaces}
 \label{tab:classes}
-\begin{tabularx}{\linewidth}{l Y Y}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.55cm} Y Y}
 \toprule
-\textbf{Class} & \textbf{Responsibility} & \textbf{Key methods} \\
+\textbf{Class} & \textbf{Responsibility} & \textbf{Key interface} \\
 \midrule
-\fillin{Quiz}         & \fillin{a quiz with its answer key} & \fillin{\texttt{grade(sheet)}} \\
-\fillin{AnswerSheet}  & \fillin{one student's photographed sheet} & \fillin{\ldots} \\
-\fillin{AIGrader (interface)} & \fillin{hides the AI vendor} & \fillin{\texttt{read\_answers(image)}} \\
+\texttt{SourceQuestion} & Carry source text, options, key and solution & Pydantic input model \\
+\texttt{GenerationService} & Apply Blueprint policy and generate candidates & \texttt{generate\_question()}, \texttt{generate\_exam\_drafts()} \\
+\texttt{JsonGateway} & Abstract schema-constrained provider calls & \texttt{generate\_content()} \\
+\texttt{CandidateValidator} & Return validation checks and warnings & \texttt{validate()} \\
+\texttt{Candidate}, \texttt{GeneratedQuestion} & Combine content with a solution and provenance & \texttt{kind}, \texttt{source\_question\_id} \\
+\texttt{Solution}, \texttt{SolutionStep} & Represent worked steps, final value and key & Structured Pydantic models \\
+\texttt{QuestionResult} & Identify a version slot and its outcome & \texttt{candidate}, \texttt{validation}, \texttt{error\_code} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -99,45 +114,65 @@ methods. Show interfaces you used to hide external services (e.g. an \texttt{AIG
 \section{Sequence diagram of the main use case}
 \label{sec:sequence}
 
-\begin{guide}
-Optional but recommended: one UML sequence diagram for the main use case, showing calls between components and
-the fallback when the AI service fails or is slow.
-\end{guide}
-
 \begin{figure}[H]
 \centering
-\figbox{6cm}{UML sequence diagram of UC-01, including the failure/fallback path}
-\caption{\fillin{Sequence diagram for UC-01}}
+\resizebox{0.96\linewidth}{!}{\input{figures/src/ch3_sequence}}
+\caption{AI generation of a question slot, with durable writes before notification.}
 \label{fig:sequence}
 \end{figure}
+
+The sequence in \cref{fig:sequence} focuses on the asynchronous part of the workflow. Starting generation claims
+a job and returns an HTTP 202 response. The lazy runner prioritises the current source question and prefetches up to
+three following questions, allowing Review to start before the complete exam is ready
+(\href{\RepoURL/pull/127}{PR 127}). For a saved result, an SSE message advertises progress only after the database
+commit.
+
+If the provider returns an invalid candidate, the service can retry within its attempt and time budgets. Exhausting
+eligible attempts may produce a marked copy of the confirmed source when the required source evidence is available.
+Worker failure, timeout, exhausted quota and storage errors have their own error paths. Reconnecting to the page reads
+durable slot state, and explicit retry rearms eligible failed or uncertain slots without replacing completed work.
+The teacher reviews AI drafts before approval, including candidates with warnings and eligible fallback copies.
 
 % ---------------------------------------------------------------------
 \section{AI component design}
 \label{sec:ai-design}
 
-\begin{guide}
-Treat the AI part like any other component, with a contract. Explain why AI is needed here (and where simple rules
-were enough), which model or API you chose and why, the prompt or pipeline, the input/output format, and what
-happens when it is wrong, slow or unavailable. Put long prompts in an appendix.
-\end{guide}
+The LLM can recognise the mathematical structure of a source question and propose altered parameters or equivalent
+representations. A canonical Computational Blueprint records the intended learning objective, solving method,
+invariants and allowed transformations. Constraining generation to this contract reduces reliance on an unrestricted
+request for a similar question, while deterministic code handles ordering and exact key mapping.
 
 \begin{table}[H]
 \centering
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
 \caption{AI component contract}
 \label{tab:ai-contract}
-\begin{tabularx}{\linewidth}{l Y}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.05cm} Y}
 \toprule
-Task            & \fillin{read the chosen option for each question from a photo} \\
-Why AI          & \fillin{handwriting and photo quality vary; rules cannot cover it} \\
-Model / service & \fillin{name, version, why chosen (cost, speed, Vietnamese support)} \\
-Input           & \fillin{JPG image, up to 10 MB} \\
-Output          & \fillin{JSON: \{question: option, confidence\}} \\
-Prompt / method & \fillin{summary; full prompt in Appendix} \\
-Fallback        & \fillin{confidence $<$ 0.8 $\rightarrow$ ask the teacher; timeout $>$ 10 s $\rightarrow$ retry once, then queue} \\
-Cost            & \fillin{approx. cost per request} \\
+\textbf{Aspect} & \textbf{Design} \\
+\midrule
+Task & PDF extraction, canonical Blueprint and isomorphic variants. \\
+Model / service & Gemini (code default \texttt{gemini-3.5-flash-lite}) with optional OpenAI text provider. PDF extraction uses Gemini. \\
+Input & PDF bytes for extraction. Confirmed source, Blueprint, variation policy, seed and target versions for generation. \\
+Output & Schema-constrained questions, answer keys and worked solutions. The application attaches identifiers and provenance. \\
+Validation & Structural and logical checks, solution consistency and CAS recomputation for supported mathematical forms. Unresolved cases can carry a teacher-review warning. \\
+Recovery & At most four candidate attempts (initial call and up to three further calls, including repair), bounded provider calls and eligible confirmed-source fallback. \\
+AI usage / cost & The final generation benchmark counted 63 requests for 22 source questions (\cref{sec:eval-other}). Monetary cost was not measured in that run. \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+The final generator supports single-choice questions, true/false questions with four statements, and short numeric
+answers (\href{\RepoURL/pull/205}{PR 205}), including the standard 12/4/6 exam form. Single-choice generation returns
+four options and a key from A to D.
+For true/false questions, the model solves each statement and writes true and false versions. Code selects the
+truth pattern. Short-answer generation returns an exact result and an answer that fits the four-cell grid.
+The question type is derived from the stored options and key, so legacy records remain compatible.
+
+The validator detects inconsistent keys and solutions, malformed formula delimiters and other failed checks.
+SymPy provides independent computation for recognised forms. When a mathematical argument is outside its
+supported patterns, the system can surface uncertainty for teacher review. Benchmark results, correctness and
+isomorphism are assessed in \cref{sec:eval-ai}.
 
 % ---------------------------------------------------------------------
 \section{Technology stack}
@@ -145,23 +180,54 @@ Cost            & \fillin{approx. cost per request} \\
 
 \begin{table}[H]
 \centering
-\caption{Technology stack}
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
+\caption{Technology stack and design rationale}
 \label{tab:stack}
-\begin{tabularx}{\linewidth}{l l Y}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{4.0cm} Y}
 \toprule
-\textbf{Layer} & \textbf{Choice} & \textbf{Why} \\
+\textbf{Layer} & \textbf{Choice} & \textbf{Why it fits} \\
 \midrule
-Frontend & \fillin{} & \fillin{} \\
-Backend  & \fillin{} & \fillin{} \\
-AI       & \fillin{} & \fillin{} \\
-Storage  & \fillin{} & \fillin{} \\
-Hosting / deployment & \fillin{} & \fillin{} \\
-Testing and CI & \fillin{pytest, GitHub Actions} & \fillin{} \\
+Frontend & React, Vite, KaTeX & Interactive authoring and readable mathematical expressions. \\
+Backend & Python, FastAPI, Pydantic & Async HTTP, typed payloads and access to mathematics libraries. \\
+AI & Gemini, JSON gateway & Structured output, multimodal PDF input and provider abstraction. \\
+Validation & SymPy and Python rules & Independent symbolic/numeric checks for supported forms. \\
+Storage & Supabase PostgreSQL, Auth, Storage & Relational integrity, transactions, owner-scoped access and private files. \\
+Export / OMR & Typst, PDF.js, OpenCV.js & Printable exam documents and local image processing. \\
+Deployment & Docker, Azure web hosting & Repeatable local environment with a deployed web client and API. \\
+Testing / CI & pytest, Node tests, GitHub Actions & Regression checking across API, DB and user workflow. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
+Dependencies are declared in the
+\href{\RepoURL/blob/037231f0/frontend/package.json}{frontend manifest} and
+\href{\RepoURL/blob/037231f0/backend/requirements.txt}{backend requirements}. The live web entry point is listed on
+the cover page. The architecture above describes the repository design.
+
 % ---------------------------------------------------------------------
 \section{Design changes since the midterm}
 \label{sec:design-changes}
-\fillin{What changed from the PoC blueprint, and why (e.g. a component merged, a vendor replaced after latency tests).}
+
+The midterm proof of concept established the source-to-variant authoring flow. As integration and pilot testing
+progressed, the team extended the design to preserve work, improve responsiveness and support a full examination
+format. \Cref{tab:design-evolution} summarises changes that affect the system architecture.
+
+\begin{table}[H]
+\centering
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
+\caption{Selected architectural changes after the midterm}
+\label{tab:design-evolution}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.25cm} Y Y}
+\toprule
+\textbf{Area} & \textbf{Final design} & \textbf{Reason and trade-off} \\
+\midrule
+Generation scheduling & Focus-based lookahead and durable per-slot results (\href{\RepoURL/pull/127}{PR 127}). & Earlier entry to Review, with explicit focus and lease recovery. \\
+Exam immutability and reuse & Frozen approved snapshot, receipt, Bank rounds and public-code mapping (\href{\RepoURL/pull/114}{PR 114}). & Consistent downstream keys and reusable sources require transaction and identity handling. \\
+Question types & Single-choice, true/false and short answer across the flow (\href{\RepoURL/pull/205}{PR 205}). & Better fit to the examination form, with type-aware validation, layout and grading. \\
+Mathematical reliability & Additional solution and duplicate-candidate checks (\href{\RepoURL/pull/222}{PR 222}). & Detect more flawed outputs before Review. Extra computation and retries may increase latency. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+These changes preserve teacher approval as the release gate while moving more consistency checks into the system.
+The assessment in \cref{ch:eval} reports generation success and correctness alongside processing time.

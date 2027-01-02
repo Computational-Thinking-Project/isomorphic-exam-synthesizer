@@ -1,0 +1,65 @@
+% Main data workflow with swimlanes; UI screen navigation is shown separately in Chapter 6.
+\begin{tikzpicture}[
+  every node/.style={font=\sffamily\scriptsize,align=center},
+  task/.style={draw=fitblue,fill=white,rounded corners=3pt,line width=0.65pt,
+    text width=3.05cm,minimum height=0.8cm,inner sep=3pt},
+  external/.style={task,draw=teal!75!black,fill=teal!6},
+  gate/.style={task,draw=fillred!80,fill=fillred!6},
+  arrow/.style={->,>=latex,line width=0.6pt,draw=black!75},
+  both/.style={<->,>=latex,line width=0.6pt,draw=black!75},
+  loop/.style={arrow,dashed,draw=teal!75!black},
+  note/.style={font=\sffamily\tiny,fill=white,inner sep=1pt}
+]
+% Lane backgrounds and labels
+\foreach \x/\name in {0/Teacher,4.1/Application,8.2/External services} {
+  \draw[draw=fitblue!18,fill=fitpale!40,rounded corners=3pt]
+    (\x-1.8,0.43) rectangle (\x+1.8,-8.55);
+  \node[font=\sffamily\scriptsize\bfseries,text=fitblue] at (\x,0.15) {\name};
+}
+\node[task] (upload) at (0,-0.72) {Upload or edit source};
+\node[task] (parse) at (4.1,-0.72) {Parse and validate input};
+\node[external] (pdf) at (8.2,-0.72) {Gemini PDF extraction\\when required};
+\node[task] (confirm) at (0,-1.75) {Confirm source or\\resume preparation};
+\node[task] (freeze) at (4.1,-1.75) {Freeze source\\Prepare Blueprint};
+\node[external] (blue) at (8.2,-1.75) {LLM returns structured\\Blueprint};
+\node[task] (config) at (0,-2.78) {Choose mode and versions};
+\node[task] (generate) at (4.1,-2.78) {AI variants + validation\\or source cloning};
+\node[external] (ai) at (8.2,-2.78) {LLM candidates\\AI mode only};
+\node[task] (review) at (0,-3.81) {Review, regenerate\\or revert};
+\node[gate] (preview) at (4.1,-3.81) {Ready? Preview\\and remap keys};
+\node[task] (approve) at (0,-4.84) {Approve and lock};
+\node[task] (snapshot) at (4.1,-4.84) {Save approved snapshot\\and Bank round};
+\node[external] (store) at (8.2,-4.84) {Supabase DB / Storage};
+\node[task] (export) at (0,-5.87) {Export exam files};
+\node[task] (package) at (4.1,-5.87) {Build export package};
+\node[external] (zip) at (8.2,-5.87) {Private ZIP object};
+\node[task] (grade) at (0,-7.05) {Load answer-sheet PDF\\Check results / CSV};
+\node[task] (score) at (4.1,-7.05) {Browser: read marks\\API: score JSON};
+\node[external] (keys) at (8.2,-7.05) {Read approved keys\\and snapshot revision};
+\node[task,draw=teal!75!black,fill=teal!6] (reuse) at (0,-8.05) {Reuse from Bank};
+\draw[arrow] (upload)--(parse);
+\draw[loop] (parse.west) to[bend right=28] node[note,above]{reject invalid} (upload.east);
+\draw[both] (parse)--node[note,above]{PDF}(pdf);
+\draw[arrow] (parse.south) -- ++(0,-0.10) -| (confirm.north);
+\draw[arrow] (confirm)--(freeze);
+\draw[both] (freeze)--(blue);
+\draw[arrow] (freeze.south) -- ++(0,-0.10) -| (config.north);
+\draw[arrow] (config)--(generate);
+\draw[both] (generate)--(ai);
+\draw[arrow] (generate.south west) -- ++(0,-0.10) -| node[note,pos=0.7,above]{AI} (review.north);
+\draw[arrow] (generate.south) -- node[note,right]{clone ready} (preview.north);
+\draw[arrow] (review)--(preview);
+\draw[loop] (preview.west) to[bend right=28] node[note,above]{not ready} (review.east);
+\draw[arrow] (preview.south) -- ++(0,-0.10) -| node[note,pos=0.6,above]{ready} (approve.north);
+\draw[arrow] (approve)--(snapshot);
+\draw[arrow] (snapshot)--(store);
+\draw[arrow] (snapshot.south) -- node[note,right]{approved data} (package.north);
+\draw[both] (export)--node[note,above]{download}(package);
+\draw[both] (package)--node[note,above]{ZIP}(zip);
+\draw[both] (grade)--node[note,above]{CSV locally}(score);
+\draw[both] (score)--node[note,above]{read only}(keys);
+\draw[arrow] (store.east) -- ++(0.45,0) |- (keys.east);
+\draw[loop] (store.east) -- ++(0.70,0) |- node[note,pos=0.70,above]{Bank source creates a new session} (reuse.east);
+\draw[loop] (reuse.west) -- ++(-0.45,0) |- node[note,pos=0.25,left,rotate=90]{ready: Stage 2} (config.west);
+\draw[loop] (reuse.west) -- ++(-0.83,0) |- node[note,pos=0.55,left,rotate=90]{needs preparation: Stage 1} (confirm.west);
+\end{tikzpicture}
