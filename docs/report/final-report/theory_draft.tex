@@ -1,0 +1,135 @@
+% Bản nháp: Cơ sở lý thuyết và nghiên cứu liên quan (phần của Hùng)
+% File riêng, biên dịch độc lập, không nằm trong main.tex. Bản tiếng Anh là Chương 2 trong chapters/theory.tex.
+\documentclass[12pt, oneside]{report}
+\input{info}
+\input{settings}
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\bfseries\color{fitblue}}
+  {\large CHƯƠNG \thechapter}{4pt}{\LARGE}[\vspace{2pt}{\color{fitblue}\titlerule[0.8pt]}]
+% Các chương khác không nằm trong file này nên số mục được ghi sẵn ở đây.
+\newcommand{\ext}[2]{\expandafter\def\csname ext@#1\endcsname{#2}}
+\ext{ch:design}{Chương 5}
+\ext{ch:test}{Chương 10}
+\ext{sec:testcases}{Mục 10.3}
+\ext{tab:testcases}{Bảng 10.3}
+\ext{sec:uiux-a11y}{Mục 8.6}
+\ext{sec:pilot}{Mục 11.2}
+\ext{sec:eval-ux}{Mục 11.3}
+\ext{sec:eval-latency}{Mục 11.4}
+\ext{sec:eval-security}{Mục 11.5}
+\ext{sec:eval-ai}{Mục 11.6}
+\ext{sec:eval-other}{Mục 11.7}
+\AtBeginDocument{%
+  \renewcommand{\tablename}{Bảng}\renewcommand{\figurename}{Hình}\renewcommand{\bibname}{Tài liệu tham khảo}%
+  \crefname{section}{Mục}{Mục}\crefname{table}{Bảng}{Bảng}\crefname{figure}{Hình}{Hình}%
+  \Crefname{table}{Bảng}{Bảng}\Crefname{figure}{Hình}{Hình}%
+  \renewcommand{\crefrangeconjunction}{ đến }%
+  \let\origcref\cref
+  \renewcommand{\cref}[1]{\ifcsname ext@#1\endcsname\csname ext@#1\endcsname\else\origcref{#1}\fi}}
+\begin{document}
+\setcounter{chapter}{1}
+% ===== START =====
+\chapter{Cơ sở lý thuyết và nghiên cứu liên quan}
+\label{ch:theory}
+
+Phần này giải thích các ý tưởng đứng sau \ProductName{} và so sánh với những hệ thống đã có. \cref{tab:related} tóm tắt phần so sánh.
+
+\section{Tư duy tính toán trong giải quyết bài toán}
+\label{sec:theory-ct}
+
+Wing mô tả tư duy tính toán là cách giải quyết vấn đề và thiết kế hệ thống dựa trên những khái niệm cơ bản của khoa học máy
+tính~\cite{wing2006ct}. Ba thói quen trong bài viết đó có mặt trong dự án này:
+\begin{itemize}
+  \item \textbf{Phân rã.} Việc ``soạn thêm một mã đề'' được chia thành các việc nhỏ: đọc đề nguồn, mô tả từng câu, viết biến thể,
+        kiểm tra, rồi để giáo viên quyết định. Mỗi việc kiểm thử riêng được.
+  \item \textbf{Trừu tượng hóa.} Mỗi câu hỏi được rút về những gì làm nên câu đó: mục tiêu, các bước giải và những giá trị được phép
+        đổi. Dự án gọi bản mô tả này là Blueprint (\cref{sec:theory-blueprint}).
+  \item \textbf{Tính trước lỗi.} Wing nhắc đến việc phòng ngừa và phục hồi khi có tình huống xấu nhất. Ở đây, tình huống xấu nhất là in đề có
+        đáp án sai, nên câu nào sinh ra cũng được mã nguồn kiểm tra rồi giáo viên duyệt.
+\end{itemize}
+
+\section{Câu hỏi Toán đẳng cấu và sinh câu hỏi tự động}
+\label{sec:theory-aig}
+
+Trong báo cáo này, hai câu hỏi được gọi là \emph{đẳng cấu} khi kiểm tra cùng kiến thức, giải bằng cùng phương pháp và tốn công sức gần như nhau.
+Sinh câu hỏi tự động (Automatic Item Generation, AIG) tạo các câu như vậy từ một mô hình, thay cho việc soạn tay từng câu. Cách được
+dùng rộng rãi là dựa vào khuôn mẫu: chuyên gia thiết kế một mô hình câu hỏi, tức khuôn mẫu có những phần thay đổi được, rồi chương trình điền các phần đó để tạo ra nhiều
+câu~\cite{gierl2012role}. Falcão và cộng sự mô tả phương pháp này với bước đầu là chuyên gia ghi lại kiến thức cần để giải bài, và chương trình loại các tổ hợp vi phạm quy tắc~\cite{falcao2023aig}.
+
+Cùng cấu trúc chưa chắc cùng độ khó. Bejar và cộng sự dựng một bài thi thích ứng từ các mô hình câu hỏi dựa trên phần định lượng của
+GRE. Điểm của bài thi này sát với bài thi thường, nhưng khi mô phỏng, độ chính xác giảm ở một số mức tương đương giữa các biến thể~\cite{bejar2003feasibility}.
+Lathrop và Cheng chỉ ra rằng nếu bỏ qua chênh lệch độ khó giữa các câu nhân bản, tham số ước lượng của câu hỏi sẽ bị lệch~\cite{lathrop2017cloning}. Vì
+lý do này, báo cáo không khẳng định các biến thể khó như nhau đối với học sinh, mà chỉ nêu đánh giá của hai người đã so từng biến thể với câu
+nguồn (\cref{sec:eval-ai}).
+
+\section{Mô hình ngôn ngữ lớn và kiểm soát đầu ra có cấu trúc}
+\label{sec:theory-llm}
+
+Mô hình ngôn ngữ lớn (LLM) viết được câu hỏi mới mà không cần khuôn mẫu soạn sẵn, nhưng phần toán của mô hình chưa đáng tin. Trên bộ đánh giá
+GSM-Symbolic, mọi mô hình được thử đều làm kém hơn khi đề chỉ đổi số~\cite{mirzadeh2025gsm}. Đổi số lại đúng là việc mà một biến thể cần làm.
+
+Chương trình còn cần đầu ra theo khuôn cố định. Cách chính để làm việc này là giải mã có ràng buộc, tức là chỉ cho mô hình sinh nội dung khớp với lược đồ
+cho trước~\cite{geng2025jsonschemabench}. Cách này có hai giới hạn ảnh hưởng đến thiết kế:
+\begin{itemize}
+  \item Đúng khuôn chưa phải là đúng nội dung. Tài liệu Gemini API của Google yêu cầu lập trình viên tự kiểm tra các giá trị~\cite{google2026structured}.
+  \item Khuôn chặt có thể làm mô hình suy luận kém đi. Tam và cộng sự thấy một mô hình ở chế độ JSON luôn ghi đáp án trước phần lý do, nên
+        trả lời khi chưa giải~\cite{tam2024speak}. Lược đồ câu trắc nghiệm của \ProductName{} yêu cầu ghi các bước giải trước khi ghi khóa đáp án.
+\end{itemize}
+
+\section{Mô hình hóa bằng Computational Blueprints}
+\label{sec:theory-blueprint}
+
+Nghiên cứu gần với dự án nhất là Computational Blueprints for Isomorphic Twins (CBIT) của Kim và cộng sự~\cite{kim2025cbit}. Ở đó LLM không viết câu hỏi mà viết
+một chương trình nhỏ; từ một số ngẫu nhiên, chương trình tạo ra câu hỏi, lời giải và đáp án. Phần chữ nằm cố định trong khuôn mẫu,
+chỉ con số thay đổi. Khi chạy trên một nền tảng học tập thương mại với 6.732 người học, tỉ lệ lỗi thấp hơn 17,8\% so với câu do chuyên gia soạn.
+
+\ProductName{} cũng mô tả câu hỏi trước khi biến đổi, nhưng Blueprint ở đây là dữ liệu, không phải chương trình. Blueprint ghi mục tiêu đánh giá, các bước giải,
+phần phải giữ và phần được đổi. LLM viết biến thể từ bản mô tả này và có thể đổi cả ngữ cảnh lẫn cách diễn đạt. Đổi lại, việc chạy một chương trình không còn bảo đảm
+đáp án đúng, nên hệ thống phải kiểm tra sau khi sinh.
+
+\section{Kiểm chứng toán học tự động và vai trò của giáo viên}
+\label{sec:theory-check}
+
+LLM hay tính sai ngay cả khi chia bài toán thành đúng các bước. Gao và cộng sự giảm lỗi này bằng cách để mô hình viết chương trình, còn trình
+thông dịch lo phần tính~\cite{gao2023pal}. \ProductName{} cũng giao phần tính cho phần mềm, nhưng để kiểm tra câu đã viết xong. Phần mềm đó là SymPy, thư viện đại số máy tính cho
+Python~\cite{meurer2017sympy}. SymPy không kết luận được mọi trường hợp: khi được hỏi về tính chất của một biểu thức, thư viện có thể trả về ``không biết'', còn phép \texttt{==} so dạng viết của
+hai biểu thức chứ không so giá trị toán học~\cite{meurer2017sympy}. Vì thế phép kiểm tra chưa kết luận được sẽ hiện cảnh báo và không được tính là đạt.
+
+Những trường hợp còn lại do con người xử lý. Hướng nghiên cứu học máy có con người tham gia (human-in-the-loop) tìm hiểu cách con người và hệ thống học chia nhau quyền
+kiểm soát~\cite{mosqueira2023hitl}. \ProductName{} dùng một dạng đơn giản hơn: giáo viên không huấn luyện mô hình, nhưng phải duyệt thì đề mới xuất được. Có những lỗi chỉ bước
+này mới bắt được. Feng và cộng sự thấy LLM viết được phương án nhiễu hợp lệ về mặt toán, nhưng đoán lỗi sai thường gặp của học sinh thì kém hơn~\cite{feng2024distractor}. Lần
+kiểm tra bằng tay của nhóm cũng gặp loại lỗi này (\cref{sec:eval-ai}).
+
+\section{Nghiên cứu liên quan và cơ sở lựa chọn phương pháp}
+\label{sec:theory-related}
+
+\begin{table}[htbp]
+\centering
+\caption{Các hướng tiếp cận liên quan và \ProductName}
+\label{tab:related}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y Y Y}
+\toprule
+\textbf{Hướng tiếp cận} & \textbf{Nội dung được sinh} & \textbf{Cách kiểm tra tính đúng} & \textbf{Vai trò của con người} \\
+\midrule
+AIG dùng khuôn mẫu~\cite{gierl2012role, falcao2023aig} & Câu hỏi từ khuôn mẫu, không dùng LLM & Quy tắc loại các tổ hợp không hợp lệ & Chuyên gia dựng từng mô hình và khuôn mẫu \\
+MATHWELL~\cite{christ2024mathwell} & Bài toán có lời văn cho bậc K--8, kèm lời giải bằng Python & Chạy được lời giải & Chuyên gia gán nhãn dữ liệu huấn luyện \\
+CBIT~\cite{kim2025cbit} & Chương trình tạo biến thể với số mới & Chương trình tính ra đáp án & Khuôn mẫu được chuẩn bị cho từng lĩnh vực \\
+Liu và cộng sự~\cite{liu2026physics} & Ngân hàng bài Vật lý đẳng cấu & Công cụ Python, sau đó là dữ liệu học sinh và câu trả lời mô phỏng & Giảng viên xem lại ở mọi bước \\
+\midrule
+\textbf{\ProductName} & Biến thể của chính đề giáo viên đưa vào, sinh từ Blueprint & Mã nguồn kiểm tra từng biến thể; SymPy tính lại đáp án khi đọc được đề & Giáo viên xác nhận câu nguồn và duyệt từng câu \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trong \cref{tab:related}, cả bốn hướng đi trước đều không bắt đầu từ một đề hoàn chỉnh mà giáo viên đang có để trả về nhiều mã đề in được. Đó là bài toán của dự án, và từ đó nhóm chọn:
+\begin{itemize}
+  \item \textbf{Dùng LLM thay cho khuôn mẫu soạn tay.} Không thể bắt giáo viên dựng mô hình cho từng câu hỏi.
+  \item \textbf{Sinh câu hỏi thay vì sinh chương trình.} Giáo viên đánh giá được ngay một câu hỏi, còn chương trình sinh thì khó đọc hơn. Biến thể cũng đổi được ngữ cảnh.
+  \item \textbf{Kiểm tra bằng mã nguồn và bằng giáo viên.} Mã nguồn chạy nhanh nhưng không đọc được mọi câu: trong lần đo của nhóm, hệ thống tính lại được đáp án của 23 trên 64 biến thể
+        (\cref{sec:eval-ai}). Phần còn lại do giáo viên kiểm tra.
+\end{itemize}
+% ===== END =====
+\bibliographystyle{ieeetr}
+\bibliography{references}
+\end{document}
