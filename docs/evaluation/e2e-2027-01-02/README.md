@@ -18,5 +18,5 @@ Scores worked out from `answer_key.pdf` and the marked bubbles: 9.75, 8.25, 5.85
 
 TC-15 used the same source exam in shuffle-only mode: two codes were approved and exported.
 
-Open defect: a decimal comma written `{,}` inside a formula is printed with its braces (Part II, question 1 of code 101
-and question 4 of code 102).
+The PDFs here were exported before PR 235. They print a decimal comma inside a formula as `{,}` (Part II, question 1 of
+code 101 and question 4 of code 102); PR 235 fixes this.
