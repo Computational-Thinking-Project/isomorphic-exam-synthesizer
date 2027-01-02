@@ -14,21 +14,21 @@
 \node[class,fill=fitpale] (service) at (4.55,0) {\textbf{GenerationService}\\\rule{3.35cm}{0.25pt}\\
   \texttt{generate\_question()}\\\texttt{generate\_exam\_drafts()}};
 \node[iface] (gateway) at (9.1,0) {\textit{\guillemotleft protocol\guillemotright}\\\textbf{JsonGateway}\\\rule{3.35cm}{0.25pt}\\\texttt{generate\_content()}};
-\node[class] (result) at (0,-1.85) {\textbf{QuestionResult}\\\rule{3.35cm}{0.25pt}\\
+\node[class] (result) at (0,-2.18) {\textbf{QuestionResult}\\\rule{3.35cm}{0.25pt}\\
   \texttt{version\_index}, \texttt{attempts}\\\texttt{candidate}, \texttt{error\_code}};
-\node[class] (validator) at (4.55,-1.85) {\textbf{CandidateValidator}\\\rule{3.35cm}{0.25pt}\\\texttt{validate()}};
-\node[iface] (gemini) at (9.1,-1.85) {\textbf{GeminiGateway}\\\rule{3.35cm}{0.25pt}\\\texttt{generate\_content()}};
-\node[class] (generated) at (0,-3.7) {\textbf{GeneratedQuestion}\\\rule{3.35cm}{0.25pt}\\
+\node[class] (validator) at (4.55,-2.18) {\textbf{CandidateValidator}\\\rule{3.35cm}{0.25pt}\\\texttt{validate()}};
+\node[iface] (gemini) at (9.1,-2.18) {\textbf{GeminiGateway}\\\rule{3.35cm}{0.25pt}\\\texttt{generate\_content()}};
+\node[class] (generated) at (0,-4.36) {\textbf{GeneratedQuestion}\\\rule{3.35cm}{0.25pt}\\
   \texttt{variant\_id}, \texttt{solution\_md}\\\texttt{source\_question\_id}};
-\node[class] (candidate) at (4.55,-3.7) {\textbf{Candidate}\\\rule{3.35cm}{0.25pt}\\
+\node[class] (candidate) at (4.55,-4.36) {\textbf{Candidate}\\\rule{3.35cm}{0.25pt}\\
   \texttt{question\_text}, \texttt{options}\\\texttt{correct\_key}, \texttt{solution}};
-\node[class] (solution) at (9.1,-3.7) {\textbf{Solution}\\\rule{3.35cm}{0.25pt}\\
+\node[class] (solution) at (9.1,-4.36) {\textbf{Solution}\\\rule{3.35cm}{0.25pt}\\
   \texttt{steps}, \texttt{final\_answer}\\\texttt{correct\_key}};
-\node[class] (step) at (9.1,-5.37) {\textbf{SolutionStep}\\\rule{3.35cm}{0.25pt}\\\texttt{explanation}, \texttt{latex}};
+\node[class] (step) at (9.1,-6.36) {\textbf{SolutionStep}\\\rule{3.35cm}{0.25pt}\\\texttt{explanation}, \texttt{latex}};
 \draw[dep] (service.west) -- node[relationlabel,above]{uses} (source.east);
 \draw[assoc] (service.east) -- node[relationlabel,above]{1} (gateway.west);
 \draw[assoc] (service.south) -- node[relationlabel,right]{1} (validator.north);
-\draw[dep] (service.south west) -- ++(-0.35,-0.26) -| node[relationlabel,pos=0.7,above]{returns} (result.north);
+\draw[dep] (service.south west) -- ++(-0.35,-0.18) -| node[relationlabel,pos=0.45]{returns} (result.north);
 \draw[inh,dashed] (gemini.north) -- (gateway.south);
 \draw[fill=white,draw=black!75] (gateway.south) -- ++(-0.12,-0.21) -- ++(0.24,0) -- cycle;
 \draw[assoc] (result.south) -- node[relationlabel,right]{0..1} (generated.north);
@@ -38,6 +38,6 @@
 \draw[assoc] (candidate.east) -- node[relationlabel,above]{1} (solution.west);
 \draw[assoc] (solution.south) -- node[relationlabel,right,xshift=2pt]{1..20} (step.north);
 \draw[fill=black!75,draw=black!75] (solution.south) -- ++(-0.09,-0.11) -- ++(0.09,-0.11) -- ++(0.09,0.11) -- cycle;
-\node[anchor=west,font=\sffamily\tiny,text=black!75] at (-1.8,-5.45)
+\node[anchor=west,font=\sffamily\tiny,text=black!75] at (-1.8,-6.36)
   {Dashed arrow: dependency \quad Hollow triangle: inheritance/realisation\\Solid line: association \quad Diamond: composition};
 \end{tikzpicture}
