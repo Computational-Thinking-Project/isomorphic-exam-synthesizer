@@ -10,10 +10,10 @@ new codes in the format of the national graduation exam, with multiple-choice, t
 breaks each source question down into a Blueprint, which records what must stay the same and what may change. A language model
 (Gemini) then writes the variants, program code checks them, using SymPy for the questions it recognises, and the teacher reviews every
 question before the exam is shuffled, exported and graded. The application uses React, FastAPI and Supabase, and runs on Microsoft Azure.
-On a standard 22-question exam, the system generated 64 of the 66 variants requested (97.0\%). Two people solved one variant of each question
-by hand and reached the system's answer on all 22. In a survey of 29 users, 24 (83\%) reported completing an exam from upload to
-export, and overall satisfaction averaged 4.00 out of 5. Equivalence to the source is harder to guarantee than a correct key: 15 of the
-22 variants met every criterion, 5 had minor differences and 2 had major ones, so teacher review remains a required step. The next
+On a standard 22-question exam, the system generated 64 of the 66 variants requested (97.0\%). Two people solved another exam of 22
+generated questions by hand and reached the system's answer on all of them. In a survey of 29 users, 24 (83\%) reported completing an exam from upload to
+export, and overall satisfaction averaged 4.00 out of 5. Equivalence to the source is harder to guarantee than a correct key: 15 of these
+22 questions met every criterion, 5 had minor differences and 2 had major ones, so teacher review remains a required step. The next
 step is to control difficulty more closely and to evaluate the system on new source exams.
 
 \medskip
