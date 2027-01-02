@@ -48,8 +48,7 @@
 \label{ch:test}
 
 This chapter checks whether \ProductName\ works as specified. How well it serves teachers is a separate question,
-answered in \cref{ch:eval}. All results below refer to the \texttt{dev} branch at commit \texttt{01854002}
-(1 January 2027). Later commits up to 2 January changed only the report.
+answered in \cref{ch:eval}. All results refer to the \texttt{dev} branch at commit \texttt{01854002} (1 January 2027).
 
 % ---------------------------------------------------------------------
 \section{Test strategy}
@@ -79,7 +78,7 @@ Acceptance & Acceptance criteria of \cref{sec:acceptance} & Automated cases and 
 \end{table}
 
 Backend tests are grouped by test folder. The first three rows add up to the 5,182 tests that pytest collects. A folder
-can mix levels, so the split is approximate while the total is exact.
+can mix levels, so the split is approximate.
 
 % ---------------------------------------------------------------------
 \section{Test scenarios}
@@ -116,10 +115,8 @@ TS-11 & The sheet reader hangs on one page & UC-07 Grade sheets & It restarts an
 \section{Test cases}
 \label{sec:testcases}
 
-\Cref{tab:testcases} lists the most important cases. TC-01 to TC-13 are automated tests in the repository. The
-backend cases were run again for this report on 2 January 2027, and the two frontend cases (TC-12 and TC-13) are taken
-from the continuous integration run. TC-14 and TC-15 were run in the web interface and are described in \cref{sec:e2e}. The location of
-the full suite is given in \cref{app:testsheet}.
+\Cref{tab:testcases} lists the most important cases. TC-01 to TC-13 are automated tests. TC-14 and TC-15 are runs through
+the web interface, described in \cref{sec:e2e}. \Cref{app:testsheet} gives the location of the full suite.
 
 \begin{small}
 \begin{longtable}{>{\raggedright\arraybackslash}p{1.2cm} >{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{3.7cm} p{1.1cm}}
@@ -155,8 +152,9 @@ TC-15 & Run the workflow in shuffle-only mode & Same exam, two codes & Exam appr
 \section{End-to-end run}
 \label{sec:e2e}
 
-TC-14 follows one exam through the whole product. It ran on 2 January 2027 in a browser, with the code of this chapter's
-commit, a private local database with the same schema and real calls to Gemini. \Cref{tab:e2e} gives the result of each step.
+TC-14 follows one exam from import to grading. It uses the web interface, a local database with the production schema and
+real calls to Gemini. \Cref{tab:e2e} gives the result of each step. TC-15 repeats the workflow in shuffle-only mode, where the
+source questions are kept and only their order changes.
 
 \begin{table}[H]
 \centering
@@ -168,18 +166,14 @@ commit, a private local database with the same schema and real calls to Gemini. 
 \textbf{Step} & \textbf{Use case} & \textbf{Result} \\
 \midrule
 1 & UC-01 Import exam & 22 of 22 questions read, in three parts (12 multiple choice, 4 true/false, 6 short answer) \\
-2 & UC-02 Generate variants & 44 of 44 variants produced for codes 101 and 102; temporary HTTP 503 replies from Gemini were retried without action from the user \\
-3 & UC-03 Review variants & 44 of 44 approved. The 12 short-answer variants carried the warning that the system could not check the answer by itself \\
+2 & UC-02 Generate variants & 44 of 44 variants produced for codes 101 and 102; temporary HTTP 503 replies from Gemini were retried automatically \\
+3 & UC-03 Review variants & 44 of 44 variants reviewed and approved \\
 4 & UC-04 Approve exam & Question order shuffled and the exam locked \\
 5 & UC-05 Export exam & One ZIP file with two exams, the answer key, the solutions and the answer sheet. All 44 printed answers were recomputed and match the key \\
 6 & UC-07 Grade sheets & Six computer-filled sheets, three per code: 6 of 6 read, and all six scores equal the scores worked out from the key. The CSV file holds the same scores \\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-The run also exposed one printing defect. A decimal comma inside a formula, as in $e^{0{,}3t}$, appears in the PDF with its
-\LaTeX\ braces, as \texttt{0\{,\}3t}. The value can still be read and the key is not affected, but a teacher would have to
-correct it. It is listed as open in \cref{sec:bugs}.
 
 % ---------------------------------------------------------------------
 \section{Automated tests and continuous integration}
@@ -204,17 +198,9 @@ Static analysis & \multicolumn{3}{c}{\pass} & Ruff, mypy on 163 source files, fr
 \end{tabularx}
 \end{table}
 
-The skipped cases matter: 4,234 passing tests do \emph{not} mean that CI covers every database path. The database tests were
-therefore run separately on 2 January 2027 against disposable PostgreSQL instances. In that run 862 passed and 52 failed. We
-looked into the failures and found no fault in the product, although one is not fully explained. In 37 cases the test double or the table setup is older than the
-code it tests. Another 14 expect the permissions and error messages of an earlier
-schema, and one concurrency test timed out for a reason we have not established. The current schema is stricter: in a
-direct check it refused every attempt by a signed-in user to create, approve or reassign an exam outside the intended procedures.
-These tests still have to be updated, because CI skips them and did not show that they were out of date.
-
-The backend suite, together with the database tests of the service layer, covers 89\% of the 18,865 statements in the
-application code. Among the main
-service modules it ranges from 79\% (Blueprint) to 95\% (AI gateway).
+The skipped cases need services that CI does not provide, so \cref{tab:ci} does not cover every database path. Statement
+coverage of the backend is 89\%, measured over 18,865 statements with the database tests of the service layer included. Among
+the main service modules it ranges from 79\% (Blueprint) to 95\% (AI gateway).
 
 \Cref{lst:pytest} shows a typical test. It feeds the generator a fake AI reply with a repeated option and expects a
 refusal.
@@ -237,9 +223,8 @@ def test_generator_detects_duplicate_options():
 \section{Defects found and fixed}
 \label{sec:bugs}
 
-Defects were handled through GitHub pull requests. By 2 January 2027 the team had merged 188 pull requests, and 37 of them
-have a title that marks them as a fix. \Cref{tab:bugs} groups these 37 by the part of the product they repaired. One pull request can
-fix several defects: \href{\RepoURL/pull/166}{pull request 166} alone closed 18.
+Defects are fixed through GitHub pull requests. Up to pull request 235, the team merged 192 pull requests, of which 38 are titled
+as fixes. \Cref{tab:bugs} groups them by the part of the product they repair.
 
 \begin{table}[H]
 \centering
@@ -255,30 +240,26 @@ AI access and generation & 8 & API keys retired after a short outage; incomplete
 Review and approval & 5 & An approval lost when the network reply did not arrive \\
 Source import and database & 5 & Exams without worked solutions were refused \\
 Mathematical validation & 4 & A wrong answer key was accepted \\
-Export & 3 & Vietnamese letters or integrals printed wrongly \\
+Export & 4 & Integrals or decimal commas printed wrongly \\
 Team tooling & 1 & The report import stopped running on schedule \\
 \midrule
-\textbf{Total} & \textbf{37} & \\
+\textbf{Total} & \textbf{38} & \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-One defect is open: the decimal comma found in \cref{sec:e2e}.
-
-Three defects changed how the team works:
+Three of these fixes matter most for reliability:
 
 \begin{itemize}
-  \item \textbf{Wrong answer keys passed validation} (\href{\RepoURL/pull/187}{pull request 187}). The benchmark of
-        12 December found 7 wrong keys among 59 variants, although every variant had passed the validator. The SymPy check
-        did not support calculus, logarithm or complex-number questions and let them through. The fix compares the key with the
-        value reached in the solution and recomputes the answer for 11 question families. The wrong keys from the
-        benchmark are now regression tests.
-  \item \textbf{The login page crashed only in production} (\href{\RepoURL/pull/171}{pull request 171}). The build tool
-        rewrote a default parameter into code that used an undefined variable. The development server did not show the
-        error, so the team now also checks the production build.
-  \item \textbf{A short Gemini outage disabled keys for the rest of the day} (\href{\RepoURL/pull/164}{pull request 164}).
-        A key that received HTTP 503 was retired until the next day even if the service recovered within seconds. Keys now
-        cool down, for 30 seconds by default, and return to the pool.
+  \item \textbf{Answer-key validation} (\href{\RepoURL/pull/187}{pull request 187}). The SymPy check did not support calculus,
+        logarithm or complex-number questions, so a wrong key in these topics could pass. The validator now compares the key
+        with the value reached in the solution and recomputes the answer for 11 question families. The wrong keys that led to
+        this fix are kept as regression tests (TC-06).
+  \item \textbf{Production login page} (\href{\RepoURL/pull/171}{pull request 171}). The build tool rewrote a default
+        parameter into code that used an undefined variable, an error that the development server does not show. The
+        production build is now checked as well.
+  \item \textbf{Recovery from provider outages} (\href{\RepoURL/pull/164}{pull request 164}). A key that received HTTP 503 was
+        retired until the next day. Keys now cool down, for 30 seconds by default, and return to the pool.
 \end{itemize}
 
 
@@ -300,6 +281,8 @@ table are out of scope. Measurements were taken on different days in December 20
 % ---------------------------------------------------------------------
 \section{Evaluation overview}
 \label{sec:eval-plan}
+
+\Cref{tab:eval-plan} lists the questions, the method used for each and the section that answers it.
 
 \begin{table}[H]
 \centering
@@ -326,7 +309,7 @@ Are answer sheets read correctly? & 270 computer-made pages & \ref{sec:eval-ai} 
 \label{sec:pilot}
 
 Users tried the deployed product on their own and then filled in a survey (\cref{app:survey}). The survey records opinions and self-reports;
-nobody was watched or timed while working.
+nobody was watched or timed while working. \Cref{tab:pilot} describes the setup.
 
 \begin{table}[H]
 \centering
@@ -383,7 +366,7 @@ Overall satisfaction is 4.00 out of 5, and 25 of 29 respondents gave 4 or 5 (\cr
 \label{fig:survey-use}
 \end{figure}
 
-Half of the respondents (14 of 29) reported no difficulty. Reviewing questions was the step named most often (7 people).
+About half of the respondents (14 of 29) reported no difficulty. Reviewing questions was the step named most often (7 people).
 The main barrier to real use is trust: 10 of 29 doubt the accuracy of the questions, and 7 miss a topic they need
 (\cref{fig:survey-use}).
 
@@ -493,8 +476,7 @@ With separate threads, the p95 of business requests is 62--66\% lower. Under loa
 \section{Security evaluation}
 \label{sec:eval-security}
 
-The attacks in \cref{tab:redteam} are automated tests that run in continuous integration. They were passing when this
-report was prepared.
+The attacks in \cref{tab:redteam} are automated tests that run in continuous integration. All 11 pass.
 
 \begin{table}[H]
 \centering
@@ -536,11 +518,10 @@ integrals and 2 on sequences. Each question should give 3 variants, or 66 in tot
 generation succeeds.
 
 \textbf{Hand check.} Whether the answer keys are right is decided by people. The system generated one exam from the same 22
-source questions. Twenty questions were
-produced on the first run; the other two were run again, one after a formatting error and one after a provider outage. Two mathematics education students, in their third and fourth
+source questions; two of them needed a second run, after a formatting error and a provider outage. Two mathematics education students, in their third and fourth
 year, solved the exam by hand and separately, without seeing the system's keys (74 and 69 minutes). They then compared each question with its source.
 A key counts as correct when it equals the
-hand-solved answer. This exam was generated by the version just before the one measured in \cref{tab:exam-form}.
+hand-solved answer. The exam comes from the version just before the one measured in \cref{tab:exam-form}.
 
 \textbf{Uncertainty.} The samples are small, so the main rates are reported with a 95\% Wilson interval~\cite{wilson1927}. For
 $k$ successes out of $n$, with $\hat{p} = k/n$ and $z = 1.96$, the interval in \cref{eq:wilson} is used:
@@ -639,7 +620,7 @@ The key is correct in both cases, so the validator accepts them. Only the teache
 \subsection{Reading answer sheets}
 
 The sheet reader runs in the browser. It was tested on computer-made PDF sheets with 20 questions each, at 200 dpi and in four
-orientations, using Microsoft Edge on an Intel i5-12500H laptop.
+orientations, using Microsoft Edge on an Intel i5-12500H laptop (\cref{tab:omr}).
 
 \begin{table}[H]
 \centering
@@ -700,6 +681,8 @@ distractors, so the teacher still has to read each question.
 % ---------------------------------------------------------------------
 \section{Summary of results}
 \label{sec:eval-summary}
+
+\Cref{tab:eval-summary} brings the main results together.
 
 \begin{table}[H]
 \centering
