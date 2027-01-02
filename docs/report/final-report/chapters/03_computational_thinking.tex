@@ -1,57 +1,243 @@
 % =====================================================================
 %  Chapter 3 -- Computational Thinking: From Exam to Blueprint  Owner: Boi Anh
-%  Outline agreed by the team: Part 3 in backup.tex.
 % =====================================================================
 \chapter[Computational Thinking: From Exam to Blueprint]{Computational Thinking:\\ From Exam to Blueprint}
 \label{ch:ct}
 
-\begin{guide}
-This chapter shows how the team applied computational thinking to the problem. \Cref{ch:theory} explains the ideas;
-this chapter uses them. Stay at the level of concepts and algorithms: architecture belongs to \cref{ch:design} and code to
-\cref{ch:impl}. Use one real question as the running example in every section.
-\end{guide}
+This chapter shows how computational thinking turns ``write another version of this exam'' into a problem that a computer and a
+teacher can solve together. \Cref{ch:theory} explains the ideas, \cref{ch:design} the architecture and \cref{ch:impl} the code. One
+short-answer question from the standard exam form serves as the running example:
 
-\fillin{Two or three sentences: what the chapter shows and which question is the running example.}
+\begin{tcolorbox}[colback=white, colframe=fitblue, boxrule=0.6pt, arc=2pt]
+\textbf{Source question.} Calculate the area of the region bounded by the curves $y = x^2$ and $y = x$. Round the result to two
+decimal places. \hfill \textbf{Key:} 0.17
+\end{tcolorbox}
 
 % ---------------------------------------------------------------------
 \section{Decomposition}
 \label{sec:ct-decomposition}
-\begin{guide}
-Two views: the parts of an exam (exam, section, question, answer key, exam version) and the steps of the work
-(read the source, describe, generate, check, review, export).
-\end{guide}
-\fillin{How the problem is split and why each part can be solved and tested on its own. One diagram or table.}
+
+The problem is split in two ways: by the structure of an exam, and by the steps of the work.
+
+\textbf{Structure of an exam.} An exam has up to three parts, each part has questions of one type, and each question carries its own
+text, key and worked solution (\cref{fig:ct-structure}). The question is the unit of work: it can be generated, checked, reviewed and replaced
+without touching the others.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.86\linewidth}{!}{\input{figures/src/ch3_exam_structure}}
+\caption{An exam broken down into parts, questions and the contents of a question}
+\label{fig:ct-structure}
+\end{figure}
+
+\textbf{Steps of the work.} The work is a chain of smaller problems in which the output of one step is the input of the next
+(\cref{tab:ct-steps}).
+
+\begin{table}[H]
+\centering
+\caption{The problem split into steps}
+\label{tab:ct-steps}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.1cm} Y Y l}
+\toprule
+\textbf{Step} & \textbf{Input $\rightarrow$ output} & \textbf{Question it answers} & \textbf{Done by} \\
+\midrule
+Read & Exam file $\rightarrow$ confirmed source questions & What does the original exam say? & Code or AI, teacher \\
+Describe & Source question $\rightarrow$ Blueprint & What makes this question the same question? & AI, code \\
+Generate & Blueprint $\rightarrow$ candidate variants & What else could be asked in the same way? & AI \\
+Check & Candidate $\rightarrow$ validated variant or reasons for refusal & Is the mathematics consistent? & Code \\
+Review & Validated variant $\rightarrow$ approved question & Is it good enough for the class? & Teacher \\
+Assemble & Approved questions $\rightarrow$ exam codes and keys & Which student gets which order? & Code \\
+Grade & Marked sheets $\rightarrow$ scores & Which answers match the key of that code? & Code \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two steps act as gates. Generation starts only after the teacher confirms the source, and the source is then frozen, so every later step
+works on the same text. Export and grading start only after every question is approved, and they use a frozen copy of the exam, so the printed
+paper and the key cannot drift apart.
 
 % ---------------------------------------------------------------------
 \section{Pattern recognition}
 \label{sec:ct-patterns}
-\begin{guide}
-Families of questions that share a goal and a solving method, and what links a source question to its variants.
-\end{guide}
-\fillin{Two or three question families, each with a source question and a variant side by side.}
+
+Exam questions look different on paper but fall into a limited number of families. A family shares a goal and a solving method, and only
+the data change. \Cref{tab:ct-families} shows three families from the benchmark of \cref{sec:eval-ai}.
+
+\begin{table}[H]
+\centering
+\caption{Three question families, with the source and two generated variants}
+\label{tab:ct-families}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.0cm} Y Y Y}
+\toprule
+\textbf{Family and method} & \textbf{Source} & \textbf{Variant 1} & \textbf{Variant 2} \\
+\midrule
+Vertical asymptote: find the zero of the denominator & $y=\frac{3x-1}{x-2}$\newline key $x=2$ & $y=\frac{2x+1}{x-1}$\newline key $x=1$ &
+$y=\frac{4x-3}{x+1}$\newline key $x=-1$ \\
+Exponential inequality: write both sides with the same base & $2^{2x}<8$\newline key $\left(-\infty;\frac{3}{2}\right)$ & $3^{3x}<27$\newline key $(-\infty;1)$ &
+$2^{3x}<64$\newline key $(-\infty;2)$ \\
+Area between two curves: find the bounds, then integrate & $y=x^2$ and $y=x$\newline key 0.17 & $y=2x^2$ and $y=2x$\newline key 0.33 & $y=x^2-1$ and $y=0$\newline key 1.33 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Recognising patterns helps in two places:
+\begin{itemize}
+  \item \textbf{When writing.} The three question types each have a fixed form, so the model fills a known structure instead of
+        writing free text.
+  \item \textbf{When checking.} If a question belongs to one of 11 known families, code can solve it again and compare the result with the key. Outside
+        these families, the key is left for the teacher to confirm.
+\end{itemize}
 
 % ---------------------------------------------------------------------
 \section{Abstraction and the Computational Blueprint}
 \label{sec:ct-abstraction}
-\begin{guide}
-What stays the same, what may change, and which mathematical constraints apply. \Cref{sec:theory-blueprint} already introduces
-the idea; here show the actual fields of a Blueprint.
-\end{guide}
-\fillin{The Blueprint of the running example, with its fixed part, its changeable part and its constraints.}
+
+Abstraction keeps what matters and hides the rest. For this problem, what matters is the answer to one question: \emph{what must stay
+true for the new question to replace the old one?} The Blueprint records that answer as data. \Cref{tab:ct-blueprint} shows the Blueprint
+of the running example.
+
+\begin{table}[H]
+\centering
+\caption{Blueprint of the running example (shortened and translated from Vietnamese)}
+\label{tab:ct-blueprint}
+\small
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}p{3.0cm} Y}
+\toprule
+\textbf{Part} & \textbf{Field} & \textbf{Content for this question} \\
+\midrule
+Describes & Knowledge & Area between two graphs: $S=\int_a^b |f(x)-g(x)|\,dx$ \\
+ & Given and unknown & Given: $y_1=x^2$, $y_2=x$. Derived: $a=0$, $b=1$. Unknown: $S$ \\
+ & Solving steps & (1) Solve $f(x)=g(x)$ to find the bounds. (2) Set up the integral. (3) Calculate and round \\
+\midrule
+Must stay & Knowledge & Uses a definite integral to find an area \\
+ & Reasoning & Goes through the intersection points, then the integral \\
+ & Answer form & Short answer, rounded to two decimal places \\
+\midrule
+May change & Wording & The phrasing and the names of the functions \\
+ & Data & The two functions, if the degree and the amount of calculation stay similar \\
+\midrule
+Limits & Workload & Exactly three main steps \\
+ & Not allowed & Changing the rounding rule, or turning the question into multiple choice \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The Blueprint leaves out everything that does not decide whether two questions are equivalent, such as the page layout, the question number and the exam code.
+The same structure therefore describes an asymptote, an inequality and an integral, and one generation procedure serves all three question types.
+
+A second abstraction is the \emph{status} of a question. A \emph{candidate} is only text written by the model. A \emph{validated variant} has passed
+the automatic checks. An \emph{approved question} has been accepted by a teacher. Only the last one can be printed, because
+passing the checks does not prove that two questions are equally difficult.
 
 % ---------------------------------------------------------------------
 \section{Algorithmic thinking}
 \label{sec:ct-algorithms}
-\begin{guide}
-Pseudocode or flowcharts for: generating, checking and retrying a variant; shuffling an exam while keeping the answer key
-in step; regenerating one question after teacher feedback.
-\end{guide}
-\fillin{The main algorithms, with their input, output and stopping condition.}
+
+Three algorithms connect the steps. They are written here without the details of storage and network errors, which \cref{ch:impl} covers.
+
+\textbf{Generating a variant.} \Cref{alg:ct-generate} repeats ``write, check, explain the mistake''. It always stops, because the number of attempts is
+fixed, and it returns either a checked variant or an error, never an unchecked one.
+
+\begin{algorithm}[H]
+\caption{Generate and check one variant}
+\label{alg:ct-generate}
+\begin{algorithmic}[1]
+\Require Blueprint $B$, set $U$ of questions already used (the source and the other variants)
+\Ensure a validated variant, or an error
+\State $\mathit{feedback} \gets \emptyset$
+\For{$\mathit{attempt} \gets 1$ \textbf{to} $4$}
+  \State $v \gets$ variant written by the model from $B$ and $\mathit{feedback}$
+  \If{$v$ does not have the required structure}
+    \State $\mathit{feedback} \gets$ the structure error; \textbf{continue}
+  \EndIf
+  \State $E \gets$ errors found in the key, options, solution and Blueprint rules of $v$
+  \If{$v \in U$}
+    \State add ``repeated question'' to $E$
+  \EndIf
+  \If{$E = \emptyset$}
+    \State mark $v$ with a warning if some check could not decide
+    \State \Return $v$
+  \EndIf
+  \State $\mathit{feedback} \gets E$ \Comment{the next attempt is told what was wrong}
+\EndFor
+\State \Return error \Comment{the source question is offered instead, with a warning}
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Shuffling an exam.} \Cref{alg:ct-shuffle} changes the order of the questions inside each part. The key is written in the same
+loop as the question number, so the two stay in step. The random numbers come from the exam and its code, so the same code always gives the same paper.
+
+\begin{algorithm}[H]
+\caption{Shuffle one exam code and build its key}
+\label{alg:ct-shuffle}
+\begin{algorithmic}[1]
+\Require exam identifier $s$, exam code $c$, approved questions $Q$
+\Ensure ordered paper $P$ and answer key $K$
+\State start a random generator with a seed computed from $\mathrm{SHA256}(s, c)$
+\State $P \gets$ empty list
+\For{\textbf{each} part $p$ \textbf{in} (multiple choice, true/false, short answer)}
+  \State $G \gets$ questions of $Q$ that belong to $p$
+  \For{$i \gets |G|$ \textbf{down to} $2$} \Comment{Fisher--Yates shuffle}
+    \State $j \gets$ random integer from $1$ to $i$
+    \State swap $G[i]$ and $G[j]$
+  \EndFor
+  \State append $G$ to $P$
+\EndFor
+\For{$n \gets 1$ \textbf{to} $|P|$}
+  \State give number $n$ to question $P[n]$
+  \State $K[n] \gets$ key of $P[n]$
+\EndFor
+\State \Return $P, K$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Replacing one question.} When the teacher rejects a question, only that question is generated again. \Cref{alg:ct-regenerate} reuses
+\cref{alg:ct-generate} and adds the teacher's reason.
+
+\begin{algorithm}[H]
+\caption{Replace one question after teacher feedback}
+\label{alg:ct-regenerate}
+\begin{algorithmic}[1]
+\Require rejected question $q$, Blueprint $B$, reason $r$ given by the teacher
+\Ensure a new question waiting for review, or $q$ unchanged
+\State $U \gets$ the source question, $q$ and the variants of the same source in the other exam codes
+\State $v \gets$ result of \cref{alg:ct-generate} with $B$ and $U$, where every request also contains $r$
+\If{$v$ is an error}
+  \State keep $q$ and tell the teacher
+\Else
+  \State put $v$ in the place of $q$ and ask the teacher to review it
+\EndIf
+\end{algorithmic}
+\end{algorithm}
 
 % ---------------------------------------------------------------------
 \section{A worked example}
 \label{sec:ct-example}
-\begin{guide}
-Follow one real question from the source exam to the printed version, naming the computational thinking step at each stage.
-\end{guide}
-\fillin{Source question, Blueprint, variant, check result, teacher decision, final question.}
+
+\Cref{tab:ct-example} follows the running example in the exam that two people solved by hand (\cref{sec:eval-ai}).
+
+\begin{table}[H]
+\centering
+\caption{From source question to checked variant}
+\label{tab:ct-example}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.6cm} Y >{\raggedright\arraybackslash}p{3.1cm}}
+\toprule
+\textbf{Stage} & \textbf{What happens} & \textbf{Thinking step} \\
+\midrule
+Source & ``Calculate the area of the region bounded by $y=x^2$ and $y=x$'', key 0.17. It becomes one question of Part III & Decomposition \\
+Family & Area between two curves, found with a definite integral & Pattern recognition \\
+Blueprint & Keep: bounds from the intersection, then the integral, then rounding. Change: the two functions & Abstraction \\
+Variant & ``Calculate the area of the region bounded by $y=x^2$ and $y=2x-x^2$''. The bounds are 0 and 1, and
+$S=\int_0^1 (2x-2x^2)\,dx=\frac{1}{3}\approx 0.33$ & Algorithm (generate) \\
+Automatic check & The structure, the rounding and the steps of the solution pass. This family is not among those that code can solve again, so the variant gets a warning & Algorithm (check) \\
+Check by people & Both people found 0.33 and gave ``pass'' for learning goal, solving method and workload & Human decision \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The example shows how the work is shared. The Blueprint keeps the method, code confirms what it can calculate, and a person settles what code leaves
+open. In normal use, that person is the teacher.

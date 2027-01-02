@@ -1,0 +1,18 @@
+% Source diagram for Chapter 3 (fig:ct-structure) -- what an exam is made of
+\begin{tikzpicture}[
+  every node/.style={font=\sffamily\scriptsize, align=center},
+  bx/.style={draw=fitblue, fill=white, line width=0.7pt, rounded corners=3pt, text width=2.9cm, minimum height=0.95cm, inner sep=3pt},
+  hi/.style={bx, fill=fitblue!10},
+  ln/.style={draw=black!70, line width=0.6pt}]
+\node[bx] (exam) at (0,0) {\textbf{Exam}\\one source, 1--4 codes};
+\node[bx] (p1) at (-4.2,-1.7) {\textbf{Part I}\\multiple choice};
+\node[bx] (p2) at (0,-1.7) {\textbf{Part II}\\true/false};
+\node[bx] (p3) at (4.2,-1.7) {\textbf{Part III}\\short answer};
+\node[hi] (q) at (0,-3.4) {\textbf{Question}\\the unit of work};
+\node[bx] (s) at (-5.1,-5.1) {\textbf{Text}\\what is asked};
+\node[bx] (o) at (-1.7,-5.1) {\textbf{Options or statements}\\if the type has them};
+\node[bx] (k) at (1.7,-5.1) {\textbf{Answer key}\\letter, T/F pattern or number};
+\node[bx] (v) at (5.1,-5.1) {\textbf{Worked solution}\\steps and final answer};
+\foreach \a in {p1,p2,p3} {\draw[ln] (exam.south) -- ++(0,-0.35) -| (\a.north); \draw[ln] (\a.south) -- ++(0,-0.35) -| (q.north);}
+\foreach \a in {s,o,k,v} \draw[ln] (q.south) -- ++(0,-0.35) -| (\a.north);
+\end{tikzpicture}
