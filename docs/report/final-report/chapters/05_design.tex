@@ -38,11 +38,11 @@ service groups. Data ownership and access controls are covered in \cref{ch:data,
 \midrule
 Web client & Teacher workflow, formulas, local OMR recognition & REST requests, SSE and recognised marks & React, KaTeX, Web Worker \\
 API server & Authenticate, check access and coordinate services & HTTP/JSON, database queries and RPCs & FastAPI, Pydantic \\
-Source preparation & Parse and confirm source, prepare Blueprint & Source $\rightarrow$ canonical source and Blueprint & Python, AI gateway \\
-Candidate processing & Generate, validate and review variants & Frozen plan $\rightarrow$ candidates and validation evidence & Python, SymPy \\
-Approved exam services & Assemble, save, package and grade exams & Snapshot $\rightarrow$ files and scores & SQL, Typst \\
+Source preparation & Parse and confirm source, prepare Blueprint & Source  canonical source and Blueprint & Python, AI gateway \\
+Candidate processing & Generate, validate and review variants & Frozen plan  candidates and validation evidence & Python, SymPy \\
+Approved exam services & Assemble, save, package and grade exams & Snapshot  files and scores & SQL, Typst \\
 Supabase & Identity, durable data and private files & OAuth/JWT, SQL/RPC, object storage & Auth, PostgreSQL, Storage \\
-LLM providers & Extract PDF and generate structured text & Document or prompt $\rightarrow$ JSON & Gemini, optional OpenAI \\
+LLM providers & Extract PDF and generate structured text & Document or prompt  JSON & Gemini, optional OpenAI \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -232,3 +232,5 @@ Mathematical reliability & Additional solution and duplicate-candidate checks (\
 
 These changes preserve teacher approval as the release gate while moving more consistency checks into the system.
 The assessment in \cref{ch:eval} reports generation success and correctness alongside processing time.
+
+
