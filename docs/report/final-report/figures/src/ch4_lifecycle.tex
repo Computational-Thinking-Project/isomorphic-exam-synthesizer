@@ -1,0 +1,34 @@
+% Data lifecycle; private file storage and browser-local grading are shown separately.
+\begin{tikzpicture}[
+  every node/.style={font=\sffamily\scriptsize,align=center},
+  core/.style={draw=fitblue,fill=white,rounded corners=3pt,line width=0.7pt,
+    text width=3.05cm,minimum height=1.05cm,inner sep=4pt},
+  gate/.style={core,draw=fillred!80,fill=fillred!5},
+  store/.style={core,draw=teal!75!black,fill=teal!6},
+  local/.style={core,draw=gray!75,fill=gray!8},
+  arrow/.style={->,>=latex,line width=0.65pt,draw=black!75},
+  reuse/.style={arrow,dashed,draw=teal!75!black},
+  note/.style={font=\sffamily\tiny,fill=white,inner sep=1pt}
+]
+\node[core,fill=fitpale] (upload) at (0,0) {\textbf{Collect}\\Source document};
+\node[core] (confirm) at (4.5,0) {\textbf{Validate and confirm}\\Source, Blueprint revision};
+\node[core] (generate) at (9,0) {\textbf{Generate and Review}\\Durable candidate slots};
+\node[store] (file) at (0,-2.0) {\textbf{Private Storage}\\Source archive (best-effort)};
+\node[store] (bank) at (4.5,-2.0) {\textbf{Approved storage}\\Bank round and snapshot\\Approval receipt};
+\node[gate] (approve) at (9,-2.0) {\textbf{Approve}\\Revision and session lock};
+\node[store] (export) at (0,-4.0) {\textbf{Export}\\Ledger, private ZIP, signed URL};
+\node[core] (grade) at (4.5,-4.0) {\textbf{API grading}\\Snapshot lookup and scores};
+\node[local] (omr) at (9,-4.0) {\textbf{Browser OMR}\\Recognised marks, CSV};
+\draw[arrow] (upload) -- (confirm);
+\draw[arrow] (upload) -- node[note,right]{validated upload} (file);
+\draw[arrow] (confirm) -- (generate);
+\draw[arrow] (generate) -- (approve);
+\draw[arrow] (approve) -- node[note,above]{commit} (bank);
+\draw[arrow] (bank.south west) -- ++(0,-0.34) -| (export.north);
+\draw[arrow] (bank) -- (grade);
+\draw[arrow] (omr.north west) -- ++(0,0.32) -| node[note,pos=0.53,above]{marks / IDs} (grade.north east);
+\draw[arrow] (grade) -- node[note,below]{scores} (omr);
+\draw[reuse] (bank.north) -- node[note,right]{Reuse to new session} (confirm.south);
+\node[anchor=west,font=\sffamily\tiny,text=black!70,align=left] at (-1.75,-5.05) {
+  Blue: processing \quad Teal: durable storage \quad Red: approval gate \quad Grey: browser-local grading};
+\end{tikzpicture}

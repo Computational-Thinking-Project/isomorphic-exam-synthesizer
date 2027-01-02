@@ -1,0 +1,42 @@
+% Selected foreign-key relationships from schema.sql and migrations 015, 020, 030.
+% Arrows run from the referenced row to its dependent row(s).
+\begin{tikzpicture}[
+  every node/.style={font=\sffamily\scriptsize,align=center},
+  entity/.style={draw=fitblue,fill=white,rounded corners=3pt,
+    line width=0.7pt,text width=4.15cm,minimum height=1.55cm,inner sep=3pt},
+  saved/.style={entity,draw=teal!75!black,fill=teal!6},
+  arrow/.style={->,>=latex,draw=black!75,line width=0.6pt},
+  card/.style={font=\sffamily\tiny,fill=white,inner sep=1pt},
+  heading/.style={anchor=west,font=\sffamily\small\bfseries,text=fitblue}
+]
+\node[heading] at (-2.15,1.16) {A. Exam authoring};
+\node[entity,fill=fitpale] (user) at (0,0) {\texttt{users}\\PK: id\\FK: id to Auth user};
+\node[entity] (session) at (5.6,0) {\texttt{exam\_sessions}\\PK: id\\FK: user\_id};
+\node[entity] (source) at (11.2,0) {\texttt{source\_questions}\\PK: id\\FK: session\_id};
+\node[entity] (key) at (0,-2.25) {\texttt{answer\_keys}\\PK: id\\FK: version\_id};
+\node[entity] (version) at (5.6,-2.25) {\texttt{exam\_versions}\\PK: id\\FK: session\_id};
+\node[entity] (question) at (11.2,-2.25) {\texttt{version\_questions}\\PK: id\\FK: version\_id, source\_question\_id};
+\draw[arrow] (user) -- node[card,above]{1 : 0..*} (session);
+\draw[arrow] (session) -- node[card,above]{1 : 0..*} (source);
+\draw[arrow] (session) -- node[card,right]{1 : 0..*} (version);
+\draw[arrow] (source) -- node[card,right]{1 : 0..*} (question);
+\draw[arrow] (version) -- node[card,above]{1 : 0..*} (question);
+\draw[arrow] (version) -- node[card,above]{1 : 0..*} (key);
+
+\node[heading] at (-2.15,-3.60) {B. Approved exam storage and export};
+\node[entity] (sess2) at (0,-4.75) {\texttt{exam\_sessions}\\PK: id\\FK: user\_id};
+\node[saved] (round) at (5.6,-4.75) {\texttt{exam\_bank\_rounds}\\PK: session\_id\\FK: session/owner, Bank/owner};
+\node[saved] (bank) at (11.2,-4.75) {\texttt{exam\_bank\_items}\\PK: id\\FK: first session/owner};
+\node[saved] (ledger) at (0,-7.05) {\texttt{private\_export\_ledger}\\PK: session\_id, packaging\_key\\FK: session\_id};
+\node[saved] (snapshot) at (5.6,-7.05) {\texttt{approved\_exam\_snapshots}\\PK: session\_id\\FK: round/Bank/owner};
+\node[saved] (code) at (11.2,-7.05) {\texttt{exam\_bank\_version\_codes}\\PK: version\_id\\FK: version/session, round/Bank};
+\draw[arrow] (sess2) -- node[card,above]{1 : 0..1} (round);
+\draw[arrow] (bank) -- node[card,above]{1 : 0..*} (round);
+\draw[arrow] (sess2) -- node[card,right]{1 : 0..*} (ledger);
+\draw[arrow] (round) -- node[card,left]{1 : 0..1} (snapshot);
+\draw[arrow] (round.south east) -- ++(0,-0.38) -| node[card,pos=0.60,above]{1 : 0..*} (code.north);
+
+\node[anchor=west,font=\sffamily\tiny,text=black!70,align=left] at (-2.15,-8.15) {
+  PK: primary key \quad FK: foreign key \quad Arrows: referenced row to dependent rows.\\
+  Session is repeated across panels; composite ownership keys are abbreviated. Other FKs are listed within the entities.};
+\end{tikzpicture}

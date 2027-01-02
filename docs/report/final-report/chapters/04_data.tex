@@ -1,77 +1,136 @@
 % =====================================================================
-%  Chapter 4 -- Data Storage and Management
+%  Chapter 4 -- Data Storage and Management                   Owner: Nhật Quỳnh
 % =====================================================================
 \chapter{Data Storage and Management}
 \label{ch:data}
 
-\begin{guide}
-Explain what data the product keeps, where, for how long, and who can see it. Principle from Week 03:
-\textbf{store only what the task needs --- less data, less risk}. Length: 2--4 pages.
-\end{guide}
+\ProductName\ keeps the data needed to resume exam creation, reproduce approved papers and reuse saved exams.
+This chapter describes the schema and application behaviour at \texttt{dev} commit
+\href{\RepoURL/commit/72defac0c33613ba35da11fcd1420dbc3c208653}{\texttt{72defac}}.
+The architecture is introduced in \cref{ch:design}; security controls are covered in \cref{ch:sec}.
 
 % ---------------------------------------------------------------------
 \section{Data inventory}
 \label{sec:data-inventory}
 
-\begin{guide}
-List every kind of data, including files (photos, audio), logs and the knowledge base used by the AI.
-Sensitivity: Public / Internal / Personal / Sensitive personal (e.g. grades, health, ID numbers).
-\end{guide}
-
 \begin{table}[H]
 \centering
-\caption{Data inventory}
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
+\caption{Data inventory and application-level retention}
 \label{tab:data-inventory}
-\begin{tabularx}{\linewidth}{Y l l l l}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y >{\raggedright\arraybackslash}p{2cm} >{\raggedright\arraybackslash}p{2.4cm} Y}
 \toprule
 \textbf{Data} & \textbf{Source} & \textbf{Sensitivity} & \textbf{Stored in} & \textbf{Kept for} \\
 \midrule
-\fillin{User accounts (email, hashed password)} & \fillin{sign-up} & Personal & \fillin{PostgreSQL} & \fillin{until deleted} \\
-\fillin{Answer-sheet photos} & \fillin{upload} & Personal & \fillin{object storage} & \fillin{30 days} \\
-\fillin{Scores} & \fillin{AI grader} & Sensitive & \fillin{PostgreSQL} & \fillin{school year} \\
-\fillin{Request logs} & \fillin{server} & Internal & \fillin{log files} & \fillin{14 days} \\
-\fillin{Knowledge base / documents for RAG} & \fillin{\ldots} & \fillin{} & \fillin{vector store} & \fillin{} \\
+Account and defaults & Google sign-in, teacher & Personal & Auth, PostgreSQL & No fixed TTL \\
+Source file & Teacher upload & Internal\textsuperscript{*} & Private Storage & Purge schedule unverified \\
+Source and Blueprint & Parser, teacher, LLM & Internal\textsuperscript{*} & PostgreSQL & Session lifetime \\
+Generation and Review & Teacher, worker, validator & Internal\textsuperscript{*} & PostgreSQL & Session lifetime \\
+Bank, metadata, codes and approved snapshot & Teacher approval & Internal\textsuperscript{*} & PostgreSQL & Saved exam lifetime \\
+Export ledger and ZIP & Export service & Internal\textsuperscript{*} & PostgreSQL, private Storage & Purge schedule unverified \\
+Review audit and security events & Teacher, backend & Internal\textsuperscript{*} & PostgreSQL & No fixed TTL verified \\
+Runtime logs and SSE events & Backend & Internal & Runtime / logging & Bounded SSE replay; logs unverified \\
+Auth and recovery state & Browser, API & Personal\textsuperscript{*} & Browser storage & State-dependent cleanup \\
+Answer sheets, student IDs and scores & Teacher, OMR, grader & Sensitive personal & Page memory & Current grading context; teacher CSV \\
 \bottomrule
 \end{tabularx}
+
+\smallskip
+\parbox{\linewidth}{\footnotesize \textsuperscript{*} Files, exam content, metadata and identifiers may also contain personal information. TTL denotes time to live.}
 \end{table}
+
+Account identity comes from Supabase Auth, with a linked application profile. Settings holds eight optional defaults
+(school, subject, exam type, grade, semester, academic year, exam date and duration). Draft metadata can be edited before
+approval; saved metadata supports Bank browsing and filtering. Export uses the approved snapshot metadata, while its
+visibility settings control which fields are printed. The Bank also stores tags as a text array. Teachers access their
+own exams through owner-scoped APIs and database policies. The SSE broker retains up to 50 events per session and uses
+a default terminal retention of 900 seconds. The database remains the source of durable progress.
 
 % ---------------------------------------------------------------------
 \section{Data model}
 \label{sec:data-model}
 
-\begin{guide}
-An ER diagram or database schema with tables, keys and relationships. For a NoSQL store, show the document
-structure as a JSON example. Keep it consistent with the class diagram in \cref{sec:class}.
-\end{guide}
-
 \begin{figure}[H]
 \centering
-\figbox{7cm}{ER diagram / database schema (tables, primary and foreign keys, relationships)}
-\caption{\fillin{Data model}}
+\resizebox{\linewidth}{!}{\input{figures/src/ch4_erd}}
+\caption{Selected database relationships for authoring and the approved Exam Bank.}
 \label{fig:er}
 \end{figure}
+
+The relational model in \cref{fig:er} is defined by the
+\href{\RepoURL/blob/72defac/backend/scripts/schema.sql}{base schema} and migrations.
+A session belongs to one user and owns its source questions and exam versions. Each variant references both a
+version and its source question. A partial unique index permits at most one current variant for each version-source
+pair, while older generations retain their history. Variants retain canonical and displayed question numbers, options,
+keys and solutions so permutations preserve the original mapping. Answer-key records retain canonical and displayed
+question numbers.
+
+Source confirmations own historical source revisions. Canonical Blueprint revisions refer to these revisions, and
+the live source head identifies the active pair. Each session has at most one generation job snapshot
+ (\href{\RepoURL/blob/72defac/backend/migrations/015_stage2_canonical_w2_integration.sql}{migration 015}). A target result
+is unique by session, version index and source question and may refer to a saved variant. These records support
+resuming missing slots and reading committed progress. They extend the models in \cref{fig:class}.
+
+The Bank model
+(\href{\RepoURL/blob/72defac/backend/migrations/030_ext04_bank_finalize_schema.sql}{migration 030}) distinguishes a Bank
+item from its saved rounds (sessions) and public exam codes (versions). A Bank item can hold several rounds; a round
+belongs to one item. The public code is unique within its Bank item. A draft records the chosen original or version
+and metadata. Approval saves the Bank mapping, approved snapshot and receipt together. The snapshot is keyed by
+session and holds approved questions, key mapping and metadata. Legacy rounds can lack a snapshot and require
+eligibility checks before use. The receipt references the snapshot. The export ledger uses a composite key of
+session and packaging key to identify a package configuration.
 
 % ---------------------------------------------------------------------
 \section{Storage choices}
 \label{sec:storage-choices}
 
-\fillin{Why this database / file store / vector store; what alternatives you considered (e.g. SQLite for the PoC, PostgreSQL for the final); where it is hosted.}
+PostgreSQL, hosted in Supabase, is the main store. Foreign keys, unique constraints and transactional RPCs preserve
+relationships through concurrent generation, Review and Approve. Row-level security fits the teacher-owned workspace.
+JSONB is used for flexible structures such as Blueprints, validation reports, metadata and snapshots, keeping these
+within the same database transaction boundary. A separate document database or vector store would add coordination
+without a retrieval requirement in the current generation pipeline.
+
+Supabase Storage holds source files and export bundles separately from relational records. The export ledger tracks
+package state, revision and object identity so a completed package can be downloaded again. The browser recognises
+answer sheets locally and keeps grading results in page memory. This limits student data sent to the server and avoids
+a persistent gradebook. Browser storage also supports authentication and limited action recovery, such as the export
+packaging key.
 
 % ---------------------------------------------------------------------
 \section{Data lifecycle and management}
 \label{sec:lifecycle}
 
-\begin{guide}
-Walk through the lifecycle: collect $\rightarrow$ validate $\rightarrow$ store $\rightarrow$ use $\rightarrow$
-share $\rightarrow$ delete. Cover backups, how a user deletes their data, and how the knowledge base is updated
-(who adds documents, how often, how outdated content is removed).
-\end{guide}
+\textbf{Collection and validation.} Uploaded documents are checked for format and size, including archive limits for
+DOCX and page limits for PDF. After teacher confirmation, the source revision is frozen and used to prepare the
+Blueprint. Source-file archival is best-effort; parsed data can remain available if archival fails. The worker persists
+candidate results before reporting progress. Approve rechecks the preview revision under a session lock before
+committing the snapshot and receipt (\cref{fig:data-lifecycle}).
 
-\begin{itemize}
-  \item \textbf{Collection and validation:} \fillin{what is checked on input (type, size, format)}
-  \item \textbf{Access:} \fillin{which roles can read or change which data}
-  \item \textbf{Backup and recovery:} \fillin{how often, where, tested or not}
-  \item \textbf{Retention and deletion:} \fillin{automatic deletion after N days; user-initiated deletion}
-  \item \textbf{Knowledge base updates:} \fillin{\ldots}
-  \item \textbf{Data sent to third parties:} \fillin{which data goes to the LLM API; whether the provider may use it for training}
-\end{itemize}
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/src/ch4_lifecycle}}
+\caption{Data collection, persistence, approval and downstream use.}
+\label{fig:data-lifecycle}
+\end{figure}
+
+\textbf{Use and sharing.} A saved round can supply a new draft through Bank Reuse. Export and grading use approved
+round data. After owner authorization, a private export download URL is issued for 3,600 seconds
+(\href{\RepoURL/blob/72defac/docs/api/private-export-contract.md}{export contract}).
+For \href{\RepoURL/blob/72defac/docs/api/exam-grading.md}{OMR grading}, the browser sends recognised marks and student
+identifiers as JSON, and the API returns scores. Scanned sheets and returned results remain in page memory until the
+grading context changes. A downloaded CSV is then under the teacher's control.
+
+\textbf{Retention, deletion and recovery.} An owner can delete an eligible draft. The DELETE transaction checks state
+and active operations; relational children are removed through database constraints. Approved and exported sessions
+are protected. The earlier \href{\RepoURL/blob/72defac/docs/architecture.md}{architecture document} describes 90-day
+Storage retention, but enforcement is unverified. Automatic file purge and account-wide deletion are also unverified.
+The \href{\RepoURL/blob/72defac/docs/w4-staging-runbook.md}{deployment runbook} calls for a database backup and isolated
+restore check, with separate coverage for Storage objects. A historical rehearsal is recorded, but the production
+backup schedule and current restore coverage have not been established.
+
+\textbf{AI data.} Generation uses confirmed source content and its revisioned Blueprint, prepared per exam.
+A new confirmed source requires matching evidence before generation. PDF extraction sends the uploaded PDF to Gemini;
+Blueprint preparation and variant generation send question content, answers, available solutions and relevant
+generation constraints. Repair may include the previous candidate and validation feedback. Incidental personal data
+in source content can therefore reach the provider. OMR recognition and grading do not use the LLM.
+Provider-side retention and training policies were not verified for the deployed account.
