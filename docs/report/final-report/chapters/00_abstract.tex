@@ -1,28 +1,26 @@
 % =====================================================================
-%  Abstract -- write this LAST, after every other chapter is done.
+%  Abstract
 % =====================================================================
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
 
-\begin{guide}
-One paragraph of 150--250 words. A reader should know, from the abstract alone:
-who the users are and what problem they have; what your assistant does; how it is built (one sentence);
-how you evaluated it and the three most important numbers; and what you would do next.
+High-school mathematics teachers often need several codes of one exam, but rewriting, solving and checking every question by hand is
+repetitive and lets errors into the answer key. \ProductName{} is a web application that turns an exam the teacher already trusts into
+new codes in the format of the national graduation exam, with multiple-choice, true/false and short-answer questions. The system
+breaks each source question down into a Blueprint, which records what must stay the same and what may change. A language model
+(Gemini) then writes the variants, program code checks them, using SymPy for the questions it recognises, and the teacher reviews every
+question before the exam is shuffled, exported and graded. The application uses React, FastAPI and Supabase, and runs on Microsoft Azure.
+On a standard 22-question exam, the system generated 64 of the 66 variants requested (97.0\%). Two people solved one variant of each question
+by hand and reached the system's answer on all 22. In a survey of 29 users, 24 (83\%) reported completing an exam from upload to
+export, and overall satisfaction averaged 4.00 out of 5. Equivalence to the source is harder to guarantee than a correct key: 15 of the
+22 variants met every criterion, 5 had minor differences and 2 had major ones, so teacher review remains a required step. The next
+step is to control difficulty more closely and to evaluate the system on new source exams.
 
-Example opening: \emph{``Grade-10 teachers in Vietnam spend about three hours a week grading short quizzes by hand.
-We built TeachMate, an assistant that grades photographed answer sheets and emails the scores \ldots''}
-
-Avoid adjectives without numbers (``fast'', ``user-friendly''): write ``p95 latency of 2.4 s'' or ``SUS score of 74''.
-\end{guide}
-
-\fillin{Who the users are and what problem they face, in one or two sentences.}
-\fillin{What the assistant does and its main features.}
-\fillin{How it is built: architecture, AI part, data storage, in one sentence.}
-\fillin{How it was evaluated: pilot with N users, the key results (e.g. task success, SUS, p95 latency, red-team block rate, AI accuracy).}
-\fillin{Main limitation and next step.}
-
-\textbf{Keywords:} \fillin{AI virtual assistant, \ldots, 4--6 keywords}
+\medskip
+\noindent\textbf{Keywords:} isomorphic questions, exam generation, mathematics assessment, large language models, answer-key verification,
+computational thinking
 
 \chapter*{Acknowledgements}
 \addcontentsline{toc}{chapter}{Acknowledgements}
-\fillin{Optional, a few lines: the users who joined your pilot, people who helped, data providers.}
+We thank the 29 people who tried \ProductName{} and answered the survey, and the two people who solved the exam by hand to check its
+answer keys.
