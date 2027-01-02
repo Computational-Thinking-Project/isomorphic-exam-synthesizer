@@ -1,4 +1,4 @@
-% Bản nháp Chương 2 (Yêu cầu và phân tích) -- Hùng
+% Bản nháp Chương 4 (Yêu cầu và phân tích) -- Hùng
 % File riêng để trích nội dung khi viết báo cáo, biên dịch độc lập. Không nằm trong main.tex.
 % Báo cáo chính viết bằng tiếng Anh, nên khi ghép cần dịch phần giữa START và END.
 % Số liệu đối chiếu với mã nguồn: nhánh dev, commit 037231f0 (01/01/2027).
@@ -10,17 +10,17 @@
   {\large CHƯƠNG \thechapter}{4pt}{\LARGE}[\vspace{2pt}{\color{fitblue}\titlerule[0.8pt]}]
 % Các chương khác không nằm trong file này nên số mục được ghi sẵn ở đây.
 \newcommand{\ext}[2]{\expandafter\def\csname ext@#1\endcsname{#2}}
-\ext{ch:design}{Chương 3}
-\ext{ch:test}{Chương 8}
-\ext{sec:testcases}{Mục 8.3}
-\ext{tab:testcases}{Bảng 8.3}
-\ext{sec:uiux-a11y}{Mục 6.6}
-\ext{sec:pilot}{Mục 9.2}
-\ext{sec:eval-ux}{Mục 9.3}
-\ext{sec:eval-latency}{Mục 9.4}
-\ext{sec:eval-security}{Mục 9.5}
-\ext{sec:eval-ai}{Mục 9.6}
-\ext{sec:eval-other}{Mục 9.7}
+\ext{ch:design}{Chương 5}
+\ext{ch:test}{Chương 10}
+\ext{sec:testcases}{Mục 10.3}
+\ext{tab:testcases}{Bảng 10.3}
+\ext{sec:uiux-a11y}{Mục 8.6}
+\ext{sec:pilot}{Mục 11.2}
+\ext{sec:eval-ux}{Mục 11.3}
+\ext{sec:eval-latency}{Mục 11.4}
+\ext{sec:eval-security}{Mục 11.5}
+\ext{sec:eval-ai}{Mục 11.6}
+\ext{sec:eval-other}{Mục 11.7}
 \AtBeginDocument{%
   \renewcommand{\tablename}{Bảng}\renewcommand{\figurename}{Hình}\renewcommand{\bibname}{Tài liệu tham khảo}%
   \crefname{table}{Bảng}{Bảng}\crefname{figure}{Hình}{Hình}%
@@ -29,7 +29,7 @@
   \let\origcref\cref
   \renewcommand{\cref}[1]{\ifcsname ext@#1\endcsname\csname ext@#1\endcsname\else\origcref{#1}\fi}}
 \begin{document}
-\setcounter{chapter}{1}
+\setcounter{chapter}{3}
 % ===== START =====
 \chapter{Yêu cầu và phân tích}
 \label{ch:req}
@@ -124,7 +124,7 @@ Giáo viên & Người dùng chính & Tạo nhiều mã đề tương đương t
 \end{table}
 
 Học sinh là bên liên quan nhưng không phải tác nhân: các em làm đề in, tô phiếu trả lời và không có tài khoản. Đáp án sai hoặc biến thể
-không công bằng vẫn ảnh hưởng trực tiếp đến học sinh, nên không câu nào được xuất bản khi giáo viên chưa duyệt.
+không công bằng vẫn ảnh hưởng trực tiếp đến học sinh, nên không câu nào được đưa vào đề in khi giáo viên chưa duyệt.
 
 % ---------------------------------------------------------------------
 \section{Sơ đồ ca sử dụng}
@@ -191,7 +191,7 @@ nằm ngoài phạm vi đó và được bổ sung trong tháng 12.
 \textbf{Mã} & \textbf{Ca sử dụng} & \textbf{Giáo viên nhận được} & \textbf{Ưu tiên} & \textbf{Trạng thái ở bản 1.0} \\
 \midrule
 UC-01 & Nhập đề & Đề nguồn đã kiểm tra, kèm đáp án & Must & Hoàn thành \\
-UC-02 & Sinh biến thể & 1--4 phiên bản cho mỗi câu, kèm lời giải & Must & Hoàn thành \\
+UC-02 & Sinh biến thể & 1--4 biến thể cho mỗi câu, kèm lời giải & Must & Hoàn thành \\
 UC-03 & Duyệt biến thể & Quyết định cho từng câu & Must & Hoàn thành \\
 UC-04 & Phê duyệt đề & Các mã đề đã ghép và khóa nội dung & Must & Hoàn thành; giao diện chỉ cho xáo trộn câu hỏi, chưa xáo trộn phương án \\
 UC-05 & Xuất đề & Tệp để in hoặc chỉnh sửa & Must & Hoàn thành \\
@@ -321,8 +321,8 @@ FR-16 & cho giáo viên đăng nhập bằng Google và chỉ hiển thị đề
 \label{sec:nfr}
 
 Các thuộc tính chất lượng trong \cref{tab:nfr} lấy từ ISO/IEC 25010:2023~\cite{iso25010}. Chỉ tiêu của NFR-02 và NFR-04 là mức môn học gợi ý;
-NFR-01 dùng ngưỡng 10 giây mà người dùng còn giữ được sự chú ý~\cite{nielsen1993usability}. Nhóm lập bảng này sau những lần đo đầu tiên, nên đây là
-yêu cầu đối với phiên bản cuối, không phải dự đoán trước khi đo.
+NFR-01 dùng ngưỡng 10 giây mà người dùng còn giữ được sự chú ý~\cite{nielsen1993usability}. Nhóm lập bảng này sau những lần đo đầu tiên, nên các
+chỉ tiêu áp dụng cho phiên bản cuối và không được chốt từ trước.
 
 \begin{table}[htbp]
 \centering
@@ -339,7 +339,7 @@ NFR-03 & Tính phù hợp chức năng & Mọi đáp án trong đề được ki
 NFR-04 & Bảo mật & Ít nhất 90\% tấn công trong bộ kiểm thử bảo mật bị chặn hoặc bị gắn cờ & \cref{sec:eval-security} \\
 NFR-05 & Bảo mật & Giáo viên không thể mở, xem trước hay chấm đề của người khác & \cref{sec:eval-security} \\
 NFR-06 & Độ tin cậy & Không mất biến thể nào vì dịch vụ AI quá tải & \cref{sec:eval-other} \\
-NFR-07 & Hiệu năng & Mỗi tài khoản gửi tối đa 10 yêu cầu sinh đề một phút, nhờ đó hạn chế chi phí AI & \cref{sec:testcases} \\
+NFR-07 & Hiệu năng & Mỗi tài khoản gửi tối đa 10 yêu cầu sinh đề một phút để hạn chế chi phí AI & \cref{sec:testcases} \\
 NFR-08 & Tính linh hoạt & Màn hình nhập đề, duyệt và ngân hàng đề không tràn ngang ở chiều rộng 390 px & \cref{sec:uiux-a11y} \\
 \bottomrule
 \end{tabularx}
@@ -363,7 +363,7 @@ Mỗi ca sử dụng mức Must có ít nhất một tiêu chí. Các ca kiểm 
   \item \textbf{AC-05 (UC-03, UC-04):} \emph{Cho} đề còn một câu chờ duyệt, \emph{khi} giáo viên mở xem trước, \emph{thì} hệ thống từ chối
         (TC-08).
   \item \textbf{AC-06 (UC-05):} \emph{Cho} đề đã phê duyệt, \emph{khi} giáo viên xuất đề, \emph{thì} mỗi mã đề có đáp án khớp với thứ tự câu
-        in trên đề (TC-14, kiểm tra thủ công).
+        in trên đề (TC-14).
   \item \textbf{AC-07 (UC-10):} \emph{Cho} hai tài khoản, \emph{khi} tài khoản này mở đề của tài khoản kia, \emph{thì} hệ thống từ chối
         truy cập (TC-09).
 \end{itemize}

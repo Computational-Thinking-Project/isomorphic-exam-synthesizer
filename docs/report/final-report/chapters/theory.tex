@@ -33,8 +33,7 @@ many questions~\cite{gierl2012role}. Falc\~ao et al.\ describe the same method w
 with the program removing combinations that break the rules~\cite{falcao2023aig}.
 
 Equal structure does not guarantee equal difficulty. Bejar et al.\ built an adaptive test from item models based on GRE
-quantitative questions. Its scores agreed closely with the ordinary test, but in simulation precision dropped at some levels
-of equivalence between the variants~\cite{bejar2003feasibility}. Lathrop and Cheng show that ignoring differences in difficulty between cloned items biases
+quantitative questions. Its scores correlated with the ordinary GRE about as well as two GRE sittings correlate with each other. In simulation, however, precision dropped at some levels of equivalence between the variants~\cite{bejar2003feasibility}. Lathrop and Cheng show that ignoring differences in difficulty between cloned items biases
 the estimated item parameters~\cite{lathrop2017cloning}. For this reason the report does not claim that variants are equally difficult for students. It
 reports what two people judged by comparing each variant with its source (\cref{sec:eval-ai}).
 
@@ -42,17 +41,14 @@ reports what two people judged by comparing each variant with its source (\cref{
 \section{Large language models and structured output}
 \label{sec:theory-llm}
 
-A large language model (LLM) can write a new question without a hand-made template, but its mathematics is not reliable. On the
-GSM-Symbolic benchmark, all tested models did worse when only the numbers in a question were changed~\cite{mirzadeh2025gsm}. Changing numbers is
-exactly what a variant does.
+A large language model (LLM) can write a new question without a hand-made template, but its mathematics is not reliable. On the GSM-Symbolic benchmark, all tested models solved questions less well when only the numbers were changed~\cite{mirzadeh2025gsm}. Most variants change the numbers: 62 of the 64 in our benchmark did (\cref{sec:eval-ai}).
 
 A program also needs output in a fixed format. Constrained decoding, which allows only output that fits a given schema, is the main method for
 this~\cite{geng2025jsonschemabench}. It has two limits that affect the design:
 \begin{itemize}
   \item A valid format does not mean correct content. Google's documentation for the Gemini API asks developers to validate the
         values themselves~\cite{google2026structured}.
-  \item A strict format can weaken reasoning. Tam et al.\ found that one model in JSON mode always wrote the answer before the
-        reason, so it answered without working the problem out first~\cite{tam2024speak}. In \ProductName{} the multiple-choice schema asks for the
+  \item A strict format can weaken reasoning. On one task, Tam et al.\ found that GPT-3.5 Turbo in JSON mode always wrote the answer before the reason, so it answered without working the problem out first~\cite{tam2024speak}. In \ProductName{} the multiple-choice schema asks for the
         solution steps before the answer key.
 \end{itemize}
 
@@ -62,13 +58,9 @@ this~\cite{geng2025jsonschemabench}. It has two limits that affect the design:
 
 The closest earlier work is Computational Blueprints for Isomorphic Twins (CBIT) by Kim et al.~\cite{kim2025cbit}. The LLM does not write the questions.
 It writes a small program that produces a question, its solution and its answer from a random seed. Fixed text stays in a template
-and only the numbers change. On a commercial learning platform with 6,732 learners, the error rate was 17.8\% lower than for
-questions written by experts.
+and only the numbers change. On a commercial learning platform with 6,732 learners, the share of questions that users reported and that needed correction was 17.8\% lower than for questions written by experts.
 
-\ProductName{} uses the same idea of describing a question before changing it, but its Blueprint is data, not a program. It records the
-learning goal, the solving steps, what must stay the same, and what may change. The LLM then writes the variants from this
-description, and it may also change the context or the wording. The price of this freedom is that correctness no longer follows from running a program. It has to be checked
-afterwards.
+\ProductName{} uses the same idea of describing a question before changing it, but its Blueprint is data, not a program. It holds the source question together with its learning goal, its solving steps, what must stay the same, and what may change. The LLM writes the variants from this description and may also change the context or the wording. The answer is then no longer computed by a program, so each variant has to be checked afterwards.
 
 % ---------------------------------------------------------------------
 \section{Automatic checking and the role of the teacher}
@@ -83,8 +75,7 @@ mathematical value~\cite{meurer2017sympy}. An undecided check is therefore shown
 The remaining cases go to a person. Research on human-in-the-loop machine learning studies how people and learning systems
 share control~\cite{mosqueira2023hitl}. \ProductName{} uses a simpler form: teachers do not train the model, but no exam can be exported before they
 approve it. Some faults need this step. Feng et al.\ found that LLMs can write valid
-wrong options for mathematics questions but are less able to predict the mistakes real students make~\cite{feng2024distractor}. Our own hand check found the same kind of
-fault (\cref{sec:eval-ai}).
+wrong options for mathematics questions but are less able to predict the mistakes real students make~\cite{feng2024distractor}. Our own hand check found one question with this fault (\cref{sec:eval-ai}).
 
 % ---------------------------------------------------------------------
 \section{Related systems and choice of method}

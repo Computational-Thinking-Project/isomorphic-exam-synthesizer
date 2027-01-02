@@ -32,7 +32,7 @@ F5 & Shuffle questions, preview each exam code, approve and lock & UC-04 & Must 
 F6 & Export PDF, LaTeX and Markdown with keys, solutions and an A4 answer sheet & UC-05 & Must & Done \\
 F7 & Sign in with Google; each teacher sees only their own exams & UC-10 & Must & Done \\
 F8 & Exam bank: reuse an approved exam by generating again or only shuffling & UC-06 & Should & Done \\
-F9 & Dashboard: search, resume, rename, duplicate and delete drafts & UC-08 & Should & Done \\
+F9 & Dashboard: search, resume, rename, copy and delete drafts & UC-08 & Should & Done \\
 F10 & Read scanned answer sheets in the browser and export scores as CSV & UC-07 & Could & Pilot; not tested on paper scans \\
 F11 & Statistics page & UC-09 & Could & Partial: counts of exams by status only \\
 \bottomrule
@@ -57,9 +57,9 @@ pages. A Word file is rejected if it expands to more than 50~MB or 1,000 entries
 
 \subsection{Generating and checking variants}
 
-After the teacher confirms the source, the system extracts a \emph{Blueprint} for each question: what must stay the same and
-what may change. Generation uses the Blueprint, not the text of the source question. One request returns all
-versions of a question, which helps the model make them different. \Cref{fig:impl-loop} shows the loop around each request.
+After the teacher confirms the source, the system extracts a \emph{Blueprint} for each question. It contains the source question, what must stay the same and
+what may change, and it is the only part of the exam that the generation prompt receives. One request returns all
+variants of a question, which helps the model make them different. \Cref{fig:impl-loop} shows the loop around each request.
 
 \begin{figure}[htbp]
 \centering
@@ -129,8 +129,8 @@ multiple-choice question, 0.1 to 1 per true/false question, and 0.5 per short an
 \subsection{Cost of AI calls}
 
 \Cref{tab:ai-cost} estimates the cost of one multiple-choice question with four exam codes. We rebuilt the prompts of the
-31 December benchmark from the code and counted tokens locally. An exam of 20 such questions costs about 0.25~USD, and a
-12/4/6 exam about 0.33~USD.
+31 December benchmark from the code and counted tokens locally. An exam of 20 such questions costs about 0.25~USD. An exam
+in the national format (12 multiple-choice, 4 true/false and 6 short-answer questions) costs about 0.33~USD.
 
 \begin{table}[htbp]
 \centering
@@ -173,9 +173,9 @@ groups the work into six periods, based on the dates of the merged pull requests
 1 & 14--24 Oct & Repository, CI, Docker, database with row-level security, Google sign-in, Gemini client, first mathematical checks & SymPy can hang on some inputs, so it runs in separate processes with a time limit \\
 2 & 25 Oct--8 Nov & Import, Blueprint, asynchronous generation, one-to-one review, shuffling, PDF export & A regenerated question could repeat one from another exam code, so the other codes are now compared \\
 3 & 9--23 Nov & First complete flow from import to export, recovery of interrupted jobs, redesigned screens & Teachers now confirm the source before the Blueprint is extracted; exams without solutions are accepted \\
-4 & 24 Nov--5 Dec & Regeneration with reasons, exam bank, reuse, PDF import, answer sheets, grading, look-ahead generation & Generating all versions of a question in one request replaced one request per version \\
+4 & 24 Nov--5 Dec & Regeneration with reasons, exam bank, reuse, PDF import, answer sheets, grading, look-ahead generation & Generating all variants of a question in one request replaced one request per variant \\
 5 & 6--16 Dec & Speed, recovery from overloaded AI service, mobile layouts, fixes after the first user feedback & API keys are switched when the service returns error 503 \\
-6 & 17 Dec--1 Jan & True/false and short-answer questions, survey, benchmark, hand check of answer keys & Solutions needed their own checks, not only the answer key \\
+6 & 17 Dec--1 Jan & True/false and short-answer questions, survey, benchmark, hand check of answer keys & Checking the answer key was not enough; solutions now have their own checks \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -224,7 +224,7 @@ isomorphic-exam-synthesizer/
   \item Teachers cannot edit a generated question directly. They can edit the source or ask for a new variant.
   \item Options are not shuffled. Exam codes differ by content and question order only.
   \item Grading has not been tested on paper. All test sheets were made by computer.
-  \item The server does not store scores, and score distributions must be computed from the CSV file.
+  \item The server does not store scores. Score distributions have to be computed from the CSV file.
   \item Rate limits and progress events are kept in memory, so the backend cannot yet
         run as several copies. AI quotas (15 requests per minute and 500 per day for each key) also limit how many teachers can
         generate at once.

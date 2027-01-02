@@ -146,7 +146,7 @@ key or an unfair variant still affects them directly, which is why no question i
 \label{fig:usecase}
 \end{figure}
 
-UC-01 to UC-05 form the main workflow (\cref{fig:usecase}). Two inclusions carry the main safety rules: the teacher always confirms the
+UC-01 to UC-05 form the main workflow (\cref{fig:usecase}). The two \emph{include} relations show the main safety rules: the teacher always confirms the
 imported source, and the answer key of every generated question is always checked. Regenerating a question and correcting
 a mark happen only when the teacher asks for them.
 
@@ -167,7 +167,7 @@ that scope and was added in December.
 \textbf{ID} & \textbf{Use case} & \textbf{What the teacher gets} & \textbf{Priority} & \textbf{Status in v1.0} \\
 \midrule
 UC-01 & Import exam & A checked source exam with its key & Must & Done \\
-UC-02 & Generate variants & 1--4 versions of each question, with solutions & Must & Done \\
+UC-02 & Generate variants & 1--4 variants of each question, with solutions & Must & Done \\
 UC-03 & Review variants & A decision on every question & Must & Done \\
 UC-04 & Approve exam & Assembled codes that can no longer change & Must & Done; the screen shuffles questions, not options \\
 UC-05 & Export exam & Files to print or edit & Must & Done \\
@@ -298,7 +298,7 @@ FR-16 & sign teachers in with Google and show them only their own exams & UC-10 
 
 The qualities in \cref{tab:nfr} are taken from ISO/IEC 25010:2023~\cite{iso25010}. The targets of NFR-02 and NFR-04 are the
 course's suggested ones, and NFR-01 uses the 10-second limit on a user's attention~\cite{nielsen1993usability}. The team wrote this table
-after the first measurements, so the targets are requirements on the final version and not predictions.
+after the first measurements, so the targets apply to the final version and were not fixed in advance.
 
 \begin{table}[htbp]
 \centering
@@ -339,7 +339,7 @@ Each Must use case has at least one criterion. The test cases in brackets are li
   \item \textbf{AC-05 (UC-03, UC-04):} \emph{Given} an exam with one question still waiting for review, \emph{when} the teacher asks
         for the preview, \emph{then} the system refuses (TC-08).
   \item \textbf{AC-06 (UC-05):} \emph{Given} an approved exam, \emph{when} the teacher exports it, \emph{then} each code comes with a
-        key that matches its printed question order (TC-14, manual).
+        key that matches its printed question order (TC-14).
   \item \textbf{AC-07 (UC-10):} \emph{Given} two accounts, \emph{when} one asks for the other's exam, \emph{then} access is refused
         (TC-09).
 \end{itemize}

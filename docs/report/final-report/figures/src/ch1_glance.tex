@@ -1,0 +1,23 @@
+% Source diagram for Chapter 1 (fig:glance) -- the product in six steps
+\begin{tikzpicture}[
+  every node/.style={font=\sffamily\scriptsize, align=center},
+  st/.style={draw=fitblue, fill=white, line width=0.7pt, rounded corners=3pt, text width=2.05cm, minimum height=1.35cm, inner sep=3pt},
+  ai/.style={st, fill=fitblue!8},
+  code/.style={st, draw=teal!80!black, fill=teal!8},
+  person/.style={st, draw=orange!85!black, fill=orange!10},
+  arr/.style={->, >=latex, line width=0.7pt, draw=black!75},
+  back/.style={arr, dashed},
+  note/.style={font=\sffamily\tiny, fill=white, inner sep=1.5pt}]
+\node[person] (src) at (0,0) {\textbf{1. Source}\\upload and confirm};
+\node[ai] (bp) at (2.9,0) {\textbf{2. Blueprint}\\what stays, what may change};
+\node[ai] (gen) at (5.8,0) {\textbf{3. Generate}\\variants, keys, solutions};
+\node[code] (chk) at (8.7,0) {\textbf{4. Check}\\format, mathematics, key};
+\node[person] (rev) at (11.6,0) {\textbf{5. Review}\\approve each question};
+\node[code] (out) at (14.5,0) {\textbf{6. Export}\\codes, keys, answer sheets};
+\foreach \a/\b in {src/bp,bp/gen,gen/chk,chk/rev,rev/out} \draw[arr] (\a) -- (\b);
+\draw[back] (chk.south) -- ++(0,-0.5) -| node[note, pos=0.25] {check failed} ([xshift=3mm]gen.south);
+\draw[back] (rev.north) -- ++(0,0.5) -| node[note, pos=0.25] {teacher asks for another variant} (gen.north);
+\node[person, text width=1.5cm, minimum height=0.45cm] at (1.0,-1.75) {Teacher};
+\node[ai, text width=1.5cm, minimum height=0.45cm] at (3.1,-1.75) {AI};
+\node[code, text width=1.5cm, minimum height=0.45cm] at (5.2,-1.75) {Code};
+\end{tikzpicture}
