@@ -204,22 +204,23 @@ The skipped cases need services that CI does not provide, so \cref{tab:ci} does 
 coverage of the backend is 89\%, measured over 18,865 statements with the database tests of the service layer included. Among
 the main service modules it ranges from 79\% (Blueprint) to 95\% (AI gateway).
 
-\Cref{lst:pytest} shows a typical test. It feeds the generator a fake AI reply with a repeated option and expects a
+\Cref{alg:duplicate-test} shows a typical test. It feeds the generator a fake AI reply with a repeated option and expects a
 refusal.
 
-\begin{lstlisting}[language=Python, caption={Duplicate options are rejected (shortened from \texttt{test\_generator.py})}, label={lst:pytest}]
-def test_generator_detects_duplicate_options():
-    class BadOptionsClient(MockGeminiClient):
-        def generate_variant(self, source, **kwargs):
-            return GeneratedVariant(
-                variant_id="bad_var", source_question_id=source.id,
-                options=["1", "1", "2", "3"],      # "1" appears twice
-                correct_answer="1", ...)
-
-    gen = VariantGenerator(ai_client=BadOptionsClient())
-    with pytest.raises(ValueError):
-        gen.generate_single_variant(source=..., max_retries=1)
-\end{lstlisting}
+\begin{algorithm}[H]
+\caption{Test that duplicate options are rejected}
+\label{alg:duplicate-test}
+\begin{algorithmic}[1]
+\State $\mathit{fakeAI} \gets$ an AI client that always returns a variant with options $[1, 1, 2, 3]$ and key $1$
+\State $\mathit{generator} \gets$ a variant generator that uses $\mathit{fakeAI}$
+\State ask $\mathit{generator}$ for one variant of a sample question, with one attempt allowed
+\If{$\mathit{generator}$ reports an error about duplicate options}
+  \State the test passes
+\Else
+  \State the test fails
+\EndIf
+\end{algorithmic}
+\end{algorithm}
 
 % ---------------------------------------------------------------------
 \section{Defects found and fixed}
