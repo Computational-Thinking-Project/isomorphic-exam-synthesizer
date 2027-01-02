@@ -534,13 +534,17 @@ def _latex_math_to_typst_impl(math_str: str, *, quote_unknown: bool = False) -> 
     # 1. Convert \text{...} / \textrm{...} / \textbf{...} / \textsf{...} / \operatorname{...} -> "..."
     while (m := _search_outside_quotes(s, _TEXT_WRAPPER_RE)) is not None:
         inner, end_idx = _extract_balanced_braces(s, m.end() - 1)
-        escaped_inner = re.sub(r'(?<!\\)"', r'\"', inner)
+        escaped_inner = re.sub(r'(?<!\\)"', r'\"', inner.replace("{,}", ","))
         s = s[: m.start()] + f'"{escaped_inner}"' + s[end_idx:]
 
     # 2. Convert \mathrm{...} before structural passes so nested fractions/scripts keep label context (F82-04)
     while (m := _search_outside_quotes(s, _MATHRM_WRAPPER_RE)) is not None:
         inner, end_idx = _extract_balanced_braces(s, m.end() - 1)
         s = s[: m.start()] + _convert_mathrm(inner) + s[end_idx:]
+
+    # LaTeX writes a decimal comma as {,}. A quoted comma prints without the braces or extra
+    # spacing, and Typst does not read it as an argument separator.
+    s = _transform_outside_quotes(s, lambda seg: seg.replace("{,}", '","'))
 
     # 3. Convert innermost LaTeX math environments (cases, matrices, aligned, etc.)
     while (m := _search_outside_quotes(s, _ENV_RE)) is not None:
