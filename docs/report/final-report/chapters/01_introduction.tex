@@ -104,28 +104,24 @@ This is more than asking a chatbot for a new exam. The structure of each questio
 checks is generated again, and nothing can be exported until the teacher has approved it.
 
 % ---------------------------------------------------------------------
-\section{Goals and success criteria}
+\section{Goals}
 \label{sec:goals}
 
-\begin{guide}
-Every goal has a metric, a \textbf{baseline} (how things are today, without your product) and a \textbf{target}.
-These targets are checked in \cref{ch:eval}, so write them as they were agreed \emph{before} the pilot.
-Suggested course targets: task success $\geq$ 80\%, SUS $\geq$ 68, p95 latency $<$ 3 s, red-team block rate $\geq$ 90\%.
-\end{guide}
+\ProductName{} has four goals (\cref{tab:goals}). Each one is tied to a measurable requirement in \cref{sec:nfr} and is checked in
+\cref{ch:eval}.
 
 \begin{table}[H]
 \centering
-\caption{Goals, metrics and targets}
+\caption{Goals of the product}
 \label{tab:goals}
-\begin{tabularx}{\linewidth}{c Y l l l}
+\begin{tabularx}{\linewidth}{c l Y l l}
 \toprule
-\textbf{ID} & \textbf{Goal} & \textbf{Metric} & \textbf{Baseline} & \textbf{Target} \\
+\textbf{ID} & \textbf{Goal} & \textbf{What it means for the teacher} & \textbf{Requirement} & \textbf{Checked in} \\
 \midrule
-G1 & \fillin{Save teachers' time} & \fillin{minutes per class} & \fillin{60 min} & \fillin{$<$ 10 min} \\
-G2 & \fillin{Grade correctly} & \fillin{accuracy on eval set} & \fillin{manual: 98\%} & \fillin{$\geq$ 95\%} \\
-G3 & \fillin{Easy to use} & SUS score & -- & $\geq$ 68 \\
-G4 & \fillin{Responsive} & p95 latency & -- & $<$ 3 s \\
-G5 & \fillin{Safe} & red-team block rate & -- & $\geq$ 90\% \\
+G1 & Easy to complete & A teacher can take an exam all the way from upload to export & NFR-02 & \cref{sec:eval-ux} \\
+G2 & Correct answer keys & Every key matches the answer found by hand & NFR-03 & \cref{sec:eval-ai} \\
+G3 & Short waiting time & Review can start while the rest of the exam is still being generated & NFR-01 & \cref{sec:eval-latency} \\
+G4 & Private exams & A teacher cannot open or grade another teacher's exam & NFR-05 & \cref{sec:eval-security} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -148,7 +144,7 @@ G5 & \fillin{Safe} & red-team block rate & -- & $\geq$ 90\% \\
   \item \textbf{Essay questions.} They have no single key that code can compare.
   \item \textbf{A guarantee of equal difficulty.} The system aims to keep the knowledge and the solving method of the source, and
         the teacher judges the difficulty.
-  \item \textbf{Exams without a teacher.} Approval by a person is part of the design, not a step to remove later.
+  \item \textbf{Exams without a teacher.} Approval by a person is part of the design.
 \end{itemize}
 
 % ---------------------------------------------------------------------
