@@ -542,9 +542,12 @@ def _latex_math_to_typst_impl(math_str: str, *, quote_unknown: bool = False) -> 
         inner, end_idx = _extract_balanced_braces(s, m.end() - 1)
         s = s[: m.start()] + _convert_mathrm(inner) + s[end_idx:]
 
-    # LaTeX writes a decimal comma as {,}. A quoted comma prints without the braces or extra
-    # spacing, and Typst does not read it as an argument separator.
-    s = _transform_outside_quotes(s, lambda seg: seg.replace("{,}", '","'))
+    # LaTeX writes a decimal comma as {,}. Quoting the whole number keeps it tight (Typst adds
+    # space after a lone comma) and stops Typst from reading the comma as an argument separator.
+    s = _transform_outside_quotes(
+        s,
+        lambda seg: re.sub(r"(\d+)\{,\}(\d+)", r'"\1,\2"', seg).replace("{,}", '","'),
+    )
 
     # 3. Convert innermost LaTeX math environments (cases, matrices, aligned, etc.)
     while (m := _search_outside_quotes(s, _ENV_RE)) is not None:
