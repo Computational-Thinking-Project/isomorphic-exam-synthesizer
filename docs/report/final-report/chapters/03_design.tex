@@ -65,9 +65,10 @@ revision for Blueprint preparation. Configuration requires Blueprint readiness a
 generates within the review window, while shuffle-only mode copies the confirmed source and confirms eligible clones
 without calling AI for variants.
 
-Review supports individual approval, regeneration and revert. Preview requires readiness. A deterministic Fisher-Yates
-permutation preserves canonical data and aligns displayed questions, options and keys. In three-part exams, question
-ordering respects the parts and true/false statements keep their order. Approve rechecks the preview revision and saves
+Review supports individual approval, regeneration and revert. Preview requires readiness. The current UI exposes a
+single question-shuffle toggle. Deterministic Fisher-Yates permutations keep questions within each exam part. The
+backend also retains option-shuffle preferences from older configurations, remapping displayed keys and solutions while
+preserving canonical data. True/false statements keep their order. Approve rechecks the preview revision and saves
 the snapshot, Bank round and public codes atomically (\href{\RepoURL/pull/114}{PR 114}). Export stores a private ZIP.
 For OMR, the browser recognises marks, sends the answers for grading against the approved snapshot and builds the CSV
 from the returned results. Bank reuse creates a separate session from an approved source or version, routes unprepared
@@ -153,7 +154,7 @@ request for a similar question, while deterministic code handles ordering and ex
 \midrule
 Task & PDF extraction, canonical Blueprint and isomorphic variants. \\
 Model / service & Gemini (code default \texttt{gemini-3.5-flash-lite}) with optional OpenAI text provider. PDF extraction uses Gemini. \\
-Input & PDF bytes for extraction. Confirmed source, Blueprint, variation policy, seed and target versions for generation. \\
+Input & PDF bytes for extraction; confirmed question content for Blueprint preparation. Generation uses the Blueprint (including source content), variation modes, seeds and target version indices. \\
 Output & Schema-constrained questions, answer keys and worked solutions. The application attaches identifiers and provenance. \\
 Validation & Structural and logical checks, solution consistency and CAS recomputation for supported mathematical forms. Unresolved cases can carry a teacher-review warning. \\
 Recovery & At most four candidate attempts (initial call and up to three further calls, including repair), bounded provider calls and eligible confirmed-source fallback. \\
