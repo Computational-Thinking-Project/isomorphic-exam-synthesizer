@@ -1,80 +1,74 @@
 % =====================================================================
 %  Chapter 1 -- Introduction
-%  Reuse: docs/01_project_brief.md (Week 01), updated to the final product.
 % =====================================================================
 \chapter{Introduction}
 \label{ch:intro}
 
-\begin{guide}
-This chapter answers three questions before any technology appears: \textbf{whose} problem is this,
-\textbf{what} exactly hurts, and \textbf{how} will we know the product helped?
-Start from the user's work, not from the model you used (``an assistant that grades quizzes'', not ``a GPT-4o app'').
-Length: 3--4 pages.
-\end{guide}
+\ProductName{} is a web application that helps high-school mathematics teachers turn one exam they trust into several exam
+codes. This chapter describes the problem, the people who have it, the solution and its scope.
 
 % ---------------------------------------------------------------------
 \section{Background and motivation}
 \label{sec:background}
 
-\begin{guide}
-Describe the setting in 2--3 short paragraphs: the domain, how the work is done today, and why it matters now.
-Give at least one number from a real source or from your own interviews
-(e.g. ``teachers we interviewed spend 2--4 hours a week grading 15-minute quizzes'').
-Cite sources with \texttt{\textbackslash cite\{key\}} and add them to \texttt{references.bib}.
-\end{guide}
+Mathematics teachers often need several codes of the same exam, so that students sitting next to each other do not answer identical
+questions, or so that a class can practise again with new questions. Shuffling the order of the questions is quick, but every
+student still sees the same questions and the same answers. Changing the questions themselves is safer and more useful for practice, and it takes
+much more work.
 
-\fillin{The domain and how the task is done today.}
+The format of the exam adds to this work. Since 2025, the mathematics paper of the national high-school graduation exam has
+had three parts in 90 minutes: 12 multiple-choice questions, 4 true/false questions with four statements each, and 6 short-answer
+questions~\cite{moet2024format}. A teacher who prepares students for this exam has to write all three types, and each type has its own kind of
+answer key.
 
-\fillin{Why it is a problem worth solving: cost, time, errors, frustration --- with numbers and a source.}
+Large language models can write new questions quickly, but their mathematics is not reliable enough to print without checking
+(\cref{sec:theory-llm}). \ProductName{} therefore combines three things: AI that writes, code that checks, and a teacher
+who decides.
 
 % ---------------------------------------------------------------------
 \section{Target users}
 \label{sec:users}
 
-\begin{guide}
-Name one \textbf{primary} user group and, if any, secondary ones. Be specific: ``grade-10 teachers at public
-high schools who teach 4--6 classes'' is a target user; ``teachers'' or ``everyone'' is not.
-Say how many people you talked to and how (interviews, survey, observation). Personas go in \cref{ch:req}.
-\end{guide}
+The primary users are high-school mathematics teachers, as \cref{tab:users} shows. \Cref{sec:personas} describes two personas in more detail.
 
 \begin{table}[H]
 \centering
 \caption{Target user groups}
 \label{tab:users}
-\begin{tabularx}{\linewidth}{l Y Y}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.6cm} Y Y}
 \toprule
-\textbf{Group} & \textbf{Who they are} & \textbf{What they need from the assistant} \\
+\textbf{Group} & \textbf{Who they are} & \textbf{What they need} \\
 \midrule
-Primary   & \fillin{e.g. grade-10 teachers, 4--6 classes each} & \fillin{grade quizzes quickly and fairly} \\
-Secondary & \fillin{e.g. students}                             & \fillin{see their own score and mistakes} \\
-Other stakeholder & \fillin{e.g. school admin}                 & \fillin{reports, data privacy} \\
+Primary & High-school mathematics teachers who already have an exam they trust & Several codes that test the same knowledge, with
+correct keys and control over every question \\
+Secondary & Beginning teachers and students of education & A complete exam with worked solutions, without writing every question \\
+Affected & Students who sit the exam & Correct questions and a fair exam \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\fillin{How you learned about these users: N interviews, a survey of N people, observation of \ldots}
+The deployed product was tried by 29 people, 26 of them from education and 8 of those from mathematics education. Their
+feedback is reported in \cref{sec:eval-ux}.
 
 % ---------------------------------------------------------------------
 \section{Pain points}
 \label{sec:pains}
 
-\begin{guide}
-List the 3--5 pain points that your product addresses, each with evidence. A pain point is something the user
-experiences (``re-typing scores into Excel takes 20 minutes per class''), not a missing feature
-(``there is no AI grader''). Mark the one your product attacks first.
-\end{guide}
+The team broke down the manual way of preparing several exam codes and found four pain points (\cref{tab:pains}). \Cref{fig:journey}
+shows where each one appears in the process.
 
 \begin{table}[H]
 \centering
-\caption{Pain points and evidence}
+\caption{Pain points when several exam codes are prepared by hand}
 \label{tab:pains}
-\begin{tabularx}{\linewidth}{c Y Y c}
+\begin{tabularx}{\linewidth}{c >{\raggedright\arraybackslash}p{3.1cm} Y Y}
 \toprule
-\textbf{ID} & \textbf{Pain point (in the user's words)} & \textbf{Evidence} & \textbf{Severity} \\
+\textbf{ID} & \textbf{Pain point} & \textbf{Why it happens} & \textbf{How \ProductName{} helps} \\
 \midrule
-P1 & \fillin{Grading 40 sheets takes about an hour} & \fillin{5 of 6 interviewed teachers; timed observation} & High \\
-P2 & \fillin{Typing scores into the school system} & \fillin{\ldots} & Medium \\
-P3 & \fillin{\ldots} & \fillin{\ldots} & \fillin{} \\
+P1 & Repeated work & Every code needs new questions, and every new question has to be solved again & Drafts the variants, keys and worked solutions \\
+P2 & Uneven difficulty & New numbers can make a question harder or easier than its source & Records what must stay the same, and shows each variant beside its source \\
+P3 & Wrong keys & A slip in solving or copying puts a wrong answer in the key & Checks each variant automatically before the teacher reviews it \\
+P4 & Mixed-up codes & After shuffling, each code has its own key & Keeps questions, keys and solutions in step, and grades by exam code \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -83,35 +77,31 @@ P3 & \fillin{\ldots} & \fillin{\ldots} & \fillin{} \\
 \section{Problem statement}
 \label{sec:problem}
 
-\begin{guide}
-One or two sentences using the course template:
-\emph{``[User] needs a way to [job] because [pain], which today costs [measurable cost].
-We will know we succeeded when [metric] improves from [baseline] to [target].''}
-\end{guide}
-
 \begin{tcolorbox}[colback=white, colframe=fitblue, boxrule=0.6pt, arc=2pt]
-\fillin{[User] needs a way to [job] because [pain], which today costs [measurable cost].
-We will know we succeeded when [metric] improves from [baseline] to [target].}
+High-school mathematics teachers need a way to turn one trusted exam into several codes that test the same knowledge with the same
+solving methods, because rewriting, solving and checking every question by hand is repetitive and lets errors into the answer key. The
+teacher must keep the final say on every question.
 \end{tcolorbox}
 
 % ---------------------------------------------------------------------
 \section{Proposed solution at a glance}
 \label{sec:solution}
 
-\begin{guide}
-In one paragraph: what the assistant does for the user, from their point of view, and what makes it more than a
-chatbot (it acts, reminds, fills forms, reads photos, \ldots). Add one figure: a screenshot of the main screen or
-a simple ``before vs after'' picture of the user's workflow.
-\end{guide}
-
-\fillin{What the assistant does, in the user's terms.}
+The teacher uploads an exam as a Word, LaTeX, Markdown or PDF file and confirms its questions and keys. For each question,
+\ProductName{} builds a Blueprint, which is a description of what the question tests, how it is solved and what may change. AI writes up to four variants from that
+description, and code checks each one. The teacher then sees every variant beside its source and approves it or asks for another
+one. Once the whole exam is approved, the teacher downloads the exam codes with their keys, solutions and answer sheets, and can later
+grade the scanned sheets. \Cref{fig:glance} shows these steps.
 
 \begin{figure}[H]
 \centering
-\figbox{5cm}{Before vs after: the user's workflow without and with your assistant, or the main screen}
-\caption{\fillin{\ProductName\ at a glance}}
+\resizebox{\linewidth}{!}{\input{figures/src/ch1_glance}}
+\caption{\ProductName{} at a glance: AI drafts, code checks, and the teacher decides}
 \label{fig:glance}
 \end{figure}
+
+This is more than asking a chatbot for a new exam. The structure of each question is fixed before anything is generated, a variant that fails the
+checks is generated again, and nothing can be exported until the teacher has approved it.
 
 % ---------------------------------------------------------------------
 \section{Goals and success criteria}
@@ -144,20 +134,28 @@ G5 & \fillin{Safe} & red-team block rate & -- & $\geq$ 90\% \\
 \section{Scope and non-goals}
 \label{sec:scope}
 
-\begin{guide}
-State what version 1.0 does \textbf{not} do, and why. Non-goals protect your team from scope creep and tell the
-reader where the product's limits are (e.g. ``no handwritten essay grading'', ``no integration with the official
-school system in v1'').
-\end{guide}
-
-\textbf{In scope:} \fillin{\ldots}
-
-\textbf{Non-goals (v1.0):}
+\textbf{In scope:}
 \begin{itemize}
-  \item \fillin{Non-goal 1 --- reason}
-  \item \fillin{Non-goal 2 --- reason}
+  \item High-school algebra and calculus, written as text and formulas.
+  \item Multiple-choice, true/false and short-answer questions, including the national exam format.
+  \item One to four exam codes from one source exam, with answer keys and worked solutions.
+  \item The whole workflow: upload, generation, review, shuffling, export, reuse of approved exams, and grading of answer sheets.
+\end{itemize}
+
+\textbf{Non-goals of this version:}
+\begin{itemize}
+  \item \textbf{Questions with figures,} such as geometry drawings and graphs. A changed question would also need a new, correct figure.
+  \item \textbf{Essay questions.} They have no single key that code can compare.
+  \item \textbf{A guarantee of equal difficulty.} The system aims to keep the knowledge and the solving method of the source, and
+        the teacher judges the difficulty.
+  \item \textbf{Exams without a teacher.} Approval by a person is part of the design, not a step to remove later.
 \end{itemize}
 
 % ---------------------------------------------------------------------
 \section{Report structure}
-\fillin{One short paragraph: Chapter 2 \ldots, Chapter 3 \ldots, \ldots}
+\label{sec:structure}
+
+\Cref{ch:theory} presents the theory and related work, and \cref{ch:ct} applies computational thinking to the problem. \Cref{ch:req} turns the
+pain points into requirements. \Cref{ch:design,ch:data,ch:sec,ch:uiux} describe the design: architecture, data, security and
+interface. \Cref{ch:impl} covers the implementation, \cref{ch:test} the tests, and \cref{ch:eval} the evaluation. \Cref{ch:conclusion}
+concludes the report.

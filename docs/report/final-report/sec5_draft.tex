@@ -4,14 +4,14 @@
 % Báo cáo chính viết bằng tiếng Anh, nên khi ghép cần dịch cả bảng, hình và chú thích.
 % Đối chiếu với mã nguồn: nhánh dev, commit 037231f0 (01/01/2027).
 %
-% Dàn ý cũ gọi đây là Phần 5. Theo mẫu 10 chương của giảng viên, nội dung chia về các chương sau:
-%   Mục 7.1 Công nghệ, môi trường  -> 3.1 Architecture, 3.6 Technology stack, 7.3 Repository and how to run
-%   Mục 7.2 Nhập đề                -> 3.2 Pipeline, 4.4 Data lifecycle, 5.1 Threats (kiểm tra tệp)
-%   Mục 7.3 Tích hợp AI            -> 3.5 AI design, 5.3 LLM risks
-%   Mục 7.4 Kiểm chứng             -> 3.5 AI design, 7.1 Features
-%   Mục 7.5 Phục hồi lỗi, duyệt    -> 3.4 Sequence, 7.1 Features
-%   Mục 7.6, 7.7 Xuất bản, OMR     -> 7.1 Features, 7.4 Known limitations
-%   Mục 7.8 Bất đồng bộ, minh họa  -> 3.4 Sequence, 7.1 Features (ảnh màn hình mới: Chương 6)
+% Dàn ý cũ gọi đây là Phần 5. Theo khung 12 chương hiện tại, nội dung chia về các chương sau:
+%   Mục 9.1 Công nghệ, môi trường  -> 5.1 Architecture, 5.6 Technology stack, 9.3 Repository and how to run
+%   Mục 9.2 Nhập đề                -> 5.2 Pipeline, 6.4 Data lifecycle, 7.1 Threats (kiểm tra tệp)
+%   Mục 9.3 Tích hợp AI            -> 5.5 AI design, 7.3 LLM risks
+%   Mục 9.4 Kiểm chứng             -> 5.5 AI design, 9.1 Features
+%   Mục 9.5 Phục hồi lỗi, duyệt    -> 5.4 Sequence, 9.1 Features
+%   Mục 9.6, 9.7 Xuất bản, OMR     -> 9.1 Features, 9.4 Known limitations
+%   Mục 9.8 Bất đồng bộ, minh họa  -> 5.4 Sequence, 9.1 Features (ảnh màn hình mới: Chương 8)
 % ==============================================================================
 \documentclass[12pt, a4paper]{report}
 \usepackage[utf8]{inputenc}
@@ -49,12 +49,12 @@
 
 
 \begin{document}
-\setcounter{chapter}{6}
+\setcounter{chapter}{8}
 
 \chapter{TRIỂN KHAI HỆ THỐNG}
 \label{chap:implementation}
 
-Chương này trình bày cách nhóm xây dựng hệ thống. Thiết kế nằm ở Chương~3, dữ liệu ở Chương~4, bảo mật ở Chương~5 và giao diện ở Chương~6. Kết quả kiểm thử nằm ở Chương~8, kết quả đo nằm ở Chương~9. Các giới hạn và ngưỡng nêu dưới đây lấy trực tiếp từ mã nguồn tại thời điểm viết. Tính năng nào mới ở mức thử nghiệm hoặc chưa làm được ghi rõ trong mục tương ứng.
+Chương này trình bày cách nhóm xây dựng hệ thống. Thiết kế nằm ở Chương~5, dữ liệu ở Chương~6, bảo mật ở Chương~7 và giao diện ở Chương~8. Kết quả kiểm thử nằm ở Chương~10, kết quả đo nằm ở Chương~11. Các giới hạn và ngưỡng nêu dưới đây lấy trực tiếp từ mã nguồn tại thời điểm viết. Tính năng nào mới ở mức thử nghiệm hoặc chưa làm được ghi rõ trong mục tương ứng.
 
 \section{Công nghệ và môi trường phát triển}
 \label{sec:impl-stack}
@@ -124,7 +124,7 @@ Hệ thống gồm giao diện web, một máy chủ API và hai dịch vụ ngo
 \begin{itemize}
     \item \textbf{Giao diện} (\texttt{frontend/src}): chia theo tính năng trong \texttt{features/}. Các thư mục chính là \texttt{stage1-ingestion}, \texttt{stage2-config}, \texttt{stage3-review}, \texttt{stage3-preview}, \texttt{export}, \texttt{bank} và \texttt{grading}. Phần dùng chung nằm ở \texttt{services/} (gọi API), \texttt{hooks/} (SSE) và \texttt{components/}.
     \item \textbf{Máy chủ} (\texttt{backend/app}): \texttt{api/routes} chỉ nhận yêu cầu, kiểm tra quyền và trả kết quả; \texttt{services} chứa nghiệp vụ, mỗi khâu một thư mục (\texttt{parser}, \texttt{ai}, \texttt{generation}, \texttt{validator}, \texttt{exporter}, \dots); \texttt{models} chứa lược đồ Pydantic; \texttt{core} chứa cấu hình và giới hạn tần suất.
-    \item \textbf{Cơ sở dữ liệu} (\texttt{backend/migrations}): các tệp SQL đánh số, chỉ bổ sung tiến. Những thao tác cần tính nguyên tử (nhận tác vụ, lưu kết quả, duyệt, phê duyệt) viết thành hàm PostgreSQL và gọi qua RPC.
+    \item \textbf{Cơ sở dữ liệu} (\texttt{backend/migrations}): các tệp SQL đánh số; thay đổi mới nằm ở tệp mới, không sửa tệp cũ. Những thao tác cần tính nguyên tử (nhận tác vụ, lưu kết quả, duyệt, phê duyệt) viết thành hàm PostgreSQL và gọi qua RPC.
     \item \textbf{Hai loại kết nối dữ liệu:} kết nối mang JWT của giáo viên chịu Row Level Security; kết nối \texttt{service\_role} chỉ dùng ở máy chủ cho tác vụ nền. Khóa bí mật không đưa vào biến \texttt{VITE\_*} vì các biến này nằm trong mã gửi tới trình duyệt.
 \end{itemize}
 
@@ -132,8 +132,8 @@ Hệ thống gồm giao diện web, một máy chủ API và hai dịch vụ ngo
 
 \begin{itemize}
     \item \textbf{Docker Compose} chạy hai container. \texttt{backend} chạy Uvicorn ở cổng 8000 và có kiểm tra sức khỏe \texttt{/health}. \texttt{frontend} được dựng bằng Node.js rồi phục vụ bằng Nginx ở cổng 3000. Nginx chuyển tiếp \texttt{/api/}, tắt bộ đệm để sự kiện SSE tới trình duyệt ngay. Ảnh nền được ghim theo digest và thư viện Python được khóa kèm mã băm.
-    \item \textbf{Môi trường phát triển} dùng tệp Compose bổ sung có tải lại nóng. Tập lệnh \texttt{scripts/dev.ps1} gom các lệnh khởi động, kiểm thử và dừng.
-    \item \textbf{CI} chạy khi đẩy mã hoặc mở pull request vào \texttt{main} và \texttt{dev}. Backend qua Ruff, mypy và pytest; frontend qua ESLint, kiểm thử và build, kèm một lượt kiểm tra tệp giao diện trên Windows. Một quy trình riêng dựng toàn bộ stack Docker và kiểm tra khởi động. Thay đổi chỉ thuộc thư mục báo cáo không kích hoạt CI. Số lượng kiểm thử nằm ở Chương~8.
+    \item \textbf{Môi trường phát triển} dùng tệp Compose bổ sung, tự tải lại khi mã nguồn thay đổi. Tập lệnh \texttt{scripts/dev.ps1} gom các lệnh khởi động, kiểm thử và dừng.
+    \item \textbf{CI} chạy khi đẩy mã hoặc mở pull request vào \texttt{main} và \texttt{dev}. Backend qua Ruff, mypy và pytest; frontend qua ESLint, kiểm thử và build, kèm một lượt kiểm tra tệp giao diện trên Windows. Một quy trình riêng dựng toàn bộ stack Docker và kiểm tra khởi động. Thay đổi chỉ thuộc thư mục báo cáo không kích hoạt CI. Số lượng kiểm thử nằm ở Chương~10.
     \item \textbf{Triển khai:} quy trình đưa lên Azure (Container Apps cho backend, Static Web Apps cho frontend) đang nằm ở nhánh \texttt{chore/azure-frontend-deploy}, chưa thuộc nhánh \texttt{dev}.
     \item \textbf{Bản đang chạy:} giao diện ở địa chỉ\newline \url{https://mango-dune-0f2505600.3.azurestaticapps.net}.\newline Máy chủ chạy trên Azure Container Apps tại vùng Korea Central. Bản này được cập nhật ngày 30/12/2026 và đã có câu đúng/sai, câu trả lời ngắn. Mã nguồn mô tả trong chương là \texttt{dev}, commit \texttt{037231f0} (01/01/2027), nên có thể mới hơn bản đang chạy ở vài chi tiết.
 \end{itemize}
@@ -256,7 +256,7 @@ Với PDF, mô hình chỉ được chép lại nội dung, không được gi�
 \begin{itemize}
     \item \textbf{Mô hình:} mặc định là \texttt{gemini-3.5-flash-lite}, đổi được bằng cấu hình. Lớp định tuyến cho phép dùng thêm OpenAI làm nguồn chính hoặc dự phòng khi gặp lỗi tạm thời. Tùy chọn này mặc định tắt. Việc đọc PDF luôn dùng Gemini.
     \item \textbf{Một cổng gọi chung:} mọi lời gọi đi qua cùng một lớp để đếm lượt, giới hạn song song và xử lý lỗi thống nhất. Cơ chế tự thử lại của SDK bị tắt để không có lượt gọi nào nằm ngoài sổ đếm.
-    \item \textbf{Ngữ cảnh của một lượt sinh:} Blueprint của câu, seed, các chiều được phép thay đổi, phản hồi lỗi và bản nháp của lượt trước. Câu nguồn chỉ được gửi ở bước trích Blueprint. Khi sinh, mô hình làm việc từ Blueprint, không nhận nguyên văn câu nguồn, cả đề hay lịch sử hội thoại.
+    \item \textbf{Ngữ cảnh của một lượt sinh:} Blueprint của câu, seed, các chiều được phép thay đổi, phản hồi lỗi và bản nháp của lượt trước. Blueprint có chứa câu nguồn, nên mô hình thấy được câu đó khi sinh. Mô hình không nhận các câu khác trong đề hay lịch sử hội thoại.
     \item \textbf{Tách lệnh và dữ liệu:} dữ liệu đặt trong khối \texttt{INPUT\_JSON} và prompt nêu rõ khối này là dữ liệu không tin cậy, không phải lệnh.
     \item \textbf{Phiên bản prompt:} mỗi prompt có số phiên bản lưu cùng kết quả, giúp truy lại câu hỏi được sinh bằng prompt nào.
 \end{itemize}
@@ -274,7 +274,7 @@ Với PDF, mô hình chỉ được chép lại nội dung, không được gi�
 
 Blueprint mô tả điều phải giữ và điều được đổi khi tạo câu đẳng cấu. Lược đồ phiên bản 0.4.0 gồm hai phần:
 \begin{itemize}
-    \item \textbf{\texttt{requirement}:} mục tiêu đánh giá, kiến thức, mô hình ngữ nghĩa, chuỗi suy luận, các bất biến và chính sách biến đổi (phép biến đổi cho phép, miền tham số, thay đổi bị cấm, giới hạn khối lượng tính toán).
+    \item \textbf{\texttt{requirement}:} câu nguồn, mục tiêu đánh giá, kiến thức, mô hình ngữ nghĩa, chuỗi suy luận, các bất biến và chính sách biến đổi (phép biến đổi cho phép, miền tham số, thay đổi bị cấm, giới hạn khối lượng tính toán).
     \item \textbf{\texttt{constraint}:} chính sách kiểm chứng, kết quả kiểm tra câu nguồn và các quy tắc.
 \end{itemize}
 
@@ -338,7 +338,7 @@ Mỗi câu dùng tối đa ba yêu cầu trích, lượt sau kèm danh sách l�
     \end{tabularx}
 \end{table}
 
-Theo Bảng~\ref{tab:impl-cost}, một câu trắc nghiệm tốn khoảng 0{,}012~USD. Một đề 20 câu trắc nghiệm sinh 4 mã tốn khoảng \textbf{0{,}25~USD}. Đề 22 câu theo cấu trúc 12/4/6 tốn khoảng \textbf{0{,}33~USD}, vì câu đúng/sai dài hơn và phải sinh lại nhiều hơn. Hai con số này chưa gồm token suy luận. Cách ước tính:
+Theo Bảng~\ref{tab:impl-cost}, một câu trắc nghiệm tốn khoảng 0{,}012~USD. Một đề 20 câu trắc nghiệm sinh 4 mã tốn khoảng 0{,}25~USD. Đề 22 câu theo cấu trúc 12/4/6 tốn khoảng 0{,}33~USD, vì câu đúng/sai dài hơn và phải sinh lại nhiều hơn. Hai con số này chưa gồm token suy luận. Cách ước tính:
 \begin{itemize}
     \item \textbf{Token vào:} dựng lại prompt bằng chính mã nguồn cho 22 câu nguồn (12 trắc nghiệm, 4 đúng/sai, 6 trả lời ngắn) của lần chạy benchmark ngày 31/12/2026, dùng đúng Blueprint của lần chạy đó và cộng cả lược đồ JSON.
     \item \textbf{Token ra:} đếm trên các biến thể đã sinh ở lần chạy đó: trung bình 271 token một câu trắc nghiệm, 538 token một câu đúng/sai và 306 token một câu trả lời ngắn. Lần chạy sinh 3 phiên bản mỗi câu; bảng quy ra 4 phiên bản.
@@ -423,9 +423,9 @@ Bộ giải bổ sung \texttt{answer\_solver} tính lại đáp án từ đề b
 
 \begin{itemize}
     \item \texttt{sympy\_verified} xác nhận đáp án trong phạm vi bộ giải hỗ trợ. Trạng thái này không chứng minh từng bước của lời giải.
-    \item Hệ thống không tự chứng minh hai câu có độ khó bằng nhau. Tính đẳng cấu được ràng buộc bằng Blueprint và do người đánh giá (Chương~9).
+    \item Hệ thống không tự chứng minh hai câu có độ khó bằng nhau. Tính đẳng cấu được ràng buộc bằng Blueprint và do người đánh giá (Chương~11).
     \item Mọi câu, kể cả câu đã được SymPy xác minh, đều phải được giáo viên duyệt.
-    \item Trong lần đo ngày 31/12/2026, hệ thống tự tính lại được đáp án của 23/64 biến thể: 21/36 câu trắc nghiệm, 2/10 câu đúng/sai và 0/18 câu trả lời ngắn (Mục~9.6). Phần còn lại dựa vào các kiểm tra khác và giáo viên duyệt.
+    \item Trong lần đo ngày 31/12/2026, hệ thống tự tính lại được đáp án của 23/64 biến thể: 21/36 câu trắc nghiệm, 2/10 câu đúng/sai và 0/18 câu trả lời ngắn (Mục~11.6). Phần còn lại dựa vào các kiểm tra khác và giáo viên duyệt.
 \end{itemize}
 
 \section{Phục hồi lỗi và bước duyệt của giáo viên}
@@ -480,7 +480,7 @@ Với mỗi câu, giáo viên có bốn lựa chọn:
     \item \textbf{Bỏ duyệt} để xem lại, khi đề chưa được phê duyệt.
 \end{itemize}
 
-Giao diện không cho sửa trực tiếp nội dung câu đã sinh. Giáo viên sửa ở câu nguồn hoặc yêu cầu tạo lại, nên nội dung cuối luôn đã qua kiểm chứng.
+Giao diện không cho sửa trực tiếp nội dung câu đã sinh. Giáo viên sửa ở câu nguồn hoặc yêu cầu tạo lại, nên câu nào do AI sinh ra cũng phải qua kiểm chứng.
 
 \begin{figure}[htbp]
     \centering
@@ -620,7 +620,7 @@ Giáo viên chọn tệp PDF quét, tối đa 32~MB và 100 trang. Ảnh phiếu
     \end{tabular}
 \end{table}
 
-Vùng giữa hai ngưỡng được để trống có chủ đích: bộ đọc không đoán ô mờ. Mỗi trang có hạn 30 giây. Trang lỗi được báo riêng và không chặn các trang sau. Nếu bộ đọc hỏng ba lần liên tiếp thì cả lô dừng lại. Giáo viên xem ảnh trang và sửa số báo danh, mã đề hoặc câu chưa rõ.
+Ô nằm giữa hai ngưỡng được chuyển cho giáo viên, bộ đọc không đoán. Mỗi trang có hạn 30 giây. Trang lỗi được báo riêng và không chặn các trang sau. Nếu bộ đọc hỏng ba lần liên tiếp thì cả lô dừng lại. Giáo viên xem ảnh trang và sửa số báo danh, mã đề hoặc câu chưa rõ.
 
 \subsection{Đối chiếu khóa và bảng điểm}
 
@@ -637,8 +637,8 @@ Vùng giữa hai ngưỡng được để trống có chủ đích: bộ đọc 
 
 \begin{itemize}
     \item Trang Thống kê hiện cho biết số bộ đề theo trạng thái: tổng số, đang làm, đã phê duyệt chưa xuất và đã xuất.
-    \item Phổ điểm, tỷ lệ đúng theo câu và độ phân biệt của phương án \textbf{chưa được hiện thực}. Bảng điểm CSV có thể dùng để tính phổ điểm ở công cụ khác.
-    \item Chấm phiếu là tính năng thử nghiệm, bật bằng cờ cấu hình. Trên 270 trang phiếu do máy tính tạo, bộ đọc đúng cả 270 trang (Mục~9.6).
+    \item Phổ điểm, tỷ lệ đúng theo câu và độ phân biệt của phương án chưa làm. Bảng điểm CSV có thể dùng để tính phổ điểm ở công cụ khác.
+    \item Chấm phiếu là tính năng thử nghiệm, bật bằng cờ cấu hình. Trên 270 trang phiếu do máy tính tạo, bộ đọc đúng cả 270 trang (Mục~11.6).
     \item \textbf{Chạy thử ngày 22/12/2026 trên bản triển khai khi đó:} nạp một PDF gồm 5 phiếu \emph{mô phỏng}, dựng bằng chương trình theo đúng tọa độ mẫu phiếu. Hệ thống chấm được 4 phiếu, trong đó có một phiếu có ô tô nhạt và một phiếu có câu tô hai ô và câu bỏ trống. Phiếu thứ năm bị xóa một mốc góc và được báo lỗi đúng như thiết kế (Hình~\ref{fig:ui-cham}).
     \item \textbf{Chưa thử trên giấy:} nhóm chưa có kết quả với phiếu in, tô tay và quét thật, nên chưa kết luận được độ chính xác khi dùng thực tế.
 \end{itemize}
@@ -652,7 +652,7 @@ Yêu cầu sinh đề trả lời ngay, còn việc sinh chạy ở tác vụ n�
 \[
     W(k) = \{k,\ k+1,\ \ldots,\ \min(k+3,\, Q)\}.
 \]
-Khi giáo viên chuyển câu, cửa sổ dịch theo. Vị trí hiện tại và quyền xử lý được lưu trong cơ sở dữ liệu, nên nhiều thẻ trình duyệt hoặc một lần khởi động lại không làm sinh trùng. Tác động tới thời gian chờ câu đầu tiên nằm ở Mục~9.4.
+Khi giáo viên chuyển câu, cửa sổ dịch theo. Vị trí hiện tại và quyền xử lý được lưu trong cơ sở dữ liệu, nên nhiều thẻ trình duyệt hoặc một lần khởi động lại không làm sinh trùng. Tác động tới thời gian chờ câu đầu tiên nằm ở Mục~11.4.
 
 \begin{figure}[htbp]
     \centering
@@ -683,7 +683,7 @@ Khi giáo viên chuyển câu, cửa sổ dịch theo. Vị trí hiện tại v�
 \begin{itemize}
     \item \textbf{Lý do chọn SSE:} tiến độ chỉ đi một chiều từ máy chủ, chạy trên HTTP thường và trình duyệt hỗ trợ sẵn qua \texttt{EventSource}.
     \item \textbf{Xác thực:} \texttt{EventSource} không gửi được tiêu đề tùy ý. Trình duyệt đổi phiên đăng nhập lấy một vé dùng một lần, hạn 60 giây, để không đưa JWT vào URL.
-    \item \textbf{Sự kiện:} \texttt{progress}, \texttt{question\_done}, \texttt{warning}, \texttt{error} và \texttt{done}. Sự kiện hoàn thành câu chỉ được phát sau khi câu đã lưu bền (Hình~\ref{fig:impl-sse}).
+    \item \textbf{Sự kiện:} \texttt{progress}, \texttt{question\_done}, \texttt{warning}, \texttt{error} và \texttt{done}. Sự kiện hoàn thành câu chỉ được phát sau khi câu đã được lưu vào cơ sở dữ liệu (Hình~\ref{fig:impl-sse}).
     \item \textbf{Nối lại:} máy chủ gửi nhịp 15 giây và giữ 50 sự kiện gần nhất. Trình duyệt thử lại tối đa 5 lần với khoảng chờ tăng từ 1 đến 8 giây. Nếu lịch sử sự kiện không còn, giao diện đọc lại trạng thái đã lưu.
 \end{itemize}
 
@@ -698,7 +698,7 @@ Khi giáo viên chuyển câu, cửa sổ dịch theo. Vị trí hiện tại v�
 
 \subsection{Chỉ số vận hành}
 
-Điểm cuối \texttt{GET /api/health/metrics} yêu cầu đăng nhập và trả các chỉ số ở Bảng~\ref{tab:impl-metrics}. Khi một chỉ số không đọc được, hệ thống trả lỗi 503, không điền số 0. Các chỉ số tính từ lúc tiến trình khởi động và chưa được lưu theo thời gian. Phân vị độ trễ và số token chưa có trong điểm cuối này.
+Điểm cuối \texttt{GET /api/health/metrics} chỉ dành cho tài khoản quản trị (môi trường phát triển chỉ cần đăng nhập) và trả các chỉ số ở Bảng~\ref{tab:impl-metrics}. Khi một chỉ số không đọc được, hệ thống trả lỗi 503, không điền số 0. Các chỉ số tính từ lúc tiến trình khởi động và chưa được lưu theo thời gian. Phân vị độ trễ và số token chưa có trong điểm cuối này.
 
 \begin{table}[htbp]
     \centering
@@ -731,7 +731,7 @@ Khi giáo viên chuyển câu, cửa sổ dịch theo. Vị trí hiện tại v�
     \item \textbf{Chấm điểm:} tải PDF phiếu đã quét, sửa phiếu chưa rõ, xuất CSV.
 \end{enumerate}
 
-Các Hình~\ref{fig:ui-nguon} đến~\ref{fig:ui-cham} chụp ngày 22/12/2026 từ bản triển khai ngày 13/12/2026. Giao diện đã được chỉnh sau đó, nên vài màn hình khác bản hiện tại; ảnh của bản cuối nằm ở Chương~6. Nhóm giữ bộ ảnh này vì nó ghi lại trọn một lượt chạy thật, gồm cả lượt chấm phiếu. Bốn hình đầu theo cùng một bộ đề minh họa 4 câu, sinh 2 mã bằng Gemini thật. Hai hình cuối dùng một bộ đề khác đã được phê duyệt trước đó. Tên người dùng đã được ẩn.
+Các Hình~\ref{fig:ui-nguon} đến~\ref{fig:ui-cham} chụp ngày 22/12/2026 từ bản triển khai ngày 13/12/2026. Giao diện đã được chỉnh sau đó, nên vài màn hình khác bản hiện tại; ảnh của bản cuối nằm ở Chương~8. Nhóm giữ bộ ảnh này vì nó ghi lại trọn một lượt chạy thật, gồm cả lượt chấm phiếu. Bốn hình đầu theo cùng một bộ đề minh họa 4 câu, sinh 2 mã bằng Gemini thật. Hai hình cuối dùng một bộ đề khác đã được phê duyệt trước đó. Tên người dùng đã được ẩn.
 
 \begin{figure}[htbp]
     \centering
